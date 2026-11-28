@@ -103,7 +103,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   const nero = rgb(.08, .13, .19), grigio = rgb(.35, .4, .46), blu = rgb(.09, .25, .44);
   const fondo = rgb(.944, .965, .985), rigaChiara = rgb(.84, .89, .94);
   const pulito = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/[–—−]/g, "-")
-    .replace(/[ΩφρΔΣ√≤≥]/g,c=>({"Ω":"ohm","φ":"phi","ρ":"rho","Δ":"delta","Σ":"somma","√":"sqrt","≤":"<=","≥":">="})[c]!)
+    .replace(/[ΩφρηΔΣ√≤≥]/g,c=>({"Ω":"ohm","φ":"phi","ρ":"rho","η":"eta","Δ":"delta","Σ":"somma","√":"sqrt","≤":"<=","≥":">="})[c]!)
     .replace(/[^ -ÿ€’‘“”]/g, "");
   const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
   let pagina: PDFPage, y = H - M;

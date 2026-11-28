@@ -190,6 +190,7 @@ it("allega input, fonte e risultati dei calcoli senza perdere precisione e segna
   let testi=scrittura.mock.calls.map(([s])=>s).join("\n");
   expect(testi).toContain("Schede di collaudo dichiarate");
   expect(testi).toContain("0,0225 ohm");expect(testi).toContain("Carico termico preliminare: 5 kW");
+  expect(testi).toContain("(1-eta)");
   expect(testi).toContain("Dati mancanti:");
   calcolato.livelli[0].proposte[0].locali[0].altezza+=10;
   scrittura.mockClear();
