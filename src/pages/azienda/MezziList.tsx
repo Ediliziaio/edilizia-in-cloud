@@ -43,6 +43,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/formatters";
 import { MezzoFormDialog } from "@/components/mezzi/MezzoFormDialog";
+import { MezziSenzaVoceListino } from "@/components/mezzi/MezziSenzaVoceListino";
 import { IconaMezzo } from "@/components/mezzi/IconaMezzo";
 import { ScansionaMezzoButton } from "@/components/mezzi/ScansionaMezzo";
 import { EtichetteQrDialog } from "@/components/mezzi/EtichetteQrDialog";
@@ -426,6 +427,12 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
         </div>
       )}
       </div>
+
+      {/* I mezzi senza voce di listino: senza, nei rendiconti nascono a prezzo zero (28/11/2026). */}
+      {vista === "mezzo" && companyId && (
+        <MezziSenzaVoceListino companyId={companyId}
+          puoModificare={!!perms.canEditOrders && !!perms.canViewOrderAmounts && !perms.solaLettura} />
+      )}
 
       {/* I riquadri contano e filtrano, come nei subappaltatori; da telefono i due che chiedono di fare qualcosa. */}
       {diQuesti.length > 0 && (isMobile ? (

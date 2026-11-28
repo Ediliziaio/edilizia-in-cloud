@@ -323,6 +323,23 @@ export const listinoCommittente = (orderId: string, data: string, testo: string)
   chiama<VoceListinoCommittente[]>("rendiconto_listino_committente", { p_order_id: orderId, p_data: data, p_testo: testo, p_limite: 20 });
 
 /**
+ * I mezzi dell'azienda senza voce di listino, con le voci che somigliano al loro nome
+ * (28/11/2026): l'elenco da sistemare in blocco, dalla schermata dei Mezzi. Senza la voce, nei
+ * rendiconti il mezzo nasce a prezzo zero.
+ */
+export interface MezzoSenzaVoce {
+  mezzo_id: string; nome: string; targa: string | null; tipo: string | null;
+  proposte: Array<{ listino_voce_id: string; descrizione: string; unita: string | null; prezzo: number | null; somiglianza: number }>;
+}
+
+export const mezziSenzaVoce = (companyId: string) =>
+  chiama<MezzoSenzaVoce[]>("mezzi_senza_voce_proposte", { p_company: companyId, p_limite: 100 });
+
+export const vociNoloAzienda = (companyId: string) =>
+  chiama<Array<{ listino_voce_id: string; descrizione: string; unita: string | null; prezzo: number | null; tipo: string | null }>>(
+    "voci_nolo_azienda", { p_company: companyId, p_limite: 200 });
+
+/**
  * Una voce di listino che somiglia a quello che c'è scritto nella riga (`voci_listino_simili`,
  * 28/11/2026): si propone, non si applica da sé — su un documento che va al committente un prezzo
  * sbagliato è peggio di un prezzo mancante.
