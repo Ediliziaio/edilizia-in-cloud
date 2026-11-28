@@ -1,7 +1,7 @@
 /**
  * Telecamere e metadati delle viste: dall'alto, giro intorno, dentro un locale.
- * Funzioni pure (niente three.js): la proiezione segue quella della PerspectiveCamera
- * di three.js, con il campo visivo verticale.
+ * Funzioni pure (niente three.js). La camera prospettica usa il campo visivo
+ * verticale; le piante arredate ortografiche usano l’altezza in metri del fotogramma.
  *
  * `metadatiFotogramma` dice cosa si vede in un fotogramma: misure della stanza e
  * aperture inquadrate, con la loro posizione nell'immagine. È ciò che accompagna
@@ -254,7 +254,7 @@ export function vistaDentroLocale(locale: LocalePer3D, fov = 70): Telecamera3D {
   return { posizione: [pos.x, occhi, pos.y], guarda: [pos.x + avanti.x, occhi * 0.92, pos.y + avanti.y], fov };
 }
 
-/** Proietta un punto come la PerspectiveCamera di three.js: x e y in [-1, 1] se è inquadrato. */
+/** Proietta un punto nelle coordinate normalizzate del fotogramma: x e y in [-1, 1] se è inquadrato. */
 export function proietta(t: Telecamera3D, aspetto: number, p: V3): { x: number; y: number; profondita: number } {
   const f = unit(sub(t.guarda, t.posizione));
   const su = t.alto ?? [0, 1, 0];
@@ -262,8 +262,8 @@ export function proietta(t: Telecamera3D, aspetto: number, p: V3): { x: number; 
   const u = cross(r, f);
   const v = sub(p, t.posizione);
   const z = dot(v, f);
-  const tv = Math.tan((t.fov * Math.PI) / 360);
-  return { x: dot(v, r) / (z * tv * aspetto), y: dot(v, u) / (z * tv), profondita: z };
+  const semialtezza = t.campoVerticale === undefined ? z * Math.tan((t.fov * Math.PI) / 360) : t.campoVerticale / 2;
+  return { x: dot(v, r) / (semialtezza * aspetto), y: dot(v, u) / semialtezza, profondita: z };
 }
 
 export interface AperturaLocale {

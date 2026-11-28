@@ -13,7 +13,7 @@ const stanza = (nome: string, x0: number, y0: number, x1: number, y1: number, ex
 
 describe("lettura AI p2: fogli difficili", () => {
   it("il prompt chiede piani, appartamenti, elementi e sa dei fogli scuri e ruotati", () => {
-    expect(VERSIONE_PROMPT).toBe("p12");
+    expect(VERSIONE_PROMPT).toBe("p15");
     for (const s of ["piano:", "unita:", "ELEMENTI", "pilastro", "sfondo nero", "ruotate", "80/210", "capannoni"]) expect(PROMPT_DOCUMENTO).toContain(s);
   });
 
@@ -33,6 +33,9 @@ describe("lettura AI p2: fogli difficili", () => {
     expect(r.elementi!.map((e) => e.tipo)).toEqual(["letto_matrimoniale", "pilastro"]);
     expect(r.elementi![0].lato_muro).toBe("sinistra");
     expect(tipoElementoDa("W.C.")).toBe("wc");
+    expect(tipoElementoDa("pouf rettangolare")).toBe("pouf");
+    expect(tipoElementoDa("poggiapiedi in tessuto")).toBe("pouf");
+    expect(tipoElementoDa("upholstered ottoman")).toBe("pouf");
     expect(tipoElementoDa("guardaroba")).toBe("armadio");
   });
 

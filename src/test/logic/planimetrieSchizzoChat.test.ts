@@ -8,7 +8,7 @@ import type { PlanText } from "@/lib/preventivi/planReading";
 import { validaPlanimetria } from "../../../shared/planimetrie/modello";
 import { verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento";
 
-function campione({ discordante = false, incompleto = false, senzaOcr = false } = {}) {
+function campione({ discordante = false, incompleto = false, senzaOcr = false } = {}): Parameters<typeof interpretazioneSchizzo>[0] {
   const larghezza = 1060, altezza = 750;
   const pixel = new Uint8Array(larghezza * altezza);
   function riga(x0: number, y0: number, x1: number, y1: number, pennino = 7) {
@@ -48,7 +48,7 @@ function campione({ discordante = false, incompleto = false, senzaOcr = false } 
     ...(discordante ? [] : [nota("F 60", 975, 526, 48)]),
   ];
   const elementi = rilevaSullaTavola({ pixel, larghezza, altezza }, righe, true);
-  return { elementi, larghezza, altezza, righe, etichetteLette: !senzaOcr };
+  return { elementi, larghezza, altezza, righe, etichetteLette: !senzaOcr, avvisi: [] };
 }
 
 describe("Ricostruzione da uno schizzo nella chat", () => {

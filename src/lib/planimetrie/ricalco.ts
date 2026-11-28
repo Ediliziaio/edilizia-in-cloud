@@ -15,6 +15,12 @@ export const PERCORSO_TAVOLA_NON_SALVATA = "tavola-da-ricalcare";
 
 const ESTENSIONI: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
+export function tavolaAziendale(companyId: string | undefined, percorso: string | undefined) {
+  if (!companyId || !percorso) return undefined;
+  const cartella = `${companyId}/ricalco/`;
+  return percorso.startsWith(cartella) && /^[\w.-]+\.(png|jpe?g|webp)$/i.test(percorso.slice(cartella.length)) ? percorso : undefined;
+}
+
 export function archivioRicalco(companyId: string): ArchivioRicalco {
   return {
     carica: async (file) => {

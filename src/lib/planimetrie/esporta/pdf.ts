@@ -8,6 +8,7 @@
  *
  * pdf-lib si carica solo quando serve: questo file non lo importa in testa.
  */
+import { eAmbienteInterno } from "../../../../shared/planimetrie/modello.ts";
 import { haMisureStimate } from "./adattatore";
 import { ellisse, numeroIt, puntiArco } from "./geometria";
 import {
@@ -51,6 +52,7 @@ export function pianificaPdf(vista: VistaPianta, opzioni: OpzioniPdf = {}): Pian
   const orientamento = opzioni.orientamento ?? "orizzontale";
   const opzioniScena: OpzioniScena = {
     ...opzioni,
+    etichetteCompatte: opzioni.etichetteCompatte ?? (opzioni.tabellaLocali ?? true),
     // «auto» si risolve sotto: alla scena arriva solo una scala numerica.
     scala: typeof opzioni.scala === "number" ? opzioni.scala : undefined,
     stile: opzioni.stile ?? "tecnico",
@@ -339,7 +341,12 @@ function disegnaTabellaLocali(d: Disegnatore, x: number, y: number, larg: number
     { titolo: "Perim. m", larg: 13, allinea: "destra" as const },
     { titolo: "H m", larg: 11, allinea: "destra" as const },
   ];
-  const righeMax = Math.max(1, Math.floor((altMax - 6 - rigaH * 2 - 4) / rigaH));
+  const totali = new Map<string, number>();
+  for (const l of locali) {
+    const categoria = eAmbienteInterno({ ...l, destinazione: l.destinazione ?? "altro" }) ? "Totale interni" : "Esterni disegnati";
+    totali.set(categoria, (totali.get(categoria) ?? 0) + (l.superficieMq ?? 0));
+  }
+  const righeMax = Math.max(1, Math.floor((altMax - 6 - rigaH * (1 + totali.size) - 4) / rigaH));
   const mostrati = locali.length > righeMax ? locali.slice(0, righeMax - 1) : locali;
   d.scrivi("LOCALI", { x, y: y + 3 }, 6, { forte: true, colore: GRIGIO });
   let yy = y + 5;
@@ -371,10 +378,11 @@ function disegnaTabellaLocali(d: Disegnatore, x: number, y: number, larg: number
     riga([`… e altri ${locali.length - mostrati.length} locali`, "", "", ""], yy);
     yy += rigaH;
   }
-  const totale = locali.reduce((s, l) => s + (l.superficieMq ?? 0), 0);
   d.linea({ x, y: yy }, { x: x + larg, y: yy }, "#111111", 0.25);
-  riga(["Totale", numeroIt(totale), "", ""], yy, true);
-  yy += rigaH;
+  for (const [categoria, somma] of totali) {
+    riga([categoria, numeroIt(somma), "", ""], yy, true);
+    yy += rigaH;
+  }
   if (stimate || haMisureStimate(vista)) {
     d.scrivi("* misura stimata, da verificare sul posto", { x, y: yy + 3.2 }, 5.8, { colore: GRIGIO });
     yy += 4.5;
@@ -398,7 +406,7 @@ function disegnaBarraScala(d: Disegnatore, x: number, y: number, larg: number, s
   const note = [
     "Stampare al 100%,",
     "senza «adatta alla pagina».",
-    `1 cm sul foglio = ${numeroIt(scala / 100, scala < 100 ? 2 : 0)} m in cantiere.`,
+    `1 cm sul foglio = ${numeroIt(scala / 100, scala % 100 === 0 ? 0 : 2)} m in cantiere.`,
   ];
   note.forEach((n, i) => d.scrivi(n, { x, y: by + 8.6 + i * 2.7 }, 5.6, { colore: GRIGIO, massimoMm: larg }));
   return by + 8.6 + note.length * 2.7 - y;

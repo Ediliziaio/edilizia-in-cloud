@@ -56,8 +56,12 @@ const allegatoSchema = z.object({
   includi: z.boolean(),
 });
 export const bozzaComputoSchema = z.object({
+  commessaOrigine: z.object({ id: z.string().uuid(), nome: z.string().max(200) }).optional(),
+  contestoPiantaAcquisito: z.literal(true).optional(),
   fontePlanimetria: z.object({ planimetriaId: z.string().uuid(), versione: z.number().int().positive(), varianteId: z.string().regex(/^[a-zA-Z0-9_-]{1,36}$/),
     /** Il giorno in cui il computo generato dalla variante ha preso i prezzi (AAAA-MM-GG, 24/11/2026). */
+    lavoroFatto: z.literal("pavimenti").optional(),
+    modoImpianti: z.enum(["integrazione", "rifacimento"]).optional(),
     prezziAl: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).optional(),
   versione: z.literal(1), titolo: z.string().max(160), committente: z.string().max(160), oggetto: z.string().max(500),
   numero: z.string().max(80).default(""), indirizzo: z.string().max(300).default(""),
@@ -137,6 +141,30 @@ export type BozzaComputo = z.infer<typeof bozzaComputoSchema>;
 export type VoceEditor = BozzaComputo["voci"][number];
 export type MisuraEditor = VoceEditor["misure"][number];
 export type AllegatoComputo = z.infer<typeof allegatoSchema>;
+type FonteStudioComputo = NonNullable<BozzaComputo["fontePlanimetria"]>;
+
+export function oggettoStudioComputo(fonte: FonteStudioComputo, verificheAperte: boolean): string {
+  const ambito = fonte.lavoroFatto === "pavimenti" ? "posa pavimenti nello stato di fatto" : `variante ${fonte.varianteId}`;
+  return `Computo preliminare · ${ambito} · planimetria v${fonte.versione}${verificheAperte ? " · verifiche urbanistiche aperte" : ""}`;
+}
+
+/** Solo l'applicazione delle misure aggiorna il riferimento automatico. Il testo scritto dall'utente resta suo. */
+export function oggettoDopoMisure(bozza: BozzaComputo, origine: NonNullable<BozzaComputo["piantaOrigine"]>): string {
+  const fonte = bozza.fontePlanimetria;
+  if (!fonte || fonte.planimetriaId !== origine.id || (fonte.lavoroFatto ? null : fonte.varianteId) !== origine.propostaId) return bozza.oggetto;
+  const prima = bozza.piantaOrigine;
+  const versioni = new Set([fonte.versione]);
+  if (prima?.id === origine.id && prima.propostaId === origine.propostaId) versioni.add(prima.versione);
+  // Le vecchie bozze potevano avere le misure già aggiornate e l'oggetto ancora alla prima emissione.
+  for (const aperte of [false, true]) {
+    const automatico = [...versioni].some(versione => bozza.oggetto === oggettoStudioComputo({ ...fonte, versione }, aperte));
+    if (automatico) {
+      return oggettoStudioComputo({ ...fonte, versione: origine.versione }, aperte);
+    }
+  }
+  return bozza.oggetto;
+}
+
 export const bozzaVuota = (): BozzaComputo => bozzaComputoSchema.parse({ versione: 1, titolo: "Nuovo preventivo / computo metrico", committente: "", oggetto: "", mostraMisurePdf: false, mostraCodiciPdf: false, mostraFontiPdf: false, voci: [] });
 export const misuraVuota = (): MisuraEditor => ({ id: crypto.randomUUID(), descrizione: "", parti: "", lunghezza: "", larghezza: "", altezza: "", formula: "" });
 export const misuraSenzaCollegamento = ({ dallaPianta: _pianta, ...misura }: MisuraEditor): MisuraEditor => misura;

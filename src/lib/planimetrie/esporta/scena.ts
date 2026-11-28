@@ -10,10 +10,10 @@
 import { NOMI_AREA, type TipoArea } from "../../../../shared/planimetrie/modello.ts";
 import { latoEsterno } from "../../../../shared/planimetrie/serramenti.ts";
 import {
-  allarga, diff, distanza, lungo, numeroIt, per, puntiArco, puntoEtichetta, riquadroDi, riquadroVuoto, sinistra, somma, versore,
+  allarga, diff, distanza, lungo, numeroIt, per, puntiArco, posizioneEtichetta, riquadroDi, riquadroVuoto, sinistra, somma, versore,
   type Riquadro,
 } from "./geometria";
-import { simboloElemento } from "./simboli";
+import { ordineArrediInPianta, simboloElemento } from "./simboli";
 import { texturaPavimento } from "./texture";
 import type {
   AperturaVista, MuroVista, OrigineMisura, Punto, StatoCostruttivo, StileDisegno, VistaPianta,
@@ -99,6 +99,8 @@ export interface OpzioniScena {
   unitaQuote?: "m" | "cm";
   /** Le scritte nei locali (nome, superficie, altezza). Di serie sì. */
   etichetteLocali?: boolean;
+  /** Quando le misure sono già in tabella, lascia il solo nome se le tre righe coprono un arredo. */
+  etichetteCompatte?: boolean;
 }
 
 // ─── Colori ──────────────────────────────────────────────────────────────────
@@ -288,7 +290,7 @@ export function costruisciScena(vista: VistaPianta, opzioni: OpzioniScena = {}):
   }
 
   // Arredi e sanitari
-  for (const e of vista.elementi) primitive.push(...simboloElemento(e, stile));
+  for (const e of [...vista.elementi].sort(ordineArrediInPianta)) primitive.push(...simboloElemento(e, stile));
 
   // Muri: prima gli esistenti, poi il giallo, poi il rosso (sopra gli altri).
   // Ogni pezzo si disegna due volte: prima il bordo (spessore doppio), poi il
@@ -374,7 +376,22 @@ export function costruisciScena(vista: VistaPianta, opzioni: OpzioniScena = {}):
       const spazio = gira ? r.maxY - r.minY : r.maxX - r.minX;
       const riduci = Math.min(1, (spazio * 0.92) / largo);
       const [bw, bh] = gira ? [alto * riduci, largo * riduci] : [largo * riduci, alto * riduci];
-      const c = puntoEtichetta(l.contorno, { ostacoli, larghezza: bw, altezza: bh });
+      const pos = posizioneEtichetta(l.contorno, { ostacoli, larghezza: bw, altezza: bh });
+      if (opzioni.etichetteCompatte && !pos.libera) {
+        const corpo = Math.min(2, 2.6 * riduci);
+        const larghezza = larghezzaTesto(l.nome, mm(corpo));
+        const altezza = mm(corpo * 1.4);
+        const orizz = posizioneEtichetta(l.contorno, { ostacoli, larghezza, altezza });
+        const vert = orizz.libera ? undefined : posizioneEtichetta(l.contorno, { ostacoli, larghezza: altezza, altezza: larghezza });
+        const ruotata = !orizz.libera && (vert?.libera || gira);
+        primitive.push({
+          tipo: "testo", layer: "TESTI", testo: l.nome, posizione: ruotata && vert ? vert.punto : orizz.punto,
+          altezzaMm: corpo, grassetto: true, allinea: "centro", verticale: "centro", rotazione: ruotata ? -90 : 0,
+          colore: presentazione ? "#1F2937" : INCHIOSTRO,
+        });
+        continue;
+      }
+      const c = pos.punto;
       const versoRighe = gira ? { x: 1, y: 0 } : { x: 0, y: 1 };
       let s = -(alto * riduci) / 2;
       for (const x of righe) {

@@ -9,7 +9,8 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { alternativeFrazionamento, frazionaContorno, inserisciFrazionamento, type AsseFrazionamento, type EsitoFrazionamento } from "@/lib/planimetrie/frazionamento";
 import { chiediFrazionamento } from "@/lib/planimetrie/assistenzaStudio";
 import { areaPoligono, puntoInterno } from "../../../../shared/planimetrie/geometria.ts";
-import { origineMisura, type Locale, type Proposta, type Punto } from "../../../../shared/planimetrie/modello.ts";
+import { origineMisura, VERSIONE_SCHEMA, type Locale, type Proposta, type Punto } from "../../../../shared/planimetrie/modello.ts";
+import { verificaPianta } from "../../../../shared/planimetrie/verifiche.ts";
 import type { AlternativaFrazionamento, RispostaAlternativa } from "../../../../shared/planimetrie/assistenzaStudio.ts";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -17,23 +18,26 @@ const mq = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits:
 const puntiSvg = (p: Punto[]) => p.map(({ x,y }) => `${x},${-y}`).join(" ");
 const COLORI = ["#dbeafe", "#dcfce7", "#fef3c7"];
 
-function Disegno({ locale, parti, sigle }: { locale: Locale; parti: Punto[][]; sigle: string[] }) {
+function Disegno({ locale, parti, tagli, nonValido }: { locale: Locale; parti: Punto[][]; tagli: [Punto, Punto][]; nonValido: boolean }) {
   const t = useT();
   const xs = locale.contorno.map(p => p.x), ys = locale.contorno.map(p => -p.y);
   const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
   const margine = Math.max(w,h) / 18;
   return <svg role="img" aria-label={t("Anteprima dei perimetri del frazionamento")} viewBox={`${x-margine} ${y-margine} ${w+2*margine} ${h+2*margine}`} className="h-56 w-full">
-    <polygon points={puntiSvg(locale.contorno)} fill="#334155" stroke="#334155" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+    <polygon points={puntiSvg(locale.contorno)} fill="#f8fafc" stroke="#334155" strokeWidth={2} vectorEffect="non-scaling-stroke" />
     {parti.map((p, i) => {
       const centro = puntoInterno(p);
       return <g key={i}>
         <polygon points={puntiSvg(p)} fill={COLORI[i]} />
         {centro && <text x={centro.x} y={-centro.y}
           fontFamily="system-ui, sans-serif" textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(w,h)/8} fontWeight={600} fill="#0f172a">
-          {sigle[i] === "Parti comuni" ? t("Comuni") : sigle[i]}
+          {String.fromCharCode(65 + i)}
         </text>}
       </g>;
     })}
+    {tagli.map(([a, b], i) => <line key={i} x1={a.x} y1={-a.y} x2={b.x} y2={-b.y}
+      stroke={nonValido ? "#b45309" : "#334155"} strokeWidth={12} strokeDasharray={nonValido ? "20 12" : undefined} />)}
+
   </svg>;
 }
 
@@ -46,7 +50,9 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
   const [quante, setQuante] = useState(2);
   const [asse, setAsse] = useState<AsseFrazionamento>("x");
   const [posizioni, setPosizioni] = useState(["50"]);
+  const [unitaDistinte, setUnitaDistinte] = useState(false);
   const [ultimaComune, setUltimaComune] = useState(false);
+  const [nomiPorzioni, setNomiPorzioni] = useState<string[]>([]);
   const [nome, setNome] = useState("");
   const [richiesta,setRichiesta] = useState("");
   const [suggerimenti,setSuggerimenti] = useState<Array<AlternativaFrazionamento & RispostaAlternativa>>([]);
@@ -58,7 +64,16 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
   const geometria = esito?.ok ? esito : null;
   const stima = scalaDaVerificare || (locale && origineMisura(locale, "contorno") === "stimata");
   const giaUnita = new Set(base.locali.filter(l => l.id !== localeId).map(l => l.unita));
-  const sigle = Array.from({ length: quante }, (_, i) => ultimaComune && i === quante - 1 ? "Parti comuni" : (giaUnita.has(String.fromCharCode(65+i)) ? `${base.id}-${i+1}` : String.fromCharCode(65+i)));
+  const sigle = Array.from({ length: quante }, (_, i) => unitaDistinte && ultimaComune && i === quante - 1 ? "Parti comuni" : (giaUnita.has(String.fromCharCode(65+i)) ? `${base.id}-${i+1}` : String.fromCharCode(65+i)));
+  const nomiPredefiniti = sigle.map((sigla, i) => sigla === "Parti comuni" ? t("Parti comuni") : `${locale?.nome ?? ""} ${String.fromCharCode(65 + i)}`);
+  const porzioni = sigle.map((sigla, i) => ({ unita: unitaDistinte ? sigla : locale?.unita, nome: (nomiPorzioni[i]?.trim() || nomiPredefiniti[i]).slice(0, 80) }));
+  const provaValida = useMemo(() => esito?.ok === false && locale
+    ? alternativeFrazionamento(base, locale, asse, posizioni.map(p => Number(p.replace(",", "."))))[0] : undefined,
+    [esito, base, locale, asse, posizioni]);
+  const verificaSuperfici = geometria && locale ? verificaPianta({ schema: VERSIONE_SCHEMA, unita: "cm", livelli: [{
+    id: "anteprima", nome: "Anteprima", quota: 0, proposte: [],
+    fatto: { ...base, locali: geometria.parti.map((contorno, i) => ({ ...locale, id: `porzione-${i}`, nome: porzioni[i].nome, unita: porzioni[i].unita, contorno })) },
+  }] }).filter(v => v.codice === "superficie" && v.esito === "non_conforme") : [];
   const azzeraSuggerimenti = () => {setSuggerimenti([]);setScelto(undefined);setErrore("");};
   const consulta = async () => {
     if (!companyId || !locale || !richiesta.trim() || occupato) return;
@@ -76,14 +91,14 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
   return <Dialog open onOpenChange={(open) => { if (!open && !occupato) onChiudi(); }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2"><Rows3 className="h-5 w-5 text-primary" />{t("Frazionamento")}</DialogTitle>
-        <DialogDescription>{t("Traccia i tramezzi nell’ambiente selezionato. Poi completa gli ingressi e i bagni nella variante.")}</DialogDescription>
+        <DialogTitle className="flex items-center gap-2"><Rows3 className="h-5 w-5 text-primary" />{t("Dividi un ambiente")}</DialogTitle>
+        <DialogDescription>{t("Traccia i tramezzi nell’ambiente selezionato e controlla gli accessi alle nuove porzioni.")}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <fieldset className="space-y-3" disabled={occupato}>
           <div className="space-y-1.5">
             <Label htmlFor={id+"locale"}>{t("Ambiente da dividere")}</Label>
-            <UniformSelect id={id+"locale"} value={localeId} onChange={e => {setLocaleId(e.target.value);azzeraSuggerimenti();}}>
+            <UniformSelect id={id+"locale"} value={localeId} onChange={e => {setLocaleId(e.target.value);setNomiPorzioni([]);azzeraSuggerimenti();}}>
               {base.locali.map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}
             </UniformSelect>
           </div>
@@ -107,20 +122,33 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
             <Label htmlFor={id+"taglio"+i}>{t("Posizione tramezzo {i} (%)", { i: i+1 })}</Label>
             <Input id={id+"taglio"+i} value={p} inputMode="decimal" onChange={e => {setPosizioni(a => a.map((v,j) => i===j ? e.target.value : v));setScelto(undefined);}} />
           </div>)}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ultimaComune} onChange={e => {setUltimaComune(e.target.checked);setScelto(undefined);}} />{t("Destina l’ultima porzione alle parti comuni")}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={unitaDistinte}
+            onChange={e => setUnitaDistinte(e.target.checked)} />{t("Assegna le porzioni a unità distinte")}</label>
+          {unitaDistinte && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ultimaComune} onChange={e => {setUltimaComune(e.target.checked);setScelto(undefined);}} />{t("Destina l’ultima porzione alle parti comuni")}</label>}
+          {porzioni.map((_, i) => <div key={i} className="space-y-1.5">
+            <Label htmlFor={id+"porzione"+i}>{t("Nome porzione {i}", { i: String.fromCharCode(65 + i) })}</Label>
+            <Input id={id+"porzione"+i} value={nomiPorzioni[i] ?? ""} maxLength={80} placeholder={nomiPredefiniti[i]}
+              onChange={e => setNomiPorzioni(nomi => Object.assign([...nomi], { [i]: e.target.value }))} />
+          </div>)}
           <div className="space-y-1.5"><Label htmlFor={id+"nome"}>{t("Nome della variante")}</Label>
             <Input id={id+"nome"} value={nome} maxLength={100} placeholder={t("{quante} porzioni", { quante: String(quante ?? "") })} onChange={e => setNome(e.target.value)} />
           </div>
         </fieldset>
         <div className="flex flex-col gap-3">
-          {locale && <div className="overflow-hidden rounded-xl border bg-slate-50"><Disegno locale={locale} parti={geometria?.parti ?? []} sigle={sigle} /></div>}
+          {locale && <div className="overflow-hidden rounded-xl border bg-slate-50"><Disegno locale={locale} parti={geometria?.parti ?? []} tagli={esito?.tagli ?? []} nonValido={!geometria} /></div>}
           {esito?.ok === false && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">{esito.motivo}</p>}
+          {provaValida && <Button type="button" variant="outline" size="sm" disabled={occupato} onClick={() => {
+            setAsse(provaValida.asse); setPosizioni(provaValida.percentuali.map(String)); setScelto(undefined);
+          }}>{t("Applica un taglio senza collisioni")}</Button>}
           {geometria && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border p-3 text-sm">
             {geometria.parti.map((p,i) => <div key={i} className="flex items-center justify-between gap-2">
-              <dt>{sigle[i] === "Parti comuni" ? t("Parti comuni") : t("Unità {valore}", { valore: String(sigle[i] ?? "") })}</dt><dd className="font-semibold tabular-nums">{mq(areaPoligono(p)/10000)} m²</dd>
+              <dt>{porzioni[i].nome}</dt><dd className="font-semibold tabular-nums">{mq(areaPoligono(p)/10000)} m²</dd>
             </div>)}
             <div className="flex items-center justify-between gap-2"><dt>{t("Ingombro dei tramezzi")}</dt><dd className="tabular-nums">{mq(geometria.superficieMuri)} m²</dd></div>
           </dl>}
+          {!!verificaSuperfici.length && <ul className="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            {verificaSuperfici.map(v => <li key={v.localeId}>{v.oggetto} · {v.messaggio} ({v.valore} / {v.richiesto})</li>)}
+          </ul>}
           {stima && <p className="text-xs text-amber-800">{t("Scala o perimetro da verificare. Le superfici restano stimate.")}</p>}
         </div>
       </div>
@@ -144,7 +172,7 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
         <Button variant="outline" disabled={occupato} onClick={onChiudi}>{t("Annulla")}</Button>
         <Button disabled={!locale || !geometria || occupato} onClick={() => {
           const propostaAi = suggerimenti.find(a=>a.id===scelto);
-          if (locale && geometria) onApplica(inserisciFrazionamento({ ...base, nome: nome.trim() || `${quante} porzioni` }, locale, geometria, sigle,
+          if (locale && geometria) onApplica(inserisciFrazionamento({ ...base, nome: nome.trim() || `${quante} porzioni` }, locale, geometria, porzioni,
             propostaAi ? {richiesta:richiesta.trim(),motivazione:propostaAi.motivazione} : undefined));
         }}>{t("Crea variante")}</Button>
       </DialogFooter>

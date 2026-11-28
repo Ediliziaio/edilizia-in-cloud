@@ -1,3 +1,4 @@
+import { useReducer } from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -13,6 +14,7 @@ const archivio = vi.hoisted(() => ({
   salvaNuovaVersione: vi.fn(),
   invoke: vi.fn(),
   upload: vi.fn(),
+  documentoDopoRilettura: undefined as Planimetria | undefined,
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
@@ -23,11 +25,12 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/planimetrie/Vista3DPigra", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/planimetrie/Vista3DPigra")>(),
-  Vista3DPigra: ({ piante, anteprimaEditor }: Vista3DProps) => {
+  Vista3DPigra: ({ piante, anteprimaEditor, vistaClienteRichiesta, archivioRender, livelloIniziale }: Vista3DProps) => {
     const pianta = piante[anteprimaEditor?.vista === "fatto" ? "fatto" : "progetto"];
     return <>
       <output aria-label="Locali visibili nel 3D">{pianta.locali.map(l => l.nome).join(" · ")}</output>
       <output aria-label="Arredi visibili nel 3D">{pianta.elementi.length}</output>
+      {vistaClienteRichiesta && <output aria-label="Presentazione cliente">{[vistaClienteRichiesta, livelloIniziale, archivioRender?.planimetriaId].join(" / ")}</output>}
       {anteprimaEditor?.confronto}
     </>;
   },
@@ -43,7 +46,7 @@ vi.mock("@/lib/planimetrie/archivio", async (importOriginal) => {
       error: null as Error | null,
       data: {
         riga: { id: "p1", titolo: "Bilocale di esempio", versione_corrente: 3 },
-        versione: { numero: 3, documento: bilocale },
+        versione: { numero: 3, documento: archivio.documentoDopoRilettura ?? bilocale },
       },
     }),
   };
@@ -61,8 +64,11 @@ class ResizeObserverFinto {
 }
 
 /** La voce della stanza nell'elenco a destra. */
-const vocePanello = (nome: string) =>
-  screen.getAllByRole("button").find((b) => b.textContent?.startsWith(nome)) as HTMLElement;
+const vocePanello = (nome: string) => {
+  const apri = screen.queryByRole("button", { name: "Stanze", pressed: false });
+  if (apri) fireEvent.click(apri);
+  return screen.getAllByRole("button").find((b) => b.textContent?.startsWith(nome)) as HTMLElement;
+};
 
 function monta(ui: React.ReactNode, percorso: string, rotta: string) {
   const qc = new QueryClient();
@@ -71,6 +77,7 @@ function monta(ui: React.ReactNode, percorso: string, rotta: string) {
       <MemoryRouter initialEntries={[percorso]}>
         <Routes>
           <Route path={rotta} element={ui} />
+          {rotta !== "/azienda/planimetrie/:id/modifica" && <Route path="/azienda/planimetrie/:id/modifica" element={<p>Editor della pianta salvata</p>} />}
           <Route path="/azienda/planimetrie/:id" element={<p>Scheda della pianta</p>} />
         </Routes>
       </MemoryRouter>
@@ -83,10 +90,20 @@ beforeEach(() => {
   // è `window.innerWidth` (in jsdom 1024). Queste prove sono quelle da computer.
   Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 1440 });
   vi.clearAllMocks();
+  archivio.documentoDopoRilettura = undefined;
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverFinto;
 });
 
 describe("Modifica la pianta", () => {
+  it("dalla chat della pianta salvata apre lo spaccato del piano e conserva l’archivio del PDF", async () => {
+    monta(<RenderPlanimetriaModifica />, "/azienda/planimetrie/p1/modifica", "/azienda/planimetrie/:id/modifica");
+    fireEvent.click(await screen.findByRole("button", { name: "Chat del disegno" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Scrivi alla chat del disegno" }), { target: { value: "Mostra lo spaccato 3D" } });
+    fireEvent.click(screen.getByRole("button", { name: "Invia messaggio" }));
+    expect(await screen.findByLabelText("Presentazione cliente")).toHaveTextContent("spaccato / " + bilocale.livelli[0].id + " / p1");
+    expect(archivio.invoke).not.toHaveBeenCalled();
+  });
+
   it("annulla i primi arredi nel disegno nuovo, nel 3D e nel documento salvato", async () => {
     archivio.creaPlanimetria.mockResolvedValue("nuova-1");
     const { container } = monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Disegna una pianta" indietro="/x" />, "/n", "/n");
@@ -207,6 +224,8 @@ describe("Modifica la pianta", () => {
     archivio.salvaNuovaVersione.mockResolvedValue(4);
     monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Bilocale" indietro="/azienda/planimetrie/p1"
       iniziale={originale} planimetriaId="p1" versioneAttesa={3} />, "/azienda/planimetrie/p1/modifica", "/azienda/planimetrie/:id/modifica");
+    fireEvent.click(screen.getByRole("button", { name: "Altri comandi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confronta foto e pianta" }));
     const controllo = within(screen.getByRole("region", { name: "Confronto la quota stampata" }));
     fireEvent.change(controllo.getByRole("textbox"), { target: { value: "Confrontata con il foglio originale." } });
     fireEvent.click(controllo.getByRole("button", { name: "Confermo il controllo" }));
@@ -288,7 +307,13 @@ describe("Modifica la pianta", () => {
     const chiamata = archivio.salvaNuovaVersione.mock.calls[0][0];
     expect(chiamata).toMatchObject({ planimetriaId: "p1", versioneAttesa: 3, origine: "manuale" });
     expect(chiamata.documento.livelli[0].fatto.locali.map((l: { nome: string }) => l.nome)).toContain("Camera matrimoniale");
-    expect(await screen.findByText("Scheda della pianta")).toBeTruthy();
+    await waitFor(() => expect(salva).toBeDisabled());
+    expect(screen.queryByText("Scheda della pianta")).toBeNull();
+    fireEvent.change(nome, { target: { value: "Studio" } });
+    fireEvent.blur(nome);
+    fireEvent.click(salva);
+    await waitFor(() => expect(archivio.salvaNuovaVersione).toHaveBeenCalledTimes(2));
+    expect(archivio.salvaNuovaVersione.mock.calls[1][0].versioneAttesa).toBe(4);
   });
 
   it("se qualcun altro ha salvato nel frattempo non sovrascrive e propone di ricaricare", async () => {
@@ -421,7 +446,7 @@ describe("Nuova pianta", () => {
     conferma.mockRestore();
   });
 
-  it("disegno: senza nome non si salva; col nome si crea e si va alla scheda", async () => {
+  it("disegno: senza nome non si salva; col nome si crea e si resta nell’editor", async () => {
     archivio.creaPlanimetria.mockResolvedValue("nuova-1");
     monta(
       <EditorConSalvataggio companyId="azienda-1" titoloPagina="Disegna una pianta" indietro="/x" iniziale={bilocale as never} />,
@@ -435,7 +460,7 @@ describe("Nuova pianta", () => {
     fireEvent.click(salva);
     await waitFor(() => expect(archivio.creaPlanimetria).toHaveBeenCalled());
     expect(archivio.creaPlanimetria.mock.calls[0][0]).toMatchObject({ companyId: "azienda-1", titolo: "Casa Bianchi", origine: "manuale" });
-    expect(await screen.findByText("Scheda della pianta")).toBeTruthy();
+    expect(await screen.findByText("Editor della pianta salvata")).toBeTruthy();
   });
 
   it("descrizione: la pianta dell'AI si apre nell'editor e si salva con l'origine dell'AI", async () => {
@@ -504,7 +529,7 @@ it("salvataggio pianta: una sola creazione e disegno/nome bloccati finché rispo
   expect(screen.queryByRole("button", { name: "Scrivi le misure" })).toBeNull();
   expect(screen.queryByText("Scheda della pianta")).toBeNull();
   await act(async () => finish("nuova-protetta"));
-  expect(await screen.findByText("Scheda della pianta")).toBeInTheDocument();
+  expect(await screen.findByText("Editor della pianta salvata")).toBeInTheDocument();
 });
 
 it("salvataggio pianta: errore e retry conservano nome e disegno", async () => {
@@ -517,8 +542,148 @@ it("salvataggio pianta: errore e retry conservano nome e disegno", async () => {
   expect(screen.getByRole("button", { name: "Scrivi le misure" })).toBeInTheDocument();
   expect(screen.queryByText("Scheda della pianta")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
-  expect(await screen.findByText("Scheda della pianta")).toBeInTheDocument();
+  expect(await screen.findByText("Editor della pianta salvata")).toBeInTheDocument();
   expect(archivio.creaPlanimetria).toHaveBeenCalledTimes(2);
   const [prima, seconda] = archivio.creaPlanimetria.mock.calls;
   expect(seconda[0].documento).toEqual(prima[0].documento);
+});
+
+it("filtra le reti sulla tela, distingue il circuito cucina e mostra la sezione indicativa", async () => {
+  const doc = structuredClone(bilocale) as Planimetria;
+  const piano = doc.livelli[0];
+  const simbolo = (id: string, tipo: string, x: number): Planimetria["livelli"][number]["fatto"]["elementi"][number] => ({
+    id, tipo, posizione: { x, y: 200 }, larghezza: 20, profondita: 20, rotazione: 0, origine: "rilevata", stato: "nuovo",
+  });
+  piano.proposte = [{ ...piano.fatto, id: "impianti-collaudo", nome: "Progetto impianti", elementi: [
+    simbolo("qa", "quadro_elettrico", 100), simbolo("ca", "cucina", 300), simbolo("coll", "collettore", 150),
+  ] }];
+  const { container } = monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Impianti" indietro="/x"
+    iniziale={doc} propostaIniziale="impianti-collaudo" />, "/n", "/n");
+  fireEvent.click(screen.getByRole("button", { name: "Tracciati impianti" }));
+  const pannello = within(screen.getByRole("complementary", { name: "Tracciati impianti" }));
+  const idSullaTela = () => Array.from(container.querySelectorAll('[data-tipo="tratto-impianto"]'), p => p.getAttribute("data-id"));
+  expect(idSullaTela()).toHaveLength(5);
+  expect(idSullaTela().every(id => id?.startsWith("elettrica:"))).toBe(true);
+  fireEvent.change(container.querySelector('option[value="elettrica:qa:ca:induzione"]')!.parentElement!, { target: { value: "elettrica:qa:ca:induzione" } });
+  expect(pannello.getByText(/Sezione indicativa 6 mm²/)).toBeVisible();
+  fireEvent.change(container.querySelector('option[value="acqua"]')!.parentElement!, { target: { value: "acqua" } });
+  expect(idSullaTela()).toEqual(["acqua:coll:ca"]);
+});
+
+it("l'autosalvataggio conserva le modifiche fatte durante la richiesta e l'annulla ritorna al documento salvato", async () => {
+  vi.useFakeTimers();
+  let completa!: (v: number) => void;
+  archivio.salvaNuovaVersione.mockImplementationOnce(() => new Promise<number>(resolve => { completa = resolve; })).mockResolvedValueOnce(5);
+  try {
+    monta(<RenderPlanimetriaModifica />, "/azienda/planimetrie/p1/modifica", "/azienda/planimetrie/:id/modifica");
+    fireEvent.click(vocePanello("Camera"));
+    const nome = screen.getByLabelText("Nome della stanza");
+    const rinomina = (valore: string) => { fireEvent.change(nome, { target: { value: valore } }); fireEvent.blur(nome); };
+    const salva = screen.getByRole("button", { name: "Salva" });
+    rinomina("Camera grande");
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(salva).toBeDisabled();
+    rinomina("Camera grande");
+    await act(async () => { vi.advanceTimersByTime(60000); });
+    expect(archivio.salvaNuovaVersione).toHaveBeenCalledTimes(1);
+    rinomina("Camera ospiti");
+    await act(async () => completa(4));
+    expect(salva).toBeEnabled();
+    await act(async () => { fireEvent.click(salva); });
+    expect(archivio.salvaNuovaVersione.mock.calls[1][0]).toMatchObject({ versioneAttesa: 4 });
+    expect(archivio.salvaNuovaVersione.mock.calls[1][0].documento.livelli[0].fatto.locali.map((l: {nome: string}) => l.nome)).toContain("Camera ospiti");
+    expect(salva).toBeDisabled();
+  } finally { vi.useRealTimers(); }
+});
+
+it("la rilettura dopo autosalvataggio non rimonta l’editor se il muro del collegamento ha cambiato id", async () => {
+  vi.useFakeTimers();
+  let completa!: (versione: number) => void;
+  let rileggi!: () => void;
+  function Pagina() {
+    [, rileggi] = useReducer((n: number) => n + 1, 0);
+    return <RenderPlanimetriaModifica />;
+  }
+  archivio.salvaNuovaVersione.mockImplementationOnce(() => new Promise<number>(resolve => { completa = resolve; }));
+  try {
+    const doc = structuredClone(bilocale) as Planimetria;
+    const muro = doc.livelli[0].fatto.muri[0];
+    monta(<Pagina />, `/azienda/planimetrie/p1/modifica?ambito=fatto&muro=${muro.id}`, "/azienda/planimetrie/:id/modifica");
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(vocePanello("Camera"));
+    const nome = screen.getByLabelText("Nome della stanza");
+    const rinomina = (valore: string) => { fireEvent.change(nome, { target: { value: valore } }); fireEvent.blur(nome); };
+    rinomina("Camera grande");
+    await act(async () => { vi.advanceTimersByTime(60000); });
+    expect(archivio.salvaNuovaVersione).toHaveBeenCalledTimes(1);
+    rinomina("Camera ospiti");
+    await act(async () => completa(4));
+    act(() => {
+      const fatto = doc.livelli[0].fatto;
+      for (const a of fatto.aperture) if (a.muroId === muro.id) a.muroId = "tratto-rinominato";
+      muro.id = "tratto-rinominato";
+      archivio.documentoDopoRilettura = doc;
+      rileggi();
+    });
+    expect(screen.getByRole("button", { name: "Salva" })).toBeEnabled();
+    expect(screen.getByLabelText("Nome della stanza")).toHaveValue("Camera ospiti");
+  } finally { vi.useRealTimers(); }
+});
+
+it("ricorda la modalità del progetto e rispetta un collegamento esplicito allo stato di fatto", () => {
+  const apri = (query = "") => monta(<RenderPlanimetriaModifica />, "/azienda/planimetrie/p1/modifica" + query, "/azienda/planimetrie/:id/modifica");
+  const prima = apri();
+  fireEvent.click(screen.getByRole("radio", { name: "Progetto" }));
+  prima.unmount();
+  const seconda = apri();
+  expect(screen.getByRole("radio", { name: "Progetto" })).toHaveAttribute("aria-checked", "true");
+  seconda.unmount();
+  apri("?ambito=fatto");
+  expect(screen.getByRole("radio", { name: "Com'è oggi" })).toHaveAttribute("aria-checked", "true");
+});
+
+it("segnala una seconda scheda e ferma il salvataggio quando l'altra scrive una versione più recente", async () => {
+  const canale = new BroadcastChannel("planimetria-editor:azienda-1:p1");
+  try {
+    monta(<RenderPlanimetriaModifica />, "/azienda/planimetrie/p1/modifica", "/azienda/planimetrie/:id/modifica");
+    canale.postMessage({ tipo: "aperta", scheda: "seconda", versione: 3 });
+    expect(await screen.findByText(/Questo progetto è aperto in un’altra scheda/)).toBeInTheDocument();
+    canale.postMessage({ tipo: "salvata", scheda: "seconda", versione: 4 });
+    expect(await screen.findByRole("alert")).toHaveTextContent("salvata da qualcun altro");
+    expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+  } finally { canale.close(); }
+});
+
+it("carica, modifica e ripristina un tracciato elettrico salvato prima dei circuiti dedicati", async () => {
+  const doc = structuredClone(bilocale) as Planimetria;
+  const piano = doc.livelli[0];
+  const simbolo = (id: string, tipo: string, x: number): Planimetria["livelli"][number]["fatto"]["elementi"][number] => ({
+    id, tipo, posizione: { x, y: 200 }, larghezza: 20, profondita: 20, rotazione: 0, origine: "rilevata", stato: "nuovo",
+  });
+  piano.proposte = [{ ...piano.fatto, id: "tracciati-legacy", nome: "Progetto impianti",
+    elementi: [simbolo("q", "quadro_elettrico", 100), simbolo("l", "lavatrice", 400)],
+    tracciatiImpianti: [{ linea: "elettrica", daId: "q", aId: "l", vertici: [{ x: 100, y: 1000 }, { x: 400, y: 1000 }] }],
+  }];
+  archivio.salvaNuovaVersione.mockResolvedValue(4);
+  const { container } = monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Impianti" indietro="/x"
+    iniziale={doc} propostaIniziale="tracciati-legacy" planimetriaId="p1" versioneAttesa={3} />, "/n", "/n");
+  fireEvent.click(screen.getByRole("button", { name: "Tracciati impianti" }));
+  const pannello = within(screen.getByRole("complementary", { name: "Tracciati impianti" }));
+  fireEvent.change(container.querySelector('option[value="elettrica:q:l:lavatrice"]')!.parentElement!, { target: { value: "elettrica:q:l:lavatrice" } });
+  expect(pannello.getByLabelText("Lunghezza del tratto")).toHaveTextContent("21,2 m");
+  expect(pannello.queryByText("Tratti da ricollegare")).not.toBeInTheDocument();
+  fireEvent.click(pannello.getByRole("button", { name: "Ripristina stima" }));
+  expect(pannello.getByLabelText("Lunghezza del tratto")).toHaveTextContent("5,2 m");
+
+  // Tornando indietro riappare il tracciato originale. Salvarne la modifica deve sostituire la chiave precedente.
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  fireEvent.click(pannello.getByRole("button", { name: "Modifica percorso" }));
+  fireEvent.click(pannello.getByRole("button", { name: "Azzera punti" }));
+  fireEvent.click(pannello.getByRole("button", { name: "Applica tracciato" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Salva$/ }));
+  await waitFor(() => expect(archivio.salvaNuovaVersione).toHaveBeenCalledOnce());
+  const salvata = archivio.salvaNuovaVersione.mock.calls[0][0].documento as Planimetria;
+  expect(salvata.livelli[0].proposte[0].tracciatiImpianti).toEqual([
+    { linea: "elettrica", daId: "q", aId: "l", circuito: "lavatrice", vertici: [] },
+  ]);
 });

@@ -1,3 +1,4 @@
+import { COLORI_RETI_ENERGIA } from "../../../../shared/planimetrie/energiaVilla";
 /**
  * Forme da disegnare (in cm, coordinate della pianta): il corpo delle pareti,
  * il simbolo delle porte e delle finestre, il centro delle stanze.
@@ -294,3 +295,6 @@ export function angoloTesto(a: Punto, b: Punto): number {
   if (g <= -90) g += 180;
   return g;
 }
+
+/** Colori delle linee impianti: come negli schemi (elettrico rosso, acqua blu, scarichi marroni). */
+export const COLORI_LINEE: Record<string, string> = { ...COLORI_RETI_ENERGIA, elettrica: "#dc2626", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#65a30d", riscaldamento: "#ea580c" };

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { aPlanimetria, daPlanimetria } from "@/components/planimetrie/editor/adattatore";
+import { aPlanimetria, daPlanimetria, datiVista } from "@/components/planimetrie/editor/adattatore";
 import { arredaBilocali } from "@/components/planimetrie/editor/arredaBilocali";
-import { muriSottoPennello, segnaDemolizioniDalPennello } from "@/components/planimetrie/editor/pennelloDemolizioni";
+import { localiImpiantistici, muriSottoPennello, segnaDemolizioniDalPennello } from "@/components/planimetrie/editor/pennelloDemolizioni";
 import { accessiDellaVariante, controllaAccessiPiano, controllaIngressiUnita } from "@/lib/planimetrie/accessiPlanimetria";
 import { accessiBilocali, leggiRichiestaStudioBilocali, simulaBilocali, sintetizzaBilocali } from "@/lib/planimetrie/studioBilocali";
 import { studioVariante } from "@/lib/planimetrie/studioImmobiliare";
@@ -12,9 +12,9 @@ import { esempioBilocali, esempioBilocaliIrregolare } from "../fixtures/studioBi
 it("usa il tratto continuo per selezionare più tramezzi e conserva le pareti esterne", () => {
   const doc = esempioBilocali();
   const pianta = daPlanimetria(doc);
-  const segni = muriSottoPennello(pianta.muri, { x: -30, y: -600 }, { x: 1450, y: -600 }, 12);
-  expect(segni.daSegnare).toEqual(["camera-uno", "camera-due", "studio-oggi"]);
-  expect(segni.protetti).toEqual(["ponente"]);
+  const segni = muriSottoPennello(pianta, { x: -30, y: -600 }, { x: 1450, y: -600 }, 12);
+  expect(segni.daSegnare.map(s => s.muroId)).toEqual(["camera-uno", "camera-due", "studio-oggi"]);
+  expect(segni.protetti.map(s => s.muroId)).toEqual(["ponente"]);
   const segnata = segnaDemolizioniDalPennello(pianta, [...segni.daSegnare, ...segni.protetti]);
   expect(segnata.muri.filter(m => m.stato === "da_demolire")).toHaveLength(3);
   expect(segnaDemolizioniDalPennello(segnata, segni.daSegnare)).toBe(segnata);
@@ -168,4 +168,20 @@ it("riusa due ingressi indipendenti in una pianta obliqua, anche dopo aver ruota
     expect(a.unita.every(u => u.soggiorno.finestre && u.camera.finestre)).toBe(true);
   }
   expect(simulaBilocali(piano, { unita: 3, profilo: "milano", tipoAccesso: "indipendenti" })).toMatchObject({ ok: false });
+});
+
+it("mantiene gli intervalli separati sullo stesso muro e segnala il bagno solo sul confine toccato", () => {
+  const pianta = daPlanimetria(esempioBilocali());
+  const base = pianta.muri.find(m => m.id === "camera-uno")!;
+  const muro = { ...base, id: "lungo", p1: { x: 0, y: 0 }, p2: { x: 900, y: 0 } };
+  pianta.muri = [muro, ...[300, 600].map(x => ({ ...base, id: String(x), p1: { x, y: 0 }, p2: { x, y: 300 } }))];
+  pianta.aperture = [];
+  const segni = [100, 800].flatMap(x => muriSottoPennello(pianta, {x, y: -30}, {x, y: 30}, 2).daSegnare);
+  const locale = datiVista(pianta, esempioBilocali(), "fatto").locali[0];
+  const bagno = { ...locale, nome: "Bagno", contorno: [{x: 0, y: 0}, {x: 300, y: 0}, {x: 300, y: 300}, {x: 0, y: 300}] };
+  expect(localiImpiantistici(pianta, [segni[0]], [bagno])).toEqual([bagno]);
+  expect(localiImpiantistici(pianta, [segni[1]], [bagno])).toEqual([]);
+  const dopo = segnaDemolizioniDalPennello(pianta, segni);
+  expect(dopo.muri.filter(m => m.muroDiFattoId === muro.id).map(m => [m.p1.x, m.p2.x, m.stato]))
+    .toEqual([[0, 300, "da_demolire"], [300, 600, "esistente"], [600, 900, "da_demolire"]]);
 });

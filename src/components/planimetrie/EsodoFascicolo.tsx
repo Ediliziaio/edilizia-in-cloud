@@ -31,7 +31,7 @@ export function EsodoFascicolo(props: Props) {
   const piani = useMemo(() => esodoDellaVariante(props.documento, props.varianteId, props.dati),
     [props.documento, props.varianteId, props.dati]);
   const piano = piani.find(p => p.livello.id === livelloId) ?? piani[0];
-  if (!piano) return <p className="rounded-lg border bg-card p-4 text-sm">{t("Crea una variante per registrare le vie d’esodo.")}</p>;
+  if (!piano) return <p className="rounded-lg border bg-card p-4 text-sm">{t("Seleziona un piano per registrare le vie d’esodo.")}</p>;
 
   return <section aria-label={t("Vie d’esodo del fascicolo")} className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -135,7 +135,7 @@ function EsodoPiano({ documento, dati, varianteId, oggi, onModifica, onPdf, pian
           }}>{tr("Rimuovi traccia")}</Button>
         </div>
       </div>}
-      <TavolaInterattiva documento={documento} livelloId={livello.id} ambito={`progetto:${varianteId}`}
+      <TavolaInterattiva documento={documento} livelloId={livello.id} ambito={varianteId ? `progetto:${varianteId}` : "fatto"}
         className="h-[clamp(230px,37vh,420px)]" comandi
         esodo={{ tracciati: modifica ? tracciati : prima?.tracciati ?? [], daRinnovare: !modifica && stato === "da_rinnovare" }}
         onPunto={modifica ? aggiungiPunto : undefined} />

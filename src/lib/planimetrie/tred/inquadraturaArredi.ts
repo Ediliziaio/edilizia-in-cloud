@@ -27,6 +27,10 @@ function coordinateLocali(p: V2, e: Ingombro): V2 {
   const x = p.x - e.centro.x, y = p.y - e.centro.y;
   return v2(x * e.cos + y * e.sin, -x * e.sin + y * e.cos);
 }
+function dentroIngombro(p: V2, e: Ingombro, margine = 0): boolean {
+  const q = coordinateLocali(p, e);
+  return Math.abs(q.x) < e.l / 2 + margine && Math.abs(q.y) < e.p / 2 + margine;
+}
 function distanzaSegmento(p: V2, a: V2, b: V2): number {
   const x = b.x - a.x, y = b.y - a.y, l2 = x * x + y * y;
   const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / l2)) : 0;
@@ -68,10 +72,7 @@ function* puntiCamera(pianta: PiantaPer3D, vista: Vista3D, contorno: V2[], eleme
     const p = v2(minX + (maxX - minX) * i / passiX, minY + (maxY - minY) * j / passiY);
     if (!puntoNelPoligono(p, contorno) || contorno.some((a, k) => distanzaSegmento(p, a, contorno[(k + 1) % contorno.length]) < .18)) continue;
     if (muri.some(m => distanzaSegmento(p, m.a, m.b) < m.margine)) continue;
-    if (elementi.some(e => {
-      const q = coordinateLocali(p, e);
-      return Math.abs(q.x) < e.l / 2 + .18 && Math.abs(q.y) < e.p / 2 + .18;
-    })) continue;
+    if (elementi.some(e => dentroIngombro(p, e, .18))) continue;
     yield p;
   }
 }
@@ -119,7 +120,7 @@ export function posizioniArrediInquadrati(pianta: PiantaPer3D, localeId: string,
 const NOMI_RENDER_ARREDI: Record<string, string> = {
   wc: "WC/toilet", bidet: "bidet", lavabo: "washbasin", doccia: "shower enclosure", vasca: "bathtub",
   lavatrice: "washing machine", scrivania: "desk", libreria: "bookcase", armadio: "wardrobe", letto: "bed",
-  comodino: "nightstand", divano: "sofa", divano_angolare: "corner sofa", poltrona: "armchair", mobile_tv: "TV stand",
+  comodino: "nightstand", cassettiera: "chest of drawers", divano: "sofa", divano_angolare: "corner sofa", poltrona: "armchair", mobile_tv: "TV stand",
   tavolo: "table", tavolo_rotondo: "round table", sedia: "chair", cucina: "kitchen", cucina_angolare: "corner kitchen",
   isola_cucina: "kitchen island", frigorifero: "refrigerator",
 };
@@ -140,6 +141,38 @@ export function descrizioneArrediInquadrati(pianta: PiantaPer3D, localeId: strin
     : "";
 }
 
+/** Nell’autorimessa cerca un corridoio visuale, senza trattare le auto come soggetti da fotografare. */
+function vistaAutorimessa(pianta: PiantaPer3D, vista: Vista3D, contorno: V2[], elementi: Ingombro[], base: Telecamera3D, aspetto: number): Telecamera3D {
+  const ostacoli = elementi.filter(e => e.h >= .65);
+  const xs = contorno.map(p => p.x), ys = contorno.map(p => p.y);
+  const distanzaMassima = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const campo = Math.atan(Math.tan(base.fov * Math.PI / 360) * aspetto);
+  const angoloBase = Math.atan2(base.guarda[2] - base.posizione[2], base.guarda[0] - base.posizione[0]);
+  const direzioni = Array.from({ length: 12 }, (_, i) => angoloBase + i * Math.PI / 6);
+  const raggi = direzioni.map(a => [0, -.35, .35, -.72, .72].map(t => v2(Math.cos(a + t * campo), Math.sin(a + t * campo))));
+  const distanzaLibera = (p: V2, direzione: V2) => {
+    for (let d = .18; d < distanzaMassima; d += .18) {
+      const punto = v2(p.x + d * direzione.x, p.y + d * direzione.y);
+      if (!puntoNelPoligono(punto, contorno) || ostacoli.some(e => dentroIngombro(punto, e))) return d;
+    }
+    return distanzaMassima;
+  };
+
+  let migliore = base, punteggio = -Infinity;
+  for (const p of puntiCamera(pianta, vista, contorno, elementi, .26)) for (const [centro, ...lati] of raggi) {
+    const profondita = distanzaLibera(p, centro);
+    if (profondita < .72) continue;
+    const s = profondita * 2 + lati.reduce((n, dir) => n + distanzaLibera(p, dir), 0);
+    if (s <= punteggio) continue;
+    punteggio = s;
+    migliore = { ...base,
+      posizione: [p.x, base.posizione[1], p.y],
+      guarda: [p.x + centro.x, base.guarda[1], p.y + centro.y],
+    };
+  }
+  return migliore;
+}
+
 /** Cerca un punto libero e guarda sanitari/scrivania, senza spostare alcun oggetto. */
 export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzioni: { vista?: Vista3D; aspetto?: number; fov?: number; verticale?: boolean; arredoId?: string } = {}): Telecamera3D {
   const locale = pianta.locali.find((l) => l.id === localeId);
@@ -150,8 +183,15 @@ export function vistaInternaArredata(pianta: PiantaPer3D, localeId: string, opzi
   if (opzioni.verticale) base.guarda = [base.guarda[0], base.posizione[1] - (bagno ? .32 : 0), base.guarda[2]];
   const elementi = ingombri(pianta, locale);
   const messaAFuoco = elementi.find(e => e.elemento.id === opzioni.arredoId);
-  if (!messaAFuoco && !elementi.some(e => e.peso >= 3)) return base;
   const contorno = locale.contorno.map((p) => v2(p.x / 100, p.y / 100));
+  if (!messaAFuoco && !opzioni.arredoId && locale.destinazione === "garage") {
+    const auto = elementi.filter(e => e.tipo === "auto");
+    const punto = v2(base.posizione[0], base.posizione[2]);
+    const coperta = auto.some(e => dentroIngombro(punto, e, .18))
+      || stimaVisibilitaArredi(auto, contorno, base, aspetto).some(e => e.ritagliato && e.areaNelFotogramma > .32);
+    if (coperta) return vistaAutorimessa(pianta, vista, contorno, elementi, base, aspetto);
+  }
+  if (!messaAFuoco && !elementi.some(e => e.peso >= 3)) return base;
   const peso = elementi.reduce((s, e) => s + e.peso, 0);
   const centro: V3 = [elementi.reduce((s, e) => s + e.centro.x * e.peso, 0) / peso, Math.max(0.65, Math.min(1.05, elementi.reduce((s, e) => s + e.h * .55 * e.peso, 0) / peso)), elementi.reduce((s, e) => s + e.centro.y * e.peso, 0) / peso];
   const sguardi: V3[] = messaAFuoco

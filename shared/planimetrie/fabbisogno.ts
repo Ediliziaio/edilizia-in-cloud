@@ -8,7 +8,11 @@
  * progetto). Le rese sono quelle tipiche di cantiere e si possono cambiare: è una
  * lista della spesa da confermare, non un ordine.
  */
-import { calcolaQuantita, leggiChiave } from "./quantita.ts";
+import { misuraDotazione } from "./accessoriParete.ts";
+import { puntoNelPoligono } from "./geometria.ts";
+import { calcolaQuantita, leggiChiave, NOMI_ACCESSORI } from "./quantita.ts";
+import { battiscopaEffettivo, MATERIALI_BATTISCOPA, type ProfiloBattiscopa } from "./battiscopa.ts";
+import { misuraPosaBattiscopa } from "./misureBattiscopa.ts";
 import { statoConMateriali, materialiDelProgetto } from "./materialiProgetto.ts";
 import type { Planimetria, StatoPianta } from "./modello.ts";
 
@@ -69,7 +73,7 @@ export interface RigaFabbisogno {
   materiale: string;
   /** Quantità da comprare, già con sfrido e mani. */
   quantita: number;
-  unita: "l" | "m²" | "m" | "kg" | "m³";
+  unita: "l" | "m²" | "m" | "kg" | "m³" | "cad";
   /** Confezioni intere: «3 secchi da 14 l». */
   confezioni: { numero: number; nome: string } | null;
   /** Come è stato calcolato, in una riga. */
@@ -128,18 +132,19 @@ export function mqScatolaDa(descrizione: string | undefined, predefinito: number
   return arrotonda(pezzi * a * b, 2);
 }
 
-type Stanza = { id: string; nome: string; destinazione: string; pavimento?: string; rivestimento?: boolean;
-  m: { pareti: number; soffitto: number; pavimento: number; rivestimento: number; battiscopa: number; perimetro: number; radianteMq: number; tuboRadianteM: number } };
+type Stanza = { id: string; nome: string; destinazione: string; pavimento?: string; rivestimento?: boolean; metriBattiscopa: number; profilo: ProfiloBattiscopa | null; profiloScelto: boolean;
+  m: { pareti: number; soffitto: number; pavimento: number; rivestimento: number; perimetro: number; radianteMq: number; tuboRadianteM: number } };
 
 function stanzeDellAmbito(p: Planimetria, ambito: string): Stanza[] {
   const q = calcolaQuantita(p);
   const materiali = materialiDelProgetto(p, ambito);
   const propostaId = ambito.startsWith("progetto:") ? ambito.slice("progetto:".length) : null;
-  const locali = new Map<string, { nome: string; destinazione: string; pavimento?: string; rivestimento?: boolean }>();
+  const locali = new Map<string, Omit<Stanza, "id" | "m">>();
   for (const livello of p.livelli) {
     const stato: StatoPianta = (propostaId && livello.proposte.find((x) => x.id === propostaId)) || livello.fatto;
     for (const l of statoConMateriali(stato, materiali).locali) {
-      locali.set(l.id, { nome: l.nome, destinazione: l.destinazione, pavimento: l.finiture?.pavimento, rivestimento: !!l.finiture?.rivestimento });
+      locali.set(l.id, { nome: l.nome, destinazione: l.destinazione, pavimento: l.finiture?.pavimento, rivestimento: !!l.finiture?.rivestimento,
+        metriBattiscopa: misuraPosaBattiscopa(l, stato).metri, profilo: battiscopaEffettivo(l), profiloScelto: !!l.finiture?.battiscopa });
     }
   }
   const per = new Map<string, Stanza>();
@@ -149,12 +154,11 @@ function stanzeDellAmbito(p: Planimetria, ambito: string): Stanza[] {
     const id = k.soggetto.slice("locale:".length);
     const info = locali.get(id);
     if (!info) continue;
-    const s = per.get(id) ?? { id, ...info, m: { pareti: 0, soffitto: 0, pavimento: 0, rivestimento: 0, battiscopa: 0, perimetro: 0, radianteMq: 0, tuboRadianteM: 0 } };
+    const s = per.get(id) ?? { id, ...info, m: { pareti: 0, soffitto: 0, pavimento: 0, rivestimento: 0, perimetro: 0, radianteMq: 0, tuboRadianteM: 0 } };
     if (k.misura === "pareti_nette_mq") s.m.pareti = v.valore;
     else if (k.misura === "soffitto_mq") s.m.soffitto = v.valore;
     else if (k.misura === "pavimento_mq") s.m.pavimento = v.valore;
     else if (k.misura === "rivestimento_mq") s.m.rivestimento = v.valore;
-    else if (k.misura === "battiscopa_ml") s.m.battiscopa = v.valore;
     else if (k.misura === "perimetro_ml") s.m.perimetro = v.valore;
     else if (k.misura === "radiante_mq") s.m.radianteMq = v.valore;
     // il tubo della zona: lo sviluppo dei circuiti se tracciati (con mandata e ritorno), altrimenti la stima
@@ -192,11 +196,10 @@ export function stanzeFabbisogno(p: Planimetria, ambito: string): Array<{ id: st
 export function fabbisognoMateriali(p: Planimetria, ambito: string, ipotesi: Partial<IpotesiFabbisogno> = {}, scelta: SceltaFabbisogno = {}): RigaFabbisogno[] {
   const h = { ...IPOTESI_FABBISOGNO, ...ipotesi };
   const stanze = stanzeDellAmbito(p, ambito).filter((s) => !scelta.stanze || scelta.stanze.includes(s.id));
-  if (!stanze.length && !tramezziNuovi(p, ambito).length) return [];
   const righe: RigaFabbisogno[] = [];
-  const riga = (r: Omit<RigaFabbisogno, "quantita" | "stanze" | "fase"> & { stanze: Array<{ nome: string; valore: number }> }) => {
-    const quantita = arrotonda(r.stanze.reduce((t, s) => t + s.valore, 0));
-    if (quantita > 0) righe.push({ ...r, fase: FASE_DI[r.id] ?? "finiture", quantita, stanze: r.stanze.filter((s) => s.valore > 0).map((s) => ({ ...s, valore: arrotonda(s.valore) })) });
+  const riga = (r: Omit<RigaFabbisogno, "quantita" | "stanze" | "fase"> & { stanze: Array<{ nome: string; valore: number }> }, decimali = 1) => {
+    const quantita = arrotonda(r.stanze.reduce((t, s) => t + s.valore, 0), decimali);
+    if (quantita > 0) righe.push({ ...r, fase: FASE_DI[r.id] ?? "finiture", quantita, stanze: r.stanze.filter((s) => s.valore > 0).map((s) => ({ ...s, valore: arrotonda(s.valore, decimali) })) });
   };
   const confezioni = (q: number, misura: number, nome: (n: number) => string) => {
     const numero = Math.ceil(q / misura - 1e-9);
@@ -294,13 +297,25 @@ export function fabbisognoMateriali(p: Planimetria, ambito: string, ipotesi: Par
       stanze: posa.map((x) => ({ nome: x.nome, valore: x.mq * h.stuccoKgMq })) });
   }
 
-  // Battiscopa: dove c'è pavimento e non c'è rivestimento a terra.
-  const conBattiscopa = stanze.filter((s) => s.m.rivestimento === 0 && s.m.battiscopa > 0);
-  const m = conBattiscopa.reduce((t, s) => t + s.m.battiscopa * (1 + h.sfridoBattiscopa), 0);
-  riga({ id: "battiscopa", materiale: "Battiscopa", unita: "m",
-    confezioni: confezioni(m, h.pezzoBattiscopaM, (n) => `${n} ${n === 1 ? "pezzo" : "pezzi"} da ${fmt(h.pezzoBattiscopaM)} m`),
-    come: `perimetro senza le porte + ${Math.round(h.sfridoBattiscopa * 100)}% per tagli e angoli`,
-    stanze: conBattiscopa.map((s) => ({ nome: s.nome, valore: s.m.battiscopa * (1 + h.sfridoBattiscopa) })) });
+  // I profili di materiali o sezioni diversi richiedono confezioni distinte.
+  const conBattiscopa = stanze.filter(s => s.metriBattiscopa > 0 && s.profilo);
+  const haProfiliScelti = conBattiscopa.some(s => s.profiloScelto);
+  const perProfilo = new Map<string, Stanza[]>();
+  for (const stanza of conBattiscopa) {
+    const { materiale, altezza, spessore } = stanza.profilo!;
+    const id = haProfiliScelti ? `battiscopa-${materiale}-${altezza}-${spessore}${stanza.profilo?.posa === "filomuro" ? "-filomuro" : ""}` : "battiscopa";
+    const gruppo = perProfilo.get(id) ?? [];
+    gruppo.push(stanza);
+    perProfilo.set(id, gruppo);
+  }
+  for (const [id, gruppo] of perProfilo) {
+    const { materiale, altezza, spessore } = gruppo[0].profilo!;
+    const misure = gruppo.map(s => ({ nome: s.nome, valore: s.metriBattiscopa * (1 + h.sfridoBattiscopa) }));
+    const m = misure.reduce((totale, s) => totale + s.valore, 0);
+    riga({ id, materiale: haProfiliScelti ? `Battiscopa${gruppo[0].profilo?.posa === "filomuro" ? " a filo muro" : ""} · ${MATERIALI_BATTISCOPA[materiale].nome}, ${fmt(altezza)} × ${fmt(spessore)} cm` : "Battiscopa", unita: "m",
+      confezioni: confezioni(m, h.pezzoBattiscopaM, (n) => `${n} ${n === 1 ? "pezzo" : "pezzi"} da ${fmt(h.pezzoBattiscopaM)} m`),
+      come: `metri netti di battiscopa + ${Math.round(h.sfridoBattiscopa * 100)}% per tagli e angoli`, stanze: misure });
+  }
 
   // Pavimento radiante: gli stessi metri dei circuiti che vede il computo.
   const radiante = stanze.filter((s) => s.m.radianteMq > 0);
@@ -326,6 +341,28 @@ export function fabbisognoMateriali(p: Planimetria, ambito: string, ipotesi: Par
       stanze: radiante.map((s) => ({ nome: s.nome, valore: s.m.radianteMq * h.massettoRadianteCm / 100 })) });
   }
 
+  if (ambito.startsWith("progetto:")) {
+    const voci = new Map<keyof typeof NOMI_ACCESSORI, { nome: string; valore: number }[]>();
+    for (const livello of p.livelli) {
+      const variante = livello.proposte.find(v => v.id === ambito.slice("progetto:".length));
+      if (!variante) continue;
+      for (const e of variante.elementi) {
+        if (e.stato !== "nuovo" || !Object.hasOwn(NOMI_ACCESSORI,e.tipo)) continue;
+        const l = variante.locali.find(l => l.id===e.localeId) ?? variante.locali.find(l=>puntoNelPoligono(e.posizione,l.contorno));
+        if (scelta.stanze && (!l || !scelta.stanze.includes(l.id))) continue;
+        const tipo = e.tipo as keyof typeof NOMI_ACCESSORI, righeLocale = voci.get(tipo) ?? [];
+        const nome = l?.nome ?? livello.nome, valore = misuraDotazione(e).quantita;
+        const precedente = righeLocale.find(r=>r.nome===nome);
+        if (precedente) precedente.valore+=valore;
+        else righeLocale.push({nome,valore});
+        voci.set(tipo,righeLocale);
+      }
+    }
+    for (const [tipo, stanze] of voci) {
+      const misura=misuraDotazione({tipo,larghezza:0,profondita:0});
+      riga({id:"accessorio-"+tipo, materiale:NOMI_ACCESSORI[tipo], unita:misura.unita, confezioni:null, come:misura.criterio,stanze}, 2);
+    }
+  }
   const ordine = FASI_FABBISOGNO.map((f) => f.id);
   return righe.filter((r) => !scelta.fasi || scelta.fasi.includes(r.fase)).sort((a, b) => ordine.indexOf(a.fase) - ordine.indexOf(b.fase));
 }

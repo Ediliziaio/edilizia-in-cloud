@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nuovaPlanimetria, type Apertura, type Locale, type Muro } from "../../../shared/planimetrie/modello.ts";
+import { nuovoFascicoloUrbanistico, urbanisticaValida } from "../../../shared/planimetrie/urbanistica.ts";
 import { analizzaProgetto } from "./analisiProgetto";
 import { anteprimaCorrezioniProgetto } from "./chatProgetto";
 
@@ -107,6 +108,10 @@ describe("analisi di progetto in Silvio", () => {
     const doc = nuovaPlanimetria();
     const filtra = (altezzaAntincendio: number, autorimessaCoperta: number) =>
       analizzaProgetto(doc, "fatto", { altezzaAntincendio, autorimessaCoperta }).filter(e => e.area === "Antincendio" && e.priorita === "tecnico");
+    doc.urbanistica = {...nuovoFascicoloUrbanistico(), antincendio:{altezzaAntincendio:24.1,autorimessaCoperta:0}};
+    const riaperto = JSON.parse(JSON.stringify(doc));
+    expect(urbanisticaValida(riaperto.urbanistica)).toBe(true);
+    expect(analizzaProgetto(riaperto, "fatto").filter(e=>e.area==="Antincendio" && e.priorita==="tecnico").map(e=>e.titolo)).toEqual(["Attività 77 da inquadrare"]);
     expect(filtra(24, 300)).toEqual([]);
     expect(filtra(24.1, 300.5).map(e => e.titolo)).toEqual(["Attività 77 da inquadrare", "Attività 75 da inquadrare"]);
   });

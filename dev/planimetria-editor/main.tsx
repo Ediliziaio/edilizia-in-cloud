@@ -9,19 +9,25 @@ import { PAVIMENTI_STANZA, PARETI_STANZA } from "../../shared/planimetrie/finitu
 import { Button } from "../../src/components/ui/button";
 import EditorPlanimetria from "../../src/components/planimetrie/editor/EditorPlanimetria";
 import { piantaEsempio } from "../../src/components/planimetrie/editor/esempio";
+import { eVistaClienteChat, type VistaChatDisegno } from "../../src/components/planimetrie/editor/comandiChat";
+import type { Vista } from "../../src/components/planimetrie/editor/comandi";
 import { aPlanimetria } from "../../src/components/planimetrie/editor/adattatore";
 import { validaPlanimetria, type Planimetria } from "../../shared/planimetrie/modello.ts";
 import bilocale from "../../shared/planimetrie/esempi/bilocale.json";
 import trilocale from "../../shared/planimetrie/esempi/trilocale.json";
 import "../../src/index.css";
 
+const RenderCasaDialog = lazy(() => import("../../src/components/planimetrie/editor/RenderCasaDialog"));
 const RenderStanzaLocale = lazy(() => import("./RenderStanzaLocale"));
 
 // Pagina di prova dell'editor: niente database, il documento resta nel browser.
 // `?esempio` e `?trilocale` partono dagli esempi della fase 1, `?stimate` da un bilocale
 // con misure stimate (come dall'AI), `?telefono` forza la vista da telefono.
 const parametri = new URLSearchParams(window.location.search);
-const CHIAVE = "planimetria-editor:v2:prova";
+const campione = parametri.get("campioneLocale");
+const CHIAVE = campione && /^[a-z0-9-]{1,64}$/.test(campione)
+  ? `planimetria-editor:v2:campione:${campione}`
+  : "planimetria-editor:v2:prova";
 
 function leggi(): Planimetria | undefined {
   if (parametri.has("finiture")) {
@@ -47,13 +53,16 @@ function Prova() {
   const [vista, setVista] = useState<"editor" | "3d" | "render">(parametri.has("render") || parametri.get("vista") === "render" ? "render" : parametri.has("3d") || parametri.get("vista") === "3d" ? "3d" : "editor");
   const cambiaVista = (v: "editor" | "3d" | "render") => {
     setVista(v);
+    if (v !== "3d") setDaChat(undefined);
     const url = new URL(window.location.href);
     url.searchParams.set("vista", v);
     window.history.replaceState(null, "", url);
   };
+  const [daChat, setDaChat] = useState<{ tipo: VistaChatDisegno; documento: Planimetria; vista: Vista; livelloId?: string; propostaId: string }>();
   const [foto, setFoto] = useState<string | null>(null);
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto); }, [foto]);
-  const piante = useMemo(() => documento ? pianteDaPlanimetria(documento) : null, [documento]);
+  const piante = useMemo(() => daChat ? pianteDaPlanimetria(daChat.documento, daChat)
+    : documento ? pianteDaPlanimetria(documento) : null, [daChat, documento]);
   const salva = useCallback((p: Planimetria) => {
     setDocumento(p);
     try {
@@ -83,12 +92,23 @@ function Prova() {
       {vista === "editor" && <EditorPlanimetria
         className="flex-1"
         piantaIniziale={documento ?? iniziale}
+        vistaIniziale={parametri.get("ambito") === "progetto" ? "progetto" : undefined}
+        onVisteChat={(tipo, corrente, vista, propostaId, livelloId) => {
+          setDaChat({ tipo, documento: corrente, vista, propostaId, livelloId });
+          if (tipo === "3d" || eVistaClienteChat(tipo)) cambiaVista("3d");
+        }}
         onChange={salva}
         soloVista={parametri.has("telefono") ? true : undefined}
       />}
+      {daChat && daChat.tipo !== "3d" && !eVistaClienteChat(daChat.tipo) && <Suspense fallback={null}>
+        <RenderCasaDialog documento={daChat.documento} vista={daChat.vista} propostaId={daChat.propostaId} modo={daChat.tipo} onChiudi={() => setDaChat(undefined)} />
+      </Suspense>}
       {vista === "render" && documento && <Suspense fallback={<p>Preparo il modulo del render…</p>}><RenderStanzaLocale documento={documento} /></Suspense>}
       {vista === "3d" && piante && <div className="min-h-0 flex-1 overflow-auto">
-        <Vista3DPigra piante={piante} modoIniziale="dentro" vistaIniziale="fatto" onFotogramma={(f) => setFoto(URL.createObjectURL(f.png))} />
+        <Vista3DPigra piante={piante} modoIniziale="dentro" vistaIniziale={daChat?.vista ?? "fatto"}
+          piani={piante.livello ? [{ id: piante.livello.id, nome: piante.livello.nome, quota: piante.livello.quota, piante }] : undefined}
+          vistaClienteRichiesta={daChat && eVistaClienteChat(daChat.tipo) ? daChat.tipo : undefined}
+          onChiudiVistaCliente={() => { if (daChat && eVistaClienteChat(daChat.tipo)) { setDaChat(undefined); cambiaVista("editor"); } }} onFotogramma={(f) => setFoto(URL.createObjectURL(f.png))} />
         {foto && <figure className="mt-4 rounded-lg border bg-background p-3"><figcaption className="mb-2 text-sm font-medium">Fotogramma per il render · finiture della stanza</figcaption><img src={foto} alt="Vista della stanza con le finiture scelte, pronta per il render" className="max-h-[60vh] w-full rounded object-contain" /></figure>}
       </div>}
     </main>

@@ -54,7 +54,7 @@ describe("Frazionamento prima dell’acquisto",()=>{
 
   it("blocca un taglio sulla scala e ammette alternative che la conservano",()=>{
     const {fatto}=piantaTrecento().livelli[0], [locale]=fatto.locali;
-    expect(frazionaContorno(fatto,locale,"x",[50])).toEqual({ok:false,motivo:"Il tramezzo incontra Scala esistente."});
+    expect(frazionaContorno(fatto,locale,"x",[50])).toMatchObject({ok:false,motivo:"Il tramezzo incontra Scala esistente.",tagli:[expect.any(Array)]});
     const alternative=alternativeFrazionamento(fatto,locale,"x",[50]);
     expect(alternative.some(a=>a.asse==="x" && a.percentuali.includes(50))).toBe(false);
     expect(leggiRispostaFrazionamento({suggerimenti:[{id:"99",motivazione:"Invalida",verifiche:[]},{id:alternative[0].id,motivazione:"Conserva la scala",verifiche:[]}]},alternative)).toHaveLength(1);

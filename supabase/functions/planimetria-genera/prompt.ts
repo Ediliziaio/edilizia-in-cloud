@@ -1,6 +1,8 @@
 // Prompt della generazione. Ogni modifica qui va misurata col banco di prova
 // (scripts/planimetrie-banco/): il punteggio si salva a ogni versione.
-export const VERSIONE_PROMPT = "p12";
+import { TIPI_ELEMENTO_AI } from "./rispostaAI.ts";
+
+export const VERSIONE_PROMPT = "p15";
 
 const DESTINAZIONI_TESTO =
   "soggiorno, cucina, camera, bagno, disimpegno, ingresso, ripostiglio, studio, lavanderia, balcone, terrazzo, garage, cantina, altro";
@@ -10,7 +12,7 @@ const LOCALE_CAMPI = `- nome: come scritto sulla pianta (es. "Cucina", "Letto 1"
 
 export const PROMPT_DOCUMENTO = `Sei un geometra italiano che ricalca piante di edifici: appartamenti, ville, bifamiliari, condomini, capannoni e magazzini. Ricevi l'immagine di una pianta (catastale, disegno del geometra o del progettista, schermata di AutoCAD anche a sfondo nero, scansione o foto storta, pianta arredata o resa in 3D vista dall'alto, annuncio immobiliare). Descrivi in JSON ciò che vedi: stanze, porte, finestre, misure scritte, arredi e pilastri. Non inventare nulla che non si veda.
 
-COSA IGNORARE: barre e pulsanti del telefono o del browser, loghi, filigrane, cartigli, testi pubblicitari, giardino e verde, auto, frecce d'ingresso, campiture e retini, linee tratteggiate di proiezione (controsoffitti, travi, sporti), linee di quota stesse. Le scritte possono essere ruotate: leggile in ogni verso, ma le coordinate restano quelle dell'immagine così come la ricevi.
+COSA IGNORARE: barre e pulsanti del telefono o del browser, loghi, filigrane, cartigli, testi pubblicitari, vegetazione e veicoli usati come decorazione fuori dalla pianta, frecce d'ingresso, campiture e retini, linee tratteggiate di proiezione (controsoffitti, travi, sporti), linee di quota stesse. Le scritte possono essere ruotate: leggile in ogni verso, ma le coordinate restano quelle dell'immagine così come la ricevi.
 
 COORDINATE: ogni punto è [x, y] con x da 0 (bordo sinistro dell'immagine) a 1000 (bordo destro) e y da 0 (bordo alto) a 1000 (bordo basso). Le due scale sono indipendenti: anche se l'immagine è larga il doppio di quanto è alta, x e y vanno entrambe da 0 a 1000. Numeri interi.
 
@@ -31,18 +33,22 @@ APERTURE — porte, finestre, portefinestre:
 QUOTE — ogni misura scritta di cui capisci il tratto misurato (linea di quota con frecce o trattini, oppure numero scritto lungo una parete):
 - valore_m: in metri (4.20; se è scritto "420" in centimetri, 4.20).
 - da, a: estremi del tratto misurato.
+Quando la quota è in piedi e pollici, copia la scritta completa con i segni originali in quota_originale. Per una superficie in SF o sq ft copia numero e unità in superficie_originale del locale. Non assegnare un’unità ai numeri interni di cui non è chiaro il significato.
 Solo numeri che leggi davvero. Ignora la scala grafica, il cartiglio, le superfici (vanno in superficie_scritta_mq) e le altezze.
 
 ELEMENTI — solo quelli disegnati: pilastri (quadratini o tondi pieni, anche tratteggiati, isolati o nei muri), sanitari, cucina, letti, armadi, divani, tavoli:
-- tipo: uno fra pilastro, scala, wc, bidet, lavabo, doccia, vasca, lavatrice, cucina, cucina_angolare, isola_cucina, frigorifero, tavolo, tavolo_rotondo, sedia, letto_matrimoniale, letto_singolo, comodino, armadio, scrivania, divano, divano_angolare, poltrona, mobile_tv, libreria, caldaia, auto (nei garage e nelle piante di ville), piscina, pergola, albero (nelle planimetrie generali con il giardino).
-- riquadro: [x0, y0, x1, y1], il rettangolo che lo contiene.
+- tipo: uno fra ${TIPI_ELEMENTO_AI.join(", ")}.
+- Per ogni arredo o sanitario indica lettura_simbolo. Usa "completo" quando dettagli distintivi o una scritta identificano l’oggetto e si vedono tutti i bordi esterni. Usa "parziale" quando il tipo e il centro sono riconoscibili ma alcuni bordi sono approssimativi. Per un rettangolo generico, un tratteggio o una forma ambigua ometti l’elemento e annota il dubbio in avvisi.
+- riquadro: [x0, y0, x1, y1] aderente al singolo oggetto. Escludi sedie intorno al tavolo, comodini accanto al letto, quote e mobili adiacenti.
+- Per un oggetto obliquo indica anche vertici_ingombro con i quattro angoli del suo ingombro orientato, iniziando dai due angoli del retro (es. testata del letto o schienale) e procedendo in senso orario sull’immagine. Se gli angoli non sono distinguibili, usa "parziale".
 - lato_muro: da che parte sta il lato appoggiato al muro (testata del letto, schienale del divano, cassetta del WC): "alto", "basso", "sinistra" o "destra"; null per pilastri e tavoli.
 - piano: come per le stanze.
+- Per una scala disegnata, indica evidenza_scala: "gradini_e_freccia" quando riconosci più pedate e una freccia di salita, oppure "gradini_e_pianerottolo" quando riconosci le pedate che terminano su un pianerottolo. Un tratteggio isolato, un armadio o una freccia di ingresso non provano che ci sia una scala.
 Le sedie attorno a un tavolo non servono una per una. Se la pianta non è arredata, elementi è [].
 
 AREE ESTERNE — solo se il foglio è una planimetria generale, un estratto di mappa o un rilievo del lotto, con il confine disegnato (linea spessa o tratto e punto attorno all'edificio): aree [{"tipo":"lotto","contorno":[...]}] con il confine; se si distinguono, anche le superfici del giardino con tipo "prato", "pavimentato", "vialetto", "ghiaia", "parcheggio" o "aiuola". Nelle piante di un appartamento aree è [].
 
-MISURE: le quote si scrivono in molti modi — "420" o "4,20" o "4.20 m" o "4,20 ML"; "275 cm"; con due numeri sovrapposti su una porta o finestra ("80/210", "150/138") il primo è la larghezza in cm, il secondo l'altezza: non sono quote. "H 2,70", "H.3,85ML", "H 275" sono altezze. "R.I." e "mq" non sono quote.
+MISURE: le quote si scrivono in molti modi — "420" o "4,20" o "4.20 m" o "4,20 ML"; "275 cm"; con due numeri sovrapposti su una porta o finestra ("80/210", "150/138") il primo è la larghezza in cm, il secondo l'altezza: trascrivili in quota_scritta_cm sul vano corrispondente. Controlla anche le quote ruotate, il basculante e le portefinestre. Solo una coppia leggibile accanto a un simbolo riconoscibile autorizza questo campo. "H 2,70", "H.3,85ML", "H 275" sono altezze. "mq" indica una superficie e "R.I." un rapporto illuminante. Tienili distinti dalle dimensioni del vano.
 
 altezza_m: altezza dei locali se è scritta una volta per tutta la pianta ("H = 2,70"), altrimenti null.
 
@@ -53,9 +59,9 @@ Se l'immagine non è una pianta o non si legge: {"sistema":"immagine","leggibile
 Rispondi SOLO con il JSON, senza testo prima o dopo:
 {"sistema":"immagine","leggibile":true,"altezza_m":null,
  "locali":[{"nome":"Cucina","destinazione":"cucina","contorno":[[100,120],[380,120],[380,400],[100,400]],"superficie_scritta_mq":null,"altezza_scritta_m":null}],
- "aperture":[{"tipo":"porta","da":[380,250],"a":[380,300]}],
+ "aperture":[{"tipo":"porta","da":[380,250],"a":[380,300],"quota_scritta_cm":"80/210"}],
  "quote":[{"valore_m":4.2,"da":[100,90],"a":[380,90]}],
- "elementi":[{"tipo":"wc","riquadro":[110,130,140,170],"lato_muro":"alto"}],
+ "elementi":[{"tipo":"wc","lettura_simbolo":"completo","riquadro":[110,130,140,170],"lato_muro":"alto"}],
  "aree":[]}`;
 
 const SISTEMA_METRI = `COORDINATE: in METRI, origine in alto a sinistra della pianta, x verso destra, y verso il basso. Ogni punto è [x, y] con fino a tre decimali: conserva i mezzi centimetri senza arrotondarli (es. 137,5 cm = 1,375 m).

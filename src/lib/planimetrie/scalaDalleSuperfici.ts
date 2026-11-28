@@ -21,11 +21,18 @@ export interface ProvaScalaSuperfici {
 }
 
 export function scalaDalleSuperfici(doc: Planimetria): ProvaScalaSuperfici {
-  const scarti = doc.livelli.flatMap((l) => [l.fatto, ...l.proposte])
-    .flatMap((s) => s.locali)
-    .filter((l) => (l.superficieDichiarataMq ?? 0) > 0)
-    .map((l) => Math.abs(areaPoligono(l.contorno) / 10_000 - l.superficieDichiarataMq!) / l.superficieDichiarataMq!)
-    .sort((a, b) => a - b);
+  const scarti = doc.livelli.flatMap(livello => {
+    // Le varianti possono ereditare sia il locale sia la scritta originale.
+    const perLocale = new Map<string, number>();
+    for (const stato of [livello.fatto, ...livello.proposte]) {
+      for (const locale of stato.locali) {
+        const dichiarata = locale.superficieDichiarataMq;
+        if (!dichiarata || dichiarata <= 0 || perLocale.has(locale.id)) continue;
+        perLocale.set(locale.id, Math.abs(areaPoligono(locale.contorno) / 10_000 - dichiarata) / dichiarata);
+      }
+    }
+    return [...perLocale.values()];
+  }).sort((a, b) => a - b);
   const tornano = scarti.filter((s) => s <= 0.05).length;
   const scartoMediano = scarti.length ? scarti[Math.floor(scarti.length / 2)] : 1;
   return {

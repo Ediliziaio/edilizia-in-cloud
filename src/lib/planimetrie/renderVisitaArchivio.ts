@@ -1,11 +1,11 @@
 import { createStore, get, update } from "idb-keyval";
-import { fotorealisticoDisponibile } from "./renderFotorealisticoLocale";
 import type { RiscontroRenderLocale } from "./riscontroRenderLocale";
 import type { Telecamera3D } from "./tred/tipi";
 
 export type VersioneRenderVisita = { planimetriaId: string; ambito: string; versione: number; serie?: "stanze" | "dettagli" };
 export type RenderVisitaSalvato = {
   id: string; nome: string; piano: string; data: string; anteprima: Blob; render: Blob;
+  presentazioneCliente?: "anteprima" | "render";
   riscontri?: RiscontroRenderLocale[];
   telecamera?: Telecamera3D;
   localeCamera?: string;
@@ -20,7 +20,6 @@ export async function salvaRenderVisita(v: VersioneRenderVisita, immagine: Rende
 }
 
 export async function leggiRenderVisita(v: VersioneRenderVisita) {
-  if (!fotorealisticoDisponibile()) return [];
   return (await get<RenderVisitaSalvato[]>(chiave(v), archivio)) ?? [];
 }
 

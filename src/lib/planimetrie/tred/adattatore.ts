@@ -85,6 +85,7 @@ function daElemento(e: Elemento) {
     localeId: e.localeId ?? undefined,
     ...(e.colore ? { colore: e.colore } : {}),
     ...(e.modello ? { modello: e.modello } : {}),
+    ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
     ...(e.alzateCad ? { alzateCad: e.alzateCad.map(([a, b]): AlzataCad => [giu(a), giu(b)]) } : {}),
   };
 }

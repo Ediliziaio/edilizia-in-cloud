@@ -11,6 +11,8 @@ import { idComputoStudio, studioVariante } from "@/lib/planimetrie/studioImmobil
 import { ambitiDi } from "../../../shared/planimetrie/modello.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+import { usePermissions } from "@/hooks/usePermissions";
+
 export function ComputoDaVarianteDialog({ companyId, userId, onChiudi, onApri }: {
   companyId: string;
   userId: string;
@@ -18,6 +20,7 @@ export function ComputoDaVarianteDialog({ companyId, userId, onChiudi, onApri }:
   onApri: (id: string) => void;
 }) {
   const t = useT();
+  const permessi = usePermissions();
   const [planimetriaId, setPianta] = useState("");
   const [numero, setVersione] = useState<number | null>(null);
   const [variante, setVariante] = useState("");
@@ -57,7 +60,7 @@ export function ComputoDaVarianteDialog({ companyId, userId, onChiudi, onApri }:
     inCorso.current = true;
     setOccupato(true);
     try {
-      const { id } = await apriComputoDaVariante(companyId,userId,fonte);
+      const { id } = await apriComputoDaVariante(companyId,userId,fonte,permessi);
       onApri(id);
     } catch (error) {
       setErrore(error instanceof Error ? error.message : "Computo non disponibile.");

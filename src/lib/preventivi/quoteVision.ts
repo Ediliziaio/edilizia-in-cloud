@@ -1,7 +1,7 @@
 import { readQuoteAdvanced, type QuoteVision } from '../../../supabase/functions/_shared/quoteAdvanced';
 /** Some WebKit decoders reject createImageBitmap with a misleading "network
  * error" for a local PNG. Fall back to the same local image decoder as preview. */
-async function decodeLocalImage(blob: Blob, signal: AbortSignal): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
+export async function decodeLocalImage(blob: Blob, signal: AbortSignal): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
   try {
     const bitmap = await createImageBitmap(blob);
     if (signal.aborted) { bitmap.close(); signal.throwIfAborted(); }

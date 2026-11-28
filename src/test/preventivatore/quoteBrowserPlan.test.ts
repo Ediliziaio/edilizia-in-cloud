@@ -1,8 +1,9 @@
 import {beforeEach,describe,it,expect,vi} from 'vitest';
 import {readPlanInBrowser} from '@/lib/preventivi/quoteBrowserPlan';
 import {readPlanReading} from '@/lib/preventivi/planReading';
-const mock=vi.hoisted(()=>({pages:2,destroy:vi.fn(),getDocument:vi.fn(),dimensions:vi.fn()}));
+const mock=vi.hoisted(()=>({pages:2,destroy:vi.fn(),getDocument:vi.fn(),dimensions:vi.fn(),ocr:vi.fn()}));
 vi.mock('@/lib/preventivi/quoteVision',()=>({localImageDimensions:mock.dimensions}));
+vi.mock('@/lib/planimetrie/ocrTavolaBrowser',()=>({ocrTavolaBrowser:mock.ocr}));
 vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url',()=>({default:'worker-local.js'}));
 vi.mock('pdfjs-dist',()=>({GlobalWorkerOptions:{workerSrc:''},getDocument:mock.getDocument}));
 const pdf=()=>new Blob(['%PDF-1.7 synthetic'],{type:'application/pdf'});
@@ -23,6 +24,16 @@ describe('Web attachments without a local OCR server',()=>{
   it('prepares images without claiming OCR or starting a provider call',async()=>{
     const png=new Blob([new Uint8Array([137,80,78,71,13,10,26,10,0])],{type:'image/png'});
     expect(await readPlanInBrowser(png,1,signal())).toMatchObject({engine:'Immagine nel browser',lines:[],pages:1});expect(mock.getDocument).not.toHaveBeenCalled();
+  });
+  it('runs the local OCR worker when recognition is requested for an image', async () => {
+    const png=new Blob([new Uint8Array([137,80,78,71,13,10,26,10,0])],{type:'image/png'});
+    const abort=signal();
+    mock.ocr.mockResolvedValue({version:1,engine:'OCR nel browser',width:100,height:100,page:1,pages:1,
+      lines:[{text:'mq. 9.20',confidence:.8,bbox:[.1,.2,.2,.03]}]});
+    const reading=await readPlanInBrowser(png,1,abort,true);
+    expect(readPlanReading(reading)).toEqual(reading);
+    expect(mock.ocr).toHaveBeenCalledWith(png,abort);
+    expect(mock.dimensions).not.toHaveBeenCalled();
   });
   it('rejects excessive pages and still releases the document',async()=>{
     mock.pages=21;await expect(readPlanInBrowser(pdf(),1,signal())).rejects.toThrow('20 pagine');expect(mock.destroy).toHaveBeenCalledOnce();

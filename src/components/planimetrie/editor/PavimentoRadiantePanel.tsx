@@ -5,6 +5,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { eAmbienteInterno, LIMITE_CIRCUITO_RADIANTE_M, PASSO_RADIANTE_CM, QUOTA_COLLETTORE_RADIANTE_CM, type CollettoreRadiante,
   type Locale, type StatoPianta, type ZonaRadiante } from "../../../../shared/planimetrie/modello.ts";
 import { misuraZonaRadiante, superficiePerRadiante } from "../../../../shared/planimetrie/pavimentoRadiante.ts";
+import { areaFissiMq, ingombriRadianti } from "../../../../shared/planimetrie/ostacoliRadianti.ts";
 import { circuitiRadianti } from "../../../../shared/planimetrie/circuitiRadianti.ts";
 import { CircuitiRadiantiElenco } from "../CircuitiRadiantiElenco";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -36,7 +37,7 @@ export function PavimentoRadiantePanel({ stato, scalaIncerta, inPosa, onCambia, 
         {interni.map(l => <option key={l.id} value={l.id}>{l.nome}{zone.some(z => z.localeId === l.id) ? ` ${t("· radiante")}` : ""}</option>)}
       </UniformSelect>
     </label>
-    <MisureZona key={JSON.stringify([locale.id, zona])} locale={locale} zona={zona} scalaIncerta={scalaIncerta} onCambia={onCambia} />
+    <MisureZona elementi={stato.elementi} key={JSON.stringify([locale.id, zona])} locale={locale} zona={zona} scalaIncerta={scalaIncerta} onCambia={onCambia} />
     <CollettoreForm key={JSON.stringify(stato.collettoreRadiante ?? null)} inPosa={inPosa}
       collettore={stato.collettoreRadiante} onPosa={onPosa} onCollettore={onCollettore} />
     {circuiti.length > 0 && <div className="space-y-2">
@@ -83,18 +84,19 @@ function CollettoreForm({ collettore, inPosa, onPosa, onCollettore }: Pick<Props
   </div>;
 }
 
-function MisureZona({ locale, zona, scalaIncerta, onCambia }: {
-  locale: Locale; zona?: ZonaRadiante; scalaIncerta: boolean; onCambia: Props["onCambia"];
+function MisureZona({ locale, zona, scalaIncerta, elementi, onCambia }: {
+  elementi: StatoPianta["elementi"]; locale: Locale; zona?: ZonaRadiante; scalaIncerta: boolean; onCambia: Props["onCambia"];
 }) {
   const t = useT();
   const [passo, setPasso] = useState(String(zona?.passoCm ?? PASSO_RADIANTE_CM.iniziale));
   const [esclusa, setEsclusa] = useState(String(zona?.superficieEsclusaMq ?? 0));
-  const proposta = { localeId: locale.id, passoCm: numero(passo), superficieEsclusaMq: numero(esclusa) };
+  const ostacoli = useMemo(() => zona?.escludiArrediFissi ? ingombriRadianti(elementi) : [], [elementi, zona?.escludiArrediFissi]);
+  const proposta = { ...zona, localeId: locale.id, passoCm: numero(passo), superficieEsclusaMq: numero(esclusa) };
   const { min, max } = PASSO_RADIANTE_CM;
-  const superficie = superficiePerRadiante(locale);
+  const superficie = superficiePerRadiante(locale) - areaFissiMq(locale.contorno, ostacoli);
   const passoValido = proposta.passoCm >= min && proposta.passoCm <= max;
   const esclusaValida = proposta.superficieEsclusaMq >= 0 && proposta.superficieEsclusaMq < superficie;
-  const misure = passoValido && esclusaValida ? misuraZonaRadiante(locale, proposta) : null;
+  const misure = passoValido && esclusaValida ? misuraZonaRadiante(locale, proposta, ostacoli) : null;
   const errore = superficie <= 0 ? t("Controlla il contorno del locale.") : !passoValido ? t("Inserisci un passo da {min} a {max} cm.", { min, max }) :
     !esclusaValida ? t("Inserisci una superficie esclusa tra 0 e meno di {superficie} m².", { superficie: formato.format(superficie) }) : null;
   const cambiata = !zona || zona.passoCm !== proposta.passoCm || zona.superficieEsclusaMq !== proposta.superficieEsclusaMq;
@@ -107,6 +109,7 @@ function MisureZona({ locale, zona, scalaIncerta, onCambia }: {
         <Input inputMode="decimal" className="h-9" value={esclusa} onChange={e => setEsclusa(e.target.value)} aria-invalid={!esclusaValida} />
       </label>
     </div>
+    {zona?.escludiArrediFissi && <p className="text-xs text-muted-foreground">{t("Gli arredi fissi sono già esclusi. Inserisci solo eventuali altre superfici da lasciare libere.")}</p>}
     {errore && <p className="text-xs text-destructive" role="alert">{errore}</p>}
     {misure && <dl aria-label={t("Stima del pavimento radiante")} className="grid grid-cols-2 gap-2 rounded-md border bg-muted/40 p-2.5 text-xs">
       <div><dt className="text-muted-foreground">{t("Area riscaldata")}</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums">{formato.format(misure.superficieMq)} m²</dd></div>

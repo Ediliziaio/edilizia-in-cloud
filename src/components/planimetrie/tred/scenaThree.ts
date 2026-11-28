@@ -15,7 +15,7 @@ import { RUVIDITA_PIASTRELLA_IN_MAPPA, TRAME_GENERATE } from "@/lib/planimetrie/
 function materialeThree(m: Materiale3D | undefined, tessiture: ReturnType<typeof textureFiniture>): THREE.MeshStandardMaterial {
   if (!m) return new THREE.MeshStandardMaterial();
   const trasparente = m.opacita < 1;
-  const mat = new THREE.MeshStandardMaterial({
+  const parametri: THREE.MeshStandardMaterialParameters = {
     name: m.nome,
     color: new THREE.Color(m.colore),
     roughness: m.ruvidita,
@@ -25,7 +25,12 @@ function materialeThree(m: Materiale3D | undefined, tessiture: ReturnType<typeof
     opacity: m.opacita,
     side: trasparente || m.doppioLato ? THREE.DoubleSide : THREE.FrontSide,
     depthWrite: !trasparente,
-  });
+  };
+  const mat = m.velluto || m.speculare ? new THREE.MeshPhysicalMaterial({
+    ...parametri,
+    ...(m.velluto ? { sheen: 1, sheenColor: new THREE.Color(m.velluto.colore), sheenRoughness: m.velluto.ruvidita } : {}),
+    ...(m.speculare ? { specularColor: new THREE.Color(m.speculare.colore), specularIntensity: m.speculare.intensita } : {}),
+  }) : new THREE.MeshStandardMaterial(parametri);
   if (m.finituraProgetto) mat.userData.finitura = true;
   if (m.tessitura) {
     mat.map = tessiture.carica(m.tessitura.trama);
@@ -248,8 +253,17 @@ export function adattaAmbiente(ambiente: { sole: THREE.DirectionalLight; terreno
   terreno.visible = !scena.mesh.some((m) => m.id === "terreno");
 }
 
-export function applicaTelecamera(camera: THREE.PerspectiveCamera, t: Telecamera3D): void {
-  camera.fov = t.fov;
+export function cameraPerFotogramma(t: Telecamera3D, aspetto: number) {
+  const mezzaAltezza = (t.campoVerticale ?? 0) / 2;
+  const camera = mezzaAltezza > 0
+    ? new THREE.OrthographicCamera(-mezzaAltezza * aspetto, mezzaAltezza * aspetto, mezzaAltezza, -mezzaAltezza)
+    : new THREE.PerspectiveCamera(t.fov, aspetto);
+  applicaTelecamera(camera, t);
+  return camera;
+}
+
+export function applicaTelecamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera, t: Telecamera3D): void {
+  if (camera instanceof THREE.PerspectiveCamera) camera.fov = t.fov;
   camera.up.set(...(t.alto ?? [0, 1, 0]));
   camera.position.set(...t.posizione);
   camera.lookAt(...t.guarda);

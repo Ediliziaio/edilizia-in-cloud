@@ -43,7 +43,11 @@ import {
   type TipoArea,
 } from "./modello.ts";
 import { misureOscurante, misureSerramento, misureZanzariera, NOMI_CASSONETTO, NOMI_OSCURANTE, NOMI_ZANZARIERA } from "./serramenti.ts";
+import { DISPOSITIVI_SICUREZZA } from "./accessoriParete.ts";
+import { misuraPosaBattiscopa } from "./misureBattiscopa.ts";
+import { eAmbienteInterno } from "./modello.ts";
 import { TOLLERANZA_LOCALE_CM, apertureDelLocale, areaPoligono, lunghezzaMuro, perimetroPoligono } from "./geometria.ts";
+import { RETI_ENERGETICHE_COMPUTO } from "./retiEnergeticheComputo.ts";
 import { metriConSfrido, percorsiImpianti, type LineaImpianto } from "./impianti.ts";
 import { zoneRadianti } from "./pavimentoRadiante.ts";
 import { circuitiRadianti, metriPosaZonaRadiante, nomeCircuito } from "./circuitiRadianti.ts";
@@ -217,8 +221,9 @@ function calcolaAmbito(p: Planimetria, ambito: Ambito, opz: Required<OpzioniQuan
     // ─── Pareti ───
     for (const m of stato.muri) {
       const demolita = m.stato === "da_demolire";
-      const misure = misureMuro(demolita ? livello.fatto.muri.find(p => p.id === m.id) ?? m : m,
-        demolita ? livello.fatto : stato, opz);
+      const parziale = demolita && !!m.muroDiFattoId;
+      const riferimento = demolita && !parziale ? livello.fatto.muri.find(p => p.id === m.id) ?? m : m;
+      const misure = misureMuro(riferimento, demolita && !parziale ? livello.fatto : stato, opz, parziale);
       metti(`muro:${m.id}`, "lunghezza_ml", misure.lunghezza, "Lunghezza parete", { livelloId: livello.id, oggettoId: m.id });
       metti(`muro:${m.id}`, "superficie_mq", misure.superficie, "Superficie parete", { livelloId: livello.id, oggettoId: m.id });
       metti(`muro:${m.id}`, "volume_mc", misure.volume, "Volume parete", { livelloId: livello.id, oggettoId: m.id });
@@ -363,8 +368,12 @@ function calcolaAmbito(p: Planimetria, ambito: Ambito, opz: Required<OpzioniQuan
   if (lin("acqua")) metti("impianti:acqua", "tubo_ml", stimata(lin("acqua"), 2), "Tubo acqua fredda e calda (stima dal collettore)");
   if (lin("scarico")) metti("impianti:scarico", "tubo_ml", stimata(lin("scarico")), "Tubo di scarico (stima fino alla colonna)");
   if (lin("frigorifera")) metti("impianti:clima", "rame_ml", stimata(lin("frigorifera"), 2), "Linea frigorifera in rame, due tubi (stima)");
-  if (lin("riscaldamento")) metti("impianti:riscaldamento", "tubo_ml", stimata(lin("riscaldamento"), 2), "Tubo riscaldamento, mandata e ritorno (stima dal generatore ai termosifoni)");
+  if (lin("riscaldamento")) metti("impianti:riscaldamento", "tubo_ml", stimata(lin("riscaldamento"), 2), "Tubo riscaldamento, mandata e ritorno (stima dal generatore ai terminali e al collettore radiante)");
   if (lin("condensa")) metti("impianti:clima", "condensa_ml", stimata(lin("condensa")), "Scarico condensa split (stima)");
+  for (const rete of RETI_ENERGETICHE_COMPUTO) {
+    const cm = lin(rete.linea);
+    if (cm) metti("impianti:" + rete.soggetto, rete.misura, stimata(cm), rete.descrizione + " (sviluppo della tratta)");
+  }
   if (radianteMq > 0) {
     metti("impianti:radiante", "superficie_mq", { valore: radianteMq, origini: ["stimata"] }, "Superficie riscaldata a pavimento");
     metti("impianti:radiante", "tubo_ml", { valore: radianteTuboM, origini: ["stimata"] }, "Tubo radiante con i collegamenti al collettore disegnato (stima)");
@@ -453,12 +462,16 @@ export const siglaUnita = (unita: string) =>
   unita.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "unita";
 
 /** Nomi al plurale per le righe del computo («Prese nuove», «WC esistenti»). */
+export const NOMI_ACCESSORI = { portarotolo: "Portarotolo", portasciugamani: "Portasciugamani", appendino: "Appendino", cestello_doccia: "Cestello doccia", cappa: "Cappa aspirante", cappa_integrata: "Cappa integrata sottopensile", nicchia_doccia: "Nicchia doccia in controparete", soglia: "Soglia in pietra", coprifilo: "Coprifilo porta", controsoffitto: "Controsoffitto ribassato" } as const;
+
 const NOMI_ELEMENTI: Record<string, string> = {
+  ...NOMI_ACCESSORI,
+  ...Object.fromEntries(DISPOSITIVI_SICUREZZA.map(d => [d.tipo, d.nome])),
   wc: "WC", bidet: "Bidet", lavabo: "Lavabi", doccia: "Docce", vasca: "Vasche", lavatrice: "Lavatrici",
   cucina: "Cucine", frigorifero: "Frigoriferi", tavolo: "Tavoli", sedia: "Sedie",
-  letto_matrimoniale: "Letti matrimoniali", letto_singolo: "Letti singoli", comodino: "Comodini", armadio: "Armadi",
+  letto_matrimoniale: "Letti matrimoniali", letto_singolo: "Letti singoli", comodino: "Comodini", cassettiera: "Cassettiere", armadio: "Armadi",
   scrivania: "Scrivanie", divano: "Divani", caldaia: "Caldaie", pilastro: "Pilastri", muro_contenimento: "Muri di contenimento", trave: "Travi", solaio: "Solai", scala: "Scale (rampe)", scala_u: "Scale a U", scala_chiocciola: "Scale a chiocciola", ascensore: "Ascensori",
-  divano_angolare: "Divani angolari", poltrona: "Poltrone", mobile_tv: "Mobili TV", libreria: "Librerie", tavolo_rotondo: "Tavoli rotondi",
+  divano_angolare: "Divani angolari", poltrona: "Poltrone", pouf: "Pouf", mobile_tv: "Mobili TV", libreria: "Librerie", tavolo_rotondo: "Tavoli rotondi",
   cucina_angolare: "Cucine ad angolo", isola_cucina: "Isole cucina", lavastoviglie: "Lavastoviglie", auto: "Auto", scaffale: "Scaffalature", banco_lavoro: "Banchi da lavoro",
   piscina: "Piscine", idromassaggio: "Minipiscine idromassaggio", pergola: "Pergole", albero: "Alberi", siepe: "Siepi", aiuola: "Aiuole",
   ombrellone: "Ombrelloni", lettino: "Lettini", tavolo_esterno: "Tavoli da esterno", barbecue: "Barbecue",
@@ -500,7 +513,9 @@ function misureLocale(l: Locale, stato: StatoPianta, opz: Required<OpzioniQuanti
     soffitto_mq: { valore: areaMq, origini: [oContorno] },
     volume_mc: { valore: areaMq * altezzaM, origini: [oContorno, oAltezza] },
   };
-  if (l.aperto) return base;
+  const posaScelta = l.finiture?.battiscopa !== undefined || !!l.finiture?.rivestimento;
+  const misuraPosa = posaScelta ? misuraPosaBattiscopa(l, stato) : undefined;
+  if (l.aperto) return misuraPosa && misuraPosa.metri > 0 ? { ...base, battiscopa_ml: { valore: misuraPosa.metri, origini: [oContorno] } } : base;
   const vani = apertureDelLocale(l, stato, opz.tolleranzaCm);
   const oVani = vani.flatMap(originiApertura);
 
@@ -513,7 +528,7 @@ function misureLocale(l: Locale, stato: StatoPianta, opz: Required<OpzioniQuanti
     pareti_lorde_mq: { valore: lorde, origini: [oContorno, oAltezza] },
     pareti_nette_mq: { valore: Math.max(0, lorde - detratto), origini: [oContorno, oAltezza, ...oVani] },
     battiscopa_ml: {
-      valore: Math.max(0, perimetroM - aTerra.reduce((s, a) => s + a.larghezza, 0) / 100),
+      valore: !eAmbienteInterno(l) ? 0 : misuraPosa?.metri ?? Math.max(0, perimetroM - aTerra.reduce((s, a) => s + a.larghezza, 0) / 100),
       origini: [oContorno, ...aTerra.map(a => origineMisura(a, "larghezza"))],
     },
   };
@@ -526,10 +541,10 @@ function misureLocale(l: Locale, stato: StatoPianta, opz: Required<OpzioniQuanti
   return misure;
 }
 
-function misureMuro(m: Muro, stato: StatoPianta, opz: Required<OpzioniQuantita>) {
+function misureMuro(m: Muro, stato: StatoPianta, opz: Required<OpzioniQuantita>, primaDellaDemolizione = false) {
   const lunghezzaM = lunghezzaMuro(m) / 100;
   const oBase = [origineMisura(m, "lunghezza"), origineMisura(m, "altezza")];
-  const vani = stato.aperture.filter(a => a.muroId === m.id && a.stato !== "da_demolire");
+  const vani = stato.aperture.filter(a => a.muroId === m.id && (primaDellaDemolizione ? a.stato !== "nuovo" : a.stato !== "da_demolire"));
   const lorda = lunghezzaM * (m.altezza / 100);
   const det = vani.reduce((s, a) => s + detrazione(vuotoFino(a, m.altezza) / 10_000, opz), 0);
   const origini = [...oBase, ...vani.flatMap(originiApertura)];

@@ -10,7 +10,7 @@ import type { AnteprimaChatProgetto } from "@/lib/planimetrie/chatProgetto";
 const assistenza = vi.hoisted(() => ({ chiediSulProgetto: vi.fn(), interpretaComando: vi.fn() }));
 vi.mock("@/lib/planimetrie/assistenzaStudio", () => assistenza);
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewPreventivi: true, canViewRenderAi: true }) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id:"utente-prova" }, effectiveCompany: { id: "azienda-1" } }) }));
 vi.mock("@/lib/planimetrie/fontiPrezzi", () => ({ useFontiPrezzi: () => ({ fonti: undefined as never, pronte: true }) }));
 
 import { SilvioPlanimetria } from "@/components/planimetrie/SilvioPlanimetria";
@@ -23,13 +23,13 @@ function casa() {
   return aPlanimetria(esito.passi.at(-1)!.pianta);
 }
 
-function Prova({ onAnteprima, onVista3D }: { onAnteprima: (a: AnteprimaChatProgetto | null) => void; onVista3D?: () => void }) {
+function Prova({ onAnteprima, onVista3D, planimetriaId }: { planimetriaId?:string; onAnteprima: (a: AnteprimaChatProgetto | null) => void; onVista3D?: () => void }) {
   const [documento] = useState(casa);
   const [bozza, setBozza] = useState<AnteprimaChatProgetto | null>(null);
   const [localeId, setLocaleId] = useState("");
   const piano = documento.livelli[0];
   return <SilvioPlanimetria documento={documento} selezione={{ livelloId: piano.id, ambito: "fatto", localeId }} locali={piano.fatto.locali}
-    companyId="azienda-1" puoScrivere bozza={bozza} mostraPrima={false} salvataggio={false} analisi={false} onAnalisi={() => {}}
+    companyId="azienda-1" planimetriaId={planimetriaId} puoScrivere bozza={bozza} mostraPrima={false} salvataggio={false} analisi={false} onAnalisi={() => {}}
     onSeleziona={setLocaleId} onAnteprima={a => { setBozza(a); onAnteprima(a); }} onSalva={() => {}} onChiudi={() => {}} onVista3D={onVista3D} />;
 }
 
@@ -99,6 +99,16 @@ describe("una sola chat sulla scheda della planimetria", () => {
     expect(assistenza.interpretaComando).not.toHaveBeenCalled();
   });
 
+  it("apre le due viste per il cliente anche dalla scheda della planimetria", async () => {
+    const onVista3D = vi.fn();
+    render(<Prova onAnteprima={() => {}} onVista3D={onVista3D} />);
+    await scrivi("Fammi vedere lo spaccato 3D");
+    expect(onVista3D).toHaveBeenLastCalledWith("spaccato");
+    await scrivi("Apri la vista per il cliente");
+    expect(onVista3D).toHaveBeenLastCalledWith("alto");
+    expect(assistenza.interpretaComando).not.toHaveBeenCalled();
+  });
+
   it("i comandi del disegno si spuntano, si annullano e restano quando cambia la stanza", async () => {
     const onAnteprima = vi.fn();
     render(<Prova onAnteprima={onAnteprima} />);
@@ -124,5 +134,25 @@ describe("una sola chat sulla scheda della planimetria", () => {
     expect(onAnteprima.mock.calls.at(-1)![0]).toBeNull();
     expect(screen.queryByRole("region", { name: "Proposta di Silvio" })).not.toBeInTheDocument();
     expect(assistenza.interpretaComando).not.toHaveBeenCalled();
+  });
+  it("mostra i controlli realmente eseguiti e recupera le correzioni soltanto per la stessa pianta",async()=>{
+    localStorage.clear();
+    assistenza.chiediSulProgetto.mockResolvedValue({testo:"Ho controllato il garage.",modifiche:[],correzione:"bersaglio",
+      verifiche:[{agente:"misure",stato:"eseguita"},{agente:"distribuzione",stato:"indisponibile"}]});
+    const prima=render(<Prova planimetriaId="A" onAnteprima={()=>{}}/>);
+    await scrivi("Quanto misura la camera?");
+    fireEvent.click(await screen.findByText("Verifiche di Silvio"));
+    expect(screen.getByText(/Distribuzione e accessi · non disponibile/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Da ricontrollare nelle prossime/),{target:{value:"impianti"}});
+    prima.unmount();
+    const seconda=render(<Prova planimetriaId="A" onAnteprima={()=>{}}/>);
+    await scrivi("Quanto misura la cucina?");
+    await screen.findByText("Ho controllato il garage.");
+    expect(assistenza.chiediSulProgetto.mock.calls.at(-1)?.slice(4)).toEqual(["impianti","bersaglio"]);
+    seconda.unmount();
+    render(<Prova planimetriaId="B" onAnteprima={()=>{}}/>);
+    await scrivi("Quanto misura la cucina?");
+    await screen.findByText("Ho controllato il garage.");
+    expect(assistenza.chiediSulProgetto.mock.calls.at(-1)?.slice(4)).toEqual([undefined,undefined]);
   });
 });

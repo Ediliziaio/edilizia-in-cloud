@@ -52,6 +52,13 @@ function imbottitura(
   }
 }
 
+/** Un cuscino imbottito centrato nel suo ingombro, con la cucitura lungo la fascia laterale. */
+export function cuscinoImbottito(mesh: CostruttoreMesh, centro: V3, rotazione: number, dimensioni: V3) {
+  const c = Math.cos(rotazione), s = Math.sin(rotazione);
+  imbottitura(mesh, (x, y, z) => [centro[0] + x * c - z * s, centro[1] + y, centro[2] + x * s + z * c],
+    rotazione, [0, 0, 0], dimensioni, true);
+}
+
 export function costruisciDivanoLino(
   l: number, p: number, h: number, centro: { x: number; z: number }, rotazione: number,
   materiale: (id: string) => CostruttoreMesh,

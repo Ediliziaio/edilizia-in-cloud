@@ -24,6 +24,8 @@ Forme ammesse (tra <> le parti da sostituire):
 - Misura <ambiente>
 - Riepiloga i lavori
 - 3D
+- Pianta arredata dall’alto (anche «vista per il cliente»)
+- Spaccato 3D
 
 Regole:
 - Converti le misure: metri con la virgola (3,50), centimetri interi. "Mezzo metro" = 50 cm.
@@ -58,4 +60,34 @@ export function leggiRispostaInterprete(raw: unknown): RispostaInterprete | null
   const domanda = typeof r.domanda === "string" ? r.domanda.replace(/\*\*/g, "").trim().slice(0, 400) : "";
   if (!comandi.length && r.silvio === true) return { comandi, domanda, silvio: true };
   return comandi.length || domanda ? { comandi, domanda } : null;
+}
+
+/** La traduzione di uno spostamento passa due controlli indipendenti prima del motore geometrico. */
+export function verificaSpostamentoInterpretato(esito: RispostaInterprete | null, richiesta: string, ambienti: readonly string[]): RispostaInterprete | null {
+  if (!esito?.comandi.length) return esito;
+  const nome = (s: string) => s.trim().normalize("NFC").toLocaleLowerCase("it");
+  const direzioni = ambienti.map(nome);
+  const spostamenti = esito.comandi.flatMap(comando => {
+    const nuovo = comando.match(/^(.+?)\s+\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*m\b/iu);
+    if (nuovo && !direzioni.includes(nome(nuovo[1]))) direzioni.push(nome(nuovo[1]));
+    const m = comando.match(/^sposta il tramezzo di (\d+(?:[.,]\d+)?)\s*cm verso (.+?)[.!]?$/iu);
+    return m ? [{cm:Number(m[1].replace(",", ".")), verso:m[2].trim(),univoco:direzioni.filter(d=>d===nome(m[2])).length === 1}] : [];
+  });
+  if (!spostamenti.length) return esito;
+  for (const {verso,univoco} of spostamenti) {
+    if (!univoco) {
+      return {comandi:[],domanda:`Verso quale ambiente vuoi spostare il tramezzo? «${verso}» non identifica una sola stanza del piano.`};
+    }
+  }
+  // Se nella frase ci sono più quote possono riferirsi a operazioni diverse.
+  const quote = [...richiesta.matchAll(/(\d+(?:[.,]\d+)?)\s*(millimetr[io]|centimetr[io]|metr[io]|mm|cm|m)\b/giu)];
+  if (spostamenti.length === 1 && quote.length === 1 && esito.comandi.length === 1) {
+    const [,valore,unita] = quote[0];
+    const fattore = /^(?:mm|millimetr)/i.test(unita) ? 0.1 : /^(?:cm|centimetr)/i.test(unita) ? 1 : 100;
+    const cm = Number(valore.replace(",", ".")) * fattore;
+    if (Math.abs(cm-spostamenti[0].cm)>0.001) {
+      return {comandi:[],domanda:`Hai indicato ${valore} ${unita}. Confermi questa distanza e l’ambiente verso cui spostare la parete?`};
+    }
+  }
+  return esito;
 }

@@ -72,7 +72,7 @@ export function passiGuidaProgetto(doc: Planimetria, chiave: string): PassoGuida
   }
   passi.push({
     id: "consegne",
-    domanda: passi.length ? "Quando hai finito, ti preparo il resto:" : "Il progetto è pronto. Cosa ti preparo?",
+    domanda: passi.length ? "Quando hai finito, ti preparo il resto:" : "Quale elaborato ti preparo?",
     azioni: [
       { etichetta: "Tavole in PDF", verso: { sezione: "esporta" } },
       { etichetta: "Vista 3D e video", verso: { sezione: "pianta", vista: "3d" } },

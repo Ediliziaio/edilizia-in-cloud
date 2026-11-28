@@ -24,6 +24,18 @@ describe("Correzioni sulla tavola CAD",()=>{
     expect(doc.livelli[0].fatto).toBe(base);
   });
 
+  it("condivide il rilievo con lo stesso serramento e conserva i vani cambiati",()=>{
+    const doc=piantaTrecento(), piano=doc.livelli[0];
+    const a=nuovaAperturaSullaTavola(piano.fatto,{x:510,y:-10},"finestra",false);
+    piano.fatto.aperture=[a];
+    piano.proposte=["A","B"].map(id=>({...piano.fatto,id,nome:id,aperture:[{...a}]}));
+    piano.proposte[1].aperture[0].offset+=10;
+    const rivista=conAperturaVerificata(piano.proposte[0],{...a,superficieApribileMq:0.5,superficieIlluminanteMq:0.6},true);
+    const salvata=JSON.parse(JSON.stringify(salvaRevisioneTavola(doc,piano.id,"progetto:A",rivista)));
+    expect(salvata.livelli[0].fatto.aperture[0]).toMatchObject({superficieApribileMq:0.5,superficieIlluminanteMq:0.6});
+    expect(salvata.livelli[0].proposte[1].aperture[0].superficieApribileMq).toBeUndefined();
+  });
+
   it("blocca sovrapposizioni, vani fuori parete e quote degeneri",()=>{
     const {fatto}=piantaTrecento().livelli[0];
     const a=nuovaAperturaSullaTavola(fatto,{x:510,y:-10},"finestra",false);

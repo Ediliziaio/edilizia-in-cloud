@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { leggiBozzaComputo, type BozzaComputo } from "./editorNativo";
@@ -155,17 +156,32 @@ export async function confermaProgettoComputo(
   const bozza = leggiBozzaComputo(JSON.stringify(dopo));
   const origine = bozza.piantaOrigine;
   if (!origine || origine.versione !== versioneAttesa + 1) throw new Error("La versione del progetto è cambiata. Rivedi le misure.");
-  const [{ documentoValido }, { calcolaQuantita }] = await Promise.all([
+  const [{ documentoValido, caricaVersione }, { calcolaQuantita }] = await Promise.all([
     import("@/lib/planimetrie/archivio"), import("../../../shared/planimetrie/quantita.ts"),
   ]);
   const valida = documentoValido(documento);
   const payload = { ...bozza, voci: bozza.voci.map(v => v.costo ? { ...v, costo: "" } : v) };
   if (new Blob([JSON.stringify(payload)]).size > 6 * 1024 * 1024) throw new Error("Il computo supera il limite di 6 MB di dati.");
-  const { data, error } = await supabase.rpc("planimetria_computo_conferma" as never, {
+  const { data, error, status } = await supabase.rpc("planimetria_computo_conferma" as never, {
     p_company_id: companyId, p_planimetria_id: origine.id, p_versione_attesa: versioneAttesa,
     p_documento: valida, p_quantita: calcolaQuantita(valida), p_bozza_id: id,
     p_revisione_attesa: revision, p_payload: payload, p_totale: totaleElencoComputo(bozza),
   } as never);
+  // Una risposta persa può seguire il commit. Verifica entrambe le copie senza ripetere la scrittura.
+  if (error && (status === 0 || status === 408 || status >= 500 || error.code === "PT409" || error.code === "40001")) {
+    const [salvata, disegno] = await Promise.all([
+      leggiComputoCloud(companyId, id, { includiCosti: false }),
+      caricaVersione(origine.id, origine.versione),
+    ]).catch((): [null, null] => [null, null]);
+    if (salvata?.revision === revision + 1 && disegno &&
+        replaceEqualDeep(salvata.bozza, payload) === salvata.bozza &&
+        replaceEqualDeep(disegno.documento, valida) === disegno.documento) {
+      return { ...salvata, bozza };
+    }
+    if (status === 0 || status === 408 || status >= 500) {
+      throw new Error("Conferma non verificata. Riapri la stessa bozza per controllare disegno e misure.");
+    }
+  }
   if (error?.code === "PT409" || error?.code === "40001") throw new Error("La pianta o il computo è cambiato in un’altra scheda. Riapri la bozza e rivedi la proposta.");
   const riga = (data as unknown as { versione: number; revisione: number; aggiornato_il: string }[] | null)?.[0];
   if (error || !riga) throw new Error("Salvataggio di progetto e computo non riuscito. Controlla la connessione e riprova.");

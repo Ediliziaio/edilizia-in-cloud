@@ -1,3 +1,6 @@
+import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi";
+import { conVerificheAffacci } from "@/lib/planimetrie/affacciRaster";
+import { confrontaSuperficiLegenda, leggiSuperficiLegenda, type SuperficieLegenda } from "@/lib/planimetrie/superficiLegenda";
 /**
  * Render AI → Planimetrie → «Nuova pianta»:
  * - `?da=disegno`: l'editor vuoto; la pianta si crea al primo salvataggio;
@@ -33,6 +36,7 @@ import {
   paginaPdf,
   preparaImmagine,
   preparaTavolePdf,
+  type GeometriaFoglio,
   type Rotazione,
   scalaDaConfermare,
   type EsitoAI,
@@ -56,6 +60,7 @@ import { ambientiDaAppunti, bozzaDaAmbienti, chiaveAmbienteGuida } from "@/lib/p
 import { creaRiconoscitore, dettaturaDisponibile, type Riconoscitore } from "@/lib/planimetrie/dettatura";
 import { PERCORSO_TAVOLA_NON_SALVATA } from "@/lib/planimetrie/ricalco";
 import { AnalisiTavolaImportata, ImmagineTecnica, SelettoreLivelliTecnici } from "@/components/planimetrie/AnalisiTavolaImportata";
+import { posizionaQuoteOcr } from "@/lib/planimetrie/quoteApertureTavola";
 import { immagineVistaTecnica, leggiTavolaTecnica, verificheTavolaTecnica, type LetturaTavolaTecnica } from "@/lib/planimetrie/analisiTavola";
 import type { AreaTavola, VistaTavolaTecnica } from "@/lib/planimetrie/tavolaTecnica";
 import { nuovaPlanimetria, statoVuoto, type Livello, type Planimetria } from "../../../shared/planimetrie/modello";
@@ -71,7 +76,9 @@ interface DaDove {
   indietro: string;
   percorso: (modo?: ModoNuovaPianta) => string;
 }
-type Generata = Extract<EsitoAI, { ok: true }> & { ingresso: IngressoAI; titolo: string; sorgente?: { file: Blob; nome: string }; richiesta?: RichiestaAI; letturaId?: string; collegamenti?: CollegamentiPlanimetria };
+import type { SorgenteDocumentoPianta } from "@/components/planimetrie/ConfrontoDocumentoPianta";
+
+type Generata = Extract<EsitoAI, { ok: true }> & { ingresso: IngressoAI; titolo: string; sorgente?: SorgenteDocumentoPianta; richiesta?: RichiestaAI; letturaId?: string; legenda?: SuperficieLegenda[]; affacci?: VerificaLettura[]; collegamenti?: CollegamentiPlanimetria };
 type ImportazioneEditor = {
   documento: Planimetria;
   titolo: string;
@@ -117,6 +124,13 @@ async function chiediAllAI(richiesta: RichiestaAI): Promise<EsitoAI> {
     return leggiRispostaAI(corpo, risposta.status);
   }
   return leggiRispostaAI(null, null);
+}
+
+function messaggioErroreGenerazione(esito: Extract<EsitoAI, { ok: false }>, t: ReturnType<typeof useT>) {
+  const stato = esito.credito === "rimborsato" ? t("Il credito è stato rimborsato.")
+    : esito.credito === "non_addebitato" ? t("Nessun credito è stato addebitato.")
+    : t("Non è stato possibile verificare l’esito del credito. Controlla il saldo prima di riprovare.");
+  return `${esito.messaggio} ${stato}`;
 }
 
 export default function RenderPlanimetriaNuova() {
@@ -320,7 +334,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
   };
   const [ritagliando, setRitagliando] = useState<Blob | null>(null);
   const [ingrandita, setIngrandita] = useState(false);
-  const [vista, setVista] = useState<{ file: File; pagina: number; rotazione: Rotazione; ritaglio: RitaglioPianta | null; url: string | null; raster: Blob | null } | null>(null);
+  const [vista, setVista] = useState<{ file: File; pagina: number; rotazione: Rotazione; ritaglio: RitaglioPianta | null; url: string | null; raster: Blob | null; geometria?: GeometriaFoglio } | null>(null);
   const vistaAttuale = vista?.file === file && vista?.pagina === pagina && vista?.rotazione === rotazione && vista?.ritaglio === ritaglio;
   const anteprima = vistaAttuale ? vista?.url ?? null : null;
   const rasterAnteprima = vistaAttuale ? vista?.raster ?? null : null;
@@ -352,7 +366,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
     anteprimaFoglio(file, pagina, rotazione, ritaglio, { squadra: modo !== "documento" || daDwg }).then((r) => {
       if (!vivo) return;
       url = URL.createObjectURL(r.file);
-      setVista({ file, pagina, rotazione, ritaglio, url, raster: r.file });
+      setVista({ file, pagina, rotazione, ritaglio, url, raster: r.file, geometria: r });
       setPagine(r.pagine);
       setErrore(null);
       setAnalisiInCorso(false);
@@ -527,6 +541,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
       const richiesta: RichiestaAI = { company_id: companyId, ingresso };
       if (modo === "documento" || ingresso === "schizzo") richiesta.nota = notaLetturaPianta(ambito, nomeAmbiente, nota, ingresso === "schizzo");
       let sorgente: Generata["sorgente"];
+      let affacci: VerificaLettura[] = [];
       if (ingresso === "descrizione" || ingresso === "rilievo") {
         richiesta.testo = appunti;
         richiesta.misure_attese = ambientiDaAppunti(appunti).map((x) => ({ nome: x.nome, mq: Math.round(x.superficieMq * 100) / 100, ...(x.piano ? { piano: x.piano } : {}) }));
@@ -552,19 +567,36 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
         richiesta.mime = pronta.mime;
         richiesta.file_base64 = await inBase64(pronta.file);
         sorgente = { file: pronta.file, nome: daDwg ? file.name : nomeOriginale || file.name };
+        // I riscontri nel disegno usano il quadrato inviato al riconoscimento.
+        // Il fascicolo stampa soltanto la pagina selezionata, senza i margini aggiunti.
+        if (pronta.foglio && (pronta.foglio.larghezza < pronta.larghezza || pronta.foglio.altezza < pronta.altezza)) {
+          sorgente.foglio = { x: pronta.foglio.x / pronta.larghezza, y: pronta.foglio.y / pronta.altezza,
+            larghezza: pronta.foglio.larghezza / pronta.larghezza, altezza: pronta.foglio.altezza / pronta.altezza };
+        }
         richiesta.larghezza = pronta.larghezza;
         richiesta.altezza = pronta.altezza;
+        if (ingresso === "documento") {
+          const { leggiRiscontriRaster } = await import("@/lib/planimetrie/rilevaAutoRaster");
+          const riscontri = await leggiRiscontriRaster(pronta.file, true).catch((): null => null);
+          affacci = riscontri?.affacci ?? [];
+          if (riscontri?.auto.length) richiesta.auto_raster = riscontri.auto;
+        }
+        if (ingresso === "documento" && vista?.geometria && letturaCorrente?.valore.quoteVani?.length) {
+          const quote = posizionaQuoteOcr(letturaCorrente.valore.quoteVani, vista.geometria, pronta);
+          if (quote.length) richiesta.quote_ocr_vani = quote;
+        }
       }
       setFase("lettura");
       const esito = await chiediAllAI(richiesta).catch(() => leggiRispostaAI(null, null));
       if (esito.ok === false) {
-        setErrore(esito.messaggio);
+        setErrore(messaggioErroreGenerazione(esito, tr));
         return;
       }
       const titolo = esito.planimetria.titolo ?? (modo === "sopralluogo" ? datiSopralluogo?.titolo ?? "Pianta dal sopralluogo" : ambito === "ambiente" && nomeAmbiente.trim() ? nomeAmbiente.trim() : file ? (nomeOriginale || file.name).replace(/\.[^.]+$/, "") : "Pianta da descrizione");
       // Il PDF viene rasterizzato per la lettura, ma l'origine resta il file scelto.
       const origine = modo === "sopralluogo" ? "sopralluogo" : daDwg ? "importazione" : ingresso === "documento" && file?.type === "application/pdf" ? "ai_pdf" : esito.origine;
-      onPronta({ ...esito, planimetria: { ...esito.planimetria, ...(modo === "documento" ? { ambitoDocumento: ambito === "ambiente" ? "ambiente" as const : "alloggio" as const } : {}) }, origine, ingresso, titolo, sorgente, richiesta, letturaId: crypto.randomUUID(), collegamenti: collegamentiSopralluogo });
+      const legenda = ingresso === "documento" && ambito !== "ambiente" && letturaCorrente ? leggiSuperficiLegenda(letturaCorrente.valore.righe) : [];
+      onPronta({ ...esito, legenda, affacci, planimetria: { ...confrontaSuperficiLegenda(conVerificheAffacci(esito.planimetria, affacci), legenda), ...(modo === "documento" ? { ambitoDocumento: ambito === "ambiente" ? "ambiente" as const : "alloggio" as const } : {}) }, origine, ingresso, titolo, sorgente, richiesta, letturaId: crypto.randomUUID(), collegamenti: collegamentiSopralluogo });
     } catch {
       setErrore(tr("Non riesco a preparare il documento: controlla il file e riprova."));
     } finally {
@@ -584,7 +616,7 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
     setRicalcando(true);
     setErrore(null);
     try {
-      const documento = nuovaPlanimetria();
+      let documento = nuovaPlanimetria();
       const [pianoVuoto] = documento.livelli;
       const daPdf = file.type === "application/pdf";
       const assegnate = daPdf && pianiPdf.length > 0;
@@ -614,7 +646,14 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
       if (!assegnate && modo === "documento" && analisiTavola) {
         documento.letturaDocumento = verificheTavolaTecnica(analisiTavola.tavola, !!ritaglioApplicato);
       }
-      const sorgente = documento.letturaDocumento && (rasterOriginale ?? rasterAnteprima);
+      const foglioVerifiche = !assegnate && modo === "documento" ? rasterOriginale ?? rasterAnteprima ?? fogli[0]?.file : undefined;
+      if (foglioVerifiche) {
+        const { leggiRiscontriRaster } = await import("@/lib/planimetrie/rilevaAutoRaster");
+        const riscontri = await leggiRiscontriRaster(foglioVerifiche, false).catch((): null => null);
+        if (numero !== sceltaFile.current || controller.signal.aborted) return;
+        documento = conVerificheAffacci(documento, riscontri?.affacci ?? []);
+      }
+      const sorgente = documento.letturaDocumento && foglioVerifiche;
       onImportata({
         documento, titolo: datiSopralluogo?.titolo ?? titoloImportazione, tavole,
         sottotitolo: daRilievo ? tr("Editor · Schizzo del sopralluogo") : undefined,
@@ -795,10 +834,10 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
                       <Button type="button" size="sm" variant="outline" aria-label={tr("Ruota a destra")} onClick={() => preparaPagina({ rotazione: ((rotazione + 90) % 360) as Rotazione })}>{tr("Ruota ↻")}</Button>
                       <Button type="button" size="sm" variant="outline" onClick={()=>void apriRitaglio()}><Crop className="mr-1.5 h-3.5 w-3.5" />{ritaglio ? tr("Modifica ritaglio") : daDwg ? tr("Ritaglia una pianta") : tr("Ritaglia foglio")}</Button>
                       {ritaglio && <Button type="button" size="sm" variant="ghost" onClick={() => preparaPagina({ ritaglio: null })}>{tr("Togli ritaglio")}</Button>}
-                      {!daDwg && !analisiTavola && <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={analisiInCorso}
+                      {!daDwg && !letturaCorrente && <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={analisiInCorso}
                         onClick={() => { void analizzaTavola(); }}>
                         {analisiInCorso ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" /> : <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />}
-                        {analisiInCorso ? tr("Analisi in corso…") : tr("Analizza tavola")}
+                        {analisiInCorso ? tr("Analisi in corso…") : ritaglio ? tr("Analizza il ritaglio") : tr("Analizza tavola")}
                       </Button>}
                     </div>
                     {erroreAnalisi && <p role="alert" className="text-xs text-destructive">{erroreAnalisi}</p>}
@@ -820,6 +859,17 @@ function ChiediPianta({ companyId, modo, orderId, sopralluogo, percorsoDisegno, 
               </div>
               <aside aria-label={tr("Azioni di importazione")} className="min-w-0 space-y-3">
                 {analisiTavola && <AnalisiTavolaImportata lettura={analisiTavola} ritaglioApplicato={!!ritaglioApplicato}
+                  revisione={letturaCorrente && anteprima && vista?.geometria ? {
+                    src: anteprima, larghezza: vista.geometria.larghezza, altezza: vista.geometria.altezza,
+                    onSalva: (nuova, precedente) => {
+                      setLetturaTecnica(corrente => {
+                        if (!corrente || corrente.raster !== rasterAnteprima) return corrente;
+                        const quoteVani = [nuova, ...(corrente.valore.quoteVani ?? []).filter(q => q !== precedente)];
+                        return { ...corrente, valore: { ...corrente.valore, quoteVani } };
+                      });
+                      mostraEvidenzaTecnica(nuova.zona);
+                    },
+                  } : undefined}
                   puoRitagliare={!!zonaRitaglio} evidenza={evidenzaTecnica} onEvidenza={mostraEvidenzaTecnica} onRitaglia={usaRitaglioTecnico}
                   onOriginale={() => { if (rasterOriginale) setOriginaleAperto({ raster: rasterOriginale, url: URL.createObjectURL(rasterOriginale) }); }} />}
                 {fonteCad?.riferimento && (
@@ -941,8 +991,8 @@ function PiantaGenerata({ companyId, generata, onAggiorna, per, onSalvata }: {
       const nota = [indicazioniRilettura.trim(), generata.richiesta?.nota ?? notaLetturaPianta("ambiente", generata.titolo, "", generata.ingresso === "schizzo")].filter(Boolean).join(" ").slice(0, 500);
       const richiesta: RichiestaAI = { ...generata.richiesta, company_id: companyId, ingresso: generata.ingresso, mime: generata.sorgente.file.type, file_base64: await inBase64(generata.sorgente.file), nota, ...dimensioni };
       const esito = await chiediAllAI(richiesta);
-      if (esito.ok === false) { setErroreRilettura(esito.messaggio); return; }
-      onAggiorna({ ...generata, ...esito, origine: generata.origine, planimetria: { ...esito.planimetria, ambitoDocumento: generata.planimetria.ambitoDocumento }, richiesta, letturaId: crypto.randomUUID() });
+      if (esito.ok === false) { setErroreRilettura(messaggioErroreGenerazione(esito, t)); return; }
+      onAggiorna({ ...generata, ...esito, origine: generata.origine, planimetria: { ...confrontaSuperficiLegenda(conVerificheAffacci(esito.planimetria, generata.affacci ?? []), generata.legenda ?? []), ambitoDocumento: generata.planimetria.ambitoDocumento }, richiesta, letturaId: crypto.randomUUID() });
     } catch (e) { setErroreRilettura(e instanceof Error ? e.message : t("La nuova lettura non è riuscita. La bozza precedente è rimasta disponibile.")); }
     finally { if (url) URL.revokeObjectURL(url); riletturaAvviata.current = false; setRileggendo(false); }
   };

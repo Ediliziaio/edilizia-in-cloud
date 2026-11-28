@@ -18,7 +18,7 @@ import { useBlobRef } from "../useBlobRef";
 import { ConfrontoRender3D } from "../tred/ConfrontoRender3D";
 import { DettagliRenderStanza } from "../tred/DettagliRenderStanza";
 import type { Planimetria } from "./adattatore";
-import type { RenderChatDisegno, VistaChatDisegno } from "./comandiChat";
+import type { RenderChatDisegno, RenderCasaChat } from "./comandiChat";
 import type { Vista } from "./comandi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,7 +32,7 @@ interface Inquadratura {
   unita?: string;
 }
 
-type ModoRender = Exclude<VistaChatDisegno,"3d">;
+
 
 function inquadrature(piani: PianoPer3D[], vista: Vista, modo: RenderChatDisegno): Inquadratura[] {
   const disponibili = piani.filter(p => {
@@ -122,7 +122,7 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
   documento: Planimetria;
   vista: Vista;
   propostaId?: string;
-  modo?: ModoRender;
+  modo?: RenderCasaChat;
   soloInterni?: boolean;
   archivio?: VersioneRenderVisita;
   onChiudi: () => void;

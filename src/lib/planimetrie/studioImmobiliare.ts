@@ -1,11 +1,17 @@
+import { DISPOSITIVI_SICUREZZA, misuraDotazione } from "../../../shared/planimetrie/accessoriParete.ts";
+import { applicaRiscontroStudio, chiaveMisuraStudio, firmaGeometriaComputo } from "./completaVoceStudio";
+import { battiscopaEffettivo, MATERIALI_BATTISCOPA } from "../../../shared/planimetrie/battiscopa.ts";
+import { facceBattiscopa, misuraPosaBattiscopa, posaResiduaParete } from "../../../shared/planimetrie/misureBattiscopa.ts";
+import { materialiDelProgetto, statoConMateriali } from "../../../shared/planimetrie/materialiProgetto.ts";
 import { areaPoligono, assiDelMuro, interniSovrapposti, lunghezzaMuro, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
-import { eAmbienteInterno, funzionePareteDaVerificare, origineMisura, scalaModelloDaVerificare, type Livello, type Locale, type Muro, type Planimetria, type PrezzoVocePlanimetria, type Proposta } from "../../../shared/planimetrie/modello.ts";
-import { calcolaQuantita, OPZIONI_QUANTITA_PREDEFINITE, type MappaQuantita } from "../../../shared/planimetrie/quantita.ts";
-import { percorsiImpianti, type LineaImpianto } from "../../../shared/planimetrie/impianti.ts";
+import { eAmbienteInterno, funzionePareteDaVerificare, origineMisura, scalaModelloDaVerificare, type Livello, type Locale, type MisuraLavorazione, type Muro, type Planimetria, type PrezzoVocePlanimetria, type Proposta } from "../../../shared/planimetrie/modello.ts";
+import { calcolaQuantita, NOMI_ACCESSORI, OPZIONI_QUANTITA_PREDEFINITE, type MappaQuantita } from "../../../shared/planimetrie/quantita.ts";
+import { RETI_ENERGETICHE_COMPUTO } from "../../../shared/planimetrie/retiEnergeticheComputo.ts";
+import { metriConSfrido, percorsiImpianti, type LineaImpianto } from "../../../shared/planimetrie/impianti.ts";
 import { zoneRadianti } from "../../../shared/planimetrie/pavimentoRadiante.ts";
 import { circuitiRadianti, nomeCircuito } from "../../../shared/planimetrie/circuitiRadianti.ts";
 import { firmaRiscontroTecnico, muriPortantiModificati } from "../../../shared/planimetrie/urbanistica.ts";
-import { bozzaVuota, calcolaVoce, misuraVuota, voceVuota, type BozzaComputo } from "@/lib/computo/editorNativo";
+import { bozzaVuota, calcolaVoce, misuraVuota, oggettoStudioComputo, voceVuota, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { unitaDellEdificio } from "./unita";
 import { NOMI_SANITARI, sanitariNelLocale } from "./spostamentoBagno";
 import { percorsiPlanimetrie } from "./render/percorsi";
@@ -49,12 +55,18 @@ export interface RigaStudio {
   stimata: boolean;
   riferimento?: { tipo: "locale" | "muro" | "apertura"; id: string; fatto?: boolean };
   quantificazioneSospesa?: boolean;
+  /** Lettura del disegno non calibrato. Non partecipa a quantità contrattuali o importi. */
+  quantitaIndicativa?: number;
   prezzo?: PrezzoVocePlanimetria;
+  misuraConfermata?: MisuraLavorazione;
+  riscontroScaduto?: boolean;
   /** Nel computo va a parte: proposta al cliente, fuori dal totale dei lavori (le opere esterne di una sopraelevazione). */
   aParte?: boolean;
 }
 
 const VOCI_IMPIANTI = [
+  ...["vmc","bocchetta_vmc_mandata","bocchetta_vmc_estrazione","presa_aria_esterna","espulsione_aria"].map((tipo,i)=>({
+    chiave:`elementi:nuovo:${tipo}.numero`,descrizione:["Unità VMC con recupero","Bocchetta aria nuova VMC","Bocchetta estrazione VMC","Terminale presa aria esterna","Terminale espulsione VMC"][i],unita:"cad" as const,fase:"Ventilazione meccanica"})),
   { chiave: "impianti:elettrico.corrugato_ml", descrizione: "Corrugato elettrico", unita: "m", fase: "Impianti elettrici", linea: "elettrica" },
   { chiave: "impianti:elettrico.cavo_ml", descrizione: "Cavo unipolare", unita: "m", fase: "Impianti elettrici", linea: "elettrica" },
   { chiave: "impianti:acqua.tubo_ml", descrizione: "Tubi acqua sanitaria", unita: "m", fase: "Impianti idrico-sanitari", linea: "acqua" },
@@ -62,25 +74,91 @@ const VOCI_IMPIANTI = [
   { chiave: "impianti:clima.rame_ml", descrizione: "Tubi linea frigorifera", unita: "m", fase: "Impianti di climatizzazione", linea: "frigorifera" },
   { chiave: "impianti:clima.condensa_ml", descrizione: "Tubi di scarico condensa", unita: "m", fase: "Impianti di climatizzazione", linea: "condensa" },
   { chiave: "impianti:riscaldamento.tubo_ml", descrizione: "Mandata e ritorno riscaldamento", unita: "m", fase: "Impianti di riscaldamento", linea: "riscaldamento" },
+  ...RETI_ENERGETICHE_COMPUTO.map(rete => ({
+    chiave: "impianti:" + rete.soggetto + "." + rete.misura, descrizione: rete.descrizione, unita: "m" as const, fase: rete.fase, linea: rete.linea,
+  })),
+  { chiave: "elementi:nuovo:inverter.numero", descrizione: "Inverter fotovoltaico", unita: "cad", fase: "Impianti fotovoltaici" },
+  { chiave: "elementi:nuovo:batteria_accumulo.numero", descrizione: "Batteria di accumulo", unita: "cad", fase: "Impianti fotovoltaici" },
+  { chiave: "elementi:nuovo:wallbox.numero", descrizione: "Wallbox di ricarica", unita: "cad", fase: "Impianti elettrici" },
+  { chiave: "elementi:nuovo:bocchetta_mandata.numero", descrizione: "Bocchetta di mandata", unita: "cad", fase: "Impianti di climatizzazione" },
+  { chiave: "elementi:nuovo:bocchetta_ripresa.numero", descrizione: "Bocchetta di ripresa", unita: "cad", fase: "Impianti di climatizzazione" },
+  { chiave: "elementi:nuovo:unita_canalizzata.numero", descrizione: "Unità interna canalizzata", unita: "cad", fase: "Impianti di climatizzazione" },
+  { chiave: "elementi:nuovo:camino_legna.numero", descrizione: "Camino a legna", unita: "cad", fase: "Impianti fumari" },
+  { chiave: "elementi:nuovo:camino_pellet.numero", descrizione: "Camino a pellet", unita: "cad", fase: "Impianti fumari" },
+  { chiave: "elementi:nuovo:camino_gas.numero", descrizione: "Camino a gas", unita: "cad", fase: "Impianti fumari" },
+  { chiave: "elementi:nuovo:camino_elettrico.numero", descrizione: "Camino elettrico", unita: "cad", fase: "Impianti elettrici" },
+  { chiave: "elementi:nuovo:terminale_fumi.numero", descrizione: "Terminale di evacuazione fumi", unita: "cad", fase: "Impianti fumari" },
+  ...DISPOSITIVI_SICUREZZA.map(d => ({ chiave: `elementi:nuovo:${d.tipo}.numero`, descrizione: d.nome, unita: "cad" as const, fase: "Impianti di sicurezza" })),
   { chiave: "elementi:nuovo:quadro_elettrico.numero", descrizione: "Quadro elettrico", unita: "cad", fase: "Impianti elettrici" },
   { chiave: "elementi:nuovo:presa.numero", descrizione: "Punto presa", unita: "cad", fase: "Impianti elettrici" },
   { chiave: "elementi:nuovo:punto_luce.numero", descrizione: "Punto luce", unita: "cad", fase: "Impianti elettrici" },
   { chiave: "elementi:nuovo:interruttore.numero", descrizione: "Punto di comando", unita: "cad", fase: "Impianti elettrici" },
+  { chiave: "elementi:nuovo:punto_acqua.numero", descrizione: "Punto acqua", unita: "cad", fase: "Impianti idrico-sanitari" },
+  { chiave: "elementi:nuovo:scarico.numero", descrizione: "Punto di scarico", unita: "cad", fase: "Impianti idrico-sanitari" },
   { chiave: "elementi:nuovo:collettore.numero", descrizione: "Collettore acqua", unita: "cad", fase: "Impianti idrico-sanitari" },
+  { chiave: "elementi:nuovo:wc.numero", descrizione: "WC", unita: "cad", fase: "Sanitari" },
+  { chiave: "elementi:nuovo:bidet.numero", descrizione: "Bidet", unita: "cad", fase: "Sanitari" },
+  { chiave: "elementi:nuovo:lavabo.numero", descrizione: "Lavabo", unita: "cad", fase: "Sanitari" },
+  { chiave: "elementi:nuovo:doccia.numero", descrizione: "Doccia", unita: "cad", fase: "Sanitari" },
+  { chiave: "elementi:nuovo:vasca.numero", descrizione: "Vasca", unita: "cad", fase: "Sanitari" },
+  { chiave: "elementi:nuovo:scaldasalviette.numero", descrizione: "Scaldasalviette", unita: "cad", fase: "Impianti di riscaldamento" },
+  { chiave: "elementi:nuovo:caldaia.numero", descrizione: "Caldaia", unita: "cad", fase: "Impianti di riscaldamento" },
+  { chiave: "elementi:nuovo:pompa_calore.numero", descrizione: "Pompa di calore", unita: "cad", fase: "Impianti di riscaldamento" },
+  { chiave: "elementi:nuovo:bollitore.numero", descrizione: "Bollitore per acqua sanitaria", unita: "cad", fase: "Impianti idrico-sanitari" },
+  { chiave: "elementi:nuovo:termostato.numero", descrizione: "Termostato", unita: "cad", fase: "Impianti di riscaldamento" },
+  { chiave: "elementi:nuovo:termosifone.numero", descrizione: "Radiatore", unita: "cad", fase: "Impianti di riscaldamento" },
+  { chiave: "elementi:nuovo:split.numero", descrizione: "Unità interna split", unita: "cad", fase: "Impianti di climatizzazione" },
+  { chiave: "elementi:nuovo:unita_esterna.numero", descrizione: "Unità esterna climatizzatore", unita: "cad", fase: "Impianti di climatizzazione" },
   { chiave: "elementi:nuovo:colonna_scarico.numero", descrizione: "Colonna di scarico proposta", unita: "cad", fase: "Impianti idrico-sanitari" },
 ] as const;
 
-function impiantiNelComputo(doc: Planimetria, piano: Livello, proposta: Proposta, scalaIncerta: boolean, mappaEdificio: MappaQuantita): RigaStudio[] {
+/** Solo dotazioni aggiunte come oggetti autonomi. I collegamenti di una cappa restano opere impiantistiche. */
+function accessoriNelComputo(piano: Livello, p: Proposta): RigaStudio[] {
+  const righe = new Map<string, RigaStudio>();
+  for (const e of p.elementi) {
+    if (e.stato !== "nuovo" || !Object.hasOwn(NOMI_ACCESSORI, e.tipo)) continue;
+    const tipo = e.tipo as keyof typeof NOMI_ACCESSORI;
+    const locale = p.locali.find(l => l.id === e.localeId) ?? p.locali.find(l => puntoNelPoligono(e.posizione, l.contorno));
+    const id = `accessorio:${tipo}:${locale?.id ?? piano.id}`;
+    const esistente = righe.get(id);
+    const misura = misuraDotazione(e);
+    const sospesa = misura.unita !== "cad" && scalaModelloDaVerificare(piano);
+    const stimata = misura.unita !== "cad" && e.origine === "stimata";
+    if (esistente) {
+      if (sospesa) esistente.quantitaIndicativa = (esistente.quantitaIndicativa ?? 0) + misura.quantita;
+      else esistente.quantita = (esistente.quantita ?? 0) + misura.quantita;
+      esistente.stimata ||= stimata;
+      continue;
+    }
+    righe.set(id, { id, livelloId: piano.id, piano: piano.nome, fase: "Accessori e dotazioni",
+      descrizione: [NOMI_ACCESSORI[tipo], locale?.nome].filter(Boolean).join(" · "), gruppo: locale ? etichettaGruppo(nomeGruppo(locale)) : piano.nome,
+      unita: misura.unita, quantita: sospesa ? null : misura.quantita, criterio: sospesa ? SCALA_DA_RISCONTRARE : misura.criterio, stimata,
+      ...(sospesa ? { quantificazioneSospesa: true, quantitaIndicativa: misura.quantita } : {}),
+      ...(locale ? { riferimento: { tipo: "locale", id: locale.id } } : {}) });
+  }
+  return [...righe.values()];
+}
+
+export type AmbitoComputoImpianti = "integrazione" | "rifacimento";
+
+function impiantiNelComputo(doc: Planimetria, piano: Livello, proposta: Proposta, scalaIncerta: boolean, mappaEdificio: MappaQuantita, modo: AmbitoComputoImpianti, misureBagni: ReadonlyMap<string, { prima: number; dopo: number }>): RigaStudio[] {
   const ambito = `progetto:${proposta.id}`;
   const mappa = doc.livelli.length === 1 ? mappaEdificio
     : calcolaQuantita({ ...doc, livelli: [{ ...piano, proposte: [proposta] }] });
   const disegnati = new Map<LineaImpianto, number>();
-  if (proposta.tracciatiImpianti?.length) for (const p of percorsiImpianti(proposta).percorsi) {
+  const percorsi = percorsiImpianti(proposta);
+  if (proposta.tracciatiImpianti?.length) for (const p of percorsi.percorsi) {
     if (p.vertici) disegnati.set(p.linea, (disegnati.get(p.linea) ?? 0) + 1);
   }
-  return VOCI_IMPIANTI.flatMap(voce => {
-    const dopo = mappa[`${ambito}:${voce.chiave}`]?.valore ?? 0;
-    const prima = voce.unita === "m" ? mappa[`fatto:${voce.chiave}`]?.valore ?? 0 : 0;
+  const righe = VOCI_IMPIANTI.flatMap<RigaStudio>(voce => {
+    const dopoNuovo = mappa[`${ambito}:${voce.chiave}`]?.valore ?? 0;
+    const conservati = voce.unita === "cad" && modo === "rifacimento"
+      ? mappa[`${ambito}:${voce.chiave.replace(":nuovo:", ":esistente:")}`]?.valore ?? 0 : 0;
+    const delBagno = misureBagni.get(voce.chiave);
+    const giaNelBagno = voce.unita === "cad" && modo === "rifacimento"
+      ? misureBagni.get(voce.chiave.replace(":nuovo:", ":esistente:"))?.dopo ?? 0 : 0;
+    const dopo = dopoNuovo + conservati - (delBagno?.dopo ?? 0) - giaNelBagno;
+    const prima = voce.unita === "m" && modo === "integrazione" ? Math.max(0, (mappa[`fatto:${voce.chiave}`]?.valore ?? 0) - (delBagno?.prima ?? 0)) : 0;
     if (dopo <= prima) return [];
     const sospesa = voce.unita === "m" && scalaIncerta;
     const quanti = "linea" in voce ? disegnati.get(voce.linea) ?? 0 : 0;
@@ -88,17 +166,45 @@ function impiantiNelComputo(doc: Planimetria, piano: Livello, proposta: Proposta
       id: `impianto-${piano.id}-${voce.chiave}`, livelloId: piano.id, piano: piano.nome, fase: voce.fase,
       descrizione: voce.descrizione, gruppo: "Impianti del piano", unita: voce.unita,
       quantita: sospesa ? null : arrotonda(dopo - prima),
-      criterio: sospesa ? SCALA_DA_RISCONTRARE : quanti
-        ? `Incremento dalla tavola con ${quanti} ${quanti === 1 ? "tratto disegnato" : "tratti disegnati"}. Calate e raccordi da riscontrare.` : voce.unita === "m"
-        ? "Incremento stimato dalla tavola rispetto allo stato di fatto. Conferma percorso e dimensioni."
+      ...(sospesa ? { quantitaIndicativa: arrotonda(dopo - prima) } : {}),
+      criterio: sospesa ? SCALA_DA_RISCONTRARE : voce.unita === "m"
+        ? [
+          modo === "rifacimento" ? "Rifacimento completo delle linee rappresentate nel progetto."
+            : prima > 0 ? `Integrazione rispetto alla rete disegnata: ${italiano(dopo)} m nel progetto, ${italiano(prima)} m nello stato di fatto.`
+            : "Lo stato di fatto non ha metri calcolabili per questa rete: la quantità coincide con quella del progetto. Verifica gli impianti esistenti.",
+          quanti > 0 ? `${quanti} ${quanti === 1 ? "tratto disegnato" : "tratti disegnati"} nel progetto.` : "",
+          "Conferma percorsi, calate e dimensioni.",
+        ].filter(Boolean).join(" ")
+        : modo === "rifacimento" ? "Punti presenti nel progetto, compresi quelli esistenti. Conferma tipo e posizione."
         : "Elementi nuovi nella variante. Conferma tipo e posizione.",
       stimata: true, quantificazioneSospesa: sospesa,
     }];
   });
+  const daComputare = proposta.elementi.filter(e => e.stato !== "da_demolire" && (modo === "rifacimento" || e.stato === "nuovo"));
+  for (const rete of RETI_ENERGETICHE_COMPUTO) {
+    if (!percorsi.mancano.includes(rete.mancante)) continue;
+    const terminali = daComputare.filter(e => (rete.utenze as readonly string[]).includes(e.tipo));
+    const collegati = new Set(percorsi.percorsi.filter(p => p.linea === rete.linea).flatMap(p => [p.daId,p.aId]));
+    const mancanti = terminali.filter(e => !collegati.has(e.id));
+    if (mancanti.length) righe.push({
+      id: "impianto-" + piano.id + "-da-rilevare-" + rete.linea, piano: piano.nome, livelloId: piano.id, gruppo: "Impianti del piano",
+      fase: rete.fase, descrizione: rete.descrizione + " · tratte mancanti", unita: "m", quantita: null, stimata: false, quantificazioneSospesa: true,
+      criterio: "Rileva il percorso per i collegamenti ancora assenti (" + mancanti.map(e => e.id).join(", ") + "). Le tratte già disegnate hanno una voce distinta.",
+    });
+  }
+  if (daComputare.some(e => e.tipo === "campo_fotovoltaico")) {
+    const numero = mappa[ambito + ":impianti:fotovoltaico.pannelli"]?.valore;
+    righe.push({id: "impianto-" + piano.id + "-moduli-fotovoltaici", livelloId: piano.id, piano: piano.nome, fase: "Impianti fotovoltaici",
+      gruppo: "Impianti del piano", descrizione: "Moduli fotovoltaici del campo", unita: "cad", quantita: scalaIncerta || !numero ? null : numero,
+      quantitaIndicativa: scalaIncerta ? numero : undefined, quantificazioneSospesa: scalaIncerta || !numero, stimata: true,
+      criterio: numero ? "Moduli collocabili sulla falda configurata. Conferma disposizione e numero con il progetto fotovoltaico."
+        : "Il simbolo indica il punto di raccolta del campo. Rileva il numero di moduli o configura la posa sulla falda." });
+  }
+  return righe;
 }
 
-function radianteNelComputo(piano: Livello, proposta: Proposta, scalaIncerta: boolean): RigaStudio[] {
-  const precedenti = new Map(zoneRadianti(piano.fatto).map(z => [z.locale.id, z]));
+function radianteNelComputo(piano: Livello, proposta: Proposta, scalaIncerta: boolean, modo: AmbitoComputoImpianti): RigaStudio[] {
+  const precedenti = new Map((modo === "rifacimento" ? [] : zoneRadianti(piano.fatto)).map(z => [z.locale.id, z]));
   const circuiti = circuitiRadianti(proposta);
   const retiUguali = JSON.stringify(piano.fatto.collettoreRadiante) === JSON.stringify(proposta.collettoreRadiante);
   const numero = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
@@ -128,7 +234,7 @@ function radianteNelComputo(piano: Livello, proposta: Proposta, scalaIncerta: bo
       chiave: `${chiave}.radiante_tubo_ml`, unita: "m", quantita: scalaIncerta ? null : arrotonda(tuboM) });
     return locali;
   });
-  if (proposta.collettoreRadiante && !piano.fatto.collettoreRadiante) righe.push({
+  if (proposta.collettoreRadiante && (modo === "rifacimento" || !piano.fatto.collettoreRadiante)) righe.push({
     id: `impianto-${piano.id}-radiante-collettore`, livelloId: piano.id, piano: piano.nome, fase: "Impianti di riscaldamento", gruppo: "Impianti del piano",
     descrizione: "Collettore per pavimento radiante", unita: "cad", quantita: 1, stimata: false,
     criterio: `${circuiti.length} circuiti stimati. Verifica numero di uscite e componenti di regolazione.`,
@@ -173,7 +279,12 @@ function computoSpostamentiBagno(piano: Livello, proposta: Proposta, mappa: Mapp
   const righe: RigaStudio[] = [];
   const pavimenti = new Set<string>(), rivestimenti = new Set<string>();
   const spostamenti = [], daRivedere: string[] = [];
-  for (const s of proposta.spostamentiBagno ?? []) {
+  const misureBagni = new Map<string, { prima: number; dopo: number }>();
+  const spostamentiPrevisti = proposta.spostamentiBagno ?? [];
+  const scalaMancante = scalaModelloDaVerificare(piano);
+  const reti = spostamentiPrevisti.length && !scalaMancante
+    ? { prima: percorsiImpianti(piano.fatto).percorsi, dopo: percorsiImpianti(proposta).percorsi } : null;
+  for (const s of spostamentiPrevisti) {
     const origine = piano.fatto.locali.find(l => l.id === s.origineId);
     const ex = proposta.locali.find(l => l.id === s.origineId);
     const nuovo = proposta.locali.find(l => l.id === s.destinazioneId);
@@ -182,7 +293,15 @@ function computoSpostamentiBagno(piano: Livello, proposta: Proposta, mappa: Mapp
       continue;
     }
     const presenti = sanitariNelLocale(piano.fatto.elementi, origine);
-    const tipiPosati = new Set(sanitariNelLocale(proposta.elementi, nuovo).map(e => e.tipo));
+    const posati = sanitariNelLocale(proposta.elementi, nuovo);
+    const tipiPosati = new Set(posati.map(e => e.tipo));
+    for (const tipo of s.sanitari) {
+      const posato = posati.find(e => e.tipo === tipo);
+      if (!posato) continue;
+      const chiave = `elementi:${posato.stato ?? "esistente"}:${tipo}.numero`;
+      const totale = misureBagni.get(chiave);
+      misureBagni.set(chiave, { prima: 0, dopo: (totale?.dopo ?? 0) + 1 });
+    }
     const prima = piano.fatto.locali.find(l => l.id === nuovo.id);
     spostamenti.push({
       id: s.id, livelloId:piano.id, piano:piano.nome, origine, ex, prima, nuovo,
@@ -198,9 +317,23 @@ function computoSpostamentiBagno(piano: Livello, proposta: Proposta, mappa: Mapp
     const mq = (locale: Locale, codice: string, fase: string, descrizione: string, criterio: string, campo: "pavimento_mq" | "rivestimento_mq" = "pavimento_mq", stato = `progetto:${proposta.id}`) => {
       const chiave = `${stato}:locale:${locale.id}.${campo}`;
       const q = mappa[chiave];
-      const scalaMancante = scalaModelloDaVerificare(piano);
       return {...riga(locale, codice, fase, descrizione, "m²", scalaMancante ? SCALA_DA_RISCONTRARE : criterio,
         q && !scalaMancante ? arrotonda(q.valore) : null, q?.origine === "stimata", q ? chiave : undefined), quantificazioneSospesa:scalaMancante};
+    };
+    const reteBagno = (linea: "acqua" | "scarico", codice: string, descrizione: string, criterio: string) => {
+      const percorsiNuovi = reti?.dopo.filter(p => p.linea === linea && posati.some(e => e.id === p.aId)) ?? [];
+      const tipiCollegati = new Set(posati.filter(e => percorsiNuovi.some(p => p.aId === e.id)).map(e => e.tipo));
+      if (!reti || !s.sanitari.every(tipo => tipiCollegati.has(tipo))) {
+        return riga(nuovo, codice, "Impianti", descrizione, "m", scalaMancante ? SCALA_DA_RISCONTRARE : criterio);
+      }
+      const tubi = linea === "acqua" ? 2 : 1;
+      const dopo = metriConSfrido(percorsiNuovi.reduce((totale, p) => totale + p.lunghezzaCm, 0)) * tubi;
+      const prima = metriConSfrido(reti.prima.filter(p => p.linea === linea && presenti.some(e => e.id === p.aId))
+        .reduce((totale, p) => totale + p.lunghezzaCm, 0)) * tubi;
+      const chiave = `impianti:${linea}.tubo_ml`;
+      const totale = misureBagni.get(chiave) ?? { prima: 0, dopo: 0 };
+      misureBagni.set(chiave, { prima: totale.prima + prima, dopo: totale.dopo + dopo });
+      return riga(nuovo, codice, "Impianti", descrizione, "m", `Stima dei tracciati dei sanitari in pianta · ${criterio}`, dopo, true);
     };
     righe.push(
       riga(ex, "rimozione", "Demolizioni", "Rimozione sanitari esistenti", "cad",
@@ -210,8 +343,8 @@ function computoSpostamentiBagno(piano: Livello, proposta: Proposta, mappa: Mapp
         "Intero contorno del nuovo bagno · verifica pavimento e sottofondo", "pavimento_mq", prima ? "fatto" : undefined),
       riga(ex, "smaltimento", "Demolizioni", "Trasporto e smaltimento dei materiali rimossi", "a corpo", "Da stimare in base ai materiali effettivamente rimossi"),
       riga(ex, "dismissione", "Impianti", "Dismissione allacci del vecchio bagno", "a corpo", "Verifica punti di intercettazione e collegamenti esistenti"),
-      riga(nuovo, "adduzioni", "Impianti", "Nuove adduzioni acqua", "m", "Misura le linee dal collettore ai nuovi apparecchi"),
-      riga(nuovo, "scarichi", "Impianti", "Nuovi scarichi", "m", "Rileva percorso, pendenza e punto di innesto alla colonna"),
+      reteBagno("acqua", "adduzioni", "Nuove adduzioni acqua", "Verifica le linee dal collettore ai nuovi apparecchi"),
+      reteBagno("scarico", "scarichi", "Nuovi scarichi", "Verifica percorso, pendenza e punto di innesto alla colonna"),
       riga(nuovo, "ventilazione", "Impianti", "Ventilazione del nuovo bagno", "a corpo", "Verifica aerazione e necessità di estrazione meccanica"),
       riga(nuovo, "elettrico", "Impianti", "Adeguamento elettrico del nuovo bagno", "a corpo", "Da definire dopo il rilievo dei punti luce e delle alimentazioni"),
       mq(nuovo, "impermeabilizzazione", "Finiture", "Impermeabilizzazione a pavimento", "Superficie netta del nuovo bagno · risvolti da dettagliare"),
@@ -224,7 +357,7 @@ function computoSpostamentiBagno(piano: Livello, proposta: Proposta, mappa: Mapp
         tipiPosati.has(tipo) ? "Apparecchio previsto nella variante" : "Apparecchio previsto · posizione da definire", 1)),
     );
   }
-  return { righe, pavimenti, rivestimenti, spostamenti, daRivedere };
+  return { righe, pavimenti, rivestimenti, spostamenti, daRivedere, misureBagni };
 }
 
 function computoSpostamentiCucina(piano: Livello, proposta: Proposta, mappa: MappaQuantita) {
@@ -272,7 +405,7 @@ function computoSpostamentiCucina(piano: Livello, proposta: Proposta, mappa: Map
   return { righe, pavimenti, spostamenti, daRivedere };
 }
 
-export function studioVariante(doc: Planimetria, variante: string | null) {
+export function studioVariante(doc: Planimetria, variante: string | null, modoImpianti: AmbitoComputoImpianti = "integrazione", applicaMisure = true) {
   const ambito = variante ? `progetto:${variante}` : "fatto";
   const mappa = calcolaQuantita(doc);
   const righe: RigaStudio[] = [], sovrapposti: string[] = [];
@@ -315,6 +448,21 @@ export function studioVariante(doc: Planimetria, variante: string | null) {
     const paretiFrazionamento = new Set(p.frazionamenti?.flatMap(f => f.pareti));
     // In coda al piano, dopo pareti, aperture e finiture: l'ordine delle voci principali non cambia.
     const indotte: RigaStudio[] = [];
+    const ambienti = statoConMateriali(p, materialiDelProgetto(doc, ambito)).locali;
+    const primaPerId = new Map(statoConMateriali(piano.fatto, materialiDelProgetto(doc, "fatto")).locali.map(l => [l.id, l]));
+    const origineLocale = (loc: Locale) => primaPerId.get(p.frazionamenti?.find(f => f.parti.includes(loc.id))?.localeId ?? loc.id);
+    // Il ripristino del pavimento nell’ex bagno non implica la sostituzione dello zoccolino.
+    const pavimentiRifatti = new Set([...spostamenti.spostamenti.map(s => s.nuovo.id), ...spostamentiCucina.pavimenti]);
+    const posaPerLocale = new Set(ambienti.filter(loc => {
+      const prima = origineLocale(loc);
+      const pavimentoNuovo = loc.finiture?.pavimento && loc.finiture.pavimento !== prima?.finiture?.pavimento;
+      const profilo = loc.finiture?.battiscopa;
+      const precedente = prima?.finiture?.battiscopa;
+      const profiloNuovo = profilo && (!precedente || profilo.materiale !== precedente.materiale ||
+        profilo.altezza !== precedente.altezza || profilo.spessore !== precedente.spessore || profilo.posa !== precedente.posa);
+      return battiscopaEffettivo(loc) && (pavimentoNuovo || profiloNuovo || pavimentiRifatti.has(loc.id));
+    }).map(loc => loc.id));
+    const facce = facceBattiscopa({ ...p, locali: ambienti }, posaPerLocale);
     for (const m of p.muri) {
       if (m.stato === "esistente") continue;
       const nuovo = m.stato === "nuovo";
@@ -352,13 +500,9 @@ export function studioVariante(doc: Planimetria, variante: string | null) {
         });
         const spessore = misurato.spessore / 100;
         if (nuovo) {
-          const porte = p.aperture.filter(a => a.muroId === m.id && a.stato !== "da_demolire" && a.tipo !== "finestra")
-            .reduce((s, a) => s + a.larghezza / 100, 0);
           indotte.push(
             indotta("intonaco", "Intonaci", "Intonaco sulle due facce della nuova parete", "m²", principale.quantita * 2, `2 facce × ${italiano(principale.quantita)} m²`),
             indotta("tinteggiatura", "Tinteggiature", "Tinteggiatura delle due facce della nuova parete", "m²", principale.quantita * 2, `2 facce × ${italiano(principale.quantita)} m²`),
-            indotta("battiscopa", "Finiture", "Battiscopa ai piedi della nuova parete", "m", Math.max(0, (lunghezza - porte) * 2),
-              `2 lati × (${italiano(lunghezza)} m${porte ? ` − ${italiano(porte)} m di porte` : ""})`),
           );
         } else {
           indotte.push(
@@ -368,6 +512,18 @@ export function studioVariante(doc: Planimetria, variante: string | null) {
               `${italiano(lunghezza)} m × ${italiano(misurato.spessore)} cm di traccia`),
           );
         }
+      }
+      if (nuovo && (principale.quantita !== null || posaPerLocale.size > 0 && scalaNonCalibrata)) {
+        const posa = posaResiduaParete(m, p.aperture, facce, posaPerLocale.size > 0);
+        if (posa.metri > .004) indotte.push({
+          id: `${m.id}-battiscopa`, livelloId: piano.id, piano: piano.nome, fase: "Finiture", descrizione: "Battiscopa ai piedi della nuova parete",
+          gruppo: principale.gruppo, unita: "m", quantita: scalaNonCalibrata ? null : arrotonda(posa.metri),
+          ...(scalaNonCalibrata ? { quantitaIndicativa: arrotonda(posa.metri) } : {}),
+          criterio: scalaNonCalibrata ? SCALA_DA_RISCONTRARE : posa.dueLati
+            ? `2 lati × (${italiano(lunghezza)} m${posa.vaniM ? ` − ${italiano(posa.vaniM)} m di porte` : ""})`
+            : "Tratti di parete da finire, dedotti i vani a pavimento e le facce escluse o già comprese nella posa per stanza.",
+          stimata: origineMisura(m, "lunghezza") === "stimata", quantificazioneSospesa: scalaNonCalibrata, riferimento: principale.riferimento,
+        });
       }
     }
     for (const a of p.aperture) {
@@ -396,9 +552,8 @@ export function studioVariante(doc: Planimetria, variante: string | null) {
         riferimento:{tipo:"apertura",id:a.id,fatto:a.stato==="da_demolire" && !!prima}, quantificazioneSospesa:sospesa || (chiusura && scalaNonCalibrata),
       });
     }
-    for (const loc of l) {
-      const origine = p.frazionamenti?.find(f => f.parti.includes(loc.id))?.localeId;
-      const prima = piano.fatto.locali.find(x => x.id === (origine ?? loc.id));
+    for (const loc of ambienti) {
+      const prima = origineLocale(loc);
       for (const campo of ["pavimento", "rivestimento"] as const) {
         if (campo === "pavimento" ? spostamenti.pavimenti.has(loc.id) || spostamentiCucina.pavimenti.has(loc.id)
           : spostamenti.rivestimenti.has(loc.id)) continue;
@@ -413,13 +568,39 @@ export function studioVariante(doc: Planimetria, variante: string | null) {
           stimata: q?.origine === "stimata", riferimento:{tipo:"locale",id:loc.id}, quantificazioneSospesa:scalaNonCalibrata,
         });
       }
+      const profilo = battiscopaEffettivo(loc);
+      if (profilo && posaPerLocale.has(loc.id)) {
+        const posa = misuraPosaBattiscopa(loc, p);
+        if (posa.metri > .004) {
+          righe.push({
+            id: `locale-${loc.id}-battiscopa`, livelloId: piano.id, piano: piano.nome, fase: "Finiture", gruppo: etichettaGruppo(nomeGruppo(loc)),
+            descrizione: `Battiscopa${profilo.posa === "filomuro" ? " a filo muro" : ""} · ${loc.nome} · ${MATERIALI_BATTISCOPA[profilo.materiale].nome}, ${italiano(profilo.altezza)} × ${italiano(profilo.spessore)} cm`,
+            unita: "m", quantita: scalaNonCalibrata ? null : arrotonda(posa.metri),
+            ...(scalaNonCalibrata ? { quantitaIndicativa: arrotonda(posa.metri) } : {}),
+            criterio: scalaNonCalibrata ? SCALA_DA_RISCONTRARE : posa.daContorno
+              ? "Stima dal contorno del locale senza pareti abbinate. Verifica passaggi e supporti."
+              : "Somma dei tratti rappresentati sulle facce interne, al netto dei vani a pavimento.",
+            stimata: posa.daContorno || mappa[`${ambito}:locale:${loc.id}.battiscopa_ml`]?.origine === "stimata",
+            riferimento: { tipo: "locale", id: loc.id }, quantificazioneSospesa: scalaNonCalibrata,
+          });
+        }
+      }
     }
-    righe.push(...indotte, ...impiantiNelComputo(doc, piano, p, scalaNonCalibrata, mappa), ...radianteNelComputo(piano, p, scalaNonCalibrata),
+    righe.push(...indotte, ...accessoriNelComputo(piano, p), ...impiantiNelComputo(doc, piano, p, scalaNonCalibrata, mappa, modoImpianti, spostamenti.misureBagni), ...radianteNelComputo(piano, p, scalaNonCalibrata, modoImpianti),
       ...verificheBilocaliNelComputo(piano, p));
   }
   if (eNuovaCostruzione(doc)) aggiungiNuovaCostruzione(doc, variante, righe);
   const prezzi = new Map(doc.livelli.map(p => [p.id, p.proposte.find(pr => pr.id === variante)?.prezziLavorazioni]));
+  const riscontri = new Map(doc.livelli.flatMap(livello => {
+    const p = livello.proposte.find(p => p.id === variante);
+    return applicaMisure && p?.misureLavorazioni ? [[livello.id, { firma: firmaGeometriaComputo(livello, p), misure: p.misureLavorazioni }] as const] : [];
+  }));
   const righeConPrezzi = righe.map(r => {
+    // Un riscontro di scala pendente consente la lettura grafica, mai la valorizzazione.
+    const lettura = r.quantita === null && r.criterio === SCALA_DA_RISCONTRARE && r.chiave ? mappa[r.chiave]?.valore : undefined;
+    if (lettura !== undefined) r = { ...r, quantitaIndicativa: arrotonda(lettura) };
+    const riscontro = riscontri.get(r.livelloId);
+    if (riscontro) r = applicaRiscontroStudio(r, riscontro.misure[chiaveMisuraStudio(r, modoImpianti)], riscontro.firma);
     const importi = prezzi.get(r.livelloId);
     const prezzo = importi && Object.hasOwn(importi, r.id) ? importi[r.id] : undefined;
     return prezzo?.unita === r.unita ? { ...r, prezzo } : r;
@@ -437,10 +618,29 @@ export function importiLavorazioni(righe: RigaStudio[]) {
   };
 }
 
-export interface FonteStudio { planimetriaId: string; versione: number; varianteId: string }
+export interface FonteStudio { planimetriaId: string; versione: number; varianteId: string; modoImpianti?: AmbitoComputoImpianti; lavoroFatto?: "pavimenti" }
+
+export function studioDaFonte(doc: Planimetria, fonte: FonteStudio) {
+  const studio = studioVariante(doc, fonte.lavoroFatto ? null : fonte.varianteId, fonte.modoImpianti);
+  if (fonte.lavoroFatto !== "pavimenti") return studio;
+  const righe: RigaStudio[] = doc.livelli.flatMap(piano => piano.fatto.locali.filter(eAmbienteInterno).flatMap(locale => {
+    const superficie = area(locale);
+    if (!(superficie > 0)) return [];
+    const sospesa = scalaModelloDaVerificare(piano);
+    return [{
+      id: `fatto-${piano.id}-${locale.id}-pavimento`, livelloId: piano.id, piano: piano.nome, fase: "Finiture",
+      gruppo: etichettaGruppo(nomeGruppo(locale)), descrizione: `Posa pavimento · ${locale.nome}`, unita: "m²",
+      chiave: `fatto:locale:${locale.id}.pavimento_mq`, quantita: sospesa ? null : arrotonda(superficie),
+      criterio: sospesa ? SCALA_DA_RISCONTRARE : "Superficie netta dello stato di fatto. Posa del nuovo pavimento.",
+      stimata: sospesa || origineMisura(locale, "contorno") === "stimata",
+      riferimento: { tipo: "locale", id: locale.id, fatto: true }, quantificazioneSospesa: sospesa,
+    }];
+  }));
+  return { ...studio, righe };
+}
 
 /** Lavorazione che discende da una parete (macerie, ripristino, intonaco, tinteggiatura, battiscopa). */
-export const eLavorazioneIndotta = (r: Pick<RigaStudio, "id">) => /-(macerie|ripristino|intonaco|tinteggiatura|battiscopa)$/.test(r.id);
+export const eLavorazioneIndotta = (r: Pick<RigaStudio, "id" | "riferimento">) => r.riferimento?.tipo !== "locale" && /-(macerie|ripristino|intonaco|tinteggiatura|battiscopa)$/.test(r.id);
 
 export function differenzeLavorazioni(prima: RigaStudio[], dopo: RigaStudio[]) {
   const chiave = (r: RigaStudio) => `${r.livelloId}:${r.id}`;
@@ -471,7 +671,7 @@ export function fonteStudioDaArea(area: Record<string, unknown> | undefined): Fo
 
 /** Una bozza distinta per versione e variante, riapribile dal computo nativo. */
 export async function idComputoStudio(f: FonteStudio) {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`computo-planimetria:${f.planimetriaId}:${f.versione}:${f.varianteId}`)));
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`computo-planimetria:${f.planimetriaId}:${f.versione}:${f.varianteId}${f.modoImpianti === "rifacimento" ? ":rifacimento" : ""}${f.lavoroFatto ? `:fatto:${f.lavoroFatto}` : ""}`)));
   bytes[6] = (bytes[6] & 0x0f) | 0x50;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const h = Array.from(bytes.slice(0,16), b => b.toString(16).padStart(2,"0")).join("");
@@ -515,10 +715,10 @@ function inOrdineDiCapitolo(righe: RigaStudio[]): RigaStudio[] {
   return righe.map((r, i) => ({ r, i })).sort((a, b) => numero(a.r) - numero(b.r) || a.i - b.i).map(({ r }) => r);
 }
 
-export function computoStudio(fonte: FonteStudio, titolo: string, righe: RigaStudio[], verificheAperte = true): BozzaComputo {
+export function computoStudio(fonte: FonteStudio, titolo: string, righe: RigaStudio[], verificheAperte = true, stimaSicurezza = true): BozzaComputo {
   return {
     ...bozzaVuota(), titolo: titolo.slice(0,160), fontePlanimetria: fonte, mostraMisurePdf: true, mostraFontiPdf: true, mostraCodiciPdf: true,
-    oggetto: `Computo preliminare · variante ${fonte.varianteId} · planimetria v${fonte.versione}${verificheAperte ? " · verifiche urbanistiche aperte" : ""}`,
+    oggetto: oggettoStudioComputo(fonte, verificheAperte),
     // I capitoli numerati della nuova costruzione («01 Opere provvisionali» … «12 Sistemazioni
     // esterne») escono nell'ordine del cantiere, non in quello in cui le righe sono nate (25/11/2026).
     voci: inOrdineDiCapitoloVoci([...inOrdineDiCapitolo(righe).map((r) => ({
@@ -533,7 +733,7 @@ export function computoStudio(fonte: FonteStudio, titolo: string, righe: RigaStu
       noteMisure:r.stimata ? "Quantità indicativa. Verifica le misure di riferimento." : "",
     })),
       // Gli oneri della sicurezza della previsione (impianto di cantiere, dispositivi, coordinamento).
-      ...vociDellaSicurezza(righe, righe.some((r) => NUMERO_CAPITOLO.test(r.gruppo)) ? "01 Opere provvisionali" : "Oneri della sicurezza"),
+      ...(stimaSicurezza ? vociDellaSicurezza(righe, righe.some((r) => NUMERO_CAPITOLO.test(r.gruppo)) ? "01 Opere provvisionali" : "Oneri della sicurezza") : []),
     ]),
   };
 }
@@ -587,5 +787,6 @@ function aggiungiNuovaCostruzione(doc: Planimetria, variante: string | null, rig
     righe[i] = { ...righe[i], gruppo: capitoloRigaStudio(righe[i]) ?? righe[i].gruppo };
   }
   const esistenti = new Set(righe.map(r => r.id));
-  righe.push(...aggiunte.filter(r => !esistenti.has(r.id)));
+  const generatoriDisegnati = righe.some(r => /elementi:nuovo:(caldaia|pompa_calore)\.numero$/.test(r.id));
+  righe.push(...aggiunte.filter(r => !esistenti.has(r.id) && !(generatoriDisegnati && /:(caldaia|pompa_di_calore)$/.test(r.id))));
 }

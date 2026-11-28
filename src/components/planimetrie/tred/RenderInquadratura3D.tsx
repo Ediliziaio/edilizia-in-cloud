@@ -28,9 +28,11 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export type InquadraturaRender3D = {
   scena: Scena3D; pianta: PiantaPer3D; vista: Vista3D; telecamera: Telecamera3D; proporzioni: number; aspetto: OpzioniAspetto;
-  ambiente: "sport" | "facciata" | "tecnico" | "interni";
+  ambiente: "sport" | "facciata" | "tecnico" | "interni" | "presentazione";
   esterno: boolean; localeId?: string; nome: string; piano: string; pianoId: string; versione?: number; archivio?: VersioneRenderVisita;
   quotaPiano?: number;
+  varianteVista?: string;
+  preparaScena?: (pianta: PiantaPer3D) => Scena3D;
 };
 
 const QUALITA = { rapida: "Rapida · 1200 px", alta: "Alta · 2048 px" } satisfies Record<QualitaRenderLocale, string>;
@@ -65,7 +67,7 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
       setSalvataggio(undefined);
       try {
         const { vista, telecamera, aspetto, esterno } = data;
-        const { scena, pianta } = scenaConVarianti(data.pianta, data.scena, vista, data.localeId, calcolo.varianti);
+        const { scena, pianta } = scenaConVarianti(data.pianta, data.scena, vista, data.localeId, calcolo.varianti, data.preparaScena);
         const anteprima = await catturaVistaProgetto({ scena, pianta, vista, localeId: data.localeId, telecamera,
           aspetto: { ...aspetto, ora: calcolo.ora, luce: calcolo.luce }, quotaPiano: data.quotaPiano, larghezza, altezza });
         if (controller.signal.aborted) return;
@@ -140,10 +142,11 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
     setSalvataggio("in_corso");
     try {
       const camera = [...data.telecamera.posizione, ...data.telecamera.guarda, data.telecamera.fov].map(n => n.toFixed(3)).join(",");
-      const variante = varianteSalvata ? "/" + JSON.stringify(calcolo.varianti) : "";
+      const variante = [data.varianteVista, varianteSalvata ? JSON.stringify(calcolo.varianti) : undefined].filter(Boolean).map(v => "/" + v).join("");
       const luceSalvata = orientata ? `${calcolo.luce}-${calcolo.ora}` : calcolo.luce;
       await salvaRenderVisita(data.archivio, { id: `${data.pianoId}/${data.localeId ?? data.nome}/${camera}/${luceSalvata}-${calcolo.qualita}${variante}`,
-        nome: data.nome + (varianteSalvata ? " · Variante materiali e arredi" : ""), piano: data.piano, data: new Date().toISOString(), anteprima: rif, render: png });
+        nome: data.nome + (varianteSalvata ? " · Variante materiali e arredi" : ""), piano: data.piano, data: new Date().toISOString(), anteprima: rif, render: png,
+        ...(data.ambiente === "presentazione" ? { presentazioneCliente: "render" as const, telecamera: data.telecamera } : {}) });
       setSalvataggio("salvato");
     } catch { setSalvataggio("errore"); }
   };
@@ -155,7 +158,7 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
     const percorso = percorsiPlanimetrie.renderStanza(planimetriaId, locale.id, {
       versione, livelloId: data.pianoId, ambito: data.vista === "fatto" ? "fatto" : ambito, materialiAmbito: ambito,
     });
-    const { pianta, scena } = scenaConVarianti(data.pianta, data.scena, data.vista, locale.id, calcolo.varianti);
+    const { pianta, scena } = scenaConVarianti(data.pianta, data.scena, data.vista, locale.id, calcolo.varianti, data.preparaScena);
     const quota = data.quotaPiano ?? 0;
     const { posizione, guarda } = data.telecamera;
     const telecamera: Telecamera3D = { ...data.telecamera,

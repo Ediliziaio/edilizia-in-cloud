@@ -68,7 +68,11 @@ def imposta_camera(scena, t, rapporto):
     alto = destra.cross(avanti)
     camera.rotation_euler = Matrix((destra, alto, -avanti)).transposed().to_euler()
     dati.sensor_fit = "HORIZONTAL"
-    dati.angle = 2 * math.atan(math.tan(math.radians(t["fov"]) / 2) * rapporto)
+    if "campoVerticale" in t:
+        dati.type = "ORTHO"
+        dati.ortho_scale = t["campoVerticale"] * rapporto
+    else:
+        dati.angle = 2 * math.atan(math.tan(math.radians(t["fov"]) / 2) * rapporto)
     dati.clip_start, dati.clip_end = .05, 500
     scena.camera = camera
 
@@ -558,10 +562,10 @@ def ambiente(scena, tipo, coordinate, inquadratura, ora, con_alberi, sole_proget
     elif finestre:
         _, _, normale, asse, _, _ = finestre[0]
         direzione = normale * .83 + asse * .32 + Vector((0, 0, -.57))
-    if ora in ("diffusa", "sera") or tipo == "tecnico":
+    if ora in ("diffusa", "sera") or tipo in ("tecnico", "presentazione"):
         fondo.inputs["Color"].default_value = (.16, .225, .37, 1) if ora == "sera" else (.72, .8, .91, 1)
         fondo.inputs["Strength"].default_value = .28 if ora == "sera" else .77
-        if tipo != "tecnico":
+        if tipo not in ("tecnico", "presentazione"):
             cielo_diffuso(nodi, links, fondo, ora)
             # La luce indiretta ha colore uniforme. Il cielo visibile non richiede una mappa di importanza.
             scena.world.cycles.sampling_method = "NONE"
@@ -592,10 +596,20 @@ def ambiente(scena, tipo, coordinate, inquadratura, ora, con_alberi, sole_proget
             terreno.materials.append(suolo)
         if con_alberi:
             alberi_di_contesto(limiti)
+    if tipo == "presentazione":
+        punti = [o.matrix_world @ Vector(c) for o in scena.objects if o.type == "MESH" for c in o.bound_box]
+        centro = da_gltf(inquadratura["guarda"])
+        lato = max(10, max((p - centro).length for p in punti) * 12)
+        bpy.ops.mesh.primitive_plane_add(size=lato, location=(centro.x, centro.y, min(p.z for p in punti) - .005))
+        base = bpy.context.object
+        base.name = "Fondo neutro dello spaccato"
+        suolo = bpy.data.materials.new("Fondo opaco")
+        suolo.diffuse_color = (.78, .77, .74, 1)
+        base.data.materials.append(suolo)
     luce = bpy.data.lights.new("Sole", "SUN")
     luce.energy = {"giorno": 2.75 if esterno else 1.85, "diffusa": 1.05 if esterno else .32, "sera": .12}[ora]
     luce.color = (1, .78, .57) if ora == "sera" else (1, .94, .83) if ora == "giorno" else (.87, .93, 1)
-    luce.angle = math.radians(16 if ora == "diffusa" else 3.2)
+    luce.angle = math.radians(16 if ora == "diffusa" else 8 if tipo == "presentazione" else 3.2)
     sole = bpy.data.objects.new(luce.name, luce)
     scena.collection.objects.link(sole)
     sole.rotation_euler = direzione.to_track_quat("-Z", "Y").to_euler()

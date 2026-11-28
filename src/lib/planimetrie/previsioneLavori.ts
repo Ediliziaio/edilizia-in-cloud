@@ -16,7 +16,7 @@ import { tipoCostruzione } from "./nuovaCostruzione";
  * salvate con la commessa (commessa_previsioni_lavori) dicono con quali regole sono nate, e il
  * confronto col consuntivo non mescola regole diverse.
  */
-export const VERSIONE_REGOLE_PREVISIONE = "2026-11-24";
+export const VERSIONE_REGOLE_PREVISIONE = "2026-11-28";
 
 interface RegolaPosa {
   /** Quantità al giorno per una squadra di due persone (nell'unità della voce). */
@@ -28,10 +28,12 @@ interface RegolaPosa {
 
 export type FasePrevisione = "Demolizioni" | "Opere provvisionali" | "Scavi" | "Fondazioni" | "Strutture" | "Solai e copertura"
   | "Murature" | "Isolamenti e facciate" | "Serramenti" | "Impianti" | "Intonaci" | "Pavimento radiante" | "Massetti"
-  | "Pavimenti e rivestimenti" | "Tinteggiature" | "Esterni";
+  | "Pavimenti e rivestimenti" | "Tinteggiature" | "Esterni"
+  | "Tracce impianti" | "Posa impianti" | "Chiusura tracce" | "Finiture impianti" | "Collaudo impianti" | "Pulizia";
 /** L'ordine del cantiere: le fasi di una nuova costruzione stanno prima e dopo quelle di sempre. */
 export const FASI_PREVISIONE: readonly FasePrevisione[] = ["Demolizioni", "Opere provvisionali", "Scavi", "Fondazioni", "Strutture", "Solai e copertura",
-  "Murature", "Isolamenti e facciate", "Serramenti", "Impianti", "Intonaci", "Pavimento radiante", "Massetti", "Pavimenti e rivestimenti", "Tinteggiature", "Esterni"];
+  "Tracce impianti", "Murature", "Isolamenti e facciate", "Serramenti", "Impianti", "Posa impianti", "Chiusura tracce", "Intonaci",
+  "Pavimento radiante", "Massetti", "Pavimenti e rivestimenti", "Tinteggiature", "Finiture impianti", "Collaudo impianti", "Esterni", "Pulizia"];
 
 export const REGOLE_POSA: Record<TipoLavorazione, RegolaPosa> = {
   demolizione_tramezzo: { resa: 20, manodopera: 0.85, fase: "Demolizioni" },
@@ -103,6 +105,34 @@ export const REGOLE_POSA: Record<TipoLavorazione, RegolaPosa> = {
   pergola: { resa: 0.5, manodopera: 0.4, fase: "Esterni" },
   idromassaggio: { resa: 1, manodopera: 0.3, fase: "Esterni" },
 };
+
+/** Rese di preventivazione, da confermare con la squadra. I metri di cavo sono metri di conduttore. */
+const POSA_RETI: Record<string, number> = {
+  "elettrico.corrugato_ml": 60, "elettrico.cavo_ml": 220, "acqua.tubo_ml": 45, "scarico.tubo_ml": 30,
+  "clima.rame_ml": 40, "clima.condensa_ml": 45, "riscaldamento.tubo_ml": 45,
+};
+const POSA_PUNTI: Record<string, number> = {
+  quadro_elettrico: 2, presa: 25, punto_luce: 20, interruttore: 25, punto_acqua: 12, scarico: 10, collettore: 4, colonna_scarico: 3,
+};
+
+function regolaImpianto(r: RigaStudio): RegolaPosa | undefined {
+  if (r.unita === "m" && /^(bagno|cucina)-.+-(adduzioni?|scarichi?)$/.test(r.id)) {
+    return { fase: "Posa impianti", resa: /scarich/.test(r.id) ? 30 : 45, manodopera: 0.55 };
+  }
+  if (r.unita === "cad" && r.fase === "Sanitari" && r.id.startsWith("bagno-")) {
+    return { fase: "Finiture impianti", resa: 4, manodopera: 0.4 };
+  }
+  if (!r.id.startsWith("impianto-")) return;
+  const rete = /-impianti:(.+)$/.exec(r.id)?.[1];
+  const punto = /-elementi:nuovo:(.+)\.numero$/.exec(r.id)?.[1];
+  if (rete && r.unita === "m" && Object.hasOwn(POSA_RETI, rete)) {
+    return { fase: "Posa impianti", resa: POSA_RETI[rete], manodopera: 0.55 };
+  }
+  if (punto && r.unita === "cad" && Object.hasOwn(POSA_PUNTI, punto)) {
+    const terminale = punto === "presa" || punto === "punto_luce" || punto === "interruttore";
+    return { fase: terminale ? "Finiture impianti" : "Posa impianti", resa: POSA_PUNTI[punto], manodopera: 0.55 };
+  }
+}
 
 interface Attesa { dopo: FasePrevisione; giorni: number; perche: string }
 /**
@@ -215,24 +245,46 @@ export function previsioneLavori(
   correzione: Partial<Record<FasePrevisione, number>> = {},
 ): Previsione {
   const perFase = new Map<FasePrevisione, FaseStimata & { giorniEsatti: number }>();
+  const accumula = (fase: FasePrevisione, giorni: number, importo = 0, manodopera = 0, voci = 0) => {
+    const f = perFase.get(fase) ?? { fase, importo: 0, manodopera: 0, materiali: 0, giorni: 0, giorniBase: 0, attesa: 0, voci: 0, giorniEsatti: 0 };
+    f.importo += importo;
+    f.manodopera += manodopera;
+    f.giorniEsatti += giorni;
+    f.voci += voci;
+    perFase.set(fase, f);
+  };
+  let metriCorrugato = 0;
+  let posaImpianti = false;
   const fuori = { senzaPrezzo: 0, senzaQuantita: 0, nonStimate: 0 };
   let indicativi = 0, importoIndicativo = 0, importoProposto = 0, altriLavori = 0;
   for (const r of righe) {
     if (r.quantita === null) { fuori.senzaQuantita++; continue; }
-    if (!r.prezzo || r.prezzo.unita !== r.unita) { fuori.senzaPrezzo++; continue; }
+    const impianto = regolaImpianto(r);
+    if (impianto && r.quantita > 0) {
+      posaImpianti = true;
+      if (r.id.endsWith("-impianti:elettrico.corrugato_ml")) metriCorrugato += r.quantita;
+    }
+    if (!r.prezzo || r.prezzo.unita !== r.unita) {
+      fuori.senzaPrezzo++;
+      if (impianto && r.quantita > 0) accumula(impianto.fase, r.quantita / impianto.resa, 0, 0, 1);
+      continue;
+    }
     const importo = euro2(r.quantita * r.prezzo.importo);
     if (r.prezzo.fonte === FONTE_INDICATIVA) { indicativi++; importoIndicativo += importo; }
     else if (ePrezzoProposto(r.prezzo)) importoProposto += importo;
     const tipo = tipoLavorazione(r);
-    if (!tipo) { fuori.nonStimate++; altriLavori += importo; continue; }
-    const regola = REGOLE_POSA[tipo];
-    const f = perFase.get(regola.fase) ?? { fase: regola.fase, importo: 0, manodopera: 0, materiali: 0, giorni: 0, giorniBase: 0, attesa: 0, voci: 0, giorniEsatti: 0 };
-    f.importo += importo;
-    f.manodopera += importo * regola.manodopera;
-    f.giorniEsatti += r.quantita / regola.resa;
-    f.voci++;
-    perFase.set(regola.fase, f);
+    const regola = impianto ?? (tipo ? REGOLE_POSA[tipo] : undefined);
+    if (!regola) { fuori.nonStimate++; altriLavori += importo; continue; }
+    if (r.quantita > 0) accumula(regola.fase, r.quantita / regola.resa, importo, importo * regola.manodopera, 1);
   }
+  // Il corrugato è un riferimento prudenziale per la lunghezza delle tracce elettriche.
+  // Il modello non conosce canalizzazioni comuni, posa a vista o le tracce da aprire per le altre tubazioni.
+  if (metriCorrugato > 0) {
+    accumula("Tracce impianti", metriCorrugato / 45);
+    accumula("Chiusura tracce", metriCorrugato / 65);
+  }
+  if (posaImpianti) accumula("Collaudo impianti", 0.5);
+  if (perFase.size && extraAccesi.includes("pulizia")) accumula("Pulizia", 0.5);
   const costruzione = righe.some((r) => tipoCostruzione(r.id));
   const fasi = FASI_PREVISIONE.flatMap((nome) => {
     const f = perFase.get(nome);

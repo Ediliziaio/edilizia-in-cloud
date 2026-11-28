@@ -40,7 +40,7 @@ export interface InfoGenerazione {
   /** Aperture leggibili ma fuori dai muri o sovrapposte: da correggere in una seconda lettura. */
   aperture_da_rivedere?: number;
   /** Segmenti sul documento originale, prima di scala e aggancio ai muri. Solo per il controllo visivo. */
-  aperture_sorgente?: Array<{ id: string; tipo: string; da: [number, number]; a: [number, number]; sistema: "immagine" | "metri" }>;
+  aperture_sorgente?: Array<{ id: string; tipo: string; da: [number, number]; a: [number, number]; sistema: "immagine" | "metri"; larghezzaScrittaCm?: number }>;
   verifica_aperture?: { controllate: boolean; confermate: number; escluse: number; dubbie: number };
   /** Contorni che non tornano con i metri quadri scritti nella stanza. */
   superfici_da_rivedere?: Array<{ locale_id: string; nome: string; scritta: number; calcolata: number }>;

@@ -92,7 +92,7 @@ function ingressoDaRivedere(fatto: StatoPianta, stato: StatoPianta, sigla: strin
   return candidato;
 }
 
-export function analizzaProgetto(documento: Planimetria, ambito: string, dati: DatiAntincendioProgetto = {}): SegnalazioneProgetto[] {
+export function analizzaProgetto(documento: Planimetria, ambito: string, dati: DatiAntincendioProgetto = documento.urbanistica?.antincendio ?? {}): SegnalazioneProgetto[] {
   const esiti: SegnalazioneProgetto[] = [];
   const piani = documento.livelli.map(livello => ({
     livello, stato: statoPerAmbito(documento, livello.id, ambito) ?? livello.fatto,
@@ -101,8 +101,15 @@ export function analizzaProgetto(documento: Planimetria, ambito: string, dati: D
   for (const p of problemi) {
     const piano = piani.find(({ livello }) => livello.id === p.livelloId);
     if (piano && p.ambito !== (piano.stato === piano.livello.fatto ? "fatto" : ambito)) continue;
+    const indiceMuro = piano?.stato.muri.findIndex(m=>m.id===p.oggettoId) ?? -1;
+    const muro = piano?.stato.muri[indiceMuro];
+    const locale = piano?.stato.locali.find(l=>l.id===p.oggettoId);
+    const titolo = muro ? `Parete ${indiceMuro+1}` : locale?.nome ?? (p.codice.startsWith("apertur") ? "Apertura" : "Geometria");
     esiti.push({
-      area: "Disegno", priorita: p.gravita === "errore" ? "problema" : "dato", titolo: p.oggettoId ?? "Geometria",
+      area: p.codice === "locale_accesso_perso" ? "Accessi" : "Disegno",
+      priorita: p.gravita === "errore" ? "problema" : p.codice === "locale_accesso_perso" ? "tecnico" : "dato", titolo,
+      ...(piano && locale && {posizione:{livelloId:piano.livello.id,etichetta:locale.nome,locali:[locale.id]}}),
+      ...(piano && muro && {posizione:{livelloId:piano.livello.id,etichetta:titolo,tratto:{da:muro.p1,a:muro.p2}}}),
       descrizione: p.messaggio, piano: piano?.livello.nome,
     });
   }
@@ -358,8 +365,8 @@ export function analizzaProgetto(documento: Planimetria, ambito: string, dati: D
       ? `Per l’assoggettabilità mancano ${misureMancanti.join(" e ")}.`
       : "Riscontra i dati inseriti nella pratica dell’edificio e verifica le attività applicabili.",
   });
-  if (ambito.startsWith("progetto:")) {
-    const pianiEsodo = esodoDellaVariante(documento, ambito.slice("progetto:".length));
+  if (ambito === "fatto" || ambito.startsWith("progetto:")) {
+    const pianiEsodo = esodoDellaVariante(documento, ambito === "fatto" ? "" : ambito.slice("progetto:".length));
     for (const piano of pianiEsodo.filter(p => p.riscontro)) {
       esiti.push({
         area: "Antincendio", titolo: STATI_ESODO[piano.stato], piano: piano.livello.nome,
@@ -379,7 +386,7 @@ export function analizzaProgetto(documento: Planimetria, ambito: string, dati: D
   if (!documento.urbanistica?.comune || documento.urbanistica.intervento || documento.urbanistica.attiDiscordanti) esiti.push({
     area: "Documenti", priorita: "dato", titolo: "Atti edilizi e regole locali", fonte: FONTI.urbanistica,
     descrizione: "Verifica stato legittimo, destinazione autorizzata e regole comunali nell’intervento selezionato.",
-    verifica: "Apri «Regole urbanistiche» e collega tavole assentite e fonti applicabili.",
+    verifica: "Apri «Fascicolo urbanistico» e collega tavole assentite e fonti applicabili.",
   });
 
   const ordine = { problema: 0, tecnico: 1, dato: 2 };

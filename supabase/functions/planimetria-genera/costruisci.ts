@@ -17,6 +17,8 @@ import {
   VERSIONE_SCHEMA,
   type Apertura, type AreaEsterna, type CampoMisura, type Destinazione, type Elemento, type Locale, type Muro, type Origine, type OrigineMisure, type Planimetria, type Punto, type Verso,
 } from "../../../shared/planimetrie/modello.ts";
+import { ricalibraIngombro } from "../../../shared/planimetrie/ricalibraIngombro.ts";
+import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
 import type { Coppia, LocaleAI, RispostaAI } from "./rispostaAI.ts";
 import type { IngressoGenerazione, InfoGenerazione, PiantaGenerata, ScalaPianta } from "./generazione.ts";
 import { area, distanza, mediana, proiezione, puntoDentro } from "./geometria.ts";
@@ -70,9 +72,15 @@ export function stimaScala(r: RispostaAI, conv: (c: Coppia) => Punto): Stima | n
       return d > 0 ? (q.valore_m * 100) / d : NaN;
     })
     .filter((v) => Number.isFinite(v) && v > 0);
+  if (!daQuote.length) {
+    for (const a of r.aperture) {
+      const d = distanza(conv(a.da), conv(a.a));
+      if (a.quotaScritta && d > 0) daQuote.push(a.quotaScritta.larghezza / d);
+    }
+  }
   if (daQuote.length) {
     const buone = concordiConMediana(daQuote);
-    return { cm_per_unita: mediana(buone), metodo: "quota_letta", concordi: buone.length };
+    if (buone.length) return { cm_per_unita: mediana(buone), metodo: "quota_letta", concordi: buone.length };
   }
   const daSuperfici = r.locali
     .filter((l) => l.superficie_scritta_mq && l.contorno.length >= 3)
@@ -80,7 +88,7 @@ export function stimaScala(r: RispostaAI, conv: (c: Coppia) => Punto): Stima | n
     .filter((v) => Number.isFinite(v) && v > 0);
   if (daSuperfici.length) {
     const buone = concordiConMediana(daSuperfici);
-    return { cm_per_unita: mediana(buone), metodo: "superficie_letta", concordi: buone.length };
+    if (buone.length) return { cm_per_unita: mediana(buone), metodo: "superficie_letta", concordi: buone.length };
   }
   const porte = r.aperture
     .filter((a) => a.tipo === "porta")
@@ -299,6 +307,35 @@ function origini(origine: Origine, misure: OrigineMisure): { origine: Origine; o
   return Object.keys(diverse).length ? { origine, origineMisure: diverse } : { origine };
 }
 
+/** Verifica che i quattro angoli descrivano lo stesso ingombro del riquadro.
+ * Il controllo avviene in centimetri dopo aver ripristinato le proporzioni della foto. */
+function ingombroOrientato(punti: Punto[], a: Punto, b: Punto) {
+  const lati = punti.map((p, i) => ({ x: punti[(i + 1) % 4].x - p.x, y: punti[(i + 1) % 4].y - p.y }));
+  const misure = lati.map(p => Math.hypot(p.x, p.y));
+  if (misure.some(m => m < 1)) return null;
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    const prodotto = lati[i].x * lati[j].x + lati[i].y * lati[j].y;
+    const verso = lati[i].x * lati[j].y - lati[i].y * lati[j].x;
+    if (verso <= 0 || Math.abs(prodotto) > 0.12 * misure[i] * misure[j]) return null;
+  }
+  for (const asse of ["x", "y"] as const) {
+    const valori = punti.map(p => p[asse]);
+    const tolleranza = Math.max(2, (b[asse] - a[asse]) * 0.05);
+    if (Math.abs(Math.min(...valori) - a[asse]) > tolleranza || Math.abs(Math.max(...valori) - b[asse]) > tolleranza) return null;
+  }
+  return {
+    larghezza: arr((misure[0] + misure[2]) / 2),
+    profondita: arr((misure[1] + misure[3]) / 2),
+    rotazione: arr(-Math.atan2(lati[0].y - lati[2].y, lati[0].x - lati[2].x) * 180 / Math.PI),
+  };
+}
+
+// Il singolo modello del catalogo è un riferimento, non una misura standard:
+// ad esempio una cucina può comprendere molti moduli e un tavolo può essere quadrato.
+const TIPI_A_MISURA = new Set(["armadio", "cucina", "cucina_angolare", "isola_cucina", "divano", "divano_angolare",
+  "tavolo", "tavolo_rotondo", "scrivania", "mobile_tv", "libreria", "doccia", "lavabo", "tenda", "quadro", "specchio_parete"]);
+
 export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): PiantaGenerata {
   if (!r.leggibile) throw new ErroreCostruzione("non_leggibile", r.motivo_non_leggibile ?? "Il documento non si legge.");
   const locali3 = r.locali.filter((l) => l.contorno.length >= 3);
@@ -408,15 +445,16 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   for (const ap of r.aperture) {
     const a = conv(ap.da);
     const b = conv(ap.a);
-    const larghezza = distanza(a, b);
-    if (larghezza < 30) {
+    const segmento = distanza(a, b);
+    const larghezza = ap.quotaScritta?.larghezza ?? segmento;
+    if (segmento <= 0 || larghezza < 30) {
       scartate++;
       continue;
     }
     const mezzo = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const spostamento = traslazionePer(mezzo, true);
     mezzo.x += spostamento.x; mezzo.y += spostamento.y;
-    const dir = { x: (b.x - a.x) / larghezza, y: (b.y - a.y) / larghezza };
+    const dir = { x: (b.x - a.x) / segmento, y: (b.y - a.y) / segmento };
     let migliore: { muro: number; t: number; d: number } | null = null;
     muriBuoni.forEach((w, i) => {
       const lw = distanza(w.p1, w.p2);
@@ -436,7 +474,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     const inizioLetto = t * lw - larghezza / 2;
     // Non accorciare un vano né trascinarlo dentro la parete per farlo entrare.
     // Due centimetri coprono solo l'arrotondamento e l'allineamento delle facce.
-    if (inizioLetto < -2 || inizioLetto + larghezza > lw + 2 || larghezza > lw + 2) {
+    if ((ap.quotaScritta && larghezza > lw) || inizioLetto < -2 || inizioLetto + larghezza > lw + 2 || larghezza > lw + 2) {
       scartate++; daRivedere++; continue;
     }
     const larg = arr(Math.min(larghezza, lw));
@@ -479,6 +517,20 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     altezza: altezze[i].valore,
     ...origini(formaLocali[i], { altezza: altezze[i].origine }),
   }));
+  const chiaveNome = (nome: string) => nome.trim().toLocaleLowerCase("it");
+  const riservati = new Set(locali.map((l) => chiaveNome(l.nome)));
+  const frequenze = new Map<string, number>();
+  for (const l of locali) {
+    const nome = chiaveNome(l.nome);
+    frequenze.set(nome, (frequenze.get(nome) ?? 0) + 1);
+  }
+  for (const l of locali) {
+    if (frequenze.get(chiaveNome(l.nome)) === 1) continue;
+    let n = 1;
+    while (riservati.has(chiaveNome(`${l.nome} ${n}`))) n++;
+    l.nome = `${l.nome} ${n}`;
+    riservati.add(chiaveNome(l.nome));
+  }
   const origineVani: Origine = scala.metodo === "porte" ? "stimata" : origineMuri;
   const aperture: Apertura[] = vani.map((v, i) => {
     const std = ALTEZZE_APERTURA[v.tipo];
@@ -510,7 +562,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       ...(v.tipo !== "varco" && v.sorgente.ante ? { ante: v.sorgente.ante } : {}),
       verso,
       stato: "esistente",
-      ...origini(origineVani, { altezza: haAltezza ? "da_documento" : "stimata", davanzale: haDavanzale ? "da_documento" : "stimata" }),
+      ...origini(origineVani, { ...(v.sorgente.quotaScritta ? { larghezza: "da_documento" as const } : {}), altezza: haAltezza ? "da_documento" : "stimata", davanzale: haDavanzale ? "da_documento" : "stimata" }),
     };
   });
 
@@ -518,28 +570,87 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   const ROT_LATO = { alto: 0, destra: 90, basso: 180, sinistra: 270 } as const;
   const elementi: Elemento[] = [];
   for (const e of r.elementi ?? []) {
+    const daTavola = opz.ingresso === "documento" && r.sistema === "immagine";
+    if (daTavola && e.letturaSimbolo === "incerto" && !e.trattiSimbolo) {
+      avvisi.push(`Simbolo di tipo ${e.tipo.replace(/_/g, " ")} da verificare sulla tavola prima di inserirlo.`);
+      continue;
+    }
+    if (opz.ingresso === "documento" && e.tipo === "scala" && !e.evidenzaScala) {
+      avvisi.push("Possibile scala da verificare sulla tavola: controlla gradini e direzione prima di inserirla nel disegno.");
+      continue;
+    }
     const a = conv([e.riquadro[0], e.riquadro[1]]);
     const b = conv([e.riquadro[2], e.riquadro[3]]);
     const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
     // i campi sportivi sono grandi (calcio a 11: 113 × 74 m)
     const max = e.tipo.startsWith("campo_") ? 12000 : 1500;
-    if (w < 10 || h < 10 || w > max || h > max) continue;
+    const completo = daTavola && e.letturaSimbolo === "completo" && e.tipo !== "auto";
+    const minimo = completo ? 1 : 10;
+    if (w < minimo || h < minimo || w > max || h > max) continue;
+    if (completo && e.riquadro.some(n => n < 0 || n > 1000)) {
+      avvisi.push(`Riquadro di ${e.tipo.replace(/_/g, " ")} fuori dalla tavola, da verificare.`);
+      continue;
+    }
     const giro = e.tipo === "pilastro" ? 0 : ROT_LATO[e.lato_muro ?? "alto"];
     const traverso = giro === 90 || giro === 270;
     const puntoMedio = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const spostamento = traslazionePer(puntoMedio);
     const centro = su({ x: puntoMedio.x + spostamento.x, y: puntoMedio.y + spostamento.y });
+    const voce = opz.ingresso === "documento" ? ARREDI_CATALOGO.find((v) => v.tipo === e.tipo) : undefined;
+    let larghezza = arr(traverso ? h : w), profondita = arr(traverso ? w : h);
+    let rotazione = giro === 0 ? 0 : -giro;
+    const orientato = completo && e.verticiIngombro?.length === 4 ? ingombroOrientato(e.verticiIngombro.map(conv), a, b) : null;
+    if (completo && e.verticiIngombro && !orientato) {
+      avvisi.push(`Gli angoli del simbolo ${e.tipo.replace(/_/g, " ")} non corrispondono al riquadro. Verificali sulla tavola.`);
+      continue;
+    }
+    if (orientato) ({ larghezza, profondita, rotazione } = orientato);
+    let fonteIngombro: Elemento["fonteIngombro"] = daTavola ? "riquadro_tavola" : undefined;
+    if (e.trattiSimbolo && e.tipo === "auto") {
+      if (larghezza < 115 || larghezza > 300 || profondita < 220 || profondita > 680) {
+        avvisi.push("Sagoma di auto da verificare: controlla la scala della tavola e le dimensioni dell'autorimessa.");
+        continue;
+      }
+    } else if (voce) {
+      const scarto = (x: number, y: number) => Math.max(Math.abs(x / voce.larghezza - 1), Math.abs(y / voce.profondita - 1));
+      if (!orientato && !e.lato_muro && scarto(h, w) < scarto(w, h)) {
+        larghezza = h;
+        profondita = w;
+        rotazione = -90;
+      }
+      const dimensioniCompatibili = completo && TIPI_A_MISURA.has(e.tipo)
+        ? larghezza >= voce.larghezza * 0.35 && larghezza <= voce.larghezza * 3 && profondita >= voce.profondita * 0.4 && profondita <= voce.profondita * 2.5
+        : scarto(larghezza, profondita) <= (completo ? 0.35 : 0.25);
+      if (!dimensioniCompatibili) {
+        avvisi.push(`${voce.nome} da confermare: sagoma di ${arr(larghezza)} × ${arr(profondita)} cm, catalogo ${voce.larghezza} × ${voce.profondita} cm. Controlla il simbolo sulla tavola prima di inserirlo.`);
+        continue;
+      }
+      if (!completo) {
+        fonteIngombro = "catalogo";
+        larghezza = voce.larghezza;
+        profondita = voce.profondita;
+        if (e.letturaSimbolo === "parziale") avvisi.push(`${voce.nome}: contorno parziale. Ingombro stimato dalle misure di catalogo.`);
+      }
+    } else if (daTavola && e.letturaSimbolo === "parziale") {
+      avvisi.push(`Ingombro parziale di ${e.tipo.replace(/_/g, " ")} da verificare sulla tavola.`);
+      continue;
+    }
     elementi.push({
       id: `e${elementi.length + 1}`,
       tipo: e.tipo,
       posizione: centro,
       // il modello ha gli angoli antiorari, lo schermo orari
-      rotazione: giro === 0 ? 0 : -giro,
-      larghezza: arr(traverso ? h : w),
-      profondita: arr(traverso ? w : h),
+      rotazione, larghezza: arr(larghezza), profondita: arr(profondita),
+      ...(fonteIngombro ? { fonteIngombro } : {}),
+      ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
       ...(e.tipo === "pilastro" ? { altezza: altezzaMuri } : {}),
       stato: "esistente",
-      origine: "stimata",
+      ...origini("stimata", daTavola ? {
+        posizione: origineVani,
+        rotazione: orientato || e.lato_muro ? "da_documento" : "stimata",
+        larghezza: fonteIngombro === "riquadro_tavola" ? origineVani : "stimata",
+        profondita: fonteIngombro === "riquadro_tavola" ? origineVani : "stimata",
+      } : {}),
     });
   }
 
@@ -562,7 +673,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
     livelli: [{ id: "pt", nome: "Piano", quota: 0, fatto: { muri, aperture, locali, elementi, quote: [], testi: [], ...(aree.length ? { aree } : {}) }, proposte: [] }],
   };
   const generazione: InfoGenerazione = {
-    ...(["documento", "schizzo"].includes(opz.ingresso) ? { aperture_sorgente: vani.map((v, i) => ({ id: `a${i + 1}`, tipo: v.tipo, da: v.sorgente.da, a: v.sorgente.a, sistema: r.sistema })) } : {}),
+    ...(["documento", "schizzo"].includes(opz.ingresso) ? { aperture_sorgente: vani.map((v, i) => ({ id: `a${i + 1}`, tipo: v.tipo, da: v.sorgente.da, a: v.sorgente.a, sistema: r.sistema, ...(v.sorgente.quotaScritta ? { larghezzaScrittaCm: v.sorgente.quotaScritta.larghezza } : {}) })) } : {}),
     ...(daRivedere ? { aperture_da_rivedere: daRivedere } : {}),
     ingresso: opz.ingresso,
     scala,
@@ -681,7 +792,8 @@ function dopoScala<T extends { origine: Origine; origineMisure?: OrigineMisure }
 function ridimensiona(g: PiantaGenerata, f: number): PiantaGenerata {
   const s = (pt: Punto): Punto => ({ x: arr(pt.x * f), y: arr(pt.y * f) });
   const p = g.planimetria;
-  return controllaSuperfici({
+  if (!(f > 0) || !Number.isFinite(f)) throw new Error("La misura deve essere un numero positivo.");
+  const risultato = controllaSuperfici({
     planimetria: {
       ...p,
       livelli: p.livelli.map((l) => ({
@@ -690,10 +802,18 @@ function ridimensiona(g: PiantaGenerata, f: number): PiantaGenerata {
           ...l.fatto,
           locali: l.fatto.locali.map((loc) => dopoScala({ ...loc, contorno: loc.contorno.map(s) }, ["contorno"], ["altezza"])),
           muri: l.fatto.muri.map((w) => dopoScala({ ...w, p1: s(w.p1), p2: s(w.p2) }, ["lunghezza"], ["spessore", "altezza"])),
-          aperture: l.fatto.aperture.map((a) => dopoScala({ ...a, offset: arr(a.offset * f), larghezza: arr(a.larghezza * f) }, ["offset", "larghezza"], ["altezza", "davanzale"])),
+          aperture: l.fatto.aperture.map((a) => {
+            const letta = g.generazione.aperture_sorgente?.find((v) => v.id === a.id)?.larghezzaScrittaCm;
+            const larghezza = letta ?? arr(a.larghezza * f);
+            const offset = arr((a.offset + a.larghezza / 2) * f - larghezza / 2);
+            return dopoScala({ ...a, offset, larghezza }, ["offset", "larghezza"], ["altezza", "davanzale"]);
+          }),
           quote: l.fatto.quote.map((q) => ({ ...q, p1: s(q.p1), p2: s(q.p2) })),
           testi: l.fatto.testi.map((t) => ({ ...t, posizione: s(t.posizione) })),
-          elementi: l.fatto.elementi.map((e) => ({ ...e, posizione: s(e.posizione) })),
+          elementi: l.fatto.elementi.map(e => {
+            const spostato = { ...e, posizione: s(e.posizione) };
+            return e.fonteIngombro ? ricalibraIngombro(spostato, f, "da_documento") : spostato;
+          }),
           ...(l.fatto.aree ? { aree: l.fatto.aree.map((a) => ({ ...a, contorno: a.contorno.map(s) })) } : {}),
         },
       })),
@@ -701,9 +821,27 @@ function ridimensiona(g: PiantaGenerata, f: number): PiantaGenerata {
     generazione: {
       ...g.generazione,
       scala: g.generazione.scala ? { ...g.generazione.scala, metodo: "misura_utente", cm_per_unita: Math.round(g.generazione.scala.cm_per_unita * f * 10000) / 10000, da_confermare: false } : null,
-      avvisi: g.generazione.avvisi.filter((a) => !/misura vera|scala|indicative|una sola misura/i.test(a)),
+      avvisi: g.generazione.avvisi.filter(a => !/^(Non ho trovato misure scritte|Sul disegno non ci sono misure|Ho trovato una sola misura per capire la scala)/.test(a)),
     },
   });
+  // Una quota scritta resta fissa anche quando cambia la scala del foglio.
+  // Rifiuta la calibrazione se due vani si sovrappongono o escono dalla parete.
+  const quotate = new Set(g.generazione.aperture_sorgente?.filter(v => v.larghezzaScrittaCm).map(v => v.id));
+  for (const livello of risultato.planimetria.livelli) {
+    for (const muro of livello.fatto.muri) {
+      const vani = livello.fatto.aperture.filter(a => a.muroId === muro.id).sort((a, b) => a.offset - b.offset);
+      if (!vani.some(a => quotate.has(a.id))) continue;
+      const lunghezza = distanza(muro.p1, muro.p2);
+      let fine = 0;
+      for (const vano of vani) {
+        if (vano.offset < fine - 0.02 || vano.offset + vano.larghezza > lunghezza + 0.02) {
+          throw new Error("La misura inserita è incompatibile con le aperture quotate su questa parete. Verifica la misura di riferimento.");
+        }
+        fine = vano.offset + vano.larghezza;
+      }
+    }
+  }
+  return risultato;
 }
 
 function soloInScala(g: PiantaGenerata) {

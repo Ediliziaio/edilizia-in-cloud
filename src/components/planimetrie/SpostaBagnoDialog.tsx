@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -37,18 +37,27 @@ export function SpostaBagnoDialog({ documento, piano, daVariante, onChiudi, onSa
   const nuovo = destinazioni.find(l => l.id === destinazione);
   const altezza = leggiMisura(rivestimento);
   const erroreAltezza = !!rivestimento.trim() && (altezza === null || (!!nuovo && altezza > nuovo.altezza));
-  const pronta = attuale && nuovo && (attuale.destinazione === "bagno" || confermaBagno) && sanitari.length && !erroreAltezza;
+  const pronta = !!nuovo && !!attuale && (attuale.destinazione === "bagno" || confermaBagno) && sanitari.length > 0 && !erroreAltezza;
+  const anteprima = useMemo(() => {
+    if (!pronta) return null;
+    try {
+      return { variante: creaVarianteSpostamentoBagno(documento, {
+        livelloId: piano.id, daVariante: baseId, origineId: origine, destinazioneId: destinazione,
+        confermaBagno, sanitari, altezzaRivestimentoCm: altezza ?? undefined,
+      }) };
+    } catch (error) {
+      return { errore: error instanceof Error ? error.message : t("Impossibile preparare la variante.") };
+    }
+  }, [pronta, documento, piano.id, baseId, origine, destinazione, confermaBagno, sanitari, altezza, t]);
+  const variante = anteprima?.variante;
   const salva = async (e: FormEvent) => {
     e.preventDefault();
-    if (!pronta || inCorso.current) return;
+    if (!variante || inCorso.current) return;
     inCorso.current = true;
     setSalvando(true);
     setErrore("");
     try {
-      await onSalva(creaVarianteSpostamentoBagno(documento, {
-        livelloId: piano.id, daVariante:baseId, origineId: origine, destinazioneId: destinazione,
-        confermaBagno, sanitari, altezzaRivestimentoCm: altezza ?? undefined,
-      }));
+      await onSalva(variante);
     } catch (error) {
       setErrore(error instanceof Error ? error.message : t("La variante non è stata salvata."));
     } finally {
@@ -121,16 +130,17 @@ export function SpostaBagnoDialog({ documento, piano, daVariante, onChiudi, onSa
             </div>
           </div>
           <div className="min-w-0 space-y-2">
-            <TavolaInterattiva documento={documento} livelloId={piano.id} ambito={baseId ? `progetto:${baseId}` : "fatto"}
+            <TavolaInterattiva documento={variante?.documento ?? documento} livelloId={piano.id}
+              ambito={variante ? `progetto:${variante.id}` : baseId ? `progetto:${baseId}` : "fatto"}
               selezionato={origine} evidenzaLocali={destinazione ? [destinazione] : []} comandi
               className="h-[clamp(165px,34vh,295px)] rounded-xl border" />
             <p className="text-xs text-muted-foreground">{t("Le posizioni proposte dei sanitari sono indicative. Adduzioni, scarichi e aerazione si completano dopo il rilievo.")}</p>
           </div>
         </fieldset>
-        {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
+        {(errore || anteprima?.errore) && <p role="alert" className="text-sm text-destructive">{errore || anteprima?.errore}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={salvando} onClick={onChiudi}>{t("Annulla")}</Button>
-          <Button type="submit" disabled={!pronta || salvando}>{salvando ? t("Salvataggio…") : t("Salva variante")}</Button>
+          <Button type="submit" disabled={!variante || salvando}>{salvando ? t("Salvataggio…") : t("Salva variante")}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

@@ -1,3 +1,4 @@
+import { RETI_ENERGIA , COLORI_RETI_ENERGIA } from "../../../shared/planimetrie/energiaVilla";
 /**
  * Tavole (fase 8): al PDF della pianta si accodano i fogli dei prospetti e della sezione, in scala
  * vera e vettoriali, con titolo, scala e numero del foglio. Stampati al 100% si misurano col righello.
@@ -160,6 +161,17 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
 
 /** Sigle dei punti impianto sul foglio (come negli schemi a mano). */
 export const SIGLE_IMPIANTI: Record<string, { sigla: string; nome: string; colore: string }> = {
+  vmc:{sigla:"VMC",nome:"Ventilazione con recupero",colore:"#157a62"},
+  termostato:{sigla:"TZ",nome:"Termostato di zona",colore:"#ea580c"},
+  bocchetta_vmc_mandata:{sigla:"VN",nome:"Aria nuova VMC",colore:"#157a62"},
+  bocchetta_vmc_estrazione:{sigla:"VE",nome:"Estrazione VMC",colore:"#9560a0"},
+  presa_aria_esterna:{sigla:"PA",nome:"Presa aria esterna",colore:"#166897"},
+  espulsione_aria:{sigla:"EA",nome:"Espulsione aria",colore:"#a65d26"},
+  campo_fotovoltaico:{sigla:"FV",nome:"Raccolta campo FV",colore:"#d2770b"},
+  unita_canalizzata:{sigla:"UC",nome:"Unità canalizzata",colore:"#1677a3"}, bocchetta_mandata:{sigla:"MA",nome:"Mandata",colore:"#1677a3"},
+  bocchetta_ripresa:{sigla:"RA",nome:"Ripresa",colore:"#ab556f"}, terminale_fumi:{sigla:"CF",nome:"Terminale fumi",colore:"#62564e"},
+  camino_legna:{sigla:"CL",nome:"Camino a legna",colore:"#62564e"},camino_gas:{sigla:"CG",nome:"Camino a gas",colore:"#62564e"},
+  camino_pellet:{sigla:"CP",nome:"Stufa a pellet",colore:"#62564e"},camino_elettrico:{sigla:"CE",nome:"Camino elettrico",colore:"#aa3348"},
   quadro_elettrico: { sigla: "Q", nome: "Quadro elettrico", colore: "#dc2626" },
   presa: { sigla: "P", nome: "Presa", colore: "#dc2626" },
   interruttore: { sigla: "I", nome: "Interruttore", colore: "#dc2626" },
@@ -177,20 +189,38 @@ export const SIGLE_IMPIANTI: Record<string, { sigla: string; nome: string; color
   inverter: { sigla: "INV", nome: "Inverter fotovoltaico", colore: "#16a34a" },
   batteria_accumulo: { sigla: "BAT", nome: "Batteria di accumulo", colore: "#16a34a" },
   wallbox: { sigla: "W", nome: "Wallbox", colore: "#16a34a" },
-  termostato: { sigla: "TA", nome: "Termostato", colore: "#ea580c" },
-  vmc: { sigla: "V", nome: "VMC", colore: "#0891b2" },
 };
 
-const COLORE_LINEA: Record<string, string> = { elettrica: "#dc2626", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#65a30d", riscaldamento: "#ea580c" };
-const NOME_LINEA: Record<string, string> = { elettrica: "Linee elettriche", acqua: "Acqua fredda e calda", scarico: "Scarichi", frigorifera: "Rame clima", condensa: "Condensa", riscaldamento: "Riscaldamento" };
+const COLORE_LINEA: Record<string, string> = { ...COLORI_RETI_ENERGIA, elettrica: "#dc2626", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#65a30d", riscaldamento: "#ea580c" };
+const NOME_LINEA: Record<string, string> = { ...RETI_ENERGIA, elettrica: "Linee elettriche", acqua: "Acqua fredda e calda", scarico: "Scarichi", frigorifera: "Rame clima", condensa: "Condensa", riscaldamento: "Riscaldamento" };
+
+// Le utenze fanno parte del disegno arredato. Sulla tavola dedicata alle reti
+// devono essere leggibili anche quando il collettore o il quadro manca.
+const SIMBOLI_RETI = { ...SIGLE_IMPIANTI };
+for (const [tipo, sigla, nome] of [
+  ["lavabo", "LV", "Lavabo"], ["bidet", "BD", "Bidet"], ["wc", "WC", "WC"],
+  ["doccia", "DO", "Doccia"], ["vasca", "VA", "Vasca"], ["lavatrice", "LA", "Lavatrice"],
+  ["lavastoviglie", "LS", "Lavastoviglie"], ["frigorifero", "FR", "Frigorifero"],
+  ["scaldasalviette", "SS", "Scaldasalviette"], ["cucina", "CU", "Cucina"],
+  ["cucina_lineare", "CU", "Cucina lineare"], ["cucina_angolare", "CU", "Cucina angolare"],
+]) SIMBOLI_RETI[tipo] = { sigla, nome, colore: "#475569" };
+
+const PUNTI_TERMICI = new Set(["termosifone", "caldaia", "pompa_calore", "termostato"]);
+export const TAVOLE_IMPIANTI = { reti: "Reti e punti impianto", riscaldamento: "Riscaldamento e radiante" } as const;
 
 /** Accoda un foglio con la pianta, i punti impianto, le linee stimate, legenda e metri. */
-export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoPianta, o: { formato?: Foglio; intestazione: string; numero?: number }): Promise<{ dati: Uint8Array; punti: number } | null> {
-  const punti = stato.elementi.filter((e) => SIGLE_IMPIANTI[e.tipo] && e.stato !== "da_demolire");
-  const radianti = zoneRadianti(stato);
-  const collettore = stato.collettoreRadiante;
-  const circuiti = circuitiRadianti(stato);
-  if (!punti.length && !radianti.length && !collettore) return null;
+export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoPianta, o: { formato?: Foglio; intestazione: string; numero?: number; ambito?: keyof typeof TAVOLE_IMPIANTI }): Promise<{ dati: Uint8Array; punti: number } | null> {
+  const simboli = o.ambito === "reti" ? SIMBOLI_RETI : SIGLE_IMPIANTI;
+  const tutte = percorsiImpianti(stato);
+  const percorsi = tutte.percorsi.filter(r => !o.ambito || (r.linea === "riscaldamento") === (o.ambito === "riscaldamento"));
+  const mancano = tutte.mancano.filter(m => !o.ambito || (m === "generatore") === (o.ambito === "riscaldamento"));
+  const estremi = new Set(percorsi.flatMap(r => [r.daId, r.aId]));
+  const punti = stato.elementi.filter(e => simboli[e.tipo] && e.stato !== "da_demolire"
+    && (!o.ambito || estremi.has(e.id) || PUNTI_TERMICI.has(e.tipo) === (o.ambito === "riscaldamento")));
+  const radianti = o.ambito === "reti" ? [] : zoneRadianti(stato);
+  const collettore = o.ambito === "reti" ? undefined : stato.collettoreRadiante;
+  const circuiti = collettore ? circuitiRadianti(stato) : [];
+  if (!punti.length && !radianti.length && !collettore && !percorsi.length && (!o.ambito || !mancano.length)) return null;
   const lib = await import("pdf-lib");
   const doc = pdf ? await lib.PDFDocument.load(pdf) : await lib.PDFDocument.create();
   const normale = await doc.embedFont(lib.StandardFonts.Helvetica);
@@ -203,14 +233,14 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   const area = { x: MARGINE, y: MARGINE + TESTATA, w: W - 2 * MARGINE - LEGENDA - 5, h: H - 2 * MARGINE - TESTATA - PIEDE };
   p.drawRectangle({ x: (MARGINE - 3) * PT, y: (MARGINE - 3) * PT, width: (W - 2 * MARGINE + 6) * PT, height: (H - 2 * MARGINE + 6) * PT, borderColor: col("#111111"), borderWidth: 0.5 });
   p.drawText(ansi(o.intestazione), { x: MARGINE * PT, y: (H - MARGINE - 6) * PT, size: 10, font: grassetto, color: col("#0f172a"), maxWidth: (W - 2 * MARGINE - 80) * PT });
-  const { percorsi, mancano } = percorsiImpianti(stato);
-  const vertici = percorsi.flatMap(r => r.vertici ?? []);
+  const vertici = percorsi.flatMap(r => [r.da, r.a, ...(r.vertici ?? [])]);
   const haTracciati = percorsi.some(r => r.vertici !== undefined);
-  p.drawText(ansi(!punti.length ? "Impianti - pavimento radiante" : haTracciati ? "Impianti - punti e percorsi" : "Impianti - punti e linee stimate"), { x: (W - MARGINE - 70) * PT, y: (H - MARGINE - 6) * PT, size: 8, font: normale, color: col("#475569") });
+  p.drawText(ansi(o.ambito ? TAVOLE_IMPIANTI[o.ambito] : !punti.length ? "Impianti - pavimento radiante" : haTracciati ? "Impianti - punti e percorsi" : "Impianti - punti e linee stimate"), { x: (W - MARGINE - 70) * PT, y: (H - MARGINE - 6) * PT, size: 8, font: normale, color: col("#475569") });
 
   // scala: tutta la pianta dentro l'area, al passo standard più grande che entra
   const coordinate = [...stato.muri.flatMap(m => [m.p1, m.p2]), ...punti.map(e => e.posizione), ...vertici,
     ...radianti.flatMap(z => z.locale.contorno), ...(collettore ? [collettore.posizione] : [])];
+  if (!coordinate.length) return null;
   const xs = coordinate.map(p => p.x), ys = coordinate.map(p => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const serve = Math.max(((maxX - minX) * 10) / area.w, ((maxY - minY) * 10) / area.h, 1);
@@ -225,9 +255,9 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
     p.drawLine({ start: { x: X(m.p1.x), y: Y(m.p1.y) }, end: { x: X(m.p2.x), y: Y(m.p2.y) }, thickness: Math.max(0.6, m.spessore * k * PT), color: col("#cbd5e1") });
   }
   const coloreRadiante = col(COLORE_RADIANTE);
-  for (const { locale, zona } of radianti) {
+  for (const { locale, zona, ostacoli } of radianti) {
     if (circuiti.some(c => c.localeId === locale.id)) continue;
-    for (const [a, b] of fasceRadianti(locale.contorno, zona.passoCm)) {
+    for (const [a, b] of fasceRadianti(locale.contorno, zona.passoCm, ostacoli)) {
       p.drawLine({ start: { x: X(a.x), y: Y(a.y) }, end: { x: X(b.x), y: Y(b.y) }, thickness: 0.55, color: coloreRadiante });
     }
   }
@@ -239,8 +269,11 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
     });
   }
   for (const e of punti) {
-    const s = SIGLE_IMPIANTI[e.tipo];
-    const cx = X(e.posizione.x), cy = Y(e.posizione.y);
+    const s = simboli[e.tipo];
+    const asseX = X(e.posizione.x), asseY = Y(e.posizione.y);
+    const terminaleSovrapposto = e.tipo === "terminale_fumi" && percorsi.some(r => r.linea === "fumi" && r.aId === e.id && Math.hypot(r.da.x-r.a.x,r.da.y-r.a.y) < 15);
+    const cx = asseX + (terminaleSovrapposto ? 14 : 0), cy = asseY + (terminaleSovrapposto ? 10 : 0);
+    if (terminaleSovrapposto) p.drawLine({ start:{x:asseX+4,y:asseY+3},end:{x:cx,y:cy},color:col(s.colore),thickness:.65 });
     p.drawCircle({ x: cx, y: cy, size: 5.5, color: lib.rgb(1, 1, 1), borderColor: col(s.colore), borderWidth: 0.8 });
     const w = grassetto.widthOfTextAtSize(s.sigla, 5);
     p.drawText(s.sigla, { x: cx - w / 2, y: cy - 1.8, size: 5, font: grassetto, color: col(s.colore) });
@@ -264,13 +297,38 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
 
   // legenda e metri
   let y = H - MARGINE - TESTATA - 4;
-  const lx = (W - MARGINE - LEGENDA) * PT;
-  const riga = (testo: string, colore = "#0f172a", font = normale, size = 7) => { p.drawText(ansi(testo), { x: lx, y: y * PT, size, font, color: col(colore), maxWidth: LEGENDA * PT }); y -= size * 0.55; };
+  let lx = (W - MARGINE - LEGENDA) * PT;
+  let larghezzaLegenda = LEGENDA;
+  let paginaLegenda = p;
+  const riga = (testo: string, colore = "#0f172a", font = normale, size = 7) => {
+    const parole = ansi(testo).split(" ");
+    let linea = "";
+    const scrivi = () => {
+      if (y < MARGINE + 14) {
+        paginaLegenda = doc.addPage([W * PT,H * PT]);
+        lx = MARGINE * PT; larghezzaLegenda = W - 2 * MARGINE; y = H - MARGINE - 24;
+        paginaLegenda.drawText("Legenda impianti - continua",{x:lx,y:(H-MARGINE-8)*PT,size:13,font:grassetto,color:col("#0f172a")});
+        paginaLegenda.drawText(ansi(o.intestazione),{x:lx,y:(H-MARGINE-15)*PT,size:8,font:normale,color:col("#64748b")});
+      }
+      paginaLegenda.drawText(linea, { x: lx, y: y * PT, size, font, color: col(colore) }); y -= size * .50;
+    };
+    for (const parola of parole) {
+      const proposta = linea ? linea + " " + parola : parola;
+      if (linea && font.widthOfTextAtSize(proposta, size) > larghezzaLegenda * PT) { scrivi(); linea = parola; }
+      else linea = proposta;
+    }
+    if (linea) scrivi();
+  };
   const numero = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+  if (o.ambito === "riscaldamento") riga("Schema di progetto. Potenze e portate da verificare.", "#475569");
   riga("Legenda", "#0f172a", grassetto, 9); y -= 1;
   const conta = new Map<string, number>();
   for (const e of punti) conta.set(e.tipo, (conta.get(e.tipo) ?? 0) + 1);
-  for (const [tipo, n] of conta) riga(`${SIGLE_IMPIANTI[tipo].sigla}  ${SIGLE_IMPIANTI[tipo].nome}: ${n}`, SIGLE_IMPIANTI[tipo].colore);
+  for (const [tipo, n] of conta) riga(`${simboli[tipo].sigla}  ${simboli[tipo].nome}: ${n}`, simboli[tipo].colore);
+  for (const e of punti) {
+    if (e.potenzaKw) riga(`${simboli[e.tipo].sigla} · potenza dichiarata ${numero(e.potenzaKw)} kW`);
+    if (e.tipo === "terminale_fumi" && e.altezza) riga(`Sbocco proposto a +${numero(e.altezza / 100)} m dal pavimento del livello`);
+  }
   if (percorsi.length) {
     y -= 3;
     riga(haTracciati ? "Metri con 10% di sfrido" : "Linee stimate (con 10% di sfrido)", "#0f172a", grassetto, 8);

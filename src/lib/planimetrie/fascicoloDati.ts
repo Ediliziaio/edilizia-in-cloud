@@ -36,7 +36,8 @@ export async function documentoOriginalePerFascicolo(companyId: string, percorso
   if (!percorso.startsWith(`${companyId}/ricalco/`) || percorso.includes("..")) throw new Error("Documento originale non disponibile per questa azienda.");
   const { data, error } = await supabase.storage.from("planimetrie").createSignedUrl(percorso, 600);
   if (error || !data?.signedUrl) throw new Error("Documento originale non disponibile: riprova l'esportazione.");
-  const foto = await caricaLogo(data.signedUrl, 20_000);
+  // I tratti sottili della planimetria richiedono più risoluzione di un logo quando convertiamo un WebP.
+  const foto = await caricaLogo(data.signedUrl, 20_000, 4096);
   if (!foto) throw new Error("Non riesco a leggere il documento originale della pianta.");
   return foto.dati;
 }

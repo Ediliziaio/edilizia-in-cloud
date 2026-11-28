@@ -20,7 +20,7 @@ export type MappaVisita = { piani: PianoVisita[]; partenza: TappaVisita[]; passa
 
 const SCALE = new Set(["scala", "scala_u", "scala_chiocciola"]);
 const INGOMBRI_SOLIDI = new Set([
-  "divano", "divano_angolare", "poltrona", "letto", "letto_singolo", "letto_matrimoniale",
+  "divano", "divano_angolare", "poltrona", "pouf", "letto", "letto_singolo", "letto_matrimoniale",
   "cucina", "cucina_angolare", "isola_cucina", "frigorifero", "armadio", "libreria", "mobile_tv",
   "tavolo", "tavolo_rotondo", "tavolino", "scrivania", "vetrinetta", "barbecue", "pianta_vaso",
 ]);

@@ -11,6 +11,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 type Props = Omit<ComponentProps<typeof ComputoNativoEditor>, "cloud"> & {
   companyId: string;
   draftId: string;
+  completaDatiPianta?: (bozza: BozzaComputo) => Promise<BozzaComputo>;
   soloEsistente?: boolean;
   configurazioneInCaricamento?: boolean;
   children?: ReactNode;
@@ -34,7 +35,7 @@ const ATTESA_SALVATAGGIO_MS = 1500;
  * letta, e se nel frattempo un altro dispositivo ha salvato la sua, il
  * salvataggio si ferma invece di sovrascriverla.
  */
-export default function ComputoCloudEditor({ companyId, draftId, soloEsistente = false, configurazioneInCaricamento = false, children, ...props }: Props) {
+export default function ComputoCloudEditor({ companyId, draftId, completaDatiPianta, soloEsistente = false, configurazioneInCaricamento = false, children, ...props }: Props) {
   const tr = useT();
   const { storageKey } = props;
   const [stato, setStato] = useState<Stato>({ pronto: false, errore: "", conflitto: false, epoch: 0, serverJson: null });
@@ -91,7 +92,13 @@ export default function ComputoCloudEditor({ companyId, draftId, soloEsistente =
       if (remoto) {
         await preparaAllegatiCloud(companyId, draftId, storageKey, remoto.bozza);
         if (!attivo()) return;
-        localStorage.setItem(storageKey, serverJson!);
+        let bozza = remoto.bozza;
+        if (completaDatiPianta && !bozza.contestoPiantaAcquisito && (bozza.fontePlanimetria || bozza.piantaOrigine)) {
+          // Anche una pianta archiviata o non più accessibile deve lasciare aprire il documento salvato.
+          try { bozza = await completaDatiPianta(bozza); } catch { /* Mantieni i dati salvati. */ }
+        }
+        if (!attivo()) return;
+        localStorage.setItem(storageKey, JSON.stringify(bozza));
         await marca(remoto.bozza, remoto.revision);
       }
       if (!attivo()) return;
@@ -101,7 +108,7 @@ export default function ComputoCloudEditor({ companyId, draftId, soloEsistente =
     } catch (e) {
       if (attivo()) setStato(s => ({ ...s, errore: e instanceof Error ? e.message : "Il gestionale non risponde.", conflitto: false }));
     } finally { if (attivo()) setCaricando(false); }
-  }, [companyId, draftId, storageKey, markerKey, marca, soloEsistente]);
+  }, [companyId, draftId, storageKey, markerKey, marca, soloEsistente, completaDatiPianta]);
   useEffect(() => { let attivo = true; void carica(false, () => attivo); return () => { attivo = false; }; }, [carica]);
 
   const salvaOra = useCallback(async (bozza: BozzaComputo): Promise<void> => {

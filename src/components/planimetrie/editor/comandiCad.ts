@@ -1,13 +1,15 @@
 import { intersezioneAssi, sulTratto } from "../../../../shared/planimetrie/geometria.ts";
 import type { Muro, Pianta, Punto, StatoElemento } from "./adattatore";
 import { modificabile, nuovoId, statoNuovo, visibile, type Vista } from "./comandi";
+import { spezzaAllIncrocio, apertureSulTratto, trattiAgliIncroci } from "./trattiParete";
+import { funzionePareteDaVerificare } from "../../../../shared/planimetrie/modello";
 import { direzione, lunghezzaMuro, proiettaSuMuro } from "./geometria";
 
 export type ComandoCad = "taglia" | "estendi" | "offset";
 export const NOMI_COMANDI_CAD: Record<ComandoCad, string> = { taglia: "Taglia", estendi: "Estendi", offset: "Offset" };
 
 export type AnteprimaCad =
-  | { ok: true; muro: Muro; aggiungi: boolean; rimosso?: { p1: Punto; p2: Punto } }
+  | { ok: true; muro: Muro; aggiungi: boolean; taglioEsistenteCm?: number; rimosso?: { p1: Punto; p2: Punto } }
   | { ok: false; messaggio: string };
 
 const errore = (messaggio: string): AnteprimaCad => ({ ok: false, messaggio });
@@ -44,7 +46,7 @@ export function preparaModificaCad(pianta: Pianta, opzioni: {
     const d = Math.sign(lato) * distanzaCm;
     const sposta = (p: Punto) => ({ x: p.x - u.y * d, y: p.y + u.x * d });
     const muro: Muro = {
-      ...riferimento, p1: sposta(riferimento.p1), p2: sposta(riferimento.p2),
+      ...riferimento, muroDiFattoId: undefined, bloccato: undefined, p1: sposta(riferimento.p1), p2: sposta(riferimento.p2),
       stato: statoNuovo(vista), tipo: "tramezzo", origine: "rilevata",
       ...(riferimento.tipo !== "tramezzo" && { funzioneDaVerificare: true }),
     };
@@ -60,7 +62,20 @@ export function preparaModificaCad(pianta: Pianta, opzioni: {
     return { ok: true, muro, aggiungi: true };
   }
 
-  if (!bersaglio || bersaglio.id === riferimento.id) return errore("Scegli una seconda parete.");
+  if (!bersaglio || bersaglio.id === riferimento.id) return errore(comando === "estendi" ? "Seleziona la parete da estendere fino al riferimento." : "Scegli una seconda parete.");
+  if (bersaglio.bloccato) return errore("La parete è bloccata.");
+  if (comando === "taglia" && vista === "progetto" && bersaglio.stato === "esistente") {
+    const incrocio = intersezioneAssi(bersaglio, riferimento);
+    const margine = (bersaglio.spessore / 2 + .5) / lunghezzaMuro(riferimento);
+    const cm = incrocio && incrocio.tA * lunghezzaMuro(bersaglio);
+    if (!incrocio || incrocio.tB < -margine || incrocio.tB > 1 + margine ||
+      !trattiAgliIncroci(pianta, bersaglio).slice(1).some(t => Math.abs(t.da - cm) <= .02))
+      return errore("Seleziona un incrocio interno alla parete esistente.");
+    if (funzionePareteDaVerificare(bersaglio)) return errore("Riscontra la funzione della parete prima di dividerla.");
+    if (apertureSulTratto(pianta, bersaglio.id, { da: cm - .001, a: cm + .001 }).length)
+      return errore("Il taglio attraversa un’apertura.");
+    return { ok: true, muro: bersaglio, aggiungi: false, taglioEsistenteCm: cm };
+  }
   if (!riferimentoCadVisibile(bersaglio.stato, vista) || !modificabile(bersaglio.stato, vista)) {
     return errore("In Progetto puoi modificare le pareti nuove. Usa questa parete come riferimento.");
   }
@@ -74,7 +89,6 @@ export function preparaModificaCad(pianta: Pianta, opzioni: {
   if (comando === "estendi") {
     if (sulTratto(tA, bersaglio)) return errore("La parete arriva già al riferimento.");
     const estremo = tA < 0 ? "p1" : "p2";
-    if ((tClic < lunghezza / 2) !== (estremo === "p1")) return errore("Seleziona l’estremità rivolta verso il riferimento.");
     return { ok: true, muro: { ...bersaglio, [estremo]: punto }, aggiungi: false };
   }
 
@@ -101,6 +115,11 @@ export function preparaModificaCad(pianta: Pianta, opzioni: {
 }
 
 export function applicaModificaCad(pianta: Pianta, r: Extract<AnteprimaCad, { ok: true }>): { pianta: Pianta; id: string } {
+  if (r.taglioEsistenteCm !== undefined) {
+    const dopo = spezzaAllIncrocio(pianta, r.muro, r.taglioEsistenteCm);
+    const indice = pianta.muri.findIndex(m => m.id === r.muro.id);
+    return { pianta: dopo, id: dopo.muri[indice]?.id ?? r.muro.id };
+  }
   if (r.aggiungi) {
     const id = nuovoId("muro");
     return { pianta: { ...pianta, muri: [...pianta.muri, { ...r.muro, id }] }, id };

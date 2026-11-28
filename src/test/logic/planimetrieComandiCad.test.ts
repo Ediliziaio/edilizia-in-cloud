@@ -81,7 +81,7 @@ describe("editing CAD e quantità", () => {
     const rif = traverso(700), protetta = { ...orizzontale, stato: "esistente" as const };
     const p = pianta(rif, orizzontale);
     expect(prepara(p, "estendi", rif, orizzontale, { x: 580, y: 200 })).toMatchObject({ ok: true, muro: { p2: { x: 700, y: 200 } } });
-    expect(prepara(p, "estendi", rif, orizzontale, { x: 10, y: 200 })).toMatchObject({ ok: false });
+    expect(prepara(p, "estendi", rif, orizzontale, { x: 10, y: 200 })).toMatchObject({ ok: true, muro: { p2: { x: 700, y: 200 } } });
     expect(prepara(p, "estendi", { ...rif, p2: { x: 700, y: 160 } }, orizzontale, { x: 580, y: 200 })).toMatchObject({ ok: false });
     expect(prepara(pianta(rif, protetta), "estendi", rif, protetta, { x: 580, y: 200 })).toMatchObject({ ok: false });
   });

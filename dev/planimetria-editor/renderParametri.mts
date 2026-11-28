@@ -17,8 +17,9 @@ export function leggiParametri(valore: string | string[] | undefined | null) {
   const t = d?.telecamera;
   const sole = d?.sole;
   if (!t || !vettore(t.posizione) || !vettore(t.guarda) || (t.alto && !vettore(t.alto))
+    || (t.campoVerticale !== undefined && (!Number.isFinite(t.campoVerticale) || t.campoVerticale <= 0 || t.campoVerticale >= 50000))
     || !Number.isFinite(t.fov) || t.fov < 15 || t.fov > 115
-    || !dimensione(d.larghezza) || !dimensione(d.altezza) || !["sport", "facciata", "tecnico", "interni"].includes(d.ambiente)) return null;
+    || !dimensione(d.larghezza) || !dimensione(d.altezza) || !["sport", "facciata", "tecnico", "interni", "presentazione"].includes(d.ambiente)) return null;
   if (sole !== undefined && (!vettore(sole) || sole[1] <= 0 || Math.abs(Math.hypot(...sole) - 1) > .01)) return null;
   return { telecamera: t, larghezza: d.larghezza as number, altezza: d.altezza as number, ambiente: d.ambiente as string, luce, qualita, alberi, sole };
 }
