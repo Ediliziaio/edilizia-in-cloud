@@ -81,7 +81,7 @@ export function RiscontriTecnici({ documento, dati, varianteId, oggi, criterioIn
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span>{r.tecnico} · {r.data}</span>
             {fonte?.url ? <FonteLink url={fonte.url}>{fonte.titolo}</FonteLink> : fonte?.titolo}
-            {fonte?.allegato && <Button size="sm" variant="link" className="h-6 px-1" onClick={()=>onPdf(fonte.allegato!.percorso)}>{t("Apri PDF")}</Button>}
+            {fonte?.allegato && <Button size="sm" variant="link" className="h-6 px-1" onClick={()=>onPdf(fonte.allegato!.percorso)}>{t("Apri allegato")}</Button>}
             {onModifica && <Button size="sm" variant="ghost" className="h-6 px-1" onClick={()=>{
               if (r.criterio === "esodo") return;
               setLivelloId(r.livelloId); setMuroId(r.muroId ?? ""); setCriterio(r.criterio);

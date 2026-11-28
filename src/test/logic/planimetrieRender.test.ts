@@ -178,6 +178,18 @@ it("il render usa modello e posizione degli arredi visibili con coordinate valid
 });
 
 describe("svgPiantaStanza", () => {
+  it("mantiene posizione e direzione dei tracciati nella scheda ambiente e li ritaglia alla stanza", () => {
+    const v = vincoliDellaStanza(bilocale, { livello_id: "pt", ambito: "fatto", locale_id: "l1" })!;
+    const stanza = { ...v, contorno: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] };
+    const svg = svgPiantaStanza(stanza, { lato: 100, arredi: [
+      { punti: [{ x: 10, y: 80 }, { x: 30, y: 80 }, { x: 20, y: 75 }], chiuso: false, pieno: false },
+      { punti: [{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 20, y: 15 }], chiuso: false, pieno: false },
+    ] });
+    expect(svg).toContain('clip-path="url(#interno-locale)"');
+    expect(svg).toContain('<polyline points="21.2,28.4 35.6,28.4 28.4,32.0" fill="none"');
+    expect(svg).toContain('<polyline points="21.2,71.6 35.6,71.6 28.4,75.2" fill="none"');
+  });
+
   it("disegna pareti numerate e nomi delle aperture", () => {
     const v = vincoliDellaStanza(bilocale, { livello_id: "pt", ambito: "fatto", locale_id: "l1" })!;
     const svg = svgPiantaStanza(v, { lato: 512 });

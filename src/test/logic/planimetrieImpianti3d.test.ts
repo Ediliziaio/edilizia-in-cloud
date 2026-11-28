@@ -33,6 +33,15 @@ describe("tubazioni e cavi in 3D", () => {
     expect(el.metri).toBeGreaterThan(4);
   });
 
+  it("il visore conserva la funzione del modulo cucina selezionato", () => {
+    const cucina = base([el("q", "quadro_elettrico", 50, 50), el("c", "collettore", 60, 350),
+      el("cs", "colonna_scarico", 480, 380), el("k", "cucina", 300, 300)]);
+    cucina.elementi[3].modello = "kenney-kitchen-cabinet-drawer";
+    expect(meshImpianti(cucina).impianti).toHaveLength(0);
+    cucina.elementi[3].modello = "kenney-kitchen-sink";
+    expect(meshImpianti(cucina).impianti.map(i => i.linea).sort()).toEqual(["acqua", "scarico"]);
+  });
+
   it("le calate arrivano alla quota del simbolo: il quadro a 1,60 m", () => {
     const r = meshImpianti(base([el("q", "quadro_elettrico", 50, 50), el("p1", "presa", 450, 50)]));
     const m = r.mesh.find((x) => x.materiale === "impianto_elettrica")!;

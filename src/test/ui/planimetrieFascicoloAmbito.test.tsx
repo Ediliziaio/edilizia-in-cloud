@@ -59,3 +59,35 @@ describe("stato del progetto conservato fino al fascicolo", () => {
     })));
   });
 });
+
+it("propone il download preliminare quando manca il riscontro di scala", async () => {
+  const documento = structuredClone(bilocale) as unknown as Planimetria;
+  const livello = documento.livelli[0];
+  livello.riscontroScala = { stato: "da_verificare" };
+  render(<EsportaPiantaDialog aperto onChiudi={() => undefined} documento={documento} titolo="Rilievo" versione={1} livelloId={livello.id} haProgetto={false} />);
+  const bozza = screen.getByRole("button", { name: "Scarica bozza preliminare PDF" });
+  const viste = screen.getByRole("switch", { name: /Includi anteprime 3D stimate/ });
+  expect(viste).toBeChecked();
+  expect(bozza).toBeEnabled();
+  fireEvent.click(bozza);
+  await waitFor(() => expect(mocks.esporta).toHaveBeenCalledWith(expect.objectContaining({ modalita: "preliminare", viste3DPreliminari: true })));
+  expect(screen.queryByRole("button", { name: "Scarica Fascicolo completo PDF" })).not.toBeInTheDocument();
+  await waitFor(() => expect(bozza).toBeEnabled());
+  fireEvent.click(viste);
+  fireEvent.click(bozza);
+  await waitFor(() => expect(mocks.esporta).toHaveBeenCalledWith(expect.objectContaining({ modalita: "preliminare", viste3DPreliminari: false })));
+});
+
+it.each(["PDF", "CSV"])("scarica il computo %s della proposta anche se la scala è preliminare", async formato => {
+  const documento = structuredClone(bilocale) as unknown as Planimetria;
+  const livello = documento.livelli[0];
+  livello.riscontroScala = { stato: "da_verificare" };
+  livello.proposte = [{ ...structuredClone(livello.fatto), id: "var", nome: "Distribuzione" }];
+  const api = await import("@/lib/planimetrie/computoPlanimetriaExport");
+  const scarica = vi.spyOn(api, "scaricaComputoPlanimetria").mockResolvedValue(undefined);
+  render(<EsportaPiantaDialog aperto onChiudi={() => undefined} documento={documento} titolo="Casa" versione={2} livelloId={livello.id} haProgetto propostaId="var"/>);
+  fireEvent.click(screen.getByText("Computo metrico " + formato));
+  expect(screen.getByRole("combobox", { name: "Proposta da computare" })).toHaveTextContent("Distribuzione");
+  fireEvent.click(screen.getByRole("button", { name: "Scarica Computo metrico " + formato }));
+  await waitFor(() => expect(scarica).toHaveBeenCalledWith(documento, expect.objectContaining({ varianteId: "var", includiPrezzi: false, modoImpianti: "integrazione" }), formato.toLowerCase()));
+});

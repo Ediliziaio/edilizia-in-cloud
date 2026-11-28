@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { abacoPareti, abacoSerramenti, abacoStanze, csvPareti, csvSerramenti, csvStanze, riepilogoControtelai, riepilogoOscuranti } from "@/lib/planimetrie/abachi";
+import { abacoPareti, abacoSerramenti, abacoStanze, csvPareti, csvSerramenti, csvStanze, riepilogoControtelai, riepilogoOscuranti, type RigaSerramento } from "@/lib/planimetrie/abachi";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { calcolaQuantita, type MappaQuantita } from "../../../shared/planimetrie/quantita.ts";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -39,6 +39,11 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
   quantita?: MappaQuantita;
 }) {
   const t = useT();
+  const rilievi = (r: RigaSerramento) => [
+    r.superficieApribileMq !== undefined && `${t("Superficie apribile (m²)")} · ${n2(r.superficieApribileMq)}`,
+    r.superficieIlluminanteMq !== undefined && `${t("Superficie illuminante (m²)")} · ${n2(r.superficieIlluminanteMq)}`,
+    r.luceNettaCm !== undefined && `${t("Luce netta misurata (cm)")} · ${n2(r.luceNettaCm)}`,
+  ].filter(Boolean).join(" · ");
   const [scheda, setScheda] = useState<SchedaAbaco>(iniziale);
   const tuttiSerramenti = useMemo(() => abacoSerramenti(documento, livelloId, ambito), [documento, livelloId, ambito]);
   const finestre = useMemo(() => tuttiSerramenti.filter(r => r.tipoApertura === "finestra" || r.tipoApertura === "portafinestra"), [tuttiSerramenti]);
@@ -85,7 +90,7 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
                       <Badge variant="outline" className={COLORE_STATO[r.stato] ?? ""}>{r.stato}</Badge>
                     </div>
                     <p className={`text-xs tabular-nums ${r.stimata ? "italic text-primary" : "text-muted-foreground"}`}>
-                      {r.stimata && "≈ "}{r.larghezza} × {r.altezza} cm{r.davanzale ? ` · ${t("davanzale {davanzale}", { davanzale: String(r.davanzale ?? "") })}` : ""} · {n2(r.superficieMq)} m²{r.controtelaio.larghezza ? ` · ${t("controtelaio {larghezza} × {altezza}", { larghezza: String(r.controtelaio.larghezza ?? ""), altezza: String(r.controtelaio.altezza ?? "") })}` : ""}{r.oscurante !== "—" ? ` · ${r.oscurante}` : ""}{r.cassonetto !== "—" ? ` · ${r.cassonetto}` : ""}{r.zanzariera !== "—" ? ` · ${r.zanzariera}` : ""}{r.stanze ? ` · ${r.stanze}` : ""}
+                      {r.stimata && "≈ "}{r.larghezza} × {r.altezza} cm{r.davanzale ? ` · ${t("davanzale {davanzale}", { davanzale: String(r.davanzale ?? "") })}` : ""} · {t("Vano lordo")} {n2(r.superficieMq)} m² {rilievi(r)}{r.controtelaio.larghezza ? ` · ${t("controtelaio {larghezza} × {altezza}", { larghezza: String(r.controtelaio.larghezza ?? ""), altezza: String(r.controtelaio.altezza ?? "") })}` : ""}{r.oscurante !== "—" ? ` · ${r.oscurante}` : ""}{r.cassonetto !== "—" ? ` · ${r.cassonetto}` : ""}{r.zanzariera !== "—" ? ` · ${r.zanzariera}` : ""}{r.stanze ? ` · ${r.stanze}` : ""}
                     </p>
                   </li>
                 ))}
@@ -96,7 +101,7 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
                     <tr className="border-b">
                       <th className="px-3 py-2 font-medium">{t("Codice")}</th><th className="px-3 py-2 font-medium">{t("Tipo")}</th>
                       <th className="px-3 py-2 font-medium">{t("Sistema")}</th><th className="px-3 py-2 text-right font-medium">{t("L × H cm")}</th><th className="px-3 py-2 text-right font-medium">{t("Controtelaio")}</th>
-                      <th className="px-3 py-2 font-medium">{t("Oscurante")}</th><th className="px-3 py-2 text-right font-medium">{t("Davanzale")}</th><th className="px-3 py-2 text-right font-medium">m²</th>
+                      <th className="px-3 py-2 font-medium">{t("Oscurante")}</th><th className="px-3 py-2 text-right font-medium">{t("Davanzale")}</th><th className="px-3 py-2 text-right font-medium">{t("Vano lordo")} m²</th><th className="px-3 py-2 font-medium">{t("Misure rilevate")}</th>
                       <th className="px-3 py-2 font-medium">{t("Stanze")}</th><th className="px-3 py-2 font-medium">{t("Stato")}</th>
                     </tr>
                   </thead>
@@ -112,7 +117,7 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
                         <td className="px-3 py-2 text-right tabular-nums text-muted-foreground" title={r.controtelaio.speciale ? t("Controtelaio speciale per porta a scomparsa") : r.anta ? t("Anta {anta} cm", { anta: String(r.anta ?? "") }) : undefined}>{r.controtelaio.larghezza ? `${r.controtelaio.larghezza} × ${r.controtelaio.altezza}${r.controtelaio.speciale ? " ★" : ""}` : "—"}</td>
                         <td className="px-3 py-2 text-muted-foreground" title={[r.cassonetto !== "—" ? t("Cassonetto: {cassonetto}", { cassonetto: r.cassonetto }) : "", r.zanzariera !== "—" ? r.zanzariera : ""].filter(Boolean).join(" · ") || undefined}>{r.oscurante}{r.zanzariera !== "—" ? <span className="block text-xs">{r.zanzariera}</span> : null}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{r.davanzale || "—"}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{n2(r.superficieMq)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{n2(r.superficieMq)}</td><td className="px-3 py-2">{rilievi(r) || "—"}</td>
                         <td className="px-3 py-2">{r.stanze}</td>
                         <td className="px-3 py-2"><Badge variant="outline" className={COLORE_STATO[r.stato] ?? ""}>{r.stato}</Badge></td>
                       </tr>

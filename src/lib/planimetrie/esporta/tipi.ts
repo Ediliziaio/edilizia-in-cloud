@@ -68,6 +68,7 @@ export interface AperturaVista {
 export type Pavimento = "parquet" | "gres" | "piastrelle" | "cotto" | "resina" | "marmo";
 
 export interface LocaleVista {
+  aperto?: boolean;
   id: string;
   nome: string;
   destinazione?: string;
@@ -82,11 +83,16 @@ export interface LocaleVista {
 }
 
 export type TipoElemento =
+  | import("../../../../shared/planimetrie/accessoriParete").TipoFinituraElemento
+  | typeof import("../../../../shared/planimetrie/energiaVilla").DISPOSITIVI_ENERGIA[number]["tipo"]
+  | import("../../../../shared/planimetrie/accessoriParete").TipoSicurezza
+  | import("../../../../shared/planimetrie/accessoriParete").TipoAccessorio
   | "wc" | "bidet" | "lavabo" | "doccia" | "vasca"
   | "cucina" | "frigorifero" | "lavatrice" | "caldaia"
   | "letto_matrimoniale" | "letto_singolo" | "divano" | "tavolo" | "sedia"
-  | "armadio" | "comodino" | "scrivania"
-  | "divano_angolare" | "poltrona" | "mobile_tv" | "libreria" | "tavolo_rotondo" | "cucina_angolare" | "isola_cucina" | "lavastoviglie"
+  | "armadio" | "comodino" | "cassettiera" | "scrivania" | "tavolino" | "tappeto"
+  | "tenda" | "vetrinetta" | "quadro" | "pianta_vaso" | "scaldasalviette" | "specchio_parete" | "lampada_piantana" | "lampada_sospensione"
+  | "divano_angolare" | "poltrona" | "pouf" | "mobile_tv" | "libreria" | "tavolo_rotondo" | "cucina_angolare" | "isola_cucina" | "lavastoviglie"
   | "auto" | "scaffale" | "banco_lavoro"
   | "presa" | "interruttore" | "punto_luce" | "punto_acqua" | "scarico" | "quadro_elettrico" | "termosifone" | "split"
   | "unita_esterna" | "collettore" | "colonna_scarico" | "pilastro" | "muro_contenimento" | "trave" | "solaio" | "scala" | "scala_u" | "scala_chiocciola" | "ascensore"
@@ -105,6 +111,8 @@ export interface ElementoVista {
   /** Ingombro lungo x e y prima della rotazione. */
   larghezza: number;
   profondita: number;
+  trattiSimbolo?: Punto[][];
+  modello?: string;
   /** Gradi, in senso orario sullo schermo. 0 = schienale/attacco in alto. */
   rotazione?: number;
   stato?: StatoCostruttivo;

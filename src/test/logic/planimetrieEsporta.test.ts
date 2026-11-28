@@ -159,6 +159,24 @@ describe("scena", () => {
 });
 
 describe("impaginazione e scala", () => {
+  it("mantiene la scala intermedia se evita il salto a 1:200", () => {
+    const misura = () => ({ larghezzaCm: 1800, altezzaCm: 2050 });
+    expect(risolviScala(misura, "A4", "orizzontale", "auto")).toBe(125);
+  });
+
+  it("con tabella locali mette il nome tra due veicoli senza coprirne il disegno", () => {
+    const v = stanza();
+    v.aperture = [];
+    v.locali[0].nome = "Garage";
+    v.elementi = [80, 240].map((y, i) => ({
+      id: String(i), tipo: "auto", posizione: { x: 210, y }, larghezza: 110, profondita: 365, rotazione: 90,
+    }));
+    const etichette = pianificaPdf(v, { scala: 125 }).scena.primitive.filter(p => p.tipo === "testo" && p.layer === "TESTI");
+    expect(etichette).toHaveLength(1);
+    expect(etichette[0]).toMatchObject({ testo: "Garage", rotazione: 0, posizione: { x: 210 } });
+    expect(etichette[0].tipo === "testo" && etichette[0].posizione.y).toBeCloseTo(160);
+  });
+
   it("dimensioni dei fogli in mm e in punti PDF", () => {
     expect(dimensioniFoglio("A4", "verticale")).toEqual({ larghezza: 210, altezza: 297 });
     expect(dimensioniFoglio("A3", "orizzontale")).toEqual({ larghezza: 420, altezza: 297 });
@@ -226,10 +244,32 @@ async function puntiDellaPagina(dati: Uint8Array) {
   }
   const punti: { x: number; y: number }[] = [];
   for (const m of testo.matchAll(/(-?[\d.]+) (-?[\d.]+) [ml]\b/g)) punti.push({ x: Number(m[1]), y: Number(m[2]) });
-  return { doc, page, punti };
+  return { doc, page, punti, contenuto: testo };
 }
 
 describe("PDF in scala", () => {
+  it.each([[125, "1,25"], [150, "1,50"]])("stampa l'equivalenza esatta di un centimetro a scala %i", async (scala: number, metri: string) => {
+    const { contenuto } = await puntiDellaPagina((await esportaPdf(stanza(), cartiglio, { scala })).dati);
+    const testo = Buffer.from(`1 cm sul foglio = ${metri} m in cantiere.`, "ascii").toString("hex");
+    expect(contenuto.toLowerCase()).toContain(testo);
+  });
+
+  it("scrive nel PDF i punti delle due sagome importate con centri e orientamenti distinti", async () => {
+    const v = stanza();
+    const trattiSimbolo = [[{ x: .25, y: .5 }, { x: -.1, y: -.35 }]];
+    v.elementi = [
+      { id: "auto-a", tipo: "auto", posizione: { x: 100, y: 70 }, larghezza: 100, profondita: 200, rotazione: 90, modello: "sagoma_tavola", trattiSimbolo },
+      { id: "auto-b", tipo: "auto", posizione: { x: 275, y: 230 }, larghezza: 80, profondita: 180, rotazione: 0, modello: "sagoma_tavola", trattiSimbolo },
+    ];
+    const opzioni = { scala: 50 };
+    const piano = pianificaPdf(v, opzioni);
+    const { page, punti } = await puntiDellaPagina((await esportaPdf(v, cartiglio, opzioni)).dati);
+    for (const atteso of [{ x: 200, y: 95 }, { x: 30, y: 60 }, { x: 295, y: 140 }, { x: 267, y: 293 }]) {
+      const q = piano.inFoglio(atteso);
+      expect(punti.some(p => Math.hypot(p.x - q.x * MM_IN_PUNTI, p.y - (page.getHeight() - q.y * MM_IN_PUNTI)) < .0001)).toBe(true);
+    }
+  });
+
   it("A3 orizzontale 1:50: un metro della pianta sono 20 mm sul foglio", () => {
     const piano = pianificaPdf(confronto(), { formato: "A3", orientamento: "orizzontale", scala: 50 });
     const a = piano.inFoglio({ x: 0, y: 0 }), b = piano.inFoglio({ x: 960, y: 0 });

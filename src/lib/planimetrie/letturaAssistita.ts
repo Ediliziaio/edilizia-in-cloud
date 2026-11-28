@@ -1,14 +1,16 @@
 import { aggiungiParete, chiudiStanze, MISURE_APERTURA } from "@/components/planimetrie/editor/comandi";
 import { aPlanimetria, daPlanimetria } from "@/components/planimetrie/editor/adattatore";
-import { distanza, puntoNelPoligono, proiezioneSulSegmento } from "../../../shared/planimetrie/geometria.ts";
+import { distanza, distanzaDalContorno, interniSovrapposti, puntoNelPoligono, proiezioneSulSegmento } from "../../../shared/planimetrie/geometria.ts";
 import type { ElementoLetturaTavola, PuntoTavola, TipoTavola } from "../../../shared/planimetrie/letturaAssistita.ts";
 import type { Livello, Muro, Planimetria, Punto, Ricalco, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import { leggiTavolaTecnica } from "./analisiTavola";
+import { leggiRiscontriRaster } from "./rilevaAutoRaster";
+import { destinazioneDa } from "../../../supabase/functions/planimetria-genera/rispostaAI.ts";
 import { rilevaSullaTavola } from "./rilevaTavola";
 import { aperturaCopertaDaiCanali, dentroTavola } from "./tavolaTecnica";
 import { conAperturaVerificata, posizioneVano } from "./verificaTavola";
 
-export const ETICHETTE_TAVOLA: Record<TipoTavola, string> = { muro: "Muro", porta: "Porta", finestra: "Finestra", scala: "Scala", locale: "Nome del locale" };
+export const ETICHETTE_TAVOLA: Record<TipoTavola, string> = { muro: "Muro", porta: "Porta", finestra: "Finestra", scala: "Scala", locale: "Nome del locale", terrazzo: "Possibile terrazzo", superficie: "Superficie indicata" };
 
 export async function leggiTavolaArchiviata(url: string, signal: AbortSignal) {
   const risposta = await fetch(url, { signal });
@@ -17,14 +19,26 @@ export async function leggiTavolaArchiviata(url: string, signal: AbortSignal) {
 }
 
 export async function leggiImmagineTavola(file: Blob, signal: AbortSignal, schizzo = false) {
-  const { tavola, righe, etichetteLette } = await leggiTavolaTecnica(file, signal, { schizzo });
+  const { tavola, righe, etichetteLette } = await leggiTavolaTecnica(file, signal, { schizzo, superficiMinute: !schizzo });
   const { larghezza, altezza } = tavola.raster;
   const testi = tavola.tipo === "hvac" ? righe.filter((riga) => dentroTavola(riga, tavola.area)) : righe;
   const elementi = rilevaSullaTavola(tavola.raster, testi, schizzo);
+  if (!schizzo && tavola.tipo !== "hvac") {
+    const riscontri = await leggiRiscontriRaster(file, false).catch((): undefined => undefined);
+    signal.throwIfAborted();
+    for (const [indice, proposta] of (riscontri?.affacci ?? []).entries()) {
+      const zona = proposta.zoneFoto?.[0];
+      if (zona) elementi.push({ id: proposta.id, tipo: "terrazzo", stato: "da_verificare", nome: `Possibile terrazzo ${indice + 1}`, zona });
+    }
+  }
   return {
     elementi: tavola.tipo === "hvac" ? elementi.filter((e) =>
-      (e.tipo !== "porta" && e.tipo !== "finestra") || !aperturaCopertaDaiCanali(e.zona, tavola)) : elementi,
+      e.tipo !== "superficie" && ((e.tipo !== "porta" && e.tipo !== "finestra") || !aperturaCopertaDaiCanali(e.zona, tavola))) : elementi,
     etichetteLette, righe, larghezza, altezza,
+    avvisi: [
+      ...(Math.min(larghezza, altezza) < 500 ? ["Immagine a risoluzione ridotta: confronta soprattutto piccoli vani, arredi e quote con il documento originale."] : []),
+      ...(elementi.filter(e=>e.tipo==="muro").length > 50 ? ["Molte tracce di parete candidate: arredi e tratteggi possono essere stati scambiati per muri. Controlla la selezione prima della ricostruzione."] : []),
+    ],
   };
 }
 
@@ -55,13 +69,63 @@ function trattoTraMuri(muri: Muro[], da: Punto, a: Punto): Muro | undefined {
     altezza: Math.min(prima.muro.altezza, dopo.muro.altezza), origine: "da_documento" };
 }
 
-function applicaAlPiano(doc: Planimetria, piano: Livello, ricalco: Ricalco, elemento: ElementoLetturaTavola): StatoPianta {
+/** Individua il locale sulla geometria attuale anche se è cambiata dopo la lettura. */
+export function localePerSuperficie(piano: Livello, elemento: ElementoLetturaTavola, propostaId?: string) {
+  const stato = propostaId ? piano.proposte.find(p => p.id === propostaId) : piano.fatto;
+  if (!stato) return undefined;
+  if (!piano.ricalco || elemento.tipo !== "superficie") return undefined;
+  const z = elemento.zona;
+  const centro = coordinate(elemento.puntoTrascritto ?? { x: z.x + z.larghezza / 2, y: z.y + z.altezza / 2 }, piano.ricalco);
+  if (stato.locali.some(l => distanzaDalContorno(centro, l.contorno) <= .02)) return undefined;
+  const candidati = stato.locali.filter(l => puntoNelPoligono(centro, l.contorno));
+  return candidati.length === 1 ? candidati[0] : undefined;
+}
+
+function applicaSuperficie(piano: Livello, elemento: ElementoLetturaTavola, stato: StatoPianta, propostaId?: string): StatoPianta {
+  const locale = localePerSuperficie(piano, elemento, propostaId);
+  if (!locale) throw new Error("La scritta deve trovarsi dentro un solo locale. Verifica i perimetri nell’editor.");
+  const mq = elemento.superficieMq;
+  if (mq === undefined || !Number.isFinite(mq) || mq <= 0) throw new Error("Superficie illeggibile.");
+  const inConflitto = piano.letturaAssistita?.elementi.some(e => e.tipo === "superficie" && e.stato !== "scartato"
+    && (e.stato !== "inserito" || e.propostaId === propostaId)
+    && e.superficieMq !== mq && localePerSuperficie(piano, e, propostaId)?.id === locale.id);
+  if (inConflitto) throw new Error("Ci sono superfici diverse nello stesso locale. Verifica le scritte e scarta quella errata.");
+  return { ...stato, locali: stato.locali.map(l => l === locale ? { ...l, superficieDichiarataMq: mq } : l) };
+}
+
+function applicaAlPiano(doc: Planimetria, piano: Livello, ricalco: Ricalco, elemento: ElementoLetturaTavola, propostaId?: string, chiudiAmbienti = true): StatoPianta {
   const { zona, tratto, tipo } = elemento;
+  const origineInPianta = ricalco.calibrata ? "da_documento" : "stimata";
+  if (tipo === "superficie") {
+    const stato = propostaId ? piano.proposte.find(p => p.id === propostaId) : piano.fatto;
+    if (!stato) throw new Error("La proposta selezionata non è più disponibile.");
+    return applicaSuperficie(piano, elemento, stato, propostaId);
+  }
+  if (tipo === "terrazzo") {
+    const angoli = [
+      { x: zona.x, y: zona.y }, { x: zona.x + zona.larghezza, y: zona.y },
+      { x: zona.x + zona.larghezza, y: zona.y + zona.altezza }, { x: zona.x, y: zona.y + zona.altezza },
+    ].map(p => coordinate(p, ricalco));
+    const sovrapposti = piano.fatto.locali.filter(l => interniSovrapposti(angoli, l.contorno));
+    if (sovrapposti.length) {
+      const [presente] = sovrapposti;
+      const giaDisegnato = sovrapposti.length === 1 && ["balcone", "terrazzo"].includes(presente.destinazione)
+        && angoli.every(p => distanzaDalContorno(p, presente.contorno) < 1)
+        && presente.contorno.every(p => distanzaDalContorno(p, angoli) < 1);
+      if (giaDisegnato) return piano.fatto;
+      throw new Error("Lo spazio evidenziato si sovrappone a un locale già disegnato. Verifica il contorno nell’editor.");
+    }
+    const numero = piano.fatto.locali.filter(l => l.destinazione === "terrazzo").length + 1;
+    return { ...piano.fatto, locali: [...piano.fatto.locali, {
+      id: crypto.randomUUID(), destinazione: "terrazzo", nome: numero === 1 ? "Terrazzo" : `Terrazzo ${numero}`,
+      contorno: angoli, aperto: true, altezza: 270, origine: "stimata",
+    }] };
+  }
   if (tipo === "locale") {
     const posizione = coordinate({ x: zona.x + zona.larghezza / 2, y: zona.y + zona.altezza / 2 }, ricalco);
     const nome = elemento.nome!.trim();
     const locale = piano.fatto.locali.find((l) => puntoNelPoligono(posizione, l.contorno));
-    return locale ? { ...piano.fatto, locali: piano.fatto.locali.map((l) => l === locale ? { ...l, nome } : l) }
+    return locale ? { ...piano.fatto, locali: piano.fatto.locali.map((l) => l === locale ? { ...l, nome, destinazione: l.destinazione === "altro" ? destinazioneDa(null, nome) : l.destinazione } : l) }
       : { ...piano.fatto, testi: [...piano.fatto.testi, { id: crypto.randomUUID(), posizione, testo: nome, rotazione: 0 }] };
   }
   if (!tratto) throw new Error("La proposta non ha posizioni da inserire.");
@@ -75,9 +139,9 @@ function applicaAlPiano(doc: Planimetria, piano: Livello, ricalco: Ricalco, elem
     if (spessore < 1) throw new Error("Verifica la scala della tavola e lo spessore di questo muro.");
     const duplicato = piano.fatto.muri.some((muro) => [da, a].every((p) => distanza(p, proiezioneSulSegmento(p, muro.p1, muro.p2).punto) <= Math.min(8, muro.spessore / 2)));
     if (duplicato) return piano.fatto;
-    const esito = aggiungiParete(daPlanimetria(doc, piano.id), { ...da, y: -da.y }, { ...a, y: -a.y }, { spessore, origine: "da_documento" });
+    const esito = aggiungiParete(daPlanimetria(doc, piano.id), { ...da, y: -da.y }, { ...a, y: -a.y }, { spessore, origine: origineInPianta });
     if (!esito.id) throw new Error("Il tratto è troppo corto per essere aggiunto come muro.");
-    return aPlanimetria(chiudiStanze(esito.pianta), doc, piano.id).livelli.find((l) => l.id === piano.id)!.fatto;
+    return aPlanimetria(chiudiAmbienti ? chiudiStanze(esito.pianta) : esito.pianta, doc, piano.id).livelli.find((l) => l.id === piano.id)!.fatto;
   }
   if (tipo === "scala") {
     const sopra = doc.livelli.filter((l) => l.quota > piano.quota).sort((l, r) => l.quota - r.quota)[0];
@@ -95,7 +159,7 @@ function applicaAlPiano(doc: Planimetria, piano: Livello, ricalco: Ricalco, elem
   catch {
     const sostegno = trattoTraMuri(stato.muri, da, a);
     if (!sostegno) throw new Error("Apri l’editor e traccia per intero la parete del vano, poi conferma la proposta.");
-    stato = { ...stato, muri: [...stato.muri, sostegno] };
+    stato = { ...stato, muri: [...stato.muri, { ...sostegno, origine: origineInPianta }] };
     vano = { muro: sostegno, larghezza: arrotonda(distanza(sostegno.p1, sostegno.p2)), offset: 0 };
   }
   const { muro, larghezza, offset } = vano;
@@ -108,26 +172,58 @@ function applicaAlPiano(doc: Planimetria, piano: Livello, ricalco: Ricalco, elem
   const completo = conAperturaVerificata(stato, {
     id: crypto.randomUUID(), muroId: muro.id, tipo, larghezza, offset, davanzale,
     altezza: Math.min(misure.altezza, muro.altezza - davanzale), manovra: "battente", stato: "esistente", origine: "stimata",
-    origineMisure: { larghezza: "da_documento", offset: "da_documento" },
+    origineMisure: { larghezza: origineInPianta, offset: origineInPianta },
   }, false);
   if (stato === piano.fatto) return completo;
   const conVano = { ...doc, livelli: doc.livelli.map((l) => l === piano ? { ...l, fatto: completo } : l) };
-  return aPlanimetria(chiudiStanze(daPlanimetria(conVano, piano.id)), conVano, piano.id).livelli.find((l) => l.id === piano.id)!.fatto;
+  const pianta = daPlanimetria(conVano, piano.id);
+  return aPlanimetria(chiudiAmbienti ? chiudiStanze(pianta) : pianta, conVano, piano.id).livelli.find((l) => l.id === piano.id)!.fatto;
 }
 
-export function esaminaPropostaTavola(doc: Planimetria, livelloId: string, id: string, esito: "inserito" | "scartato", bozzaInScalaIndicativa = false): Planimetria {
+export function esaminaPropostaTavola(doc: Planimetria, livelloId: string, id: string, esito: "inserito" | "scartato", bozzaInScalaIndicativa = false, propostaSuperficieId?: string, chiudiAmbienti = true): Planimetria {
   const piano = doc.livelli.find((p) => p.id === livelloId);
   const lettura = piano?.letturaAssistita;
   if (!piano || !lettura || !piano.ricalco || lettura.percorso !== piano.ricalco.percorso) throw new Error("La tavola del piano è cambiata.");
   const elemento = lettura.elementi.find((e) => e.id === id);
   if (!elemento || elemento.stato !== "da_verificare") return doc;
-  const indicativa = esito === "inserito" && piano.ricalco.calibrata !== true;
+  const indicativa = esito === "inserito" && elemento.tipo !== "superficie" && piano.ricalco.calibrata !== true;
   if (indicativa && !bozzaInScalaIndicativa) throw new Error("Imposta la scala del piano nell’editor prima di aggiungere elementi.");
-  const fatto = esito === "inserito" ? applicaAlPiano(doc, piano, piano.ricalco, elemento) : piano.fatto;
+  const propostaId = esito === "inserito" && elemento.tipo === "superficie" ? propostaSuperficieId : undefined;
+  const stato = esito === "inserito" ? applicaAlPiano(doc, piano, piano.ricalco, elemento, propostaId, chiudiAmbienti) : piano.fatto;
   return { ...doc, livelli: doc.livelli.map((l) => l === piano ? {
-    ...l, fatto, ...(indicativa ? { riscontroScala: { stato: "da_verificare" } as const } : {}),
-    letturaAssistita: { ...lettura, elementi: lettura.elementi.map((e) => e === elemento ? { ...e, stato: esito } : e) },
+    ...l, ...(propostaId ? { proposte: l.proposte.map(p => p.id === propostaId ? { ...p, ...stato } : p) } : { fatto: stato }),
+    ...(indicativa ? { riscontroScala: { stato: "da_verificare" } as const } : {}),
+    letturaAssistita: { ...lettura, elementi: lettura.elementi.map((e) => e === elemento ? { ...e, stato: esito, ...(propostaId ? { propostaId } : {}) } : e) },
   } : l) };
+}
+
+/** Nel lotto di letture si ricostruiscono i vani una volta sola, sulla rete di pareti completa. */
+export function chiudiLocaliTavola(doc: Planimetria, livelloId: string): Planimetria {
+  const piano = doc.livelli.find(l => l.id === livelloId);
+  if (!piano) throw new Error("Il piano non è disponibile.");
+  const completo = aPlanimetria(chiudiStanze(daPlanimetria(doc, livelloId)), doc, livelloId);
+  const fatto = completo.livelli.find(l => l.id === livelloId)!.fatto;
+  return { ...doc, livelli: doc.livelli.map(l => l === piano ? { ...l, fatto } : l) };
+}
+
+export function trascriviSuperficieTavola(doc: Planimetria, livelloId: string, punto: PuntoTavola, testo: string) {
+  const piano = doc.livelli.find(l => l.id === livelloId);
+  if (!piano?.ricalco) throw new Error("La tavola del piano non è disponibile.");
+  if (![punto.x, punto.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) throw new Error("Indica la posizione della scritta sulla tavola.");
+  const numero = testo.trim(), mq = Number(numero.replace(",", "."));
+  if (!/^\d{1,5}(?:[.,]\d{1,2})?$/.test(numero) || mq <= 0) throw new Error("Inserisci una superficie positiva in m², con al massimo due decimali.");
+  const lettura = piano.letturaAssistita?.percorso === piano.ricalco.percorso ? piano.letturaAssistita : { percorso: piano.ricalco.percorso, elementi: [] };
+  const giaPresente = lettura.elementi.find(e => e.stato !== "scartato" && e.tipo === "superficie" && e.superficieMq === mq
+    && e.puntoTrascritto && Math.hypot(e.puntoTrascritto.x-punto.x, e.puntoTrascritto.y-punto.y) < .005);
+  if (giaPresente) return { documento: doc, id: giaPresente.id };
+  if (lettura.elementi.length >= 400) throw new Error("La tavola ha raggiunto il limite di elementi verificabili.");
+  const id = "superficie-manuale-" + crypto.randomUUID();
+  const proposta: ElementoLetturaTavola = {
+    id, tipo: "superficie", superficieMq: mq, puntoTrascritto: { ...punto }, stato: "da_verificare",
+    zona: { x: Math.max(0, Math.min(.98, punto.x-.01)), y: Math.max(0, Math.min(.98, punto.y-.01)), larghezza: .02, altezza: .02 },
+  };
+  return { id, documento: { ...doc, livelli: doc.livelli.map(l => l === piano
+    ? { ...l, letturaAssistita: { ...lettura, elementi: [...lettura.elementi, proposta] } } : l) } };
 }
 
 export type TipoTracciaTavola = Extract<TipoTavola, "muro" | "porta" | "finestra">;

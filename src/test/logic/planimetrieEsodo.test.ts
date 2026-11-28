@@ -33,10 +33,16 @@ it("collega i due piani alle tavole e riapre entrambi i riscontri quando si spos
     expect(firma).toBeTruthy();
     return { ...base, firma: firma! };
   });
+  const fatto = {...dati.riscontriTecnici[0], varianteId:""};
+  fatto.firma = firmaRiscontroTecnico(doc, fatto)!;
+  expect(fatto.firma).toBeTruthy();
+  dati.riscontriTecnici.push(fatto);
+  expect(esodoDellaVariante(doc, "")[0].stato).toBe("simulazione");
   expect(urbanisticaValida(dati)).toBe(true);
   expect(esodoDellaVariante(doc, "A").map(x => x.stato)).toEqual(["simulazione", "simulazione"]);
   piano.proposte[0].aperture = [{ ...porta, offset: porta.offset + 20 }];
   expect(esodoDellaVariante(doc, "A").map(x => x.stato)).toEqual(["da_rinnovare", "da_rinnovare"]);
+  expect(esodoDellaVariante(doc, "")[0].stato).toBe("simulazione");
   expect(piano.fatto.aperture[0].offset).toBe(100);
   expect(dati.riscontriTecnici[0].esodo?.tracciati).toEqual(tracciati);
   piano.proposte[0].aperture = [porta];

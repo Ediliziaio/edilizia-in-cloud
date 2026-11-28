@@ -57,6 +57,7 @@ import { rettangoliIngombroArredo } from "../../../shared/planimetrie/modelliArr
 import { LUCI_RENDER_LOCALE, NOMI_LUCE_RENDER_LOCALE, type LuceRenderLocale } from "../../../shared/planimetrie/renderLocale";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
+const VistaClienteDialog = lazy(() => import("./tred/VistaClienteDialog"));
 const RenderInquadratura3D = lazy(() => import("./tred/RenderInquadratura3D"));
 
 export type ModoVista = "alto" | "giro" | "dentro" | "visita";
@@ -107,6 +108,8 @@ export interface Vista3DProps {
   archivioInquadrature?: Omit<StanzaDaInquadrare, "localeId">;
   edificioIniziale?: boolean;
   esplosoIniziale?: boolean;
+  vistaClienteRichiesta?: "alto" | "spaccato";
+  onChiudiVistaCliente?: () => void;
   /** Scelte di partenza dell'aspetto realistico (facciata, infissi, ora…). */
   aspettoIniziale?: Partial<OpzioniAspetto>;
   telecameraIniziale?: Telecamera3D;
@@ -155,7 +158,7 @@ function scarica(dati: BlobPart, nome: string, tipo: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piante, nomeFile = "planimetria", className, onFotogramma, modoIniziale = "giro", vistaIniziale = "progetto", vistaEdificioIniziale, localeIniziale, piani, livelloIniziale, onVediInPianta, onVisita, versione, archivioRender, archivioInquadrature, edificioIniziale = false, esplosoIniziale = false, aspettoIniziale, telecameraIniziale, proporzioniIniziali, studio, anteprimaEditor }, ref) {
+const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piante, nomeFile = "planimetria", className, onFotogramma, modoIniziale = "giro", vistaIniziale = "progetto", vistaEdificioIniziale, localeIniziale, piani, livelloIniziale, onVediInPianta, onVisita, versione, archivioRender, archivioInquadrature, edificioIniziale = false, esplosoIniziale = false, vistaClienteRichiesta, onChiudiVistaCliente, aspettoIniziale, telecameraIniziale, proporzioniIniziali, studio, anteprimaEditor }, ref) {
   const tr = useT();
   const schemaCanali = !!piante.progetto.canaliAria;
   const compatta = !!anteprimaEditor;
@@ -207,6 +210,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
   const cambiaAsp = (campi: Partial<OpzioniAspetto>) => setAsp((a) => { const n = { ...a, ...campi }; salvaAspetto(n); return n; });
   const [occupato, setOccupato] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
+  const [clienteAperta, setClienteAperta] = useState(false);
   const [render, setRender] = useState<InquadraturaRender3D | null>(null);
   const [partenzaVisita, setPartenzaVisita] = useState("");
   const [mostraMappa, setMostraMappa] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
@@ -732,6 +736,15 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
     [pianta, locali, localeId, vista, arredi, asp, telecameraAdesso, modo, tr],
   );
 
+  const mostraLocaleDallAlto = useCallback(() => {
+    setEdificio(false);
+    setStrati(false);
+    setSoffitto(false);
+    setInquadraturaLocale(true);
+    setModo("alto");
+    risistemaInquadratura(n => n + 1);
+  }, []);
+
   useImperativeHandle(ref, () => ({
     telecamera: telecameraAdesso, fotogramma,
     inquadraArredo(id) {
@@ -741,15 +754,8 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
       setModo("dentro");
       risistemaInquadratura(n => n + 1);
     },
-    preparaPosa() {
-      setEdificio(false);
-      setStrati(false);
-      setSoffitto(false);
-      setInquadraturaLocale(true);
-      setModo("alto");
-      risistemaInquadratura(n => n + 1);
-    },
-  }), [telecameraAdesso, fotogramma]);
+    preparaPosa: mostraLocaleDallAlto,
+  }), [telecameraAdesso, fotogramma, mostraLocaleDallAlto]);
 
   const cambiaModo = (v: string) => {
     if (!v || attraversamento) return;
@@ -933,6 +939,8 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
     <div className={cn("flex flex-col gap-3", className)}>
       <div ref={barraVisita} className="flex scroll-mt-16 flex-wrap items-center gap-2">
         {comandiVista}
+        {!schemaCanali && !inVisita && !!scena.mesh.length && <Button type="button" size="sm" variant="outline" className="gap-1.5"
+          onClick={() => setClienteAperta(true)}><Camera className="size-4" />{tr("Vista per il cliente")}</Button>}
         {stanzaInquadrature && archivioStanza && <InquadratureStanza key={JSON.stringify([archivioStanza.planimetriaId, archivioStanza.livelloId, localeId])}
           stanza={{ ...archivioStanza, localeId }} nomeStanza={stanzaInquadrature.nome} onLeggiCamera={() => {
             const m = motore.current;
@@ -956,11 +964,21 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
         {!inVisita && !schemaCanali && <Button type="button" size="sm" variant={strutturaStrati ? "secondary" : "outline"} aria-pressed={strutturaStrati}
           className="gap-1.5" onClick={cambiaVistaEsplosa}><Layers className="size-4" />{tr("Vista esplosa")}</Button>}
         {!inVisita && !schemaCanali && modo !== "dentro" && <>
-          <Select value="" onValueChange={v => inquadra(v as InquadraturaEsterna)} disabled={!!attraversamento}>
+          <Select value="" onValueChange={v => {
+            if (v.startsWith("garage:")) {
+              setLocaleId(v.slice("garage:".length));
+              setArredi(true);
+              mostraLocaleDallAlto();
+            } else inquadra(v as InquadraturaEsterna);
+          }} disabled={!!attraversamento}>
             <SelectTrigger className="h-9 w-auto gap-1.5 px-2.5" aria-label={tr("Inquadrature pronte dell'esterno")}>
               <Camera className="size-4 shrink-0 text-muted-foreground" /><SelectValue placeholder={tr("Inquadrature")} />
             </SelectTrigger>
-            <SelectContent fitContent>{INQUADRATURE_ESTERNE.map(q => <SelectItem key={q.id} value={q.id}>{tr(q.nome)}</SelectItem>)}</SelectContent>
+            <SelectContent fitContent>
+              {INQUADRATURE_ESTERNE.map(q => <SelectItem key={q.id} value={q.id}>{tr(q.nome)}</SelectItem>)}
+              {locali.filter(l => l.destinazione === "garage").map(l =>
+                <SelectItem key={l.id} value={`garage:${l.id}`}>{l.nome} · {tr("Dall'alto")}</SelectItem>)}
+            </SelectContent>
           </Select>
           <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={occupato || !!errore} onClick={fotoVista}
             title={tr("Scarica questa vista come immagine")}><Download className="size-4" />{tr("Foto")}</Button>
@@ -1249,6 +1267,11 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
           {scena.avvisi.map((a, i) => <li key={i}>{a}</li>)}
         </ul>
       </details>}
+      {(clienteAperta || vistaClienteRichiesta) && <Suspense fallback={<p role="status">{tr("Apro la vista per il cliente…")}</p>}>
+        <VistaClienteDialog tipoIniziale={vistaClienteRichiesta} aperto={!render} pianta={pianta} vista={vista} aspetto={asp} piano={pianiVisita.find(p => p.id === pianoPartenza)?.nome ?? pianiVisita[0].nome}
+          pianoId={pianoPartenza ?? pianiVisita[0].id} versione={versione} archivio={vista === vistaIniziale ? archivioRender : undefined}
+          onChiudi={() => { setClienteAperta(false); onChiudiVistaCliente?.(); }} onRender={setRender} />
+      </Suspense>}
       {render && <Suspense fallback={<p role="status" className="sr-only">{tr("Apro il confronto render…")}</p>}>
         <RenderInquadratura3D data={render} onChiudi={() => setRender(null)} />
       </Suspense>}

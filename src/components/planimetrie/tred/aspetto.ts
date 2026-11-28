@@ -390,7 +390,7 @@ function sorgentiLed(scena: Scena3D) {
   });
 }
 
-interface Avvio { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera }
+interface Avvio { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.Camera }
 
 export function telaTrama(id: string): HTMLCanvasElement | null {
   const trama = TRAME[id];

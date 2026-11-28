@@ -32,6 +32,21 @@ it("usa l’unità comune del lotto e seleziona le viste di calcio, padel e tenn
   expect(respinta.avvisi[0]).toContain("spazio libero");
 });
 
+it.each([
+  ["Fammi vedere lo spaccato 3D", "spaccato"],
+  ["Puoi mostrarmi lo spaccato della casa?", "spaccato"],
+  ["Apri la pianta arredata dall’alto", "alto"],
+  ["Mostra la vista per il cliente", "alto"],
+] as const)("riconosce %s come vista senza modificare il disegno", (comando, tipo) => {
+  const pianta = comandiDaChatDisegno(piantaVuota(), "fatto", "Camera 4 × 3 m").passi[0].pianta;
+  const { passi, avvisi } = comandiDaChatDisegno(pianta, "fatto", comando);
+  expect(avvisi).toEqual([]);
+  expect(passi).toHaveLength(1);
+  expect(passi[0].vistaRichiesta).toBe(tipo);
+  expect(passi[0].pianta).toBe(pianta);
+  expect(comandiDaChatDisegno(piantaVuota(), "fatto", comando).avvisi[0]).toContain("Disegna o importa");
+});
+
 it("legge piedi e pollici dalla tavola del garage senza scambiarli per metri", () => {
   const { passi, avvisi } = comandiDaChatDisegno(piantaVuota(), "fatto", "Garage 23′2″ × 31′");
   expect(avvisi).toEqual([]);
@@ -102,6 +117,16 @@ it("progetta arredi, linee di impianto, esterni e serramenti conservando il rili
   expect(aperturaNellaVista(riletta, apertura, "fatto").zanzariera).toBeUndefined();
   const ripeti = comandiDaChatDisegno(riletta, "progetto", "Impianto elettrico per tutte le stanze");
   expect(ripeti.passi[0].pianta).toBe(riletta);
+});
+
+it("Silvio propone al soggiorno i modelli organici chiesti", () => {
+  const {pianta} = aggiungiStanzaDaMisure(piantaVuota(), 850, 650, {nome:"Soggiorno",destinazione:"soggiorno"});
+  const r = comandiDaChatDisegno(pianta, "fatto", "Arreda il soggiorno con forme organiche");
+  expect(r.avvisi).toEqual([]);
+  expect(r.passi[0].pianta.elementi).toEqual(expect.arrayContaining([
+    expect.objectContaining({tipo:"tavolo",modello:"ovale_rovere"}), expect.objectContaining({tipo:"sedia",modello:"guscio_curvo"}),
+  ]));
+  expect(pianta.elementi ?? []).toHaveLength(0);
 });
 
 it("usa il nome riconoscibile per proporre gli arredi di un locale senza una destinazione specifica", () => {
@@ -196,6 +221,16 @@ it("riconosce una porta tra ambienti con una congiunzione nel nome", () => {
   const bloccata = comandiDaChatDisegno(occupato, "progetto", "Porta tra ingresso e scala e soggiorno da 90 cm");
   expect(bloccata.passi).toHaveLength(0);
   expect(bloccata.avvisi[0]).toContain("Il passaggio incontra «Rampa»");
+});
+
+it("colloca una porta fra due contorni importati con piccoli scarti dal muro", () => {
+  const base = comandiDaChatDisegno(piantaVuota(), "fatto", "Ingresso 3 × 2 m\nBagno 2 × 2 m a destra dell’ingresso").passi.at(-1)!.pianta;
+  const bagniSeparati = { ...base, locali: base.locali.map(l => l.destinazione === "bagno" ? {
+    ...l, contorno: l.contorno.map(p => ({ ...p, x: p.x + (p.x < 350 ? 9 + 0.015 * p.y : 0) })),
+  } : l) };
+  const esito = comandiDaChatDisegno(bagniSeparati, "fatto", "Porta tra ingresso e bagno da 90 cm");
+  expect(esito.avvisi).toEqual([]);
+  expect(esito.passi[0]?.pianta.aperture[0]).toMatchObject({ tipo: "porta", larghezza: 90, stato: "esistente" });
 });
 
 it("propone demolizione e costruzione nella variante con quantità verificabili", () => {
@@ -316,11 +351,75 @@ it("nel progetto la chat trova anche le stanze nate da una demolizione («Soggio
   // La porta fra ingresso e soggiorno resta su un tratto che ora sta dentro la stanza unita.
   const avvisi = controllaPlanimetria(aPlanimetria(ingresso.passi[0].pianta, doc)).map(p => p.messaggio);
   expect(avvisi).toContain("Una porta resta dentro «Soggiorno con cucina», su un tratto di parete che non separa più due stanze: toglila o demolisci anche quel tratto.");
-  // Con la camera la parete in comune è solo in parte: la chat chiede il tratto, non dice che non c'è.
-  const camera = prova("demolisci la parete fra camera matrimoniale e soggiorno con cucina").avvisi.join(" ");
-  expect(camera).not.toMatch(/non è presente/);
-  expect(camera).toMatch(/Seleziona il tratto sulla tavola/);
+  const camera = prova("demolisci la parete fra camera matrimoniale e soggiorno con cucina");
+  expect(camera.passi[0]?.testo).toContain("4,15 m");
+  expect(camera.passi[0]?.testo).toContain("porta d5");
+  expect(camera.passi[0]?.pianta.aperture.find(a => a.id === "d4")?.stato).toBe("esistente");
   // Due stanze che si vedono al filo interno, con una parete intera in comune.
   const { passi } = prova("demolisci la parete tra bagno e cameretta");
   expect(passi[0].testo).toMatch(/^Demolizione proposta · Bagno e Cameretta · 3,15 m × /);
+});
+
+it("arreda le stanze della variante attiva e il terrazzo confermato anche quando il rilievo ha una stanza diversa", () => {
+  const {pianta} = aggiungiStanzaDaMisure(piantaVuota(), 720, 520, {nome:"Involucro", destinazione:"altro"});
+  const doc = aPlanimetria(pianta);
+  const livello = doc.livelli[0];
+  const base = livello.fatto.locali[0];
+  const locale = (id: string, nome: string, destinazione: typeof base.destinazione, x: number, w: number, h: number, aperto = false) => ({
+    ...base, id, nome, destinazione, aperto, contorno:[{x,y:0},{x:x+w,y:0},{x:x+w,y:-h},{x,y:-h}],
+  });
+  livello.proposte = [{...livello.fatto, id:"progetto", nome:"Progetto", locali:[
+    locale("singola","Camera singola","camera",0,290,340),
+    locale("giorno","Salone con cucina","soggiorno",350,670,620),
+    locale("terrazzo","Terrazzo","terrazzo",1100,500,170,true),
+    locale("incerto","Affaccio da verificare","balcone",1700,500,170,true),
+  ]}];
+  const baseEditor = daPlanimetria(doc, livello.id, "progetto");
+  const contesto = {documento:doc, livelloId:livello.id, propostaId:"progetto", piantaDiPartenza:baseEditor};
+  const risultato = comandiDaChatDisegno(baseEditor,"progetto","Arreda il piano in stile contemporaneo",contesto);
+  const prima = risultato.passi[0].pianta;
+  expect(prima.elementi).toEqual(expect.arrayContaining([
+    expect.objectContaining({tipo:"letto_singolo",modello:"kenney-bed-single"}),
+    expect.objectContaining({tipo:"divano",modello:"divano-velluto-glam",origine:"stimata"}),
+    expect.objectContaining({tipo:"tavolo_rotondo",modello:"tavolo-tondo-legno"}),
+  ]));
+  expect(prima.elementi?.some(e=>e.centro.x>=1700)).toBe(false);
+  expect(comandiDaChatDisegno(prima,"progetto","Arreda il piano in stile contemporaneo",contesto).passi[0].pianta.elementi)
+    .toHaveLength(prima.elementi!.length);
+  expect(baseEditor.elementi ?? []).toHaveLength(0);
+});
+
+it("salva le finiture suggerite solo su richiesta negli interni privati della variante, anche se già arredati", () => {
+  const {pianta} = aggiungiStanzaDaMisure(piantaVuota(),500,400,{nome:"Involucro",destinazione:"altro"});
+  const doc = aPlanimetria(pianta), livello = doc.livelli[0], base = livello.fatto.locali[0];
+  const locale = (id:string, destinazione: typeof base.destinazione, x:number) => ({
+    ...base, id, nome:id, destinazione, contorno:[{x,y:0},{x:x+360,y:0},{x:x+360,y:-330},{x,y:-330}],
+  });
+  livello.proposte = [{...livello.fatto,id:"progetto",nome:"Progetto",locali:[
+    locale("bagno","bagno",0), {...locale("camera","camera",400),finiture:{pavimento:"cotto",pareti:"salvia"}},
+    {...locale("ingresso","ingresso",800),unita:"Comune"}, locale("terrazzo","terrazzo",1200),
+  ]}];
+  // La tavola originale ha una precisione maggiore di quella mostrata sulla griglia dell’editor.
+  for (const muro of livello.fatto.muri) {
+    muro.p1 = { x:muro.p1.x+.003, y:muro.p1.y+.007 };
+    muro.p2 = { x:muro.p2.x+.003, y:muro.p2.y+.007 };
+  }
+  const riferimento=structuredClone(livello.proposte[0]);
+  const partenza=daPlanimetria(doc,livello.id,"progetto"), ctx={documento:doc,livelloId:livello.id,propostaId:"progetto",piantaDiPartenza:partenza};
+  const richiesta="Arreda il piano in stile organico";
+  const arredi=comandiDaChatDisegno(partenza,"progetto",richiesta,ctx).passi[0].pianta;
+  const leggi=(p:typeof partenza)=>aPlanimetria(p,doc,livello.id,"progetto",partenza).livelli[0];
+  expect(leggi(arredi).proposte[0].locali[0].finiture?.pavimento).toBeUndefined();
+  const conFiniture={...ctx,includiFinitureSuggerite:true};
+  const posa=comandiDaChatDisegno(arredi,"progetto",richiesta,conFiniture).passi[0];
+  const salvato=leggi(posa.pianta), locali=salvato.proposte[0].locali;
+  expect(locali[0].finiture).toMatchObject({pavimento:"travertino",rivestimento:{materiale:"metro_salvia",altezza:210}});
+  expect(locali[1].finiture).toEqual({pavimento:"cotto",pareti:"salvia"});
+  expect(locali[2].finiture?.pavimento).toBeUndefined();
+  expect(locali[3].finiture?.pavimento).toBeUndefined();
+  expect(salvato.proposte[0].muri.map(m=>[m.p1,m.p2])).toEqual(riferimento.muri.map(m=>[m.p1,m.p2]));
+  expect(locali.map(l=>[l.id,l.contorno])).toEqual(riferimento.locali.map(l=>[l.id,l.contorno]));
+  expect(salvato.fatto.locali).toEqual(livello.fatto.locali);
+  const diNuovo=comandiDaChatDisegno(posa.pianta,"progetto",richiesta,conFiniture).passi[0];
+  expect(diNuovo.pianta).toBe(posa.pianta);
 });

@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { leggiSuperficiLegenda } from "@/lib/planimetrie/superficiLegenda";
+import { MASSIMO_QUOTE_OCR } from "../../../shared/planimetrie/quoteOcr";
+import { RevisioneQuotaTavola } from "./RevisioneQuotaTavola";
+import type { QuotaAperturaLetta } from "@/lib/planimetrie/quoteApertureTavola";
 import { ArrowRight, CircleAlert, Layers2, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,7 +53,7 @@ export function ImmagineTecnica({ src, larghezza, altezza, zona, ritaglio }: {
   </svg>;
 }
 
-export function AnalisiTavolaImportata({ lettura, ritaglioApplicato, puoRitagliare, evidenza, onEvidenza, onRitaglia, onOriginale }: {
+export function AnalisiTavolaImportata({ lettura, ritaglioApplicato, puoRitagliare, evidenza, onEvidenza, onRitaglia, onOriginale, revisione }: {
   lettura: LetturaTavolaTecnica;
   ritaglioApplicato: boolean;
   puoRitagliare: boolean;
@@ -56,9 +61,12 @@ export function AnalisiTavolaImportata({ lettura, ritaglioApplicato, puoRitaglia
   onEvidenza: (zona: AreaTavola | null) => void;
   onRitaglia: (area: AreaTavola) => void;
   onOriginale: () => void;
+  revisione?: { src: string; larghezza: number; altezza: number; onSalva: (nuova: QuotaAperturaLetta, precedente?: QuotaAperturaLetta) => void };
 }) {
   const t = useT();
   const { tavola, righe, etichetteLette } = lettura;
+  const selezionata = lettura.quoteVani?.find(q => q.zona === evidenza);
+  const superfici = tavola.tipo === "hvac" ? [] : leggiSuperficiLegenda(righe);
   const pianoTerra = righe.some((s) => s.confidence >= 0.5 && /\bPRIZEM[IL]JE\b/i.test(s.text));
   return <section aria-labelledby="titolo-analisi-tavola" className="space-y-3 rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0">
     <div className="flex items-start gap-3">
@@ -75,6 +83,26 @@ export function AnalisiTavolaImportata({ lettura, ritaglioApplicato, puoRitaglia
         }</p>
       </div>
     </div>
+    {superfici.length > 0 && <div className="space-y-1.5">
+      <h3 className="text-sm font-medium">{t("Superfici in legenda")}</h3>
+      <ul className="flex flex-wrap gap-1.5">{superfici.map((a, i) => <li key={i} className="rounded-md bg-muted px-2 py-1 text-xs">
+        {a.nome} · {formato().format(a.mq)} {a.unitaIncerta ? t("m²?") : "m²"}
+      </li>)}</ul>
+      {superfici.some(a => a.unitaIncerta) && <p className="text-xs text-muted-foreground">{t("Controlla sul foglio l’unità delle superfici con il punto interrogativo.")}</p>}
+    </div>}
+    {tavola.tipo !== "hvac" && (!!lettura.quoteVani?.length || revisione) && <div className="space-y-2">
+      <p className="text-sm font-medium">{t("Quote da confrontare con i vani")}</p>
+      {revisione && (lettura.quoteVani?.length ?? 0) > MASSIMO_QUOTE_OCR && <p className="text-xs text-muted-foreground">
+        {t("Alla generazione vengono inviate le prime {n} quote. Conferma una quota per portarla in cima.", { n: MASSIMO_QUOTE_OCR })}
+      </p>}
+      <ElencoQuote quote={lettura.quoteVani ?? []} evidenza={evidenza} onEvidenza={onEvidenza} />
+      {revisione && <div className="flex flex-wrap gap-2">
+        {(lettura.quoteVani?.length ?? 0) < MASSIMO_QUOTE_OCR
+          ? <RevisioneQuotaTavola {...revisione} onSalva={q => revisione.onSalva(q)} />
+          : <span className="text-xs text-muted-foreground">{t("Limite di {n} quote raggiunto.", { n: MASSIMO_QUOTE_OCR })}</span>}
+        {selezionata && <RevisioneQuotaTavola {...revisione} quota={selezionata} onSalva={q => revisione.onSalva(q, selezionata)} />}
+      </div>}
+    </div>}
     {tavola.tipo === "hvac" && <RiscontriHvac dati={tavola.dati} etichetteLette={etichetteLette}
       scalaDiscordante={scalaRasterHvacDiscordante(tavola)} evidenza={evidenza} onEvidenza={onEvidenza} />}
     {tavola.tipo === "composita" && <>
@@ -91,6 +119,27 @@ export function AnalisiTavolaImportata({ lettura, ritaglioApplicato, puoRitaglia
       </div>}
     </>}
   </section>;
+}
+
+function ElencoQuote({ quote, evidenza, onEvidenza }: {
+  quote: QuotaAperturaLetta[];
+  evidenza: AreaTavola | null;
+  onEvidenza: (zona: AreaTavola | null) => void;
+}) {
+  const t = useT();
+  const [pagina, setPagina] = useState(0);
+  const dimensione = 24;
+  const ultima = Math.max(0, Math.ceil(quote.length / dimensione) - 1);
+  const inizio = Math.min(pagina, ultima) * dimensione;
+  return <>
+    <div className="flex flex-wrap gap-1">{quote.slice(inizio, inizio + dimensione).map((q, i) => <Button key={inizio + i} type="button" size="sm" variant="outline"
+      aria-pressed={evidenza === q.zona} onClick={() => onEvidenza(evidenza === q.zona ? null : q.zona)}>{q.testo} cm{inizio + i >= MASSIMO_QUOTE_OCR && <span className="ml-1 text-xs text-muted-foreground">{t("Solo tavola")}</span>}</Button>)}</div>
+    {ultima > 0 && <div className="flex items-center gap-2">
+      <Button type="button" size="sm" variant="outline" disabled={inizio === 0} onClick={() => setPagina(inizio / dimensione - 1)}>{t("Precedente")}</Button>
+      <span aria-live="polite" className="text-xs tabular-nums">{inizio + 1}–{Math.min(quote.length, inizio + dimensione)} / {quote.length}</span>
+      <Button type="button" size="sm" variant="outline" disabled={inizio / dimensione === ultima} onClick={() => setPagina(inizio / dimensione + 1)}>{t("Successiva")}</Button>
+    </div>}
+  </>;
 }
 
 function RiscontriHvac({ dati, etichetteLette, scalaDiscordante, evidenza, onEvidenza }: {

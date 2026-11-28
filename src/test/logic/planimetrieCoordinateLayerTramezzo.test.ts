@@ -6,6 +6,8 @@ import { anteprimaInterventi, cercaQuoteLibere, modificaIntervento, preparaInter
 import { decodificaTracciatoDwg } from "@/components/planimetrie/editor/LayerDwg";
 import { leggiCoordinata } from "@/components/planimetrie/editor/misure";
 import { nuovaPlanimetria, validaPlanimetria } from "../../../shared/planimetrie/modello.ts";
+import { bozzaVuota, calcolaVoce, leggiBozzaComputo } from "@/lib/computo/editorNativo";
+import { confrontaComputoConPianta, confrontoSuperficiProgetto, misureDalProgetto, vociDallaPianta } from "@/lib/computo/computoDallaPianta";
 
 describe("coordinate e layer DWG", () => {
   it("conserva zero, segno e decimali in metri senza passare per la griglia", () => {
@@ -51,6 +53,39 @@ function garage(): Pianta {
 }
 
 describe("anteprima CAD di Silvio", () => {
+  it("sposta il tramezzo di 20 cm, confronta il computo e riapre le stesse righe senza duplicati", () => {
+    const base: Pianta = { ...garage(), aperture: [] };
+    const originale = nuovaPlanimetria();
+    originale.livelli[0].id = "cad-1";
+    const origine = { id: "6ec412f8-849f-4924-a14d-f6f08e28269b", livelloId: "cad-1", propostaId: "A", titolo: "Garage", versione: 1 };
+    const documento = aPlanimetria(base, originale, origine.livelloId);
+    const contesto = { documento, livelloId: origine.livelloId, propostaId: origine.propostaId };
+    const misure = misureDalProgetto(documento, origine);
+    const bozza = { ...bozzaVuota(), piantaOrigine: origine, voci: vociDallaPianta(misure, 1) };
+    const prima = JSON.stringify(bozza);
+    const { revisione } = preparaInterventi(base, "progetto", "Sposta il tramezzo di 20 cm verso il garage", contesto);
+    const proposta = anteprimaInterventi(revisione);
+    expect(propostaChatApplicabile(proposta)).toBe(true);
+    const aggiornata = aPlanimetria(proposta.pianta, documento, origine.livelloId, origine.propostaId, base);
+    const dopo = misureDalProgetto(aggiornata, origine);
+    const superfici = confrontoSuperficiProgetto(documento, aggiornata, origine.livelloId, origine.propostaId);
+    expect(superfici.length).toBeGreaterThan(0);
+    for (const superficie of superfici) {
+      const chiave = `progetto:A:locale:${superficie.id}.pavimento_mq`;
+      expect(superficie.prima).toBe(misure.find(m => m.chiave === chiave)?.quantita ?? null);
+      expect(superficie.dopo).toBe(dopo.find(m => m.chiave === chiave)?.quantita ?? null);
+    }
+    expect(confrontoSuperficiProgetto(aggiornata, aggiornata, origine.livelloId, origine.propostaId)).toEqual([]);
+    const anteprima = confrontaComputoConPianta(bozza.voci, dopo, 2, misure);
+    expect(anteprima.variazioni.some(({ prima, dopo }) => prima.unita === "mq" && calcolaVoce(prima).quantita !== calcolaVoce(dopo).quantita)).toBe(true);
+    expect(JSON.stringify(bozza)).toBe(prima);
+    const riaperta = leggiBozzaComputo(JSON.stringify({ ...bozza, piantaOrigine: { ...origine, versione: 2 }, voci: anteprima.voci }));
+    expect(riaperta.voci.map(v => v.id)).toEqual(bozza.voci.map(v => v.id));
+    expect(riaperta.voci.flatMap(v => v.misure.map(m => m.id))).toEqual(bozza.voci.flatMap(v => v.misure.map(m => m.id)));
+    const ripetuta = confrontaComputoConPianta(riaperta.voci, dopo, 2);
+    expect(ripetuta.variazioni).toHaveLength(0);
+    expect(ripetuta.disponibili).toHaveLength(0);
+  });
   it("mostra il varco coinvolto e le quantità, consentendo una nuova prova sulla base iniziale", () => {
     const p = garage();
     const d = nuovaPlanimetria(); d.livelli[0].id = "cad-1";

@@ -50,17 +50,18 @@ const MISURA_MINIMA: Partial<Record<MetricaUrbanistica,string>> = {
 
 export function UrbanisticaDialog({ documento, planimetriaId, companyId, versione, varianteIniziale, livelloIniziale, solaLettura, apriPratiche, apriVerifiche, apriTavole, apriEsodo, riscontroIniziale, unita, onVersioneCorrente, onChiudi }: {
   documento: Planimetria; planimetriaId: string; companyId: string; versione: number; varianteIniziale?: string; solaLettura: boolean;
-  apriPratiche?: boolean; apriVerifiche?: boolean; apriTavole?: boolean; apriEsodo?: boolean; livelloIniziale?: string; unita?: string; onVersioneCorrente?: () => void; onChiudi: () => void;
+  apriPratiche?: boolean; apriVerifiche?: boolean; apriTavole?: boolean; apriEsodo?: boolean; livelloIniziale?: string; unita?: string; onVersioneCorrente?: () => void; onChiudi: (salvato?: boolean) => void;
   riscontroIniziale?: "elettrico" | "scarichi";
 }) {
   const t = useT();
   const uid = useId();
-  const [dati,setDati] = useState<DatiUrbanistici>(() => {
+  const [datiIniziali] = useState<DatiUrbanistici>(() => {
     const d = documento.urbanistica ?? nuovoFascicoloUrbanistico();
     const comune = comuneNelRegistro(d.codiceIstat);
     return { ...d, regione: comune?.regione ?? d.regione,
       intervento: d.intervento ?? INTERVENTO_INIZIALE, originePosizione: d.originePosizione ?? (d.foglio && d.particella && !d.indirizzo ? "catasto" : "indirizzo") };
   });
+  const [dati,setDati] = useState(datiIniziali);
   const [lat,setLat] = useState(() => dati.posizione ? String(dati.posizione.lat) : "");
   const [lng,setLng] = useState(() => dati.posizione ? String(dati.posizione.lng) : "");
   const [cercaComuneAperta,setCercaComuneAperta] = useState(false);
@@ -78,6 +79,7 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
   const [testoFonte,setTestoFonte] = useState("");
   const [proposteNorma,setProposteNorma] = useState<RequisitoDaEstratto[]>([]);
   const [variante,setVariante] = useState(varianteIniziale ?? ambitiDi(documento).find(a => a.propostaId)?.propostaId ?? "");
+  const [varianteEsodo,setVarianteEsodo] = useState(varianteIniziale ?? "");
   const [nota,setNota] = useState(() => valutazionePerVariante(dati,variante)?.notaTecnico ?? "");
   const [azione,setAzione] = useState("");
   const [errore,setErrore] = useState("");
@@ -173,7 +175,7 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
     if (!fonteId && dati.fonti.length>=40) throw new Error(t("Puoi collegare fino a 40 fonti a questa versione."));
     const precedente = dati.fonti.find(f=>f.id===fonteId);
     const url = fonte.url.trim();
-    if ((url && !urlFonteUrbanistica(url)) || (!url && !file && !precedente?.allegato)) throw new Error(t("Aggiungi un link HTTPS o il PDF dell’elaborato."));
+    if ((url && !urlFonteUrbanistica(url)) || (!url && !file && !precedente?.allegato)) throw new Error(t("Aggiungi un link HTTPS oppure allega un PDF, JPG o PNG."));
     const pub = fonte.pubblicazione.trim();
     if (pub && !urlFonteUrbanistica(pub)) throw new Error(t("Inserisci un link HTTPS all’avviso ufficiale."));
     if (fonte.stato === "efficace" && (!fonte.efficaceDal || !pub || !fonte.versione.trim())) {
@@ -221,24 +223,32 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
     const url = await apriElaboratoUrbanistico(companyId,planimetriaId,percorso);
     const link = document.createElement("a"); link.href=url; link.target="_blank"; link.rel="noreferrer"; link.click();
   });
+  const soloAntincendio = tab === "esodo" && dati.antincendio !== datiIniziali.antincendio
+    && Object.keys(dati).every(c => c === "antincendio" || dati[c as keyof DatiUrbanistici] === datiIniziali[c as keyof DatiUrbanistici])
+    && nota === (storico?.notaTecnico ?? "");
   const salva = () => esegui("salva",async()=>{
-    const nuovo = {...dati};
-    if (variante) nuovo.valutazioni = [...dati.valutazioni.filter(v=>v!==storico),{
+    if (Object.values(dati.antincendio ?? {}).some(v=>v!==undefined && (!Number.isFinite(v) || v<0))) {
+      throw new Error(t("Inserisci misure antincendio positive o zero."));
+    }
+    const nuovo = soloAntincendio
+      ? {...(documento.urbanistica ?? nuovoFascicoloUrbanistico()), antincendio:dati.antincendio}
+      : {...dati};
+    if (variante && !soloAntincendio) nuovo.valutazioni = [...dati.valutazioni.filter(v=>v!==storico),{
       data:oggi, varianteId:variante, intervento:dati.intervento?.tipo, versione:versione+1, metodo:METODO_VERIFICA_URBANISTICA, esiti, notaTecnico:nota.trim(),
     }];
     if (!urbanisticaValida(nuovo)) throw new Error(t("Controlla il codice ISTAT, le date e i riferimenti alle fonti."));
-    await salvaVersione.mutateAsync({ planimetriaId, documento:{...documento,urbanistica:nuovo}, versioneAttesa:versione, nota:"Fascicolo urbanistico" });
+    await salvaVersione.mutateAsync({ planimetriaId, documento:{...documento,urbanistica:nuovo}, versioneAttesa:versione, nota:soloAntincendio ? "Dati antincendio" : "Fascicolo urbanistico" });
     const usati = new Set(nuovo.fonti.map(f=>f.allegato?.percorso));
     void eliminaElaboratiNonSalvati([...aggiunti.current].filter(p=>!usati.has(p))).catch((): void=>{});
     aggiunti.current.clear();
     toast.success(t("Fascicolo urbanistico salvato"));
-    onChiudi();
+    onChiudi(true);
   });
 
   return <Dialog open onOpenChange={v=>{if(!v) chiudi();}}>
     <DialogContent className="flex max-h-[94dvh] flex-col overflow-hidden sm:max-w-5xl">
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary"/>{tab==="esodo" ? t("Fascicolo della planimetria") : t("Regole urbanistiche")}</DialogTitle>
+        <DialogTitle className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary"/>{t("Fascicolo urbanistico")}</DialogTitle>
         <DialogDescription>{documento.titolo || t("Immobile")} {t("· Versione")} {versione} {solaLettura && ` ${t("· Consultazione")}`}</DialogDescription>
       </DialogHeader>
       {tab !== "esodo" && <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -376,7 +386,7 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
                 {f.pubblicazione && <FonteLink url={f.pubblicazione}>{t("Avviso di pubblicazione")}</FonteLink>}
               </div>
               <div className="flex items-center gap-1">
-                {f.allegato && <Button size="sm" variant="outline" disabled={!!azione} onClick={()=>void apriAllegato(f.allegato!.percorso)}><FileText className="mr-1 h-3.5 w-3.5"/>PDF</Button>}
+                {f.allegato && <Button size="sm" variant="outline" disabled={!!azione} onClick={()=>void apriAllegato(f.allegato!.percorso)}><FileText className="mr-1 h-3.5 w-3.5"/>{t("Apri allegato")}</Button>}
                 {!solaLettura && <Button size="sm" variant="ghost" disabled={!!azione} onClick={()=>modificaFonte(f)}>{t("Modifica")}</Button>}
               </div>
             </li>)}
@@ -396,7 +406,7 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
               </UniformSelect></Campo>}
               <Campo nome={t("Revisione o numero dell’atto")}><Input maxLength={240} value={fonte.versione} onChange={e=>setFonte(f=>({...f,versione:e.target.value}))}/></Campo>
               <Campo nome={t("Link all’elaborato")}><Input type="url" maxLength={2000} value={fonte.url} onChange={e=>setFonte(f=>({...f,url:e.target.value}))}/></Campo>
-              <Campo nome={t("Allega PDF")}><Input key={fonteId ?? file?.name ?? "nuovo"} type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0])}/>{file && <span className="text-xs text-muted-foreground">{file.name}</span>}</Campo>
+              <Campo nome={t("Allega PDF, JPG o PNG")}><Input key={fonteId ?? file?.name ?? "nuovo"} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={e=>setFile(e.target.files?.[0])}/>{file && <span className="text-xs text-muted-foreground">{file.name}</span>}</Campo>
               <Campo nome={t("Stato dell’atto")}><UniformSelect value={fonte.stato} onChange={e=>setFonte(f=>({...f,stato:e.target.value as FonteUrbanistica["stato"]}))}>{Object.entries(STATO_ATTO).map(([v,n])=><option value={v} key={v}>{t(n)}</option>)}</UniformSelect></Campo>
               <Campo nome={t("Data di efficacia")}><Input type="date" value={fonte.efficaceDal} onChange={e=>setFonte(f=>({...f,efficaceDal:e.target.value}))}/></Campo>
               <div className="sm:col-span-2"><Campo nome={t("Link all’avviso di pubblicazione")}><Input type="url" maxLength={2000} value={fonte.pubblicazione} onChange={e=>setFonte(f=>({...f,pubblicazione:e.target.value}))}/></Campo></div>
@@ -506,13 +516,16 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
           {variante && <Campo nome={t("Valutazione del tecnico")}><Textarea disabled={solaLettura || !!azione} maxLength={2000} value={nota} onChange={e=>setNota(e.target.value)} placeholder={t("Riscontri, verifiche aperte, riferimenti agli elaborati e alle pratiche.")} /></Campo>}
         </TabsContent>
         <TabsContent value="esodo" className="space-y-3">
-          {!!varianti.length && <Campo nome={t("Variante d’esodo")}><UniformSelect value={variante} onChange={e=>{
-            setVariante(e.target.value);
-            setNota(valutazionePerVariante(dati,e.target.value)?.notaTecnico ?? "");
-          }}>
-            <option value="">{t("Scegli una variante")}</option>{varianti.map(v=><option key={v.chiave} value={v.propostaId!}>{v.nome}</option>)}
+          <fieldset disabled={solaLettura || !!azione} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-semibold">{t("Dati antincendio dell’edificio")}</legend>
+            {([["altezzaAntincendio","Altezza antincendio (m)"],["autorimessaCoperta","Autorimessa coperta complessiva (m²)"]] as const).map(([campo,nome])=>
+              <Campo key={campo} nome={t(nome)}><Input type="number" min="0" step="any" value={dati.antincendio?.[campo] ?? ""}
+                onChange={e=>{const valore=e.target.valueAsNumber; setDati(d=>({...d,antincendio:{...d.antincendio,[campo]:Number.isNaN(valore) ? undefined : valore}}));}}/></Campo>)}
+          </fieldset>
+          {!!varianti.length && <Campo nome={t("Variante d’esodo")}><UniformSelect value={varianteEsodo} onChange={e=>setVarianteEsodo(e.target.value)}>
+            <option value="">{t("Stato di fatto")}</option>{varianti.map(v=><option key={v.chiave} value={v.propostaId!}>{v.nome}</option>)}
           </UniformSelect></Campo>}
-          <EsodoFascicolo documento={documento} dati={dati} varianteId={variante} oggi={oggi} livelloIniziale={livelloIniziale}
+          <EsodoFascicolo documento={documento} dati={dati} varianteId={varianteEsodo} oggi={oggi} livelloIniziale={livelloIniziale}
             onModifica={solaLettura || !!azione ? undefined : riscontriTecnici=>setDati(d=>({...d,riscontriTecnici}))}
             onFonti={apriFonti} onPdf={p=>void apriAllegato(p)} />
         </TabsContent>
@@ -529,7 +542,7 @@ export function UrbanisticaDialog({ documento, planimetriaId, companyId, version
       {errore && <p role="alert" className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{errore}</p>}
       <DialogFooter className="border-t pt-3">
         <Button variant="outline" disabled={!!azione} onClick={chiudi}>{solaLettura ? t("Chiudi") : t("Annulla")}</Button>
-        {!solaLettura && <Button disabled={!!azione} onClick={()=>void salva()}>{azione==="salva" ? t("Salvataggio…") : t("Salva fascicolo urbanistico")}</Button>}
+        {!solaLettura && <Button disabled={!!azione} onClick={()=>void salva()}>{azione==="salva" ? t("Salvataggio…") : soloAntincendio ? t("Salva dati antincendio") : t("Salva fascicolo urbanistico")}</Button>}
       </DialogFooter>
     </DialogContent>
   </Dialog>;

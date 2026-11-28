@@ -41,6 +41,15 @@ describe.each(["bilocale.json", "trilocale.json"])("abachi su %s", (nome) => {
   });
 });
 
+it("separa nel CSV il vano lordo dalle superfici rilevate e conserva lo zero",()=>{
+  const p = carica("trilocale.json");
+  const a = p.livelli[0].fatto.aperture.find(a=>a.tipo==="finestra")!;
+  Object.assign(a,{larghezza:120,altezza:240,superficieApribileMq:2.5,superficieIlluminanteMq:0});
+  const r = abacoSerramenti(p,p.livelli[0].id,"fatto").find(r=>r.id===a.id)!;
+  expect(r).toMatchObject({superficieMq:2.88,superficieApribileMq:2.5,superficieIlluminanteMq:0});
+  expect(csvSerramenti([r])).toContain(";2,88;2,5;0;;");
+});
+
 describe("CSV per Excel italiano", () => {
   it("virgola decimale, punto e virgola, virgolette solo dove serve", () => {
     expect(inCsv(["a", "b"], [[1.5, 'x;"y"'], [null, "z"]])).toBe('﻿a;b\r\n1,5;"x;""y"""\r\n;z');

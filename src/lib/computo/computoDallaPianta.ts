@@ -143,6 +143,24 @@ function decimale(n: number) {
   return n.toLocaleString("it-IT", { useGrouping: false, maximumFractionDigits: 2 });
 }
 
+/** Misure della variante che possono alimentare voci esistenti, anche senza una nuova posa. */
+export function confrontoSuperficiProgetto(prima: Planimetria, dopo: Planimetria, livelloId: string, propostaId: string) {
+  const locali = (documento: Planimetria) => {
+    const mappa = calcolaQuantita(documento);
+    const proposta = documento.livelli.find(l => l.id === livelloId)?.proposte.find(p => p.id === propostaId);
+    return new Map((proposta?.locali ?? []).map(locale => {
+      const misura = mappa[chiaveLocale(`progetto:${propostaId}`, locale.id, "pavimento_mq")];
+      return [locale.id, { nome: locale.nome, superficie: misura?.valore ?? null }] as const;
+    }));
+  };
+  const iniziali = locali(prima), finali = locali(dopo);
+  return [...new Set([...iniziali.keys(), ...finali.keys()])].flatMap(id => {
+    const a = iniziali.get(id), b = finali.get(id);
+    const da = a?.superficie ?? null, aMq = b?.superficie ?? null;
+    return da === aMq ? [] : [{ id, nome: (b ?? a)!.nome, prima: da, dopo: aMq }];
+  });
+}
+
 export function gruppiMisureDallaPianta(proposte: readonly MisuraPropostaDallaPianta[]) {
   const gruppi = new Map<string, MisuraPropostaDallaPianta[]>();
   const inOrdine: MisuraPropostaDallaPianta[][] = [];

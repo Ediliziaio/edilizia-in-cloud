@@ -1,4 +1,5 @@
 import { messaggioParetiBloccate, paretiBloccateToccate } from "../../../shared/planimetrie/vincoli.ts";
+import { verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { areaPoligono } from "../../../shared/planimetrie/geometria.ts";
 import { PAVIMENTI_STANZA } from "../../../shared/planimetrie/finiture.ts";
 import { ambitiDi, origineMisura, scalaModelloDaVerificare, type Locale, type Planimetria, type Proposta, type Punto, type StatoPianta } from "../../../shared/planimetrie/modello.ts";
@@ -82,7 +83,7 @@ function leggiSelezione(documento: Planimetria, selezione: AmbitoChatProgetto) {
   return locale ? {piano, stato, locale} : null;
 }
 
-function leggiContestoDellaStanza(documento:Planimetria, selezione: AmbitoChatProgetto, id: string) {
+function leggiContestoDellaStanza(documento:Planimetria, selezione: AmbitoChatProgetto, id: string, verifiche: ReturnType<typeof verificheDelDocumento>) {
   const scelto = leggiSelezione(documento,selezione);
   if (!scelto) return null;
   const {piano,stato,locale} = scelto;
@@ -91,13 +92,18 @@ function leggiContestoDellaStanza(documento:Planimetria, selezione: AmbitoChatPr
   const proposte = [alternativeFrazionamento(stato,locale,"x",[50]), alternativeFrazionamento(stato,locale,"x",[33.33,66.67])];
   const alternative = proposte.flatMap(t => [...t.filter(a=>a.asse==="x").slice(0,3), ...t.filter(a=>a.asse==="y").slice(0,3)]);
   const pavimento = pavimentoAttuale(documento,selezione.ambito,locale);
+  const legenda = verifiche.find(v=>v.superficieLegenda && v.riferimento?.livelloId===piano.id &&
+    v.riferimento.tipo==="locale" && v.riferimento.oggettoId===locale.id && v.riferimento.campo==="contorno")?.superficieLegenda;
+  const valoreTavola = locale.superficieDichiarataMq ?? (legenda?.unitaIncerta ? undefined :
+    legenda?.mq ?? documento.letturaDocumento?.superficiScritteMq[locale.id]);
   const contesto: ContestoAmbienteChat = {
     piano:piano.nome.slice(0,120),
     ambiente: {
       nome:locale.nome.slice(0,160), destinazione:locale.destinazione, superficieMq:Math.max(.01,arrotonda(superficie)),
       origineSuperficie:scalaModelloDaVerificare(piano) ? "stimata" : origineMisura(locale,"contorno"),
       altezzaCm:locale.altezza, origineAltezza:origineMisura(locale,"altezza"),
-      ...(locale.superficieDichiarataMq ? {superficieTavolaMq:locale.superficieDichiarataMq} : {}),
+      ...(valoreTavola ? {superficieTavolaMq:valoreTavola} : {}),
+      ...(legenda?.unitaIncerta ? {valoreLegendaUnitaDaVerificare:legenda.mq} : {}),
       ...(locale.unita ? {unita:locale.unita} : {}),
       ...(pavimento ? {pavimento:pavimento.slice(0,220)} : {}),
     },
@@ -107,14 +113,15 @@ function leggiContestoDellaStanza(documento:Planimetria, selezione: AmbitoChatPr
 }
 
 function preparaContesto(documento: Planimetria, selezione: AmbitoChatProgetto) {
-  const principale=leggiContestoDellaStanza(documento,selezione,AMBIENTE_PRINCIPALE_CHAT);
+  const verifiche = verificheDelDocumento(documento);
+  const principale=leggiContestoDellaStanza(documento,selezione,AMBIENTE_PRINCIPALE_CHAT,verifiche);
   if (!principale) return null;
   const visti=new Set([idAmbienteChat(selezione)]);
   const altri=(selezione.altri ?? []).slice(0,MASSIMO_AMBIENTI_CHAT-1).flatMap(r=>{
     const chiave=idAmbienteChat(r);
     if (visti.has(chiave)) return [];
     visti.add(chiave);
-    const dato=leggiContestoDellaStanza(documento,{...r,ambito:selezione.ambito},chiave);
+    const dato=leggiContestoDellaStanza(documento,{...r,ambito:selezione.ambito},chiave,verifiche);
     return dato ? [dato] : [];
   });
   const contesto: ContestoChatProgetto = {

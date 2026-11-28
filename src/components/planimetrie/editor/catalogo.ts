@@ -1,14 +1,17 @@
+import { DISPOSITIVI_SICUREZZA, FINITURE_ELEMENTI } from "../../../../shared/planimetrie/accessoriParete";
 /**
  * Catalogo di arredi e sanitari (fase 3): i tipi sono quelli che le esportazioni sanno disegnare
  * (`src/lib/planimetrie/esporta/simboli.ts`), con le misure più comuni in cm.
  */
+import { DISPOSITIVI_ENERGIA } from "../../../../shared/planimetrie/energiaVilla.ts";
 import { CAMPI } from "@/lib/planimetrie/campiSport";
-import { MISURE_MODEL_3_HIGHLAND } from "../../../../shared/planimetrie/modelliArredo.ts";
+import { modelliArredo, modelloArredo } from "../../../../shared/planimetrie/modelliArredo.ts";
+import { ARREDI_CATALOGO } from "../../../../shared/planimetrie/catalogoArredi.ts";
 
 export interface VoceCatalogo {
   tipo: string;
   nome: string;
-  gruppo: "Bagno" | "Cucina" | "Camere" | "Soggiorno" | "Esterni e garage" | "Giardino e piscina" | "Sport" | "Impianti" | "Energia" | "Struttura";
+  gruppo: "Bagno" | "Cucina" | "Camere" | "Soggiorno" | "Esterni e garage" | "Giardino e piscina" | "Sport" | "Impianti" | "Energia" | "Struttura" | "Finiture" | "Sicurezza e domotica";
   larghezza: number;
   profondita: number;
   altezza: number;
@@ -16,41 +19,9 @@ export interface VoceCatalogo {
 }
 
 export const CATALOGO: VoceCatalogo[] = [
-  { tipo: "wc", nome: "WC", gruppo: "Bagno", larghezza: 38, profondita: 55, altezza: 40 },
-  { tipo: "bidet", nome: "Bidet", gruppo: "Bagno", larghezza: 38, profondita: 55, altezza: 40 },
-  { tipo: "lavabo", nome: "Lavabo", gruppo: "Bagno", larghezza: 60, profondita: 45, altezza: 85 },
-  { tipo: "doccia", nome: "Doccia", gruppo: "Bagno", larghezza: 80, profondita: 80, altezza: 200 },
-  { tipo: "vasca", nome: "Vasca", gruppo: "Bagno", larghezza: 170, profondita: 70, altezza: 55 },
-  { tipo: "specchio_parete", nome: "Specchio a parete", gruppo: "Bagno", larghezza: 60, profondita: 4, altezza: 185 },
-  { tipo: "scaldasalviette", nome: "Scaldasalviette", gruppo: "Bagno", larghezza: 52, profondita: 13, altezza: 165 },
-  { tipo: "lavatrice", nome: "Lavatrice", gruppo: "Bagno", larghezza: 60, profondita: 60, altezza: 85 },
-  { tipo: "cucina", nome: "Cucina lineare", gruppo: "Cucina", larghezza: 240, profondita: 60, altezza: 90 },
-  { tipo: "cucina_angolare", nome: "Cucina ad angolo", gruppo: "Cucina", larghezza: 300, profondita: 240, altezza: 90 },
-  { tipo: "isola_cucina", nome: "Isola con sgabelli", gruppo: "Cucina", larghezza: 180, profondita: 90, altezza: 90 },
-  { tipo: "lavastoviglie", nome: "Lavastoviglie", gruppo: "Cucina", larghezza: 60, profondita: 60, altezza: 85 },
-  { tipo: "frigorifero", nome: "Frigorifero", gruppo: "Cucina", larghezza: 60, profondita: 65, altezza: 185 },
-  { tipo: "tavolo", nome: "Tavolo", gruppo: "Cucina", larghezza: 140, profondita: 80, altezza: 75 },
-  { tipo: "sedia", nome: "Sedia", gruppo: "Cucina", larghezza: 45, profondita: 50, altezza: 90 },
-  { tipo: "letto_matrimoniale", nome: "Letto matrimoniale", gruppo: "Camere", larghezza: 160, profondita: 200, altezza: 45 },
-  { tipo: "letto_singolo", nome: "Letto singolo", gruppo: "Camere", larghezza: 90, profondita: 200, altezza: 45 },
-  { tipo: "comodino", nome: "Comodino", gruppo: "Camere", larghezza: 45, profondita: 40, altezza: 50 },
-  { tipo: "armadio", nome: "Armadio", gruppo: "Camere", larghezza: 200, profondita: 60, altezza: 240 },
-  { tipo: "scrivania", nome: "Scrivania", gruppo: "Camere", larghezza: 120, profondita: 60, altezza: 75 },
-  { tipo: "divano", nome: "Divano 3 posti", gruppo: "Soggiorno", larghezza: 210, profondita: 90, altezza: 85 },
-  { tipo: "divano_angolare", nome: "Divano angolare", gruppo: "Soggiorno", larghezza: 280, profondita: 170, altezza: 85 },
-  { tipo: "poltrona", nome: "Poltrona", gruppo: "Soggiorno", larghezza: 85, profondita: 85, altezza: 90 },
-  { tipo: "lampada_piantana", nome: "Lampada a piantana", gruppo: "Soggiorno", larghezza: 35, profondita: 35, altezza: 154 },
-  { tipo: "lampada_sospensione", nome: "Lampada a sospensione", gruppo: "Soggiorno", larghezza: 36, profondita: 36, altezza: 280 },
-  { tipo: "tavolino", nome: "Tavolino", gruppo: "Soggiorno", larghezza: 102, profondita: 60, altezza: 42 },
-  { tipo: "tappeto", nome: "Tappeto", gruppo: "Soggiorno", larghezza: 240, profondita: 170, altezza: 2 },
-  { tipo: "mobile_tv", nome: "Mobile TV", gruppo: "Soggiorno", larghezza: 180, profondita: 45, altezza: 50 },
-  { tipo: "libreria", nome: "Libreria", gruppo: "Soggiorno", larghezza: 160, profondita: 35, altezza: 200 },
-  { tipo: "vetrinetta", nome: "Vetrinetta illuminata", gruppo: "Soggiorno", larghezza: 112, profondita: 39, altezza: 164 },
-  { tipo: "tenda", nome: "Tenda a binario", gruppo: "Soggiorno", larghezza: 320, profondita: 18, altezza: 275 },
-  { tipo: "quadro", nome: "Quadro a parete", gruppo: "Soggiorno", larghezza: 82, profondita: 4, altezza: 181 },
-  { tipo: "pianta_vaso", nome: "Pianta in vaso", gruppo: "Soggiorno", larghezza: 37, profondita: 37, altezza: 32 },
-  { tipo: "tavolo_rotondo", nome: "Tavolo rotondo", gruppo: "Soggiorno", larghezza: 110, profondita: 110, altezza: 75 },
-  { tipo: "auto", nome: "Auto", gruppo: "Esterni e garage", modello: "highland", ...MISURE_MODEL_3_HIGHLAND },
+  ...ARREDI_CATALOGO,
+  ...DISPOSITIVI_ENERGIA,
+  ...FINITURE_ELEMENTI, ...DISPOSITIVI_SICUREZZA,
   { tipo: "scaffale", nome: "Scaffalatura", gruppo: "Esterni e garage", larghezza: 300, profondita: 100, altezza: 400 },
   { tipo: "banco_lavoro", nome: "Banco da lavoro", gruppo: "Esterni e garage", larghezza: 200, profondita: 80, altezza: 90 },
   { tipo: "caldaia", nome: "Caldaia", gruppo: "Impianti", larghezza: 45, profondita: 35, altezza: 75 },
@@ -119,9 +90,28 @@ export const CATALOGO: VoceCatalogo[] = [
 export const IMMAGINI_SIMBOLI: ReadonlySet<string> = new Set<string>([]);
 export const urlImmagineSimbolo = (tipo: string) => (IMMAGINI_SIMBOLI.has(tipo) ? `/planimetrie/simboli/${tipo}.png` : null);
 
-export const GRUPPI_CATALOGO = ["Bagno", "Cucina", "Camere", "Soggiorno", "Esterni e garage", "Giardino e piscina", "Sport", "Impianti", "Energia", "Struttura"] as const;
-export const GRUPPI_ARREDO_3D = ["Soggiorno", "Bagno", "Cucina", "Camere", "Esterni e garage", "Giardino e piscina"] as const;
+export const GRUPPI_CATALOGO = ["Bagno", "Cucina", "Camere", "Soggiorno", "Esterni e garage", "Giardino e piscina", "Sport", "Impianti", "Energia", "Struttura", "Finiture", "Sicurezza e domotica"] as const;
+export const GRUPPI_ARREDO_3D = ["Soggiorno", "Bagno", "Cucina", "Camere", "Esterni e garage", "Giardino e piscina", "Finiture", "Sicurezza e domotica"] as const;
 export const CATALOGO_ARREDI_3D = CATALOGO.filter(a => GRUPPI_ARREDO_3D.some(g => g === a.gruppo));
 export const TIPI_ARREDO_3D = new Set(CATALOGO_ARREDI_3D.map(a => a.tipo));
 
 export const nomeDelTipo = (tipo: string) => CATALOGO.find((v) => v.tipo === tipo)?.nome ?? tipo.replace(/_/g, " ");
+
+/** Le varianti usano le proprie misure di posa, quelle di categoria quando il catalogo non le specifica. */
+export function vociCatalogoArredi(ricerca: string, varianti: boolean): VoceCatalogo[] {
+  const normalizza = (s: string) => s.toLocaleLowerCase("it").normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  const termini = normalizza(ricerca).trim().split(/\s+/).filter(Boolean);
+  if (!varianti && !termini.length) return CATALOGO;
+  const voci = new Map(CATALOGO.map(v => [v.tipo + "/" + (v.modello ?? ""), v]));
+  for (const base of CATALOGO) {
+    for (const modello of modelliArredo(base.tipo)) {
+      const chiave = base.tipo + "/" + modello.id;
+      if (!voci.has(chiave)) voci.set(chiave, { ...base, ...modello.misure, nome: modello.nome, modello: modello.id });
+    }
+  }
+  return [...voci.values()].filter(v => {
+    const scheda = modelloArredo(v.tipo, v.modello);
+    const testo = normalizza([v.nome, v.gruppo, nomeDelTipo(v.tipo), scheda?.nome, scheda?.descrizione].join(" "));
+    return termini.every(parola => testo.includes(parola));
+  });
+}

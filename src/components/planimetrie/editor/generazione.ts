@@ -1,3 +1,5 @@
+import type { AutoRaster } from "../../../../shared/planimetrie/autoRaster";
+import type { QuotaOcrVano } from "../../../../shared/planimetrie/quoteOcr";
 /**
  * La pianta generata con l'AI (fase 3, edge function `planimetria-genera`), vista dal
  * browser: cosa mandare, come leggere la risposta, come confermare la scala.
@@ -6,6 +8,7 @@
  * pagina, con l'origine che la funzione indica (`ai_pdf`, `ai_foto`, `ai_testo`…).
  */
 import type { OrigineVersione } from "@/lib/planimetrie/archivio";
+import type { StatoCreditoGenerazione } from "../../../../supabase/functions/planimetria-genera/credito.ts";
 import type { InfoGenerazione } from "../../../../supabase/functions/planimetria-genera/generazione.ts";
 import { applicaMisuraLocale } from "../../../../supabase/functions/planimetria-genera/costruisci.ts";
 import { validaPlanimetria } from "../../../../shared/planimetrie/modello.ts";
@@ -25,6 +28,8 @@ export interface RichiestaAI {
   ingresso: IngressoAI;
   testo?: string;
   nota?: string;
+  quote_ocr_vani?: QuotaOcrVano[];
+  auto_raster?: AutoRaster[];
   file_base64?: string;
   mime?: string;
   larghezza?: number;
@@ -54,7 +59,7 @@ export async function fotoPerRilievo(file: Blob): Promise<string> {
 
 export type EsitoAI =
   | { ok: true; planimetria: Planimetria; generazione: InfoGenerazione; origine: OrigineVersione }
-  | { ok: false; messaggio: string; motivo: "crediti" | "non_risponde" | "non_riuscita" | "richiesta" };
+  | { ok: false; messaggio: string; credito: StatoCreditoGenerazione; motivo: "crediti" | "non_risponde" | "non_riuscita" | "richiesta" };
 
 const A_MANO = "Puoi sempre disegnarla a mano.";
 
@@ -67,13 +72,13 @@ export const fileNonValido = erroreDocumento;
  */
 export function leggiRispostaAI(corpo: unknown, stato: number | null): EsitoAI {
   if (stato === null || corpo == null || typeof corpo !== "object") {
-    return { ok: false, motivo: "non_risponde", messaggio: `Il servizio non risponde in questo momento: riprova fra qualche minuto. ${A_MANO}` };
+    return { ok: false, motivo: "non_risponde", credito: "incerto", messaggio: `Il servizio non risponde in questo momento: riprova fra qualche minuto. ${A_MANO}` };
   }
   const r = corpo as Record<string, unknown>;
   if (r.success === true) {
     const esito = validaPlanimetria(r.planimetria);
     if (!esito.ok) {
-      return { ok: false, motivo: "non_riuscita", messaggio: `La pianta letta non è completa: riprova con un'immagine più nitida. ${A_MANO}` };
+      return { ok: false, motivo: "non_riuscita", credito: "incerto", messaggio: `La pianta letta non è completa: riprova con un'immagine più nitida. ${A_MANO}` };
     }
     return {
       ok: true,
@@ -82,18 +87,19 @@ export function leggiRispostaAI(corpo: unknown, stato: number | null): EsitoAI {
       origine: (r.origine_versione as OrigineVersione) ?? "importazione",
     };
   }
+  const credito = r.stato_credito === "rimborsato" || r.stato_credito === "non_addebitato" ? r.stato_credito : "incerto";
   const codice = typeof r.codice === "string" ? r.codice : "";
   const testo = typeof r.messaggio === "string" && r.messaggio ? r.messaggio : typeof r.error === "string" ? r.error : "";
   if (stato === 402 || codice === "crediti" || /credit/i.test(testo)) {
-    return { ok: false, motivo: "crediti", messaggio: `I crediti AI sono finiti: ricaricali per generare la pianta. ${A_MANO}` };
+    return { ok: false, credito, motivo: "crediti", messaggio: `I crediti AI sono finiti: ricaricali per generare la pianta. ${A_MANO}` };
   }
   if (stato >= 500 || stato === 504 || stato === 429) {
-    return { ok: false, motivo: "non_risponde", messaggio: `Il servizio non risponde in questo momento: riprova fra qualche minuto. ${A_MANO}` };
+    return { ok: false, credito, motivo: "non_risponde", messaggio: `Il servizio non risponde in questo momento: riprova fra qualche minuto. ${A_MANO}` };
   }
   if (stato === 400 || stato === 413 || stato === 415 || codice === "file" || codice === "richiesta") {
-    return { ok: false, motivo: "richiesta", messaggio: testo || "Il file non va bene: carica un PDF o una foto." };
+    return { ok: false, credito, motivo: "richiesta", messaggio: testo || "Il file non va bene: carica un PDF o una foto." };
   }
-  return { ok: false, motivo: "non_riuscita", messaggio: `${testo || "Non sono riuscito a ricavare la pianta."} ${A_MANO}`.trim() };
+  return { ok: false, credito, motivo: "non_riuscita", messaggio: `${testo || "Non sono riuscito a ricavare la pianta."} ${A_MANO}`.trim() };
 }
 
 /** La scala va confermata da una persona: solo sui disegni in scala ha senso farlo qui. */
@@ -168,11 +174,15 @@ export function luminanzaMedia(dati: Uint8ClampedArray, passo = 16): number {
  */
 export const serveQuadrato = (larghezza: number, altezza: number) => Math.min(larghezza, altezza) / Math.max(larghezza, altezza, 1) < 0.85;
 
-export interface ImmaginePreparata {
-  file: Blob;
-  mime: string;
+export interface GeometriaFoglio {
   larghezza: number;
   altezza: number;
+  foglio: { x: number; y: number; larghezza: number; altezza: number };
+}
+
+export interface ImmaginePreparata extends GeometriaFoglio {
+  file: Blob;
+  mime: string;
   /** Sfondo nero portato a sfondo bianco. */
   invertita: boolean;
 }
@@ -223,7 +233,8 @@ export async function preparaImmagine(file: Blob, rotazione: Rotazione = 0, sorg
     }
     const quadrato = opzioni?.squadra !== false && serveQuadrato(m.larghezza, m.altezza);
     const cambiata = !!sorgente || !!ritaglio || rotazione !== 0 || ridotta0.larghezza !== w0 || quadrato;
-    if (!invertita && !cambiata) return { file, mime: file.type, larghezza: w0, altezza: h0, invertita: false };
+    const foglio = { x: 0, y: 0, ...m };
+    if (!invertita && !cambiata) return { file, mime: file.type, larghezza: w0, altezza: h0, invertita: false, foglio };
     let uscita: HTMLCanvasElement = canvas;
     let larghezzaFinale = m.larghezza;
     let altezzaFinale = m.altezza;
@@ -237,14 +248,16 @@ export async function preparaImmagine(file: Blob, rotazione: Rotazione = 0, sorg
       if (!qc) return null;
       qc.fillStyle = "#ffffff";
       qc.fillRect(0, 0, lato, lato);
-      qc.drawImage(canvas, Math.round((lato - m.larghezza) / 2), Math.round((lato - m.altezza) / 2));
+      foglio.x = Math.round((lato - m.larghezza) / 2);
+      foglio.y = Math.round((lato - m.altezza) / 2);
+      qc.drawImage(canvas, foglio.x, foglio.y);
       uscita = q;
       larghezzaFinale = lato;
       altezzaFinale = lato;
     }
     const blob = await new Promise<Blob | null>((ok) => uscita.toBlob(ok, "image/png"));
     if (!blob || blob.size > MASSIMO_BYTES) return null;
-    return { file: blob, mime: "image/png", larghezza: larghezzaFinale, altezza: altezzaFinale, invertita };
+    return { file: blob, mime: "image/png", larghezza: larghezzaFinale, altezza: altezzaFinale, invertita, foglio };
   } catch {
     return null;
   } finally {
@@ -292,5 +305,5 @@ export async function anteprimaFoglio(file: File, pagina: number, rotazione: Rot
   const pdf = file.type === "application/pdf" ? await paginaPdf(file, pagina) : null;
   const pronta = await preparaImmagine(file, rotazione, pdf?.canvas, ritaglio, opzioni);
   if (!pronta) throw new Error("Il documento non si legge: scegli una foto o un PDF valido.");
-  return { file: pronta.file, pagine: pdf?.pagine ?? 1 };
+  return { ...pronta, pagine: pdf?.pagine ?? 1 };
 }

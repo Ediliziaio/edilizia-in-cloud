@@ -11,7 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCorrezioneRese, useSalvaPrevisioneCommessa, useUltimaPrevisioneCommessa } from "@/hooks/usePrevisioneLavoriCommessa";
 import { CAMPIONI_MINIMI, type CorrezioneRese } from "@/lib/planimetrie/correzioneRese";
-import { COSTI_EXTRA, extraPredefiniti, previsioneLavori, type Previsione } from "@/lib/planimetrie/previsioneLavori";
+import { COSTI_EXTRA, extraPredefiniti, previsioneLavori, type FasePrevisione, type Previsione } from "@/lib/planimetrie/previsioneLavori";
 import { istantaneaPrevisione, type FonteIstantanea } from "@/lib/planimetrie/previstoReale";
 import type { RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -65,6 +65,43 @@ function ReseUsate({ c }: { c: CorrezioneRese | undefined }) {
   </p>;
 }
 
+const SQUADRA_PER_FASE: Partial<Record<FasePrevisione, string>> = {
+  Demolizioni: "Squadra demolizioni", "Tracce impianti": "Muratore", Murature: "Muratore",
+  "Posa impianti": "Elettricista / idraulico", "Chiusura tracce": "Muratore", Intonaci: "Intonacatore",
+  "Pavimento radiante": "Termoidraulico", Massetti: "Massettista", "Pavimenti e rivestimenti": "Posatore",
+  Tinteggiature: "Imbianchino", "Finiture impianti": "Elettricista / idraulico",
+  "Collaudo impianti": "Installatori", Pulizia: "Squadra pulizie",
+};
+
+function CronoprogrammaIndicativo({ previsione }: { previsione: Previsione }) {
+  const t = useT();
+  if (!previsione.fasi.length) return null;
+  const totale = previsione.giorniLavoro + previsione.giorniAttesa;
+  const sequenza = [];
+  let inizio = 0;
+  for (const fase of previsione.fasi) {
+    sequenza.push({ fase, inizio });
+    inizio += fase.attesa + fase.giorni;
+  }
+  return <section className="space-y-2 border-y py-3" aria-label={t("Cronoprogramma indicativo")}>
+    <h4 className="text-xs font-semibold">{t("Cronoprogramma indicativo")}</h4>
+    <p className="text-xs text-muted-foreground">{t("Sequenza di lavoro e attese tecniche. Conferma accessi, squadre, percorsi e tempi dei materiali prima di fissare le date.")}</p>
+    <ol className="space-y-2">
+      {sequenza.map(({ fase: f, inizio: da }) => {
+        const squadra = SQUADRA_PER_FASE[f.fase];
+        return <li key={f.fase} className="grid items-center gap-1 text-xs sm:grid-cols-[minmax(11rem,2fr)_3fr_5rem]">
+          <span>{f.fase}{squadra && <span className="block text-muted-foreground">{t(squadra)}</span>}</span>
+          <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-muted" style={{ paddingInlineStart: `${da / totale * 100}%` }}>
+            {f.attesa > 0 && <div className="h-full shrink-0 bg-amber-500" style={{ width: `${f.attesa / (totale - da) * 100}%` }} />}
+            <div className="h-full shrink-0 bg-primary" style={{ width: `${f.giorni / (totale - da) * 100}%` }} />
+          </div>
+          <span className="text-muted-foreground">{giorni(f.giorni)}{f.attesa > 0 && <span className="block">{t("{giorni} di attesa", { giorni: f.attesa })}</span>}</span>
+        </li>;
+      })}
+    </ol>
+  </section>;
+}
+
 export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[]; fonte?: FonteIstantanea | null }) {
   const t = useT();
   const { canViewCosts, solaLettura } = usePermissions();
@@ -74,7 +111,7 @@ export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[
   const [scelti, setScelti] = useState<string[] | null>(null);
   const accesi = scelti ?? iniziali;
   const p = previsioneLavori(righe, accesi, rese.data?.fattori);
-  if (!p.lavori) return null;
+  if (!p.lavori && !p.fasi.length) return null;
   const fuori = p.fuori.senzaPrezzo + p.fuori.senzaQuantita;
   return (
     <section aria-label={t("Previsione dei lavori")} className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
@@ -82,6 +119,7 @@ export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[
         <h3 className="flex items-center gap-2 text-sm font-semibold"><CalendarClock className="h-4 w-4 text-primary" />{t("Previsione dei lavori")}</h3>
         <p className="text-xs text-muted-foreground">{t("Costo, extra e durata stimati dalle lavorazioni della pianta, con rese tipiche di una squadra di due persone. È un ordine di grandezza per decidere, non un consuntivo.")}</p>
         <ReseUsate c={rese.data} />
+        {p.fasi.some(f => f.fase === "Tracce impianti") && <p className="text-xs text-muted-foreground">{t("Tracce e chiusure sono stimate dai metri di corrugato. Verifica percorsi condivisi, posa a vista e opere murarie idrauliche.")}</p>}
       </div>
       <dl className="grid gap-2 sm:grid-cols-3">
         <div className="rounded-lg border bg-muted/30 p-3">
@@ -126,11 +164,12 @@ export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[
             <td className="px-2 py-1.5 text-right font-medium tabular-nums">{euro().format(f.importo)}</td>
             <td className="py-1.5 text-right tabular-nums">{giorni(f.giorni)}{f.correzione ? <span className="block text-muted-foreground">{t("tipiche {giorni}", { giorni: giorni(f.giorniBase) })}</span> : null}</td>
           </tr>)}
-          {p.fuori.nonStimate > 0 && <tr><th scope="row" className="py-1.5 text-left font-normal text-muted-foreground" colSpan={3}>{t("Altre voci quotate (impianti e opere a corpo), senza stima dei tempi")}</th>
+          {p.fuori.nonStimate > 0 && <tr><th scope="row" className="py-1.5 text-left font-normal text-muted-foreground" colSpan={3}>{t("Altre voci quotate, senza stima dei tempi")}</th>
             <td className="px-2 py-1.5 text-right font-medium tabular-nums">{euro().format(p.lavori - p.fasi.reduce((s, f) => s + f.importo, 0))}</td><td className="py-1.5 text-right">—</td></tr>}
           <tr><th scope="row" className="py-1.5 text-left font-semibold" colSpan={3}>{t("Lavori")}</th><td className="px-2 py-1.5 text-right font-semibold tabular-nums">{euro().format(p.lavori)}</td><td /></tr>
         </tbody>
       </table>
+      <CronoprogrammaIndicativo previsione={p} />
       <div className="space-y-1.5">
         <p className="text-xs font-semibold">{t("Costi in più")} <span className="font-normal text-muted-foreground">{t("accendi quelli che valgono per questo lavoro")}</span></p>
         <ul className="divide-y rounded-lg border text-xs">

@@ -32,7 +32,7 @@ function progetto() {
 }
 
 describe("revisione geometrica DWG", () => {
-  it("ricompone il contorno nella variante che lo eredita e cambia solo la quantità del garage", () => {
+  it("ricompone il contorno nella variante che lo eredita e aggiorna soltanto pavimento e battiscopa del garage", () => {
     const { documento, piano } = progetto();
     const dopo = registraRiscontroDwg(documento, piano.id, "rettifica", "confermata");
     const [aggiornato] = dopo.livelli;
@@ -40,8 +40,11 @@ describe("revisione geometrica DWG", () => {
     expect(aggiornato.proposte[1]).toBe(piano.proposte[1]);
     expect(aggiornato.proposte[0].locali[0].finiture?.pavimento).toBe("Gres");
     const differenze = differenzeLavorazioni(studioVariante(documento, "A").righe, studioVariante(dopo, "A").righe);
-    expect(differenze).toMatchObject([{ prima: { descrizione: "Posa pavimento · Garage", quantita: 60 },
-      dopo: { quantita: 62.5 }, delta: 2.5 }]);
+    expect(differenze).toMatchObject([
+      { prima: { id: "garage-pavimento", quantita: 60, unita: "m²" }, dopo: { quantita: 62.5 }, delta: 2.5 },
+      { prima: { id: "locale-garage-battiscopa", quantita: 32, unita: "m" },
+        dopo: { quantita: 32.5, stimata: true, criterio: expect.stringContaining("contorno") }, delta: 0.5 },
+    ]);
     const ripristinato = registraRiscontroDwg(dopo, piano.id, "rettifica", "da_rivedere");
     expect(studioVariante(ripristinato, "A").righe).toEqual(studioVariante(documento, "A").righe);
   });

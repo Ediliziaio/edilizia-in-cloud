@@ -106,10 +106,11 @@ export function fontiNelRegistro(regione: string, codiceIstat: string, data = og
 }
 
 export async function caricaElaboratoUrbanistico(companyId: string, piantaId: string, file: File) {
-  if (file.type !== "application/pdf" || file.size > 15 * 1024 * 1024 || !file.size) throw new Error("Scegli un PDF di massimo 15 MB.");
-  const percorso = `${companyId}/urbanistica/${piantaId}/${crypto.randomUUID()}.pdf`;
-  const { error } = await supabase.storage.from("planimetrie").upload(percorso,file,{contentType:"application/pdf",upsert:false});
-  if (error) throw new Error("Il PDF non è stato caricato.");
+  const estensione = new Map([["application/pdf","pdf"],["image/jpeg","jpg"],["image/png","png"]]).get(file.type);
+  if (!estensione || file.size > 15 * 1024 * 1024 || !file.size) throw new Error("Scegli un PDF, JPG o PNG di massimo 15 MB.");
+  const percorso = `${companyId}/urbanistica/${piantaId}/${crypto.randomUUID()}.${estensione}`;
+  const { error } = await supabase.storage.from("planimetrie").upload(percorso,file,{contentType:file.type,upsert:false});
+  if (error) throw new Error("L’elaborato non è stato caricato.");
   return { percorso, nome:file.name.slice(0,240) };
 }
 

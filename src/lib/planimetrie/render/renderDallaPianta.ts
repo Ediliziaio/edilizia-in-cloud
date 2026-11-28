@@ -18,6 +18,7 @@ import type { RiferimentoStanza } from "../../../../shared/render-planimetria/vi
 /** Ciò che finisce in `config.planimetria` della sessione. */
 export interface PlanimetriaNelRender extends RiferimentoStanza {
   partenza: PartenzaRender;
+  confronto?: { id: string; propostaId: string; stile?: string };
   /** Aperture inquadrate dalla vista del 3D (solo con partenza «vista_3d»). */
   inquadrate?: AperturaInquadrata[];
   arredi_inquadrati?: string[];
@@ -79,6 +80,8 @@ export function useRenderDellaPianta(planimetriaId: string | null | undefined) {
     queryKey: chiaviRenderPianta.dellaPianta(planimetriaId, companyId),
     enabled: !!planimetriaId && !!companyId,
     queryFn: () => elencaRenderDellaPianta(companyId!, planimetriaId!),
+    refetchInterval: (q) => q.state.data?.some((r) => ["pending", "processing", "generating", "in_progress", "queued"].includes(r.status)
+      && q.state.dataUpdatedAt - Date.parse(r.created_at) < 30 * 60_000) ? 5000 : false,
   });
 }
 

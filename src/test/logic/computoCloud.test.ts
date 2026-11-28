@@ -2,10 +2,11 @@ import "fake-indexeddb/auto";
 import { Blob as NodeBlob, File as NodeFile } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-const api = vi.hoisted(() => ({ from: vi.fn(), upload: vi.fn(), download: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from, storage: { from: () => ({ upload: api.upload, download: api.download }) } } }));
-import { computoCloudAttivo, ConflittoComputoCloud, improntaComputo, leggiComputoCloud, percorsoAllegatoComputo, preparaAllegatiCloud, salvaComputoCloud } from "@/lib/computo/cloudComputo";
-import { bozzaVuota } from "@/lib/computo/editorNativo";
+const api = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), upload: vi.fn(), download: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from, rpc: api.rpc, storage: { from: () => ({ upload: api.upload, download: api.download }) } } }));
+import { computoCloudAttivo, confermaProgettoComputo, ConflittoComputoCloud, improntaComputo, leggiComputoCloud, percorsoAllegatoComputo, preparaAllegatiCloud, salvaComputoCloud } from "@/lib/computo/cloudComputo";
+import { bozzaVuota, voceVuota, type BozzaComputo } from "@/lib/computo/editorNativo";
+import { nuovaPlanimetria } from "../../../shared/planimetrie/modello";
 import { caricaAllegatoLocale, leggiAllegatoLocale } from "@/lib/computo/allegatiLocali";
 import { DEMO_COMPANY_2_ID as company } from "@/lib/constants/demoCompany";
 const id = "e2f3c53c-14b2-4e29-b68f-5dafcbb4acbd";
@@ -18,6 +19,21 @@ function table(result: unknown) {
   chain.single.mockResolvedValue(result); chain.maybeSingle.mockResolvedValue(result); api.from.mockReturnValue(chain); return chain;
 }
 describe("computo nel gestionale per ogni azienda", () => {
+  it.each(["identiche", "bozza diversa", "pianta diversa"])("risposta persa dopo la conferma con copie %s", async caso => {
+    const documento = nuovaPlanimetria();
+    const origine: NonNullable<BozzaComputo["piantaOrigine"]> = { id: crypto.randomUUID(), titolo: "Piano terra", livelloId: documento.livelli[0].id, propostaId: null, versione: 1 };
+    const prima = { ...bozzaVuota(), piantaOrigine: origine, voci: [{ ...voceVuota(), costo: "8", quantita: "2" }] };
+    const dopo = { ...prima, piantaOrigine: { ...origine, versione: 2 } };
+    const attesa = { ...dopo, voci: dopo.voci.map(v => ({ ...v, costo: "" })) };
+    const bozzaArchiviata = table({ data: { id, revision: 2, payload: { ...attesa, titolo: caso === "bozza diversa" ? "Altro titolo" : attesa.titolo }, updated_at: "2026-11-28" } });
+    const piantaArchiviata = table({ data: { numero: 2, documento: caso === "pianta diversa" ? { ...documento, titolo: "Altra pianta" } : documento } });
+    api.from.mockImplementation(tabella => tabella === "computo_preventivo_drafts" ? bozzaArchiviata : piantaArchiviata);
+    api.rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" }, status: 0 });
+    const conferma = confermaProgettoComputo(company, id, 1, { documento, versioneAttesa: 1, prima, dopo });
+    if (caso === "identiche") await expect(conferma).resolves.toMatchObject({ id, revision: 2, bozza: { voci: [{ costo: "8" }] } });
+    else await expect(conferma).rejects.toThrow("Conferma non verificata");
+    expect(api.rpc).toHaveBeenCalledTimes(1);
+  });
   it("si attiva per ogni azienda con un identificativo valido", () => {
     expect(computoCloudAttivo(company)).toBe(true);
     expect(computoCloudAttivo(undefined)).toBe(false);

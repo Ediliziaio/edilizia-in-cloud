@@ -50,6 +50,12 @@ export function previsioneSalvata(valore: unknown): Previsione | null {
 }
 
 const PAROLE: Record<FasePrevisione, RegExp> = {
+  "Tracce impianti": /^(?!.*chiusura).*tracce/,
+  "Chiusura tracce": /chiusura.*tracce/,
+  "Posa impianti": /posa impiant/,
+  "Finiture impianti": /finiture impiant|frutti elettric/,
+  "Collaudo impianti": /collaudo impiant/,
+  Pulizia: /^pulizia$/,
   Demolizioni: /demoli|rimozion|smontagg|sgombero/,
   "Opere provvisionali": /ponteggi|provvisional|impianto di cantiere/,
   Scavi: /scav|sbancament|movimento terra|movimenti di terra/,

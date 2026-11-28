@@ -1,5 +1,7 @@
+import { profiloBattiscopaValido, type ProfiloBattiscopa } from "./battiscopa.ts";
+import { verificaDatiDimensionamentoCasa, type DatiDimensionamentoCasa } from "./dimensionamentoCasa.ts";
 import { materialiProgettoValidi, type MaterialiProgetto } from "./materialiProgetto.ts";
-import { modelloArredo } from "./modelliArredo.ts";
+import { MODELLO_AUTO_DA_TAVOLA, modelloArredo } from "./modelliArredo.ts";
 /**
  * Planimetrie — il modello del documento (contratto fra editor, AI, 3D, esportazioni).
  *
@@ -24,7 +26,7 @@ import { modelloArredo } from "./modelliArredo.ts";
  */
 
 import { rilievoValido, type Rilievo } from "./rilievo.ts";
-import { verificheLetturaValide, type LetturaDocumento } from "./letturaTipi.ts";
+import { verificheLetturaValide, zonaFotoValida, type LetturaDocumento } from "./letturaTipi.ts";
 import { letturaAssistitaValida, type LetturaAssistita } from "./letturaAssistita.ts";
 import { controlloDwgValido, type RiscontroDwg } from "./controlloDwg.ts";
 import { tavolaDwgValida, type TavolaDwg } from "./tavolaDwg.ts";
@@ -49,6 +51,7 @@ export type CampoMisura =
   | "offset" // apertura: posizione lungo la parete
   | "larghezza"
   | "davanzale"
+  | "rotazione" // elemento
   | "posizione" // elemento
   | "profondita";
 
@@ -70,6 +73,8 @@ export const TIPI_MURO: readonly TipoMuro[] = ["esterno", "portante", "tramezzo"
 /** Parete: segmento d'asse da p1 a p2; lo spessore è metà per parte. */
 export interface Muro extends ConOrigine {
   id: string;
+  /** Parete intera nello stato di fatto, per una demolizione parziale nella proposta. */
+  muroDiFattoId?: string;
   p1: Punto;
   p2: Punto;
   spessore: number;
@@ -197,6 +202,8 @@ export const DESTINAZIONI: readonly Destinazione[] = [
 export type PosaPavimento = "dritta" | "traversa" | "diagonale";
 
 export interface Finiture {
+  /** Assente = automatico, null = nessun battiscopa, misure del profilo in centimetri. */
+  battiscopa?: ProfiloBattiscopa | null;
   pavimento?: string;
   /** Il locale usa una finitura esplicita nella propria variante. */
   pavimentoSpecifico?: boolean;
@@ -232,6 +239,18 @@ export function eAmbienteInterno({ destinazione, aperto }: { destinazione: strin
 /** I due estremi sono relativi al centro, in frazioni di larghezza e profondità. */
 export type AlzataCad = [Punto, Punto];
 
+export function trattiSimboloValidi(v: unknown): v is Punto[][] {
+  if (!Array.isArray(v) || !v.length || v.length > 256) return false;
+  let punti = 0;
+  for (const tratto of v) {
+    if (!Array.isArray(tratto) || tratto.length < 2) return false;
+    punti += tratto.length;
+    if (punti > 2400 || !tratto.every(p => eOggetto(p) && eNumero(p.x) && eNumero(p.y) &&
+      Math.abs(p.x) <= 0.5 && Math.abs(p.y) <= 0.5)) return false;
+  }
+  return true;
+}
+
 /** Simboli e arredi. `tipo` è libero (catalogo dei simboli: fase editor). */
 export interface Elemento extends ConOrigine {
   id: string;
@@ -245,12 +264,18 @@ export interface Elemento extends ConOrigine {
   altezza?: number;
   localeId?: string | null;
   etichetta?: string;
+  /** Potenza nominale inserita dall’operatore, in kW. */
+  potenzaKw?: number;
   /** Colore della superficie principale dell'arredo, in sRGB. */
   colore?: string;
   modello?: string;
   stato?: StatoLavori;
+  /** Come sono state ottenute larghezza e profondità durante la lettura del documento. */
+  fonteIngombro?: "riquadro_tavola" | "catalogo";
   /** Linee delle alzate, ordinate nella direzione di salita. */
   alzateCad?: AlzataCad[];
+  /** Tratti letti dal simbolo originale. Coordinate locali in frazioni di larghezza e profondità. */
+  trattiSimbolo?: Punto[][];
 }
 
 export type RiferimentoQuota =
@@ -303,13 +328,17 @@ export interface AreaEsterna {
   stato?: StatoLavori;
 }
 
-export const LINEE_IMPIANTO = ["elettrica", "acqua", "scarico", "frigorifera", "condensa", "riscaldamento"] as const;
+export const LINEE_IMPIANTO = ["elettrica", "acqua", "scarico", "frigorifera", "condensa", "riscaldamento", "fotovoltaica_dc", "accumulo_dc", "alimentazione_ac", "aria_mandata", "aria_ripresa", "fumi", "vmc_mandata", "vmc_estrazione", "vmc_presa_aria", "vmc_espulsione"] as const;
 export type LineaImpianto = typeof LINEE_IMPIANTO[number];
+
+export const CIRCUITI_DEDICATI = ["induzione", "forno", "lavastoviglie", "frigorifero", "cappa", "lavatrice", "scaldasalviette"] as const;
+export type CircuitoDedicato = typeof CIRCUITI_DEDICATI[number];
 
 export interface TracciatoImpianto {
   linea: LineaImpianto;
   daId: string;
   aId: string;
+  circuito?: CircuitoDedicato;
   /** Vertici intermedi in cm. Gli estremi sono le posizioni dei simboli. */
   vertici: Punto[];
 }
@@ -320,12 +349,17 @@ export interface ZonaRadiante {
   localeId: string;
   passoCm: number;
   superficieEsclusaMq: number;
+  /** Sottrae gli ingombri attuali dei mobili fissi e dei sanitari. */
+  escludiArrediFissi?: boolean;
 }
 
 export const QUOTA_COLLETTORE_RADIANTE_CM = { min: 15, max: 250, iniziale: 55 } as const;
 export const LIMITE_CIRCUITO_RADIANTE_M = { min: 20, max: 250, iniziale: 90 } as const;
 
 /** Posizione sul piano e ipotesi usate per la stima del radiante. Quota della mandata in cm. */
+/** Estremo dei percorsi collegati al collettore del piano. Lo spazio lo distingue dagli ID dei simboli. */
+export const ID_COLLETTORE_RADIANTE = "Collettore radiante";
+
 export interface CollettoreRadiante {
   posizione: Punto;
   quotaCm: number;
@@ -369,6 +403,14 @@ export interface PrezzoVocePlanimetria {
   data?: string;
 }
 
+export interface MisuraLavorazione {
+  quantita: number;
+  unita: PrezzoVocePlanimetria["unita"];
+  motivo: string;
+  /** Impronta della geometria e della specifica lavorazione all'atto della misura. */
+  firma: string;
+}
+
 export interface Proposta extends StatoPianta {
   /** Breve, entra nelle chiavi: «A», «B». */
   id: string;
@@ -385,12 +427,15 @@ export interface Proposta extends StatoPianta {
   spostamentiBagno?: SpostamentoBagno[];
   spostamentiCucina?: SpostamentoLocale[];
   prezziLavorazioni?: Record<string, PrezzoVocePlanimetria>;
+  misureLavorazioni?: Record<string, MisuraLavorazione>;
+  dimensionamentoCasa?: DatiDimensionamentoCasa;
   alternativaDi?: string;
 }
 
 export type RiscontroScalaModello =
   | { stato: "da_verificare" }
-  | { stato: "confermata"; muroId: string; distanzaCm: number; verificataIl: string };
+  | { stato: "confermata"; muroId: string; distanzaCm: number; verificataIl: string }
+  | { stato: "confermata_su_locale"; localeId: string; asse: "x" | "y"; distanzaCm: number; verificataIl: string };
 
 export interface Livello {
   id: string;
@@ -414,6 +459,12 @@ export function scalaModelloDaVerificare(livello: Livello): boolean {
   if (livello.ricalco?.calibrata === false || livello.riscontroScala?.stato === "da_verificare") return true;
   const riscontro = livello.riscontroScala;
   if (!riscontro) return false;
+  if (riscontro.stato === "confermata_su_locale") {
+    const c = livello.fatto.locali.find(c => c.id === riscontro.localeId);
+    if (!c?.contorno.length) return true;
+    const coordinate = c.contorno.map(p => p[riscontro.asse]);
+    return Math.abs(Math.max(...coordinate) - Math.min(...coordinate) - riscontro.distanzaCm) > 1;
+  }
   const muro = livello.fatto.muri.find(m => m.id === riscontro.muroId);
   return !muro || Math.abs(Math.hypot(muro.p2.x - muro.p1.x, muro.p2.y - muro.p1.y) - riscontro.distanzaCm) > 1;
 }
@@ -662,6 +713,7 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
     && (dato.letturaDocumento.protocolloVerifica === undefined || dato.letturaDocumento.protocolloVerifica === 1)
     && (dato.letturaDocumento.sorgente === undefined || (eOggetto(dato.letturaDocumento.sorgente)
       && typeof dato.letturaDocumento.sorgente.percorso === "string" && /^[a-zA-Z0-9_-]+\/ricalco\/[a-zA-Z0-9._-]+$/.test(dato.letturaDocumento.sorgente.percorso)
+      && (dato.letturaDocumento.sorgente.foglio === undefined || zonaFotoValida(dato.letturaDocumento.sorgente.foglio))
       && typeof dato.letturaDocumento.sorgente.nome === "string" && dato.letturaDocumento.sorgente.nome.length <= 250)))) errori.push("La pianta: i controlli del documento originale non sono validi.");
   if (dato.materialiProgetto !== undefined && !materialiProgettoValidi(dato.materialiProgetto)) errori.push("La pianta: i materiali comuni non sono validi.");
   if (dato.urbanistica !== undefined && !urbanisticaValida(dato.urbanistica)) errori.push("La pianta: i riferimenti urbanistici non sono validi.");
@@ -724,8 +776,9 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
     }
     if (liv.riscontroScala !== undefined) {
       const r = liv.riscontroScala;
-      if (!eOggetto(r) || (r.stato !== "da_verificare" && (r.stato !== "confermata"
-        || typeof r.muroId !== "string" || !ID_VALIDO.test(r.muroId)
+      const riferimentoValido = eOggetto(r) && ((r.stato === "confermata" && typeof r.muroId === "string" && ID_VALIDO.test(r.muroId))
+        || (r.stato === "confermata_su_locale" && typeof r.localeId === "string" && ID_VALIDO.test(r.localeId) && (r.asse === "x" || r.asse === "y")));
+      if (!eOggetto(r) || (r.stato !== "da_verificare" && (!riferimentoValido
         || !eNumero(r.distanzaCm) || r.distanzaCm <= 0
         || typeof r.verificataIl !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.verificataIl)))) {
         errori.push(`${nomeLiv}: il riscontro della scala del modello non è valido.`);
@@ -756,6 +809,7 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
       if (pr.alternativaDi !== undefined && (typeof pr.alternativaDi !== "string" || pr.alternativaDi === pr.id || !ID_PROPOSTA.test(pr.alternativaDi))) {
         errori.push(`${etichetta}: la variante di partenza non è valida.`);
       }
+      if (pr.dimensionamentoCasa !== undefined) for (const errore of verificaDatiDimensionamentoCasa(pr.dimensionamentoCasa)) errori.push(`${etichetta}: ${errore}`);
       if (pr.distribuzioneBilocali !== undefined && pr.distribuzioneBilocali !== true) errori.push(etichetta + ": la distribuzione in bilocali non è valida.");
       const f = pr.frazionamenti;
       if (f !== undefined && (!Array.isArray(f) || f.length > 100 || f.some((r) => !eOggetto(r) ||
@@ -773,6 +827,13 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
       }
       if (pr.spostamentiCucina !== undefined && !spostamentiLocaliValidi(pr.spostamentiCucina)) {
         errori.push(`${etichetta}: gli spostamenti delle cucine non sono validi.`);
+      }
+      if (pr.misureLavorazioni !== undefined && (!eOggetto(pr.misureLavorazioni) || Object.entries(pr.misureLavorazioni).length > 5000 ||
+        Object.entries(pr.misureLavorazioni).some(([id, m]) => !/^[-\w:.]{1,240}$/.test(id) || !eOggetto(m) ||
+          !eNumero(m.quantita) || (m.quantita as number) < 0 || (m.quantita as number) > 1e12 || !["m²", "m³", "m", "cad", "a corpo"].includes(m.unita as string) ||
+          (m.unita === "cad" && !Number.isInteger(m.quantita)) || typeof m.motivo !== "string" || !m.motivo.trim() || m.motivo.length > 500 ||
+          typeof m.firma !== "string" || !/^[a-z0-9-]{1,80}$/.test(m.firma)))) {
+        errori.push(`${etichetta}: le misure confermate nel computo non sono valide.`);
       }
       if (pr.prezziLavorazioni !== undefined && (!eOggetto(pr.prezziLavorazioni) || Object.entries(pr.prezziLavorazioni).length > 5000 ||
         Object.entries(pr.prezziLavorazioni).some(([id, p]) => !/^[-\w:.]{1,220}$/.test(id) || !eOggetto(p)
@@ -862,6 +923,9 @@ function validaStato(
     if (o.funzioneDaVerificare !== undefined && typeof o.funzioneDaVerificare !== "boolean") {
       errori.push(`${e}: il riscontro della funzione non è valido.`);
     }
+    if (o.muroDiFattoId !== undefined && (soloEsistente || typeof o.muroDiFattoId !== "string" || !o.muroDiFattoId.trim() || o.stato === "nuovo")) {
+      errori.push(`${e}: il riferimento alla parete dello stato di fatto non è valido.`);
+    }
     if (o.bloccato !== undefined && typeof o.bloccato !== "boolean") errori.push(`${e}: il blocco della parete non è valido.`);
     statoLavori(o, e, true);
     origini(o, e);
@@ -915,6 +979,7 @@ function validaStato(
       else {
         if (o.finiture.pavimentoSpecifico !== undefined && typeof o.finiture.pavimentoSpecifico !== "boolean") errori.push(`${e}: la finitura specifica del pavimento non è valida.`);
         if (o.finiture.posaPavimento !== undefined && !["dritta", "traversa", "diagonale"].includes(o.finiture.posaPavimento as string)) errori.push(`${e}: la posa del pavimento non è valida.`);
+        if (o.finiture.battiscopa != null && !profiloBattiscopaValido(o.finiture.battiscopa)) errori.push(`${e}: il materiale o le misure del battiscopa non sono validi.`);
         if (o.finiture.rivestimento !== undefined && o.finiture.rivestimento !== null) {
           const r = o.finiture.rivestimento;
           if (!eOggetto(r) || !(eNumero(r.altezza) && r.altezza > 0)) errori.push(`${e}: l'altezza del rivestimento deve essere un numero maggiore di zero.`);
@@ -931,7 +996,12 @@ function validaStato(
     positivo(o, "larghezza", e, "la larghezza");
     positivo(o, "profondita", e, "la profondità");
     if (o.altezza !== undefined) positivo(o, "altezza", e, "l'altezza");
+    if (o.potenzaKw !== undefined) positivo(o, "potenzaKw", e, "la potenza nominale");
     if (o.localeId !== undefined && o.localeId !== null && typeof o.localeId !== "string") errori.push(`${e}: il locale non è valido.`);
+    if (o.fonteIngombro !== undefined) scelta(o.fonteIngombro, ["riquadro_tavola", "catalogo"], e, "la fonte dell’ingombro");
+    if (o.trattiSimbolo !== undefined && (o.tipo !== "auto" || !trattiSimboloValidi(o.trattiSimbolo))) {
+      errori.push(`${e}: i tratti del simbolo originale non sono validi.`);
+    }
     const alzate = o.alzateCad;
     if (alzate !== undefined && (
       o.tipo !== "scala" || !Array.isArray(alzate) || alzate.length < 2 || alzate.length > 41 ||
@@ -939,7 +1009,7 @@ function validaStato(
         !eNumero(p.x) || !eNumero(p.y) || Math.abs(p.x) > 0.5 || Math.abs(p.y) > 0.5))
     )) errori.push(`${e}: le alzate della scala CAD non sono valide.`);
     if (o.colore !== undefined && (typeof o.colore !== "string" || !/^#[0-9a-f]{6}$/i.test(o.colore))) errori.push(`${e}: il colore dell'arredo non è valido.`);
-    if (o.modello !== undefined && (typeof o.tipo !== "string" || typeof o.modello !== "string" || !modelloArredo(o.tipo, o.modello))) {
+    if (o.modello !== undefined && (typeof o.tipo !== "string" || typeof o.modello !== "string" || !modelloArredo(o.tipo, o.modello) || (o.modello === MODELLO_AUTO_DA_TAVOLA && !o.trattiSimbolo))) {
       errori.push(`${e}: il modello non appartiene a questa categoria di arredo.`);
     }
     statoLavori(o, e, false);
@@ -960,8 +1030,12 @@ function validaStato(
         if (!eOggetto(t)) { errori.push(`${e}: tracciato non valido.`); return; }
         scelta(t.linea, LINEE_IMPIANTO, e, "la linea");
         if (typeof t.daId !== "string" || typeof t.aId !== "string" || t.daId === t.aId ||
-          !elementi.has(t.daId) || !elementi.has(t.aId)) errori.push(`${e}: i due simboli devono appartenere a questo disegno.`);
-        const chiave = JSON.stringify([t.linea, t.daId, t.aId]);
+          !elementi.has(t.daId) || !(elementi.has(t.aId) || (t.aId === ID_COLLETTORE_RADIANTE && t.linea === "riscaldamento" && stato.collettoreRadiante))) errori.push(`${e}: i due simboli devono appartenere a questo disegno.`);
+        if (t.circuito !== undefined) {
+          scelta(t.circuito, CIRCUITI_DEDICATI, e, "il circuito");
+          if (t.linea !== "elettrica") errori.push(`${e}: un circuito dedicato richiede una linea elettrica.`);
+        }
+        const chiave = JSON.stringify([t.linea, t.daId, t.aId, t.circuito]);
         if (chiavi.has(chiave)) errori.push(`${e}: il collegamento è già disegnato.`);
         chiavi.add(chiave);
         if (!Array.isArray(t.vertici)) errori.push(`${e}: manca l’elenco dei vertici.`);
@@ -991,6 +1065,7 @@ function validaStato(
         if (!eNumero(z.passoCm) || z.passoCm < PASSO_RADIANTE_CM.min || z.passoCm > PASSO_RADIANTE_CM.max) {
           errori.push(`${e}: il passo deve essere tra ${PASSO_RADIANTE_CM.min} e ${PASSO_RADIANTE_CM.max} cm.`);
         }
+        if (z.escludiArrediFissi !== undefined && typeof z.escludiArrediFissi !== "boolean") errori.push(`${e}: esclusione degli arredi non valida.`);
         if (!eNumero(z.superficieEsclusaMq) || z.superficieEsclusaMq < 0) errori.push(`${e}: la superficie esclusa non è valida.`);
       });
     }

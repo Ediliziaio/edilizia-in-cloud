@@ -164,6 +164,8 @@ const adatte = (tipo: TipoLavorazione, unita: string, voci: readonly VoceDiPrezz
   .map((v) => ({ v, punti: attinenza(tipo, v.descrizione) })).filter((x) => x.punti > 0);
 
 const impianto = (id: string) => {
+  const reteBagno = /^bagno-.+-(adduzioni|scarichi)$/.exec(id)?.[1];
+  if (reteBagno) return LISTINO_IMPIANTI.find(v => v.id === `impianti:${reteBagno === "adduzioni" ? "acqua" : "scarico"}.tubo_ml`);
   const chiave = /^impianto-[^-]+-(.+)$/.exec(id)?.[1]?.replace("elementi:nuovo:", "elementi:");
   return chiave ? LISTINO_IMPIANTI.find((v) => v.id === chiave) : undefined;
 };

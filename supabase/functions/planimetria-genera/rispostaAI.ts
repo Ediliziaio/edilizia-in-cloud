@@ -6,6 +6,8 @@
 // (costruisci.ts): un modello di visione legge bene i numeri scritti e la forma
 // delle stanze, molto meno bene spessori e allineamenti al centimetro.
 
+import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
+import { lunghezzaInMetri, superficieInMq } from "../../../shared/planimetrie/misureTavola.ts";
 import { DESTINAZIONI, TIPI_AREA, type Destinazione, type TipoApertura, type TipoArea } from "../../../shared/planimetrie/modello.ts";
 
 export type Coppia = [number, number];
@@ -26,6 +28,12 @@ export interface LocaleAI {
 
 /** Arredi, sanitari e pilastri disegnati: un riquadro e il lato appoggiato al muro. */
 export interface ElementoAI {
+  /** Solo dalla scansione locale, mai dai dati testuali del modello. */
+  trattiSimbolo?: import("../../../shared/planimetrie/modello.ts").Punto[][];
+  letturaSimbolo?: "completo" | "parziale" | "incerto";
+  /** Quattro angoli in senso orario sul foglio, a partire dal retro sinistro. */
+  verticiIngombro?: Coppia[];
+  evidenzaScala?: "gradini_e_freccia" | "gradini_e_pianerottolo";
   tipo: string;
   /** [x0, y0, x1, y1] nello stesso sistema delle altre coordinate. */
   riquadro: [number, number, number, number];
@@ -39,6 +47,8 @@ export interface AperturaAI {
   da: Coppia;
   a: Coppia;
   piano?: string | null;
+  /** Coppia leggibile accanto al simbolo del vano, in centimetri. */
+  quotaScritta?: { larghezza: number; altezza: number };
   altezza_m?: number | null;
   davanzale_m?: number | null;
   ante?: number;
@@ -106,10 +116,7 @@ export function tipoAreaDa(v: unknown): TipoArea | null {
 
 /** Tipi di elemento che l'editor e le esportazioni sanno disegnare, più i pilastri. */
 export const TIPI_ELEMENTO_AI = [
-  "pilastro", "wc", "bidet", "lavabo", "doccia", "vasca", "lavatrice", "cucina", "frigorifero", "tavolo", "sedia",
-  "letto_matrimoniale", "letto_singolo", "comodino", "armadio", "scrivania", "divano", "caldaia",
-  "divano_angolare", "poltrona", "mobile_tv", "libreria", "tavolo_rotondo", "cucina_angolare", "isola_cucina", "auto", "scala",
-  "piscina", "pergola", "albero", "tenda", "quadro", "vetrinetta", "pianta_vaso", "scaldasalviette", "specchio_parete", "barbecue",
+  ...ARREDI_CATALOGO.map(voce => voce.tipo), "pilastro", "caldaia", "scala", "piscina", "pergola", "albero", "barbecue",
   "campo_tennis", "campo_padel", "campo_calcio5", "campo_calcio7", "campo_calcio11", "campo_basket", "campo_pallavolo", "campo_beach_volley", "campo_pickleball", "campo_bocce",
 ] as const;
 
@@ -137,6 +144,7 @@ const SINONIMI_ELEMENTO: Array<[RegExp, string]> = [
   [/alber|pianta/i, "albero"],
   [/auto|macchina|vettura/i, "auto"],
   [/scal[ae]\b|rampa/i, "scala"],
+  [/\b(pouf|puff|poggiapiedi|ottoman|footstool)\b/i, "pouf"],
   [/divano.*(angol|penisola|chaise)|angolare/i, "divano_angolare"],
   [/poltron/i, "poltrona"],
   [/mobile.*tv|porta.?tv|tv/i, "mobile_tv"],
@@ -156,12 +164,31 @@ const SINONIMI_ELEMENTO: Array<[RegExp, string]> = [
   [/sedi/i, "sedia"],
   [/letto.*(singol|una piazza)|singol/i, "letto_singolo"],
   [/letto|matrimonial/i, "letto_matrimoniale"],
+  [/cassettier|settimino|chest of drawers|dresser|^comò$/i, "cassettiera"],
   [/comodin/i, "comodino"],
   [/armad|guardarob/i, "armadio"],
   [/scrivan/i, "scrivania"],
   [/divan|sofa/i, "divano"],
   [/caldaia/i, "caldaia"],
 ];
+
+// Nella lettura di una tavola il tipo è un campo enumerato. Un riferimento
+// testuale al locale o una descrizione dubitativa non identifica un oggetto.
+const ALIAS_TAVOLA: Record<string, string> = {
+  "w.c.": "wc", water: "wc", lavandino: "lavabo", guardaroba: "armadio", colonna: "pilastro",
+  comò: "cassettiera", settimino: "cassettiera", dresser: "cassettiera", "chest of drawers": "cassettiera",
+  poggiapiedi: "pouf", ottoman: "pouf", footstool: "pouf", puff: "pouf",
+  frigo: "frigorifero", "divano ad angolo": "divano_angolare", "cucina ad angolo": "cucina_angolare",
+  "piscina interrata": "piscina", automobile: "auto", vettura: "auto",
+};
+
+function tipoElementoTavola(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const nome = v.trim().toLowerCase();
+  const canonico = nome.replace(/\s+/g, "_");
+  if ((TIPI_ELEMENTO_AI as readonly string[]).includes(canonico)) return canonico;
+  return Object.hasOwn(ALIAS_TAVOLA, nome) ? ALIAS_TAVOLA[nome] : null;
+}
 
 export function tipoElementoDa(v: unknown): string | null {
   const t = String(v ?? "").trim().toLowerCase();
@@ -198,19 +225,19 @@ function coppia(v: unknown): Coppia | null {
 }
 
 const SINONIMI: Array<[RegExp, Destinazione]> = [
-  [/soggiorno|salotto|living|sala|pranzo/, "soggiorno"],
+  [/soggiorno|salotto|living|sala|pranzo|\bdining\b|\bfamily\s+room\b/, "soggiorno"],
   [/cucin|cottura|kitchen/, "cucina"],
   [/camer|letto|bedroom|matrimonial|cameretta/, "camera"],
-  [/bagn|wc|w\.c|servizi|doccia|toilet/, "bagno"],
-  [/corridoio/, "corridoio"],
+  [/bagn|wc|w\.c|servizi|doccia|toilet|\bbath(?:room)?\b/, "bagno"],
+  [/corridoio|\bcorridor\b/, "corridoio"],
   [/disimp|passaggio|dis\b|hall/, "disimpegno"],
-  [/ingress|entrata/, "ingresso"],
-  [/ripost|riposti|rip\b|sgabuzz|armadi|guardaroba|dispensa/, "ripostiglio"],
-  [/studio|ufficio/, "studio"],
-  [/lavander/, "lavanderia"],
+  [/ingress|entrata|\bentry\b|\bentrance\b|\bfoyer\b/, "ingresso"],
+  [/ripost|riposti|rip\b|sgabuzz|armadi|guardaroba|dispensa|\bpantry\b|\bstorage\b|\bcloset\b|\bwardrobe\b/, "ripostiglio"],
+  [/studio|ufficio|\bstudy\b|\boffice\b/, "studio"],
+  [/lavander|\blaundry\b|\butility\b/, "lavanderia"],
   [/balcon|loggia/, "balcone"],
-  [/terrazz|lastrico/, "terrazzo"],
-  [/garage|box|autorimessa/, "garage"],
+  [/terrazz|lastrico|\bterrace\b|\bporch\b|portico/, "terrazzo"],
+  [/garage|box|autorimessa|\bcarport\b/, "garage"],
   [/giardin|cortil|corte\b|prato|piscin/, "giardino"],
   [/cantin|deposito|magazzino/, "cantina"],
 ];
@@ -228,7 +255,7 @@ function tipoApertura(v: unknown): TipoApertura | null {
   if (/porta.?finestra|portafinestra|french/.test(t)) return "portafinestra";
   if (/finestr|window|lucernari/.test(t)) return "finestra";
   if (/varco|passaggio|apertura senza/.test(t)) return "varco";
-  if (/porta|door/.test(t)) return "porta";
+  if (/porta|door|basculante|portone carrabile/.test(t)) return "porta";
   return null;
 }
 
@@ -269,8 +296,9 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
       nome,
       destinazione: destinazioneDa(r.destinazione, nome),
       contorno,
-      superficie_scritta_mq: numero(r.superficie_scritta_mq),
-      altezza_scritta_m: numero(r.altezza_scritta_m),
+      superficie_scritta_mq: r.superficie_originale != null
+        ? superficieInMq(r.superficie_originale, true) : superficieInMq(r.superficie_scritta_mq),
+      altezza_scritta_m: lunghezzaInMetri(r.altezza_scritta_m),
       misure_lette: r.misure_lette === true,
       piano: testoOpzionale(r.piano),
       unita: testoOpzionale(r.unita),
@@ -284,7 +312,13 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const da = coppia(r.da);
     const a = coppia(r.a);
     const ante = numero(r.ante);
-    if (tipo && da && a) aperture.push({ tipo, da, a, piano: testoOpzionale(r.piano), altezza_m: numero(r.altezza_m), davanzale_m: numero(r.davanzale_m),
+    const coppiaScritta = typeof r.quota_scritta_cm === "string"
+      ? /^(\d{2,4}(?:[.,]\d+)?)\s*[/×x]\s*(\d{2,4}(?:[.,]\d+)?)$/.exec(r.quota_scritta_cm.trim())
+      : null;
+    const larghezza = numero(coppiaScritta?.[1]), altezza = numero(coppiaScritta?.[2]);
+    const quotaScritta = larghezza !== null && altezza !== null && larghezza >= 30 && larghezza <= 1500 && altezza >= 30 && altezza <= 1500
+      ? { larghezza, altezza } : undefined;
+    if (tipo && da && a) aperture.push({ tipo, da, a, piano: testoOpzionale(r.piano), ...(quotaScritta ? { quotaScritta } : {}), altezza_m: quotaScritta ? quotaScritta.altezza / 100 : lunghezzaInMetri(r.altezza_m), davanzale_m: lunghezzaInMetri(r.davanzale_m),
       ...(ante !== null && Number.isInteger(ante) && ante >= 1 && ante <= 6 ? { ante } : {}),
       ...(r.cardine === "da" || r.cardine === "a" ? { cardine: r.cardine } : {}),
       ...(["alto", "basso", "sinistra", "destra"].includes(r.apertura_verso as string) ? { apertura_verso: r.apertura_verso as AperturaAI["apertura_verso"] } : {}),
@@ -294,7 +328,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
   for (const raw of Array.isArray(o.quote) ? o.quote : []) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
-    const valore = numero(r.valore_m);
+    const valore = lunghezzaInMetri(r.quota_originale ?? r.valore_m);
     const da = coppia(r.da);
     const a = coppia(r.a);
     if (valore && valore > 0 && da && a) quote.push({ valore_m: valore, da, a });
@@ -303,13 +337,20 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
   for (const raw of Array.isArray(o.elementi) ? o.elementi : []) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
-    const tipo = tipoElementoDa(r.tipo);
+    const tipo = sistemaAtteso === "immagine" ? tipoElementoTavola(r.tipo) : tipoElementoDa(r.tipo);
     const q = Array.isArray(r.riquadro) ? r.riquadro.map(numero) : [];
     if (!tipo || q.length < 4 || q.some((v) => v === null)) continue;
     const [x0, y0, x1, y1] = q as number[];
     if (Math.abs(x1 - x0) <= 0 || Math.abs(y1 - y0) <= 0) continue;
     const lato = r.lato_muro === "alto" || r.lato_muro === "basso" || r.lato_muro === "sinistra" || r.lato_muro === "destra" ? r.lato_muro : null;
-    elementi.push({ tipo, riquadro: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], lato_muro: lato, piano: testoOpzionale(r.piano) });
+    const provaScala = r.evidenza_scala;
+    const lettura = r.lettura_simbolo;
+    const letturaSimbolo = lettura === "completo" || lettura === "parziale" ? lettura : "incerto";
+    const vertici = Array.isArray(r.vertici_ingombro) ? r.vertici_ingombro.map(coppia) : [];
+    elementi.push({ tipo,
+      ...(lettura !== undefined ? { letturaSimbolo: r.vertici_ingombro != null && (vertici.length !== 4 || vertici.some(p => !p)) ? "incerto" : letturaSimbolo } : {}),
+      ...(vertici.length === 4 && vertici.every((p): p is Coppia => p !== null) ? { verticiIngombro: vertici } : {}),
+      ...(tipo === "scala" && (provaScala === "gradini_e_freccia" || provaScala === "gradini_e_pianerottolo") ? { evidenzaScala: provaScala } : {}), riquadro: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], lato_muro: lato, piano: testoOpzionale(r.piano) });
   }
   const aree: AreaAI[] = [];
   for (const raw of Array.isArray(o.aree) ? o.aree : []) {
@@ -331,7 +372,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     sistema,
     leggibile: o.leggibile !== false,
     motivo_non_leggibile: typeof o.motivo_non_leggibile === "string" ? o.motivo_non_leggibile : null,
-    altezza_m: numero(o.altezza_m),
+    altezza_m: lunghezzaInMetri(o.altezza_m),
     locali,
     aperture,
     quote,

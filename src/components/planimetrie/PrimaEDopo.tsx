@@ -19,7 +19,7 @@ import { useSalvaVersionePlanimetria } from "@/lib/planimetrie/archivio";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IDEE_PRONTE } from "@/modules/render-stanza/lib/ideePronte";
 import { avviaRenderStanza } from "@/lib/planimetrie/render/renderInSerie";
-import { chiaviRenderPianta } from "@/lib/planimetrie/render/renderDallaPianta";
+import { chiaviRenderPianta, useRenderDellaPianta } from "@/lib/planimetrie/render/renderDallaPianta";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -70,6 +70,8 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
   const [taglio, setTaglio] = useState(50);
   const [aperte, setAperte] = useState<Set<string>>(new Set());
   const [pdfInCorso, setPdfInCorso] = useState(false);
+  const { data: archivioRender = [], dataUpdatedAt: ultimoControllo = 0 } = useRenderDellaPianta(planimetriaId);
+  const invioRender = useRef(false);
   const [renderInCorso, setRenderInCorso] = useState(false);
   const [stanzaRender, setStanzaRender] = useState<string>("");
   const [idea, setIdea] = useState(IDEE_PRONTE[0].id);
@@ -90,7 +92,7 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
   }, [documento, livello, proposta]);
   const lavori = useMemo(() => (livello && proposta ? lavoriDaPianta(documento, livello.id, proposta.id) : null), [documento, livello, proposta]);
   const stanzeProgetto = proposta?.locali ?? [];
-  const stanzaScelta = stanzaRender || stanzeProgetto.find((l) => livello?.fatto.locali.some((x) => x.id === l.id))?.id || "";
+  const stanzaScelta = stanzeProgetto.find(l => l.id === stanzaRender)?.id || stanzeProgetto.find((l) => livello?.fatto.locali.some((x) => x.id === l.id))?.id || stanzeProgetto[0]?.id || "";
 
   if (!livello || !proposta || !piante || !lavori) return null;
 
@@ -121,24 +123,51 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
   };
 
   // Due render della stessa stanza, stessa inquadratura: com'è oggi (rinfrescata) e progetto con lo stile scelto.
+  const esisteOggi = livello.fatto.locali.some((x) => x.id === stanzaScelta);
+  const confrontiStanza = archivioRender.filter((r) => r.planimetria?.confronto?.propostaId === proposta.id
+    && (!r.planimetria.confronto.stile || r.planimetria.confronto.stile === idea)
+    && r.planimetria.versione === versione && r.planimetria.livello_id === livello.id && r.planimetria.locale_id === stanzaScelta);
+  const confrontoAttuale = confrontiStanza[0]?.planimetria?.confronto?.id;
+  const coppia = confrontiStanza.filter((r) => r.planimetria?.confronto?.id === confrontoAttuale);
+  const confrontoInAttesa = coppia.some((r) => !["completed", "failed", "cancelled"].includes(r.status)
+    && ultimoControllo - Date.parse(r.created_at) < 30 * 60_000);
+  const ambitoProgetto = `progetto:${proposta.id}` as const;
+  const pronta = (ambito: string) => {
+    const sessione = coppia.find(r => r.planimetria?.ambito === ambito);
+    return sessione?.status === "completed" && !!sessione.result_urls?.[0];
+  };
+  const soloDopo = esisteOggi && pronta("fatto") && !pronta(ambitoProgetto);
+  const soloPrima = esisteOggi && !pronta("fatto") && pronta(ambitoProgetto);
+  const generaPrima = esisteOggi && !soloDopo;
+  const generaDopo = !soloPrima;
+  const etichetta = soloDopo ? "Completa il progetto (1 credito)" : soloPrima ? "Completa lo stato di fatto (1 credito)"
+    : esisteOggi ? "Render prima e dopo (2 crediti)" : "Render del progetto (1 credito)";
   const renderPrimaEDopo = async () => {
     const l = stanzeProgetto.find((x) => x.id === stanzaScelta);
-    if (!l || !effectiveCompany?.id || !user?.id) return;
-    if (!window.confirm(tr("Due render di «{nome}»: com'è oggi e con il progetto. Costano 2 crediti render. Procedo?", { nome: String(l.nome ?? "") }))) return;
+    if (sola || !l || !effectiveCompany?.id || !user?.id || invioRender.current || confrontoInAttesa) return;
+    if (!window.confirm(tr(soloPrima ? "Render di «{nome}» nello stato di fatto. Costa 1 credito render. Procedo?" : generaPrima && generaDopo ? "Due render di «{nome}»: com'è oggi e con il progetto. Costano 2 crediti render. Procedo?" : "Render di «{nome}» nel progetto. Costa 1 credito render. Procedo?", { nome: l.nome }))) return;
+    invioRender.current = true;
     setRenderInCorso(true);
+    let avviati = 0;
+    const aggiorna = () => queryClient.invalidateQueries({ queryKey: chiaviRenderPianta.dellaPianta(planimetriaId, effectiveCompany.id) });
     try {
       const base = { companyId: effectiveCompany.id, userId: user.id, planimetriaId, versione, documento, livelloId: livello.id };
-      const oggi = l.id && livello.fatto.locali.some((x) => x.id === l.id);
+      const confronto = { id: (soloPrima || soloDopo) && confrontoAttuale ? confrontoAttuale : crypto.randomUUID(), propostaId: proposta.id, stile: idea };
       const ideaOggi = IDEE_PRONTE.find((i) => i.id === "rinfresca") ?? IDEE_PRONTE[0];
       const ideaDopo = IDEE_PRONTE.find((i) => i.id === idea) ?? IDEE_PRONTE[0];
-      if (oggi) await avviaRenderStanza({ ...base, ambito: "fatto", nota: "Com'è oggi, senza lavori." }, { chiave: `${l.id}:prima`, localeId: l.id, localeNome: l.nome, idea: ideaOggi });
-      await avviaRenderStanza({ ...base, ambito: `progetto:${proposta.id}` }, { chiave: `${l.id}:dopo`, localeId: l.id, localeNome: l.nome, idea: ideaDopo });
-      toast.success(oggi ? tr("Render prima e dopo avviati") : tr("Render del progetto avviato (la stanza oggi non c'è)"), { description: tr("Compaiono in fondo alla pagina fra un paio di minuti.") });
-      queryClient.invalidateQueries({ queryKey: chiaviRenderPianta.dellaPianta(planimetriaId) });
-      queryClient.invalidateQueries({ queryKey: ["render-credits", effectiveCompany.id] });
+      if (generaPrima) {
+        await avviaRenderStanza({ ...base, ambito: "fatto", nota: "Com'è oggi, senza lavori." }, { confronto, chiave: `${l.id}:prima`, localeId: l.id, localeNome: l.nome, idea: ideaOggi });
+        avviati++;
+        void aggiorna();
+      }
+      if (generaDopo) await avviaRenderStanza({ ...base, ambito: ambitoProgetto }, { confronto, chiave: `${l.id}:dopo`, localeId: l.id, localeNome: l.nome, idea: ideaDopo });
+      toast.success(tr(soloPrima ? "Render dello stato di fatto avviato" : generaPrima && generaDopo ? "Render prima e dopo avviati" : "Render del progetto avviato"));
     } catch (e) {
-      toast.error(tr("Render non avviati"), { description: messaggioErrore(e) });
+      toast.error(tr(avviati ? "Prima avviato. Il render del progetto non è partito." : "Render non avviato"), { description: messaggioErrore(e) });
     } finally {
+      await aggiorna();
+      void queryClient.invalidateQueries({ queryKey: ["render-credits", effectiveCompany.id] });
+      invioRender.current = false;
       setRenderInCorso(false);
     }
   };
@@ -280,10 +309,22 @@ export function PrimaEDopo({ documento, titolo, planimetriaId, versione, livello
               <SelectTrigger className="h-9 w-52" aria-label={tr("Stile del progetto")}><SelectValue /></SelectTrigger>
               <SelectContent>{IDEE_PRONTE.map((i) => <SelectItem key={i.id} value={i.id}>{i.nome}</SelectItem>)}</SelectContent>
             </Select>
-            <Button size="sm" className="gap-1.5 bg-primary hover:bg-primary/90" onClick={renderPrimaEDopo} disabled={renderInCorso || !stanzaScelta}>
+            <Button size="sm" className="gap-1.5 bg-primary hover:bg-primary/90" onClick={renderPrimaEDopo} disabled={sola || renderInCorso || confrontoInAttesa || !stanzaScelta}>
               {renderInCorso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {tr("Render prima e dopo (2 crediti)")}
+              {tr(etichetta)}
             </Button>
+            {coppia.length > 0 && <div aria-live="polite" className="grid w-full gap-3 sm:grid-cols-2">
+              {[...(esisteOggi ? ["fatto"] : []), `progetto:${proposta.id}`].map((ambito) => {
+                const r = coppia.find((r) => r.planimetria?.ambito === ambito);
+                const titolo = tr(ambito === "fatto" ? "Com'è oggi" : "Progetto");
+                return <figure key={ambito} className="min-w-0">
+                  <figcaption className="mb-1 text-xs font-medium">{titolo}</figcaption>
+                  {r?.status === "completed" && r.result_urls?.[0]
+                    ? <img className="w-full rounded-md" src={r.result_urls[0]} alt={`${titolo} · ${r.planimetria?.locale_nome}`} />
+                    : <p className="text-xs text-muted-foreground">{tr(r?.status === "failed" ? "Generazione fallita" : r || renderInCorso ? "In elaborazione" : "Render assente")}</p>}
+                </figure>;
+              })}
+            </div>}
           </CardContent>
         </Card>
       )}

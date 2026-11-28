@@ -23,6 +23,11 @@ it("i raccordi raggiungono la muratura e cambiano lato se davanti trovano una fi
   const senzaSupporto = costruisciScena(p);
   expect(senzaSupporto.mesh.some(m => m.id === "elemento:doccia:inox")).toBe(false);
   expect(senzaSupporto.avvisi).toContainEqual(expect.stringContaining("parete piena per il fissaggio"));
+  p.elementi[0].id = "e19";
+  p.locali.push({ id: "b2", nome: "Bagno 2", destinazione: "bagno", altezza: 260, contorno: [{ x: 0, y: 0 }, { x: 195, y: 0 }, { x: 195, y: 195 }, { x: 0, y: 195 }] });
+  const avviso = costruisciScena(p).avvisi.find(s => s.includes("fissaggio"));
+  expect(avviso).toContain("Bagno 2");
+  expect(avviso).not.toContain("e19");
 });
 
 it.each(["wc", "bidet"] as const)("il %s è riconoscibile con vaschetta aperta e conserva centro e ingombro dopo la rotazione", (tipo) => {
@@ -79,4 +84,21 @@ it("il render riceve le misure salvate di cucina e letto visibili, anche con il 
   expect(righe).toHaveLength(2);
   expect(righe[0]).toContain("300 cm × 63.5 cm, worktop height 92 cm");
   expect(righe[1]).toContain("180 cm × 210 cm, mattress top at 54 cm above the floor, headboard 100 cm high");
+});
+
+it.each([undefined, "sospeso_soft"])("il sedile del WC %s lascia a vista la vaschetta", (modello) => {
+  const sedile = new CostruttoreMesh(), resto = new CostruttoreMesh();
+  costruisciElemento("wc", { x: 0, z: 0 }, 0, { l: .38, p: .55, h: .4, modello },
+    materiale => materiale === "ceramica_smalto" ? sedile : resto);
+  expect(sedile.indici.length).toBeGreaterThan(0);
+  // Il raggio verticale passante dal centro della vaschetta non deve incontrare il sedile.
+  const zCentro = .55 * .06;
+  for (let i = 0; i < sedile.indici.length; i += 3) {
+    const vertici = sedile.indici.slice(i, i + 3).map(k => [sedile.posizioni[k * 3], sedile.posizioni[k * 3 + 2] - zCentro]);
+    const prodotti = vertici.map(([x, z], j) => {
+      const [u, v] = vertici[(j + 1) % 3];
+      return x * v - u * z;
+    });
+    expect(prodotti.every(v => v >= -1e-9) || prodotti.every(v => v <= 1e-9)).toBe(false);
+  }
 });

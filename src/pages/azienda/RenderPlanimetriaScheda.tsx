@@ -123,6 +123,10 @@ export default function RenderPlanimetriaScheda() {
   const livelloId = params.get("livello");
   const richiesto = params.get("ambito") ?? "fatto";
   const ambito = documento && ambitiDi(documento).some((a) => a.chiave === richiesto) ? richiesto : "fatto";
+  const parametriVerifica = new URLSearchParams(params);
+  parametriVerifica.delete("studio");
+  parametriVerifica.set("sezione","verifica");
+  const percorsoVerifica = "?" + parametriVerifica;
   const percorsoEditor = percorsiPlanimetrie.modifica(id, livelloId ?? undefined, ambito, params.get("muro") ?? undefined);
   const { primaDi, dialogo: controlloUso } = useControlloPrimaDellUso(documento, percorsoEditor);
   const setLivelloId = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("livello", v); n.delete("locale"); n.delete("muro"); n.delete("apertura"); return n; }, { replace: true });
@@ -305,18 +309,18 @@ export default function RenderPlanimetriaScheda() {
           titolo={data.riga.titolo}
           sottotitolo={[t("Versione {n}", { n: data.versione.numero }), t(piani===1 ? "{n} piano" : "{n} piani", { n: piani }), daDwg ? t("Importata da DWG") : ""].filter(Boolean).join(" · ")}
           azioni={<>
-            {fascicoloVisibile && <Button size="sm" variant="outline" className="gap-2" onClick={()=>setApriUrbanistica(true)}><MapPin className="h-4 w-4"/>{documento.urbanistica ? t("Fascicolo urbanistico") : t("Regole urbanistiche")}</Button>}
+            {fascicoloVisibile && <Button size="sm" variant="outline" className="gap-2" onClick={()=>setApriUrbanistica(true)}><MapPin className="h-4 w-4"/>{t("Fascicolo urbanistico")}</Button>}
             <Button asChild size="sm" variant="outline" className="gap-2"><Link to={percorsoEditor}><PenLine className="h-4 w-4"/>{storico ? t("Editor versione corrente") : t("Apri editor")}</Link></Button>
             {storico && puoRipristinare && <Button size="sm" variant={confermaRipristino ? "default" : "outline"} className="gap-2" disabled={ripristino.isPending}
               onClick={() => void ripristina()}><History className="h-4 w-4"/>{confermaRipristino ? t("Conferma: torna alla versione {n}", { n: data.versione.numero }) : t("Ripristina questa versione")}</Button>}
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => primaDi("pdf", () => setEsporta(true))}><FileText className="h-4 w-4"/>{t("PDF progetto")}</Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEsporta(true)}><FileText className="h-4 w-4"/>{t("PDF progetto")}</Button>
             {puoChat && <Button size="sm" className="gap-2 bg-blue-700 text-white hover:bg-blue-800" onClick={()=>chatAperta ? chiudiSilvio() : apriSilvio()} aria-pressed={chatAperta}><Sparkles className="h-4 w-4"/>{t("Chiedi a Silvio")}</Button>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni della planimetria")}><Ellipsis className="h-5 w-5"/></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={()=>primaDi("3d",()=>setProspetti(true))}><Building2 className="mr-2 h-4 w-4"/>{t("Prospetti e sezioni")}</DropdownMenuItem>
                 {!storico && <DropdownMenuItem disabled={!stanze.length} onSelect={()=>primaDi("render",()=>setEsterni(true))}><Trees className="mr-2 h-4 w-4"/>{t("Render esterni")}</DropdownMenuItem>}
-                <DropdownMenuItem onSelect={()=>primaDi("pdf",()=>setEsporta(true))}><Download className="mr-2 h-4 w-4"/>{t("Esporta")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={()=>setEsporta(true)}><Download className="mr-2 h-4 w-4"/>{t("Esporta")}</DropdownMenuItem>
                 {permessi.canViewSopralluoghi && data.riga.survey_id && <DropdownMenuItem asChild>
                   <Link to={`/azienda/sopralluoghi/${data.riga.survey_id}`}><ClipboardList className="mr-2 h-4 w-4" />{t("Apri il sopralluogo")}</Link>
                 </DropdownMenuItem>}
@@ -350,9 +354,9 @@ export default function RenderPlanimetriaScheda() {
         apriEsodo={sezioneFascicolo==="esodo"} livelloIniziale={riscontro ? params.get("livelloRiscontro") ?? livello.id : livello.id}
         riscontroIniziale={riscontro==="elettrico" || riscontro==="scarichi" ? riscontro : undefined}
         onVersioneCorrente={storico && corrente.data ? ()=>apriVersione(String(corrente.data?.versione.numero)) : undefined}
-        onChiudi={()=>{
+        onChiudi={salvato=>{
           setApriUrbanistica(false);
-          if (sezioneFascicolo) setParams(p=>{const n=new URLSearchParams(p); n.delete("fascicolo"); n.delete("unita"); n.delete("riscontro"); n.delete("livelloRiscontro"); return n;},{replace:true});
+          if (sezioneFascicolo || salvato) setParams(p=>{const n=new URLSearchParams(p); if (salvato) n.delete("versione"); n.delete("fascicolo"); n.delete("unita"); n.delete("riscontro"); n.delete("livelloRiscontro"); return n;},{replace:true});
         }} /></Suspense>}
 
       <div className="flex flex-wrap items-end gap-3" aria-label={t("Contesto della planimetria")}>
@@ -432,8 +436,12 @@ export default function RenderPlanimetriaScheda() {
       </Suspense> : <p role="status" className="text-sm text-muted-foreground">{tavolaInCaricamento ? t("Apro la tavola HVAC…") : t("Tavola HVAC non disponibile per questo piano.")}</p>)}
 
       <EsportaPiantaDialog
+        onSoluzioneApplicata={id => { setEsporta(false); setParams(p => {
+          const n = new URLSearchParams(p); n.delete("versione"); n.delete("esporta"); n.set("ambito", "progetto:" + id); return n;
+        }, { replace: true }); }}
         key={`esporta:${ambito}:${data.versione.numero}:${formatoDaLink ?? ""}`}
         aperto={esporta || formatoDaLink === "fascicolo" || formatoDaLink === "pdf"}
+        percorsoVerifiche={percorsoEditor}
         formatoIniziale={formatoDaLink === "pdf" ? "pdf" : undefined}
         onChiudi={() => { setEsporta(false); if (params.has("esporta")) setParams((p) => { const n = new URLSearchParams(p); n.delete("esporta"); return n; }, { replace: true }); }}
         documento={documento}
@@ -633,7 +641,10 @@ export default function RenderPlanimetriaScheda() {
       </section>
 
       <div id="verifiche" className="scroll-mt-4">
-        <VerifichePianta documento={documento} titolo={data.riga.titolo} ambito={ambito} nomeStato={ambito === "fatto" ? "Com'è oggi" : ambiti.find((x) => x.chiave === ambito)?.nome ?? "Progetto"} modifica={percorsoEditor} />
+        <VerifichePianta tavola={percorsoVerifica} onFascicolo={fascicoloVisibile ? sezione=>{
+          setParams(p=>{const n=new URLSearchParams(p); n.set("fascicolo",sezione); return n;},{replace:true});
+          setApriUrbanistica(true);
+        } : undefined} documento={documento} titolo={data.riga.titolo} ambito={ambito} nomeStato={ambito === "fatto" ? "Com'è oggi" : ambiti.find((x) => x.chiave === ambito)?.nome ?? "Progetto"} modifica={percorsoEditor} />
       </div>
 
       <div id="unita" className="scroll-mt-4">

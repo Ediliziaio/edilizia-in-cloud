@@ -46,10 +46,10 @@ export function ConfrontoTavoleFascicolo({fonti,apertoIniziale,...props}: Props 
         <option value="">{t("Scegli una tavola collegata")}</option>
         {tavole.map(f=><option key={f.id} value={f.id}>{RUOLI_TAVOLA[f.ruoloTavola!]} · {f.titolo}</option>)}
       </UniformSelect></Campo>
-      {!tavole.length && <p className="text-sm text-muted-foreground">{t("In «Collega un elaborato» scegli il ruolo della tavola e allega il PDF.")}</p>}
+      {!tavole.length && <p className="text-sm text-muted-foreground">{t("In «Collega un elaborato» scegli il ruolo della tavola e allega un PDF, JPG o PNG.")}</p>}
       {fonte && <p className="text-xs text-muted-foreground">{fonte.ente} · {fonte.versione ? `${t("Riferimento {versione}", { versione: String(fonte.versione ?? "") })} · ` : ""}{t("Acquisito il {data}", { data: String(fonte.acquisitaIl ?? "") })}
         {fonte.url && <span className="ml-2"><FonteLink url={fonte.url}>{t("Apri la fonte")}</FonteLink></span>}</p>}
-      {fonte && !fonte.allegato && <p className="text-sm text-muted-foreground">{t("Allega il PDF di questo elaborato per sovrapporlo al disegno.")}</p>}
+      {fonte && !fonte.allegato && <p className="text-sm text-muted-foreground">{t("Allega la tavola per sovrapporla al disegno.")}</p>}
       {fonte?.allegato && <AnteprimaElaborato key={fonte.id+":"+fonte.allegato.percorso} fonte={fonte} {...props}/>}
     </div>
   </details>;
@@ -69,6 +69,7 @@ function AnteprimaElaborato({documento,companyId,planimetriaId,varianteId,fonte,
   const haProgetto = piano.proposte.some(p=>p.id===varianteId);
   const pagina = allineamento.pagina;
   const percorso = fonte.allegato!.percorso;
+  const foto = /\.(?:jpg|png)$/i.test(percorso);
   useEffect(()=>{
     const abort = new AbortController();
     async function leggi() {
@@ -80,17 +81,28 @@ function AnteprimaElaborato({documento,companyId,planimetriaId,varianteId,fonte,
         const file = await response.blob();
         if (!abort.signal.aborted) setBlob(file);
       } catch {
-        if (!abort.signal.aborted) setErrore(t("Il PDF collegato non è disponibile."));
+        if (!abort.signal.aborted) setErrore(t("La tavola collegata non è disponibile."));
       }
     }
     void leggi();
     return ()=>abort.abort();
-  },[companyId,planimetriaId,percorso]);
+  },[companyId,planimetriaId,percorso,t]);
   useEffect(()=>{
     if (!blob) return;
     let annullata = false, url = "";
     async function disegna(file: Blob) {
       try {
+        if (foto) {
+          url = URL.createObjectURL(file);
+          const originale = new Image();
+          originale.src = url;
+          await originale.decode();
+          if (!annullata) {
+            setErrore("");
+            setImmagine({url,proporzione:originale.naturalHeight/originale.naturalWidth,pagine:1,pagina:1});
+          }
+          return;
+        }
         const { conPaginePdf } = await import("./editor/paginaPdf");
         const { immagine, proporzione, pagine } = await conPaginePdf(file,1800,async carica=>{
           const {canvas,pagine} = await carica(pagina);
@@ -104,12 +116,12 @@ function AnteprimaElaborato({documento,companyId,planimetriaId,varianteId,fonte,
         setErrore("");
         setImmagine({url,proporzione,pagine,pagina});
       } catch(e) {
-        if (!annullata) setErrore(e instanceof Error ? e.message : t("Anteprima del PDF non disponibile."));
+        if (!annullata) setErrore(e instanceof Error ? e.message : t("Anteprima della tavola non disponibile."));
       }
     }
     void disegna(blob);
     return ()=>{annullata=true; if(url) URL.revokeObjectURL(url);};
-  },[blob,pagina]);
+  },[blob,pagina,foto,t]);
   const pronta = immagine?.pagina===pagina ? immagine : undefined;
   const numerico = (campo: "pagina" | "larghezzaCm" | "x" | "y" | "rotazione", min: number, max: number) => ({
     type:"number", value:allineamento[campo] ?? 0, min, max, step:campo==="pagina" ? 1 : "any",
@@ -131,18 +143,18 @@ function AnteprimaElaborato({documento,companyId,planimetriaId,varianteId,fonte,
       <Campo nome={t("Disegno da confrontare")}><UniformSelect value={progetto && haProgetto ? "progetto" : "fatto"} onChange={e=>setProgetto(e.target.value==="progetto")}>
         <option value="fatto">{t("Stato di fatto")}</option>{haProgetto && <option value="progetto">{t("Variante di progetto")}</option>}
       </UniformSelect></Campo>
-      <Campo nome={pronta ? t("Pagina PDF (di {pagine})", { pagine: String(pronta.pagine ?? "") }) : t("Pagina PDF")}><Input aria-label={t("Pagina PDF")} {...numerico("pagina",1,pronta?.pagine ?? 10000)}/></Campo>
+      {!foto && <Campo nome={pronta ? t("Pagina PDF (di {pagine})", { pagine: String(pronta.pagine ?? "") }) : t("Pagina PDF")}><Input aria-label={t("Pagina PDF")} {...numerico("pagina",1,pronta?.pagine ?? 10000)}/></Campo>}
     </div>
     <div className="overflow-hidden rounded-lg border">
       {pronta && opacita===100 ? <div className="flex h-[clamp(270px,45vh,440px)] justify-center bg-muted/25 p-2">
-        <img src={pronta.url} alt={t("PDF originale di {titolo}, pagina {pagina}", { titolo: String(fonte.titolo ?? ""), pagina: String(pagina ?? "") })} className="min-w-0 max-w-full object-contain"/>
+        <img src={pronta.url} alt={t("Tavola originale di {titolo}, pagina {pagina}", { titolo: String(fonte.titolo ?? ""), pagina: String(pagina ?? "") })} className="min-w-0 max-w-full object-contain"/>
       </div> : <TavolaInterattiva key={piano.id} documento={documento} livelloId={piano.id} ambito={progetto && haProgetto ? "progetto:"+varianteId : "fatto"}
         className="h-[clamp(270px,45vh,440px)]" comandi
         sovrapposizione={pronta && valido ? { ...allineamento, url:pronta.url, altezzaCm:allineamento.larghezzaCm*pronta.proporzione,
           rotazione:allineamento.rotazione ?? 0, opacita:opacita/100 } : undefined}/>}
     </div>
     {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
-    {!errore && !pronta && <p role="status" className="text-sm text-muted-foreground">{t("Carico la pagina del PDF…")}</p>}
+    {!errore && !pronta && <p role="status" className="text-sm text-muted-foreground">{t("Carico la tavola…")}</p>}
     <div className="grid gap-3 sm:grid-cols-4">
       <Campo nome={t("Larghezza foglio (cm)")}><Input {...numerico("larghezzaCm",1,10_000_000)}/></Campo>
       <Campo nome={t("Spostamento X (cm)")}><Input {...numerico("x",-10_000_000,10_000_000)}/></Campo>

@@ -73,7 +73,7 @@ describe("linee stimate degli impianti", () => {
   it("ogni utenza va alla partenza più vicina; senza partenza la linea non si stima e si dice", () => {
     const r = percorsiDaElementi([el("q1", "quadro_elettrico", 0, 0), el("q2", "quadro_elettrico", 1000, 0), el("p", "presa", 900, 0), el("w", "wc", 0, 0), el("s", "split", 0, 0)]);
     expect(r.percorsi.find((x) => x.aId === "p")!.daId).toBe("q2");
-    expect(r.mancano.sort()).toEqual(["collettore", "colonna_scarico", "unita_esterna"]);
+    expect(r.mancano.sort()).toEqual(["collettore", "colonna_scarico", "recapito_condensa", "unita_esterna"]);
   });
   it("con le stanze: una dorsale per stanza, di punto in punto, più corta della stella", () => {
     const stanza = [{ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 400 }, { x: 0, y: 400 }];
@@ -183,6 +183,53 @@ describe("pareti curve: casi da rifiutare", () => {
     p = C.aggiungiStanza(p, C.rettangolo({ x: 300, y: 0 }, { x: 600, y: 300 })).pianta;
     const lungo = p.muri.find((m) => Math.abs(m.p1.y - m.p2.y) < 1 && Math.abs(m.p1.x - m.p2.x) > 500);
     if (lungo) expect(C.curvaParete(p, lungo.id, 50).ok).toBe(false);
+  });
+});
+
+describe("sagome a lati dritti", () => {
+  it.each(["bovindo", "nicchia"] as const)("conserva fronte, profondità, pareti e contorno per %s", forma => {
+    const { p } = stanza(400, 300, "soggiorno");
+    const m = p.muri.find(x => x.p1.y === 0 && x.p2.y === 0)!;
+    const r = C.sagomaParete(p, m.id, 65, forma, 160);
+    expect(r.ok).toBe(true);
+    const fronte = r.pianta.muri.find(x => Math.abs(x.p1.y) === 65 && x.p1.y === x.p2.y)!;
+    expect(Math.abs(fronte.p1.x - fronte.p2.x)).toBe(160);
+    expect(r.pianta.locali[0].contorno).toContainEqual(fronte.p1);
+    expect(r.pianta.locali[0].contorno).toContainEqual(fronte.p2);
+    expect(validaPlanimetria(aPlanimetria(r.pianta)).ok).toBe(true);
+    expect(r.pianta.aperture).toEqual(p.aperture);
+    expect(r.pianta.muri.length - p.muri.length).toBe(forma === "bovindo" ? 2 : 4);
+  });
+
+  it("segue un muro obliquo in entrambi i versi", () => {
+    const a = {x: 60, y: 20}, b = {x: 360, y: 420};
+    for (const profondita of [70, -70]) {
+      const [p1, p2] = C.puntiSagomaParete(a, b, profondita, "bovindo", 180);
+      expect(Math.hypot(p2.x-p1.x, p2.y-p1.y)).toBeCloseTo(180);
+      expect((p1.x+p2.x)/2).toBeCloseTo(210+0.8*profondita);
+      expect((p1.y+p2.y)/2).toBeCloseTo(220-0.6*profondita);
+    }
+  });
+
+  it("allinea al muro della vista con la rotazione più breve", () => {
+    const { p } = stanza(400, 300, "soggiorno");
+    const base = p.muri[0];
+    const obliquo = {...base, p1: {x: 0,y: 0}, p2: {x: 120,y: 60}};
+    const vicino = {...base, id: "nuovo", stato: "nuovo" as const, p1: {x: 0,y: 44}, p2: {x: 120,y: 44}};
+    const pianta = {...p, muri: [obliquo, vicino]};
+    const sedia = {id: "s", tipo: "sedia", centro: {x: 80, y: 43}, rotazione: 197, larghezza: 50, profondita: 51, stato: "esistente" as const, origine: "stimata" as const};
+    expect(C.orientamentoParete(pianta, sedia, "fatto")).toBeCloseTo(206.565);
+    expect(C.orientamentoParete(pianta, sedia, "progetto")).toBe(180);
+    expect(C.orientamentoParete({...p, muri: []}, sedia, "progetto")).toBeUndefined();
+  });
+
+  it("rifiuta fronte fuori misura, ostacoli e quote agganciate senza cambiare la pianta", () => {
+    const { p } = stanza(400, 300, "soggiorno");
+    const m = p.muri.find(x => x.p1.y === 0 && x.p2.y === 0)!;
+    expect(C.sagomaParete(p, m.id, 50, "nicchia", 410).pianta).toBe(p);
+    expect(C.sagomaParete(p, m.id, m.p2.x > m.p1.x ? -340 : 340, "bovindo", 100).pianta).toBe(p);
+    const quotata: Pianta = {...p, quote: [{id: "q", p1: m.p1, p2: m.p2, scostamento: 10, riferimenti: {p2: {tipo: "medio", muroId: m.id}}}]};
+    expect(C.sagomaParete(quotata, m.id, 50, "nicchia", 110).pianta).toBe(quotata);
   });
 });
 

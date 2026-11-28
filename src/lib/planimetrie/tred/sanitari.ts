@@ -5,7 +5,7 @@ type Centro = { x: number; z: number };
 type Fabbrica = (materiale: string) => CostruttoreMesh;
 type Anello = { rx: number; rz: number; quota: number; forma?: number };
 
-function scolpisciBacino(c: CostruttoreMesh, centro: Centro, rotazione: number, anelli: Anello[], offset = 0) {
+function scolpisciBacino(c: CostruttoreMesh, centro: Centro, rotazione: number, anelli: Anello[], offset = 0, chiudiEstremita = true) {
   const cos = Math.cos(rotazione), sin = Math.sin(rotazione);
   const passi = 32;
   const trasformato = (x: number, z: number, y: number): V3 => [centro.x + x * cos - z * sin, y, centro.z + x * sin + z * cos];
@@ -15,24 +15,7 @@ function scolpisciBacino(c: CostruttoreMesh, centro: Centro, rotazione: number, 
     const t = angolo(i);
     return trasformato(a.rx * arrotonda(Math.cos(t), a.forma), offset + a.rz * arrotonda(Math.sin(t), a.forma), a.quota);
   }));
-  const normali = punti.map((fascia, k) => fascia.map((_, i): V3 => {
-    const a = fascia[(i + passi - 1) % passi], b = fascia[(i + 1) % passi];
-    const da = punti[Math.max(0, k - 1)][i], a2 = punti[Math.min(punti.length - 1, k + 1)][i];
-    const [tx, ty, tz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const [px, py, pz] = [a2[0] - da[0], a2[1] - da[1], a2[2] - da[2]];
-    const n: V3 = [py * tz - pz * ty, pz * tx - px * tz, px * ty - py * tx];
-    const mag = Math.hypot(...n) || 1;
-    return [n[0] / mag, n[1] / mag, n[2] / mag];
-  }));
-  for (let k = 0; k < anelli.length - 1; k++) {
-    for (let i = 0; i < passi; i++) {
-      const j = (i + 1) % passi;
-      c.quadLiscio([punti[k][i], punti[k][j], punti[k + 1][j], punti[k + 1][i]],
-        [normali[k][i], normali[k][j], normali[k + 1][j], normali[k + 1][i]]);
-    }
-  }
-  c.poligono(punti[0], [0, -1, 0]);
-  c.poligono(punti[punti.length - 1], [0, 1, 0]);
+  c.anelliOrizzontali(punti, chiudiEstremita);
 }
 
 export function costruisciSanitario(tipo: "wc" | "bidet", centro: Centro, r: number, l: number, p: number, h: number, fabbrica: Fabbrica, modello?: string) {
@@ -59,7 +42,7 @@ export function costruisciSanitario(tipo: "wc" | "bidet", centro: Centro, r: num
     const aggancio = sospeso ? h * .44 : 0;
     c.scatola(centro.x, centro.z, aggancio, l * .72, p * .25, h * .89 - aggancio, r, 0, -p * .375, 0, .018);
   }
-  if (compatto && wc) {
+  if (wc) {
     const bordo = Math.min(.018, h * .057);
     scolpisciBacino(fabbrica("ceramica_smalto"), centro, r, [
       { rx: rx * .95, rz: rz * .95, quota: h - bordo * .32 },
@@ -67,7 +50,10 @@ export function costruisciSanitario(tipo: "wc" | "bidet", centro: Centro, r: num
       { rx: rx * .92, rz: rz * .93, quota: h + bordo },
       { rx: l * .347, rz: p * .308, quota: h + bordo },
       { rx: l * .345, rz: p * .305, quota: h - bordo * .34 },
-    ], zc);
+      { rx: rx * .95, rz: rz * .95, quota: h - bordo * .32 },
+    ], zc, false);
+  }
+  if (compatto && wc) {
     const placca = fabbrica("grafite");
     const y = Math.max(1.03, h * 2.24), larghezza = Math.min(.23, l * .68);
     const z = -p / 2 + .008;
@@ -75,7 +61,11 @@ export function costruisciSanitario(tipo: "wc" | "bidet", centro: Centro, r: num
     for (const [i, x] of [-.18, .18].entries()) fabbrica("inox").scatola(centro.x, centro.z, y + .047,
       larghezza * .238, .007, i ? .035 : .044, r, larghezza * x, z + .009, 0, .004);
   }
-  if (!wc) rubinetto(fabbrica("metallo"), centro, r, p, h);
+  if (!wc) {
+    const metallo = fabbrica("metallo");
+    rubinetto(metallo, centro, r, p, h);
+    metallo.tubo([[centro.x, h * .57, centro.z], [centro.x, h * .57 + .003, centro.z]], Math.min(.021, l * .06, p * .05), 18);
+  }
 }
 
 function rubinetto(c: CostruttoreMesh, centro: Centro, r: number, p: number, base: number) {

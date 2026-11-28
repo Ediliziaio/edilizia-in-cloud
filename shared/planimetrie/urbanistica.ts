@@ -163,6 +163,7 @@ export interface RiscontroTecnico {
 }
 
 export interface DatiUrbanistici {
+  antincendio?: { altezzaAntincendio?: number; autorimessaCoperta?: number };
   regione: string;
   comune: string;
   codiceIstat: string;
@@ -230,6 +231,9 @@ export function urbanisticaValida(d: unknown): d is DatiUrbanistici {
   if (!oggetto(d)) return false;
   return testo(d.regione) && testo(d.comune) && (d.codiceIstat === "" || istat(d.codiceIstat)) && testo(d.indirizzo)
     && testo(d.foglio,40) && testo(d.particella,40) && typeof d.attiDiscordanti === "boolean"
+    && facoltativo(d.antincendio,v=>oggetto(v)
+      && facoltativo(v.altezzaAntincendio,n=>typeof n==="number" && Number.isFinite(n) && n>=0)
+      && facoltativo(v.autorimessaCoperta,n=>typeof n==="number" && Number.isFinite(n) && n>=0))
     && facoltativo(d.sezioneCatastale,v=>testo(v,16))
     && facoltativo(d.originePosizione,v=>inLista(v,["indirizzo","catasto"]))
     && facoltativo(d.particellaIndividuata,v=>oggetto(v) && testo(v.foglio,40) && testo(v.numero,40) && testo(v.sezione,16)
@@ -247,7 +251,7 @@ export function urbanisticaValida(d: unknown): d is DatiUrbanistici {
       && inLista(f.tipo,tipiFonte) && facoltativo(f.url,urlFonteUrbanistica) && (f.url !== undefined || f.allegato !== undefined) && giorno(f.acquisitaIl)
       && inLista(f.stato,statiAtto) && facoltativo(f.versione,testo) && facoltativo(f.efficaceDal,giorno)
       && facoltativo(f.pubblicazione,urlFonteUrbanistica) && facoltativo(f.allegato,a => oggetto(a)
-        && testo(a.nome) && typeof a.percorso === "string" && /^[\w-]+\/urbanistica\/[\w-]+\/[\w-]+\.pdf$/.test(a.percorso))
+        && testo(a.nome) && typeof a.percorso === "string" && /^[\w-]+\/urbanistica\/[\w-]+\/[\w-]+\.(?:pdf|jpg|png)$/.test(a.percorso))
       && facoltativo(f.ruoloTavola,v=>f.tipo==="tavola" && inLista(v,Object.keys(RUOLI_TAVOLA)))
       && facoltativo(f.inquadramento,v=>!!f.ruoloTavola && !!f.allegato && oggetto(v) && testo(v.livelloId,64)
         && Number.isSafeInteger(v.pagina) && Number(v.pagina)>0 && Number(v.pagina)<=10000
@@ -327,7 +331,7 @@ export function firmaRiscontroTecnico(doc: Planimetria, riscontro: DatiFirmaRisc
   const progetto = piano?.proposte.find(p=>p.id===varianteId);
   const fonte = dati?.fonti.find(f=>f.id===fonteId);
   if (!piano || (fonteId && !fonte)) return null;
-  if (!progetto && (criterio!=="esodo" || !doc.livelli.some(l=>l.proposte.some(p=>p.id===varianteId)))) return null;
+  if (!progetto && (criterio!=="esodo" || (varianteId!=="" && !doc.livelli.some(l=>l.proposte.some(p=>p.id===varianteId))))) return null;
   let geometria: unknown;
   if (criterio==="struttura") {
     if (!progetto || !muroId || fonte?.tipo!=="relazione" || !muriPortantiModificati(piano,varianteId).some(m=>m.id===muroId)) return null;
@@ -379,7 +383,7 @@ export const STATI_ESODO = {
 } as const;
 
 export function esodoDellaVariante(doc: Planimetria, varianteId: string, dati = doc.urbanistica) {
-  if (!doc.livelli.some(l=>l.proposte.some(p=>p.id===varianteId))) return [];
+  if (varianteId && !doc.livelli.some(l=>l.proposte.some(p=>p.id===varianteId))) return [];
   return [...doc.livelli].sort((a,b)=>b.quota-a.quota).map(livello=>{
     const riscontro = dati?.riscontriTecnici?.find(r=>r.criterio==="esodo" && r.varianteId===varianteId && r.livelloId===livello.id);
     const stato: keyof typeof STATI_ESODO = !riscontro ? "mancante" : firmaRiscontroTecnico(doc,riscontro,dati)!==riscontro.firma

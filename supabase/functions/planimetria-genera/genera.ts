@@ -1,3 +1,6 @@
+import type { AutoRaster } from "../../../shared/planimetrie/autoRaster.ts";
+import { associaAutoAlGarage } from "./autoNelGarage.ts";
+import { validaQuoteOcrVani, type QuotaOcrVano } from "../../../shared/planimetrie/quoteOcr.ts";
 // La generazione con l'AI, senza Supabase né rete: la chiamata al modello
 // arriva da fuori. La usano la edge function (router AI) e il banco di prova
 // (OpenRouter diretto), così si misura esattamente il codice che va online.
@@ -6,6 +9,7 @@
 // se non regge, il secondo tentativo riceve gli errori nel prompt; se non regge
 // ancora, all'utente arriva una frase semplice, non la pianta rotta.
 
+import { controlliQuoteVani } from "./riscontroQuoteVani.ts";
 import { verificaApertureDocumento } from "./verificaAperture.ts";
 import { collegaControlliDocumento } from "./controlliDocumento.ts";
 import type { PiantaGenerata } from "./generazione.ts";
@@ -43,6 +47,8 @@ export interface RichiestaGenerazione {
   testo?: string;
   /** Un'indicazione dell'utente: «è il piano primo», «la cucina è a destra». */
   nota?: string;
+  quoteOcrVani?: QuotaOcrVano[];
+  autoRaster?: AutoRaster[];
   sorgentePath?: string | null;
   /** Solo «rilievo»: foto delle stanze (data URL di immagini), al massimo sei. */
   foto?: string[];
@@ -97,7 +103,13 @@ export function messaggiIniziali(req: RichiestaGenerazione): Messaggio[] {
   const istruzione = req.ingresso === "documento"
     ? "Ricalca questa pianta nel formato JSON richiesto."
     : "Trasforma questo schizzo nel formato JSON richiesto.";
-  return [{ role: "system", content: conRegoleDocumento(system) }, { role: "user", content: [{ type: "text", text: istruzione + nota }, allegato] }];
+  const quote = req.ingresso === "documento" && f.mime.startsWith("image/") ? validaQuoteOcrVani(req.quoteOcrVani) : [];
+  const indizi = quote.length
+    ? "\nQuote candidate lette o trascritte dalla tavola in cm (larghezza/altezza @ x,y, coordinate 0–1000 sull’immagine allegata, origine in alto a sinistra, margini compresi): "
+      + quote.map(q => `${q.cm} @ ${q.x},${q.y}`).join("; ")
+      + ". La posizione indica il centro della scritta. Associa la quota al vano vicino solo se il simbolo e la misura sono visibili."
+    : "";
+  return [{ role: "system", content: conRegoleDocumento(system) }, { role: "user", content: [{ type: "text", text: istruzione + nota + indizi }, allegato] }];
 }
 
 interface Lettura {
@@ -129,7 +141,9 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   }
   const letta = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
   const pulita = req.ingresso === "documento" || req.ingresso === "schizzo" ? pulisciLocali(letta) : { risposta: letta, scartati: [] as string[], rinominati: [] as string[] };
-  const risposta = pulita.risposta;
+  const risposta = req.ingresso === "documento" && req.autoRaster?.length
+    ? associaAutoAlGarage(pulita.risposta, req.autoRaster)
+    : pulita.risposta;
   try {
     const costruita = costruisciPiani(risposta, {
       ingresso: req.ingresso,
@@ -167,6 +181,9 @@ export async function generaPlanimetria(
     let p = verifica.pianta;
     if (["documento", "schizzo"].includes(req.ingresso)) {
       const verifiche = [...(p.planimetria.letturaDocumento?.verifiche ?? [])];
+      if (req.ingresso === "documento" && req.file?.mime.startsWith("image/")) {
+        verifiche.push(...controlliQuoteVani(p, validaQuoteOcrVani(req.quoteOcrVani), req.file.larghezza, req.file.altezza));
+      }
       for (const l of p.planimetria.livelli) for (const a of l.fatto.aperture) {
         if (a.tipo === "finestra" || a.manovra !== "battente" || a.verso || verifiche.some((v) => v.riferimento?.livelloId === l.id && v.riferimento.oggettoId === a.id && v.riferimento.campo === "verso")) continue;
         verifiche.push({ id: `verso-${l.id}-${a.id}`, tipo: "quota", descrizione: `Verso di apertura della ${a.tipo === "portafinestra" ? "portafinestra" : "porta"} non riconosciuto: verifica cardine e lato sul documento o sul posto.`, riferimento: { livelloId: l.id, tipo: "apertura", oggettoId: a.id, campo: "verso" } });

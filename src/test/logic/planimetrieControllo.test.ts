@@ -6,6 +6,7 @@ import {
   perimetroPoligono,
   ricostruisciLocali,
 } from "../../../shared/planimetrie/geometria.ts";
+import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { controllaPlanimetria } from "../../../shared/planimetrie/controllo.ts";
 import {
   nuovaPlanimetria,
@@ -55,6 +56,17 @@ function pianta(muri: Muro[], locali: Locale[] = [], aperture: Apertura[] = []):
   p.livelli[0].fatto.aperture = aperture;
   return p;
 }
+
+it("consente di ricostruire parte di una parete demolita per tutti gli elaborati", () => {
+  const doc = pianta([]);
+  const fatto = doc.livelli[0].fatto;
+  doc.livelli[0].proposte.push({...fatto, id:"v1", nome:"Progetto", muri:[
+    muro("demolita",0,0,400,0,20,"da_demolire"), muro("nuova",250,0,0,0,20,"nuovo")
+  ]});
+  for (const uso of ["3d","render","computo","pdf"] as const) {
+    expect(controlloPrimaDellUso(doc, uso).problemi).toEqual([]);
+  }
+});
 
 const area = (c: Punto[]) => Math.round(areaPoligono(c));
 
@@ -139,6 +151,30 @@ describe("aperture di un locale", () => {
 const codici = (p: Planimetria) => controllaPlanimetria(p).map(pr => `${pr.gravita}:${pr.codice}:${pr.oggettoId ?? ""}`);
 
 describe("controllo geometrico", () => {
+  it("segnala solo il disimpegno chiuso che ha perso l’ultimo passaggio nella proposta", () => {
+    const locali = [locale("camera","Camera",rett(10,10,205,310)),
+      {...locale("dis","Disimpegno",rett(215,10,410,310)),destinazione:"disimpegno" as const}];
+    const doc = pianta(dueStanze(),locali,[apertura("ingresso","m4",80,80),apertura("p2","t1",100,80)]);
+    const fatto = doc.livelli[0].fatto;
+    const dopo = {...structuredClone(fatto),id:"A",nome:"Proposta"};
+    doc.livelli[0].proposte = [dopo];
+    const avvisi = () => controllaPlanimetria(doc).filter(p=>p.codice==="locale_accesso_perso");
+    expect(avvisi()).toEqual([]);
+    dopo.aperture[1].stato="da_demolire";
+    expect(avvisi()).toEqual([expect.objectContaining({oggettoId:"dis",ambito:"progetto:A",gravita:"avviso"})]);
+    dopo.aperture.push(apertura("p3","m2",20,80,{tipo:"portafinestra"}));
+    expect(avvisi()).toEqual([]);
+    dopo.aperture.pop();
+    dopo.locali[1].aperto=true;
+    expect(avvisi()).toEqual([]);
+    dopo.locali[1].aperto=false;
+    dopo.muri.find(m=>m.id==="t1")!.stato="da_demolire";
+    dopo.muri.push(muro("tratto",210,0,210,100,10,"nuovo"));
+    expect(avvisi()).toEqual([]);
+    dopo.muri.push(muro("tratto2",210,100,210,320,10,"nuovo"));
+    expect(avvisi()).toHaveLength(1);
+  });
+
   it("una stanza corretta non ha problemi", () => {
     const p = pianta(quattroPareti(), [locale("l1", "Camera", rett(10, 10, 410, 310))], [apertura("a1", "m1", 100, 80)]);
     expect(controllaPlanimetria(p)).toEqual([]);

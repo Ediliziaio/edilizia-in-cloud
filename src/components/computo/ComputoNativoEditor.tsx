@@ -47,6 +47,7 @@ import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/
 import {
   bozzaVuota, calcolaVoce, datiFiscaliBozza, misuraSenzaCollegamento, numeroEditor, leggiBozzaComputo, salvaBozzaComputo, voceVuota, vociDaBozza, vociPerAnteprima, ConflittoBozzaComputo,
   type BozzaComputo, type VoceEditor,
+  oggettoDopoMisure,
 } from "@/lib/computo/editorNativo";
 import { rigaDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
@@ -496,7 +497,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     if (attuale.voci !== prima || conflitto || erroreLettura || localStorage.getItem(storageKey) !== precedente.current) {
       throw new Error("Il computo è cambiato. Riapri il confronto.");
     }
-    const aggiornato = { ...attuale, voci, piantaOrigine: origine };
+    const aggiornato = { ...attuale, voci, piantaOrigine: origine, oggetto: oggettoDopoMisure(attuale, origine) };
     if (disegno) {
       if (!cloud?.salvaProgetto) throw new Error("Apri la bozza nel gestionale per salvare insieme disegno e misure.");
       const esito = await cloud.salvaProgetto({ ...disegno, prima: attuale, dopo: aggiornato });

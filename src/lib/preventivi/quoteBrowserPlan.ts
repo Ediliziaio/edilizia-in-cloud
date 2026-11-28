@@ -4,7 +4,7 @@ import { localImageDimensions } from './quoteVision';
 /** Local PDF text extraction, not OCR. Scans/images need an explicit vision
  * action; attaching never sends the original or triggers a paid AI call.
  */
-export async function readPlanInBrowser(blob: Blob, page: number, signal: AbortSignal): Promise<PlanReading> {
+export async function readPlanInBrowser(blob: Blob, page: number, signal: AbortSignal, ocrImmagine = false): Promise<PlanReading> {
   signal.throwIfAborted();
   if (!blob.size || blob.size > PLAN_MAX_BYTES || !Number.isInteger(page) || page < 1 || page > 20) throw new Error('File o pagina oltre i limiti.');
   const head = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
@@ -13,6 +13,10 @@ export async function readPlanInBrowser(blob: Blob, page: number, signal: AbortS
     const png = [137,80,78,71,13,10,26,10].every((v,i) => head[i] === v);
     const jpeg = head[0] === 255 && head[1] === 216 && head[2] === 255;
     if ((!png && !jpeg) || page !== 1) throw new Error('Usa PNG, JPEG o PDF non protetto.');
+    if (ocrImmagine) {
+      const { ocrTavolaBrowser } = await import("../planimetrie/ocrTavolaBrowser");
+      return ocrTavolaBrowser(blob, signal);
+    }
     const dimensions = await localImageDimensions(new Blob([blob], {type: png ? 'image/png' : 'image/jpeg'}), signal);
     const scale = Math.min(1, 4800 / Math.max(dimensions.width, dimensions.height));
     return {version:1, engine:'Immagine nel browser', page:1, pages:1, width:Math.max(1,Math.round(dimensions.width*scale)), height:Math.max(1,Math.round(dimensions.height*scale)), lines:[]};

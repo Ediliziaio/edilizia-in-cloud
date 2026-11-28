@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, LocateFixed, MessageCircle, Route, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { analizzaProgetto, type RiscontroImpianti, type SegnalazioneProgetto } from "@/lib/planimetrie/analisiProgetto";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
@@ -10,8 +9,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const NOMI_PRIORITA: Record<SegnalazioneProgetto["priorita"], string> = {
   problema: "Problema nel disegno", tecnico: "Da verificare con il tecnico", dato: "Dato da riscontrare",
 };
-const numero = (testo: string) => testo.trim() && Number.isFinite(Number(testo.replace(",", "."))) ? Number(testo.replace(",", ".")) : undefined;
-
 export function AnalisiProgettoPlanimetria({ documento, ambito, anteprima, occupato, evidenziata, onMostra, onApprofondisci, onPreparaCorrezioni, onEsodo, onRiscontro }: {
   documento: Planimetria;
   ambito: string;
@@ -26,11 +23,7 @@ export function AnalisiProgettoPlanimetria({ documento, ambito, anteprima, occup
 }) {
   const t = useT();
   const [filtro, setFiltro] = useState("");
-  const [altezza, setAltezza] = useState("");
-  const [autorimessa, setAutorimessa] = useState("");
-  const esiti = useMemo(() => analizzaProgetto(documento, ambito, {
-    altezzaAntincendio: numero(altezza), autorimessaCoperta: numero(autorimessa),
-  }), [documento, ambito, altezza, autorimessa]);
+  const esiti = useMemo(() => analizzaProgetto(documento, ambito), [documento, ambito]);
   const aree = [...new Set(esiti.map(e => e.area))];
   const visibili = esiti.filter(e => !filtro || e.area === filtro);
   const problemi = esiti.filter(e => e.priorita === "problema").length;
@@ -47,19 +40,6 @@ export function AnalisiProgettoPlanimetria({ documento, ambito, anteprima, occup
       <Sparkles className="h-3.5 w-3.5 text-primary" />
       {correzioni === 1 ? t("Prepara la correzione") : t("Prepara {correzioni} correzioni", { correzioni: String(correzioni ?? "") })}
     </Button>}
-    <details className="rounded-md border bg-background p-2.5 text-xs">
-      <summary className="cursor-pointer font-medium">{t("Dati antincendio dell’edificio")}</summary>
-      <div className="mt-2 grid gap-2">
-        <label className="space-y-1">
-          <span>{t("Altezza antincendio (m)")}</span>
-          <Input value={altezza} onChange={e => setAltezza(e.target.value)} inputMode="decimal" className="h-8" placeholder={t("Da pratica o rilievo")} />
-        </label>
-        <label className="space-y-1">
-          <span>{t("Autorimessa coperta complessiva (m²)")}</span>
-          <Input value={autorimessa} onChange={e => setAutorimessa(e.target.value)} inputMode="decimal" className="h-8" placeholder={t("0 se assente")} />
-        </label>
-      </div>
-    </details>
     {onEsodo && <Button type="button" variant="outline" size="sm" className="w-full justify-start gap-2" onClick={onEsodo}>
       <Route className="h-3.5 w-3.5 text-primary" />{t("Vie d’esodo nel fascicolo")}
     </Button>}

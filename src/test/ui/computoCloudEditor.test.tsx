@@ -23,7 +23,7 @@ vi.mock("@/components/computo/ComputoNativoEditor", async () => {
 });
 import ComputoCloudEditor from "@/components/computo/ComputoCloudEditor";
 import { ConflittoComputoCloud } from "@/lib/computo/cloudComputo";
-import { bozzaVuota } from "@/lib/computo/editorNativo";
+import { bozzaVuota, type BozzaComputo } from "@/lib/computo/editorNativo";
 const remote = { id: "draft", revision: 2, bozza: { ...bozzaVuota(), titolo: "Titolo remoto" }, updatedAt: "oggi" };
 const props = { storageKey: "test-cloud-ui", companyId: "demo2", draftId: "draft" };
 const stato = () => screen.getByTestId("stato");
@@ -127,4 +127,25 @@ describe("salvataggio automatico", () => {
     fireEvent.click(screen.getByRole("button", { name: "Modifica test" }));
     await waitFor(() => expect(stato()).toHaveTextContent(/^Non salvato: Salvataggio non riuscito/), { timeout: 3000 });
   });
+});
+
+
+it("completa una vecchia bozza dalla planimetria e la riapre senza una seconda scrittura", async () => {
+  const fontePlanimetria = { planimetriaId: "5d43fbcf-e05b-46a1-a424-cf36a490b337", varianteId: "A", versione: 2 };
+  const iniziale = { ...remote, bozza: { ...remote.bozza, fontePlanimetria } };
+  let salvata = iniziale;
+  mocks.read.mockImplementation(async () => salvata);
+  mocks.save.mockImplementation(async (_c, _id, _key, bozza, revision) => {
+    salvata = { ...iniziale, bozza, revision: revision + 1 };
+    return salvata;
+  });
+  const completa = vi.fn(async (bozza: BozzaComputo) => ({ ...bozza, committente: "Cliente dalla pianta", contestoPiantaAcquisito: true as const }));
+  const primo = render(<ComputoCloudEditor {...props} completaDatiPianta={completa} />);
+  await waitFor(() => expect(salvata.revision).toBe(3), { timeout: 4000 });
+  expect(salvata.bozza.committente).toBe("Cliente dalla pianta");
+  primo.unmount();
+  render(<ComputoCloudEditor {...props} completaDatiPianta={completa} />);
+  await screen.findByText("Titolo remoto");
+  expect(mocks.save).toHaveBeenCalledOnce();
+  expect(completa).toHaveBeenCalledOnce();
 });

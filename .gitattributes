@@ -1,0 +1,4 @@
+# Blocchi CAD distribuiti come asset: conserva i byte e i terminatori originali.
+public/planimetrie/blocchi-cad/*.dxf -text -diff
+# Runtime OCR di terze parti, conservato con le licenze e la formattazione a monte.
+public/planimetrie/ocr/** -whitespace

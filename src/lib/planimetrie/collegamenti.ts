@@ -121,7 +121,7 @@ export async function datiCartiglioDaCollegamenti(companyId: string, planimetria
     return t("business_name") || t("company_name") || [t("first_name"), t("last_name")].filter(Boolean).join(" ");
   };
   const [cliente, contatto, commessa] = await Promise.all([
-    p.customer_id ? supabase.from("profiles").select("first_name,last_name,business_name").eq("id", p.customer_id).maybeSingle().then(r => r.data) : null,
+    p.customer_id ? supabase.from("profiles").select("first_name,last_name,business_name").eq("company_id", companyId).eq("id", p.customer_id).maybeSingle().then(r => r.data) : null,
     p.contact_id ? supabase.from("marketing_contacts").select("first_name,last_name,company_name").eq("company_id", companyId).eq("id", p.contact_id).maybeSingle().then(r => r.data) : null,
     p.order_id ? supabase.from("orders").select("work_address").eq("company_id", companyId).eq("id", p.order_id).maybeSingle().then(r => r.data) : null,
   ]);

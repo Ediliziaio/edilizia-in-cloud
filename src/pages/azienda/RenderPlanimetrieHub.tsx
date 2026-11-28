@@ -41,6 +41,7 @@ import {
 } from "@/lib/planimetrie/elenco";
 import { AssociazioniPiantaPanel } from "@/components/planimetrie/CollegamentiPianta";
 import { FiltriArchivioPiante as FiltriPiante } from "@/components/planimetrie/FiltriArchivioPiante";
+import { ImportaProgettoPlanimetria } from "@/components/planimetrie/ImportaProgettoPlanimetria";
 import { PlanimetriaProjectCard } from "@/components/planimetrie/PlanimetriaProjectCard";
 import {
   PIANTE_PER_PAGINA,
@@ -154,6 +155,7 @@ export default function RenderPlanimetrieHub() {
           <div className="max-md:hidden">
             <RenderCreditsWidget />
           </div>
+          {effectiveCompany?.id && !permessi.solaLettura && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
           {!permessi.solaLettura && (
             <Button asChild size="sm" className={BOTTONE_NUOVO}>
               <Link to={percorsiPlanimetrie.nuova()}>

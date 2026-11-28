@@ -21,20 +21,39 @@ export function FotoDocumentoVerifica(props: Props) {
   const t = useT();
   const [aperta, setAperta] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const zone = props.attiva?.zoneFoto ?? [];
+  const ritaglio = !!zone.length && !props.compatto;
   return <>
     <div className="flex items-center justify-between gap-2 border-b px-3 py-2"><h3 className="text-sm font-semibold">{props.fotoRaddrizzata ? t("Foto raddrizzata") : t("Documento originale")}</h3><div className="flex gap-1">
-      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={t("Riduci foto")} disabled={zoom <= 1} onClick={() => setZoom((n) => Math.max(1, n - 0.5))}><ZoomOut className="h-4 w-4" /></Button>
-      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={t("Ingrandisci foto")} disabled={zoom >= 4} onClick={() => setZoom((n) => Math.min(4, n + 0.5))}><ZoomIn className="h-4 w-4" /></Button>
+      {!ritaglio && <><Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={t("Riduci foto")} disabled={zoom <= 1} onClick={() => setZoom((n) => Math.max(1, n - 0.5))}><ZoomOut className="h-4 w-4" /></Button>
+      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={t("Ingrandisci foto")} disabled={zoom >= 4} onClick={() => setZoom((n) => Math.min(4, n + 0.5))}><ZoomIn className="h-4 w-4" /></Button></>}
       <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={t("Apri foto grande e confronto")} onClick={() => setAperta(true)}><Maximize2 className="h-4 w-4" /></Button>
     </div></div>
-    <div className={props.compatto ? "h-[128px] shrink-0 overflow-auto bg-slate-100 p-1.5" : "h-64 shrink-0 overflow-auto bg-slate-100 p-2 max-lg:h-48"}><FotoConZone {...props} zoom={zoom} /></div>
-    {props.attiva && !props.compatto && <div className="border-b bg-orange-50 px-3 py-2 text-xs text-orange-950"><p className="font-medium">{props.attiva.tipo === "quota" ? t("Quota evidenziata nel confronto") : t("Punto evidenziato nel confronto")}</p><p className="mt-1 line-clamp-3">{props.attiva.descrizione}</p><Button type="button" variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => setAperta(true)}>{props.attiva.zoneFoto?.length ? t("Apri il dettaglio della foto") : t("Indica dove si legge sulla foto")}</Button></div>}
+    {ritaglio ? <div className="grid max-h-40 shrink-0 gap-1 overflow-y-auto border-b bg-slate-50 p-2">{zone.map((zona, i) =>
+      <RitaglioFoto key={props.attiva!.id + i} file={props.file} url={props.url} zona={zona} indice={i + 1} />)}</div> : <div className={props.compatto ? "h-[128px] shrink-0 overflow-auto bg-slate-100 p-1.5" : "h-64 shrink-0 overflow-auto bg-slate-100 p-2 max-lg:h-48"}><FotoConZone {...props} zoom={zoom} /></div>}
+    {props.attiva && !props.compatto && !ritaglio && <div className="border-b bg-orange-50 px-3 py-2 text-xs text-orange-950"><p className="font-medium">{props.attiva.tipo === "quota" ? t("Quota evidenziata nel confronto") : t("Punto evidenziato nel confronto")}</p><p className="mt-1 line-clamp-3">{props.attiva.descrizione}</p><Button type="button" variant="link" size="sm" className="h-7 px-0 text-xs" onClick={() => setAperta(true)}>{props.attiva.zoneFoto?.length ? t("Apri il dettaglio della foto") : t("Indica dove si legge sulla foto")}</Button></div>}
     <Dialog open={aperta} onOpenChange={setAperta}><DialogContent className="flex max-h-[95dvh] w-[96vw] max-w-7xl flex-col gap-3 overflow-hidden p-4 sm:p-5">
       <DialogHeader><DialogTitle>{t("Foto e pianta a confronto")}</DialogTitle><DialogDescription>{t("Ingrandisci il foglio e confronta la quota evidenziata. Segnare una zona della foto non conferma la misura.")}</DialogDescription></DialogHeader>
       <div className="min-w-48 space-y-1 text-xs"><label htmlFor="quota-confronto-foto" className="font-medium">{t("Quota da confrontare")}</label><UniformSelect id="quota-confronto-foto" className="h-9 w-full rounded-md border bg-background px-2" value={props.attiva?.id ?? ""} onChange={(e) => { const v = props.verifiche.find((v) => v.id === e.target.value); if (v) props.onSeleziona(v); }}><option value="" disabled>{t("Scegli un controllo")}</option>{props.verifiche.map((v) => <option key={v.id} value={v.id}>{v.descrizione}</option>)}</UniformSelect></div>
       <ConfrontoGrande {...props} />
     </DialogContent></Dialog>
   </>;
+}
+
+function RitaglioFoto({ file, url, zona, indice }: { file?: Blob; url?: string; zona: ZonaFotoDocumento; indice: number }) {
+  const t = useT();
+  const ref = useBlobRef<HTMLImageElement>(file, "src");
+  const [proporzione, setProporzione] = useState<number>();
+  // Usa le dimensioni native anche sui fogli verticali. Un piccolo bordo
+  // mantiene leggibili simboli e decimali sul limite del rettangolo OCR.
+  const x = Math.max(0, zona.x - .008), y = Math.max(0, zona.y - .004);
+  const w = Math.min(1, zona.x + zona.larghezza + .008) - x;
+  const h = Math.min(1, zona.y + zona.altezza + .004) - y;
+  return <div className="relative mx-auto w-full overflow-hidden rounded border bg-white" style={{ aspectRatio: proporzione ? proporzione * w / h : 4, maxWidth: proporzione ? Math.min(580, 116 * proporzione * w / h) : undefined }}>
+    <img ref={ref} alt={t("Ritaglio del documento · zona {indice}", { indice })} src={file ? undefined : url}
+      onLoad={e => { const img = e.currentTarget; if (img.naturalHeight) setProporzione(img.naturalWidth / img.naturalHeight); }}
+      className="absolute left-0 top-0 block max-w-none" style={{ width: `${100 / w}%`, transform: `translate(${-x * 100}%, ${-y * 100}%)` }} />
+  </div>;
 }
 
 function ConfrontoGrande(props: Props) {

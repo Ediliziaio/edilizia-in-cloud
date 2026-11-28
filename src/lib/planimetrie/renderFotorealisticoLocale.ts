@@ -61,7 +61,7 @@ export async function renderFotorealisticoLocale(scena: Scena3D, inquadratura: {
   telecamera: Telecamera3D;
   larghezza: number;
   altezza: number;
-  ambiente: "sport" | "facciata" | "tecnico" | "interni";
+  ambiente: "sport" | "facciata" | "tecnico" | "interni" | "presentazione";
   luce?: LuceRenderLocale;
   qualita?: QualitaRenderLocale;
   alberi?: boolean;

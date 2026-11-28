@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { controlliQuoteVani } from "../../../supabase/functions/planimetria-genera/riscontroQuoteVani.ts";
 import { generaPlanimetria, type RichiestaGenerazione } from "../../../supabase/functions/planimetria-genera/genera.ts";
 import { costruisciPiani } from "../../../supabase/functions/planimetria-genera/costruisci.ts";
 import { leggiRispostaAI } from "../../../supabase/functions/planimetria-genera/rispostaAI.ts";
@@ -137,5 +138,54 @@ describe("il render da pianta non consegna aperture o materiali bocciati", () =>
   });
   it("anche fuori dalla pianta, un retry non verificato non cancella una bocciatura sui campioni", () => {
     expect(rifiutaRenderStanza({ checked: false, pass: true, issues: [] }, { daPianta: false, materiali: true, da3D: false }, true)).toBe(true);
+  });
+});
+
+describe("riscontro delle quote scritte dopo la verifica dei vani", () => {
+  it("conserva una quota senza apertura alla riapertura, senza aggiungere geometria o chiamate AI", async () => {
+    const modello = vi.fn(async (_m, n) => ({
+      testo: JSON.stringify(n === 3 ? { aperture: [{ ...ipotesi.aperture[0], evidenza: "simbolo_porta" }] } : ipotesi), modello: "prova",
+    }));
+    const esito = await generaPlanimetria({ ...richiesta, quoteOcrVani: [{ cm: "120/130", x: 111, y: 259 }] }, modello);
+    if (esito.ok === false) throw new Error(esito.messaggio);
+    const riaperta = JSON.parse(JSON.stringify(esito.pianta.planimetria));
+    expect(riaperta.livelli[0].fatto.aperture.map((a: { id: string }) => a.id)).toEqual(["a1"]);
+    expect(riaperta.letturaDocumento.verifiche).toContainEqual({
+      id: "ocr-vano-1", tipo: "quota", zoneFoto: [expect.objectContaining({ larghezza: 0.04 })], descrizione: expect.stringContaining("120 × 130 cm"),
+    });
+    expect(modello.mock.calls.map(c => c[1])).toEqual([1, 3]);
+  });
+
+  it("distingue una quota già letta da un valore uguale ma stimato e mantiene l’ordine larghezza/altezza", () => {
+    const g = pianta();
+    const porta = g.planimetria.livelli[0].fatto.aperture[0];
+    porta.larghezza = 80;
+    porta.altezza = 210;
+    porta.origineMisure = { larghezza: "da_documento", altezza: "da_documento" };
+    const leggi = (cm: string) => controlliQuoteVani(g, [{ cm, x: 610, y: 235 }], 1000, 1000);
+    expect(leggi("80/210")).toEqual([]);
+    expect(leggi("210/80").map(v => [v.riferimento?.campo, v.valoriLettiCm, v.esitoQuota])).toEqual([
+      ["larghezza", [210], "discordante"], ["altezza", [80], "discordante"],
+    ]);
+    porta.origineMisure.altezza = "stimata";
+    expect(leggi("80/210")).toMatchObject([{ riferimento: { oggettoId: porta.id, campo: "altezza" }, esitoQuota: "compatibile" }]);
+  });
+
+  it("tiene separati due cartigli vicini allo stesso vano e ignora i segmenti in metri", () => {
+    const g = pianta();
+    const q = { x: 612, y: 240, cm: "80/210" };
+    const doppie = controlliQuoteVani(g, [q, { ...q, y: 275 }], 1000, 1000);
+    expect(doppie).toHaveLength(2);
+    expect(doppie.every(v => !v.riferimento)).toBe(true);
+    for (const s of g.generazione.aperture_sorgente!) s.sistema = "metri";
+    expect(controlliQuoteVani(g, [q], 1000, 1000)[0].riferimento).toBeUndefined();
+  });
+
+  it("rispetta le proporzioni della tavola e conserva il dubbio se mancano le dimensioni", () => {
+    const q = { x: 625, y: 230, cm: "95/230" };
+    const g = pianta();
+    expect(controlliQuoteVani(g, [q], 2000, 1000)[0].riferimento).toBeUndefined();
+    expect(controlliQuoteVani(g, [q], 1000, 2000)[0].riferimento?.oggettoId).toBe("a1");
+    expect(controlliQuoteVani(g, [q])[0].riferimento).toBeUndefined();
   });
 });

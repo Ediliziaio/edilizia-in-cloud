@@ -32,7 +32,7 @@ describe("guida di Silvio dopo il DWG", () => {
         elementi: i === 0 ? [{ id: "s", tipo: "scala", posizione: { x: 0, y: 0 }, rotazione: 0, larghezza: 100, profondita: 300 }] : [] } })) } as unknown as Planimetria;
     const [solo] = passiGuidaProgetto(conScelte, "fatto");
     expect(solo.id).toBe("consegne");
-    expect(solo.domanda).toBe("Il progetto è pronto. Cosa ti preparo?");
+    expect(solo.domanda).toBe("Quale elaborato ti preparo?");
   });
 
   it("dice cosa manca per un progetto completo, piano per piano", () => {

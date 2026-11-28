@@ -19,7 +19,7 @@ import { DenoiseMaterial, GradientEquirectTexture, WebGLPathTracer } from "three
 import { soleIndicativo } from "../../../../shared/planimetrie/orientamento";
 import type { LuceRenderLocale, QualitaRenderLocale } from "../../../../shared/planimetrie/renderLocale";
 import type { Scena3D, Telecamera3D } from "@/lib/planimetrie/tred";
-import { applicaTelecamera, attendiTexture, creaGruppo, liberaGruppo } from "./scenaThree";
+import { cameraPerFotogramma, attendiTexture, creaGruppo, liberaGruppo } from "./scenaThree";
 import { postiAlberi, telaTrama } from "./aspetto";
 import { ammetteAlberiDiContesto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 
@@ -27,7 +27,7 @@ export type InquadraturaBrowser = {
   telecamera: Telecamera3D;
   larghezza: number;
   altezza: number;
-  ambiente: "sport" | "facciata" | "tecnico" | "interni";
+  ambiente: "sport" | "facciata" | "tecnico" | "interni" | "presentazione";
   luce?: LuceRenderLocale;
   qualita?: QualitaRenderLocale;
   ora?: number;
@@ -135,7 +135,7 @@ export async function renderFotorealisticoBrowser(
 
   const scene = new THREE.Scene();
   const sfondo = cielo(luce);
-  scene.background = sfondo;
+  scene.background = inquadratura.ambiente === "presentazione" ? new THREE.Color("#ecece7") : sfondo;
   scene.environment = sfondo;
   scene.environmentIntensity = luce === "sera" ? 0.35 : interni ? 1.1 : 0.9;
 
@@ -146,19 +146,34 @@ export async function renderFotorealisticoBrowser(
   const { min, max } = completa.limiti;
   const centro = new THREE.Vector3((min[0] + max[0]) / 2, 0, (min[2] + max[2]) / 2);
   const raggio = Math.max(4, Math.hypot(max[0] - min[0], max[2] - min[2]));
-  const sole = new THREE.DirectionalLight(luce === "sera" ? "#ffb070" : "#fff1dc", luce === "diffusa" ? 0.6 : luce === "sera" ? 1.6 : 3.2);
-  sole.position.copy(centro).add(new THREE.Vector3(...direzione).multiplyScalar(raggio * 3));
-  sole.target.position.copy(centro);
-  scene.add(sole, sole.target);
+  const tintaSole = luce === "sera" ? "#ffb070" : "#fff1dc";
+  const posizioneLuce = centro.clone().add(new THREE.Vector3(...direzione).multiplyScalar(raggio * 3));
+  if (inquadratura.ambiente === "presentazione") {
+    // Una sorgente estesa ammorbidisce i contorni delle ombre. L'angolo apparente
+    // resta uguale su un monolocale e su un intero edificio.
+    const lato = raggio * (luce === "diffusa" ? 1.8 : 1.15);
+    const intensita = luce === "sera" ? 1.2 : luce === "diffusa" ? 1.0 : 2.8;
+    const pannello = new THREE.RectAreaLight(tintaSole, intensita * posizioneLuce.distanceToSquared(centro) / (lato * lato), lato, lato);
+    pannello.position.copy(posizioneLuce);
+    pannello.lookAt(centro);
+    scene.add(pannello);
+  } else {
+    const sole = new THREE.DirectionalLight(tintaSole, luce === "diffusa" ? 0.6 : luce === "sera" ? 1.6 : 3.2);
+    sole.position.copy(posizioneLuce);
+    sole.target.position.copy(centro);
+    scene.add(sole, sole.target);
+  }
   if (interni) scene.add(luceSoffitto(completa, inquadratura.telecamera, luce));
 
   // Il terreno: senza, sotto la casa c'è il vuoto e la luce scappa. Da fuori è
   // il prato dell'anteprima 3D, con la stessa trama; da dentro basta un fondo neutro.
+  const esterno = inquadratura.ambiente === "facciata" || inquadratura.ambiente === "sport";
   const extra: THREE.Object3D[] = [];
   if (!completa.mesh.some(m => m.id === "terreno")) {
     const lato = raggio * 8;
-    const materiale = new THREE.MeshStandardMaterial({ color: interni ? "#cfc8bb" : "#c8e6a8", roughness: 1 });
-    const tela = interni ? null : telaTrama("prato");
+    const coloreFondo = esterno ? "#c8e6a8" : interni ? "#cfc8bb" : "#f2f0eb";
+    const materiale = new THREE.MeshStandardMaterial({ color: coloreFondo, roughness: 1 });
+    const tela = esterno ? telaTrama("prato") : null;
     if (tela) {
       const trama = new THREE.CanvasTexture(tela);
       trama.wrapS = trama.wrapT = THREE.RepeatWrapping;
@@ -171,11 +186,10 @@ export async function renderFotorealisticoBrowser(
     terreno.position.set(centro.x, Math.min(0, min[1]) - 0.005, centro.z);
     extra.push(terreno);
   }
-  if (!interni && inquadratura.alberi && ammetteAlberiDiContesto(completa)) extra.push(alberi(completa.limiti));
+  if (esterno && inquadratura.alberi && ammetteAlberiDiContesto(completa)) extra.push(alberi(completa.limiti));
   scene.add(...extra);
 
-  const camera = new THREE.PerspectiveCamera(inquadratura.telecamera.fov, larghezza / altezza, 0.05, 500);
-  applicaTelecamera(camera, inquadratura.telecamera);
+  const camera = cameraPerFotogramma(inquadratura.telecamera, larghezza / altezza);
 
   const tracer = new WebGLPathTracer(renderer);
   tracer.renderDelay = 0;
@@ -196,10 +210,12 @@ export async function renderFotorealisticoBrowser(
     // Un campione per fotogramma: il browser resta reattivo e si può annullare.
     while (tracer.samples < obiettivo.campioni && performance.now() - inizio < limite) {
       signal.throwIfAborted();
+      if (renderer.getContext().isContextLost()) throw new Error("La scheda grafica ha interrotto il render. Riprova.");
       tracer.renderSample();
       onAvanzamento?.(Math.min(1, Math.max(tracer.samples / obiettivo.campioni, (performance.now() - inizio) / limite)));
       await cediIlTurno();
     }
+    if (tracer.samples < 1) throw new Error("La scheda grafica non ha completato il primo fotogramma. Riprova con la qualità rapida.");
     // Ultimo passaggio: il filtro anti-grana della libreria, che leviga il rumore
     // dei pochi campioni senza impastare spigoli e cambi di materiale.
     const pulizia = new FullScreenQuad(new DenoiseMaterial({

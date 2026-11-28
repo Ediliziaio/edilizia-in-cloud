@@ -5,7 +5,21 @@
  * prima della posa, quindi serve già in fase di computo. Le misure qui sono di massima (1 cm di fuga per lato
  * fra vano e controtelaio, 1,5 cm per lato fra controtelaio e telaio); il serramentista conferma in cantiere.
  */
+import { origineMisura } from "./modello.ts";
 import type { Apertura, Muro, Punto, SistemaApertura, TipoCassonetto, TipoOscurante, TipoZanzariera } from "./modello.ts";
+
+export const CAMPI_VANO = ["offset", "larghezza", "altezza", "davanzale"] as const;
+
+export function aperturaDaVerificare(a: Apertura) {
+  return CAMPI_VANO.some(campo => origineMisura(a, campo) === "stimata");
+}
+
+export function rilievoAperturaCompleto(a: Apertura) {
+  if (aperturaDaVerificare(a)) return false;
+  if (a.tipo === "porta") return a.luceNettaCm !== undefined;
+  if (a.tipo === "varco") return true;
+  return a.superficieApribileMq !== undefined && a.superficieIlluminanteMq !== undefined;
+}
 
 export const NOMI_SISTEMA: Record<SistemaApertura, string> = {
   battente: "A battente",

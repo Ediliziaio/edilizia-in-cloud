@@ -1,9 +1,13 @@
+import { tavolaBattiscopa } from "./tavolaBattiscopa";
+import { risultatiCalcoliCasa } from "./dimensionamentoCasa";
+import { righeInputDimensionamento } from "../../../shared/planimetrie/dimensionamentoCasa";
+import { superficiDiConfronto } from "./fascicoloRilievo";
 import { conPrezziProposti, FONTE_INDICATIVA, type FontiPrezzi } from "./prezziProposti";
 import { previsioneLavori } from "./previsioneLavori";
-import { esigiVerificaDocumento, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
+import { controlloPrimaDellUso, esigiVerificaDocumento, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import type { PDFImage, PDFPage } from "pdf-lib";
 import { controlliDalDocumento } from "../../../shared/planimetrie/letturaDocumento.ts";
-import { eAmbienteInterno, type Planimetria } from "../../../shared/planimetrie/modello.ts";
+import { eAmbienteInterno, funzionePareteDaVerificare, origineMisura, originePeggiore, type Elemento, type Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { areaPoligono, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
 import { modelloArredo } from "../../../shared/planimetrie/modelliArredo.ts";
 import { nomeDelTipo, TIPI_ARREDO_3D } from "@/components/planimetrie/editor/catalogo";
@@ -18,10 +22,14 @@ import { makeReferenceImage } from "../../../shared/render-references/referenceU
 import { contenutoFascicolo, type RenderNelFascicolo } from "./fascicoloModello";
 import { descriviScelteFascicolo, richiesteFascicolo } from "./fascicoloScelte";
 import { caricaLogo, esportaPdf, soloEdificio, vistaDaPlanimetria, type DatiCartiglio } from "./esporta";
+import { formeSimbolo, simboloElemento } from "./esporta/simboli";
 import { inquadraturaEsterna, limitiCasa } from "./tred/telecamera";
+import { preparaVistaCliente } from "./tred/vistaCliente";
+import { ASPETTO_PREDEFINITO } from "./tred/aspettoOpzioni";
+import type { PiantaPer3D } from "./tred/tipi";
 import { pianteDaPlanimetria, pianiDaPlanimetria, costruisciScena, scenaEdificio, vistaGiroIntorno, vistaInternaArredata } from "./tred";
 import { pianiProspetto, prospettoQuotato, sezione } from "./prospetti";
-import { accodaTavole, accodaFoglioImpianti, impaginaDisegni } from "./tavole";
+import { accodaTavole, accodaFoglioImpianti, impaginaDisegni, TAVOLE_IMPIANTI } from "./tavole";
 import type { RenderDellaPianta } from "./render/renderDallaPianta";
 import type { RenderVisitaSalvato } from "./renderVisitaArchivio";
 import { datiLotto, riepilogoProgetto } from "./riepilogoProgetto";
@@ -37,15 +45,27 @@ export function rigaVerificaFascicolo(v: Verifica): string {
   return `${v.livello} - ${v.oggetto} · ${NOMI_VERIFICA[v.codice]}: ${v.messaggio}${misure}`;
 }
 
+function confrontoSchedaAuto(e: Elemento, assi: readonly ("larghezza" | "profondita" | "altezza")[]): string | undefined {
+  if (e.tipo !== "auto") return;
+  const modello = modelloArredo(e.tipo, e.modello);
+  if (!modello?.schedaCostruttore || !modello.misure) return;
+  const misure = modello.misure;
+  return assi.filter(asse => e[asse] !== undefined).every(asse => Math.abs(e[asse]! - misure[asse]) < .005)
+    ? "Come da scheda tecnica" : "Misure personalizzate";
+}
+
 export interface DatiFascicolo {
   documento: Planimetria; titolo: string; versione: number; ambito: string;
   cartiglio: DatiCartiglio; renders: RenderDellaPianta[];
+  modalita?: "preliminare" | "definitivo";
+  viste3DPreliminari?: boolean;
   renderDaIncludere?: RenderNelFascicolo;
   renderVisita?: RenderVisitaSalvato[];
   avvisiIniziali?: string[];
   progresso?: (fase: string) => void;
   leggiSorgente?: (render: RenderDellaPianta) => Promise<Uint8Array | null>;
   leggiCampioniPersonali?: (render: RenderDellaPianta) => Promise<Uint8Array[]>;
+  originaleDiRiferimento?: { nome: string };
   leggiDocumentoOriginale?: () => Promise<Uint8Array | null>;
   /** Solo per chi vede gli importi: le lavorazioni escono quotate e si aggiunge la previsione di costi e tempi. */
   fontiPrezzi?: FontiPrezzi;
@@ -71,22 +91,27 @@ async function comprimiFoto(dati: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Geometrie della revisione scelta, viste del modello e render già generati. */
-export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8Array; pagine: number; immaginiRender: number; avvisi: number }> {
-  esigiVerificaDocumento(d.documento, "pdf");
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8Array; pagine: number; immaginiRender: number; vistePiano3D: number; avvisi: number }> {
+  const bozza = d.modalita === "preliminare";
+  const includi3D = !bozza || d.viste3DPreliminari !== false;
+  const controllo = controlloPrimaDellUso(d.documento, "pdf");
+  if (!bozza && !controllo.ok) esigiVerificaDocumento(d.documento, "pdf");
+  const { PDFDocument, PDFString, StandardFonts, rgb, clip, endPath, popGraphicsState, pushGraphicsState, rectangle } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 841.89, H = 595.28, M = 40, utile = W - M * 2;
   const nero = rgb(.08, .13, .19), grigio = rgb(.35, .4, .46), blu = rgb(.09, .25, .44);
   const fondo = rgb(.944, .965, .985), rigaChiara = rgb(.84, .89, .94);
-  const pulito = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/[–—−]/g, "-").replace(/[^ -ÿ€’‘“”]/g, "");
+  const pulito = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/[–—−]/g, "-")
+    .replace(/[ΩφρΔΣ√≤≥]/g,c=>({"Ω":"ohm","φ":"phi","ρ":"rho","Δ":"delta","Σ":"somma","√":"sqrt","≤":"<=","≥":">="})[c]!)
+    .replace(/[^ -ÿ€’‘“”]/g, "");
   const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
   let pagina: PDFPage, y = H - M;
   let titoloInCorso = "", sottoInCorso = "";
   const indice: Array<{ titolo: string; pagina: number }> = [];
   const immagini = new Map<string, PDFImage>();
   const avvisi = new Set(d.avvisiIniziali);
-  let immaginiRender = 0;
+  let immaginiRender = 0, vistePiano3D = 0;
   const fotoLette = new Map<string, ReturnType<typeof caricaLogo>>();
   const caricaFoto = (url: string, timeout: number) => {
     if (!fotoLette.has(url)) fotoLette.set(url, caricaLogo(url, timeout));
@@ -122,14 +147,15 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     while (font.widthOfTextAtSize(`${t.slice(0, i)}...`, size) > max && i > 0) i--;
     return `${t.slice(0, i)}...`;
   };
-  const nuovaPagina = (titolo: string, sotto = "", indicizza = false) => {
-    pagina = doc.addPage([W, H]); y = H - M;
+  const nuovaPagina = (titolo: string, sotto = "", indicizza = false, verticale = false) => {
+    const [larghezza, altezza] = verticale ? [H, W] : [W, H];
+    pagina = doc.addPage([larghezza, altezza]); y = altezza - M;
     titoloInCorso = titolo.replace(/ \(continua\)$/, ""); sottoInCorso = sotto;
-    pagina.drawRectangle({ x: 0, y: H - 5, width: W, height: 5, color: blu });
+    pagina.drawRectangle({ x: 0, y: altezza - 5, width: larghezza, height: 5, color: blu });
     if (indicizza) indice.push({ titolo, pagina: doc.getPageCount() });
-    testo(titolo, 20, true); if (sotto) testo(sotto, 10); y -= 14;
+    testo(titolo, 20, true, larghezza - 2 * M); if (sotto) testo(sotto, 10, false, larghezza - 2 * M); y -= 14;
   };
-  const immagine = async (dati: Uint8Array, x: number, top: number, w: number, h: number, fotografia = false) => {
+  const incorporaImmagine = async (dati: Uint8Array, fotografia = false) => {
     const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(dati).buffer);
     const chiave = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("") + (fotografia ? "/foto" : "");
     let img = immagini.get(chiave);
@@ -138,15 +164,40 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       img = bytes[0] === 0x89 ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
       immagini.set(chiave, img);
     }
+    return img;
+  };
+  const disegnaImmagine = (img: PDFImage, x: number, top: number, w: number, h: number) => {
     const k = Math.min(w / img.width, h / img.height);
     pagina.drawImage(img, { x: x + (w - img.width * k) / 2, y: top - img.height * k, width: img.width * k, height: img.height * k });
     return img.height * k;
+  };
+  const immagine = async (dati: Uint8Array, x: number, top: number, w: number, h: number, fotografia = false) =>
+    disegnaImmagine(await incorporaImmagine(dati, fotografia), x, top, w, h);
+  const disegnaSimboloAbaco = (foglio: PDFPage, e: Elemento, x: number, top: number, w: number, h: number) => {
+    const forme = formeSimbolo(e.tipo, e.larghezza, e.profondita, e.trattiSimbolo, e.modello);
+    let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+    for (const forma of forme) for (const q of forma.punti) {
+      xMin = Math.min(xMin, q.x); xMax = Math.max(xMax, q.x);
+      yMin = Math.min(yMin, q.y); yMax = Math.max(yMax, q.y);
+    }
+    if (!Number.isFinite(xMin)) return;
+    const scala = Math.min(w / Math.max(xMax - xMin, 1), h / Math.max(yMax - yMin, 1));
+    const cx = (xMin + xMax) / 2, cy = (yMin + yMax) / 2;
+    for (const f of forme) {
+      if (f.punti.length < 2) continue;
+      const tracciato = f.punti.map((q, i) => `${i ? "L" : "M"}${((q.x - cx) * scala).toFixed(3)} ${((q.y - cy) * scala).toFixed(3)}`).join(" ");
+      foglio.drawSvgPath(tracciato + (f.chiuso ? " Z" : ""), {
+        x: x + w / 2, y: top - h / 2, borderColor: grigio, borderWidth: f.sottile ? .26 : .48,
+        color: f.chiuso ? f.pieno ? grigio : rgb(1, 1, 1) : undefined,
+      });
+    }
   };
   const aggiungiPdf = async (bytes: Uint8Array) => {
     const p = await PDFDocument.load(bytes);
     for (const foglio of await doc.copyPages(p, p.getPageIndices())) doc.addPage(foglio);
   };
   const avanza = (fase: string) => d.progresso?.(fase);
+  const aspettoPreliminare = { ...ASPETTO_PREDEFINITO, luce: "diffusa" as const, alberi: false, effetti: false, sfondoNeutro: true };
   const piani = contenutoFascicolo(d.documento, d.versione, d.ambito, d.renders, d.renderDaIncludere);
   const comuni = piani[0]?.materiali ?? {};
   const vista3D = d.ambito === "fatto" ? "fatto" as const : "progetto" as const;
@@ -167,10 +218,10 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     return new Uint8Array(await foto.arrayBuffer());
   };
   const nomeAmbito = d.ambito === "fatto" ? "Stato di fatto" : d.documento.livelli.flatMap((l) => l.proposte).find((p) => `progetto:${p.id}` === d.ambito)?.nome ?? "Progetto";
-  doc.setTitle(`${d.titolo} - Fascicolo di progetto`); doc.setAuthor(d.cartiglio.azienda.nome); doc.setCreator("Edilizia in Cloud - Planimetrie");
+  doc.setTitle(`${d.titolo} - ${bozza ? "Bozza preliminare" : "Fascicolo di progetto"}`); doc.setAuthor(d.cartiglio.azienda.nome); doc.setCreator("Edilizia in Cloud - Planimetrie");
   avanza("Copertina e vista del progetto");
-  const modello = await risorsa("Vista d’insieme 3D", anteprimaEdificio);
-  nuovaPagina("Fascicolo di progetto");
+  const modello = includi3D ? await risorsa("Vista d’insieme 3D", anteprimaEdificio) : null;
+  nuovaPagina(bozza ? "Fascicolo di progetto - Bozza preliminare" : "Fascicolo di progetto");
   y = H - 104;
   testo(d.titolo, 30, true);
   testo(`${nomeAmbito}  /  Versione ${d.versione}`, 12);
@@ -180,7 +231,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   if (modello && hVista > 90) {
     pagina.drawRectangle({ x: xVista, y: topCopertina - hVista, width: wVista, height: hVista, color: fondo });
     await immagine(modello, xVista, topCopertina, wVista, hVista, true);
-    pagina.drawText("Vista 3D del progetto", { x: xVista, y: topCopertina - hVista - 15, size: 9, font: bold, color: blu });
+    pagina.drawText(bozza ? "Vista 3D stimata del progetto" : "Vista 3D del progetto", { x: xVista, y: topCopertina - hVista - 15, size: 9, font: bold, color: blu });
   }
   if (d.cartiglio.azienda.logo) {
     await immagine(d.cartiglio.azienda.logo.dati, M, y, 126, 35);
@@ -226,17 +277,63 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     await aggiungiPdf((await esportaPdf(vista, { ...d.cartiglio, oggetto: `${piano.livello.nome} - ${nomeAmbito}` }, {
       formato: "A4", orientamento: "orizzontale", scala: "auto", stile: "presentazione", quoteAutomatiche: "ingombri",
     })).dati);
+    const tavolaDelPiano = doc.getPage(doc.getPageCount() - 1);
     if (vista !== vistaIntera) {
       indice.push({ titolo: "Planimetria generale - lotto", pagina: doc.getPageCount() + 1 });
       await aggiungiPdf((await esportaPdf(vistaIntera, { ...d.cartiglio, oggetto: "Planimetria generale - lotto e sistemazioni esterne" }, {
         formato: "A4", orientamento: "orizzontale", scala: "auto", stile: "presentazione", quoteAutomatiche: false,
       })).dati);
     }
+    const superfici = superficiDiConfronto(d.documento, piano.livello, piano.stato);
+    const variante = piano.geometria !== "fatto";
+    if ((variante && (superfici.length || piano.stato.muri.length || piano.stato.aperture.length))
+      || (superfici.length && (bozza || superfici.some(s => s.scritta !== undefined || !s.interno)))) {
+      const titolo = `Rilievo e confronto superfici - ${piano.livello.nome}`;
+      const descrizione = "Metri quadrati al filo interno dei contorni. Lo scarto confronta la vista selezionata con il valore scritto sulla tavola.";
+      nuovaPagina(titolo, descrizione, true);
+      const intestazioni = ["Ambiente", "Contorno", "Scritta", "Stato di fatto", ...(variante ? ["Progetto"] : []), "Scarto"];
+      const posizioni = [M, M + 237, M + 336, M + 423, M + 531, M + 634];
+      const cella = (s: string, i: number, forte = false) => pagina.drawText(ellissi(s, (posizioni[i + 1] ?? W - M) - posizioni[i] - 8, 9), {
+        x: posizioni[i], y, size: 9, font: forte ? bold : font, color: forte ? nero : grigio,
+      });
+      for (const interno of [true, false]) {
+        const righe = superfici.filter(s => s.interno === interno);
+        if (!righe.length) continue;
+        const testata = () => {
+          testo(interno ? "Ambienti interni" : "Affacci e ambienti esterni", 12, true);
+          intestazioni.forEach((h, i) => cella(h, i, true)); y -= 19;
+        };
+        if (y < M + 85) nuovaPagina(titolo + " (continua)", descrizione);
+        testata();
+        const misura = (v?: number) => v === undefined ? "-" : num(v);
+        for (const r of righe) {
+          if (y < M + 42) { nuovaPagina(titolo + " (continua)", descrizione); testata(); }
+          const scarto = r.differenza === undefined ? "-" : (r.differenza >= .005 ? "+" : "") + num(Math.round(r.differenza * 100) / 100 || 0);
+          const fonte = { rilevata: "Rilevato", da_documento: "Da tavola", stimata: "Stimato" }[r.origine];
+          [r.nome, fonte, misura(r.scritta), misura(r.fatto), ...(variante ? [misura(r.disegno)] : []), scarto].forEach((v, i) => cella(v, i));
+          y -= 16;
+        }
+        const presenti = righe.filter(r => r.disegno !== undefined);
+        if (presenti.length) testo(`Totale ${interno ? "interni" : "esterni"} nel disegno: ${num(presenti.reduce((tot, r) => tot + r.disegno!, 0))} m²`, 10, true);
+        y -= 12;
+      }
+      if (variante) {
+        const muri = piano.stato.muri;
+        const demolizioni = muri.filter(m => m.stato === "da_demolire");
+        const nuove = muri.filter(m => m.stato === "nuovo");
+        testo("Opere indicate nella variante", 12, true);
+        testo(`Pareti nuove: ${nuove.length}. Pareti indicate da demolire: ${demolizioni.length}. Aperture nuove: ${piano.stato.aperture.filter(a => a.stato === "nuovo").length}. Aperture da rimuovere: ${piano.stato.aperture.filter(a => a.stato === "da_demolire").length}.`);
+        if (!demolizioni.length) testo("Ulteriori rimozioni richiedono un riscontro sulla distribuzione esistente.");
+        const daVerificare = muri.filter(funzionePareteDaVerificare);
+        if (daVerificare.length) testo(`Pareti con funzione strutturale da verificare: ${daVerificare.length}.`);
+      }
+    }
     // Tavola di vendita: le stanze colorate per zona, poi le unità del piano con la legenda del
     // progettista e, dove c'è il lotto, i suoi dati (come le tavole dei progettisti, 24/11/2026).
     const unitaPiano = progetto.unita.filter((u) => u.piani.includes(piano.livello.nome));
     const lottoQui = lotto && (piano.stato.aree ?? []).length > 0;
     if (unitaPiano.length || lottoQui) {
+      indice.push({ titolo: `Zone e unità - ${piano.livello.nome}`, pagina: doc.getPageCount() + 1 });
       await aggiungiPdf((await esportaPdf(vista, { ...d.cartiglio, oggetto: `${piano.livello.nome} - zone e unità` }, {
         formato: "A4", orientamento: "orizzontale", scala: "auto", stile: "zone", quoteAutomatiche: false,
       })).dati);
@@ -283,19 +380,80 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     }
     const coppia = pianteDaPlanimetria(d.documento, { livelloId: piano.livello.id, propostaId, materialiAmbito: d.ambito });
     const pianta = d.ambito === "fatto" ? coppia.fatto : coppia.progetto;
-    if (piano.stanze.length) {
+    const geometriaPer3D = pianta.locali.length || pianta.muri.length || pianta.elementi.length || pianta.aree?.length;
+    if (bozza && includi3D && geometriaPer3D) {
+      for (const tipo of ["alto", "spaccato"] as const) {
+        const titolo = tipo === "alto" ? "Pianta arredata dall’alto" : "Spaccato arredato";
+        avanza(`${titolo} - ${piano.livello.nome}`);
+        const foto = await risorsa(`${titolo} - ${piano.livello.nome}`, () => {
+          const vista = preparaVistaCliente(pianta, { tipo, vista: vista3D, paretiBasse: true, aspetto: 1.5 });
+          return catturaVistaProgetto({ ...vista, vista: vista3D, soffitto: false, elementi: true, larghezza: 1440, altezza: 960,
+            aspetto: aspettoPreliminare });
+        });
+        if (foto) {
+          vistePiano3D++;
+          nuovaPagina(`${piano.livello.nome} - ${titolo}`, "Anteprima 3D locale stimata dalla geometria di questa versione", true);
+          await immagine(new Uint8Array(await foto.arrayBuffer()), M, y, utile, y - M, true);
+        }
+      }
+    } else if (!bozza && piano.stanze.length) {
       const scena = costruisciScena(pianta, { vista: vista3D, soffitto: false, elementi: true });
       const foto = await risorsa(`Vista 3D del piano ${piano.livello.nome}`, () =>
         catturaVistaProgetto({ pianta, scena, telecamera: vistaGiroIntorno(limitiCasa(pianta, scena.limiti), 1.5), vista: vista3D, larghezza: 1440, altezza: 960 }));
       if (foto) {
+        vistePiano3D++;
         nuovaPagina(`${piano.livello.nome} - vista 3D aperta`, "Distribuzione degli ambienti e degli arredi", true);
         await immagine(new Uint8Array(await foto.arrayBuffer()), M, y, utile, y - M, true);
+      }
+    }
+    if (includi3D && geometriaPer3D && pianta.tetto?.fotovoltaico) {
+      for (const reti of [false, true]) {
+        const titolo = reti ? "Percorsi impiantistici in 3D" : "Copertura e fotovoltaico in 3D";
+        avanza(`${titolo} - ${piano.livello.nome}`);
+        const foto = await risorsa(`${titolo} - ${piano.livello.nome}`, () => {
+          const scena = costruisciScena(pianta, { vista: vista3D, soffitto: !reti, elementi: true, impianti: reti });
+          return catturaVistaProgetto({ pianta, scena, vista: vista3D, soffitto: !reti,
+            telecamera: vistaGiroIntorno(limitiCasa(pianta, scena.limiti), 1.5), larghezza: 1440, altezza: 960 });
+        });
+        if (foto) {
+          vistePiano3D++;
+          nuovaPagina(`${piano.livello.nome} - ${titolo}`, reti
+            ? "Percorsi indicativi del modello: tracciati, calate e dimensionamento da verificare"
+            : "Pannelli collocati sulla copertura del modello: disposizione e compatibilità da verificare", true);
+          await immagine(new Uint8Array(await foto.arrayBuffer()), M, y, utile, y - M, true);
+        }
+      }
+    }
+    if(propostaId && piano.livello.proposte.some(p=>p.id===propostaId)){
+      const calcoli=risultatiCalcoliCasa(d.documento,piano.livello.id,propostaId);
+      if(calcoli.dati){
+        nuovaPagina(`${piano.livello.nome} - Ipotesi e calcoli impianti`,nomeAmbito,true);
+        testo("Fonte e ipotesi: "+calcoli.dati.fonte,10);
+        testo("Dati salvati il "+calcoli.dati.aggiornatoIl,9);
+        testo(calcoli.scaduti?"MODELLO MODIFICATO: riesaminare gli input prima di utilizzare i risultati.":
+          "Risultati preliminari delle ipotesi dichiarate. Non attestano il dimensionamento esecutivo o la conformità dell’impianto.",9,true);
+        const input=righeInputDimensionamento(calcoli.dati);
+        for(const sezione of calcoli.sezioni.filter(s=>calcoli.dati![s.id]!==undefined)){
+          y-=8;
+          testo(sezione.nome+" - "+(calcoli.scaduti?"da riesaminare":sezione.stato==="calcolato"?"calcolo disponibile":sezione.stato==="incompleto"?"dati da completare":"scelte da rivedere"),12,true);
+          for(const r of input.filter(r=>r.sezione===sezione.id))testo(`${r.nome}: ${typeof r.valore==="number"?r.valore.toLocaleString("it-IT",{maximumSignificantDigits:12}):r.valore}${r.unita?" "+r.unita:""}`,9);
+          testo("Criterio: "+sezione.criterio,9);
+          for(const r of sezione.risultati)testo(`${r.nome}: ${num(r.valore)} ${r.unita}`,10,true);
+          if(sezione.mancanti.length)testo("Dati mancanti: "+sezione.mancanti.join(", "),9);
+          for(const problema of sezione.problemi)testo("Da rivedere: "+problema,9,true);
+        }
       }
     }
     nuovaPagina(`${piano.livello.nome} - abaco del piano`, `${piano.serramenti.length} aperture disegnate / quota ${num(piano.livello.quota / 100)} m`, true);
     testo("PORTE E FINESTRE", 12, true);
     for (const a of piano.serramenti) {
       testo(`${a.codice} - ${a.tipo} ${num(a.larghezza)} x ${num(a.altezza)} cm | ${a.stanze}`, 11, true);
+      const rilievo = [
+        a.superficieApribileMq !== undefined && `Apribile ${num(a.superficieApribileMq)} m²`,
+        a.superficieIlluminanteMq !== undefined && `Illuminante ${num(a.superficieIlluminanteMq)} m²`,
+        a.luceNettaCm !== undefined && `Luce netta ${num(a.luceNettaCm)} cm`,
+      ].filter(Boolean);
+      if (rilievo.length) testo(rilievo.join(" / "));
       testo(`${a.sistema}; ${a.ante} ante; davanzale ${num(a.davanzale)} cm; ${a.stato}${a.stimata ? "; misure stimate" : ""}. Oscurante: ${a.oscurante}. Cassonetto: ${a.cassonetto}. Zanzariera: ${a.zanzariera}.`);
       y -= 7;
     }
@@ -311,7 +469,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         if (Math.floor(i / 2) % 2 === 0) pagina.drawRectangle({ x, y: y - 5, width: larghezza, height: 15, color: fondo });
         const lunghezza = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y) / 100;
         const dati = [`Parete ${i + 1}`, `L ${num(lunghezza)} m`, `sp. ${num(m.spessore)} cm`, `h ${num(m.altezza / 100)} m`,
-          m.tipo, (m.stato ?? "esistente").replace(/_/g, " "), m.origine === "stimata" ? "stima" : ""].filter(Boolean).join(" / ");
+          funzionePareteDaVerificare(m) ? "funzione da verificare" : m.tipo, (m.stato ?? "esistente").replace(/_/g, " "), m.origine === "stimata" ? "stima" : ""].filter(Boolean).join(" / ");
         pagina.drawText(ellissi(dati, larghezza - 11, 8.5), { x: x + 5, y, size: 8.5, color: grigio, font });
         if (colonna || i === muri.length - 1) y -= 15.5;
       }
@@ -330,7 +488,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       const intestazione = (prima: boolean) => {
         nuovaPagina(`${piano.livello.nome} - arredi e sanitari${prima ? "" : " (continua)"}`, `${arredi.length} elementi nel modello / ${nomeAmbito}`, prima);
         pagina.drawRectangle({ x: M, y: y - 8, width: utile, height: 24, color: blu });
-        for (const [x, nome] of [[12, "AMBIENTE"], [194, "ELEMENTO E MODELLO"], [493, "L x P x H (cm)"], [627, "STATO"], [714, "COLORE"]] as const) {
+        for (const [x, nome] of [[55, "AMBIENTE"], [194, "ELEMENTO E MODELLO"], [493, "L x P x H (cm)"], [627, "STATO"], [714, "COLORE"]] as const) {
           pagina.drawText(nome, { x: M + x, y, size: 8, font: bold, color: rgb(1, 1, 1) });
         }
         y -= 26;
@@ -339,12 +497,28 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       for (const [i, { e, ambiente }] of arredi.entries()) {
         if (y < M + 38) intestazione(false);
         if (i % 2 === 0) pagina.drawRectangle({ x: M, y: y - 16, width: utile, height: 30, color: fondo });
-        pagina.drawText(ellissi(ambiente, 174), { x: M + 12, y, size: 10, font, color: grigio });
+        disegnaSimboloAbaco(pagina, e, M + 7, y + 12, 41, 25);
+        pagina.drawText(ellissi(ambiente, 128), { x: M + 55, y, size: 10, font, color: grigio });
         const base = e.etichetta?.trim() || nomeDelTipo(e.tipo);
-        const modello = modelloArredo(e.tipo, e.modello)?.nome;
+        const scheda = modelloArredo(e.tipo, e.modello);
+        const modello = scheda?.nome;
         pagina.drawText(ellissi(base, 278), { x: M + 194, y: modello ? y + 4 : y, size: 10, font: bold, color: nero });
-        if (modello && modello !== base) pagina.drawText(ellissi(modello, 278, 8), { x: M + 194, y: y - 8, size: 8, font, color: grigio });
+        if (modello && modello !== base) pagina.drawText(ellissi(modello, scheda?.schedaCostruttore ? 186 : 278, 8), { x: M + 194, y: y - 8, size: 8, font, color: grigio });
+        if (scheda?.schedaCostruttore) {
+          const x = M + 388;
+          pagina.drawText("Scheda tecnica", { x, y: y - 8, size: 8, font, color: blu });
+          pagina.drawLine({ start: { x, y: y - 10 }, end: { x: x + 54, y: y - 10 }, thickness: .4, color: blu });
+          pagina.node.addAnnot(doc.context.register(doc.context.obj({
+            Type: "Annot", Subtype: "Link", Rect: [x - 3, y - 13, x + 59, y + 2],
+            Border: [0, 0, 0], A: { S: "URI", URI: PDFString.of(scheda.schedaCostruttore) },
+          })));
+        }
         pagina.drawText(`${num(e.larghezza)} x ${num(e.profondita)} x ${e.altezza === undefined ? "-" : num(e.altezza)}`, { x: M + 493, y, size: 9, font, color: nero });
+        const assiStimati = (["larghezza", "profondita", "altezza"] as const).filter(asse => e[asse] !== undefined && origineMisura(e, asse) === "stimata");
+        const etichetteAssi = { larghezza: "L", profondita: "P", altezza: "H" };
+        const fonte = confrontoSchedaAuto(e, ["larghezza", "profondita", "altezza"]) ??
+          (assiStimati.length ? `Ingombro stimato: ${assiStimati.map(asse => etichetteAssi[asse]).join(", ")}` : undefined);
+        if (fonte) pagina.drawText(fonte, { x: M + 493, y: y - 10, size: 7, font, color: grigio });
         pagina.drawText(e.stato === "nuovo" ? "Nuovo" : "Esistente", { x: M + 627, y, size: 9, font, color: grigio });
         if (e.colore && /^#[0-9a-f]{6}$/i.test(e.colore)) {
           const n = Number.parseInt(e.colore.slice(1), 16);
@@ -365,17 +539,79 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       const locale = piano.stato.locali.find(l => l.id === stanza.id);
       const elementi = piano.stato.elementi.filter(e => e.stato !== "da_demolire" &&
         (e.localeId === stanza.id || (!e.localeId && locale && puntoNelPoligono(e.posizione, locale.contorno))));
-      if (elementi.length) testo(`Elementi nel disegno: ${elementi.map(e => e.etichetta?.trim() || modelloArredo(e.tipo, e.modello)?.nome || nomeDelTipo(e.tipo)).join(", ")}.`);
+      if (elementi.length) {
+        const quantita = new Map<string, number>();
+        for (const e of elementi) {
+          const modello = modelloArredo(e.tipo, e.modello)?.nome;
+          let nome = e.etichetta?.trim() || modello || nomeDelTipo(e.tipo);
+          if (e.tipo === "auto") {
+            if (modello && nome !== modello) nome += ` (${modello})`;
+            const origine = originePeggiore(origineMisura(e, "larghezza"), origineMisura(e, "profondita"));
+            const misura = origine === "stimata" ? "stima" : origine === "da_documento" ? "da documento" : "da rilievo";
+            const fonte = confrontoSchedaAuto(e, ["larghezza", "profondita"])?.toLocaleLowerCase("it-IT") ?? misura;
+            nome += ` · ${num(e.larghezza)} × ${num(e.profondita)} cm (${fonte})`;
+          }
+          quantita.set(nome, (quantita.get(nome) ?? 0) + 1);
+        }
+        testo(`Elementi nel disegno: ${Array.from(quantita, ([nome, n]) => n > 1 ? `${n} × ${nome}` : nome).join(", ")}.`);
+      }
+      const conVeicoli = elementi.some(e => e.tipo === "auto");
+      if (conVeicoli) testo("Ingombri dei veicoli in larghezza × lunghezza. Altezza e finiture nella vista 3D sono indicative.", 9);
       if (stanza.renders.length) testo(`Render AI in archivio: ${stanza.renders.length}.`);
       y -= 6;
       const { pngDaSvg } = await import("./render/renderDallaPianta");
-      const schema = await pngDaSvg(svgPiantaStanza(stanza.vincoli), 1024);
-      const foto = await risorsa(`Vista 3D di ${stanza.nome} (${piano.livello.nome})`, () =>
-        catturaVistaProgetto({ pianta, telecamera: vistaInternaArredata(pianta, stanza.id, { vista: vista3D }), vista: vista3D, larghezza: 1200, altezza: 800 }));
+      const idElementi = new Set(elementi.map(e => e.id));
+      const arrediStanza = vistaIntera.elementi.filter(e => idElementi.has(e.id)).flatMap(e =>
+        simboloElemento(e, "tecnico").flatMap(p => p.tipo === "poligono" ? [{
+          punti: p.punti.map(q => ({ x: q.x, y: -q.y })), chiuso: p.chiuso, pieno: p.riempimento === "#333333",
+        }] : []));
+      const schema = await pngDaSvg(svgPiantaStanza(stanza.vincoli, { arredi: arrediStanza }), 1024);
+      const foto = includi3D ? await risorsa(`Vista 3D di ${stanza.nome} (${piano.livello.nome})`, () => {
+        const ambiente = pianta.locali.find(l => l.id === stanza.id);
+        if (conVeicoli && ambiente) {
+          // In un box l'obiettivo ad altezza d'occhi può cadere a ridosso del cofano.
+          // La vista aperta mostra entrambi i lati del posto auto e la distanza tra i mezzi.
+          const piantaAmbiente: PiantaPer3D = { locali: [ambiente], muri: [], aperture: [], elementi: pianta.elementi.filter(e => idElementi.has(e.id)) };
+          const scena = costruisciScena(piantaAmbiente, { vista: vista3D, soffitto: false, elementi: true });
+          return catturaVistaProgetto({ pianta: piantaAmbiente, scena, telecamera: vistaGiroIntorno(scena.limiti, 1.5),
+            vista: vista3D, soffitto: false, larghezza: 1200, altezza: 800 });
+        }
+        return catturaVistaProgetto({ pianta, telecamera: vistaInternaArredata(pianta, stanza.id, { vista: vista3D }), vista: vista3D, larghezza: 1200, altezza: 800 });
+      }) : null;
       if (y < M + 170) nuovaPagina(`${stanza.nome} - pianta e 3D`, piano.livello.nome);
-      const spazio = Math.max(140, y - M - 10);
+      pagina.drawText("Pianta arredata", { x: M, y, size: 11, font: bold, color: blu });
+      const xTavola = M + 106;
+      pagina.drawText("Apri tavola in scala", { x: xTavola, y, size: 9, font, color: blu });
+      pagina.drawLine({ start: { x: xTavola, y: y - 2 }, end: { x: xTavola + font.widthOfTextAtSize("Apri tavola in scala", 9), y: y - 2 }, thickness: .5, color: blu });
+      pagina.node.addAnnot(doc.context.register(doc.context.obj({
+        Type: "Annot", Subtype: "Link", Rect: [xTavola - 4, y - 5, xTavola + 86, y + 12],
+        Border: [0, 0, 0], Dest: [tavolaDelPiano.ref, "Fit"],
+      })));
+      if (foto) pagina.drawText(bozza ? "Anteprima 3D stimata" : conVeicoli ? "Vista 3D del garage" : "Vista 3D dell’ambiente", { x: M + utile * .45, y, size: 11, font: bold, color: blu });
+      y -= 12;
+      const spazio = y - M;
       await immagine(new Uint8Array(await schema.arrayBuffer()), M, y, foto ? utile * .43 : utile, spazio);
       if (foto) await immagine(new Uint8Array(await foto.arrayBuffer()), M + utile * .45, y, utile * .55, spazio, true);
+      if (includi3D && locale && eAmbienteInterno(locale)
+        && ["soggiorno", "cucina", "camera", "bagno", "studio"].includes(locale.destinazione)
+        && elementi.some(e => TIPI_ARREDO_3D.has(e.tipo))) {
+        avanza(`Spaccato arredato - ${stanza.nome}`);
+        const spaccato = await risorsa(`Spaccato arredato di ${stanza.nome}`, () => {
+          const vista = preparaVistaCliente(pianta, {
+            tipo: "spaccato", localeId: stanza.id, rotazione: locale.destinazione === "bagno" ? 95 : 0,
+            vista: vista3D, paretiBasse: true, aspetto: 1.5,
+          });
+          return catturaVistaProgetto({ ...vista, vista: vista3D, soffitto: false,
+            elementi: true, larghezza: 1440, altezza: 960, aspetto: aspettoPreliminare });
+        });
+        if (spaccato) {
+          vistePiano3D++;
+          nuovaPagina(`${stanza.nome} - spaccato arredato`,
+            bozza ? "Anteprima 3D stimata degli arredi e dei sanitari nella versione selezionata"
+              : "Arredi e sanitari della versione selezionata", true);
+          await immagine(new Uint8Array(await spaccato.arrayBuffer()), M, y, utile, y - M, true);
+        }
+      }
       for (const [nRender, render] of stanza.renders.entries()) {
         if (render.scelte) {
           nuovaPagina(`${stanza.nome} - scelte del render ${nRender + 1}`, `${piano.livello.nome} / ${new Date(render.created_at).toLocaleDateString("it-IT")}`);
@@ -435,11 +671,27 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         }
       }
     }
-    const impianti = await accodaFoglioImpianti(null, piano.stato, { formato: "A4", intestazione: `${d.titolo} - ${piano.livello.nome}` });
-    if (impianti) { indice.push({ titolo: `Impianti - ${piano.livello.nome}`, pagina: doc.getPageCount() + 1 }); await aggiungiPdf(impianti.dati); }
+    const finiturePiano = await tavolaBattiscopa(piano.stato, `${d.titolo} - ${piano.livello.nome}`);
+    if (finiturePiano) {
+      indice.push({ titolo: `Finiture e battiscopa - ${piano.livello.nome}`, pagina: doc.getPageCount() + 1 });
+      await aggiungiPdf(finiturePiano);
+    }
+    for (const ambito of ["riscaldamento", "reti"] as const) {
+      const impianti = await accodaFoglioImpianti(null, piano.stato, { formato: "A4", ambito, intestazione: `${d.titolo} - ${piano.livello.nome}` });
+      if (!impianti) continue;
+      indice.push({ titolo: `${TAVOLE_IMPIANTI[ambito]} - ${piano.livello.nome}`, pagina: doc.getPageCount() + 1 });
+      await aggiungiPdf(impianti.dati);
+    }
   }
   for (const visuale of d.renderVisita ?? []) {
     avanza(`Render dalla vista 3D - ${visuale.nome}`);
+    if (visuale.presentazioneCliente) {
+      const qualita = visuale.presentazioneCliente === "render" ? "Render fotorealistico" : "Anteprima 3D";
+      nuovaPagina(visuale.nome, [visuale.piano, nomeAmbito, qualita].join(" / "), true);
+      await immagine(new Uint8Array(await visuale.render.arrayBuffer()), M, y, utile, y - M - 16, true);
+      immaginiRender++;
+      continue;
+    }
     nuovaPagina(`${visuale.nome} - render dalla vista 3D`,
       [visuale.piano, nomeAmbito, new Date(visuale.data).toLocaleDateString("it-IT")].join(" / "), true);
     const intervallo = 20, colonna = (utile - intervallo) / 2, top = y - 15;
@@ -449,7 +701,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     const h3d = await immagine(new Uint8Array(await visuale.anteprima.arrayBuffer()), M, top, colonna, altezzaFoto, true);
     const hRender = await immagine(new Uint8Array(await visuale.render.arrayBuffer()), M + colonna + intervallo, top, colonna, altezzaFoto, true);
     y = top - Math.max(h3d, hRender) - 19;
-    testo("Stessa geometria e stessa camera. Calcolo della luce con Blender Cycles.");
+    testo("Stessa geometria e stessa inquadratura del modello 3D.");
     immaginiRender++;
   }
   if (propostaId) {
@@ -488,7 +740,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
           y -= 3;
         }
         const altre = previsione.lavori - previsione.fasi.reduce((s, f) => s + f.importo, 0);
-        if (altre > 0.5) testo(`Altre voci quotate (impianti e opere a corpo), senza stima dei tempi: ${euro(altre)}`, 10);
+        if (altre > 0.5) testo(`Altre voci quotate, senza stima dei tempi: ${euro(altre)}`, 10);
         testo(`Lavori: ${euro(previsione.lavori)}`, 11, true);
         y -= 10;
         if (y < M + 90) nuovaPagina("Previsione dei lavori (continua)", nomeAmbito);
@@ -519,19 +771,51 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     const scala = normale.fogli - compatto.fogli >= 2 ? compatto.scala : normale.scala;
     await aggiungiPdf((await accodaTavole(null, disegni, { formato: "A4", scala, intestazione: d.titolo })).dati);
   }
-  if (d.documento.letturaDocumento) {
-    const sorgente = d.documento.letturaDocumento.sorgente;
-    if (sorgente) {
-      const bytes = await risorsa(`Documento originale - ${sorgente.nome}`, async () => await d.leggiDocumentoOriginale?.() ?? null);
-      if (bytes?.length) {
-        nuovaPagina("Documento originale della planimetria", sorgente.nome, true);
-        await immagine(bytes, M, y, utile, H - 180);
+  const sorgenteLetta = d.documento.letturaDocumento?.sorgente;
+  const sorgente = sorgenteLetta ?? d.originaleDiRiferimento;
+  if (sorgente) {
+    const originale = await risorsa(`Documento originale - ${sorgente.nome}`, async () => {
+      const bytes = await d.leggiDocumentoOriginale?.();
+      return bytes?.length ? incorporaImmagine(bytes) : null;
+    });
+    if (originale) {
+      const foglio = sorgenteLetta?.foglio ?? { x: 0, y: 0, larghezza: 1, altezza: 1 };
+      const w = originale.width * foglio.larghezza, h = originale.height * foglio.altezza;
+      nuovaPagina(sorgenteLetta ? "Documento originale della planimetria" : "Planimetria di riferimento", sorgente.nome, true, h > w);
+      const scala = Math.min((pagina.getWidth() - 2 * M) / w, (y - M) / h);
+      const sinistra = (pagina.getWidth() - w * scala) / 2;
+      pagina.pushOperators(pushGraphicsState(), rectangle(sinistra, y - h * scala, w * scala, h * scala), clip(), endPath());
+      pagina.drawImage(originale, {
+        x: sinistra - foglio.x * originale.width * scala, y: y - (1 - foglio.y) * originale.height * scala,
+        width: originale.width * scala, height: originale.height * scala,
+      });
+      pagina.pushOperators(popGraphicsState());
+      const affacci = sorgenteLetta ? verificheDelDocumento(d.documento).filter(v => v.id.startsWith("affaccio-raster-") && v.zoneFoto?.length) : [];
+      if (affacci.length) {
+        nuovaPagina("Affacci da riscontrare sulla tavola", "I riquadri individuano i doppi tratti esterni. Destinazione, accessibilità e superfici richiedono un riscontro.", true, h > w);
+        const k = Math.min((pagina.getWidth() - 2 * M) / w, (y - M) / h);
+        const x = (pagina.getWidth() - w * k) / 2, top = y;
+        const origineX = x - foglio.x * originale.width * k, origineY = top - (1 - foglio.y) * originale.height * k;
+        pagina.pushOperators(pushGraphicsState(), rectangle(x, top - h * k, w * k, h * k), clip(), endPath());
+        pagina.drawImage(originale, { x: origineX, y: origineY, width: originale.width * k, height: originale.height * k });
+        for (const [i, v] of affacci.entries()) for (const z of v.zoneFoto!) {
+          const zx = origineX + z.x * originale.width * k, zy = origineY + (1 - z.y - z.altezza) * originale.height * k;
+          const zw = z.larghezza * originale.width * k, zh = z.altezza * originale.height * k;
+          pagina.drawRectangle({ x: zx, y: zy, width: zw, height: zh, borderWidth: 1.8, borderColor: blu });
+          pagina.drawRectangle({ x: zx, y: zy + zh - 13, width: 20, height: 13, color: blu });
+          pagina.drawText(String(i + 1), { x: zx + 4, y: zy + zh - 10, size: 9, font: bold, color: rgb(1, 1, 1) });
+        }
+        pagina.pushOperators(popGraphicsState());
       }
     }
-    nuovaPagina("Verifiche del documento", "Conferme riferite alla geometria di questa versione", true);
+  }
+  if (d.documento.letturaDocumento) {
+    const aperte = new Set(controllo.daVerificare.map(v => v.id));
+    nuovaPagina("Verifiche del documento", aperte.size ? `${aperte.size} controlli da completare su questa versione` : "Conferme riferite alla geometria di questa versione", true);
     for (const v of verificheDelDocumento(d.documento)) {
       testo(v.descrizione, 10, true);
       if (v.valoriLettiCm?.length) testo(`Letture iniziali (cm): ${v.valoriLettiCm.map(num).join(" / ")}.`);
+      if (aperte.has(v.id)) { testo(v.conferma ? "Conferma da rinnovare dopo le modifiche." : "Da verificare."); y -= 8; continue; }
       if (v.conferma?.valoreCm !== undefined) testo(`Misura verificata: ${num(v.conferma.valoreCm)} cm.`);
       if (v.conferma?.nota) testo(`Verifica: ${v.conferma.nota}`);
       if (v.conferma?.quando) testo(`Confermata il ${new Date(v.conferma.quando).toLocaleDateString("it-IT")}.`, 8);
@@ -591,10 +875,11 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     }
   }
   nuovaPagina("Riepilogo e punti da verificare", nomeAmbito, true);
+  if (bozza && controllo.problemi.length) { testo("Correzioni aperte sul modello", 12, true); for (const problema of controllo.problemi) testo(problema); y -= 10; }
   const dalDocumento = controlliDalDocumento(d.documento);
   if (dalDocumento.length) { testo("Controlli dal documento originale", 12, true); for (const avviso of dalDocumento) testo(avviso); y -= 10; }
   for (const p of piani) {
-    testo(`${p.livello.nome}: ${p.stanze.length} ambienti, ${num(p.stanze.reduce((n, s) => n + s.pavimentoMq, 0))} m², ${p.serramenti.length} aperture.`, 11, true);
+    testo(`${p.livello.nome}: ${p.stanze.length} ambienti, ${num(p.stato.locali.filter(eAmbienteInterno).reduce((n, s) => n + areaPoligono(s.contorno) / 10000, 0))} m² interni, ${p.serramenti.length} aperture.`, 11, true);
     for (const a of p.stato.aree ?? []) testo(`Area esterna: ${a.nome || a.tipo.replace(/_/g, " ")}.`);
   }
   if (riscontri3D.length) {
@@ -630,8 +915,21 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   }
   const pagine = doc.getPageCount();
   doc.getPages().forEach((p, i) => {
-    p.drawText(`Edilizia in Cloud  /  Versione ${d.versione}`, { x: M, y: 13, size: 7, font, color: grigio });
+    if (bozza) {
+      const etichetta = "BOZZA PRELIMINARE";
+      const larghezza = bold.widthOfTextAtSize(etichetta, 9) + 18;
+      p.drawRectangle({ x: p.getWidth() / 2 - larghezza / 2, y: 5, width: larghezza, height: 17, color: rgb(1, .93, .77) });
+      p.drawText(etichetta, { x: p.getWidth() / 2 - larghezza / 2 + 9, y: 10, size: 9, font: bold, color: rgb(.4, .21, .04) });
+    }
+    p.drawText(ellissi(`Edilizia in Cloud  /  Versione ${d.versione}  /  ${d.titolo}`, (bozza ? p.getWidth() / 2 - M - 65 : p.getWidth() - 2 * M - 120), 7), { x: M, y: 13, size: 7, font, color: grigio });
+    if (i === 0 || i > nIndice) {
+      const x = p.getWidth() - M - 91;
+      p.drawText("Indice", { x, y: 13, size: 9, font: bold, color: blu });
+      p.node.addAnnot(doc.context.register(doc.context.obj({
+        Type: "Annot", Subtype: "Link", Rect: [x - 7, 4, x + 34, 25], Border: [0, 0, 0], Dest: [fogliIndice[0].ref, "Fit"],
+      })));
+    }
     p.drawText(`${i + 1} / ${pagine}`, { x: p.getWidth() - M - 25, y: 13, size: 7, font: bold, color: blu });
   });
-  return { dati: await doc.save(), pagine, immaginiRender, avvisi: avvisi.size };
+  return { dati: await doc.save(), pagine, immaginiRender, vistePiano3D, avvisi: avvisi.size };
 }

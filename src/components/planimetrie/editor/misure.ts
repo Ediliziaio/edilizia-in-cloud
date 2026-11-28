@@ -23,7 +23,10 @@ export function leggiMisura(testo: string): number | null {
 
   // «4 m 20» / «4m20»
   const mcm = t.match(/^(\d+)\s*m\s*(\d{1,2})(?:\s*cm)?$/);
-  if (mcm) return Number(mcm[1]) * 100 + Number(mcm[2]);
+  if (mcm) {
+    const cm = Number(mcm[1]) * 100 + Number(mcm[2]);
+    return Number.isFinite(cm) && cm > 0 ? cm : null;
+  }
 
   const m = t.match(/^(\d+(?:[.,]\d+)?)\s*(m|mt|metri|cm|mm)?$/);
   if (!m) return null;
@@ -35,13 +38,14 @@ export function leggiMisura(testo: string): number | null {
   else if (unita === "mm") cm = valore / 10;
   else if (unita) cm = valore * 100;
   else cm = valore < 30 ? valore * 100 : valore;
-  return Math.round(cm * 10) / 10;
+  const arrotondata = Math.round(cm * 10) / 10;
+  return Number.isFinite(arrotondata) && arrotondata > 0 ? arrotondata : null;
 }
 
 /** «4,20», oppure «1,945» per una quota di 194,5 cm: non perde i mezzi centimetri. */
 export function scriviMetri(cm: number): string {
   const arrotondata = Math.round(cm * 10) / 10;
-  return (arrotondata / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: Number.isInteger(arrotondata) ? 2 : 3 });
+  return (arrotondata / 100).toLocaleString("it-IT", { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: Number.isInteger(arrotondata) ? 2 : 3 });
 }
 
 /** Coordinate cartesiane digitate in metri, convertite in cm per il disegno. */
@@ -54,7 +58,7 @@ export function leggiCoordinata(testo: string): number | null {
 
 /** «90» — centimetri interi, per porte e finestre. */
 export function scriviCentimetri(cm: number): string {
-  return cm.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+  return cm.toLocaleString("it-IT", { useGrouping: false, maximumFractionDigits: 1 });
 }
 
 /** «12,35 mq» */

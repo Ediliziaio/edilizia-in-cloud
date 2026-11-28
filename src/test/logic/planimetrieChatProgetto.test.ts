@@ -16,6 +16,19 @@ function pianta(ambito = "fatto") {
 }
 
 describe("Silvio nel progetto della planimetria", () => {
+  it("invia la legenda OCR solo al locale collegato e tiene distinta la sua unità incerta",()=>{
+    const {documento,piano,ambiente,selezione}=pianta();
+    delete ambiente.superficieDichiarataMq;
+    documento.letturaDocumento={protocolloVerifica:1,avvisiIniziali:[],superficiScritteMq:{},
+      verifiche:[{id:"legenda-1",tipo:"nota",descrizione:"Autorimessa",riferimento:{livelloId:piano.id,oggettoId:ambiente.id,tipo:"locale",campo:"contorno"},superficieLegenda:{mq:46.5,unitaIncerta:true}}]};
+    const incerta=leggiContestoChatProgetto(contestoChatProgetto(documento,selezione))!.ambiente;
+    expect(incerta.valoreLegendaUnitaDaVerificare).toBe(46.5);
+    expect(incerta.superficieTavolaMq).toBeUndefined();
+    expect(incerta.superficieMq).toBe(300);
+    documento.letturaDocumento.verifiche=[];
+    documento.letturaDocumento.superficiScritteMq[ambiente.id]=46.5;
+    expect(leggiContestoChatProgetto(contestoChatProgetto(documento,selezione))?.ambiente.superficieTavolaMq).toBe(46.5);
+  });
   it("passa le due misure con la rispettiva provenienza e rifiuta comandi non supportati", () => {
     const {documento,selezione} = pianta();
     const contesto = contestoChatProgetto(documento,selezione)!;

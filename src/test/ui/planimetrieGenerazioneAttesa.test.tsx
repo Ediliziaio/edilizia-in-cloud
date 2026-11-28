@@ -39,6 +39,23 @@ async function monta(file = new File(["foto"], "pianta.png", { type: "image/png"
   await waitFor(() => expect(bottone).toBeEnabled());
   return bottone;
 }
+it.each([
+  ["rimborsato", "Il credito è stato rimborsato."],
+  ["non_addebitato", "Nessun credito è stato addebitato."],
+  ["incerto", "Non è stato possibile verificare l’esito del credito."],
+])("mostra l’esito del credito della lettura JPG: %s", async (stato, messaggio) => {
+  const foto = new File(["jpeg"], "tavola.jpg", { type: "image/jpeg" });
+  api.prepara.mockResolvedValue({ file: foto, mime: foto.type, larghezza: 1200, altezza: 1200 });
+  api.invoke.mockResolvedValue({ data: null, error: { context: {
+    status: 422, json: async () => ({ success: false, messaggio: "Tavola non leggibile.", stato_credito: stato }),
+  } } });
+  fireEvent.click(await monta(foto));
+  const avviso = await screen.findByRole("alert");
+  expect(avviso).toHaveTextContent("Tavola non leggibile.");
+  expect(avviso).toHaveTextContent(messaggio);
+  expect(api.invoke).toHaveBeenCalledTimes(1);
+});
+
 describe("preparazione del documento", () => {
   it("blocca la ricostruzione DWG con unità discordanti e registra due quote indipendenti", () => {
     const ricostruisci = vi.fn();
@@ -231,4 +248,21 @@ describe("preparazione del documento", () => {
     expect(api.invoke.mock.calls[1][1].body.nota).toContain("Conserva entrambe le profondità");
     expect(screen.queryByText("Lettura editor: Prima lettura")).not.toBeInTheDocument();
   });
+  it("mostra il rimborso della rilettura fallita e conserva la prima bozza", async () => {
+    const foto = new File(["jpeg"], "tavola.jpg", { type: "image/jpeg" });
+    api.prepara.mockResolvedValue({ file: foto, mime: foto.type, larghezza: 1200, altezza: 1200 });
+    api.invoke.mockResolvedValueOnce({ data: {
+      success: true, planimetria: { ...nuovaPlanimetria(), titolo: "Prima bozza" }, origine_versione: "ai_foto",
+      generazione: { ingresso: "documento", scala: null, avvisi: [] },
+    }, error: null }).mockResolvedValueOnce({ data: null, error: { context: {
+      status: 422, json: async () => ({ success: false, messaggio: "Rilettura non riuscita.", stato_credito: "rimborsato" }),
+    } } });
+    fireEvent.click(await monta(foto));
+    await screen.findByText("Lettura editor: Prima bozza");
+    fireEvent.click(screen.getByRole("button", { name: "Rileggi il documento · 1 credito" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Il credito è stato rimborsato.");
+    expect(screen.getByText("Lettura editor: Prima bozza")).toBeInTheDocument();
+    expect(api.invoke).toHaveBeenCalledTimes(2);
+  });
+
 });

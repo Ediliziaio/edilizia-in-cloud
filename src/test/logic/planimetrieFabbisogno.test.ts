@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import trilocale from "../../../shared/planimetrie/esempi/trilocale.json";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 import { fabbisognoMateriali, mqScatolaDa, tipoPavimento } from "../../../shared/planimetrie/fabbisogno";
-import { frazionaContorno } from "@/lib/planimetrie/frazionamento";
+import { frazionaContorno, inserisciFrazionamento } from "@/lib/planimetrie/frazionamento";
 
 const base = () => structuredClone(trilocale) as unknown as Planimetria;
 const riga = (righe: ReturnType<typeof fabbisognoMateriali>, id: string) => righe.find((r) => r.id === id);
@@ -58,11 +58,8 @@ describe("fabbisogno materiali dalla pianta", () => {
     const taglio = frazionaContorno(fatto, soggiorno, "y", [50]);
     expect(taglio.ok).toBe(true);
     if (!taglio.ok) return;
-    const proposta = { ...structuredClone(fatto), id: "fraz", nome: "Frazionamento",
-      locali: [...fatto.locali.filter((l) => l.id !== soggiorno.id),
-        { ...soggiorno, id: "s1", nome: "Soggiorno A", contorno: taglio.parti[0] },
-        { ...soggiorno, id: "s2", nome: "Soggiorno B", contorno: taglio.parti[1] }] };
-    p.livelli[0].proposte = [proposta as never];
+    p.livelli[0].proposte = [inserisciFrazionamento({ ...structuredClone(fatto), id: "fraz", nome: "Frazionamento" },
+      soggiorno, taglio, [{ nome: "Soggiorno A" }, { nome: "Soggiorno B" }])];
     const dopo = fabbisognoMateriali(p, "progetto:fraz");
     expect(riga(dopo, "pittura")!.quantita).toBeGreaterThan(riga(righe, "pittura")!.quantita);
     expect(riga(dopo, "battiscopa")!.quantita).toBeGreaterThan(riga(righe, "battiscopa")!.quantita);

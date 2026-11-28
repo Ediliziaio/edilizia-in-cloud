@@ -11,17 +11,21 @@
  *   due tubi, acqua fredda e calda;
  * - scarichi: da ogni sanitario, lavatrice e punto di scarico alla colonna più vicina;
  * - clima: da ogni split all'unità esterna più vicina, con linea frigorifera
- *   (due tubi di rame) e scarico condensa.
+ *   (due tubi di rame), e dallo split al recapito ipotizzato per lo scarico condensa.
  * A ogni percorso si aggiunge lo sfrido (10%). Sono quantità STIMATE, da controllare.
  *
  * Coordinate e misure del modello: cm, y in su.
  */
-import type { Elemento, LineaImpianto, Locale, Punto, StatoPianta, TracciatoImpianto } from "./modello.ts";
+import { ID_COLLETTORE_RADIANTE, type CollettoreRadiante } from "./modello.ts";
+import type { CircuitoDedicato, Elemento, LineaImpianto, Locale, Punto, StatoPianta, TracciatoImpianto } from "./modello.ts";
 import { areaPoligono, distanza } from "./geometria.ts";
 export type { LineaImpianto } from "./modello.ts";
 
 export interface Percorso {
   linea: LineaImpianto;
+  circuito?: CircuitoDedicato;
+  /** Chiave della stessa tratta nei disegni precedenti alle linee dedicate. */
+  chiaveLegacy?: string;
   daId: string;
   aId: string;
   da: Punto;
@@ -37,25 +41,57 @@ export const SFRIDO = 0.1;
 /** Altezza da terra del punto di arrivo (cm), quando il simbolo non la dice. */
 const QUOTA: Record<string, number> = {
   quadro_elettrico: 160, presa: 30, interruttore: 110, punto_luce: 270, split: 220, unita_esterna: 30,
-  punto_acqua: 50, lavabo: 55, wc: 20, bidet: 20, doccia: 10, vasca: 10, lavatrice: 60, cucina: 60, caldaia: 150,
+  punto_acqua: 50, lavabo: 55, wc: 20, bidet: 20, doccia: 10, vasca: 10, lavatrice: 60, lavastoviglie: 60, cucina: 60, cucina_lineare: 60, cucina_angolare: 60, caldaia: 150,
+  inverter: 140, batteria_accumulo: 40, wallbox: 120, camino_elettrico: 30, camino_pellet: 30,
+  vmc:245,termostato:150,bocchetta_vmc_mandata:240,bocchetta_vmc_estrazione:240,presa_aria_esterna:220,espulsione_aria:220,
   scarico: 0, colonna_scarico: 0, collettore: 40, termosifone: 15, pompa_calore: 30, bollitore: 120,
 };
 
-const UTENZE_ELETTRICHE = new Set(["presa", "interruttore", "punto_luce", "split", "caldaia", "lavatrice", "frigorifero", "pompa_calore", "wallbox", "inverter", "vmc", "termostato"]);
-const UTENZE_ACQUA = new Set(["punto_acqua", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "cucina"]);
-const UTENZE_SCARICO = new Set(["scarico", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "cucina"]);
-export const eElementoElettrico = (tipo: string) => tipo === "quadro_elettrico" || UTENZE_ELETTRICHE.has(tipo);
+const UTENZE_ELETTRICHE = new Set(["presa", "interruttore", "punto_luce", "split", "unita_esterna", "caldaia", "pompa_calore", "camino_elettrico", "camino_pellet", "unita_canalizzata", "vmc", "termostato"]);
+const UTENZE_ACQUA = new Set(["punto_acqua", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavastoviglie", "cucina", "cucina_lineare", "cucina_angolare"]);
+const UTENZE_SCARICO = new Set(["scarico", "lavabo", "wc", "bidet", "doccia", "vasca", "lavatrice", "lavastoviglie", "cucina", "cucina_lineare", "cucina_angolare"]);
+const CUCINE = new Set(["cucina", "cucina_lineare", "cucina_angolare"]);
+const UTENZE_DEDICATE = ["cappa", "frigorifero", "lavastoviglie", "lavatrice", "scaldasalviette"] as const;
+const CIRCUITI_CUCINA = ["induzione", "forno", "lavastoviglie", "frigorifero", "cappa"] as const;
+// I moduli venduti singolarmente hanno attacchi propri. Le cucine composte e
+// i documenti senza variante mantengono la stima della cucina completa.
+const MODULI_CUCINA: Record<string, { acqua: boolean; circuiti: readonly CircuitoDedicato[] }> = {
+  basi: { acqua: false, circuiti: [] },
+  "kenney-kitchen-cabinet": { acqua: false, circuiti: [] },
+  "kenney-kitchen-cabinet-drawer": { acqua: false, circuiti: [] },
+  "kenney-kitchen-bar": { acqua: false, circuiti: [] },
+  "kenney-kitchen-bar-end": { acqua: false, circuiti: [] },
+  "kenney-kitchen-cabinet-corner-inner": { acqua: false, circuiti: [] },
+  "kenney-kitchen-cabinet-corner-round": { acqua: false, circuiti: [] },
+  "kenney-kitchen-sink": { acqua: true, circuiti: [] },
+  "kenney-kitchen-stove": { acqua: false, circuiti: ["forno"] },
+  "kenney-kitchen-stove-electric": { acqua: false, circuiti: ["induzione", "forno"] },
+};
+const moduloCucina = (e: ElementoImpianto) => CUCINE.has(e.tipo) && e.modello ? MODULI_CUCINA[e.modello] : undefined;
+export const haAttaccoAcqua = (e: ElementoImpianto) => UTENZE_ACQUA.has(e.tipo) && moduloCucina(e)?.acqua !== false;
+export const DATI_CIRCUITO: Record<CircuitoDedicato, { nome: string; quota: number; sezioneIndicativa: number }> = {
+  induzione: { nome: "Piano a induzione", quota: 30, sezioneIndicativa: 6 },
+  forno: { nome: "Forno", quota: 30, sezioneIndicativa: 2.5 },
+  lavastoviglie: { nome: "Lavastoviglie", quota: 30, sezioneIndicativa: 2.5 },
+  frigorifero: { nome: "Frigorifero", quota: 0, sezioneIndicativa: 2.5 },
+  cappa: { nome: "Cappa", quota: 200, sezioneIndicativa: 1.5 },
+  lavatrice: { nome: "Lavatrice", quota: 60, sezioneIndicativa: 2.5 },
+  scaldasalviette: { nome: "Scaldasalviette (ipotesi elettrica)", quota: 30, sezioneIndicativa: 2.5 },
+};
+const utenzaDedicata = (tipo: string): tipo is typeof UTENZE_DEDICATE[number] => UTENZE_DEDICATE.some(t => t === tipo);
+export const eElementoElettrico = (tipo: string) => tipo === "quadro_elettrico" || UTENZE_ELETTRICHE.has(tipo) || CUCINE.has(tipo) || tipo === "cappa_integrata" || utenzaDedicata(tipo);
 export const eElementoScarico = (tipo: string) => tipo === "colonna_scarico" || UTENZE_SCARICO.has(tipo);
 const SORGENTI_ACQUA = ["collettore", "caldaia", "bollitore"];
 const GENERATORI = ["caldaia", "pompa_calore"];
 
 /** Quanto basta di un simbolo per stimare le linee (vale per il modello e per l'editor). */
-export type ElementoImpianto = Pick<Elemento, "id" | "tipo" | "posizione" | "stato">;
+export type ElementoImpianto = Pick<Elemento, "id" | "tipo" | "posizione" | "stato" | "modello" | "altezza">;
 
 const squadra = (a: Punto, b: Punto) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-const quota = (e: ElementoImpianto) => QUOTA[e.tipo] ?? 0;
+const quota = (e: ElementoImpianto) => quotaPunto(e.tipo, e.altezza);
 /** Altezza da terra (cm) a cui una linea arriva a un simbolo di questo tipo: serve anche al 3D per disegnare le calate. */
-export const quotaPunto = (tipo: string) => QUOTA[tipo] ?? 0;
+export const quotaPunto = (tipo: string, altezza?: number) =>
+  altezza !== undefined && altezza > 0 && ["presa", "interruttore", "punto_luce", "campo_fotovoltaico", "terminale_fumi", "unita_canalizzata", "bocchetta_mandata", "bocchetta_ripresa", "camino_legna", "camino_gas", "camino_pellet", "inverter", "wallbox", "vmc", "termostato", "bocchetta_vmc_mandata", "bocchetta_vmc_estrazione", "presa_aria_esterna", "espulsione_aria"].includes(tipo) ? altezza : QUOTA[tipo] ?? 0;
 
 function piuVicino(da: ElementoImpianto, fra: ElementoImpianto[]): ElementoImpianto | null {
   let migliore: ElementoImpianto | null = null;
@@ -69,11 +105,11 @@ function piuVicino(da: ElementoImpianto, fra: ElementoImpianto[]): ElementoImpia
  * unità esterna) quella linea non si stima: lo dice `mancano`.
  */
 export function percorsiImpianti(stato: StatoPianta) {
-  return percorsiDaElementi(stato.elementi, stato.locali, stato.tracciatiImpianti);
+  return percorsiDaElementi(stato.elementi, stato.locali, stato.tracciatiImpianti, stato.collettoreRadiante);
 }
 
-export function chiaveTratto({ linea, daId, aId }: Pick<TracciatoImpianto, "linea" | "daId" | "aId">) {
-  return `${linea}:${daId}:${aId}`;
+export function chiaveTratto({ linea, daId, aId, circuito }: Omit<TracciatoImpianto, "vertici">) {
+  return `${linea}:${daId}:${aId}${circuito ? `:${circuito}` : ""}`;
 }
 
 export function puntiPercorso(p: Percorso): Punto[] {
@@ -131,7 +167,7 @@ function dentroPoligono(p: Punto, poly: readonly Punto[]): boolean {
   return s;
 }
 
-export type PartenzaMancante = "quadro_elettrico" | "collettore" | "colonna_scarico" | "unita_esterna" | "generatore";
+export type PartenzaMancante = "quadro_elettrico" | "collettore" | "colonna_scarico" | "unita_esterna" | "generatore" | "recapito_condensa" | "inverter" | "unita_canalizzata" | "terminale_fumi" | "vmc" | "presa_aria_esterna" | "espulsione_aria";
 
 /**
  * `stanze`: i contorni dei locali. Con le stanze l'elettrico si stima come si posa: dal quadro
@@ -140,7 +176,7 @@ export type PartenzaMancante = "quadro_elettrico" | "collettore" | "colonna_scar
  */
 type StanzaImpianti = readonly Punto[] | Pick<Locale, "contorno" | "unita">;
 
-export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze: readonly StanzaImpianti[] = [], tracciati: readonly TracciatoImpianto[] = []) {
+export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze: readonly StanzaImpianti[] = [], tracciati: readonly TracciatoImpianto[] = [], collettore?: CollettoreRadiante) {
   // quelli da togliere non contano
   const el = elementi.filter((e) => e.stato !== "da_demolire");
   const percorsi: Percorso[] = [];
@@ -151,6 +187,8 @@ export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze
   const contorni = stanze.map(s => "contorno" in s ? { punti: s.contorno, unita: s.unita?.trim() ?? "" } : { punti: s, unita: "" });
   const haUnita = contorni.some(c => c.unita);
   const locali = new Map(el.map(e => [e.id, contorni.findIndex(c => c.punti.length >= 3 && dentroPoligono(e.posizione, c.punti))]));
+  const collettorePiano: ElementoImpianto | undefined = collettore && { id: ID_COLLETTORE_RADIANTE, tipo: "collettore_radiante", posizione: collettore.posizione };
+  if (collettorePiano) locali.set(collettorePiano.id, contorni.findIndex(c => dentroPoligono(collettorePiano.posizione, c.punti)));
   const unita = (e: ElementoImpianto) => contorni[locali.get(e.id) ?? -1]?.unita ?? "";
   const sorgentiCompatibili = (u: ElementoImpianto, sorgenti: ElementoImpianto[], ammetteColonnaComune = false) => {
     if (!haUnita) return sorgenti;
@@ -166,12 +204,13 @@ export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze
   };
 
   const collega = (linea: LineaImpianto, utenze: ElementoImpianto[], sorgenti: ElementoImpianto[],
-    verticale: (u: ElementoImpianto, s: ElementoImpianto) => number, partenza?: PartenzaMancante) => {
+    verticale: (u: ElementoImpianto, s: ElementoImpianto) => number, partenza?: PartenzaMancante, inversa = false) => {
     for (const u of utenze) {
-      const s = piuVicino(u, partenza ? sorgentiCompatibili(u, sorgenti, linea === "scarico") : sorgenti);
+      const s = piuVicino(u, partenza ? sorgentiCompatibili(u, sorgenti, linea === "scarico" || linea === "condensa") : sorgenti);
       if (!s && partenza) manca(partenza, u);
       if (!s || s.id === u.id) continue;
-      percorsi.push({ linea, daId: s.id, aId: u.id, da: s.posizione, a: u.posizione, lunghezzaCm: squadra(u.posizione, s.posizione) + verticale(u, s) });
+      const [da,a] = inversa ? [u,s] : [s,u];
+      percorsi.push({ linea, daId: da.id, aId: a.id, da: da.posizione, a: a.posizione, lunghezzaCm: squadra(u.posizione, s.posizione) + verticale(u, s) });
     }
   };
 
@@ -210,36 +249,99 @@ export function percorsiDaElementi(elementi: readonly ElementoImpianto[], stanze
     collega("elettrica", utenzeEl, quadri, (u, s) => quota(s) + quota(u), "quadro_elettrico");
   }
 
+  const posaCircuito = (utenza: ElementoImpianto, circuito: CircuitoDedicato) => {
+    const quadro = piuVicino(utenza, sorgentiCompatibili(utenza, quadri));
+    if (!quadro) { manca("quadro_elettrico", utenza); return; }
+    const tratto = { linea: "elettrica" as const, daId: quadro.id, aId: utenza.id };
+    // Solo i frigoriferi e le lavatrici disegnati potevano già avere questa tratta.
+    const legacy = utenza.tipo === circuito && (circuito === "lavatrice" || circuito === "frigorifero");
+    percorsi.push({ ...tratto, da: quadro.posizione, a: utenza.posizione, circuito,
+      ...(legacy ? { chiaveLegacy: chiaveTratto(tratto) } : {}),
+      lunghezzaCm: squadra(quadro.posizione, utenza.posizione) + quota(quadro) + DATI_CIRCUITO[circuito].quota });
+  };
+  const apparecchiSeparati = el.filter(e => e.tipo === "cappa" || e.tipo === "cappa_integrata" || e.tipo === "frigorifero" || e.tipo === "lavastoviglie");
+  for (const cucina of el.filter(e => CUCINE.has(e.tipo))) {
+    const locale = locali.get(cucina.id);
+    const separati = apparecchiSeparati.filter(e => locale !== undefined && locale >= 0 && locali.get(e.id) === locale);
+    for (const circuito of moduloCucina(cucina)?.circuiti ?? CIRCUITI_CUCINA) {
+      if (!separati.some(e => e.tipo === circuito || (circuito === "cappa" && e.tipo === "cappa_integrata"))) posaCircuito(cucina, circuito);
+    }
+  }
+  for (const utenza of el) {
+    const circuito = utenza.tipo === "cappa_integrata" ? "cappa" : utenza.tipo;
+    if (utenzaDedicata(circuito)) posaCircuito(utenza, circuito);
+  }
+
   // Acqua: dal collettore o dalla caldaia.
   const sorgentiAcqua = el.filter((e) => SORGENTI_ACQUA.includes(e.tipo));
-  const utenzeAcqua = el.filter((e) => UTENZE_ACQUA.has(e.tipo));
+  const utenzeAcqua = el.filter(haAttaccoAcqua);
   collega("acqua", utenzeAcqua, sorgentiAcqua, (u, s) => quota(s) + quota(u), "collettore");
 
   // Scarichi: alla colonna più vicina, a pavimento.
   const colonne = tipo("colonna_scarico");
-  const utenzeScarico = el.filter((e) => UTENZE_SCARICO.has(e.tipo));
+  const utenzeScarico = el.filter((e) => UTENZE_SCARICO.has(e.tipo) && moduloCucina(e)?.acqua !== false);
   collega("scarico", utenzeScarico, colonne, (u) => quota(u), "colonna_scarico");
 
   // Riscaldamento: dal generatore (caldaia o pompa di calore) a ogni termosifone, mandata e ritorno.
   const generatori = el.filter((e) => GENERATORI.includes(e.tipo));
   const radiatori = tipo("termosifone");
   if (radiatori.length && !generatori.length) mancano.push("generatore");
-  collega("riscaldamento", radiatori, generatori, (u, s) => quota(s) + quota(u));
+  collega("riscaldamento", radiatori, generatori, (u, s) => quota(s) + quota(u), "generatore");
 
-  // Clima: linea frigorifera e condensa dallo split all'unità esterna.
+  if (collettore && collettorePiano) {
+    collega("riscaldamento", [collettorePiano], generatori, (_u,s) => quota(s) + collettore.quotaCm, "generatore");
+  }
+  collega("riscaldamento", tipo("bollitore"), generatori, (u,s)=>quota(u)+quota(s), "generatore");
+
+  // Il rame raggiunge l’unità esterna. La condensa richiede uno scarico o una colonna verificabile.
   const esterne = tipo("unita_esterna");
-  const split = tipo("split");
+  const split = [...tipo("split"), ...tipo("unita_canalizzata")];
   if (split.length && !esterne.length) mancano.push("unita_esterna");
-  collega("frigorifera", split, esterne, (u, s) => Math.abs(quota(u) - quota(s)));
-  collega("condensa", split, esterne, (u) => quota(u));
+  collega("frigorifera", split, esterne, (u, s) => Math.abs(quota(u) - quota(s)), "unita_esterna");
+  collega("condensa", split, [...tipo("scarico"), ...colonne], u => quota(u), "recapito_condensa");
+
+  const differenzaQuota = (a: ElementoImpianto, b: ElementoImpianto) => Math.abs(quota(a)-quota(b));
+  const inverter = tipo("inverter");
+  collega("alimentazione_ac", inverter, quadri, (a,b)=>quota(a)+quota(b), "quadro_elettrico", true);
+  collega("alimentazione_ac", tipo("wallbox"), quadri, (a,b)=>quota(a)+quota(b), "quadro_elettrico");
+  collega("fotovoltaica_dc", tipo("campo_fotovoltaico"), inverter, differenzaQuota, "inverter", true);
+  collega("accumulo_dc", tipo("batteria_accumulo"), inverter, differenzaQuota, "inverter");
+  const canalizzate = tipo("unita_canalizzata");
+  collega("aria_mandata", tipo("bocchetta_mandata"), canalizzate, differenzaQuota, "unita_canalizzata");
+  collega("aria_ripresa", tipo("bocchetta_ripresa"), canalizzate, differenzaQuota, "unita_canalizzata", true);
+  const vmc = tipo("vmc");
+  collega("vmc_mandata", tipo("bocchetta_vmc_mandata"), vmc, differenzaQuota, "vmc");
+  collega("vmc_estrazione", tipo("bocchetta_vmc_estrazione"), vmc, differenzaQuota, "vmc", true);
+  collega("vmc_presa_aria", vmc, tipo("presa_aria_esterna"), differenzaQuota, "presa_aria_esterna");
+  collega("vmc_espulsione", vmc, tipo("espulsione_aria"), differenzaQuota, "espulsione_aria", true);
+  const terminali = tipo("terminale_fumi");
+  const usati = new Set<string>();
+  for (const camino of el.filter(e=>["camino_legna","camino_pellet","camino_gas"].includes(e.tipo))) {
+    const fine = piuVicino(camino,sorgentiCompatibili(camino,terminali).filter(e=>!usati.has(e.id) && quota(e)>quota(camino)));
+    if (!fine) { manca("terminale_fumi",camino); continue; }
+    usati.add(fine.id);
+    percorsi.push({linea:"fumi",daId:camino.id,aId:fine.id,da:camino.posizione,a:fine.posizione,
+      lunghezzaCm:squadra(camino.posizione,fine.posizione)+differenzaQuota(camino,fine)});
+  }
 
   const daApplicare = new Map(tracciati.map(t => [chiaveTratto(t), t]));
   const linee = percorsi.map(p => {
     const chiave = chiaveTratto(p);
-    const tracciato = daApplicare.get(chiave);
+    const tracciatoLegacy = p.chiaveLegacy ? daApplicare.get(p.chiaveLegacy) : undefined;
+    const inverterVersoQuadro = inverter.some(e => e.id === p.daId);
+    const precedenteAC = p.linea === "alimentazione_ac" ? chiaveTratto({
+      linea: "elettrica",
+      daId: inverterVersoQuadro ? p.aId : p.daId,
+      aId: inverterVersoQuadro ? p.daId : p.aId,
+    }) : undefined;
+    const legacyAC = precedenteAC ? daApplicare.get(precedenteAC) : undefined;
+    const tracciato = daApplicare.get(chiave) ?? tracciatoLegacy ?? legacyAC;
     if (!tracciato) return p;
     daApplicare.delete(chiave);
-    return percorsoConVertici(p, tracciato.vertici);
+    if (p.chiaveLegacy) daApplicare.delete(p.chiaveLegacy);
+    if (precedenteAC) daApplicare.delete(precedenteAC);
+    const vertici = tracciato === legacyAC && tracciato.daId !== p.daId ? [...tracciato.vertici].reverse() : tracciato.vertici;
+    return percorsoConVertici(p, vertici);
   });
   return { percorsi: linee, mancano: [...new Set(mancano)], mancanoPerUnita: [...mancanoPerUnita.values()],
     puntiSenzaUnita: [...puntiSenzaUnita], tracciatiDaRicollegare: [...daApplicare.values()] };

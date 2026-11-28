@@ -3,7 +3,7 @@
  * `(pianta, …) → pianta nuova`. Niente stato nascosto: l'annulla/ripeti tiene
  * le piante una dopo l'altra (vedi storia.ts).
  */
-import { areaPoligono, puntoInterno, puntoNelPoligono, ricostruisciLocali } from "../../../../shared/planimetrie/geometria.ts";
+import { areaPoligono, puntoInterno, puntoNelPoligono, ricostruisciLocali, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
 import {
   ALTEZZA_PIANO,
   capovolgi,
@@ -26,8 +26,9 @@ import {
   type TipoApertura,
 } from "./adattatore";
 import { funzionePareteDaVerificare, type TipoArea, type TipoZanzariera } from "../../../../shared/planimetrie/modello.ts";
+import { misureCambioAuto } from "../../../../shared/planimetrie/modelliArredo.ts";
 import { eAvvolgibile, oscuranteAmmessi, sistemiAmmessi, zanzarieraAmmessa } from "../../../../shared/planimetrie/serramenti.ts";
-import { diff, direzione, dist, lunghezzaMuro, proiettaSuMuro, puntoSulMuro, sulSegmento, uguali } from "./geometria";
+import { diff, direzione, dist, lunghezzaMuro, muroPiuVicino, proiettaSuMuro, puntoSulMuro, sulSegmento, uguali } from "./geometria";
 
 /** «Com'è oggi» (stato di fatto) o «Progetto» (giallo = demolire, rosso = nuovo). */
 export type Vista = "fatto" | "progetto";
@@ -529,7 +530,15 @@ export function riposizionaAperture(prima: Pianta, dopo: Pianta): Pianta {
 // ─── Misure stimate ──────────────────────────────────────────────────────────
 
 /** Conferma una misura stimata: da qui in poi è «rilevata». */
-export function confermaMisura(pianta: Pianta, tipo: "muro" | "apertura" | "locale", id: string): Pianta {
+export function confermaMisura(pianta: Pianta, tipo: "muro" | "apertura" | "locale" | "elemento", id: string): Pianta {
+  if (tipo === "elemento") {
+    return { ...pianta, elementi: pianta.elementi?.map(e => e.id !== id ? e : {
+      ...e, origine: "rilevata", origineMisure: {
+        posizione: e.origine, rotazione: e.origine, altezza: e.origine, ...e.origineMisure,
+        larghezza: "rilevata", profondita: "rilevata",
+      },
+    }) };
+  }
   if (tipo === "muro") return modificaMuro(pianta, id, { origine: "rilevata", origineAltezza: "rilevata" });
   if (tipo === "apertura") return modificaApertura(pianta, id, { origine: "rilevata" });
   return modificaLocale(pianta, id, { origine: "rilevata" });
@@ -570,7 +579,7 @@ export function confermaTutte(pianta: Pianta): Pianta {
  * Dopo aver disegnato pareti: ogni giro chiuso che non contiene ancora una stanza
  * diventa una stanza nuova (nel progetto, una stanza «nuova»).
  */
-export function chiudiStanze(pianta: Pianta, vista: Vista = "fatto"): Pianta {
+export function chiudiStanze(pianta: Pianta, vista: Vista = "fatto", muroModificato?: string): Pianta {
   const muri = pianta.muri.filter((m) => (vista === "progetto" ? m.stato !== "da_demolire" : m.stato !== "nuovo"));
   if (muri.length < 3) return pianta;
   const facce = ricostruisciLocali(muri.map((m) => ({ ...m, p1: capovolgi(m.p1), p2: capovolgi(m.p2), stato: "esistente" as const })));
@@ -583,6 +592,7 @@ export function chiudiStanze(pianta: Pianta, vista: Vista = "fatto"): Pianta {
   };
   let nuova = pianta;
   for (const f of facce) {
+    if (muroModificato && !f.muriIds.includes(muroModificato)) continue;
     const dentro = stanze.filter((s) => contiene(f.contorno, s.contorno));
     if (!dentro.length) {
       nuova = aggiungiStanza(nuova, f.contornoAsse.map(capovolgi), { stato: statoNuovo(vista) }).pianta;
@@ -620,7 +630,7 @@ export function rinominaStanza(
 /** Come per le pareti: nel progetto un arredo di oggi non si sposta, si toglie (e se ne mette uno nuovo). */
 export function aggiungiElemento(
   pianta: Pianta,
-  voce: Pick<ElementoLavoro, "tipo" | "larghezza" | "profondita" | "altezza" | "etichetta" | "alzateCad" | "modello">,
+  voce: Pick<ElementoLavoro, "tipo" | "larghezza" | "profondita" | "altezza" | "etichetta" | "alzateCad" | "modello" | "trattiSimbolo"> & Partial<Pick<ElementoLavoro, "origine" | "origineMisure" | "fonteIngombro">>,
   centro: Punto,
   o: { stato?: StatoElemento; rotazione?: number } = {},
 ): { pianta: Pianta; id: string } {
@@ -634,24 +644,62 @@ export function aggiungiElemento(
     larghezza: voce.larghezza,
     profondita: voce.profondita,
     ...(voce.altezza ? { altezza: voce.altezza } : {}),
+    ...(voce.trattiSimbolo ? { trattiSimbolo: voce.trattiSimbolo } : {}),
     ...(voce.alzateCad ? { alzateCad: voce.alzateCad } : {}),
     ...(voce.modello ? { modello: voce.modello } : {}),
     stato: o.stato ?? "esistente",
-    origine: "rilevata",
+    origine: voce.origine ?? (voce.trattiSimbolo ? "stimata" : "rilevata"),
+    ...(voce.origineMisure ? { origineMisure: voce.origineMisure } : {}),
+    ...(voce.fonteIngombro ? { fonteIngombro: voce.fonteIngombro } : {}),
   };
   return { pianta: { ...pianta, elementi: [...(pianta.elementi ?? []), elemento] }, id };
+}
+
+/** Orienta il fronte del mobile verso il compagno più vicino nella stessa stanza. */
+export function bersaglioArredo(pianta: Pianta, e: ElementoLavoro, vista: Vista) {
+  const tipo = e.tipo.startsWith("divano") ? "mobile_tv" : e.tipo === "mobile_tv" ? "divano" : e.tipo === "sedia" ? "tavolo" : undefined;
+  if (!tipo) return undefined;
+  const stanza = pianta.locali.find(l => visibile(l.stato, vista) && !(vista === "progetto" && l.stato === "da_demolire") && puntoNelPoligono(e.centro, l.contorno));
+  if (!stanza) return undefined;
+  const bersaglio = pianta.elementi?.filter(x => (x.tipo === tipo || (tipo === "divano" && x.tipo.startsWith("divano_")))
+    && visibile(x.stato, vista) && !(vista === "progetto" && x.stato === "da_demolire") && dist(e.centro, x.centro) > 1 && puntoNelPoligono(x.centro, stanza.contorno))
+    .sort((a, b) => dist(a.centro, e.centro) - dist(b.centro, e.centro))[0];
+  if (!bersaglio) return undefined;
+  return {tipo, rotazione: Math.atan2(e.centro.x - bersaglio.centro.x, bersaglio.centro.y - e.centro.y) * 180 / Math.PI};
+}
+
+/** Direzione parallela al muro più vicino che richiede meno rotazione al mobile. */
+export function orientamentoParete(pianta: Pianta, elemento: ElementoLavoro, vista: Vista): number | undefined {
+  const prossimo = muroPiuVicino(pianta, elemento.centro, Infinity,
+    m => (vista === "fatto" ? m.stato !== "nuovo" : m.stato !== "da_demolire") && dist(m.p1, m.p2) > 0.5);
+  if (!prossimo) return undefined;
+  const {p1, p2} = prossimo.muro;
+  const asse = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+  return asse + 180 * Math.round((elemento.rotazione - asse) / 180);
 }
 
 export function modificaElemento(
   pianta: Pianta,
   id: string,
-  campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo">>,
+  campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo" | "modello" | "potenzaKw">>,
 ): Pianta {
   const norm = { ...campi };
-  if (norm.rotazione != null) norm.rotazione = ((Math.round(norm.rotazione) % 360) + 360) % 360;
-  return { ...pianta, elementi: (pianta.elementi ?? []).map((e) => (e.id === id
-    ? { ...e, ...norm, origine: "rilevata", ...(norm.tipo && norm.tipo !== e.tipo ? { alzateCad: undefined, modello: undefined } : {}) }
-    : e)) };
+  if (norm.rotazione != null) norm.rotazione = Math.round((((norm.rotazione % 360) + 360) % 360) * 100) / 100 % 360;
+  const elementi = (pianta.elementi ?? []).map(e => {
+    if (e.id !== id) return e;
+    if (norm.tipo && norm.tipo !== e.tipo) {
+      return { ...e, ...norm, origine: "stimata" as const, origineMisure: { posizione: e.origineMisure?.posizione ?? e.origine, rotazione: e.origineMisure?.rotazione ?? e.origine }, fonteIngombro: "catalogo" as const, alzateCad: undefined, modello: undefined, trattiSimbolo: undefined };
+    }
+    // Spostare o ruotare una sagoma non conferma le dimensioni ricavate dalla scala.
+    const taglia = misureCambioAuto(e, norm.modello);
+    const origineMisure = { ...(taglia?.origineMisure ?? e.origineMisure) };
+    if (norm.altezza !== undefined && norm.altezza !== e.altezza) origineMisure.altezza = "rilevata";
+    for (const asse of ["larghezza", "profondita"] as const) {
+      if (norm[asse] !== undefined && norm[asse] !== e[asse]) origineMisure[asse] = "rilevata";
+    }
+    return { ...e, ...taglia, ...norm, ...(Object.keys(origineMisure).length ? { origineMisure } : {}) };
+  });
+  return { ...pianta, elementi };
 }
 
 export function ruotaElemento(pianta: Pianta, id: string, gradi: number): Pianta {
@@ -890,15 +938,35 @@ export function puntiArco(a: Punto, b: Punto, freccia: number, segmenti: number)
   return out;
 }
 
-/**
- * Curva una parete (bovindo, muro tondo del balcone): diventa un arco di tratti dritti con la
- * stessa grossezza, e il contorno delle stanze che ci stanno contro segue la curva (superfici,
- * perimetri e 3D tornano). Le pareti con porte o finestre non si curvano: prima si tolgono.
- */
-export function curvaParete(pianta: Pianta, id: string, freccia: number, segmenti = 8): { pianta: Pianta; ok: boolean; motivo?: string } {
+export type FormaParete = "arco" | "bovindo" | "nicchia";
+
+/** Il fronte del bovindo e della nicchia è centrato sulla corda originale. */
+export function puntiSagomaParete(a: Punto, b: Punto, profondita: number, forma: FormaParete, fronte: number, segmenti = 8): Punto[] {
+  const corda = dist(a, b);
+  if (!Number.isFinite(profondita) || Math.abs(profondita) < 1 || corda < 1) return [];
+  if (forma === "arco") return puntiArco(a, b, profondita, segmenti);
+  if (!Number.isFinite(fronte) || fronte < 1 || fronte >= corda) return [];
+  const ux = (b.x - a.x) / corda, uy = (b.y - a.y) / corda;
+  const spalla = (corda - fronte) / 2;
+  const punto = (s: number, h: number): Punto => ({
+    x: a.x + ux * s + uy * h, y: a.y + uy * s - ux * h,
+  });
+  const facciata = [punto(spalla, profondita), punto(corda - spalla, profondita)];
+  return forma === "bovindo" ? facciata : [punto(spalla, 0), ...facciata, punto(corda - spalla, 0)];
+}
+
+export function curvaParete(pianta: Pianta, id: string, freccia: number, segmenti = 8) {
+  return sagomaParete(pianta, id, freccia, "arco", 0, segmenti);
+}
+
+export function sagomaParete(pianta: Pianta, id: string, freccia: number, forma: FormaParete, fronte: number, segmenti = 8): { pianta: Pianta; ok: boolean; motivo?: string } {
   const m = pianta.muri.find((x) => x.id === id);
   if (!m) return { pianta, ok: false, motivo: "Parete non trovata." };
-  if (pianta.aperture.some((a) => a.muroId === id)) return { pianta, ok: false, motivo: "Togli prima porte e finestre da questa parete: su una parete curva non si posano." };
+  if (m.bloccato) return { pianta, ok: false, motivo: "Sblocca la parete prima di cambiarne la forma." };
+  if (pianta.aperture.some((a) => a.muroId === id)) return { pianta, ok: false, motivo: "Questa parete contiene porte o finestre. Dividila e sagoma un tratto libero." };
+  const quotata = pianta.quote?.some(q => [q.riferimenti, q.riferimentiFatto].some(refs =>
+    Object.values(refs ?? {}).some(r => r.muroId === id || (r.tipo === "intersezione" && r.altroMuroId === id))));
+  if (quotata) return { pianta, ok: false, motivo: "La parete ha quote agganciate. Sgancia le quote prima di cambiarne la forma." };
   // un angolo di stanza a metà parete: la parete fa da lato a più stanze, la curva le romperebbe
   const lm = dist(m.p1, m.p2);
   const aMeta = pianta.locali.some((l) => l.contorno.some((q) => {
@@ -907,9 +975,20 @@ export function curvaParete(pianta: Pianta, id: string, freccia: number, segment
     return t > 0.01 && t < 0.99 && dist(q, piede) < 2;
   }));
   if (aMeta) return { pianta, ok: false, motivo: "Questa parete fa da lato a più stanze: dividila (o disegna una parete solo dove serve la curva) e curva quel tratto." };
-  const punti = puntiArco(m.p1, m.p2, freccia, segmenti);
-  if (!punti.length) return { pianta, ok: false, motivo: "Freccia troppo piccola." };
+  const punti = puntiSagomaParete(m.p1, m.p2, freccia, forma, fronte, segmenti);
+  if (!punti.length) return { pianta, ok: false, motivo: "Verifica profondità e larghezza del fronte." };
   const catena = [m.p1, ...punti, m.p2];
+  const altre = pianta.muri.filter(x => x.id !== id && !(x.stato === "da_demolire" && m.stato === "nuovo") && !(x.stato === "nuovo" && m.stato === "da_demolire"));
+  const interno = (q: Punto, a: Punto, b: Punto) => dist(q, a) > 0.5 && dist(q, b) > 0.5 && sulSegmento(q, a, b);
+  const interferisce = altre.some(x => {
+    if ([x.p1, x.p2].some(q => interno(q, m.p1, m.p2))) return true;
+    return catena.slice(1).some((b, i) => {
+      const a = catena[i];
+      return segmentiSiIncrociano(a, b, x.p1, x.p2) || [x.p1, x.p2].some(q => interno(q, a, b))
+        || punti.some(q => sulSegmento(q, x.p1, x.p2));
+    });
+  });
+  if (interferisce) return { pianta, ok: false, motivo: "La sagoma incontra un’altra parete. Cambia profondità, verso o tratto." };
   const nuovi: Muro[] = catena.slice(1).map((q, i) => ({ ...m, id: i === 0 ? m.id : nuovoId("muro"), p1: { ...catena[i] }, p2: { ...q } }));
   const vicino = (p: Punto, q: Punto) => dist(p, q) < 2;
   const locali = pianta.locali.map((l) => {

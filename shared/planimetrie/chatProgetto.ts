@@ -22,6 +22,7 @@ export interface ContestoAmbienteChat {
     destinazione: Destinazione;
     superficieMq: number;
     superficieTavolaMq?: number;
+    valoreLegendaUnitaDaVerificare?: number;
     origineSuperficie: Origine;
     altezzaCm: number;
     origineAltezza: Origine;
@@ -68,6 +69,7 @@ function leggiAmbiente(valore: unknown): ContestoAmbienteChat | null {
       origineSuperficie: a.origineSuperficie,
       altezzaCm: a.altezzaCm,
       origineAltezza: a.origineAltezza,
+      ...(misura(a.valoreLegendaUnitaDaVerificare) ? {valoreLegendaUnitaDaVerificare:a.valoreLegendaUnitaDaVerificare} : {}),
       ...(misura(a.superficieTavolaMq) ? {superficieTavolaMq: a.superficieTavolaMq} : {}),
       ...(testo(a.unita, 40) ? {unita: a.unita} : {}),
       ...(testo(a.pavimento, 220) ? {pavimento: a.pavimento} : {}),

@@ -24,6 +24,7 @@ import { vincoliDellaStanza } from "../../../../shared/render-planimetria/vincol
 import { fraseErroreRender, pngDaSvg, tipoStanzaDaDestinazione, type PlanimetriaNelRender } from "./renderDallaPianta";
 
 export interface LavoroRender {
+  confronto?: PlanimetriaNelRender["confronto"];
   chiave: string;
   localeId: string;
   localeNome: string;
@@ -96,6 +97,7 @@ export async function avviaRenderStanza(contesto: ContestoSerie, lavoro: LavoroR
     materiali_ambito: contesto.ambito,
     locale_id: lavoro.localeId,
     locale_nome: vincoli.locale.nome,
+    ...(lavoro.confronto ? { confronto: lavoro.confronto } : {}),
     partenza: "vista_3d",
     ...riferimentiFotogramma(f.metadati),
     pianta_path: null,

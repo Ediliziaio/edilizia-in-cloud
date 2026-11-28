@@ -14,6 +14,7 @@ import { ambitoGeometriaDelPiano } from "../../../shared/planimetrie/materialiPr
 import { statoPerAmbito } from "../../../shared/render-planimetria/vincoli.ts";
 import type { AnteprimaChatProgetto, RiferimentoAmbienteChat } from "@/lib/planimetrie/chatProgetto";
 import type { SegnalazioneProgetto } from "@/lib/planimetrie/analisiProgetto";
+import type { VistaClienteChat } from "./editor/comandiChat";
 import { SilvioPlanimetria } from "./SilvioPlanimetria";
 import { TavolaInterattiva } from "./TavolaInterattiva";
 import { Vista3DPigra } from "./Vista3DPigra";
@@ -94,6 +95,7 @@ export function PiantaProgettoWorkspace({ documento, titolo, livello, ambito, no
   const usoTavola=vista==="originale" || (!haGeometria && Boolean(livelloVista.ricalco || tavolaVista || cercaTavolaVista));
   const proposta3D=ambitoVista.startsWith("progetto:") ? ambitoVista.slice(9) : undefined;
   const ambitoGeometria=ambitoGeometriaDelPiano(documentoVista,livelloVista.id,ambitoVista);
+  const [clienteRichiesta, setClienteRichiesta] = useState<VistaClienteChat>();
   const studioInterni = vista === "3d" && !chatAperta && localiVisibili.some(eAmbienteInterno);
   const piante=useMemo(()=>vista==="3d" && !studioInterni ? pianteDaPlanimetria(documentoVista,{livelloId:livelloVista.id,propostaId:proposta3D,materialiAmbito:ambitoVista}) : null,
     [vista,studioInterni,documentoVista,livelloVista.id,proposta3D,ambitoVista]);
@@ -186,7 +188,7 @@ export function PiantaProgettoWorkspace({ documento, titolo, livello, ambito, no
         pannello={pannello3D} onPannello={setPannello3D} onLocaleCambiato={onSeleziona} onVediInPianta={punto=>onVista("pianta",punto)}
         inVisita={inVisita} onVisita={setInVisita}
         puoScrivere={!!puoModificare3D} onSalvata={onSalvato3D} onVerifica={onVerifica} torna={torna} />
-        : piante ? <Vista3DPigra key={livelloVista.id+":"+ambitoVista} piante={piante} piani={piani3D} livelloIniziale={livelloVista.id} esplosoIniziale={esplosoIniziale}
+        : piante ? <Vista3DPigra key={livelloVista.id+":"+ambitoVista} vistaClienteRichiesta={clienteRichiesta} onChiudiVistaCliente={() => setClienteRichiesta(undefined)} piante={piante} piani={piani3D} livelloIniziale={livelloVista.id} esplosoIniziale={esplosoIniziale}
           archivioRender={mostraBozza || bozzaInterni ? undefined : { planimetriaId, ambito: ambitoVista, versione }}
           vistaEdificioIniziale={ambitoVista === "fatto" ? "fatto" : "progetto"}
           onVediInPianta={punto=>onVista("pianta",punto)} onVisita={setInVisita}
@@ -206,13 +208,13 @@ export function PiantaProgettoWorkspace({ documento, titolo, livello, ambito, no
         {tavolaVista && !(vista === "3d" && inVisita) && <a href={tavolaVista} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{t("Apri la tavola originale")} <ArrowUpRight className="h-3.5 w-3.5"/></a>}
       </div>
     </section>
-    {chatAperta ? <div ref={pannelloChat} className="min-w-0 scroll-mt-20"><SilvioPlanimetria documento={documento} selezione={{livelloId:livello.id,ambito,localeId:locale?.id ?? ""}}
+    {chatAperta ? <div ref={pannelloChat} className="min-w-0 scroll-mt-20"><SilvioPlanimetria planimetriaId={planimetriaId} documento={documento} selezione={{livelloId:livello.id,ambito,localeId:locale?.id ?? ""}}
       locali={locali} companyId={companyId} puoScrivere={puoScrivere} bozza={bozza} salvataggio={salvataggio.isPending} erroreSalvataggio={errore}
       analisi={analisiAperta} onAnalisi={onAnalisi} mostraPrima={confronta} onEsodo={onEsodo} onRiscontro={onRiscontro}
       evidenziata={risalto} onMostraSegnalazione={mostraSegnalazione}
       gruppoIniziale={gruppoChat} onGruppo={setGruppoChat}
       onSeleziona={seleziona} onAnteprima={anteprima} onSalva={()=>void salva()} onChiudi={chiudiChat} onVaiAllaCorrente={onApriCorrente}
-      onVista3D={haGeometria ? ()=>onVista("3d") : undefined} muroId={muro?.id} onGuida={onGuida}/></div> :
+      onVista3D={haGeometria ? cliente => { setClienteRichiesta(cliente); onVista("3d"); } : undefined} muroId={muro?.id} onGuida={onGuida}/></div> :
       !studioInterni && <aside aria-label={t("Ambienti del piano")} className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
         <div className="flex items-center justify-between gap-2 border-b px-4 py-3.5">
           <h2 className="text-sm font-semibold">{t("Ambienti del piano")}</h2><span className="text-xs tabular-nums text-muted-foreground">{locali.length}</span>

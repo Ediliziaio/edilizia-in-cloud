@@ -8,7 +8,8 @@ import { finiturePareti } from "./finiturePareti";
 import { battiscopaLocale } from "./battiscopa";
 import { CostruttoreMesh } from "./costruttore";
 import { chiaveModelloElemento, costruisciElemento, modelloElemento } from "./elementi";
-import { modelloCatalogo3D, richiedeAltezzaComplemento } from "../../../../shared/planimetrie/modelliArredo";
+import { haProfiloAuto3D } from "./autoDaSagoma";
+import { MODELLO_AUTO_DA_TAVOLA, modelloCatalogo3D, richiedeAltezzaComplemento } from "../../../../shared/planimetrie/modelliArredo";
 import { attaccoDoccia3D } from "./doccia";
 import { areaConSegno, per, piu, poligonoConBuchi, pulisciPoligono, puntoNelPoligono, triangola, v2, type V2 } from "./geometria2d";
 import { latoEsterno } from "../../../../shared/planimetrie/serramenti.ts";
@@ -409,6 +410,8 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
     if (!c.vuoto()) mesh.push(c.mesh({ id: `nodo:${i + 1}`, nome: `Incrocio muri ${i + 1}`, genere: "nodo", materiale: "muro", riferimento: "" }));
   });
 
+  const paretiConBattiscopa = pianta.muri.filter(m => muroPresente(m.stato, vista) && !opzioni.paretiSezionate?.has(m.id));
+  const apertureBattiscopa = pianta.aperture.filter(a => comeApertura(a.stato, vista) === "aperta");
   const areeAperte = new Set(pianta.locali.filter(l => DESTINAZIONE_APERTA.test(l.destinazione)).map(l => l.id));
   for (const l of pianta.locali) {
     const contorno = pulisciPoligono(l.contorno.map((p) => v2(p.x * CM, p.y * CM)));
@@ -440,13 +443,7 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
         materiale: tramaPavimento ? conRotazione(materialeBase, rotazionePosa(contorno, tramaPavimento, l.finiture?.posaPavimento)) : materialeBase, riferimento: l.id,
         stratoEsploso: areeAperte.has(l.id) ? null : "pavimenti" }));
     }
-    // Battiscopa: nello stesso materiale del pavimento se è di piastrelle, laccato bianco col legno e la resina.
-    if (!colori && !foro && !areeAperte.has(l.id)) {
-      const base = materialeFinitura(l.finiture?.pavimento, "pavimento", materialePavimento(l.destinazione));
-      const trama = definizioneMateriale(base)?.tessitura?.trama;
-      const diPiastrelle = !!trama && !trama.startsWith("rovere") && trama !== "resina" && base !== "prato";
-      if (base !== "prato" && base !== "pavimento_esterno") mesh.push(...battiscopaLocale(l, muri, pianta.aperture.filter((a) => comeApertura(a.stato, vista) === "aperta"), diPiastrelle ? base : "battiscopa"));
-    }
+    if (!colori && !foro && !areeAperte.has(l.id)) mesh.push(...battiscopaLocale(l, paretiConBattiscopa, apertureBattiscopa));
     // Le finiture sono della stanza, non dell'intero muro (l'esterno resta invariato).
     if (!colori) mesh.push(...finiturePareti(l, muri, pianta.aperture.filter((a) => comeApertura(a.stato, vista) === "aperta"), falde ? (x, z) => quotaIn(falde, x, z) : undefined));
     // all'aperto non c'è soffitto
@@ -461,10 +458,12 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
   const scaviPiscine: ScavoPiscina[] = [];
   if (conElementi) {
     for (const el of pianta.elementi) {
+      if (el.tipo === "controsoffitto" && !conSoffitto) continue;
       const perMateriale = new Map<string, CostruttoreMesh>();
       const modello = modelloElemento(el.tipo);
       const centro = { x: el.centro.x * CM, z: el.centro.y * CM };
-      const rotazione = el.rotazione * Math.PI / 180;
+      // I modelli dei veicoli hanno il cofano sul lato +Z, il simbolo di pianta sul lato −Y.
+      const rotazione = (el.rotazione + (el.tipo === "auto" ? 180 : 0)) * Math.PI / 180;
       const l = el.larghezza === undefined ? undefined : el.larghezza * CM;
       const p = el.profondita === undefined ? undefined : el.profondita * CM;
       const altezzaLocale = el.altezza === 0 && richiedeAltezzaComplemento(el.tipo) ? undefined : el.altezza;
@@ -479,7 +478,10 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
       const doccia = chiaveModelloElemento(el.tipo) === "doccia";
       const attacco = doccia ? attaccoDoccia3D(v2(centro.x, centro.z), rotazione, l ?? modello.misure.l, p ?? modello.misure.p,
         h ?? modello.misure.h, vista === "confronto" ? muri.filter(m => m.stato !== "demolire") : muri, estremi, vaniAperti) : null;
-      if (doccia && !attacco) avvisi.push(`${modello.nome} ${el.id}: parete piena per il fissaggio della colonna da verificare.`);
+      if (doccia && !attacco) {
+        const locale = pianta.locali.find(c => c.id === el.localeId) ?? pianta.locali.find(c => puntoNelPoligono(el.centro, c.contorno));
+        avvisi.push(`${modello.nome}${locale ? " · " + locale.nome : ""}: parete piena per il fissaggio della colonna da verificare.`);
+      }
       costruisciElemento(
         el.tipo,
         centro,
@@ -488,6 +490,7 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
           l, p, quota,
           modello: el.modello,
           attaccoDoccia: attacco ?? undefined,
+          trattiSimbolo: el.trattiSimbolo,
           // in mansarda il lucernario sta sulla falda sopra di lui
           senzaCabina: el.senzaCabina,
           interpiano: el.interpiano !== undefined ? el.interpiano * CM : undefined,
@@ -502,7 +505,7 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
         },
       );
       const nome = `${modello.nome} ${el.id}`;
-      const superficiePrincipale = ["tessuto", "tessuto_divano", "lino_tenda", "laccato", "rovere_chiaro", "legno", "ceramica", "ceramica_satinata", "carrozzeria"].find(m => perMateriale.has(m));
+      const superficiePrincipale = ["tessuto", "tessuto_divano", "lino_tenda", "laccato", "rovere_chiaro", "legno", "ceramica", "ceramica_satinata", "carrozzeria", "piano_travertino"].find(m => perMateriale.has(m));
       const stratoEsploso: StratoEsploso3D | null = el.localeId && areeAperte.has(el.localeId) ? null
         : ELEMENTI_IMPIANTO.has(el.tipo) ? "impianti" : ELEMENTI_STRUTTURALI.has(el.tipo) ? "pareti" : "arredi";
       const primaParte = perMateriale.keys().next().value;
@@ -511,8 +514,9 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
         const parte = c.mesh({ id: `elemento:${el.id}:${materiale}`, nome: perMateriale.size > 1 ? `${nome} (${MATERIALI[materiale]?.nome.toLowerCase() ?? materiale})` : nome,
           genere: "elemento", materiale: finitura, riferimento: el.id, stratoEsploso });
         if (!piscina && quota) for (let i = 1; i < parte.posizioni.length; i += 3) parte.posizioni[i] += quota;
-        if (auto && materiale === "carrozzeria") parte.auto = {
-          modello: el.modello === "suv" || el.modello === "berlina" || el.modello === "highland" ? el.modello : "compatta",
+        if (auto && !haProfiloAuto3D(el.modello) && materiale === "carrozzeria" && (el.modello !== MODELLO_AUTO_DA_TAVOLA || !el.trattiSimbolo?.length)) parte.auto = {
+          modello: el.modello === "station_wagon_tevy" || el.modello === "suv" || el.modello === "berlina" || el.modello === "highland" || el.modello === "compatta"
+            ? el.modello : (p ?? modello.misure.p) >= 4.5 ? "berlina" : "compatta",
           centro: [centro.x, quota, centro.z], misure: [l ?? modello.misure.l, h ?? modello.misure.h, p ?? modello.misure.p],
           rotazione, colore: el.colore,
         };

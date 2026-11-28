@@ -22,4 +22,10 @@ describe("scala del DWG provata dalle superfici scritte", () => {
     expect(scalaDalleSuperfici(doc([stanza("a", 300, 9), stanza("b", 400, 16), stanza("c", 250, 6.25)])).confermata).toBe(false);
     expect(scalaDalleSuperfici(doc([stanza("a", 300), stanza("b", 400)])).stanze).toBe(0);
   });
+  it("conta una stanza una sola volta se la stessa superficie è copiata nelle varianti", () => {
+    const pianta = doc([stanza("camera", 300, 9)]);
+    const piano = pianta.livelli[0];
+    piano.proposte = ["A", "B", "C"].map(id => ({ ...piano.fatto, id, nome: id }));
+    expect(scalaDalleSuperfici(pianta)).toMatchObject({ stanze: 1, tornano: 1, confermata: false });
+  });
 });
