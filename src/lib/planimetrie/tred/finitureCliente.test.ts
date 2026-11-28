@@ -26,7 +26,7 @@ it("coordina le finiture di presentazione al bagno arredato e rispetta i materia
   ] };
   const vista=conFinitureSuggeriteCliente(pianta);
   expect(vista.locali[0].finiture).toMatchObject({pavimento:"gres_grande",rivestimento:{materiale:"marmo_calacatta"}});
-  const proprie={pavimento:"cotto",pareti:"salvia",rivestimento:null};
+  const proprie: NonNullable<LocalePer3D["finiture"]> = {pavimento:"cotto",pareti:"salvia",rivestimento:null};
   expect(conFinitureSuggeriteCliente({...pianta,locali:[{...bagno,finiture:proprie}]}).locali[0].finiture).toEqual(proprie);
   expect(bagno.finiture).toBeUndefined();
 });

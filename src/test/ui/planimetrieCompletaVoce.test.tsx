@@ -71,7 +71,7 @@ it("permette un riscontro senza accesso agli importi e nasconde il comando in so
 it("confronta i prezzi assegnati ai diversi generatori e le quantità ancora aperte senza presentarle come zero", () => {
   const r: RigaStudio = { id:"pdc", livelloId:"p0", piano:"PT", fase:"Impianti di riscaldamento", descrizione:"Pompa di calore", gruppo:"Impianti del piano", unita:"cad", quantita:1, criterio:"Apparecchio disegnato", stimata:false, prezzo:{importo:2800,unita:"cad",fonte:"Preventivo fornitore",tariffa:""} };
   const tubo: RigaStudio = {...r,id:"tubi",descrizione:"Tubazioni",unita:"m",quantita:null,prezzo:undefined};
-  const altro = {...r,id:"caldaia",descrizione:"Caldaia",prezzo:undefined};
+  const altro: RigaStudio = {...r,id:"caldaia",descrizione:"Caldaia",prezzo:undefined};
   const {rerender} = render(<ConfrontoImpiantiStudio prima={[r,tubo]} dopo={[altro]} nomePrima="PDC" nomeDopo="Caldaia" prezzi/>);
   const details = screen.getByText("Confronto impianti delle varianti").closest("details")!;
   fireEvent.click(details.querySelector("summary")!);

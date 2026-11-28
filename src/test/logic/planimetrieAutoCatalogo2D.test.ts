@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formeSimbolo, simboloElemento } from "@/lib/planimetrie/esporta/simboli";
+import type { ElementoVista } from "@/lib/planimetrie/esporta/tipi";
 
 const modelli = [
   { id: "passat_variant", larghezza: 209, lunghezza: 491.7, corpo: 184.9 },
@@ -38,7 +39,7 @@ describe("Disegno delle auto di catalogo nelle tavole", () => {
   });
 
   it.each(modelli)("la geometria $id raggiunge la stampa dopo spostamento e rotazione", ({ id, larghezza, lunghezza }) => {
-    const auto = { id: "a", tipo: "auto", modello: id, larghezza, profondita: lunghezza,
+    const auto: ElementoVista = { id: "a", tipo: "auto", modello: id, larghezza, profondita: lunghezza,
       rotazione: 90, posizione: { x: 345, y: 280 }, trattiSimbolo: [[{ x: .1, y: -.3 }, { x: -.5, y: .4 }]] };
     const simbolo = simboloElemento(auto, "tecnico");
     const forme = formeSimbolo("auto", larghezza, lunghezza, undefined, id);
