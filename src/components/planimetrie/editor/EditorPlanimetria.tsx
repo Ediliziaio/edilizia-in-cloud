@@ -73,7 +73,7 @@ import { aggancia, angoliEsistenti, direzione, dist, muroPiuVicino, puntoSulMuro
 import { apertureDelLocale, areaPoligono, contornoIncrociato } from "../../../../shared/planimetrie/geometria.ts";
 import { leggiMisura, scriviMetri } from "./misure";
 import { PannelloDettagli, type AzioniPannello } from "./PannelloDettagli";
-import { CATALOGO, GRUPPI_CATALOGO, vociCatalogoArredi, urlImmagineSimbolo, type VoceCatalogo } from "./catalogo";
+import { GRUPPI_CATALOGO, vociCatalogoArredi, urlImmagineSimbolo, type VoceCatalogo } from "./catalogo";
 import { MiniaturaArredo } from "../tred/CatalogoArredi3D";
 import { STILI_ARREDO, type StileArredo, arredaStanza, climaStanza, impiantoElettrico, impiantoIdrico, magliaPilastri, posaCucinaLineare, riscaldamentoStanza } from "./arreda";
 import { attraversamentiImpianto, btuConsigliati, chiaveTratto, metriConSfrido, percorsoConVertici, percorsiImpianti } from "../../../../shared/planimetrie/impianti.ts";
