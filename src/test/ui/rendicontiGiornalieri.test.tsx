@@ -266,3 +266,29 @@ it("una riga mezzo senza prezzo offre di collegare il mezzo al listino", async (
   fireEvent.click(collega);
   expect(await screen.findByLabelText("Voce di listino per questo mezzo")).toBeTruthy();
 });
+
+it("una riga senza prezzo cerca la voce nel listino, e per le ore la fissa sulla commessa", async () => {
+  m.tabelle.appalto_rendiconto_righe = [{
+    id: "r1", categoria: "manodopera", descrizione: "Ore operaio in economia", unita_misura: "ora",
+    quantita: 8, prezzo_unitario: 0, prezzo_a_mano: false, prezzo_fonte: "mancante",
+    listino_voce_id: null, tariffa_id: null, employee_id: null, subappaltatore_id: null,
+    mezzo_id: null, fase_id: null, da_rapportino_id: null, maggiorazione_pct: 0, note: null,
+    viaggio: null, ordine: 1, voce_computo_id: null, extra_contratto: false,
+  }];
+  m.rpc.mockImplementation(async (f: string) => ({
+    data: f === "voci_listino_simili"
+      ? [{ listino_voce_id: "t7", appalto_tariffa_id: null, descrizione: "Manodopera in economia",
+           unita: "h", prezzo: 35, fonte: "generale", somiglianza: 0.61 }]
+      : f === "commessa_voce_manodopera_imposta"
+        ? { tariffa_manodopera_id: "t7", descrizione: "Manodopera in economia", prezzo: 35, unita: "h" }
+        : f === "rendiconto_voci_predefinite" ? {} : "g1",
+    error: null,
+  }));
+  draw();
+  fireEvent.click(await screen.findByText(/Massetto piano terra/));
+  fireEvent.click(await screen.findByRole("button", { name: /Cerca il prezzo nel listino/ }));
+  // La ricerca parte da quello che c'è scritto nella riga, con la sua categoria.
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("voci_listino_simili",
+    { p_order: "o", p_testo: "Ore operaio in economia", p_categoria: "manodopera", p_limite: 8 }));
+  expect(await screen.findByLabelText("Voce di listino per questa riga")).toBeTruthy();
+});

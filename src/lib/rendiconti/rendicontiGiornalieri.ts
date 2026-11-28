@@ -323,6 +323,29 @@ export const listinoCommittente = (orderId: string, data: string, testo: string)
   chiama<VoceListinoCommittente[]>("rendiconto_listino_committente", { p_order_id: orderId, p_data: data, p_testo: testo, p_limite: 20 });
 
 /**
+ * Una voce di listino che somiglia a quello che c'è scritto nella riga (`voci_listino_simili`,
+ * 28/11/2026): si propone, non si applica da sé — su un documento che va al committente un prezzo
+ * sbagliato è peggio di un prezzo mancante.
+ */
+export interface VoceSimile {
+  listino_voce_id: string | null; appalto_tariffa_id: string | null;
+  descrizione: string; unita: string | null; prezzo: number | null; fonte: string; somiglianza: number;
+}
+
+export const vociListinoSimili = (orderId: string, testo: string, categoria: CategoriaRiga) =>
+  chiama<VoceSimile[]>("voci_listino_simili", { p_order: orderId, p_testo: testo, p_categoria: categoria, p_limite: 8 });
+
+/**
+ * La voce di listino che vale per le **ore di questa commessa** (`orders.tariffa_manodopera_id`).
+ * Fino al 28/11/2026 si poteva scrivere solo da SQL: per questo era compilata su 4 commesse su 212
+ * in Demo Azienda 2, e le righe di manodopera nascevano senza prezzo ogni volta che il listino
+ * generale aveva più di una voce di manodopera.
+ */
+export const commessaVoceManodopera = (orderId: string, voce: string | null) =>
+  chiama<{ tariffa_manodopera_id: string | null; descrizione: string | null; prezzo: number | null; unita: string | null }>(
+    "commessa_voce_manodopera_imposta", { p_order: orderId, p_voce: voce });
+
+/**
  * L'IVA del rendiconto, scelta una volta per commessa (28/11/2026): niente (importi IVA esclusa),
  * aggiunta al totale, o già compresa nei prezzi. `inversione` viene dal contratto col committente
  * e vince su tutto: in inversione contabile l'IVA non si applica.

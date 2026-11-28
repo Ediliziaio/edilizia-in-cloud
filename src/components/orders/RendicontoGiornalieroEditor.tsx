@@ -35,6 +35,7 @@ import {
   CAMPI_VIAGGIO_RENDICONTO, CATEGORIE, ETICHETTA_FONTE, annullaRendiconto, campiDaPredefinita, vociPredefinite, chiaveRiga, confermaRendiconto, elencoRendiconti, importoRiga, leggiRendiconto,
   puoCopiare, rendicontoCopia, rendicontoDelGiorno, riapriRendiconto, salvaPrezzoPerCommittente, salvaRendiconto, senzaPrezzo,
   mezzoCollegaVoce, vociSuggeriteMezzo, leggiIvaRendiconto, salvaIvaRendiconto, totaleConIva,
+  vociListinoSimili, commessaVoceManodopera, avvisoUnitaVoce, type VoceSimile,
   type CategoriaRiga, type RigaRendiconto, type StatoRendiconto, type ViaggioRendiconto, type VoceListinoCommittente,
 } from "@/lib/rendiconti/rendicontiGiornalieri";
 
@@ -102,6 +103,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const permessi = usePermissions();
   const puoSalvarePrezzo = (permessi.isAdmin || permessi.canEditCustomers) && permessi.canViewOrderAmounts;
   const [conStraord, setConStraord] = useState<Set<string>>(new Set());
+  // La riga senza prezzo per cui stiamo cercando la voce di listino (28/11/2026).
+  const [rigaDaPrezzare, setRigaDaPrezzare] = useState<string | null>(null);
+  // Le righe a cui abbiamo appena trovato il prezzo nel listino: solo lì si propone di fissare la
+  // voce per tutta la commessa, così la proposta non resta addosso alle righe già a posto.
+  const [prezzateOra, setPrezzateOra] = useState<string[]>([]);
+  const [voceOreCommessa, setVoceOreCommessa] = useState<string | null>(null);
   // La riga «mezzo» senza prezzo per cui stiamo cercando la voce di listino (28/11/2026).
   const [mezzoDaCollegare, setMezzoDaCollegare] = useState<string | null>(null);
   const [copiando, setCopiando] = useState(false);
@@ -283,6 +290,34 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       // Righe senza prezzo: si scorre alla prima, col bordo ambra.
       setTimeout(() => sezione.current?.querySelector('[data-senza-prezzo="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }), 80);
     },
+  });
+  // Una riga senza prezzo: si cerca la voce nel listino partendo da quello che c'è scritto
+  // (28/11/2026). Per i mezzi resta il legame sul mezzo, che vale anche per i giorni dopo.
+  const rigaCercata = righe.find((r) => r.chiave === rigaDaPrezzare) ?? null;
+  const suggerimentiRiga = useQuery({
+    queryKey: ["voci-listino-simili", orderId, rigaCercata?.categoria, rigaCercata?.descrizione],
+    enabled: !!rigaCercata?.descrizione?.trim(),
+    queryFn: () => vociListinoSimili(orderId, rigaCercata!.descrizione, rigaCercata!.categoria),
+  });
+  const applicaVoce = (r: RigaRendiconto, v: VoceSimile) => {
+    aggiorna(r.chiave, {
+      listino_voce_id: v.listino_voce_id, appalto_tariffa_id: v.appalto_tariffa_id,
+      prezzo_unitario: v.prezzo == null ? null : Number(v.prezzo), prezzo_a_mano: false,
+      prezzo_fonte: v.prezzo == null ? "mancante" : (v.fonte === "committente" ? "committente" : "generale"),
+      avviso_unita: avvisoUnitaVoce(r.unita, v.unita)
+        ? tr("La voce è a {unita}: controlla la quantità", { unita: v.unita ?? "" })
+        : null,
+    });
+    setRigaDaPrezzare(null);
+    setPrezzateOra((x) => (x.includes(r.chiave) ? x : [...x, r.chiave]));
+  };
+  // Le ore della commessa: la voce si sceglie una volta e vale per ogni rendiconto e rapportino.
+  const voceManodoperaCommessa = useMutation({
+    mutationFn: (voce: string) => commessaVoceManodopera(orderId, voce),
+    onSuccess: (esito) => { setVoceOreCommessa(esito.tariffa_manodopera_id); toast.success(esito.descrizione
+      ? tr("Le ore di questa commessa si prezzano con «{nome}»", { nome: esito.descrizione })
+      : tr("Voce delle ore aggiornata")); },
+    onError: errore,
   });
   // Il mezzo senza voce di listino: si collega una volta e il prezzo arriva da sé, qui e dopo.
   const suggerimentiMezzo = useQuery({
@@ -530,6 +565,48 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                     {tr("Questo mezzo non ha una voce di listino: collegala")}
                                   </button>
                                 )}
+                              </div>
+                            )}
+                            {/* Una riga senza prezzo, qualunque sia: si cerca la voce nel listino
+                                partendo da quello che c'è scritto (28/11/2026). Per i mezzi la
+                                strada è il legame qui sopra, che vale anche domani. */}
+                            {modificabile && mancante && !(c.valore === "mezzo" && r.mezzo_id) && r.descrizione.trim() && (
+                              <div className="flex w-full flex-wrap items-center gap-1.5 pb-1 pl-0.5">
+                                {rigaDaPrezzare === r.chiave ? (
+                                  <>
+                                    <OfficeSelect value="" label={tr("Voce di listino per questa riga")}
+                                      className="h-7 min-w-[16rem] flex-1 text-xs"
+                                      placeholder={suggerimentiRiga.isLoading ? tr("Cerco nel listino…") : tr("Scegli la voce del listino…")}
+                                      onValueChange={(v) => {
+                                        const scelta = (suggerimentiRiga.data ?? [])[Number(v)];
+                                        if (scelta) applicaVoce(r, scelta);
+                                      }}
+                                      options={(suggerimentiRiga.data ?? []).map((v, i) => ({
+                                        value: String(i),
+                                        label: `${v.descrizione}${v.prezzo != null ? ` · ${formatCurrency(Number(v.prezzo))}/${v.unita ?? ""}` : ""}`,
+                                        group: v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
+                                      }))} />
+                                    <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+                                      onClick={() => setRigaDaPrezzare(null)}>{tr("Annulla")}</button>
+                                    {!suggerimentiRiga.isLoading && (suggerimentiRiga.data ?? []).length === 0 && (
+                                      <span className="text-[11px] text-muted-foreground">{tr("Niente di simile nel listino: scrivi il prezzo a mano")}</span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <button type="button" className="text-[11px] text-blue-800 underline-offset-2 hover:underline"
+                                    onClick={() => setRigaDaPrezzare(r.chiave)}>{tr("Cerca il prezzo nel listino")}</button>
+                                )}
+                              </div>
+                            )}
+                            {/* Le ore di questa commessa: finché nessuno sceglie la voce, ogni
+                                rendiconto riparte da capo. Si sceglie una volta, da qui. */}
+                            {modificabile && c.valore === "manodopera" && r.listino_voce_id && prezzateOra.includes(r.chiave) && voceOreCommessa !== r.listino_voce_id && (
+                              <div className="flex w-full flex-wrap items-center gap-1.5 pb-1 pl-0.5">
+                                <button type="button" disabled={voceManodoperaCommessa.isPending}
+                                  className="text-[11px] text-blue-800 underline-offset-2 hover:underline"
+                                  onClick={() => voceManodoperaCommessa.mutate(r.listino_voce_id!)}>
+                                  {tr("Usa questa voce per tutte le ore di questa commessa")}
+                                </button>
                               </div>
                             )}
                             {/* Commessa a computo: ogni voce a prezzo dice se è del computo o un extra

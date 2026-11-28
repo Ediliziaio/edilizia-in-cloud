@@ -754,3 +754,37 @@ l'editor, la finestra di invio e il PDF — e lo fa una funzione sola per parte 
 I pulsanti in testa a «Rapportini Campo» sono tornati in fila come quelli dei «Rendiconti al
 committente»: quattro bottoni della stessa altezza su una riga, con la frase sui rapportini
 approvati che resta per i lettori di schermo.
+
+### I prezzi che mancavano: cosa mancava davvero
+
+Contati sui dati veri, non a impressione (28/11/2026):
+
+| | Demo Azienda 2 | Impresa Vulcano | Bonarrigo |
+|---|---|---|---|
+| mezzi senza voce di listino | 40 su 44 | 26 su 38 | 10 su 10 |
+| commesse con la voce delle ore (`orders.tariffa_manodopera_id`) | 4 su 212 | 1 su 88 | 0 su 2 |
+
+Il secondo numero non è distrazione: **nessuna pagina dell'app scriveva quel campo**, e la colonna
+non è nemmeno in `orders_visibili`, quindi dal browser non si leggeva né si scriveva. Si poteva
+mettere solo da SQL. Il ripiego del 28/11 (`private.voce_manodopera_predefinita`) salva il caso in
+cui la candidata è una sola: con 14 voci di manodopera nel listino generale di Demo 2 non lo è, e
+la riga nasceva «prezzo da definire» ogni volta.
+
+Da `20290630410000`, due porte:
+- `voci_listino_simili(commessa, testo, categoria)` — le voci che somigliano a quello che c'è
+  scritto nella riga, committente prima e generale poi (pg_trgm), col tipo filtrato per la
+  categoria: cercando delle ore non escono i noli. Nell'editor ogni riga senza prezzo ha
+  «Cerca il prezzo nel listino»; scelta la voce, prezzo e fonte arrivano da lì, e se l'unità è
+  diversa (h contro ora) la riga lo dice.
+- `commessa_voce_manodopera_imposta(commessa, voce)` — «Usa questa voce per tutte le ore di questa
+  commessa», che compare subito dopo aver risolto una riga di manodopera con una voce del listino
+  generale. Da lì in avanti le ore di quella commessa hanno un prezzo da sole, in ogni rendiconto e
+  in ogni rapportino.
+
+Provato su DEMO2-0031: la riga «Ore operaio in economia» trova «SIM RG Ore in economia operai»
+(32 €/ora dal committente, 35 €/h dal generale) e si prezza; con la voce generale il pulsante fissa
+`tariffa_manodopera_id` sulla commessa, che prima era vuoto.
+
+**Resta da fare**: i mezzi senza voce si collegano ancora uno alla volta, dentro il rendiconto che
+li contiene. Un elenco «i mezzi senza voce di listino» da sistemare in blocco — dalla scheda Mezzi —
+toglierebbe di mezzo i 40 su 44.
