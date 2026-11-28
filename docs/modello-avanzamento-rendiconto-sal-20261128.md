@@ -788,3 +788,18 @@ Provato su DEMO2-0031: la riga «Ore operaio in economia» trova «SIM RG Ore in
 **Resta da fare**: i mezzi senza voce si collegano ancora uno alla volta, dentro il rendiconto che
 li contiene. Un elenco «i mezzi senza voce di listino» da sistemare in blocco — dalla scheda Mezzi —
 toglierebbe di mezzo i 40 su 44.
+
+### I mezzi senza voce: l'elenco, non la caccia
+
+Il legame mezzo → listino si poteva fare solo dentro l'editor del rendiconto, una riga alla volta,
+nel giorno che conteneva quel mezzo. Dalla schermata **Manodopera e Mezzi** ora c'è la riga «*N*
+mezzi senza voce di listino · nei rendiconti nascono a prezzo zero» con «Sistemali»: l'elenco
+completo, ogni mezzo con le voci che somigliano al suo nome (pg_trgm) e, sotto, tutte le voci di
+nolo dell'azienda. Si sceglie e il mezzo sparisce dall'elenco: da lì in avanti il prezzo arriva da
+sé, in ogni rendiconto e in ogni rapportino.
+
+Migrazione `20290630420000`: `mezzi_senza_voce_proposte(azienda)` (elenco + proposte in una
+chiamata sola) e `voci_nolo_azienda(azienda)` per la tendina completa; a collegare resta
+`mezzo_collega_voce`, che chiede «Commesse → modifica». Fuori dall'elenco le attrezzature e i mezzi
+cancellati; dentro anche i fermi, perché i rendiconti dei giorni passati li citano ancora.
+Provato su Demo Azienda 2: 20 mezzi in elenco, collegato il primo, 19.
