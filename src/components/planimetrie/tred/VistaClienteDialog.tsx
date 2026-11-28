@@ -49,8 +49,9 @@ export default function VistaClienteDialog({ aperto, tipoIniziale = "alto", pian
   const nome = tipo === "alto" ? t("Pianta arredata") : t("Spaccato 3D");
   const richiesta = useMemo(() => ({
     pianta: piantaVisibile, vista, aspetto: { ...aspetto, realistico: true, alberi: false, sfondoNeutro: true, dentro: false },
-    tipo, localeId: locale?.id, rotazione: tipo === "spaccato" ? rotazione : 0, paretiBasse, tentativo,
-  }), [piantaVisibile, vista, aspetto, tipo, locale?.id, rotazione, paretiBasse, tentativo]);
+    tipo, localeId: piantaVisibile.locali.find(l => l.contorno.length >= 3 && l.id === localeId)?.id,
+    rotazione: tipo === "spaccato" ? rotazione : 0, paretiBasse, tentativo,
+  }), [piantaVisibile, vista, aspetto, tipo, localeId, rotazione, paretiBasse, tentativo]);
   const [esito, setEsito] = useState<{ richiesta: typeof richiesta; immagine?: Blob; preparata?: ReturnType<typeof preparaVistaCliente>; errore?: string }>();
   const attuale = esito?.richiesta === richiesta ? esito : undefined;
   const foto = useBlobRef<HTMLImageElement>(attuale?.immagine, "src");

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useSalvaVersionePlanimetria } from "@/lib/planimetrie/archivio";
@@ -26,10 +26,21 @@ export function SceltaSoluzioneArredi(props: Props) {
 function ConfrontoStanza({ documento, livelloId, propostaId, localeId, versione, planimetriaId, modificabile, onSalvaLocale, onApplicata }: Props) {
   const t=useT(), salva=useSalvaVersionePlanimetria();
   const [aperto,setAperto]=useState(false);
-  const [scenari,setScenari]=useState<ScenarioArredi[]>([]);
-  const [immagini,setImmagini]=useState<Record<string,string>>({});
-  const [scelto,setScelto]=useState("");
-  const [problema,setProblema]=useState("");
+  const confronto=useMemo<{scenari:ScenarioArredi[];problema:string}>(()=>{
+    if (!aperto) return {scenari:[],problema:""};
+    try {
+      return {scenari:preparaConfrontoArredi(documento,{livelloId,propostaId,localeId}),problema:""};
+    } catch (errore) {
+      return {scenari:[],problema:errore instanceof Error ? errore.message : t("Confronto non disponibile.")};
+    }
+  },[aperto,documento,livelloId,propostaId,localeId,t]);
+  const {scenari}=confronto;
+  const [anteprime,setAnteprime]=useState<{confronto:typeof confronto; immagini:Record<string,string>}>();
+  const immagini=anteprime?.confronto===confronto ? anteprime.immagini : {};
+  const [scelta,setScelta]=useState<{confronto:typeof confronto; stile:string}>();
+  const scelto=scelta?.confronto===confronto ? scelta.stile : "";
+  const [errore,setErrore]=useState<{confronto:typeof confronto; messaggio:string}>();
+  const problema=confronto.problema || (errore?.confronto===confronto ? errore.messaggio : "");
   const [salvata,setSalvata]=useState("");
   const [salvando,setSalvando]=useState(false);
   const pendente=useRef(false);
@@ -37,32 +48,30 @@ function ConfrontoStanza({ documento, livelloId, propostaId, localeId, versione,
     if (!aperto) return;
     let attivo=true;
     const url: string[]=[];
-    setImmagini({}); setProblema(""); setScelto("");
-    try {
-      const alternative=preparaConfrontoArredi(documento,{livelloId,propostaId,localeId});
-      setScenari(alternative);
+    const aggiornaImmagine=(stile:string,sorgente:string)=>{
+      setAnteprime(v=>({confronto,immagini:{...(v?.confronto===confronto ? v.immagini : {}),[stile]:sorgente}}));
+    };
+    if (scenari.length) {
       void (async()=>{
         const {anteprimaScenarioArredi}=await import("@/lib/planimetrie/anteprimaScenarioArredi");
-        for (const a of alternative) {
+        for (const a of scenari) {
           if (!attivo) break;
           try {
             const blob=await anteprimaScenarioArredi(a,{livelloId,propostaId,localeId});
             if (!attivo) break;
             const sorgente=URL.createObjectURL(blob);
-            url.push(sorgente); setImmagini(v=>({...v,[a.stile]:sorgente}));
-          } catch { if (attivo) setImmagini(v=>({...v,[a.stile]:"errore"})); }
+            url.push(sorgente); aggiornaImmagine(a.stile,sorgente);
+          } catch { if (attivo) aggiornaImmagine(a.stile,"errore"); }
         }
-      })().catch(()=>{if (attivo) setProblema(t("Anteprime 3D non disponibili."));});
-    } catch (errore) {
-      setScenari([]); setProblema(errore instanceof Error ? errore.message : t("Confronto non disponibile."));
+      })().catch(()=>{if (attivo) setErrore({confronto,messaggio:t("Anteprime 3D non disponibili.")});});
     }
     return ()=>{attivo=false;url.forEach(u=>URL.revokeObjectURL(u));};
-  },[aperto,documento,livelloId,propostaId,localeId,t]);
+  },[aperto,confronto,scenari,livelloId,propostaId,localeId,t]);
 
   const selezione=scenari.find(s=>s.stile===scelto);
   const applica=async()=>{
     if (!selezione || !modificabile || (!planimetriaId && !onSalvaLocale) || pendente.current || salvata) return;
-    pendente.current=true;setSalvando(true);setProblema("");
+    pendente.current=true;setSalvando(true);setErrore(undefined);
     try {
       const variante=nuovaVarianteArredi(documento,{livelloId,propostaId,localeId},selezione);
       const nota="Variante arredi · "+variante.nome;
@@ -70,13 +79,13 @@ function ConfrontoStanza({ documento, livelloId, propostaId, localeId, versione,
         await salva.mutateAsync({planimetriaId:planimetriaId!,documento:variante.documento,versioneAttesa:versione,nota});
       setSalvata(variante.nome);onApplicata?.(variante.id,n);
     } catch (errore) {
-      setProblema(errore instanceof Error ? errore.message : t("Impossibile salvare la variante. Riprova."));
+      setErrore({confronto,messaggio:errore instanceof Error ? errore.message : t("Impossibile salvare la variante. Riprova.")});
     } finally {pendente.current=false;setSalvando(false);}
   };
   if (!aperto) return <Button type="button" size="sm" variant="outline" onClick={()=>setAperto(true)}>{t("Visualizza le tre soluzioni")}</Button>;
   return <section className="space-y-3 rounded-lg border p-3">
     {scenari.map(s=><label key={s.stile} className="flex cursor-pointer gap-2 border-b pb-2 text-xs">
-      <input type="radio" name="stile-confronto" checked={scelto===s.stile} onChange={()=>setScelto(s.stile)} disabled={salvando || !!salvata} aria-label={s.nome}/>
+      <input type="radio" name="stile-confronto" checked={scelto===s.stile} onChange={()=>setScelta({confronto,stile:s.stile})} disabled={salvando || !!salvata} aria-label={s.nome}/>
       <div className="min-w-0 flex-1 space-y-1.5">
         <strong className="block text-sm">{s.nome}</strong>
         {immagini[s.stile] && immagini[s.stile]!=="errore" ? <img src={immagini[s.stile]} alt={t("Vista 3D {stile}",{stile:s.nome})} className="w-full max-w-xs rounded border" width={320} height={200}/> :
