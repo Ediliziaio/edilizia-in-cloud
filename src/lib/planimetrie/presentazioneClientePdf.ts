@@ -135,12 +135,12 @@ export async function esportaPresentazioneCliente(d: DatiFascicolo) {
   for (const n of controllo.problemi) scrivi(n);
   for (const n of controllo.daVerificare) scrivi(n.descrizione);
   for (const n of avvisi) scrivi(`Risorsa non disponibile: ${n}`);
-  const nIndice = Math.max(1, Math.ceil(indice.length / 18));
+  const nIndice = Math.max(1, Math.ceil(indice.length / 19));
   const fogliIndice = Array.from({ length: nIndice }, (_, i) => doc.insertPage(1 + i, [W, H]));
   for (let i = 0; i < nIndice; i++) {
     const p = fogliIndice[i];
     let y = testataEditoriale(p, font, bold, i ? "Indice - continua" : "Il progetto, pagina per pagina", "Rimandi cliccabili alle sezioni", "PRESENTAZIONE CLIENTE");
-    for (const voce of indice.slice(i * 18, (i + 1) * 18)) {
+    for (const voce of indice.slice(i * 19, (i + 1) * 19)) {
       const max = W - 2 * M - 60;
       let titolo = voce.titolo;
       while (bold.widthOfTextAtSize(titolo, 10.5) > max && titolo.length) titolo = titolo.slice(0, -1);

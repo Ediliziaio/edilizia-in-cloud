@@ -185,7 +185,7 @@ export function definizionePdfComputoPlanimetria(c: ComputoPlanimetriaExport) {
     secondaria("Il computo raccoglie le lavorazioni della proposta. Quantità mancanti, letture indicative e opzioni sono distinte dalle voci valorizzate. I criteri di misura sono riportati nel capitolato; i riferimenti originali sono conservati nel registro tecnico finale."),
   ];
   if (c.avvisi.length) content.push(titolo("Verifiche prima dei lavori"), ...c.avvisi.map(avviso => ({ text: avviso, fontSize: 10, color: "#795323", margin: [0, 0, 0, 6] })));
-  content.push(titolo("Riepilogo per categoria"));
+  content.push({ ...titolo("Riepilogo per categoria"), pageBreak: "before" });
   if (!c.voci) content.push({ text: "Nessuna lavorazione identificata nella proposta.", margin: [0, 3, 0, 8] });
   else content.push(tabella(c.includiPrezzi ? ["*", 39, 63, 80] : ["*", 50, 85], [
     ["Categoria", "Voci", "Da misurare", ...(c.includiPrezzi ? ["Importo lavori"] : [])].map(intestazione),
