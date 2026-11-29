@@ -153,7 +153,12 @@ describe("OBJ", () => {
     expect(righe.filter((r) => r.startsWith("vn ")).length).toBe(vertici);
     expect(righe.filter((r) => r.startsWith("f ")).length).toBe(scena.mesh.reduce((s, m) => s + m.indici.length / 3, 0));
     expect(righe.filter((r) => r.startsWith("o ")).length).toBe(scena.mesh.length);
-    const massimo = Math.max(...righe.filter((r) => r.startsWith("f ")).flatMap((r) => r.slice(2).split(" ").map((x) => Number(x.split("//")[0]))));
+    // Il dettaglio dei modelli può superare il limite di argomenti di Math.max.
+    // La verifica conserva lo stesso controllo su ogni indice senza espandere la mesh nello stack.
+    let massimo = 0;
+    for (const riga of righe) if (riga.startsWith("f ")) {
+      for (const indice of riga.slice(2).split(" ")) massimo = Math.max(massimo, Number(indice.split("//")[0]));
+    }
     expect(massimo).toBe(vertici);
   });
 

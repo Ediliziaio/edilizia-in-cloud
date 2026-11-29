@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Buffer } from "node:buffer";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, StandardFonts } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import bilocale from "../../../shared/planimetrie/esempi/bilocale.json";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
@@ -138,6 +138,45 @@ describe("PDF editoriali nativi", () => {
     for (const item of copertina.items.filter(t => !t.str.includes("BOZZA") && t.transform[5] !== 16))
       expect(item.transform[5], item.str).toBeGreaterThan(39);
     expect(mocks.cattura).not.toHaveBeenCalled();
+  }, 20000);
+
+  it("bilancia venti rimandi su due indici da dieci righe, mantenendo destinazioni e footer", async () => {
+    const d = dati();
+    d.viste3DPreliminari = false;
+    // Una distribuzione, tre ambienti, quindici viste archiviate e le verifiche.
+    d.renderVisita = Array.from({ length: 15 }, (_, i) => ({
+      id: `vista-${i}`, nome: `Render archivio ${String(i + 1).padStart(2, "0")}`, piano: "Piano terra",
+      data: `2026-11-${String(i + 1).padStart(2, "0")}T10:00:00Z`,
+      anteprima: foto() as unknown as Blob, render: foto() as unknown as Blob, presentazioneCliente: "render" as const,
+    }));
+    const risultato = await esportaPresentazioneCliente(d), pagine = await leggi(risultato.dati);
+    const pdf = await PDFDocument.load(risultato.dati), destinazioni: number[] = [];
+    expect(risultato.pagine).toBe(23);
+    for (const i of [1, 2]) {
+      const p = pdf.getPage(i), annotazioni = p.node.Annots()!;
+      expect(annotazioni.size()).toBe(10);
+      expect(pagine[i].testo).toContain("BOZZA PRELIMINARE");
+      expect(pagine[i].testo).toContain(`${i + 1} / ${risultato.pagine}`);
+      let precedente = Infinity;
+      for (let j = 0; j < annotazioni.size(); j++) {
+        const link = pdf.context.lookup(annotazioni.get(j), PDFDict);
+        const dest = link.lookup(PDFName.of("Dest"), PDFArray), rect = link.lookup(PDFName.of("Rect"), PDFArray);
+        const target = pdf.getPages().findIndex(page => page.ref.toString() === dest.get(0).toString());
+        expect(target).toBeGreaterThanOrEqual(3);
+        destinazioni.push(target);
+        const basso = rect.lookup(1, PDFNumber).asNumber(), alto = rect.lookup(3, PDFNumber).asNumber();
+        expect(basso).toBeGreaterThan(39);
+        expect(alto).toBeLessThan(precedente);
+        precedente = basso;
+        const numero = pagine[i].items.find(item => Math.abs(item.transform[4] - (841.89 - 40 - 22)) < .1 && Math.abs(item.transform[5] - (basso + 8)) < .1);
+        expect(numero?.str).toBe(String(target + 1));
+      }
+    }
+    expect(destinazioni).toHaveLength(20);
+    expect(new Set(destinazioni).size).toBe(20);
+    expect(destinazioni).toEqual([...destinazioni].sort((a, b) => a - b));
+    expect(pagine[destinazioni.at(-1)!].testo).toContain("Scelte e verifiche del progetto");
+    margini(pagine.slice(1, 3), 9);
   }, 20000);
 
   it("rifiuta il definitivo non verificato prima di generare immagini o modificare il documento", async () => {

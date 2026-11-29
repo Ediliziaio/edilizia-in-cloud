@@ -471,7 +471,11 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
       const altezzaLocale = el.altezza === 0 && richiedeAltezzaComplemento(el.tipo) ? undefined : el.altezza;
       const h = altezzaLocale === undefined ? undefined : altezzaLocale * CM;
       const piscina = el.tipo === "piscina", auto = el.tipo === "auto";
-      const arredoCatalogo = modelloCatalogo3D(el.tipo, el.modello);
+      // Questi due modelli conservano ID e misure del catalogo, ma usano la
+      // geometria costruttiva condivisa dal visore e dalle esportazioni.
+      const pranzoProcedurale = (el.tipo === "tavolo" && el.modello === "kenney-table-glass")
+        || (el.tipo === "sedia" && el.modello === "kenney-chair-modern-cushion");
+      const arredoCatalogo = pranzoProcedurale ? undefined : modelloCatalogo3D(el.tipo, el.modello);
       const esterno = piscina || auto || (!el.localeId && (ARREDI_ESTERNI.has(el.tipo) || el.modello === "teak_esterno"));
       const quota = esterno ? quotaElementoEsterno(pianta, el.centro) : 0;
       if (piscina && Math.min(l ?? modello.misure.l, p ?? modello.misure.p) > 0) {
@@ -507,7 +511,8 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
         },
       );
       const nome = `${modello.nome} ${el.id}`;
-      const superficiePrincipale = ["tessuto", "tessuto_divano", "lino_tenda", "laccato", "rovere_chiaro", "legno", "ceramica", "ceramica_satinata", "carrozzeria", "piano_travertino"].find(m => perMateriale.has(m));
+      const superficiePrincipale = el.tipo === "sedia" && el.modello === "kenney-chair-modern-cushion"
+        ? "arredo:tessuto:#a1bef0" : ["tessuto", "tessuto_divano", "lino_tenda", "laccato", "rovere_chiaro", "legno", "ceramica", "ceramica_satinata", "carrozzeria", "piano_travertino"].find(m => perMateriale.has(m));
       const stratoEsploso: StratoEsploso3D | null = el.localeId && areeAperte.has(el.localeId) ? null
         : ELEMENTI_IMPIANTO.has(el.tipo) ? "impianti" : ELEMENTI_STRUTTURALI.has(el.tipo) ? "pareti" : "arredi";
       const primaParte = perMateriale.keys().next().value;
@@ -521,7 +526,8 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
       if (piscina && el.quotaDaPavimento !== undefined && traslazioneQuota && scaviPiscine.length)
         scaviPiscine[scaviPiscine.length - 1].fondo += traslazioneQuota;
       for (const [materiale, c] of perMateriale) {
-        const finitura = el.colore && materiale === superficiePrincipale ? `arredo:${materiale}:${el.colore.toLowerCase()}` : materiale;
+        const baseTinta = materiale === "arredo:tessuto:#a1bef0" ? "tessuto" : materiale;
+        const finitura = el.colore && materiale === superficiePrincipale ? `arredo:${baseTinta}:${el.colore.toLowerCase()}` : materiale;
         const parte = c.mesh({ id: `elemento:${el.id}:${materiale}`, nome: perMateriale.size > 1 ? `${nome} (${MATERIALI[materiale]?.nome.toLowerCase() ?? materiale})` : nome,
           genere: "elemento", materiale: finitura, riferimento: el.id, stratoEsploso });
         if (traslazioneQuota) for (let i = 1; i < parte.posizioni.length; i += 3) parte.posizioni[i] += traslazioneQuota;

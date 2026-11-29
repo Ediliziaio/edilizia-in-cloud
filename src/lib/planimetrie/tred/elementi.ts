@@ -23,6 +23,7 @@ import { autoDaSagoma, haProfiloAuto3D } from "./autoDaSagoma";
 import type { AttaccoDoccia3D } from "./doccia";
 import { costruisciDivanoLino, cuscinoImbottito } from "./divanoLino";
 import { costruisciTavoloOvale, costruisciSediaGuscio } from "./arrediPranzo";
+import { costruisciTavoloLineare, costruisciSediaLineare } from "./pranzoLineare";
 import { costruisciScrivaniaStudio, costruisciSediaOperativa } from "./postazioneStudio";
 import { costruisciOlivo } from "./olivo";
 import { costruisciAiuola, costruisciAlbero, costruisciCancello, costruisciLampione, costruisciSiepe } from "./verde";
@@ -301,63 +302,125 @@ function dettagliCucina(l: number, p: number, h: number, z: number, centro: { x:
   }
 }
 
-function dettagliDoccia(l: number, p: number, h: number, centro: { x: number; z: number }, r: number, attacco: AttaccoDoccia3D,
-  fabbrica: (materiale: string) => CostruttoreMesh): void {
+/** Piatto con invaso reale: la ceramica superiore scende verso la griglia, senza un blocco che riempia il vuoto. */
+function dettagliDoccia(l: number, p: number, h: number, centro: { x: number; z: number }, r: number, attacco: AttaccoDoccia3D | undefined,
+  fabbrica: (materiale: string) => CostruttoreMesh, variante?: string): void {
   if (l < .31 || p < .31 || h < .42) return;
-  const c = Math.cos(r), s = Math.sin(r);
+  const c = Math.cos(r), s = Math.sin(r), aperta = variante === "walk_in" || variante === "spa";
+  const quota = aperta ? Math.min(.038, h * .05) : Math.min(.065, h * .08);
+  const bordoPiatto = Math.min(.022, l * .035, p * .035), fondo = quota * .53;
+  const mondo = (x: number, y: number, z: number): V3 => [centro.x + x * c - z * s, y, centro.z + x * s + z * c];
+  const metallo = fabbrica("metallo"), ceramica = fabbrica("ceramica"), gomma = fabbrica("guarnizione");
+  // La canalina segue il lato lungo del piatto; nel box compatto la piletta resta centrale.
+  const lungaX = l >= p, scaricoL = aperta ? (lungaX ? l * .66 : .052) : Math.min(.094, l * .2);
+  const scaricoP = aperta ? (lungaX ? .052 : p * .66) : Math.min(.094, p * .2);
+  const dx = aperta && !lungaX ? -l * .32 : 0, dz = aperta && lungaX ? -p * .32 : 0;
+  const esterno = [[-l / 2 + bordoPiatto, -p / 2 + bordoPiatto], [l / 2 - bordoPiatto, -p / 2 + bordoPiatto],
+    [l / 2 - bordoPiatto, p / 2 - bordoPiatto], [-l / 2 + bordoPiatto, p / 2 - bordoPiatto]];
+  const interno = [[dx - scaricoL / 2, dz - scaricoP / 2], [dx + scaricoL / 2, dz - scaricoP / 2],
+    [dx + scaricoL / 2, dz + scaricoP / 2], [dx - scaricoL / 2, dz + scaricoP / 2]];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    const a = mondo(esterno[i][0], quota - .006, esterno[i][1]), b = mondo(esterno[j][0], quota - .006, esterno[j][1]);
+    const d = mondo(interno[i][0], fondo, interno[i][1]), q = mondo(interno[j][0], fondo, interno[j][1]);
+    const u = b.map((v, k) => v - a[k]), v = d.map((v, k) => v - a[k]);
+    let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (n[1] < 0) n = n.map(x => -x) as V3;
+    ceramica.quad(a, b, q, d, n);
+  }
+  gomma.scatola(centro.x, centro.z, fondo - .003, scaricoL, scaricoP, .002, r, dx, dz);
+  const traverso = aperta ? 7 : 5, lungo = lungaX || !aperta;
+  const lunghezza = lungo ? scaricoL : scaricoP, larghezza = lungo ? scaricoP : scaricoL;
+  for (let i = 0; i < traverso; i++) {
+    const u = (i - (traverso - 1) / 2) * lunghezza / traverso;
+    metallo.scatola(centro.x, centro.z, fondo + .001, lungo ? lunghezza / traverso * .70 : larghezza * .91,
+      lungo ? larghezza * .91 : lunghezza / traverso * .70, .003, r, dx + (lungo ? u : 0), dz + (lungo ? 0 : u), 0, .001);
+  }
+  // Ferramenta del box, distinta dai vetri; tutti i pezzi restano nel perimetro del piatto.
+  if (!aperta) {
+    const segnoX = attacco?.lato === "destra" ? -1 : 1, segnoZ = attacco?.lato === "fronte" ? -1 : 1;
+    const vetroZ = segnoZ * (p / 2 - .012), cernieraX = -segnoX * (l / 2 - .018);
+    for (const y of [h * .23, h * .78]) {
+      metallo.scatola(centro.x, centro.z, y - .023, .036, .022, .046, r, cernieraX, vetroZ, 0, .003);
+      metallo.tubo([mondo(cernieraX, y - .03, vetroZ), mondo(cernieraX, y + .03, vetroZ)], .005, 10);
+    }
+    const manigliaX = segnoX * l * .08, presaZ = vetroZ - segnoZ * .027;
+    const baseManiglia = Math.max(quota + .12, h * .45), altezzaManiglia = Math.min(.24, h * .18);
+    for (const y of [baseManiglia, baseManiglia + altezzaManiglia])
+      metallo.tubo([mondo(manigliaX, y, vetroZ), mondo(manigliaX, y, presaZ)], .005, 10);
+    metallo.tubo([mondo(manigliaX, baseManiglia, presaZ), mondo(manigliaX, baseManiglia + altezzaManiglia, presaZ)], .006, 12);
+  }
+  if (!attacco) return; // Rubinetteria e staffe richiedono una parete piena rilevata.
   const laterale = attacco.lato === "sinistra" || attacco.lato === "destra";
   const segno = attacco.lato === "fronte" || attacco.lato === "destra" ? -1 : 1;
   const ampiezza = laterale ? p : l, profondita = laterale ? l : p;
-  const punto = (u: number, y: number, d: number): V3 => {
-    const x = laterale ? d * segno : u + attacco.scarto;
-    const z = laterale ? u + attacco.scarto : d * segno;
-    return [centro.x + x * c - z * s, y, centro.z + x * s + z * c];
-  };
-  const inox = fabbrica("inox");
-  const bordo = -profondita / 2;
+  const punto = (u: number, y: number, d: number): V3 => mondo(laterale ? d * segno : u + attacco.scarto, y, laterale ? u + attacco.scarto : d * segno);
+  const inox = fabbrica("inox"), bordo = -profondita / 2;
   const parete = (u: number) => bordo - attacco.distanza + attacco.pendenza * u;
-  const dz = Math.max(bordo, parete(0)) + Math.min(.033, profondita * .088);
-  const y = h * .945, miscelatore = h * .487, getto = -profondita * .10;
-  const raccordo = Math.min(.051, profondita * .13);
-  inox.tubo([punto(0, miscelatore, dz), punto(0, y - raccordo, dz), punto(0, y - raccordo * .27, dz + raccordo * .27),
-    punto(0, y, dz + raccordo), punto(0, y, getto)], .011);
-  inox.tubo([punto(0, y - .021, getto), punto(0, y + .004, getto)], Math.min(.104, profondita * .16, ampiezza * .16), 24);
-  const raccordi = ampiezza * .13;
-  inox.tubo([punto(-raccordi, miscelatore, dz + .012), punto(raccordi, miscelatore, dz + .012)], .018, 18);
+  const dzColonna = Math.max(bordo, parete(0)) + Math.min(.033, profondita * .088);
+  const ySoffione = h * .945, miscelatore = h * .487, getto = -profondita * .10;
+  const raccordo = Math.min(.051, profondita * .13), raccordi = ampiezza * .13;
+  inox.tubo([punto(0, miscelatore, dzColonna), punto(0, ySoffione - raccordo, dzColonna), punto(0, ySoffione - raccordo * .27, dzColonna + raccordo * .27),
+    punto(0, ySoffione, dzColonna + raccordo), punto(0, ySoffione, getto)], .0095, 16);
+  const raggio = Math.min(.112, profondita * .16, ampiezza * .16);
+  inox.tubo([punto(0, ySoffione - .014, getto), punto(0, ySoffione, getto)], raggio, 32);
+  // Faccia scura e ugelli fisici rivolti verso il piatto, sotto la piastra cromata.
+  gomma.tubo([punto(0, ySoffione - .015, getto), punto(0, ySoffione - .014, getto)], raggio * .92, 32);
+  for (let anello = 1; anello <= 3; anello++) {
+    const n = anello * 8, rr = raggio * anello / 3.65;
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n, u = Math.cos(a) * rr, d = getto + Math.sin(a) * rr;
+      metallo.tubo([punto(u, ySoffione - .018, d), punto(u, ySoffione - .015, d)], .0018, 6);
+    }
+  }
+  inox.tubo([punto(-raccordi - .013, miscelatore, dzColonna + .012), punto(raccordi + .013, miscelatore, dzColonna + .012)], .021, 24);
+  for (const u of [-raccordi, raccordi]) {
+    inox.tubo([punto(u, miscelatore, dzColonna + .012), punto(u, miscelatore + .043, dzColonna + .012)], .0045, 10);
+  }
   for (const [u, quota] of [[-raccordi, miscelatore], [raccordi, miscelatore], [0, h * .80]]) {
     const filo = parete(u);
-    inox.tubo([punto(u, quota, filo - .002), punto(u, quota, filo + .009)], .029, 18);
-    inox.tubo([punto(u, quota, filo + .005), punto(u, quota, dz + .016)], .013, 16);
+    inox.tubo([punto(u, quota, filo - .002), punto(u, quota, filo + .009)], .029, 24);
+    inox.tubo([punto(u, quota, filo + .005), punto(u, quota, dzColonna + .016)], .012, 16);
   }
+  // Supporto della doccetta fissato alla colonna e flessibile continuo al raccordo inferiore.
+  const latoDoccetta = Math.abs(attacco.scarto + .11) + .035 < ampiezza / 2 ? 1 : -1;
+  const docU = latoDoccetta * Math.min(.11, ampiezza * .20), docD = dzColonna + .025, docY = h * .69;
+  inox.tubo([punto(0, docY, dzColonna), punto(docU, docY, docD)], .007, 12);
+  inox.tubo([punto(docU, docY - .075, docD), punto(docU, docY + .055, docD + .018)], .012, 16);
+  inox.tubo([punto(docU, docY + .055, docD + .018), punto(docU, docY + .098, docD + .034)], .027, 20);
+  gomma.tubo([punto(docU, docY + .064, docD + .041), punto(docU, docY + .095, docD + .053)], .020, 20);
+  const yBasso = Math.max(quota + .14, miscelatore - .34), uRaccordo = raccordi * .40;
+  const percorso: V3[] = [];
+  // Bézier cubica: raccordi verticali senza spigoli e anello del tubo sopra il piatto.
+  const a = [uRaccordo, miscelatore - .018, dzColonna + .018], b = [uRaccordo + .07, yBasso - .14, dzColonna + .065];
+  const q = [docU + .075, yBasso - .14, docD + .085], d = [docU, docY - .075, docD];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24, nt = 1 - t;
+    const v = a.map((_, k) => nt ** 3 * a[k] + 3 * nt ** 2 * t * b[k] + 3 * nt * t ** 2 * q[k] + t ** 3 * d[k]);
+    percorso.push(punto(v[0], v[1], v[2]));
+  }
+  inox.tubo(percorso, .0045, 10);
 }
 
 function blocchiDoccia(l: number, p: number, h: number, lato?: AttaccoDoccia3D["lato"], variante?: string): Blocco[] {
-  const s = Math.min(.025, l / 10, p / 10);
-  const x = (l / 2 - s / 2) * (lato === "destra" ? -1 : 1);
-  const z = (p / 2 - s / 2) * (lato === "fronte" ? -1 : 1);
-  if (variante === "walk_in" || variante === "spa") {
-    const quota = Math.min(.038, h * .05);
-    const cristallo = Math.min(.009, s * .55);
-    const latoLungo = p >= l;
-    const ampiezza = latoLungo ? p : l;
-    const varco = Math.min(.78, ampiezza * .55);
-    const pannello = ampiezza - varco - s;
-    const w = latoLungo ? cristallo : pannello, d = latoLungo ? pannello : cristallo;
-    const cx = latoLungo ? x : varco / 2;
-    const cz = latoLungo ? -varco / 2 * Math.sign(z) : z;
-    const scaricoL = latoLungo ? l * .69 : l * .085;
-    const scaricoP = latoLungo ? p * .052 : p * .63;
-    const scaricoX = latoLungo ? 0 : -x * .82;
-    const scaricoZ = latoLungo ? -z * .79 : 0;
-    return [
-      b("ceramica", 0, 0, 0, l, p, quota, .005),
-      b("vetro", cx, cz, quota, w, d, h - quota),
+  const aperta = variante === "walk_in" || variante === "spa", quota = aperta ? Math.min(.038, h * .05) : Math.min(.065, h * .08);
+  const s = Math.min(.022, l * .035, p * .035), vetro = Math.min(.008, l * .012, p * .012);
+  const x = (l / 2 - .012) * (lato === "destra" ? -1 : 1), z = (p / 2 - .012) * (lato === "fronte" ? -1 : 1);
+  const base = [b("ceramica", 0, 0, 0, l, p, quota * .43, .004),
+    b("ceramica", -l / 2 + s / 2, 0, quota * .42, s, p, quota * .58, .004),
+    b("ceramica", l / 2 - s / 2, 0, quota * .42, s, p, quota * .58, .004),
+    ...[-1, 1].map(v => b("ceramica", 0, v * (p / 2 - s / 2), quota * .42, l - 2 * s, s, quota * .58, .004))];
+  if (aperta) {
+    const latoLungo = p >= l, ampiezza = latoLungo ? p : l;
+    const varco = Math.min(.78, ampiezza * .55), pannello = ampiezza - varco - s;
+    const w = latoLungo ? vetro : pannello, d = latoLungo ? pannello : vetro;
+    const cx = latoLungo ? x : varco / 2, cz = latoLungo ? -varco / 2 * Math.sign(z) : z;
+    return [...base,
+      b("vetro", cx, cz, quota + .005, w, d, h - quota - .01),
+      b("grafite", cx, cz, quota, latoLungo ? .019 : w + .006, latoLungo ? d + .006 : .019, .014, .002),
       ...[-1, 1].map(f => b("grafite", cx + (latoLungo ? 0 : f * (w - s) / 2), cz + (latoLungo ? f * (d - s) / 2 : 0),
-        quota, s, s, h - quota, .002)),
-      b("grafite", cx, cz, h - s, w, d, s),
-      b("inox", scaricoX, scaricoZ, quota + .0005, scaricoL, scaricoP, .003, .001),
-      ...[-.24, 0, .24].map(f => b("guarnizione", scaricoX + (latoLungo ? 0 : f * scaricoL), scaricoZ + (latoLungo ? f * scaricoP : 0),
-        quota + .0035, scaricoL * (latoLungo ? .93 : .12), scaricoP * (latoLungo ? .12 : .93), .001)),
+        quota + .012, .014, .014, h - quota - .012, .002)),
+      b("grafite", cx, cz, h - .009, w, d, .009, .002),
       ...(variante === "spa" && l > 1 && p > .80 ? [
         b("piano_travertino", l * .265, -p * .27, quota, l * .34, p * .25, .33, .008),
         b("piano_travertino", l * .265, -p * .255, quota + .33, l * .39, p * .31, .082, .012),
@@ -365,12 +428,17 @@ function blocchiDoccia(l: number, p: number, h: number, lato?: AttaccoDoccia3D["
       ] : []),
     ];
   }
-  return [b("ceramica", 0, 0, 0, l, p, .04), ...bordoVasca(l, p, .04, .025),
-    b("metallo", 0, 0, .041, Math.min(.09, l / 4), Math.min(.09, p / 4), .006),
-    b("vetro", x, 0, .065, s, p, h - .065), b("vetro", 0, z, .065, l, s, h - .065),
-    ...[-1, 1].map(latoZ => b("metallo", x, latoZ * (p / 2 - s / 2), .065, s, s, h - .065)),
-    b("metallo", -x, z, .065, s, s, h - .065),
-    b("metallo", x, 0, h - s, s, p, s), b("metallo", 0, z, h - s, l, s, s)];
+  const direzione = Math.sign(x), larghezzaFissa = l * .28, larghezzaPorta = l - larghezzaFissa - .028;
+  return [...base,
+    b("vetro", x, 0, quota + .006, vetro, p - .026, h - quota - .018),
+    b("vetro", direzione * (l / 2 - larghezzaFissa / 2 - .012), z, quota + .006, larghezzaFissa, vetro, h - quota - .018),
+    b("vetro", -direzione * (larghezzaFissa / 2 + .002), z, quota + .008, larghezzaPorta, vetro, h - quota - .022),
+    ...[-1, 1].map(latoZ => b("metallo", x, latoZ * (p / 2 - .014), quota, .016, .018, h - quota, .002)),
+    b("metallo", -x, z, quota, .016, .018, h - quota, .002),
+    b("metallo", x, 0, h - .012, .014, p - .025, .012, .002),
+    b("metallo", 0, z, h - .012, l - .014, .014, .012, .002),
+    b("guarnizione", 0, z, quota + .002, l - .026, .006, .004),
+  ];
 }
 
 function frigoInox(l: number, p: number, h: number): Blocco[] {
@@ -1420,6 +1488,8 @@ export function costruisciElemento(
   if (tipo === "pouf") return costruisciPouf(centro, rotazione, l, p, h || modello.misure.h, variante === "rettangolare_imbottito", costruttore);
   const pranzo = partiPranzo(tipo, variante);
   if (pranzo) return costruisciModelloPranzo(pranzo, centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (modello === MODELLI.tavolo && (!variante || variante === "kenney-table-glass")) return costruisciTavoloLineare(centro, rotazione, l, p, h || modello.misure.h, variante === "kenney-table-glass", costruttore);
+  if (modello === MODELLI.sedia && (!variante || variante === "kenney-chair-modern-cushion")) return costruisciSediaLineare(centro, rotazione, l, p, h || modello.misure.h, variante === "kenney-chair-modern-cushion", costruttore);
   if (modello === MODELLI.tavolo && variante === "ovale_rovere") return costruisciTavoloOvale(centro, rotazione, l, p, h || modello.misure.h, costruttore);
   if (modello === MODELLI.scrivania && (variante === "rovere_monitor" || variante === "scrittoio_cannettato")) return costruisciScrivaniaStudio(variante, centro, rotazione, l, p, h || modello.misure.h, costruttore);
   if (modello === MODELLI.sedia && variante === "operativa_rete") return costruisciSediaOperativa(centro, rotazione, l, p, h || modello.misure.h, costruttore);
@@ -1533,7 +1603,7 @@ export function costruisciElemento(
     const [banco] = rettangoliIngombroArredo(tipo, l * 100, p * 100);
     dettagliCucina(l, banco.profondita / 100, h > 0 ? h : .9, banco.y / 100, centro, rotazione, costruttore);
   }
-  if (modello === MODELLI.doccia && misure.attaccoDoccia) dettagliDoccia(l, p, h, centro, rotazione, misure.attaccoDoccia, costruttore);
+  if (modello === MODELLI.doccia) dettagliDoccia(l, p, h, centro, rotazione, misure.attaccoDoccia, costruttore, variante);
   if (modello === MODELLI.tavolo && variante === "apparecchiato") dettagliTavolo(l, p, h, centro, rotazione, costruttore);
   if (modello === MODELLI.vetrinetta && h > .05) ceramicheNellaVetrina(l, p, h, centro, rotazione, costruttore);
 }

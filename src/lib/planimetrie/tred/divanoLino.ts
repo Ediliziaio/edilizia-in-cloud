@@ -2,7 +2,7 @@ import type { CostruttoreMesh } from "./costruttore";
 import type { V3 } from "./tipi";
 
 const potenza = (v: number, e: number) => Math.abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.abs(v) ** e;
-const VERTICI = 20;
+const VERTICI = 28;
 
 /** Il profilo imbottito mantiene il volume del rivestimento anche sui raccordi. */
 function imbottitura(
@@ -13,6 +13,16 @@ function imbottitura(
   const [l, h, p] = dimensioni.map(v => v / 2);
   const c = Math.cos(rotazione), s = Math.sin(rotazione);
   const eAlt = .54, eLato = .37;
+  // Lo schienale si appoggia alla struttura: il bordo alto arretra, la fascia
+  // lombare avanza. La trasformazione resta interamente nel volume nominale.
+  const schienale = h > p * 1.35;
+  const scalaZ = schienale ? .82 : 1, pendenza = schienale ? .16 * p / h : 0;
+  const punto = (x: number, y: number, z: number) => mondo(cx + x, cy + y, cz + z * scalaZ - y * pendenza);
+  const normale = (nx: number, ny: number, nz: number): V3 => {
+    const zz = nz / scalaZ, yy = ny + pendenza * zz;
+    const norma = Math.hypot(nx, yy, zz) || 1;
+    return [(nx * c - zz * s) / norma, yy / norma, (nx * s + zz * c) / norma];
+  };
   const passo = 2 * Math.PI / VERTICI;
   const anello = (lat: number, bordo = 0) => {
     const cosLat = Math.cos(lat), sinLat = Math.sin(lat);
@@ -23,12 +33,12 @@ function imbottitura(
       const ny = potenza(sinLat, 2 - eAlt) / h;
       const norma = Math.hypot(nx, ny, nz) || 1;
       return {
-        p: mondo(
-          cx + l * potenza(cosLat, eAlt) * potenza(cos, eLato) + bordo * nx / norma,
-          cy + h * potenza(sinLat, eAlt) + bordo * ny / norma,
-          cz + p * potenza(cosLat, eAlt) * potenza(sin, eLato) + bordo * nz / norma,
+        p: punto(
+          l * potenza(cosLat, eAlt) * potenza(cos, eLato) + bordo * nx / norma,
+          h * potenza(sinLat, eAlt) + bordo * ny / norma,
+          p * potenza(cosLat, eAlt) * potenza(sin, eLato) + bordo * nz / norma,
         ),
-        n: [(nx * c - nz * s) / norma, ny / norma, (nx * s + nz * c) / norma] as V3,
+        n: normale(nx, ny, nz),
       };
     });
   };
@@ -47,16 +57,29 @@ function imbottitura(
   }
   if (cucitura) {
     const bordo = Math.min(.0019, l * .028, h * .085, p * .028);
-    const punti = anello(-.33, bordo * .58).map(v => v.p);
+    // La bordatura segue il perimetro della faccia ampia: una cucitura
+    // orizzontale su uno schienale attraverserebbe invece il centro del cuscino.
+    const punti = schienale ? Array.from({ length: VERTICI * 2 }, (_, i) => {
+      const a = i * Math.PI / VERTICI, x = Math.cos(a), y = Math.sin(a), z = .62;
+      let basso = 0, alto = 1;
+      for (let k = 0; k < 18; k++) {
+        const t = (basso + alto) / 2;
+        const implicita = Math.abs(t * y) ** (2 / eAlt)
+          + ((Math.abs(t * x) ** (2 / eLato) + z ** (2 / eLato))) ** (eLato / eAlt);
+        if (implicita > 1) alto = t; else basso = t;
+      }
+      const t = (basso + alto) / 2;
+      return punto(l * x * t, h * y * t, p * z);
+    }) : anello(-.33, bordo * .58).map(v => v.p);
     mesh.tubo([...punti, punti[0]], bordo, 6);
   }
 }
 
 /** Un cuscino imbottito centrato nel suo ingombro, con la cucitura lungo la fascia laterale. */
-export function cuscinoImbottito(mesh: CostruttoreMesh, centro: V3, rotazione: number, dimensioni: V3) {
+export function cuscinoImbottito(mesh: CostruttoreMesh, centro: V3, rotazione: number, dimensioni: V3, cucitura = true) {
   const c = Math.cos(rotazione), s = Math.sin(rotazione);
   imbottitura(mesh, (x, y, z) => [centro[0] + x * c - z * s, centro[1] + y, centro[2] + x * s + z * c],
-    rotazione, [0, 0, 0], dimensioni, true);
+    rotazione, [0, 0, 0], dimensioni, cucitura);
 }
 
 export function costruisciDivanoLino(
@@ -92,10 +115,10 @@ export function costruisciDivanoLino(
     imbottitura(tessuto, mondo, rotazione, [x, seduta - spessore / 2, p * .122],
       [passo - fuga, spessore, p * .745], true);
     imbottitura(tessuto, mondo, rotazione, [x, seduta + (h - seduta) * .49, -p * .296],
-      [passo - fuga * 1.6, (h - seduta) * .98, p * .23]);
+      [passo - fuga * 1.6, (h - seduta) * .98, p * .23], true);
   }
   imbottitura(materiale("lino_avorio"), mondo, rotazione, [-l * .235, h * .715, -p * .193],
-    [Math.min(.35, passo * .64), h * .435, p * .19]);
+    [Math.min(.35, passo * .64), h * .435, p * .19], true);
   imbottitura(materiale("tessuto_cuscino"), mondo, rotazione, [l * .24, h * .64, -p * .136],
-    [Math.min(.37, passo * .66), h * .295, p * .22]);
+    [Math.min(.37, passo * .66), h * .295, p * .22], true);
 }
