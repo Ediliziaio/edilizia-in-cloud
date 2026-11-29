@@ -18,7 +18,7 @@ describe("avvisi interamente dentro le tavole",()=>{
   const avvisi=new Set(disegni.flatMap(d=>d.avvisi??[]));
   const note=spy.mock.calls.filter(([testo])=>avvisi.has(testo));expect(note.length).toBeGreaterThan(0);
   for(const [testo,opzioni] of note){
-   const p=spy.mock.contexts[spy.mock.calls.findIndex(c=>c[0]===testo&&c[1]===opzioni)];
+   const p=spy.mock.contexts[spy.mock.calls.findIndex(c=>c[0]===testo&&c[1]===opzioni)] as PDFPage;
    const larghezza=opzioni!.font!.widthOfTextAtSize(testo,opzioni!.size!);
    expect(opzioni!.x).toBeGreaterThanOrEqual(10*PT);
    expect(opzioni!.x!+larghezza).toBeLessThanOrEqual(p.getWidth()-10*PT);

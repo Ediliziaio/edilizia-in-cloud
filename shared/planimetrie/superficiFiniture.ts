@@ -237,7 +237,7 @@ export function righeComputoSuperficiFiniture(superfici:readonly SuperficieFinit
   const misure=misuraSuperficiFiniture(superfici,stato);
   return superfici.flatMap((s,i)=>{
     const m=misure[i],capitolo=s.tipo==='parete'?'Rivestimenti e finiture pareti':s.tipo==='soffitto'?'Soffitti e controsoffitti':s.tipo==='esterno'?'Pavimentazioni esterne':'Pavimenti e sottofondi';
-    const comune={superficieId:s.id,capitolo,origine:s.origine,prezzoUnitario:undefined};
+    const comune:Pick<RigaComputoFinitura,'superficieId'|'capitolo'|'origine'|'prezzoUnitario'>={superficieId:s.id,capitolo,origine:s.origine,prezzoUnitario:undefined};
     const righe:RigaComputoFinitura[]=[{...comune,id:`${s.id}-posa`,descrizione:`${s.nome} — ${s.materiale??campioneSuperficieFinitura(s)?.nome??'materiale da definire'} (posa netta)`,unita:'mq',quantita:m.superficieNettaMq,datiMancanti:[...m.avvisi,'Prezzo da listino/offerta']},{...comune,id:`${s.id}-fornitura`,descrizione:`${s.nome} — fornitura con sfrido ${s.sfridoPercento??'da definire'}%`,unita:'mq',quantita:m.superficieAcquistoMq,datiMancanti:[...(s.sfridoPercento===undefined?['Sfrido da definire']:[]),'Prezzo da listino/offerta']}];
     for(const l of s.strati)righe.push({...comune,id:`${s.id}-strato-${l.id}`,descrizione:`${s.nome} — ${l.nome}${l.materiale?` (${l.materiale})`:''}`,unita:'mc',quantita:m.strati.find(q=>q.id===l.id)?.volumeMc,datiMancanti:[...(l.spessoreCm===undefined?['Spessore da rilevare']:[]),'Prezzo da listino/offerta'],origine:l.origine});
     for(const f of s.ciclo??[])righe.push({...comune,id:`${s.id}-ciclo-${f.id}`,descrizione:`${s.nome} — ${f.nome}`,unita:f.unita??'mq',quantita:f.consumoPerMq!==undefined&&f.mani!==undefined&&f.unita!==undefined?m.superficieNettaMq*f.consumoPerMq*f.mani:undefined,datiMancanti:[...(f.consumoPerMq===undefined?['Consumo da scheda tecnica']:[]),...(f.mani===undefined?['Numero mani da definire']:[]),...(f.unita===undefined?['Unità consumo da definire']:[]),'Prezzo da listino/offerta']});
@@ -254,7 +254,7 @@ export function puntoSuFacciaFinitura(m:Muro,faccia:FinituraFacciaMuro['faccia']
 export function copertureFinitureLocali(superfici:readonly SuperficieFinituraProgetto[],stato:StatoSuperfici):{localeId:string;pavimentoMq:number;paretiMq:number;rivestimentoMq:number;soffittoMq:number}[] {
   if(!superfici.length)return stato.locali.map(l=>({localeId:l.id,pavimentoMq:0,paretiMq:0,rivestimentoMq:0,soffittoMq:0}));
   return stato.locali.map(l=>{
-    const base={nome:l.nome,origine:l.origine,strati:[]};
+    const base:Pick<SuperficieFinituraProgetto,'nome'|'origine'|'strati'>={nome:l.nome,origine:l.origine,strati:[]};
     const pav:FinituraZona={...base,id:`base-pav-${l.id}`,tipo:'pavimento',quotaCm:0,poligono:l.contorno,localeId:l.id};
     const sof:FinituraZona={...base,id:`base-sof-${l.id}`,tipo:'soffitto',quotaCm:l.altezza,poligono:l.contorno,localeId:l.id};
     const pareti:FinituraFacciaMuro[]=[];

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { associaImpiantoInstallato, cercaImpiantiInstallati, verbaliImpiantoInstallato, type ImpiantoInstallatoReale } from "@/lib/planimetrie/installatoReale";
+import { associaImpiantoInstallato, cercaImpiantiInstallati, verbaliImpiantoInstallato, type ImpiantoInstallatoReale, type VerbaleInstallatoReale } from "@/lib/planimetrie/installatoReale";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
 function client(data: unknown[] = [], error: unknown = null) {
   const q = { select: vi.fn(), eq: vi.fn(), or: vi.fn(), order: vi.fn(), limit: vi.fn() };
@@ -25,7 +25,7 @@ describe("collegamenti reali dell'installato",()=>{
     const filtro=c.q.or.mock.calls[0][0] as string;expect(filtro).not.toContain(")");expect(filtro).not.toContain("company_id.eq.b");
   });
   it("i rapportini provengono dall'impianto e dall'azienda corrente, limitati al tecnico se necessario",async()=>{
-    const v={id:"v",company_id:"a",impianto_id:"i",ticket_id:"t",numero:1,data_intervento:"2026-11-29",stato_chiusura:null,firmato_tecnico_at:null};
+    const v:VerbaleInstallatoReale={id:"v",company_id:"a",impianto_id:"i",ticket_id:"t",numero:1,data_intervento:"2026-11-29",stato_chiusura:null,firmato_tecnico_at:null};
     const c=client([v,{...v,id:"altro",impianto_id:"j"}]);
     expect(await verbaliImpiantoInstallato({aziendaId:"a",soloAssegnatiA:"tecnico"},"i",c.c)).toEqual([v]);
     expect(c.q.eq).toHaveBeenCalledWith("impianto_id","i");expect(c.q.eq).toHaveBeenCalledWith("company_id","a");expect(c.q.eq).toHaveBeenCalledWith("tecnico_id","tecnico");

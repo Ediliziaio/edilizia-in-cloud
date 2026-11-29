@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { statoVuoto, type StatoPianta } from "../../../shared/planimetrie/modello.ts";
-import type { SuperficieFinituraProgetto } from "../../../shared/planimetrie/superficiFiniture.ts";
+import type { FinituraZona } from "../../../shared/planimetrie/superficiFiniture.ts";
 import { finitureInAlzato, finitureInSezione } from "@/lib/planimetrie/prospettiFiniture";
 import { disegnoInSvg, disegnoInDxf, prospetto, sezione, sezioneEdificio, type Primitiva } from "@/lib/planimetrie/prospetti";
 const ref={asse:{x:1,y:0},sguardo:{x:0,y:1}};
 const rect=(x0:number,y0:number,x1:number,y1:number)=>[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];
 const area=(p:Primitiva)=>p.tipo==="poligono"?Math.abs(p.punti.reduce((s,a,i)=>{const b=p.punti[(i+1)%p.punti.length];return s+a.u*b.z-b.u*a.z;},0))/2:0;
 function muro():StatoPianta {
- const s=statoVuoto();s.muri=[{id:"m",p1:{x:0,y:0},p2:{x:400,y:0},spessore:20,altezza:300,tipo:"esterno",origine:"rilevata"}];
+ const s=statoVuoto();s.muri=[{id:"m",p1:{x:0,y:0},p2:{x:400,y:0},spessore:20,altezza:300,tipo:"esterno",stato:"esistente",origine:"rilevata"}];
  s.superficiFiniture=[{id:"f",nome:"Rivestimento",tipo:"parete",muroId:"m",faccia:"destra",daCm:0,aCm:400,quotaInferioreCm:0,quotaSuperioreCm:300,origine:"rilevata",colore:"#2468ab",strati:[{id:"base",nome:"Base",origine:"rilevata",funzione:"intonaco",spessoreCm:3,colore:"#aabbcc"},{id:"vista",nome:"Vista",origine:"rilevata",funzione:"finitura",spessoreCm:2,colore:"#2468ab"}]}];return s;
 }
-function zona(tipo:"pavimento"|"soffitto"|"esterno"="pavimento",quota=0):SuperficieFinituraProgetto {
+function zona(tipo:"pavimento"|"soffitto"|"esterno"="pavimento",quota=0):FinituraZona {
  return{id:tipo,nome:tipo,tipo,quotaCm:quota,poligono:rect(0,0,400,400),fori:[rect(150,100,250,300)],origine:"rilevata",strati:[{id:"s",nome:"Strato",funzione:"finitura",origine:"rilevata",spessoreCm:5}]};
 }
 describe("finiture reali nei prospetti e nelle sezioni",()=>{
@@ -53,13 +53,13 @@ describe("finiture reali nei prospetti e nelle sezioni",()=>{
   expect(p.reduce((n,q)=>n+area(q),0)).toBeCloseTo(300*Math.SQRT2*5,5);
  });
  it("le sovrapposizioni sono ritagliate prima del taglio e non sommano due pacchetti sulla stessa zona",()=>{
-  const s=statoVuoto(),a=zona();a.fori=[];const b={...zona(),id:"sopra",poligono:rect(100,0,300,400),fori:[]};
+  const s=statoVuoto(),a=zona();a.fori=[];const b:FinituraZona={...zona(),id:"sopra",poligono:rect(100,0,300,400),fori:[]};
   s.superficiFiniture=[a,b];const p=finitureInSezione(s,{x:0,y:200},ref);
   expect(p.filter(q=>q.superficieId==="pavimento").reduce((n,q)=>n+area(q),0)).toBe(1000);
   expect(p.filter(q=>q.superficieId==="sopra").reduce((n,q)=>n+area(q),0)).toBe(1000);
  });
  it("proietta solo la faccia rivolta all'esterno e detrae l'apertura senza colorare il serramento",()=>{
-  const s=muro();s.aperture=[{id:"a",muroId:"m",tipo:"finestra",offset:100,larghezza:100,davanzale:100,altezza:100,origine:"rilevata",manovra:"nessuna"}];
+  const s=muro();s.aperture=[{id:"a",muroId:"m",tipo:"finestra",offset:100,larghezza:100,davanzale:100,altezza:100,origine:"rilevata",manovra:"nessuna",stato:"esistente"}];
   const p=finitureInAlzato(s,ref,s.muri);expect(p.reduce((n,q)=>n+area(q),0)).toBe(110000);
   const d=prospetto(s,"sud",undefined,{nord:0});expect(d.primitive.some(q=>q.superficieId==="f")).toBe(true);
   expect(d.primitive.findIndex(q=>q.superficieId==="f")).toBeLessThan(d.primitive.findIndex(q=>q.tipo==="rett"&&q.stile==="vetro"));

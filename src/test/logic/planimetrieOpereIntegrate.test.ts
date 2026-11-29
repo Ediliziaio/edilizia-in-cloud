@@ -42,3 +42,11 @@ it('completezza segnala il ciclo incompleto anche con materiale e stratigrafia g
 it('DXF predefinito conserva i contorni reali delle finiture anche senza texture pavimenti',()=>{
  const {d,p}=caso();p.superficiFiniture=[zona({fori:[rett(70,70,50,50)]})];const v=vistaDaPlanimetria(d,{modo:'progetto',livelloId:'pt',propostaId:'A'}),dxf=esportaDxf(v),r=misuraSuperficiFiniture(p.superficiFiniture,p)[0];expect(dxf.conteggio.PAVIMENTI).toBe(r.regioni.length);const testo=new TextDecoder().decode(dxf.dati);expect(testo).toContain('PAVIMENTI');expect(dxf.unita).toBe('cm');
 });
+
+it('esportare una variante senza interventi non riprende le opere di un’altra variante',()=>{
+ const {d,l,p}=caso();p.interventiEdilizi=[interventoCompleto(p)];
+ const b:Proposta={...structuredClone(l.fatto),id:'B',nome:'Alternativa senza opere'};l.proposte.push(b);
+ expect(vistaDaPlanimetria(d,{modo:'progetto',livelloId:'pt',propostaId:'A'}).opere.length).toBeGreaterThan(0);
+ expect(vistaDaPlanimetria(d,{modo:'progetto',livelloId:'pt',propostaId:'B'}).opere).toEqual([]);
+ expect(vistaDaPlanimetria(d,{modo:'fatto',livelloId:'pt'}).opere).toEqual([]);
+});

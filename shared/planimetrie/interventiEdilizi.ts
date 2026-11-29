@@ -160,7 +160,7 @@ export function validaInterventiEdilizi(value: unknown): string[] {
     segnala(testoValido(raw.titolo, 300) && testoValido(raw.condizioneEsistente), "titolo o condizione esistente");
     for (const k of ["commessa", "fase"]) segnala(raw[k] === undefined || testoValido(raw[k], 500), k);
     segnala(lista(raw.oggetti, 500) && raw.oggetti.every(o => oggetto(o) && ["locale", "muro", "elemento", "apertura"].includes(stringaControllo(o.tipo)) && idValido(o.id)), "riferimenti agli oggetti");
-    segnala(lista(raw.geometrie, 100) && raw.geometrie.reduce((n: number, g) => n + (oggetto(g) && Array.isArray(g.punti) ? g.punti.length : 0), 0) <= 4000 && raw.geometrie.every(geometriaValida), "geometria (massimo 4000 punti complessivi)");
+    segnala(lista(raw.geometrie, 100) && raw.geometrie.reduce<number>((n, g) => n + (oggetto(g) && Array.isArray(g.punti) ? g.punti.length : 0), 0) <= 4000 && raw.geometrie.every(geometriaValida), "geometria (massimo 4000 punti complessivi)");
     segnala(oggetto(raw.datiTecnici) && Object.keys(raw.datiTecnici).length <= 80 && Object.entries(raw.datiTecnici).every(([k, v]) => !!scheda?.campi.some(c => c.id === k) && (scheda?.campi.find(c => c.id === k)?.tipo === "numero" ? numeroFinito(v) && v >= 0 : testoValido(v))), "dati tecnici");
     const vociIds = new Set<string>();
     segnala(lista(raw.lavorazioni, 100) && raw.lavorazioni.every(l => {

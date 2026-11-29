@@ -6,9 +6,9 @@ const rett = (d: Disegno2D, stile: string) => d.primitive.filter((p): p is Extra
 function stanza(): StatoPianta {
   const s = statoVuoto();
   const punti = [{ x: 1000, y: 2000 }, { x: 1600, y: 2000 }, { x: 1600, y: 2400 }, { x: 1000, y: 2400 }];
-  s.muri = punti.map((p, i) => ({ id: `m${i}`, p1: p, p2: punti[(i + 1) % 4], spessore: 20, altezza: 280, tipo: "esterno", origine: "rilevata" }));
+  s.muri = punti.map((p, i) => ({ id: `m${i}`, p1: p, p2: punti[(i + 1) % 4], spessore: 20, altezza: 280, tipo: "esterno", stato: "esistente", origine: "rilevata" }));
   s.locali = [{ id: "l", nome: "Soggiorno", destinazione: "soggiorno", altezza:280, contorno: punti, origine: "rilevata" }];
-  s.aperture = [{ id: "f", muroId: "m0", tipo: "finestra", offset: 200, larghezza: 100, altezza: 120, davanzale: 90, origine: "rilevata" }];
+  s.aperture = [{ id: "f", muroId: "m0", tipo: "finestra", offset: 200, larghezza: 100, altezza: 120, davanzale: 90, manovra: "nessuna", stato: "esistente", origine: "rilevata" }];
   return s;
 }
 function ruota(s: StatoPianta, angolo: number): StatoPianta {

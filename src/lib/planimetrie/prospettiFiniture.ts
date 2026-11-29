@@ -1,5 +1,5 @@
 /** Proiezioni delle porzioni nette: stessa geometria del computo, senza spessori di catalogo. */
-import { misuraSuperficiFiniture, puntoSuFacciaFinitura, ritagliaRegioniFinitura, campioneSuperficieFinitura, type SuperficieFinituraProgetto } from "../../../shared/planimetrie/superficiFiniture.ts";
+import { misuraSuperficiFiniture, puntoSuFacciaFinitura, ritagliaRegioniFinitura, campioneSuperficieFinitura, type SuperficieFinituraProgetto, type StratoFinitura } from "../../../shared/planimetrie/superficiFiniture.ts";
 import type { Muro, Punto, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import type { Primitiva } from "./prospetti";
 interface P3 extends Punto { z: number }
@@ -51,7 +51,7 @@ export function finitureInSezione(stato:StatoPianta,origine:Punto,r:Riferimento)
     const muro=s.tipo==="parete"?stato.muri.find(m=>m.id===s.muroId&&m.stato!=="da_demolire"):undefined;
     if(s.tipo==="parete"&&!muro)return;
     const regioni=misure[k].regioni;let offset=0;
-    const strati=s.strati.length?s.strati:[{id:undefined,spessoreCm:undefined,colore:undefined}];
+    const strati:Array<Partial<Pick<StratoFinitura,"id"|"spessoreCm"|"colore">>>=s.strati.length?s.strati:[{id:undefined,spessoreCm:undefined,colore:undefined}];
     for(const strato of strati){
       const sp=strato.spessoreCm;
       for(const reg of regioni){

@@ -1,4 +1,4 @@
-import { areaPoligonoFinitura, campioneSuperficieFinitura, misuraSuperficiFiniture, puntoSuFacciaFinitura, type SuperficieFinituraProgetto } from '../../../../shared/planimetrie/superficiFiniture';
+import { areaPoligonoFinitura, campioneSuperficieFinitura, misuraSuperficiFiniture, puntoSuFacciaFinitura, type StratoFinitura, type SuperficieFinituraProgetto } from '../../../../shared/planimetrie/superficiFiniture';
 import type { StatoPianta, Punto } from '../../../../shared/planimetrie/modello';
 import { CostruttoreMesh } from './costruttore';
 import { definizioneMateriale, materialeFinitura } from './materiali';
@@ -17,14 +17,14 @@ export function meshSuperficiFiniture(pianta: PiantaPer3D, vista: Vista3D, soffi
     const campione=campioneSuperficieFinitura(s),categoria=s.tipo==='parete'?'pareti':s.tipo==='soffitto'?'soffitto':'pavimento';
     const base=materialeFinitura(campione?.id,categoria,materialeFinitura(campione?.id,'pavimento','muro'));
     const definizione=definizioneMateriale(base)??definizioneMateriale('muro')!;
-    const strati=s.strati.length?s.strati:[{id:'vista',nome:'Finitura da definire',spessoreCm:undefined,colore:undefined,materiale:undefined}];
+    const strati:Pick<StratoFinitura,'id'|'nome'|'spessoreCm'|'colore'|'materiale'>[]=s.strati.length?s.strati:[{id:'vista',nome:'Finitura da definire',spessoreCm:undefined,colore:undefined,materiale:undefined}];
     let accumulato=0;
     strati.forEach((strato,i)=>{
       const ultimo=i===strati.length-1,sp=strato.spessoreCm??0;
       const idMateriale=`superficie:${s.id}:${strato.id}`;
       const colore=strato.colore??(ultimo?s.colore:undefined);
       const materialeStrato=strato.materiale?definizioneMateriale(materialeFinitura(strato.materiale,categoria,'')):undefined;
-      const mat=ultimo?definizione:materialeStrato??{nome:strato.materiale??strato.nome,colore:strato.colore??'#b8b3a8',ruvidita:.9,opacita:1};
+      const mat:Materiale3D=ultimo?definizione:materialeStrato??{nome:strato.materiale??strato.nome,colore:strato.colore??'#b8b3a8',ruvidita:.9,opacita:1};
       // Formato e posa vengono conservati nella tessitura condivisa con GLB e render.
       const formato=s.formatoCm??campione?.formatoCm;
       materiali[idMateriale]={...mat,nome:`${s.nome} — ${strato.nome}`,finituraProgetto:true,...(colore?{colore}:{}),...(ultimo&&mat.tessitura?{tessitura:{...mat.tessitura,...(formato&&campione?.formatoCm?{metri:[mat.tessitura.metri[0]*formato[0]/campione.formatoCm[0],mat.tessitura.metri[1]*formato[1]/campione.formatoCm[1]] as [number,number]}:{}),...(colore?{tinta:colore}:{}),rotazione:((-(s.posaGradi??0)%360)+360)%360}}:{})};
