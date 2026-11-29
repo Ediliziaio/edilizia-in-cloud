@@ -305,6 +305,26 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     toast.success(tr("Lavoro extra accettato: lo trovi nelle Lavorazioni"));
   });
 
+  /**
+   * «Accettalo tu» (29/11/2026, richiesta di Florin): il lavoro extra concordato a voce entra nel contratto
+   * senza PDF, senza link e senza firma. Salva la bozza se serve, poi registra l'accettazione in azienda.
+   * Vuole lo stesso permesso della copia firmata: niente documento non vuol dire niente controllo.
+   */
+  const accettaQui = (): void => void run("Accetto…", async () => {
+    prepareVariation(form); // ferma qui se manca qualcosa: il messaggio è già in italiano
+    const ok = await chiediConferma({
+      title: tr("Lo accetti tu, senza documento?"),
+      description: tr("Niente PDF e niente firma del cliente: l'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni."),
+      confirmLabel: tr("Sì, l'ho concordato"),
+      cancelLabel: tr("Non ancora"),
+    });
+    if (!ok) return;
+    if (dirty || !receipt) await save();
+    absorb(await workflow.request(id, "approve_interno", { confirmed: true, signer_name: nomeCliente.trim() }));
+    if (alive.current) setPasso("manda");
+    toast.success(tr("Lavoro extra accettato: lo trovi nelle Lavorazioni"));
+  });
+
   const passoCorrente = PASSI.findIndex(p => p.id === passo);
   const titolo = receipt ? tr("Lavoro extra #{n}", { n: receipt.variation.numero_odv }) : tr("Nuovo lavoro extra");
   const sottotitolo = approvata ? tr("Accettato dal cliente: è una fase delle Lavorazioni.")
@@ -372,12 +392,12 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       {passo === "manda" && <>
         {approvata ? (
           <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-900"><Check className="h-4 w-4" />{receipt?.variation.approval_channel === "offline" ? tr("Accettato dal cliente con firma su carta") : tr("Accettato dal cliente online, dal link")}{receipt?.variation.firmato_da ? ` · ${receipt.variation.firmato_da}` : ""}.</p>
+            <p className="flex items-center gap-2 text-sm font-medium text-emerald-900"><Check className="h-4 w-4" />{receipt?.variation.approval_channel === "interno" ? tr("Accettato in azienda, senza documento") : receipt?.variation.approval_channel === "offline" ? tr("Accettato dal cliente con firma su carta") : tr("Accettato dal cliente online, dal link")}{receipt?.variation.firmato_da ? ` · ${receipt.variation.firmato_da}` : ""}.</p>
             <p className="text-sm text-emerald-900">{tr("L'importo è nel contratto della commessa e il lavoro è una fase delle Lavorazioni, con le sue sottofasi.")}</p>
             <div className="flex flex-wrap gap-2">
               {copiaFirmata && <Button variant="outline" size="sm" disabled={busy}
                 onClick={() => void run("Apro…", () => showDocument(copiaFirmata))}>{tr("Apri la copia firmata")}</Button>}
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument())}>{tr("Apri la proposta PDF")}</Button>
+              {receipt?.document && <Button variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument())}>{tr("Apri la proposta PDF")}</Button>}
               {evidence.filter(item => item.id !== copiaFirmata).map(item => <Button key={item.id} variant="outline" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument(item.id))}>{tr("Copia caricata: {nome}", { nome: String(item.file_name ?? "") })}</Button>)}
             </div>
           </div>
@@ -442,6 +462,9 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       <Button variant="outline" disabled={busy} onClick={close}>
         {dirty && editable ? (inline ? tr("Salva bozza") : tr("Salva bozza e chiudi")) : (inline ? tr("Torna alle varianti") : tr("Chiudi"))}
       </Button>
+      {canEdit && approval.data === true && (!receipt || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="outline" disabled={busy} onClick={accettaQui}>
+        {busy && azione.startsWith("Accetto") ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}{tr("Accettalo tu, senza documento")}
+      </Button>}
       {passo === "cosa" && editable && <Button disabled={busy} onClick={vaiARivedi}>{busy ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" />{tr(azione)}</> : tr("Avanti: guarda il PDF")}</Button>}
       {passo === "rivedi" && <>
         {editable && <Button variant="outline" disabled={busy} onClick={() => setPasso("cosa")}>{tr("Correggi")}</Button>}
