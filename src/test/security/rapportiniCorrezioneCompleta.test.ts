@@ -28,7 +28,7 @@ beforeAll(async()=>{
  create table profiles(id uuid,first_name text,last_name text);
  insert into profiles values('${u}','Ufficio','SIM');
  create table orders(id uuid primary key, company_id uuid, assigned_to uuid,deleted_at timestamptz,order_type text);
- create table subcontractors(id uuid,company_id uuid); create table employees(id uuid,company_id uuid); create table mezzi(id uuid,company_id uuid);
+ create table subappaltatori(id uuid,company_id uuid); create table employees(id uuid,company_id uuid); create table mezzi(id uuid,company_id uuid);
  create table campo_rapportini(id uuid primary key,company_id uuid,order_id uuid,user_id uuid,ufficio_employee_id uuid,updated_at timestamptz default now(),annullato_at timestamptz,annullato_da uuid,approvato boolean,stato text,approvato_da uuid,approvato_at timestamptz,descrizione_lavori text,note text,ore_lavorate numeric,ore_straordinario numeric,presenze jsonb,fasi_lavorate jsonb,materiali_usati jsonb,mezzi_usati jsonb,pdf_url text,motivo_rifiuto text,data_lavoro date);
  create table rapportino_voci_libere(id uuid primary key default gen_random_uuid(),rapportino_id uuid,company_id uuid,order_id uuid,descrizione text,quantita numeric,unita text,costo_unitario numeric,vendita_unitaria numeric,company_cost_id uuid,appalto_tariffa_id uuid,viaggio jsonb,updated_at timestamptz default now());
  create table company_costs(id uuid primary key default gen_random_uuid(),company_id uuid,name text,cost_type text,amount numeric,recurrence text,due_date date,is_paid boolean,paid_date date,category text,notes text,order_id uuid,senza_fattura boolean);
@@ -49,6 +49,11 @@ beforeAll(async()=>{
  await pg.exec('create trigger report_flow before insert or update on campo_rapportini for each row execute function campo_rapportino_verifica_flusso()');
  const guard=await file(flowFix); await pg.exec(guard); await pg.exec(guard);
  const sql=await file(migration); await pg.exec(sql); await pg.exec(sql); // migrazione rilanciabile
+ // La versione corrente della correzione: controlla la ditta su `subappaltatori`, il nome vero
+ // della tabella. Finché il test creava una `subcontractors` finta, il difetto non si vedeva.
+ await pg.exec(`alter table campo_rapportini add column if not exists campi_extra jsonb default '[]'::jsonb;`);
+ const nomeTabella=await file('supabase/migrations/20290704300000_rapportino_correggi_tabella_subappaltatori.sql');
+ await pg.exec(fn(nomeTabella,'rapportino_correggi','$funzione$;'));
 },30000);
 afterAll(()=>pg.close());
 beforeEach(async()=>{
@@ -208,4 +213,11 @@ it('non consente l’annullamento diretto quando manca la visibilità sulla comm
 it('il titolare mantiene la possibilità di approvare il proprio rapporto',async()=>{
  await ownPending();await pg.exec('update ctx set admin=true');await pg.exec("update campo_rapportini set stato='approvato',approvato=true");
  expect((await report()).approvato).toBe(true);
+});
+
+it('corregge le presenze con una persona scritta a mano, senza cercare tabelle inesistenti',async()=>{
+ await edit({presenze:[{nome:'Interinale a chiamata',ore:8},{nome:'Secondo interinale',ore:4}]});
+ const presenze=(await report()).presenze as Array<{nome:string;ore:number}>;
+ expect(presenze.map(p=>p.nome)).toEqual(['Interinale a chiamata','Secondo interinale']);
+ expect(presenze.map(p=>p.ore)).toEqual([8,4]);
 });

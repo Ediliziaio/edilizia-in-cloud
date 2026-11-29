@@ -94,7 +94,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     mutationFn: () => rendicontiDaRapportini(orderId, false),
     onSuccess: (r) => {
       setProva(null);
-      toast.success(tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
+      toast.success(r.creati.length === 1 ? tr("1 rendiconto creato in bozza") : tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
       // Un rapportino difettoso non ferma gli altri: chi non è passato va detto, col motivo.
       if (r.errori?.length) toast.error(tr("{n} giorni non trasformati: {motivo}", { n: r.errori.length, motivo: r.errori[0].errore }));
       void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
@@ -408,7 +408,10 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
             <DialogTitle>{tr("Crea dai rapportini")}</DialogTitle>
             <DialogDescription>
               {prova && (prova.da_creare > 0 || prova.da_aggiornare > 0)
-                ? tr("Creo {n} rendiconti, uno per giorno; aggiorno {m} bozze.", { n: prova.da_creare, m: prova.da_aggiornare })
+                ? [
+                    prova.da_creare === 1 ? tr("Creo 1 rendiconto") : tr("Creo {n} rendiconti, uno per giorno", { n: prova.da_creare }),
+                    prova.da_aggiornare === 1 ? tr("aggiorno 1 bozza.") : tr("aggiorno {m} bozze.", { m: prova.da_aggiornare }),
+                  ].join("; ")
                 : tr("Non c'è niente da creare.")}
             </DialogDescription>
           </DialogHeader>
