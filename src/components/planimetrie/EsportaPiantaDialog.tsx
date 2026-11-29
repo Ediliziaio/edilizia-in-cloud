@@ -239,7 +239,9 @@ export function EsportaPiantaDialog({
       return data;
     },
   });
-  const sorgenteLocale = planimetriaId ? undefined : documentoOriginale;
+  // Un ID locale serve anche all'archivio 3D offline: non implica che la
+  // tavola originale sia già disponibile nell'archivio aziendale.
+  const sorgenteLocale = planimetriaId && effectiveCompany?.id ? undefined : documentoOriginale;
   const controlloPdf = useMemo(() => controlloPrimaDellUso(documento, "pdf"), [documento]);
   const preliminare = formato === "fascicolo" && !controlloPdf.ok;
   const chiaveFascicolo = JSON.stringify([preliminare, preliminare && viste3DPreliminari,sorgenteLocale?.name, sorgenteLocale?.size, sorgenteLocale?.lastModified,effectiveCompany?.id, planimetriaId, versione, propostaId, modo, cliente, cantiere, renderDaIncludere, branding?.logo_url, azienda.data]);

@@ -1,4 +1,5 @@
 import type { AutoRaster } from "../../../shared/planimetrie/autoRaster.ts";
+import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
 import { associaAutoAlGarage } from "./autoNelGarage.ts";
 import { validaQuoteOcrVani, type QuotaOcrVano } from "../../../shared/planimetrie/quoteOcr.ts";
 // La generazione con l'AI, senza Supabase né rete: la chiamata al modello
@@ -163,6 +164,34 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   }
 }
 
+/** I metadati della risposta HTTP non accompagnano necessariamente salvataggi ed export.
+ * I dubbi devono quindi vivere anche nel documento modificabile, senza conferme implicite. */
+export function persistiControlliDocumento(g: PiantaGenerata): PiantaGenerata {
+  if (!["documento", "schizzo"].includes(g.generazione.ingresso)) return g;
+  const verifiche: VerificaLettura[] = [...(g.planimetria.letturaDocumento?.verifiche ?? [])];
+  const aggiungi = (v: VerificaLettura) => {
+    if (!verifiche.some((p) => p.id === v.id) && verifiche.length < 500) verifiche.push(v);
+  };
+  const aperture = g.generazione.verifica_aperture;
+  const sospese = (aperture?.escluse ?? 0) + (aperture?.dubbie ?? 0);
+  const nonAgganciate = g.generazione.aperture_da_rivedere ?? 0;
+  if (sospese || nonAgganciate) aggiungi({
+    id: "lettura-aperture-non-confermate", tipo: "aperture",
+    descrizione: `Lettura incompleta delle aperture: ${sospese} vani esclusi o dubbi al confronto con l’originale, ${nonAgganciate} non agganciati con certezza ai muri. Il disegno può non contenere tutte le porte e finestre: confronta e correggi presenza, tipo e posizione prima di confermare.`,
+  });
+  for (const [i, problema] of controllaGenerata(g.planimetria).entries()) aggiungi({
+    id: `lettura-geometria-${i + 1}`, tipo: "geometria", descrizione: problema.dettaglio.slice(0, 4000),
+  });
+  return { ...g, planimetria: { ...g.planimetria,
+    livelli: g.planimetria.livelli.map((l) => g.generazione.scala?.da_confermare
+      ? { ...l, riscontroScala: { stato: "da_verificare" as const } } : l),
+    letturaDocumento: { ...g.planimetria.letturaDocumento,
+      avvisiIniziali: g.generazione.avvisi.slice(0, 100).map((s) => s.slice(0, 4000)),
+      superficiScritteMq: { ...g.generazione.superfici_scritte }, verifiche,
+    },
+  } };
+}
+
 export async function generaPlanimetria(
   req: RichiestaGenerazione,
   chiama: ChiamaModello,
@@ -190,10 +219,7 @@ export async function generaPlanimetria(
       }
       p = { ...p, planimetria: { ...p.planimetria, letturaDocumento: { avvisiIniziali: [], superficiScritteMq: {}, ...p.planimetria.letturaDocumento, verifiche } } };
     }
-    const planimetria = ["documento", "schizzo"].includes(req.ingresso)
-      ? { ...p.planimetria, letturaDocumento: { ...p.planimetria.letturaDocumento, avvisiIniziali: p.generazione.avvisi.slice(0, 100).map((s) => s.slice(0, 4000)), superficiScritteMq: { ...p.generazione.superfici_scritte } } }
-      : p.planimetria;
-    return { ok: true, pianta: { ...p, planimetria }, tentativi };
+    return { ok: true, pianta: persistiControlliDocumento(p), tentativi };
   };
 
   // La migliore lettura con la sola colpa di avere stanze sovrapposte: meglio mostrarla da sistemare a mano

@@ -576,6 +576,15 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
           return catturaVistaProgetto({ pianta: piantaAmbiente, scena, telecamera: vistaGiroIntorno(scena.limiti, 1.5),
             vista: vista3D, soffitto: false, larghezza: 1200, altezza: 800 });
         }
+        if (ambiente && ["disimpegno", "corridoio", "lavanderia", "ripostiglio"].includes(ambiente.destinazione)) {
+          // In un andito o vano tecnico la camera interna può vedere soltanto
+          // la parete di fronte. Lo spaccato mostra il vano e i suoi impianti
+          // senza cambiare geometria del progetto o inquadrature dei render.
+          const vista = preparaVistaCliente(pianta, {
+            tipo: "spaccato", localeId: stanza.id, vista: vista3D, paretiBasse: true, aspetto: 1.5,
+          });
+          return catturaVistaProgetto({ ...vista, vista: vista3D, soffitto: false, larghezza: 1200, altezza: 800 });
+        }
         return catturaVistaProgetto({ pianta, telecamera: vistaInternaArredata(pianta, stanza.id, { vista: vista3D }), vista: vista3D, larghezza: 1200, altezza: 800 });
       }) : null;
       if (y < M + 170) nuovaPagina(`${stanza.nome} - pianta e 3D`, piano.livello.nome);
