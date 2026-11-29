@@ -280,7 +280,7 @@ export function usePrimaNota(
     const { data, error } = await applyFilters(
       supabase
         .from("prima_nota_entries")
-        .select(`*, suppliers(name), invoices(invoice_number), orders(order_code), documenti_fiscali(id, numero, tipo), prima_nota_gruppi(id, descrizione, importo)`)
+        .select(SELECT_PRIMA_NOTA)
         .eq("company_id", companyId)
     ).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(50000);
     if (error) throw error;
