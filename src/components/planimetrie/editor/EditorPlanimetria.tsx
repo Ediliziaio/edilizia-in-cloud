@@ -2587,7 +2587,7 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
       {interventiAperti && <InterventiEdiliziDialog pianta={statoImpianti}
         interventi={storia.presente.interventiEdilizi ?? []} solaLettura={sola || bloccoChat}
         onSalva={interventiEdilizi => applicaOpere({ interventiEdilizi })} onChiudi={() => setInterventiAperti(false)} />}
-      {prospettiAperti && <ProspettiDialog aperto={prospettiAperti} onChiudi={() => setProspettiAperti(false)} titolo={documento.titolo}
+      {prospettiAperti && <ProspettiDialog aperto={prospettiAperti} onChiudi={() => setProspettiAperti(false)} titolo={documento.titolo ?? tr("Planimetria")}
         stato={statoImpianti} tetto={livelloCorrente.tetto} nord={documento.nord} livelloId={livelloCorrente.id} solaLettura={sola || bloccoChat}
         piani={pianiProspetto(documento, vista === "progetto" && propostaId ? `progetto:${propostaId}` : "fatto")}
         tagli={statoImpianti.sezioniProgetto} onTagliChange={sola || bloccoChat ? undefined : sezioni => applicaOpere({ sezioniProgetto: {

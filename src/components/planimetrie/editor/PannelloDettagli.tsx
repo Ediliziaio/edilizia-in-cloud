@@ -49,7 +49,7 @@ export interface AzioniPannello {
   conferma: (sel: Selezione) => void;
   confermaTutte: () => void;
   seleziona: (sel: Selezione | null) => void;
-  modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
+  modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "quotaDaPavimento" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
   ruotaElemento: (id: string, gradi: number) => void;
   duplicaElemento: (id: string) => void;
   /** Ripete l'elemento (vano ascensore, scala, pilastro) sugli altri piani, nello stesso punto. */

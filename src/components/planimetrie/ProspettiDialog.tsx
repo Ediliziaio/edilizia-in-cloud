@@ -1,5 +1,5 @@
 /** Prospetti orientati geograficamente e sezioni nominate selezionabili sulla pianta. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Download, Printer, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,11 +23,14 @@ export interface ProspettiDialogProps {
   aperto: boolean; onChiudi: () => void; stato: StatoPianta | null; titolo: string; tetto?: Tetto | null;
   piani?: PianoProspetto[]; nord?: number; livelloId?:string; solaLettura?:boolean; tagli?: TaglioNominato[]; onTagliChange?: (tagli: TaglioNominato[]) => void;
 }
-export function ProspettiDialog({ aperto, onChiudi, stato, titolo, tetto, piani, nord: nordProp, livelloId, solaLettura=false, tagli, onTagliChange }: ProspettiDialogProps) {
+export function ProspettiDialog(props: ProspettiDialogProps) {
+  return props.aperto ? <ProspettiDialogAperto {...props} /> : null;
+}
+
+function ProspettiDialogAperto({ aperto, onChiudi, stato, titolo, tetto, piani, nord: nordProp, livelloId, solaLettura=false, tagli, onTagliChange }: ProspettiDialogProps) {
   const t = useT();
   const [scelta, setScelta] = useState<Scelta>("sud"), [azimut, setAzimut] = useState(180);
   const [scala, setScala] = useState(50), [quotato, setQuotato] = useState(true), [edificio, setEdificio] = useState(true);
-  const [sezioni, setSezioni] = useState<TaglioNominato[]>([]), [idTaglio, setIdTaglio] = useState("");
   const [disegna, setDisegna] = useState(false), [primoPunto, setPrimoPunto] = useState<{ x: number; y: number } | null>(null);
   const nord = nordProp ?? piani?.find(p => p.nord !== undefined)?.nord;
   const piuPiani = (piani?.length ?? 0) > 1;
@@ -40,13 +43,14 @@ export function ProspettiDialog({ aperto, onChiudi, stato, titolo, tetto, piani,
     const margine = Math.max(maxX - minX, maxY - minY) * 0.22 + 20;
     return { minX, maxX, minY, maxY, margine, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
   }, [stato, piani, piuPiani, edificio]);
-  useEffect(() => {
-    if (!aperto || !limiti) return;
-    const iniziali = tagli !== undefined ? tagli : [{ id: "sezione-a", nome: "A-A", taglio: { p1: { x: limiti.minX, y: limiti.cy }, p2: { x: limiti.maxX, y: limiti.cy } } }];
-    setSezioni(iniziali); setIdTaglio(iniziali[0]?.id ?? ""); setDisegna(false); setPrimoPunto(null);
-    // The points remain stable when the building toggle changes while the dialog is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aperto]);
+  // Ogni apertura monta una sessione nuova. I salvataggi del documento mantengono invece
+  // il taglio selezionato e le modifiche locali senza risincronizzazioni durante il render.
+  const [sezioni, setSezioni] = useState<TaglioNominato[]>(() => tagli ?? (limiti ? [{
+    id: "sezione-a", nome: "A-A", taglio: {
+      p1: { x: limiti.minX, y: limiti.cy }, p2: { x: limiti.maxX, y: limiti.cy },
+    },
+  }] : []));
+  const [idTaglio, setIdTaglio] = useState(() => sezioni[0]?.id ?? "");
   const attiva = sezioni.find(s => s.id === idTaglio) ?? sezioni[0];
   const cambia = (nuove: TaglioNominato[]) => { setSezioni(nuove); onTagliChange?.(nuove); };
   const modifica = (campi: Partial<TaglioNominato>) => { if (attiva) cambia(sezioni.map(s => s.id === attiva.id ? { ...s, ...campi } : s)); };
@@ -64,7 +68,9 @@ export function ProspettiDialog({ aperto, onChiudi, stato, titolo, tetto, piani,
   const stampa = () => {
     if (!svg) return; const w = window.open("", "_blank"); if (!w) return;
     const titoloSicuro = (disegno?.titolo ?? "Disegno").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    w.document.write(`<!doctype html><title>${titoloSicuro}</title><style>@page{margin:10mm}body{margin:0}svg{max-width:100%;height:auto}</style>${svg}<script>window.onload=()=>{window.print()}<\/script>`); w.document.close();
+    w.document.write(`<!doctype html><title>${titoloSicuro}</title><style>@page{margin:10mm}body{margin:0}svg{max-width:100%;height:auto}</style>${svg}`);
+    w.addEventListener("load", () => w.print(), { once: true });
+    w.document.close();
   };
   const aggiungi = () => {
     if (!limiti || sezioni.length >= 100) return;

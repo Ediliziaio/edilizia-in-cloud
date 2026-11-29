@@ -1,3 +1,5 @@
+import { modificaElemento } from '@/components/planimetrie/editor/comandi';
+import { firmaVerifica } from '../../../shared/planimetrie/verificaDocumento';
 import { describe, expect, it } from 'vitest';
 import bilocale from '../../../shared/planimetrie/esempi/bilocale.json';
 import { aPlanimetria, daPlanimetria, elementoAModello, elementoDaModello, type Pianta } from '@/components/planimetrie/editor/adattatore';
@@ -65,5 +67,22 @@ describe('persistenza opere, superfici e sezioni dell’editor',()=>{
  });
  it('quota base non documentata resta assente anziché ricevere una quota standard',()=>{
   const e:Elemento={id:'presa',tipo:'presa',posizione:{x:115.25,y:135.75},rotazione:25,larghezza:8,profondita:4,altezza:8,origine:'rilevata'};expect(elementoAModello(elementoDaModello(e,'esistente'),'esistente',e)).not.toHaveProperty('quotaDaPavimento');
+ });
+});
+
+describe('quota della base nel comando reale dell’editor', () => {
+ it('imposta zero, annulla/ripete e rimuove senza cambiare ingombro e orientamento', () => {
+  const doc=documento(),p=daPlanimetria(doc,'cad-1','A'),id='presa-misurata';
+  const prima=p.elementi!.find(e=>e.id===id)!;
+  let h=esegui(nuovaStoria(p),modificaElemento(p,id,{quotaDaPavimento:0}));
+  expect(h.presente.elementi!.find(e=>e.id===id)).toMatchObject({...prima,quotaDaPavimento:0});
+  h=annulla(h); expect(h.presente).toEqual(p);h=ripeti(h);
+  const tolta=modificaElemento(h.presente,id,{quotaDaPavimento:undefined});
+  expect(elementoAModello(tolta.elementi!.find(e=>e.id===id)!,'esistente')).not.toHaveProperty('quotaDaPavimento');
+ });
+ it('cambiare la quota esplicita invalida il riscontro degli elementi', () => {
+  const doc=documento(),v={id:'oggetti',tipo:'elementi' as const,descrizione:'Posizione e quote degli oggetti'};
+  const prima=firmaVerifica(doc,v);doc.livelli[0].proposte[0].elementi.find(e=>e.id==='presa-misurata')!.quotaDaPavimento=0;
+  expect(firmaVerifica(doc,v)).not.toBe(prima);
  });
 });

@@ -44,7 +44,7 @@ function geometria(doc: Planimetria, tipo: VerificaLettura["tipo"]): unknown {
     muri: s.muri.map((m) => [m.id, m.p1, m.p2, m.spessore, m.altezza, m.stato]),
     locali: s.locali.map((c) => [c.id, c.contorno, c.altezza]),
     ...(tipo !== "geometria" ? { aperture: s.aperture.map((a) => [a.id, a.muroId, a.tipo, a.offset, a.larghezza, a.altezza, a.davanzale, a.ante, a.manovra, a.verso, a.stato]) } : {}),
-    ...(tipo === "elementi" || tipo === "nota" ? { elementi: s.elementi.map((e) => [e.id, e.tipo, e.posizione, e.rotazione, e.larghezza, e.profondita, e.stato]) } : {}),
+    ...(tipo === "elementi" || tipo === "nota" ? { elementi: s.elementi.map((e) => [e.id, e.tipo, e.posizione, e.rotazione, e.larghezza, e.profondita, e.stato, ...(e.quotaDaPavimento !== undefined ? [e.quotaDaPavimento] : [])]) } : {}),
   })) }));
 }
 
