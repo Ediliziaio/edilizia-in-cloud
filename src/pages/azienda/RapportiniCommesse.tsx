@@ -614,18 +614,19 @@ function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPerso
                 </button>
               </td>
               <td className={TD}>
-                {p.ditta ? <span className="text-xs text-slate-400">{t("Solo presenza")}</span> : (
+                {/* Anche le ditte hanno le loro ore (29/11/2026): prima qui c'era «Solo presenza». */}
+                {p.ore === 0 && p.ditta ? <span className="text-xs text-slate-400">{t("Solo presenza")}</span> : (
                   <span className="flex items-center gap-2">
                     <span className="w-14 shrink-0 font-semibold text-slate-900">{ore(p.ore)}</span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                      <span className="block h-full rounded-full bg-blue-600" style={{ width: `${massimo > 0 ? (p.ore / massimo) * 100 : 0}%` }} />
+                      <span className={cn("block h-full rounded-full", p.ditta ? "bg-slate-400" : "bg-blue-600")} style={{ width: `${massimo > 0 ? (p.ore / massimo) * 100 : 0}%` }} />
                     </span>
                   </span>
                 )}
               </td>
               <td className={cn(TD, "text-right")}>{p.giorni}</td>
               <td className={cn(TD, "text-right")}>{p.cantieri}</td>
-              <td className={cn(TD, "text-right")}>{p.ditta || !p.giorni ? "—" : (p.ore / p.giorni).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}</td>
+              <td className={cn(TD, "text-right")}>{!p.giorni || p.ore === 0 ? "—" : (p.ore / p.giorni).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}</td>
               <td className={cn(TD, "whitespace-nowrap text-right")}>{p.ultimo ? giornoBreve(p.ultimo) : "—"}</td>
             </tr>
           ))}

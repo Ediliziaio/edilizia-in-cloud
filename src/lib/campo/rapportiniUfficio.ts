@@ -44,6 +44,12 @@ export interface GiornoUfficio {
   percentuali?: Record<string, number>;
   /** Chiave della persona → ore scritte («7,5»). */
   presenze?: Record<string, string>;
+  /**
+   * Chi non è a registro (29/11/2026): chiave `n:…` → nome scritto a mano. L'interinale, l'operaio
+   * di una ditta, chi passa a dare una mano per un giorno. Le ore stanno in `presenze` come per
+   * tutti; il costo no, perché non c'è un'anagrafica da cui prenderlo.
+   */
+  persone_a_mano?: Record<string, string>;
   /** Mezzo → ore d'uso scritte (vuoto = usato, ore non dette). */
   mezzi?: Record<string, string>;
   arrivo?: ArrivoRapportino[];
@@ -108,6 +114,7 @@ export function giornoVuoto(oggi: string, chiave: string, dopo?: GiornoUfficio):
   return {
     chiave, data, autore: dopo?.autore ?? "", descrizione: "", note: "", fasi: dopo ? [...dopo.fasi] : [], sottofasi: {},
     presenze: dopo?.presenze ? { ...dopo.presenze } : {}, mezzi: dopo?.mezzi ? { ...dopo.mezzi } : {},
+    persone_a_mano: dopo?.persone_a_mano ? { ...dopo.persone_a_mano } : {},
     materiali: {}, foto: [], meteo: dopo?.meteo ?? "", percentuali: {},
   };
 }
@@ -140,6 +147,10 @@ export function erroriGiorni(giorni: ReadonlyArray<GiornoUfficio>, oggi: string,
     for (const [, ore] of Object.entries(g.presenze ?? {})) {
       const n2 = oreLette(ore);
       if (n2 == null || n2 < 0 || n2 > 24) { errori.push(`Ore da 0 a 24 per ognuno${n}.`); break; }
+    }
+    // Una persona scritta a mano senza nome non si salva: il database la rifiuterebbe comunque.
+    if (Object.keys(g.presenze ?? {}).some((k) => k in (g.persone_a_mano ?? {}) && !g.persone_a_mano![k].trim())) {
+      errori.push(`Scrivi il nome di chi ha lavorato${n}.`);
     }
     for (const [, ore] of Object.entries(g.mezzi ?? {})) {
       const n2 = oreLette(ore);
@@ -195,11 +206,14 @@ export function caricoRapportini(
       fasi_lavorate: fasiLavorateDelRapportino(dichiarate, sottofasiDi, finite, lavorate),
       presenze: Object.entries(g.presenze ?? {}).flatMap(([chiave, ore]) => {
         const p = cataloghi.persone?.find((x) => x.chiave === chiave);
-        return p ? [{
-          ...(p.employee_id ? { employee_id: p.employee_id } : {}),
-          ...(p.subappaltatore_id ? { subappaltatore_id: p.subappaltatore_id } : {}),
-          nome: p.nome, ore: oreLette(ore) ?? 0,
-        }] : [];
+        // Chi non è a registro: resta solo il nome scritto a mano (29/11/2026).
+        const aMano = g.persone_a_mano?.[chiave]?.trim();
+        if (!p && !aMano) return [];
+        return [{
+          ...(p?.employee_id ? { employee_id: p.employee_id } : {}),
+          ...(p?.subappaltatore_id ? { subappaltatore_id: p.subappaltatore_id } : {}),
+          nome: p?.nome ?? aMano!, ore: oreLette(ore) ?? 0,
+        }];
       }),
       mezzi_usati: Object.entries(g.mezzi ?? {}).map(([id, ore]) => ({
         mezzo_id: id, nome: cataloghi.mezzi?.find((m) => m.id === id)?.nome ?? "", ...(oreLette(ore) != null ? { ore: oreLette(ore) } : {}),
@@ -246,6 +260,7 @@ export function giorniDaPeriodo(
     out.push({
       ...base, chiave: `p-${d}`, data: d, sottofasi: {},
       presenze: { ...(base.presenze ?? {}) }, mezzi: { ...(base.mezzi ?? {}) }, percentuali: { ...(base.percentuali ?? {}) },
+      persone_a_mano: { ...(base.persone_a_mano ?? {}) },
       fasi: [...base.fasi], foto: [], materiali: {}, campi: {}, arrivo: undefined,
       voci: base.voci?.filter((v) => !v.viaggio && !voceTrasporto(v.descrizione, v.unita)),
     });

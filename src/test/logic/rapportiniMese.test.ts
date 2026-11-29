@@ -21,9 +21,9 @@ describe("le ore di un rapportino", () => {
   it("senza presenze contano le ore dell'autore, straordinario compreso", () => {
     expect(oreDi(riga({ id: "1", ore_lavorate: 7.5, ore_straordinario: 1, presenze: null }))).toBe(8.5);
   });
-  it("una ditta è presente ma senza ore, e chi compila senza presenze è la persona", () => {
+  it("la ditta ha le sue ore (29/11/2026), e chi compila senza presenze è la persona", () => {
     const persone = personeDi(riga({ id: "1", presenze: squadra }));
-    expect(persone.find((p) => p.nome === "Ditta Tetti")).toMatchObject({ ditta: true, ore: 0 });
+    expect(persone.find((p) => p.nome === "Ditta Tetti")).toMatchObject({ ditta: true, ore: 8 });
     expect(personeDi(riga({ id: "2", ore_lavorate: 5, operaio: { first_name: "Marco", last_name: "Neri" } }))[0]).toMatchObject({ nome: "Marco Neri", ore: 5 });
     expect(personeDi(riga({ id: "3", ore_lavorate: 5 }))[0].nome).toBe("Non indicato");
   });
@@ -82,7 +82,7 @@ describe("i numeri del mese", () => {
   it("per persona: i giorni e i cantieri di ognuno, senza i rifiutati", () => {
     const persone = perPersona(righe);
     expect(persone[0]).toMatchObject({ nome: "Anna", ore: 12, giorni: 2, cantieri: 2, ultimo: "2026-09-03" });
-    expect(persone.find((p) => p.nome === "Ditta Tetti")).toMatchObject({ ditta: true, ore: 0, giorni: 1 });
+    expect(persone.find((p) => p.nome === "Ditta Tetti")).toMatchObject({ ditta: true, ore: 8, giorni: 1 });
     expect(persone.some((p) => p.nome === "Carlo")).toBe(false);
   });
   it("la mappa: ore per cantiere e giorno, col massimo per la scala", () => {

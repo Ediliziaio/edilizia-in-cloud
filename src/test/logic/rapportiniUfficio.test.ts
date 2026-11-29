@@ -32,6 +32,17 @@ describe("rapportini dall'ufficio", () => {
     }]);
   });
 
+  it("chi non è a registro: il nome scritto a mano va nel carico con le sue ore (29/11/2026)", () => {
+    const giorno = {
+      ...giornoVuoto(oggi, "a"), data: "2026-10-30", descrizione: "Getto",
+      presenze: { "e:1": "8", "n:x": "5", "n:y": "4" }, persone_a_mano: { "n:x": " Luca interinale ", "n:y": "" },
+    };
+    const [r] = caricoRapportini([giorno], [], new Map(), { persone: [{ chiave: "e:1", nome: "Mario Rossi", employee_id: "1" }] });
+    // Senza nome la riga non va al database, e `erroriGiorni` lo dice prima di salvare.
+    expect(r.presenze).toEqual([{ employee_id: "1", nome: "Mario Rossi", ore: 8 }, { nome: "Luca interinale", ore: 5 }]);
+    expect(erroriGiorni([giorno], oggi)).toContain("Scrivi il nome di chi ha lavorato.");
+  });
+
   it("completo come in cantiere: chi ha lavorato con le ore, mezzi, materiali, foto, meteo, avanzamento", () => {
     const giorno = {
       ...giornoVuoto(oggi, "a"), data: "2026-10-30", descrizione: "Getto", fasi: ["f2"], percentuali: { f2: 70 },

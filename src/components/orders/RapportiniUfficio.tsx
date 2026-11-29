@@ -72,8 +72,10 @@ async function excelInTesto(file: File): Promise<string> {
  * l'app. Entrano da approvare: all'approvazione le ore di ognuno diventano costo
  * col suo costo orario, come per il capocantiere.
  */
-export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onApertaChange, senzaPulsante = false }: {
+export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onApertaChange, senzaPulsante = false, giornoIniziale }: {
   orderId: string; className?: string;
+  /** Il giorno da cui partire (29/11/2026): dal Giornale dei lavori si scrive il rapportino di QUEL giorno. */
+  giornoIniziale?: string;
   /** Aperto da fuori: il menu «Silvio AI» della commessa porta qui per i rapportini dai documenti. */
   aperta?: boolean; onApertaChange?: (v: boolean) => void;
   /** Solo la finestra: i pulsanti stanno nell'elenco dei rapportini (NuoviRapportiniUfficio). */
@@ -90,7 +92,7 @@ export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onA
           <NotebookPen className="mr-1.5 h-4 w-4" />{t("Scrivi rapportini")}
         </Button>
       )}
-      <FinestraRapportiniUfficio orderId={orderId} aperta={aperta} onApertaChange={setAperta} />
+      <FinestraRapportiniUfficio orderId={orderId} aperta={aperta} onApertaChange={setAperta} giornoIniziale={giornoIniziale} />
     </>
   );
 }
@@ -118,8 +120,8 @@ export function NuoviRapportiniUfficio({ orderId }: { orderId: string }) {
   );
 }
 
-function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo }: {
-  orderId: string; aperta: boolean; onApertaChange: (v: boolean) => void; tipo?: TipoRapportinoUfficio;
+function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, giornoIniziale }: {
+  orderId: string; aperta: boolean; onApertaChange: (v: boolean) => void; tipo?: TipoRapportinoUfficio; giornoIniziale?: string;
 }) {
   const t = useT();
   return (
@@ -129,7 +131,7 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo }: {
           <DialogTitle>{t("Rapportini dall'ufficio")}</DialogTitle>
           <DialogDescription>{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
         </DialogHeader>
-        {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} onFatto={() => onApertaChange(false)} />}
+        {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} giornoIniziale={giornoIniziale} onFatto={() => onApertaChange(false)} />}
       </DialogContent>
     </Dialog>
   );
@@ -137,7 +139,7 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo }: {
 
 const dbx = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto: () => void; tipoIniziale?: TipoRapportinoUfficio }) {
+function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale }: { orderId: string; onFatto: () => void; tipoIniziale?: TipoRapportinoUfficio; giornoIniziale?: string }) {
   const tr = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
@@ -194,7 +196,11 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
   const mezzi = [...tuttiMezzi.filter((m) => idQui.has(m.id)), ...tuttiMezzi.filter((m) => !idQui.has(m.id))]
     .map((m) => ({ id: m.id, nome: `${m.nome}${m.targa ? ` · ${m.targa}` : ""}`, qui: idQui.has(m.id) }));
 
-  const [giorni, setGiorni] = useState<GiornoUfficio[]>(() => [giornoVuoto(oggi, "g0")]);
+  // Dal Giornale dei lavori si parte dal giorno che si sta scrivendo, non da oggi (29/11/2026).
+  const [giorni, setGiorni] = useState<GiornoUfficio[]>(() => {
+    const g = giornoVuoto(oggi, "g0");
+    return [giornoIniziale && /^\d{4}-\d{2}-\d{2}$/.test(giornoIniziale) && giornoIniziale <= oggi ? { ...g, data: giornoIniziale } : g];
+  });
   // Commessa dei trasporti (24/11/2026): ogni giorno parte con la voce del viaggio, coi prezzi del catalogo.
   const commessa = useQuery({
     queryKey: ["rapportini-ufficio-commessa", orderId],
@@ -473,19 +479,46 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
             <Blocco titolo={tr("Chi ha lavorato")} destra={oreTotali > 0 ? tr("{n} ore", { n: oreTotali.toLocaleString(intlCampo()) }) : undefined}>
               <RigheConValore
                 etichetta={tr("persona")}
-                voci={persone.map((p) => ({ id: p.chiave, nome: p.nome, gruppo: p.subappaltatore_id ? tr("Ditte") : p.employee_id && assegnati.has(p.employee_id) ? tr("Su questa commessa") : tr("Altri dipendenti") }))}
+                voci={[
+                  ...persone.map((p) => ({ id: p.chiave, nome: p.nome, gruppo: p.subappaltatore_id ? tr("Ditte") : p.employee_id && assegnati.has(p.employee_id) ? tr("Su questa commessa") : tr("Altri dipendenti") })),
+                  // Chi è stato scritto a mano in questo giorno: la riga lo mostra come gli altri.
+                  ...Object.entries(g.persone_a_mano ?? {}).map(([chiave, nome]) => ({ id: chiave, nome, gruppo: tr("Scritti a mano") })),
+                ]}
                 valori={presenze}
                 segnaposto={tr("ore")}
                 valoreNuovo="8"
-                onCambia={(v) => cambia(g.chiave, { presenze: v })}
-                extra={proposti.length > 0 && (
-                  <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => cambia(g.chiave, {
-                    presenze: { ...presenze, ...Object.fromEntries(proposti.map((p) => [p.chiave, "8"])) },
-                  })}>
-                    <Users className="mr-1 h-3.5 w-3.5" />{sulleFasi.size ? tr("Chi lavora sulle fasi scelte") : tr("Tutti quelli della commessa")} ({proposti.length})
+                onCambia={(v) => cambia(g.chiave, {
+                  presenze: v,
+                  // Chi è stato tolto dalle presenze non resta fra i nomi scritti a mano.
+                  persone_a_mano: Object.fromEntries(Object.entries(g.persone_a_mano ?? {}).filter(([k]) => k in v)),
+                })}
+                // Il nome di chi è stato scritto a mano si corregge dalla riga stessa.
+                nomeModificabile={(id) => id in (g.persone_a_mano ?? {})}
+                onNome={(id, nome) => cambia(g.chiave, { persone_a_mano: { ...(g.persone_a_mano ?? {}), [id]: nome } })}
+                extra={<>
+                  {proposti.length > 0 && (
+                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => cambia(g.chiave, {
+                      presenze: { ...presenze, ...Object.fromEntries(proposti.map((p) => [p.chiave, "8"])) },
+                    })}>
+                      <Users className="mr-1 h-3.5 w-3.5" />{sulleFasi.size ? tr("Chi lavora sulle fasi scelte") : tr("Tutti quelli della commessa")} ({proposti.length})
+                    </Button>
+                  )}
+                  {/* Chi non è a registro (29/11/2026): interinale, operaio di una ditta, chi passa
+                      per un giorno. Ore sì, costo no: non c'è un'anagrafica da cui prenderlo. */}
+                  <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => {
+                    const chiave = `n:${crypto.randomUUID()}`;
+                    cambia(g.chiave, {
+                      presenze: { ...presenze, [chiave]: "8" },
+                      persone_a_mano: { ...(g.persone_a_mano ?? {}), [chiave]: "" },
+                    });
+                  }}>
+                    <Plus className="mr-1 h-3.5 w-3.5" />{tr("Scrivi un nome")}
                   </Button>
-                )}
+                </>}
               />
+              {Object.keys(g.persone_a_mano ?? {}).length > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">{tr("Di chi è scritto a mano si contano le ore, non il costo: non è in anagrafica.")}</p>
+              )}
             </Blocco>
 
             {parti.mezzi && <ArrivoRapportino valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
@@ -565,7 +598,7 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
 }
 
 /** Un elenco di righe «nome + valore»: si aggiunge da una tendina, si scrive il valore, si toglie. */
-function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCambia, extra }: {
+function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCambia, extra, nomeModificabile, onNome }: {
   etichetta: string;
   voci: Array<{ id: string; nome: string; gruppo?: string; coda?: string }>;
   valori: Record<string, string>;
@@ -573,6 +606,9 @@ function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCa
   valoreNuovo: string;
   onCambia: (v: Record<string, string>) => void;
   extra?: ReactNode;
+  /** Le righe scritte a mano (29/11/2026): il nome si corregge qui, non si sceglie da una tendina. */
+  nomeModificabile?: (id: string) => boolean;
+  onNome?: (id: string, nome: string) => void;
 }) {
   const t = useT();
   const libere = voci.filter((v) => !(v.id in valori));
@@ -585,7 +621,10 @@ function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCa
             const voce = voci.find((x) => x.id === id);
             return (
               <li key={id} className="flex items-center gap-2 px-2 py-0.5">
-                <span className="min-w-0 flex-1 truncate text-sm">{voce?.nome ?? "—"}</span>
+                {nomeModificabile?.(id) && onNome
+                  ? <Input aria-label={t("Nome di chi ha lavorato")} placeholder={t("Nome e cognome")} className="h-7 min-w-0 flex-1 text-sm"
+                      value={voce?.nome ?? ""} onChange={(e) => onNome(id, e.target.value)} />
+                  : <span className="min-w-0 flex-1 truncate text-sm">{voce?.nome ?? "—"}</span>}
                 <Input value={v} inputMode="decimal" placeholder={segnaposto} aria-label={`${voce?.nome ?? etichetta}: ${segnaposto}`}
                   onChange={(e) => onCambia({ ...valori, [id]: e.target.value })} className="h-7 w-20 text-right" />
                 {voce?.coda && <span className="w-8 text-xs text-muted-foreground">{voce.coda}</span>}

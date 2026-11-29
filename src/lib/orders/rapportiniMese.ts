@@ -70,7 +70,9 @@ export function personeDi(r: RapportinoRiga): PersonaDelRapportino[] {
       return {
         chiave: p.employee_id ? `e:${p.employee_id}` : p.subappaltatore_id ? `d:${p.subappaltatore_id}` : `n:${nome.toLowerCase()}`,
         nome,
-        ore: p.employee_id ? Number(p.ore) || 0 : 0,
+        // Le ore si contano per tutti (29/11/2026): il dipendente, chi è scritto a mano e anche la
+        // ditta, che prima usciva sempre a zero e in elenco diceva «Solo presenza».
+        ore: Number(p.ore) || 0,
         ditta,
       };
     });
