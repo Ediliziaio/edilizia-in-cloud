@@ -143,8 +143,10 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       for (const c of parola) { if (f.widthOfTextAtSize(riga + c, size) > max) { righe.push(riga); riga = ""; } riga += c; }
     }
     if (riga) righe.push(riga);
+    // Due righe restano insieme; il corpo termina sopra il piè di pagina editoriale.
+    if (righe.length > 1 && y - size * 1.5 < M + 16) nuovaPagina(`${titoloInCorso} (continua)`, sottoInCorso);
     for (const r of righe) {
-      if (y < M + 25) nuovaPagina(`${titoloInCorso} (continua)`, sottoInCorso);
+      if (y < M + 16) nuovaPagina(`${titoloInCorso} (continua)`, sottoInCorso);
       pagina.drawText(r, { x, y, size, font: f, color: forte ? nero : grigio }); y -= size * 1.5;
     }
   };
