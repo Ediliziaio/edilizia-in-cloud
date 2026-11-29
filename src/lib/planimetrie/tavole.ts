@@ -144,7 +144,7 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
         const testo = ansi(titolo ? pr.testo.toUpperCase() : pr.testo);
         const font = titolo ? grassetto : normale;
         const larghezza = font.widthOfTextAtSize(testo, size);
-        const scarto = titolo ? 0 : pr.ancora === "fine" ? larghezza : larghezza / 2;
+        const scarto = titolo || pr.ancora === "inizio" ? 0 : pr.ancora === "fine" ? larghezza : larghezza / 2;
         pagina.drawText(testo, {
           x: pr.ruota ? X(pr.u) : X(pr.u) - scarto,
           y: pr.ruota ? Y(pr.z) - scarto : Y(pr.z),

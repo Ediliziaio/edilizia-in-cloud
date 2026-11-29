@@ -356,6 +356,15 @@ export function costruisciScena(vista: VistaPianta, opzioni: OpzioniScena = {}):
     const puntiDi = (ps: Primitiva[]) => ps.flatMap((x) =>
       x.tipo === "poligono" ? x.punti : x.tipo === "arco" ? puntiArco(x.centro, x.raggio, x.inizio, x.fine, 15) : []);
     const ostacoli = [
+      // Le quote manuali possono passare nel mezzo dei corridoi: le etichette
+      // dei locali le evitano come evitano gli ingombri di arredi e porte.
+      ...primitive.flatMap(p => {
+        if (p.tipo !== "testo" || p.layer !== "QUOTE") return [];
+        const w = larghezzaTesto(p.testo, mm(p.altezzaMm)), h = mm(p.altezzaMm * 1.4);
+        const rad = p.rotazione * Math.PI / 180, c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+        const dx = (c * w + s * h) / 2 + mm(.6), dy = (s * w + c * h) / 2 + mm(.6);
+        return [{ minX: p.posizione.x - dx, maxX: p.posizione.x + dx, minY: p.posizione.y - dy, maxY: p.posizione.y + dy }];
+      }),
       ...vista.elementi.map((e) => riquadroDi(puntiDi(simboloElemento(e, "tecnico")))),
       ...vista.aperture.filter((a) => a.tipo !== "finestra").flatMap((a) => {
         const m = muriPerId.get(a.muroId);

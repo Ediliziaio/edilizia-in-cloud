@@ -377,8 +377,8 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
               })} />
               <span className="min-w-0 flex-1 break-words">{prima.nome} · {prima.riferimento}{misure.some(m => m.origine === "stimata") && ` ${t("· Stima")}`}
                 {prima.prezzo && <span className="block text-xs text-muted-foreground">{formatCurrency(prima.prezzo.importo)}/{unitaVisibile(prima.unita)} · {prima.prezzo.fonte}</span>}</span>
-              <span className="shrink-0 text-right tabular-nums">{numero.format(quantita)} {unitaVisibile(prima.unita)}
-                {prima.prezzo && <span className="block text-xs text-muted-foreground">{formatCurrency(importoProposto(quantita, prima.prezzo)!)}</span>}</span>
+              <span className="shrink-0 text-right tabular-nums">{quantita === null ? t("Da quantificare") : `${numero.format(quantita)} ${unitaVisibile(prima.unita)}`}
+                {quantita !== null && prima.prezzo && <span className="block text-xs text-muted-foreground">{formatCurrency(importoProposto(quantita, prima.prezzo)!)}</span>}</span>
             </label>)}
           </fieldset>}
         </>}

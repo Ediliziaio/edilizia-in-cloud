@@ -18,7 +18,8 @@ export interface ControlloDotazione {
 /** Completezza del modello: le dotazioni proposte dipendono da quanto è rappresentato nel piano. */
 export function completezzaProgetto(doc: Planimetria, livelloId: string, propostaId?: string): ControlloDotazione[] {
   const piano = doc.livelli.find(l => l.id === livelloId);
-  const stato = propostaId ? piano?.proposte.find(p => p.id === propostaId) : piano?.fatto;
+  const proposta = propostaId ? piano?.proposte.find(p => p.id === propostaId) : undefined;
+  const stato = propostaId ? proposta : piano?.fatto;
   if (!piano || !stato) return [];
   const righe: ControlloDotazione[] = [];
   const pavimentoComune = materialiDelProgetto(doc, propostaId ? "progetto:" + propostaId : "fatto").pavimento;
@@ -135,7 +136,7 @@ export function completezzaProgetto(doc: Planimetria, livelloId: string, propost
       stato: mancanti.length || sospese.length ? "da_verificare" : "presente",
       dettaglio: [...mancanti, `Superficie netta ${m.superficieNettaMq.toLocaleString("it-IT")} m²`].join(" · ") });
   }
-  if ("interventiEdilizi" in stato) for (const i of stato.interventiEdilizi ?? []) {
+  for (const i of proposta?.interventiEdilizi ?? []) {
     const c = completezzaInterventoEdilizio(i, stato);
     righe.push({ id: `intervento-${i.id}`, ambiente: piano.nome, nome: i.titolo, azione: "interventi",
       stato: c.stato === "bozza" ? "da_verificare" : "presente", dettaglio: [c.stato, ...c.mancanti, ...c.chiusuraMancante].join(" · ") });

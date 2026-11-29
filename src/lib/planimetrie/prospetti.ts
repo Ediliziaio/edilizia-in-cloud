@@ -56,7 +56,7 @@ interface P { x: number; y: number }
 export type Primitiva = (
   | { tipo: "rett"; u1: number; u2: number; z1: number; z2: number; stile: "muro" | "muro_lontano" | "taglio" | "vano" | "vetro" | "porta" | "porta_chiusa" | "cassonetto" | "cassonetto_nascosto" | "persiana" }
   | { tipo: "linea"; a: { u: number; z: number }; b: { u: number; z: number }; stile: "terra" | "quota" | "solaio" | "richiamo" | "montante" | "apertura" | "lamella" | "taglio_tetto" | "profilo_finitura" }
-  | { tipo: "testo"; u: number; z: number; testo: string; stile: "titolo" | "quota" | "etichetta"; ruota?: boolean; ancora?: "fine" }
+  | { tipo: "testo"; u: number; z: number; testo: string; stile: "titolo" | "quota" | "etichetta"; ruota?: boolean; ancora?: "fine" | "inizio" }
   | { tipo: "poligono"; punti: Array<{ u: number; z: number }>; stile: "falda" | "falda_verde" | "falda_lamiera" | "timpano" | "falda_lontana" | "taglio_tetto" | "finitura" | "strato_finitura" }
 ) & { colore?: string; superficieId?: string; stratoId?: string };
 
@@ -117,10 +117,11 @@ function avvisiDati(piani: Array<{ stato: StatoPianta; tetto?: Tetto | null }>, 
 }
 function conAvvisi(d: Disegno2D, avvisi: string[]): Disegno2D {
   if (!d.primitive.length) return { ...d, avvisi };
-  const primitive = [...d.primitive, ...avvisi.map((testo, i): Primitiva => ({ tipo: "testo", u: d.minU + testo.length * 3, z: d.minZ - 35 - i * 24, testo, stile: "etichetta" }))];
+  const primitive = [...d.primitive, ...avvisi.map((testo, i): Primitiva => ({ tipo: "testo", u: d.minU, z: d.minZ - 60 - i * 48, testo, stile: "etichetta", ancora: "inizio" }))];
   const out = estensione(d.titolo, primitive);
-  // Riservare la larghezza delle note centrate anche nell'export.
-  out.maxU = Math.max(out.maxU, ...avvisi.map(t => d.minU + t.length * 6));
+  // Riservare spazio per Helvetica 6,5 pt anche a 1:200; le note partono dal margine.
+  // L'ingombro prudente non modifica nessuna coordinata o quota del modello.
+  out.maxU = Math.max(out.maxU, ...avvisi.map(t => d.minU + t.length * 22));
   return { ...out, avvisi };
 }
 function elementiEsterni(stato: StatoPianta, v: P, asse: P): Primitiva[] {
@@ -694,7 +695,7 @@ export function disegnoInSvg(d: Disegno2D, scala = 50): { svg: string; larghezza
     } else {
       const titolo = p.stile === "titolo", etichetta = p.stile === "etichetta";
       const x = X(p.u).toFixed(2), y = Y(p.z).toFixed(2);
-      parti.push(`<text x="${x}" y="${y}"${p.ruota ? ` transform="rotate(-90 ${x} ${y})"` : ""} font-family="Helvetica, Arial, sans-serif" font-size="${titolo ? 4.2 : etichetta ? 2.1 : 2.6}" font-weight="${titolo ? 700 : 500}" fill="${titolo || etichetta ? "#0f172a" : "#0f766e"}" text-anchor="${titolo ? "start" : p.ancora === "fine" ? "end" : "middle"}">${esc(p.testo)}</text>`);
+      parti.push(`<text x="${x}" y="${y}"${p.ruota ? ` transform="rotate(-90 ${x} ${y})"` : ""} font-family="Helvetica, Arial, sans-serif" font-size="${titolo ? 4.2 : etichetta ? 2.1 : 2.6}" font-weight="${titolo ? 700 : 500}" fill="${titolo || etichetta ? "#0f172a" : "#0f766e"}" text-anchor="${titolo || p.ancora === "inizio" ? "start" : p.ancora === "fine" ? "end" : "middle"}">${esc(p.testo)}</text>`);
     }
   }
   parti.push(`<text x="${w - margine}" y="${h - 4}" font-family="Helvetica, Arial, sans-serif" font-size="2.6" fill="#64748b" text-anchor="end">Scala 1:${scala}</text>`);
@@ -727,7 +728,7 @@ export function disegnoInDxf(d: Disegno2D): Uint8Array {
     } else if (p.tipo === "linea") {
       m.linea(LAYER[p.stile] ?? "PROSPETTO", { x: p.a.u, y: p.a.z }, { x: p.b.u, y: p.b.z });
     } else {
-      m.testo(p.stile === "quota" ? "QUOTE" : "TESTI", { x: p.u, y: p.z }, p.testo, p.stile === "titolo" ? 25 : p.stile === "etichetta" ? 11 : 15, { orizzontale: p.stile === "titolo" ? "sinistra" : p.ancora === "fine" ? "destra" : "centro", ...(p.ruota ? { rotazione: 90 } : {}) });
+      m.testo(p.stile === "quota" ? "QUOTE" : "TESTI", { x: p.u, y: p.z }, p.testo, p.stile === "titolo" ? 25 : p.stile === "etichetta" ? 11 : 15, { orizzontale: p.stile === "titolo" || p.ancora === "inizio" ? "sinistra" : p.ancora === "fine" ? "destra" : "centro", ...(p.ruota ? { rotazione: 90 } : {}) });
     }
   }
   return m.chiudi();
