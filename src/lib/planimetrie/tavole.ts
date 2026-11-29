@@ -345,7 +345,7 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   let lx = (W - MARGINE - LEGENDA + 4) * PT;
   let larghezzaLegenda = LEGENDA - 8;
   let paginaLegenda = p;
-  const riga = (testo: string, colore = STILE_TAVOLE.testo, font = normale, size = 7) => {
+  const riga = (testo: string, colore: string = STILE_TAVOLE.testo, font = normale, size = 7) => {
     const parole = ansi(testo).split(" ");
     let linea = "";
     const scrivi = () => {
