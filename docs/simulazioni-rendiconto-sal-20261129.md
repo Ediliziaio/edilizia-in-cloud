@@ -82,3 +82,33 @@ da sé il «già riconosciuto». Dopo il terzo: avanzamento 60,5%, resta da eseg
 **Quello che invece funziona già**: dopo il certificato, la scheda avvisa che «la ritenuta di
 questo SAL non è nel registro delle ritenute: senza, nessuno ricorda di farsela restituire», con il
 pulsante «Registra la ritenuta» che la mette in *Ritenute a garanzia, da svincolare*.
+
+## 3. Il cliente privato, l'opera intera
+
+**Costruito in Demo 2**: cliente privato Giulia Ferrari, commessa «SIM-PR-01 — Ristrutturazione
+completa appartamento via Marghera 8», 96.000 € + IVA 10%, dal 14 settembre al 18 dicembre, otto
+fasi (allestimento e demolizioni, elettrico, idraulico, massetti, pavimenti, serramenti interni,
+tinteggiature, sanitari), e un piano di pagamento con **acconto alla firma del 20% già incassato**
+(21.120 € IVA inclusa) e tre rate legate agli eventi: 1° SAL a impianti finiti, 2° SAL a pavimenti
+posati, saldo alla consegna.
+
+**Il percorso, dall'inizio alla fattura**, tutto dall'interfaccia:
+
+1. Stato dei lavori: tre fasi finite, massetti al 70%, pavimenti al 45% → **59.310,00 €** maturati
+   su 96.000 (61,8%).
+2. Verbale SAL n. 1 dalla bozza «Dalle fasi»: nuovi lavori 59.310,00 €, **recupero dell'acconto in
+   proporzione −11.862,00 €** (19.200 netti × 59.310/96.000), da pagare 47.448,00 €, con IVA 10%
+   52.192,80 €.
+3. All'emissione il **certificato di pagamento** nasce da sé: lavori + varianti 59.310, ritenuta 0%,
+   recupero anticipazione 11.862, netto certificato 47.448,00 €.
+4. **Verbale PDF**: tre formati (Completo con il confronto col precedente, Solo periodo, Sintetico),
+   con committente, commessa, importo dei lavori, lavori a tutto il SAL, SAL precedenti, «netto da
+   pagare con questo SAL — IVA esclusa, dopo ritenuta e acconto» e la tabella delle otto voci con
+   l'avanzamento di ognuna.
+5. **Fattura dal SAL**: origine «Verbale SAL n. 1», riga «Certificato di pagamento n. 1 — SAL n. 1»,
+   47.448,00 € + IVA 10% = **52.192,80 €**, con l'anteprima del PDF accanto. L'app avvisa che
+   l'anagrafica fiscale del privato non è completa, invece di emettere una fattura storta.
+
+Qui non si è rotto niente: la catena fasi → SAL → certificato → verbale → fattura regge, acconto
+compreso. L'unica cosa da sapere è che per un privato la ritenuta parte da 0% (giusto: non c'è un
+contratto che la preveda) e va scritta a mano se concordata.
