@@ -112,3 +112,84 @@ posati, saldo alla consegna.
 Qui non si è rotto niente: la catena fasi → SAL → certificato → verbale → fattura regge, acconto
 compreso. L'unica cosa da sapere è che per un privato la ritenuta parte da 0% (giusto: non c'è un
 contratto che la preveda) e va scritta a mano se concordata.
+
+## Le quantità: SIM-CP-01 con le sottofasi, e i 40 m² di pavimento (29/11/2026, pomeriggio)
+
+Il titolare, con tre schermate alla mano: «se faccio il rendiconto non vedo le fasi; una persona non
+riesce a mettere lo stato di avanzamento; se ci sono delle quantità devo poterle vedere anche qui.
+Esempio: devo fare 40 m² di pavimento, e quindi vedo tutto quanto e lo stato.»
+
+### Perché non si vedevano
+
+`rendiconto_lavorazioni_del_giorno` legava le fasi alle **sottofasi** con un join interno. Su
+`SIM-CP-01` le 13 fasi c'erano ma nessuna aveva sottofasi: zero righe, e la griglia diceva «Questa
+commessa non ha lavorazioni da misurare» — vero per il registro, falso per chi guarda la pagina
+Lavorazioni e vede tredici fasi. Nello stesso momento il rapportino, su quelle stesse fasi libere,
+lasciava scrivere la percentuale: due documenti del giorno, due risposte diverse.
+
+Il registro (`avanzamento_movimenti`) era già pronto — nasce con `livello in ('fase','sottofase')` e
+il commento della sua migrazione dice «anche le FASI SENZA SOTTOFASI (261 oggi) registrano» — ma
+mancavano il derivato della fase e il giro di andata e ritorno con la griglia.
+
+### La commessa adesso
+
+26 lavorazioni in 6 fasi, con le unità vere del mestiere: **m², ml, m³, t, nr, cad, a corpo**. Gli
+importi delle lavorazioni sommano esattamente il venduto di ogni fase (31.000,00 € la fase 07,
+42.000,00 € i serramenti, e così via). Le altre 7 fasi restano senza sottofasi di proposito: sono
+quelle che prima facevano sparire la griglia, e adesso si misurano a percentuale.
+
+Fase «07 - Pavimenti e rivestimenti», 31.000,00 €:
+
+| Lavorazione | A contratto | Fatto | % | Contrattuale |
+|---|---|---|---|---|
+| Massetto autolivellante | 180 m² | 180 | 100% | 5.040,00 |
+| **Posa pavimento gres 60×60** | **40 m²** | **12** | **30%** | **2.480,00** |
+| Rivestimento bagni e cucina | 95 m² | 0 | 0% | 7.410,00 |
+| Battiscopa in gres | 55 ml | 7 | 13% | 770,00 |
+| Pavimento in legno prefinito | 100 m² | 25 | 25% | 15.300,00 |
+
+### I 40 m², dal rendiconto al SAL
+
+Il rendiconto del 29/11 (bozza) ha dichiarato **12 m² dei 40** di gres e 7 dei 55 ml di battiscopa, e
+ha portato la fase «03 - Opere murarie interne» — che non ha sottofasi — dall'85% al 90%. Il registro
+ha scritto quattro movimenti: due di quantità, uno di percentuale sulla fase e il **saldo di apertura
+a 85%** della fase stessa, perché la prima dichiarazione non cancelli quello che c'era.
+
+Lo stesso numero, letto da ogni documento:
+
+| Dove | Che cosa dice |
+|---|---|
+| Pagina Lavorazioni (`order_work_subphases`) | 12,000 di 40,00 m², 30% |
+| Rapportino (`campo_quantita_sottofasi`) | 40,00 m², fatto 12,000, 30% |
+| Rendiconto giornaliero (la griglia) | oggi 12, a oggi 12 m², 30%, residuo 28 m², eseguito 744,00 € |
+| Bozza verbale SAL (`salSottofasi`) | quantità a oggi 12, 30%, contrattuale 2.480,00 € |
+| **SAL n. 4** (bozza, 171.925,40 €) | gres 40 m² / 12 a oggi / 30% / 744,00 €; fase 07 **31,31%** = 9.706,10 € |
+
+La percentuale della fase è 31,31% da tutte e due le parti (media pesata sugli importi): il conto del
+modulo del verbale e quello fatto nel database danno lo stesso numero, e `order_work_phases` arrotonda
+allo stesso intero (31).
+
+### Il doppio conteggio
+
+Provato, non supposto:
+
+* **Lo stesso documento che risalva**: 12 m² salvati due volte restano 12. L'indice unico
+  (origine, documento, lavorazione) sostituisce il movimento invece di aggiungerne un altro.
+* **Due documenti diversi dello stesso giorno**: il rapportino dichiara 12 m² e il rendiconto altri
+  12 → la lavorazione va a **24 m² su 40, il 60%**. È giusto che il registro li sommi (due squadre
+  possono lavorare insieme) ma il rendiconto del giorno nasce di solito DAI rapportini di quel
+  giorno, e nessuno se ne accorgeva. Adesso la griglia lo dice nella riga, prima che si scriva il
+  numero: «Oggi il rapportino ha già dichiarato 12 m² su questa lavorazione: quello che scrivi qui
+  si somma».
+* **Il SAL non riconosce due volte lo stesso lavoro**: le percentuali sono cumulative e il modulo
+  non scende sotto quella già certificata nel SAL precedente. SAL 4 (171.925,40 €) sta sopra SAL 3
+  (163.200,00 €), e la differenza è solo il lavoro nuovo.
+
+### «A corpo» si misurava in due modi
+
+Trovato strada facendo: la bozza del verbale SAL sa che una voce «a corpo» si misura a percentuale,
+la griglia del giorno no — guardava solo se la quantità di contratto era maggiore di zero, e una voce
+«a corpo» ha quantità 1. Sulla stessa lavorazione («Oneri della sicurezza, a corpo») il verbale
+chiedeva «quanti per cento» e il rendiconto chiedeva «quanti a corpo», dove per dire «fatto il 40%»
+si doveva scrivere 0,4. Adesso la regola sta in una funzione sola
+(`public.avanzamento_a_corpo`), usata da tutti e due.

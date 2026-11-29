@@ -1,0 +1,88 @@
+/**
+ * La griglia delle fasi e delle lavorazioni: fasi a sinistra, ricerca in cima, tabella scorribile.
+ *
+ * Nata dentro il verbale SAL (`sal-draft-dialog.css`) e usata da due pagine diverse: la bozza del
+ * verbale (`SalDraftPhases`) e l'avanzamento del giorno dentro il rendiconto e il rapportino
+ * (`AvanzamentoDelGiorno`). Finché le regole stavano nel foglio del verbale, la griglia del
+ * rendiconto usava quei nomi di classe senza che il foglio fosse caricato: a seconda di che cosa
+ * l'utente aveva aperto prima, la tabella si vedeva impaginata o si vedeva una pila di righe nude.
+ * Da qui in avanti il foglio è di chi lo importa, e chi lo importa è ogni pagina che disegna la
+ * griglia. Le regole del solo verbale (testata, certificato, pagamento) restano nel suo.
+ */
+.sal-phase-workspace { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px; align-items: start; }
+.sal-phase-nav { border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; }
+.sal-phase-nav-list { max-height: min(252px, 32dvh); overflow-y: auto; scrollbar-gutter: stable; }
+.sal-phase-nav button { display: block; width: 100%; padding: 6px 8px; text-align: left; font-size: 12px; border-bottom: 1px solid hsl(var(--border)); }
+.sal-phase-nav button:last-child { border-bottom: 0; }
+.sal-phase-nav button:hover { background: hsl(var(--muted)); }
+.sal-phase-nav [aria-pressed="true"] { background: hsl(var(--primary) / .08); color: hsl(var(--primary)); }
+.sal-phase-nav .sal-phase-nav-all { font-weight: 600; border-bottom: 1px solid hsl(var(--border)); }
+.sal-phase-nav-all > span { float: right; }
+.sal-phase-nav-item > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sal-phase-nav-item small { display: flex; justify-content: space-between; gap: 4px; margin-top: 2px; color: hsl(var(--muted-foreground)); font-size: 11px; }
+.sal-phase-nav-item b { font-weight: 500; white-space: nowrap; }
+.sal-phase-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sal-phase-tools > div { min-width: 180px; }
+.sal-phase-table-scroll { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.sal-phase-table { width: 100%; min-width: 680px; table-layout: fixed; font-size: 12px; border-collapse: collapse; }
+.sal-col-quantity { width: 132px; }
+.sal-col-progress { width: 110px; }
+.sal-col-previous { width: 68px; }
+.sal-phase-table[data-confronto="true"] { min-width: 740px; }
+.sal-col-money { width: 110px; }
+.sal-col-action { width: 38px; }
+.sal-phase-table th { background: hsl(var(--muted) / .5); color: hsl(var(--muted-foreground)); font-weight: 500; font-size: 11px; text-align: left; white-space: nowrap; }
+.sal-phase-table th, .sal-phase-table td { padding: 5px 8px; border-bottom: 1px solid hsl(var(--border)); vertical-align: middle; }
+.sal-phase-table tr:last-child > td { border-bottom: 0; }
+.sal-phase-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.sal-phase-main { background: hsl(var(--muted) / .2); }
+.sal-phase-table td.sal-money-cell { text-align: right; white-space: nowrap; }
+.sal-phase-table th.text-right { text-align: right; }
+.sal-cell-helper { display: block; margin-top: 2px; font-size: 10px; }
+.sal-cell-helper:empty { display: none; }
+.sal-phase-table :is(input,textarea) { min-width: 0; min-height: 32px; padding: 4px 7px; font-size: 12px; }
+.sal-phase-description { height: 32px; field-sizing: content; max-height: 64px; line-height: 18px; }
+.sal-phase-table-scroll:focus-visible { outline: 1px solid hsl(var(--ring)); outline-offset: 1px; }
+.sal-phase-table input[readonly] { background: transparent; border-color: transparent; box-shadow: none; font-weight: 600; }
+.sal-percent-field { display: grid; grid-template-columns: 68px 1ch; justify-content: end; align-items: center; gap: 4px; }
+.sal-percent-field > input { width: 68px; }
+.sal-quantity-field { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 5px; }
+.sal-quantity-field > input { width: 62px; }
+.sal-quantity-field > small { overflow-wrap: anywhere; }
+.sal-phase-table .sal-subphase-row .sal-contract-cell { padding-right: 16px; }
+.sal-phase-table .sal-phase-main > td { vertical-align: top; }
+.sal-phase-table .sal-phase-main > :is(.sal-money-cell, td:last-child) { padding-top: 5px; }
+.sal-phase-main > .sal-money-cell > span { display: flex; justify-content: flex-end; align-items: center; min-height: 40px; }
+.sal-phase-table td.sal-phase-detail { padding: 4px 8px 4px 32px; }
+.sal-subphase-row > td:first-child { padding-left: 32px; overflow-wrap: anywhere; }
+.sal-subphase-row small { display: block; color: hsl(var(--muted-foreground)); font-size: 10px; }
+.sal-phase-nav button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+
+/* La griglia del giorno ha una colonna in più del verbale (si scrive «oggi» e si legge il
+   cumulato): senza una larghezza sua, le colonne fisse sommavano più della larghezza minima della
+   tabella e sul telefono il nome della lavorazione si riduceva a una lettera per riga. */
+.sal-phase-table[data-giorno="true"] { min-width: 880px; }
+.sal-phase-table[data-giorno="true"] .sal-col-name { width: 224px; }
+.sal-phase-table[data-giorno="true"] .sal-col-quantity { width: 112px; }
+.sal-phase-table[data-giorno="true"] .sal-col-progress { width: 96px; }
+.sal-phase-table[data-giorno="true"] .sal-col-money { width: 100px; }
+/* «su 185 m²» sotto il campo, non accanto: di fianco a una colonna stretta si spezzava in tre righe. */
+.sal-phase-table[data-giorno="true"] .sal-quantity-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.sal-phase-table[data-giorno="true"] .sal-quantity-field > input { width: 100%; }
+.sal-phase-table[data-giorno="true"] .sal-quantity-field > small { white-space: nowrap; color: hsl(var(--muted-foreground)); }
+
+/* La barra dell'avanzamento dentro la cella: si vede a colpo d'occhio quanto manca. */
+.sal-progress-bar { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: hsl(var(--muted)); overflow: hidden; }
+.sal-progress-bar > i { display: block; height: 100%; border-radius: 2px; background: hsl(var(--primary)); }
+.sal-progress-bar[data-finita="true"] > i { background: hsl(142 70% 36%); }
+.sal-riga-fase-libera > td:first-child { padding-left: 8px; }
+
+@media (max-width: 850px) {
+  .sal-phase-workspace { grid-template-columns: 1fr; }
+  .sal-phase-nav { display: flex; overflow-x: auto; }
+  .sal-phase-nav-list { display: flex; max-height: none; overflow: visible; }
+  .sal-phase-nav button { flex: 0 0 170px; border-bottom: 0; border-right: 1px solid hsl(var(--border)); }
+}
+@media (max-width: 639px) {
+  .sal-phase-nav[data-single="true"] { display: none; }
+}
