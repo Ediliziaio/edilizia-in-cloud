@@ -409,6 +409,12 @@ jobs:
         if: matrix.group == 'core'
         run: bun run test:migration-recovery
 
+      - name: Verify final database contracts and atomic outreach recovery
+        if: matrix.group == 'core'
+        run: |
+          node scripts/test-migration-final-contracts.mjs
+          node scripts/test-outreach-migration-recovery.mjs
+
       - name: Run critical tests
         if: matrix.group == 'core'
         run: bun run test:critical
