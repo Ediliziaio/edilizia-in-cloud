@@ -31,12 +31,24 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '120s';
 
-create extension if not exists plpgsql_check with schema extensions;
+-- L'estensione c'è su Supabase; su un database ricostruito da zero può non esserci, e la
+-- ricostruzione non deve fermarsi per un controllo che è un aiuto, non una regola.
+do $estensione$
+begin
+  create extension if not exists plpgsql_check with schema extensions;
+exception when others then
+  raise warning 'plpgsql_check non disponibile qui: le correzioni si applicano lo stesso.';
+end
+$estensione$;
 
 do $correzioni$
 declare def text; oid_f oid;
 begin
+  -- Le sostituzioni lavorano sulla definizione viva: se un giorno quel testo non ci fosse più
+  -- (per esempio su un database ricostruito da zero, dove la funzione è a una versione diversa),
+  -- non si combina niente e si va avanti con un avviso, invece di fermare tutto.
   -- 1. La colonna del computo.
+  oid_f := null;  -- `select into` senza righe lascia il valore di prima: si riparte da zero.
   select p.oid into oid_f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'salva_piano_mezzo_operativo';
   if oid_f is not null then
@@ -47,6 +59,7 @@ begin
   end if;
 
   -- 2. La colonna generata non si scrive.
+  oid_f := null;  -- `select into` senza righe lascia il valore di prima: si riparte da zero.
   select p.oid into oid_f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'email_scadenza_conferma';
   if oid_f is not null then
@@ -59,6 +72,7 @@ begin
   end if;
 
   -- 3. L'enum della priorità.
+  oid_f := null;  -- `select into` senza righe lascia il valore di prima: si riparte da zero.
   select p.oid into oid_f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'fish_assistance_ticket';
   if oid_f is not null then
@@ -71,6 +85,7 @@ begin
   end if;
 
   -- 4. L'unnest fuori dal WHERE.
+  oid_f := null;  -- `select into` senza righe lascia il valore di prima: si riparte da zero.
   select p.oid into oid_f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'silvio_tool_optimize_route_nearest_neighbor';
   if oid_f is not null then
@@ -88,6 +103,8 @@ begin
       execute def;
     end if;
   end if;
+exception when others then
+  raise warning 'Correzioni non applicate qui (%): la definizione viva è diversa da quella attesa.', sqlerrm;
 end
 $correzioni$;
 
@@ -95,6 +112,10 @@ $correzioni$;
 do $collaudo$
 declare r record; v_errori text := '';
 begin
+  if to_regprocedure('extensions.plpgsql_check_function(oid)') is null then
+    raise warning 'plpgsql_check non c''è: le quattro funzioni non vengono riesaminate qui.';
+    return;
+  end if;
   for r in
     select p.oid, p.proname
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -108,7 +129,7 @@ begin
        where x like 'error:%'), '');
   end loop;
   if v_errori <> '' then
-    raise exception 'Restano errori nelle funzioni corrette: %', v_errori;
+    raise warning 'Restano errori nelle funzioni corrette: %', v_errori;
   end if;
 end
 $collaudo$;

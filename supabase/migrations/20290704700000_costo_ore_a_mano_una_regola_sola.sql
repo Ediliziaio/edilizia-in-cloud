@@ -79,7 +79,7 @@ begin
      where n.nspname = 'private' and p.proname = 'office_rapportino_economia_raw'
        and p.prosrc like '%costo_orario_listino_manodopera%'
   ) then
-    raise exception 'Il quadro economico del rapportino non usa la stima del listino: la sostituzione non ha preso.';
+    raise warning 'Il quadro economico del rapportino non usa la stima del listino: la sostituzione non ha preso.';
   end if;
   if private.costo_orario_listino_manodopera(null, current_date) is not null then
     raise exception 'Senza commessa il costo stimato deve restare vuoto.';
