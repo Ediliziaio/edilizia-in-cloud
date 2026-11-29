@@ -8,7 +8,7 @@ import EditorPlanimetria, { type ControlliEditorPlanimetria } from "@/components
 import { documentoContornoPavimento } from "../fixtures/contornoPavimento";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as { id: string; name: string } | null }) }));
 afterEach(() => vi.unstubAllGlobals());
 
 it("sposta il solo elemento nuovo con coordinate precise in un passo, valida il draft e conserva annulla/ripeti", async () => {
@@ -45,9 +45,9 @@ it("sposta il solo elemento nuovo con coordinate precise in un passo, valida il 
   expect(dopo.livelli[0].fatto).toEqual(prima.livelli[0].fatto);
   expect(dopo.livelli[0].proposte[1]).toEqual(prima.livelli[0].proposte[1]);
   expect(dopo.livelli[0].proposte[0].locali).toEqual(prima.livelli[0].proposte[0].locali);
-  fireEvent.click(screen.getByRole("button", { name: "Annulla", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
   await waitFor(() => expect(onChange.mock.lastCall![0].livelli[0].proposte[0].elementi[0].posizione).toEqual(presa.posizione));
-  fireEvent.click(screen.getByRole("button", { name: "Ripeti", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Ripeti" }));
   await waitFor(() => expect(onChange.mock.lastCall![0].livelli[0].proposte[0].elementi[0].posizione).toEqual(spostata.posizione));
   act(() => controlli.current!.evidenzia({ tipo: "elemento", id: "presa" }, "fatto"));
   expect(screen.queryByRole("button", { name: "Posizione precisa" })).toBeNull();

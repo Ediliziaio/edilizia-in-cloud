@@ -10,7 +10,7 @@ import { documentoContornoPavimento } from "../fixtures/contornoPavimento";
 import { areaPoligono } from "../../../shared/planimetrie/geometria";
 import type { Planimetria } from "../../../shared/planimetrie/modello";
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as { id: string; name: string } | null }) }));
 afterEach(() => vi.unstubAllGlobals());
 
 it("dall'editor applica la correzione alla proposta e la annulla/ripete con la storia nativa", async () => {
@@ -36,9 +36,9 @@ it("dall'editor applica la correzione alla proposta e la annulla/ripete con la s
   expect(dopo.livelli[0].fatto).toEqual(prima.livelli[0].fatto);
   expect(dopo.livelli[0].proposte[1]).toEqual(prima.livelli[0].proposte[1]);
   expect(dopo.livelli[0].proposte[0].muri).toEqual(prima.livelli[0].proposte[0].muri);
-  fireEvent.click(screen.getByRole("button", { name: "Annulla", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
   await waitFor(() => expect(onChange.mock.lastCall![0].livelli[0].proposte[0].locali[0].contorno).toEqual(prima.livelli[0].proposte[0].locali[0].contorno));
-  fireEvent.click(screen.getByRole("button", { name: "Ripeti", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Ripeti" }));
   await waitFor(() => expect(onChange.mock.lastCall![0].livelli[0].proposte[0].locali[0].contorno).toEqual(dopo.livelli[0].proposte[0].locali[0].contorno));
 });
 
