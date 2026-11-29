@@ -9,6 +9,7 @@ import type { ContrattoFlusso } from "@/lib/subappaltatori/flussoCommessa";
 import type { OperazioneSubappalto, RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 
 const stubs = vi.hoisted(() => ({
+  listino: { listino: new Map<string, number>(), stima: new Map<string, number>() },
   richieste: [] as RichiestaDaLavorazioni[],
   aggiorna: vi.fn(),
   editor: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ data: [{ id: "scavo", quantita: 10, unita: "m³" }] }) }));
 vi.mock("@/hooks/useDatiAffidaContratto", () => ({ useDatiAffidaContratto: () => ({ data: { contratti: [] as ContrattoFlusso[] } }) }));
+vi.mock("@/hooks/useListinoDittaVoci", () => ({ useListinoDittaVoci: () => ({ prezzi: stubs.listino, inCorso: false, errore: false, riprova: vi.fn() }) }));
 vi.mock("@/components/orders/AffidaVociDialog", () => ({ useAffidamentiCommessa: () => ({ data: [] as AffidamentoChiFaCosa[] }) }));
 vi.mock("@/hooks/useRegistroSubappaltoLocale", async () => {
   const { useState } = await import("react");
@@ -59,7 +61,12 @@ const richiesta: RichiestaDaLavorazioni = {
 const disegna = (apertura?: ComponentProps<typeof SubappaltoLavorazioni>["apertura"]) =>
   render(<SubappaltoLavorazioni companyId="azienda" orderId="commessa" ambiti={[fase]} albero={[fase, voce]} apertura={apertura} />);
 
-beforeEach(() => { stubs.richieste = []; stubs.aggiorna.mockClear(); stubs.editor.mockClear(); });
+beforeEach(() => {
+  stubs.richieste = [];
+  stubs.listino = { listino: new Map<string, number>(), stima: new Map<string, number>() };
+  stubs.aggiorna.mockClear();
+  stubs.editor.mockClear();
+});
 afterEach(cleanup);
 
 it("avvia la richiesta dalle lavorazioni selezionate e dopo il salvataggio mostra la bozza pronta per l’email", async () => {
@@ -90,7 +97,7 @@ it("registra anche un’offerta parziale e prepara il contratto con le sole voci
   const scheda = screen.getByRole("article", { name: "Richiesta per Impresa Alfa" });
   fireEvent.click(within(scheda).getByRole("button", { name: "Registra offerta" }));
   fireEvent.change(within(scheda).getByRole("textbox", { name: "Prezzo offerto per Scavo" }), { target: { value: "18,75" } });
-  fireEvent.click(within(scheda).getByRole("button", { name: "Salva offerta" }));
+  fireEvent.click(within(scheda).getByRole("button", { name: "Salva offerta parziale" }));
   fireEvent.click(await within(scheda).findByRole("button", { name: "Prepara contratto" }));
   expect(stubs.editor).toHaveBeenLastCalledWith(expect.objectContaining({
     voci: ["scavo"],
@@ -104,4 +111,74 @@ it("apre il contratto collegato dalla richiesta", () => {
   fireEvent.click(screen.getByRole("button", { name: "Apri contratto" }));
   expect(screen.getByRole("tab", { name: "Contratti", selected: true })).toBeVisible();
   expect(screen.getByText("Contratto aperto c1")).toBeVisible();
+});
+
+it("una casella precompilata dal listino e poi svuotata resta vuota: la voce torna da quotare", () => {
+  // Il prezzo del listino si mostra, non sta nello stato: solo una stringa vuota scritta a mano
+  // può coprirlo. Senza questo, svuotare il campo lo farebbe ricomparire al render dopo.
+  stubs.listino = { listino: new Map([["scavo", 17.5]]), stima: new Map() };
+  stubs.richieste = [{ ...richiesta, inviataIl: "2026-01-03T10:00:00Z" }];
+  disegna();
+  const scheda = screen.getByRole("article", { name: "Richiesta per Impresa Alfa" });
+  fireEvent.click(within(scheda).getByRole("button", { name: "Registra offerta" }));
+  const scavo = within(scheda).getByRole("textbox", { name: "Prezzo offerto per Scavo" });
+  fireEvent.change(scavo, { target: { value: "" } });
+  expect(scavo).toHaveValue("");
+  expect(within(scheda).getByText(/2 voci restano da quotare/)).toBeVisible();
+  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeEnabled();
+});
+
+it("precompila dal listino della ditta, dichiara la fonte e non tocca quello che abbiamo scritto a mano", async () => {
+  stubs.listino = { listino: new Map([["scavo", 17.5]]), stima: new Map([["trasporto", 40]]) };
+  stubs.richieste = [{ ...richiesta, inviataIl: "2026-01-03T10:00:00Z" }];
+  disegna();
+  const scheda = screen.getByRole("article", { name: "Richiesta per Impresa Alfa" });
+  fireEvent.click(within(scheda).getByRole("button", { name: "Registra offerta" }));
+  const scavo = within(scheda).getByRole("textbox", { name: "Prezzo offerto per Scavo" });
+  expect(scavo).toHaveValue("17,5");
+  expect(within(scheda).getByText("dal listino di Impresa Alfa")).toBeVisible();
+  // La stima nostra non riempie niente: la voce resta da quotare e lo dice.
+  expect(within(scheda).getByRole("textbox", { name: "Prezzo offerto per Trasporto" })).toHaveValue("");
+  expect(within(scheda).getByText(/Prezzo da definire · stima nostra/)).toBeVisible();
+
+  // Scritto a mano sopra il listino: la fonte cambia e lo scarto dal listino si vede.
+  fireEvent.change(scavo, { target: { value: "19,25" } });
+  expect(within(scheda).getByText("scritto a mano")).toBeVisible();
+  expect(within(scheda).getByText(/a listino 17,50 €/)).toBeVisible();
+  expect(within(scheda).getByText(/1 voce resta da quotare/)).toBeVisible();
+
+  // Si chiude anche così: la voce senza prezzo non entra nei prezzi salvati.
+  fireEvent.click(within(scheda).getByRole("button", { name: "Salva offerta parziale" }));
+  expect(stubs.aggiorna).toHaveBeenCalledWith(expect.objectContaining({
+    tipo: "offerta", offerta: expect.objectContaining({ prezzi: { scavo: 19.25 } }),
+  }));
+  const dopo = await screen.findByRole("article", { name: "Richiesta per Impresa Alfa" });
+  expect(within(dopo).getByText("Offerta parziale")).toBeVisible();
+  expect(within(dopo).getByText("1 voce senza prezzo: resta da quotare.")).toBeVisible();
+  expect(within(dopo).getByRole("button", { name: "Completa i prezzi" })).toBeEnabled();
+});
+
+it("quando un prezzo non si legge lo dice nella riga, non solo spegnendo il bottone", () => {
+  stubs.richieste = [{ ...richiesta, inviataIl: "2026-01-03T10:00:00Z" }];
+  disegna();
+  const scheda = screen.getByRole("article", { name: "Richiesta per Impresa Alfa" });
+  fireEvent.click(within(scheda).getByRole("button", { name: "Registra offerta" }));
+  const scavo = within(scheda).getByRole("textbox", { name: "Prezzo offerto per Scavo" });
+  fireEvent.change(scavo, { target: { value: "12,5,3" } });
+  expect(within(scheda).getByText("Questo prezzo non si legge: scrivilo come 12,50.")).toBeVisible();
+  expect(scavo).toHaveAttribute("aria-invalid", "true");
+  expect(within(scheda).getByText("1 prezzo da sistemare per salvare.")).toBeVisible();
+  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeDisabled();
+  // Svuotare il campo è la via d'uscita: il vuoto è legittimo (voce da quotare), l'illeggibile no.
+  fireEvent.change(scavo, { target: { value: "" } });
+  expect(within(scheda).queryByText(/non si legge/)).toBeNull();
+  expect(within(scheda).getAllByText("Prezzo da definire")).toHaveLength(2);
+  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeEnabled();
+  // Anche uno zero scritto a mano blocca, ma con la sua via d'uscita: lasciarlo in bianco.
+  fireEvent.change(scavo, { target: { value: "0" } });
+  expect(within(scheda).getByText("Zero non è un prezzo: se il lavoro è compreso in un’altra voce lascia il campo in bianco, resta da quotare.")).toBeVisible();
+  expect(within(scheda).getByText("1 prezzo da sistemare per salvare.")).toBeVisible();
+  fireEvent.change(scavo, { target: { value: "12,50" } });
+  expect(within(scheda).queryByText(/non si legge/)).toBeNull();
+  expect(within(scheda).getByRole("button", { name: "Salva offerta parziale" })).toBeEnabled();
 });

@@ -45,8 +45,8 @@ export interface ComposeAttachment {
 export interface ComposeContext {
   procurement?: import("@/lib/acquisti/storico").ProcurementContext;
   initialAttachments?: ComposeAttachment[];
-  /** Generato in anteprima, caricato soltanto quando l’utente conferma l’invio. */
-  documentoDaAllegare?: File;
+  /** Generati in anteprima (il PDF, il foglio da compilare): caricati solo quando l’utente conferma l’invio. */
+  documentiDaAllegare?: File[];
   mode: ComposeMode;
   /** Email originale (per reply/forward) */
   source?: {
@@ -88,7 +88,7 @@ interface EmailComposeDialogProps {
   /** Chiamata a invio riuscito: serve a chi deve aggiornare il proprio stato
    *  (es. l'OdA che passa a "inviato" solo se l'email e' partita davvero). */
   onSent?: () => void;
-  documentSummary?: {title:string;mode:"testo"|"pdf";rows:number};
+  documentSummary?: {title:string;mode:"testo"|"pdf"|"pdf-excel";rows:number};
 }
 
 const SUBJECT_PREFIX_RE = /^\s*(re|fwd?|i|aw|wg|sv|tr)\s*[:\-[]\s*/i;
@@ -114,8 +114,9 @@ function buildQuoteText(src: ComposeContext["source"]): string {
 export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverride, orderId, onSent, documentSummary }: EmailComposeDialogProps) {
   const tr = useT();
   const formId = useId();
-  const documentoCaricato = useRef<{ file: File; allegato: ComposeAttachment } | null>(null);
+  const documentiCaricati = useRef(new Map<File, ComposeAttachment>());
   const qc = useQueryClient();
+  const documentiGenerati = useMemo(() => context.documentiDaAllegare ?? [], [context.documentiDaAllegare]);
   const { user, effectiveCompany } = useAuth();
   const userId = user?.id;
   const companyId = companyIdOverride ?? effectiveCompany?.id;
@@ -362,7 +363,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   // oauth_connection_id=null → bozza "orfana" non inviabile da Bozze.
   const debounceTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!open || context.documentoDaAllegare) return;
+    if (!open || documentiGenerati.length) return;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     if (!to && !subject && !bodyText && !bodyHtml && attachments.length === 0) return; // niente da salvare
     // Non salvare bozze senza account mittente: lascerebbe orphan row in
@@ -377,7 +378,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, context.documentoDaAllegare]);
+  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati]);
 
   // Send
   // Guard sincrono anti-doppio-invio: due click rapidissimi arrivano PRIMA che
@@ -400,20 +401,18 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       if (attachments.some((a) => a.uploading)) throw new Error("Attendi il caricamento degli allegati");
 
       const allegatiDaInviare = attachments.filter((a) => !a.uploading);
-      const documento = context.documentoDaAllegare;
-      if (documento) {
-        if (documentoCaricato.current?.file !== documento) {
+      for (const documento of documentiGenerati) {
+        let caricato = documentiCaricati.current.get(documento);
+        if (!caricato) {
           const nome = documento.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           const percorso = `${userId}/${outboxId || "tmp"}/${crypto.randomUUID()}-${nome}`;
           const { error } = await supabase.storage.from("email-attachments")
             .upload(percorso, documento, { contentType: documento.type, upsert: false });
           if (error) throw new Error("Caricamento del computo fallito. Riprova.", { cause: error });
-          documentoCaricato.current = {
-            file: documento,
-            allegato: { name: documento.name, size: documento.size, mime: documento.type, storage_path: percorso },
-          };
+          caricato = { name: documento.name, size: documento.size, mime: documento.type, storage_path: percorso };
+          documentiCaricati.current.set(documento, caricato);
         }
-        allegatiDaInviare.push(documentoCaricato.current.allegato);
+        allegatiDaInviare.push(caricato);
       }
 
       const payload = {
@@ -553,7 +552,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
              context.mode === "forward" ? tr("Inoltra") : tr("Nuova email")}
           </DialogTitle>
           <DialogDescription className="sr-only">{tr("Controlla mittente, destinatari, oggetto e messaggio prima di inviare l’email.")}</DialogDescription>
-          {documentSummary && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span className="font-medium">{documentSummary.title}</span><Badge variant="outline" className="border-blue-200 bg-white text-blue-800">{documentSummary.mode === "pdf" ? tr("PDF allegato") : tr("Testo completo")}</Badge><span>{documentSummary.rows} {documentSummary.rows === 1 ? tr("voce") : tr("voci")}</span><span className="text-slate-500">{tr("Controlla e modifica prima di inviare.")}</span></div>}
+          {documentSummary && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span className="font-medium">{documentSummary.title}</span><Badge variant="outline" className="border-blue-200 bg-white text-blue-800">{documentSummary.mode === "pdf" ? tr("PDF allegato") : documentSummary.mode === "pdf-excel" ? tr("PDF + Excel allegati") : tr("Testo completo")}</Badge><span>{documentSummary.rows} {documentSummary.rows === 1 ? tr("voce") : tr("voci")}</span><span className="text-slate-500">{tr("Controlla e modifica prima di inviare.")}</span></div>}
         </DialogHeader>
 
         <div className="flex-1 space-y-3 overflow-y-auto bg-white px-4 py-3">
@@ -683,7 +682,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
             />
           </div>
 
-          {context.documentoDaAllegare && <p className="text-xs text-muted-foreground">{tr("Allegato · {name}", { name: String(context.documentoDaAllegare.name ?? "") })}</p>}
+          {documentiGenerati.map((d) => <p key={d.name} className="text-xs text-muted-foreground">{tr("Allegato · {name}", { name: String(d.name ?? "") })}</p>)}
           {attachments.length > 0 && (
             <div className="space-y-1.5">
               <Label className="text-xs">{tr("Allegati ({n})", { n: attachments.length })}</Label>

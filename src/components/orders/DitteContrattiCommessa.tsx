@@ -30,6 +30,7 @@ import { costoTariffa, unitaTariffa } from "@/lib/listino/costoTariffa";
 import { conIva, prezzoValidoIl, variantiPerSquadre, vociListinoPerDitta, type VarianteCostoDitta } from "@/lib/orders/costoDitta";
 import { useAssegnaAlleFasi } from "@/hooks/useAssegnaAlleFasi";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
+import { invalidaSquadreCollegate } from "@/lib/manodopera/cacheSquadre";
 import {
   type SottofaseLavoro, contrattoDellaDitta, contrattoPerFase, costoFaseDitta, dittaProposta, elencoDaAffidamenti, elencoDaSalvare, elencoLavoriDitta, periodoFasi, prezzoListinoPerDitta,
   rigaElencoRicalcolata, schedeSicurezzaDitta,
@@ -44,12 +45,15 @@ import { AbbinaListinoDialog } from "./AbbinaListinoDialog";
 import { AffidaVociDialog, useAffidamentiCommessa } from "./AffidaVociDialog";
 import { LavorazioniAffidateDialog } from "@/components/subappaltatori/LavorazioniAffidateDialog";
 import { MacrofasiSubappalto } from "@/components/subappaltatori/MacrofasiSubappalto";
-import { AffidaContrattoDaCommessa, AffidaContrattoDialog } from "./AffidaContrattoDialog";
+import { AffidaContrattoDaCommessa, AffidaContrattoDialog, type ComputoDaLavorazioni } from "./AffidaContrattoDialog";
 import { VarianteVociDialog } from "./VarianteVociDialog";
 import { LavoriMisureSubDialog } from "@/components/subappaltatori/LavoriMisureSubDialog";
 import type { SALSubappaltatore } from "@/types/subappaltatori";
 import { VerbaleSalSubDialog } from "@/components/subappaltatori/VerbaleSalSubDialog";
 import { chiaveAffidamenti, type AffidamentoChiFaCosa } from "@/lib/subappaltatori/affidamentiCommessa";
+import { useRegistroSubappaltoLocale } from "@/hooks/useRegistroSubappaltoLocale";
+import { riepilogoOfferta } from "@/lib/subappaltatori/prezziOfferta";
+import type { RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Tabelle recenti, non ancora tutte nei tipi generati.
@@ -68,10 +72,12 @@ const COLONNE_SCHEDA_PDF = "ragione_sociale, piva, codice_fiscale, indirizzo, em
 
 const oggi = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
 
-export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto }: {
+export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto, onVaiAlSubappalto }: {
   orderId: string;
   /** Aperto da fuori: Silvio delle fasi porta qui per ditte, costi e voci dal listino. */
   aperto?: boolean; onAperto?: (v: boolean) => void;
+  /** Porta alla scheda Subappalto, dove vivono le richieste d'offerta: è lo stesso registro. */
+  onVaiAlSubappalto?: () => void;
 }) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
@@ -94,23 +100,25 @@ export function DitteContrattiCommessa({ orderId, aperto: apertoFuori, onAperto 
               {tr("Per ogni fase: i lavori dal listino, chi li fa e quanto costano. Poi, per ogni ditta, il contratto con l’elenco dei lavori.")}
             </DialogDescription>
           </DialogHeader>
-          {aperto && companyId && <Contenuto orderId={orderId} companyId={companyId} />}
+          {aperto && companyId && <Contenuto orderId={orderId} companyId={companyId}
+            onVaiAlSubappalto={onVaiAlSubappalto && (() => { setAperto(false); onVaiAlSubappalto(); })} />}
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-function Contenuto({ orderId, companyId }: { orderId: string; companyId: string }) {
+function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string; companyId: string; onVaiAlSubappalto?: () => void }) {
   const tr = useT();
   const qc = useQueryClient();
+  const { user } = useAuth();
   const { canViewSubappaltatoriAmministrazione, solaLettura } = usePermissions();
   const voci = useVociPrevisteFasi(orderId, true);
   const affidamenti = useAffidamentiCommessa(orderId);
   const dati = useQuery({
     queryKey: ["ditte-contratti-commessa", companyId, orderId],
     queryFn: async () => {
-      const [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi] = await Promise.all([
+      const [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi, anagrafiche] = await Promise.all([
         db.from("order_work_phases").select("id, name, position, start_date, end_date").eq("order_id", orderId).eq("company_id", companyId).order("position"),
         db.from("order_external_teams").select("id, external_team_id, phase_id, cost_preventivo, vat_rate, costo_origine").eq("order_id", orderId),
         db.from("external_teams").select("id, name, vat_rate, subappaltatore_id, kind, is_active").eq("company_id", companyId).order("name"),
@@ -121,8 +129,11 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
         db.from("contratti_subappalto").select("id, subappaltatore_id, stato, numero_contratto, importo_contrattuale, oneri_sicurezza, firmato_il, elenco_lavori").eq("order_id", orderId).eq("company_id", companyId),
         db.from("subappaltatori_sicurezza").select(COLONNE_SCHEDA).eq("company_id", companyId).not("campo_subappaltatore_id", "is", null),
         db.from("order_work_phases").select("id, sottofasi:order_work_subphases(id, phase_id, name, position)").eq("order_id", orderId),
+        // Anche i subappaltatori senza squadra operativa: una ditta appena creata deve comparire
+        // qui da sola, senza il giro da «Assegna → Ditta» (29/11/2026). Il ponte lo crea la RPC.
+        db.from("subappaltatori").select("id, ragione_sociale, is_active").eq("company_id", companyId).order("ragione_sociale").limit(2000),
       ]);
-      for (const r of [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi]) if (r.error) throw r.error;
+      for (const r of [fasi, assegnazioni, ditte, storico, varianti, contratti, schede, sottofasi, anagrafiche]) if (r.error) throw r.error;
       return {
         sottofasi: ((sottofasi.data ?? []) as Array<{ sottofasi: SottofaseLavoro[] | null }>).flatMap((f) => f.sottofasi ?? []),
         fasi: (fasi.data ?? []) as Fase[],
@@ -136,6 +147,8 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
         varianti: variantiPerSquadre(((varianti.data ?? []) as VarianteCostoDitta[]).filter((v) => v.attivo !== false && prezzoValidoIl(v)), (ditte.data ?? []) as Ditta[]),
         contratti: (contratti.data ?? []) as Contratto[],
         schede: (schede.data ?? []) as SchedaSic[],
+        senzaSquadra: ((anagrafiche.data ?? []) as Array<{ id: string; ragione_sociale: string; is_active: boolean | null }>)
+          .filter((a) => a.is_active !== false && !((ditte.data ?? []) as Ditta[]).some((t) => t.subappaltatore_id === a.id)),
       };
     },
   });
@@ -161,13 +174,35 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
   const [vociAperte, setVociAperte] = useState<string | null>(null);
   const [abbinaAperto, setAbbinaAperto] = useState(false);
   const [affidaAperto, setAffidaAperto] = useState(false);
-  const [affidaContratto, setAffidaContratto] = useState(false);
+  /** Aperto, ed eventualmente già pieno delle voci di un'offerta ricevuta («Usa offerta»). */
+  const [affidaContratto, setAffidaContratto] = useState<null | { partenza?: ComputoDaLavorazioni }>(null);
+  // Le richieste d'offerta della commessa stanno in UN registro solo (29/11/2026): quelle salvate
+  // da qui si trovano nella scheda Subappalto e viceversa. Prima da questo pannello si poteva solo
+  // scaricare il PDF, e la richiesta non esisteva per nessuno.
+  const { registro, aggiorna, disponibile: registroPronto } = useRegistroSubappaltoLocale(companyId, orderId, user?.id);
+  const richiesteAperte = registro.richieste.filter((r) => !(r.offerta?.contrattoId ?? r.contrattoId));
+  const contoRichieste = {
+    bozze: richiesteAperte.filter((r) => !r.inviataIl && !r.offerta).length,
+    inAttesa: richiesteAperte.filter((r) => r.inviataIl && !r.offerta).length,
+    daCompletare: richiesteAperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte > 0).length,
+    conOfferta: richiesteAperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte === 0).length,
+  };
+  const offerteDaUsare = registro.richieste.filter((r) => r.offerta && !r.offerta.contrattoId && !r.contrattoId);
+  /** Il contratto parte dalle sole voci che la ditta ha quotato: una voce senza prezzo non entra. */
+  const contrattoDallOfferta = (r: RichiestaDaLavorazioni) => setAffidaContratto({ partenza: {
+    ambiti: [],
+    voci: r.righe.filter((v) => v.ambito.startsWith("v:") && r.offerta?.prezzi[v.id] != null).map((v) => v.ambito.slice(2)),
+    offerta: r,
+  } });
   const invalida = () => {
     void qc.invalidateQueries({ queryKey: ["ditte-contratti-commessa", companyId, orderId] });
     void qc.invalidateQueries({ queryKey: chiaveVociPreviste(companyId, orderId) });
     void qc.invalidateQueries({ queryKey: chiaveAffidamenti(orderId) });
     // Le fasi della commessa (ditte, previsti, voci): le chiavi vere, come useAssegnaAlleFasi.
     refreshWorkQueries(qc, orderId, companyId);
+    // Assegnando una ditta senza squadra ne nasce una: va vista anche dalle altre pagine.
+    void qc.invalidateQueries({ queryKey: ["assignment-companies", companyId] });
+    void invalidaSquadreCollegate(qc);
   };
 
   const d = dati.data;
@@ -179,7 +214,8 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
     const assegnate = d.assegnazioni.filter((a) => a.phase_id === f.id && a.external_team_id);
     const proposta = assegnate.length ? null : dittaProposta(f.name, d.storico);
     const dittaId = assegnate[0]?.external_team_id ?? scelte[f.id] ?? proposta?.external_team_id ?? "";
-    const costo = costoFaseDitta(f.id, listaVoci, dittaId || null, d.varianti);
+    // Una ditta ancora senza squadra non ha prezzi propri: il costo resta quello del listino base.
+    const costo = costoFaseDitta(f.id, listaVoci, dittaId.startsWith("sub:") ? null : dittaId || null, d.varianti);
     const nVoci = listaVoci.filter((v) => v.phase_id === f.id).length;
     // Assegnata ma senza previsto: lo si può prendere dalle voci.
     const senzaPrevisto = assegnate.filter((a) => !Number(a.cost_preventivo));
@@ -196,7 +232,17 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
       for (const r of daApplicare) {
         const ditta = d!.ditte.find((x) => x.id === r.dittaId);
         const previsto = r.costo > 0 ? conIva(r.costo, ditta?.vat_rate ?? 0) : 0;
-        if (!r.assegnate.length) {
+        if (!r.assegnate.length && r.dittaId.startsWith("sub:")) {
+          // Ditta senza squadra operativa: il ponte lo crea il database, che controlla il permesso,
+          // riusa la squadra se esiste già e non ne fa due per la stessa ditta.
+          const { data: riga, error } = await db.rpc("commessa_assegna_subappaltatore", {
+            p_order_id: orderId, p_subappaltatore_id: r.dittaId.slice(4), p_phase_id: r.f.id,
+            p_cost_preventivo: previsto, p_cost_consuntivo: 0,
+          });
+          if (error) throw new Error(error.code === "42501" ? tr("non hai il permesso di assegnare le ditte alle fasi") : error.message);
+          // L'origine del costo la RPC non la conosce: si scrive dopo, come fa «Assegna».
+          if (riga) await db.from("order_external_teams").update({ costo_origine: "preventivo" }).eq("id", riga);
+        } else if (!r.assegnate.length) {
           // Sempre «preventivo»: così il previsto segue le voci anche se arrivano dopo (prima, a 0 €, restava 0 per sempre).
           const { error } = await db.from("order_external_teams").insert({
             order_id: orderId, external_team_id: r.dittaId, phase_id: r.f.id, total_cost: 0, cost_preventivo: previsto, is_paid: false,
@@ -235,15 +281,44 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
   return (
     <div className="space-y-5">
       {(listaVoci.length > 0 || (canViewSubappaltatoriAmministrazione && !solaLettura)) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
-          <span className="min-w-0 flex-1">{tr("Prepara una richiesta d’offerta oppure conferma i prezzi e crea il computo del contratto.")}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm">
+          {/* Lo stato vero delle richieste della commessa, non una promessa: sono le stesse
+              che si vedono nella scheda Subappalto, perché il registro è uno (29/11/2026). */}
+          <span className="min-w-0 flex-1 basis-60">
+            {!registroPronto || !richiesteAperte.length
+              ? tr("Nessuna richiesta d’offerta aperta: preparane una, o conferma i prezzi e crea il computo del contratto.")
+              : [
+                contoRichieste.bozze && tr(contoRichieste.bozze === 1 ? "1 richiesta in bozza" : "{n} richieste in bozza", { n: contoRichieste.bozze }),
+                contoRichieste.inAttesa && tr(contoRichieste.inAttesa === 1 ? "1 richiesta in attesa di risposta" : "{n} richieste in attesa di risposta", { n: contoRichieste.inAttesa }),
+                contoRichieste.conOfferta && tr(contoRichieste.conOfferta === 1 ? "1 offerta da mettere a contratto" : "{n} offerte da mettere a contratto", { n: contoRichieste.conOfferta }),
+                contoRichieste.daCompletare && tr(contoRichieste.daCompletare === 1 ? "1 offerta con prezzi da completare" : "{n} offerte con prezzi da completare", { n: contoRichieste.daCompletare }),
+              ].filter(Boolean).join(" · ")}
+          </span>
+          {onVaiAlSubappalto && <Button size="sm" variant="ghost" onClick={onVaiAlSubappalto}>{tr("Vedi richieste")}</Button>}
           {listaVoci.length > 0 && <Button size="sm" variant="outline" onClick={() => setAffidaAperto(true)} title={tr("Quote divise fra più ditte, prezzi delle quote già affidate")}>{tr("Chi fa cosa")}</Button>}
-          {canViewSubappaltatoriAmministrazione && !solaLettura && <Button size="sm" onClick={() => setAffidaContratto(true)}>{tr("Prezzi e contratto")}</Button>}
+          {canViewSubappaltatoriAmministrazione && !solaLettura && <Button size="sm" onClick={() => setAffidaContratto({})}>{tr("Prezzi e contratto")}</Button>}
         </div>
       )}
       {affidaContratto && (
-        <AffidaContrattoDialog orderId={orderId} companyId={companyId} fasi={d.fasi} sottofasi={d.sottofasi} voci={listaVoci} contratti={d.contratti} schede={d.schede}
-          onChiudi={() => setAffidaContratto(false)} onFatto={invalida} />
+        <AffidaContrattoDialog key={affidaContratto.partenza?.offerta?.id ?? "nuovo"}
+          orderId={orderId} companyId={companyId} fasi={d.fasi} sottofasi={d.sottofasi} voci={listaVoci} contratti={d.contratti} schede={d.schede}
+          partenza={affidaContratto.partenza}
+          dittaFissa={affidaContratto.partenza?.offerta
+            ? { id: affidaContratto.partenza.offerta.dittaId, nome: affidaContratto.partenza.offerta.ditta } : undefined}
+          offerte={offerteDaUsare} aperte={richiesteAperte} onCaricaOfferta={contrattoDallOfferta}
+          suRichiesta={registroPronto ? async (r) => {
+            await aggiorna({ tipo: "crea", richiesta: r });
+            setAffidaContratto(null);
+            toast.success(tr("Richiesta salvata in bozza."), { description: tr("La trovi nella scheda Subappalto, fra le richieste d’offerta della commessa.") });
+          } : undefined}
+          onContrattoSalvato={(contrattoId) => {
+            const origine = affidaContratto.partenza?.offerta;
+            if (origine) {
+              void aggiorna({ tipo: "contratto", id: origine.id, contrattoId, daOfferta: true })
+                .catch(() => toast.warning(tr("Contratto salvato. La richiesta resta aperta: riprova a chiuderla dalla scheda Subappalto.")));
+            }
+          }}
+          onChiudi={() => setAffidaContratto(null)} onFatto={invalida} />
       )}
       {affidaAperto && (
         <AffidaVociDialog orderId={orderId} companyId={companyId} fasi={d.fasi}
@@ -272,7 +347,6 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
           onChiudi={() => setAbbinaAperto(false)} onFatto={() => { setAbbinaAperto(false); invalida(); }} />
       )}
       <section aria-label={tr("Fasi, voci e ditte")} className="space-y-2">
-        <p className="text-xs text-muted-foreground">{tr("Qui trovi le squadre esterne già collegate alle ditte. Se hai appena creato un subappaltatore e non compare, usa «Assegna» sulla fase e scegli «Ditta»: quel percorso crea anche il collegamento operativo. Poi riapri questo pannello.")}</p>
         <ul className="divide-y rounded-lg border">
           {righe.map((r) => (
             <li key={r.f.id} className="space-y-2 p-3">
@@ -323,6 +397,7 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
                               value: x.id,
                               label: `${x.name}${x.is_active === false ? ` ${tr("(disattivata)")}` : ""}`,
                             })),
+                          ...d.senzaSquadra.map((x) => ({ value: `sub:${x.id}`, label: x.ragione_sociale })),
                         ]}
                       />
                       {r.proposta && r.dittaId === r.proposta.external_team_id && (
@@ -359,7 +434,7 @@ function Contenuto({ orderId, companyId }: { orderId: string; companyId: string 
             {solaLettura ? tr("Sei in sola lettura: i contratti si creano e modificano da chi ha i permessi.") : tr("Per vedere e creare i contratti serve il permesso «Amministrazione subappaltatori»: chiedilo all'amministratore.")}
           </p>
         ) : !ditteCommessa.length ? (
-          <p className="text-sm text-muted-foreground">{tr("Assegna prima le ditte alle fasi.")}</p>
+          <p className="text-sm text-muted-foreground">{tr("Nessuna ditta sulle fasi: scegli la ditta qui sopra, poi «Assegna ditte e costi». Il contratto nasce da lì.")}</p>
         ) : (
           <ul className="divide-y rounded-lg border">
             {ditteCommessa.map((x) => {
@@ -462,6 +537,15 @@ function VociFase({ orderId, companyId, fase, voci, tariffe, caricoTariffe, onCa
           </tbody>
         </table>
       )}
+      {/* Verificato sui dati veri (29/11/2026): la gran parte delle fasi non ha voci, e in diverse
+          aziende il listino manodopera è vuoto. Prima qui c'era solo una casella di ricerca che non
+          trovava niente e non diceva perché. */}
+      {!caricoTariffe && !tariffe.length && <p className="text-xs text-amber-900">
+        {tr("Il listino manodopera è vuoto: le lavorazioni e i loro costi si creano in «Manodopera e Mezzi → Listino», poi si aggiungono qui.")}
+      </p>}
+      {!caricoTariffe && tariffe.length > 0 && !vociListinoPerDitta(tariffe, ditta).length && <p className="text-xs text-muted-foreground">
+        {tr("Il listino ha solo voci riservate ad altre ditte: per questa fase non c’è niente da aggiungere.")}
+      </p>}
       <div className="flex flex-wrap items-end gap-2">
         <div className="relative min-w-[14rem] flex-1">
           <Input aria-label={tr("Cerca nel listino per {fase}", { fase: fase.name })} placeholder={caricoTariffe ? tr("Carico il listino…") : tr("Cerca nel listino (nome o codice)")} value={scelta ? `${scelta.codice ? `${scelta.codice} · ` : ""}${scelta.nome}` : cerca}
@@ -484,6 +568,9 @@ function VociFase({ orderId, companyId, fase, voci, tariffe, caricoTariffe, onCa
           <Plus className="mr-1 h-4 w-4" />{tr("Aggiungi")}{scelta && q > 0 ? ` · ${formatCurrency(scelta.costo * q)}` : ""}
         </Button>
       </div>
+      {!scelta && cerca.trim().length >= 2 && !trovate.length && <p className="text-xs text-muted-foreground">
+        {tr("Nessuna voce del listino per «{cerca}».", { cerca: cerca.trim() })}
+      </p>}
     </div>
   );
 }

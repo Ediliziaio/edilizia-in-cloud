@@ -1063,7 +1063,14 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       conversazione={conversazioneFasi}
     />
   );
-  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto} />;
+  // Le richieste d'offerta vivono in un registro solo: da «Ditte e contratti» si va a vederle
+  // nella scheda Subappalto, invece di avere due elenchi che non si parlano (29/11/2026).
+  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto}
+    onVaiAlSubappalto={() => {
+      setAziendaPopup(effectiveCompany?.id);
+      // Senza `subappalto` si apre sulle richieste d'offerta, che è quello che si cercava.
+      setOrganizza({ attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "subappalto" });
+    }} />;
   const azioneVerifica = !telefono && showWork && attentionCount > 0 && (
     <Button variant="ghost" size="sm"
       className={cn("h-8 text-amber-800", paginaLavorazioni && "bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60")}
