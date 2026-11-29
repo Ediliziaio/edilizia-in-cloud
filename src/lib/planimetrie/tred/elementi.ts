@@ -23,6 +23,7 @@ import { autoDaSagoma, haProfiloAuto3D } from "./autoDaSagoma";
 import type { AttaccoDoccia3D } from "./doccia";
 import { costruisciDivanoLino, cuscinoImbottito } from "./divanoLino";
 import { costruisciTavoloOvale, costruisciSediaGuscio } from "./arrediPranzo";
+import { costruisciTavoloLineare, costruisciSediaLineare } from "./pranzoLineare";
 import { costruisciScrivaniaStudio, costruisciSediaOperativa } from "./postazioneStudio";
 import { costruisciOlivo } from "./olivo";
 import { costruisciAiuola, costruisciAlbero, costruisciCancello, costruisciLampione, costruisciSiepe } from "./verde";
@@ -1487,6 +1488,8 @@ export function costruisciElemento(
   if (tipo === "pouf") return costruisciPouf(centro, rotazione, l, p, h || modello.misure.h, variante === "rettangolare_imbottito", costruttore);
   const pranzo = partiPranzo(tipo, variante);
   if (pranzo) return costruisciModelloPranzo(pranzo, centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (modello === MODELLI.tavolo && (!variante || variante === "kenney-table-glass")) return costruisciTavoloLineare(centro, rotazione, l, p, h || modello.misure.h, variante === "kenney-table-glass", costruttore);
+  if (modello === MODELLI.sedia && (!variante || variante === "kenney-chair-modern-cushion")) return costruisciSediaLineare(centro, rotazione, l, p, h || modello.misure.h, variante === "kenney-chair-modern-cushion", costruttore);
   if (modello === MODELLI.tavolo && variante === "ovale_rovere") return costruisciTavoloOvale(centro, rotazione, l, p, h || modello.misure.h, costruttore);
   if (modello === MODELLI.scrivania && (variante === "rovere_monitor" || variante === "scrittoio_cannettato")) return costruisciScrivaniaStudio(variante, centro, rotazione, l, p, h || modello.misure.h, costruttore);
   if (modello === MODELLI.sedia && variante === "operativa_rete") return costruisciSediaOperativa(centro, rotazione, l, p, h || modello.misure.h, costruttore);
