@@ -116,6 +116,13 @@ export const REGISTRO: readonly Variabile[] = [
     fonti: ["contratto", "documento"], livello: "propone", controllo: righe("contratti_documents"), peso: 0 },
   { area: "economia", chiave: "economia.order_bonus_lines", etichetta: "Righe del bonus", colonne: [], tabelle: ["order_bonus_lines"],
     fonti: ["preventivo"], livello: "da_solo", controllo: righe("order_bonus_lines"), peso: 0 },
+  // Come si misura e si fattura la commessa: semplice (rate), computo (SAL), economia
+  // (rendiconto), computo_ed_economia. Decide che cosa l'app propone, non che cosa vieta.
+  // Silvio la propone — dal computo allegato, dal preventivo a corpo o a misura — ma non la
+  // cambia da solo: una commessa già avviata ha documenti costruiti su quella scelta.
+  // Peso 0: la colonna ha un default ('semplice'), quindi è sempre compilata.
+  { area: "economia", chiave: "economia.modalita_lavoro", etichetta: "Come si lavora la commessa", colonne: ["modalita_lavoro"],
+    fonti: ["computo", "preventivo", "contratto", "testo"], livello: "propone", controllo: presente("modalita_lavoro"), peso: 0 },
 
   // ── 5. Pagamenti ────────────────────────────────────────────────────────────
   // Le colonne fisse (acconto, secondo acconto, saldo, finanziamento) sono lo schema
@@ -252,6 +259,7 @@ export const COLONNE_IGNORATE: Readonly<Record<string, string>> = {
   tetto_importo: "limite contrattuale: si verifica nel percorso contratti, non si deduce dall'importo della commessa",
   valorizzazione: "modalità di valorizzazione del contratto: scelta esplicita nel percorso dedicato",
   vat_breakdown: "quote IVA del contratto: si confermano nel riepilogo economico, senza dedurle dal testo",
+  payment_terms: "piano dei pagamenti del contratto di appalto (SAL aperto), visibile solo a chi ha il diritto sugli importi: si compila nel percorso contratti, non si deduce dal testo",
   financing_cost_mode: "trattamento del costo finanziario: scelta contabile esplicita, non impostata dal creatore AI",
   ritenuta_garanzia: "ritenuta a garanzia concordata: arriva dal preventivo firmato, non si deduce dal testo",
   work_start_time: "fascia oraria puntuale gestita nell'agenda; il creatore AI standard propone la data, non l'ora",

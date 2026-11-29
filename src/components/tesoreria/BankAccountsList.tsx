@@ -31,6 +31,13 @@ interface Props {
   refreshKey?: number;
 }
 
+/**
+ * Annotata `string` di proposito: con i tipi del database generati, far dedurre a
+ * TypeScript la forma dell'embed `bank_connections(...)` fa esplodere l'inferenza
+ * (TS2589). Le righe sono già trattate come `any[]` qui sotto.
+ */
+const SELECT_CONTI: string = "*, bank_connections(institution_name, institution_logo)";
+
 export default function BankAccountsList({ companyId, refreshKey = 0 }: Props) {
   const tr = useT();
   const { canViewBankBalances } = usePermissions();
@@ -60,7 +67,7 @@ export default function BankAccountsList({ companyId, refreshKey = 0 }: Props) {
     try {
       const { data, error } = await supabase
         .from("bank_accounts_operativi")
-        .select("*, bank_connections(institution_name, institution_logo)")
+        .select(SELECT_CONTI)
         .eq("company_id", companyId)
         .eq("is_active", true)
         .neq("is_manual", true) // i conti manuali hanno il loro pannello dedicato

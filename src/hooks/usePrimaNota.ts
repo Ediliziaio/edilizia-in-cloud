@@ -33,6 +33,14 @@ export async function allineaFattureInCloud(invoiceId: string, importo: number, 
   }
 }
 
+/**
+ * Annotata `string` di proposito: con i tipi del database generati, far dedurre a
+ * TypeScript la forma di cinque embed in una sola select fa esplodere l'inferenza
+ * (TS2589). Le righe vengono poi lette come `PrimaNotaEntry`.
+ */
+const SELECT_PRIMA_NOTA: string =
+  "*, suppliers(name), invoices(invoice_number), orders(order_code), documenti_fiscali(id, numero, tipo), prima_nota_gruppi(id, descrizione, importo)";
+
 export interface PrimaNotaEntry {
   id: string;
   company_id: string;
@@ -192,7 +200,7 @@ export function usePrimaNota(
       let query = applyFilters(
         supabase
           .from("prima_nota_entries")
-          .select(`*, suppliers(name), invoices(invoice_number), orders(order_code), documenti_fiscali(id, numero, tipo), prima_nota_gruppi(id, descrizione, importo)`, { count: "exact" })
+          .select(SELECT_PRIMA_NOTA, { count: "exact" })
           .eq("company_id", companyId!)
       );
 
