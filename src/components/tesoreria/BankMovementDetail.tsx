@@ -918,7 +918,9 @@ function ExistingPicker({
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("prima_nota_entries")
-        .select("id, gruppo_id, prima_nota_gruppi(descrizione, importo)")
+        // Annotata `string` di proposito: l'embed su `prima_nota_entries` fa esplodere
+        // l'inferenza coi tipi generati (TS2589); le righe si rileggono qui sotto.
+        .select("id, gruppo_id, prima_nota_gruppi(descrizione, importo)" as string)
         .in("id", idsRighe.split(","));
       if (error) throw error;
       return new Map(((data ?? []) as unknown as { id: string; gruppo_id: string | null; prima_nota_gruppi: { descrizione: string; importo: number } | null }[])
