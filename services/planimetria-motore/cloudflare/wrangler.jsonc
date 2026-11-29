@@ -19,6 +19,10 @@
     "bindings": [{ "name": "MOTORE", "class_name": "MotorePlanimetrie" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MotorePlanimetrie"] }],
-  "vars": { "ISTANZE": "3" },
+  "vars": {
+    "ISTANZE": "3",
+    "PLANIMETRIE_MOTORE_ESITO_URL": "https://rsbrguhkodgnqfomrevo.supabase.co/functions/v1/planimetria-motore",
+    "PLANIMETRIE_APP_ORIGINS": "https://app.ediliziaincloud.com"
+  },
   "observability": { "enabled": true }
 }

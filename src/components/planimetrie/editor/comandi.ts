@@ -3,7 +3,7 @@
  * `(pianta, …) → pianta nuova`. Niente stato nascosto: l'annulla/ripeti tiene
  * le piante una dopo l'altra (vedi storia.ts).
  */
-import { areaPoligono, puntoInterno, puntoNelPoligono, ricostruisciLocali, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
+import { areaPoligono, contornoIncrociato, interniSovrapposti, puntoInterno, puntoNelPoligono, ricostruisciLocali, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
 import {
   ALTEZZA_PIANO,
   capovolgi,
@@ -185,6 +185,26 @@ export function aggiungiStanzaDaMisure(
 
 export function modificaLocale(pianta: Pianta, id: string, campi: Partial<Pick<Locale, "nome" | "destinazione" | "altezza" | "origine" | "unita" | "finiture">>): Pianta {
   return { ...pianta, locali: pianta.locali.map((l) => (l.id === id ? { ...l, ...campi } : l)) };
+}
+
+/** Rettifica del pavimento: non sposta muri, aperture o arredi e non certifica il rilievo. */
+export function correggiContornoPavimento(pianta: Pianta, id: string, contorno: Punto[], vista: Vista,
+  locali: readonly Pick<Locale, "id" | "contorno">[]): { pianta: Pianta; errore?: string } {
+  const rifiuta = (errore: string) => ({ pianta, errore });
+  if (vista !== "progetto" || !locali.some(l => l.id === id)) return rifiuta("Seleziona un locale della proposta attiva.");
+  if (contorno.length < 3 || contorno.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) {
+    return rifiuta("Servono almeno tre vertici con coordinate valide.");
+  }
+  if (contorno.some((p, i) => contorno.slice(i + 1).some(q => dist(p, q) < .000001))
+    || contornoIncrociato(contorno) || !Number.isFinite(areaPoligono(contorno)) || areaPoligono(contorno) <= 0) {
+    return rifiuta("Il contorno deve avere area positiva, senza lati nulli o incroci.");
+  }
+  if (locali.some(l => l.id !== id && interniSovrapposti(contorno, l.contorno))) {
+    return rifiuta("Il pavimento si sovrappone a un altro locale. Correggi i vertici prima di applicare.");
+  }
+  return { pianta: { ...pianta, correzioniContornoProgetto: {
+    ...pianta.correzioniContornoProgetto, [id]: contorno.map(p => ({ ...p })),
+  } } };
 }
 
 /**

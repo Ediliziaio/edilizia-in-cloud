@@ -4,8 +4,8 @@ import bilocale from "../../../shared/planimetrie/esempi/bilocale.json";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { EsportaPiantaDialog } from "@/components/planimetrie/EsportaPiantaDialog";
 
-const mocks = vi.hoisted(() => ({ esporta: vi.fn(async () => ({ dati: new Uint8Array([1]), pagine: 1, immaginiRender: 0, avvisi: 0 })) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda", name: "Demo" } }) }));
+const mocks = vi.hoisted(() => ({ company: { id: "azienda", name: "Demo" } as { id: string; name: string } | null, esporta: vi.fn(async (_opzioni: Record<string, unknown>) => ({ dati: new Uint8Array([1]), pagine: 1, immaginiRender: 0, avvisi: 0 })) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: mocks.company }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewPreventivi: false }) }));
 vi.mock("@/hooks/useBranding", () => ({ useBranding: () => ({ branding: null as null }) }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryKey }: { queryKey: string[] }): { data: unknown[] | { name: string } } => ({ data: queryKey[0].includes("preventivi") ? [] : { name: "Demo" } }) }));
@@ -16,6 +16,7 @@ vi.mock("@/components/planimetrie/editor/paginaPdf", () => ({ conPaginePdf: asyn
 
 beforeEach(() => {
   mocks.esporta.mockClear();
+  mocks.company = { id: "azienda", name: "Demo" };
   vi.stubGlobal("URL", class extends URL { static createObjectURL() { return "blob:prova"; } static revokeObjectURL() {} });
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 });
@@ -90,4 +91,18 @@ it.each(["PDF", "CSV"])("scarica il computo %s della proposta anche se la scala 
   expect(screen.getByRole("combobox", { name: "Proposta da computare" })).toHaveTextContent("Distribuzione");
   fireEvent.click(screen.getByRole("button", { name: "Scarica Computo metrico " + formato }));
   await waitFor(() => expect(scarica).toHaveBeenCalledWith(documento, expect.objectContaining({ varianteId: "var", includiPrezzi: false, modoImpianti: "integrazione" }), formato.toLowerCase()));
+});
+
+
+it.each([false, true])("conserva l'originale esplicito per un ID offline e usa l'archivio se aziendale: %s", async aziendale => {
+  mocks.company = aziendale ? { id: "azienda", name: "Demo" } : null;
+  const documento = structuredClone(bilocale) as unknown as Planimetria;
+  const originale = new File([new Uint8Array([1, 2, 3])], "tavola-originale.jpg", { type: "image/jpeg" });
+  render(<EsportaPiantaDialog aperto onChiudi={() => undefined} documento={documento}
+    documentoOriginale={originale} planimetriaId="progetto-con-archivio-render"
+    titolo="Casa" versione={1} livelloId={documento.livelli[0].id} haProgetto={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Scarica Fascicolo completo PDF" }));
+  await waitFor(() => expect(mocks.esporta).toHaveBeenCalled());
+  expect(mocks.esporta.mock.calls[0][0].originaleDiRiferimento)
+    .toEqual(aziendale ? undefined : { nome: "tavola-originale.jpg" });
 });

@@ -1,20 +1,29 @@
 # Motore planimetrie online (render Cycles + DWG) su Cloudflare Containers.
-# Costruisce l'immagine (Blender 4.5.3 + LibreDWG 0.14) e pubblica il Worker.
-#
-# Segreti del repository richiesti:
-#   CLOUDFLARE_API_TOKEN   — token con «Workers Scripts: Edit» e «Containers: Edit»
-#   CLOUDFLARE_ACCOUNT_ID
-# Il segreto del motore (PLANIMETRIE_MOTORE_SEGRETO) e l'indirizzo dell'esito
-# si impostano UNA volta con `wrangler secret put`, non stanno qui.
+# Il segreto HMAC è caricato insieme al codice, mai nell'immagine o negli argv.
 name: Planimetria motore
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/planimetria-motore.yml
+      - services/planimetria-motore/**
+      - dev/planimetria-editor/renderFotorealistico.py
+      - dev/planimetria-editor/test_renderFotorealistico.py
+      - dev/planimetria-editor/renderParametri.mts
+      - dev/planimetria-editor/cadPreviewPlugin.mts
+      - dev/planimetria-editor/anteprimaDxf.py
+      - dev/planimetria-editor/ricostruisciDxf.py
+      - dev/planimetria-editor/requirements-dwg.txt
+      - shared/planimetrie/bigliettoMotore.ts
+      - shared/planimetrie/renderLocale.ts
   push:
     branches: [main]
     paths:
+      - .github/workflows/planimetria-motore.yml
       - services/planimetria-motore/**
       - dev/planimetria-editor/renderFotorealistico.py
+      - dev/planimetria-editor/test_renderFotorealistico.py
       - dev/planimetria-editor/renderParametri.mts
       - dev/planimetria-editor/cadPreviewPlugin.mts
       - dev/planimetria-editor/anteprimaDxf.py
@@ -23,37 +32,88 @@ on:
       - shared/planimetrie/bigliettoMotore.ts
       - shared/planimetrie/renderLocale.ts
 
+permissions:
+  contents: read
+
 concurrency:
   group: planimetria-motore
   cancel-in-progress: false
 
 jobs:
+  verifica:
+    name: Verifica geometria Cycles e bootstrap senza hosting
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verifica il bootstrap del Worker
+        working-directory: services/planimetria-motore/cloudflare
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Costruisci il motore isolato
+        run: docker build -f services/planimetria-motore/Dockerfile -t planimetria-motore:ci .
+      - name: Verifica i vertici effettivamente disegnati con Blender reale
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=2g --cpus=2 --pids-limit=128 --tmpfs=/tmp:rw,nosuid,nodev,size=536870912,mode=1777 \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD/dev/planimetria-editor/test_renderFotorealistico.py:/app/dev/planimetria-editor/test_renderFotorealistico.py:ro" \
+            --entrypoint /opt/blender/blender planimetria-motore:ci \
+            --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 \
+            --python /app/dev/planimetria-editor/test_renderFotorealistico.py
+
   pubblica:
+    needs: verifica
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Salta se Cloudflare non è configurato
-        id: pronto
+      - name: Verifica la configurazione richiesta
         env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLANIMETRIE_MOTORE_SEGRETO: ${{ secrets.PLANIMETRIE_MOTORE_SEGRETO }}
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "CLOUDFLARE_API_TOKEN mancante: motore non pubblicato." >> "$GITHUB_STEP_SUMMARY"
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
+          node --input-type=module <<'NODE'
+          const richiesti = ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "PLANIMETRIE_MOTORE_SEGRETO"];
+          const mancanti = richiesti.filter(nome => !process.env[nome]);
+          if (mancanti.length) {
+            console.error("Configurazione GitHub mancante: " + mancanti.join(", ") + ". Motore non pubblicato.");
+            process.exit(1);
+          }
+          if (process.env.PLANIMETRIE_MOTORE_SEGRETO.length < 32) {
+            console.error("PLANIMETRIE_MOTORE_SEGRETO deve contenere almeno 32 caratteri.");
+            process.exit(1);
+          }
+          NODE
       - uses: actions/setup-node@v4
-        if: steps.pronto.outputs.ok == 'true'
         with:
           node-version: 24
-      - name: Pubblica Worker e container
-        if: steps.pronto.outputs.ok == 'true'
+      - name: Installa dipendenze e verifica il bootstrap
+        working-directory: services/planimetria-motore/cloudflare
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Pubblica Worker, segreto e container
         working-directory: services/planimetria-motore/cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLANIMETRIE_MOTORE_SEGRETO: ${{ secrets.PLANIMETRIE_MOTORE_SEGRETO }}
         run: |
-          npm install --no-audit --no-fund
-          npx wrangler deploy
+          umask 077
+          motore_secrets_file="$(mktemp "$RUNNER_TEMP/planimetria-motore-secrets.XXXXXX.json")"
+          trap 'rm -f "$motore_secrets_file"' EXIT
+          export MOTORE_SECRETS_FILE="$motore_secrets_file"
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from "node:fs";
+          writeFileSync(process.env.MOTORE_SECRETS_FILE,
+            JSON.stringify({ PLANIMETRIE_MOTORE_SEGRETO: process.env.PLANIMETRIE_MOTORE_SEGRETO }),
+            { mode: 0o600 });
+          NODE
+          ./node_modules/.bin/wrangler deploy --secrets-file "$motore_secrets_file"

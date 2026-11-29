@@ -38,17 +38,28 @@ def verifica_geometria(file, oggetti):
         albero.balance()
         return all(albero.find(punto)[2] <= 0.00002 for punto in primi)
 
+    def leggi_accessor(indice):
+        accessor = schema["accessors"][indice]
+        vista = schema["bufferViews"][accessor["bufferView"]]
+        componente = {5121: "B", 5123: "H", 5125: "I", 5126: "f"}[accessor["componentType"]]
+        formato = "<" + componente * {"SCALAR": 1, "VEC3": 3}[accessor["type"]]
+        inizio = binario + vista.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        passo = vista.get("byteStride", struct.calcsize(formato))
+        return [struct.unpack_from(formato, glb, inizio + i * passo) for i in range(accessor["count"])]
+
     for nodo in schema["nodes"]:
         oggetto = mesh[nodo["extras"]["id"]]
         primitiva = schema["meshes"][nodo["mesh"]]["primitives"][0]
-        accessor = schema["accessors"][primitiva["attributes"]["POSITION"]]
-        vista = schema["bufferViews"][accessor["bufferView"]]
-        inizio = binario + vista["byteOffset"] + accessor.get("byteOffset", 0)
+        posizioni = leggi_accessor(primitiva["attributes"]["POSITION"])
+        # I modelli di catalogo possono condividere POSITION tra materiali diversi.
+        # Solo i vertici referenziati dagli indici appartengono alla primitiva
+        # disegnata; l'importatore glTF di Blender scarta gli altri.
+        indici = {i[0] for i in leggi_accessor(primitiva["indices"])} if "indices" in primitiva else range(len(posizioni))
         ha_posa = any(campo in nodo for campo in ("translation", "rotation", "scale"))
         x, y, z, w = nodo.get("rotation", (0, 0, 0, 1))
         posa = Matrix.LocRotScale(Vector(nodo.get("translation", (0, 0, 0))),
                                   Quaternion((w, x, y, z)), Vector(nodo.get("scale", (1, 1, 1))))
-        originali = {chiave(da_gltf(posa @ Vector(v))) for v in struct.iter_unpack("<fff", glb[inizio:inizio + vista["byteLength"]])}
+        originali = {chiave(da_gltf(posa @ Vector(posizioni[i]))) for i in indici}
         importati = {chiave(oggetto.matrix_world @ vertice.co) for vertice in oggetto.data.vertices}
         if originali != importati:
             # La stessa posa applicata prima o dopo la conversione di assi può cambiare

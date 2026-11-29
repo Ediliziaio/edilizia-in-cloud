@@ -1771,6 +1771,17 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
     };
     return {
       unisciStanze: setUnione,
+      correggiContornoPavimento: (id, contorno) => {
+        const { documento, livelloId, propostaId } = pianiRef.current;
+        const livello = documento.livelli.find(l => l.id === livelloId) ?? documento.livelli[0];
+        if (stato.current.vista !== "progetto" || !livello?.proposte.some(s => s.id === propostaId)) {
+          return tr("Seleziona una proposta di progetto prima di correggere il pavimento.");
+        }
+        const locali = stato.current.dati.locali.map(l => ({ ...l, contorno: l.contornoPavimento ?? l.contorno }));
+        const r = C.correggiContornoPavimento(p(), id, contorno, stato.current.vista, locali);
+        if (r.errore) return tr(r.errore);
+        applica(r.pianta);
+      },
       nomeStanza: (id, nome) => {
         const l = stato.current.dati.locali.find((x) => x.id === id);
         if (l) applica(C.rinominaStanza(p(), id, l, { nome }, stato.current.vista));

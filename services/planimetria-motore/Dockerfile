@@ -5,7 +5,7 @@
 
 # --- LibreDWG 0.14, come services/cad (checksum verificato) -------------------
 FROM debian:bookworm-slim AS libredwg
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkg-config texinfo curl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkg-config texinfo python3 curl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 RUN curl --fail --location --proto '=https' --tlsv1.2 https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.gz -o source.tar.gz \
     && echo 'cb6ee0b078c6d9e0f09d66f1feac33ba6342df88ae544e9f9335fab475218351  source.tar.gz' | sha256sum --check \

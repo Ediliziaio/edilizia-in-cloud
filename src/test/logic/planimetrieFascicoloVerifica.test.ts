@@ -27,6 +27,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each(["disimpegno", "corridoio", "lavanderia", "ripostiglio"])("l'anteprima del %s mostra lo spaccato aperto senza collocare la camera contro la parete", async destinazione => {
+  vi.stubGlobal("crypto", webcrypto);
+  const documento = bagnoDaVerificare();
+  delete documento.letturaDocumento;
+  const stato = documento.livelli[0].fatto;
+  const locale = stato.locali[0];
+  locale.destinazione = destinazione as typeof locale.destinazione;
+  locale.nome = "Vano tecnico";
+  locale.contorno = [{ x: 0, y: 0 }, { x: 110, y: 0 }, { x: 110, y: 100 }, { x: 0, y: 100 }];
+  stato.muri = locale.contorno.map((p1, i) => ({ id: "m-" + i, p1, p2: locale.contorno[(i + 1) % 4],
+    spessore: 10, altezza: 270, tipo: "tramezzo", stato: "esistente", origine: "rilevata" }));
+  stato.aperture = [];
+  stato.elementi = [{ ...stato.elementi[0], id: "vmc", tipo: "vmc", localeId: locale.id,
+    posizione: { x: 55, y: 50 }, larghezza: 60, profondita: 45, altezza: 245, rotazione: 0 }];
+  const originale = structuredClone(documento);
+  await esportaFascicolo({ ...dati(), documento });
+  const richiesta = immagini.viste.find(v => v.soffitto === false && v.pianta.locali.length === 1
+    && v.pianta.locali[0].id === locale.id && v.scena?.mesh.some(m => m.riferimento === "vmc"));
+  expect(richiesta).toBeDefined();
+  const { scena, telecamera } = richiesta!;
+  // Camera esterna, sopra il vano; nessuna superficie di soffitto chiude la vista.
+  expect(telecamera.posizione[1]).toBeGreaterThan(2.7);
+  expect(scena?.mesh.some(m => m.genere === "soffitto")).toBe(false);
+  const muri = scena!.mesh.filter(m => m.genere === "muro");
+  expect(muri.some(m => Math.max(...m.posizioni.filter((_, i) => i % 3 === 1)) < 1)).toBe(true);
+  expect(scena?.mesh.some(m => m.riferimento === "vmc")).toBe(true);
+  expect(documento).toEqual(originale);
+});
+
 it.each([undefined, "sagoma_tavola"])("la scheda del box usa la grafica selezionata (%s) per entrambe le auto e le inquadra a tetto aperto", async modelloAuto => {
   vi.stubGlobal("crypto", webcrypto);
   const documento = bagnoDaVerificare();

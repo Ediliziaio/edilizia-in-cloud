@@ -220,6 +220,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Verify migration diagnostics never reveal SQL or secrets
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics
       - name: Replay every migration with network and cron disabled
         run: python3 scripts/test-migration-history.py
 
@@ -406,6 +408,12 @@ jobs:
       - name: Verify recovered migration guards and tenant security
         if: matrix.group == 'core'
         run: bun run test:migration-recovery
+
+      - name: Verify final database contracts and atomic outreach recovery
+        if: matrix.group == 'core'
+        run: |
+          node scripts/test-migration-final-contracts.mjs
+          node scripts/test-outreach-migration-recovery.mjs
 
       - name: Run critical tests
         if: matrix.group == 'core'
