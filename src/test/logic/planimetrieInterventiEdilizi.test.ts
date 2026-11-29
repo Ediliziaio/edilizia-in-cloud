@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATALOGO_INTERVENTI_EDILIZI, completezzaInterventoEdilizio, computaInterventiEdilizi, creaInterventoEdilizio, firmaInterventoEdilizio, primitiveInterventiEdilizi, riferimentoEvidenzaSicuro, validaInterventiEdilizi, type FamigliaInterventoEdilizio, type InterventoEdilizio } from "../../../shared/planimetrie/interventiEdilizi.ts";
+import { CATALOGO_INTERVENTI_EDILIZI, completezzaInterventoEdilizio, computaInterventiEdilizi, creaInterventoEdilizio, firmaInterventoEdilizio, primitiveInterventiEdilizi, misuraTrattoIntervento, riferimentoEvidenzaSicuro, validaInterventiEdilizi, type FamigliaInterventoEdilizio, type InterventoEdilizio } from "../../../shared/planimetrie/interventiEdilizi.ts";
 import type { StatoPianta } from "../../../shared/planimetrie/modello.ts";
 
 const contesto = { installati: { "intervento-manutenzione": { impiantoId: "impianto-test", verbaleId: "verbale-test", stato: "verificato" as const } } };
@@ -75,14 +75,44 @@ describe("cicli edilizi collegati alla pianta", () => {
   it("misura la rete senza contare due volte il percorso e blocca sezioni incomplete", () => {
     const i = completa("reti_esterne");
     let righe = computaInterventiEdilizi([i], pianta, contesto);
-    expect(righe.find(r => r.id.endsWith(":tubi"))?.quantita).toBe(5);
-    expect(righe.find(r => r.id.endsWith(":scavo"))?.quantita).toBeCloseTo(2.4);
-    expect(righe.find(r => r.id.endsWith(":ripristino"))?.quantita).toBe(5);
+    expect(righe.find(r => r.id.endsWith(":tubi"))?.quantita).toBeCloseTo(Math.hypot(500, 10) / 100);
+    expect(righe.find(r => r.id.endsWith(":scavo"))?.quantita).toBeCloseTo(Math.hypot(500, 10) / 100 * .6 * .8);
+    expect(righe.find(r => r.id.endsWith(":ripristino"))?.quantita).toBeCloseTo(Math.hypot(500, 10) / 100);
     expect(righe.find(r => r.id.endsWith(":nodi"))?.quantita).toBe(2);
     delete i.tratti[0].profonditaScavoCm;
     righe = computaInterventiEdilizi([i], pianta, contesto);
     expect(righe.find(r => r.id.endsWith(":scavo"))?.quantita).toBeNull();
     expect(completezzaInterventoEdilizio(i, pianta, contesto).stato).toBe("bozza");
+  });
+  it("interpola le quote lungo i vertici e misura la lunghezza fisica 3D della rete", () => {
+    const i = completa("reti_esterne"), tr = i.tratti[0];
+    i.nodi[1].posizione = { x: 400, y: 0 }; tr.vertici = [{ x: 100, y: 0 }]; tr.quotaInizioCm = 0; tr.quotaFineCm = -300;
+    expect(misuraTrattoIntervento(i, tr)).toEqual({ lunghezzaM: 5, quoteCm: [0, -75, -300], indicativa: false });
+    const p = primitiveInterventiEdilizi([i], pianta).find(p => p.quoteCm)!;
+    expect(p.quoteCm).toEqual([0, -75, -300]);
+    const r = computaInterventiEdilizi([i], pianta).find(r => r.id.endsWith(":tubi"))!;
+    expect(r.quantita).toBe(5); expect(r.formula).toContain("pendenza costante");
+    delete tr.quotaFineCm;
+    expect(misuraTrattoIntervento(i, tr)).toEqual({ lunghezzaM: 4, indicativa: true });
+    const senzaQuota = primitiveInterventiEdilizi([i], pianta).find(p => p.fonte === tr.fonte && p.tipo === "percorso" && p.punti.length === 3)!;
+    expect(senzaQuota.quotaCm).toBeUndefined(); expect(senzaQuota.quoteCm).toBeUndefined();
+    const indicativa = computaInterventiEdilizi([i], pianta).find(r => r.id.endsWith(":tubi"))!;
+    expect(indicativa).toMatchObject({ quantita: 4, quantitaIndicativa: true, importo: null });
+    expect(indicativa.controlli.join(" ")).toContain("lunghezza 2D indicativa");
+  });
+  it("ammette un montante verticale con estremi quotati e rifiuta vertici intermedi indeterminati", () => {
+    const i = completa("gas"), tr = i.tratti[0]; i.geometrie = [];
+    i.nodi[1].posizione = { ...i.nodi[0].posizione }; tr.quotaInizioCm = 0; tr.quotaFineCm = 300;
+    expect(validaInterventiEdilizi([i])).toEqual([]);
+    expect(misuraTrattoIntervento(i, tr)).toEqual({ lunghezzaM: 3, quoteCm: [0, 300], indicativa: false });
+    i.riscontro!.firma = firmaInterventoEdilizio(i, pianta);
+    expect(computaInterventiEdilizi([i], pianta).find(r => r.id.endsWith(":tubi"))).toMatchObject({ quantita: 3, quantitaIndicativa: false, importo: 15 });
+    expect(completezzaInterventoEdilizio(i, pianta).stato).toBe("eseguibile");
+    tr.vertici = [{ ...i.nodi[0].posizione }];
+    expect(misuraTrattoIntervento(i, tr)).toEqual({ lunghezzaM: 0, indicativa: true });
+    expect(completezzaInterventoEdilizio(i, pianta).stato).toBe("bozza");
+    const percorso = completa("gas"); percorso.geometrie = [{ tipo: "percorso", punti: [{ x: 0, y: 0 }, { x: 0, y: 0 }], origine: "rilevata", fonte: "Test" }];
+    expect(validaInterventiEdilizi([percorso]).join(" ")).toContain("geometria");
   });
   it("revoca il riscontro quando cambia il progetto o l'oggetto selezionato", () => {
     const i = completa("risanamento"); i.geometrie = [];
@@ -153,6 +183,24 @@ describe("cicli edilizi collegati alla pianta", () => {
     i.riscontro = { tecnico: "Tecnico-test", riferimento: "Progetto-test", data: "2026-11-29", firma: firmaInterventoEdilizio(i, pianta) };
     i.verifiche[0].esito = "non_conforme";
     expect(computaInterventiEdilizi([i], pianta).every(r => r.importo === null && r.controlli.some(c => c.includes("non conformi")))).toBe(true);
+  });
+  it("rifiuta ID e discriminanti JSON ostili senza invocare conversioni di oggetti", () => {
+    const i = completa("gas") as unknown as Record<string, unknown>;
+    i.id = JSON.parse('{"toString":null,"valueOf":null}');
+    expect(() => validaInterventiEdilizi([i])).not.toThrow();
+    expect(validaInterventiEdilizi([i]).length).toBeGreaterThan(0);
+    const area = completa("risanamento"); (area.geometrie[0] as unknown as Record<string, unknown>).tipo = JSON.parse('{"toString":null}');
+    expect(() => validaInterventiEdilizi([area])).not.toThrow();
+    expect(validaInterventiEdilizi([area]).length).toBeGreaterThan(0);
+  });
+  it("limita i punti complessivi oltre ai singoli elenchi", () => {
+    const i = completa("gas"), g = structuredClone(i.geometrie[1]);
+    g.punti = Array.from({ length: 1000 }, (_, n) => ({ x: n, y: 0 }));
+    i.geometrie = Array.from({ length: 5 }, () => structuredClone(g));
+    expect(validaInterventiEdilizi([i]).join(" ")).toContain("4000 punti");
+    i.geometrie = [];
+    i.tratti = Array.from({ length: 9 }, (_, n) => ({ ...structuredClone(i.tratti[0]), id: `tratto-${n}`, vertici: g.punti }));
+    expect(validaInterventiEdilizi([i]).join(" ")).toContain("8000 punti");
   });
   it("non chiude una scheda con prova non conforme o riscontro scaduto dopo modifica", () => {
     const i = completa("gas"); i.verifiche[0].esito = "non_conforme";

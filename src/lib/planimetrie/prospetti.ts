@@ -19,6 +19,7 @@ import { statoPerAmbito } from "../../../shared/render-planimetria/vincoli.ts";
 import { abacoSerramenti } from "./abachi";
 import { baseTetto, facceTetto, quotaFalde, rettangoloTetto, type Faccia } from "../../../shared/planimetrie/tetto.ts";
 import { puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
+import { finitureInAlzato, finitureInSezione } from "./prospettiFiniture";
 import { MotoreDxfR12 } from "./esporta/dxf/r12";
 
 export type Lato = "sud" | "nord" | "est" | "ovest";
@@ -52,11 +53,12 @@ export function riferimentoTaglio(taglio: Taglio): { origine: P; asse: P; sguard
 }
 
 interface P { x: number; y: number }
-export type Primitiva =
+export type Primitiva = (
   | { tipo: "rett"; u1: number; u2: number; z1: number; z2: number; stile: "muro" | "muro_lontano" | "taglio" | "vano" | "vetro" | "porta" | "porta_chiusa" | "cassonetto" | "cassonetto_nascosto" | "persiana" }
-  | { tipo: "linea"; a: { u: number; z: number }; b: { u: number; z: number }; stile: "terra" | "quota" | "solaio" | "richiamo" | "montante" | "apertura" | "lamella" | "taglio_tetto" }
+  | { tipo: "linea"; a: { u: number; z: number }; b: { u: number; z: number }; stile: "terra" | "quota" | "solaio" | "richiamo" | "montante" | "apertura" | "lamella" | "taglio_tetto" | "profilo_finitura" }
   | { tipo: "testo"; u: number; z: number; testo: string; stile: "titolo" | "quota" | "etichetta"; ruota?: boolean; ancora?: "fine" }
-  | { tipo: "poligono"; punti: Array<{ u: number; z: number }>; stile: "falda" | "falda_verde" | "falda_lamiera" | "timpano" | "falda_lontana" | "taglio_tetto" };
+  | { tipo: "poligono"; punti: Array<{ u: number; z: number }>; stile: "falda" | "falda_verde" | "falda_lamiera" | "timpano" | "falda_lontana" | "taglio_tetto" | "finitura" | "strato_finitura" }
+) & { colore?: string; superficieId?: string; stratoId?: string };
 
 export interface Disegno2D {
   titolo: string;
@@ -109,6 +111,8 @@ function avvisiDati(piani: Array<{ stato: StatoPianta; tetto?: Tetto | null }>, 
   if (piani.some(p => p.tetto)) avvisi.push("Copertura ricostruita dai muri e dai parametri del tetto; stratigrafia non definita.");
   if (piani.some(p => p.stato.elementi.some(e => e.stato !== "da_demolire" && TIPI_ESTERNI.has(e.tipo) && (!(e.altezza! > 0) || !Number.isFinite((e as typeof e & { quotaDaPavimento?: number }).quotaDaPavimento))))) avvisi.push("Elementi esterni senza altezza o quota di posa: alzato non rappresentato.");
   if (piani.some(p => p.stato.locali.some(l => l.destinazione === "balcone" || l.destinazione === "terrazzo"))) avvisi.push("Balconi e terrazzi: contorno del pavimento; soletta e parapetti solo se modellati.");
+  if(piani.some(p=>p.stato.superficiFiniture?.some(s=>!s.strati.length||s.strati.some(v=>v.spessoreCm===undefined)))) avvisi.push("Stratigrafia da definire. Nessuno spessore viene supposto.");
+  if(!avvisi.some(a=>a.startsWith("Misure stimate"))&&piani.some(p=>p.stato.superficiFiniture?.some(s=>s.origine==="stimata"||s.strati.some(v=>v.origine==="stimata")))) avvisi.push("Misure stimate presenti: verificare quote e altezze prima dell'uso esecutivo.");
   return avvisi;
 }
 function conAvvisi(d: Disegno2D, avvisi: string[]): Disegno2D {
@@ -305,14 +309,18 @@ function paretiVisibili(stato: StatoPianta, v: P): Muro[] {
 /** Pareti, porte e finestre di un lato (senza tetto, terra e quote). */
 function primitiveProspetto(stato: StatoPianta, v: P, asse: P, dettagli?: (m: Muro) => Primitiva[]): Primitiva[] {
   const primitive: Primitiva[] = [];
+  const finiture=finitureInAlzato(stato,{asse,sguardo:v},paretiVisibili(stato,v));
+  const muroFinitura=new Map((stato.superficiFiniture??[]).map(s=>[s.id,s.tipo==="parete"?s.muroId:undefined]));
   for (const m of paretiVisibili(stato, v)) {
     const u1 = dot(m.p1, asse), u2 = dot(m.p2, asse);
     const meta = proiezioneSpessore(m, asse);
     const lo = Math.min(u1, u2) - meta, hi = Math.max(u1, u2) + meta;
     primitive.push({ tipo: "rett", u1: lo, u2: hi, z1: 0, z2: m.altezza, stile: "muro" });
+    primitive.push(...finiture.filter(p=>p.superficieId&&muroFinitura.get(p.superficieId)===m.id));
     vani(primitive, m, stato.aperture, asse, "muro");
     if (dettagli) primitive.push(...dettagli(m));
   }
+  primitive.push(...finiture.filter(p=>p.superficieId&&!muroFinitura.get(p.superficieId)));
   return primitive;
 }
 
@@ -376,6 +384,7 @@ function primitiveSezione(stato: StatoPianta, taglio: Taglio, tetto?: Tetto | nu
   const fondo = facce.map(f => ({ ...f, vertici: clipSemipiano(f.vertici, coord) })).filter(f => f.vertici.length >= 3);
   out.unshift(...tettoInAlzato(fondo, v, asse, true));
   out.push(...tettoTagliato(facce, coord, 0, asse));
+  out.push(...finitureInSezione(stato,origine,{asse,sguardo:v}));
   return out;
 }
 
@@ -634,6 +643,9 @@ export function prospettoQuotato(piani: PianoProspetto[], lato: DirezioneProspet
 
 /** Stesso aspetto per ante, oscuranti e coperture nell'anteprima e nel PDF. */
 export const STILE_DISEGNO: Record<string, { fill: string; stroke: string; width: number; dash?: string }> = {
+  finitura: { fill: "#e7e5df", stroke: "#64748b", width: 0 },
+  strato_finitura: { fill: "#d6c5a5", stroke: "#475569", width: 0.2 },
+  profilo_finitura: { fill: "none", stroke: "#78716c", width: 0.2 },
   muro: { fill: "#ffffff", stroke: "#0f172a", width: 0.5 },
   muro_lontano: { fill: "#f8fafc", stroke: "#94a3b8", width: 0.3 },
   taglio: { fill: "#1e293b", stroke: "#0f172a", width: 0.5 },
@@ -671,11 +683,12 @@ export function disegnoInSvg(d: Disegno2D, scala = 50): { svg: string; larghezza
   const parti: string[] = [`<rect width="${w}" height="${h}" fill="#ffffff"/>`];
   for (const p of d.primitive) {
     const st = STILE_DISEGNO[p.stile] ?? STILE_DISEGNO.muro;
+    const fill = p.colore && /^#[0-9a-f]{6}$/i.test(p.colore) ? p.colore : st.fill;
     if (p.tipo === "rett") {
-      parti.push(`<rect x="${X(p.u1).toFixed(2)}" y="${Y(p.z2).toFixed(2)}" width="${((p.u2 - p.u1) * k).toFixed(2)}" height="${((p.z2 - p.z1) * k).toFixed(2)}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.width}"/>`);
+      parti.push(`<rect x="${X(p.u1).toFixed(2)}" y="${Y(p.z2).toFixed(2)}" width="${((p.u2 - p.u1) * k).toFixed(2)}" height="${((p.z2 - p.z1) * k).toFixed(2)}" fill="${fill}" stroke="${st.stroke}" stroke-width="${st.width}"/>`);
       if (p.stile === "porta") parti.push(`<line x1="${X(p.u1)}" y1="${Y(p.z2)}" x2="${X((p.u1 + p.u2) / 2)}" y2="${Y(p.z1)}" stroke="#94a3b8" stroke-width="0.2"/>`);
     } else if (p.tipo === "poligono") {
-      parti.push(`<polygon points="${p.punti.map((q) => `${X(q.u).toFixed(2)},${Y(q.z).toFixed(2)}`).join(" ")}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.width}"/>`);
+      parti.push(`<polygon points="${p.punti.map((q) => `${X(q.u).toFixed(2)},${Y(q.z).toFixed(2)}`).join(" ")}" fill="${fill}" stroke="${st.stroke}" stroke-width="${st.width}"/>`);
     } else if (p.tipo === "linea") {
       parti.push(`<line x1="${X(p.a.u).toFixed(2)}" y1="${Y(p.a.z).toFixed(2)}" x2="${X(p.b.u).toFixed(2)}" y2="${Y(p.b.z).toFixed(2)}" stroke="${st.stroke}" stroke-width="${st.width}"${st.dash ? ` stroke-dasharray="${st.dash}"` : ""}/>`);
     } else {
@@ -692,7 +705,7 @@ export function disegnoInSvg(d: Disegno2D, scala = 50): { svg: string; larghezza
 /** DXF in centimetri, a layer (PROSPETTO, TAGLIO, APERTURE, QUOTE, TESTI). */
 export function disegnoInDxf(d: Disegno2D): Uint8Array {
   const m = new MotoreDxfR12();
-  const LAYER: Record<string, string> = { muro: "PROSPETTO", muro_lontano: "OLTRE", taglio: "TAGLIO", vano: "APERTURE", vetro: "APERTURE", porta: "APERTURE", terra: "PROSPETTO", quota: "QUOTE", solaio: "OLTRE", falda: "TETTO", falda_verde: "TETTO", falda_lamiera: "TETTO", timpano: "TETTO", falda_lontana: "OLTRE", taglio_tetto: "TAGLIO", porta_chiusa: "APERTURE", richiamo: "QUOTE", montante: "APERTURE", apertura: "APERTURE", lamella: "APERTURE", cassonetto: "APERTURE", cassonetto_nascosto: "APERTURE", persiana: "APERTURE" };
+  const LAYER: Record<string, string> = { finitura:"FINITURE",strato_finitura:"STRATI",profilo_finitura:"FINITURE",muro: "PROSPETTO", muro_lontano: "OLTRE", taglio: "TAGLIO", vano: "APERTURE", vetro: "APERTURE", porta: "APERTURE", terra: "PROSPETTO", quota: "QUOTE", solaio: "OLTRE", falda: "TETTO", falda_verde: "TETTO", falda_lamiera: "TETTO", timpano: "TETTO", falda_lontana: "OLTRE", taglio_tetto: "TAGLIO", porta_chiusa: "APERTURE", richiamo: "QUOTE", montante: "APERTURE", apertura: "APERTURE", lamella: "APERTURE", cassonetto: "APERTURE", cassonetto_nascosto: "APERTURE", persiana: "APERTURE" };
   m.layer({ nome: "PROSPETTO", colore: 7 });
   m.layer({ nome: "OLTRE", colore: 8 });
   m.layer({ nome: "TAGLIO", colore: 7 });
@@ -700,6 +713,8 @@ export function disegnoInDxf(d: Disegno2D): Uint8Array {
   m.layer({ nome: "QUOTE", colore: 3 });
   m.layer({ nome: "TESTI", colore: 7 });
   m.layer({ nome: "TETTO", colore: 1 });
+  m.layer({ nome: "FINITURE", colore: 8 });
+  m.layer({ nome: "STRATI", colore: 6 });
   for (const p of d.primitive) {
     if (p.tipo === "rett") {
       const pts = [{ x: p.u1, y: p.z1 }, { x: p.u2, y: p.z1 }, { x: p.u2, y: p.z2 }, { x: p.u1, y: p.z2 }];

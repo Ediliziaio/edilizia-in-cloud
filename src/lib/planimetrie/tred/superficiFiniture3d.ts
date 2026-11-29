@@ -27,7 +27,7 @@ export function meshSuperficiFiniture(pianta: PiantaPer3D, vista: Vista3D, soffi
       const mat=ultimo?definizione:materialeStrato??{nome:strato.materiale??strato.nome,colore:strato.colore??'#b8b3a8',ruvidita:.9,opacita:1};
       // Formato e posa vengono conservati nella tessitura condivisa con GLB e render.
       const formato=s.formatoCm??campione?.formatoCm;
-      materiali[idMateriale]={...mat,nome:`${s.nome} — ${strato.nome}`,finituraProgetto:true,...(colore?{colore}:{}),...(ultimo&&mat.tessitura?{tessitura:{...mat.tessitura,...(formato?{metri:[formato[0]/100,formato[1]/100] as [number,number]}:{}),...(colore?{tinta:colore}:{}),rotazione:((-(s.posaGradi??0)%360)+360)%360}}:{})};
+      materiali[idMateriale]={...mat,nome:`${s.nome} — ${strato.nome}`,finituraProgetto:true,...(colore?{colore}:{}),...(ultimo&&mat.tessitura?{tessitura:{...mat.tessitura,...(formato&&campione?.formatoCm?{metri:[mat.tessitura.metri[0]*formato[0]/campione.formatoCm[0],mat.tessitura.metri[1]*formato[1]/campione.formatoCm[1]] as [number,number]}:{}),...(colore?{tinta:colore}:{}),rotazione:((-(s.posaGradi??0)%360)+360)%360}}:{})};
       const c=new CostruttoreMesh();
       const offset=accumulato,alto=offset+sp;
       const punto=(p:Punto,profondita:number):V3=>{

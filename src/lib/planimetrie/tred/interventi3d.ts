@@ -11,9 +11,10 @@ export function meshInterventiEdilizi(interventi: InterventoEdilizio[], stato: S
     'opere:annotazione': { nome: 'Interventi — annotazioni di progetto', colore: '#c46b24', ruvidita: .9, opacita: .55 },
   };
   for (const [idx, p] of primitiveInterventiEdilizi(interventi, stato).entries()) {
-    if (p.quotaCm === undefined) { avvisi.push(`${p.etichetta}: quota mancante, intervento visibile solo in pianta`); continue; }
+    const quote = p.quoteCm?.length === p.punti.length && p.quoteCm.every(Number.isFinite) ? p.quoteCm : undefined;
+    if (!quote && p.quotaCm === undefined) { avvisi.push(`${p.etichetta}: quota mancante, intervento visibile solo in pianta`); continue; }
     const c = new CostruttoreMesh();
-    const punti: V3[] = p.punti.map(q => [q.x / 100, p.quotaCm! / 100 + .003, -q.y / 100]);
+    const punti: V3[] = p.punti.map((q, n) => [q.x / 100, (quote?.[n] ?? p.quotaCm!) / 100 + .003, -q.y / 100]);
     if (p.tipo === 'area') {
       const indici = triangola(p.punti.map(q => v2(q.x, -q.y)));
       for (const t of indici) c.poligono(t.map(n => punti[n]), [0, 1, 0]);

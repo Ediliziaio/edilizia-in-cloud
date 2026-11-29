@@ -142,53 +142,55 @@ export function validaInterventiEdilizi(value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 200) return ["Interventi edilizi: elenco non valido (massimo 200)."];
   const errori: string[] = [], ids = new Set<string>();
+  const stringaControllo = (v: unknown): string => typeof v === "string" ? v : "";
   const lista = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
   const idValido = (v: unknown) => testoValido(v, 150) && /^[\w:.-]+$/u.test(v);
   const geometriaValida = (g: unknown) => {
-    if (!oggetto(g) || !["area", "percorso", "punto"].includes(String(g.tipo)) || !lista(g.punti, 1000) || !g.punti.every(puntoValido) || !origineValida(g.origine) || !testoValido(g.fonte) || (g.quotaCm !== undefined && !numeroFinito(g.quotaCm))) return false;
+    if (!oggetto(g) || !["area", "percorso", "punto"].includes(stringaControllo(g.tipo)) || !lista(g.punti, 1000) || !g.punti.every(puntoValido) || !origineValida(g.origine) || !testoValido(g.fonte) || (g.quotaCm !== undefined && !numeroFinito(g.quotaCm))) return false;
     const p = g.punti as Punto[];
     return g.tipo === "area" ? poligonoSemplice(p) : g.tipo === "percorso" ? p.length >= 2 && lunghezza(p) > 0 : p.length === 1;
   };
   for (const raw of value) {
     if (!oggetto(raw)) { errori.push("Intervento edilizio: scheda non valida."); continue; }
-    const e = `Intervento ${String(raw.id).slice(0, 150)}`;
+    const e = `Intervento ${stringaControllo(raw.id).slice(0, 150)}`;
     const segnala = (ok: boolean, nome: string) => { if (!ok) errori.push(`${e}: ${nome} non valido.`); };
-    segnala(idValido(raw.id) && !ids.has(String(raw.id)), "identificativo"); ids.add(String(raw.id));
+    segnala(idValido(raw.id) && !ids.has(stringaControllo(raw.id)), "identificativo"); ids.add(stringaControllo(raw.id));
     const scheda = CATALOGO_INTERVENTI_EDILIZI.find(s => s.id === raw.famiglia);
     segnala(!!scheda, "famiglia");
     segnala(testoValido(raw.titolo, 300) && testoValido(raw.condizioneEsistente), "titolo o condizione esistente");
     for (const k of ["commessa", "fase"]) segnala(raw[k] === undefined || testoValido(raw[k], 500), k);
-    segnala(lista(raw.oggetti, 500) && raw.oggetti.every(o => oggetto(o) && ["locale", "muro", "elemento", "apertura"].includes(String(o.tipo)) && idValido(o.id)), "riferimenti agli oggetti");
-    segnala(lista(raw.geometrie, 100) && raw.geometrie.every(geometriaValida), "geometria");
+    segnala(lista(raw.oggetti, 500) && raw.oggetti.every(o => oggetto(o) && ["locale", "muro", "elemento", "apertura"].includes(stringaControllo(o.tipo)) && idValido(o.id)), "riferimenti agli oggetti");
+    segnala(lista(raw.geometrie, 100) && raw.geometrie.reduce((n: number, g) => n + (oggetto(g) && Array.isArray(g.punti) ? g.punti.length : 0), 0) <= 4000 && raw.geometrie.every(geometriaValida), "geometria (massimo 4000 punti complessivi)");
     segnala(oggetto(raw.datiTecnici) && Object.keys(raw.datiTecnici).length <= 80 && Object.entries(raw.datiTecnici).every(([k, v]) => !!scheda?.campi.some(c => c.id === k) && (scheda?.campi.find(c => c.id === k)?.tipo === "numero" ? numeroFinito(v) && v >= 0 : testoValido(v))), "dati tecnici");
     const vociIds = new Set<string>();
     segnala(lista(raw.lavorazioni, 100) && raw.lavorazioni.every(l => {
-      if (!oggetto(l) || !scheda?.voci.some(v => v.id === l.id) || vociIds.has(String(l.id)) || !["prevista", "opzionale", "esclusa"].includes(String(l.scelta)) || (l.motivazione !== undefined && !testoValido(l.motivazione))) return false;
-      vociIds.add(String(l.id));
-      if (l.misura !== undefined && (!oggetto(l.misura) || !positivo(l.misura.quantita) || !["mq", "m", "mc", "cad", "corpo", "kg"].includes(String(l.misura.unita)) || !origineValida(l.misura.origine) || !testoValido(l.misura.fonte))) return false;
+      if (!oggetto(l) || !scheda?.voci.some(v => v.id === l.id) || vociIds.has(stringaControllo(l.id)) || !["prevista", "opzionale", "esclusa"].includes(stringaControllo(l.scelta)) || (l.motivazione !== undefined && !testoValido(l.motivazione))) return false;
+      vociIds.add(stringaControllo(l.id));
+      if (l.misura !== undefined && (!oggetto(l.misura) || !positivo(l.misura.quantita) || !["mq", "m", "mc", "cad", "corpo", "kg"].includes(stringaControllo(l.misura.unita)) || !origineValida(l.misura.origine) || !testoValido(l.misura.fonte))) return false;
       if (l.prezzo !== undefined && (!oggetto(l.prezzo) || !numeroFinito(l.prezzo.valore) || l.prezzo.valore < 0 || !testoValido(l.prezzo.fonte) || !dataValida(l.prezzo.data) || (l.prezzo.codice !== undefined && !testoValido(l.prezzo.codice, 200)))) return false;
       return true;
     }), "lavorazioni o prezzi");
     const nodiIds = new Set<string>();
     segnala(lista(raw.nodi, 500) && raw.nodi.every(n => {
-      if (!oggetto(n) || !idValido(n.id) || nodiIds.has(String(n.id)) || !testoValido(n.nome, 300) || !testoValido(n.ruolo, 300) || !origineValida(n.origine) || !testoValido(n.fonte) || !puntoValido(n.posizione) || (n.quotaCm !== undefined && !numeroFinito(n.quotaCm))) return false;
-      nodiIds.add(String(n.id)); return true;
+      if (!oggetto(n) || !idValido(n.id) || nodiIds.has(stringaControllo(n.id)) || !testoValido(n.nome, 300) || !testoValido(n.ruolo, 300) || !origineValida(n.origine) || !testoValido(n.fonte) || !puntoValido(n.posizione) || (n.quotaCm !== undefined && !numeroFinito(n.quotaCm))) return false;
+      nodiIds.add(stringaControllo(n.id)); return true;
     }), "nodi");
     const trattiIds = new Set<string>();
     segnala(lista(raw.tratti, 500) && raw.tratti.every(tr => {
-      if (!oggetto(tr) || !idValido(tr.id) || trattiIds.has(String(tr.id)) || !nodiIds.has(String(tr.daId)) || !nodiIds.has(String(tr.aId)) || tr.daId === tr.aId || !lista(tr.vertici, 1000) || !tr.vertici.every(puntoValido) || !origineValida(tr.origine) || !testoValido(tr.fonte) || (tr.materiale !== undefined && !testoValido(tr.materiale, 500))) return false;
-      trattiIds.add(String(tr.id));
+      if (!oggetto(tr) || !idValido(tr.id) || trattiIds.has(stringaControllo(tr.id)) || !nodiIds.has(stringaControllo(tr.daId)) || !nodiIds.has(stringaControllo(tr.aId)) || tr.daId === tr.aId || !lista(tr.vertici, 1000) || !tr.vertici.every(puntoValido) || !origineValida(tr.origine) || !testoValido(tr.fonte) || (tr.materiale !== undefined && !testoValido(tr.materiale, 500))) return false;
+      trattiIds.add(stringaControllo(tr.id));
       return ["diametroMm", "larghezzaScavoCm", "profonditaScavoCm", "larghezzaRipristinoCm"].every(k => tr[k] === undefined || positivo(tr[k])) && ["quotaInizioCm", "quotaFineCm"].every(k => tr[k] === undefined || numeroFinito(tr[k]));
     }), "tratti della rete");
+    segnala(!Array.isArray(raw.tratti) || raw.tratti.reduce((n: number, tr) => n + (oggetto(tr) && Array.isArray(tr.vertici) ? tr.vertici.length + 2 : 0), 0) <= 8000, "rete (massimo 8000 punti complessivi)");
     const evidenzeIds = new Set<string>();
     segnala(lista(raw.evidenze, 300) && raw.evidenze.every(ev => {
-      if (!oggetto(ev) || !idValido(ev.id) || evidenzeIds.has(String(ev.id)) || !testoValido(ev.titolo, 500) || !["foto", "documento", "verbale", "as_built"].includes(String(ev.tipo)) || typeof ev.riferimento !== "string" || !riferimentoEvidenzaSicuro(ev.riferimento)) return false;
-      evidenzeIds.add(String(ev.id)); return true;
+      if (!oggetto(ev) || !idValido(ev.id) || evidenzeIds.has(stringaControllo(ev.id)) || !testoValido(ev.titolo, 500) || !["foto", "documento", "verbale", "as_built"].includes(stringaControllo(ev.tipo)) || typeof ev.riferimento !== "string" || !riferimentoEvidenzaSicuro(ev.riferimento)) return false;
+      evidenzeIds.add(stringaControllo(ev.id)); return true;
     }), "evidenze");
     const verificheIds = new Set<string>();
     segnala(lista(raw.verifiche, 100) && raw.verifiche.every(v => {
-      if (!oggetto(v) || !idValido(v.id) || verificheIds.has(String(v.id)) || !testoValido(v.nome, 500) || !["attesa", "conforme", "non_conforme"].includes(String(v.esito)) || !testoValido(v.fonte)) return false;
-      verificheIds.add(String(v.id));
+      if (!oggetto(v) || !idValido(v.id) || verificheIds.has(stringaControllo(v.id)) || !testoValido(v.nome, 500) || !["attesa", "conforme", "non_conforme"].includes(stringaControllo(v.esito)) || !testoValido(v.fonte)) return false;
+      verificheIds.add(stringaControllo(v.id));
       return ["data", "scadenza"].every(k => v[k] === undefined || dataValida(v[k])) && (v.firma === undefined || testoValido(v.firma, 150));
     }), "verifiche");
     if (raw.riscontro !== undefined) segnala(oggetto(raw.riscontro) && testoValido(raw.riscontro.tecnico, 500) && testoValido(raw.riscontro.riferimento) && dataValida(raw.riscontro.data) && testoValido(raw.riscontro.firma, 150), "riscontro tecnico");
@@ -197,7 +199,7 @@ export function validaInterventiEdilizi(value: unknown): string[] {
   return errori;
 }
 
-export interface PrimitivaIntervento { interventoId: string; famiglia: FamigliaInterventoEdilizio; etichetta: string; tipo: GeometriaIntervento["tipo"]; punti: Punto[]; quotaCm?: number; origine: Origine; fonte: string; altezzaCm?: number }
+export interface PrimitivaIntervento { interventoId: string; famiglia: FamigliaInterventoEdilizio; etichetta: string; tipo: GeometriaIntervento["tipo"]; punti: Punto[]; quotaCm?: number; quoteCm?: number[]; origine: Origine; fonte: string; altezzaCm?: number }
 function geometriaOggetto(i: InterventoEdilizio, r: OggettoIntervento, pianta?: StatoPianta): GeometriaIntervento | undefined {
   if (!pianta) return undefined;
   if (r.tipo === "locale") { const o = pianta.locali.find(o => o.id === r.id); if (o) return { tipo: "area", punti: o.contorno, origine: o.origineMisure?.contorno ?? o.origine, fonte: `Locale ${o.nome} (${o.id})` }; }
@@ -212,10 +214,24 @@ export function puntiTrattoIntervento(i: InterventoEdilizio, tr: TrattoIntervent
   const a = i.nodi.find(n => n.id === tr.daId), b = i.nodi.find(n => n.id === tr.aId);
   return a && b ? [a.posizione, ...tr.vertici, b.posizione] : [];
 }
+/** Le quote intermedie sono interpolate lungo il percorso con pendenza costante.
+ * Senza entrambi gli estremi la sola lunghezza in pianta resta indicativa.
+ */
+export function misuraTrattoIntervento(i: InterventoEdilizio, tr: TrattoIntervento): { lunghezzaM: number; quoteCm?: number[]; indicativa: boolean } {
+  const punti = puntiTrattoIntervento(i, tr), inPianta = lunghezza(punti);
+  if (!punti.length || (inPianta === 0 && tr.vertici.length > 0) || !numeroFinito(tr.quotaInizioCm) || !numeroFinito(tr.quotaFineCm)) return { lunghezzaM: inPianta / 100, indicativa: true };
+  const delta = tr.quotaFineCm - tr.quotaInizioCm;
+  let percorsa = 0;
+  const quoteCm = punti.map((p, n) => {
+    if (n) percorsa += Math.hypot(p.x - punti[n - 1].x, p.y - punti[n - 1].y);
+    return tr.quotaInizioCm! + delta * (inPianta > 0 ? percorsa / inPianta : n / Math.max(1, punti.length - 1));
+  });
+  return { lunghezzaM: Math.hypot(inPianta, delta) / 100, quoteCm, indicativa: false };
+}
 export function primitiveInterventiEdilizi(interventi: InterventoEdilizio[], pianta?: StatoPianta): PrimitivaIntervento[] {
   return interventi.flatMap(i => {
     const geometrie = [...(i.geometrie.length ? i.geometrie : i.oggetti.flatMap(r => { const g = geometriaOggetto(i, r, pianta); return g ? [g] : []; })),
-      ...i.tratti.map(tr => ({ tipo: "percorso" as const, punti: puntiTrattoIntervento(i, tr), origine: tr.origine, fonte: tr.fonte, quotaCm: tr.quotaInizioCm })),
+      ...i.tratti.map(tr => { const m = misuraTrattoIntervento(i, tr); return { tipo: "percorso" as const, punti: puntiTrattoIntervento(i, tr), origine: tr.origine, fonte: tr.fonte, quotaCm: m.quoteCm?.[0], quoteCm: m.quoteCm }; }),
       ...i.nodi.map(n => ({ tipo: "punto" as const, punti: [n.posizione], quotaCm: n.quotaCm, origine: n.origine, fonte: n.fonte }))];
     return geometrie.filter(g => g.punti.length).map(g => ({ ...g, interventoId: i.id, famiglia: i.famiglia, etichetta: i.titolo, altezzaCm: typeof i.datiTecnici.altezzaCm === "number" ? i.datiTecnici.altezzaCm : undefined }));
   });
@@ -259,7 +275,7 @@ export function areaNettaInterventoMq(geometrie: Pick<GeometriaIntervento, "tipo
   if (geometrie.filter(g => g.tipo === "area").reduce((n, g) => n + g.punti.length, 0) > 4000) return 0;
   const gruppi = new Map<number, Punto[][]>();
   for (const g of geometrie.filter(g => g.tipo === "area")) {
-    if (!g.punti.every(puntoValido) || !poligonoSemplice(g.punti)) return 0;
+    if (!g.punti.every(puntoValido) || !poligonoSemplice(g.punti) || (g.quotaCm !== undefined && !numeroFinito(g.quotaCm))) return 0;
     const q = g.quotaCm ?? 0; gruppi.set(q, [...(gruppi.get(q) ?? []), g.punti]);
   }
   let superficie = 0;
@@ -274,14 +290,15 @@ function misuraVoce(i: InterventoEdilizio, voce: VoceCatalogoIntervento, scelta:
   const base = { quantita: null as number | null, origine: "stimata" as Origine, formula: "Quantità da documentare", fonti: [] as string[], controlli: [] as string[] };
   if (voce.base === "manuale") return { ...base, controlli: ["Quantità e fonte da progetto, rilievo o documento"] };
   if (voce.rete === "nodi") return { ...base, quantita: i.nodi.length || null, formula: `${i.nodi.length} nodi censiti`, fonti: i.nodi.map(n => n.fonte), origine: i.nodi.some(n => n.origine === "stimata") ? "stimata" : i.nodi.some(n => n.origine === "da_documento") ? "da_documento" : "rilevata", controlli: !i.nodi.length ? ["Nodi da disegnare"] : i.nodi.some(n => !pieno(n.fonte)) ? ["Fonte dei nodi mancante"] : [] };
-  const tratti = i.tratti.map(t => ({ t, l: lunghezza(puntiTrattoIntervento(i, t)) / 100 }));
+  const tratti = i.tratti.map(t => ({ t, ...misuraTrattoIntervento(i, t), l: misuraTrattoIntervento(i, t).lunghezzaM }));
+  const controlliQuote = tratti.some(t => t.indicativa) ? ["Quote iniziale e finale mancanti: lunghezza 2D indicativa, da riscontrare"] : [];
   if (voce.rete === "scavo" || voce.rete === "ripristino") {
     if (!tratti.length) return { ...base, controlli: ["Tracciato di rete da disegnare"] };
     const validi = tratti.every(({ t, l }) => l > 0 && (voce.rete === "scavo" ? positivo(t.larghezzaScavoCm) && positivo(t.profonditaScavoCm) : positivo(t.larghezzaRipristinoCm)));
     return { quantita: validi ? tratti.reduce((s, { t, l }) => s + (voce.rete === "scavo" ? l * t.larghezzaScavoCm! / 100 * t.profonditaScavoCm! / 100 : l * t.larghezzaRipristinoCm! / 100), 0) : null,
       origine: tratti.some(({ t }) => t.origine === "stimata") ? "stimata" : tratti.some(({ t }) => t.origine === "da_documento") ? "da_documento" : "rilevata",
-      formula: voce.rete === "scavo" ? "Σ lunghezza tratto (m) × larghezza scavo (cm)/100 × profondità (cm)/100" : "Σ lunghezza tratto (m) × larghezza ripristino (cm)/100",
-      fonti: tratti.map(({ t }) => t.fonte), controlli: validi ? [] : ["Sezioni di scavo o larghezza di ripristino mancanti"] };
+      formula: voce.rete === "scavo" ? `Σ lunghezza ${controlliQuote.length ? "2D indicativa dove mancano le quote" : "3D"} tratto (m) × larghezza scavo (cm)/100 × profondità (cm)/100; quote intermedie a pendenza costante` : `Σ lunghezza ${controlliQuote.length ? "2D indicativa dove mancano le quote" : "3D"} tratto (m) × larghezza ripristino (cm)/100; quote intermedie a pendenza costante`,
+      fonti: tratti.map(({ t }) => t.fonte), controlli: [...controlliQuote, ...(validi ? [] : ["Sezioni di scavo o larghezza di ripristino mancanti"])] };
   }
   const primitive = primitiveInterventiEdilizi([i], pianta).filter(g => g.tipo !== "punto");
   const aree = primitive.filter(g => g.tipo === "area"), percorsi = primitive.filter(g => g.tipo === "percorso");
@@ -289,7 +306,7 @@ function misuraVoce(i: InterventoEdilizio, voce: VoceCatalogoIntervento, scelta:
   const selezionate = voce.base === "lunghezza" ? percorsiMisura : aree.length ? aree : percorsi;
   if (!selezionate.length) return { ...base, controlli: [voce.base === "lunghezza" ? "Percorso da disegnare o misurare" : "Superficie da delimitare o misurare"] };
   let q: number, formula: string;
-  if (voce.base === "lunghezza") { q = selezionate.reduce((s, g) => s + lunghezza(g.punti) / 100, 0); formula = "Σ lunghezza percorsi (cm)/100"; }
+  if (voce.base === "lunghezza") { q = tratti.length ? tratti.reduce((s, t) => s + t.lunghezzaM, 0) : selezionate.reduce((s, g) => s + lunghezza(g.punti) / 100, 0); formula = tratti.length ? (controlliQuote.length ? "Σ lunghezza in pianta (cm)/100: quote mancanti, valore 2D indicativo" : "Σ √(lunghezza in pianta² + differenza quote²)/100; quote intermedie interpolate a pendenza costante") : "Σ lunghezza percorsi (cm)/100"; }
   else {
     const h = i.datiTecnici.altezzaCm;
     if (!aree.length && !positivo(h)) return { ...base, controlli: ["Altezza della superficie lungo il percorso mancante"] };
@@ -298,7 +315,7 @@ function misuraVoce(i: InterventoEdilizio, voce: VoceCatalogoIntervento, scelta:
     if (voce.base === "volume") { const spessore = i.datiTecnici[voce.campoFattore || "spessoreCm"]; if (!positivo(spessore)) return { ...base, controlli: ["Spessore da documentare per il volume"] }; q *= spessore / 100; formula += ` × spessore ${spessore} cm/100`; }
   }
   const origine: Origine = selezionate.some(g => g.origine === "stimata") ? "stimata" : selezionate.some(g => g.origine === "da_documento") ? "da_documento" : "rilevata";
-  return { quantita: q > 0 ? q : null, origine, formula, fonti: selezionate.map(g => g.fonte), controlli: selezionate.some(g => !pieno(g.fonte)) ? ["Fonte della geometria mancante"] : [] };
+  return { quantita: q > 0 ? q : null, origine, formula, fonti: selezionate.map(g => g.fonte), controlli: [...(voce.base === "lunghezza" ? controlliQuote : []), ...(selezionate.some(g => !pieno(g.fonte)) ? ["Fonte della geometria mancante"] : [])] };
 }
 /** Controlli di progetto indipendenti dal computo: evita ricorsioni con la completezza. */
 export function controlliTecniciInterventoEdilizio(i: InterventoEdilizio, pianta?: StatoPianta, contesto?: ContestoInterventiEdilizi): string[] {
@@ -323,7 +340,7 @@ export function controlliTecniciInterventoEdilizio(i: InterventoEdilizio, pianta
     for (let n = 0; n < i.nodi.length; n++) for (const tr of i.tratti) { if (raggiunti.has(tr.daId)) raggiunti.add(tr.aId); if (raggiunti.has(tr.aId)) raggiunti.add(tr.daId); }
     richiedi(i.nodi.length >= 2 && i.tratti.length && i.nodi.every(n => raggiunti.has(n.id) && pieno(n.ruolo) && pieno(n.fonte) && n.origine !== "stimata"), "Rete funzionale: nodi, ruoli, fonti e collegamenti da confermare");
     for (const t of i.tratti) {
-      richiedi(positivo(lunghezza(puntiTrattoIntervento(i, t))) && pieno(t.fonte) && t.origine !== "stimata", `Tratto ${t.id}: geometria e fonte da confermare`);
+      richiedi(positivo(misuraTrattoIntervento(i, t).lunghezzaM) && pieno(t.fonte) && t.origine !== "stimata", `Tratto ${t.id}: geometria e fonte da confermare`);
       if (["reti_esterne", "gas"].includes(i.famiglia)) richiedi(positivo(t.diametroMm) && pieno(t.materiale) && numeroFinito(t.quotaInizioCm) && numeroFinito(t.quotaFineCm), `Tratto ${t.id}: diametro, materiale e quote da documentare`);
     }
   }
@@ -381,7 +398,7 @@ export function completezzaInterventoEdilizio(i: InterventoEdilizio, pianta?: St
     richiedi(i.nodi.every(n => raggiunti.has(n.id)), "Nodi della rete collegati in un unico sistema funzionale");
     richiedi(i.nodi.every(n => connessi.has(n.id) && pieno(n.ruolo) && pieno(n.fonte) && n.origine !== "stimata"), "Ruolo e collegamento di tutti i nodi");
     for (const t of i.tratti) {
-      richiedi(positivo(lunghezza(puntiTrattoIntervento(i, t))) && pieno(t.fonte) && t.origine !== "stimata", `Tratto ${t.id}: percorso e fonte confermati`);
+      richiedi(positivo(misuraTrattoIntervento(i, t).lunghezzaM) && pieno(t.fonte) && t.origine !== "stimata", `Tratto ${t.id}: percorso e fonte confermati`);
       if (["reti_esterne", "gas"].includes(i.famiglia)) richiedi(positivo(t.diametroMm) && pieno(t.materiale) && numeroFinito(t.quotaInizioCm) && numeroFinito(t.quotaFineCm), `Tratto ${t.id}: diametro, materiale e quote documentate`);
     }
   }

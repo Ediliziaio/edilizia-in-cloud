@@ -54,6 +54,12 @@ describe("contesto consultivo delle opere per Silvio", () => {
     const azione = structuredClone(c); (azione.interventiEdilizi![0] as unknown as { soloLettura: boolean }).soloLettura = false;
     expect(leggiRiepilogoOpereChat(azione as unknown as Record<string, unknown>)).toBeNull();
   });
+  it("il parser delle opere respinge discriminanti JSON ostili senza conversioni implicite", () => {
+    const { p } = scenario(), c = riepilogoOpereChat(p);
+    (c.interventiEdilizi![0] as unknown as Record<string, unknown>).stato = JSON.parse('{"toString":null}');
+    expect(() => leggiRiepilogoOpereChat(c as unknown as Record<string, unknown>)).not.toThrow();
+    expect(leggiRiepilogoOpereChat(c as unknown as Record<string, unknown>)).toBeNull();
+  });
   it("non autorizza nuovi comandi AI per modificare gli interventi e informa il coordinatore", async () => {
     const { doc, selezione } = scenario(), c = contestoChatProgetto(doc, selezione)!;
     expect(leggiRispostaChatProgetto({ testo: "Intervento impostato", modifiche: [{ tipo: "interventoEdilizio", valore: "gas" }] }, c)).toBeNull();

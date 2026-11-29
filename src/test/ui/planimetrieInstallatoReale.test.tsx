@@ -26,3 +26,33 @@ it("un record di un'altra azienda non produce link o conferme anche con gli stes
   m.company="b";render(vista());await waitFor(()=>expect(screen.getByText(/non è disponibile nell'azienda corrente/)).toBeVisible());
   expect(screen.queryByRole("link",{name:"Apri scheda impianto"})).not.toBeInTheDocument();expect(m.verbali).not.toHaveBeenCalled();expect(onVerifica).not.toHaveBeenCalledWith(expect.objectContaining({stato:"verificato"}));
 });
+
+it("scarta risposte pendenti della vecchia azienda dopo il cambio dell'azienda corrente", async () => {
+  let termina!: (impianti: typeof impianto[]) => void;
+  const pendente = new Promise<typeof impianto[]>(resolve => { termina = resolve; });
+  m.impianti.mockImplementation(async (ambito: { aziendaId: string }) => ambito.aziendaId === "a" ? await pendente : []);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ui = () => <QueryClientProvider client={client}><SelettoreInstallatoReale value={value} onChange={() => {}} elementi={[]} onVerificaArchivio={onVerifica}/></QueryClientProvider>;
+  const r = render(ui());
+  m.company = "b"; r.rerender(ui());
+  await waitFor(() => expect(onVerifica).toHaveBeenLastCalledWith(expect.objectContaining({ stato: "non_disponibile" })));
+  termina([impianto]);
+  await waitFor(() => expect(client.getQueryState(["planimetrie-impianto-installato", "a", undefined, "i"])?.status).toBe("success"));
+  expect(screen.queryByRole("link", { name: "Apri scheda impianto" })).not.toBeInTheDocument();
+  expect(onVerifica).not.toHaveBeenCalledWith(expect.objectContaining({ stato: "verificato" }));
+  expect(m.verbali).not.toHaveBeenCalled();
+});
+
+it("revoca il riscontro precedente quando cambia impianto e il vecchio rapportino non è correlato", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let scelto = { ...value };
+  m.impianti.mockImplementation(async (_ambito: unknown, _ricerca: string, id?: string) => id === "j" ? [{ ...impianto, id: "j" }] : [impianto]);
+  m.verbali.mockImplementation(async (_ambito: unknown, id: string) => id === "i" ? [rapporto] : []);
+  const ui = () => <QueryClientProvider client={client}><SelettoreInstallatoReale value={scelto} onChange={() => {}} elementi={[]} onVerificaArchivio={onVerifica}/></QueryClientProvider>;
+  const r = render(ui());
+  await waitFor(() => expect(onVerifica).toHaveBeenLastCalledWith(expect.objectContaining({ impiantoId: "i", stato: "verificato" })));
+  onVerifica.mockClear(); scelto = { ...value, impiantoId: "j" }; r.rerender(ui());
+  await waitFor(() => expect(onVerifica).toHaveBeenLastCalledWith({ impiantoId: "j", verbaleId: "v", stato: "non_disponibile" }));
+  expect(onVerifica).not.toHaveBeenCalledWith(expect.objectContaining({ impiantoId: "j", stato: "verificato" }));
+  expect(screen.queryByRole("link", { name: "Apri intervento del rapportino" })).not.toBeInTheDocument();
+});

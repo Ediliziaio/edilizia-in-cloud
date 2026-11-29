@@ -3,6 +3,7 @@ import { copertureFinitureLocali, areaPoligonoFinitura, misuraSuperficiFiniture,
 import type { Apertura, Muro, StatoPianta } from '../../../shared/planimetrie/modello';
 import { daStatoPianta } from '@/lib/planimetrie/tred/adattatore';
 import { costruisciScena } from '@/lib/planimetrie/tred/scena';
+import { definizioneMateriale } from '@/lib/planimetrie/tred/materiali';
 import { meshSuperficiFiniture } from '@/lib/planimetrie/tred/superficiFiniture3d';
 const rett=(x:number,y:number,l:number,h:number)=>[{x,y},{x:x+l,y},{x:x+l,y:y+h},{x,y:y+h}];
 const muro:Muro={id:'m1',p1:{x:0,y:0},p2:{x:400,y:0},spessore:20,altezza:300,tipo:'tramezzo',stato:'esistente',origine:'rilevata'};
@@ -58,4 +59,10 @@ it('quota base esplicita riposiziona gli accessori e assente conserva il modello
 });
 it('quota esplicita della piscina sposta anche il fondo dello scavo con la vasca',()=>{
  const s=stato();s.elementi=[{id:'piscina',tipo:'piscina',posizione:{x:600,y:500},rotazione:0,larghezza:500,profondita:800,altezza:150,origine:'rilevata'}];const prima=costruisciScena(daStatoPianta(s)),base=(scena:ReturnType<typeof costruisciScena>)=>Math.min(...scena.mesh.filter(m=>m.riferimento==='piscina').flatMap(m=>m.posizioni.filter((_,i)=>i%3===1)));s.elementi[0].quotaDaPavimento=25;const dopo=costruisciScena(daStatoPianta(s));expect(base(dopo)).toBeCloseTo(.25);expect(dopo.scaviPiscine![0].fondo-prima.scaviPiscine![0].fondo).toBeCloseTo(base(dopo)-base(prima));
+});
+
+it('il formato scala la tessitura rispetto al pezzo del campione senza duplicare fughe interne',()=>{
+ const s=stato(),metri=definizioneMateriale('finitura:pavimento:cemento')!.tessitura!.metri;
+ s.superficiFiniture=[zona({campioneId:'cemento',formatoCm:[60,60],fugaMm:2})];let r=meshSuperficiFiniture(daStatoPianta(s),'progetto',true),p=r.mesh.find(m=>m.id==='superficie:z1:gres')!;expect(r.materiali[p.materiale].tessitura!.metri).toEqual(metri);
+ s.superficiFiniture=[zona({campioneId:'cemento',formatoCm:[30,120],fugaMm:2})];r=meshSuperficiFiniture(daStatoPianta(s),'progetto',true);p=r.mesh.find(m=>m.id==='superficie:z1:gres')!;expect(r.materiali[p.materiale].tessitura!.metri).toEqual([metri[0]*.5,metri[1]*2]);
 });
