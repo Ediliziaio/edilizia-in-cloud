@@ -142,9 +142,12 @@ export const NOTA_TOTALE_RENDICONTO =
  * corpo».
  */
 const etichettaUnita = (v: string): string => ({
-  ora: "ora", giornata: "giornata", uomo_giorno: "uomo/giorno", viaggio: "viaggio",
-  km: "km", mq: "m²", ml: "m", mc: "m³", kg: "kg", cad: "cad", corpo: "a corpo",
-}[v] ?? v);
+  // «h» e «ora» sono la stessa cosa: nel documento che legge il committente si scrivono uguali.
+  ora: "ora", ore: "ora", h: "ora", hh: "ora",
+  giornata: "giornata", giorni: "giornata", gg: "giornata", uomo_giorno: "uomo/giorno",
+  viaggio: "viaggio", km: "km", mq: "m²", m2: "m²", ml: "m", mc: "m³", m3: "m³",
+  kg: "kg", cad: "cad", pz: "cad", nr: "cad", corpo: "a corpo",
+}[v?.toLowerCase?.() ?? v] ?? v);
 
 /**
  * Le etichette che il database scrive nelle note per uso interno: al committente non dicono niente

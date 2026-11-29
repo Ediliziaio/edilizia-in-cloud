@@ -31,7 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/utils/logger";
 import { parseDecimalITStrict, formatDecimalIT } from "@/lib/parseDecimalIT";
 import { euro } from "@/lib/clienti/schedaCliente";
-import { tariffaUsabileIl, totaliRendiconto, totaliCommessaAppalto } from "@/lib/appalto/rendiconto";
+import { righePerGiorno, tariffaUsabileIl, totaliCommessaAppalto } from "@/lib/appalto/rendiconto";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,9 +97,13 @@ interface Props {
 }
 
 const etichettaUnita = (v: string) => ({
-  ora: "ora", giornata: "giornata", uomo_giorno: "uomo/giorno", viaggio: "viaggio",
-  km: "km", mq: "m²", ml: "m", mc: "m³", kg: "kg", cad: "cad", corpo: "a corpo",
-}[v] ?? v);
+  // Lo stesso lavoro scritto in due modi («h» nel listino generale, «ora» in quello del
+  // committente) usciva in due modi nella stessa tabella: qui si legge sempre allo stesso modo.
+  ora: "ora", ore: "ora", h: "ora", hh: "ora",
+  giornata: "giornata", giorni: "giornata", gg: "giornata", uomo_giorno: "uomo/giorno",
+  viaggio: "viaggio", km: "km", mq: "m²", m2: "m²", ml: "m", mc: "m³", m3: "m³",
+  kg: "kg", cad: "cad", pz: "cad", nr: "cad", corpo: "a corpo",
+}[v?.toLowerCase?.() ?? v] ?? v);
 
 const giornoIT = (iso: string) => {
   const [a, m, g] = iso.split("-");
@@ -212,7 +216,6 @@ export function RendicontoAppalto({
   const mappaOperai = useMemo(() => new Map((operai.data ?? []).map((o) => [o.id, o.nome])), [operai.data]);
   const mappaTariffe = useMemo(() => new Map((listino.data ?? []).map((t) => [t.id, t])), [listino.data]);
 
-  const totali = useMemo(() => totaliRendiconto(righe.data ?? []), [righe.data]);
 
   const tariffaScelta = form?.tariffa_id ? mappaTariffe.get(form.tariffa_id) ?? null : null;
   const giornoForm = form?.data ?? new Date().toLocaleDateString("en-CA");
@@ -386,47 +389,58 @@ export function RendicontoAppalto({
           </div>
         }
       >
-        {/* Totali. Le bozze si contano a parte: non sono ancora soldi. */}
+        {/* I quattro numeri raccontano TUTTA la commessa (29/11/2026): prima guardavano le sole
+            righe ancora da chiudere, così appena il rendiconto partiva per il committente la
+            scheda diceva «Confermato 0,00 · Costo — · Margine —» con sotto venti righe a prezzo.
+            Il lavoro fatto non sparisce perché è stato mandato: cambia posto, e il riquadro lo
+            dice. Le bozze restano fuori — una riga che nessuno ha guardato non è un soldo — e si
+            contano nel riquadro accanto. */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Totale t={tr("Confermato")} v={euro(totali.confermato, true)} forte />
-          <Totale t={tr("In bozza")} v={euro(totali.inBozza, true)} nota={totali.inBozza > 0 ? tr("da controllare") : undefined} />
+          <Totale
+            t={tr("Rendicontato")}
+            v={euro(contiCompleti.rendicontato, true)}
+            forte
+            nota={contiCompleti.chiuso > 0
+              ? tr("di cui {importo} nei documenti", { importo: euro(contiCompleti.chiuso, true) })
+              : tr("ancora tutto da mandare")}
+          />
+          <Totale
+            t={tr("Da mandare")}
+            v={euro(contiCompleti.daRendicontare, true)}
+            nota={contiCompleti.inBozza > 0
+              ? tr("+ {importo} in bozza, da controllare", { importo: euro(contiCompleti.inBozza, true) })
+              : contiCompleti.daRendicontare === 0 && contiCompleti.rendicontato > 0
+                ? tr("niente in attesa")
+                : undefined}
+          />
           {/* Costi e margini non si vedono con il permesso sugli importi: sono
               due permessi loro, e un commerciale può avere l'uno e non l'altro. */}
           <Totale
             t={tr("Costo")}
-            v={!vedeCosti ? tr("riservato") : totali.costo === null ? "—" : euro(totali.costo, true)}
+            v={!vedeCosti ? tr("riservato") : contiCompleti.costo === null ? "—" : euro(contiCompleti.costo, true)}
+            nota={!vedeCosti ? tr("serve il permesso «Costi»") : contiCompleti.costo === null ? tr("nessun costo noto") : undefined}
           />
           <Totale
             t={tr("Margine")}
-            v={!vedeMargini ? tr("riservato") : totali.margine === null ? "—" : euro(totali.margine, true)}
+            v={!vedeMargini ? tr("riservato") : contiCompleti.margine === null ? "—" : euro(contiCompleti.margine, true)}
             nota={
               !vedeMargini
                 ? tr("serve il permesso «Margini»")
-                : totali.margine === null
-                  /* Tre motivi diversi, e dirne uno per l'altro fa cercare un
-                     costo che c'e' gia'. Questi riquadri rispondono a «cosa mi
-                     resta da chiudere»: a lavoro tutto rendicontato sono zero
-                     per davvero, e va detto, non spacciato per un costo che
-                     manca. Il margine del cantiere intero sta in testa alla
-                     pagina. */
-                  ? (totali.confermato === 0 && totali.inBozza === 0 && (righe.data ?? []).length > 0
-                      ? tr("tutto in un rendiconto")
-                      : totali.confermato === 0 && totali.inBozza > 0
-                        ? tr("nessuna riga confermata")
-                        : tr("nessun costo noto"))
+                : contiCompleti.margine === null
+                  ? ((righe.data ?? []).length === 0 ? tr("nessuna riga") : tr("nessun costo noto"))
                   // La percentuale sul ricavo di cui si conosce il costo: sul
-                  // confermato intero uscirebbe più bassa del vero.
-                  : totali.marginePct !== null
-                    ? `${formatDecimalIT(totali.marginePct, { minDecimals: 0, maxDecimals: 1 })} %`
+                  // rendicontato intero uscirebbe più bassa del vero.
+                  : contiCompleti.marginePct !== null
+                    ? `${formatDecimalIT(contiCompleti.marginePct, { minDecimals: 0, maxDecimals: 1 })} %`
                     : undefined
             }
           />
         </div>
 
-        {totali.righeSenzaCosto > 0 && totali.margine !== null && (
+        {contiCompleti.righeSenzaCosto > 0 && contiCompleti.margine !== null && (
           <p className="mt-2 text-xs text-muted-foreground">
             {tr("Il margine copre solo le righe di cui si conosce il costo:")}{" "}
-            {tr(totali.righeSenzaCosto === 1 ? "{n} riga confermata non lo ha." : "{n} righe confermate non lo hanno.", { n: totali.righeSenzaCosto })}
+            {tr(contiCompleti.righeSenzaCosto === 1 ? "{n} riga non lo ha." : "{n} righe non lo hanno.", { n: contiCompleti.righeSenzaCosto })}
           </p>
         )}
 
@@ -446,9 +460,9 @@ export function RendicontoAppalto({
           </p>
         )}
 
-        {totali.extra > 0 && (
+        {contiCompleti.extra > 0 && (
           <p className="mt-2 text-xs text-amber-700">
-            {tr("Di cui {importo} fuori contratto: sono le righe che si discutono a fine lavori.", { importo: euro(totali.extra, true) })}
+            {tr("Di cui {importo} fuori contratto: sono le righe che si discutono a fine lavori.", { importo: euro(contiCompleti.extra, true) })}
           </p>
         )}
 
@@ -477,19 +491,39 @@ export function RendicontoAppalto({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(righe.data ?? []).map((r) => (
+                  {/* Una giornata alla volta, con la sua somma in testa (29/11/2026): prima la
+                      data si ripeteva su ogni riga e il totale del giorno — la prima cosa che si
+                      cerca quando chiama il committente — non c'era. */}
+                  {righePerGiorno(righe.data ?? []).flatMap((g) => [
+                    <TableRow key={`giorno-${g.giorno}`} className="border-b-0 bg-slate-50/70 hover:bg-slate-50/70">
+                      <TableCell colSpan={5} className="py-1.5 text-xs font-semibold text-slate-700">
+                        {giornoIT(g.giorno)}
+                        <span className="ml-2 font-normal text-slate-500">
+                          {tr(g.quante === 1 ? "{n} voce" : "{n} voci", { n: g.quante })}
+                        </span>
+                      </TableCell>
+                      <TableCell colSpan={2} className="py-1.5 text-right text-xs font-semibold tabular-nums text-slate-700">
+                        {euro(g.totale, true)}
+                      </TableCell>
+                    </TableRow>,
+                    ...g.righe.map((r) => (
                     <TableRow key={r.id} className={cn(r.stato === "bozza" && "bg-amber-50/40")}>
-                      <TableCell className="text-xs tabular-nums text-slate-600">{giornoIT(r.data)}</TableCell>
+                      {/* La data è già nell'intestazione del giorno: qui resta lo spazio alla voce. */}
+                      <TableCell />
                       <TableCell>
                         <span className="font-medium">{r.descrizione}</span>
-                        <span className="block text-xs text-slate-500">
-                          {[
+                        {/* Sotto il nome solo quello che aggiunge qualcosa: il nome dell'operaio
+                            ripetuto sotto sé stesso era rumore (29/11/2026). */}
+                        {(() => {
+                          const operaio = r.employee_id ? mappaOperai.get(r.employee_id) : null;
+                          const sotto = [
                             r.fase_id ? mappaFasi.get(r.fase_id) : null,
-                            r.employee_id ? mappaOperai.get(r.employee_id) : null,
-                            r.maggiorazione_pct ? `+${formatDecimalIT(r.maggiorazione_pct, { minDecimals: 0 })}%` : null,
+                            operaio && operaio !== r.descrizione ? operaio : null,
+                            r.maggiorazione_pct ? `+${formatDecimalIT(r.maggiorazione_pct, { minDecimals: 0 })}% ${tr("straord.")}` : null,
                             r.origine !== "manuale" ? r.origine : null,
-                          ].filter(Boolean).join(" · ")}
-                        </span>
+                          ].filter(Boolean).join(" · ");
+                          return sotto ? <span className="block text-xs text-slate-500">{sotto}</span> : null;
+                        })()}
                         {r.extra_contratto && <Badge variant="outline" className="mt-1 text-[10px]">{tr("fuori contratto")}</Badge>}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
@@ -548,7 +582,8 @@ export function RendicontoAppalto({
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    )),
+                  ])}
                 </TableBody>
               </Table>
             </div>
