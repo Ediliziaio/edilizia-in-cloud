@@ -1,5 +1,5 @@
 import { meshImpianti } from "@/lib/planimetrie/tred/impianti3d";
-import { pianteDaPlanimetria } from "@/lib/planimetrie/tred";
+import { costruisciScena, pianteDaPlanimetria } from "@/lib/planimetrie/tred";
 import { aPlanimetria, daPlanimetria } from "@/components/planimetrie/editor/adattatore";
 import { ID_COLLETTORE_RADIANTE } from "../../../shared/planimetrie/modello";
 import { describe, expect, it } from "vitest";
@@ -209,4 +209,86 @@ it("segnala il generatore mancante anche quando il radiante ha il collettore e n
   const reti = percorsiImpianti(proposta.stato);
   expect(reti.mancano).toContain("generatore");
   expect(reti.percorsi.some(p => p.linea === "riscaldamento")).toBe(false);
+});
+
+describe("posa VMC sospesa e collisioni alla quota del corpo", () => {
+  const tecnico = (altezza = 270): Locale => ({
+    ...stanza("tecnico", "ripostiglio", 0), altezza,
+    contorno: [{ x: 0, y: 0 }, { x: 110, y: 0 }, { x: 110, y: 100 }, { x: 0, y: 100 }],
+  });
+  const ingombro = (tipo: string, altezza?: number): Elemento => ({
+    ...oggetto("ostacolo-" + tipo, tipo, 55, 50), larghezza: 108, profondita: 98, altezza,
+  });
+  const predisponi = (stato: StatoPianta) => predisponiImpianti(stato, {
+    generatore: "nessuno", climatizzazione: false, ventilazione: true,
+  });
+
+  it("mantiene il contratto tra quota di posa e ingombro effettivo del catalogo 3D", () => {
+    const risultato = predisponi(base([tecnico()]));
+    const vmc = risultato.aggiunti.find(e => e.tipo === "vmc")!;
+    const doc = nuovaPlanimetria();
+    doc.livelli[0].fatto = risultato.stato;
+    const scena = costruisciScena(pianteDaPlanimetria(doc).fatto);
+    const quote = scena.mesh.filter(m => m.riferimento === vmc.id).flatMap(m => m.posizioni.filter((_, i) => i % 3 === 1));
+    expect(quote.length).toBeGreaterThan(0);
+    expect(Math.min(...quote)).toBeCloseTo(2.15, 6);
+    expect(Math.max(...quote)).toBeCloseTo(2.45, 6);
+  });
+
+  it.each([
+    ["presa", 30], ["interruttore", 110], ["termostato", 150],
+    ["lavatrice", 85], ["lavastoviglie", 85], ["frigorifero", 185], ["armadio", 180],
+  ])("può sovrapporsi in pianta a %s basso con quota/altezza nota %i", (tipo, altezza) => {
+    const ostacolo = ingombro(tipo as string, altezza as number);
+    const risultato = predisponi(base([tecnico()], [ostacolo]));
+    // Il corpo VMC è alto 30 cm e sta tra 215 e 245 cm; altezza è qui la quota superiore.
+    expect(risultato.aggiunti.find(e => e.tipo === "vmc")).toMatchObject({ altezza: 245, larghezza: 60, profondita: 45 });
+    expect(risultato.stato.elementi[0]).toBe(ostacolo);
+    expect(risultato.avvisi.join(" ")).toMatch(/quota di posa.*manutenzione.*filtri/);
+  });
+
+  it.each([
+    ["armadio", 240], ["lavatrice", undefined], ["pensile_sconosciuto", 50],
+    ["colonna_scarico", undefined], ["presa", 230], ["termostato", 230], ["punto_luce", 240],
+  ])("conserva l'ostacolo %s con altezza %s se interseca il corpo o non ha quote affidabili", (tipo, altezza) => {
+    const risultato = predisponi(base([tecnico()], [ingombro(tipo as string, altezza as number | undefined)]));
+    expect(risultato.aggiunti.some(e => e.tipo === "vmc")).toBe(false);
+    expect(risultato.avvisi.join(" ")).toMatch(/VMC con recupero proposta · posizione da definire/);
+  });
+
+  it.each([244, 220, NaN])("non propone la VMC fuori dal locale alto %s cm", altezza => {
+    expect(predisponi(base([tecnico(altezza)])).aggiunti.some(e => e.tipo === "vmc")).toBe(false);
+  });
+
+  it.each([
+    ["porta", 0, 210, undefined, true],
+    ["porta", 0, 250, undefined, false],
+    ["finestra", 80, 130, undefined, true],
+    ["finestra", 100, 150, undefined, false],
+    // Il cassonetto a filo sopra il vano va contato anche se il vetro termina a 210 cm.
+    ["finestra", 80, 130, "a_filo", false],
+  ] as const)("rispetta %s con davanzale %i, altezza %i e cassonetto %s", (tipo, davanzale, altezza, cassonetto, libera) => {
+    const l = tecnico();
+    const stato = base([l]);
+    stato.muri = l.contorno.map((p1, i) => ({
+      id: "m-" + i, p1, p2: l.contorno[(i + 1) % 4], spessore: 10, altezza: 270,
+      tipo: "tramezzo", stato: "esistente", origine: "rilevata",
+    }));
+    stato.aperture = stato.muri.map((m, i) => ({
+      id: "a-" + i, muroId: m.id, tipo, offset: 1,
+      larghezza: Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y) - 2,
+      altezza, davanzale, manovra: "battente", stato: "esistente", origine: "rilevata",
+      ...(cassonetto ? { oscurante: "tapparella", cassonetto } : {}),
+    }));
+    expect(predisponi(stato).aggiunti.some(e => e.tipo === "vmc")).toBe(libera);
+  });
+
+  it("non ricava spazio ACS a pavimento dalla separazione verticale della VMC", () => {
+    const risultato = predisponiImpianti(base([tecnico()], [ingombro("lavatrice", 85)]), {
+      generatore: "nessuno", climatizzazione: false, accumuloSanitario: true, ventilazione: true,
+    });
+    expect(risultato.aggiunti.some(e => e.tipo === "vmc")).toBe(true);
+    expect(risultato.aggiunti.some(e => e.tipo === "bollitore")).toBe(false);
+    expect(risultato.avvisi.join(" ")).toContain("Accumulo sanitario con serpentina proposto · posizione da definire");
+  });
 });

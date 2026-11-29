@@ -45,6 +45,8 @@ supabase/.branches/
 *.sw?
 # bun.lock è committato per Cloudflare Pages build detection
 package-lock.json
+# Il motore Containers ha un deploy npm separato dal frontend Bun.
+!services/planimetria-motore/cloudflare/package-lock.json
 
 # Masterprompt reference docs (user-local, non committare)
 Masterprompt_*.docx

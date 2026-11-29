@@ -41,12 +41,23 @@ costo vero è una frazione del prezzo del credito.
 
 1. Cloudflare, piano **Workers Paid** (5 $/mese). Token API con permessi
    *Workers Scripts: Edit* e *Containers: Edit*.
-2. GitHub → Settings → Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-   Il workflow `Planimetria motore` costruisce l'immagine e pubblica.
-3. Un segreto comune di 64 caratteri (`openssl rand -hex 32`):
-   - Worker: `npx wrangler secret put PLANIMETRIE_MOTORE_SEGRETO` (da `cloudflare/`),
-     poi `PLANIMETRIE_MOTORE_ESITO_URL` = `https://<progetto>.supabase.co/functions/v1/planimetria-motore`
-     e `PLANIMETRIE_APP_ORIGINS` = `https://app.ediliziaincloud.com`.
+2. Generare un segreto comune di 64 caratteri casuali, conservarlo nel gestore
+   dei segreti e impostare GitHub → Settings → Secrets:
+   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+   `PLANIMETRIE_MOTORE_SEGRETO`. Non inserire i valori in codice, log o argomenti
+   della riga di comando.
+3. Impostare la stessa configurazione nei due runtime:
+   - Il workflow `Planimetria motore` verifica i tre segreti richiesti, esegue
+     i test del bootstrap e pubblica con Wrangler **4.159.0**
+     `deploy --secrets-file`. Il file JSON temporaneo ha permessi 0600 ed è
+     eliminato all'uscita. Una configurazione mancante fa fallire il job.
+   - Callback `PLANIMETRIE_MOTORE_ESITO_URL` e origini
+     `PLANIMETRIE_APP_ORIGINS` sono valori pubblici in
+     `cloudflare/wrangler.jsonc`. Per un altro progetto, aggiornare callback e
+     origini HTTPS esatte (separate da virgola, senza percorsi o wildcard).
+     Il Worker inoltra esplicitamente questi due valori e il segreto al
+     container tramite `envVars` di Containers **0.3.7**: i binding del Worker
+     da soli non diventano variabili del processo Node.
    - Supabase, segreti delle funzioni: `PLANIMETRIE_MOTORE_SEGRETO` (lo stesso) e
      `PLANIMETRIE_MOTORE_URL` = l'indirizzo `*.workers.dev` del Worker.
 4. Cloudflare Pages: `VITE_PLANIMETRIE_MOTORE_ONLINE=1`, poi un deploy. Da qui
@@ -54,6 +65,27 @@ costo vero è una frazione del prezzo del credito.
 
 Prima dell'ultimo passo nell'app non cambia niente; prima del terzo la funzione
 risponde 503 («non ancora attivo»).
+Anche il Worker risponde 503, senza allocare un container, se segreto, callback
+o origini sono assenti/non validi. Non basta poter leggere l'elenco dei Worker:
+il token deve consentire il deploy di Worker e Containers sullo stesso account.
+
+Il workflow pubblica il segreto insieme alla versione del codice; i valori
+devono già coincidere con Supabase prima di abilitare il motore nell'app.
+Una rotazione richiede l'aggiornamento coordinato di GitHub e Supabase.
+
+## Test del bootstrap cloud
+
+Da `services/planimetria-motore/cloudflare`, con Node 24:
+
+```bash
+npm ci --no-audit --no-fund
+npm test
+```
+
+I test caricano il Worker reale e simulano solo l'SDK Containers: verificano
+l'inoltro dei tre binding, il mancato avvio con configurazione incompleta e
+l'inoltro del biglietto senza alterazioni. Non avviano Docker e non usano
+credenziali reali.
 
 ## Prova in locale
 

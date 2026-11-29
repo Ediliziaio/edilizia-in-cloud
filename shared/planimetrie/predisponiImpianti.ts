@@ -26,6 +26,7 @@ import {
   type ZonaRadiante,
 } from "./modello.ts";
 import { areaFissiMq, eArredoFissoRadiante, ingombriRadianti } from "./ostacoliRadianti.ts";
+import { misureOscurante } from "./serramenti.ts";
 
 const dimensioni = {
   campo_fotovoltaico: [24,18,300], inverter:[50,20,140], batteria_accumulo:[60,25,0], wallbox:[30,15,120],
@@ -51,6 +52,30 @@ const dimensioni = {
 type PuntoImpianto = keyof typeof dimensioni;
 const vicino = (p: Punto, altri: Punto[]) => altri.reduce((min, a) => Math.min(min, distanza(p, a)), Infinity);
 const arrotonda = (p: Punto) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 });
+type FasciaVerticale = readonly [number, number];
+const fasceSiToccano = (a: FasciaVerticale, b: FasciaVerticale) => a[0] <= b[1] && b[0] <= a[1];
+
+/** Ingombri verticali noti del catalogo 3D, in cm. Gli altri restano ostacoli a tutta altezza. */
+function fasciaVerticale(e: Pick<Elemento, "tipo" | "altezza">): FasciaVerticale | undefined {
+  const h = e.altezza;
+  if (typeof h !== "number" || !Number.isFinite(h) || h <= 0) {
+    return e.tipo === "scarico" ? [0, 0] : undefined;
+  }
+  switch (e.tipo) {
+    // Per questi apparecchi altezza è una quota di posa, non l'altezza del corpo.
+    case "vmc": return [Math.max(h - 30, 200), Math.max(h - 30, 200) + 30];
+    case "presa": case "interruttore": return [h - 4, h + 4];
+    case "termostato": return [h - 5, h + 5];
+    case "punto_luce": return [Math.max(h - 6, 220), Math.max(h - 6, 220) + 5];
+    case "quadro_elettrico": return [Math.max(h - 30, 120), Math.max(h - 30, 120) + 50];
+    case "collettore": return [h, h + 60];
+    case "punto_acqua": return [h, h];
+    // Corpi da pavimento con altezza esplicita: nessuna ipotesi sui pensili,
+    // sui simboli non riconosciuti o sulle colonne che attraversano il locale.
+    case "lavatrice": case "lavastoviglie": case "frigorifero": case "armadio": return [0, h];
+    default: return undefined;
+  }
+}
 
 function vaniAperture(stato: StatoPianta) {
   const muri = new Map(stato.muri.filter((m) => m.stato !== "da_demolire").map((m) => [m.id, m]));
@@ -64,6 +89,9 @@ function vaniAperture(stato: StatoPianta) {
       p: { x: m.p1.x + (m.p2.x - m.p1.x) * t, y: m.p1.y + (m.p2.y - m.p1.y) * t },
       r: a.larghezza / 2 + 12,
       porta: a.tipo !== "finestra",
+      fascia: Number.isFinite(a.davanzale) && a.davanzale >= 0 && Number.isFinite(a.altezza) && a.altezza > 0
+        ? [a.davanzale, a.davanzale + a.altezza + (misureOscurante(a)?.spazioSopra ?? 0)] as FasciaVerticale
+        : undefined,
     }];
   });
 }
@@ -175,22 +203,29 @@ export function predisponiImpianti(
   function posto(l: Locale, tipo: PuntoImpianto, verso?: Punto) {
     const att = attrezzature.get(l.id)!;
     const macchina = ["pompa_calore","unita_esterna","caldaia","batteria_accumulo","inverter","wallbox","unita_canalizzata","bollitore","vmc"].includes(tipo) || eCamino(tipo);
+    const fascia = tipo === "vmc" ? fasciaVerticale({ tipo, altezza: dimensioni.vmc[2] }) : undefined;
+    if (fascia && (!positiva(l.altezza) || fascia[0] < 0 || fascia[1] > l.altezza)) return;
+    const interferisce = (e: Elemento) => {
+      const altra = fascia && fasciaVerticale(e);
+      return !fascia || !altra || fasceSiToccano(fascia, altra);
+    };
+    const apertureAllaQuota = fascia ? aperture.filter(a => !a.fascia || fasceSiToccano(fascia, a.fascia)) : aperture;
     const ostacoli = att.filter((e) =>
-      (macchina && !(e.tipo in dimensioni)) || eArredoFissoRadiante(e.tipo) ||
-      (e.tipo !== "punto_luce" && e.tipo in dimensioni)
+      interferisce(e) && ((macchina && !(e.tipo in dimensioni)) || eArredoFissoRadiante(e.tipo) ||
+      ((e.tipo !== "punto_luce" || fascia !== undefined) && e.tipo in dimensioni))
     ).map(angoli);
-    const punti = att.filter((e) => e.tipo in dimensioni).map((e) => e.posizione);
+    const punti = att.filter((e) => e.tipo in dimensioni && interferisce(e)).map((e) => e.posizione);
     const docce = att.filter((e) => ["doccia", "vasca"].includes(e.tipo)).map(angoli);
     const elettrico = tipo === "presa" || tipo === "interruttore" || tipo === "quadro_elettrico";
     const [larghezza, profondita] = dimensioni[tipo];
-    const candidati = profondita > 16 ? posizioniParete(l, aperture, profondita / 2 + 4) : pareti.get(l.id)!;
+    const candidati = profondita > 16 ? posizioniParete(l, apertureAllaQuota, profondita / 2 + 4) : pareti.get(l.id)!;
     return candidati.filter((p) => {
       if (vicino(p, punti) <= 19) return false;
       const impronta = angoli({ tipo, larghezza, profondita, posizione: p, rotazione: p.direzione });
       if (!impronta.every((v) => puntoNelPoligono(v, l.contorno))) return false;
       if (
         (macchina || tipo === "split") &&
-        aperture.some((a) => impronta.some((v) => distanza(v, a.p) < a.r + (macchina && a.porta ? 55 : 0)))
+        apertureAllaQuota.some((a) => impronta.some((v) => distanza(v, a.p) < a.r + (macchina && a.porta ? 55 : 0)))
       ) return false;
       const occupato = ostacoli.some((o) =>
         impronta.some((v) => puntoNelPoligono(v, o)) || o.some((v) => puntoNelPoligono(v, impronta)) ||
@@ -368,7 +403,7 @@ export function predisponiImpianti(
           if (!apparecchi.some(e=>e.tipo===tipo)) posaMacchina(tipo,pertinenze,nome,macchinaVmc.posizione);
         }
       }
-      avvisi.add("VMC: verificare portate, bilanciamento, silenziatori, condensa, passaggi d’aria tra i locali e separazione tra presa ed espulsione; non è la cappa della cucina.");
+      avvisi.add("VMC: verificare con il rilievo quota di posa, altezza utile, accesso per manutenzione e sostituzione filtri, portate, bilanciamento, silenziatori, condensa, passaggi d’aria tra i locali e separazione tra presa ed espulsione; non è la cappa della cucina.");
     }
     if (pdcPresente && !stanze.some(l=>attrezzature.get(l.id)!.some(e => e.tipo === "bollitore"))) {
       avvisi.add("Acqua calda sanitaria: verificare il sistema di produzione e l’eventuale accumulo a servizio dell’unità.");
