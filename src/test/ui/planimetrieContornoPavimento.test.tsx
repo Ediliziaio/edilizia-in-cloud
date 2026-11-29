@@ -46,6 +46,14 @@ it("mantiene draft e documento separati, mostra errori e scarta coordinate senza
   const applica = vi.fn(() => "Il pavimento si sovrappone a un altro locale.");
   render(<CorreggiContornoPavimento contorno={[{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: -100 }]} onApplica={applica} />);
   fireEvent.click(screen.getByRole("button", { name: "Correggi contorno del pavimento" }));
+  const anteprima = screen.getByRole("group", { name: "Anteprima contorno pavimento" });
+  expect(anteprima).toBeVisible();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Vai al vertice 2" }), { key: "Enter" });
+  expect(screen.getByLabelText("Vertice 2 X (cm)")).toHaveFocus();
+  expect(anteprima.querySelectorAll('circle[fill="#ea580c"]')).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("Vertice 3 X (cm)"), { target: { value: "NaN" } });
+  expect(anteprima.querySelectorAll("circle")).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText("Vertice 3 X (cm)"), { target: { value: "0" } });
   fireEvent.change(screen.getByLabelText("Vertice 1 X (cm)"), { target: { value: "25,5" } });
   expect(applica).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Applica contorno al progetto" }));

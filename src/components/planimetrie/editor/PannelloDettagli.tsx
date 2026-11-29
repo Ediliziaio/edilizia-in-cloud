@@ -521,8 +521,8 @@ function DettaglioStanza({
       </div>
       <FinitureStanza locale={locale} value={locale.finiture ?? {}} onChange={(f) => azioni.finitureStanza(locale.id, f)} pavimentoComune={pavimentoComune} />
       {vista === "progetto" && propostaAttiva && azioni.correggiContornoPavimento && (
-        <CorreggiContornoPavimento key={locale.id + JSON.stringify(locale.contorno)}
-          contorno={locale.contorno} onApplica={contorno => azioni.correggiContornoPavimento?.(locale.id, contorno)} />
+        <CorreggiContornoPavimento key={locale.id + JSON.stringify(locale.contornoPavimento ?? locale.contorno)}
+          contorno={locale.contornoPavimento ?? locale.contorno} onApplica={contorno => azioni.correggiContornoPavimento?.(locale.id, contorno)} />
       )}
       {!essenziale && (diLavoro || vista === "progetto") && (
         <div className="space-y-1">

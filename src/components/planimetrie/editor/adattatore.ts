@@ -777,7 +777,7 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   const propostaBase = livelloBase.proposte.find((p) => p.id === propostaId);
   const correggiPavimenti = (locali: LocaleModello[]) => locali.map(l => {
     const contorno = pianta.correzioniContornoProgetto?.[l.id];
-    return contorno ? { ...l, contorno: contorno.map(capovolgi),
+    return contorno ? { ...l, contorno: contorno.map(p => ({ x: p.x, y: 0 - p.y })),
       origineMisure: { ...l.origineMisure, contorno: "stimata" as const } } : l;
   });
   // Un'azione esplicita sul solo pavimento conserva integralmente ogni altro
@@ -1182,6 +1182,8 @@ export interface LocaleVista {
   destinazione: Destinazione;
   /** Al filo interno, in coordinate dello schermo. */
   contorno: Punto[];
+  /** Filo interno esatto della fonte, per la rettifica esplicita senza quantizzare gli altri vertici. */
+  contornoPavimento?: Punto[];
   mq: number;
   superficieDichiarataMq?: number;
   aperto?: boolean;
@@ -1242,6 +1244,8 @@ export function datiVista(pianta: Pianta, documento: Planimetria, vista: "fatto"
       nome: l.nome,
       destinazione: l.destinazione,
       contorno,
+      contornoPavimento: ambito !== "fatto" && pianta.correzioniContornoProgetto?.[l.id]
+        || l.contorno.map(p => ({ x: p.x, y: 0 - p.y })),
       finiture: l.finiture,
       mq: pavimento?.valore ?? areaPoligono(l.contorno) / 10_000,
       superficieDichiarataMq: l.superficieDichiarataMq,

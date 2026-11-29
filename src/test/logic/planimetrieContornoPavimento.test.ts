@@ -46,6 +46,21 @@ it("annulla e ripete la correzione come un singolo passo senza cambiare il fatto
   expect(aPlanimetria(redo.presente, doc, lid, "A", p).livelli[0].proposte[0].locali[0].contorno).toEqual(contornoRettificato);
 });
 
+it("conserva le coordinate frazionarie dei vertici non modificati nel draft e nel salvataggio", () => {
+  const doc = documentoContornoPavimento(), lid = doc.livelli[0].id;
+  const locale = doc.livelli[0].proposte[0].locali[0];
+  locale.contorno = locale.contorno.map(p => ({ x: p.x + .123456789, y: p.y + .987654321 }));
+  doc.livelli[0].proposte[0].locali[1].contorno = doc.livelli[0].proposte[0].locali[1].contorno.map(p => ({ x: p.x + 1, y: p.y }));
+  const p = daPlanimetria(doc, lid, "A"), vista = datiVista(p, doc, "progetto", lid, "A").locali;
+  const draft = vista[0].contornoPavimento!;
+  expect(draft).toEqual(locale.contorno.map(p => ({ x: p.x, y: -p.y })));
+  const nuovo = draft.filter((_, i) => i !== 4 && i !== 5);
+  const r = correggiContornoPavimento(p, locale.id, nuovo, "progetto", vista.map(l => ({ ...l, contorno: l.contornoPavimento! })));
+  expect(r.errore).toBeUndefined();
+  const salvato = aPlanimetria(r.pianta, doc, lid, "A", p).livelli[0].proposte[0].locali[0];
+  expect(salvato.contorno).toEqual(locale.contorno.filter((_, i) => i !== 4 && i !== 5));
+});
+
 it.each([
   [], [{ x: 0, y: 0 }, { x: Infinity, y: 1 }, { x: 0, y: 2 }],
   [{ x: 0, y: 0 }, { x: 1e200, y: 0 }, { x: 1e200, y: 1e200 }, { x: 0, y: 1e200 }],
