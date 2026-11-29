@@ -49,7 +49,7 @@ export interface AzioniPannello {
   conferma: (sel: Selezione) => void;
   confermaTutte: () => void;
   seleziona: (sel: Selezione | null) => void;
-  modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
+  modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
   ruotaElemento: (id: string, gradi: number) => void;
   duplicaElemento: (id: string) => void;
   /** Ripete l'elemento (vano ascensore, scala, pilastro) sugli altri piani, nello stesso punto. */
@@ -212,6 +212,8 @@ function DettaglioElemento({ vista, elemento: e, azioni, essenziale, parallelo, 
       </div>
       <SceltaModelloArredo tipo={e.tipo} valore={e.modello} conSagomaImportata={!!e.trattiSimbolo?.length} label={tr("Modello")} disabled={!ok}
         onChange={modello => azioni.modificaElemento(e.id, { modello })} />
+      {vista === "progetto" && e.stato === "nuovo" && <PosizionePrecisaElemento key={`${e.id}:${e.centro.x}:${e.centro.y}`}
+        centro={e.centro} onApplica={centro => azioni.modificaElemento(e.id, { centro })} />}
       <div className="grid grid-cols-2 gap-2">
         {["caldaia","pompa_calore","unita_esterna","unita_canalizzata","wallbox","inverter","camino_legna","camino_pellet","camino_elettrico","camino_gas"].includes(e.tipo) &&
           <label className="text-xs">{tr("Potenza nominale dichiarata (kW)")}<Input type="number" min="0" step="any" disabled={!ok}
@@ -1016,6 +1018,34 @@ function MisureOscuranteRiga({ a }: { a: Apertura }) {
       </p>
     </div>
   );
+}
+
+function PosizionePrecisaElemento({ centro, onApplica }: { centro: { x: number; y: number }; onApplica: (p: { x: number; y: number }) => void }) {
+  const t = useT();
+  const [bozza, setBozza] = useState<{ x: string; y: string } | null>(null);
+  const [errore, setErrore] = useState(false);
+  return <div className="space-y-2">
+    <Button type="button" variant="outline" size="sm" aria-expanded={!!bozza} onClick={() => {
+      setBozza(bozza ? null : { x: String(centro.x), y: String(0 - centro.y) }); setErrore(false);
+    }}>{t("Posizione precisa")}</Button>
+    {bozza && <section aria-label={t("Posizione precisa dell’elemento")} className="space-y-2 rounded border p-2">
+      <p className="text-xs text-muted-foreground">{t("Centro del simbolo in cm, Y verso l’alto della tavola. Precisione 0,01 cm; posizione da verificare sul posto.")}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">{t("Centro X (cm)")}<Input inputMode="decimal" value={bozza.x} onChange={e => setBozza({ ...bozza, x: e.target.value })} /></label>
+        <label className="text-xs">{t("Centro Y (cm)")}<Input inputMode="decimal" value={bozza.y} onChange={e => setBozza({ ...bozza, y: e.target.value })} /></label>
+      </div>
+      {errore && <p role="alert" className="text-xs text-destructive">{t("Inserisci coordinate numeriche valide per il disegno.")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={() => {
+          const x = Number(bozza.x.replace(",", ".")), y = Number(bozza.y.replace(",", "."));
+          if (!bozza.x.trim() || !bozza.y.trim() || !Number.isFinite(x) || !Number.isFinite(y)
+            || !Number.isFinite(Math.fround(x / 100)) || !Number.isFinite(Math.fround(y / 100))) { setErrore(true); return; }
+          onApplica({ x, y: 0 - y }); setBozza(null); setErrore(false);
+        }}>{t("Applica posizione")}</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => { setBozza(null); setErrore(false); }}>{t("Annulla posizione")}</Button>
+      </div>
+    </section>}
+  </div>;
 }
 
 function BottoneElimina({ vista, stato, cosa, onClick }: { vista: Vista; stato: Muro["stato"]; cosa: string; onClick: () => void }) {
