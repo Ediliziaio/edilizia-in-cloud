@@ -1,9 +1,27 @@
 import unittest
 
-from scripts.migration_history_diagnostics import extension_diagnostics, guard_diagnostics
+from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
+    def test_final_contract_codes_never_include_source_or_context(self):
+        self.assertEqual(final_contract_diagnostics(
+            "psql:/tmp/contracts.sql:12: ERROR:  EIC_FINAL_ROUTINE_INVALID public.fish_assistance_ticket\n"
+            "CONTEXT: password-DO-NOT-PRINT\nQUERY: select 'DO-NOT-PRINT';"
+        ), {"reason": "final_schema_contract", "contract": "EIC_FINAL_ROUTINE_INVALID",
+            "function": "public.fish_assistance_ticket"})
+        self.assertEqual(final_contract_diagnostics("ERROR: EIC_FINAL_ANALYZER_UNAVAILABLE"), {
+            "reason": "final_schema_contract", "contract": "EIC_FINAL_ANALYZER_UNAVAILABLE"})
+        for text in [
+            "CONTEXT: ERROR: EIC_FINAL_ROUTINE_INVALID public.fish_assistance_ticket",
+            "QUERY: ERROR: EIC_FINAL_ROUTINE_INVALID public.fish_assistance_ticket",
+            "ERROR: EIC_FINAL_ROUTINE_INVALID public.fish_assistance_ticket secret-DO-NOT-PRINT",
+            "ERROR: EIC_FINAL_UNKNOWN public.fish_assistance_ticket",
+            "ERROR: EIC_FINAL_ROUTINE_INVALID secret_schema.segreto",
+            "ERROR: EIC_FINAL_ROUTINE_INVALID public." + "a" * 64,
+        ]:
+            self.assertEqual(final_contract_diagnostics(text), {})
+
     def test_only_guard_identifier_pairs_are_reported(self):
         stderr = (
             "psql:/tmp/migration.sql:85: ERROR:  Funzioni che nominano cose inesistenti: "

@@ -9,6 +9,11 @@ _GUARD = re.compile(
     r"^(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:[A-Z0-9]{5}:\s+)?"
     r"Funzioni che nominano (?:cose|tabelle) inesistenti:\s*(.*)$"
 )
+_FINAL = re.compile(
+    r"^(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:[A-Z0-9]{5}:\s+)?"
+    r"(EIC_FINAL_(?:FUNCTION_MISSING|CONTRACT_MISMATCH|ANALYZER_UNAVAILABLE|ANALYZER_FAILED|ROUTINE_INVALID))"
+    rf"(?:\s+({_QUALIFIED}))?$"
+)
 
 
 def guard_diagnostics(stderr):
@@ -43,4 +48,16 @@ def extension_diagnostics(stdout):
             and re.fullmatch(_IDENTIFIER, row["schema"], flags=re.ASCII)
         ):
             return {"extension": {"name": "pg_trgm", "schema": row["schema"]}}
+    return {}
+
+
+def final_contract_diagnostics(stderr):
+    """Codes under our control and optional routine identifier, never SQL details."""
+    for line in stderr.splitlines():
+        match = _FINAL.fullmatch(line)
+        if match:
+            result = {"reason": "final_schema_contract", "contract": match[1]}
+            if match[2]:
+                result["function"] = match[2]
+            return result
     return {}
