@@ -803,3 +803,50 @@ chiamata sola) e `voci_nolo_azienda(azienda)` per la tendina completa; a collega
 `mezzo_collega_voce`, che chiede «Commesse → modifica». Fuori dall'elenco le attrezzature e i mezzi
 cancellati; dentro anche i fermi, perché i rendiconti dei giorni passati li citano ancora.
 Provato su Demo Azienda 2: 20 mezzi in elenco, collegato il primo, 19.
+
+## Le ore a mano, dove prima non c'erano (29/11/2026)
+
+Quattro buchi misurati nel percorso rapportino → registro ore → giornale, tutti con lo stesso
+effetto: chi aveva lavorato restava fuori dai numeri perché l'anagrafica non lo conosceva, o perché
+una riga sbagliata si poteva solo buttare via.
+
+1. **Una persona a nome libero nel rapportino dell'ufficio.** «Chi ha lavorato» accettava solo i
+   dipendenti a registro e le ditte già sulla commessa: l'interinale della settimana, l'operaio che
+   la ditta manda all'ultimo, chi passa per un giorno non avevano posto. Ora c'è «Scrivi un nome»:
+   nome e ore, come per gli altri. Il costo no — non c'è un'anagrafica da cui prenderlo — e la
+   schermata lo dice. Migrazione `20290703100000`: `ufficio_crea_rapportini` accetta una presenza
+   col solo nome (al massimo 120 caratteri), mentre `rapportino_correggi` già la accettava, per cui
+   «Correggi il rapportino» ora mostra il nome in un campo scrivibile e ha «Aggiungi una persona a
+   mano». Provato su DEMO2-0031: salvato, nel database `presenze: [{"ore": 8, "nome": "Luca
+   interinale"}]`, le ore registrate del cantiere da 85 a 93; approvandolo (in una transazione
+   annullata) il costo esce 0 e nessun trigger si rompe.
+2. **Le ore delle ditte.** In «Rapportini → Per persona» la riga di un subappaltatore diceva «Solo
+   presenza» e «Ore per giorno —», perché `personeDi` azzerava le ore di chi non era un dipendente.
+   Ora le ore sono quelle scritte, con la barra grigia invece che blu. Nei totali restano separate:
+   `orePersoneRapportino` conta i dipendenti e i nomi scritti a mano, `oreDitteRapportino` (nuova)
+   conta le ditte — le ore di un'impresa che manda i suoi non sono ore della nostra squadra.
+3. **Correggere una giornata nel registro ore.** In «Ore e persone» una riga inserita dall'ufficio
+   si poteva solo annullare e rifare, e nel mezzo la giornata non c'era più. Ora accanto ad
+   «Annulla» c'è «Correggi»: si scrivono le ore giuste e il resto lo fa l'app, annullando la vecchia
+   e registrando la nuova (`ufficio_registra_ore` rifiuta un secondo inserimento sullo stesso
+   giorno, quindi l'ordine conta). Se la seconda parte non riesce il messaggio lo dice chiaro.
+   Le righe arrivate da un rapportino restano come sono: lì c'è scritto «si corregge dal rapportino».
+   Provato: 6 h → 7,5 h, costo da 178,86 a 223,58 €.
+4. **Il Giornale dei lavori senza rapportino.** Il giorno vuoto diceva «Nessun rapportino per questo
+   giorno su questo cantiere» e finiva lì. Ora accanto c'è «Scrivi rapportini», che apre la finestra
+   dell'ufficio **già sul giorno del report** (prop `giornoIniziale`), non su oggi.
+
+## Il listino del committente, diviso per sezioni (29/11/2026)
+
+Le tariffe concordate stavano in un elenco unico: trentasei righe di seguito con personale,
+trasporti, noli e materiali mescolati. Il tipo era già una colonna di ogni riga
+(`appalto_tariffe.tipo`, i sei valori dell'import Excel): ora è la sezione che la contiene —
+Personale, Trasporti, Lavorazioni, Noli, Materiali, A corpo — con il numero di voci e l'intervallo
+dei prezzi in testa, e «Aggiungi in trasporti» che fa nascere la riga già col tipo e l'unità giusti
+(`src/lib/appalto/sezioniListino.ts`, unica fonte: `TIPI_VOCE`). Oltre le otto voci compare la
+ricerca, che filtra dentro le sezioni e lascia solo quelle con qualcosa.
+
+Le stesse sezioni valgono nell'**Allegato A** del contratto: prima le voci uscivano nell'ordine in
+cui erano state scritte e la stessa intestazione tornava tre volte. Nel rendiconto, la ricerca di
+una voce del committente mostra la sezione accanto al prezzo, così «Scavo» a nolo non si confonde
+con «Scavo» a lavorazione.

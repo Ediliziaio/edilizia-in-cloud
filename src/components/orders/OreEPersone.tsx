@@ -105,6 +105,9 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
   const [annulla, setAnnulla] = useState<string | null>(null);
   const [errore, setErrore] = useState("");
   const [occupato, setOccupato] = useState(false);
+  // La riga che si sta correggendo (29/11/2026) e le ore scritte: prima si poteva solo annullare
+  // e rifare: due passaggi, e nel mezzo la giornata non c'era più.
+  const [correggi, setCorreggi] = useState<{ reportId: string; ore: string } | null>(null);
 
   if (!c.allowed) return null;
   const totConfermate = righe.reduce((s, r) => s + r.oreConfermate, 0);
@@ -119,6 +122,30 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
     try { await c.cancel(riga.reportId, riga.updatedAt, riga.orderId); setAnnulla(null); }
     catch (e) { setErrore(e instanceof Error ? e.message : tr("Annullamento non riuscito.")); }
     finally { setOccupato(false); }
+  };
+
+  /**
+   * Correggere una giornata inserita dall'ufficio: il registro non sa cambiare una riga, e
+   * `ufficio_registra_ore` rifiuta un secondo inserimento sullo stesso giorno. Si fa come lo si
+   * farebbe a mano — si annulla quella vecchia e si registra quella giusta — ma con un comando solo.
+   * Se la seconda parte non riesce, il messaggio dice che la giornata va reinserita.
+   */
+  const salvaCorrezione = async (persona: string) => {
+    const riga = c.data?.lines.find((l) => l.reportId === correggi?.reportId);
+    const nuove = Number((correggi?.ore ?? "").replace(",", "."));
+    if (!riga || !Number.isFinite(nuove) || nuove <= 0 || nuove > 24) { setErrore(tr("Scrivi le ore, da 0 a 24.")); return; }
+    setOccupato(true); setErrore("");
+    try {
+      await c.cancel(riga.reportId, riga.updatedAt, riga.orderId);
+      try {
+        await c.save({ requestId: crypto.randomUUID(), orderId: riga.orderId, employeeId: persona, day: riga.day, hours: nuove, note: riga.note ?? "" });
+        setCorreggi(null);
+      } catch (e) {
+        setErrore(`${tr("Le ore di prima sono state tolte, ma le nuove non sono entrate: reinseriscile.")} ${e instanceof Error ? e.message : ""}`.trim());
+      }
+    } catch (e) {
+      setErrore(e instanceof Error ? e.message : tr("Correzione non riuscita."));
+    } finally { setOccupato(false); }
   };
 
   const numeri = c.loading || c.error ? undefined : (
@@ -217,11 +244,26 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
                                   {giorni.map((l) => (
                                     <li key={l.key} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                       <span>{dataIt(l.day)} · <strong>{ore(l.hours)}</strong> · {l.office ? tr("inserite dall’ufficio") : tr("da rapportino")} · {l.pending ? tr("in attesa") : tr("confermate")}{l.note ? ` · ${l.note}` : ""}</span>
-                                      {l.office && c.canEdit && <button type="button" className="text-destructive underline" onClick={() => { setErrore(""); setAnnulla(l.reportId); }}>{tr("Annulla")}</button>}
+                                      {l.office && c.canEdit && (correggi?.reportId === l.reportId ? (
+                                        <span className="flex items-center gap-1.5">
+                                          <Input aria-label={tr("Ore giuste del {giorno}", { giorno: dataIt(l.day) })} inputMode="decimal" className="h-7 w-20 text-right"
+                                            value={correggi.ore} disabled={occupato} onChange={(e) => setCorreggi({ ...correggi, ore: e.target.value })} />
+                                          <Button size="sm" className="h-7" disabled={occupato} onClick={() => void salvaCorrezione(r.employeeId)}>{tr("Salva")}</Button>
+                                          <button type="button" className="underline" onClick={() => { setCorreggi(null); setErrore(""); }}>{tr("Lascia")}</button>
+                                        </span>
+                                      ) : (
+                                        <span className="flex items-center gap-2">
+                                          {/* Correggere invece di annullare e rifare (29/11/2026). */}
+                                          <button type="button" className="underline" onClick={() => { setErrore(""); setCorreggi({ reportId: l.reportId, ore: String(l.hours).replace(".", ",") }); }}>{tr("Correggi")}</button>
+                                          <button type="button" className="text-destructive underline" onClick={() => { setErrore(""); setAnnulla(l.reportId); }}>{tr("Annulla")}</button>
+                                        </span>
+                                      ))}
+                                      {!l.office && c.canEdit && <span className="text-muted-foreground">{tr("si corregge dal rapportino")}</span>}
                                     </li>
                                   ))}
                                 </ul>
                               )}
+                              {correggi && errore && <p role="alert" className="mt-1 text-xs text-destructive">{errore}</p>}
                             </td>
                           </tr>
                         )}

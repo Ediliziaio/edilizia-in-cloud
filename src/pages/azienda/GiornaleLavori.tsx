@@ -51,6 +51,7 @@ import {
 } from "../../../supabase/functions/_shared/eventiGiornale";
 import { EventiGiornale, chiaveEventi } from "@/components/giornale/EventiGiornale";
 import { InviaDirezioneLavori } from "@/components/giornale/InviaDirezioneLavori";
+import { RapportiniUfficio } from "@/components/orders/RapportiniUfficio";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Tabelle e RPC nuove (giornale_annotazioni, giornale_firma) non ancora nei tipi generati. */
@@ -1002,7 +1003,14 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
                   )}
                 </div>
                 {personeGiorno.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{tr("Nessun rapportino per questo giorno su questo cantiere.")}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs text-muted-foreground">{tr("Nessun rapportino per questo giorno su questo cantiere.")}</p>
+                    {/* Senza rapportino il giorno restava vuoto e non c'era modo di dire chi c'era
+                        (29/11/2026): da qui si scrive il rapportino di questo giorno, già datato. */}
+                    {regole.puoModificare && (
+                      <RapportiniUfficio orderId={orderDelGiorno} giornoIniziale={formData.data_lavori} className="h-7 px-2 text-xs" />
+                    )}
+                  </div>
                 ) : (
                   <ul className="flex flex-wrap gap-1.5" aria-label={tr("Persone presenti")}>
                     {personeGiorno.map((p) => (
