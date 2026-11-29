@@ -123,7 +123,8 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
     const Y = (z: number) => (H - (posto.y + BORDO_DISEGNO + (d.maxZ - z) * k)) * PT;
     for (const pr of d.primitive) {
       const st = STILE_DISEGNO[pr.stile] ?? STILE_DISEGNO.muro;
-      const fill = st.fill !== "none" ? { color: col(st.fill) } : {};
+      const tinta = pr.colore && /^#[0-9a-f]{6}$/i.test(pr.colore) ? pr.colore : st.fill;
+      const fill = tinta !== "none" ? { color: col(tinta) } : {};
       const dash = st.dash ? { dashArray: st.dash.split(" ").map((v) => Number(v) * PT) } : {};
       if (pr.tipo === "rett") {
         pagina.drawRectangle({
@@ -143,7 +144,7 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
         const testo = ansi(titolo ? pr.testo.toUpperCase() : pr.testo);
         const font = titolo ? grassetto : normale;
         const larghezza = font.widthOfTextAtSize(testo, size);
-        const scarto = titolo ? 0 : pr.ancora === "fine" ? larghezza : larghezza / 2;
+        const scarto = titolo || pr.ancora === "inizio" ? 0 : pr.ancora === "fine" ? larghezza : larghezza / 2;
         pagina.drawText(testo, {
           x: pr.ruota ? X(pr.u) : X(pr.u) - scarto,
           y: pr.ruota ? Y(pr.z) - scarto : Y(pr.z),

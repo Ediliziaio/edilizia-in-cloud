@@ -28,7 +28,9 @@ export function firmaMisuraStudio(r: RigaStudio, geometria: string) {
 }
 
 export function misuraStrutturaleBloccata(r: RigaStudio) {
-  return r.quantificazioneSospesa && /riscontro (strutturale|della funzione)/i.test(r.criterio);
+  // Le opere edilizie mantengono dati, fonte e riscontri nella propria scheda.
+  // Un override della sola quantità non può soddisfare il ciclo tecnico.
+  return !!r.quantificazioneSospesa && (r.id.startsWith("opera-") || /riscontro (strutturale|della funzione)/i.test(r.criterio));
 }
 
 export function applicaRiscontroStudio(r: RigaStudio, m: MisuraLavorazione | undefined, geometria: string): RigaStudio {
@@ -55,7 +57,7 @@ export function aggiornaVoceStudio(doc: Planimetria, variante: string, modo: Amb
     const misura = scelte.misura;
     if (misura === null) delete nuovo.misureLavorazioni[chiave];
     else {
-      if (misuraStrutturaleBloccata(r)) throw new Error("Completa il riscontro tecnico della parete nel fascicolo.");
+      if (misuraStrutturaleBloccata(r)) throw new Error(r.id.startsWith("opera-") ? "Completa i dati e i riscontri tecnici nella scheda dell’intervento edilizio." : "Completa il riscontro tecnico della parete nel fascicolo.");
       if (!quantitaValida(misura.quantita, r.unita) || !misura.motivo.trim() || misura.motivo.length > 500) throw new Error("Inserisci una quantità valida e indica la fonte della misura.");
       nuovo.misureLavorazioni[chiave] = { quantita: misura.quantita, motivo: misura.motivo.trim(), unita: r.unita,
         firma: firmaMisuraStudio(r, firmaGeometriaComputo(piano, p)) };

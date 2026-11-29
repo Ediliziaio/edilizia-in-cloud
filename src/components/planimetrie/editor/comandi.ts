@@ -701,7 +701,7 @@ export function orientamentoParete(pianta: Pianta, elemento: ElementoLavoro, vis
 export function modificaElemento(
   pianta: Pianta,
   id: string,
-  campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo" | "modello" | "potenzaKw">>,
+  campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "quotaDaPavimento" | "etichetta" | "tipo" | "modello" | "potenzaKw">>,
 ): Pianta {
   const norm = { ...campi };
   if (norm.rotazione != null) norm.rotazione = Math.round((((norm.rotazione % 360) + 360) % 360) * 100) / 100 % 360;

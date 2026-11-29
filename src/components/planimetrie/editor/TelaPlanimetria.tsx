@@ -1,3 +1,5 @@
+import { OpereSuPianta } from "./OpereSuPianta";
+import type { InterventoEdilizio } from "../../../../shared/planimetrie/interventiEdilizi";
 /**
  * Il disegno della pianta, in SVG. Non gestisce i gesti: ogni cosa cliccabile porta
  * `data-tipo` e `data-id`, e l'editor capisce dal bersaglio cosa è stato toccato.
@@ -97,6 +99,8 @@ interface Props extends Gestori {
   /** Più oggetti selezionati insieme (arredi, quote, testi). */
   gruppo?: { elementi: string[]; quote: string[]; testi: string[] };
   lineeImpianti?: Percorso[];
+  statoOpere?: StatoPianta;
+  interventiEdilizi?: InterventoEdilizio[];
   statoRadiante?: StatoPianta;
   statoBattiscopa?: StatoPianta;
   modificaTracciati?: boolean;
@@ -137,7 +141,7 @@ const SELEZIONE = "#2563eb";
 
 export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPlanimetria(
     { pianta, dati, latiModificabili, misureSoloSelezione, vista, selezione, verificaEvidenziata, animazioneChat, confrontoChat, confrontoTramezzo, layerDwg, gruppo,
-      lineeImpianti, statoRadiante, statoBattiscopa, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
+      lineeImpianti, statoOpere, interventiEdilizi, statoRadiante, statoBattiscopa, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
       sfondo, camera, larghezza, altezza, sovrapposizioni, inModifica, className, ...gestori },
     ref,
   ) {
@@ -564,6 +568,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
               <title>{tr("Battiscopa")} · {s.nome}</title>
             </line>)}
           </g>}
+          {statoOpere && <OpereSuPianta stato={statoOpere} interventi={interventiEdilizi} />}
           {statoRadiante && <ZoneRadiantiSvg stato={statoRadiante} />}
           {/* anteprime mentre si disegna */}
           {lineeImpianti?.map(l => {

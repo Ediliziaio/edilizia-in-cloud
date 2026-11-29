@@ -4,6 +4,8 @@ import { COLORI_INFISSI_PROGETTO } from "../../../../shared/planimetrie/material
  * locali, sanitari e arredi. Funzione pura: nessuna dipendenza da three.js, così
  * la stessa scena serve al visore, alle esportazioni (GLB, OBJ) e ai test.
  */
+import { meshInterventiEdilizi } from "./interventi3d";
+import { meshSuperficiFiniture, regioniBaseEsterna } from "./superficiFiniture3d";
 import { finiturePareti } from "./finiturePareti";
 import { battiscopaLocale } from "./battiscopa";
 import { CostruttoreMesh } from "./costruttore";
@@ -445,7 +447,7 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
     }
     if (!colori && !foro && !areeAperte.has(l.id)) mesh.push(...battiscopaLocale(l, paretiConBattiscopa, apertureBattiscopa));
     // Le finiture sono della stanza, non dell'intero muro (l'esterno resta invariato).
-    if (!colori) mesh.push(...finiturePareti(l, muri, pianta.aperture.filter((a) => comeApertura(a.stato, vista) === "aperta"), falde ? (x, z) => quotaIn(falde, x, z) : undefined));
+    if (!colori) mesh.push(...finiturePareti(l, muri, pianta.aperture.filter((a) => comeApertura(a.stato, vista) === "aperta"), falde ? (x, z) => quotaIn(falde, x, z) : undefined, pianta.superficiFiniture));
     // all'aperto non c'è soffitto
     if (conSoffitto && !falde && !areeAperte.has(l.id)) {
       const sof = new CostruttoreMesh();
@@ -509,19 +511,28 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
       const stratoEsploso: StratoEsploso3D | null = el.localeId && areeAperte.has(el.localeId) ? null
         : ELEMENTI_IMPIANTO.has(el.tipo) ? "impianti" : ELEMENTI_STRUTTURALI.has(el.tipo) ? "pareti" : "arredi";
       const primaParte = perMateriale.keys().next().value;
+      // Una quota rilevata individua la base dell'intero oggetto, anche per
+      // accessori il cui modello legacy include una quota convenzionale di posa.
+      let minimoModello = Infinity;
+      if (el.quotaDaPavimento !== undefined) for (const c of perMateriale.values())
+        for (let i = 1; i < c.posizioni.length; i += 3) minimoModello = Math.min(minimoModello, c.posizioni[i]);
+      const traslazioneQuota = el.quotaDaPavimento !== undefined && Number.isFinite(minimoModello)
+        ? quota + el.quotaDaPavimento * CM - minimoModello : piscina ? 0 : quota;
+      if (piscina && el.quotaDaPavimento !== undefined && traslazioneQuota && scaviPiscine.length)
+        scaviPiscine[scaviPiscine.length - 1].fondo += traslazioneQuota;
       for (const [materiale, c] of perMateriale) {
         const finitura = el.colore && materiale === superficiePrincipale ? `arredo:${materiale}:${el.colore.toLowerCase()}` : materiale;
         const parte = c.mesh({ id: `elemento:${el.id}:${materiale}`, nome: perMateriale.size > 1 ? `${nome} (${MATERIALI[materiale]?.nome.toLowerCase() ?? materiale})` : nome,
           genere: "elemento", materiale: finitura, riferimento: el.id, stratoEsploso });
-        if (!piscina && quota) for (let i = 1; i < parte.posizioni.length; i += 3) parte.posizioni[i] += quota;
+        if (traslazioneQuota) for (let i = 1; i < parte.posizioni.length; i += 3) parte.posizioni[i] += traslazioneQuota;
         if (auto && !haProfiloAuto3D(el.modello) && materiale === "carrozzeria" && (el.modello !== MODELLO_AUTO_DA_TAVOLA || !el.trattiSimbolo?.length)) parte.auto = {
           modello: el.modello === "station_wagon_tevy" || el.modello === "suv" || el.modello === "berlina" || el.modello === "highland" || el.modello === "compatta"
             ? el.modello : (p ?? modello.misure.p) >= 4.5 ? "berlina" : "compatta",
-          centro: [centro.x, quota, centro.z], misure: [l ?? modello.misure.l, h ?? modello.misure.h, p ?? modello.misure.p],
+          centro: [centro.x, traslazioneQuota, centro.z], misure: [l ?? modello.misure.l, h ?? modello.misure.h, p ?? modello.misure.p],
           rotazione, colore: el.colore,
         };
         if (arredoCatalogo && materiale === primaParte) parte.arredoCatalogo = {
-          modello: arredoCatalogo, centro: [centro.x, quota, centro.z],
+          modello: arredoCatalogo, centro: [centro.x, traslazioneQuota, centro.z],
           misure: [l ?? modello.misure.l, h ?? modello.misure.h, p ?? modello.misure.p],
           rotazione, colore: el.colore,
         };
@@ -596,7 +607,7 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
     if (a.tipo === "lotto") continue;
     const c = new CostruttoreMesh();
     const q = (a.quota ?? 0) * CM;
-    superficieConScavi(c, contorno, q + (a.tipo === "aiuola" ? 0.08 : a.tipo === "vialetto" ? 0.016 : 0.004), scaviPiscine);
+    for (const regione of regioniBaseEsterna(pianta, a)) superficieConScavi(c, regione.map(p => v2(p.x * CM, p.y * CM)), q + (a.tipo === "aiuola" ? 0.08 : a.tipo === "vialetto" ? 0.016 : 0.004), scaviPiscine);
     // un'area rialzata ha i fianchi (muretti del terrazzamento)
     if (Math.abs(q) > 0.05) {
       contorno.forEach((p, i) => {
@@ -609,6 +620,13 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
     mesh.push(c.mesh({ id: `area:${a.id}`, nome: `Area esterna ${a.tipo}`, genere: "pavimento", materiale: MATERIALE_AREA[a.tipo] ?? "pavimento_esterno", riferimento: a.id }));
   }
 
+  const interventi = vista !== "fatto" && conElementi && pianta.interventiEdilizi?.length && pianta.statoInterventi
+    ? meshInterventiEdilizi(pianta.interventiEdilizi, pianta.statoInterventi) : { mesh: [], materiali: {}, avvisi: [] };
+  mesh.push(...interventi.mesh);
+  avvisi.push(...interventi.avvisi);
+  const finitureSuperfici = meshSuperficiFiniture(pianta, vista, conSoffitto);
+  mesh.push(...finitureSuperfici.mesh);
+  avvisi.push(...finitureSuperfici.avvisi);
   const limiti = limitiDi(mesh);
   // fondazioni: dopo i limiti, così la telecamera non si allontana per ciò che sta sottoterra
   if (opzioni.fondazioni) {
@@ -619,7 +637,7 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
   if (margineTerreno > 0 && mesh.length) mesh.push(meshTerreno(limiti, margineTerreno, pianta.terreno,
     limitiDi(mesh, (g) => g === "muro"), scaviPiscine, pianta.aree));
   const usati = new Set(mesh.map((m) => m.materiale));
-  const materiali: Scena3D["materiali"] = {};
+  const materiali: Scena3D["materiali"] = { ...interventi.materiali, ...finitureSuperfici.materiali };
   for (const id of usati) {
     const materiale = definizioneMateriale(id);
     if (materiale) materiali[id] = materiale;

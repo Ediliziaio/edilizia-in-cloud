@@ -1,3 +1,4 @@
+import { riepilogoOpereChat } from "../../../shared/planimetrie/contestoOpere.ts";
 import { messaggioParetiBloccate, paretiBloccateToccate } from "../../../shared/planimetrie/vincoli.ts";
 import { verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { areaPoligono } from "../../../shared/planimetrie/geometria.ts";
@@ -97,6 +98,7 @@ function leggiContestoDellaStanza(documento:Planimetria, selezione: AmbitoChatPr
   const valoreTavola = locale.superficieDichiarataMq ?? (legenda?.unitaIncerta ? undefined :
     legenda?.mq ?? documento.letturaDocumento?.superficiScritteMq[locale.id]);
   const contesto: ContestoAmbienteChat = {
+    ...riepilogoOpereChat(stato),
     piano:piano.nome.slice(0,120),
     ambiente: {
       nome:locale.nome.slice(0,160), destinazione:locale.destinazione, superficieMq:Math.max(.01,arrotonda(superficie)),

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,12 +12,13 @@ import type { RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import type { PrezzoVocePlanimetria } from "../../../shared/planimetrie/modello";
 
 const Listino = lazy(() => import("@/components/ristrutturazione/ComputoEditor/AddVocePicker"));
-const richieste = { m: "Lunghezza rilevata", "m²": "Superficie rilevata", "m³": "Volume rilevato", cad: "Numero di elementi verificati", "a corpo": "Quantità a corpo verificata" };
+const richieste = { kg: "Massa rilevata", l: "Volume in litri rilevato", m: "Lunghezza rilevata", "m²": "Superficie rilevata", "m³": "Volume rilevato", cad: "Numero di elementi verificati", "a corpo": "Quantità a corpo verificata" };
 
 export function CompletaVoceStudioDialog({ riga, editor, puoPrezzo, onClose, onSalva, onVerifica }: {
   riga: RigaStudio; editor: string; puoPrezzo: boolean; onClose: () => void; onVerifica?: () => void;
   onSalva: (scelte: ScelteVoce) => Promise<void>;
 }) {
+  const t=useT();
   const [quantita, setQuantita] = useState("");
   const [motivo, setMotivo] = useState("");
   const [prezzo, setPrezzo] = useState("");
@@ -60,8 +62,8 @@ export function CompletaVoceStudioDialog({ riga, editor, puoPrezzo, onClose, onS
         {riga.quantita !== null && <p>{riga.misuraConfermata ? "Misura confermata" : riga.stimata ? "Stima di progetto" : "Misura di progetto"} · {riga.quantita.toLocaleString("it-IT")} {riga.unita}</p>}
         <Link to={editor} className="font-medium text-primary underline">Verifica nell’editor</Link>
       </div>
-      {bloccata ? <div className="rounded-md border p-3 text-sm">È richiesto il riscontro tecnico della parete.
-        {onVerifica && <Button size="sm" variant="link" onClick={onVerifica}>Apri il fascicolo</Button>}</div> :
+      {bloccata ? <div className="rounded-md border p-3 text-sm">{riga.id.startsWith("opera-") ? t("Completa i dati e i riscontri nella scheda dell’intervento edilizio.") : t("È richiesto il riscontro tecnico della parete.")}
+        {!riga.id.startsWith("opera-") && onVerifica && <Button size="sm" variant="link" onClick={onVerifica}>Apri il fascicolo</Button>}</div> :
         <fieldset disabled={occupato} className="space-y-3 border-t pt-3">
           {(riga.misuraConfermata || riga.riscontroScaduto) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={annullaMisura} onChange={e => setAnnullaMisura(e.target.checked)} />Ripristina quantità di progetto</label>}
           {!annullaMisura && <><label className="block text-sm">{richieste[riga.unita]} ({riga.unita})<Input value={quantita} inputMode="decimal" onChange={e => setQuantita(e.target.value)} /></label>

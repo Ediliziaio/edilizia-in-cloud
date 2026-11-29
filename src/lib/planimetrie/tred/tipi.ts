@@ -81,6 +81,8 @@ export interface LocalePer3D {
 }
 
 export interface ElementoPer3D {
+  /** Quota della base, cm dal pavimento; assente conserva la posa del modello legacy. */
+  quotaDaPavimento?: number;
   id: string;
   /** wc, bidet, lavabo, doccia, vasca, letto, divano, tavolo, sedia, cucina, frigorifero, armadio, comodino, caldaia… */
   tipo: string;
@@ -115,6 +117,10 @@ export interface AreaPer3D {
 }
 
 export interface PiantaPer3D {
+  interventiEdilizi?: import("../../../../shared/planimetrie/interventiEdilizi").InterventoEdilizio[];
+  statoInterventi?: import("../../../../shared/planimetrie/modello").StatoPianta;
+  /** Zone e facce in coordinate canoniche del documento (Y verso l’alto). */
+  superficiFiniture?: import("../../../../shared/planimetrie/superficiFiniture").SuperficieFinituraProgetto[];
   nord?: number;
   infissiProgetto?: import("../../../../shared/planimetrie/materialiProgetto.ts").InfissiProgetto;
   muri: MuroPer3D[];

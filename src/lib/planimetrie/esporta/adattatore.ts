@@ -1,3 +1,4 @@
+import { primitiveOpere } from "./opere";
 /**
  * Dal modello della pianta (fase 1, `shared/planimetrie/`, contratto in
  * docs/planimetrie/modello.md) alla vista che le esportazioni disegnano.
@@ -154,6 +155,7 @@ export function vistaDaPlanimetria(p: Planimetria, scelta: SceltaVista = { modo:
   const q = quantita ?? calcolaQuantita(p);
   const piuProposte = livello.proposte.length > 1 && nomeProposta ? ` — ${nomeProposta}` : "";
   return {
+    opere: primitiveOpere(stato, modo === "fatto" ? [] : (livello.proposte.find(pr => pr.id === scelta.propostaId) ?? livello.proposte[0])?.interventiEdilizi ?? []),
     titolo: p.titolo?.trim() || "Pianta",
     livello: `${livello.nome} · ${NOMI_MODO[modo]}${piuProposte}`,
     muri: stato.muri.map((m) => muroVista(m, modo)),

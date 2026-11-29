@@ -49,7 +49,7 @@ export interface AzioniPannello {
   conferma: (sel: Selezione) => void;
   confermaTutte: () => void;
   seleziona: (sel: Selezione | null) => void;
-  modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
+  modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "quotaDaPavimento" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
   ruotaElemento: (id: string, gradi: number) => void;
   duplicaElemento: (id: string) => void;
   /** Ripete l'elemento (vano ascensore, scala, pilastro) sugli altri piani, nello stesso punto. */
@@ -215,6 +215,12 @@ function DettaglioElemento({ vista, elemento: e, azioni, essenziale, parallelo, 
       {vista === "progetto" && e.stato === "nuovo" && <PosizionePrecisaElemento key={`${e.id}:${e.centro.x}:${e.centro.y}`}
         centro={e.centro} onApplica={centro => azioni.modificaElemento(e.id, { centro })} />}
       <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">{tr("Quota della base da pavimento (cm)")}<Input type="number" min="0" max="100000" step="any" disabled={!ok}
+          key={`${e.id}-quota-${e.quotaDaPavimento}`} defaultValue={e.quotaDaPavimento ?? ""} placeholder={tr("Da rilevare")}
+          onBlur={ev => { const v = ev.currentTarget.valueAsNumber;
+            if (!ev.currentTarget.value || Number.isFinite(v) && v >= 0 && v <= 100000)
+              azioni.modificaElemento(e.id, { quotaDaPavimento: ev.currentTarget.value ? v : undefined });
+          }} /></label>
         {["caldaia","pompa_calore","unita_esterna","unita_canalizzata","wallbox","inverter","camino_legna","camino_pellet","camino_elettrico","camino_gas"].includes(e.tipo) &&
           <label className="text-xs">{tr("Potenza nominale dichiarata (kW)")}<Input type="number" min="0" step="any" disabled={!ok}
             key={e.id+"-"+e.potenzaKw} defaultValue={e.potenzaKw ?? ""} onBlur={ev=>{
