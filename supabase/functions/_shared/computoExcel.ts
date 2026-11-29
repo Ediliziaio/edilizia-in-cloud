@@ -16,6 +16,8 @@
  * Funzioni pure, senza XLSX: le usa computo-ai-extract e i test.
  */
 import { computoNumber, computoSummaryRow } from "./computoExtractionQuality.ts";
+import { computoDaGriglia, trovaIntestazione as trovaIntestazioneGriglia, type Cella } from "./computoGriglia.ts";
+import type { ComputoStrutturato } from "./computoStrutturato.ts";
 
 export type Riga = unknown[];
 
@@ -173,4 +175,61 @@ export function vociDelFoglio(
     }
   }
   return { voci, totaleDichiarato, ultimoNumero: numero };
+}
+
+// ── Il motore condiviso col browser (29/11/2026) ─────────────────────────────
+
+/**
+ * Le voci di un foglio lette con le stesse regole del browser (`computoGriglia.ts`): intestazione
+ * anche su due righe e oltre la quindicesima, capitoli scritti nella colonna del numero
+ * («01 - OPERE MURARIE»), unità riconosciuta dai valori quando non ha una colonna sua, righe di
+ * misura che restano misure della voce.
+ *
+ * Prima di oggi l'edge function aveva regole sue, molto più povere: lo stesso computo caricato dal
+ * popup e caricato come .xls dava due risultati diversi, e i computi dei progettisti (capitoli nella
+ * colonna «VOCE») uscivano senza capitoli. Se il motore non riconosce il foglio si torna a
+ * `vociDelFoglio`, che resta la rete di sicurezza.
+ */
+export function vociDelFoglioCondiviso(
+  righe: Riga[],
+  capitoloIniziale: string,
+  numeroIniziale: number,
+): { voci: VoceFoglio[]; totaleDichiarato: number | null; ultimoNumero: number; avvisi: string[] } | null {
+  const griglia: Cella[][] = righe.map((riga) => (riga ?? []).map((v) => cellaDaValore(v)));
+  if (!trovaIntestazioneGriglia(griglia)) return null;
+  let computo: ComputoStrutturato;
+  try {
+    computo = computoDaGriglia(griglia);
+  } catch {
+    return null;
+  }
+  const numeri = new Map<string, number>();
+  let numero = numeroIniziale;
+  const voci: VoceFoglio[] = computo.voci.map((v) => {
+    const nome = v.categoria?.nome?.trim() || capitoloIniziale;
+    if (!numeri.has(nome)) numeri.set(nome, numeri.size === 0 ? numero : ++numero);
+    const descrizione = v.descrizione.replace(/\s+/g, " ").trim();
+    return {
+      capitolo_numero: numeri.get(nome)!,
+      capitolo_nome: nome,
+      codice_voce: v.numero_ordine,
+      codice_prezzario: v.codice_tariffa,
+      descrizione_breve: descrizione.substring(0, 100),
+      descrizione_estesa: v.descrizione,
+      unita_misura: v.unita_misura,
+      quantita: v.quantita,
+      prezzo_unitario: v.prezzo_unitario,
+      importo: v.importo,
+      confidence: 0.9,
+      warnings: v.avvisi,
+    };
+  });
+  return { voci, totaleDichiarato: computo.totale_dichiarato, ultimoNumero: numero, avvisi: computo.avvisi };
+}
+
+/** Una cella della griglia da un valore grezzo di `sheet_to_json`. */
+function cellaDaValore(v: unknown): Cella {
+  const testo = v === null || v === undefined ? "" : String(v).trim();
+  const numero = typeof v === "number" ? v : null;
+  return { testo, testoUnito: testo, numero, formulaSenzaRisultato: false, grassetto: false };
 }
