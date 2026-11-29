@@ -169,7 +169,7 @@ const COLONNE_RIGHE = "id, categoria, descrizione, unita_misura, quantita, prezz
 
 const comeNumero = (x: unknown) => (x == null ? 0 : Number(x));
 
-function leggiTestata(r: Record<string, unknown>): RendicontoGiornaliero {
+export function leggiTestata(r: Record<string, unknown>): RendicontoGiornaliero {
   return {
     id: String(r.id), order_id: String(r.order_id), data: String(r.data), numero: comeNumero(r.numero),
     stato: r.stato as StatoRendiconto, descrizione_lavori: (r.descrizione_lavori as string | null) ?? null,

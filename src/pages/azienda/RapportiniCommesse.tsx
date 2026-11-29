@@ -5,7 +5,7 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
  * elenco. Le viste delle ore lavorano soltanto sui rapportini: il giornale
  * riepiloga la giornata e non duplica ore o costi. Periodi e cantieri sono comuni.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -52,6 +52,8 @@ import {
 import { etichettaPeriodoRapportini, intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
 import type { StatoRapportino } from "@/lib/campo/rapportinoStato";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+const RendicontiAzienda = lazy(() => import("@/components/orders/RendicontiAzienda"));
 
 const VISTE: { id: VistaRapportini; label: string; soloScrivania?: boolean }[] = [
   { id: "elenco", label: "Elenco" },
@@ -108,8 +110,33 @@ function useScaricaPdf() {
 
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
+  const t = useT();
+  const { canViewOrderAmounts } = usePermissions();
+  const [params, setParams] = useSearchParams();
+  // «Rapportini | Rendiconti»: due sezioni della stessa scheda, scelta nell'URL (rap_sezione). I rendiconti
+  // hanno i prezzi: senza «Venduto e importi» la sezione non si offre.
+  const sezione = canViewOrderAmounts && params.get("rap_sezione") === "rendiconti" ? "rendiconti" : "rapportini";
+  const scegli = (v: "rapportini" | "rendiconti") => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (v === "rendiconti") next.set("rap_sezione", v); else next.delete("rap_sezione");
+    return next;
+  }, { replace: true });
+  const selettore = canViewOrderAmounts ? (
+    <div role="group" aria-label={t("Sezione")} className={RIGA_PILLOLE}>
+      {([["rapportini", t("Rapportini")], ["rendiconti", t("Rendiconti")]] as const).map(([v, etichetta]) => (
+        <button key={v} type="button" aria-pressed={sezione === v} className={cn(PILLOLA, sezione === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => scegli(v)}>{etichetta}</button>
+      ))}
+    </div>
+  ) : null;
   // Cambiando azienda non resta niente della precedente.
-  return <Pagina key={effectiveCompany?.id ?? "nessuna-azienda"} companyId={effectiveCompany?.id} />;
+  return (
+    <div className="space-y-3">
+      {selettore}
+      {sezione === "rendiconti"
+        ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={effectiveCompany?.id ?? "nessuna-azienda"} /></Suspense>
+        : <Pagina key={effectiveCompany?.id ?? "nessuna-azienda"} companyId={effectiveCompany?.id} />}
+    </div>
+  );
 }
 
 function Pagina({ companyId }: { companyId?: string }) {
