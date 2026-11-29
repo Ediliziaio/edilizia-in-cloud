@@ -46,7 +46,7 @@ const PASSI = ["Lavori", "Tariffe e pagamento", "Condizioni"] as const;
 interface Bozza {
   nome: string; oggetto_lavori: string; luogo_lavori: string; firmatario_committente: string;
   valido_dal: string; valido_al: string; riferimento_committente: string;
-  giorni_pagamento: string; ritenuta_pct: string; maggiorazione_straordinario_pct: string; maggiorazione_festivo_pct: string;
+  giorni_pagamento: string; ritenuta_pct: string; svincolo_mesi: string; maggiorazione_straordinario_pct: string; maggiorazione_festivo_pct: string;
   modo_fatturazione: string; regime_iva: string; include_fornitura: boolean; condizioni: string;
 }
 // tariffa_id: la voce del listino generale che questa tariffa sostituisce per il committente (14/11/2026).
@@ -147,6 +147,7 @@ export default function ContrattoCommittentePagina() {
       nome: campoStr("nome", `Accordo ${new Date().getFullYear()}`), oggetto_lavori: campoStr("oggetto_lavori"), luogo_lavori: campoStr("luogo_lavori"), firmatario_committente: campoStr("firmatario_committente"),
       valido_dal: campoStr("valido_dal", oggiISO()), valido_al: campoStr("valido_al"), riferimento_committente: campoStr("riferimento_committente"),
       giorni_pagamento: campoStr("giorni_pagamento", "30"), ritenuta_pct: campoStr("ritenuta_pct", "0"),
+      svincolo_mesi: campoStr("svincolo_mesi"),
       maggiorazione_straordinario_pct: campoStr("maggiorazione_straordinario_pct", "0"), maggiorazione_festivo_pct: campoStr("maggiorazione_festivo_pct", "0"),
       modo_fatturazione: campoStr("modo_fatturazione", "per_commessa"), regime_iva: campoStr("regime_iva", "ordinaria"), include_fornitura: !!c?.include_fornitura,
       condizioni: nuovo ? testoDelModello(predefinito) : campoStr("condizioni"),
@@ -208,7 +209,10 @@ export default function ContrattoCommittentePagina() {
       const num = (v: string): number => Number(String(v).replace(",", ".")) || 0;
       const riga = {
         company_id: companyId, committente_id: id, nome: b.nome.trim(), valido_dal: b.valido_dal || oggiISO(), valido_al: b.valido_al || null,
-        giorni_pagamento: num(b.giorni_pagamento), ritenuta_pct: num(b.ritenuta_pct), maggiorazione_straordinario_pct: num(b.maggiorazione_straordinario_pct),
+        giorni_pagamento: num(b.giorni_pagamento), ritenuta_pct: num(b.ritenuta_pct),
+        // Vuoto vuol dire «non concordato»: la data di svincolo resta da fissare, e il registro lo dice.
+        svincolo_mesi: b.svincolo_mesi.trim() === "" ? null : Math.round(num(b.svincolo_mesi)),
+        maggiorazione_straordinario_pct: num(b.maggiorazione_straordinario_pct),
         maggiorazione_festivo_pct: num(b.maggiorazione_festivo_pct), modo_fatturazione: b.modo_fatturazione, regime_iva: b.regime_iva, include_fornitura: b.include_fornitura,
         riferimento_committente: b.riferimento_committente.trim() || null, condizioni: b.condizioni.trim() || null,
         ...(campiLavori ? { oggetto_lavori: b.oggetto_lavori.trim() || null, luogo_lavori: b.luogo_lavori.trim() || null, firmatario_committente: b.firmatario_committente.trim() || null } : {}),
@@ -373,6 +377,20 @@ export default function ContrattoCommittentePagina() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {numero("giorni_pagamento", tr("Giorni di pagamento"), 365)}
                 {numero("ritenuta_pct", tr("Ritenuta a garanzia %"), 100)}
+                {/* Senza i mesi la ritenuta entra nel registro senza data, e nessuno la va a
+                    chiedere: il campo è facoltativo, ma la riga sotto lo dice (29/11/2026). */}
+                {Number(String(b.ritenuta_pct).replace(",", ".")) > 0 && (
+                  <div className="space-y-1">
+                    <Label htmlFor="svincolo_mesi">{tr("Si restituisce dopo (mesi)")}</Label>
+                    <Input id="svincolo_mesi" type="number" min={0} max={120} value={b.svincolo_mesi} disabled={!puoModificare}
+                      placeholder={tr("es. 12")} onChange={(e) => cambia({ svincolo_mesi: e.target.value })} />
+                    <p className="text-xs text-muted-foreground">
+                      {b.svincolo_mesi.trim()
+                        ? tr("Dalla fine dei lavori; sui rendiconti mensili, dalla fine del periodo.")
+                        : tr("Senza i mesi la ritenuta resta nel registro senza data di restituzione.")}
+                    </p>
+                  </div>
+                )}
                 <div className="space-y-1"><Label htmlFor="fatturazione">{tr("Come si fattura")}</Label>
                   <UniformSelect id="fatturazione" className={selectClasse} value={b.modo_fatturazione} disabled={!puoModificare} onChange={(e) => cambia({ modo_fatturazione: e.target.value })}>
                     <option value="per_commessa">{tr("Per commessa")}</option><option value="mensile_cumulativa">{tr("Mensile, tutte le commesse")}</option></UniformSelect></div>

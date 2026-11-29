@@ -110,7 +110,8 @@ it("«Crea dai rapportini» prima prova e mostra i conteggi, poi crea", async ()
   }));
   draw();
   fireEvent.click(await screen.findByRole("button", { name: /Crea dai rapportini/ }));
-  expect(await screen.findByText("Creo 3 rendiconti, uno per giorno; aggiorno 1 bozze.")).toBeVisible();
+  // Il singolare si accorda: «1 bozza», non «1 bozze» (29/11/2026).
+  expect(await screen.findByText("Creo 3 rendiconti, uno per giorno; aggiorno 1 bozza.")).toBeVisible();
   expect(screen.getByText("Giorni con rapportini: 4")).toBeVisible();
   expect(screen.getByText("Già fatti: 1")).toBeVisible();
   expect(m.rpc).toHaveBeenCalledWith("rendiconti_giornalieri_da_rapportini", { p_order_id: "o", p_dal: null, p_al: null, p_prova: true });

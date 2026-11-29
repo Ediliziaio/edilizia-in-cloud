@@ -77,3 +77,43 @@ ma conviene saperlo quando si cerca una parola nelle schermate.
 4. La **fine lavori** come evento che fissa la data di svincolo quando il contratto dice «al
    collaudo» (buco 3).
 5. Chiudere la **scorciatoia** e far nascere la riga anche dalla clausola di fattura (buchi 7 e 8).
+
+## Fatto il 29/11/2026, nel pomeriggio
+
+I primi due punti dell'elenco qui sopra sono chiusi.
+
+**1. Il rendiconto al committente ricorda la sua ritenuta.** Ogni rendiconto che esce dalla bozza
+porta la sua trattenuta nel registro come ritenuta attiva, una riga per rendiconto
+(`ritenute_garanzia.appalto_sal_id`, migrazione `20290704100000`). Come per i SAL, la scrittura nel
+registro è fiscale e la fa un amministratore: se il documento lo manda un utente d'ufficio il
+rendiconto parte lo stesso e la scheda mostra «questa ritenuta non è nel registro» col pulsante
+«Registra la ritenuta», che la mette dentro. I rendiconti già usciti prima di oggi si registrano
+da lì, uno per uno: nessuna migrazione ha scritto al posto di qualcuno.
+
+Un vincolo del registro andava allargato (`20290704100100`): pretendeva una commessa per ogni
+ritenuta attiva, ma il rendiconto può essere mensile e cumulativo — tante commesse, quindi nessuna.
+Ora in quel caso basta il rendiconto da cui viene.
+
+**La data di restituzione.** Il contratto col committente dice adesso anche dopo quanti mesi si
+svincola (`appalto_contratti.svincolo_mesi`, `20290704100200`), campo «Si restituisce dopo (mesi)»
+accanto alla percentuale: senza, la schermata avverte che la ritenuta resterà nel registro senza
+data. La data si conta dalla fine dei lavori della commessa o, per un rendiconto cumulativo, dalla
+fine del periodo.
+
+**2. Quando la ritenuta matura, lo dice.** Ogni mattina alle 7:10 un lavoro dentro il database
+(`public.ritenute_mature_avvisa`, cron `ritenute-mature-avviso`, nessuna edge function e quindi
+nessun posto nella coda di `pg_net`) trova le ritenute arrivate alla data di svincolo e manda la
+notifica agli amministratori: «Ritenuta da farsi restituire: 166,10 € — SIM CH — Studio Rossi
+Immobiliare trattiene questa somma dal 28/11/2026: si può chiedere indietro», col link al registro.
+Una volta sola per ritenuta, e il segno sta in una tabella di servizio
+(`ritenute_garanzia_avvisi`), non nel registro: un promemoria non è una scrittura fiscale — e
+infatti il guardiano fiscale rifiutava di farlo scrivere a un lavoro notturno, che di utente non ne
+ha nessuno.
+
+Provato in Demo 2 sul rendiconto del lavoro a chiamata: 166,10 €, 5%, trattenuta, svincolo previsto
+30/11/2028 (24 mesi dal periodo); spostando la data a ieri la notifica parte una volta e la seconda
+chiamata non ne manda altre.
+
+**Restano aperti** i punti da 3 a 8: lo svincolo che non muove soldi, «al collaudo» che non fissa
+nessuna data, il pagamento della quota svincolata al subappaltatore, la trattenuta delle fatture
+ricevute fuori dal registro, la scorciatoia che aggira il controllo documentale.

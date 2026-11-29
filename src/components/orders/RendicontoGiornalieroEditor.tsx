@@ -25,6 +25,7 @@ import { leggiLavorazioniDelGiorno } from "@/lib/rendiconti/avanzamentoDelGiorno
 import { siMisuraSulComputo } from "@/lib/orders/modalitaLavoro";
 import { avvisoUnita } from "@/components/orders/CercaNelListino";
 import { useAuth } from "@/contexts/AuthContext";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { leggiDestinatarioRapporto } from "@/lib/documentiOperativi/destinatarioRapporto";
 import { formatCurrency } from "@/lib/formatters";
@@ -86,6 +87,9 @@ interface Props {
 export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModificare, partiDaTrasporti = false, onClose }: Props) {
   const tr = useT();
   const qc = useQueryClient();
+  // La conferma dell'app, non quella del browser: `window.confirm` è un dialogo di sistema, fuori
+  // stile e bloccato dentro i pannelli e le webview, dove il pulsante sembrava non fare niente.
+  const chiediConferma = useConfirm();
   const [id, setId] = useState<string | null>(rendicontoId);
   const [stato, setStato] = useState<StatoRendiconto>("bozza");
   const [numero, setNumero] = useState<number | null>(null);
@@ -742,7 +746,16 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 con un comando solo, e qui non si finge il contrario. */}
             {puoModificare && id && stato === "bozza" && !salSigillato && (
               <Button type="button" variant="outline" disabled={occupato}
-                onClick={() => { if (window.confirm(tr("Annullare questo rendiconto?"))) cambiaStato.mutate("annulla"); }}>{tr("Annulla rendiconto")}</Button>
+                onClick={() => { void (async () => {
+                  const ok = await chiediConferma({
+                    title: tr("Annullare questo rendiconto?"),
+                    description: tr("Le righe restano, ma il rendiconto non vale più per il committente."),
+                    confirmLabel: tr("Annulla il rendiconto"),
+                    cancelLabel: tr("Lascialo com'è"),
+                    variant: "destructive",
+                  });
+                  if (ok) cambiaStato.mutate("annulla");
+                })(); }}>{tr("Annulla rendiconto")}</Button>
             )}
             {id && stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={id} className="h-10 px-4 text-sm" />}
             {puoModificare && id && stato === "confermato" && !salSigillato && (

@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {totaliRendiconto, tariffaUsabileIl} from "@/lib/appalto/rendiconto";
+import {totaliRendiconto, tariffaUsabileIl, righePerGiorno } from "@/lib/appalto/rendiconto";
 
 const r = (o: Partial<{importo: number; costo_interno: number | null; margine: number | null; stato: string; extra_contratto: boolean}> = {}) => ({
   importo: 100, costo_interno: null as number | null, margine: null as number | null,
@@ -90,4 +90,26 @@ it("senza nessun costo noto la percentuale resta vuota, non zero", () => {
   ]);
   expect(t.marginePct).toBeNull();
   expect(t.confermatoConCosto).toBe(0);
+});
+
+/** Le righe del rendiconto, giorno per giorno (29/11/2026). */
+describe("righe per giorno", () => {
+  const righe = [
+    { data: "2026-11-27", importo: 174 },
+    { data: "2026-11-27", importo: 40 },
+    { data: "2026-11-26", importo: 68 },
+    { data: "2026-11-27", importo: 18 },
+  ];
+
+  it("tiene l'ordine dei giorni come arrivano e somma ogni giornata", () => {
+    const giorni = righePerGiorno(righe);
+    expect(giorni.map((g) => [g.giorno, g.quante, g.totale])).toEqual([
+      ["2026-11-27", 3, 232],
+      ["2026-11-26", 1, 68],
+    ]);
+  });
+
+  it("nessuna riga, nessuna giornata", () => {
+    expect(righePerGiorno([])).toEqual([]);
+  });
 });

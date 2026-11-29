@@ -381,3 +381,35 @@ export function margineCommessa(p: {
 
   return { margine, marginePct, ricavo, nota, notaPct: "Sul concordato, non sul rendiconto" };
 }
+
+/** Una giornata del rendiconto: le sue righe, quante sono e quanto valgono. */
+export interface GiornoRendiconto<R> {
+  giorno: string;
+  righe: R[];
+  quante: number;
+  totale: number;
+}
+
+/**
+ * Le righe raggruppate per giorno (29/11/2026), nell'ordine in cui arrivano.
+ *
+ * L'elenco era una colonna di date ripetute: «27/11, 27/11, 27/11, 26/11…». Un rendiconto si
+ * legge per giornate — quel giorno siamo stati lì e abbiamo fatto questo, per tanto — e la somma
+ * del giorno è la prima cosa che si cerca quando il committente chiama.
+ */
+export function righePerGiorno<R extends { data: string; importo: number }>(
+  righe: ReadonlyArray<R>,
+): Array<GiornoRendiconto<R>> {
+  const giorni = new Map<string, R[]>();
+  for (const r of righe) {
+    const dentro = giorni.get(r.data);
+    if (dentro) dentro.push(r);
+    else giorni.set(r.data, [r]);
+  }
+  return [...giorni.entries()].map(([giorno, rs]) => ({
+    giorno,
+    righe: rs,
+    quante: rs.length,
+    totale: Math.round(rs.reduce((s, r) => s + Number(r.importo ?? 0), 0) * 100) / 100,
+  }));
+}
