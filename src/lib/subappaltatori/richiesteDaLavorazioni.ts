@@ -65,11 +65,15 @@ export function situazioneSubappalto(
   const richieste = registro.richieste.filter((r) => r.righe.some((v) =>
     v.ambito === chiave && !r.contrattoId && !(r.offerta?.contrattoId && r.offerta.prezzi[v.id] != null)));
   const offerta = richieste.some((r) => r.righe.some((v) => v.ambito === chiave && r.offerta?.prezzi[v.id] != null));
+  // La ditta ha risposto ma questa voce non l'ha quotata: non è più «in attesa», è da definire.
+  // Il prezzo si mette quando arriva, e fino ad allora la voce resta da affidare (29/11/2026).
+  const senzaPrezzo = richieste.some((r) => r.offerta && r.righe.some((v) => v.ambito === chiave && r.offerta?.prezzi[v.id] == null));
   const interna = registro.interne.includes(chiave);
   const stato = contrattata > 0 && contrattata >= quantita ? "A contratto"
     : inContrattoBozza > 0 && contrattata + inContrattoBozza >= quantita ? "Contratto in bozza"
     : interna ? "Lavoro interno"
     : offerta ? "Offerta ricevuta"
+    : senzaPrezzo ? "Prezzo da definire"
     : richieste.some((r) => r.inviataIl) ? "In attesa di offerta"
     : inAffidamentoBozza > 0 ? "Affidamento in bozza"
     : richieste.length ? "Richiesta in bozza"

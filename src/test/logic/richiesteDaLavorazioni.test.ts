@@ -30,7 +30,9 @@ describe("stato delle voci da subappaltare", () => {
       offerta: { data: "2026-11-19", riferimento: "", prezzi: { m1: 45 } } });
     const registro = aggiornaRichiesta(prima, { ...richiesta, id: "r2", dittaId: "d2" });
     expect(situazioneSubappalto("v:m1", 120, registro, [], collegamenti)).toMatchObject({ stato: "Offerta ricevuta", residua: 120 });
-    expect(situazioneSubappalto("v:m2", 10, registro, [], collegamenti).stato).toBe("In attesa di offerta");
+    // La ditta ha risposto ma m2 non l'ha quotata: non è «in attesa», è da definire (29/11/2026).
+    // L'altra richiesta è ancora in bozza, quindi non è lei a tenere la voce in attesa.
+    expect(situazioneSubappalto("v:m2", 10, registro, [], collegamenti).stato).toBe("Prezzo da definire");
   });
   it("distingue prezzo di listino, contratto in bozza e parte effettivamente a contratto", () => {
     const collegata = { ...quota, stato: "a_contratto" as const, contratto_id: "c1" };

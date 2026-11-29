@@ -498,9 +498,13 @@ export function corpoDocumento(
   d: DocumentoOperativo,
   a: AziendaDocumento,
   allegato = false,
+  /** Una frase in più prima della richiesta di riscontro: testo semplice, non HTML.
+   *  Serve a chi allega qualcosa oltre al documento (il foglio Excel della richiesta
+   *  d'offerta, 29/11/2026): aggiunta in coda finiva dopo «Cordiali saluti». */
+  primaDellaChiusura?: string | null,
 ): string {
   if (allegato)
-    return `<p>Spett.le ${esc(d.destinatario.nome)},</p><p>in allegato ${esc(titoloDocumento(d).toLowerCase())} <strong>${esc(d.numero)}</strong>${d.commessa ? `, commessa ${esc(d.commessa)}` : ""}.</p>${senzaPrezzi(d) ? `<p><strong>${esc(TESTO_PREZZI_DA_CONFERMARE)}</strong></p>` : ""}${d.noteNelMessaggio && d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}<p>Vi chiediamo cortese riscontro rispondendo a questa email e mantenendo il riferimento nell’oggetto.</p><p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
+    return `<p>Spett.le ${esc(d.destinatario.nome)},</p><p>in allegato ${esc(titoloDocumento(d).toLowerCase())} <strong>${esc(d.numero)}</strong>${d.commessa ? `, commessa ${esc(d.commessa)}` : ""}.</p>${senzaPrezzi(d) ? `<p><strong>${esc(TESTO_PREZZI_DA_CONFERMARE)}</strong></p>` : ""}${d.noteNelMessaggio && d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}${primaDellaChiusura?.trim() ? `<p>${esc(primaDellaChiusura.trim())}</p>` : ""}<p>Vi chiediamo cortese riscontro rispondendo a questa email e mantenendo il riferimento nell’oggetto.</p><p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
   const head = colonneDocumento(d)
     .map(
       (v) =>
