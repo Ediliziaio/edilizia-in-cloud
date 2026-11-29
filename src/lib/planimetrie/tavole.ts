@@ -10,6 +10,7 @@ import type { Punto, StatoPianta } from "../../../shared/planimetrie/modello.ts"
 import { metriConSfrido, percorsiImpianti, puntiPercorso } from "../../../shared/planimetrie/impianti.ts";
 import { COLORE_RADIANTE, fasceRadianti, zoneRadianti } from "../../../shared/planimetrie/pavimentoRadiante.ts";
 import { circuitiRadianti, COLORI_CIRCUITO, metriPosaZonaRadiante, quoteCollettoreRadiante } from "../../../shared/planimetrie/circuitiRadianti.ts";
+import { STILE_TAVOLE } from "./esporta/stileTavole";
 
 export type Foglio = "A4" | "A3";
 
@@ -70,6 +71,18 @@ export function impaginaDisegni(disegni: Disegno2D[], formato: Foglio = "A3", sc
     x += m.larghezza + SPAZIO;
     altezzaRiga = Math.max(altezzaRiga, m.altezza);
   });
+  // Distribuire il bianco non cambia il fattore metrico delle geometrie.
+  for (let foglio = 0; foglio <= f; foglio++) {
+    const sulFoglio = posti.filter(p => p.foglio === foglio);
+    if (!sulFoglio.length) continue;
+    const fondo = Math.max(...sulFoglio.map(p => p.y + p.altezza));
+    const dy = (MARGINE + TESTATA + areaA - fondo) / 2;
+    const righe = [...new Set(sulFoglio.map(p => p.y))].map(y => sulFoglio.filter(p => p.y === y));
+    for (const nellaRiga of righe) {
+      const dx = (MARGINE + areaL - Math.max(...nellaRiga.map(p => p.x + p.larghezza))) / 2;
+      for (const p of nellaRiga) { p.x += dx; p.y += dy; }
+    }
+  }
   return { scala, fogli: disegni.length ? f + 1 : 0, posti, foglio };
 }
 
@@ -82,6 +95,29 @@ const hex = (c: string): Rgb => {
 /** Testo sicuro per i font standard del PDF (WinAnsi): niente caratteri che pdf-lib rifiuta. */
 const ansi = (s: string) => s.replace(/[–—−]/g, "-").replace(/[‘’]/g, "'").replace(/[“”«»]/g, '"').replace(/[^\x20-\x7E\xA0-\xFF]/g, "");
 
+/** Cornice comune, in mm; separa titolo e metadati senza toccare la scala del disegno. */
+function corniceTavola(p: import("pdf-lib").PDFPage, lib: typeof import("pdf-lib"), font: import("pdf-lib").PDFFont,
+  forte: import("pdf-lib").PDFFont, W: number, H: number, titolo: string, sottotitolo: string, scala?: number) {
+  const col = (c: string) => { const v = hex(c); return lib.rgb(v.r, v.g, v.b); };
+  p.drawRectangle({ x: 7 * PT, y: 7 * PT, width: (W - 14) * PT, height: (H - 14) * PT,
+    borderColor: col(STILE_TAVOLE.filetto), borderWidth: .6 });
+  p.drawRectangle({ x: MARGINE * PT, y: (H - MARGINE - 10) * PT, width: (W - 2 * MARGINE) * PT,
+    height: 10 * PT, color: col(STILE_TAVOLE.sfondo) });
+  p.drawRectangle({ x: MARGINE * PT, y: (H - MARGINE - 10) * PT, width: 1.2 * PT,
+    height: 10 * PT, color: col(STILE_TAVOLE.teal) });
+  const max = (W - 2 * MARGINE - (scala ? 44 : 8)) * PT;
+  let size = 10;
+  while (size > 6 && forte.widthOfTextAtSize(ansi(titolo), size) > max) size -= .25;
+  p.drawText(ansi(titolo), { x: (MARGINE + 4) * PT, y: (H - MARGINE - 4.3) * PT,
+    size, font: forte, color: col(STILE_TAVOLE.navy), maxWidth: max });
+  p.drawText(ansi(sottotitolo), { x: (MARGINE + 4) * PT, y: (H - MARGINE - 8) * PT,
+    size: 7, font, color: col(STILE_TAVOLE.secondario) });
+  if (scala) p.drawText(`SCALA 1:${scala}`, { x: (W - MARGINE - 35) * PT, y: (H - MARGINE - 5.8) * PT,
+    size: 8, font: forte, color: col(STILE_TAVOLE.teal) });
+  p.drawLine({ start: { x: MARGINE * PT, y: 18 * PT }, end: { x: (W - MARGINE) * PT, y: 18 * PT },
+    thickness: .4, color: col(STILE_TAVOLE.filetto) });
+}
+
 export interface OpzioniTavole {
   formato?: Foglio;
   scala?: number;
@@ -90,6 +126,8 @@ export interface OpzioniTavole {
   /** Il primo foglio di tavola porta questo numero (dopo la pianta: 2). */
   primoNumero?: number;
   totaleFogli?: number;
+  /** Il fascicolo applica la propria numerazione globale. */
+  mostraNumeroFoglio?: boolean;
 }
 
 /** Accoda al PDF (se c'è) i fogli con i disegni; senza PDF di partenza ne crea uno nuovo. */
@@ -106,12 +144,10 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
 
   const pagine = Array.from({ length: imp.fogli }, (_, i) => {
     const p = doc.addPage([W * PT, H * PT]);
-    // y del PDF parte dal basso: si converte da mm dall'alto
-    p.drawRectangle({ x: (MARGINE - 3) * PT, y: (MARGINE - 3) * PT, width: (W - 2 * MARGINE + 6) * PT, height: (H - 2 * MARGINE + 6) * PT, borderColor: col("#111111"), borderWidth: 0.5 });
-    p.drawText(ansi(o.intestazione), { x: MARGINE * PT, y: (H - MARGINE - 6) * PT, size: 10, font: grassetto, color: col("#0f172a"), maxWidth: (W - 2 * MARGINE - 60) * PT });
-    p.drawText(ansi(`Prospetti e sezioni - scala 1:${imp.scala}`), { x: (W - MARGINE - 70) * PT, y: (H - MARGINE - 6) * PT, size: 8, font: normale, color: col("#475569") });
-    p.drawText(ansi(`Foglio ${primo + i} di ${totale}`), { x: (W - MARGINE - 30) * PT, y: (MARGINE + 1) * PT, size: 7, font: normale, color: col("#64748b") });
-    p.drawText(ansi("Quote senza unità in cm; quote di livello e misure con 'm' in metri. Stampare al 100% (senza adattare alla pagina)."), { x: MARGINE * PT, y: (MARGINE + 1) * PT, size: 7, font: normale, color: col("#64748b") });
+    corniceTavola(p, lib, normale, grassetto, W, H, o.intestazione, "PROSPETTI E SEZIONI", imp.scala);
+    if (o.mostraNumeroFoglio !== false) p.drawText(ansi(`Foglio ${primo + i} di ${totale}`), { x: (W - MARGINE - 30) * PT, y: 11 * PT, size: 7, font: normale, color: col(STILE_TAVOLE.secondario) });
+    p.drawText(ansi("Quote senza unità in cm; quote di livello e misure con 'm' in metri."), { x: MARGINE * PT, y: 14.5 * PT, size: 6.5, font: normale, color: col(STILE_TAVOLE.secondario) });
+    p.drawText("Stampare al 100% (senza adattare alla pagina).", { x: MARGINE * PT, y: 11 * PT, size: 6.5, font: normale, color: col(STILE_TAVOLE.secondario) });
     return p;
   });
 
@@ -119,7 +155,14 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
   for (const posto of imp.posti) {
     const d = disegni[posto.indice];
     const pagina = pagine[posto.foglio];
-    const X = (u: number) => (posto.x + BORDO_DISEGNO + (u - d.minU) * k) * PT;
+    const avvisi = new Set(d.avvisi ?? []);
+    // Le note hanno un ingombro prudente nel modello: centrare gli alzati sulla
+    // geometria evita che una nota lunga sposti tutta la facciata verso sinistra.
+    const us = d.primitive.flatMap(pr => pr.tipo === "rett" ? [pr.u1, pr.u2]
+      : pr.tipo === "linea" ? [pr.a.u, pr.b.u] : pr.tipo === "poligono" ? pr.punti.map(q => q.u)
+      : avvisi.has(pr.testo) ? [] : [pr.u]);
+    const spostamento = avvisi.size && us.length ? Math.max(0, (d.maxU + d.minU - Math.max(...us) - Math.min(...us)) / 2) : 0;
+    const X = (u: number, nota = false) => (posto.x + BORDO_DISEGNO + (u - d.minU + (nota ? 0 : spostamento)) * k) * PT;
     const Y = (z: number) => (H - (posto.y + BORDO_DISEGNO + (d.maxZ - z) * k)) * PT;
     for (const pr of d.primitive) {
       const st = STILE_DISEGNO[pr.stile] ?? STILE_DISEGNO.muro;
@@ -146,10 +189,10 @@ export async function accodaTavole(pdf: Uint8Array | null, disegni: Disegno2D[],
         const larghezza = font.widthOfTextAtSize(testo, size);
         const scarto = titolo || pr.ancora === "inizio" ? 0 : pr.ancora === "fine" ? larghezza : larghezza / 2;
         pagina.drawText(testo, {
-          x: pr.ruota ? X(pr.u) : X(pr.u) - scarto,
+          x: pr.ruota ? X(pr.u) : X(pr.u, avvisi.has(pr.testo)) - scarto,
           y: pr.ruota ? Y(pr.z) - scarto : Y(pr.z),
           ...(pr.ruota ? { rotate: lib.degrees(90) } : {}),
-          size, font, color: col(titolo || etichetta ? "#0f172a" : "#0f766e"),
+          size, font, color: col(titolo ? STILE_TAVOLE.navy : etichetta ? STILE_TAVOLE.testo : STILE_TAVOLE.teal),
         });
       }
     }
@@ -210,7 +253,7 @@ const PUNTI_TERMICI = new Set(["termosifone", "caldaia", "pompa_calore", "termos
 export const TAVOLE_IMPIANTI = { reti: "Reti e punti impianto", riscaldamento: "Riscaldamento e radiante" } as const;
 
 /** Accoda un foglio con la pianta, i punti impianto, le linee stimate, legenda e metri. */
-export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoPianta, o: { formato?: Foglio; intestazione: string; numero?: number; ambito?: keyof typeof TAVOLE_IMPIANTI }): Promise<{ dati: Uint8Array; punti: number } | null> {
+export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoPianta, o: { formato?: Foglio; intestazione: string; numero?: number; mostraNumeroFoglio?: boolean; ambito?: keyof typeof TAVOLE_IMPIANTI }): Promise<{ dati: Uint8Array; punti: number } | null> {
   const simboli = o.ambito === "reti" ? SIMBOLI_RETI : SIGLE_IMPIANTI;
   const tutte = percorsiImpianti(stato);
   const percorsi = tutte.percorsi.filter(r => !o.ambito || (r.linea === "riscaldamento") === (o.ambito === "riscaldamento"));
@@ -232,11 +275,9 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   const p = doc.addPage([W * PT, H * PT]);
   const LEGENDA = 85; // mm a destra
   const area = { x: MARGINE, y: MARGINE + TESTATA, w: W - 2 * MARGINE - LEGENDA - 5, h: H - 2 * MARGINE - TESTATA - PIEDE };
-  p.drawRectangle({ x: (MARGINE - 3) * PT, y: (MARGINE - 3) * PT, width: (W - 2 * MARGINE + 6) * PT, height: (H - 2 * MARGINE + 6) * PT, borderColor: col("#111111"), borderWidth: 0.5 });
-  p.drawText(ansi(o.intestazione), { x: MARGINE * PT, y: (H - MARGINE - 6) * PT, size: 10, font: grassetto, color: col("#0f172a"), maxWidth: (W - 2 * MARGINE - 80) * PT });
   const vertici = percorsi.flatMap(r => [r.da, r.a, ...(r.vertici ?? [])]);
   const haTracciati = percorsi.some(r => r.vertici !== undefined);
-  p.drawText(ansi(o.ambito ? TAVOLE_IMPIANTI[o.ambito] : !punti.length ? "Impianti - pavimento radiante" : haTracciati ? "Impianti - punti e percorsi" : "Impianti - punti e linee stimate"), { x: (W - MARGINE - 70) * PT, y: (H - MARGINE - 6) * PT, size: 8, font: normale, color: col("#475569") });
+  const titoloImpianti = o.ambito ? TAVOLE_IMPIANTI[o.ambito] : !punti.length ? "Impianti - pavimento radiante" : haTracciati ? "Impianti - punti e percorsi" : "Impianti - punti e linee stimate";
 
   // scala: tutta la pianta dentro l'area, al passo standard più grande che entra
   const coordinate = [...stato.muri.flatMap(m => [m.p1, m.p2]), ...punti.map(e => e.posizione), ...vertici,
@@ -246,6 +287,9 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const serve = Math.max(((maxX - minX) * 10) / area.w, ((maxY - minY) * 10) / area.h, 1);
   const scala = [20, 25, 50, 100, 200, 500].find((s) => s >= serve) ?? Math.ceil(serve / 100) * 100;
+  corniceTavola(p, lib, normale, grassetto, W, H, o.intestazione, titoloImpianti, scala);
+  p.drawRectangle({ x: (W - MARGINE - LEGENDA) * PT, y: 22 * PT, width: LEGENDA * PT,
+    height: (H - MARGINE - TESTATA - 22) * PT, color: col(STILE_TAVOLE.sfondo) });
   const k = 10 / scala;
   // y del modello in su: più grande = più in alto sul foglio
   const X = (x: number) => (area.x + (x - minX) * k + (area.w - (maxX - minX) * k) / 2) * PT;
@@ -298,18 +342,17 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
 
   // legenda e metri
   let y = H - MARGINE - TESTATA - 4;
-  let lx = (W - MARGINE - LEGENDA) * PT;
-  let larghezzaLegenda = LEGENDA;
+  let lx = (W - MARGINE - LEGENDA + 4) * PT;
+  let larghezzaLegenda = LEGENDA - 8;
   let paginaLegenda = p;
-  const riga = (testo: string, colore = "#0f172a", font = normale, size = 7) => {
+  const riga = (testo: string, colore: string = STILE_TAVOLE.testo, font = normale, size = 7) => {
     const parole = ansi(testo).split(" ");
     let linea = "";
     const scrivi = () => {
       if (y < MARGINE + 14) {
         paginaLegenda = doc.addPage([W * PT,H * PT]);
-        lx = MARGINE * PT; larghezzaLegenda = W - 2 * MARGINE; y = H - MARGINE - 24;
-        paginaLegenda.drawText("Legenda impianti - continua",{x:lx,y:(H-MARGINE-8)*PT,size:13,font:grassetto,color:col("#0f172a")});
-        paginaLegenda.drawText(ansi(o.intestazione),{x:lx,y:(H-MARGINE-15)*PT,size:8,font:normale,color:col("#64748b")});
+        lx = (MARGINE + 4) * PT; larghezzaLegenda = W - 2 * MARGINE - 8; y = H - MARGINE - 18;
+        corniceTavola(paginaLegenda, lib, normale, grassetto, W, H, o.intestazione, "LEGENDA IMPIANTI - CONTINUA");
       }
       paginaLegenda.drawText(linea, { x: lx, y: y * PT, size, font, color: col(colore) }); y -= size * .50;
     };
@@ -322,7 +365,7 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   };
   const numero = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
   if (o.ambito === "riscaldamento") riga("Schema di progetto. Potenze e portate da verificare.", "#475569");
-  riga("Legenda", "#0f172a", grassetto, 9); y -= 1;
+  riga("LEGENDA", STILE_TAVOLE.navy, grassetto, 8); y -= 2;
   const conta = new Map<string, number>();
   for (const e of punti) conta.set(e.tipo, (conta.get(e.tipo) ?? 0) + 1);
   for (const [tipo, n] of conta) riga(`${simboli[tipo].sigla}  ${simboli[tipo].nome}: ${n}`, simboli[tipo].colore);
@@ -332,7 +375,7 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
   }
   if (percorsi.length) {
     y -= 3;
-    riga(haTracciati ? "Metri con 10% di sfrido" : "Linee stimate (con 10% di sfrido)", "#0f172a", grassetto, 8);
+    riga(haTracciati ? "Metri con 10% di sfrido" : "Linee stimate (con 10% di sfrido)", STILE_TAVOLE.navy, grassetto, 8);
   }
   const tot = new Map<string, number>();
   for (const r of percorsi) tot.set(r.linea, (tot.get(r.linea) ?? 0) + r.lunghezzaCm);
@@ -356,25 +399,42 @@ export async function accodaFoglioImpianti(pdf: Uint8Array | null, stato: StatoP
       riga("Cerchi gialli · passaggi da verificare", "#92400e");
     } else riga("Zone indicative. Circuiti e collegamenti da dimensionare.", "#64748b");
   }
-  p.drawText(ansi(`Scala 1:${scala}`), { x: MARGINE * PT, y: (MARGINE + 1) * PT, size: 7, font: normale, color: col("#64748b") });
-  if (o.numero) p.drawText(ansi(`Foglio ${o.numero}`), { x: (W - MARGINE - 20) * PT, y: (MARGINE + 1) * PT, size: 7, font: normale, color: col("#64748b") });
+  p.drawText(ansi(`Scala 1:${scala} - Stampare al 100% (senza adattare alla pagina).`), { x: MARGINE * PT, y: 11 * PT, size: 6.5, font: normale, color: col(STILE_TAVOLE.secondario) });
+  if (o.numero && o.mostraNumeroFoglio !== false) p.drawText(ansi(`Foglio ${o.numero}`), { x: (W - MARGINE - 20) * PT, y: 11 * PT, size: 7, font: normale, color: col(STILE_TAVOLE.secondario) });
   if (collettore && circuiti.length) {
-    const passoRiga = 6, capienza = Math.floor((H - 62) / passoRiga);
     const quote = quoteCollettoreRadiante(collettore.quotaCm);
     const xs = [MARGINE, W * .36, W * .49, W * .63, W * .75, W * .86];
-    for (let i = 0; i < circuiti.length; i += capienza) {
+    let i = 0;
+    while (i < circuiti.length) {
       const tabella = doc.addPage([W * PT, H * PT]);
       const testo = (t: string, x: number, y: number, font = normale, size = 8) => tabella.drawText(ansi(t),
         { x: x * PT, y: y * PT, font, size, color: col("#0f172a") });
-      testo("Circuiti radianti", MARGINE, H - 14, grassetto, 13);
-      testo(o.intestazione, MARGINE, H - 21);
+      corniceTavola(tabella, lib, normale, grassetto, W, H, o.intestazione, "CIRCUITI RADIANTI");
       testo(`Collettore · quote mandata/ritorno ${numero(quote.mandata)} / ${numero(quote.ritorno)} cm · obiettivo ${numero(collettore.limiteCircuitoM)} m per circuito`, MARGINE, H - 30);
-      ["Locale e circuito", "Mandata", "Serpentina", "Ritorno", "Totale", "Verifiche"].forEach((t, k) => testo(t, xs[k], H - 41, grassetto));
-      circuiti.slice(i, i + capienza).forEach((c, j) => {
-        const voci = [`${c.localeNome.slice(0, 38)} · ${c.numero}`, `${numero(c.mandataM)} m`, `${numero(c.tuboAttivoM)} m`,
+      tabella.drawRectangle({ x: MARGINE * PT, y: (H - 44) * PT, width: (W - 2 * MARGINE) * PT, height: 6 * PT, color: col(STILE_TAVOLE.sfondo) });
+      ["Locale e circuito", "Mandata", "Serpentina", "Ritorno", "Totale", "Verifiche"].forEach((t, k) => testo(t, xs[k] + 2, H - 42, grassetto));
+      let rigaY = H - 44, j = 0;
+      while (i < circuiti.length) {
+        const c = circuiti[i];
+        const voci = [`${c.localeNome} · ${c.numero}`, `${numero(c.mandataM)} m`, `${numero(c.tuboAttivoM)} m`,
           `${numero(c.ritornoM)} m`, `${numero(c.totaleM)} m`, [c.superaObiettivo && "Lunghezza", c.attraversamenti.length && `${c.attraversamenti.length} pass.`].filter(Boolean).join(" / ") || "—"];
-        voci.forEach((t, k) => testo(t, xs[k], H - 48 - j * passoRiga));
-      });
+        const celle = voci.map((voce, k) => {
+          const max = ((xs[k + 1] ?? W - MARGINE) - xs[k] - 4) * PT;
+          const righe = [""];
+          for (const parola of ansi(voce).split(" ")) {
+            const ultima = righe.length - 1, proposta = righe[ultima] ? `${righe[ultima]} ${parola}` : parola;
+            if (righe[ultima] && normale.widthOfTextAtSize(proposta, 8) > max) righe.push(parola);
+            else righe[ultima] = proposta;
+          }
+          return righe;
+        });
+        const passoRiga = Math.max(6, Math.max(...celle.map(c => c.length)) * 3.4 + 2);
+        if (rigaY - passoRiga < 22 && j > 0) break;
+        if (j % 2) tabella.drawRectangle({ x: MARGINE * PT, y: (rigaY - passoRiga) * PT,
+          width: (W - 2 * MARGINE) * PT, height: passoRiga * PT, color: col(STILE_TAVOLE.sfondo) });
+        celle.forEach((righe, k) => righe.forEach((t, l) => testo(t, xs[k] + 2, rigaY - 4 - l * 3.4)));
+        rigaY -= passoRiga; i++; j++;
+      }
       testo("Sviluppi indicativi. Portate, perdite di carico, bilanciamento e posa da dimensionare.", MARGINE, MARGINE);
     }
   }

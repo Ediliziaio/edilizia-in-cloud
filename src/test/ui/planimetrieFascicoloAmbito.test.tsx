@@ -106,3 +106,20 @@ it.each([false, true])("conserva l'originale esplicito per un ID offline e usa l
   expect(mocks.esporta.mock.calls[0][0].originaleDiRiferimento)
     .toEqual(aziendale ? undefined : { nome: "tavola-originale.jpg" });
 });
+
+
+it("separa presentazione e fascicolo tecnico nella cache e conserva i controlli preliminari", async () => {
+  const documento = structuredClone(bilocale) as unknown as Planimetria;
+  const livello = documento.livelli[0];
+  livello.riscontroScala = { stato: "da_verificare" };
+  render(<EsportaPiantaDialog aperto onChiudi={() => undefined} documento={documento} titolo="Casa" versione={4} livelloId={livello.id} haProgetto={false}/>);
+  expect(screen.getByText("Presentazione cliente PDF")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Scarica bozza preliminare PDF" }));
+  await waitFor(() => expect(mocks.esporta).toHaveBeenCalledWith(expect.objectContaining({ profilo: "tecnico", modalita: "preliminare", versione: 4 })));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sfoglia il PDF" })).toBeVisible());
+  fireEvent.click(screen.getByText("Presentazione cliente PDF"));
+  expect(screen.queryByRole("button", { name: "Sfoglia il PDF" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Scarica bozza preliminare PDF" }));
+  await waitFor(() => expect(mocks.esporta).toHaveBeenCalledWith(expect.objectContaining({ profilo: "cliente", modalita: "preliminare", versione: 4, renderDaIncludere: "ultimi" })));
+  expect(mocks.esporta).toHaveBeenCalledTimes(2);
+});

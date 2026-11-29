@@ -69805,5 +69805,7 @@ const dizionario: Dizionario = {
   "url": "الرابط",
   "Nuovo strato": "طبقة جديدة",
   "Nuova fase": "مرحلة جديدة",
+  "Presentazione cliente PDF": "عرض تقديمي للعميل PDF",
+  "Render, piante arredate, ambienti e schede materiali in una presentazione da condividere con il cliente.": "صور واقعية ومخططات مفروشة وغرف وبطاقات مواد في عرض تقديمي لمشاركته مع العميل.",
 };
 export default dizionario;

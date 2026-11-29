@@ -69927,5 +69927,7 @@ const dizionario: Dizionario = {
   "url": "URL",
   "Nuovo strato": "Strat nou",
   "Nuova fase": "Etapă nouă",
+  "Presentazione cliente PDF": "Prezentare client PDF",
+  "Render, piante arredate, ambienti e schede materiali in una presentazione da condividere con il cliente.": "Randări, planuri mobilate, încăperi și fișe de materiale într-o prezentare de partajat cu clientul.",
 };
 export default dizionario;
