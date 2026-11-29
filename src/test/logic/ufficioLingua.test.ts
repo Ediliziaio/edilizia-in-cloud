@@ -354,6 +354,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/editor/Anteprima3DEditor.tsx",
     "src/components/planimetrie/editor/ChatDisegnoPlanimetria.tsx",
     "src/components/planimetrie/editor/CoordinateDisegno.tsx",
+    "src/components/planimetrie/editor/CorreggiContornoPavimento.tsx",
     "src/components/planimetrie/editor/DivisoreAnteprima3D.tsx",
     "src/components/planimetrie/editor/EditorConSalvataggio.tsx",
     "src/components/planimetrie/editor/EditorPlanimetria.tsx",

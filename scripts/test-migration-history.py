@@ -5,6 +5,7 @@ Requires Docker; images can be preloaded. Errors report filenames, never SQL.
 """
 from pathlib import Path
 import json, os, re, subprocess, tempfile, time, uuid
+from migration_history_diagnostics import extension_diagnostics, guard_diagnostics
 ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
 STORAGE = 'public.ecr.aws/supabase/storage-api:v1.84.19'
@@ -79,6 +80,17 @@ try:
             elif 'cambiata dopo il censimento' in result.stderr: reason = 'policy_fingerprint_changed'
             elif 'non trovata: lotto fermo' in result.stderr: reason = 'policy_missing'
             metadata = {'ok':False,'file':applied[-1] if applied else 'foundation','completed':max(0,len(applied)-1),'reason':reason}
+            # The failed psql session has closed and its migration rolled back.
+            # Read only extension namespace metadata; never print SQL/error context.
+            metadata.update(guard_diagnostics(result.stderr))
+            try:
+                extension = sql("""select json_build_object('name',e.extname,'schema',n.nspname)
+                  from pg_catalog.pg_extension e
+                  join pg_catalog.pg_namespace n on n.oid=e.extnamespace
+                  where e.extname='pg_trgm';""")
+                metadata.update(extension_diagnostics(extension.stdout))
+            except subprocess.CalledProcessError:
+                pass
             # Identify the failed guard without exposing SQL bodies or legacy credentials.
             policy = re.search(r'Policy "([^"\r\n]{1,160})" su ([a-zA-Z_][a-zA-Z0-9_]*) cambiata dopo il censimento', result.stderr)
             if reason == 'policy_fingerprint_changed' and policy:

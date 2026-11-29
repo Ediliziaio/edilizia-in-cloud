@@ -1,0 +1,54 @@
+import unittest
+
+from scripts.migration_history_diagnostics import extension_diagnostics, guard_diagnostics
+
+
+class SafeMigrationDiagnostics(unittest.TestCase):
+    def test_only_guard_identifier_pairs_are_reported(self):
+        stderr = (
+            "psql:/tmp/migration.sql:85: ERROR:  Funzioni che nominano cose inesistenti: "
+            "public.mezzo_voci_suggerite → public.similarity; "
+            "private.prova → private.mancante\n"
+            "CONTEXT: SQL statement secret-api-key-DO-NOT-PRINT\n"
+            "QUERY: select 'password-DO-NOT-PRINT', 'public.falsa → private.falsa';\n"
+        )
+        self.assertEqual(guard_diagnostics(stderr), {
+            "reason": "missing_catalog_reference",
+            "broken_references": [
+                {"function": "public.mezzo_voci_suggerite", "reference": "public.similarity"},
+                {"function": "private.prova", "reference": "private.mancante"},
+            ],
+        })
+
+    def test_other_errors_and_embedded_sensitive_text_are_never_copied(self):
+        for stderr in [
+            "ERROR: password-DO-NOT-PRINT",
+            "CONTEXT: ERROR: Funzioni che nominano cose inesistenti: public.x → private.y",
+            "QUERY: ERROR: Funzioni che nominano cose inesistenti: public.x → private.y",
+            "CONTEXT: Funzioni che nominano cose inesistenti: public.x → private.y",
+            "ERROR: Funzioni che nominano cose inesistenti: public.x → private.y secret-DO-NOT-PRINT",
+            "ERROR: Funzioni che nominano cose inesistenti: survey_private.x → public.y",
+            "ERROR: Funzioni che nominano cose inesistenti: public.x → public." + "a" * 64,
+            "ERROR: Funzioni che nominano cose inesistenti: public.x → public.è",
+        ]:
+            with self.subTest(stderr=stderr):
+                self.assertEqual(guard_diagnostics(stderr), {})
+
+    def test_extension_output_is_allowlisted_and_discards_extra_fields(self):
+        for schema in ("public", "extensions"):
+            value = '{"name":"pg_trgm","schema":"' + schema + '","password":"DO-NOT-PRINT"}'
+            self.assertEqual(extension_diagnostics("header\n " + value + "\n(1 row)"), {
+                "extension": {"name": "pg_trgm", "schema": schema},
+            })
+        for output in [
+            '{"name":"other-extension","schema":"public"}',
+            '{"name":"pg_trgm","schema":"public;password-DO-NOT-PRINT"}',
+            '{"name":"pg_trgm","schema":"public\nDO-NOT-PRINT"}',
+            '{"name":"pg_trgm","schema":"è"}',
+            "password-DO-NOT-PRINT",
+        ]:
+            self.assertEqual(extension_diagnostics(output), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
