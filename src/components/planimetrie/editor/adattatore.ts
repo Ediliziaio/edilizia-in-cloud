@@ -199,6 +199,8 @@ export interface Pianta {
   collettoriRadianti?: Partial<Record<"fatto" | "progetto", CollettoreRadiante | null>>;
   /** Nome e destinazione dei locali del progetto, quando sono diversi da quelli di oggi. */
   nomiProgetto?: Record<string, { nome: string; destinazione: Destinazione; finiture?: Finiture; unita?: string | null }>;
+  /** Rettifiche esplicite del solo pavimento della proposta attiva, coordinate editor. */
+  correzioniContornoProgetto?: Record<string, Punto[]>;
   /** Accessorio della proposta su un serramento che rimane in opera. */
   zanzariereProgetto?: Record<string, TipoZanzariera | null>;
   prezziProgetto?: Record<string, PrezzoVocePlanimetria>;
@@ -773,6 +775,20 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   const livelloBase: Livello = base.livelli[indice] ?? { id: "pt", nome: "Piano terra", quota: 0, fatto: statoVuoto(), proposte: [] };
   const fattoBase = livelloBase.fatto;
   const propostaBase = livelloBase.proposte.find((p) => p.id === propostaId);
+  const correggiPavimenti = (locali: LocaleModello[]) => locali.map(l => {
+    const contorno = pianta.correzioniContornoProgetto?.[l.id];
+    return contorno ? { ...l, contorno: contorno.map(capovolgi),
+      origineMisure: { ...l.origineMisure, contorno: "stimata" as const } } : l;
+  });
+  // Un'azione esplicita sul solo pavimento conserva integralmente ogni altro
+  // dato, anche le parti importate che un normale passaggio editor potrebbe normalizzare.
+  if (propostaBase && pianta.correzioniContornoProgetto && precedente &&
+    Object.keys({ ...precedente, ...pianta }).every(k => k === "correzioniContornoProgetto"
+      || pianta[k as keyof Pianta] === precedente[k as keyof Pianta])) {
+    return { ...base, livelli: base.livelli.map(l => l !== livelloBase ? l : { ...l,
+      proposte: l.proposte.map(p => p.id === propostaId ? { ...p, locali: correggiPavimenti(p.locali) } : p),
+    }) };
+  }
   const daCad = !!livelloBase.tavolaDwg || livelloBase.ricalco?.bloccata !== undefined || /^cad-\d+$/.test(livelloBase.id);
   const muriDiFattoPrecedenti = fattoBase.muri.map(muroDaModello);
 
@@ -901,6 +917,7 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
       ...(pianta.testi ? { testi: pianta.testi.map((t) => testoAModello(t, trova(propostaBase?.testi, t.id))) } : {}),
       ...(pianta.aree ? { aree: pianta.aree.filter((a) => a.stato !== "da_demolire").map((a) => areaAModello(a, a.stato === "nuovo" ? "nuovo" : "esistente")) } : {}),
     };
+    if (pianta.correzioniContornoProgetto) proposta.locali = correggiPavimenti(proposta.locali);
     const localiAttivi = new Set(proposta.locali.map(l => l.id));
     proposta.elementi = proposta.elementi.map(elemento => {
       if (!elemento.localeId || localiAttivi.has(elemento.localeId)) return elemento;
@@ -1216,7 +1233,8 @@ export function datiVista(pianta: Pianta, documento: Planimetria, vista: "fatto"
     // Le stanze nuove del progetto si misurano sul loro contorno di lavoro, così il
     // lato i è lo stesso che i comandi allungano.
     const diLavoro = pianta.locali.find((x) => x.id === l.id && (ambito === "fatto" || x.stato === "nuovo"));
-    const contorno = diLavoro ? contornoInterno(pianta, diLavoro) : l.contorno.map(capovolgi);
+    const contorno = ambito !== "fatto" && pianta.correzioniContornoProgetto?.[l.id]
+      || (diLavoro ? contornoInterno(pianta, diLavoro) : l.contorno.map(capovolgi));
     const pavimento = quantita[`${ambito}:locale:${l.id}.pavimento_mq`];
     const perimetro = quantita[`${ambito}:locale:${l.id}.perimetro_ml`];
     return {

@@ -30,8 +30,10 @@ import { areaPoligono } from "../../../../shared/planimetrie/geometria.ts";
 import type { AltezzeSottotetto } from "../../../../shared/planimetrie/sottotetto.ts";
 import { leggiQuota, scriviQuota, TIPO_PUNTO_QUOTA } from "../../../../shared/planimetrie/terreno.ts";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { CorreggiContornoPavimento } from "./CorreggiContornoPavimento";
 
 export interface AzioniPannello {
+  correggiContornoPavimento?: (id: string, contorno: { x: number; y: number }[]) => string | undefined;
   nomeStanza: (id: string, nome: string) => void;
   finitureStanza: (id: string, finiture: Finiture) => void;
   destinazioneStanza: (id: string, d: Destinazione) => void;
@@ -100,6 +102,7 @@ export function PannelloDettagli({ pianta, dati, sottotetto, latiModificabili, v
           pianta={pianta}
           vista={vista}
           locale={l}
+          propostaAttiva={dati.ambito.startsWith("progetto:")}
           misurabile={latiModificabili.has(l.id)}
           azioni={azioni}
           essenziale={essenziale}
@@ -464,12 +467,14 @@ function DettaglioStanza({
   focusNome,
   sottotetto,
   pavimentoComune,
+  propostaAttiva,
 }: {
   pavimentoComune?: ConfigPavimentoStanza;
   sottotetto?: AltezzeSottotetto;
   pianta: Pianta;
   vista: Vista;
   locale: LocaleVista;
+  propostaAttiva?: boolean;
   misurabile: boolean;
   azioni: AzioniPannello;
   essenziale?: boolean;
@@ -515,6 +520,10 @@ function DettaglioStanza({
         </Select>
       </div>
       <FinitureStanza locale={locale} value={locale.finiture ?? {}} onChange={(f) => azioni.finitureStanza(locale.id, f)} pavimentoComune={pavimentoComune} />
+      {vista === "progetto" && propostaAttiva && azioni.correggiContornoPavimento && (
+        <CorreggiContornoPavimento key={locale.id + JSON.stringify(locale.contorno)}
+          contorno={locale.contorno} onApplica={contorno => azioni.correggiContornoPavimento?.(locale.id, contorno)} />
+      )}
       {!essenziale && (diLavoro || vista === "progetto") && (
         <div className="space-y-1">
           <Label htmlFor="pl-unita">{t("Appartamento (condominio, bifamiliare)")}</Label>
