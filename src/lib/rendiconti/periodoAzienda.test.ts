@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { committentiDaFatturare } from "./periodoAzienda";
+import type { RigaInput } from "./riepilogoCommittenti";
 
-const r = (o: Record<string, unknown>) => ({
+const r = (o: Partial<RigaInput> = {}): RigaInput => ({
   id: "x", order_id: "o1", data: "2026-11-01", stato: "confermato", totale: 100, senza_prezzo: 0, sal_id: null, sal_stato: null,
   commessa_nome: "C", commessa_codice: null, committente_id: "a", committente_nome: "Alfa", ...o,
-}) as never;
+});
 
 describe("committentiDaFatturare", () => {
   it("somma solo le giornate confermate fuori da un rendiconto di periodo, in ordine di importo", () => {

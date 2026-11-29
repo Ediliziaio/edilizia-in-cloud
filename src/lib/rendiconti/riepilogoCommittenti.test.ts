@@ -74,9 +74,10 @@ describe("riepilogoPerCommittente", () => {
 describe("filtro dell'elenco dal riepilogo", () => {
   it("«da fatturare» e «validi» contano le stesse righe del riepilogo", async () => {
     const { rispettaFatturazione } = await import("./riepilogoCommittenti");
-    const annullato = { stato: "annullato" as const, sal_id: null, sal_stato: null };
-    const bozza = { stato: "bozza" as const, sal_id: null, sal_stato: null };
-    const fatt = { stato: "confermato" as const, sal_id: "s", sal_stato: "fatturato" as const };
+    type Stato = Pick<RigaInput, "stato" | "sal_id" | "sal_stato">;
+    const annullato: Stato = { stato: "annullato", sal_id: null, sal_stato: null };
+    const bozza: Stato = { stato: "bozza", sal_id: null, sal_stato: null };
+    const fatt: Stato = { stato: "confermato", sal_id: "s", sal_stato: "fatturato" };
     expect(rispettaFatturazione(annullato, "validi")).toBe(false);
     expect(rispettaFatturazione(bozza, "da_fatturare")).toBe(true);
     expect(rispettaFatturazione(fatt, "da_fatturare")).toBe(false);
