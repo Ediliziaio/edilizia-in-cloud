@@ -140,7 +140,10 @@ export async function esportaPresentazioneCliente(d: DatiFascicolo) {
   for (let i = 0; i < nIndice; i++) {
     const p = fogliIndice[i];
     let y = testataEditoriale(p, font, bold, i ? "Indice - continua" : "Il progetto, pagina per pagina", "Rimandi cliccabili alle sezioni", "PRESENTAZIONE CLIENTE");
-    for (const voce of indice.slice(i * 19, (i + 1) * 19)) {
+    // Distribuisce le voci fra tutti i fogli: 20 voci diventano 10 + 10,
+    // mantenendo il massimo di 19 e al più una riga di differenza.
+    const inizio = Math.floor(i * indice.length / nIndice), fine = Math.floor((i + 1) * indice.length / nIndice);
+    for (const voce of indice.slice(inizio, fine)) {
       const max = W - 2 * M - 60;
       let titolo = voce.titolo;
       while (bold.widthOfTextAtSize(titolo, 10.5) > max && titolo.length) titolo = titolo.slice(0, -1);
