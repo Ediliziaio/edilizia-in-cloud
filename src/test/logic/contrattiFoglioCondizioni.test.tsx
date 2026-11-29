@@ -168,6 +168,48 @@ describe("contratto col committente, come il subappalto", () => {
     expect(t).toContain("60 giorni");
     expect(t).toContain("Beta Spa");
   });
+  /**
+   * Quello che la pagina del contratto col committente promette deve uscire sul foglio (29/11/2026):
+   * oggetto, luogo e riferimento nella testata; chi firma per il committente; le clausole «da
+   * approvare a parte» del modello col loro elenco 1341; e l'Allegato A diviso per sezioni.
+   */
+  it("testata, firmatario, clausole da approvare a parte e allegato diviso per sezioni", async () => {
+    const d = datiDaAccordo({
+      societari: SOC, committente: { business_name: "Beta Spa", vat_number: "22", address: "Via B" },
+      accordo: {
+        nome: "Accordo 2026", valido_dal: "2026-01-01", giorni_pagamento: 30,
+        oggetto_lavori: "Opere di posa e finiture", luogo_lavori: "Vari, come da singoli ordini",
+        riferimento_committente: "ORD-4417", firmatario_committente: "Ing. Chiara Bellini",
+        condizioni: "Garanzia sulle opere\nDue anni.\n\nForo competente\nMilano.",
+      },
+      vessatorie: ["Foro competente"],
+      tariffe: [
+        { tipo: "materiale", descrizione: "Guaina bituminosa", unita_misura: "mq", prezzo_unitario: 12 },
+        { tipo: "manodopera", descrizione: "Operaio specializzato", unita_misura: "ora", prezzo_unitario: 32 },
+        { tipo: "nolo", descrizione: "Escavatore con operatore", unita_misura: "ora", prezzo_unitario: 45 },
+      ],
+    });
+    expect(d.cantiere).toEqual([
+      ["Oggetto", "Opere di posa e finiture"],
+      ["Luogo dei lavori", "Vari, come da singoli ordini"],
+      ["Riferimento del committente", "ORD-4417"],
+    ]);
+    expect(d.committente.rappresentante).toBe("Ing. Chiara Bellini");
+    expect(d.daApprovare).toEqual(["Foro competente"]);
+    const t = await testoDi(<ContrattoClientePDF d={d} />);
+    expect(t).toContain("Opere di posa e finiture");
+    expect(t).toContain("Vari, come da singoli ordini");
+    expect(t).toContain("ORD-4417");
+    expect(t).toContain("Ing. Chiara Bellini");
+    // L'elenco 1341: le vessatorie si firmano a parte, e sul foglio si devono leggere.
+    expect(t).toMatch(/approva specificamente: Foro competente/);
+    // Le sezioni dello schermo sono quelle dell'allegato, nello stesso ordine.
+    expect(t).toContain("LISTINO CONCORDATO");
+    for (const titolo of ["Personale", "Noli", "Materiali"]) expect(t).toContain(titolo);
+    const posizioni = ["Operaio specializzato", "Escavatore con operatore", "Guaina bituminosa"].map((v) => t.indexOf(v));
+    expect(posizioni.every((i) => i >= 0)).toBe(true);
+    expect([...posizioni].sort((a, b) => a - b)).toEqual(posizioni);
+  });
 });
 
 import { contrattoStandardMd } from "../../../supabase/functions/_shared/contrattoStandard";

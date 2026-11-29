@@ -64,6 +64,19 @@ const nomeDi = (c: { business_name?: string | null; first_name?: string | null; 
   c?.business_name?.trim() || [c?.first_name, c?.last_name].filter(Boolean).join(" ").trim() || "Committente";
 const selectClasse = "h-9 w-full rounded-md border bg-background px-2 text-sm";
 
+/**
+ * Chi firma un contratto vuole sapere, prima di tutto, con chi. I dati del committente ci sono già
+ * (li chiede la query della pagina e finiscono nel PDF): qui stanno in una riga sola, in chiaro,
+ * così un codice fiscale sbagliato si vede prima della firma e non dopo.
+ */
+function rigaCommittente(c: Record<string, unknown> | null | undefined): string {
+  const testo = (k: string): string => String(c?.[k] ?? "").trim();
+  const piva = testo("vat_number") ? `P.IVA ${testo("vat_number")}` : testo("fiscal_code") ? `C.F. ${testo("fiscal_code")}` : "";
+  const comune = [testo("postal_code"), testo("city"), testo("province") && `(${testo("province")})`].filter(Boolean).join(" ");
+  const dove = [testo("address"), comune].filter(Boolean).join(", ");
+  return [piva, dove, testo("email")].filter(Boolean).join("  ·  ");
+}
+
 export default function ContrattoCommittentePagina() {
   const tr = useT();
   const { id = "", contrattoId = "nuovo" } = useParams();
@@ -81,6 +94,9 @@ export default function ContrattoCommittentePagina() {
   const modelli = useMemo(() => archivio.modelli.filter((m) => m.attivo && m.ambito === "appalto"), [archivio.modelli]);
   const predefinito = modelli.find((m) => m.predefinito) ?? null;
   const [passo, setPasso] = useState(0);
+  // Sotto lg l'anteprima stava sotto il modulo e si prendeva 78dvh: per arrivare alle tariffe si
+  // scorreva un PDF intero. Da qui in giù si apre su richiesta; da lg in su resta sempre a lato.
+  const [anteprimaAperta, setAnteprimaAperta] = useState(false);
   const [modelloId, setModelloId] = useState<string | null>(null);
   const modello = modelli.find((m) => m.id === modelloId) ?? predefinito;
 
@@ -247,6 +263,7 @@ export default function ContrattoCommittentePagina() {
 
   if (!b || committente.isLoading) return <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Apro il contratto…")}</p>;
   if (!committente.data) return <p role="alert" className="p-4 text-sm">{tr("Committente non trovato.")}</p>;
+  const anagrafica = rigaCommittente(committente.data as Record<string, unknown> | null);
   const numero = (k: keyof Bozza, etichetta: string, max: number) => (
     <div className="space-y-1"><Label htmlFor={k}>{etichetta}</Label>
       <Input id={k} type="number" min={0} max={max} value={String(b[k])} disabled={!puoModificare} onChange={(e) => cambia({ [k]: e.target.value })} /></div>
@@ -276,6 +293,15 @@ export default function ContrattoCommittentePagina() {
 
           {passo === 0 && (
             <section aria-label={tr("Lavori")} className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2 rounded-lg border bg-muted/30 px-3 py-2">
+                <p className="text-sm font-medium">{nomeDi(committente.data)}</p>
+                {anagrafica && <p className="text-xs text-muted-foreground">{anagrafica}</p>}
+              </div>
+              {!campiLavori && (
+                <p role="status" className="sm:col-span-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                  {tr("Oggetto, luogo dei lavori e firmatario non sono ancora attivi su questo database: nel PDF quelle righe restano vuote.")}
+                </p>
+              )}
               {campiLavori && <>
                 <div className="space-y-1 sm:col-span-2"><Label htmlFor="oggetto">{tr("Oggetto dei lavori")}</Label>
                   <Textarea id="oggetto" rows={3} value={b.oggetto_lavori} disabled={!puoModificare} placeholder={tr("Opere di manodopera per posa e finiture nei cantieri del committente")} onChange={(e) => cambia({ oggetto_lavori: e.target.value })} /></div>
@@ -289,6 +315,7 @@ export default function ContrattoCommittentePagina() {
               <div className="space-y-1"><Label htmlFor="dal">{tr("Valido dal")}</Label><Input id="dal" type="date" value={b.valido_dal} disabled={!puoModificare} onChange={(e) => cambia({ valido_dal: e.target.value })} /></div>
               <div className="space-y-1"><Label htmlFor="al">{tr("Valido al")}</Label><Input id="al" type="date" value={b.valido_al} disabled={!puoModificare} onChange={(e) => cambia({ valido_al: e.target.value })} /></div>
               <div className="sm:col-span-2"><Button size="sm" variant="outline" onClick={() => setPasso(1)}>{tr("Avanti: tariffe")}</Button></div>
+              {mancante && <p role="status" className="sm:col-span-2 text-xs text-amber-700">{mancante}</p>}
             </section>
           )}
 
@@ -338,8 +365,8 @@ export default function ContrattoCommittentePagina() {
                             const i = visibili.indexOf(r);
                             const ultima = i === visibili.length - 1;
                             return (
-                              <div key={r.chiave} className="grid grid-cols-[minmax(0,1fr)_7.5rem_6.5rem_6rem_2rem] items-center gap-1.5">
-                                <Input aria-label={tr("Descrizione tariffa {i}", { i: i + 1 })} className="h-9" value={r.descrizione} disabled={!puoModificare} placeholder={tr(sezione.esempio || "Operaio specializzato")} onChange={(e) => cambiaRiga(r.chiave, { descrizione: e.target.value })} />
+                              <div key={r.chiave} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5rem_2rem] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem_6rem_2rem]">
+                                <Input aria-label={tr("Descrizione tariffa {i}", { i: i + 1 })} className="col-span-full h-9 sm:col-span-1" value={r.descrizione} disabled={!puoModificare} placeholder={tr(sezione.esempio || "Operaio specializzato")} onChange={(e) => cambiaRiga(r.chiave, { descrizione: e.target.value })} />
                                 <UniformSelect aria-label={tr("Tipo tariffa {i}", { i: i + 1 })} className={selectClasse} value={r.tipo} disabled={!puoModificare} onChange={(e) => cambiaRiga(r.chiave, { tipo: e.target.value })}>{TIPI.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}</UniformSelect>
                                 <UniformSelect aria-label={tr("Unità tariffa {i}", { i: i + 1 })} className={selectClasse} value={r.unita_misura} disabled={!puoModificare} onChange={(e) => cambiaRiga(r.chiave, { unita_misura: e.target.value })}>{UNITA.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}</UniformSelect>
                                 <Input aria-label={tr("Prezzo tariffa {i}", { i: i + 1 })} className="h-9 text-right tabular-nums" inputMode="decimal" value={r.prezzo} disabled={!puoModificare} placeholder="0,00"
@@ -406,7 +433,10 @@ export default function ContrattoCommittentePagina() {
                   <label className="flex items-center gap-2 text-sm sm:col-span-2"><Switch checked={b.include_fornitura} disabled={!puoModificare} onCheckedChange={(v) => cambia({ include_fornitura: v })} />{tr("Comprende la fornitura dei materiali")}</label>
                 </div>
               </details>
-              <Button size="sm" variant="outline" onClick={() => setPasso(2)}>{tr("Avanti: condizioni")}</Button>
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant="ghost" onClick={() => setPasso(0)}>{tr("Indietro: lavori")}</Button>
+                <Button size="sm" variant="outline" onClick={() => setPasso(2)}>{tr("Avanti: condizioni")}</Button>
+              </div>
             </section>
           )}
 
@@ -423,13 +453,24 @@ export default function ContrattoCommittentePagina() {
                 <Textarea id="condizioni" rows={14} value={b.condizioni} disabled={!puoModificare || !puoRiscrivere} onChange={(e) => cambia({ condizioni: e.target.value })} />
                 <p className="text-xs text-muted-foreground">{puoRiscrivere ? tr("Se cambi qualcosa qui, il modello resta com'è.") : tr("Per cambiarle serve il permesso «Riscrivere le condizioni su un documento».")}</p>
               </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button size="sm" variant="ghost" onClick={() => setPasso(1)}>{tr("Indietro: tariffe")}</Button>
+                {mancante
+                  ? <span className="text-xs text-amber-700">{mancante}</span>
+                  : <span className="text-xs text-muted-foreground">{tr("Il contratto è pronto: il PDF a lato è quello che si firma.")}</span>}
+              </div>
             </section>
           )}
         </div>
 
         <aside aria-label={tr("Il PDF del contratto")} className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-          <div className="h-[78dvh] min-h-[420px]">
-            <PdfBlobLivePreviewPanel renderBlobUrl={anteprima} depsKey={JSON.stringify([b, visibili, modello?.id])} debounceMs={700} downloadFileName={`Contratto ${b.nome}.pdf`} headerLabel={tr("PDF del contratto")} />
+          <Button size="sm" variant="outline" className="mb-2 h-8 w-full text-xs lg:hidden"
+            aria-expanded={anteprimaAperta} onClick={() => setAnteprimaAperta((v) => !v)}>
+            {anteprimaAperta ? tr("Nascondi il PDF") : tr("Vedi il PDF del contratto")}
+          </Button>
+          <div className={cn("h-[78dvh] min-h-[420px]", !anteprimaAperta && "hidden lg:block")}>
+            <PdfBlobLivePreviewPanel renderBlobUrl={anteprima} depsKey={JSON.stringify([b, visibili, modello?.id])} debounceMs={700}
+              downloadFileName={`Contratto ${b.nome}.pdf`} headerLabel={tr("PDF del contratto")} showDownloadOnMobile />
           </div>
         </aside>
       </div>

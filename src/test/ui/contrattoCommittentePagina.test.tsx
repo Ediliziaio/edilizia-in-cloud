@@ -13,7 +13,9 @@ vi.mock("@/integrations/supabase/client", () => {
     for (const m of ["eq", "order"]) q[m] = () => q;
     q.select = (c?: string) => { if (c === "oggetto_lavori") q.limit = async () => ({ error: stato.colonne ? null : { message: "colonna" } }); return q; };
     q.limit = async () => ({ data: [] as unknown[], error: null as null });
-    q.maybeSingle = async () => ({ data: nome === "profiles" ? { id: "c", business_name: "Colombo Spa" } : null, error: null as null });
+    q.maybeSingle = async () => ({ data: nome === "profiles"
+      ? { id: "c", business_name: "Colombo Spa", vat_number: "01234567890", address: "Via Roma 1", postal_code: "20100", city: "Milano", province: "MI" }
+      : null, error: null as null });
     q.single = async () => ({ data: { id: "nuovo-id" }, error: null as null });
     q.then = (ok: (v: unknown) => unknown) => ok({ data: [] as unknown[], error: null as null });
     q.insert = (riga: Record<string, unknown>) => { stato.scritture.push({ tabella: nome, riga }); return q; };
@@ -88,8 +90,50 @@ describe("nuovo contratto col committente", () => {
     disegna();
     await waitFor(() => expect(screen.queryByText("Apro il contratto…")).toBeNull());
     await waitFor(() => expect(screen.queryByLabelText("Oggetto dei lavori")).toBeNull());
+    // Un passo vuoto senza spiegazione sembra rotto: dice perché i tre campi non ci sono.
+    expect(screen.getByText(/non sono ancora attivi su questo database/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Salva e scarica PDF/ }));
     await screen.findByText("scheda committente");
     expect(stato.scritture[0].riga).not.toHaveProperty("oggetto_lavori");
+  });
+
+  it("il passo «Lavori» dice con chi si contrae: nome, P.IVA e indirizzo (29/11/2026)", async () => {
+    disegna();
+    await screen.findByLabelText("Oggetto dei lavori");
+    const intestazione = screen.getByText(/P\.IVA 01234567890/);
+    expect(intestazione.textContent).toContain("Via Roma 1");
+    expect(intestazione.textContent).toContain("Via Roma 1, 20100 Milano (MI)");
+  });
+
+  it("si torna indietro fra i passi, non solo avanti", async () => {
+    disegna();
+    await screen.findByLabelText("Oggetto dei lavori");
+    fireEvent.click(screen.getByRole("button", { name: "Avanti: tariffe" }));
+    expect(screen.getByRole("tab", { name: /Tariffe e pagamento/ })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Avanti: condizioni" }));
+    expect(screen.getByRole("tab", { name: /Condizioni/ })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Indietro: tariffe" }));
+    expect(screen.getByRole("tab", { name: /Tariffe e pagamento/ })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Indietro: lavori" }));
+    expect(screen.getByRole("tab", { name: /Lavori/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("su schermi stretti l'anteprima si apre su richiesta e non ruba la pagina al modulo", async () => {
+    disegna();
+    await screen.findByLabelText("Oggetto dei lavori");
+    const bottone = screen.getByRole("button", { name: "Vedi il PDF del contratto" });
+    // Chiuso: il riquadro c'è nel DOM ma è nascosto fin sopra lg, dove torna visibile da sé.
+    expect(bottone).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("PDF").parentElement?.className ?? "").toContain("hidden lg:block");
+    fireEvent.click(bottone);
+    expect(screen.getByRole("button", { name: "Nascondi il PDF" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("PDF").parentElement?.className ?? "").not.toContain("hidden");
+  });
+
+  it("senza nome del contratto il motivo è scritto, non solo nel tooltip", async () => {
+    disegna();
+    fireEvent.change(await screen.findByLabelText("Nome del contratto"), { target: { value: "" } });
+    expect(screen.getByText("Scrivi il nome del contratto.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Salva e scarica PDF/ })).toBeDisabled();
   });
 });
