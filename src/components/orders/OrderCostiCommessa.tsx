@@ -28,6 +28,7 @@ import {
 import { formDaRicevuta, importoIt, lordoDaNetto, pivaPulita, type RicevutaLetta } from "@/lib/costi/letturaRicevuta";
 import { dataIt } from "./OrderDocumentiFornitore";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ContatoriFiltro } from "./ContatoriFiltro";
 import { RiquadroCommessa, StatoPill, TabellaCommessa } from "./TabellaCommessa";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
@@ -161,6 +162,8 @@ async function caricaRicevuta(orderId: string, file: File): Promise<string> {
 
 export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: string; puoModificare: boolean }) {
   const tr = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
@@ -329,7 +332,15 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                       <span className="block">{tr("Arrivata? Fattura n. {numero}", { numero: f.numero_fattura ?? "—" })}{f.data_fattura ? ` del ${dataIt(f.data_fattura)}` : ""} · {formatCurrency(Number(f.totale ?? 0))}</span>
                       {puoModificare && !c.is_paid && (
                         <button type="button" className="font-medium text-primary underline underline-offset-2" disabled={sostituisci.isPending}
-                          onClick={() => { if (window.confirm(tr("Sostituire «{costo}» con la fattura n. {numero} di {fornitore}? Il costo a mano si cancella, la fattura entra sulla commessa con la stessa fase.", { costo: c.name, numero: f.numero_fattura ?? "", fornitore: f.fornitore ?? tr("fornitore") }))) sostituisci.mutate(f); }}>
+                          onClick={() => { void (async () => {
+                            const ok = await chiediConferma({
+                              title: tr("Sostituire «{costo}» con la fattura n. {numero}?", { costo: c.name, numero: f.numero_fattura ?? "" }),
+                              description: tr("Di {fornitore}. Il costo a mano si cancella, la fattura entra sulla commessa con la stessa fase.", { fornitore: f.fornitore ?? tr("fornitore") }),
+                              confirmLabel: tr("Sostituisci"),
+                              cancelLabel: tr("Lascia il costo"),
+                            });
+                            if (ok) sostituisci.mutate(f);
+                          })(); }}>
                           {tr("Sostituisci con la fattura")}
                         </button>
                       )}
@@ -367,7 +378,16 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Elimina {costo}", { costo: c.name })} disabled={elimina.isPending}
-                  onClick={() => { if (window.confirm(tr("Eliminare «{costo}»?", { costo: c.name }))) elimina.mutate(c); }}>
+                  onClick={() => { void (async () => {
+                    const ok = await chiediConferma({
+                      title: tr("Eliminare «{costo}»?", { costo: c.name }),
+                      description: tr("Il costo sparisce dalla commessa e dai conti."),
+                      confirmLabel: tr("Elimina"),
+                      cancelLabel: tr("Tienilo"),
+                      variant: "destructive",
+                    });
+                    if (ok) elimina.mutate(c);
+                  })(); }}>
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </div>

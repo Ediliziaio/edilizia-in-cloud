@@ -106,3 +106,72 @@ riserve sono scritte sopra e nessuna delle due è nel lavoro di oggi: la regola 
 ore a mano (§2.4), che va decisa, e le traduzioni (§2.6). I due difetti veri trovati — la
 correzione del rapportino e l'annullo del rendiconto — erano guasti preesistenti, sono corretti e
 riprovati sullo schermo.
+
+---
+
+# Secondo giro, 29/11/2026 sera: la guardia e quello che ha trovato
+
+Il collaudo aveva lasciato due riserve e una lezione. La lezione — Postgres non controlla i nomi
+dentro una funzione — è diventata un controllo che vale per tutte le funzioni, e il controllo ha
+trovato altri guasti che nessuno aveva mai visto.
+
+## La guardia
+
+Due livelli, tutti e due nel database:
+
+- `private.riferimenti_rotti()` (migrazioni `20290704400000` e `20290704500000`): legge il corpo
+  di ogni funzione plpgsql e segnala i nomi scritti per esteso (`public.…`, `private.…`) che non
+  sono né una tabella, né una vista, né un tipo, né una funzione. Le migrazioni falliscono se il
+  controllo non è vuoto: da oggi una funzione che nomina una tabella inesistente non entra.
+- `plpgsql_check` (migrazione `20290704600000`): l'estensione che analizza una funzione come se la
+  eseguisse, e vede anche le colonne sbagliate, i tipi che non combaciano e le query malformate.
+  Installata e passata su tutte le funzioni di `public` e `private`.
+
+## I guasti che hanno trovato
+
+| Dove | Che cosa non funzionava | Chi se ne accorgeva |
+| --- | --- | --- |
+| `register_warehouse_uscita`, `warehouse_register_uscita_v2` | il cliente dell'uscita cercato in `public.customers`, tabella mai esistita (da noi sono in `profiles`) | nessuno: l'uscita di magazzino verso un cliente falliva |
+| `create_shipment_atomic` | inseriva in `public.documenti`, schema che non c'è più | nessuno: la funzione non la chiamava più nessuno — eliminata |
+| `salva_piano_mezzo_operativo` | cercava `computo_voci_estratte.computo_id`, la colonna è `computo_upload_id` | prenotare dal computo un noleggio non riusciva |
+| `email_scadenza_conferma` | scriveva `scadenze.direction`, che è una colonna generata | confermare una scadenza letta da un'email falliva sempre |
+| `fish_assistance_ticket` | `priority` è un enum, ci arrivava un testo | il ticket di assistenza dal centralino non si creava |
+| `silvio_tool_optimize_route_nearest_neighbor` | `WHERE … = unnest(…)`, che Postgres rifiuta | l'ottimizzazione del giro si fermava al primo passo |
+
+Delle ventuno funzioni segnalate da `plpgsql_check`, le altre sono falsi positivi: tabelle
+temporanee create a runtime, che l'analisi statica non può conoscere.
+
+## Le riserve, chiuse
+
+- **Il costo delle ore a mano** (migrazione `20290704700000`): adesso la regola è una sola. Chi
+  non ha scheda dipendente prende il costo della voce di manodopera del listino — lo stesso numero
+  che il rendiconto già usava — e la scheda del rapportino scrive «stimato dal listino» accanto
+  alle ore, così si vede che è una stima e non un costo misurato. Resta vuoto, giustamente, se il
+  listino non ha una voce di manodopera o se quella voce non si misura a ore.
+- **Le conferme che sembravano non funzionare**: sei `window.confirm` dell'area commesse
+  (sostituzione di un costo con la fattura, eliminazione di un costo, contabilizzazione di una
+  fattura, accettazione e annullo di un lavoro extra, modello di variante, allegato del modello)
+  ora usano la conferma dell'app. Ne resta uno, in `OrderAcceptanceReports`, dove la domanda
+  nasce mentre la finestra si sta chiudendo e cambiarla vuol dire cambiare il flusso: lasciato.
+- **Le traduzioni**: il controllo della lingua d'ufficio diventa un cricchetto, come il lint. Il
+  debito di oggi — 333 frasi in 52 blocchi — è scritto in
+  `src/test/fixtures/lingua-ufficio-cricchetto.json` e non può crescere: una frase nuova senza
+  traduzione fa salire il conteggio e il controllo diventa rosso. Da oggi gira nel CI
+  (`test:critical`). Per aggiornarlo dopo aver tradotto:
+  `LINGUA_CRICCHETTO_SCRIVI=1 npx vitest run src/test/logic/ufficioLingua.test.ts`.
+
+## La Demo
+
+I quattro mezzi della simulazione (`SIM RG …`) non avevano un costo orario, e l'avviso «costo da
+completare» compariva su ogni rapportino. Messo il costo (autocarro 28 €/h, furgone 12, mini 32,
+escavatore 45, validi dal 1° novembre) e ricalcolate le righe: 588 € di mezzi sulla settimana,
+nessun avviso.
+
+## Quello che resta da fare
+
+- `src/integrations/supabase/types.ts` cita ancora `create_shipment_atomic`, che non esiste più:
+  i tipi si rigenerano al prossimo giro (il file è enorme e lo toccano altre sessioni).
+- Il rapportino dal telefono con le ore a nome libero non è stato provato: l'inserimento a mano è
+  una funzione d'ufficio, ma la prova sul campo va fatta.
+- L'anteprima PDF in locale resta cieca per il pre-bundling di Vite: il PDF si genera (il pulsante
+  «Scarica PDF» compare), ma l'anteprima dentro la pagina no.

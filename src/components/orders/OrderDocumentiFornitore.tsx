@@ -1,5 +1,6 @@
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "./generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useState } from "react";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { collegaFatturaACommessa } from "./CaricaFatturaCommessa";
@@ -663,6 +664,8 @@ const PAGAMENTO: Record<StatoPagamento, { testo: string; tono: TonoStato }> = {
 
 export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFatture = true, puoModificare = false, onApriCosti }: { orderId: string; mostraImporti: boolean; puoAprireFatture?: boolean; puoModificare?: boolean; onApriCosti?: () => void }) {
   const t = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const [paymentCostId, setPaymentCostId] = useState<string | null>(null);
   const [riepilogoId, setRiepilogoId] = useState<string | null>(null);
   const [daDividere, setDaDividere] = useState<RigaFattura | null>(null);
@@ -698,11 +701,19 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
   }, t("Fattura {numero} tolta dai suggerimenti", { numero: f.numero ?? "" }), t("Suggerimento non tolto"));
   // Stessa azione di Fatture ricevute: crea il costo o corregge quello nato dall'ordine, senza contarlo due volte.
   const contabilizza = (f: RigaFattura) => {
-    if (!window.confirm(t("Contabilizzare la fattura {numero}? Il suo costo entra nei conti.", { numero: f.numero ?? "" }))) return;
+    void (async () => {
+    const ok = await chiediConferma({
+      title: t("Contabilizzare la fattura {numero}?", { numero: f.numero ?? "" }),
+      description: t("Il suo costo entra nei conti."),
+      confirmLabel: t("Contabilizza"),
+      cancelLabel: t("Non ora"),
+    });
+    if (!ok) return;
     void azione(f, async () => {
       const { error } = await db.rpc("contabilizza_fattura_ricevuta", { p_fattura_id: f.id });
       if (error) throw error;
     }, t("Fattura {numero} contabilizzata", { numero: f.numero ?? "" }), t("Fattura non contabilizzata"));
+    })();
   };
   const collegate = data.filter((f) => f.legame !== "suggerita");
   const suggerite = data.filter((f) => f.legame === "suggerita");

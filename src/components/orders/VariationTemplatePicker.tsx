@@ -5,6 +5,7 @@ import { applyVariationTemplate, VARIATION_TEMPLATE_EXAMPLES } from "@/lib/order
 import type { VariationDraft } from "@/lib/orders/variationDraft";
 import type { VariationContext } from "@/lib/orders/variationDocumentContext";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { OfficeSelect } from "./OfficeSelect";
 import { isVariationUuid } from "@/lib/orders/variationWorkspace";
 import { listVariationFiles } from "@/lib/orders/variationTemplateFiles";
@@ -13,6 +14,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function VariationTemplatePicker({ companyId, draft, context, onApply, disabled }: { companyId: string; draft: VariationDraft; context: VariationContext; onApply: (draft: VariationDraft) => void; disabled: boolean }) {
   const t = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const models = useVariationTemplates(companyId);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
@@ -24,15 +27,24 @@ export function VariationTemplatePicker({ companyId, draft, context, onApply, di
   // righe e un bottone spento finché non sceglievi — sembrava rotto. Adesso è una riga sola:
   // scegli e il modello si applica (la domanda di conferma c'era già e resta).
   const applica = (chiave: string, esclusi: string[]) => {
-
+        void (async () => {
         try {
           const choice = choices.find(c => c.key === chiave); if (!choice) throw new Error(t("Il modello non è più disponibile."));
           const next = applyVariationTemplate(draft, choice.value, context);
           const changesKind = next.kind !== draft.kind;
-          if ((changesKind || draft.paymentTerms?.trim() || draft.additionalTerms?.trim() || draft.documentIntro?.trim()) && !window.confirm(`${changesKind ? `${t("Il modello imposta «{tipo}»: controlla il segno della variazione economica.", { tipo: t(VARIATION_KINDS[next.kind]) })} ` : ""}${t("Sostituire testi, condizioni e allegati della bozza? L'importo digitato resta invariato.")}`)) return;
+          if (changesKind || draft.paymentTerms?.trim() || draft.additionalTerms?.trim() || draft.documentIntro?.trim()) {
+            const ok = await chiediConferma({
+              title: t("Sostituire testi, condizioni e allegati della bozza?"),
+              description: `${changesKind ? `${t("Il modello imposta «{tipo}»: controlla il segno della variazione economica.", { tipo: t(VARIATION_KINDS[next.kind]) })} ` : ""}${t("L'importo digitato resta invariato.")}`,
+              confirmLabel: t("Applica il modello"),
+              cancelLabel: t("Lascia la bozza"),
+            });
+            if (!ok) return;
+          }
           const row = models.data?.find(item => item.id === chiave);
           onApply({ ...next, templateId: row?.id, templateRevision: row?.revision, attachmentIds: row ? (files.data ?? []).filter(file => !esclusi.includes(file.id)).map(file => file.id) : [] }); setError("");
         } catch (e) { setError(e instanceof Error ? e.message : t("Modello non applicabile.")); }
+        })();
         };
   return <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-muted/20 px-3 py-2">
       <label className="text-sm font-medium" htmlFor="variation-template">{t("Parti da un modello")}</label>

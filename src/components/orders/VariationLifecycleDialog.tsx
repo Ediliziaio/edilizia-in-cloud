@@ -28,6 +28,7 @@ import { VariationTemplatePicker } from "./VariationTemplatePicker";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,8 @@ const PASSI: { id: Passo; titolo: string }[] = [
 interface Props { id: string; existing: boolean; order: string; company: string; context: VariationContext; canEdit: boolean; onClose: () => void; bozzaIniziale?: VariationDraft; inline?: boolean }
 export function VariationLifecycleDialog({ id, existing, order, company, context, canEdit, onClose, bozzaIniziale, inline = false }: Props) {
   const tr = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const workflow = useVariationWorkflow(order, company);
   const { refresh } = workflow;
   const [form, setForm] = useState<VariationDraft>(() => (!existing && bozzaIniziale) ? bozzaIniziale : ({ ...emptyVariationDraft(), documentCompanyName: context.companyName, documentCompanyDetails: context.companyDetails, documentCustomerName: context.customerName, documentCustomerDetails: context.customerAddress }));
@@ -291,7 +294,13 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     });
   };
   const registraFirmata = (): void => void run("Registro la firma…", async () => {
-    if (!window.confirm(tr("Il cliente ha accettato? L'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni."))) return;
+    const ok = await chiediConferma({
+      title: tr("Il cliente ha accettato?"),
+      description: tr("L'importo entra nel contratto e il lavoro extra diventa una fase delle Lavorazioni."),
+      confirmLabel: tr("Sì, ha accettato"),
+      cancelLabel: tr("Non ancora"),
+    });
+    if (!ok) return;
     absorb(await workflow.request(id,"approve_offline",{evidence_id:selectedEvidence,signer_name:signer,signed_on:signedOn,confirmed:true}));
     toast.success(tr("Lavoro extra accettato: lo trovi nelle Lavorazioni"));
   });
@@ -442,7 +451,16 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
         if (editable) setPasso("cosa");
         else tornaAlPdf();
       }}>{editable ? tr("Correggi") : tr("Rivedi il PDF")}</Button>}
-      {canEdit && receipt && ["bozza","in_attesa"].includes(receipt.variation.status) && <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={()=>void run("Annullo…", async()=>{if(window.confirm(tr("Annullare questo lavoro extra e togliere il link? I documenti restano.")))absorb(await workflow.request(id,"cancel"));})}>{tr("Annulla")}</Button>}
+      {canEdit && receipt && ["bozza","in_attesa"].includes(receipt.variation.status) && <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={()=>void run("Annullo…", async()=>{
+        const ok = await chiediConferma({
+          title: tr("Annullare questo lavoro extra?"),
+          description: tr("Il link smette di funzionare. I documenti restano."),
+          confirmLabel: tr("Annulla il lavoro extra"),
+          cancelLabel: tr("Lascialo com'è"),
+          variant: "destructive",
+        });
+        if (ok) absorb(await workflow.request(id,"cancel"));
+      })}>{tr("Annulla")}</Button>}
   </>;
 
   if (inline) return (
