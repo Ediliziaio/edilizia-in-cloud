@@ -13,6 +13,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { etichettaPrezzo, type VoceListino } from "@/lib/campo/prezzoVoceRapportino";
 import { COLORE_FONTE } from "@/components/orders/CercaNelListino";
 import { listinoCommittente, unisciVoci, type VoceListinoCommittente } from "@/lib/rendiconti/rendicontiGiornalieri";
+import { sezioneDelTipo } from "@/lib/appalto/sezioniListino";
 
 const rpc = (f: string, a: object) =>
   (supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: unknown; error: Error | null }> }).rpc(f, a);
@@ -66,7 +67,11 @@ export function CercaVoceRendiconto({ orderId, data, conProdotti, onScegliCommit
                 className="tap-compact grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-2 py-1.5 text-left hover:bg-muted/50">
                 <span className="min-w-0 truncate text-[13px] font-medium">{v.codice ? <span className="mr-1 font-mono text-xs text-muted-foreground">{v.codice}</span> : null}{v.descrizione}</span>
                 <span className="text-right text-[13px] tabular-nums">{v.prezzo == null ? "—" : `${formatCurrency(Number(v.prezzo))}/${v.unita}`}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{v.collegata ? "" : tr("non collegata al listino generale")}</span>
+                {/* La sezione del listino del committente (29/11/2026): così «Scavo» a nolo non si
+                    confonde con «Scavo» a lavorazione. */}
+                <span className="truncate text-[11px] text-muted-foreground">
+                  {[v.tipo ? tr(sezioneDelTipo(v.tipo).titolo) : "", v.collegata ? "" : tr("non collegata al listino generale")].filter(Boolean).join(" · ")}
+                </span>
                 <span className="text-right text-[11px] text-blue-800">{tr("listino committente")}</span>
               </button>
             </li>

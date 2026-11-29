@@ -59,6 +59,24 @@ describe("nuovo contratto col committente", () => {
     expect(stato.scritture.find((s) => s.tabella === "appalto_tariffe")!.riga).toMatchObject({ descrizione: "Operaio", prezzo_unitario: 32.5, contratto_id: "nuovo-id" });
   });
 
+  it("il listino è diviso per sezioni: una voce nuova nasce nella sua, con la sua unità (29/11/2026)", async () => {
+    disegna();
+    fireEvent.change(await screen.findByLabelText("Oggetto dei lavori"), { target: { value: "Lavori" } });
+    fireEvent.click(screen.getByRole("tab", { name: /Tariffe e pagamento/ }));
+    // La riga iniziale è personale: c'è il riquadro «Personale», non un elenco unico.
+    expect(screen.getByRole("region", { name: "Personale" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Trasporti" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Trasporti$/ }));
+    expect(screen.getByRole("region", { name: "Trasporti" })).toBeTruthy();
+    expect((screen.getByLabelText("Unità tariffa 2") as HTMLSelectElement).value).toBe("viaggio");
+    fireEvent.change(screen.getByLabelText("Descrizione tariffa 2"), { target: { value: "Trasporto con motrice" } });
+    fireEvent.change(screen.getByLabelText("Prezzo tariffa 2"), { target: { value: "90" } });
+    fireEvent.click(screen.getByRole("button", { name: /Salva e scarica PDF/ }));
+    await screen.findByText("scheda committente");
+    expect(stato.scritture.find((s) => s.tabella === "appalto_tariffe" && s.riga.descrizione === "Trasporto con motrice")!.riga)
+      .toMatchObject({ tipo: "trasporto", unita_misura: "viaggio", prezzo_unitario: 90 });
+  });
+
   it("senza oggetto non si salva", async () => {
     disegna();
     await screen.findByLabelText("Oggetto dei lavori");

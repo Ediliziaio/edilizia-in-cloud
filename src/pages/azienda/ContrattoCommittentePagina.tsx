@@ -18,6 +18,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
 import { useToast } from "@/hooks/use-toast";
 import { oggiISO } from "@/lib/appalto/contratti";
+import { TIPI_VOCE } from "@/lib/appalto/listinoExcel";
+import { SEZIONI_LISTINO, dividiPerSezione, rigaTrovata, type SezioneListino } from "@/lib/appalto/sezioniListino";
 import { datiDaAccordo } from "@/lib/contratti/contrattoCliente";
 import { testoDelModello } from "@/lib/condizioni/archivio";
 import { formatDecimalIT, parseDecimalIT } from "@/lib/parseDecimalIT";
@@ -37,7 +39,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-const TIPI = [["manodopera", "Manodopera"], ["trasporto", "Trasporto"], ["lavorazione", "Lavorazione"], ["nolo", "Nolo"], ["materiale", "Materiale"], ["forfait", "Forfait"]] as const;
+const TIPI = TIPI_VOCE.map((t) => [t.v, t.label] as const);
 const UNITA = [["ora", "ora"], ["giornata", "giornata"], ["uomo_giorno", "uomo/giorno"], ["viaggio", "viaggio"], ["km", "km"], ["mq", "m²"], ["ml", "m"], ["mc", "m³"], ["kg", "kg"], ["cad", "cad"], ["corpo", "a corpo"]] as const;
 const PASSI = ["Lavori", "Tariffe e pagamento", "Condizioni"] as const;
 
@@ -54,7 +56,10 @@ interface VoceGenerale { id: string; codice: string | null; nome: string }
 const nomeVoce = (v: VoceGenerale): string => (v.codice ? `${v.codice} · ${v.nome}` : v.nome);
 
 let contatore = 0;
-const rigaVuota = (): RigaTariffa => ({ chiave: `n${++contatore}`, tipo: "manodopera", descrizione: "", unita_misura: "ora", prezzo: "" });
+const rigaVuota = (sezione?: SezioneListino): RigaTariffa => ({
+  chiave: `n${++contatore}`, tipo: sezione?.tipo ?? "manodopera", descrizione: "",
+  unita_misura: sezione?.unita ?? "ora", prezzo: "",
+});
 const nomeDi = (c: { business_name?: string | null; first_name?: string | null; last_name?: string | null } | null | undefined): string =>
   c?.business_name?.trim() || [c?.first_name, c?.last_name].filter(Boolean).join(" ").trim() || "Committente";
 const selectClasse = "h-9 w-full rounded-md border bg-background px-2 text-sm";
@@ -156,10 +161,16 @@ export default function ContrattoCommittentePagina() {
     tariffa_id: (t.tariffa_id as string | null) ?? null,
   })), [tariffeSalvate.data]);
   const [righeModificate, setRighe] = useState<RigaTariffa[] | null>(null);
+  // Con molte tariffe la ricerca serve più dello scorrimento: filtra dentro le sezioni.
+  const [cerca, setCerca] = useState("");
   const righe = righeModificate ?? (righeBase.length || !nuovo ? righeBase : [rigaVuota()]);
   const visibili = righe.filter((r) => !r.tolta);
+  // Le sezioni si rifanno solo quando cambiano le righe: su una copia, così il compilatore di
+  // React sa che l'elenco qui sopra non viene toccato.
+  const gruppi = useMemo(() => dividiPerSezione([...visibili]), [visibili]);
   const cambiaRiga = (chiave: string, p: Partial<RigaTariffa>): void => setRighe(righe.map((r) => (r.chiave === chiave ? { ...r, ...p } : r)));
-  const aggiungi = (): void => setRighe([...righe, rigaVuota()]);
+  // Una voce nuova nasce nella sezione da cui l'hanno chiesta, con l'unità che quel tipo usa.
+  const aggiungi = (sezione?: SezioneListino): void => setRighe([...righe, rigaVuota(sezione)]);
   // Una tariffa già salvata si spegne, non si cancella: i rendiconti fatti la citano.
   const togli = (r: RigaTariffa): void => setRighe(r.id ? righe.map((x) => (x.chiave === r.chiave ? { ...x, tolta: true } : x)) : righe.filter((x) => x.chiave !== r.chiave));
   const copiaDa = async (origine: string): Promise<void> => {
@@ -282,7 +293,14 @@ export default function ContrattoCommittentePagina() {
               {vedeImporti ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold">{tr("Tariffe concordate")}</h2>
+                    <h2 className="text-sm font-semibold">
+                      {tr("Tariffe concordate")}
+                      {visibili.length > 0 && <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">{visibili.length}</span>}
+                    </h2>
+                    {visibili.length > 8 && (
+                      <Input aria-label={tr("Cerca nel listino")} className="h-8 w-44 text-xs" placeholder={tr("Cerca una voce…")}
+                        value={cerca} onChange={(e) => setCerca(e.target.value)} />
+                    )}
                     {puoModificare && (altriContratti.data ?? []).filter((c) => c.id !== contrattoId).length > 0 && (
                       <UniformSelect aria-label={tr("Copia le tariffe da un altro contratto")} className="h-8 rounded-md border bg-background px-2 text-xs" value=""
                         onChange={(e) => { if (e.target.value) void copiaDa(e.target.value); }}>
@@ -291,23 +309,64 @@ export default function ContrattoCommittentePagina() {
                       </UniformSelect>
                     )}
                   </div>
-                  <div className="space-y-1.5">
-                    {visibili.map((r, i) => (
-                      <div key={r.chiave} className="grid grid-cols-[minmax(0,1fr)_7.5rem_6.5rem_6rem_2rem] items-center gap-1.5">
-                        <Input aria-label={tr("Descrizione tariffa {i}", { i: i + 1 })} className="h-9" value={r.descrizione} disabled={!puoModificare} placeholder={tr("Operaio specializzato")} onChange={(e) => cambiaRiga(r.chiave, { descrizione: e.target.value })} />
-                        <UniformSelect aria-label={tr("Tipo tariffa {i}", { i: i + 1 })} className={selectClasse} value={r.tipo} disabled={!puoModificare} onChange={(e) => cambiaRiga(r.chiave, { tipo: e.target.value })}>{TIPI.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}</UniformSelect>
-                        <UniformSelect aria-label={tr("Unità tariffa {i}", { i: i + 1 })} className={selectClasse} value={r.unita_misura} disabled={!puoModificare} onChange={(e) => cambiaRiga(r.chiave, { unita_misura: e.target.value })}>{UNITA.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}</UniformSelect>
-                        <Input aria-label={tr("Prezzo tariffa {i}", { i: i + 1 })} className="h-9 text-right tabular-nums" inputMode="decimal" value={r.prezzo} disabled={!puoModificare} placeholder="0,00"
-                          onChange={(e) => cambiaRiga(r.chiave, { prezzo: e.target.value })}
-                          onBlur={() => r.prezzo.trim() && cambiaRiga(r.chiave, { prezzo: formatDecimalIT(parseDecimalIT(r.prezzo)) })}
-                          onKeyDown={(e) => { if (e.key === "Enter" && i === visibili.length - 1) { e.preventDefault(); aggiungi(); } }} />
-                        {puoModificare && <Button variant="ghost" size="sm" className="h-9 px-1.5" aria-label={tr("Togli {nome}", { nome: r.descrizione || tr("tariffa") })} onClick={() => togli(r)}><X className="h-4 w-4" /></Button>}
-                        <VoceDelListino indice={i} riga={r} voci={vociGenerali} disabled={!puoModificare}
-                          onScegli={(v) => cambiaRiga(r.chiave, { tariffa_id: v?.id ?? null, ...(v && !r.descrizione.trim() ? { descrizione: v.nome } : {}) })} />
-                      </div>
-                    ))}
-                  </div>
-                  {puoModificare && <Button size="sm" variant="outline" onClick={aggiungi}><Plus className="mr-1.5 h-3.5 w-3.5" />{tr("Aggiungi tariffa")}</Button>}
+                  {/* Il listino diviso per sezioni (29/11/2026): personale, trasporti, noli, materiali.
+                      Il tipo era già la colonna di ogni riga; qui diventa il riquadro che la contiene,
+                      e una voce nuova nasce nella sezione da cui la si chiede, con la sua unità. */}
+                  {/* Mentre si cerca restano solo le sezioni che hanno qualcosa: le altre tornano
+                      appena la casella è vuota. */}
+                  {cerca.trim() && gruppi.every(({ righe: d }) => !d.some((r) => rigaTrovata(r, cerca))) && (
+                    <p className="rounded-md border px-2 py-1.5 text-xs text-muted-foreground">{tr("Nessuna voce con «{testo}».", { testo: cerca.trim() })}</p>
+                  )}
+                  {gruppi.filter(({ righe: d }) => !cerca.trim() || d.some((r) => rigaTrovata(r, cerca))).map(({ sezione, righe: dentro }) => {
+                    const trovate = dentro.filter((r) => rigaTrovata(r, cerca));
+                    const prezzi = dentro.map((r) => parseDecimalIT(r.prezzo)).filter((p) => p > 0);
+                    return (
+                      <section key={`${sezione.tipo}-${sezione.titolo}`} aria-label={tr(sezione.titolo)} className="rounded-lg border">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-2 py-1">
+                          <h3 className="text-xs font-semibold">{tr(sezione.titolo)}</h3>
+                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                            {dentro.length === 1 ? tr("1 voce") : tr("{n} voci", { n: dentro.length })}
+                            {prezzi.length > 0 && ` · ${formatDecimalIT(Math.min(...prezzi))}${prezzi.length > 1 ? `–${formatDecimalIT(Math.max(...prezzi))}` : ""} €`}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5 p-2">
+                          {trovate.map((r) => {
+                            const i = visibili.indexOf(r);
+                            const ultima = i === visibili.length - 1;
+                            return (
+                              <div key={r.chiave} className="grid grid-cols-[minmax(0,1fr)_7.5rem_6.5rem_6rem_2rem] items-center gap-1.5">
+                                <Input aria-label={tr("Descrizione tariffa {i}", { i: i + 1 })} className="h-9" value={r.descrizione} disabled={!puoModificare} placeholder={tr(sezione.esempio || "Operaio specializzato")} onChange={(e) => cambiaRiga(r.chiave, { descrizione: e.target.value })} />
+                                <UniformSelect aria-label={tr("Tipo tariffa {i}", { i: i + 1 })} className={selectClasse} value={r.tipo} disabled={!puoModificare} onChange={(e) => cambiaRiga(r.chiave, { tipo: e.target.value })}>{TIPI.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}</UniformSelect>
+                                <UniformSelect aria-label={tr("Unità tariffa {i}", { i: i + 1 })} className={selectClasse} value={r.unita_misura} disabled={!puoModificare} onChange={(e) => cambiaRiga(r.chiave, { unita_misura: e.target.value })}>{UNITA.map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}</UniformSelect>
+                                <Input aria-label={tr("Prezzo tariffa {i}", { i: i + 1 })} className="h-9 text-right tabular-nums" inputMode="decimal" value={r.prezzo} disabled={!puoModificare} placeholder="0,00"
+                                  onChange={(e) => cambiaRiga(r.chiave, { prezzo: e.target.value })}
+                                  onBlur={() => r.prezzo.trim() && cambiaRiga(r.chiave, { prezzo: formatDecimalIT(parseDecimalIT(r.prezzo)) })}
+                                  onKeyDown={(e) => { if (e.key === "Enter" && ultima) { e.preventDefault(); aggiungi(sezione); } }} />
+                                {puoModificare && <Button variant="ghost" size="sm" className="h-9 px-1.5" aria-label={tr("Togli {nome}", { nome: r.descrizione || tr("tariffa") })} onClick={() => togli(r)}><X className="h-4 w-4" /></Button>}
+                                <VoceDelListino indice={i} riga={r} voci={vociGenerali} disabled={!puoModificare}
+                                  onScegli={(v) => cambiaRiga(r.chiave, { tariffa_id: v?.id ?? null, ...(v && !r.descrizione.trim() ? { descrizione: v.nome } : {}) })} />
+                              </div>
+                            );
+                          })}
+                          {puoModificare && (
+                            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => aggiungi(sezione)}>
+                              <Plus className="mr-1 h-3.5 w-3.5" />{tr("Aggiungi in {sezione}", { sezione: tr(sezione.titolo).toLowerCase() })}
+                            </Button>
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
+                  {puoModificare && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">{tr("Aggiungi una voce:")}</span>
+                      {SEZIONI_LISTINO.map((s) => (
+                        <Button key={s.tipo} size="sm" variant="outline" className="h-7 text-xs" onClick={() => aggiungi(s)}>
+                          <Plus className="mr-1 h-3 w-3" />{tr(s.titolo)}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : <p className="text-sm text-muted-foreground">{tr("Le tariffe le vede chi ha il permesso «Importi delle commesse».")}</p>}
 
