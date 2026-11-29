@@ -45,10 +45,11 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 // Re-export conservato per chi usava il helper dalla finestra di esportazione.
 export { disegniDellaTavola } from "@/lib/planimetrie/prospetti";
 
-type Formato = "confronto-arredi" | "computo-pdf" | "computo-csv" | "progetto" | "fascicolo" | "pdf" | "dxf" | "svg" | "png";
+type Formato = "presentazione" | "confronto-arredi" | "computo-pdf" | "computo-csv" | "progetto" | "fascicolo" | "pdf" | "dxf" | "svg" | "png";
 type Stile = "tecnico" | "presentazione";
 
 const FORMATI: Array<{ id: Formato; nome: string; nota: string; icona: typeof FileText }> = [
+  { id: "presentazione", nome: "Presentazione cliente PDF", nota: "Render, piante arredate, ambienti e schede materiali in una presentazione da condividere con il cliente.", icona: FileImage },
   { id: "fascicolo", nome: "Fascicolo completo PDF", nota: "Tutti i piani, 3D, materiali, schede ambiente, serramenti, impianti e render di questa versione", icona: FileText },
   { id: "confronto-arredi", nome: "Confronto bagni PDF", nota: "Tre proposte di arredo per lo stesso bagno, con viste 3D e dotazioni.", icona: FileImage },
   { id: "computo-pdf", nome: "Computo metrico PDF", nota: "Lavorazioni della proposta per capitolo, quantità da verificare e prezzi assegnati.", icona: FileText },
@@ -139,6 +140,7 @@ export function EsportaPiantaDialog({
   const permessi = usePermissions();
   const { branding } = useBranding();
   const [formato, setFormato] = useState<Formato>(formatoIniziale);
+  const fascicoloPdf = formato === "fascicolo" || formato === "presentazione";
   const confrontoArredi = formato === "confronto-arredi";
   const computo = formato === "computo-pdf" || formato === "computo-csv";
   const proposteComputo = useMemo(() => {
@@ -200,7 +202,7 @@ export function EsportaPiantaDialog({
   // Preventivi a cui si può allegare: quelli standard (i moduli fanno il PDF nel browser), non firmati.
   const preventivi = useQuery({
     queryKey: ["planimetria-preventivi-allegabili", effectiveCompany?.id],
-    enabled: aperto && !!effectiveCompany?.id && !!planimetriaId && !!permessi.canViewPreventivi && (formato === "fascicolo" || formato === "pdf"),
+    enabled: aperto && !!effectiveCompany?.id && !!planimetriaId && !!permessi.canViewPreventivi && (fascicoloPdf || formato === "pdf"),
     queryFn: async () => {
       const { data, error } = await supabase.from("quotes")
         .select("id, quote_number, title, client_name, status, source")
@@ -228,9 +230,9 @@ export function EsportaPiantaDialog({
   // tavola originale sia già disponibile nell'archivio aziendale.
   const sorgenteLocale = planimetriaId && effectiveCompany?.id ? undefined : documentoOriginale;
   const controlloPdf = useMemo(() => controlloPrimaDellUso(documento, "pdf"), [documento]);
-  const preliminare = formato === "fascicolo" && !controlloPdf.ok;
-  const chiaveFascicolo = JSON.stringify([preliminare, preliminare && viste3DPreliminari,sorgenteLocale?.name, sorgenteLocale?.size, sorgenteLocale?.lastModified,effectiveCompany?.id, planimetriaId, versione, propostaId, modo, cliente, cantiere, renderDaIncludere, branding?.logo_url, azienda.data]);
-  const pronto = formato === "fascicolo" && fascicolo?.chiave === chiaveFascicolo && fascicolo.documento === documento ? fascicolo : undefined;
+  const preliminare = fascicoloPdf && !controlloPdf.ok;
+  const chiaveFascicolo = JSON.stringify([formato, preliminare, preliminare && viste3DPreliminari,sorgenteLocale?.name, sorgenteLocale?.size, sorgenteLocale?.lastModified,effectiveCompany?.id, planimetriaId, versione, propostaId, modo, cliente, cantiere, renderDaIncludere, branding?.logo_url, azienda.data]);
+  const pronto = fascicoloPdf && fascicolo?.chiave === chiaveFascicolo && fascicolo.documento === documento ? fascicolo : undefined;
   const sfogliando = pronto && leggiFascicolo;
   const chiudi = () => { setFascicolo(undefined); setLeggiFascicolo(false); setErroreEsportazione(""); onChiudi(); };
   const tornaAlleOpzioni = () => {
@@ -304,9 +306,10 @@ export function EsportaPiantaDialog({
       return sorgenti.get(path)!;
     };
     // Importi e previsione entrano nel PDF solo per chi li può vedere.
-    const fontiPrezzi = permessi.canViewPreventivi && effectiveCompany?.id ? await caricaFontiPrezzi(effectiveCompany.id, ["nuovo_tramezzo"]) : undefined;
+    const fontiPrezzi = formato !== "presentazione" && permessi.canViewPreventivi && effectiveCompany?.id ? await caricaFontiPrezzi(effectiveCompany.id, ["nuovo_tramezzo"]) : undefined;
     return esportaFascicolo({
       documento, titolo, versione, ambito, cartiglio, fontiPrezzi,
+      profilo: formato === "presentazione" ? "cliente" : "tecnico",
       modalita: bozza ? "preliminare" : "definitivo",
       viste3DPreliminari: bozza ? viste3DPreliminari : undefined,
       renders: renders.status === "fulfilled" ? renders.value : [],
@@ -368,20 +371,20 @@ export function EsportaPiantaDialog({
     try {
       const cartiglio = await cartiglioPerOra();
       if (!cartiglio) throw new Error(tr("La pianta non ha niente da disegnare."));
-      const a = formato === "fascicolo" ? await preparaFascicolo(cartiglio) : tavoleComparabili ? await preparaPdf(cartiglio) : await allegatoPreventivo(vista, cartiglio, { stile });
+      const a = fascicoloPdf ? await preparaFascicolo(cartiglio) : tavoleComparabili ? await preparaPdf(cartiglio) : await allegatoPreventivo(vista, cartiglio, { stile });
       const percorso = `${effectiveCompany.id}/planimetrie/${planimetriaId}-v${versione}-${Date.now()}.pdf`;
       const corpo = new Uint8Array(a.dati).buffer as ArrayBuffer;
       const { error: errFile } = await supabase.storage.from("quote-materials").upload(percorso, new Blob([corpo], { type: "application/pdf" }), { contentType: "application/pdf" });
       if (errFile) throw new Error(tr("Il file della pianta non si è caricato: controlla di poter modificare i preventivi."));
       const { data: utente } = await supabase.auth.getUser();
       const { data: scheda, error: errScheda } = await supabase.from("quote_pdf_materials")
-        .insert({ company_id: effectiveCompany.id, created_by: utente.user!.id, name: `${formato === "fascicolo" ? "Fascicolo completo" : "Pianta"} — ${titolo} (v${versione})`, storage_path: percorso, category: "planimetria", file_size_bytes: a.dati.byteLength })
+        .insert({ company_id: effectiveCompany.id, created_by: utente.user!.id, name: `${formato === "presentazione" ? "Presentazione cliente" : fascicoloPdf ? "Fascicolo completo" : "Pianta"} — ${titolo} (v${versione})`, storage_path: percorso, category: "planimetria", file_size_bytes: a.dati.byteLength })
         .select("id").single();
       if (errScheda || !scheda) throw new Error(tr("La scheda della pianta non si è creata."));
       const nonAllegate = await allegaSchedeTecniche(preventivoId, [{ material_id: scheda.id, sort_order: 0, nome: titolo }]);
       if (nonAllegate.length) throw new Error(tr("La pianta non si è allegata al preventivo."));
       const q = preventivi.data?.find((x) => x.id === preventivoId);
-      toast.success(formato === "fascicolo" ? tr("Fascicolo completo allegato al preventivo") : tr("Pianta allegata al preventivo"), { description: tr("{numero} — esce in fondo al PDF del preventivo (se «schede tecniche» è acceso).", { numero: q?.quote_number ?? "" }) });
+      toast.success(fascicoloPdf ? tr("Fascicolo completo allegato al preventivo") : tr("Pianta allegata al preventivo"), { description: tr("{numero} — esce in fondo al PDF del preventivo (se «schede tecniche» è acceso).", { numero: q?.quote_number ?? "" }) });
     } catch (e) {
       toast.error(tr("Allegato non riuscito"), { description: messaggioErrore(e) });
     } finally {
@@ -433,10 +436,10 @@ export function EsportaPiantaDialog({
     setErroreEsportazione("");
     setInCorso(true);
     try {
-      if (formato === "fascicolo") {
+      if (fascicoloPdf) {
         const cartiglio = (await cartiglioPerOra())!;
         const r = await preparaFascicolo(cartiglio, preliminare);
-        const nome = `${nomeFile(titolo)}-${preliminare ? "bozza-preliminare" : "fascicolo-completo"}-v${versione}.pdf`;
+        const nome = `${nomeFile(titolo)}-${formato === "presentazione" ? "presentazione-cliente" : "fascicolo-completo"}${preliminare ? "-bozza-preliminare" : ""}-v${versione}.pdf`;
         const file = new Blob([new Uint8Array(r.dati).buffer], { type: "application/pdf" });
         setFascicolo({ documento, preliminare, chiave: chiaveFascicolo, nome, file, pagine: r.pagine, immaginiRender: r.immaginiRender, vistePiano3D: r.vistePiano3D, avvisi: r.avvisi });
         scarica(nome, file, "application/pdf");
@@ -498,7 +501,7 @@ export function EsportaPiantaDialog({
               onValueChange={v => {
                 if (!v) return;
                 setFormato(v as Formato); setErroreEsportazione("");
-                if (v === "fascicolo" && modo === "confronto") setModo("progetto");
+                if ((v === "fascicolo" || v === "presentazione") && modo === "confronto") setModo("progetto");
               }}>
               {FORMATI.map((f) => (
                 <ToggleGroupItem key={f.id} value={f.id} className="h-auto min-h-10 justify-start gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug
@@ -517,13 +520,13 @@ export function EsportaPiantaDialog({
                 <ToggleGroup type="single" value={modo} onValueChange={(v) => v && setModo(v as ModoVista)} variant="outline" size="sm" className="justify-start">
                   <ToggleGroupItem value="fatto">{tr("Com'è oggi")}</ToggleGroupItem>
                   <ToggleGroupItem value="progetto">{tr("Progetto")}</ToggleGroupItem>
-                  {formato !== "fascicolo" && <ToggleGroupItem value="confronto">{tr("Confronto")}</ToggleGroupItem>}
+                  {!fascicoloPdf && <ToggleGroupItem value="confronto">{tr("Confronto")}</ToggleGroupItem>}
                 </ToggleGroup>
                 {modo === "confronto" && <p className="text-[11px] text-muted-foreground">{tr("Giallo = da demolire, rosso = nuovo.")}</p>}
               </div>
             )}
 
-            {!confrontoArredi && !computo && formato !== "progetto" && formato !== "fascicolo" && !tavoleComparabili && <div className="space-y-1.5">
+            {!confrontoArredi && !computo && formato !== "progetto" && !fascicoloPdf && !tavoleComparabili && <div className="space-y-1.5">
               <Label className="text-xs">{tr("Stile")}</Label>
               <ToggleGroup type="single" value={stile} onValueChange={(v) => v && setStile(v as Stile)} variant="outline" size="sm" className="justify-start">
                 <ToggleGroupItem value="tecnico">{tr("Tecnico")}</ToggleGroupItem>
@@ -532,9 +535,9 @@ export function EsportaPiantaDialog({
               {stile === "presentazione" && <p className="text-[11px] text-muted-foreground">{tr("Pavimenti e arredi colorati: per il cliente.")}</p>}
             </div>}
 
-            {(formato === "pdf" || formato === "fascicolo") && (
+            {(formato === "pdf" || fascicoloPdf) && (
               <div className="space-y-3 rounded-lg border p-3">
-                {formato === "fascicolo" && <>
+                {fascicoloPdf && <>
                   <p className="text-xs font-medium">{tr("Versione {versione} salvata · Indice cliccabile", { versione: String(versione ?? "") })}</p>
                   {preliminare && <div className="flex items-center gap-2">
                     <Switch id="viste-3d-preliminari" checked={viste3DPreliminari} onCheckedChange={setViste3DPreliminari}/>
@@ -665,7 +668,7 @@ export function EsportaPiantaDialog({
                   : <p className="p-4 text-center text-sm text-muted-foreground">{tr("Niente da disegnare in questo stato.")}</p>}
               </div>
             </figure>}
-            {planimetriaId && (formato === "fascicolo" || formato === "pdf") && (
+            {planimetriaId && (fascicoloPdf || formato === "pdf") && (
               <div className="space-y-2 rounded-lg border p-3">
                 <Label className="text-xs">{tr("Allega a un preventivo")}</Label>
                 <div className="flex gap-2">
@@ -681,7 +684,7 @@ export function EsportaPiantaDialog({
                     {allegando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Paperclip className="mr-1 h-4 w-4" />}{tr("Allega")}
                   </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{formato === "fascicolo" ? tr("Il fascicolo completo, con tutte le pagine e immagini, in fondo al PDF del preventivo.") : tr("Un foglio A4 in scala con il cartiglio, in fondo al PDF del preventivo.")} {tr("Per i preventivi standard; non firmati.")}</p>
+                <p className="text-[11px] text-muted-foreground">{fascicoloPdf ? tr("Il fascicolo completo, con tutte le pagine e immagini, in fondo al PDF del preventivo.") : tr("Un foglio A4 in scala con il cartiglio, in fondo al PDF del preventivo.")} {tr("Per i preventivi standard; non firmati.")}</p>
               </div>
             )}
           </div>

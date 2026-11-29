@@ -69842,5 +69842,7 @@ const dizionario: Dizionario = {
   "url": "URL",
   "Nuovo strato": "Shtresë e re",
   "Nuova fase": "Fazë e re",
+  "Presentazione cliente PDF": "Prezantim për klientin PDF",
+  "Render, piante arredate, ambienti e schede materiali in una presentazione da condividere con il cliente.": "Renderime, plane të mobiluara, ambiente dhe fletë materialesh në një prezantim për klientin.",
 };
 export default dizionario;

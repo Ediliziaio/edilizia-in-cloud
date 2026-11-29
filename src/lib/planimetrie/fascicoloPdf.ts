@@ -1,3 +1,4 @@
+import { COLORI_PDF, copertinaEditoriale, footerEditoriale, schedaFinituraEditoriale, testataEditoriale } from "./pdfEditoriale";
 import { tagliPerFascicolo } from "./tagliFascicolo";
 import { misuraSuperficiFiniture } from "../../../shared/planimetrie/superficiFiniture";
 import { completezzaInterventoEdilizio, computaInterventiEdilizi, schedaIntervento } from "../../../shared/planimetrie/interventiEdilizi";
@@ -59,6 +60,7 @@ function confrontoSchedaAuto(e: Elemento, assi: readonly ("larghezza" | "profond
 
 export interface DatiFascicolo {
   documento: Planimetria; titolo: string; versione: number; ambito: string;
+  profilo?: "tecnico" | "cliente";
   cartiglio: DatiCartiglio; renders: RenderDellaPianta[];
   modalita?: "preliminare" | "definitivo";
   viste3DPreliminari?: boolean;
@@ -95,6 +97,10 @@ async function comprimiFoto(dati: Uint8Array): Promise<Uint8Array> {
 
 /** Geometrie della revisione scelta, viste del modello e render già generati. */
 export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8Array; pagine: number; immaginiRender: number; vistePiano3D: number; avvisi: number }> {
+  if (d.profilo === "cliente") {
+    const { esportaPresentazioneCliente } = await import("./presentazioneClientePdf");
+    return esportaPresentazioneCliente(d);
+  }
   const bozza = d.modalita === "preliminare";
   const includi3D = !bozza || d.viste3DPreliminari !== false;
   const controllo = controlloPrimaDellUso(d.documento, "pdf");
@@ -103,8 +109,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 841.89, H = 595.28, M = 40, utile = W - M * 2;
-  const nero = rgb(.08, .13, .19), grigio = rgb(.35, .4, .46), blu = rgb(.09, .25, .44);
-  const fondo = rgb(.944, .965, .985), rigaChiara = rgb(.84, .89, .94);
+  const { inchiostro: nero, grigio, blu, fondo, bordo: rigaChiara } = COLORI_PDF;
   const pulito = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(/[–—−]/g, "-")
     .replace(/[ΩφρηΔΣ√≤≥]/g,c=>({"Ω":"ohm","φ":"phi","ρ":"rho","η":"eta","Δ":"delta","Σ":"somma","√":"sqrt","≤":"<=","≥":">="})[c]!)
     .replace(/[^ -ÿ€’‘“”]/g, "");
@@ -128,7 +133,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     avvisi.add(nome);
     return null;
   };
-  const testo = (s: string, size = 10, forte = false, max = utile, x = M) => {
+  const testo = (s: string, size = 11, forte = false, max = utile, x = M) => {
     const f = forte ? bold : font;
     const righe: string[] = []; let riga = "";
     // Spezza anche un singolo nome molto lungo, senza uscire dal foglio.
@@ -154,9 +159,8 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     const [larghezza, altezza] = verticale ? [H, W] : [W, H];
     pagina = doc.addPage([larghezza, altezza]); y = altezza - M;
     titoloInCorso = titolo.replace(/ \(continua\)$/, ""); sottoInCorso = sotto;
-    pagina.drawRectangle({ x: 0, y: altezza - 5, width: larghezza, height: 5, color: blu });
     if (indicizza) indice.push({ titolo, pagina: doc.getPageCount() });
-    testo(titolo, 20, true, larghezza - 2 * M); if (sotto) testo(sotto, 10, false, larghezza - 2 * M); y -= 14;
+    y = testataEditoriale(pagina, font, bold, titolo, sotto, "FASCICOLO TECNICO");
   };
   const incorporaImmagine = async (dati: Uint8Array, fotografia = false) => {
     const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(dati).buffer);
@@ -212,7 +216,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   let riscontri3D: string[] = [];
   const anteprimaEdificio = async () => {
     if (!edificio.length) return null;
-    const scena = scenaEdificio(edificio, { vista: vista3D, soffitto: true, elementi: true, terreno: 2.5 });
+    const scena = scenaEdificio(edificio, { vista: vista3D, soffitto: false, elementi: true, terreno: 1 });
     riscontri3D = scena.avvisi;
     if (!scena.mesh.length) return null;
     // La casa riempie l'inquadratura, con intorno un po' di lotto (non tutto il lotto: la casa spariva).
@@ -224,33 +228,20 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   doc.setTitle(`${d.titolo} - ${bozza ? "Bozza preliminare" : "Fascicolo di progetto"}`); doc.setAuthor(d.cartiglio.azienda.nome); doc.setCreator("Edilizia in Cloud - Planimetrie");
   avanza("Copertina e vista del progetto");
   const modello = includi3D ? await risorsa("Vista d’insieme 3D", anteprimaEdificio) : null;
-  nuovaPagina(bozza ? "Fascicolo di progetto - Bozza preliminare" : "Fascicolo di progetto");
-  y = H - 104;
-  testo(d.titolo, 30, true);
-  testo(`${nomeAmbito}  /  Versione ${d.versione}`, 12);
-  y -= 22;
-  const topCopertina = y;
-  const xVista = M + 275, wVista = W - M - xVista, hVista = Math.min(282, topCopertina - M - 36);
-  if (modello && hVista > 90) {
-    pagina.drawRectangle({ x: xVista, y: topCopertina - hVista, width: wVista, height: hVista, color: fondo });
-    await immagine(modello, xVista, topCopertina, wVista, hVista, true);
-    pagina.drawText(bozza ? "Vista 3D stimata del progetto" : "Vista 3D del progetto", { x: xVista, y: topCopertina - hVista - 15, size: 9, font: bold, color: blu });
-  }
-  if (d.cartiglio.azienda.logo) {
-    await immagine(d.cartiglio.azienda.logo.dati, M, y, 126, 35);
-    y -= 46;
-  }
-  testo(d.cartiglio.azienda.nome, 15, true, 248);
-  testo([d.cartiglio.azienda.indirizzo, d.cartiglio.azienda.telefono, d.cartiglio.azienda.email].filter(Boolean).join(" | "), 9, false, 248);
-  if (d.cartiglio.cliente) testo(`Committente ${d.cartiglio.cliente}`, 10, false, 248);
-  if (d.cartiglio.indirizzoCantiere) testo(`Immobile ${d.cartiglio.indirizzoCantiere}`, 10, false, 248);
-  testo((d.cartiglio.data instanceof Date ? d.cartiglio.data : new Date(d.cartiglio.data ?? Date.now())).toLocaleDateString("it-IT"), 10, false, 248);
-  y -= 26;
-  testo(`${piani.length} ${piani.length === 1 ? "piano" : "piani"}  /  ${stanze.length} ambienti`, 14, true, 248);
-  testo(`${num(mqInterni)} m² interni dal disegno`, 11, false, 248);
-  if (d.documento.ambitoDocumento === "ambiente") testo("Elaborato riferito al singolo ambiente.", 9, false, 248);
-  y -= 14;
-  testo("Tavole in scala, viste 3D, finiture, abachi, impianti, sezioni e verifiche.", 10, false, 246);
+  pagina = doc.addPage([W, H]);
+  const renderCopertina = [...(d.renderVisita ?? [])].sort((a, b) => b.data.localeCompare(a.data)).find(r => r.presentazioneCliente !== "anteprima");
+  const fotoCopertina = renderCopertina
+    ? await risorsa("Render di copertina", async () => new Uint8Array(await renderCopertina.render.arrayBuffer())) : null;
+  await copertinaEditoriale(doc, pagina, font, bold, {
+    titolo: d.titolo, sottotitolo: `${nomeAmbito} / Versione ${d.versione}`,
+    tipo: "Fascicolo tecnico completo", cartiglio: d.cartiglio,
+    dati: [
+      `${piani.length} ${piani.length === 1 ? "piano" : "piani"} / ${stanze.length} ambienti`,
+      `${num(mqInterni)} m² interni dal disegno`,
+      (d.cartiglio.data instanceof Date ? d.cartiglio.data : new Date(d.cartiglio.data ?? Date.now())).toLocaleDateString("it-IT"),
+    ], immagine: fotoCopertina ?? modello,
+    didascalia: fotoCopertina ? `${renderCopertina!.nome} / render dalla vista 3D del progetto` : "Vista 3D del modello / geometrie e materiali della versione selezionata",
+  });
 
   if (comuni.pavimento || comuni.infissi) {
     avanza("Materiali e campioni");
@@ -689,7 +680,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       await aggiungiPdf(finiturePiano);
     }
     for (const ambito of ["riscaldamento", "reti"] as const) {
-      const impianti = await accodaFoglioImpianti(null, piano.stato, { formato: "A4", ambito, intestazione: `${d.titolo} - ${piano.livello.nome}` });
+      const impianti = await accodaFoglioImpianti(null, piano.stato, { formato: "A4", ambito, mostraNumeroFoglio: false, intestazione: `${d.titolo} - ${piano.livello.nome}` });
       if (!impianti) continue;
       indice.push({ titolo: `${TAVOLE_IMPIANTI[ambito]} - ${piano.livello.nome}`, pagina: doc.getPageCount() + 1 });
       await aggiungiPdf(impianti.dati);
@@ -720,26 +711,10 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     for (const piano of piani) {
       const superfici = piano.stato.superficiFiniture ?? [];
       if (superfici.length) {
-        nuovaPagina(`Superfici e stratigrafie - ${piano.livello.nome}`, "Misure nette del disegno; gli spessori non rilevati restano da completare", true);
+        indice.push({ titolo: `Superfici e stratigrafie - ${piano.livello.nome}`, pagina: doc.getPageCount() + 1 });
         const misure = misuraSuperficiFiniture(superfici, piano.stato);
-        for (const [idx, superficie] of superfici.entries()) {
-          const m = misure[idx];
-          testo(`${superficie.nome} - ${superficie.tipo}`, 12, true);
-          testo(`Superficie netta ${num(m.superficieNettaMq)} m² / lorda ${num(m.superficieLordaMq)} m² / acquisto ${num(m.superficieAcquistoMq)} m² / origine ${superficie.origine}`);
-          if (superficie.tipo === "parete") testo(`Parete ${superficie.muroId}, faccia ${superficie.faccia}; da ${num(superficie.daCm)} a ${num(superficie.aCm)} cm; quote ${num(superficie.quotaInferioreCm)} - ${num(superficie.quotaSuperioreCm)} cm`, 9);
-          else testo(`Quota ${num(superficie.quotaCm)} cm; fori ${(superficie.fori ?? []).length}; supporto ${superficie.localeId ?? superficie.areaId ?? "zona libera da riscontrare"}`, 9);
-          testo(`Materiale: ${superficie.materiale ?? superficie.campioneId ?? "da definire"}; posa ${superficie.posaGradi ?? 0} gradi; sfrido ${superficie.sfridoPercento === undefined ? "da definire" : num(superficie.sfridoPercento) + "%"}`, 9);
-          testo(`Formato ${superficie.formatoCm?.map(num).join(" x ") ?? "da definire"} cm; fuga ${superficie.fugaMm === undefined ? "da definire" : num(superficie.fugaMm) + " mm"}; colore ${superficie.colore ?? "da campione"}; colore fuga ${superficie.coloreFuga ?? "da definire"}`, 9);
-          for (const strato of superficie.strati) {
-            const misura = m.strati.find(q => q.id === strato.id);
-            testo(`Strato ${strato.nome}: ${strato.spessoreCm === undefined ? "spessore da rilevare" : num(strato.spessoreCm) + " cm"}; ${strato.materiale ?? "materiale da definire"}; volume ${misura?.volumeMc === undefined ? "da completare" : misura.volumeMc.toLocaleString("it-IT", { maximumFractionDigits: 4 }) + " m³"}; origine ${strato.origine}`, 9);
-          }
-          for (const fase of superficie.ciclo ?? []) testo(`Ciclo: ${fase.nome}; consumo ${fase.consumoPerMq ?? "da definire"} ${fase.unita ?? "unità da definire"}/m²; mani ${fase.mani ?? "da definire"}`, 9);
-          for (const avviso of m.avvisi) testo(`Da verificare: ${avviso}`, 9);
-          if (superficie.fonteProdotto) testo(`Fonte prodotto: ${[superficie.fonteProdotto.marca, superficie.fonteProdotto.codice, superficie.fonteProdotto.url, superficie.fonteProdotto.descrizione].filter(Boolean).join(" / ")}`, 9);
-          if (superficie.note) testo(superficie.note, 9);
-          y -= 10;
-        }
+        for (const [idx, superficie] of superfici.entries())
+          schedaFinituraEditoriale(doc, font, bold, superficie, misure[idx], piano.livello.nome, Object.fromEntries([...piano.stato.locali, ...(piano.stato.aree ?? [])].map(l => [l.id, l.nome])));
       }
       const interventi = piano.livello.proposte.find(p => p.id === propostaId)?.interventiEdilizi ?? [];
       for (const intervento of interventi) {
@@ -826,7 +801,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     const disegni = disegniDellaTavola(piani[0]?.stato, undefined, prospetti, { nord: d.documento.nord, tagli: tagliPerFascicolo(piani) });
     const normale = impaginaDisegni(disegni, "A4"), compatto = impaginaDisegni(disegni, "A4", 100);
     const scala = normale.fogli - compatto.fogli >= 2 ? compatto.scala : normale.scala;
-    await aggiungiPdf((await accodaTavole(null, disegni, { formato: "A4", scala, intestazione: d.titolo })).dati);
+    await aggiungiPdf((await accodaTavole(null, disegni, { formato: "A4", scala, intestazione: d.titolo, mostraNumeroFoglio: false })).dati);
   }
   const sorgenteLetta = d.documento.letturaDocumento?.sorgente;
   const sorgente = sorgenteLetta ?? d.originaleDiRiferimento;
@@ -972,21 +947,14 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   }
   const pagine = doc.getPageCount();
   doc.getPages().forEach((p, i) => {
-    if (bozza) {
-      const etichetta = "BOZZA PRELIMINARE";
-      const larghezza = bold.widthOfTextAtSize(etichetta, 9) + 18;
-      p.drawRectangle({ x: p.getWidth() / 2 - larghezza / 2, y: 5, width: larghezza, height: 17, color: rgb(1, .93, .77) });
-      p.drawText(etichetta, { x: p.getWidth() / 2 - larghezza / 2 + 9, y: 10, size: 9, font: bold, color: rgb(.4, .21, .04) });
-    }
-    p.drawText(ellissi(`Edilizia in Cloud  /  Versione ${d.versione}  /  ${d.titolo}`, (bozza ? p.getWidth() / 2 - M - 65 : p.getWidth() - 2 * M - 120), 7), { x: M, y: 13, size: 7, font, color: grigio });
+    footerEditoriale(p, font, bold, { titolo: d.titolo, versione: d.versione, bozza, numero: `${i + 1} / ${pagine}` });
     if (i === 0 || i > nIndice) {
       const x = p.getWidth() - M - 91;
-      p.drawText("Indice", { x, y: 13, size: 9, font: bold, color: blu });
+      p.drawText("Indice", { x, y: 16, size: 8, font: bold, color: blu });
       p.node.addAnnot(doc.context.register(doc.context.obj({
         Type: "Annot", Subtype: "Link", Rect: [x - 7, 4, x + 34, 25], Border: [0, 0, 0], Dest: [fogliIndice[0].ref, "Fit"],
       })));
     }
-    p.drawText(`${i + 1} / ${pagine}`, { x: p.getWidth() - M - 25, y: 13, size: 7, font: bold, color: blu });
   });
   return { dati: await doc.save(), pagine, immaginiRender, vistePiano3D, avvisi: avvisi.size };
 }
