@@ -4,7 +4,7 @@
  * Se la programmazione non è ancora attiva nel database, non mostra niente.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarClock, Check, ClipboardEdit, Crown, MapPin, Truck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { oggiRoma } from "@/hooks/useOperai";
@@ -51,8 +51,14 @@ export function useMioProgramma(giorno: string) {
 export function MioProgramma() {
   const oggi = oggiRoma();
   const domani = spostaGiorno(oggi, 1);
+  // L'avviso della pubblicazione porta a `/campo?programma=AAAA-MM-GG`: se è un
+  // giorno più in là, qui si apre quello, altrimenti il link non mostrava niente.
+  const [parametri] = useSearchParams();
+  const chiesto = parametri.get("programma");
+  const altro = chiesto && /^\d{4}-\d{2}-\d{2}$/.test(chiesto) && chiesto !== oggi && chiesto !== domani ? chiesto : null;
   const q1 = useMioProgramma(oggi);
   const q2 = useMioProgramma(domani);
+  const q3 = useMioProgramma(altro ?? oggi);
   const qc = useQueryClient();
   const visto = useMutation({
     mutationFn: async (giorno: string) => {
@@ -64,6 +70,11 @@ export function MioProgramma() {
   const giorni = [
     { etichetta: "Oggi", giorno: oggi, uscite: q1.data ?? [] },
     { etichetta: "Domani", giorno: domani, uscite: q2.data ?? [] },
+    ...(altro ? [{
+      etichetta: new Date(`${altro}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
+      giorno: altro,
+      uscite: q3.data ?? [],
+    }] : []),
   ].filter((g) => g.uscite.length > 0);
   if (giorni.length === 0) return null;
 

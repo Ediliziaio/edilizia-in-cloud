@@ -127,7 +127,9 @@ export default function VistaGiorno({ companyId, puntoDi, giornata, personaDi, o
               const l = lane.get(i.id) ?? { corsia: 0, di: 1 };
               const top = (Math.max(min(i.inizio!), DALLE * 60) - DALLE * 60) * PX_MIN;
               const h = Math.max(((i.fine ? min(i.fine) : min(i.inizio!) + 60) - min(i.inizio!)) * PX_MIN, 22);
-              const accavallato = i.persone.some((p) => giornata.interventi.some((j) => j.id !== i.id && j.persone.includes(p) && siSovrappongono(i, j)));
+              // Solo contro chi ha un orario: un intervento «in giornata» vale tutto
+              // il giorno e segnava di rosso ogni blocco (vista Persone non lo fa).
+              const accavallato = i.persone.some((p) => giornata.interventi.some((j) => j.id !== i.id && !!j.inizio && j.persone.includes(p) && siSovrappongono(i, j)));
               return (
                 <div key={i.id} className="absolute px-0.5" style={{ top, height: h, left: `${(l.corsia / l.di) * 100}%`, width: `${100 / l.di}%` }}>
                   <Blocco i={i} personaDi={personaDi} attiva={attiva} onTocca={onTocca} onApri={onApri} accavallato={accavallato}

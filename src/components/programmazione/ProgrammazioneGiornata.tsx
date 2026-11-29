@@ -33,11 +33,16 @@ import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { RiepilogoCommessa, RiepilogoFase } from "@/components/programmazione/RiepiloghiProgrammazione";
 import {
-  chiaveMeteo, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useMeteoPunti, usePuntiCommesse, type FaseGiorno, type GiornataServer, type StatoSalvataggio,
+  chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useMeteoPunti, usePuntiCommesse, type FaseGiorno, type GiornataServer, type StatoSalvataggio,
 } from "@/hooks/useProgrammazioneGiornata";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import VistaPersone from "@/components/programmazione/VistaPersone";
+import { NuovaCommessaVeloce } from "@/components/programmazione/NuovaCommessaVeloce";
+import { DettaglioIntervento } from "@/components/programmazione/DettaglioIntervento";
+import { NuovoInterventoLibero, type GenereLibero } from "@/components/programmazione/NuovoInterventoLibero";
+import type { EsitoCommessaVeloce } from "@/lib/orders/commessaVeloce";
+import { usePermissions } from "@/hooks/usePermissions";
 import VistaGiorno from "@/components/programmazione/VistaGiorno";
 import SalvaComeSquadra from "@/components/programmazione/SalvaComeSquadra";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,12 +53,12 @@ import VistaSettimana from "@/components/programmazione/VistaSettimana";
 import { FoglioStampa, MessaggiSenzaApp, PortaADomani, RiempiBuchi } from "@/components/programmazione/DialoghiProgrammazione";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
-import { orarioDopoTrascinamento } from "@/lib/programmazione/calendarioGiorno";
+import { ID_GRIGLIA, orarioDopoTrascinamento } from "@/lib/programmazione/calendarioGiorno";
 import {
   aggiorna, aggiungiMinuti, aggiungiSquadra, leggiOrario, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
   giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaGruppo, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
   type Suggerimento, type EsitoSera, type Giornata, type Punto, interventoDaCommessa, nuovoId, sposta,
-  commissioniAgganciate, giornoDelCantiere, spostaGiorno, testoGiornoCantiere, togliIntervento, type Avviso, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  commissioniAgganciate, giornoDelCantiere, type TipoIntervento, spostaGiorno, testoGiornoCantiere, togliIntervento, type Avviso, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
 const VistaMappa = lazy(() => import("@/components/programmazione/VistaMappa"));
@@ -144,13 +149,13 @@ export default function ProgrammazioneGiornata() {
   });
   const naviga = useNavigate();
   const { user } = useAuth();
+  const permessi = usePermissions();
   const dati = useBozzaGiornata(giorno);
   const qc = useQueryClient();
   const { giornata, cambia, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
 
   const [trascinato, setTrascinato] = useState<Trascinato | null>(null);
   const [scelto, setScelto] = useState<Trascinato | null>(null);
-  const setGiorno = (v: string | ((g: string) => string)) => { setScelto(null); setGiornoGrezzo(v); };
   const alt = useRef(false);
   // Le scorciatoie leggono sempre le azioni dell'ultimo disegno.
   const tasti = useRef({ annulla: () => {}, rifai: () => {}, giorno: (_n: number) => {}, nuovo: () => {} });
@@ -162,9 +167,12 @@ export default function ProgrammazioneGiornata() {
       const mod = e.metaKey || e.ctrlKey;
       if (!scrivendo && mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) tasti.current.rifai(); else tasti.current.annulla(); return; }
       if (!scrivendo && mod && e.key.toLowerCase() === "y") { e.preventDefault(); tasti.current.rifai(); return; }
-      if (!scrivendo && !mod && !e.altKey) {
-        if (e.key === "ArrowLeft") { tasti.current.giorno(-1); return; }
-        if (e.key === "ArrowRight") { tasti.current.giorno(1); return; }
+      // Con un dialogo, un menu o un popover aperto le scorciatoie sono di chi sta
+      // lì dentro: le frecce scorrerebbero la giornata sotto senza che si veda.
+      const sopra = !!document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]');
+      if (!scrivendo && !sopra && !mod && !e.altKey) {
+        if (e.key === "ArrowLeft") { e.preventDefault(); tasti.current.giorno(-1); return; }
+        if (e.key === "ArrowRight") { e.preventDefault(); tasti.current.giorno(1); return; }
         if (e.key === "/") { e.preventDefault(); document.getElementById("cerca-programmazione")?.focus(); return; }
         if (e.key.toLowerCase() === "n") { e.preventDefault(); tasti.current.nuovo(); return; }
       }
@@ -172,9 +180,19 @@ export default function ProgrammazioneGiornata() {
       if (e.key === "Escape") setScelto(null);
     };
     const su = (e: KeyboardEvent) => { alt.current = e.altKey; };
+    // Tornando da un'altra app il keyup non arriva mai: senza questo, ⌥ resta
+    // «premuto» e lo spostamento successivo diventa una copia.
+    const fuori = () => { alt.current = false; };
     window.addEventListener("keydown", giu);
     window.addEventListener("keyup", su);
-    return () => { window.removeEventListener("keydown", giu); window.removeEventListener("keyup", su); };
+    window.addEventListener("blur", fuori);
+    document.addEventListener("visibilitychange", fuori);
+    return () => {
+      window.removeEventListener("keydown", giu);
+      window.removeEventListener("keyup", su);
+      window.removeEventListener("blur", fuori);
+      document.removeEventListener("visibilitychange", fuori);
+    };
   }, []);
 
   const sensori = useSensors(
@@ -205,6 +223,38 @@ export default function ProgrammazioneGiornata() {
   const [portaDomani, setPortaDomani] = useState(false);
   const [nuovoAperto, setNuovoAperto] = useState(false);
   const [salvaSquadra, setSalvaSquadra] = useState<Intervento | null>(null);
+  /** Quali interventi mostrare: tutti, solo quelli senza nessuno, solo quelli coperti. */
+  const [copertura, setCopertura] = useState<"tutti" | "scoperti" | "coperti">("tutti");
+  /** Su telefono l'elenco di chi c'è è chiuso: prima si vedono gli interventi da coprire. */
+  const [elencoAperto, setElencoAperto] = useState(false);
+  const [appenaAggiunto, setAppenaAggiunto] = useState<string | null>(null);
+  // L'anello arancione serve a trovare la scheda appena nata, non a restare acceso.
+  useEffect(() => {
+    if (!appenaAggiunto) return;
+    const t = setTimeout(() => setAppenaAggiunto(null), 4000);
+    return () => clearTimeout(t);
+  }, [appenaAggiunto]);
+  // Carico/scarico in magazzino dentro la scheda del cantiere; «staccati» = aperti
+  // dall'utente come scheda loro (per modificarli), finché non si cambia giorno.
+  const [staccati, setStaccati] = useState<Set<string>>(() => new Set());
+
+  /**
+   * Cambiando giorno la giornata sotto cambia: i dialoghi aperti parlano di
+   * interventi che non ci sono più («Riempi i buchi» andava in errore) e le
+   * schede staccate non valgono più.
+   */
+  const setGiorno = (v: string | ((g: string) => string)) => {
+    setScelto(null);
+    setRiempi(null);
+    setMessaggi(false);
+    setPortaDomani(false);
+    setSalvaSquadra(null);
+    setRipeti(false);
+    setStaccati(new Set());
+    setAppenaAggiunto(null);
+    setGiornoGrezzo(v);
+  };
+
   useEffect(() => {
     tasti.current = {
       annulla: dati.annulla,
@@ -258,8 +308,10 @@ export default function ProgrammazioneGiornata() {
       for (const id of i.persone) {
         const p = personaDi.get(id);
         const e = p ? esitoSera(i, p.consuntivo) : null;
-        if (!e || viste.has(`${id}:${i.orderId}`)) continue;
-        viste.add(`${id}:${i.orderId}`);
+        // Chiave sull'intervento, non sulla commessa: con `orderId` nullo
+        // (assistenze, commissioni) tre uscite diverse contavano per una.
+        if (!e || viste.has(`${id}:${i.orderId ?? i.id}`)) continue;
+        viste.add(`${id}:${i.orderId ?? i.id}`);
         conteggio[e]++;
         confrontate++;
         if (p?.consuntivo?.rapportino) rapportini++;
@@ -276,11 +328,14 @@ export default function ProgrammazioneGiornata() {
       return;
     }
     if (d.kind === "esterno") {
+      if (d.da === a) return;
       cambia((g) => ({ ...g, interventi: g.interventi.map((i) => {
-        let esterni = i.esterni ?? [];
+        const prima = i.esterni ?? [];
+        let esterni = prima;
         if (i.id === d.da && !alt.current) esterni = esterni.filter((x) => x !== d.id);
         if (i.id === a && !esterni.includes(d.id)) esterni = [...esterni, d.id];
-        return esterni === (i.esterni ?? []) ? i : { ...i, esterni };
+        // Confronto sul contenuto: `[] === []` è sempre falso e riscriveva ogni intervento.
+        return esterni.length === prima.length && esterni.every((x, n) => x === prima[n]) ? i : { ...i, esterni };
       }) }));
       return;
     }
@@ -315,6 +370,9 @@ export default function ProgrammazioneGiornata() {
       return;
     }
     if (!d || !e.over) return;
+    // Lo spazio vuoto del calendario non è un intervento: lasciarci sopra una
+    // persona toglieva la risorsa e registrava un annulla per un nulla di fatto.
+    if (e.over.id === ID_GRIGLIA) return;
     const a = e.over.id === ZONA_ELENCO ? null : String(e.over.id);
     assegna(d, a);
   };
@@ -339,6 +397,10 @@ export default function ProgrammazioneGiornata() {
     toast.success(`Copiati ${ieri.interventi.length} interventi dal giorno prima`);
   };
   const pubblica = async () => {
+    if (dati.erroreServer) {
+      toast.error("Non riesco a parlare col database", { description: dati.erroreServer.message, action: { label: "Riprova", onClick: () => void dati.ricarica() } });
+      return;
+    }
     if (!dati.nelDatabase) {
       toast.info("Il salvataggio nel database non è ancora attivo: per ora la giornata resta in questo browser.", { description: "Si attiva applicando la migrazione della programmazione." });
       return;
@@ -353,18 +415,15 @@ export default function ProgrammazioneGiornata() {
       ].filter(Boolean);
       toast.success("Giornata pubblicata", { description: pezzi.join(" · ") });
     } catch (e) {
-      const err = e as { code?: string; message?: string };
-      toast.error(err.code === "40001" ? "Qualcun altro ha cambiato la giornata" : "Pubblicazione non riuscita", {
-        description: err.message,
-        action: err.code === "40001" ? { label: "Ricarica", onClick: () => void dati.ricarica() } : undefined,
+      const err = e as { message?: string };
+      const conflitto = conflittoDiVersione(e);
+      toast.error(conflitto ? "Qualcun altro ha cambiato la giornata" : "Pubblicazione non riuscita", {
+        description: conflitto ? "Ricarica per vedere le sue modifiche, poi pubblica di nuovo." : err.message,
+        action: conflitto ? { label: "Ricarica", onClick: () => void dati.ricarica() } : undefined,
       });
     }
   };
 
-  const [appenaAggiunto, setAppenaAggiunto] = useState<string | null>(null);
-  // Carico/scarico in magazzino dentro la scheda del cantiere; «staccati» = aperti
-  // dall'utente come scheda loro (per modificarli), finché non si cambia giorno.
-  const [staccati, setStaccati] = useState<Set<string>>(() => new Set());
   const allegatiDi = useMemo(() => commissioniAgganciate(giornata?.interventi ?? []), [giornata]);
   const agganciate = new Set([...allegatiDi.values()].flat().map((c) => c.id).filter((id) => !staccati.has(id)));
   const apri = (id: string) => { setVista("cantieri"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); };
@@ -373,7 +432,15 @@ export default function ProgrammazioneGiornata() {
     setAppenaAggiunto(nuovo.id);
     cambia((g) => ({ ...g, interventi: [...g.interventi, nuovo] }));
   };
-  const aggiungiLibero = (tipo: "manutenzione" | "altro" | "commissione", titolo: string, extra?: Partial<Intervento>) => {
+  /** Commessa appena creata dal popover: entra nella giornata e si può aprire per rifinirla. */
+  const aggiungiCommessaCreata = (c: CommessaGiorno, esito: EsitoCommessaVeloce) => {
+    aggiungiCommessa(c);
+    toast.success(esito.giaCreata ? "La commessa era già stata creata" : `Commessa ${c.codice ?? ""} creata e aggiunta alla giornata`.replace("  ", " "), {
+      description: "Fasi, importi e rate si mettono dalla commessa.",
+      action: { label: "Apri la commessa", onClick: () => window.open(`/azienda/ordini/${esito.orderId}`, "_blank", "noopener") },
+    });
+  };
+  const aggiungiLibero = (tipo: TipoIntervento, titolo: string, extra?: Partial<Intervento>) => {
     const id = nuovoId();
     setAppenaAggiunto(id);
     cambia((g) => ({
@@ -388,6 +455,10 @@ export default function ProgrammazioneGiornata() {
   /** Copia l'intervento sui prossimi giorni lavorativi: n giorni, o fino alla fine prevista della commessa (al massimo 40). */
   const fissaFinoAFine = async (i: Intervento, quanti: number | "fine") => {
     const al = i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null;
+    if (quanti === "fine" && !al) {
+      toast.info("Questa commessa non ha una data di fine lavori.", { description: "Mettila nella commessa, oppure scegli un numero di giorni." });
+      return;
+    }
     const giorni = quanti === "fine" ? giorniLavorativiDopo(giorno, 40).filter((d) => !!al && d <= al) : giorniLavorativiDopo(giorno, quanti);
     if (giorni.length === 0) { toast.info("La commessa finisce oggi: niente da ripetere."); return; }
     const ultimo = giorni[giorni.length - 1];
@@ -431,6 +502,51 @@ export default function ProgrammazioneGiornata() {
     }
   };
 
+  /** Un riquadro della giornata. Fuori dal JSX perché si disegna in più gruppi. */
+  const scheda = (i: Intervento) => (
+      <SchedaIntervento
+        key={i.id}
+        i={i}
+        allegati={allegatiDi.get(i.id)?.filter((c) => !staccati.has(c.id)) ?? []}
+        onStacca={(id) => { setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); }}
+        giorno={giorno}
+        appenaAggiunto={appenaAggiunto === i.id}
+        commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
+        meteo={(() => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; })()}
+        senzaDocumenti={senzaDocumenti}
+        esternoDi={esternoDi}
+        merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []}
+        visti={visti}
+        conAbilitazioni={dati.conAbilitazioni}
+        onFisso={(quanti) => void fissaFinoAFine(i, quanti)}
+        capoCommessa={i.orderId ? dati.capi.get(i.orderId) ?? null : null}
+        squadre={squadre}
+        onRendiCapo={i.orderId ? (hr) => void rendiCapocantiere(i.orderId!, hr) : undefined}
+        puoRendereCapo={!!dati.nelDatabase}
+        onSalvaSquadra={() => setSalvaSquadra(i)}
+        fineLavori={i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null}
+        personaDi={personaDi}
+        mezzoDi={mezzoDi}
+        squadraDellaPersona={squadraDellaPersona}
+        fasi={i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : []}
+        avvisi={elencoAvvisi}
+        quanti={quanti}
+        assenti={assenti}
+        scelto={scelto}
+        onScegli={scegli}
+        attiva={!!scelto}
+        onTocca={() => toccaIntervento(i.id)}
+        onCambia={(patch) => cambia((g) => aggiorna(g, i.id, patch))}
+        onTogli={() => cambia((g) => togliIntervento(g, i.id))}
+        onDuplica={() => cambia((g) => {
+          const pos = g.interventi.findIndex((x) => x.id === i.id);
+          const copia: Intervento = { ...i, id: nuovoId(), persone: [], capoId: null, mezzi: [], inizio: null, fine: null };
+          return { ...g, interventi: [...g.interventi.slice(0, pos + 1), copia, ...g.interventi.slice(pos + 1)] };
+        })}
+        onTogliRisorsa={(r) => cambia((g) => sposta(g, r, i.id, null))}
+      />
+  );
+
   if (errore) {
     return (
       <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
@@ -443,6 +559,11 @@ export default function ProgrammazioneGiornata() {
   const impegnate = persone.filter((p) => !p.assenza && (quanti.persone.get(p.id) ?? 0) > 0).length;
   const disponibili = persone.filter((p) => !p.assenza && (p.ruolo !== "altro" || (quanti.persone.get(p.id) ?? 0) > 0)).length;
   const avvisiSeri = elencoAvvisi.filter((a) => a.tipo !== "vuoto").length;
+  // Dove si deve ancora mettere qualcuno, e dove invece è a posto.
+  const visibili = (giornata?.interventi ?? []).filter((i) => !agganciate.has(i.id));
+  const senzaNessuno = (i: Intervento) => i.persone.length === 0 && !(i.esterni?.length);
+  const scoperti = visibili.filter(senzaNessuno);
+  const coperti = visibili.filter((i) => !senzaNessuno(i));
   const vuoti = elencoAvvisi.filter((a) => a.tipo === "vuoto").length;
 
   return (
@@ -481,7 +602,7 @@ export default function ProgrammazioneGiornata() {
             </div>
           </div>
 
-          <div className="mx-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+          <div className="mx-auto hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 sm:flex">
             <span><strong className="tabular-nums text-slate-900">{giornata?.interventi.length ?? "…"}</strong> interventi</span>
             <span><strong className="tabular-nums text-slate-900">{impegnate}</strong> su {disponibili} persone impegnate</span>
             {vuoti > 0 && <span className="text-amber-700"><strong className="tabular-nums">{vuoti}</strong> senza nessuno</span>}
@@ -523,7 +644,8 @@ export default function ProgrammazioneGiornata() {
             }))}>
               <Wand2 className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Riempi i buchi</span>
             </Button>
-            <NuovoIntervento onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />
+            <NuovoIntervento onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
+              giorno={giorno} puoCreareCommessa={permessi.canEditOrders} onCommessaCreata={aggiungiCommessaCreata} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Altre azioni"><MoreHorizontal className="h-4 w-4" /></Button>
@@ -579,15 +701,30 @@ export default function ProgrammazioneGiornata() {
             <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
-        <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} onRicarica={() => void dati.ricarica()} />
+        <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} />
+        {/* Senza questo le lavorazioni sparivano e la pagina taceva: «non ce ne sono»
+            e «non riesco a leggerle» sembravano la stessa cosa. */}
+        {fasiQ.error && (
+          <p role="status" className="flex items-center gap-1.5 px-1 text-[11px] text-amber-700">
+            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+            Non riesco a leggere le lavorazioni delle commesse: le schede le mostrano vuote.
+          </p>
+        )}
 
+        {/* Sul telefono era una pastiglia tonda sopra il menu in basso: il testo
+            ci girava dentro e copriva i pulsanti. Qui è una barra piena, alzata
+            sopra la barra dell'app. */}
         {scelto && (
-          <div role="status" className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-slate-900 px-4 py-2 text-xs text-white shadow-xl">
-            <span>
+          <div role="status" className="fixed inset-x-3 bottom-20 z-50 flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-2 text-xs text-white shadow-xl sm:inset-x-auto sm:bottom-5 sm:left-1/2 sm:w-auto sm:-translate-x-1/2 sm:justify-start sm:rounded-full">
+            <span className="min-w-0 flex-1">
               Tocca un intervento per metterci <strong>{nomeDi(scelto, personaDi, mezzoDi, squadraDi)}</strong>
-              {scelto.da === null && scelto.kind !== "squadra" ? " — resta scelto, puoi metterlo in più interventi" : ""}
+              <span className="hidden sm:inline">
+                {scelto.da === null && scelto.kind !== "squadra" ? " — resta scelto, puoi metterlo in più interventi" : ""}
+              </span>
             </span>
-            <button type="button" className="rounded-full bg-white/15 px-2.5 py-0.5 font-semibold hover:bg-white/25" onClick={() => setScelto(null)}>Fatto · Esc</button>
+            <button type="button" className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 font-semibold hover:bg-white/25" onClick={() => setScelto(null)}>
+              Fatto<span className="hidden sm:inline"> · Esc</span>
+            </button>
           </div>
         )}
 
@@ -606,18 +743,30 @@ export default function ProgrammazioneGiornata() {
         )}
 
         <div className={cn("grid gap-3 md:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]", vista !== "cantieri" && vista !== "giorno" && "hidden")}>
-          <Elenco
-            persone={persone}
-            squadre={squadre}
-            mezzi={mezzi}
-            quanti={quanti}
-            squadraDellaPersona={squadraDellaPersona}
-            scelto={scelto}
-            onScegli={scegli}
-            trascinando={!!trascinato && trascinato.da !== null}
-            senzaDocumenti={senzaDocumenti}
-            esterni={dati.esterni}
-          />
+          {/* Su telefono prima gli interventi: l'elenco di chi c'è è lungo una
+              schermata intera e li spingeva tutti sotto la piega. Si apre quando
+              serve, e si richiude da solo appena si sceglie qualcuno. */}
+          <div>
+            <button type="button" aria-expanded={elencoAperto} onClick={() => setElencoAperto((v) => !v)}
+              className="mb-2 flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm md:hidden">
+              <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" /> Chi c'è oggi</span>
+              <span className="font-normal text-slate-400">{impegnate} su {disponibili} impegnate · {elencoAperto ? "chiudi" : "apri"}</span>
+            </button>
+            <div className={cn(elencoAperto ? "block" : "hidden", "md:block")}>
+              <Elenco
+                persone={persone}
+                squadre={squadre}
+                mezzi={mezzi}
+                quanti={quanti}
+                squadraDellaPersona={squadraDellaPersona}
+                scelto={scelto}
+                onScegli={(d) => { scegli(d); setElencoAperto(false); }}
+                trascinando={!!trascinato && trascinato.da !== null}
+                senzaDocumenti={senzaDocumenti}
+                esterni={dati.esterni}
+              />
+            </div>
+          </div>
 
           <div>
             {vista === "giorno" && giornata ? (
@@ -625,7 +774,7 @@ export default function ProgrammazioneGiornata() {
                 onNodoGriglia={(n) => { grigliaGiorno.current = n; }}
                 onCambia={(id, patch) => cambia((g) => aggiorna(g, id, patch))} />
             ) : caricamento || !giornata ? (
-              <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(16.5rem,1fr))]">
+              <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
                 {[0, 1, 2, 3].map((n) => <div key={n} className="h-44 animate-pulse rounded-xl border border-slate-200 bg-slate-50" />)}
               </div>
             ) : giornata.interventi.length === 0 ? (
@@ -635,54 +784,11 @@ export default function ProgrammazioneGiornata() {
                   <p className="text-sm font-semibold text-slate-800">Nessun cantiere in calendario per questo giorno</p>
                   <p className="text-xs text-slate-500">Aggiungi una commessa, una manutenzione o un sopralluogo e trascinaci le persone.</p>
                 </div>
-                <NuovoIntervento onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} />
+                <NuovoIntervento onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi}
+                  giorno={giorno} puoCreareCommessa={permessi.canEditOrders} onCommessaCreata={aggiungiCommessaCreata} />
               </div>
             ) : (
-              <div className="grid items-start gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(16.5rem,1fr))]">
-                {giornata.interventi.filter((i) => !agganciate.has(i.id)).map((i) => (
-                  <SchedaIntervento
-                    key={i.id}
-                    i={i}
-                    allegati={allegatiDi.get(i.id)?.filter((c) => !staccati.has(c.id)) ?? []}
-                    onStacca={(id) => { setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); }}
-                    giorno={giorno}
-                    appenaAggiunto={appenaAggiunto === i.id}
-                    commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
-                    meteo={(() => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; })()}
-                    senzaDocumenti={senzaDocumenti}
-                    esternoDi={esternoDi}
-                    merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []}
-                    visti={visti}
-                    conAbilitazioni={dati.conAbilitazioni}
-                    onFisso={(quanti) => void fissaFinoAFine(i, quanti)}
-                    capoCommessa={i.orderId ? dati.capi.get(i.orderId) ?? null : null}
-                    squadre={squadre}
-                    onRendiCapo={i.orderId ? (hr) => void rendiCapocantiere(i.orderId!, hr) : undefined}
-                    puoRendereCapo={!!dati.nelDatabase}
-                    onSalvaSquadra={() => setSalvaSquadra(i)}
-                    fineLavori={i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null}
-                    personaDi={personaDi}
-                    mezzoDi={mezzoDi}
-                    squadraDellaPersona={squadraDellaPersona}
-                    fasi={i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : []}
-                    avvisi={elencoAvvisi}
-                    quanti={quanti}
-                    assenti={assenti}
-                    scelto={scelto}
-                    onScegli={scegli}
-                    attiva={!!scelto}
-                    onTocca={() => toccaIntervento(i.id)}
-                    onCambia={(patch) => cambia((g) => aggiorna(g, i.id, patch))}
-                    onTogli={() => cambia((g) => togliIntervento(g, i.id))}
-                    onDuplica={() => cambia((g) => {
-                      const pos = g.interventi.findIndex((x) => x.id === i.id);
-                      const copia: Intervento = { ...i, id: nuovoId(), persone: [], capoId: null, mezzi: [], inizio: null, fine: null };
-                      return { ...g, interventi: [...g.interventi.slice(0, pos + 1), copia, ...g.interventi.slice(pos + 1)] };
-                    })}
-                    onTogliRisorsa={(r) => cambia((g) => sposta(g, r, i.id, null))}
-                  />
-                ))}
-              </div>
+              <Copertura scoperti={scoperti} coperti={coperti} scelta={copertura} onScegli={setCopertura} scheda={scheda} />
             )}
             <p className="mt-2 text-[11px] text-slate-400">
               Trascina o tocca una persona e poi l'intervento. Dall'elenco si aggiunge (anche a più interventi), da un intervento all'altro si sposta, con ⌥/Alt si copia, sull'elenco si toglie.
@@ -713,7 +819,7 @@ export default function ProgrammazioneGiornata() {
         </>
       )}
       {giornata && companyId && (
-        <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} salva={dati.salvaAltriGiorni}
+        <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} nelDatabase={dati.nelDatabase} salva={dati.salvaAltriGiorni}
           assentiOggi={assenti} onFatto={(n) => toast.success(`Giornata copiata su ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Le trovi andando avanti coi giorni: lì si ritoccano." })} />
       )}
 
@@ -743,12 +849,24 @@ function nomeDi(d: Trascinato, personaDi: Map<string, PersonaGiorno>, mezzoDi: M
 
 // ── Dove sta la giornata: browser o database, salvata, pubblicata ──────────
 
-function StatoGiornata({ nelDatabase, salvataggio, server, onRicarica }: {
+function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicarica }: {
   nelDatabase: boolean;
   salvataggio: StatoSalvataggio;
   server: GiornataServer | null;
+  /** La lettura dal database è fallita: non è «manca la migrazione». */
+  erroreServer: Error | null;
   onRicarica: () => void;
 }) {
+  if (erroreServer) {
+    return (
+      <p role="alert" className="flex flex-wrap items-center gap-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[11px] text-rose-800 ring-1 ring-rose-200">
+        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+        Non riesco a leggere la giornata dal database: quello che prepari resta su questo computer e gli operai non lo vedono.
+        <span className="text-rose-600">{erroreServer.message}</span>
+        <button type="button" onClick={onRicarica} className="font-semibold underline">Riprova</button>
+      </p>
+    );
+  }
   if (!nelDatabase) {
     return (
       <p className="flex items-center gap-1.5 px-1 text-[11px] text-slate-400">
@@ -1029,6 +1147,9 @@ function SchedaIntervento({
   onTogliRisorsa: (r: { tipo: "persona" | "mezzo"; id: string }) => void;
 }) {
   const colore = coloreIntervento(i);
+  // Il riquadro sta stretto: il resto (telefono, note per esteso, tutte le
+  // lavorazioni, cosa manca) si apre toccandolo, quando non si sta assegnando.
+  const [dettaglio, setDettaglio] = useState(false);
   const doppi = new Set(avvisi.filter((a) => a.tipo === "doppio_persona" && a.interventi.includes(i.id)).map((a) => (a as { personaId: string }).personaId));
   const mezziDoppi = new Set(avvisi.filter((a) => a.tipo === "doppio_mezzo" && a.interventi.includes(i.id)).map((a) => (a as { mezzoId: string }).mezzoId));
   // Le squadre presenti, coi loro componenti qui: l'etichetta si trascina per spostarle tutte.
@@ -1068,11 +1189,14 @@ function SchedaIntervento({
     <Zona id={i.id} className="rounded-xl transition-shadow">
       <article
         ref={nodo}
-        onClick={onTocca}
-        className={cn("relative overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow", attiva ? "cursor-copy border-orange-200 hover:border-orange-400" : "border-slate-200", appenaAggiunto && "ring-2 ring-orange-300")}
+        onClick={() => (attiva ? onTocca() : setDettaglio(true))}
+        title={attiva ? undefined : "Apri la scheda intera"}
+        className={cn("relative overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow",
+          attiva ? "cursor-copy border-orange-200 hover:border-orange-400" : "cursor-pointer border-slate-200 hover:border-slate-300 hover:shadow",
+          appenaAggiunto && "ring-2 ring-orange-300")}
       >
         <span className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: colore }} aria-hidden="true" />
-        <div className="space-y-2 py-2.5 pl-3.5 pr-2.5">
+        <div className="space-y-1.5 py-2 pl-3 pr-2">
           <header className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-400">
@@ -1092,15 +1216,9 @@ function SchedaIntervento({
                   </Trascinabile>
                 ))}
               </div>
-              {i.orderId && i.tipo !== "commissione" ? (
-                <RiepilogoCommessa orderId={i.orderId} giorno={giorno} fasi={fasi} faseScelta={i.faseId} onScegliFase={scegliFase}>
-                  <button type="button" className="block max-w-full truncate text-left text-sm font-semibold text-slate-900 underline-offset-2 hover:underline" title="Riepilogo della commessa">
-                    {i.titolo}
-                  </button>
-                </RiepilogoCommessa>
-              ) : (
-                <h3 className="truncate text-sm font-semibold text-slate-900" title={i.titolo}>{i.titolo}</h3>
-              )}
+              {/* Il titolo apriva un suo riepilogo: ora tutto il riquadro apre la
+                  scheda intera, e due pannelli diversi sullo stesso clic confondevano. */}
+              <h3 className="truncate text-sm font-semibold text-slate-900" title={i.titolo}>{i.titolo}</h3>
               {i.indirizzo ? (
                 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.indirizzo)}`} target="_blank" rel="noreferrer"
                   onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 truncate text-[11px] text-slate-500 hover:text-slate-800">
@@ -1110,7 +1228,7 @@ function SchedaIntervento({
                 <p className="flex items-center gap-1 text-[11px] italic text-slate-400"><MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />Indirizzo da completare</p>
               )}
               {(g || commessa?.avanzamento != null) && (
-                <p className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-400">
+                <p className="flex items-center gap-2 text-[10px] text-slate-400">
                   {g && <span className={cn(g.ritardo > 0 && "text-rose-600")}>{testoGiornoCantiere(g)}</span>}
                   {commessa?.avanzamento != null && (
                     <span className="inline-flex items-center gap-1">
@@ -1120,15 +1238,15 @@ function SchedaIntervento({
                   )}
                 </p>
               )}
-              {i.note && <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-500">{i.note}</p>}
+              {i.note && <p className="line-clamp-2 text-[10px] text-slate-500">{i.note}</p>}
               {merce.length > 0 && (
-                <p className="mt-0.5 flex items-start gap-1 text-[10px] font-medium text-amber-800" title={merce.map((m) => `${m.numero}${m.fornitore ? ` · ${m.fornitore}` : ""}${m.magazzino ? ` → ${m.magazzino}` : " → in cantiere"}`).join("\n")}>
+                <p className="flex items-start gap-1 text-[10px] font-medium text-amber-800" title={merce.map((m) => `${m.numero}${m.fornitore ? ` · ${m.fornitore}` : ""}${m.magazzino ? ` → ${m.magazzino}` : " → in cantiere"}`).join("\n")}>
                   <Package className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
                   Merce in arrivo: {merce.map((m) => `${m.fornitore ?? m.numero}${m.magazzino ? " (in magazzino)" : ""}`).join(", ")}
                 </p>
               )}
               {i.tipo === "commessa" && capoCommessa && (
-                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                <p className="flex items-center gap-1 text-[10px] text-slate-400">
                   <HardHat className="h-3 w-3 shrink-0" aria-hidden="true" />
                   Capocantiere: {personaDi.get(capoCommessa) ? `${personaDi.get(capoCommessa)!.nome} ${personaDi.get(capoCommessa)!.cognome}` : "—"}
                   {capoDiverso && <span className="text-orange-600">· oggi capo {personaDi.get(i.capoId!)?.nome ?? ""}</span>}
@@ -1256,8 +1374,8 @@ function SchedaIntervento({
                 );
               })}
               {i.persone.length === 0 && !(i.esterni?.length) && (
-                <span className="w-full rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-2 py-1.5 text-center text-[11px] text-amber-700">
-                  Trascina qui persone o una squadra
+                <span className="w-full rounded-md border border-dashed border-amber-300 bg-amber-50/50 px-2 py-0.5 text-center text-[10px] text-amber-700">
+                  Trascina qui persone, una squadra o un mezzo
                 </span>
               )}
             </div>
@@ -1282,7 +1400,8 @@ function SchedaIntervento({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1.5">
+          {i.mezzi.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1">
             {i.mezzi.map((id) => {
               const m = mezzoDi.get(id);
               if (!m) return null;
@@ -1299,8 +1418,8 @@ function SchedaIntervento({
                 </Trascinabile>
               );
             })}
-            {i.mezzi.length === 0 && <span className="text-[10px] text-slate-400"><Truck className="mr-1 inline h-3 w-3" aria-hidden="true" />Nessun mezzo</span>}
           </div>
+          )}
 
           {allegati.length > 0 && (
             <ul className="space-y-0.5 border-t border-slate-100 pt-1.5">
@@ -1339,12 +1458,25 @@ function SchedaIntervento({
                 ...i.persone.filter((p) => assenti.has(p)).map((p) => `${personaDi.get(p)?.nome ?? "?"} è ${personaDi.get(p)?.assenza?.toLowerCase() ?? "assente"}`),
                 ...i.persone.filter((p) => senzaDocumenti.has(p) && !assenti.has(p)).map((p) => `${personaDi.get(p)?.nome ?? "?"} ha documenti scaduti`),
                 ...mancaAbilitazione.map((k) => `nessuno ha l'abilitazione «${ABILITAZIONI.find((a) => a.chiave === k)?.nome ?? k}»`),
-                ...[...doppi].map((p) => `${personaDi.get(p)?.nome ?? "?"} è anche in un altro intervento alla stessa ora`),
+                // «Alla stessa ora» solo se un'ora c'è: senza orario l'intervento vale
+                // tutta la giornata e l'avviso affermava un'ora inesistente.
+                ...[...doppi].map((p) => `${personaDi.get(p)?.nome ?? "?"} è anche in un altro intervento${i.inizio ? " alla stessa ora" : ""}`),
               ].join(" · ")}
             </p>
           )}
         </div>
       </article>
+      {dettaglio && (
+        <DettaglioIntervento
+          aperto onChiudi={() => setDettaglio(false)}
+          i={i} giorno={giorno} commessa={commessa} fasi={fasi} meteo={meteo}
+          personaDi={personaDi} mezzoDi={mezzoDi} esternoDi={esternoDi} squadraDellaPersona={squadraDellaPersona}
+          squadre={squadre} assenti={assenti} senzaDocumenti={senzaDocumenti} visti={visti} merce={merce}
+          avvisi={avvisi} capoCommessa={capoCommessa} fineLavori={fineLavori}
+          onCambia={onCambia} onTogliRisorsa={onTogliRisorsa} onTogli={onTogli} onDuplica={onDuplica}
+          onFisso={onFisso} onSalvaSquadra={onSalvaSquadra}
+        />
+      )}
     </Zona>
   );
 }
@@ -1409,18 +1541,23 @@ function Abilitazioni({ scelte, mancano, attive, onCambia }: { scelte: string[];
 
 // ── Ripeti la giornata nei prossimi giorni ─────────────────────────────────
 
-function RipetiGiorni({ aperto, onChiudi, giornata, companyId, salva, assentiOggi, onFatto }: {
+function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salva, assentiOggi, onFatto }: {
   salva: (g: Giornata[]) => Promise<void>;
   aperto: boolean;
   onChiudi: () => void;
   giornata: Giornata;
   companyId: string;
+  nelDatabase: boolean;
   assentiOggi: Set<string>;
   onFatto: (n: number) => void;
 }) {
   const giorni = giorniLavorativiDopo(giornata.giorno, 10);
   const [scelti, setScelti] = useState<Set<string>>(() => new Set(giorni.slice(0, 4)));
-  const giaPronti = giorni.filter((g) => leggiBozza(companyId, g));
+  // «Già preparato» va chiesto al database, non alla bozza di questo browser:
+  // altrimenti il giorno che ha preparato un collega risulta vuoto e si
+  // sovrascrive senza che nessuno lo veda.
+  const dalServer = useGiornatePreparate(companyId, aperto ? giorni : [], nelDatabase && aperto);
+  const giaPronti = giorni.filter((g, k) => !!dalServer[k]?.giornata || !!leggiBozza(companyId, g));
   const sovrascritti = [...scelti].filter((g) => giaPronti.includes(g));
   const etichetta = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const conferma = () => {
@@ -1550,31 +1687,57 @@ function Orario({ inizio, fine, momento, onCambia }: { inizio: string | null; fi
 
 // ── Nuovo intervento ───────────────────────────────────────────────────────
 
-function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto: apertoEsterno, onAperto }: {
+function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto: apertoEsterno, onAperto, giorno, puoCreareCommessa = false, onCommessaCreata }: {
   onCommessa: (c: Parameters<typeof interventoDaCommessa>[0]) => void;
-  onLibero: (tipo: "manutenzione" | "altro" | "commissione", titolo: string, extra?: Partial<Intervento>) => void;
+  onLibero: (tipo: TipoIntervento, titolo: string, extra?: Partial<Intervento>) => void;
   merce?: MerceGiorno[];
   commessaDi?: Map<string, CommessaGiorno>;
   aperto?: boolean;
   onAperto?: (v: boolean) => void;
+  /** Il giorno in preparazione: diventa l'inizio lavori della commessa creata qui. */
+  giorno: string;
+  /** Senza «Commesse → modifica» non si crea niente: la riga non compare. */
+  puoCreareCommessa?: boolean;
+  onCommessaCreata?: (c: CommessaGiorno, esito: EsitoCommessaVeloce) => void;
 }) {
   const [apertoInterno, setApertoInterno] = useState(false);
   const aperto = apertoEsterno ?? apertoInterno;
   const setAperto = (v: boolean) => { setApertoInterno(v); onAperto?.(v); };
   const [testo, setTesto] = useState("");
-  const ricerca = useCercaCommesse(aperto ? testo : "");
+  const [modo, setModo] = useState<"ricerca" | "nuova" | "libero">("ricerca");
+  const [genere, setGenere] = useState<GenereLibero>("altro");
+  const ricerca = useCercaCommesse(aperto && modo === "ricerca" ? testo : "");
   const daRitirare = merce.filter((m) => m.magazzino);
-  const chiudi = () => { setAperto(false); setTesto(""); };
-  const libero = (tipo: "manutenzione" | "altro" | "commissione", predefinito: string, extra?: Partial<Intervento>) => {
+  const chiudi = () => { setAperto(false); setTesto(""); setModo("ricerca"); };
+  const libero = (tipo: TipoIntervento, predefinito: string, extra?: Partial<Intervento>) => {
     onLibero(tipo, testo.trim() || predefinito, extra);
     chiudi();
   };
+  const apriLibero = (g: GenereLibero) => { setGenere(g); setModo("libero"); };
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5" title="Nuovo intervento (N)"><Plus className="h-3.5 w-3.5" /> Intervento</Button>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5" title="Nuovo intervento (N)" aria-label="Nuovo intervento"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Intervento</span></Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[22rem] p-2">
+      {/* Su uno schermo basso il modulo è più alto del popover: senza lo
+          scorrimento il pulsante finisce fuori e non si riesce a premerlo. */}
+      <PopoverContent align="end" className="max-h-[var(--radix-popover-content-available-height)] w-[22rem] overflow-y-auto p-2">
+        {modo === "libero" ? (
+          <NuovoInterventoLibero
+            genere={genere}
+            testo={testo}
+            onIndietro={() => setModo("ricerca")}
+            onAggiungi={(tipo, titolo, extra) => { onLibero(tipo, titolo, extra); chiudi(); }}
+          />
+        ) : modo === "nuova" ? (
+          <NuovaCommessaVeloce
+            testo={testo}
+            giorno={giorno}
+            onIndietro={() => setModo("ricerca")}
+            onFatto={(c, esito) => { onCommessaCreata?.(c, esito); chiudi(); }}
+          />
+        ) : (
+        <>
         <Input autoFocus value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Commessa, cliente, indirizzo… o cosa fare" className="h-8 text-xs" />
         <ul className="mt-1.5 max-h-56 overflow-y-auto">
           {(ricerca.data ?? []).map((c) => (
@@ -1587,8 +1750,20 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
             </li>
           ))}
           {ricerca.isLoading && <li className="px-2 py-2 text-[11px] text-slate-400">Cerco…</li>}
-          {!ricerca.isLoading && (ricerca.data ?? []).length === 0 && <li className="px-2 py-2 text-[11px] text-slate-400">Nessuna commessa trovata.</li>}
+          {!ricerca.isLoading && (ricerca.data ?? []).length === 0 && !puoCreareCommessa && (
+            <li className="px-2 py-2 text-[11px] text-slate-400">Nessuna commessa trovata.</li>
+          )}
         </ul>
+        {puoCreareCommessa && testo.trim().length >= 3 && (
+          <button type="button" onClick={() => setModo("nuova")}
+            className="mt-1 flex w-full items-center gap-2 rounded-md bg-orange-50 px-2 py-1.5 text-left ring-1 ring-orange-200 hover:bg-orange-100">
+            <Plus className="h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold text-orange-800">Crea commessa «{testo.trim()}»</span>
+              <span className="block text-[10px] text-orange-700/80">Poche cose adesso, il resto dalla commessa.</span>
+            </span>
+          </button>
+        )}
 
         {daRitirare.length > 0 && (
           <div className="mt-1.5 border-t border-slate-100 pt-1.5">
@@ -1614,21 +1789,91 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
         )}
 
         <div className="mt-1.5 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1.5">
-          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => libero("commissione", "Ritiro merce in magazzino")}>
+          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => apriLibero("ritiro")}>
             <Package className="h-3 w-3" /> Ritiro in magazzino
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => libero("commissione", "Acquisto materiale")}>
+          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => apriLibero("acquisto")}>
             <ShoppingCart className="h-3 w-3" /> Acquisto
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => libero("manutenzione", "Manutenzione")}>
-            <Wrench className="h-3 w-3" /> Manutenzione
+          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => apriLibero("assistenza")}>
+            <Wrench className="h-3 w-3" /> Assistenza
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => libero("altro", "Sopralluogo")}>
-            <MapPin className="h-3 w-3" /> Sopralluogo o altro
+          <Button variant="ghost" size="sm" className="h-7 justify-start gap-1.5 text-xs" onClick={() => apriLibero("sopralluogo")}>
+            <MapPin className="h-3 w-3" /> Sopralluogo
           </Button>
         </div>
-        <p className="mt-1 px-1 text-[10px] text-slate-400">Scrivi prima cosa fare (es. «Comprare silicone da Brico») e poi scegli il tipo.</p>
+        <p className="mt-1 px-1 text-[10px] text-slate-400">
+          Scrivi prima cosa fare (es. «Comprare silicone da Brico») e poi scegli il tipo: nel passo dopo si mettono la via, l'orario e le note.
+        </p>
+        </>
+        )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+
+// ── Scoperti e coperti: dove si deve ancora mettere qualcuno ───────────────
+
+function Copertura({ scoperti, coperti, scelta, onScegli, scheda }: {
+  scoperti: Intervento[];
+  coperti: Intervento[];
+  scelta: "tutti" | "scoperti" | "coperti";
+  onScegli: (v: "tutti" | "scoperti" | "coperti") => void;
+  scheda: (i: Intervento) => ReactNode;
+}) {
+  const griglia = (lista: Intervento[]) => (
+    <div className="grid items-start gap-2 [grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
+      {/* La chiave è già sulla scheda: niente contenitore in più, altrimenti
+          la griglia misura il div e non il riquadro. */}
+      {lista.map((i) => scheda(i))}
+    </div>
+  );
+  const voci = [
+    { chiave: "tutti" as const, nome: "Tutti", n: scoperti.length + coperti.length, tono: "text-slate-700" },
+    { chiave: "scoperti" as const, nome: "Senza nessuno", n: scoperti.length, tono: "text-amber-700" },
+    { chiave: "coperti" as const, nome: "Con le persone", n: coperti.length, tono: "text-emerald-700" },
+  ];
+  return (
+    <div className="space-y-2">
+      <div role="tablist" aria-label="Quali interventi vedere" className="flex flex-wrap items-center gap-1">
+        {voci.map((v) => (
+          <button key={v.chiave} type="button" role="tab" aria-selected={scelta === v.chiave} onClick={() => onScegli(v.chiave)}
+            className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+              scelta === v.chiave ? "bg-slate-900 text-white" : cn("bg-slate-100 hover:bg-slate-200", v.tono))}>
+            {v.nome}
+            <span className={cn("tabular-nums", scelta === v.chiave ? "text-white/70" : "text-slate-500")}>{v.n}</span>
+          </button>
+        ))}
+      </div>
+
+      {scelta === "scoperti" && (scoperti.length ? griglia(scoperti) : <p className="px-1 text-xs text-slate-400">Tutti gli interventi hanno qualcuno.</p>)}
+      {scelta === "coperti" && (coperti.length ? griglia(coperti) : <p className="px-1 text-xs text-slate-400">Nessun intervento ha ancora qualcuno.</p>)}
+      {scelta === "tutti" && (
+        <>
+          {/* Prima quelli da coprire: è lì che si deve ancora decidere chi va dove. */}
+          {scoperti.length > 0 && (
+            <section className="space-y-1.5">
+              {coperti.length > 0 && (
+                <h3 className="flex items-center gap-1.5 px-1 text-[11px] font-semibold text-amber-700">
+                  <AlertTriangle className="h-3 w-3" aria-hidden="true" /> Senza nessuno ({scoperti.length})
+                </h3>
+              )}
+              {griglia(scoperti)}
+            </section>
+          )}
+          {coperti.length > 0 && (
+            <section className="space-y-1.5">
+              {scoperti.length > 0 && (
+                <h3 className="flex items-center gap-1.5 px-1 pt-1 text-[11px] font-semibold text-emerald-700">
+                  <Users className="h-3 w-3" aria-hidden="true" /> Con le persone ({coperti.length})
+                </h3>
+              )}
+              {griglia(coperti)}
+            </section>
+          )}
+        </>
+      )}
+    </div>
   );
 }

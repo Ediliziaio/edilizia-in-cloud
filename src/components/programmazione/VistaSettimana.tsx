@@ -107,7 +107,13 @@ export default function VistaSettimana({ companyId, giorno, nelDatabase, persone
                     </span>
                   ))}
                   {suoi.length > 3 && <span className="text-[9px] text-slate-400">+{suoi.length - 3}</span>}
-                  {suoi.length === 0 && s.giornata && !s.giornata.parziale && <span className="text-[9px] text-emerald-600">libero</span>}
+                  {/* L'assenza che conosciamo è quella del giorno aperto: per gli altri
+                      giorni non abbiamo il dato, quindi lì non si promette «libero». */}
+                  {suoi.length === 0 && s.giornata && !s.giornata.parziale && (
+                    s.giorno === giorno && p.assenza
+                      ? <span className="text-[9px] text-amber-600">{p.assenza.toLowerCase()}</span>
+                      : <span className="text-[9px] text-emerald-600">libero</span>
+                  )}
                 </button>
               );
             })}

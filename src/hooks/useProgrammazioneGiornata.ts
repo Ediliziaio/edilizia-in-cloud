@@ -1,10 +1,13 @@
 /**
  * I dati per programmare una giornata (26/11/2026): chi c'è, le squadre, i
- * mezzi e le commesse in calendario quel giorno. Solo letture: la giornata
- * preparata per ora resta in questo browser (vedi useBozzaGiornata), il
- * salvataggio nel database arriva col passo successivo.
+ * mezzi e le commesse in calendario quel giorno.
+ *
+ * La giornata si salva nel database (`programmazione_salva`, debounce di
+ * 700 ms) e si manda agli operai con `programmazione_pubblica`; una copia
+ * resta in `localStorage` come rete di sicurezza. Solo se la funzione SQL non
+ * c'è (migrazione non applicata) si lavora nel solo browser.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -31,9 +34,15 @@ export interface FaseGiorno {
   note: string | null;
 }
 
-const SELECT_COMMESSA = "id, order_code, client_name, client_company, client_phone, description, work_address, indirizzo_lavori, work_start_time, work_start_date, work_end_date, percentuale_avanzamento, work_lat, work_lng";
+/**
+ * `client_name` e `client_company` su `orders` sono campi vecchi, che
+ * `create_order_atomic` non scrive: su due commesse recenti su tre sono vuoti.
+ * Il nome vero del cliente si legge dal profilo collegato (come fa l'elenco
+ * Commesse), e quelli vecchi restano come ripiego.
+ */
+export const SELECT_COMMESSA = "id, order_code, client_name, client_company, client_phone, description, work_address, indirizzo_lavori, work_start_time, work_start_date, work_end_date, percentuale_avanzamento, work_lat, work_lng, customer_id, cliente:profiles!orders_customer_id_fkey(first_name, last_name, business_name, phone)";
 
-type RigaCommessa = {
+export type RigaCommessa = {
   id: string;
   order_code: string | null;
   client_name: string | null;
@@ -48,7 +57,16 @@ type RigaCommessa = {
   client_phone: string | null;
   work_lat: number | null;
   work_lng: number | null;
+  customer_id?: string | null;
+  cliente?: { first_name: string | null; last_name: string | null; business_name: string | null; phone: string | null } | null;
 };
+
+/** Il nome da mostrare: ragione sociale, altrimenti nome e cognome. */
+export function nomeDelCliente(c: RigaCommessa["cliente"]): string | null {
+  if (!c) return null;
+  const persona = `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim();
+  return c.business_name?.trim() || persona || null;
+}
 
 export function punto(lat: number | null | undefined, lng: number | null | undefined): Punto | null {
   return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) ? { lat, lng } : null;
@@ -58,14 +76,14 @@ export function commessaDaRiga(r: RigaCommessa): CommessaGiorno {
   return {
     id: r.id,
     codice: r.order_code,
-    cliente: r.client_company || r.client_name,
+    cliente: r.client_company || r.client_name || nomeDelCliente(r.cliente),
     descrizione: r.description,
     indirizzo: r.work_address || r.indirizzo_lavori,
     inizio: r.work_start_time,
     dal: r.work_start_date,
     al: r.work_end_date,
     avanzamento: r.percentuale_avanzamento,
-    telefono: r.client_phone,
+    telefono: r.client_phone || r.cliente?.phone || null,
     punto: punto(r.work_lat, r.work_lng),
   };
 }
@@ -383,6 +401,18 @@ export function useCercaCommesse(testo: string) {
   return useQuery({
     queryKey: ["programmazione", "cerca", companyId, q],
     queryFn: async () => {
+      // Il nome del cliente sta sul profilo collegato, non più su `client_name`:
+      // prima si cercano i clienti che somigliano, poi le commesse loro.
+      let clienti: string[] = [];
+      if (q) {
+        const { data: p } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("company_id", companyId!)
+          .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,business_name.ilike.%${q}%`)
+          .limit(30);
+        clienti = (p ?? []).map((x) => (x as { id: string }).id);
+      }
       let query = supabase
         .from("orders")
         .select(SELECT_COMMESSA)
@@ -391,7 +421,18 @@ export function useCercaCommesse(testo: string) {
         .neq("status", "completato")
         .order("created_at", { ascending: false })
         .limit(12);
-      if (q) query = query.or(`order_code.ilike.%${q}%,client_name.ilike.%${q}%,client_company.ilike.%${q}%,work_address.ilike.%${q}%`);
+      if (q) {
+        const pezzi = [
+          `order_code.ilike.%${q}%`,
+          `client_name.ilike.%${q}%`,
+          `client_company.ilike.%${q}%`,
+          `work_address.ilike.%${q}%`,
+          `indirizzo_lavori.ilike.%${q}%`,
+          `description.ilike.%${q}%`,
+          ...(clienti.length ? [`customer_id.in.(${clienti.join(",")})`] : []),
+        ];
+        query = query.or(pezzi.join(","));
+      }
       const { data, error } = await query;
       if (error) throw error;
       return ((data ?? []) as RigaCommessa[]).map(commessaDaRiga);
@@ -417,8 +458,6 @@ export interface GiornataServer {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dbLibero = supabase as any;
-
-/** La funzione non c'è ancora (migrazione non applicata): si lavora nel browser. */
 
 export const chiaveServer = (companyId: string | null, giorno: string) => ["programmazione", "server", companyId, giorno] as const;
 
@@ -555,7 +594,11 @@ export function useDatiGiornata(giorno: string) {
   const server = serverQ.data ?? null;
   const esterni = useMemo(() => esterniQ.data ?? [], [esterniQ.data]);
   const merce = useMemo(() => merceQ.data ?? [], [merceQ.data]);
-  return { companyId, persone, squadre, mezzi, esterni, merce, capi, utenteDi, conAbilitazioni: !!extraQ.data, conCosti: !!extraQ.data && [...extraQ.data.values()].some((x) => x.costoOrario != null), commesse, uscite, caricamento, errore, server, nelDatabase: !serverQ.isLoading && !!serverQ.data };
+  // `programmazione_leggi` risponde `null` solo quando la funzione non c'è.
+  // Un errore vero (permesso, rete, 500) NON è «migrazione non applicata»:
+  // dirlo all'utente, invece di promettere un salvataggio che non avviene.
+  const erroreServer = (serverQ.error as Error | null) ?? null;
+  return { companyId, persone, squadre, mezzi, esterni, merce, capi, utenteDi, conAbilitazioni: !!extraQ.data, conCosti: !!extraQ.data && [...extraQ.data.values()].some((x) => x.costoOrario != null), commesse, uscite, caricamento, errore, server, erroreServer, nelDatabase: !serverQ.isLoading && !erroreServer && !!serverQ.data };
 }
 
 const CHIAVE_BOZZA = (companyId: string, giorno: string) => `programmazione:${companyId}:${giorno}`;
@@ -582,6 +625,17 @@ export function leggiBozza(companyId: string | null, giorno: string): Giornata |
  * dalla proposta (squadre + commesse in calendario). Ogni modifica si salva
  * nel browser, così un ricarico non fa perdere il lavoro.
  */
+/**
+ * Due persone sullo stesso giorno: il database rifiuta la scrittura vecchia.
+ * `programmazione_salva` e `programmazione_pubblica` alzano `PT409`; si
+ * accetta anche `40001` (serialization_failure) nel caso la funzione venga
+ * riscritta usando il codice standard di Postgres.
+ */
+export function conflittoDiVersione(e: unknown): boolean {
+  const x = e as { code?: string } | null;
+  return x?.code === "PT409" || x?.code === "40001";
+}
+
 export type StatoSalvataggio = "salvato" | "in_corso" | "errore" | "conflitto";
 
 export function useBozzaGiornata(giorno: string) {
@@ -625,7 +679,7 @@ export function useBozzaGiornata(giorno: string) {
         p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: prima?.versione ?? 0, p_completa: !g.parziale,
       });
       if (error) {
-        setSalvataggio(error.code === "40001" ? "conflitto" : "errore");
+        setSalvataggio(conflittoDiVersione(error) ? "conflitto" : "errore");
         throw error;
       }
       qc.setQueryData<GiornataServer | null>(chiaveQ, (x) => x ? { ...x, esiste: true, completa: !g.parziale, versione: data as number, interventi: g.interventi, modificata_dopo: x.stato === "pubblicata" } : x);
@@ -644,6 +698,10 @@ export function useBozzaGiornata(giorno: string) {
       timer.current = setTimeout(() => { void salvaOra(); }, 700);
     }
   }, [companyId, giorno, nelDatabase, salvaOra]);
+
+  // Uscendo dalla pagina (o cambiando giorno) l'ultima modifica non deve
+  // restare nel timer dei 700 ms: si manda subito.
+  useEffect(() => () => { if (daSalvare.current) void salvaOra(); }, [salvaOra]);
 
   const cambia = useCallback((f: (g: Giornata) => Giornata) => {
     setStato((s) => {
@@ -695,7 +753,9 @@ export function useBozzaGiornata(giorno: string) {
     if (!companyId || !nelDatabase || !giornata) return null;
     setPubblicando(true);
     try {
-      if (!server?.esiste && !daSalvare.current && !mia) daSalvare.current = giornata;
+      // Una giornata «parziale» a schermo è la proposta completata: se non la si
+      // salva, agli operai arriva solo il pezzo memorizzato.
+      if ((!server?.esiste || server.completa === false) && !daSalvare.current && !mia) daSalvare.current = giornata;
       await salvaOra();
       const chiaveQ = chiaveServer(companyId, giorno);
       const versione = qc.getQueryData<GiornataServer | null>(chiaveQ)?.versione ?? 0;
@@ -707,7 +767,7 @@ export function useBozzaGiornata(giorno: string) {
     } finally {
       setPubblicando(false);
     }
-  }, [companyId, nelDatabase, giornata, server?.esiste, mia, salvaOra, qc, giorno]);
+  }, [companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, salvaOra, qc, giorno]);
 
   /** Un altro giorno già preparato (per «Copia il giorno prima»): dal database o dal browser. */
   const leggiGiorno = useCallback(async (altro: string): Promise<Giornata | null> => {

@@ -7,8 +7,8 @@
  *    in cui partire, l'avviso se fra due tappe non c'è il tempo di arrivare.
  *  - Un clic su un punto: cosa c'è da fare lì.
  *  - Oggi: dove sono davvero (timbrature con GPS).
- * Il tempo di strada vero richiede il servizio di percorso (OSRM), che non è
- * ancora configurato: qui sono stime, dette come tali.
+ * Il tempo di strada vero si chiede a HERE solo a mappa aperta (useStradeGiri):
+ * dove non arriva, km e minuti restano stime, dette come tali.
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";

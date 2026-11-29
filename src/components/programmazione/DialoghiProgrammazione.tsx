@@ -48,7 +48,9 @@ export function RiempiBuchi({ aperto, onChiudi, suggerimenti, giornata, personaD
         ) : (
           <div className="max-h-[55vh] space-y-2 overflow-y-auto">
             {[...perIntervento.entries()].map(([id, lista]) => {
-              const i = giornata.interventi.find((x) => x.id === id)!;
+              // Cambiando giorno la giornata sotto cambia: l'intervento può non esserci più.
+              const i = giornata.interventi.find((x) => x.id === id);
+              if (!i) return null;
               return (
                 <div key={id} className="rounded-lg border-l-[3px] bg-slate-50 px-2.5 py-1.5" style={{ borderLeftColor: coloreIntervento(i) }}>
                   <p className="truncate text-xs font-semibold text-slate-800">{i.inizio ? `${i.inizio} · ` : ""}{i.titolo}</p>

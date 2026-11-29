@@ -104,7 +104,7 @@ interface CampoAiTask {
 export default function CampoHome() {
   const { profile, user, effectiveCompany } = useAuth();
   const { t, lingua } = useLinguaCampo();
-  const { isOperaio, isSubappaltatore } = useIsCampo();
+  const { isOperaio, isSubappaltatore, isTecnico } = useIsCampo();
   const magazzino = useCampoMagazzinoConfig(isOperaio);
   const timbraApp = useTimbraDallApp();
   const azienda = effectiveCompany?.id ?? profile?.company_id;
@@ -203,8 +203,12 @@ export default function CampoHome() {
       <div className="space-y-3 md:space-y-6">
         {isOperaio && !sera && <RapportiniDaCompilareOggi />}
         {isOperaio && <RapportiniSospesi />}
-        {/* La giornata pubblicata dall'ufficio in Commesse → Programmazione (26/11/2026). */}
-        {isOperaio && <MioProgramma />}
+        {/* La giornata pubblicata dall'ufficio in Commesse → Programmazione (26/11/2026).
+            Anche ai tecnici: la Programmazione assegna loro sopralluoghi e assistenze
+            e `programmazione_pubblica` li avvisa, ma la scheda era montata solo per
+            gli operai — notifica sì, pagina vuota (29/11/2026). La funzione SQL
+            filtra già per persona, quindi non serve altro. */}
+        {(isOperaio || isTecnico) && <MioProgramma />}
         {(isOperaio || isSubappaltatore) && <InterventiCampo />}
         {isOperaio && <MioMezzoCampoCard />}
         {isSubappaltatore && <CantieriSub />}
