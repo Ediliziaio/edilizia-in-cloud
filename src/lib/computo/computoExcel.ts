@@ -99,17 +99,54 @@ function ruoloDi(testo: string): Ruolo | null {
   return null;
 }
 
-/** Le colonne da uno o più testi per colonna: la prima con quel ruolo vince. */
+const DESCRIZIONE_VERA = /descri|designazione|lavorazion|denominazione/;
+
+/**
+ * Le colonne da uno o più testi per colonna: la prima con quel ruolo vince.
+ *
+ * Con un'eccezione (29/11/2026): nei computi italiani la colonna «VOCE» è quasi sempre il numero
+ * della voce (1.1.1), non il testo. Se nel foglio c'è anche una «DESCRIZIONE» o «DESIGNAZIONE»,
+ * «VOCE» diventa il numero — altrimenti il lettore prendeva «1.1.1» come descrizione della
+ * lavorazione e la descrizione vera finiva fra le note, con i capitoli che sparivano dietro.
+ */
 function colonneDa(testi: string[]): { colonne: Colonne; prezzoECosto: boolean } {
   const colonne: Colonne = {};
   let prezzoECosto = false;
+  const descrizioneVera = testi.findIndex((t) => DESCRIZIONE_VERA.test(senzaAccenti(t).toLowerCase()));
   testi.forEach((t, i) => {
-    const r = ruoloDi(t);
+    let r = ruoloDi(t);
+    if (r === "descrizione" && descrizioneVera >= 0 && i !== descrizioneVera) {
+      r = colonne.numero === undefined ? "numero" : null;
+    }
     if (!r || colonne[r] !== undefined) return;
     colonne[r] = i;
     if (r === "prezzo") prezzoECosto = /costo/i.test(t);
   });
   return { colonne, prezzoECosto };
+}
+
+/** «m2», «mq», «cad», «a corpo», «a c.po», «ml», «nr.», «ore»: i valori che fanno una colonna di unità. */
+const PARE_UNITA = /^(m[q²2³3]?|ml|mc|cm|kg|q(li)?|t|l|h|ore|cad\.?|n\.?r?\.?|pz|a ?c(orpo|\.po)|corpo|%)$/i;
+
+/**
+ * L'unità quando il foglio non le dà una colonna sua (29/11/2026). Nel computo di un progettista
+ * l'unità sta spesso insieme al peso unitario, sotto l'intestazione «QUANTITÀ», e il lettore la
+ * perdeva: la si riconosce dai valori, non dal titolo.
+ */
+function colonnaUnitaDaiValori(corpo: Cella[][], colonne: Colonne): number | undefined {
+  const presi = new Set(Object.values(colonne));
+  const quante = new Map<number, number>();
+  for (const riga of corpo.slice(0, 400)) {
+    riga.forEach((c, i) => {
+      if (presi.has(i) || c.numero !== null) return;
+      const t = c.testo.trim();
+      if (t && t.length <= 8 && PARE_UNITA.test(t)) quante.set(i, (quante.get(i) ?? 0) + 1);
+    });
+  }
+  let scelta: number | undefined;
+  let massimo = 2; // sotto le tre righe è un caso, non una colonna.
+  for (const [i, n] of quante) if (n > massimo) { massimo = n; scelta = i; }
+  return scelta;
 }
 
 const bastaPerUnComputo = (c: Colonne) =>
@@ -188,6 +225,12 @@ function rigaDiTotale(testo: string): RigaDiTotale | null {
   return null;
 }
 
+/**
+ * Il capitolo scritto per esteso nella colonna del numero: «01 - OPERE MURARIE», «2) DEMOLIZIONI»,
+ * «03 – IMPIANTI (DITTA ROSSI)». Due cifre al massimo, poi un trattino e un titolo con delle lettere.
+ */
+const CAPITOLO_SCRITTO = /^(\d{1,2})\s*[-–—)]\s*(\p{L}[^]{2,})$/u;
+
 /** Un testo in maiuscolo («SCALE CONDOMINIALI»), non una misura («120 X 135»). */
 function inMaiuscolo(testo: string): boolean {
   const lettere = testo.replace(/[^\p{L}]/gu, "");
@@ -230,6 +273,11 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
     throw new Error(`${NON_COMPUTO}: nel foglio non ho trovato una riga con le colonne (descrizione, quantità, prezzo, importo).`);
   }
   const { colonne } = intestazione;
+  // Nessuna colonna «U.M.»: si cerca fra i valori, prima di leggere le righe.
+  if (colonne.unita === undefined) {
+    const trovata = colonnaUnitaDaiValori(righe.slice(intestazione.ultima + 1), colonne);
+    if (trovata !== undefined) colonne.unita = trovata;
+  }
   const cella = (riga: Cella[], ruolo: Ruolo): Cella => {
     const i = colonne[ruolo];
     return i === undefined ? CELLA_VUOTA : riga[i] ?? CELLA_VUOTA;
@@ -376,6 +424,19 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
       continue;
     }
 
+    // Riga di misura: quantità sì, prezzo e importo no, sotto una voce già aperta (29/11/2026).
+    // Nei computi dei progettisti ogni voce porta sotto le sue misure («finestra su via Gallina ·
+    // 2 · 1,00 · 0,70»); prima diventavano voci a sé e il computo ne contava il triplo.
+    const quantitaRiga = cella(riga, "quantita").numero;
+    if (st.ultima && cella(riga, "prezzo").numero === null && importo === null && quantitaRiga !== null) {
+      const descrizione = (cella(riga, "descrizione").testo || cella(riga, "codice").testo).replace(/\s+/g, " ").trim();
+      st.ultima.misure.push({
+        descrizione, parti_uguali: quantitaRiga, lunghezza: null, larghezza: null, altezza_peso: null,
+        quantita: null, formula: null,
+      });
+      continue;
+    }
+
     // Dettaglio col suo prezzo: una voce a sé, col nome del padre davanti se da solo non dice cosa sia.
     if (dati || importo !== null) {
       const codice = cella(riga, "codice").testo;
@@ -396,6 +457,16 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
     // Solo testo.
     const riga1 = testo.replace(/\s+/g, " ");
     const descrizioneVuota = !cella(riga, "descrizione").testo && !cella(riga, "codice").testo;
+    // «01 - OPERE PROPEDEUTICHE (IMPRESA ROSSI)» scritto nella colonna del numero: è il capitolo
+    // del computo, non una nota (29/11/2026). Prima finiva fra le note e tutte le voci restavano
+    // in una fase sola.
+    const capitoloScritto = !dopoLeVoci && descrizioneVuota ? CAPITOLO_SCRITTO.exec(riga1) : null;
+    if (capitoloScritto) {
+      const numero = Number(capitoloScritto[1]);
+      segnaNumero(capitoloScritto[1]);
+      nuovoCapitolo(riga1, Number.isInteger(numero) ? numero : null, capitoloScritto[1], importo);
+      continue;
+    }
     if (dopoLeVoci || (descrizioneVuota && !!cellaNumero.testo)) {
       note.push(riga1);
       continue;
