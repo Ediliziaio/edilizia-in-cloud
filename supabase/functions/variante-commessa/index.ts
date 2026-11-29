@@ -1,3 +1,4 @@
+// 29/11/2026: «Accettalo tu» — approve_interno: il lavoro extra entra nel contratto senza documento e senza firma.
 // 10/11/2026: la variante con lo stile unico dei documenti (stileDocumenti.ts: testata col logo su bianco, riquadri, tabelle). Bundle rigenerato.
 // 09/11/2026: il generatore della variante stampa la veste propria dell'azienda (logo). Bundle rigenerato.
 // 06/11/2026: la bozza tiene anche «destinazione» e «chi» (lavoro extra → fase nelle Lavorazioni all'approvazione).
@@ -71,7 +72,7 @@ Deno.serve(async req => {
     }
 
     const {userId,supabaseAdmin:admin} = await requireAuth(req,cors);
-    const actions=["save","load","document","open","publish","upload_evidence","approve_offline","cancel"];
+    const actions=["save","load","document","open","publish","upload_evidence","approve_offline","approve_interno","cancel"];
     if (!actions.includes(body.action) || !uuid(body.order_id) || !uuid(body.id) || (body.revision!==undefined && (!Number.isSafeInteger(body.revision)||body.revision<0))) return errorResponse("Richiesta non valida",400,cors);
     const caller=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:req.headers.get("Authorization")!}},auth:{persistSession:false}});
     // orders_visibili, non orders (14/11/2026): la regola office_financial_select nasconde la lettura diretta a chi non
@@ -87,7 +88,7 @@ Deno.serve(async req => {
       const {data:canView,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_view_orders",_company_id:order.company_id});
       if (error || canView!==true) return errorResponse("Non hai il permesso di consultare la variante",403,cors);
     }
-    if (body.action==="approve_offline") {
+    if (body.action==="approve_offline"||body.action==="approve_interno") {
       const {data:allowed,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_approve_variations",_company_id:order.company_id});
       if (error || allowed!==true) return errorResponse("Non hai il permesso di registrare approvazioni",403,cors);
     }
@@ -159,6 +160,13 @@ Deno.serve(async req => {
       const today=new Date().toLocaleDateString("en-CA",{timeZone:"Europe/Rome"});
       if(!uuid(body.evidence_id)||body.confirmed!==true||typeof body.signer_name!=="string"||body.signer_name.trim().length<2||body.signer_name.length>200||!validDate||date>today)return errorResponse("Indica firmatario, data reale e conferma la copia firmata",422,cors);
       return jsonResponse({success:true,...await invoke("approve_offline",{evidence_id:body.evidence_id,signer_name:body.signer_name.trim(),signed_on:date,confirmed:true})},200,cors);
+    }
+    // «Accettalo tu»: nessun documento, nessuna firma, nessun file (29/11/2026). Resta il permesso
+    // can_approve_variations, la conferma esplicita e il canale «interno» scritto sulla variante.
+    if(body.action==="approve_interno"){
+      const nome=typeof body.signer_name==="string"?body.signer_name.trim():"";
+      if(body.confirmed!==true||nome.length>200)return errorResponse("Conferma l'accettazione del lavoro extra",422,cors);
+      return jsonResponse({success:true,...await invoke("approve_interno",{confirmed:true,signer_name:nome})},200,cors);
     }
     if(body.action==="document"){
       if(!workspace||variation.status!=="bozza"||workspace.revision!==body.revision)return errorResponse("Bozza modificata. Riaprila prima di preparare il documento",409,cors);

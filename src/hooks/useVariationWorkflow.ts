@@ -5,7 +5,7 @@ import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { checkVariationDocument, type VariationDocument, type VariationWorkspace } from "@/lib/orders/variationWorkspace";
-export type WorkflowVariation = Database["public"]["Tables"]["ordini_variazione"]["Row"] & { current_document_id?: string | null; approval_channel?: "online" | "offline" | null; offline_signed_on?: string | null; approval_evidence_id?: string | null; work_phase_id?: string | null; link_expires_at?: string | null; link_revoked_at?: string | null };
+export type WorkflowVariation = Database["public"]["Tables"]["ordini_variazione"]["Row"] & { current_document_id?: string | null; approval_channel?: "online" | "offline" | "interno" | null; offline_signed_on?: string | null; approval_evidence_id?: string | null; work_phase_id?: string | null; link_expires_at?: string | null; link_revoked_at?: string | null };
 export interface WorkflowEvidence { id: string; document_id: string; file_name: string; file_size: number; created_at: string }
 export interface WorkflowResponse { success: true; variation: WorkflowVariation; workspace: VariationWorkspace | null; document: VariationDocument | null; evidence?: WorkflowEvidence[] | WorkflowEvidence }
 export async function variationWorkflowRequest(order: string, company: string, id: string, action: string, payload: Record<string, unknown> = {}): Promise<WorkflowResponse> {
@@ -43,8 +43,8 @@ export function useVariationWorkflow(order: string, company: string) {
     ].map(queryKey => queryClient.invalidateQueries({ queryKey })));
   }, [queryClient, order, company]);
   const request = async (id: string, action: string, payload: Record<string, unknown> = {}) => {
-    try { const result = await variationWorkflowRequest(order, company, id, action, payload); if (action !== "load") await refresh(action === "approve_offline"); return result; }
-    catch (error) { if (action !== "load") await refresh(action === "approve_offline"); throw error; }
+    try { const result = await variationWorkflowRequest(order, company, id, action, payload); if (action !== "load") await refresh(action.startsWith("approve")); return result; }
+    catch (error) { if (action !== "load") await refresh(action.startsWith("approve")); throw error; }
   };
   return { request, refresh, open: (id: string, fileId?: string) => openVariationDocument(order, company, id, fileId) };
 }
