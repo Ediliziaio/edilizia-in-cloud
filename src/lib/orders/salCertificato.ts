@@ -170,3 +170,26 @@ export function certificatoPrecedente(
     .sort((x, y) => y.numero_sal - x.numero_sal)[0];
   return prima ? certificatoDelSal(prima.sal_certificati) : null;
 }
+
+/** I campi del certificato come si scrivono nel modulo: numeri in testo, virgola italiana. */
+export interface BozzaCertificato {
+  lavori_contrattuali: string;
+  varianti: string;
+  ritenuta_pct: string;
+  ritenuta: string;
+}
+
+/**
+ * La trattenuta segue la percentuale (29/11/2026). Prima i due campi erano indipendenti: si
+ * scriveva «0,5%» e la ritenuta restava 0,00 €, così il certificato diceva una cosa e ne faceva
+ * un'altra. La trattenuta è sempre cumulativa, sul lavoro fatto a tutto oggi (lavori + varianti);
+ * scrivendo l'importo a mano, quello vale e la percentuale resta scritta com'è.
+ */
+export function conRitenutaRifatta<B extends BozzaCertificato>(bozza: B, campo: keyof B & string, valore: string): B {
+  const nuova = { ...bozza, [campo]: valore } as B;
+  if (campo !== "ritenuta_pct" && campo !== "lavori_contrattuali" && campo !== "varianti") return nuova;
+  const pct = leggiImportoItaliano(nuova.ritenuta_pct);
+  const lordo = leggiImportoItaliano(nuova.lavori_contrattuali) + leggiImportoItaliano(nuova.varianti);
+  if (!Number.isFinite(pct) || pct < 0 || pct > 100 || !Number.isFinite(lordo) || lordo < 0) return nuova;
+  return { ...nuova, ritenuta: String(Math.round(lordo * pct) / 100) } as B;
+}

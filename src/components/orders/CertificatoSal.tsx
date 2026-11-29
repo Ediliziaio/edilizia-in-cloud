@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import {
   certificatoProposto,
+  conRitenutaRifatta,
   leggiImportoItaliano as valore,
   lordoCertificato,
   nettoCertificato,
@@ -118,7 +119,8 @@ export function CertificatoSal({ salId, orderId, companyId, numero, cumulativo, 
               {CAMPI.map(([campo, etichetta]) => (
                 <div key={campo} className="space-y-1">
                   <Label htmlFor={`cert-${campo}`}>{t(etichetta)}</Label>
-                  <Input id={`cert-${campo}`} inputMode="decimal" value={bozza[campo]} onChange={(e) => setBozza({ ...bozza, [campo]: e.target.value })} />
+                  <Input id={`cert-${campo}`} inputMode="decimal" value={bozza[campo]}
+                    onChange={(e) => setBozza(conRitenutaRifatta(bozza, campo, e.target.value))} />
                 </div>
               ))}
               <div className="space-y-1 sm:col-span-2">

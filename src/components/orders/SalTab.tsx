@@ -190,13 +190,24 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
 
   // Quando matura la rata di un SAL (lo sceglie l'azienda) e come si cambia una rata dal verbale.
   const salMatura = useSalMatura(companyId);
-  // La ritenuta concordata nel contratto (orders.ritenuta_garanzia, dal preventivo): il primo certificato parte da lì.
+  // La ritenuta concordata nel contratto: `orders.ritenuta_garanzia` (dal preventivo) e, se lì non
+  // c'è, quella scritta nel contratto col committente (29/11/2026). Prima un lavoro per un
+  // committente con ritenuta 0,5% apriva il certificato a zero, e la trattenuta andava scritta a
+  // mano ogni volta — o dimenticata.
   const { data: ritenutaContratto = null } = useQuery({
     queryKey: ["order-ritenuta-garanzia", orderId, companyId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("orders").select("ritenuta_garanzia").eq("id", orderId).eq("company_id", companyId).maybeSingle();
+      const { data, error } = await supabase.from("orders").select("ritenuta_garanzia, appalto_contratto_id")
+        .eq("id", orderId).eq("company_id", companyId).maybeSingle();
       if (error) return null;
-      return percentualeRitenutaContratto(data?.ritenuta_garanzia);
+      const dalPreventivo = percentualeRitenutaContratto(data?.ritenuta_garanzia);
+      if (dalPreventivo !== null) return dalPreventivo;
+      const contrattoId = (data as { appalto_contratto_id?: string | null } | null)?.appalto_contratto_id;
+      if (!contrattoId) return null;
+      const db = supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: { ritenuta_pct?: number | null } | null; error: unknown }> } } } };
+      const { data: contratto, error: e2 } = await db.from("appalto_contratti").select("ritenuta_pct").eq("id", contrattoId).maybeSingle();
+      if (e2) return null;
+      return percentualeRitenutaContratto({ percentuale: contratto?.ritenuta_pct ?? null });
     },
     enabled: !!orderId && !!companyId,
   });
