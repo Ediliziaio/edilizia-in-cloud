@@ -86,3 +86,25 @@ describe('quota della base nel comando reale dell’editor', () => {
   expect(firmaVerifica(doc,v)).not.toBe(prima);
  });
 });
+
+describe('opere su un documento importato privo di varianti', () => {
+ it('una finitura nello stato di fatto mantiene il CAD esatto e non crea una variante vuota', () => {
+  const doc=documento();doc.livelli[0].proposte=[];
+  const prima=daPlanimetria(doc,'cad-1','A');
+  const dopo={...prima,superficiFiniture:{...prima.superficiFiniture,fatto:[superficie('solo-fatto')]}};
+  const salvo=aPlanimetria(dopo,doc,'cad-1','A',prima);
+  expect(salvo.livelli[0].fatto.locali).toBe(doc.livelli[0].fatto.locali);
+  expect(salvo.livelli[0].fatto.muri).toBe(doc.livelli[0].fatto.muri);
+  expect(salvo.livelli[0].proposte).toEqual([]);
+  expect(salvo.livelli[0].fatto.superficiFiniture).toEqual([superficie('solo-fatto')]);
+ });
+ it('una nuova scheda di progetto crea la variante conservando i contorni importati', () => {
+  const doc=documento();doc.livelli[0].proposte=[];
+  const prima=daPlanimetria(doc,'cad-1','A'),opera=creaInterventoEdilizio('acustica','nuova-opera');
+  const salvo=aPlanimetria({...prima,interventiEdilizi:[opera]},doc,'cad-1','A',prima);
+  expect(salvo.livelli[0].proposte[0].locali).toBe(doc.livelli[0].fatto.locali);
+  expect(salvo.livelli[0].proposte[0].interventiEdilizi).toEqual([opera]);
+  expect(salvo.livelli[0].proposte[0].id).toBe('A');
+  expect(salvo.livelli[0].fatto).toEqual(doc.livelli[0].fatto);
+ });
+});

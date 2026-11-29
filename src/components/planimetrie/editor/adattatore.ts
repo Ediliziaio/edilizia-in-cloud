@@ -791,18 +791,20 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   const campiOpere = ["superficiFiniture", "interventiEdilizi", "sezioniProgetto"] as const;
   // Cambiare una scheda o un rivestimento non ripassa i contorni importati nel solver:
   // preserva esattamente geometria, altri piani e altre varianti, anche con Annulla/Ripeti.
-  if (precedente && propostaBase && campiOpere.some(k => pianta[k] !== precedente[k]) &&
+  if (precedente && campiOpere.some(k => pianta[k] !== precedente[k]) &&
       Object.keys({ ...precedente, ...pianta }).every(k => campiOpere.some(c => c === k) || pianta[k as keyof Pianta] === precedente[k as keyof Pianta])) {
     const fatto = { ...fattoBase,
       ...(pianta.superficiFiniture?.fatto ? { superficiFiniture: pianta.superficiFiniture.fatto } : {}),
       ...(pianta.sezioniProgetto?.fatto ? { sezioniProgetto: pianta.sezioniProgetto.fatto } : {}),
     };
-    const proposta = { ...propostaBase,
+    const creaProposta = !!(pianta.superficiFiniture?.progetto?.length || pianta.interventiEdilizi?.length || pianta.sezioniProgetto?.progetto?.length);
+    const proposta = propostaBase || creaProposta ? { ...(propostaBase ?? { ...fattoBase, id: propostaId, nome: "Progetto" }),
       ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
       ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
       ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
-    };
-    return { ...base, livelli: base.livelli.map(l => l !== livelloBase ? l : { ...l, fatto, proposte: l.proposte.map(p => p === propostaBase ? proposta : p) }) };
+    } : undefined;
+    return { ...base, livelli: base.livelli.map(l => l !== livelloBase ? l : { ...l, fatto,
+      proposte: proposta ? propostaBase ? l.proposte.map(p => p === propostaBase ? proposta : p) : [...l.proposte, proposta] : l.proposte }) };
   }
   const correggiPavimenti = (locali: LocaleModello[]) => locali.map(l => {
     const contorno = pianta.correzioniContornoProgetto?.[l.id];
