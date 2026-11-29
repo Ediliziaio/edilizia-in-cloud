@@ -2,6 +2,7 @@ import { ambitiDi, scalaModelloDaVerificare, type Planimetria } from "./modello.
 import type { VerificaLettura } from "./letturaTipi.ts";
 import { areaPoligono } from "./geometria.ts";
 import { controllaPlanimetria } from "./controllo.ts";
+import { controlliTecniciInterventoEdilizio } from "./interventiEdilizi.ts";
 
 export type UsoPlanimetria = "3d" | "render" | "computo" | "pdf";
 export const NOMI_USO_PIANTA: Record<UsoPlanimetria, string> = { "3d": "Vista 3D", render: "Render AI", computo: "Computo", pdf: "PDF e fascicolo" };
@@ -127,6 +128,15 @@ export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria) {
   for (const livello of doc.livelli) {
     if ((livello.fatto.muri.length || livello.fatto.locali.length || livello.proposte.length) && scalaModelloDaVerificare(livello)) {
       correzioni.push({descrizione:`${livello.nome} · riscontra la scala del modello nell’editor.`, livelloId:livello.id});
+    }
+  }
+  if (uso === "pdf" || uso === "computo") {
+    for (const livello of doc.livelli) for (const proposta of livello.proposte) for (const intervento of proposta.interventiEdilizi ?? []) {
+      const controlli = controlliTecniciInterventoEdilizio(intervento, proposta);
+      for (const controllo of controlli) correzioni.push({
+        descrizione: `${livello.nome} · ${proposta.nome} · ${intervento.titolo} · ${controllo}`,
+        livelloId: livello.id, ambito: `progetto:${proposta.id}`,
+      });
     }
   }
   const daVerificare = verificheDelDocumento(doc).filter((v) => !verificaConfermata(doc, v));

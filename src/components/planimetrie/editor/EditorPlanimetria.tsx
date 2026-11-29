@@ -1,3 +1,7 @@
+import { SuperficiFinitureDialog } from "./SuperficiFinitureDialog";
+import { InterventiEdiliziDialog } from "./InterventiEdiliziDialog";
+import { ProspettiDialog } from "../ProspettiDialog";
+import { pianiProspetto } from "@/lib/planimetrie/prospetti";
 import { CompletezzaPiantaDialog } from "./CompletezzaPiantaDialog";
 import { DimensionamentoCasaDialog } from "../DimensionamentoCasaDialog";
 import { contestoCalcoliCasa, salvaCalcoliCasa } from "@/lib/planimetrie/dimensionamentoCasa";
@@ -312,6 +316,9 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
   const [vistaLayerDwg, setVistaLayerDwg] = useState(vistaLayerDwgIniziale);
   const [riscontroScala, setRiscontroScala] = useState<RiscontroScalaModello | undefined>(pianoDiApertura?.riscontroScala);
   const [completezzaAperta, setCompletezzaAperta] = useState(false);
+  const [superficiAperte, setSuperficiAperte] = useState(false);
+  const [interventiAperti, setInterventiAperti] = useState(false);
+  const [prospettiAperti, setProspettiAperti] = useState(false);
   const [rilievoGuidato, setRilievoGuidato] = useState(false);
   const [calcoliCasaAperti, setCalcoliCasaAperti] = useState(false);
   const [verificaScala, setVerificaScala] = useState<{ muroId: string; misura: string; errore?: string } | null>(null);
@@ -584,6 +591,13 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
     });
     if (daChat) setApplicazioneChat({ pianta: confermata, annullabile: daChat.annullabile });
   }, []);
+
+  // Le opere mantengono le coordinate canoniche: non ricostruire le quote o i muri.
+  const applicaOpere = (campi: Pick<Partial<Pianta>, "superficiFiniture" | "interventiEdilizi" | "sezioniProgetto">) => {
+    if (sola || bloccoChat) return;
+    setAnteprima(null); setPassoChat(null); setAnimazioneChat(null); setMostraFonteChat(false);
+    setStoria(s => esegui(s, { ...s.presente, ...campi }));
+  };
 
   const applicaDemolizione = useCallback((nuova: Pianta) => {
     applica(nuova);
@@ -2424,6 +2438,11 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
                 onTogli={togliPropostaCorrente}
               />
             )}
+            {strumentiVisibili && <>
+              <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setSuperficiAperte(true)}>{tr("Superfici e strati")}</Button>
+              {vista === "progetto" && <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setInterventiAperti(true)}>{tr("Interventi edilizi")}</Button>}
+              <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setProspettiAperti(true)}>{tr("Prospetti e sezioni")}</Button>
+            </>}
             {strumentiVisibili && <Button size="sm" variant="outline" onClick={() => setCompletezzaAperta(true)}>{tr("Controlla completezza")}</Button>}
             {strumentiVisibili && vista === "progetto" && livelloCorrente.proposte.some(p=>p.id===propostaId) &&
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={()=>setCalcoliCasaAperti(true)}>{tr("Calcoli impianti")}</Button>}
@@ -2561,12 +2580,26 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
         </div>
       )}
 
+      {superficiAperte && <SuperficiFinitureDialog open={superficiAperte} onOpenChange={setSuperficiAperte}
+        stato={statoImpianti} value={statoImpianti.superficiFiniture ?? []}
+        onChange={value => applicaOpere({ superficiFiniture: { ...storia.presente.superficiFiniture, [vista === "progetto" ? "progetto" : "fatto"]: value } })}
+        materialiProgetto={materialiDelProgetto(documento, vista === "progetto" && propostaId ? `progetto:${propostaId}` : "fatto")} solaLettura={sola || bloccoChat} />}
+      {interventiAperti && <InterventiEdiliziDialog pianta={statoImpianti}
+        interventi={storia.presente.interventiEdilizi ?? []} solaLettura={sola || bloccoChat}
+        onSalva={interventiEdilizi => applicaOpere({ interventiEdilizi })} onChiudi={() => setInterventiAperti(false)} />}
+      {prospettiAperti && <ProspettiDialog aperto={prospettiAperti} onChiudi={() => setProspettiAperti(false)} titolo={documento.titolo}
+        stato={statoImpianti} tetto={livelloCorrente.tetto} nord={documento.nord} livelloId={livelloCorrente.id} solaLettura={sola || bloccoChat}
+        piani={pianiProspetto(documento, vista === "progetto" && propostaId ? `progetto:${propostaId}` : "fatto")}
+        tagli={statoImpianti.sezioniProgetto} onTagliChange={sola || bloccoChat ? undefined : sezioni => applicaOpere({ sezioniProgetto: {
+          ...storia.presente.sezioniProgetto, [vista === "progetto" ? "progetto" : "fatto"]: sezioni } })} />}
       {completezzaAperta && livelloCorrente && <CompletezzaPiantaDialog documento={documento} livelloId={livelloCorrente.id}
         propostaId={vista === "progetto" ? propostaId : undefined} solaLettura={sola || bloccoChat}
         onChiudi={() => setCompletezzaAperta(false)} onVai={r => {
           if (r.localeId) setSelezione({ tipo: "locale", id: r.localeId });
           if (r.azione === "rilievo") setRilievoGuidato(true);
           else if (r.azione === "calcoli") setCalcoliCasaAperti(true);
+          else if (r.azione === "superfici") setSuperficiAperte(true);
+          else if (r.azione === "interventi") setInterventiAperti(true);
           else if (r.azione === "impianti") { setPannelloTracciati(true); setMostraLinee(true); }
           else { setStrumento("seleziona"); if (r.localeId) setSelezione({ tipo: "locale", id: r.localeId }); }
         }}/>}
@@ -2698,6 +2731,8 @@ export default function EditorPlanimetria({ companyId, planimetriaId, piantaIniz
             gruppo={gruppo}
             lineeImpianti={vistaPrimaChat ? impiantiPrimaChat?.linee : mostraLinee ? lineeVisibili : undefined}
             statoBattiscopa={!vistaPrimaChat && mostraBattiscopa ? statoImpianti : undefined}
+            statoOpere={vistaPrimaChat ? undefined : statoImpianti}
+            interventiEdilizi={!vistaPrimaChat && vista === "progetto" ? storia.presente.interventiEdilizi : undefined}
             statoRadiante={vistaPrimaChat ? impiantiPrimaChat?.stato : mostraLinee ? statoImpianti : undefined}
             modificaTracciati={pannelloTracciati && !verticiTracciato}
             tracciato={vistaPrimaChat ? undefined : tracciatoVisibile}

@@ -32,6 +32,9 @@ import { controlloDwgValido, type RiscontroDwg } from "./controlloDwg.ts";
 import { tavolaDwgValida, type TavolaDwg } from "./tavolaDwg.ts";
 import { urbanisticaValida, type DatiUrbanistici } from "./urbanistica.ts";
 import { costruzioneValida, type Costruzione } from "./costruzione.ts";
+import { superficiFinitureValide, type SuperficieFinituraProgetto } from "./superficiFiniture.ts";
+import { validaInterventiEdilizi, type InterventoEdilizio } from "./interventiEdilizi.ts";
+import { sezioniProgettoValide, type TaglioNominato } from "./proiezioni.ts";
 
 export const VERSIONE_SCHEMA = 1 as const;
 
@@ -262,6 +265,8 @@ export interface Elemento extends ConOrigine {
   larghezza: number;
   profondita: number;
   altezza?: number;
+  /** Quota della base rispetto al pavimento, cm; assente = collocazione non rilevata. */
+  quotaDaPavimento?: number;
   localeId?: string | null;
   etichetta?: string;
   /** Potenza nominale inserita dall’operatore, in kW. */
@@ -379,6 +384,10 @@ export interface StatoPianta {
   tracciatiImpianti?: TracciatoImpianto[];
   pavimentoRadiante?: ZonaRadiante[];
   collettoreRadiante?: CollettoreRadiante;
+  /** Superfici e strati misurabili; coordinate del documento, condivise con 3D e computo. */
+  superficiFiniture?: SuperficieFinituraProgetto[];
+  /** Tagli del progetto con identificativi stabili, conservati nelle esportazioni. */
+  sezioniProgetto?: TaglioNominato[];
 }
 
 export const SANITARI_BAGNO = ["wc", "lavabo", "doccia", "bidet", "vasca"] as const;
@@ -396,7 +405,7 @@ export interface SpostamentoBagno extends SpostamentoLocale {
 
 export interface PrezzoVocePlanimetria {
   importo: number;
-  unita: "m²" | "m³" | "m" | "cad" | "a corpo";
+  unita: "m²" | "m³" | "m" | "cad" | "a corpo" | "kg" | "l";
   fonte: string;
   tariffa: string;
   /** Il giorno in cui il prezzo è stato preso (AAAA-MM-GG): dice quando va riguardato. Assente nelle varianti salvate prima del 24/11/2026. */
@@ -429,6 +438,8 @@ export interface Proposta extends StatoPianta {
   prezziLavorazioni?: Record<string, PrezzoVocePlanimetria>;
   misureLavorazioni?: Record<string, MisuraLavorazione>;
   dimensionamentoCasa?: DatiDimensionamentoCasa;
+  /** Opere localizzate, reti specialistiche, verifiche e consegna dell'installato. */
+  interventiEdilizi?: InterventoEdilizio[];
   alternativaDi?: string;
 }
 
@@ -810,6 +821,7 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
         errori.push(`${etichetta}: la variante di partenza non è valida.`);
       }
       if (pr.dimensionamentoCasa !== undefined) for (const errore of verificaDatiDimensionamentoCasa(pr.dimensionamentoCasa)) errori.push(`${etichetta}: ${errore}`);
+      if (pr.interventiEdilizi !== undefined) for (const errore of validaInterventiEdilizi(pr.interventiEdilizi)) errori.push(`${etichetta}: ${errore}`);
       if (pr.distribuzioneBilocali !== undefined && pr.distribuzioneBilocali !== true) errori.push(etichetta + ": la distribuzione in bilocali non è valida.");
       const f = pr.frazionamenti;
       if (f !== undefined && (!Array.isArray(f) || f.length > 100 || f.some((r) => !eOggetto(r) ||
@@ -830,14 +842,14 @@ export function validaPlanimetria(dato: unknown): EsitoValidazione {
       }
       if (pr.misureLavorazioni !== undefined && (!eOggetto(pr.misureLavorazioni) || Object.entries(pr.misureLavorazioni).length > 5000 ||
         Object.entries(pr.misureLavorazioni).some(([id, m]) => !/^[-\w:.]{1,240}$/.test(id) || !eOggetto(m) ||
-          !eNumero(m.quantita) || (m.quantita as number) < 0 || (m.quantita as number) > 1e12 || !["m²", "m³", "m", "cad", "a corpo"].includes(m.unita as string) ||
+          !eNumero(m.quantita) || (m.quantita as number) < 0 || (m.quantita as number) > 1e12 || !["m²", "m³", "m", "cad", "a corpo", "kg", "l"].includes(m.unita as string) ||
           (m.unita === "cad" && !Number.isInteger(m.quantita)) || typeof m.motivo !== "string" || !m.motivo.trim() || m.motivo.length > 500 ||
           typeof m.firma !== "string" || !/^[a-z0-9-]{1,80}$/.test(m.firma)))) {
         errori.push(`${etichetta}: le misure confermate nel computo non sono valide.`);
       }
       if (pr.prezziLavorazioni !== undefined && (!eOggetto(pr.prezziLavorazioni) || Object.entries(pr.prezziLavorazioni).length > 5000 ||
         Object.entries(pr.prezziLavorazioni).some(([id, p]) => !/^[-\w:.]{1,220}$/.test(id) || !eOggetto(p)
-          || !eNumero(p.importo) || (p.importo as number) < 0 || !["m²", "m³", "m", "cad", "a corpo"].includes(p.unita as string)
+          || !eNumero(p.importo) || (p.importo as number) < 0 || !["m²", "m³", "m", "cad", "a corpo", "kg", "l"].includes(p.unita as string)
           || typeof p.fonte !== "string" || !p.fonte.trim() || p.fonte.length > 300 || typeof p.tariffa !== "string" || p.tariffa.length > 120
           || (p.data !== undefined && (typeof p.data !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.data)))))) {
         errori.push(`${etichetta}: i prezzi delle lavorazioni non sono validi.`);
@@ -870,6 +882,8 @@ function validaStato(
   errori: string[], idPerAmbito: Map<string, Set<string>>,
 ) {
   if (!eOggetto(stato)) { errori.push(`${dove}: manca.`); return; }
+  if (stato.superficiFiniture !== undefined && !superficiFinitureValide(stato.superficiFiniture)) errori.push(`${dove}: le superfici di finitura non sono valide.`);
+  if (stato.sezioniProgetto !== undefined && !sezioniProgettoValide(stato.sezioniProgetto)) errori.push(`${dove}: le sezioni di progetto non sono valide.`);
   let usati = idPerAmbito.get(ambito);
   if (!usati) { usati = new Set(); idPerAmbito.set(ambito, usati); }
   const visti = usati;
@@ -996,6 +1010,7 @@ function validaStato(
     positivo(o, "larghezza", e, "la larghezza");
     positivo(o, "profondita", e, "la profondità");
     if (o.altezza !== undefined) positivo(o, "altezza", e, "l'altezza");
+    if (o.quotaDaPavimento !== undefined && (!eNumero(o.quotaDaPavimento) || o.quotaDaPavimento < 0 || o.quotaDaPavimento > 100000)) errori.push(`${e}: la quota della base non è valida.`);
     if (o.potenzaKw !== undefined) positivo(o, "potenzaKw", e, "la potenza nominale");
     if (o.localeId !== undefined && o.localeId !== null && typeof o.localeId !== "string") errori.push(`${e}: il locale non è valido.`);
     if (o.fonteIngombro !== undefined) scelta(o.fonteIngombro, ["riquadro_tavola", "catalogo"], e, "la fonte dell’ingombro");

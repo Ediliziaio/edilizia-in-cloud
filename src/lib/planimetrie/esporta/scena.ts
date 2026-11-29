@@ -37,6 +37,8 @@ export interface Tratto {
 
 interface Base {
   layer: NomeLayer;
+  /** Contorno di un’opera persistente: resta nel DXF anche senza texture decorative. */
+  opera?: boolean;
 }
 
 export interface Poligono extends Base {
@@ -413,6 +415,7 @@ export function costruisciScena(vista: VistaPianta, opzioni: OpzioniScena = {}):
     });
   }
 
+  primitive.push(...(vista.opere ?? []));
   return { primitive, riquadro: riquadroScena(primitive, scala), scala, stile };
 }
 

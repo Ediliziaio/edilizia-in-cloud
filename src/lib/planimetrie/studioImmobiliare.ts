@@ -1,3 +1,5 @@
+import { misuraSuperficiFiniture, copertureFinitureLocali, righeComputoSuperficiFiniture } from "../../../shared/planimetrie/superficiFiniture";
+import { computaInterventiEdilizi } from "../../../shared/planimetrie/interventiEdilizi";
 import { DISPOSITIVI_SICUREZZA, misuraDotazione } from "../../../shared/planimetrie/accessoriParete.ts";
 import { applicaRiscontroStudio, chiaveMisuraStudio, firmaGeometriaComputo } from "./completaVoceStudio";
 import { battiscopaEffettivo, MATERIALI_BATTISCOPA } from "../../../shared/planimetrie/battiscopa.ts";
@@ -48,7 +50,7 @@ export interface RigaStudio {
   descrizione: string;
   gruppo: string;
   /** «m³» solo per le voci della nuova costruzione (scavi, calcestruzzi). */
-  unita: "m²" | "m³" | "cad" | "m" | "a corpo";
+  unita: "m²" | "m³" | "cad" | "m" | "a corpo" | "kg" | "l";
   quantita: number | null;
   criterio: string;
   chiave?: string;
@@ -449,6 +451,10 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
     // In coda al piano, dopo pareti, aperture e finiture: l'ordine delle voci principali non cambia.
     const indotte: RigaStudio[] = [];
     const ambienti = statoConMateriali(p, materialiDelProgetto(doc, ambito)).locali;
+    const superficiEsplicite = p.superficiFiniture ?? [];
+    const misureEsplicite = misuraSuperficiFiniture(superficiEsplicite, p);
+    const facceSostituite = (muroId: string, funzione?: 'intonaco') => superficiEsplicite.reduce((q,s,i) =>
+      q + (s.tipo === 'parete' && s.muroId === muroId && (!funzione || s.strati.some(l => l.funzione === funzione)) ? misureEsplicite[i].superficieNettaMq : 0), 0);
     const primaPerId = new Map(statoConMateriali(piano.fatto, materialiDelProgetto(doc, "fatto")).locali.map(l => [l.id, l]));
     const origineLocale = (loc: Locale) => primaPerId.get(p.frazionamenti?.find(f => f.parti.includes(loc.id))?.localeId ?? loc.id);
     // Il ripristino del pavimento nell’ex bagno non implica la sostituzione dello zoccolino.
@@ -501,8 +507,8 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
         const spessore = misurato.spessore / 100;
         if (nuovo) {
           indotte.push(
-            indotta("intonaco", "Intonaci", "Intonaco sulle due facce della nuova parete", "m²", principale.quantita * 2, `2 facce × ${italiano(principale.quantita)} m²`),
-            indotta("tinteggiatura", "Tinteggiature", "Tinteggiatura delle due facce della nuova parete", "m²", principale.quantita * 2, `2 facce × ${italiano(principale.quantita)} m²`),
+            indotta("intonaco", "Intonaci", "Intonaco sulle due facce della nuova parete", "m²", Math.max(0, principale.quantita * 2 - facceSostituite(m.id, "intonaco")), `2 facce × ${italiano(principale.quantita)} m², detratte le porzioni con intonaco esplicito`),
+            indotta("tinteggiatura", "Tinteggiature", "Tinteggiatura delle due facce della nuova parete", "m²", Math.max(0, principale.quantita * 2 - facceSostituite(m.id)), `2 facce × ${italiano(principale.quantita)} m², detratte le finiture esplicite`),
           );
         } else {
           indotte.push(
@@ -552,6 +558,7 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
         riferimento:{tipo:"apertura",id:a.id,fatto:a.stato==="da_demolire" && !!prima}, quantificazioneSospesa:sospesa || (chiusura && scalaNonCalibrata),
       });
     }
+    const copertureEsplicite = new Map(copertureFinitureLocali(p.superficiFiniture ?? [], p).map(c => [c.localeId, c]));
     for (const loc of ambienti) {
       const prima = origineLocale(loc);
       for (const campo of ["pavimento", "rivestimento"] as const) {
@@ -560,11 +567,16 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
         const finitura = loc.finiture?.[campo];
         if (!finitura || JSON.stringify(finitura) === JSON.stringify(prima?.finiture?.[campo])) continue;
         const chiave = `${ambito}:locale:${loc.id}.${campo}_mq`, q = mappa[chiave];
+        const copertura = copertureEsplicite.get(loc.id);
+        const detrazione = (campo === "pavimento" ? copertura?.pavimentoMq : copertura?.rivestimentoMq) ?? 0;
+        const residua = q ? Math.max(0, q.valore - detrazione) : undefined;
+        if (residua !== undefined && residua < .005) continue;
         righe.push({
           id: `${loc.id}-${campo}`, livelloId: piano.id, piano: piano.nome, fase: "Finiture", gruppo: etichettaGruppo(nomeGruppo(loc)),
           descrizione: campo === "pavimento" ? `Posa pavimento · ${loc.nome}` : `Rivestimento · ${loc.nome}`,
-          unita:"m²", quantita: q && !scalaNonCalibrata ? arrotonda(q.valore) : null, chiave,
-          criterio: scalaNonCalibrata ? SCALA_DA_RISCONTRARE : campo === "pavimento" ? "Superficie netta del contorno interno" : "Perimetro × altezza, al netto dei vuoti",
+          unita:"m²", quantita: residua !== undefined && !scalaNonCalibrata ? arrotonda(residua) : null, ...(detrazione ? {} : {chiave}),
+          ...(scalaNonCalibrata && residua !== undefined ? {quantitaIndicativa: arrotonda(residua)} : {}),
+          criterio: scalaNonCalibrata ? SCALA_DA_RISCONTRARE : campo === "pavimento" ? "Superficie netta del contorno interno, detratte le zone di finitura esplicite" : "Perimetro × altezza, al netto dei vuoti e delle superfici esplicite",
           stimata: q?.origine === "stimata", riferimento:{tipo:"locale",id:loc.id}, quantificazioneSospesa:scalaNonCalibrata,
         });
       }
@@ -585,6 +597,27 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
           });
         }
       }
+    }
+    for (const r of righeComputoSuperficiFiniture(p.superficiFiniture ?? [], p)) {
+      const sospesa = scalaNonCalibrata || r.quantita === undefined;
+      righe.push({ id: `superficie-${piano.id}-${r.id}`, livelloId: piano.id, piano: piano.nome,
+        fase: r.capitolo, gruppo: COMUNI, descrizione: r.descrizione,
+        unita: ({ mq: "m²", mc: "m³", ml: "m", kg: "kg", l: "l" } as const)[r.unita],
+        quantita: sospesa ? null : r.quantita ?? null,
+        ...(sospesa && r.quantita !== undefined ? { quantitaIndicativa: r.quantita } : {}),
+        criterio: [scalaNonCalibrata ? SCALA_DA_RISCONTRARE : "Misura netta delle superfici esplicite, aperture e sovrapposizioni detratte", ...r.datiMancanti].join(" · "),
+        stimata: r.origine === "stimata", quantificazioneSospesa: sospesa });
+    }
+    for (const r of computaInterventiEdilizi(p.interventiEdilizi ?? [], p)) {
+      const sospesa = (scalaNonCalibrata && r.unita !== "cad" && r.unita !== "corpo") || r.controlli.length > 0 || r.quantita === null;
+      const unita = ({ mq: "m²", mc: "m³", m: "m", cad: "cad", corpo: "a corpo", kg: "kg" } as const)[r.unita];
+      righe.push({ id: `opera-${piano.id}-${r.id}`, livelloId: piano.id, piano: piano.nome, fase: r.fase,
+        gruppo: COMUNI, descrizione: r.descrizione, unita,
+        ...(r.prezzo !== undefined && r.prezzoFonte ? {prezzo:{importo:r.prezzo,unita,fonte:r.prezzoFonte.fonte,tariffa:r.prezzoFonte.codice??"",data:r.prezzoFonte.data}} : {}),
+        quantita: sospesa ? null : r.quantita,
+        ...(sospesa && r.quantita !== null ? {quantitaIndicativa: r.quantita} : {}),
+        criterio: [r.criterio, r.formula, ...r.fonti, ...r.controlli, ...(scalaNonCalibrata ? [SCALA_DA_RISCONTRARE] : [])].join(" · "),
+        stimata: r.stimata, quantificazioneSospesa: sospesa });
     }
     righe.push(...indotte, ...accessoriNelComputo(piano, p), ...impiantiNelComputo(doc, piano, p, scalaNonCalibrata, mappa, modoImpianti, spostamenti.misureBagni), ...radianteNelComputo(piano, p, scalaNonCalibrata, modoImpianti),
       ...verificheBilocaliNelComputo(piano, p));

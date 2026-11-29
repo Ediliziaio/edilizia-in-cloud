@@ -1,3 +1,6 @@
+import { tagliPerFascicolo } from "./tagliFascicolo";
+import { misuraSuperficiFiniture } from "../../../shared/planimetrie/superficiFiniture";
+import { completezzaInterventoEdilizio, computaInterventiEdilizi, schedaIntervento } from "../../../shared/planimetrie/interventiEdilizi";
 import { tavolaBattiscopa } from "./tavolaBattiscopa";
 import { risultatiCalcoliCasa } from "./dimensionamentoCasa";
 import { righeInputDimensionamento } from "../../../shared/planimetrie/dimensionamentoCasa";
@@ -28,7 +31,7 @@ import { preparaVistaCliente } from "./tred/vistaCliente";
 import { ASPETTO_PREDEFINITO } from "./tred/aspettoOpzioni";
 import type { PiantaPer3D } from "./tred/tipi";
 import { pianteDaPlanimetria, pianiDaPlanimetria, costruisciScena, scenaEdificio, vistaGiroIntorno, vistaInternaArredata } from "./tred";
-import { pianiProspetto, prospettoQuotato, sezione } from "./prospetti";
+import { pianiProspetto, disegniDellaTavola } from "./prospetti";
 import { accodaTavole, accodaFoglioImpianti, impaginaDisegni, TAVOLE_IMPIANTI } from "./tavole";
 import type { RenderDellaPianta } from "./render/renderDallaPianta";
 import type { RenderVisitaSalvato } from "./renderVisitaArchivio";
@@ -713,6 +716,55 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     testo("Stessa geometria e stessa inquadratura del modello 3D.");
     immaginiRender++;
   }
+  {
+    for (const piano of piani) {
+      const superfici = piano.stato.superficiFiniture ?? [];
+      if (superfici.length) {
+        nuovaPagina(`Superfici e stratigrafie - ${piano.livello.nome}`, "Misure nette del disegno; gli spessori non rilevati restano da completare", true);
+        const misure = misuraSuperficiFiniture(superfici, piano.stato);
+        for (const [idx, superficie] of superfici.entries()) {
+          const m = misure[idx];
+          testo(`${superficie.nome} - ${superficie.tipo}`, 12, true);
+          testo(`Superficie netta ${num(m.superficieNettaMq)} m² / lorda ${num(m.superficieLordaMq)} m² / acquisto ${num(m.superficieAcquistoMq)} m² / origine ${superficie.origine}`);
+          if (superficie.tipo === "parete") testo(`Parete ${superficie.muroId}, faccia ${superficie.faccia}; da ${num(superficie.daCm)} a ${num(superficie.aCm)} cm; quote ${num(superficie.quotaInferioreCm)} - ${num(superficie.quotaSuperioreCm)} cm`, 9);
+          else testo(`Quota ${num(superficie.quotaCm)} cm; fori ${(superficie.fori ?? []).length}; supporto ${superficie.localeId ?? superficie.areaId ?? "zona libera da riscontrare"}`, 9);
+          testo(`Materiale: ${superficie.materiale ?? superficie.campioneId ?? "da definire"}; posa ${superficie.posaGradi ?? 0} gradi; sfrido ${superficie.sfridoPercento === undefined ? "da definire" : num(superficie.sfridoPercento) + "%"}`, 9);
+          testo(`Formato ${superficie.formatoCm?.map(num).join(" x ") ?? "da definire"} cm; fuga ${superficie.fugaMm === undefined ? "da definire" : num(superficie.fugaMm) + " mm"}; colore ${superficie.colore ?? "da campione"}; colore fuga ${superficie.coloreFuga ?? "da definire"}`, 9);
+          for (const strato of superficie.strati) {
+            const misura = m.strati.find(q => q.id === strato.id);
+            testo(`Strato ${strato.nome}: ${strato.spessoreCm === undefined ? "spessore da rilevare" : num(strato.spessoreCm) + " cm"}; ${strato.materiale ?? "materiale da definire"}; volume ${misura?.volumeMc === undefined ? "da completare" : misura.volumeMc.toLocaleString("it-IT", { maximumFractionDigits: 4 }) + " m³"}; origine ${strato.origine}`, 9);
+          }
+          for (const fase of superficie.ciclo ?? []) testo(`Ciclo: ${fase.nome}; consumo ${fase.consumoPerMq ?? "da definire"} ${fase.unita ?? "unità da definire"}/m²; mani ${fase.mani ?? "da definire"}`, 9);
+          for (const avviso of m.avvisi) testo(`Da verificare: ${avviso}`, 9);
+          if (superficie.fonteProdotto) testo(`Fonte prodotto: ${[superficie.fonteProdotto.marca, superficie.fonteProdotto.codice, superficie.fonteProdotto.url, superficie.fonteProdotto.descrizione].filter(Boolean).join(" / ")}`, 9);
+          if (superficie.note) testo(superficie.note, 9);
+          y -= 10;
+        }
+      }
+      const interventi = piano.livello.proposte.find(p => p.id === propostaId)?.interventiEdilizi ?? [];
+      for (const intervento of interventi) {
+        const completo = completezzaInterventoEdilizio(intervento, piano.stato);
+        nuovaPagina(intervento.titolo, `${piano.livello.nome} / ${schedaIntervento(intervento.famiglia).nome} / ${completo.stato}`, true);
+        testo(`Stato esistente documentato: ${intervento.condizioneEsistente || "da rilevare"}`, 10);
+        testo(`Oggetti collegati: ${intervento.oggetti.map(o => o.tipo + " " + o.id).join(", ") || "nessuno"}`, 9);
+        testo(`Porzioni disegnate: ${intervento.geometrie.length}; nodi ${intervento.nodi.length}; tratti ${intervento.tratti.length}`, 9);
+        for (const [nome, valore] of Object.entries(intervento.datiTecnici)) testo(`${nome}: ${String(valore)}`, 9);
+        for (const r of computaInterventiEdilizi([intervento], piano.stato)) {
+          testo(`${r.descrizione}: ${r.quantita === null ? "da quantificare" : num(r.quantita) + " " + r.unita}${r.quantitaIndicativa ? " (indicativa, da verificare)" : ""}`, 10, true);
+          testo([r.formula, ...r.fonti, ...r.controlli].join(" / "), 9);
+        }
+        for (const l of intervento.lavorazioni.filter(l => l.scelta !== "prevista")) testo(`${l.scelta}: ${l.id}; ${l.motivazione || "motivazione da completare"}`, 9);
+        for (const nodo of intervento.nodi) testo(`Nodo ${nodo.nome}: X ${num(nodo.posizione.x)} / Y ${num(nodo.posizione.y)} cm; quota ${nodo.quotaCm === undefined ? "da rilevare" : num(nodo.quotaCm) + " cm"}; ruolo ${nodo.ruolo || "da definire"}; origine ${nodo.origine}; fonte ${nodo.fonte || "da documentare"}`, 9);
+        for (const tratto of intervento.tratti) testo(`Tratto ${tratto.id}: ${tratto.daId} - ${tratto.aId}; diametro ${tratto.diametroMm === undefined ? "da dimensionare" : num(tratto.diametroMm) + " mm"}; materiale ${tratto.materiale || "da definire"}; quote ${tratto.quotaInizioCm ?? "?"} - ${tratto.quotaFineCm ?? "?"} cm; scavo ${tratto.larghezzaScavoCm ?? "?"} x ${tratto.profonditaScavoCm ?? "?"} cm; ripristino ${tratto.larghezzaRipristinoCm ?? "?"} cm; origine ${tratto.origine}; fonte ${tratto.fonte || "da documentare"}`, 9);
+        for (const v of intervento.verifiche) testo(`${v.nome}: ${v.esito}; ${v.fonte || "fonte mancante"}; data ${v.data ?? "da definire"}; scadenza ${v.scadenza ?? "da definire"}`, 9);
+        for (const e of intervento.evidenze) testo(`${e.tipo}: ${e.titolo} / ${e.riferimento}`, 9);
+        if (intervento.riscontro) testo(`Riscontro tecnico: ${intervento.riscontro.tecnico} / ${intervento.riscontro.riferimento} / ${intervento.riscontro.data}`, 9);
+        if (intervento.installato) testo(`Installato: elemento ${intervento.installato.elementoId}, versione ${intervento.installato.versioneModello}; matricola ${intervento.installato.matricola}; impianto ${intervento.installato.impiantoId ?? "da collegare"}; verbale ${intervento.installato.verbaleId ?? "da collegare"}. Esistenza e permessi dei collegamenti si verificano aprendo l'archivio del gestionale.`, 9);
+        for (const problema of completo.mancanti) testo(`Da completare prima dell'esecuzione: ${problema}`, 9, true);
+        for (const problema of completo.chiusuraMancante) testo(`Consegna: ${problema}`, 9);
+      }
+    }
+  }
   if (propostaId) {
     const { studioVariante } = await import("./studioImmobiliare");
     const righe = d.fontiPrezzi ? conPrezziProposti(studioVariante(d.documento, propostaId).righe, d.fontiPrezzi) : studioVariante(d.documento, propostaId).righe;
@@ -771,11 +823,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   const prospetti = pianiProspetto(d.documento, d.ambito);
   if (prospetti.some((p) => p.stato.muri.length)) {
     indice.push({ titolo: "Prospetti e sezioni", pagina: doc.getPageCount() + 1 });
-    const disegni = (["sud", "nord", "est", "ovest"] as const).map((lato) => prospettoQuotato(prospetti, lato));
-    for (const p of piani) if (p.stato.muri.length) {
-      const pts = p.stato.muri.flatMap((m) => [m.p1, m.p2]);
-      disegni.push(sezione(p.stato, { asse: "verticale", valore: (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2 }, `Sezione - ${p.livello.nome}`, p.livello.tetto));
-    }
+    const disegni = disegniDellaTavola(piani[0]?.stato, undefined, prospetti, { nord: d.documento.nord, tagli: tagliPerFascicolo(piani) });
     const normale = impaginaDisegni(disegni, "A4"), compatto = impaginaDisegni(disegni, "A4", 100);
     const scala = normale.fogli - compatto.fogli >= 2 ? compatto.scala : normale.scala;
     await aggiungiPdf((await accodaTavole(null, disegni, { formato: "A4", scala, intestazione: d.titolo })).dati);

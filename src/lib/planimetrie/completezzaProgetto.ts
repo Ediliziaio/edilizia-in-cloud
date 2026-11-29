@@ -1,3 +1,5 @@
+import { completezzaInterventoEdilizio } from "../../../shared/planimetrie/interventiEdilizi";
+import { misuraSuperficiFiniture, righeComputoSuperficiFiniture } from "../../../shared/planimetrie/superficiFiniture";
 import { apertureDelLocale, areaPoligono, puntoNelPoligono } from "../../../shared/planimetrie/geometria";
 import { eCamino } from "../../../shared/planimetrie/energiaVilla";
 import { battiscopaEffettivo } from "../../../shared/planimetrie/battiscopa";
@@ -10,7 +12,7 @@ import { risultatiCalcoliCasa } from "./dimensionamentoCasa";
 export interface ControlloDotazione {
   id: string; localeId?: string; ambiente: string; nome: string; dettaglio: string;
   stato: "presente" | "da_completare" | "da_verificare" | "opzionale";
-  tipo?: string; azione?: "arredo" | "impianti" | "rilievo" | "calcoli";
+  tipo?: string; azione?: "arredo" | "impianti" | "rilievo" | "calcoli" | "superfici" | "interventi";
 }
 
 /** Completezza del modello: le dotazioni proposte dipendono da quanto è rappresentato nel piano. */
@@ -123,6 +125,20 @@ export function completezzaProgetto(doc: Planimetria, livelloId: string, propost
       stato:calcoli.scaduti||c.stato==="da_rivedere"?"da_verificare":c.stato==="calcolato"?"presente":"da_completare",
       dettaglio:calcoli.scaduti?"Il disegno è cambiato: riesamina i dati e i risultati.":c.problemi[0]??
         (c.mancanti.length?"Dati mancanti: "+c.mancanti.join(", "):"Calcolo disponibile per le ipotesi salvate; verifiche tecniche e scelta degli apparecchi restano da confermare.")});
+  }
+  const quantitaSuperfici = righeComputoSuperficiFiniture(stato.superficiFiniture ?? [], stato);
+  for (const m of misuraSuperficiFiniture(stato.superficiFiniture ?? [], stato)) {
+    const sospese = quantitaSuperfici.filter(r => r.superficieId === m.id && r.quantita === undefined);
+    const mancanti = [...new Set([...m.avvisi, ...(!m.spessoreCompleto ? ["Spessori della stratigrafia da completare"] : []),
+      ...sospese.flatMap(r => r.datiMancanti.filter(d => !d.startsWith("Prezzo")))])];
+    righe.push({ id: `superficie-${m.id}`, ambiente: piano.nome, nome: m.nome, azione: "superfici",
+      stato: mancanti.length || sospese.length ? "da_verificare" : "presente",
+      dettaglio: [...mancanti, `Superficie netta ${m.superficieNettaMq.toLocaleString("it-IT")} m²`].join(" · ") });
+  }
+  if ("interventiEdilizi" in stato) for (const i of stato.interventiEdilizi ?? []) {
+    const c = completezzaInterventoEdilizio(i, stato);
+    righe.push({ id: `intervento-${i.id}`, ambiente: piano.nome, nome: i.titolo, azione: "interventi",
+      stato: c.stato === "bozza" ? "da_verificare" : "presente", dettaglio: [c.stato, ...c.mancanti, ...c.chiusuraMancante].join(" · ") });
   }
   return righe;
 }

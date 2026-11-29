@@ -56,6 +56,9 @@ import { controllaPlanimetria, type Problema } from "../../../../shared/planimet
 import { unisciLocaliDopoDemolizione } from "../../../../shared/planimetrie/demolizioni.ts";
 import { rinominaRiferimentiQuota, seguiQuota } from "../../../../shared/planimetrie/quote.ts";
 import { dividiContornoSulTramezzo } from "@/lib/planimetrie/frazionamento";
+import type { SuperficieFinituraProgetto } from "../../../../shared/planimetrie/superficiFiniture.ts";
+import type { InterventoEdilizio } from "../../../../shared/planimetrie/interventiEdilizi.ts";
+import type { TaglioNominato } from "../../../../shared/planimetrie/proiezioni.ts";
 
 export type { Destinazione, Origine, Planimetria, Problema };
 
@@ -152,6 +155,7 @@ export interface ElementoLavoro {
   larghezza: number;
   profondita: number;
   altezza?: number;
+  quotaDaPavimento?: number;
   alzateCad?: AlzataCad[];
   /** Tratti locali normalizzati, con y verso l’alto come nel documento. */
   trattiSimbolo?: Punto[][];
@@ -204,6 +208,10 @@ export interface Pianta {
   /** Accessorio della proposta su un serramento che rimane in opera. */
   zanzariereProgetto?: Record<string, TipoZanzariera | null>;
   prezziProgetto?: Record<string, PrezzoVocePlanimetria>;
+  /** Dati canonici con y verso l'alto: nessuna conversione della geometria delle opere. */
+  superficiFiniture?: Partial<Record<"fatto" | "progetto", SuperficieFinituraProgetto[]>>;
+  interventiEdilizi?: InterventoEdilizio[];
+  sezioniProgetto?: Partial<Record<"fatto" | "progetto", TaglioNominato[]>>;
 }
 
 export function aperturaNellaVista(pianta: Pianta, apertura: Apertura, vista: "fatto" | "progetto"): Apertura {
@@ -557,6 +565,9 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
   const aree: AreaLavoro[] = (fatto.aree ?? []).map((a) => areaDaModello(a, areeProposta && !areeProposta.some((x) => x.id === a.id) ? "da_demolire" : "esistente"));
   for (const a of proposta?.aree ?? []) if (!aree.some((x) => x.id === a.id)) aree.push(areaDaModello(a, "nuovo"));
   return { ...piantaVuota(), ambitoDocumento: doc.ambitoDocumento, ...(doc.letturaDocumento ? { letturaDocumento: { ...doc.letturaDocumento, protocolloVerifica: 1 as const } } : {}), muri, aperture, locali, elementi, quote, testi,
+    ...(fatto.superficiFiniture || proposta?.superficiFiniture ? { superficiFiniture: { fatto: fatto.superficiFiniture ?? [], progetto: proposta?.superficiFiniture ?? [] } } : {}),
+    ...(proposta?.interventiEdilizi ? { interventiEdilizi: proposta.interventiEdilizi } : {}),
+    ...(fatto.sezioniProgetto || proposta?.sezioniProgetto ? { sezioniProgetto: { fatto: fatto.sezioniProgetto ?? [], progetto: proposta?.sezioniProgetto ?? [] } } : {}),
     ...(aree.length ? { aree } : {}), ...(Object.keys(nomiProgetto).length ? { nomiProgetto } : {}),
     ...(proposta?.prezziLavorazioni ? { prezziProgetto: proposta.prezziLavorazioni } : {}),
     ...(proposta?.tracciatiImpianti ? { tracciatiImpianti: proposta.tracciatiImpianti.map(t => ({ ...t, vertici: t.vertici.map(capovolgi) })) } : {}),
@@ -616,6 +627,7 @@ export function elementoDaModello(e: ElementoModello, stato: StatoLavori): Eleme
     larghezza: e.larghezza,
     profondita: e.profondita,
     ...(e.altezza != null ? { altezza: e.altezza } : {}),
+    ...(e.quotaDaPavimento != null ? { quotaDaPavimento: e.quotaDaPavimento } : {}),
     ...(e.alzateCad ? { alzateCad: e.alzateCad.map(capovolgiAlzata) } : {}),
     ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
     ...(e.modello ? { modello: e.modello } : {}),
@@ -641,6 +653,7 @@ export function elementoAModello(e: ElementoLavoro, stato: StatoLavori, prima?: 
     larghezza: e.larghezza,
     profondita: e.profondita,
     ...(e.altezza != null ? { altezza: e.altezza } : {}),
+    ...(e.quotaDaPavimento != null ? { quotaDaPavimento: e.quotaDaPavimento } : {}),
     ...(e.alzateCad ? { alzateCad: e.alzateCad.map(capovolgiAlzata) } : {}),
     ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
     ...(stato !== "esistente" || prima?.stato ? { stato } : {}),
@@ -775,6 +788,22 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   const livelloBase: Livello = base.livelli[indice] ?? { id: "pt", nome: "Piano terra", quota: 0, fatto: statoVuoto(), proposte: [] };
   const fattoBase = livelloBase.fatto;
   const propostaBase = livelloBase.proposte.find((p) => p.id === propostaId);
+  const campiOpere = ["superficiFiniture", "interventiEdilizi", "sezioniProgetto"] as const;
+  // Cambiare una scheda o un rivestimento non ripassa i contorni importati nel solver:
+  // preserva esattamente geometria, altri piani e altre varianti, anche con Annulla/Ripeti.
+  if (precedente && propostaBase && campiOpere.some(k => pianta[k] !== precedente[k]) &&
+      Object.keys({ ...precedente, ...pianta }).every(k => campiOpere.some(c => c === k) || pianta[k as keyof Pianta] === precedente[k as keyof Pianta])) {
+    const fatto = { ...fattoBase,
+      ...(pianta.superficiFiniture?.fatto ? { superficiFiniture: pianta.superficiFiniture.fatto } : {}),
+      ...(pianta.sezioniProgetto?.fatto ? { sezioniProgetto: pianta.sezioniProgetto.fatto } : {}),
+    };
+    const proposta = { ...propostaBase,
+      ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
+      ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
+      ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
+    };
+    return { ...base, livelli: base.livelli.map(l => l !== livelloBase ? l : { ...l, fatto, proposte: l.proposte.map(p => p === propostaBase ? proposta : p) }) };
+  }
   const correggiPavimenti = (locali: LocaleModello[]) => locali.map(l => {
     const contorno = pianta.correzioniContornoProgetto?.[l.id];
     return contorno ? { ...l, contorno: contorno.map(p => ({ x: p.x, y: 0 - p.y })),
@@ -836,6 +865,8 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   });
   const fatto: StatoPianta = {
     ...fattoBase,
+    ...(pianta.superficiFiniture?.fatto ? { superficiFiniture: pianta.superficiFiniture.fatto } : {}),
+    ...(pianta.sezioniProgetto?.fatto ? { sezioniProgetto: pianta.sezioniProgetto.fatto } : {}),
     muri: muriOggi.map((m) => muroAModello(m, "esistente", trova(fattoBase.muri, m.id))),
     aperture: apertureOggi
       .filter((a) => a.stato !== "nuovo" && muriOggi.some((m) => m.id === a.muroId))
@@ -860,6 +891,7 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
 
   const serveProposta =
     !!propostaBase ||
+    !!pianta.interventiEdilizi?.length || !!pianta.superficiFiniture?.progetto?.length || !!pianta.sezioniProgetto?.progetto?.length ||
     Object.keys(pianta.nomiProgetto ?? {}).length > 0 ||
     pianta.aperture.some(a => a.stato === "esistente" && pianta.zanzariereProgetto?.[a.id] !== undefined) ||
     pianta.muri.some((m) => m.stato !== "esistente" || !!m.muroDiFattoId) ||
@@ -899,6 +931,9 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
       id: propostaId,
       nome: propostaBase?.nome ?? (propostaId === ID_PROPOSTA ? NOME_PROPOSTA : `Proposta ${propostaId}`),
       ...(pianta.prezziProgetto ? { prezziLavorazioni: pianta.prezziProgetto } : {}),
+      ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
+      ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
+      ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
       muri,
       aperture: pianta.aperture
         .filter((a) => pianta.muri.some((m) => m.id === a.muroId))

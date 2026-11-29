@@ -29,6 +29,7 @@ export const rotazione3D = rotazioneSchermo;
 
 export function daStatoPianta(s: StatoPianta): PiantaPer3D {
   return {
+    ...(s.superficiFiniture?.length ? { superficiFiniture: s.superficiFiniture } : {}),
     muri: s.muri.map((m) => ({ id: m.id, a: giu(m.p1), b: giu(m.p2), spessore: m.spessore, altezza: m.altezza, stato: stato(m.stato) })),
     aperture: s.aperture.map((a) => ({
       id: a.id,
@@ -82,6 +83,7 @@ function daElemento(e: Elemento) {
     larghezza: e.larghezza,
     profondita: e.profondita,
     altezza: e.altezza,
+    ...(e.quotaDaPavimento !== undefined ? { quotaDaPavimento: e.quotaDaPavimento } : {}),
     localeId: e.localeId ?? undefined,
     ...(e.colore ? { colore: e.colore } : {}),
     ...(e.modello ? { modello: e.modello } : {}),
@@ -106,9 +108,11 @@ export function pianteDaPlanimetria(p: Planimetria, scelta: { livelloId?: string
   // una proposta fatta prima delle aree esterne non le ha: valgono quelle di oggi
   const materialiProposta = proposta ? materialiDelProgetto(p, scelta.materialiAmbito ?? `progetto:${proposta.id}`) : materialiFatto;
   const statoProposta = proposta ? (proposta.aree === undefined && livello.fatto.aree ? { ...proposta, aree: livello.fatto.aree } : proposta) : livello.fatto;
-  const progetto = { ...daStatoPianta(statoConMateriali(statoProposta, materialiProposta)),
+  const progetto: PiantaPer3D = { ...daStatoPianta(statoConMateriali(statoProposta, materialiProposta)),
     infissiProgetto: materialiProposta.infissi };
   if (proposta) {
+    progetto.interventiEdilizi = proposta.interventiEdilizi;
+    progetto.statoInterventi = statoProposta;
     const rimossi = new Set(proposta.elementi.filter(e => e.stato === "da_demolire").map(e => e.id));
     progetto.elementi = progetto.elementi.filter(e => !rimossi.has(e.id));
   }

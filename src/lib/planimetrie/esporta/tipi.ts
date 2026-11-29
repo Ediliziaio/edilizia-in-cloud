@@ -146,6 +146,8 @@ export interface AreaVista {
 }
 
 export interface VistaPianta {
+  /** Aree di finitura e interventi localizzati, nelle coordinate di questa vista. */
+  opere?: import("./scena").Primitiva[];
   titolo: string;
   /** «Piano terra», «Stato di progetto — proposta A»… */
   livello?: string;

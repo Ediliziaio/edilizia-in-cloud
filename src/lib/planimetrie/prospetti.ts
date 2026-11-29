@@ -7,13 +7,13 @@
  * - Prospetto: si guarda l'edificio da un lato (nord, sud, est, ovest). Si disegnano le pareti la cui
  *   faccia esterna guarda chi osserva, dalla più lontana alla più vicina (la vicina copre la lontana),
  *   con porte e finestre al loro posto.
- * - Sezione: un piano verticale taglia la pianta lungo una linea orizzontale o verticale. Le pareti
+ * - Sezione: un piano verticale taglia la pianta lungo una linea libera selezionata con due punti. Le pareti
  *   tagliate sono campite; quelle oltre il taglio si vedono in alzato, più chiare.
  *
  * Uscita: primitive in cm (u = orizzontale da sinistra a destra di chi guarda, z = altezza dal
  * pavimento del piano), poi SVG in scala e DXF a layer.
  */
-import type { Apertura, Locale, Muro, Planimetria, StatoPianta, Tetto } from "../../../shared/planimetrie/modello.ts";
+import { eAmbienteInterno, type Apertura, type Locale, type Muro, type Planimetria, type StatoPianta, type Tetto } from "../../../shared/planimetrie/modello.ts";
 import { anteDi, eAvvolgibile, misureOscurante, sistemaDi } from "../../../shared/planimetrie/serramenti.ts";
 import { statoPerAmbito } from "../../../shared/render-planimetria/vincoli.ts";
 import { abacoSerramenti } from "./abachi";
@@ -22,29 +22,142 @@ import { puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
 import { MotoreDxfR12 } from "./esporta/dxf/r12";
 
 export type Lato = "sud" | "nord" | "est" | "ovest";
-export interface Taglio { asse: "orizzontale" | "verticale"; valore: number }
+import { taglioValido, type Taglio, type TaglioNominato } from "../../../shared/planimetrie/proiezioni.ts";
+export type { Taglio, TaglioNominato } from "../../../shared/planimetrie/proiezioni.ts";
+/** Azimut geografico del punto di osservazione: 0=N, 90=E, 180=S, 270=O. */
+export type DirezioneProspetto = Lato | { azimut: number };
+export interface OpzioniProspetto { nord?: number }
+export const azimutNormalizzato = (gradi: number) => ((gradi % 360) + 360) % 360;
+export function sguardoProspetto(direzione: DirezioneProspetto, nord = 0): P {
+  if (!Number.isFinite(nord) || (typeof direzione !== "string" && !Number.isFinite(direzione.azimut))) throw new Error("La direzione e il nord devono essere angoli finiti.");
+  const azimut = typeof direzione === "string" ? { nord: 0, est: 90, sud: 180, ovest: 270 }[direzione] : direzione.azimut;
+  const a = ((azimutNormalizzato(azimut) - nord) * Math.PI) / 180;
+  const zero = (n: number) => Math.abs(n) < 1e-12 ? 0 : n;
+  return { x: zero(-Math.sin(a)), y: zero(-Math.cos(a)) };
+}
+const titoloProspetto = (d: DirezioneProspetto) => typeof d === "string" ? NOMI_LATO[d] : `Prospetto · azimut ${azimutNormalizzato(d.azimut).toFixed(1).replace(".", ",")}°`;
+
+/** La linea è infinita; p1→p2 indica la destra del disegno, si guarda a sinistra del segmento. */
+export function riferimentoTaglio(taglio: Taglio): { origine: P; asse: P; sguardo: P } {
+  if (!taglioValido(taglio)) throw new Error("Scegli due punti distinti per il taglio, con coordinate finite.");
+  if ("asse" in taglio) return taglio.asse === "orizzontale"
+    ? { origine: { x: 0, y: taglio.valore }, asse: { x: 1, y: 0 }, sguardo: { x: 0, y: 1 } }
+    : { origine: { x: taglio.valore, y: 0 }, asse: { x: 0, y: -1 }, sguardo: { x: 1, y: 0 } };
+  const dx = taglio.p2.x - taglio.p1.x, dy = taglio.p2.y - taglio.p1.y;
+  const l = Math.hypot(dx, dy);
+  if (!Number.isFinite(l) || l < 0.01) throw new Error("Scegli due punti distinti per il taglio.");
+  const segno = taglio.inverti ? -1 : 1;
+  const asse = { x: dx / l * segno, y: dy / l * segno };
+  return { origine: taglio.p1, asse, sguardo: { x: -asse.y, y: asse.x } };
+}
 
 interface P { x: number; y: number }
 export type Primitiva =
   | { tipo: "rett"; u1: number; u2: number; z1: number; z2: number; stile: "muro" | "muro_lontano" | "taglio" | "vano" | "vetro" | "porta" | "porta_chiusa" | "cassonetto" | "cassonetto_nascosto" | "persiana" }
-  | { tipo: "linea"; a: { u: number; z: number }; b: { u: number; z: number }; stile: "terra" | "quota" | "solaio" | "richiamo" | "montante" | "apertura" | "lamella" }
+  | { tipo: "linea"; a: { u: number; z: number }; b: { u: number; z: number }; stile: "terra" | "quota" | "solaio" | "richiamo" | "montante" | "apertura" | "lamella" | "taglio_tetto" }
   | { tipo: "testo"; u: number; z: number; testo: string; stile: "titolo" | "quota" | "etichetta"; ruota?: boolean; ancora?: "fine" }
   | { tipo: "poligono"; punti: Array<{ u: number; z: number }>; stile: "falda" | "falda_verde" | "falda_lamiera" | "timpano" | "falda_lontana" | "taglio_tetto" };
 
 export interface Disegno2D {
   titolo: string;
+  avvisi?: string[];
   primitive: Primitiva[];
   /** Estensione in cm. */
   minU: number; maxU: number; minZ: number; maxZ: number;
 }
 
-// Da dove si guarda: direzione dello sguardo (nel modello, y verso l'alto = nord).
-const SGUARDO: Record<Lato, P> = { sud: { x: 0, y: 1 }, nord: { x: 0, y: -1 }, est: { x: -1, y: 0 }, ovest: { x: 1, y: 0 } };
 export const NOMI_LATO: Record<Lato, string> = { sud: "Prospetto sud", nord: "Prospetto nord", est: "Prospetto est", ovest: "Prospetto ovest" };
 
 /** La destra di chi guarda: l'asse u del disegno. */
 const destra = (v: P): P => ({ x: v.y, y: -v.x });
 const dot = (a: P, b: P) => a.x * b.x + a.y * b.y;
+
+function proiezioneSpessore(m: Muro, asse: P): number {
+  const l = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y) || 1;
+  return Math.abs(dot({ x: -(m.p2.y - m.p1.y) / l, y: (m.p2.x - m.p1.x) / l }, asse)) * m.spessore / 2;
+}
+function rettangoloMuro(m: Muro, da = 0, a = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y)): P[] {
+  const l = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y) || 1;
+  const dx = (m.p2.x - m.p1.x) / l, dy = (m.p2.y - m.p1.y) / l, h = m.spessore / 2;
+  return [[da, -1], [a, -1], [a, 1], [da, 1]].map(([t, s]) => ({ x: m.p1.x + dx * t - dy * h * s, y: m.p1.y + dy * t + dx * h * s }));
+}
+function intersezioneLinea(punti: P[], coord: (p: P) => number, asse: P): number[] {
+  const us: number[] = [];
+  punti.forEach((a, i) => {
+    const b = punti[(i + 1) % punti.length], ca = coord(a), cb = coord(b);
+    if (Math.abs(ca) < 1e-7) us.push(dot(a, asse));
+    if (ca * cb < 0) { const t = ca / (ca - cb); us.push(dot({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, asse)); }
+  });
+  return us;
+}
+function clipSemipiano<T extends P & { z: number }>(punti: T[], coord: (p: P) => number): T[] {
+  const out: T[] = [];
+  punti.forEach((a, i) => {
+    const b = punti[(i + 1) % punti.length], ca = coord(a), cb = coord(b);
+    if (ca >= -1e-7) out.push(a);
+    if ((ca < 0 && cb > 0) || (ca > 0 && cb < 0)) {
+      const t = ca / (ca - cb); out.push({ ...a, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+    }
+  }); return out;
+}
+const TIPI_ESTERNI = new Set(["parapetto", "ringhiera", "balcone", "pensilina", "unita_esterna", "pompa_calore", "wallbox", "presa_aria_esterna", "espulsione_aria"]);
+function avvisiDati(piani: Array<{ stato: StatoPianta; tetto?: Tetto | null }>, nord?: number, orientamento = true): string[] {
+  const avvisi: string[] = [];
+  if (orientamento && nord === undefined) avvisi.push("Nord geografico non impostato: orientamento riferito agli assi della pianta.");
+  const oggetti = piani.flatMap(p => [...p.stato.muri, ...p.stato.aperture, ...p.stato.elementi]).filter(o => o.stato !== "da_demolire");
+  if (oggetti.some(o => o.origine === "stimata" || Object.values(o.origineMisure ?? {}).includes("stimata"))) avvisi.push("Misure stimate presenti: verificare quote e altezze prima dell'uso esecutivo.");
+  if (piani.some(p => p.tetto)) avvisi.push("Copertura ricostruita dai muri e dai parametri del tetto; stratigrafia non definita.");
+  if (piani.some(p => p.stato.elementi.some(e => e.stato !== "da_demolire" && TIPI_ESTERNI.has(e.tipo) && (!(e.altezza! > 0) || !Number.isFinite((e as typeof e & { quotaDaPavimento?: number }).quotaDaPavimento))))) avvisi.push("Elementi esterni senza altezza o quota di posa: alzato non rappresentato.");
+  if (piani.some(p => p.stato.locali.some(l => l.destinazione === "balcone" || l.destinazione === "terrazzo"))) avvisi.push("Balconi e terrazzi: contorno del pavimento; soletta e parapetti solo se modellati.");
+  return avvisi;
+}
+function conAvvisi(d: Disegno2D, avvisi: string[]): Disegno2D {
+  if (!d.primitive.length) return { ...d, avvisi };
+  const primitive = [...d.primitive, ...avvisi.map((testo, i): Primitiva => ({ tipo: "testo", u: d.minU + testo.length * 3, z: d.minZ - 35 - i * 24, testo, stile: "etichetta" }))];
+  const out = estensione(d.titolo, primitive);
+  // Riservare la larghezza delle note centrate anche nell'export.
+  out.maxU = Math.max(out.maxU, ...avvisi.map(t => d.minU + t.length * 6));
+  return { ...out, avvisi };
+}
+function elementiEsterni(stato: StatoPianta, v: P, asse: P): Primitiva[] {
+  const out: Primitiva[] = [];
+  const muri = paretiVisibili(stato, v);
+  const visibile = (p: P, z: number) => !muri.some(m => {
+    if (z > m.altezza) return false;
+    const u = dot(p, asse), u1 = dot(m.p1, asse), u2 = dot(m.p2, asse);
+    if (Math.abs(u2 - u1) < 1e-7 || u < Math.min(u1, u2) || u > Math.max(u1, u2)) return false;
+    const t = (u - u1) / (u2 - u1), prof = dot(m.p1, v) + (dot(m.p2, v) - dot(m.p1, v)) * t;
+    return prof < dot(p, v) - 0.1;
+  });
+  for (const e of stato.elementi) {
+    if (e.stato === "da_demolire" || !TIPI_ESTERNI.has(e.tipo) || !(e.altezza! > 0)) continue;
+    const z1 = (e as typeof e & { quotaDaPavimento?: number }).quotaDaPavimento;
+    if (!Number.isFinite(z1)) continue;
+    const z2 = z1! + e.altezza!;
+    const r = e.rotazione * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    const punti = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: e.posizione.x + a * e.larghezza / 2 * c - b * e.profondita / 2 * s, y: e.posizione.y + a * e.larghezza / 2 * s + b * e.profondita / 2 * c }));
+    const us = punti.map(p => dot(p, asse)), minU = Math.min(...us), maxU = Math.max(...us);
+    const profondita = Math.min(...punti.map(p => dot(p, v)));
+    const ostacoli = muri.map(m => {
+      const u1 = dot(m.p1, asse), u2 = dot(m.p2, asse), lo = Math.min(u1, u2), hi = Math.max(u1, u2);
+      return { m, u1, u2, lo, hi };
+    }).filter(o => o.hi > minU && o.lo < maxU && o.hi - o.lo > 1e-7);
+    const stazioni = [...new Set([minU, maxU, ...ostacoli.flatMap(o => [Math.max(minU, o.lo), Math.min(maxU, o.hi)])])].sort((a, b) => a - b);
+    for (let i = 0; i < stazioni.length - 1; i++) {
+      const lo = stazioni[i], hi = stazioni[i + 1], u = (lo + hi) / 2;
+      let basso = z1!;
+      for (const o of ostacoli) if (u >= o.lo && u <= o.hi) {
+        const t = (u - o.u1) / (o.u2 - o.u1), prof = dot(o.m.p1, v) + (dot(o.m.p2, v) - dot(o.m.p1, v)) * t;
+        if (prof < profondita - 0.1) basso = Math.max(basso, o.m.altezza);
+      }
+      if (z2 > basso && hi - lo > 0.01) out.push({ tipo: "rett", u1: lo, u2: hi, z1: basso, z2, stile: "cassonetto" });
+    }
+  }
+  for (const l of stato.locali.filter(l => l.destinazione === "balcone" || l.destinazione === "terrazzo")) {
+    l.contorno.forEach((p, i) => { const q = l.contorno[(i + 1) % l.contorno.length]; if (visibile(p, 0) || visibile(q, 0)) out.push({ tipo: "linea", a: { u: dot(p, asse), z: 0 }, b: { u: dot(q, asse), z: 0 }, stile: "solaio" }); });
+  }
+  return out;
+}
 
 function versoEsterno(m: Muro, locali: Locale[]): P | null {
   const l = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y);
@@ -52,7 +165,7 @@ function versoEsterno(m: Muro, locali: Locale[]): P | null {
   const n = { x: -(m.p2.y - m.p1.y) / l, y: (m.p2.x - m.p1.x) / l };
   const c = { x: (m.p1.x + m.p2.x) / 2, y: (m.p1.y + m.p2.y) / 2 };
   const prova = (s: number) => ({ x: c.x + n.x * s * (m.spessore / 2 + 15), y: c.y + n.y * s * (m.spessore / 2 + 15) });
-  const dentro = (p: P) => locali.some((loc) => puntoNelPoligono(p, loc.contorno));
+  const dentro = (p: P) => locali.some((loc) => eAmbienteInterno(loc) && puntoNelPoligono(p, loc.contorno));
   const a = dentro(prova(1)), b = dentro(prova(-1));
   if (a && !b) return { x: -n.x, y: -n.y };
   if (b && !a) return n;
@@ -77,13 +190,14 @@ function estensione(titolo: string, primitive: Primitiva[]): Disegno2D {
     else if (p.tipo === "poligono") for (const q of p.punti) { us.push(q.u); zs.push(q.z); }
     else { us.push(p.u); if (p.ancora === "fine") us.push(p.u - p.testo.length * 11); zs.push(p.z); }
   }
-  return { titolo, primitive, minU: Math.min(0, ...us), maxU: Math.max(1, ...us), minZ: Math.min(0, ...zs), maxZ: Math.max(1, ...zs) };
+  return { titolo, primitive, minU: us.length ? Math.min(...us) : 0, maxU: us.length ? Math.max(...us) : 1, minZ: zs.length ? Math.min(...zs) : 0, maxZ: zs.length ? Math.max(...zs) : 1 };
 }
 
 function vani(primitive: Primitiva[], m: Muro, aperture: Apertura[], asse: P, stileMuro: "muro" | "muro_lontano") {
   for (const v of vaniDelMuro(m, aperture)) {
     const u1 = dot(v.da, asse), u2 = dot(v.a2, asse);
-    const z1 = v.a.davanzale, z2 = v.a.davanzale + v.a.altezza;
+    const z1 = Math.max(0, v.a.davanzale), z2 = Math.min(m.altezza, v.a.davanzale + v.a.altezza);
+    if (z2 <= z1) continue;
     const lo = Math.min(u1, u2), hi = Math.max(u1, u2);
     if (hi - lo < 1) continue;
     const stile = v.a.tipo === "finestra" || v.a.tipo === "portafinestra" ? "vetro" : v.a.tipo === "porta" ? "porta" : "vano";
@@ -98,10 +212,15 @@ function vani(primitive: Primitiva[], m: Muro, aperture: Apertura[], asse: P, st
 function facceDelTetto(stato: StatoPianta, tetto: Tetto | null | undefined): Faccia[] {
   const muri = stato.muri.filter((m) => m.stato !== "da_demolire");
   if (!tetto || !muri.length) return [];
-  const r = rettangoloTetto(muri.map((m) => ({ a: { x: m.p1.x, y: -m.p1.y }, b: { x: m.p2.x, y: -m.p2.y }, spessore: m.spessore })), tetto.sporto);
+  // Si costruisce nel sistema locale dei muri: un edificio ruotato mantiene falde e colmo.
+  const principale = [...muri].sort((a, b) => Math.hypot(b.p2.x - b.p1.x, b.p2.y - b.p1.y) - Math.hypot(a.p2.x - a.p1.x, a.p2.y - a.p1.y))[0];
+  const angolo = Math.atan2(principale.p2.y - principale.p1.y, principale.p2.x - principale.p1.x);
+  const c = Math.cos(angolo), sn = Math.sin(angolo);
+  const locale = (p: P) => ({ x: p.x * c + p.y * sn, y: p.x * sn - p.y * c });
+  const r = rettangoloTetto(muri.map(m => ({ a: locale(m.p1), b: locale(m.p2), spessore: m.spessore })), tetto.sporto);
   if (!r) return [];
   const h = baseTetto(tetto, Math.max(...muri.map((m) => m.altezza)));
-  return facceTetto(r, h, tetto).map((f) => ({ ...f, vertici: f.vertici.map((v) => ({ ...v, y: -v.y })) }));
+  return facceTetto(r, h, tetto).map(f => ({ ...f, vertici: f.vertici.map(q => ({ x: q.x * c + q.y * sn, y: q.x * sn - q.y * c, z: q.z })) }));
 }
 
 /** Le facce del tetto proiettate su chi guarda, dalla più lontana (la vicina copre la lontana). */
@@ -120,17 +239,18 @@ function tettoInAlzato(facce: Faccia[], v: P, asse: P, lontano: boolean, finitur
 
 const areaUZ = (pts: Array<{ u: number; z: number }>) => Math.abs(pts.reduce((t, a, i) => { const b = pts[(i + 1) % pts.length]; return t + a.u * b.z - b.u * a.z; }, 0)) / 2;
 
-/** Dove il piano di sezione taglia il tetto: per ogni falda un segmento, disegnato con lo spessore del pacchetto. */
+/** Il taglio delle falde è una linea: lo spessore del pacchetto non è contenuto nel modello. */
 function tettoTagliato(facce: Faccia[], coord: (p: P) => number, valore: number, asse: P): Primitiva[] {
   const out: Primitiva[] = [];
-  const SPESSORE = 25;
   for (const f of facce) {
     if (f.genere === "timpano") continue;
     const tagli: Array<{ u: number; z: number }> = [];
     f.vertici.forEach((a, i) => {
       const b = f.vertici[(i + 1) % f.vertici.length];
       const ca = coord(a) - valore, cb = coord(b) - valore;
-      if (ca === cb || ca * cb > 0) return;
+      if (Math.abs(ca) < 1e-7) tagli.push({ u: dot(a, asse), z: a.z });
+      if (Math.abs(cb) < 1e-7) tagli.push({ u: dot(b, asse), z: b.z });
+      if (Math.abs(ca - cb) < 1e-9 || ca * cb > 0) return;
       const t = ca / (ca - cb);
       const x = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       tagli.push({ u: dot(x, asse), z: a.z + (b.z - a.z) * t });
@@ -139,7 +259,7 @@ function tettoTagliato(facce: Faccia[], coord: (p: P) => number, valore: number,
     tagli.sort((p, q) => p.u - q.u);
     const [p, q] = [tagli[0], tagli[tagli.length - 1]];
     if (Math.hypot(q.u - p.u, q.z - p.z) < 1) continue;
-    out.push({ tipo: "poligono", punti: [p, q, { u: q.u, z: q.z - SPESSORE }, { u: p.u, z: p.z - SPESSORE }], stile: "taglio_tetto" });
+    out.push({ tipo: "linea", a: p, b: q, stile: "taglio_tetto" });
   }
   return out;
 }
@@ -176,98 +296,102 @@ function paretiVisibili(stato: StatoPianta, v: P): Muro[] {
   return muri
     .map((m) => ({ m, n: versoEsterno(m, stato.locali) }))
     // senza stanze (pianta di sole pareti) si prendono tutte le pareti che guardano verso chi osserva
-    .filter(({ m, n }) => (n ? dot(n, v) < -0.2 : stato.locali.length === 0 && Math.abs(dot({ x: -(m.p2.y - m.p1.y), y: m.p2.x - m.p1.x }, v)) > 0.2))
+    .filter(({ m, n }) => (n ? dot(n, v) < -1e-7 : !stato.locali.some(eAmbienteInterno) && Math.abs(dot({ x: -(m.p2.y - m.p1.y), y: m.p2.x - m.p1.x }, v)) > 0.2))
     .map(({ m }) => ({ m, profondita: dot({ x: (m.p1.x + m.p2.x) / 2, y: (m.p1.y + m.p2.y) / 2 }, v) }))
     .sort((a, b) => b.profondita - a.profondita)
     .map(({ m }) => m);
 }
 
 /** Pareti, porte e finestre di un lato (senza tetto, terra e quote). */
-function primitiveProspetto(stato: StatoPianta, v: P, asse: P): Primitiva[] {
+function primitiveProspetto(stato: StatoPianta, v: P, asse: P, dettagli?: (m: Muro) => Primitiva[]): Primitiva[] {
   const primitive: Primitiva[] = [];
   for (const m of paretiVisibili(stato, v)) {
     const u1 = dot(m.p1, asse), u2 = dot(m.p2, asse);
-    const lo = Math.min(u1, u2) - m.spessore / 2, hi = Math.max(u1, u2) + m.spessore / 2;
+    const meta = proiezioneSpessore(m, asse);
+    const lo = Math.min(u1, u2) - meta, hi = Math.max(u1, u2) + meta;
     primitive.push({ tipo: "rett", u1: lo, u2: hi, z1: 0, z2: m.altezza, stile: "muro" });
     vani(primitive, m, stato.aperture, asse, "muro");
+    if (dettagli) primitive.push(...dettagli(m));
   }
   return primitive;
 }
 
 /** Un prospetto: le pareti esterne viste da un lato, con porte e finestre. */
-export function prospetto(stato: StatoPianta, lato: Lato, tetto?: Tetto | null): Disegno2D {
-  const v = SGUARDO[lato];
+export function prospetto(stato: StatoPianta, lato: DirezioneProspetto, tetto?: Tetto | null, opzioni: OpzioniProspetto = {}): Disegno2D {
+  const v = sguardoProspetto(lato, opzioni.nord);
   const asse = destra(v);
   const primitive = primitiveProspetto(stato, v, asse);
   const facce = facceDelTetto(stato, tetto);
+  primitive.push(...elementiEsterni(stato, v, asse));
   primitive.push(...tettoInAlzato(facce, v, asse, false, tetto?.finitura));
   primitive.push(...lucernariInAlzato(stato, facce, v, asse));
-  return conTerraEQuote(NOMI_LATO[lato], primitive);
+  return conAvvisi(conTerraEQuote(titoloProspetto(lato), primitive), avvisiDati([{ stato, tetto }], opzioni.nord));
 }
 
 /** Sezione verticale lungo una linea: pareti tagliate campite, quelle oltre in alzato. */
 export function sezione(stato: StatoPianta, taglio: Taglio, nome = "Sezione A-A", tetto?: Tetto | null): Disegno2D {
-  // Linea orizzontale (y = valore): si guarda verso nord. Verticale (x = valore): si guarda verso est.
-  const v: P = taglio.asse === "orizzontale" ? { x: 0, y: 1 } : { x: 1, y: 0 };
-  const asse = destra(v);
-  const muri = stato.muri.filter((m) => m.stato !== "da_demolire");
-  const primitive: Primitiva[] = [];
-  const coord = (p: P) => (taglio.asse === "orizzontale" ? p.y : p.x);
-  const oltre: Array<{ m: Muro; profondita: number }> = [];
-  const tagliati: Muro[] = [];
+  return conAvvisi(conTerraEQuote(nome, primitiveSezione(stato, taglio, tetto)), avvisiDati([{ stato, tetto }], undefined, false));
+}
+
+function primitiveSezione(stato: StatoPianta, taglio: Taglio, tetto?: Tetto | null): Primitiva[] {
+  const { origine, asse, sguardo: v } = riferimentoTaglio(taglio);
+  const coord = (p: P) => dot({ x: p.x - origine.x, y: p.y - origine.y }, v);
+  const muri = stato.muri.filter(m => m.stato !== "da_demolire");
+  const out: Primitiva[] = [];
+  // Le pareti di fondo vengono ritagliate al semipiano realmente oltre il taglio.
+  for (const m of [...muri].sort((a, b) => coord(b.p1) + coord(b.p2) - coord(a.p1) - coord(a.p2))) {
+    const c1 = coord(m.p1), c2 = coord(m.p2);
+    if (Math.max(c1, c2) <= 1e-7) continue;
+    const t = c1 / (c1 - c2);
+    const incrocio = { x: m.p1.x + (m.p2.x - m.p1.x) * t, y: m.p1.y + (m.p2.y - m.p1.y) * t };
+    const a = c1 < 0 ? incrocio : m.p1, b = c2 < 0 ? incrocio : m.p2;
+    const lo = Math.min(dot(a, asse), dot(b, asse)), hi = Math.max(dot(a, asse), dot(b, asse));
+    if (hi - lo < 0.01) continue;
+    out.push({ tipo: "rett", u1: lo, u2: hi, z1: 0, z2: m.altezza, stile: "muro_lontano" });
+    const aperture: Primitiva[] = [];
+    vani(aperture, m, stato.aperture, asse, "muro_lontano");
+    for (const p of aperture) if (p.tipo === "rett" && Math.min(p.u2, hi) - Math.max(p.u1, lo) > 0.01) out.push({ ...p, u1: Math.max(p.u1, lo), u2: Math.min(p.u2, hi) });
+  }
   for (const m of muri) {
-    const c1 = coord(m.p1) - taglio.valore, c2 = coord(m.p2) - taglio.valore;
-    const meta = m.spessore / 2;
-    const parallelo = Math.abs(c1 - c2) < 1;
-    if ((parallelo && Math.abs(c1) <= meta) || (!parallelo && c1 * c2 <= 0)) tagliati.push(m);
-    else if (Math.min(c1, c2) > 0) oltre.push({ m, profondita: (c1 + c2) / 2 });
-  }
-  // prima ciò che sta oltre (dal più lontano), poi il taglio sopra
-  for (const { m } of oltre.sort((a, b) => b.profondita - a.profondita)) {
-    const u1 = dot(m.p1, asse), u2 = dot(m.p2, asse);
-    if (Math.abs(u1 - u2) < 2) continue; // vista di taglio: niente da mostrare
-    primitive.push({ tipo: "rett", u1: Math.min(u1, u2), u2: Math.max(u1, u2), z1: 0, z2: m.altezza, stile: "muro_lontano" });
-    vani(primitive, m, stato.aperture, asse, "muro_lontano");
-  }
-  for (const m of tagliati) {
-    const l = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y) || 1;
-    const d = { x: (m.p2.x - m.p1.x) / l, y: (m.p2.y - m.p1.y) / l };
-    const parallelo = Math.abs(coord(m.p1) - coord(m.p2)) < 1;
-    if (parallelo) {
-      const u1 = dot(m.p1, asse), u2 = dot(m.p2, asse);
-      primitive.push({ tipo: "rett", u1: Math.min(u1, u2), u2: Math.max(u1, u2), z1: 0, z2: m.altezza, stile: "taglio" });
-      continue;
-    }
-    // punto d'incrocio dell'asse del muro con la linea di taglio
-    const t = (taglio.valore - coord(m.p1)) / ((coord(m.p2) - coord(m.p1)) || 1);
-    const x = { x: m.p1.x + (m.p2.x - m.p1.x) * t, y: m.p1.y + (m.p2.y - m.p1.y) * t };
-    const sen = Math.abs(dot(d, v)) || 1;
-    const meta = m.spessore / 2 / sen;
-    const u = dot(x, asse);
-    // un vano tagliato apre il muro fra davanzale e architrave
-    const lungo = t * l;
-    const vano = stato.aperture.find((a) => a.muroId === m.id && a.stato !== "da_demolire" && lungo >= a.offset && lungo <= a.offset + a.larghezza);
-    if (vano) {
-      if (vano.davanzale > 0) primitive.push({ tipo: "rett", u1: u - meta, u2: u + meta, z1: 0, z2: vano.davanzale, stile: "taglio" });
-      primitive.push({ tipo: "rett", u1: u - meta, u2: u + meta, z1: vano.davanzale + vano.altezza, z2: m.altezza, stile: "taglio" });
-    } else {
-      primitive.push({ tipo: "rett", u1: u - meta, u2: u + meta, z1: 0, z2: m.altezza, stile: "taglio" });
+    // Ogni tratto di muro e vano è un solido distinto: il taglio obliquo attraversa anche le spallette.
+    const l = Math.hypot(m.p2.x - m.p1.x, m.p2.y - m.p1.y);
+    if (l < 0.01) continue;
+    const aperture = stato.aperture.filter(a => a.muroId === m.id && a.stato !== "da_demolire");
+    const stazioni = [...new Set([0, l, ...aperture.flatMap(a => [Math.max(0, Math.min(l, a.offset)), Math.max(0, Math.min(l, a.offset + a.larghezza))])])].sort((a, b) => a - b);
+    for (let i = 0; i < stazioni.length - 1; i++) {
+      const da = stazioni[i], a = stazioni[i + 1], centro = (da + a) / 2;
+      const vaniQui = aperture.filter(v => centro > v.offset && centro < v.offset + v.larghezza);
+      const zs = [...new Set([0, m.altezza, ...vaniQui.flatMap(v => [Math.max(0, Math.min(m.altezza, v.davanzale)), Math.max(0, Math.min(m.altezza, v.davanzale + v.altezza))])])].sort((a, b) => a - b);
+      const poligono = rettangoloMuro(m, da, a);
+      const us = intersezioneLinea(poligono, coord, asse);
+      if (us.length < 2) continue;
+      for (let j = 0; j < zs.length - 1; j++) {
+        const z1 = zs[j], z2 = zs[j + 1], z = (z1 + z2) / 2;
+        if (z2 - z1 < 0.01 || vaniQui.some(v => z > v.davanzale && z < v.davanzale + v.altezza)) continue;
+        out.push({ tipo: "rett", u1: Math.min(...us), u2: Math.max(...us), z1, z2, stile: "taglio" });
+      }
     }
   }
-  // il tetto: oltre il taglio in alzato (chiaro), tagliato campito
   const facce = facceDelTetto(stato, tetto);
-  if (facce.length) {
-    const oltreTetto = facce.filter((f) => f.vertici.some((q) => coord(q) > taglio.valore));
-    primitive.unshift(...tettoInAlzato(oltreTetto, v, asse, true));
-    primitive.push(...tettoTagliato(facce, coord, taglio.valore, asse));
+  const fondo = facce.map(f => ({ ...f, vertici: clipSemipiano(f.vertici, coord) })).filter(f => f.vertici.length >= 3);
+  out.unshift(...tettoInAlzato(fondo, v, asse, true));
+  out.push(...tettoTagliato(facce, coord, 0, asse));
+  return out;
+}
+
+/** Sezione coordinata fra piani, quote globali rispetto allo zero dell'edificio. */
+export function sezioneEdificio(piani: PianoProspetto[], taglio: Taglio, nome = "Sezione A-A"): Disegno2D {
+  const primitive: Primitiva[] = [], etichette: Primitiva[] = [];
+  for (const piano of [...piani].sort((a, b) => a.quota - b.quota)) {
+    const pp = primitiveSezione(piano.stato, taglio, piano.tetto);
+    primitive.push(...pp.map(p => spostaZ(p, piano.quota)));
+    if (pp.length) {
+      const d = estensione(nome, pp);
+      etichette.push({ tipo: "testo", u: d.minU - 100, z: piano.quota + 8, testo: `${quotaM(piano.quota)} ${piano.nome}`.trim(), stile: "etichetta", ancora: "fine" });
+    }
   }
-  // pavimento e soffitto fra le pareti tagliate
-  const us = primitive.filter((p): p is Extract<Primitiva, { tipo: "rett" }> => p.tipo === "rett").flatMap((p) => [p.u1, p.u2]);
-  if (us.length) {
-    const h = Math.max(...muri.map((m) => m.altezza), 270);
-    primitive.push({ tipo: "linea", a: { u: Math.min(...us), z: h }, b: { u: Math.max(...us), z: h }, stile: "solaio" });
-  }
-  return conTerraEQuote(nome, primitive);
+  const quotato = conTerraEQuote(nome, primitive);
+  return conAvvisi(estensione(nome, [...quotato.primitive, ...etichette]), avvisiDati(piani, undefined, false));
 }
 
 function conTerraEQuote(titolo: string, primitive: Primitiva[]): Disegno2D {
@@ -277,10 +401,11 @@ function conTerraEQuote(titolo: string, primitive: Primitiva[]): Disegno2D {
   out.push({ tipo: "linea", a: { u: d.minU - 50, z: 0 }, b: { u: d.maxU + 50, z: 0 }, stile: "terra" });
   // quota d'altezza a sinistra e larghezza sotto
   const qu = d.minU - 60;
-  out.push({ tipo: "linea", a: { u: qu, z: 0 }, b: { u: qu, z: d.maxZ }, stile: "quota" });
-  out.push({ tipo: "testo", u: qu - 32, z: d.maxZ / 2, testo: `${(d.maxZ / 100).toFixed(2).replace(".", ",")} m`, stile: "quota" });
-  out.push({ tipo: "linea", a: { u: d.minU, z: -45 }, b: { u: d.maxU, z: -45 }, stile: "quota" });
-  out.push({ tipo: "testo", u: (d.minU + d.maxU) / 2, z: -70, testo: `${((d.maxU - d.minU) / 100).toFixed(2).replace(".", ",")} m`, stile: "quota" });
+  const basso = Math.min(0, d.minZ), altezza = d.maxZ - basso;
+  out.push({ tipo: "linea", a: { u: qu, z: basso }, b: { u: qu, z: d.maxZ }, stile: "quota" });
+  out.push({ tipo: "testo", u: qu - 32, z: (d.maxZ + basso) / 2, testo: `${(altezza / 100).toFixed(2).replace(".", ",")} m`, stile: "quota" });
+  out.push({ tipo: "linea", a: { u: d.minU, z: basso-45 }, b: { u: d.maxU, z: basso-45 }, stile: "quota" });
+  out.push({ tipo: "testo", u: (d.minU + d.maxU) / 2, z: basso-70, testo: `${((d.maxU - d.minU) / 100).toFixed(2).replace(".", ",")} m`, stile: "quota" });
   out.push({ tipo: "testo", u: d.minU, z: d.maxZ + 50, testo: titolo, stile: "titolo" });
   return estensione(titolo, out);
 }
@@ -288,13 +413,30 @@ function conTerraEQuote(titolo: string, primitive: Primitiva[]): Disegno2D {
 // ─── Prospetto quotato ───────────────────────────────────────────────────────
 
 /** Un piano dell'edificio per il prospetto: `quota` = pavimento rispetto al piano terra, cm. */
-export interface PianoProspetto { id: string; nome: string; quota: number; stato: StatoPianta; tetto?: Tetto | null }
+export interface PianoProspetto { id: string; nome: string; quota: number; stato: StatoPianta; tetto?: Tetto | null; nord?: number }
 
 /** I piani di una planimetria per un ambito (fatto o progetto:X); dove la proposta manca resta il fatto. */
 export function pianiProspetto(doc: Planimetria, ambito: string): PianoProspetto[] {
   return [...doc.livelli].sort((a, b) => a.quota - b.quota).map((l) => ({
-    id: l.id, nome: l.nome, quota: l.quota, stato: statoPerAmbito(doc, l.id, ambito) ?? l.fatto, tetto: l.tetto,
+    id: l.id, nome: l.nome, quota: l.quota, stato: statoPerAmbito(doc, l.id, ambito) ?? l.fatto, tetto: l.tetto, nord: doc.nord,
   }));
+}
+
+export interface OpzioniTavolaProspetti extends OpzioniProspetto { tagli?: TaglioNominato[] }
+/** Quattro prospetti geografici e i tagli salvati; il taglio medio è il fallback dei documenti precedenti. */
+export function disegniDellaTavola(stato: StatoPianta | null | undefined, tetto?: Tetto | null, piani?: PianoProspetto[], opzioni: OpzioniTavolaProspetti = {}): Disegno2D[] {
+  if (!stato) return [];
+  const tutti: PianoProspetto[] = piani?.length ? piani : [{id:"corrente",nome:"",quota:0,stato,tetto,nord:opzioni.nord}];
+  const muri=tutti.flatMap(p=>p.stato.muri).filter(m=>m.stato!=="da_demolire");
+  if (!muri.length) return [];
+  const pts=muri.flatMap(m=>[m.p1,m.p2]);
+  const minX=Math.min(...pts.map(p=>p.x)),maxX=Math.max(...pts.map(p=>p.x)),minY=Math.min(...pts.map(p=>p.y)),maxY=Math.max(...pts.map(p=>p.y));
+  const taglioMedio:Taglio=maxX-minX>=maxY-minY?{asse:"verticale",valore:(minX+maxX)/2}:{asse:"orizzontale",valore:(minY+maxY)/2};
+  const tagli=opzioni.tagli??stato.sezioniProgetto??[{id:"sezione-a",nome:"A-A",taglio:taglioMedio}];
+  return [
+    ...(["sud","nord","est","ovest"] as Lato[]).map(lato=>prospettoQuotato(tutti,lato,opzioni)),
+    ...tagli.map(s=>sezioneEdificio(tutti,s.taglio,`Sezione ${s.nome}`)),
+  ].filter(d=>d.primitive.length>0);
 }
 
 /** I codici dell'abaco (F1, P2, PF1…) per id di apertura: il prospetto e l'abaco parlano la stessa lingua. */
@@ -374,13 +516,13 @@ function dettagliSerramento(a: Apertura, m: Muro, lo: number, hi: number, z1: nu
 }
 
 /** La catena di quote parziali e il totale, sotto il terreno: spalle dei vani e filo dei muri, in cm. */
-function catenaOrizzontale(punti: number[], zLinea: number, minU: number, maxU: number): Primitiva[] {
+function catenaOrizzontale(punti: number[], zLinea: number, minU: number, maxU: number, zRiferimento=0): Primitiva[] {
   const out: Primitiva[] = [];
   const u = [...new Set([minU, maxU, ...punti].map((x) => Math.round(x)))].sort((a, b) => a - b);
   const tick = (x: number, z: number) => out.push({ tipo: "linea", a: { u: x - 4, z: z - 4 }, b: { u: x + 4, z: z + 4 }, stile: "quota" });
   out.push({ tipo: "linea", a: { u: u[0], z: zLinea }, b: { u: u[u.length - 1], z: zLinea }, stile: "quota" });
   for (const x of u) {
-    out.push({ tipo: "linea", a: { u: x, z: -6 }, b: { u: x, z: zLinea - 8 }, stile: "richiamo" });
+    out.push({ tipo: "linea", a: { u: x, z: zRiferimento-6 }, b: { u: x, z: zLinea - 8 }, stile: "richiamo" });
     tick(x, zLinea);
   }
   for (let i = 0; i < u.length - 1; i++) {
@@ -411,27 +553,30 @@ function quotaVerticale(u: number, z1: number, z2: number, testo?: string): Prim
  * misure, i simboli di apertura, cassonetti e oscuranti, la catena di quote orizzontali, le quote di piano e le
  * altezze dei vani. Con un piano solo è il prospetto della pianta.
  */
-export function prospettoQuotato(piani: PianoProspetto[], lato: Lato): Disegno2D {
-  const v = SGUARDO[lato];
+export function prospettoQuotato(piani: PianoProspetto[], lato: DirezioneProspetto, opzioni: OpzioniProspetto = {}): Disegno2D {
+  const nord = opzioni.nord ?? piani.find(p => p.nord !== undefined)?.nord;
+  const v = sguardoProspetto(lato, nord);
   const asse = destra(v);
   const ordinati = [...piani].sort((a, b) => a.quota - b.quota).filter((p) => p.stato.muri.some((m) => m.stato !== "da_demolire"));
   const primitive: Primitiva[] = [];
   const punti: number[] = [];
   const quoteVani: Array<{ u: number; z1: number; z2: number }> = [];
-  let sopra: { top: number; lo: number; hi: number } | null = null;
   const ultimo = ordinati.length - 1;
   ordinati.forEach((piano, indice) => {
     const base = piano.quota;
     const visibili = paretiVisibili(piano.stato, v);
     const codici = codiciAperture(piano.stato);
-    const locale: Primitiva[] = primitiveProspetto(piano.stato, v, asse).map((p) => (p.tipo === "rett" && p.stile === "porta" ? { ...p, stile: "porta_chiusa" as const } : p));
+    const dettagli = new Map<string, Primitiva[]>();
     for (const m of visibili) {
+      const locale: Primitiva[] = [];
+      dettagli.set(m.id, locale);
       const u1 = dot(m.p1, asse), u2 = dot(m.p2, asse);
-      if (indice === 0) punti.push(Math.min(u1, u2) - m.spessore / 2, Math.max(u1, u2) + m.spessore / 2);
+      if (indice === 0) punti.push(Math.min(u1, u2) - proiezioneSpessore(m, asse), Math.max(u1, u2) + proiezioneSpessore(m, asse));
       for (const vano of vaniDelMuro(m, piano.stato.aperture)) {
         const lo = Math.min(dot(vano.da, asse), dot(vano.a2, asse)), hi = Math.max(dot(vano.da, asse), dot(vano.a2, asse));
         if (hi - lo < 1) continue;
-        const z1 = vano.a.davanzale, z2 = Math.min(vano.a.davanzale + vano.a.altezza, m.altezza);
+        const z1 = Math.max(0, vano.a.davanzale), z2 = Math.min(vano.a.davanzale + vano.a.altezza, m.altezza);
+        if (z2 <= z1) continue;
         if (indice === 0) punti.push(lo, hi);
         locale.push(...dettagliSerramento(vano.a, m, lo, hi, z1, z2, asse));
         const cod = codici.get(vano.a.id);
@@ -442,29 +587,28 @@ export function prospettoQuotato(piani: PianoProspetto[], lato: Lato): Disegno2D
         if (vano.a.tipo !== "varco" && !quoteVani.some((q) => Math.abs(q.z1 - (base + z1)) < 1 && Math.abs(q.z2 - (base + z2)) < 1)) quoteVani.push({ u: hi, z1: base + z1, z2: base + z2 });
       }
     }
-    // il solaio fra due piani: una fascia piena quanto il piano di sotto
-    if (sopra && base > sopra.top) primitive.push({ tipo: "rett", u1: sopra.lo, u2: sopra.hi, z1: sopra.top, z2: base, stile: "muro" });
-    const rett = locale.filter((p): p is Extract<Primitiva, { tipo: "rett" }> => p.tipo === "rett" && p.stile === "muro");
-    const altezza = Math.max(0, ...visibili.map((m) => m.altezza));
-    if (rett.length) sopra = { top: base + altezza, lo: Math.min(...rett.map((r) => r.u1)), hi: Math.max(...rett.map((r) => r.u2)) };
+    const locale = primitiveProspetto(piano.stato, v, asse, m => dettagli.get(m.id) ?? []).map(p => p.tipo === "rett" && p.stile === "porta" ? { ...p, stile: "porta_chiusa" as const } : p);
+    locale.push(...elementiEsterni(piano.stato, v, asse));
     primitive.push(...locale.map((p) => spostaZ(p, base)));
     if (indice === ultimo) {
       const facce = facceDelTetto(piano.stato, piano.tetto).map((f) => ({ ...f }));
       primitive.push(...[...tettoInAlzato(facce, v, asse, false, piano.tetto?.finitura), ...lucernariInAlzato(piano.stato, facce, v, asse)].map((p) => spostaZ(p, base)));
     }
   });
-  if (!primitive.length) return estensione(NOMI_LATO[lato], []);
+  if (!primitive.length) return estensione(titoloProspetto(lato), []);
 
-  const base = estensione(NOMI_LATO[lato], primitive);
+  const base = estensione(titoloProspetto(lato), primitive);
   const out = [...primitive];
   // terreno e catena di quote
   out.push({ tipo: "linea", a: { u: base.minU - 50, z: 0 }, b: { u: base.maxU + 50, z: 0 }, stile: "terra" });
-  out.push(...catenaOrizzontale(punti, -45, base.minU, base.maxU));
+  const baseQuote=Math.min(0,base.minZ);
+  out.push(...catenaOrizzontale(punti, baseQuote-45, base.minU, base.maxU,baseQuote));
   // quote di piano e altezze a sinistra: una catena fra le quote dei solai e il totale
   const quotaU = base.minU - 60;
+  const quotaMinima = Math.min(0, ...ordinati.map(p => p.quota));
   const livelli = [...new Set([0, ...ordinati.map((p) => Math.round(p.quota)), Math.round(base.maxZ)])].sort((a, b) => a - b);
   for (let i = 0; i < livelli.length - 1; i++) out.push(...quotaVerticale(quotaU, livelli[i], livelli[i + 1]));
-  out.push(...quotaVerticale(quotaU - 45, 0, Math.round(base.maxZ)));
+  out.push(...quotaVerticale(quotaU - 45, quotaMinima, Math.round(base.maxZ)));
   for (const z of livelli) {
     out.push({ tipo: "linea", a: { u: quotaU - 49, z }, b: { u: base.minU - 4, z }, stile: "richiamo" });
   }
@@ -482,8 +626,8 @@ export function prospettoQuotato(piani: PianoProspetto[], lato: Lato): Disegno2D
     for (let i = 0; i < stack.length - 1; i++) if (stack[i + 1] > stack[i]) out.push(...quotaVerticale(quotaD, stack[i], stack[i + 1]));
     for (const z of stack) out.push({ tipo: "linea", a: { u: base.maxU + 4, z }, b: { u: quotaD + 4, z }, stile: "richiamo" });
   }
-  out.push({ tipo: "testo", u: base.minU, z: base.maxZ + 50, testo: ordinati.length > 1 ? `${NOMI_LATO[lato]} · tutto l'edificio` : NOMI_LATO[lato], stile: "titolo" });
-  return estensione(NOMI_LATO[lato], out);
+  out.push({ tipo: "testo", u: base.minU, z: base.maxZ + 50, testo: ordinati.length > 1 ? `${titoloProspetto(lato)} · tutto l'edificio` : titoloProspetto(lato), stile: "titolo" });
+  return conAvvisi(estensione(titoloProspetto(lato), out), avvisiDati(ordinati, nord));
 }
 
 // ─── Uscite ──────────────────────────────────────────────────────────────────

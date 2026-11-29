@@ -494,7 +494,7 @@ export default function RenderPlanimetriaScheda() {
         );
       })()}
 
-      <ProspettiDialog aperto={prospetti} onChiudi={() => setProspetti(false)} stato={statoPerAmbito(documento, livello.id, ambito)} tetto={livello.tetto} titolo={data.riga.titolo} piani={pianiProspetto(documento, ambito)} />
+      <ProspettiDialog aperto={prospetti} onChiudi={() => setProspetti(false)} stato={statoPerAmbito(documento, livello.id, ambito)} tetto={livello.tetto} titolo={data.riga.titolo} piani={pianiProspetto(documento, ambito)} nord={documento.nord} livelloId={livello.id} solaLettura tagli={statoPerAmbito(documento, livello.id, ambito)?.sezioniProgetto} />
 
       {scheda==="dettagli" && <div className="space-y-6">
         <StatoVerificaDocumento documento={documento} modifica={percorsoEditor} />

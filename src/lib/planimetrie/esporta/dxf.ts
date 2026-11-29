@@ -66,7 +66,7 @@ export function esportaDxf(vista: VistaPianta, opzioni: OpzioniDxf = {}): Risult
   for (const nome of ORDINE_LAYER) if (usati.has(nome)) motore.layer(LAYER_DXF[nome]);
 
   for (const p of scena.primitive) {
-    if (p.layer === "PAVIMENTI" && !opzioni.pavimenti) continue;
+    if (p.layer === "PAVIMENTI" && !opzioni.pavimenti && !p.opera) continue;
     switch (p.tipo) {
       case "poligono": {
         const punti = p.punti.map(P);
