@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPdfPreviewUrl, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
 import { archiveVariationFile, downloadVariationFile, listVariationFiles, uploadVariationFile, variationPackageName, VARIATION_FILES_MAX, type VariationTemplateFile } from "@/lib/orders/variationTemplateFiles";
 import { variationTemplateExamplePdf, variationTemplateVisualKey } from "@/lib/orders/variationTemplateExample";
@@ -10,6 +11,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function VariationTemplateAttachments({ company, template, content, canEdit, disabled, onBusyChange }: { company: string; template: string; content: VariationTemplateContent; canEdit: boolean; disabled: boolean; onBusyChange: (busy: boolean) => void }) {
   const t = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const client = useQueryClient();
   const queryKey = ["variation-template-files", company, template];
   const files = useQuery({ queryKey, queryFn: () => listVariationFiles(company, template), staleTime: 60_000, retry: false });
@@ -60,7 +63,17 @@ export function VariationTemplateAttachments({ company, template, content, canEd
       <Button size="sm" variant="ghost" disabled={busy || disabled} onClick={() => setSelected(file)}>{t("Mostra PDF")}</Button>
       <Button size="sm" variant="ghost" disabled={busy || disabled} onClick={() => void run(async () => { const blob = await downloadVariationFile(file, company, template); await prepareDownload(blob, variationPackageName(file.file_name, 1), snapshot); })}>{t("Scarica")}</Button>
       {canEdit && <Button size="sm" variant="ghost" disabled={busy || disabled} onClick={() => {
-        if (window.confirm(t("Rimuovere l'allegato dal modello? Il file viene conservato nell'archivio, non modifica documenti già creati."))) void run(async () => { await archiveVariationFile(file, company, template); if (alive.current) setSelected(null); await client.invalidateQueries({ queryKey }); });
+        void (async () => {
+          const ok = await chiediConferma({
+            title: t("Rimuovere l'allegato dal modello?"),
+            description: t("Il file viene conservato nell'archivio, non modifica documenti già creati."),
+            confirmLabel: t("Rimuovi"),
+            cancelLabel: t("Tienilo"),
+            variant: "destructive",
+          });
+          if (!ok) return;
+          await run(async () => { await archiveVariationFile(file, company, template); if (alive.current) setSelected(null); await client.invalidateQueries({ queryKey }); });
+        })();
       }}>{t("Rimuovi dal modello")}</Button>}
     </div></li>)}</ul>
     {!!files.data?.length && <Button variant="outline" disabled={busy || disabled || files.isError} onClick={() => void run(async () => {

@@ -259,6 +259,9 @@ export function QuadroEconomicoRapportino({ rapportinoId, puoModificare = false 
             </span>
             <span className="text-xs text-muted-foreground">
               {ore(Number(r.ore))}{r.costo_orario ? ` × ${euro(r.costo_orario)}/h` : r.ditta ? "" : r.emp ? ` · ${t("costo orario mancante")}` : ` · ${t("senza scheda dipendente")}`}
+              {/* Chi non ha scheda dipendente prende il costo della voce di listino: è una stima,
+                  la stessa che finisce nel rendiconto, e va detto che lo è (29/11/2026). */}
+              {!r.ditta && !r.emp && r.costo_orario ? ` · ${t("stimato dal listino")}` : ""}
             </span>
             <span className="text-right text-xs text-muted-foreground">{t("costo")}</span>
             {conVendita && (
