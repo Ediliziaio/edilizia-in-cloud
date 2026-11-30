@@ -131,9 +131,11 @@ interface EsitoBozza {
 
 /**
  * Il giornale: dal menu su tutte le commesse, dentro la commessa (`orderIdFisso`)
- * solo sulle sue pagine e senza i selettori della commessa.
+ * solo sulle sue pagine e senza i selettori della commessa, e come terza sezione di
+ * Commesse → Rapportini (`incorporata`), dove il titolo lo dà già la pillola: lì la
+ * testata grande sparisce e i suoi due pulsanti scendono nella riga dei filtri.
  */
-export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: string }) {
+export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderIdFisso?: string; incorporata?: boolean }) {
   const tr = useT();
   const formId = useId();
   const { effectiveCompany } = useAuth();
@@ -851,10 +853,29 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
 
   const Titolo = orderIdFisso ? "h2" : "h1";
 
+  const azioni = (
+    <div className="flex shrink-0 items-center gap-2">
+      {/* Su telefono niente export: qui era icon-only, ma un pulsante che
+          scarica un PDF resta un download anche senza etichetta. */}
+      {!isMobile && (
+        <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+          {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
+        </Button>
+      )}
+      {canEditGiornale && (
+        <Button size="sm" className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600" onClick={openNew}>
+          <Plus className="h-4 w-4" />
+          <span className="hidden sm:inline ml-1">{tr("Report")}</span>
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className={incorporata ? "space-y-3" : "space-y-6"}>
       {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-sm sm:p-5">
+      {!incorporata && <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
@@ -865,31 +886,12 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
               <p className="text-xs text-slate-600 sm:text-sm">{orderIdFisso ? tr("Una pagina per ogni giorno di questa commessa") : tr("Diario ufficiale del cantiere")}</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Su telefono niente export: qui era icon-only, ma un pulsante che
-                scarica un PDF resta un download anche senza etichetta. */}
-            {!isMobile && (
-              <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
-                {isExporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4" />
-                )}
-                <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
-              </Button>
-            )}
-            {canEditGiornale && (
-              <Button size="sm" className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600" onClick={openNew}>
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1">{tr("Report")}</span>
-              </Button>
-            )}
-          </div>
+          {azioni}
         </div>
-      </div>
+      </div>}
 
       {/* Order selector */}
-      {(!orderIdFisso || gpsStatus === "success") && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row">
+      {(!orderIdFisso || gpsStatus === "success" || incorporata) && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
         {!orderIdFisso && <Select
           value={selectedOrderId || "__all__"}
           onValueChange={(v) => setSelectedOrderId(v === "__all__" ? "" : v)}
@@ -912,6 +914,7 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
             <span>{tr("GPS attivo")}</span>
           </div>
         )}
+        {incorporata && <div className="sm:ml-auto">{azioni}</div>}
       </div>}
 
       {/* Errore di caricamento — non mascherare con l'empty-state "Nessun report" */}

@@ -56,6 +56,9 @@ import type { StatoRapportino } from "@/lib/campo/rapportinoStato";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RendicontiAzienda = lazy(() => import("@/components/orders/RendicontiAzienda"));
+/* Il giornale dei lavori era una pagina a sé nel menu: le tre cose dello stesso cantiere
+   (documenti, rendiconti, giornale) stanno ora nella stessa scheda, una pillola per una. */
+const GiornaleLavoriContenuto = lazy(() => import("@/pages/azienda/GiornaleLavori").then((m) => ({ default: m.GiornaleLavoriContenuto })));
 
 const VISTE: { id: VistaRapportini; label: string; soloScrivania?: boolean }[] = [
   { id: "elenco", label: "Elenco" },
@@ -110,33 +113,50 @@ function useScaricaPdf() {
   return { scarica: scarica.mutate, inCorso: scarica.isPending ? scarica.variables?.id ?? null : null };
 }
 
+type Sezione = "rapportini" | "rendiconti" | "giornale";
+
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const { canViewOrderAmounts } = usePermissions();
+  const { canViewOrderAmounts, canViewGiornaleLavori } = usePermissions();
   const [params, setParams] = useSearchParams();
-  // «Rapportini | Rendiconti»: due sezioni della stessa scheda, scelta nell'URL (rap_sezione). I rendiconti
-  // hanno i prezzi: senza «Venduto e importi» la sezione non si offre.
-  const sezione = canViewOrderAmounts && params.get("rap_sezione") === "rendiconti" ? "rendiconti" : "rapportini";
-  const scegli = (v: "rapportini" | "rendiconti") => setParams((prev) => {
+  const accessoGiornale = useFeatureAccess("cantieri_avanzati");
+  const { isScopriPlan } = useSubscriptionLimits();
+  const puoVedereGiornale = !!canViewGiornaleLavori && !isScopriPlan && (accessoGiornale.isEnabled || accessoGiornale.isPreview);
+  // «Rapportini | Rendiconti | Giornale»: tre sezioni della stessa scheda, scelta nell'URL
+  // (rap_sezione). I rendiconti hanno i prezzi: senza «Venduto e importi» non si offrono; il
+  // giornale vuole il suo permesso e i cantieri avanzati.
+  const chiesta = params.get("rap_sezione");
+  const sezione = chiesta === "rendiconti" && canViewOrderAmounts ? "rendiconti"
+    : chiesta === "giornale" && puoVedereGiornale ? "giornale"
+    : "rapportini";
+  const scegli = (v: Sezione) => setParams((prev) => {
     const next = new URLSearchParams(prev);
-    if (v === "rendiconti") next.set("rap_sezione", v); else next.delete("rap_sezione");
+    if (v === "rapportini") next.delete("rap_sezione"); else next.set("rap_sezione", v);
     return next;
   }, { replace: true });
-  const selettore = canViewOrderAmounts ? (
+  const sezioni: [Sezione, string][] = [["rapportini", t("Rapportini")]];
+  if (canViewOrderAmounts) sezioni.push(["rendiconti", t("Rendiconti")]);
+  if (puoVedereGiornale) sezioni.push(["giornale", t("Giornale")]);
+  const selettore = sezioni.length > 1 ? (
     <div role="group" aria-label={t("Sezione")} className={RIGA_PILLOLE}>
-      {([["rapportini", t("Rapportini")], ["rendiconti", t("Rendiconti")]] as const).map(([v, etichetta]) => (
+      {sezioni.map(([v, etichetta]) => (
         <button key={v} type="button" aria-pressed={sezione === v} className={cn(PILLOLA, sezione === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => scegli(v)}>{etichetta}</button>
       ))}
     </div>
   ) : null;
   // Cambiando azienda non resta niente della precedente.
+  const chiave = effectiveCompany?.id ?? "nessuna-azienda";
   return (
     <div className="space-y-3">
       {selettore}
-      {sezione === "rendiconti"
-        ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={effectiveCompany?.id ?? "nessuna-azienda"} /></Suspense>
-        : <Pagina key={effectiveCompany?.id ?? "nessuna-azienda"} companyId={effectiveCompany?.id} />}
+      {sezione === "rendiconti" ? (
+        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
+      ) : sezione === "giornale" ? (
+        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
+      ) : (
+        <Pagina key={chiave} companyId={effectiveCompany?.id} />
+      )}
     </div>
   );
 }

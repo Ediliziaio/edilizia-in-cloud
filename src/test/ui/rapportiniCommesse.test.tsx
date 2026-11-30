@@ -49,6 +49,7 @@ vi.mock("@/lib/csvExport", () => ({ exportToCSV: stato.esporta }));
 vi.mock("sonner", () => ({ toast: { error: stato.toastErrore } }));
 vi.mock("@/components/orders/LaborApprovalDialog", () => ({ LaborApprovalDialog: (p: { reportId: string; onReject?: () => void }) => <div role="dialog">Controllo di {p.reportId}<button onClick={p.onReject}>Rifiuta</button></div> }));
 vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () => <div>Blocchi del rapportino</div> }));
+vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";
 
@@ -411,4 +412,29 @@ it("all’ingresso legge il mese corrente invece di caricare tutto lo storico", 
   apri("?tab=rapportini", false);
   expect(stato.chiamate[0]).toEqual(["c1", "2026-09", true]);
   expect(screen.getByRole("button", {name:"Mese precedente"})).toBeInTheDocument();
+});
+
+/* Dal 30/11/2026 il giornale non è più una pagina a sé nel menu: è la terza pillola di questa
+   scheda. Chi non lo può vedere non deve nemmeno vedere la pillola. */
+describe("la pillola del giornale", () => {
+  it("c'è per chi ha il permesso, e la scelta resta nell'indirizzo", async () => {
+    stato.canViewGiornale = true;
+    apri();
+    const pillola = screen.getByRole("button", { name: "Giornale" });
+    fireEvent.click(pillola);
+    await waitFor(() => expect(indirizzo()).toContain("rap_sezione=giornale"));
+  });
+
+  it("non c'è per chi non può vedere il giornale", () => {
+    stato.canViewGiornale = false;
+    apri();
+    expect(screen.queryByRole("button", { name: "Giornale" })).not.toBeInTheDocument();
+  });
+
+  it("non c'è nel piano Scopri, anche col permesso", () => {
+    stato.canViewGiornale = true;
+    stato.scopri = true;
+    apri();
+    expect(screen.queryByRole("button", { name: "Giornale" })).not.toBeInTheDocument();
+  });
 });
