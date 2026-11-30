@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AVVISO_CAPARRA, CAUSALE_REVERSE_CHARGE, CAUSALE_SPLIT_PAYMENT,
+  AVVISO_CAPARRA, causaleReverseCharge, causaleSplitPayment,
   bozzaFatturaPagamento, bozzaFatturaSal, descrizioneUnita, etichettaFattura, fatturaDi,
   leggiDatiFattura, leggiElencoFatture, messaggioFattura,
   type DatiFatturaPagamento, type DatiFatturaSal,
@@ -97,9 +97,9 @@ describe("bozzaFatturaSal", () => {
     const b = bozzaFatturaSal(datiSal({ reverse_charge: true, split_payment: true }), "22");
     expect(b.iva_totale).toBe(0);
     expect(b.righe?.[0].natura_iva).toBe("N6_3");
-    expect(b.causale).toContain(CAUSALE_REVERSE_CHARGE);
+    expect(b.causale).toContain(causaleReverseCharge());
     // Reverse charge e split payment non stanno insieme: vince l'inversione contabile.
-    expect(b.causale).not.toContain(CAUSALE_SPLIT_PAYMENT);
+    expect(b.causale).not.toContain(causaleSplitPayment());
     expect(b.esigibilita_iva).toBeUndefined();
     expect(b.totale_documento).toBe(895);
   });
@@ -110,7 +110,7 @@ describe("bozzaFatturaSal", () => {
     expect(b.riepilogo_iva?.every((r) => r.esigibilita === "S")).toBe(true);
     expect(b.totale_documento).toBe(1091.9);
     expect(b.totale_da_pagare).toBe(895);
-    expect(b.causale).toContain(CAUSALE_SPLIT_PAYMENT);
+    expect(b.causale).toContain(causaleSplitPayment());
   });
 
   it("una PA riceve una fattura PA", () => {

@@ -6,6 +6,7 @@
  * dati della PA. Solo dati: la fattura la crea l'editor (documento_crea).
  */
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
+import { dicituraAllaData } from "../../../shared/fiscale/riferimentiNormativiIva";
 import type { ClienteSnapshot, RiepilogoIVA, RigaDocumento, TipoDocumento } from "@/types/fatturazione";
 
 export interface AnagraficaFatturazione {
@@ -110,7 +111,8 @@ export function bozzaFatturaCertificato(d: DatiFatturaCertificato): BozzaFattura
     note_documento: [
       d.orderCode ? `Rif. commessa ${d.orderCode}` : null,
       `Certificato di pagamento n. ${c.numero} del ${dataIt(c.data)}, SAL n. ${sal.numero}`,
-      c.split_payment ? "Scissione dei pagamenti (art. 17-ter DPR 633/1972)" : null,
+      // La norma alla data del certificato: dal 2027 è l'art. 65 del Testo unico IVA.
+      c.split_payment ? dicituraAllaData("split_payment", c.data, (n) => `Scissione dei pagamenti (${n})`, "Scissione dei pagamenti") : null,
     ].filter(Boolean).join(" — "),
     ...(cig && { cig }),
     ...(cup && { cup }),

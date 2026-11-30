@@ -8,6 +8,7 @@
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
 import type { DocumentoFiscale, RigaDocumento, ClienteSnapshot, RiepilogoIVA } from "@/types/fatturazione";
+import { causaleReverseCharge } from "@/lib/orders/generali/fatture";
 
 /* ─── Raggruppare per cantiere ───────────────────────────────────────── */
 
@@ -109,6 +110,8 @@ export interface DatiFatturaDaRendiconto {
   giorniPagamento?: number | null;
   /** L'aliquota ordinaria dell'azienda. Ignorata in reverse charge. */
   aliquotaIva?: string;
+  /** La data della fattura: decide quale norma cita la dicitura (DPR 633/72 fino al 2026, Testo unico IVA dal 2027). Senza, oggi. */
+  dataFattura?: string | Date;
   /**
    * La riga di `anagrafiche_native` del committente, se c'e'.
    *
@@ -237,9 +240,7 @@ export function prefillFatturaDaRendiconto(d: DatiFatturaDaRendiconto): Partial<
       (d.riferimentoCommittente ? ` — Vs. rif. ${d.riferimentoCommittente}` : ""),
   ];
   if (reverse) {
-    causale.push(
-      "Inversione contabile — prestazioni rese nel settore edile in regime di subappalto, art. 17 comma 6 lettera a) del DPR 633/72",
-    );
+    causale.push(causaleReverseCharge(d.dataFattura ?? new Date()));
   }
 
   const nome =

@@ -145,6 +145,14 @@ describe("quello che la legge chiede nell'XML", () => {
     expect(testi(d, "Natura")).toEqual(["N6.3", "N6.3"]);
     expect(testi(d, "RiferimentoNormativo")).toEqual(["Inversione contabile art. 17 c.6 lett. a DPR 633/72"]);
   });
+  it("dal 1° gennaio 2027 la norma è quella del Testo unico IVA, per data della fattura (L10)", () => {
+    const rc = [riga("Subappalto opere murarie", 1, 5000, "0", { natura_iva: "N6_3" })];
+    expect(testi(fattura(rc, {}, { data_emissione: "2026-12-31" }), "RiferimentoNormativo")).toEqual(["Inversione contabile art. 17 c.6 lett. a DPR 633/72"]);
+    expect(testi(fattura(rc, {}, { data_emissione: "2027-01-01" }), "RiferimentoNormativo")).toEqual(["Inversione contabile art. 64 c.6 lett. a D.Lgs. 10/2026"]);
+    // Una natura che dal 2027 non ha una norma verificata: il campo resta vuoto, niente articolo abrogato.
+    const cell = [riga("Telefoni", 1, 1000, "0", { natura_iva: "N6_5" })];
+    expect(testi(fattura(cell, {}, { data_emissione: "2027-01-01" }), "RiferimentoNormativo")).toEqual([]);
+  });
   it("la causale del documento arriva nell'XML, spezzata a 200 caratteri", () => {
     const lunga = `IVA 10% art. 7 c.1 lett. b L. 488/1999. ${"Beni significativi: serramenti. ".repeat(10)}`;
     const d = fattura([riga("Sostituzione infissi", 1, 1000, "10")], {}, { causale: [lunga] });
