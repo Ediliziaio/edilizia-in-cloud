@@ -43,7 +43,6 @@ import {
   Shield,
   FileStack,
   Search,
-  ClipboardList,
   PanelLeft,
   PanelLeftClose,
 } from "lucide-react";
@@ -391,16 +390,11 @@ const COMMERCIALISTA_ALLOWED_URLS = new Set([
   // ora canManagePortal (il commercialista esterno non deve gestirla).
 ]);
 
-const COMMERCIALISTA_EXTRA_CANTIERI_ITEMS: NavItem[] = [
-  {
-    title: "Giornale Lavori",
-    url: "/azienda/giornale-lavori",
-    icon: ClipboardList,
-    permissionKey: "canViewGiornaleLavori",
-    featureKey: "cantieri_avanzati",
-    groupLabel: "Controllo",
-  },
-];
+/* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
+   Commesse → Rapportini, terza pillola accanto a Rendiconti. Anche il commercialista ci
+   arriva da lì (`/azienda/ordini` è fra i suoi percorsi). L'indirizzo
+   `/azienda/giornale-lavori` resta valido per i collegamenti a una singola giornata. */
+const COMMERCIALISTA_EXTRA_CANTIERI_ITEMS: NavItem[] = [];
 
 function appendSearchToAziendaUrl(url: string, search: string) {
   if (!search || !url.startsWith("/azienda")) return url;
@@ -1269,7 +1263,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                 .filter(a => !isCommercialistaMode || COMMERCIALISTA_ALLOWED_AREA_IDS.has(a.id))
                 .map(area => {
                   const sourceItems =
-                    isCommercialistaMode && area.id === "area_cantieri"
+                    isCommercialistaMode && area.id === "area_cantieri" && COMMERCIALISTA_EXTRA_CANTIERI_ITEMS.length
                       ? [...area.items, ...COMMERCIALISTA_EXTRA_CANTIERI_ITEMS]
                       : area.items;
                   const visibleItems = filterNavItems(sourceItems);
