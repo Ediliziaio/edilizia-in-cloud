@@ -11,7 +11,7 @@ import { battiscopaLocale } from "./battiscopa";
 import { CostruttoreMesh } from "./costruttore";
 import { chiaveModelloElemento, costruisciElemento, modelloElemento } from "./elementi";
 import { haProfiloAuto3D } from "./autoDaSagoma";
-import { MODELLO_AUTO_DA_TAVOLA, modelloCatalogo3D, richiedeAltezzaComplemento } from "../../../../shared/planimetrie/modelliArredo";
+import { MODELLI_CATALOGO_3D, MODELLO_AUTO_DA_TAVOLA, modelloCatalogo3D, richiedeAltezzaComplemento } from "../../../../shared/planimetrie/modelliArredo";
 import { attaccoDoccia3D } from "./doccia";
 import { areaConSegno, per, piu, poligonoConBuchi, pulisciPoligono, puntoNelPoligono, triangola, v2, type V2 } from "./geometria2d";
 import { latoEsterno } from "../../../../shared/planimetrie/serramenti.ts";
@@ -438,7 +438,26 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
     const foro = opzioni.foroScala && !opzioni.buchiPavimento?.length && /scal/i.test(l.nome);
     if (!foro) {
       const pav = new CostruttoreMesh();
-      pav.orizzontale(buchiPav.length ? poligonoConBuchi(contorno, buchiPav) : contorno, 0, true);
+      const superficie = buchiPav.length ? poligonoConBuchi(contorno, buchiPav) : contorno;
+      // I piatti a filo pavimento hanno la superficie concava sotto quota0:
+      // la finitura continua del locale non deve coprirne la vasca e lo scarico.
+      const incassi: ScavoPiscina[] = conElementi ? pianta.elementi.flatMap(e => {
+        const id = modelloCatalogo3D(e.tipo, e.modello);
+        const dati = id ? MODELLI_CATALOGO_3D[id] : undefined;
+        if (!dati || !("incassoCm" in dati) || !("soloPiatto" in dati) || !dati.soloPiatto ||
+          (e.quotaDaPavimento ?? 0) !== 0 || (e.localeId ? e.localeId !== l.id : !puntoNelPoligono(v2(e.centro.x * CM, e.centro.y * CM), contorno))) return [];
+        const a = e.rotazione * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        const dx = (e.larghezza ?? dati.misure.larghezza) * CM / 2;
+        const dz = (e.profondita ?? dati.misure.profondita) * CM / 2;
+        const sagoma = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z]) =>
+          v2(e.centro.x * CM + x * dx * c - z * dz * s, e.centro.y * CM + x * dx * s + z * dz * c));
+        return [{ contorno: sagoma, min: v2(Math.min(...sagoma.map(p => p.x)), Math.min(...sagoma.map(p => p.y))),
+          max: v2(Math.max(...sagoma.map(p => p.x)), Math.max(...sagoma.map(p => p.y))), fondo: -(e.altezza ?? dati.misure.altezza) * CM }];
+      }) : [];
+      if (incassi.length) for (const triangolo of triangola(superficie)) {
+        const faccia = triangolo.map(i => [superficie[i].x, 0, superficie[i].y] as V3);
+        for (const pezzo of ritagliaScavi(faccia, incassi)) pav.poligono(pezzo, [0, 1, 0]);
+      } else pav.orizzontale(superficie, 0, true);
       const materialeBase = materialeFinitura(l.finiture?.pavimento, "pavimento", materialePavimento(l.destinazione));
       const tramaPavimento = definizioneMateriale(materialeBase)?.tessitura?.trama;
       mesh.push(pav.mesh({ id: `pavimento:${l.id}`, nome: `Pavimento ${l.nome}`, genere: "pavimento",
@@ -481,7 +500,9 @@ export function costruisciScena(pianta: PiantaPer3D, opzioni: OpzioniScena = {})
       if (piscina && Math.min(l ?? modello.misure.l, p ?? modello.misure.p) > 0) {
         scaviPiscine.push(scavoPiscina(centro, l ?? modello.misure.l, p ?? modello.misure.p, h ?? modello.misure.h, rotazione, quota));
       }
-      const doccia = chiaveModelloElemento(el.tipo) === "doccia";
+      const datiCatalogo = arredoCatalogo ? MODELLI_CATALOGO_3D[arredoCatalogo] : undefined;
+      const soloPiatto = datiCatalogo && "soloPiatto" in datiCatalogo && datiCatalogo.soloPiatto;
+      const doccia = chiaveModelloElemento(el.tipo) === "doccia" && !soloPiatto;
       const attacco = doccia ? attaccoDoccia3D(v2(centro.x, centro.z), rotazione, l ?? modello.misure.l, p ?? modello.misure.p,
         h ?? modello.misure.h, vista === "confronto" ? muri.filter(m => m.stato !== "demolire") : muri, estremi, vaniAperti) : null;
       if (doccia && !attacco) {

@@ -1,0 +1,105 @@
+{
+  "id": "muuto-midst-table",
+  "brand": "Muuto",
+  "name": "Midst Table Ø120",
+  "designer": "TAF Studio",
+  "category": "tavolo",
+  "variant": "Piano rovere oliato scuro, base nera",
+  "sourcePage": "https://www.muuto.com/product/Midst-Table--MITAB120R/",
+  "sourceArchive": "https://assets.presscloud.com/file/57/579705961241518/Midst-Table-3D.zip",
+  "sourceSHA256": "f59d2409eff5e0d102432a8859c5acb8780081ad36ebf1ab39a2a6e1cf951b1f",
+  "originalArchiveSHA256": "cc28cb282a57cf5cf07b3905b52e9df98f378dc81215dbd7a04161852c2fa80c",
+  "assetPath": "public/planimetrie/modelli/muuto-midst-table.glb",
+  "sha256": "8024fb8c7944d8f97e6148c606e124daa10d872f51c4921bd6f03918a269b912",
+  "nominalDimensionsCm": {
+    "larghezza": 120,
+    "profondita": 120,
+    "altezza": 73.5
+  },
+  "measuredDimensionsCm": {
+    "larghezza": 120.00000476837158,
+    "profondita": 120.00000476837158,
+    "altezza": 73.14038276672355
+  },
+  "unitConversion": "OBJ millimetri → metri (0.001), nessun ridimensionamento arbitrario. Il loader adatta alle misure nominali di catalogo.",
+  "upAxis": "Y",
+  "frontAxis": "simmetria radiale",
+  "triangles": 24584,
+  "meshObjects": 1,
+  "materials": [
+    {
+      "name": "muuto-midst-base",
+      "texture": "Midst-Table-3D/Texture/Base/Black.jpg",
+      "roughness": 0.23000000417232513,
+      "metallic": 0.0,
+      "trama": "catalogo-muuto-midst-table-0"
+    },
+    {
+      "name": "muuto-midst-top",
+      "texture": "Midst-Table-3D/Texture/Tabletop/Dark Oiled Oak.jpg",
+      "roughness": 0.46000000834465027,
+      "metallic": 0.0,
+      "trama": "catalogo-muuto-midst-table-1"
+    }
+  ],
+  "license": {
+    "kind": "manufacturer-user-declared-authorization",
+    "declaration": "Ho autorizzazioni dei produttori",
+    "declaredBy": "utente in chat",
+    "documentProvided": false,
+    "isCC0": false,
+    "termsSource": "https://www.muuto.com/terms--agreements/",
+    "note": "Mesh e texture originali Muuto, diritti del produttore; incorporazione nel gestionale nel perimetro dell’autorizzazione dichiarata dall’utente. Non è una licenza pubblica CC0 e non è stato inventato alcun contratto."
+  },
+  "qa": {
+    "blender": "4.5.3 LTS",
+    "meshImported": true,
+    "hasUV": true,
+    "textureImagesPresent": true,
+    "floorMinM": 8.881784197001252e-16,
+    "frontRearImages": [
+      ".tmp/modelli-produttori/mobili/qa/muuto-midst-table-front.png",
+      ".tmp/modelli-produttori/mobili/qa/muuto-midst-table-rear.png",
+      ".tmp/modelli-produttori/mobili/qa/muuto-midst-table-perspective.png",
+      ".tmp/modelli-produttori/mobili/qa/muuto-midst-table-top.png"
+    ],
+    "visualReview": "Controllate manualmente viste fronte, retro, alto e prospettiva: silhouette coerente, quattro piedini a terra per la sedia, basamento continuo per il tavolo, nessuna parte flottante osservata.",
+    "exportValidation": {
+      "magic": "glTF",
+      "gltfVersion": "2.0",
+      "bufferEmbedded": true,
+      "materialsTrama": [
+        "catalogo-muuto-midst-table-0",
+        "catalogo-muuto-midst-table-1"
+      ],
+      "uvAccessors": true,
+      "imagesEmbedded": true
+    },
+    "roundtrip": {
+      "id": "muuto-midst-table",
+      "roundtripGLB": true,
+      "finiteCoordinates": true,
+      "triangles": 24584,
+      "hasUV": true,
+      "missingTextureImages": [],
+      "boundingBoxM": {
+        "min": [
+          -0.6000000238418579,
+          -0.5999999642372131,
+          -2.0314622872774635e-08
+        ],
+        "max": [
+          0.6000000238418579,
+          0.6000000834465027,
+          0.7314038276672363
+        ]
+      }
+    }
+  },
+  "sourceRepairs": [
+    "Riferimento mtllib corretto per corrispondere al file MTL incluso nel medesimo archivio",
+    "Materiali Phong/MTL convertiti in PBR con texture originali ufficiali; nessuna mesh sostitutiva"
+  ],
+  "pbrLimitations": "Archivi originali con sole mappe colore. Roughness costante calibrata nei materiali, normal neutra e AO=1 nelle mappe ausiliarie; nessuna mappa di rugosità/rilievo misurata dal produttore.",
+  "metadatiDistribuzione": "Aggiunti fonte, licenza proprietaria dichiarata e riferimento provenienza al GLB; buffer geometria/materiali invariato."
+}

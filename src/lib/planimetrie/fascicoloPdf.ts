@@ -498,15 +498,16 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         const base = e.etichetta?.trim() || nomeDelTipo(e.tipo);
         const scheda = modelloArredo(e.tipo, e.modello);
         const modello = scheda?.nome;
+        const linkScheda = scheda?.schedaCostruttore ?? scheda?.schedaModello;
         pagina.drawText(ellissi(base, 278), { x: M + 194, y: modello ? y + 4 : y, size: 10, font: bold, color: nero });
-        if (modello && modello !== base) pagina.drawText(ellissi(modello, scheda?.schedaCostruttore ? 186 : 278, 8), { x: M + 194, y: y - 8, size: 8, font, color: grigio });
-        if (scheda?.schedaCostruttore) {
+        if (modello && modello !== base) pagina.drawText(ellissi(modello, linkScheda ? 186 : 278, 8), { x: M + 194, y: y - 8, size: 8, font, color: grigio });
+        if (linkScheda) {
           const x = M + 388;
           pagina.drawText("Scheda tecnica", { x, y: y - 8, size: 8, font, color: blu });
           pagina.drawLine({ start: { x, y: y - 10 }, end: { x: x + 54, y: y - 10 }, thickness: .4, color: blu });
           pagina.node.addAnnot(doc.context.register(doc.context.obj({
             Type: "Annot", Subtype: "Link", Rect: [x - 3, y - 13, x + 59, y + 2],
-            Border: [0, 0, 0], A: { S: "URI", URI: PDFString.of(scheda.schedaCostruttore) },
+            Border: [0, 0, 0], A: { S: "URI", URI: PDFString.of(linkScheda) },
           })));
         }
         pagina.drawText(`${num(e.larghezza)} x ${num(e.profondita)} x ${e.altezza === undefined ? "-" : num(e.altezza)}`, { x: M + 493, y, size: 9, font, color: nero });

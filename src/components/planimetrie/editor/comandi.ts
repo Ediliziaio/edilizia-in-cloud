@@ -26,7 +26,7 @@ import {
   type TipoApertura,
 } from "./adattatore";
 import { funzionePareteDaVerificare, type TipoArea, type TipoZanzariera } from "../../../../shared/planimetrie/modello.ts";
-import { misureCambioAuto } from "../../../../shared/planimetrie/modelliArredo.ts";
+import { misureCambioModello } from "../../../../shared/planimetrie/modelliArredo.ts";
 import { eAvvolgibile, oscuranteAmmessi, sistemiAmmessi, zanzarieraAmmessa } from "../../../../shared/planimetrie/serramenti.ts";
 import { diff, direzione, dist, lunghezzaMuro, muroPiuVicino, proiettaSuMuro, puntoSulMuro, sulSegmento, uguali } from "./geometria";
 
@@ -711,11 +711,11 @@ export function modificaElemento(
       return { ...e, ...norm, origine: "stimata" as const, origineMisure: { posizione: e.origineMisure?.posizione ?? e.origine, rotazione: e.origineMisure?.rotazione ?? e.origine }, fonteIngombro: "catalogo" as const, alzateCad: undefined, modello: undefined, trattiSimbolo: undefined };
     }
     // Spostare o ruotare una sagoma non conferma le dimensioni ricavate dalla scala.
-    const taglia = misureCambioAuto(e, norm.modello);
+    const taglia = misureCambioModello(e, norm.modello);
     const origineMisure = { ...(taglia?.origineMisure ?? e.origineMisure) };
-    if (norm.altezza !== undefined && norm.altezza !== e.altezza) origineMisure.altezza = "rilevata";
+    if (norm.altezza !== undefined && (taglia || norm.altezza !== e.altezza)) origineMisure.altezza = "rilevata";
     for (const asse of ["larghezza", "profondita"] as const) {
-      if (norm[asse] !== undefined && norm[asse] !== e[asse]) origineMisure[asse] = "rilevata";
+      if (norm[asse] !== undefined && (taglia || norm[asse] !== e[asse])) origineMisure[asse] = "rilevata";
     }
     return { ...e, ...taglia, ...norm, ...(Object.keys(origineMisure).length ? { origineMisure } : {}) };
   });

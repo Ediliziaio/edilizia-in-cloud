@@ -1,0 +1,40 @@
+{
+  "id": "kaldewei-oyo-duo",
+  "fonte": "https://www.kaldewei.de/produkte/badewannen/detail/product/meisterstueck-oyo-duo/",
+  "download": "https://www.kaldewei.de/produkte/badewannen/detail?tx_wkkaldeweiproducts_product%5Baction%5D=download&tx_wkkaldeweiproducts_product%5BarticlegroupUid%5D=8867&tx_wkkaldeweiproducts_product%5Bcontroller%5D=Product&tx_wkkaldeweiproducts_product%5BdownloadType%5D=bim&tx_wkkaldeweiproducts_product%5Bmodellnr%5D=1050-4034&tx_wkkaldeweiproducts_product%5BparentArticleUid%5D=0&type=1652&cHash=251d0dbca20b1c5d92b0068a8a403d24",
+  "fileSorgente": "1050 - higher Resolution(300).obj",
+  "sha256Sorgente": "430ad13a773d21e0ee261f4328c13fcc17569fb8e03f3ef1c51c1a4aff8c9beb",
+  "sha256GLB": "998407cfd11d27be10cae5e5d775b0417ab2f479b2970962a36add23a0f0bd44",
+  "licenza": "Proprietaria del produttore; non CC0",
+  "condizioniURL": "https://www.kaldewei.de/professionals/3d-und-bim-dateien/",
+  "autorizzazione": "Redistribuzione nel gestionale autorizzata dal produttore secondo dichiarazione dell’utente in chat il 30/11/2026. Nessun documento privato inventato o allegato.",
+  "verificataIl": "2026-11-30",
+  "generazioneAI": false,
+  "costoProvider": 0,
+  "dimensioniCatalogoCm": {
+    "larghezza": 163,
+    "profondita": 77,
+    "altezza": 58
+  },
+  "dimensioniMeshMetri": [
+    1.6302359104156494,
+    0.7702357769012451,
+    0.5800002217292786
+  ],
+  "unitaSorgente": "millimetri",
+  "minimoZ": 0.0,
+  "mesh": [
+    {
+      "nome": "1050 - higher Resolution(300)",
+      "vertici": 46259,
+      "triangoli": 16779,
+      "bordiAperti": 45647,
+      "normaliFinite": true
+    }
+  ],
+  "materiali": [
+    "Kaldewei acciaio smaltato bianco"
+  ],
+  "note": "Modello ufficiale 1050: vasca1630×770×580mm;439mm indica profondità interna inclusa piletta, non altezza. Mesh CAD priva di UV e texture; finitura smalto bianco impostata esplicitamente, senza mappe inventate. Ingombro CAD differisce dal nominale di0,24mm per tassellazione.",
+  "metadatiDistribuzione": "Aggiunti fonte, licenza proprietaria dichiarata e riferimento provenienza al GLB; buffer geometria/materiali invariato."
+}

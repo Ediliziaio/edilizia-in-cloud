@@ -18,7 +18,7 @@ import { puntoNelPoligono } from "../../../shared/planimetrie/geometria";
 import { ambitoGeometriaDelPiano, COLORI_INFISSI_PROGETTO, materialiDelProgetto, PROFILI_PROGETTO, type InfissiProgetto } from "../../../shared/planimetrie/materialiProgetto";
 import { eAmbienteInterno, type Elemento, type Finiture, type Livello, type Locale, type Planimetria, type PosaPavimento, type StatoPianta } from "../../../shared/planimetrie/modello";
 import { SceltaModelloArredo } from "./SceltaModelloArredo";
-import { misureCambioAuto, modelloArredo, richiedeAltezzaComplemento } from "../../../shared/planimetrie/modelliArredo";
+import { misureCambioModello, modelloArredo, richiedeAltezzaComplemento } from "../../../shared/planimetrie/modelliArredo";
 import { anteDi } from "../../../shared/planimetrie/serramenti";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento";
 import { statoPerAmbito } from "../../../shared/render-planimetria/vincoli";
@@ -249,11 +249,11 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
     if (!arrediDaAggiornare.size) return;
     const aggiornati = new Map<string, Elemento>();
     for (const a of oggettiConLoStessoTipo) {
-      const taglia = misureCambioAuto(a, scelta.modello);
+      const taglia = misureCambioModello(a, scelta.modello);
       const nuovo = { ...a, ...taglia, ...scelta };
       const stanza = taglia && stanze.find(l => appartieneA(a, l));
       if (stanza && !ingombroDentroLocale(nuovo, stanza.contorno)) {
-        setMessaggio(t("Il modello scelto esce dal locale. Sposta prima l’auto."));
+        setMessaggio(t("Il modello scelto esce dal locale. Sposta prima l’elemento."));
         return;
       }
       aggiornati.set(a.id, nuovo);

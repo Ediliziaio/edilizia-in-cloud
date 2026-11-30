@@ -35,6 +35,11 @@ function caricaModello(sorgente: Sorgente) {
 async function leggiGlb(sorgente: Sorgente): Promise<ParteModello[]> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const auto = sorgente.tipo === "auto";
+  const datiCatalogo = sorgente.tipo === "catalogo" ? MODELLI_CATALOGO_3D[sorgente.posa.modello] : undefined;
+  // Quota di incasso relativa all’altezza nominale: la superficie resta a filo
+  // pavimento anche quando l’utente ridimensiona esplicitamente il componente.
+  const incassoNormalizzato = datiCatalogo && "incassoCm" in datiCatalogo
+    ? datiCatalogo.incassoCm / datiCatalogo.misure.altezza : 0;
   const file = auto ? `auto-${sorgente.posa.modello}` : sorgente.posa.modello;
   const rotazione = sorgente.tipo === "catalogo" ? MODELLI_CATALOGO_3D[sorgente.posa.modello].rotazione
     : sorgente.posa.modello === "highland" ? -90 : 0;
@@ -87,6 +92,7 @@ async function leggiGlb(sorgente: Sorgente): Promise<ParteModello[]> {
     const inizio = parte.posizioni.length / 3;
     for (let i = 0; i < posizione.count; i++) {
       pos.fromBufferAttribute(posizione, i).applyMatrix4(o.matrixWorld).sub(centro).divide(misura);
+      pos.y -= incassoNormalizzato;
       // Le posizioni diventano un cubo unitario prima della scala finale: le normali
       // devono subire l'inversa trasposta anche in questo passaggio.
       norm.fromBufferAttribute(normale, i).applyNormalMatrix(matrice).multiply(misura).normalize();

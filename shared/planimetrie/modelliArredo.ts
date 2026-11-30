@@ -7,6 +7,8 @@ import { SEDIE_PRANZO, TAVOLI_PRANZO } from "./catalogoPranzo.ts";
 import { COLLEZIONE_NOTTE_LIVING } from "./collezioneNotteLiving.ts";
 import { modelliComposizioni } from "./composizioniCucinaBagno.ts";
 import { AUTO_FAMILIARI } from "./autoFamiliari.ts";
+import { POLTRONA_SCOCCA } from "./poltronaScocca.ts";
+import { ARREDI_PRODUTTORI, CREDITI_PRODUTTORI } from "./arrediProduttori.ts";
 /** Stessa categoria e stesso ingombro del simbolo. Cambia il modello visibile nel 3D e nel render. */
 export interface ModelloArredo {
   id: string;
@@ -32,6 +34,7 @@ export const MODELLI_CATALOGO_3D = {
   ...CREDITI_KHRONOS,
   ...CREDITI_KENNEY,
   ...CREDITI_POLY_HAVEN,
+  ...CREDITI_PRODUTTORI,
   "tavolo-massello": { titolo: "Wooden Table 02", autore: "Serhii Khromov", fonte: "https://polyhaven.com/a/wooden_table_02", parti: 1, rotazione: 0 },
   "sedia-pelle": { titolo: "Dining Chair 02", autore: "James Ray Cock", fonte: "https://polyhaven.com/a/dining_chair_02", parti: 1, rotazione: 0 },
   "tavolino-intarsio": { titolo: "Modern Coffee Table 01", autore: "Amin", fonte: "https://polyhaven.com/a/modern_coffee_table_01", parti: 1, rotazione: 90 },
@@ -162,7 +165,7 @@ const MODELLI: Record<string, readonly ModelloArredo[]> = {
     ...COLLEZIONE_NOTTE_LIVING.pouf,
   ],
   poltrona: [
-    { id: "poltrona-scocca", nome: "Poltrona con scocca in legno", descrizione: "Scocca con venatura e seduta in pelle. Modello Poly Haven.", render: "the modeled timber shell lounge chair with its leather cushion" },
+    POLTRONA_SCOCCA,
   ],
   scrivania: [
     { id: "rovere_monitor", nome: "Scrivania in rovere con monitor", descrizione: "Postazione con monitor su piedistallo, tastiera e mouse. L’altezza indica il piano di lavoro.",
@@ -251,7 +254,7 @@ const AUTO_DA_TAVOLA: ModelloArredo = {
 };
 
 // Si aggiungono le varianti importate mantenendo il primo modello di ogni categoria.
-for (const scheda of [...ARREDI_KHRONOS, ...ARREDI_KENNEY, ...ARREDI_POLY_HAVEN, ...BLOCCHI_CAD_LIBERI]) {
+for (const scheda of [...ARREDI_KHRONOS, ...ARREDI_KENNEY, ...ARREDI_POLY_HAVEN, ...BLOCCHI_CAD_LIBERI, ...ARREDI_PRODUTTORI]) {
   MODELLI[scheda.tipo] = [...(MODELLI[scheda.tipo] ?? []), scheda];
 }
 
@@ -265,14 +268,17 @@ export function modelloArredo(tipo: string, id: string | undefined): ModelloArre
   return id ? modelliArredo(tipo).find(m => m.id === id) : undefined;
 }
 
-/** Applica la scheda dimensionale soltanto quando l’utente sostituisce il veicolo. */
-export function misureCambioAuto(elemento: { tipo: string; modello?: string; origineMisure?: import("./modello.ts").OrigineMisure }, modello?: string) {
-  if (elemento.tipo !== "auto" || modello === elemento.modello) return;
-  const scheda = modelloArredo("auto", modello);
-  if (!scheda?.misure || !(scheda.schedaCostruttore || scheda.schedaModello)) return;
+/** Applica le misure di catalogo solo a un effettivo cambio di modello, per ogni categoria. */
+export function misureCambioModello(elemento: { tipo: string; modello?: string; origineMisure?: import("./modello.ts").OrigineMisure }, modello?: string) {
+  if (modello === elemento.modello) return;
+  const scheda = modelloArredo(elemento.tipo, modello);
+  if (!scheda?.misure) return;
   return { ...scheda.misure, fonteIngombro: "catalogo" as const,
     origineMisure: { ...elemento.origineMisure, larghezza: "stimata", profondita: "stimata", altezza: "stimata" } as const };
 }
+
+/** Compatibilità per le integrazioni che usavano il nome iniziale riservato alle auto. */
+export const misureCambioAuto = misureCambioModello;
 
 export function modelloCatalogo3D(tipo: string, id: string | undefined): ModelloCatalogo3D | undefined {
   return id && Object.hasOwn(MODELLI_CATALOGO_3D, id) && modelloArredo(tipo, id) ? id as ModelloCatalogo3D : undefined;
