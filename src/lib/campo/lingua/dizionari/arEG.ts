@@ -69910,5 +69910,8 @@ const dizionario: Dizionario = {
   "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "التقارير اللي فيها تنبيهات بتفضل في الانتظار، عن قصد: افتحها وأكّدها بنفسك.",
   "Rapportini lasciati in attesa": "التقارير اللي فضلت في الانتظار",
   "Fermi da oltre {n} giorni": "واقفين من أكتر من {n} أيام",
+  "Esporta il giornale": "تصدير دفتر الموقع",
+  "Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.": "من غير فترة بيطلع دفتر الشغل كله. المسودات لسه مش متراجعة: لو المستند رايح للعميل، سيب الصفحات الموقعة بس.",
+  "Solo le pagine firmate": "الصفحات الموقعة بس",
 };
 export default dizionario;

@@ -69910,5 +69910,8 @@ const dizionario: Dizionario = {
   "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Berichte mit Hinweisen bleiben absichtlich offen: öffnen und selbst bestätigen.",
   "Rapportini lasciati in attesa": "Offene Tagesberichte",
   "Fermi da oltre {n} giorni": "Seit über {n} Tagen offen",
+  "Esporta il giornale": "Bautagebuch exportieren",
+  "Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.": "Ohne Zeitraum wird das ganze Bautagebuch des Auftrags exportiert. Entwürfe sind noch nicht geprüft: Geht das Dokument an den Auftraggeber, nur unterschriebene Seiten behalten.",
+  "Solo le pagine firmate": "Nur unterschriebene Seiten",
 };
 export default dizionario;

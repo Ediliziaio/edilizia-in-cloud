@@ -70032,5 +70032,8 @@ const dizionario: Dizionario = {
   "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Rapoartele cu avertizări rămân în așteptare, intenționat: deschide-le și confirmă-le tu.",
   "Rapportini lasciati in attesa": "Rapoarte lăsate în așteptare",
   "Fermi da oltre {n} giorni": "În așteptare de peste {n} zile",
+  "Esporta il giornale": "Exportă jurnalul de șantier",
+  "Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.": "Fără o perioadă se exportă tot jurnalul lucrării. Ciornele nu sunt încă verificate: dacă documentul merge la beneficiar, lasă doar paginile semnate.",
+  "Solo le pagine firmate": "Doar paginile semnate",
 };
 export default dizionario;

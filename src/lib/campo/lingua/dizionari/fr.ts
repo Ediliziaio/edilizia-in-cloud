@@ -69910,5 +69910,8 @@ const dizionario: Dizionario = {
   "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Les rapports avec des avertissements restent en attente, volontairement : ouvrez-les et confirmez vous-même.",
   "Rapportini lasciati in attesa": "Rapports laissés en attente",
   "Fermi da oltre {n} giorni": "En attente depuis plus de {n} jours",
+  "Esporta il giornale": "Exporter le journal de chantier",
+  "Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.": "Sans période, tout le journal du chantier est exporté. Les brouillons ne sont pas encore vérifiés : si le document va au client, ne gardez que les pages signées.",
+  "Solo le pagine firmate": "Seulement les pages signées",
 };
 export default dizionario;

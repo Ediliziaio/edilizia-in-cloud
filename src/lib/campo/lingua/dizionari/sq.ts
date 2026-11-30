@@ -69947,5 +69947,8 @@ const dizionario: Dizionario = {
   "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Raportet me paralajmërime mbeten në pritje, qëllimisht: hapi dhe konfirmoji vetë.",
   "Rapportini lasciati in attesa": "Raporte të lëna në pritje",
   "Fermi da oltre {n} giorni": "Në pritje prej mbi {n} ditësh",
+  "Esporta il giornale": "Eksporto ditarin e kantierit",
+  "Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.": "Pa një periudhë del i gjithë ditari i punës. Draftet nuk janë verifikuar ende: nëse dokumenti shkon te porositësi, lër vetëm faqet e firmosura.",
+  "Solo le pagine firmate": "Vetëm faqet e firmosura",
 };
 export default dizionario;

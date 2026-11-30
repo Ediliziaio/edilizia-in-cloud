@@ -69910,5 +69910,8 @@ const dizionario: Dizionario = {
   "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Reports with warnings to check stay pending, on purpose: open them and confirm yourself.",
   "Rapportini lasciati in attesa": "Reports left pending",
   "Fermi da oltre {n} giorni": "Pending for over {n} days",
+  "Esporta il giornale": "Export the site diary",
+  "Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.": "Without a date range the whole diary of the job is exported. Drafts have not been checked yet: if the document goes to the client, keep signed pages only.",
+  "Solo le pagine firmate": "Signed pages only",
 };
 export default dizionario;

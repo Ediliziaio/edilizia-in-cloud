@@ -1,3 +1,4 @@
+// 30/11/2026: l'esportazione accetta dal/al e solo_firmate: prima usciva sempre tutto, bozze comprese.
 // 10/11/2026: stile unico dei documenti (_shared/stileDocumenti.ts): testata col logo a sinistra e il titolo a destra, filetto d'accento, tabelle e riquadri tenui, dati societari nel piè; accento dal colore della veste o del marchio (_shared/coloreMarchioAzienda.ts).
 // 10/11/2026: il giornale esce con la veste propria dell'azienda (_shared/vesteHtml.ts), senza emoji e col ruolo vero di chi firma (_shared/documentoGiornale.ts, datiDocumentoGiornale.ts).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
     }
     const userId = user.id;
 
-    const { company_id, order_id } = await req.json();
+    const { company_id, order_id, dal, al, solo_firmate } = await req.json();
     if (!company_id) {
       return new Response(JSON.stringify({ error: "company_id obbligatorio" }), {
         status: 400,
@@ -72,7 +73,12 @@ Deno.serve(async (req) => {
     // Fetch giornale entries
     let giornate;
     try {
-      giornate = await leggiGiornateDocumento(supabase, { companyId: company_id, orderId: order_id });
+      giornate = await leggiGiornateDocumento(supabase, {
+        companyId: company_id, orderId: order_id,
+        dal: typeof dal === "string" ? dal : null,
+        al: typeof al === "string" ? al : null,
+        soloFirmate: solo_firmate === true,
+      });
     } catch {
       return new Response(JSON.stringify({ error: "Errore nel caricamento dei dati" }), {
         status: 500,

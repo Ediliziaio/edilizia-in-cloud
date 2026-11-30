@@ -151,6 +151,10 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
 
   const [selectedOrderId, setSelectedOrderId] = useState(orderIdFisso || searchParams.get("ordine") || "");
   const [isExporting, setIsExporting] = useState(false);
+  /* L'esportazione mandava fuori sempre tutte le pagine, bozze comprese: chi la girava al
+     committente gli dava anche quello che non era stato verificato. Ora si sceglie, e la scelta
+     predefinita resta quella di prima per non cambiare le carte in tavola a chi la usa già. */
+  const [esporta, setEsporta] = useState<{ dal: string; al: string; soloFirmate: boolean } | null>(null);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
@@ -817,10 +821,18 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
 
   const handleExportPdf = async () => {
     if (!companyId) return;
+    const scelte = esporta;
+    setEsporta(null);
     setIsExporting(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-giornale-pdf", {
-        body: { company_id: companyId, ...(selectedOrderId ? { order_id: selectedOrderId } : {}) },
+        body: {
+          company_id: companyId,
+          ...(selectedOrderId ? { order_id: selectedOrderId } : {}),
+          ...(scelte?.dal ? { dal: scelte.dal } : {}),
+          ...(scelte?.al ? { al: scelte.al } : {}),
+          ...(scelte?.soloFirmate ? { solo_firmate: true } : {}),
+        },
       });
       if (error) {
         const detail = error.context ? await error.context.json?.().catch((): null => null) : null;
@@ -857,7 +869,7 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
             {/* Su telefono niente export: qui era icon-only, ma un pulsante che
                 scarica un PDF resta un download anche senza etichetta. */}
             {!isMobile && (
-              <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={handleExportPdf} disabled={isExporting}>
+              <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
                 {isExporting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
@@ -1598,6 +1610,39 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
             >
               {eliminaEntry.isPending ? tr("Elimino...") : tr("Elimina")}
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Che cosa esportare: niente di obbligatorio, ma la scelta è lì prima di generare. */}
+      <AlertDialog open={!!esporta} onOpenChange={(o) => { if (!o) setEsporta(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Esporta il giornale")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-xs text-muted-foreground">{tr("Dal")}
+                <Input type="date" className="h-9 w-40" value={esporta?.dal ?? ""}
+                  onChange={(e) => setEsporta((v) => (v ? { ...v, dal: e.target.value } : v))} />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">{tr("Al")}
+                <Input type="date" className="h-9 w-40" value={esporta?.al ?? ""}
+                  onChange={(e) => setEsporta((v) => (v ? { ...v, al: e.target.value } : v))} />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={esporta?.soloFirmate ?? false}
+                onChange={(e) => setEsporta((v) => (v ? { ...v, soloFirmate: e.target.checked } : v))} />
+              {tr("Solo le pagine firmate")}
+            </label>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleExportPdf(); }}>{tr("Esporta")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
