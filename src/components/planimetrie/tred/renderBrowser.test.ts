@@ -29,7 +29,7 @@ vi.mock("./scenaThree", async () => {
   return { creaGruppo: stato.crea, liberaGruppo: stato.libera, attendiTexture: stato.texture,
     cameraPerFotogramma: () => new three.PerspectiveCamera() };
 });
-vi.mock("./aspetto", () => ({ telaTrama: () => null, postiAlberi: () => [0, 1].map(x => ({
+vi.mock("./aspetto", () => ({ telaTrama: (): HTMLCanvasElement | null => null, postiAlberi: () => [0, 1].map(x => ({
   x, z: 0, altezzaTronco: 1.4, raggioChioma: 1, tinta: .5, cespuglio: false,
 })) }));
 vi.mock("@/lib/planimetrie/tred/aspettoOpzioni", () => ({ ammetteAlberiDiContesto: () => true }));
