@@ -63230,6 +63230,7 @@ const dizionario: Dizionario = {
   "Città del ritiro": "Qyteti i marrjes",
   "Orari e note per il ritiro": "Orare dhe shënime për marrjen",
   "Es. lun-ven 7:30-12 / 13:30-17, chiedere di Marco in accettazione": "P.sh. hën-pre 7:30-12 / 13:30-17, kërkoni për Markon në pranim",
+  "Accordi di pagamento": "Marrëveshjet e pagesës",
   "Pagamenti e condizioni d’acquisto": "Pagesa dhe kushte blerjeje",
   "Dati di riferimento. Le condizioni e le scadenze effettive si definiscono nei singoli ordini d’acquisto.": "Të dhëna referuese. Kushtet dhe afatet efektive përcaktohen në urdhrat e veçantë të blerjes.",
   "Termini di pagamento (giorni)": "Afat pagese (ditë)",

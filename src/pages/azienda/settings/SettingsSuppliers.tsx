@@ -19,6 +19,7 @@ import { categorieFornitore } from "@/lib/fornitori/categorieFornitore";
 import { format } from "date-fns";
 import { SuppliersConfig } from "@/components/settings/SuppliersConfig";
 import { SuppliersOperational } from "@/pages/azienda/Suppliers";
+import { AccordiPagamentoPanel } from "@/components/suppliers/AccordiPagamento";
 import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Plus,
+  HandCoins,
   Truck,
   Download,
   ChevronDown,
@@ -829,9 +831,13 @@ export default function SettingsSuppliers() {
       <Tabs value={tab} onValueChange={setTab}>
         {/* Un solo comando di export, accanto alle schede anche sul telefono. */}
         <div className="flex min-w-0 items-start justify-between gap-2 md:items-center md:gap-3">
-          <TabsList className="grid h-auto min-w-0 flex-1 grid-cols-2 sm:grid-cols-4 md:flex md:flex-none [&>button]:whitespace-normal">
+          <TabsList className="grid h-auto min-w-0 flex-1 grid-cols-2 sm:grid-cols-3 md:flex md:flex-none [&>button]:whitespace-normal">
             <TabsTrigger value="anagrafica">{t("Anagrafica")}</TabsTrigger>
             <TabsTrigger value="operativo">{t("Ordini e pagamenti")}</TabsTrigger>
+            <TabsTrigger value="accordi">
+              <HandCoins className="mr-1.5 hidden h-4 w-4 sm:block" />
+              {t("Accordi di pagamento")}
+            </TabsTrigger>
             <TabsTrigger value="report">
               <BarChart3 className="mr-1.5 hidden h-4 w-4 sm:block" />
               {t("Acquisti")}
@@ -855,6 +861,12 @@ export default function SettingsSuppliers() {
             incorporato
             fornitoreId={searchParams.get("fornitore")}
             onSeleziona={vaiFornitore}
+          />
+        </TabsContent>
+        <TabsContent value="accordi" className="mt-4">
+          <AccordiPagamentoPanel
+            companyId={effectiveCompany?.id}
+            puoModificare={puoModificare}
           />
         </TabsContent>
         <TabsContent value="report" className="mt-4">

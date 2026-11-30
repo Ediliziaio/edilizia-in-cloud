@@ -1,5 +1,6 @@
 import { FornitoreEditor } from "@/components/suppliers/FornitoreEditor";
 import { SchedaFornitore } from "@/components/suppliers/SchedaFornitore";
+import { AccordoPagamentoFornitore } from "@/components/suppliers/AccordiPagamento";
 import { FattureDebitiFornitore } from "@/components/suppliers/FattureDebitiFornitore";
 import { SupplierWorkspacePanel } from "@/components/suppliers/SupplierWorkspacePanel";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
@@ -536,7 +537,14 @@ function SupplierDetail({
           <TabsTrigger value="stats">{t("Statistiche")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="anagrafica" className="mt-4">
+        <TabsContent value="anagrafica" className="mt-4 space-y-4">
+          {/* L'accordo di pagamento sta sopra la scheda solo quando c'è
+              qualcosa da fare: manca, o ci sono rate aperte senza scadenza. */}
+          <AccordoPagamentoFornitore
+            companyId={supplier.company_id}
+            supplierId={supplierId}
+            puoModificare={puoModificare}
+          />
           <SchedaFornitore
             supplier={supplier}
             onModifica={puoModificare ? startEdit : undefined}

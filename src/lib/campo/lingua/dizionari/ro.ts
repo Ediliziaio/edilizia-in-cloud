@@ -63230,6 +63230,7 @@ const dizionario: Dizionario = {
   "Città del ritiro": "Orașul de ridicare",
   "Orari e note per il ritiro": "Orare și note pentru ridicare",
   "Es. lun-ven 7:30-12 / 13:30-17, chiedere di Marco in accettazione": "Ex. lun-vin 7:30-12 / 13:30-17, cereți de Marco la recepția mărfii",
+  "Accordi di pagamento": "Acorduri de plată",
   "Pagamenti e condizioni d’acquisto": "Plăți și condiții de achiziție",
   "Dati di riferimento. Le condizioni e le scadenze effettive si definiscono nei singoli ordini d’acquisto.": "Date de referință. Condițiile și scadențele efective se stabilesc în fiecare comandă de achiziție.",
   "Termini di pagamento (giorni)": "Termen de plată (zile)",
