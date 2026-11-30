@@ -67,9 +67,37 @@ describe("email della fattura", () => {
     expect(email).not.toMatch(/\.insert\(\{[\s\S]{0,700}\}\)\.catch\(/);
     expect(email).toContain("errRegistro");
   });
-  it("non promette un allegato che non c'è, e saluta l'azienda per nome", () => {
-    expect(email).not.toContain("in allegato trova");
-    expect(email).toContain('String(cliente?.ragione_sociale ?? "").trim()');
+  it("saluta il cliente per nome, con i dati del documento", () => {
+    // Il corpo dell'email si costruisce dagli stessi dati del PDF: una fonte sola.
+    expect(email).toContain("emailDocumentoHtml(datiDocumento");
+    expect(sorgente("supabase/functions/_shared/emailDocumentoHtml.ts")).toContain("Gentile <strong>${esc(d.destinatario.nome)}</strong>");
+  });
+  // 30/11/2026: la mail partiva col solo riepilogo e il cliente non trovava niente
+  // in allegato. Il documento in PDF ora c'è, su tutte e due le strade d'invio
+  // (quella dei documenti di EiC e quella delle fatture importate), anche quando
+  // l'invio ripiega sul canale marketing.
+  it("allega il documento in PDF, su ogni canale", () => {
+    const importata = sorgente("supabase/functions/send-invoice-email/index.ts");
+    expect(email).toContain("datiPdfDaDocumento(doc, companyData)");
+    expect(email).toContain("allegatoFatturaPdf(datiDocumento, logo)");
+    expect(email.match(/attachments:\s+allegati,/g) ?? []).toHaveLength(2);
+    expect(importata).toContain("datiPdfDaFatturaImportata(");
+    expect(importata).toContain("allegatoFatturaPdf(datiDocumento, logo)");
+    expect(importata.match(/attachments:\s+allegati,/g) ?? []).toHaveLength(2);
+  });
+  it("un PDF che non si genera non ferma l'email", () => {
+    expect(email).toContain("allegatoErrore");
+    expect(email).toMatch(/catch \(e\) \{\s*allegatoErrore = String\(e\);/);
+  });
+  it("allega anche l'XML trasmesso allo SDI, quando c'è", () => {
+    expect(email).toContain('supabase.storage.from("fatture-xml").download(doc.sdi_file_xml_url)');
+  });
+  // Il titolare, vedendo la prima prova: «il pdf che viene allegato è quello con il logo?».
+  // Sì: il logo aziendale va in testata, come nella copia che si stampa dall'app.
+  it("il PDF porta il logo dell'azienda", () => {
+    expect(email).toContain("leggiLogoDocumento(");
+    expect(sorgente("supabase/functions/send-invoice-email/index.ts")).toContain("leggiLogoDocumento(");
+    expect(sorgente("supabase/functions/_shared/fatturaPdfAllegato.ts")).toContain("pdf.embedPng(logo)");
   });
 });
 
@@ -86,5 +114,22 @@ describe("permessi", () => {
   it("note scartate fuori dagli storni, liquidazione senza doppio", () => {
     expect(migrazione).toContain("nc.stato not in ('bozza', 'annullata', 'rifiutata')");
     expect(migrazione).toContain("i.fattura_ricevuta_id = a.id");
+  });
+});
+
+// 30/11/2026, dopo la prima prova mostrata al titolare: «la fattura con il logo grande
+// come hanno scelto loro». La misura del logo non è fissa: è `scala_logo` e
+// `allineamento_logo` dell'anagrafica, gli stessi che comandano la copia stampata.
+describe("il logo del PDF allegato", () => {
+  const pdf = sorgente("supabase/functions/_shared/fatturaPdfAllegato.ts");
+  it("rispetta la scala e l'allineamento scelti dall'azienda", () => {
+    expect(pdf).toContain("normalizzaScalaLogo(azienda.scala_logo)");
+    expect(pdf).toContain("normalizzaAllineamentoLogo(azienda.allineamento_logo)");
+    expect(pdf).toContain("const scala = Math.max(10, d.logoScala) / 100;");
+    expect(pdf).toContain('d.logoAllineamento === "center"');
+  });
+  it("scarica il logo solo da casa nostra", () => {
+    expect(pdf).toContain("DOMINI_LOGO");
+    expect(pdf).toContain("storage/v1/object/public/");
   });
 });

@@ -10,6 +10,7 @@ import { TableCell, TableHead } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FaseSdiBadge } from "./FaseSdiBadge";
 import { AllegatiFattura } from "./AllegatiFattura";
+import { EmailInviataCella } from "./StoricoEmailDocumento";
 import { StatoBadge } from "./StatoBadge";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { getScadenzaInfo } from "@/lib/fatturazione/filtriDocumenti";
@@ -42,6 +43,9 @@ export const COLONNE_EMESSE = [
   { id: "note_interne", label: "Note interne" },
   { id: "allegati", label: "Allegati" },
   { id: "origine", label: "Origine", opzionale: true },
+  // «C'è un modo per vedere le fatture inviate tramite mail?» (titolare, 30/11/2026):
+  // l'ultimo invio al cliente, con quanti ne sono partiti in tutto.
+  { id: "email", label: "Inviata per email" },
 ] as const;
 export type ColonnaEmesse = typeof COLONNE_EMESSE[number]["id"];
 
@@ -71,6 +75,9 @@ const traduciScelta = (letta: unknown, chiave: string) => {
   if (!Array.isArray(letta)) return null;
   const viste = new Set(letta.filter((k): k is string => typeof k === "string"));
   if (chiave.includes("-v1:")) viste.add("note_interne");
+  // «Inviata per email» è del 30/11/2026: senza questo, chi aveva già salvato una scelta
+  // non la vedrebbe comparire — resterebbe fra le nascoste senza averla mai spenta.
+  viste.add("email");
   const centrali = DEF_EMESSE.filter((c) => !c.ancorata);
   return {
     ordine: centrali.filter((c) => viste.has(c.chiave)).map((c) => c.chiave),
@@ -211,6 +218,7 @@ export function CelleEmesse({ doc, colonne, apri, incassa, collega }: { doc: Doc
     commesse: <CommesseEmessa doc={doc} collega={collega} />, note: <NoteEmessa doc={doc} />, note_interne:<NoteEmessa doc={doc} interne />,
     allegati: <AllegatiEmessa doc={doc} apri={apri} />,
     origine: doc.origine === "importata" ? (doc.external_provider || t("Importata")) : "Edilizia in Cloud",
+    email: <EmailInviataCella id={doc.id} />,
   };
   return <>{colonne.map(id => DEFINIZIONE[id]).filter(Boolean).map(c => <TableCell key={c.id}
     className={`whitespace-nowrap py-2 ${"cifra" in c ? "text-right tabular-nums" : ""} ${FISSA[c.id] ? `${FISSA[c.id]} z-[1] bg-card group-hover:bg-[color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]` : ""}`}>{valori[c.id]}</TableCell>)}</>;

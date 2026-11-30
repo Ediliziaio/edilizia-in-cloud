@@ -22,6 +22,7 @@ import { DocumentiCommesseCliente } from "@/components/clients/DocumentiCommesse
 import { useDocumentiCommesseCliente } from "@/hooks/useDocumentiCommesseCliente";
 import type { CommessaDelCliente } from "@/lib/clienti/documentiCommesseCliente";
 import { EmailComposeDialog, type ComposeContext } from "@/pages/azienda/email/components/EmailComposeDialog";
+import { StoricoEmailCliente } from "@/components/fatturazione/StoricoEmailDocumento";
 import { euro } from "@/lib/clienti/schedaCliente";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -740,6 +741,9 @@ function EmailConversationsTab({
   if (conversations.length === 0) {
     return (
       <>
+        {/* Le fatture partono dal canale transazionale e non compaiono nella casella:
+            lo storico dei documenti spediti si vede comunque (30/11/2026). */}
+        <StoricoEmailCliente email={customerEmail} />
         <div className="flex flex-col items-center justify-center py-10 text-center">
           <MessageSquare className="h-10 w-10 text-muted-foreground/30 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">{t("Nessuna conversazione email trovata")}</p>
@@ -784,6 +788,8 @@ function EmailConversationsTab({
           </Button>
         </div>
       </div>
+
+      <StoricoEmailCliente email={customerEmail} />
 
       <div className="space-y-1">
         {conversations.map((message) => {

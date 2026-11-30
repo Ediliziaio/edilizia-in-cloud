@@ -19,6 +19,9 @@ import type { ClienteSnapshot } from "@/types/fatturazione";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { StoricoEmailDocumento } from "@/components/fatturazione/StoricoEmailDocumento";
+import { MESSAGGIO_DI_SERIE, OGGETTO_DI_SERIE, componiTestoEmail } from "@/lib/fatturazione/emailDocumentoTesto";
+import { formatCurrency, formatDateShort } from "@/lib/formatters";
 
 const TIPO_LABELS: Record<string, string> = {
   fattura: "Fattura", fattura_pa: "Fattura PA", proforma: "Proforma",
@@ -51,7 +54,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
     queryFn: async () => {
       const { data, error } = await supabase
         .from("anagrafiche_native")
-        .select("email, pec")
+        .select("email, email_fatture, pec")
         .eq("id", state.anagrafica_id!)
         .maybeSingle();
       if (error) throw error;
@@ -60,7 +63,41 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
   });
 
   // Derive customer email: anagrafica email > anagrafica pec > snapshot pec
-  const customerEmail = anagraficaData?.email || anagraficaData?.pec || cliente?.pec || cliente?.email || "";
+  // L'anagrafica ha un indirizzo apposta per le fatture: viene prima di quello generico.
+  const customerEmail = (anagraficaData as { email_fatture?: string | null } | null | undefined)?.email_fatture
+    || anagraficaData?.email || anagraficaData?.pec
+    || (cliente as { email?: string } | null | undefined)?.email || cliente?.pec || "";
+
+  // Oggetto e messaggio di serie dell'azienda (Impostazioni → Fatturazione → Email al
+  // cliente): chi spedisce se li trova già scritti e può cambiarli prima di inviare.
+  // L'anagrafica della propria azienda: le regole di riga ne lasciano vedere una sola,
+  // quindi non serve il filtro (e il dialogo resta montabile anche fuori dal contesto).
+  const { data: testiAzienda } = useQuery({
+    queryKey: ["anagrafica-email-testi"],
+    enabled: open,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("anagrafica_azienda")
+        .select("ragione_sociale, email_oggetto_default, email_messaggio_default")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data as { ragione_sociale: string | null; email_oggetto_default: string | null; email_messaggio_default: string | null } | null;
+    },
+  });
+
+  const segnaposto = {
+    documento: docLabel,
+    numero: String(state.numero ?? ""),
+    data: state.data_emissione ? formatDateShort(state.data_emissione) : "",
+    scadenza: state.data_scadenza ? formatDateShort(state.data_scadenza) : "",
+    totale: formatCurrency(Number(state.totale_da_pagare ?? state.totale_documento ?? 0)),
+    cliente: (cliente?.ragione_sociale || `${cliente?.nome ?? ""} ${cliente?.cognome ?? ""}`.trim() || "Cliente"),
+    azienda: testiAzienda?.ragione_sociale ?? "",
+  };
+  const oggettoPredefinito = componiTestoEmail(testiAzienda?.email_oggetto_default?.trim() || OGGETTO_DI_SERIE, segnaposto);
+  const messaggioPredefinito = componiTestoEmail(testiAzienda?.email_messaggio_default?.trim() || MESSAGGIO_DI_SERIE, segnaposto);
 
   const [toEmail, setToEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -82,14 +119,14 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
       openedDocument.current = documentKey;
       recipientEdited.current = false;
       setToEmail(customerEmail);
-      setSubject(`${docLabel} N° ${state.numero || "—"}`);
-      setMessage("");
+      setSubject(oggettoPredefinito);
+      setMessage(messaggioPredefinito);
     } else if (!recipientEdited.current) {
       // L'anagrafica può arrivare dopo che l'utente ha iniziato a scrivere:
       // precompila solo il destinatario non modificato, senza azzerare la bozza.
       setToEmail(customerEmail);
     }
-  }, [open, customerEmail, docLabel, state.id, state.tipo, state.numero]);
+  }, [open, customerEmail, docLabel, state.id, state.tipo, state.numero, oggettoPredefinito, messaggioPredefinito]);
 
   const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
@@ -178,7 +215,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
             <Mail className="h-5 w-5 text-primary" />
             {t("Invia {documento} via email", { documento: t(docLabel) })}
           </DialogTitle>
-          <DialogDescription>{t("{docLabel} N° {numero} verrà inviata al destinatario con tutti i dettagli.", { docLabel: t(docLabel), numero: String(state.numero ?? "") })}</DialogDescription>
+          <DialogDescription>{t("{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.", { docLabel: t(docLabel), numero: String(state.numero ?? "") })}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
@@ -189,6 +226,9 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
               <span>{t("Questo documento è ancora una bozza: ha già il suo numero ({numero}), ma non è emesso. Emettilo prima di inviarlo al cliente.", { numero: String(state.numero ?? "") })}</span>
             </div>
           )}
+
+          {/* Le email già partite per questo documento: a chi, quando, con quale allegato. */}
+          <StoricoEmailDocumento id={state.id} />
 
           {/* Destinatario */}
           <div className="space-y-1.5">
@@ -235,7 +275,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
               className="resize-none"
             />
             <p className="text-[11px] text-muted-foreground">
-              {t("I dettagli del documento (righe, totali, scadenza, IBAN) verranno inclusi automaticamente.")}
+              {t("Il documento viene allegato in PDF; nel testo dell'email restano il riepilogo, la scadenza e l'IBAN.")}
             </p>
           </div>
 

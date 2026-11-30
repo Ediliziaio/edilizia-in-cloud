@@ -28,9 +28,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Loader2, Save, AlertTriangle, Upload, Trash2,
   Building2, Receipt, Palette, CreditCard,
-  Settings2, FileText, Globe, Download
+  Settings2, FileText, Globe, Download, Mail
 } from "lucide-react";
 import { toast } from "sonner";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  MESSAGGIO_DI_SERIE, OGGETTO_DI_SERIE, SEGNAPOSTO_EMAIL, componiTestoEmail,
+} from "@/lib/fatturazione/emailDocumentoTesto";
 import { REGIMI_FISCALI, METODI_PAGAMENTO_SDI } from "@/types/fatturazione";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import {
@@ -46,7 +50,7 @@ import { useSearchParams } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /** Le schede della pagina: l'indirizzo («?sezione=pdf») ne apre una, anche a pagina già aperta. */
-const SEZIONI = ["azienda", "fiscale", "elettronica", "pdf", "pagamenti", "numeratori", "avanzate", "export-contabile"];
+const SEZIONI = ["azienda", "fiscale", "elettronica", "pdf", "email", "pagamenti", "numeratori", "avanzate", "export-contabile"];
 const sezioneValida = (s: string | null): string => (s && SEZIONI.includes(s) ? s : "azienda");
 
 /** Il logo delle fatture pesa al massimo questo. */
@@ -362,6 +366,7 @@ export default function ImpostazioniFatturazione() {
           <TabsTrigger value="fiscale" className="gap-1.5 text-xs"><Receipt className="h-3.5 w-3.5" />{t("Dati fiscali")}</TabsTrigger>
           <TabsTrigger value="elettronica" className="gap-1.5 text-xs"><Globe className="h-3.5 w-3.5" />{t("Fattura elettronica")}</TabsTrigger>
           <TabsTrigger value="pdf" className="gap-1.5 text-xs"><Palette className="h-3.5 w-3.5" />{t("Aspetto")}</TabsTrigger>
+          <TabsTrigger value="email" className="gap-1.5 text-xs"><Mail className="h-3.5 w-3.5" />{t("Email al cliente")}</TabsTrigger>
           <TabsTrigger value="pagamenti" className="gap-1.5 text-xs"><CreditCard className="h-3.5 w-3.5" />{t("Conto e pagamenti")}</TabsTrigger>
           <TabsTrigger value="numeratori" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" />{t("Numerazione")}</TabsTrigger>
           <TabsTrigger value="avanzate" className="gap-1.5 text-xs"><Settings2 className="h-3.5 w-3.5" />{t("IVA e bollo")}</TabsTrigger>
@@ -676,6 +681,68 @@ export default function ImpostazioniFatturazione() {
                 logoAziendale={effectiveCompany?.logo_url} numero={numeriAnteprima[tipoAnteprima]} />
             </Card>}
           />
+        </TabsContent>
+
+        {/* ═══════════════════════════════════════════════════════ */}
+        {/* TAB: EMAIL AL CLIENTE                                 */}
+        {/* ═══════════════════════════════════════════════════════ */}
+        <TabsContent value="email" className="space-y-4 mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t("Email con cui mandi i documenti")}</CardTitle>
+              <CardDescription>
+                {t("Oggetto e messaggio che si scrivono da soli quando mandi una fattura al cliente. Il documento parte sempre in allegato, in PDF; chi spedisce può modificare il testo prima di inviare.")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <fieldset disabled={saving} className="min-w-0 space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="email-oggetto">{t("Oggetto")}</Label>
+                  <Input id="email-oggetto" value={(current as Record<string, unknown>).email_oggetto_default as string ?? ""}
+                    placeholder={OGGETTO_DI_SERIE}
+                    onChange={(e) => updateField("email_oggetto_default" as never, e.target.value as never)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email-messaggio">{t("Messaggio")}</Label>
+                  <Textarea id="email-messaggio" rows={6} className="resize-y"
+                    value={(current as Record<string, unknown>).email_messaggio_default as string ?? ""}
+                    placeholder={MESSAGGIO_DI_SERIE}
+                    onChange={(e) => updateField("email_messaggio_default" as never, e.target.value as never)} />
+                  <p className="text-xs text-muted-foreground">
+                    {t("Il messaggio comincia sotto il saluto «Gentile <cliente>,». Lasciando vuoto si usa il testo di serie.")}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <p className="mb-2 text-xs font-medium">{t("Puoi usare questi segnaposto")}</p>
+                  <ul className="grid gap-1 sm:grid-cols-2">
+                    {SEGNAPOSTO_EMAIL.map((s) => (
+                      <li key={s.chiave} className="text-xs text-muted-foreground">
+                        <code className="rounded bg-background px-1 py-0.5 text-foreground">{s.chiave}</code> — {t(s.spiegazione)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Anteprima con dati di esempio")}</p>
+                  {(() => {
+                    const esempio = {
+                      documento: "Fattura", numero: "1/128", data: "30/11/2026", scadenza: "31/12/2026",
+                      totale: "6.193,45 €", cliente: "Marco Gatti",
+                      azienda: String(current.ragione_sociale ?? t("La tua azienda")),
+                    };
+                    const oggetto = componiTestoEmail(String((current as Record<string, unknown>).email_oggetto_default ?? "") || OGGETTO_DI_SERIE, esempio);
+                    const messaggio = componiTestoEmail(String((current as Record<string, unknown>).email_messaggio_default ?? "") || MESSAGGIO_DI_SERIE, esempio);
+                    return <div className="space-y-2 text-sm">
+                      <p><span className="text-muted-foreground">{t("Oggetto:")}</span> <span className="font-medium">{oggetto}</span></p>
+                      <p className="whitespace-pre-line text-muted-foreground">
+                        {t("Gentile {cliente},", { cliente: esempio.cliente })}{"\n"}{messaggio}
+                      </p>
+                    </div>;
+                  })()}
+                </div>
+              </fieldset>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* ═══════════════════════════════════════════════════════ */}

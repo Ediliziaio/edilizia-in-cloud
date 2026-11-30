@@ -271,12 +271,27 @@ const etichettaStato = (f: { stato: string; storico_esterno?: boolean | null; da
   return ricevutaDaLeggere(f) ? `${base} · ${t("Non letta")}` : base;
 };
 
+/**
+ * Lo stato CONTABILE della fattura: contabilizzata vuol dire che è registrata a costo
+ * (entra nei conti, nello scadenzario e nell'IVA), non che qualcuno l'ha letta. Finché
+ * le due cose stavano insieme, una fattura contabilizzata in blocco — o contabilizzata
+ * da «Paga», che un costo lo deve creare — sembrava letta da nessuno e lo era davvero:
+ * la lettura ora ha la sua colonna (LetturaBadge).
+ */
 function StatoBadge({ stato, storico, daLeggere }: { stato: string; storico?: boolean | null; daLeggere?: boolean | null }) {
   const t = useT();
   const daAprire = ricevutaDaLeggere({ stato, da_leggere: daLeggere });
   const visuale = stato === "non_letta" || stato === "letta" ? (daAprire ? "non_letta" : "letta") : stato;
   const config = STATO_CONFIG[visuale] || { label: visuale, variant: "outline" as const };
-  return <span className="inline-flex flex-wrap gap-1"><Badge variant={storico && stato === "contabilizzata" ? "outline" : config.variant}>{storico && stato === "contabilizzata" ? t("Già registrata (storico)") : t(config.label)}</Badge>{daAprire && stato !== "non_letta" && stato !== "letta" && <Badge variant="destructive">{t("Non letta")}</Badge>}</span>;
+  return <Badge variant={storico && stato === "contabilizzata" ? "outline" : config.variant}>{storico && stato === "contabilizzata" ? t("Già registrata (storico)") : t(config.label)}</Badge>;
+}
+
+/** Se qualcuno l'ha aperta. Vale per ogni fattura, contabilizzata o no. */
+function LetturaBadge({ daLeggere }: { daLeggere: boolean }) {
+  const t = useT();
+  return daLeggere
+    ? <Badge variant="destructive" className="whitespace-nowrap">{t("Non letta")}</Badge>
+    : <span className="whitespace-nowrap text-xs text-muted-foreground">{t("Letta")}</span>;
 }
 
 /** "materiali_edili" → "Materiali edili". Niente mappa fissa: le categorie
@@ -357,6 +372,10 @@ const COLONNE_FATTURE_RICEVUTE: ColonnaTabella[] = [
   { chiave: "pagamento", etichetta: "Pagamento" },
   { chiave: "metodo", etichetta: "Modalità di pagamento" },
   { chiave: "stato", etichetta: "Stato" },
+  // «Contabilizzata» dice che la fattura è registrata a costo, non che qualcuno l'ha
+  // aperta: due cose diverse che stavano in una colonna sola, e il titolare si vedeva
+  // «Contabilizzata» su fatture mai lette (30/11/2026). Ora la lettura ha la sua.
+  { chiave: "lettura", etichetta: "Lettura" },
   { chiave: "verifica", etichetta: "Verifica" },
   { chiave: "collegata", etichetta: "Collegata a" },
   { chiave: "allegati", etichetta: "Allegati" },
@@ -1417,9 +1436,9 @@ export default function FattureRicevutePage() {
                   <SelectTrigger aria-label={tr("Stato")}><SelectValue placeholder={tr("Stato")} /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{tr("Tutti")}</SelectItem>
-                    <SelectItem value="non_letta">{tr("Non lette")}</SelectItem>
-                    <SelectItem value="letta">{tr("Lette")}</SelectItem>
-                    <SelectItem value="contabilizzata">{tr("Contabilizzate")}</SelectItem>
+                    <SelectItem value="non_letta">{tr("Da leggere")}</SelectItem>
+                    <SelectItem value="letta">{tr("Già lette")}</SelectItem>
+                    <SelectItem value="contabilizzata">{tr("Contabilizzate (registrate a costo)")}</SelectItem>
                   </SelectContent>
                 </Select>
               </label>
@@ -1632,7 +1651,8 @@ export default function FattureRicevutePage() {
                 {colonne.has("residuo") && <TableHead key="residuo" className="whitespace-nowrap text-right">{tr("Residuo")}</TableHead>}
                 {colonne.has("pagamento") && <TableHead key="pagamento" className="whitespace-nowrap">{tr("Pagamento")}</TableHead>}
                 {colonne.has("metodo") && <TableHead key="metodo">{tr("Modalità")}</TableHead>}
-                {colonne.has("stato") && <TableHead key="stato">{tr("Stato")}</TableHead>}
+                {colonne.has("stato") && <TableHead key="stato" title={tr("Stato contabile: contabilizzata vuol dire registrata a costo")}>{tr("Stato")}</TableHead>}
+                {colonne.has("lettura") && <TableHead key="lettura" title={tr("Se qualcuno ha aperto la fattura")}>{tr("Lettura")}</TableHead>}
                 {colonne.has("verifica") && <TableHead key="verifica">{tr("Verifica")}</TableHead>}
                 {colonne.has("collegata") && <TableHead key="collegata">{tr("Collegata a")}</TableHead>}
                 {colonne.has("allegati") && <TableHead key="allegati">{tr("Allegati")}</TableHead>}
@@ -1747,6 +1767,7 @@ export default function FattureRicevutePage() {
                     {[metodo, split ? "Split payment" : null].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}
                   </TableCell>}
                   {colonne.has("stato") && <TableCell key="stato"><StatoBadge stato={f.stato} storico={f.storico_esterno} daLeggere={f.da_leggere} /></TableCell>}
+                  {colonne.has("lettura") && <TableCell key="lettura"><LetturaBadge daLeggere={ricevutaDaLeggere(f)} /></TableCell>}
                   {colonne.has("verifica") && <TableCell key="verifica">
                     {f.stato === "rifiutata" ? <span className="text-muted-foreground">—</span> : !verifichePronte ? <span className="text-xs text-muted-foreground">{caricaVerifiche ? tr("Lettura verifica…") : tr("Verifica non disponibile")}</span> : <VerificaFatturaPill daRettificare={verifiche[f.id] === "da_rettificare"} motivoRettifica={f.rettifica_motivo} id={f.id} numero={f.numero_fattura} verificata={verificata(f)} puoCambiare={!!permessiCosti.canViewCosts && !permessiCosti.solaLettura} />}
                   </TableCell>}
@@ -1916,8 +1937,8 @@ export default function FattureRicevutePage() {
           scelte={[
             { value: "all", label: tr("Tutti") },
             { value: "non_letta", label: tr("Da leggere") },
-            { value: "letta", label: tr("Lette") },
-            { value: "contabilizzata", label: tr("Contabilizzate") },
+            { value: "letta", label: tr("Già lette") },
+            { value: "contabilizzata", label: tr("Contabilizzate (registrate a costo)") },
           ]}
         />
       </PannelloFiltri>

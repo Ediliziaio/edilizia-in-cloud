@@ -10425,6 +10425,8 @@ export type Database = {
           created_at: string | null
           durc_expiry_date: string | null
           email: string | null
+          email_messaggio_default: string | null
+          email_oggetto_default: string | null
           font_fattura: string | null
           forma_giuridica: string
           formato_numero: string | null
@@ -10509,6 +10511,8 @@ export type Database = {
           created_at?: string | null
           durc_expiry_date?: string | null
           email?: string | null
+          email_messaggio_default?: string | null
+          email_oggetto_default?: string | null
           font_fattura?: string | null
           forma_giuridica?: string
           formato_numero?: string | null
@@ -10593,6 +10597,8 @@ export type Database = {
           created_at?: string | null
           durc_expiry_date?: string | null
           email?: string | null
+          email_messaggio_default?: string | null
+          email_oggetto_default?: string | null
           font_fattura?: string | null
           forma_giuridica?: string
           formato_numero?: string | null

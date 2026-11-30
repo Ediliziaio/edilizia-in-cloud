@@ -185,6 +185,7 @@ export default function DettaglioFatturaImportata() {
       <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2 max-sm:gap-1.5 max-sm:[&_button]:h-8 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-xs">
         <AzioniInvioImportata
           nomeAzienda={effectiveCompany?.name}
+          senzaRighe={(f.invoice_lines ?? []).length === 0}
           fattura={{
             id: f.id, numero: doc.numero, tipo: doc.tipo, cliente: f.client_company_name, emailCliente: f.client_email,
             dataEmissione: doc.data_emissione, dataScadenza: doc.data_scadenza ?? null, totale: Number(doc.totale_documento),
