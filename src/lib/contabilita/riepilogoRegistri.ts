@@ -33,6 +33,16 @@ export interface RegistroIvaRiepilogo {
  * l'imposta non si presume, e il numero che manca si dice.
  */
 export interface DocumentiRegistriIva {
+  /** I documenti del periodo, e quelli che non hanno il riepilogo per aliquota. */
+  acquisti: number;
+  vendite: number;
+  acquisti_senza_riepilogo: number;
+  vendite_senza_riepilogo: number;
+  /**
+   * Senza riepilogo e senza nemmeno i totali: entrano per 0,00. Un periodo in
+   * cui gli importi mancano non è un periodo a zero (P0-2 dell'audit).
+   */
+  documenti_senza_importi: number;
   reverse_charge: number;
   reverse_charge_aliquota_ignota: number;
   reverse_charge_da_chiedere: { id?: string; numero?: string; data?: string; imponibile?: number }[];
@@ -79,6 +89,11 @@ export function leggiRiepilogoRegistri(dati: unknown): RiepilogoRegistriIva {
     calcolabile: d.calcolabile === true,
     motivo: typeof d.motivo === "string" ? d.motivo : undefined,
     documenti: {
+      acquisti: numero(doc.acquisti),
+      vendite: numero(doc.vendite),
+      acquisti_senza_riepilogo: numero(doc.acquisti_senza_riepilogo),
+      vendite_senza_riepilogo: numero(doc.vendite_senza_riepilogo),
+      documenti_senza_importi: numero(doc.documenti_senza_importi),
       reverse_charge: numero(doc.reverse_charge),
       reverse_charge_aliquota_ignota: numero(doc.reverse_charge_aliquota_ignota),
       reverse_charge_da_chiedere: Array.isArray(doc.reverse_charge_da_chiedere)

@@ -93,3 +93,32 @@ describe("scartiDelDoppioPassaggio", () => {
     expect(scartiDelDoppioPassaggio(leggiRiepilogoRegistri(storto).registri!)).toEqual([]);
   });
 });
+
+describe("i contatori dei documenti (P0-1 e P0-2 dell'audit del 30/11/2026)", () => {
+  it("legge i conteggi e l'elenco delle fatture da chiedere", () => {
+    const r = leggiRiepilogoRegistri({
+      ...risposta,
+      calcolabile: false,
+      motivo: "Nel registro ci sono fatture reverse charge senza aliquota di integrazione.",
+      documenti: {
+        acquisti: 70, vendite: 3,
+        acquisti_senza_riepilogo: 69, vendite_senza_riepilogo: 3,
+        documenti_senza_importi: 72,
+        reverse_charge: 2, reverse_charge_aliquota_ignota: 2,
+        // Come arriva da PostgREST: i numeric sono stringhe.
+        reverse_charge_da_chiedere: [{ id: "a1", numero: "40", data: "2026-10-02", imponibile: "14000.00" }],
+      },
+    });
+    expect(r.calcolabile).toBe(false);
+    expect(r.documenti?.acquisti_senza_riepilogo).toBe(69);
+    expect(r.documenti?.documenti_senza_importi).toBe(72);
+    expect(r.documenti?.reverse_charge_da_chiedere[0].imponibile).toBe(14000);
+    expect(r.documenti?.reverse_charge_da_chiedere[0].numero).toBe("40");
+  });
+
+  it("una risposta senza contatori dà zeri, non undefined", () => {
+    const r = leggiRiepilogoRegistri(risposta);
+    expect(r.documenti?.acquisti_senza_riepilogo).toBe(0);
+    expect(r.documenti?.reverse_charge_da_chiedere).toEqual([]);
+  });
+});
