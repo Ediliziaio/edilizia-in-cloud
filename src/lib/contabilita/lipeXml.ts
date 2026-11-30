@@ -36,6 +36,16 @@ export interface ComunicazioneLipe {
   impegnoPresentazione?: 1 | 2;
   /** yyyy-mm-dd */
   dataImpegno?: string | null;
+  /**
+   * Codice fiscale di chi ha prodotto il software che scrive il file (frontespizio,
+   * `IdentificativoProdSoftware`, facoltativo). È di chi produce il programma, non del
+   * contribuente né dell'intermediario: per i file usciti da qui è uno solo per tutta la
+   * piattaforma, e sta in `platform_settings.lipe_identificativo_software` invece che
+   * nelle impostazioni IVA di ogni azienda e di ogni anno, dove ciascuna dovrebbe
+   * scrivere un numero che non la riguarda. Vuoto: l'elemento non si scrive, e lo
+   * schema lo ammette.
+   */
+  identificativoProdSoftware?: string | null;
   moduli: ModuloLipe[];
 }
 
@@ -92,6 +102,11 @@ export function controlliLipe(c: ComunicazioneLipe, ora = new Date()): string[] 
       e.push("Indica la data effettiva dell'impegno dell'intermediario.");
   } else if (c.impegnoPresentazione || c.dataImpegno) {
     e.push("Indica il codice fiscale dell'intermediario per usare i dati dell'impegno.");
+  }
+  if (c.identificativoProdSoftware) {
+    const prod = codicePulito(c.identificativoProdSoftware);
+    if (!validaCodiceFiscale(prod).valida || prod === "00000000000")
+      e.push("Identificativo del produttore del software non valido: serve il suo codice fiscale.");
   }
   if (c.moduli.length === 0 || c.moduli.length > 3) e.push("Servono fino a tre moduli mensili oppure un modulo trimestrale.");
 
@@ -204,6 +219,8 @@ export function xmlLipe(c: ComunicazioneLipe, ora?: Date): string {
           tag("FirmaIntermediario", "1"),
         ]
       : []),
+    // Ultimo del frontespizio, dopo FlagConferma (che non scriviamo): ordine dello schema.
+    ...(c.identificativoProdSoftware ? [tag("IdentificativoProdSoftware", codicePulito(c.identificativoProdSoftware))] : []),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<iv:Fornitura xmlns:iv="${NS_IVP}">`
     + `<iv:Intestazione>${tag("CodiceFornitura", "IVP18")}${dichiarante ? tag("CodiceFiscaleDichiarante", dichiarante) + tag("CodiceCarica", c.codiceCarica!) : ""}</iv:Intestazione>`
