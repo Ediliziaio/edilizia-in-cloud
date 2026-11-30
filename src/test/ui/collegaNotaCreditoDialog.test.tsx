@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const rpc = vi.fn();
 let candidate: unknown[] = [];
-let esito: unknown = { certezza: "nessuna", proposte: [], irrisolti: [], importo_nota: 61, collegata: false, non_assegnato: 61 };
+let esito: unknown;
 let storni: unknown[] = [];
 
 function catena(risposta: () => unknown) {
@@ -40,10 +40,24 @@ const f = (id: string, numero: string, totale = 122) => ({ id, numero_fattura: n
 const nota = { id: "n1", company_id: "az", numero_fattura: "NC", data_fattura: "2026-10-19", cedente_ragione_sociale: "Fornitore", totale_documento: -61, imponibile_totale: -50, iva_totale: -11 };
 
 /** Com'è fatta la risposta di `nota_credito_proposta`. */
-const propone = (certezza: "certa" | "proposta", p: { fattura_id: string; numero: string; importo: number; percorso: string; motivo?: string | null }[]) =>
-  ({ certezza, proposte: p.map((x) => ({ motivo: null, ...x })), irrisolti: [], importo_nota: 61, collegata: false, non_assegnato: 0 });
-const chiede = (irrisolti: { numero: string; motivo: string; percorso: string }[]) =>
+interface PropostaFinta { fattura_id: string; numero: string; importo: number; percorso: string; motivo: string | null }
+interface IrrisoltoFinto { numero: string; motivo: string; percorso: string }
+interface EsitoFinto {
+  certezza: "certa" | "proposta" | "nessuna";
+  proposte: PropostaFinta[];
+  irrisolti: IrrisoltoFinto[];
+  importo_nota: number;
+  collegata: boolean;
+  non_assegnato: number;
+}
+const propone = (certezza: "certa" | "proposta", p: (Omit<PropostaFinta, "motivo"> & { motivo?: string | null })[]): EsitoFinto =>
+  ({ certezza, proposte: p.map((x): PropostaFinta => ({ ...x, motivo: x.motivo ?? null })), irrisolti: [], importo_nota: 61, collegata: false, non_assegnato: 0 });
+const chiede = (irrisolti: IrrisoltoFinto[]): EsitoFinto =>
   ({ certezza: "nessuna", proposte: [], irrisolti, importo_nota: 61, collegata: false, non_assegnato: 61 });
+
+/** Nessuna proposta: la nota non dice niente, o è di Fatture in Cloud. */
+const vuoto = (): EsitoFinto =>
+  ({ certezza: "nessuna", proposte: [], irrisolti: [], importo_nota: 61, collegata: false, non_assegnato: 61 });
 
 const apri = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -57,7 +71,7 @@ beforeEach(() => {
   rpc.mockClear();
   candidate = [];
   storni = [];
-  esito = { certezza: "nessuna", proposte: [], irrisolti: [], importo_nota: 61, collegata: false, non_assegnato: 61 };
+  esito = vuoto();
 });
 
 describe("collegare una nota di credito", () => {
