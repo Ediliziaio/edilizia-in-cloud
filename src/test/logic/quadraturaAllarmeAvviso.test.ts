@@ -102,6 +102,18 @@ describe("Ri.Ba. e RID non si confondono", () => {
     );
   });
 
+  it("un addebito senza nessuna rata si dice così, non con un -100%", () => {
+    // Su Vulcano sono i tre leasing Mercedes da 1.593,87 €: la banca li addebita
+    // e in piattaforma non esiste la rata. È un costo che manca, non uno scarto.
+    const senzaRata: DistintaFuoriSoglia = {
+      data: "2026-08-31", strumento: "rid", banca: 1593.87, nostre: 0, riba: 0,
+      scarto: -1593.87, scarto_pct: -100,
+    };
+    expect(rigaDistinta(senzaRata)).toBe(
+      "la banca ha addebitato 1.593,87 € e in piattaforma non c'è nessuna rata RID: è un costo che manca",
+    );
+  });
+
   it("il conteggio li separa: tre Ri.Ba. e dodici RID non sono quindici Ri.Ba.", () => {
     const a = vulcano([grossa, ...ridPiccoli]);
     expect(quantiAddebiti(a)).toBe("6 addebiti (1 distinta Ri.Ba. e 5 RID)");

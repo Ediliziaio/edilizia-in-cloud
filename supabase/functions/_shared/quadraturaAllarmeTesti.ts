@@ -155,10 +155,20 @@ export function etichettaAddebito(d: DistintaFuoriSoglia): string {
 /**
  * La riga di un addebito: la banca da una parte, noi dall'altra, lo scarto in
  * mezzo. È la frase che il titolare può confrontare con l'estratto conto.
+ *
+ * Il caso senza NESSUNA rata si dice con altre parole (30/11/2026): «scarto
+ * -1.593,87 € (-100%)» su zero rate è un giro di parole per dire che quel
+ * costo in piattaforma non c'è. Sui RID è il caso più frequente — la banca
+ * addebita un leasing o una bolletta che nessuno ha registrato — ed è il
+ * risultato utile, non un errore di confronto.
  */
 export function rigaDistinta(d: DistintaFuoriSoglia): string {
-  const pct = d.scarto_pct == null ? "" : ` (${percento(d.scarto_pct)})`;
   const nostre = d.strumento === "rid" ? "RID" : "Ri.Ba.";
+  if (Number(d.riba ?? 0) === 0 && Number(d.nostre ?? 0) === 0) {
+    return `la banca ha addebitato ${euro(d.banca)} e in piattaforma non c'è nessuna rata ${nostre}:` +
+      " è un costo che manca";
+  }
+  const pct = d.scarto_pct == null ? "" : ` (${percento(d.scarto_pct)})`;
   return `la banca ha ritirato ${euro(d.banca)}, a noi risultano ${euro(d.nostre)}` +
     ` su ${d.riba ?? 0} ${nostre} — scarto ${euro(d.scarto)}${pct}`;
 }
