@@ -106,6 +106,40 @@ describe("liquidazione IVA", () => {
     await waitFor(() => expect(s.rpc.at(-1)?.args.p_manuali).toEqual({ totali_registro: true, vp2: 1200, vp3: 0, vp4: 264, vp5: 0 }));
   });
 
+  // P0-3 dell'audit del 30/11/2026: la via manuale disapplica i controlli, e
+  // l'utente ci arrivava senza sapere che dei documenti erano stati scartati.
+  it("prima della via manuale dice quanti documenti sono stati scartati e perché", async () => {
+    s.righi = {
+      calcolabile: false, richiede_registro: true,
+      motivo: "Manca il riepilogo IVA di alcuni documenti.",
+      anteprima: {
+        vp2: 0, vp3: 0, vp4: 0, vp5: 0,
+        documenti: {
+          acquisti: 69, vendite: 3,
+          acquisti_senza_riepilogo: 69, vendite_senza_riepilogo: 3,
+          documenti_senza_importi: 72,
+          acquisti_senza_data_ricezione: 526,
+        },
+      },
+    };
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    const avvisi = await screen.findAllByRole("alert");
+    const testo = avvisi.map((a) => a.textContent).join(" ");
+    expect(testo).toContain("72 documenti del periodo non entrano in questi numeri");
+    expect(testo).toContain("72 documenti senza il riepilogo IVA per aliquota");
+    expect(testo).toContain("526 acquisti senza data di ricezione certa");
+    // E passando ai totali a mano, che i controlli automatici non si applicano.
+    fireEvent.click(await screen.findByRole("button", { name: "Inserisci i totali del registro IVA" }));
+    expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" "))
+      .toContain("i controlli automatici non si applicano");
+  });
+
+  it("un periodo in regola non mostra l'avviso dei documenti scartati", async () => {
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText("Prospetto finale di liquidazione")).toBeInTheDocument();
+    expect(screen.queryByText(/non entrano in questi numeri/)).toBeNull();
+  });
+
   it("mostra il prospetto finale e lascia vuote le voci non compilate", async () => {
     wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
     expect(await screen.findByText("Riepilogo per attività")).toBeInTheDocument();

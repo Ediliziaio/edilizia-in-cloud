@@ -50,8 +50,22 @@ export interface ComunicazioneLipe {
 }
 
 const cifre = (n: number) => Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON) * 100);
-const RIGHI_FIRMATI = ["vp2", "vp3", "vp4", "vp5", "vp9"] as const;
-const RIGHI_POSITIVI = ["vp6_debito", "vp6_credito", "vp7", "vp8", "vp10", "vp11", "vp12", "vp13", "vp14_debito", "vp14_credito"] as const;
+/**
+ * I righi su cui il TRACCIATO ammette il segno, e quelli su cui non lo ammette.
+ * Esportati perché la regola dei segni sia una nozione sola:
+ * `public.lipe_rigo_motivo` — il controllo dei righi scritti a mano nella via
+ * manuale — rilegge questi nomi, e il test `lipeRighiSegni` controlla che i due
+ * posti non si contraddicano.
+ *
+ * Attenzione a non stringere qui: che un VP2 negativo esca valido contro lo
+ * `fornituraIvp_2018_v1.xsd` ufficiale lo prova `lipeSchema` («persona fisica,
+ * imponibile negativo»). Nella via manuale VP2–VP5 sono invece rifiutati se
+ * negativi, perché lì sono ammontari che una persona trascrive dal registro: è
+ * un controllo più stretto del tracciato, per scelta (P0-3 dell'audit del
+ * 30/11/2026), e sta in SQL, dove si conferma la liquidazione.
+ */
+export const RIGHI_FIRMATI = ["vp2", "vp3", "vp4", "vp5", "vp9"] as const;
+export const RIGHI_POSITIVI = ["vp6_debito", "vp6_credito", "vp7", "vp8", "vp10", "vp11", "vp12", "vp13", "vp14_debito", "vp14_credito"] as const;
 const RIGHI_IMPORTO = [...RIGHI_FIRMATI, ...RIGHI_POSITIVI] as const;
 const codicePulito = (cf: string) => cf.replace(/\s/g, "").toUpperCase();
 

@@ -21,6 +21,7 @@ import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { ComunicazioniLipe } from "./ComunicazioniLipe";
 import { RiepilogoRegistriIva } from "./RiepilogoRegistriIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { documentiScartati, type DocumentiDelPeriodo } from "@/lib/contabilita/documentiScartati";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -47,7 +48,9 @@ export interface CalcoloLiquidazioneIVA {
   avvisi?: string[];
   righi?: RighiLipe;
   /** Stima dalle fatture quando il periodo non si può ancora confermare: solo da leggere. */
-  anteprima?: Pick<RighiLipe, "vp2" | "vp3" | "vp4" | "vp5">;
+  anteprima?: Pick<RighiLipe, "vp2" | "vp3" | "vp4" | "vp5"> & { documenti?: DocumentiDelPeriodo };
+  /** I contatori dei documenti del periodo, quando i righi ci sono. */
+  documenti?: DocumentiDelPeriodo;
 }
 export interface LiquidazioneIVAConfermata {
   id: string;
@@ -286,6 +289,9 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   if (!bloccata && calcolo.isPending) return <p className="p-3 text-sm text-muted-foreground">{t("Calcolo…")}</p>;
   if (!bloccata && calcolo.isError) return <p role="alert" className="p-3 text-sm text-destructive">{t("Calcolo non riuscito: {message}", { message: String((calcolo.error as Error).message ?? "") })}</p>;
   const righi = r?.righi;
+  // I contatori stanno nell'anteprima quando il periodo è bloccato, e in
+  // `documenti` quando i righi ci sono: la scheda li legge da dove sono.
+  const scartati = documentiScartati(r?.documenti ?? r?.anteprima?.documenti);
   const acconto = mensile ? periodo === 12 : periodo === 4;
   const ora = bloccata ? calcolo.data : undefined;
   const cambiati = !!righi && !!ora && (!ora.calcolabile || !ora.righi || !stessiRighiLipe(righi, ora.righi));
@@ -316,6 +322,27 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
             <tr className="font-medium"><td className="py-1 font-mono text-xs text-muted-foreground">VP6</td><td className="py-1">{r.anteprima.vp4 - r.anteprima.vp5 >= 0 ? t("IVA dovuta (stima)") : t("IVA a credito (stima)")}</td>
               <td className="py-1 text-right tabular-nums">{formatCurrency(Math.abs(r.anteprima.vp4 - r.anteprima.vp5))}</td></tr>
           </tbody></table>
+        </div>
+      )}
+      {/* P0-3 dell'audit del 30/11/2026: la via manuale disapplica i controlli
+          automatici. Chi la prende deve sapere PRIMA quanti documenti il
+          calcolo non ha potuto usare, e perché: il motore li conta da sempre e
+          nessuno li stampava. */}
+      {scartati.motivi.length > 0 && (
+        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+          <p className="font-medium">
+            {scartati.quanti > 0
+              ? t("{quanti} documenti del periodo non entrano in questi numeri:", { quanti: String(scartati.quanti) })
+              : t("Da sapere su questi numeri:")}
+          </p>
+          <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
+            {scartati.motivi.map((m) => <li key={m}>{m}</li>)}
+          </ul>
+          {usaRegistro && (
+            <p className="mt-1">
+              {t("Scrivendo i totali del registro a mano i controlli automatici non si applicano: verifica che il registro li comprenda.")}
+            </p>
+          )}
         </div>
       )}
       {!bloccata && puoScrivere && (usaRegistro || r?.richiede_registro || r?.calcolabile) && (
