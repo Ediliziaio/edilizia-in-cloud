@@ -70102,5 +70102,7 @@ const dizionario: Dizionario = {
   "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} documentos del periodo no entran en estas cifras:",
   "Beni sorvegliati": "Bienes bajo vigilancia",
   "Caricamento beni sorvegliati…": "Cargando bienes bajo vigilancia…",
+  "Pro-rata definitivo dell'anno (%)": "Prorrata definitiva del año (%)",
+  "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "De la declaración anual del IVA. Propone la provisional del año siguiente y da la regularización.",
 };
 export default dizionario;

@@ -70102,5 +70102,7 @@ const dizionario: Dizionario = {
   "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} مستندات من الفترة غير مدرجة في هذه الأرقام:",
   "Beni sorvegliati": "الأصول الخاضعة للمراقبة",
   "Caricamento beni sorvegliati…": "جارٍ تحميل الأصول الخاضعة للمراقبة…",
+  "Pro-rata definitivo dell'anno (%)": "النسبة النهائية للخصم النسبي للسنة (%)",
+  "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "من الإقرار السنوي لضريبة القيمة المضافة. يقترح النسبة المؤقتة للسنة التالية ويحدد التسوية.",
 };
 export default dizionario;

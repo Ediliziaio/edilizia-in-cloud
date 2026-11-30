@@ -70102,5 +70102,7 @@ const dizionario: Dizionario = {
   "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} Belege des Zeitraums sind in diesen Zahlen nicht enthalten:",
   "Beni sorvegliati": "Überwachte Wirtschaftsgüter",
   "Caricamento beni sorvegliati…": "Überwachte Wirtschaftsgüter werden geladen…",
+  "Pro-rata definitivo dell'anno (%)": "Endgültiger Pro-rata-Satz des Jahres (%)",
+  "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Aus der Jahres-Umsatzsteuererklärung. Schlägt den vorläufigen Satz des Folgejahres vor und ergibt den Ausgleich.",
 };
 export default dizionario;

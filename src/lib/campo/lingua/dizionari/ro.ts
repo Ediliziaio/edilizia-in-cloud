@@ -70237,5 +70237,7 @@ const dizionario: Dizionario = {
   "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} documente din perioadă nu intră în aceste cifre:",
   "Beni sorvegliati": "Bunuri sub supraveghere",
   "Caricamento beni sorvegliati…": "Se încarcă bunurile sub supraveghere…",
+  "Pro-rata definitivo dell'anno (%)": "Pro-rata definitiv al anului (%)",
+  "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Din declarația anuală de TVA. Propune provizoriul pentru anul următor și dă regularizarea.",
 };
 export default dizionario;
