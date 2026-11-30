@@ -82,7 +82,25 @@ prezzo della voce.
 **Prova:** l'esempio del capitolato (35 m² a 50 € → 1.750 prodotti, 1.050 di costi, 40%) torna per
 quella lavorazione e quel giorno.
 
-### Lotto 6 — Giornale: riservatezza e accensione (piccolo)
+### Lotto 6 — FATTO il 30/11, meno l'accensione
+Tre pezzi su quattro:
+- `visibile_cliente` nasce **falsa**: una pagina nuova non raggiunge il committente senza una
+  scelta esplicita (migrazione `20290705400000`);
+- esportazione per periodo e «solo le pagine firmate», dalla pagina e dentro
+  `leggiGiornateDocumento`: il PDF per il committente non porta più le bozze;
+- **colonne ridotte**: il portale legge le pagine dalla vista `giornale_cliente` (quattro colonne:
+  data, lavorazioni, avanzamento, id), non dalla tabella, che gli dava la riga intera — nota
+  interna, posizione GPS, immagine della firma, persone presenti.
+
+Resta il **passo 2 della chiusura**, che ha una trappola: `giornale_foto_cliente_select` controlla
+la pagina con una sottoquery su `giornale_lavori`, e una sottoquery dentro una policy passa dalle
+RLS della tabella. Togliere al committente la lettura della tabella senza prima spostare quel
+controllo in una funzione `SECURITY DEFINER` svuoterebbe le foto del portale. SQL pronta.
+
+L'accensione della bozza automatica su un'azienda vera non è stata fatta: il giornale automatico è
+acceso in 0 aziende e va provato con il titolare, non di nascosto.
+
+### Lotto 6 (come era scritto nel piano)
 Valore predefinito di `visibile_cliente` a falso e colonne ridotte per il cliente; esportazione per
 periodo e «solo firmate»; accendere la bozza automatica su un'azienda vera e collaudarla.
 **Prova:** una pagina nuova non raggiunge il cliente senza una scelta; il PDF per il cliente non
