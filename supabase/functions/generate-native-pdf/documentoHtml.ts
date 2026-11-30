@@ -9,7 +9,8 @@
  * data, titolo, indirizzo e numero di pagina (vedi CSS_PAGINA_STAMPA).
  */
 
-import { RIFERIMENTO_NORMATIVO, naturaToXml } from "../_shared/generateXML.ts";
+import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
+import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { iscrizioneRea } from "../_shared/datiSocietari.ts";
 import { nativePdfSnapshot } from "../_shared/nativePdfSnapshot.ts";
 import {
@@ -67,7 +68,7 @@ export function noteFiscali(doc: Record<string, any>): string[] {
   for (const r of riepilogo) {
     if (!r.natura) continue;
     const natura = naturaToXml(String(r.natura));
-    const norma = String(r.riferimento_normativo || RIFERIMENTO_NORMATIVO[natura] || "").trim();
+    const norma = String(r.riferimento_normativo || riferimentoNormativoNatura(natura, doc.data_emissione) || "").trim();
     const testo = `${natura}${norma ? ` — ${norma}` : ""}`;
     if (!viste.has(testo)) {
       viste.add(testo);
@@ -78,7 +79,9 @@ export function noteFiscali(doc: Record<string, any>): string[] {
     note.push("Operazione con IVA per cassa ai sensi dell'art. 32-bis del D.L. 22 giugno 2012, n. 83");
   }
   if (riepilogo.some((r) => r.esigibilita === "S") || doc.esigibilita_iva === "S") {
-    note.push("Scissione dei pagamenti ai sensi dell'art. 17-ter del DPR 633/72: l'IVA è versata dal cliente all'Erario");
+    // La norma alla data della fattura: dal 2027 è l'art. 65 del Testo unico IVA.
+    const norma = normaAllaData("split_payment", doc.data_emissione || new Date());
+    note.push(`Scissione dei pagamenti${norma ? ` ai sensi dell'${norma}` : ""}: l'IVA è versata dal cliente all'Erario`);
   }
   return note;
 }

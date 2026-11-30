@@ -10,6 +10,7 @@
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { normalizzaCliente } from "@/lib/fatturazione/clienteSnapshot";
 import type { ClienteSnapshot, DocumentoFiscale, RigaDocumento } from "@/types/fatturazione";
+import { dicituraAllaData, type DataOperazione } from "../../../../shared/fiscale/riferimentiNormativiIva";
 
 type Riga = Record<string, unknown>;
 
@@ -220,9 +221,18 @@ export const ALIQUOTE_SAL: Array<{ valore: AliquotaSal; etichetta: string }> = [
   { valore: "4", etichetta: "4% — es. prima casa, barriere architettoniche" },
 ];
 
-export const CAUSALE_REVERSE_CHARGE =
-  "Inversione contabile — prestazioni rese nel settore edile in regime di subappalto, art. 17 comma 6 lettera a) del DPR 633/72";
-export const CAUSALE_SPLIT_PAYMENT = "Scissione dei pagamenti — art. 17-ter del DPR 633/72";
+/**
+ * Le diciture di legge citano la norma in vigore alla data della fattura: dal 1° gennaio
+ * 2027 il DPR 633/72 è sostituito dal Testo unico IVA (D.Lgs. 10/2026).
+ */
+export function causaleReverseCharge(data: DataOperazione = new Date()): string {
+  return dicituraAllaData("rc_subappalto_edile", data,
+    (n) => `Inversione contabile — prestazioni rese nel settore edile in regime di subappalto, ${n}`,
+    "Inversione contabile — prestazioni rese nel settore edile in regime di subappalto");
+}
+export function causaleSplitPayment(data: DataOperazione = new Date()): string {
+  return dicituraAllaData("split_payment", data, (n) => `Scissione dei pagamenti — ${n}`, "Scissione dei pagamenti");
+}
 
 /** Il riferimento d'ordine dell'XML (IdDocumento) ha al massimo 20 caratteri. */
 const idDocumento = (s: string) => s.slice(0, 20);
@@ -238,7 +248,7 @@ const idDocumento = (s: string) => s.slice(0, 20);
  * Reverse charge (dal contratto) → aliquota 0 con natura N6.3 e dicitura di legge;
  * split payment → esigibilità «S», il committente paga solo l'imponibile.
  */
-export function bozzaFatturaSal(d: DatiFatturaSal, aliquota: AliquotaSal = "22"): Partial<DocumentoFiscale> {
+export function bozzaFatturaSal(d: DatiFatturaSal, aliquota: AliquotaSal = "22", oggi: DataOperazione = new Date()): Partial<DocumentoFiscale> {
   const s = d.sal;
   const reverse = s.reverseCharge;
   const split = !reverse && s.splitPayment;
@@ -270,8 +280,8 @@ export function bozzaFatturaSal(d: DatiFatturaSal, aliquota: AliquotaSal = "22")
   const causale = [
     `SAL n. ${s.numero} del contratto ${s.riferimentoContratto ?? s.generale}`,
     ...(s.cig || s.cup ? [[s.cig ? `CIG ${s.cig}` : null, s.cup ? `CUP ${s.cup}` : null].filter(Boolean).join(" — ")] : []),
-    ...(reverse ? [CAUSALE_REVERSE_CHARGE] : []),
-    ...(split ? [CAUSALE_SPLIT_PAYMENT] : []),
+    ...(reverse ? [causaleReverseCharge(oggi)] : []),
+    ...(split ? [causaleSplitPayment(oggi)] : []),
   ];
   const cliente = snapshotCliente(d.cliente);
 
@@ -311,12 +321,14 @@ export const IVA_VENDITA: Array<{ valore: IvaVendita; etichetta: string; aiuto: 
   { valore: "esente", etichetta: "Esente", aiuto: "Art. 10 n. 8-bis DPR 633/72: vendita dopo 5 anni dalla fine dei lavori, senza opzione per l'IVA." },
 ];
 
-const CAUSALE_IVA_VENDITA: Record<IvaVendita, string> = {
-  "10": "IVA 10% — Tabella A, parte III, n. 127-undecies, DPR 633/72",
-  "4": "IVA 4% — agevolazione «prima casa», Tabella A, parte II, n. 21, DPR 633/72",
-  "22": "IVA ordinaria 22%",
-  esente: "Operazione esente IVA — art. 10, comma 1, n. 8-bis, DPR 633/72",
-};
+function causaleIvaVendita(iva: IvaVendita, data: DataOperazione): string {
+  switch (iva) {
+    case "10": return dicituraAllaData("aliquota_10_abitazione_non_prima_casa", data, (n) => `IVA 10% — ${n}`, "IVA 10%");
+    case "4": return dicituraAllaData("aliquota_4_prima_casa", data, (n) => `IVA 4% — agevolazione «prima casa», ${n}`, "IVA 4% — agevolazione «prima casa»");
+    case "esente": return dicituraAllaData("esente_cessione_fabbricato_abitativo", data, (n) => `Operazione esente IVA — ${n}`, "Operazione esente IVA");
+    default: return "IVA ordinaria 22%";
+  }
+}
 
 export const NOMI_PAGAMENTO: Record<TipoPagamentoUnita, string> = {
   caparra: "Caparra confirmatoria",
@@ -353,6 +365,7 @@ export function bozzaFatturaPagamento(
   d: DatiFatturaPagamento,
   iva: IvaVendita = "10",
   ivaInclusa = true,
+  oggi: DataOperazione = new Date(),
 ): Partial<DocumentoFiscale> {
   const p = d.pagamento;
   const esente = iva === "esente";
@@ -381,7 +394,7 @@ export function bozzaFatturaPagamento(
   const totali = calcolaTotaliDocumento([riga]);
   const causale = [
     `${NOMI_PAGAMENTO[p.tipo]} per la cessione ${descrizioneUnita(p)}`,
-    CAUSALE_IVA_VENDITA[iva],
+    causaleIvaVendita(iva, oggi),
   ];
   const cliente = snapshotCliente(d.cliente);
   return {

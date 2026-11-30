@@ -33,7 +33,7 @@ describe("Rendiconto: l'IVA", () => {
   it("col contratto in inversione contabile lo scrive, con la norma", () => {
     const t = testo(creaPdfOperativo(rendiconto({ inversioneContabile: true }), azienda));
     expect(t).toContain("Inversione contabile");
-    expect(t).toContain("art. 17 c. 6 DPR 633/72");
+    expect(t).toContain("art. 17, c. 6, DPR 633/1972"); // documento del 28/11/2026: dal 2027 è l'art. 64 del Testo unico
     expect(t).toContain("Totale IVA esclusa"); // il totale non cambia: l'imponibile è quello
   });
 

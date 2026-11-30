@@ -15,6 +15,7 @@
  */
 import { testoPiano } from "../../../supabase/functions/_shared/condizioniArchivio";
 import { conPunto } from "../../../supabase/functions/_shared/punteggiatura";
+import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva";
 
 /**
  * Una riga dell'elenco dei lavori (Allegato A, 31/10/2026): la voce del computo
@@ -192,6 +193,18 @@ export interface ArticoloContratto {
 // useGrouping "always": in italiano 3052,50 € senza punto è il default per le quattro cifre (31/10/2026).
 export const euroContratto = (n: number) =>
   (Number(n) || 0).toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions);
+/**
+ * La norma dell'inversione contabile alla data di stipula (oggi, se non è ancora fissata):
+ * art. 17 c. 6 lett. a) DPR 633/72 fino al 2026, art. 64 c. 6 lett. a) D.Lgs. 10/2026 dal 2027.
+ */
+export function normaInversioneContratto(
+  d: Pick<DatiContrattoSubappalto, "dataStipula">,
+  forma: (n: string) => string,
+  lunghezza: "norma" | "breve" = "norma",
+): string {
+  const n = normaAllaData("rc_subappalto_edile", d.dataStipula || new Date(), lunghezza);
+  return n ? forma(n) : "";
+}
 export const dataContratto = (d: string | null) => (d ? d.split("-").reverse().join("/") : "____/____/________");
 const t = (v: string | null | undefined) => (v && v.trim() ? v.trim() : "");
 
@@ -254,8 +267,8 @@ export function articoliContratto(d: DatiContrattoSubappalto): ArticoloContratto
     ] },
     { titolo: "Fatturazione", paragrafi: [
       (Number(d.ivaPct) || 0) > 0
-        ? `Il Subappaltatore fattura con IVA al ${Number(d.ivaPct)}%: le parti dichiarano che le prestazioni non rientrano nell'inversione contabile dell'art. 17, comma 6, lettera a), DPR 633/1972.`
-        : "Le parti dichiarano che le opere sono operazioni soggette all'inversione contabile (reverse charge) dell'art. 17, comma 6, lettera a), DPR 633/1972: il Subappaltatore fattura senza IVA e l'Affidataria la integra.",
+        ? `Il Subappaltatore fattura con IVA al ${Number(d.ivaPct)}%: le parti dichiarano che le prestazioni non rientrano nell'inversione contabile${normaInversioneContratto(d, (n) => ` dell'${n}`)}.`
+        : `Le parti dichiarano che le opere sono operazioni soggette all'inversione contabile (reverse charge)${normaInversioneContratto(d, (n) => ` dell'${n}`)}: il Subappaltatore fattura senza IVA e l'Affidataria la integra.`,
     ] },
     { titolo: "Penali per ritardi e comportamenti scorretti", paragrafi: [
       `Il Subappaltatore ultima a perfetta regola d'arte le opere subappaltate entro il ${dataContratto(d.dataFinePrevista)}.`,
@@ -435,7 +448,7 @@ export function costruisciContrattoSubappaltoHtml(d: DatiContrattoSubappalto): s
     ${rigaEco(d.elencoLavori?.length ? `Lavori (${d.elencoLavori.length} voci dell'elenco)` : "Lavori", euroContratto(eco.lavori))}
     ${eco.oneri > 0 ? rigaEco("Oneri della sicurezza", euroContratto(eco.oneri)) : ""}
     ${rigaEco("Imponibile", euroContratto(eco.imponibile), true)}
-    ${rigaEco(eco.reverseCharge ? "IVA: inversione contabile (art. 17 c. 6 lett. a DPR 633/72)" : `IVA ${eco.ivaPct}%`, eco.reverseCharge ? "reverse charge" : euroContratto(eco.iva))}
+    ${rigaEco(eco.reverseCharge ? `IVA: inversione contabile${normaInversioneContratto(d, (n) => ` (${n})`, "breve")}` : `IVA ${eco.ivaPct}%`, eco.reverseCharge ? "reverse charge" : euroContratto(eco.iva))}
     ${eco.ritenutaPct > 0 ? rigaEco(`Ritenuta di garanzia ${eco.ritenutaPct}%`, `− ${euroContratto(eco.ritenuta)}`) : ""}
     ${rigaEco(eco.ritenutaPct > 0 ? "Da pagare ai SAL, al netto della ritenuta" : "Da pagare ai SAL", euroContratto(eco.nettoAiSal), true)}
   </table>
