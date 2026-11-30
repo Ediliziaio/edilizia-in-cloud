@@ -3,7 +3,7 @@ import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 const mocks = vi.hoisted(() => ({copy: vi.fn(), upload: vi.fn(), invoke: vi.fn(), navigate: vi.fn()}));
 vi.mock("@/lib/files/qualitaDocumento", () => ({copiaLeggibileDocumento: mocks.copy}));
-vi.mock("@/components/documenti/QualitaDocumento", () => ({QualitaDocumento: () => null}));
+vi.mock("@/components/documenti/QualitaDocumento", () => ({QualitaDocumento: (): null => null}));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => { const t = (s: string) => s; return {useT: () => t, intlCampo: () => "it-IT"}; });
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany: {id: "company-test"}, user: {id: "user-test"}})}));
 vi.mock("react-router-dom", () => ({useNavigate: () => mocks.navigate}));

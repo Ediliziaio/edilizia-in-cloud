@@ -2,6 +2,7 @@ import { leggiJsonDalModello } from "./rispostaModello.ts";
 import { controllaDocumento, num } from "./controlliDocumento.ts";
 import { normalizzaEvidenze } from "../../../shared/documenti/evidenze.ts";
 import { AiTurnControl } from "./aiTurnControl.ts";
+import { numeroDocumento } from "../../../shared/documenti/numeri.ts";
 
 type Dati = Record<string, unknown>;
 export interface RispostaDocumento {
@@ -33,14 +34,18 @@ export function problemiLetturaDocumento(tipo: string, d: Dati, pagineAttese?: n
   const problemi: ProblemaLettura[] = [];
   const aggiungi = (codice: string, campo: string, messaggio: string) => problemi.push({ codice, campo, messaggio });
   const ddt = tipo === "ddt";
+  const confidenza = numeroDocumento(d.confidence);
+  if (confidenza !== null && confidenza >= 0 && confidenza < .6) aggiungi("confidenza_bassa", "confidence", "Il lettore segnala una lettura incerta: confronta i dati con l’originale.");
   const tabella = ddt ? "righe_merce" : "righe";
   const righe = Array.isArray(d[tabella]) ? d[tabella] as unknown[] : [];
   if (!righe.length) aggiungi("righe_assenti", tabella, "Nessuna riga riconosciuta.");
   const numero = ddt ? "intestazione.numero_ddt" : tipo === "fattura" ? "numero_fattura" : "numero_documento";
   if (!presente(valore(d, numero))) aggiungi("numero_assente", numero, "Numero del documento non leggibile.");
+  const data = ddt ? "intestazione.data_ddt" : tipo === "fattura" ? "data_fattura" : "data_documento";
+  if (!presente(valore(d, data))) aggiungi("data_assente", data, "Data del documento non leggibile: verifica prima di usare la data di oggi.");
   righe.forEach((r, i) => {
     const row = oggetto(r);
-    if (num(row.quantita) === null) aggiungi("quantita_assente", `${tabella}.${i}.quantita`, `Quantità da verificare alla riga ${i + 1}.`);
+    if (numeroDocumento(row.quantita) === null) aggiungi("quantita_assente", `${tabella}.${i}.quantita`, `Quantità da verificare alla riga ${i + 1}.`);
     const um = ddt ? "unita_misura" : tipo === "fattura" ? "um" : "unita";
     if (!presente(row[um])) aggiungi("unita_assente", `${tabella}.${i}.${um}`, `Unità da verificare alla riga ${i + 1}: non dedurre pezzi da confezioni o peso.`);
     if (!String(row.descrizione ?? "").trim()) aggiungi("descrizione_assente", `${tabella}.${i}.descrizione`, `Descrizione non leggibile alla riga ${i + 1}.`);
@@ -49,6 +54,9 @@ export function problemiLetturaDocumento(tipo: string, d: Dati, pagineAttese?: n
   const dichiarate = num(lettura.righe_rilevate);
   if (dichiarate !== null && dichiarate > righe.length) aggiungi("righe_mancanti", tabella, `Il lettore vede ${dichiarate} righe ma ne ha trascritte ${righe.length}.`);
   if (lettura.completa === false) aggiungi("copertura_incompleta", "lettura", "Il lettore segnala parti del documento non lette.");
+  if (Array.isArray(lettura.problemi) && lettura.problemi.some(p => typeof p === "string" && p.trim())) aggiungi("parti_da_controllare", "lettura", "Il lettore segnala parti da controllare sull’originale.");
+  const pagineStampate = numeroDocumento(lettura.pagine_totali_dichiarate);
+  if (pagineAttese && pagineStampate !== null && pagineStampate > pagineAttese) aggiungi("pagine_mancanti", "lettura", `Il documento indica ${pagineStampate} pagine, ma ne sono state caricate ${pagineAttese}.`);
   const pagine = Array.isArray(lettura.pagine_lette) ? new Set(lettura.pagine_lette.filter(p => Number.isInteger(p) && Number(p) > 0)) : null;
   if (pagineAttese && !pagine) aggiungi("pagine_mancanti", "lettura", "Il lettore non ha indicato quali pagine sono state lette.");
   if (pagineAttese && pagine && Array.from({ length: pagineAttese }, (_, i) => i + 1).some(p => !pagine.has(p))) {
@@ -56,7 +64,7 @@ export function problemiLetturaDocumento(tipo: string, d: Dati, pagineAttese?: n
   }
   for (const w of controllaDocumento(ddt ? "ddt" : tipo === "fattura" ? "fattura" : "ordine_acquisto", d).warnings) {
     if (/mismatch|invalid_piva|data_non_valida/.test(w.code)) {
-      const alias: Record<string, string> = ddt ? { mittente: "mittente.partita_iva", destinatario: "destinatario.partita_iva" }
+      const alias: Record<string, string> = ddt ? { mittente: "mittente.partita_iva", destinatario: "destinatario.partita_iva", data_ddt: "intestazione.data_ddt" }
         : tipo === "fattura" ? { piva_cedente: "cedente.piva", piva_cessionario: "cessionario.piva", totale: "totale_documento" } : {};
       const campo = w.field ?? "totali";
       aggiungi(w.code, alias[campo] ?? campo, w.message);
@@ -64,7 +72,7 @@ export function problemiLetturaDocumento(tipo: string, d: Dati, pagineAttese?: n
   }
   // Per gli ordini e i DDT valorizzati verifica anche le singole righe, senza calcolare prezzi mancanti.
   righe.forEach((r, i) => {
-    const row = oggetto(r), q = num(row.quantita), prezzo = num(row[ddt ? "prezzo_unitario_eur" : tipo === "fattura" ? "prezzo_unit" : "prezzo_unitario"]);
+    const row = oggetto(r), q = numeroDocumento(row.quantita), prezzo = num(row[ddt ? "prezzo_unitario_eur" : tipo === "fattura" ? "prezzo_unit" : "prezzo_unitario"]);
     const importo = num(row[ddt ? "importo_eur" : tipo === "fattura" ? "totale_riga" : "importo"]);
     const sconto = num(row.sconto_percentuale);
     if (q !== null && prezzo !== null && importo !== null && !sconto && Math.abs(q * prezzo - importo) > .05) {
@@ -82,7 +90,7 @@ function applicaCorrezioni(base: Dati, raw: Dati, problemi: ProblemaLettura[], m
   const evidenze = normalizzaEvidenze(base.evidenze);
   for (const c of Array.isArray(raw.correzioni) ? raw.correzioni : []) {
     const correzione = oggetto(c), campo = String(correzione.campo ?? "");
-    if (!consentiti.has(campo) || !/^(?:intestazione\.(?:numero_ddt|data_ddt)|(?:mittente|destinatario|fornitore)\.partita_iva|(?:cedente|cessionario)\.piva|numero_documento|numero_fattura|data_fattura|data_scadenza|data_documento|data_consegna|totale_documento|imponibile_totale|iva_totale|(?:righe_merce|righe)\.\d+\.(?:quantita|unita_misura|um|unita|descrizione|importo_eur|totale_riga|importo)|totali\.(?:imponibile_eur|iva_eur|totale_documento_eur))$/.test(campo)) continue;
+    if (!consentiti.has(campo) || !/^(?:intestazione\.(?:numero_ddt|data_ddt)|(?:mittente|destinatario|fornitore)\.partita_iva|(?:cedente|cessionario)\.piva|numero_documento|numero_fattura|data_fattura|data_scadenza|data_documento|data_consegna|totale_documento|imponibile_totale|iva_totale|totale|imponibile|iva|(?:righe_merce|righe)\.\d+\.(?:quantita|unita_misura|um|unita|descrizione|importo_eur|totale_riga|importo)|totali\.(?:imponibile_eur|iva_eur|totale_documento_eur))$/.test(campo)) continue;
     const nuovo = correzione.valore;
     if (!presente(nuovo) || (typeof nuovo !== "string" && typeof nuovo !== "number")) continue;
     const fonte = normalizzaEvidenze([{ ...oggetto(correzione.fonte), campo }], maxPagine)[0];
@@ -112,6 +120,14 @@ function conservaPrimaLettura(tipo: string, base: Dati, nuova: Dati): Dati | nul
   const righe = Array.isArray(nuova[tabella]) ? nuova[tabella] as Dati[] : [];
   const chiave = (r: Dati) => String(r.codice_articolo ?? r.codice ?? r.descrizione ?? "").trim().toLowerCase();
   const result = JSON.parse(JSON.stringify(nuova)) as Dati;
+  // Una rilettura non risolve una continuazione semplicemente dimenticando
+  // il numero di pagine/righe che la prima lettura aveva già individuato.
+  const copertura = { ...oggetto(result.lettura) };
+  for (const campo of ["righe_rilevate", "pagine_totali_dichiarate"]) {
+    const prima = numeroDocumento(oggetto(base.lettura)[campo]), dopo = numeroDocumento(copertura[campo]);
+    if (prima !== null && prima > (dopo ?? 0)) copertura[campo] = prima;
+  }
+  result.lettura = copertura;
   const proposte: unknown[] = [];
   const dubbi: ProblemaLettura[] = [];
   const evidenze = normalizzaEvidenze(nuova.evidenze);
@@ -172,13 +188,13 @@ export async function leggiDocumentoVerificato<T extends RispostaDocumento>(opzi
   const problemi = nonUsabile ? [{ codice: "risposta_incompleta", campo: "lettura", messaggio: "Risposta interrotta o illeggibile." }] : problemiLetturaDocumento(opzioni.tipo, dati!, opzioni.pagineAttese);
   let rilettura = false;
   if (problemi.length && scadenza - ora() >= 25_000) {
-    rilettura = true;
-    const completa = nonUsabile || problemi.some(p => ["righe_assenti", "righe_mancanti", "copertura_incompleta", "pagine_mancanti"].includes(p.codice) || ["totali", "righe", "righe_merce", "riepilogo_iva"].includes(p.campo));
+    const completa = nonUsabile || problemi.some(p => ["righe_assenti", "righe_mancanti", "copertura_incompleta", "parti_da_controllare", "pagine_mancanti", "confidenza_bassa"].includes(p.codice) || ["totali", "righe", "righe_merce", "riepilogo_iva"].includes(p.campo));
     const evidenze = normalizzaEvidenze(dati?.evidenze);
     const pagine = completa ? [] : [...new Set(evidenze.filter(e => problemi.some(p => p.campo === e.campo)).map(e => e.pagina))];
     try {
       const timeoutSecondo = Math.min(100_000, scadenza - ora());
       const seconda = await opzioni.leggi({ tentativo: 1, modalita: completa ? "completa" : "campi", problemi, pagine, precedente: dati, timeoutMs: timeoutSecondo, controlloTempo: controllo(timeoutSecondo) });
+      rilettura = true;
       tentativi.push(seconda);
       const letta = leggiJsonDalModello(seconda.content);
       if (letta) delete letta.revisione;

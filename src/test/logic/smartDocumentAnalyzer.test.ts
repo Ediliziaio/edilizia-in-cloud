@@ -15,18 +15,18 @@ const code = ts.transpileModule(source.statements.filter(s => !ts.isImportDeclar
 function banco(files: Record<string, {size: number; arrayBuffer: () => Promise<ArrayBuffer>}>, cached?: Record<string, unknown>) {
   let handler!: (r: Request) => Promise<Response>;
   const inserti: Record<string, unknown>[] = [], aggiornamenti: Record<string, unknown>[] = [];
-  const invoke = vi.fn(async (nome: string, _options?: {body?: Record<string, unknown>}) => ({data: nome === "document-ai-router" ? {doc_type: "ddt", confidence: .9, next_action: {kind: "manual"}} : {}, error: null}));
+  const invoke = vi.fn(async (nome: string, _options?: {body?: Record<string, unknown>}) => ({data: nome === "document-ai-router" ? {doc_type: "ddt", confidence: .9, next_action: {kind: "manual"}} : {}, error: null as null}));
   const download = vi.fn(async (path: string) => ({data: files[path], error: files[path] ? null : {message: "missing"}}));
   const db = {
-    storage: {from: () => ({download, upload: vi.fn(async () => ({error: null}))})},
+    storage: {from: () => ({download, upload: vi.fn(async () => ({error: null as null}))})},
     functions: {invoke},
     from: (table: string) => {
       const q = {
         select: () => q, eq: () => q,
         insert: (p: Record<string, unknown>) => { inserti.push(p); return q; },
         update: (p: Record<string, unknown>) => { aggiornamenti.push(p); return q; },
-        single: async () => ({data: table === "profiles" ? {company_id: azienda} : {id: "analysis-test"}, error: null}),
-        maybeSingle: async () => ({data: cached ?? null, error: null}),
+        single: async () => ({data: table === "profiles" ? {company_id: azienda} : {id: "analysis-test"}, error: null as null}),
+        maybeSingle: async () => ({data: cached ?? null, error: null as null}),
       }; return q;
     },
   };
@@ -34,11 +34,11 @@ function banco(files: Record<string, {size: number; arrayBuffer: () => Promise<A
     ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, crypto: webcrypto, Response, console,
     serve: (fn: typeof handler) => { handler = fn; },
     getCorsHeaders: () => ({}),
-    requireAuth: async () => ({userId: utente, supabaseAdmin: db}), requireCompanyAccess: async () => {}, gateAiPayment: async () => null,
+    requireAuth: async () => ({userId: utente, supabaseAdmin: db}), requireCompanyAccess: async (): Promise<void> => {}, gateAiPayment: async (): Promise<null> => null,
     jsonResponse: (body: unknown, status: number) => new Response(JSON.stringify(body), {status}),
     errorResponse: (error: string, status: number) => new Response(JSON.stringify({error}), {status}),
-    erroreAiPerUtente: () => null, erroreDaCorpo: () => null,
-    controllaDocumento: () => ({valid: true, score: 1, warnings: []}), statoAnalisi: () => ({mostrato: "success", salvato: "success"}),
+    erroreAiPerUtente: (): null => null, erroreDaCorpo: (): null => null,
+    controllaDocumento: () => ({valid: true, score: 1, warnings: [] as unknown[]}), statoAnalisi: () => ({mostrato: "success", salvato: "success"}),
     bytesToBase64: (b: ArrayBuffer) => Buffer.from(b).toString("base64"),
   });
   return {inserti, aggiornamenti, download, invoke, call: (params: Record<string, unknown> = {}) => handler(new Request("https://local.test/analyzer", {method: "POST", body: JSON.stringify({storage_bucket: "documenti-smart", storage_path: `${azienda}/ddt.pdf`, file_name: "ddt.pdf", company_id: azienda, ...params})}))};

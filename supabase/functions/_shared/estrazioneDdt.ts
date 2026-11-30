@@ -11,7 +11,7 @@ REGOLE GENERALI:
 4. Per le righe merce: una riga per ogni item (anche se compatte sul DDT).
 5. Riconosci codice articolo + descrizione + UM + quantità + (eventuale) prezzo.
 6. Causale tipica: "Vendita", "Reso", "Conto lavorazione", "Trasferimento", "Trasporto internazionale".
-6a. Verifica TUTTE le pagine, comprese continuazioni e note. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1,2],"righe_rilevate":numero delle righe merce viste sull'originale,"problemi":[]}. completa=false se una pagina o riga resta illeggibile. Non inventare righe per raggiungere un conteggio.
+6a. Verifica TUTTE le pagine, comprese continuazioni e note. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1,2],"righe_rilevate":numero delle righe merce viste sull'originale,"problemi":[]}. completa=false se una pagina o riga resta illeggibile. Se sul foglio è stampato un totale pagine (es.1di2), riporta anche lettura.pagine_totali_dichiarate=2; null se non indicato. Non inventare righe per raggiungere un conteggio.
 6b. Aggiungi "evidenze":[{"campo":"intestazione.numero_ddt oppure righe_merce.0.quantita (indici da zero)","pagina":1,"testo":"citazione ESATTA del documento","riquadro":[x,y,larghezza,altezza]}]. Coordinate facoltative 0..1 dall'angolo alto sinistro: omettile se non localizzabili. Il testo della citazione deve comparire davvero nella fonte, non essere una spiegazione. Usa i numeri di pagina originali indicati, senza rinumerare le pagine nella rilettura. Nessuna evidenza per dati assenti.
 
 REGOLE MITTENTE/DESTINATARIO (CRITICHE):

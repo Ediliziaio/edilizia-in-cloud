@@ -79,16 +79,17 @@ test Vite: nessuna modifica alla configurazione di produzione.
 
 ## Implementazioni della release
 
-- Seconda lettura accurata per DDT, ODA e fatture se quantità/unità/tabelle/pagine o totali richiedono verifica. Una sola rilettura, entro135secondi complessivi; quando esistono fonti si inviano solo le pagine interessate. JSON troncati sono rimborsati e non accettati come letture complete.
+- Seconda lettura accurata per DDT, carico rapido magazzino, ODA e fatture se quantità/unità/tabelle/pagine o totali richiedono verifica. Una sola rilettura, entro 135 secondi complessivi; quando esistono fonti si inviano solo le pagine interessate. JSON troncati sono rimborsati e non accettati come letture complete.
 - I valori discordanti diventano proposte esplicite. Una seconda tabella non può perdere righe né sostituire un documento/fornitore diverso. Le modifiche manuali prevalgono.
+- Nuovo DDT invia tutte le fotografie e tutte le pagine PDF in un documento di lettura unico: ordine, rotazioni PDF ed EXIF JPEG conservati, risposte tardive ignorate e data modificata manualmente protetta.
 - Pagina e citazione per campo/riga nell’editor DDT. La posizione AI è indicativa; sui PDF con testo si cerca una citazione esatta univoca prima di ricavarne la geometria. Indici assegnati dal programma mantengono le fonti dopo il riordino.
 - Avvisi locali conservativi su risoluzione, contrasto e possibile scarsa nitidezza. Non certificano l’assenza di riflessi o tagli. Originale conservato, copie HEIC/BMP distinte; nessun filtro aggressivo sui numeri.
-- PDF/foto18MiB, formati nativi Excel/XPWE/DCF50MiB, controlli sui byte effettivi e sull’originale. Un PDF grande non viene più chiamato automaticamente computo.
+- PDF/foto 18 MiB, formati nativi Excel/XPWE/DCF 50 MiB, controlli sui byte effettivi e sull’originale. Un PDF grande non viene più chiamato automaticamente computo.
 - Memoria azienda/fornitore per correzioni confermate di codice, descrizione e unità; nessuna memoria di quantità, prezzi, importi, date o dati fiscali. Applicazione e rimozione esplicite, permessi verificati anche dal database.
 - Confronti ordine/DDT senza equivalenze implicite fra colli, pezzi, peso o superficie. Guardia server aggiunta anche al vecchio percorso di registrazione, prima di somme/scritture, con controllo tenant e rollback.
 - Fatture con lettura incompleta o proposte discordanti sospendono `auto_create`, anche quando richiesto. Restano verificabili nell’anteprima.
 
-Validazione aggregata locale:560test su53suite superati (prima degli ultimi affinamenti UI), comprese migrazioni eseguite realmente in PGlite e gestori reali con servizi simulati. Controllo Deno delle cinque funzioni modificate superato. Il banco `scripts/fixtures/ocr` contiene DDT multipagina, CMR, foto inclinata, ODA e fattura sintetici con risultati attesi. Le prove AI reali e lo stato del deploy vanno riportati nel verbale di rilascio: questi test da soli non certificano l’accuratezza di un provider.
+Validazione aggregata locale: 560 test su 53 suite superati (prima degli ultimi affinamenti UI e dei controlli ODA), comprese migrazioni eseguite realmente in PGlite e gestori reali con servizi simulati. Controllo Deno dei sei ingressi modificati superato. Le due migrazioni OCR sono applicate con versioni 20290713100000 e 20290713110000, dopo le versioni già presenti in produzione; RLS, privilegi e guardia arrivi verificati, nessun nuovo tipo di avviso di sicurezza. Il banco `scripts/fixtures/ocr` contiene DDT multipagina, CMR, foto inclinata, ODA e fattura sintetici con risultati attesi. Le prove AI reali e lo stato del deploy vanno riportati nel verbale di rilascio: questi test da soli non certificano l’accuratezza di un provider.
 
 ## Codice principale
 

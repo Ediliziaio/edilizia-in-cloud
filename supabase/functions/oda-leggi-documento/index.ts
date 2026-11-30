@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
       success: true,
       ordine: normalizzaOrdineFornitore(verifica.dati),
       ai_meta: { model_used: ai.modelUsed, tokens: verifica.tentativi.reduce((s, r) => s + (r.totalTokens ?? 0), 0),
-        cost_billed_eur: verifica.tentativi.reduce((s, r) => s + (r.costBilledEur ?? 0), 0), letture: verifica.tentativi.length, elapsed_ms: Date.now() - t0 },
+        cost_billed_eur: verifica.tentativi.reduce((s, r) => s + (r.rimborsato || r.chargeSkipped ? 0 : r.costBilledEur ?? 0), 0), letture: verifica.tentativi.length, elapsed_ms: Date.now() - t0 },
     }, 200, cors);
   } catch (err) {
     if (err instanceof Response) return err;

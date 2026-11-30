@@ -123,3 +123,23 @@ it("non propone una commessa eliminata o non accessibile collegata a un vecchio 
     ).oda,
   ).toEqual([]);
 });
+
+it("spiega l'UM incompatibile per codice o descrizione senza ripristinare l'abbinamento", () => {
+  for (const bolla of [riga({unita_misura:"mq"}),riga({codice_articolo:null,unita_misura:"kg"})]) {
+    const [c] = confrontaRighe([bolla], [ordinata()]);
+    expect(c.esito).toMatch(/non confrontabili/);
+    expect(c.propostaId).toBeUndefined();
+    expect(c.ordine).toBeUndefined();
+    expect(c.confermata).toBe(false);
+  }
+});
+it("non attribuisce un problema UM ad articoli estranei", () => {
+  const [c] = confrontaRighe([riga({codice_articolo:"ALTRO",descrizione:"Martello demolitore",unita_misura:"kg"})], [ordinata()]);
+  expect(c.esito).toBe("Articolo non abbinato");
+  expect(c.propostaId).toBeUndefined();
+});
+it("la presenza di un candidato con UM compatibile non produce un falso avviso di unità", () => {
+  const [c] = confrontaRighe([riga()], [ordinata(),ordinata({id:"o2",unit_of_measure:"mq"})]);
+  expect(c.esito).toMatch(/parziale/);
+  expect(c.propostaId).toBe("o");
+});

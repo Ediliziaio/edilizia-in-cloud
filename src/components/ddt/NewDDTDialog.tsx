@@ -22,7 +22,7 @@
 // spunta «Carica in magazzino» fa entrare la merce in giacenza.
 // ============================================================================
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { format } from "date-fns";
@@ -77,6 +77,7 @@ import {
 } from "@/lib/ddt/caricoAlSalvataggio";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { preparaPagineBolla } from "@/lib/ddt/preparaPagineBolla";
 
 /**
  * Chi ha portato la merce. Con «noi» non c'è corriere: siamo andati a ritirarla
@@ -154,6 +155,7 @@ export function NewDDTDialog({
   const [supplierId, setSupplierId] = useState<string | undefined>(undefined);
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(format(new Date(), "yyyy-MM-dd"));
+  const dataToccata = useRef(false);
   const [riferimentiOrdini, setRiferimentiOrdini] = useState("");
   const [collegaCitati, setCollegaCitati] = useState(true);
 
@@ -230,7 +232,7 @@ export function NewDDTDialog({
   const applicaLetturaAI = (grezzo: unknown) => {
     const letta = leggiDDTdaAI(grezzo);
     setNumero((n) => n || letta.numero || "");
-    if (letta.data) setData(letta.data);
+    if (letta.data && !dataToccata.current) setData(letta.data);
     setCorriere((c) => c || letta.corriere || "");
     setTrasportoACuraDi((t) => t ?? letta.trasportoACuraDi ?? null);
     setPorto((p) => p ?? letta.porto ?? null);
@@ -251,23 +253,44 @@ export function NewDDTDialog({
     setSupplierId((s) => s ?? abbinaFornitore(letta, fornitori)?.id);
   };
 
-  const leggiConAI = async (file: File) => {
-    if (!companyId) return;
-    setLettura("in_corso");
-    try {
-      // Lo schema RICCO (righe con codice, unità, quantità e prezzo), non il formato piatto.
-      const { data: aiData, error } = await supabase.functions.invoke("ddt-ai-extract", {
-        body: { image_base64: await inBase64(file), mime_type: file.type || "image/jpeg", file_name: file.name, company_id: companyId },
-      });
-      if (error) throw new Error(await edgeErrorMessage(error, "Lettura non riuscita"));
-      if (!aiData?.success) throw new Error(aiData?.error ?? "Lettura non riuscita");
-      applicaLetturaAI(aiData.ddt ?? {});
-      setLettura("fatta");
-    } catch (err) {
-      setLettura("errore");
-      toast.error(`Lettura AI non riuscita: ${messaggioErrore(err)}. Compila a mano.`);
-    }
-  };
+  const applicaCorrente = useRef(applicaLetturaAI);
+  const letturaCompletata = useRef<{pagine: LocalFile[]; companyId: string} | null>(null);
+  const sessioneLettura = useRef<symbol | undefined>(undefined);
+  useLayoutEffect(() => { applicaCorrente.current = applicaLetturaAI; });
+  useLayoutEffect(() => {
+    sessioneLettura.current = Symbol("lettura-bolla");
+    if (!open) { dataToccata.current = false; letturaCompletata.current = null; }
+    return () => { sessioneLettura.current = undefined; };
+  }, [open, fase, pagine, companyId]);
+  useEffect(() => {
+    if (!open || fase !== "compila" || !conAI || !companyId || !pagine.length) return;
+    if (letturaCompletata.current?.pagine === pagine && letturaCompletata.current.companyId === companyId) return;
+    const controller = new AbortController(), sessione = sessioneLettura.current;
+    const attuale = () => !controller.signal.aborted && sessione === sessioneLettura.current;
+    void (async () => {
+      try {
+        // È una sola bolla: tutti i PDF e tutte le fotografie, nell'ordine scelto.
+        const file = await preparaPagineBolla(pagine.map(p => p.file), controller.signal);
+        if (!attuale()) return;
+        const image_base64 = await inBase64(file);
+        if (!attuale()) return;
+        const { data: aiData, error } = await supabase.functions.invoke("ddt-ai-extract", {
+          body: { image_base64, mime_type: file.type, file_name: file.name, company_id: companyId },
+        });
+        if (!attuale()) return;
+        if (error) throw new Error(await edgeErrorMessage(error, "Lettura non riuscita"));
+        if (!aiData?.success) throw new Error(aiData?.error ?? "Lettura non riuscita");
+        applicaCorrente.current(aiData.ddt ?? {});
+        letturaCompletata.current = {pagine, companyId};
+        setLettura("fatta");
+      } catch (err) {
+        if (!attuale()) return;
+        setLettura("errore");
+        toast.error(`Lettura AI non riuscita: ${messaggioErrore(err)}. Compila a mano.`);
+      }
+    })();
+    return () => controller.abort();
+  }, [open, fase, conAI, companyId, pagine]);
 
   // Reset alla chiusura (con cleanup del timer).
   useEffect(() => {
@@ -278,7 +301,9 @@ export function NewDDTDialog({
       setPoId(prefillPurchaseOrderId ?? ""); setOrderId(prefillOrderId ?? null);
       setRiferimentiOrdini(""); setCollegaCitati(true);
       setSupplierId(undefined); setNumero(""); setData(format(new Date(), "yyyy-MM-dd"));
+      dataToccata.current = false;
       setLettura("no"); setRighe([]); setAiLettura(null); setAiConfidenza(null); setAiAvvisi([]); setFornitoreLetto(null);
+      letturaCompletata.current = null;
       setDestinazioneLetta(null); setPropostaCommessa(null); setConAI(null); propostaFattaPer.current = null;
       setTrasportoACuraDi(null); setPorto(null); setCorriere(""); setTargaMezzo(""); setAutistaNome("");
       setAutistaTelefono(""); setOraArrivo(""); setOraPartenza("");
@@ -483,7 +508,7 @@ export function NewDDTDialog({
 
   const compilaOra = () => {
     setFase("compila");
-    if (conAI && documento && lettura === "no") void leggiConAI(documento.file);
+    if (conAI && documento && !(letturaCompletata.current?.pagine === pagine && letturaCompletata.current.companyId === companyId)) setLettura("in_corso");
   };
 
   const creaMagazzino = async () => {
@@ -619,7 +644,7 @@ export function NewDDTDialog({
         testata={{ numero, data, supplierId: supplierId ?? null, orderId: commessaEffettiva, destinazione: destinazioneEffettiva }}
         onTestataChange={(p) => {
           if (p.numero !== undefined) setNumero(p.numero);
-          if (p.data !== undefined) setData(p.data);
+          if (p.data !== undefined) { dataToccata.current = true; setData(p.data); }
           if (p.supplierId !== undefined) setSupplierId(p.supplierId ?? undefined);
           if (p.orderId !== undefined) setOrderId(p.orderId);
         }}

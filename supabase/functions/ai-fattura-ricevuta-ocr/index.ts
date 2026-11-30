@@ -72,7 +72,7 @@ Numeri come number (no stringhe). Decimali con punto.
 Lingua italiano. Se è una NOTA CREDITO usa numeri positivi e segna tipo_documento='TD04'.
 Quantità è soltanto il numero nella sua colonna: non ricavarlo da misure, confezioni, peso nella descrizione o dall'importo. Non convertire confezioni in pezzi e conserva i decimali.
 Controlla tutte le pagine e tutte le righe, comprese continuazioni. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1],"righe_rilevate":numero delle righe viste,"problemi":[]}. Se una parte resta illeggibile, completa=false.
-Aggiungi "evidenze":[{"campo":"numero_fattura oppure righe.0.quantita (indici da zero)","pagina":1,"testo":"citazione ESATTA del documento","riquadro":[0,0,1,1]}]. Coordinate facoltative 0..1 dall'angolo alto sinistro: omettile se non localizzabili. Non inventare citazioni né coordinate. Usa i numeri di pagina ORIGINALI indicati nella rilettura.`;
+Aggiungi "evidenze":[{"campo":"numero_fattura oppure righe.0.quantita (indici da zero)","pagina":1,"testo":"citazione ESATTA del documento","riquadro":[0,0,1,1]}]. Coordinate facoltative 0..1 dall'angolo alto sinistro: omettile se non localizzabili. Se sul foglio è stampato un totale pagine (es.1di2), riporta anche lettura.pagine_totali_dichiarate=2; null se non indicato. Non inventare citazioni né coordinate. Usa i numeri di pagina ORIGINALI indicati nella rilettura.`;
 
 interface OcrPayload {
   storage_path: string;

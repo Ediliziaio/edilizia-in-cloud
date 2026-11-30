@@ -11,13 +11,13 @@ vi.mock("https://deno.land/x/xhr@0.1.0/mod.ts", () => ({}));
 vi.mock("https://deno.land/std@0.190.0/http/server.ts", () => ({ serve: (h: typeof stato.handler) => { stato.handler = h; } }));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({ requireAuth: async () => ({ userId: "u", supabaseAdmin: stato.db }), requireCompanyAccess: (...a: unknown[]) => stato.accesso(...a) }));
 vi.mock("../../../supabase/functions/_shared/headers.ts", () => ({ getCorsHeaders: () => ({}), jsonResponse: (body: unknown, status = 200) => new Response(JSON.stringify(body), { status }), errorResponse: (message: string, status: number) => new Response(JSON.stringify({ error: message }), { status }) }));
-vi.mock("../../../supabase/functions/_shared/requirePaymentMethod.ts", () => ({ gateAiPayment: async () => null }));
+vi.mock("../../../supabase/functions/_shared/requirePaymentMethod.ts", () => ({ gateAiPayment: async (): Promise<null> => null }));
 vi.mock("../../../supabase/functions/_shared/permessoDocumentoFiscale.ts", () => ({ puoCaricareFatturaRicevuta: (...a: unknown[]) => stato.permesso(...a) }));
 vi.mock("../../../supabase/functions/_shared/storageAmmesso.ts", () => ({ BUCKET_OCR_FATTURA: [], valutaFile: () => ({ ok: true, conChiaveDiServizio: true }) }));
 vi.mock("../../../supabase/functions/_shared/aiRouter.ts", () => ({ aiRouterComplete: (...args: unknown[]) => stato.router(...args) }));
 vi.mock("../../../supabase/functions/_shared/rimborsoAi.ts", () => ({ rimborsaAddebitoAi: (...args: unknown[]) => stato.rimborso(...args) }));
 vi.mock("../../../supabase/functions/_shared/directAiLedger.ts", () => ({ buildStableAiIdempotencyKey: async () => "chiave-stabile" }));
-vi.mock("../../../supabase/functions/_shared/documentoTestoPrima.ts", () => ({ testoDentroIlPdf: async () => null }));
+vi.mock("../../../supabase/functions/_shared/documentoTestoPrima.ts", () => ({ testoDentroIlPdf: async (): Promise<null> => null }));
 vi.mock("../../../supabase/functions/_shared/partiRiletturaDocumento.ts", () => ({ pagineDegliOriginali: async () => 1, partiPerRilettura: (...args: unknown[]) => stato.pagine(...args) }));
 const ordine = (extra = {}) => ({ numero_documento: "O-7", data_documento: "2026-11-27", fornitore: { ragione_sociale: "Fornitore" },
   righe: [{ descrizione: "Cemento", quantita: 2.5, unita: "kg", prezzo_unitario: 10, importo: 25 }], lettura: { completa: true, pagine_lette: [1], righe_rilevate: 1 }, ...extra });
@@ -28,7 +28,7 @@ const risposta = (dati: unknown, extra = {}) => ({ content: JSON.stringify(dati)
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); stato.inserimenti = []; stato.cacheCancellate = []; stato.risposte = []; stato.handler = null;
   vi.stubGlobal("crypto", webcrypto);
-  vi.stubGlobal("Deno", { serve: (h: typeof stato.handler) => { stato.handler = h; }, env: { get: () => undefined } });
+  vi.stubGlobal("Deno", { serve: (h: typeof stato.handler) => { stato.handler = h; }, env: { get: (): undefined => undefined } });
   stato.db = { storage: { from: () => ({ download: async () => ({ data: new NodeBlob(["file"], { type: "image/jpeg" }) }), createSignedUrl: async () => ({ data: { signedUrl: "https://file.invalid/preview" } }) }) },
     from: (table: string) => {
       if (table === "ai_response_cache") {
@@ -59,10 +59,12 @@ it("ODA completo usa una sola lettura e conserva quantità decimale ed evidenze"
   expect(r.body.ordine.revisione.completa).toBe(true); expect(stato.inserimenti).toEqual([]);
 });
 it("ODA troncato rimborsa e usa un solo secondo tentativo accurato entro il budget", async () => {
+  stato.rimborso.mockResolvedValue({rimborsato:true});
   stato.risposte = [risposta(ordine(), { rawResponse: { choices: [{ finish_reason: "length" }] } }), risposta(ordine())];
   const r = await chiama("oda"); expect(r.status).toBe(200); expect(stato.rimborso).toHaveBeenCalledTimes(1);
   expect(stato.router).toHaveBeenCalledTimes(2); expect(stato.router.mock.calls[1][0]).toMatchObject({ forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true });
   expect(stato.router.mock.calls[1][0].params.timeoutMs).toBeLessThanOrEqual(135000);
+  expect(r.body.ai_meta.cost_billed_eur).toBeCloseTo(.1);
 });
 it("fattura incompleta sospende auto_create e non inserisce dati da verificare", async () => {
   stato.risposte = [risposta(fattura({ righe: [{ descrizione: "Cemento", quantita: null, um: "kg" }] })), risposta({ correzioni: [] })];

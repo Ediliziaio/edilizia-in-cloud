@@ -286,7 +286,7 @@ export async function processaDocumento(
     return { id: j.id, stato: updated?.length ? "review" : "lease_scaduta" };
   } catch (e) {
     const blocco = messaggioBloccoLettura(e);
-    const recuperabile = !blocco && /timeout|429|tempor|502|503|504|fetch|network/i.test(
+    const recuperabile = !blocco && /timeout|AI turn limit: time|429|tempor|502|503|504|fetch|network/i.test(
       String((e as Error)?.message ?? e),
     );
     const riprova = recuperabile && j.attempts < 5;

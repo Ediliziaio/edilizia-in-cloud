@@ -11,6 +11,7 @@
  */
 
 import { normalizzaEvidenze, type EvidenzaDocumento } from "../../../shared/documenti/evidenze.ts";
+import { numeroDocumento } from "../../../shared/documenti/numeri.ts";
 
 export const ORDINE_FORNITORE_PROMPT = `Sei un impiegato dell'ufficio acquisti di un'impresa edile italiana. Hai davanti un ordine d'acquisto: il modulo d'ordine di un fornitore, una conferma d'ordine o un ordine firmato dall'impresa, in PDF o in foto.
 Il tuo compito è solo TRASCRIVERE quello che c'è scritto. Non confrontare, non correggere, non completare.
@@ -26,7 +27,7 @@ Regole:
 - Un dato che non c'è o non si legge è null: non inventare mai. Se una pagina o una riga non si legge, dichiaralo in avvisi.
 - Quantità è soltanto il valore nella colonna quantità: non ricavarla da imballi, misure, pesi nella descrizione o dall'importo. Non convertire automaticamente confezioni in pezzi. Mantieni anche quantità decimali.
 - Leggi tutte le pagine e le continuazioni. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1],"righe_rilevate":numero delle righe viste,"problemi":[]}. Non dichiarare completa una pagina illeggibile.
-- Aggiungi "evidenze":[{"campo":"numero_documento oppure righe.0.quantita (indici da zero)","pagina":1,"testo":"citazione esatta dall'originale","riquadro":[0,0,1,1]}]. Coordinate facoltative normalizzate 0..1: omettile se non localizzabili. Non inventare citazioni e conserva i numeri di pagina ORIGINALI indicati nella rilettura.
+- Aggiungi "evidenze":[{"campo":"numero_documento oppure righe.0.quantita (indici da zero)","pagina":1,"testo":"citazione esatta dall'originale","riquadro":[0,0,1,1]}]. Coordinate facoltative normalizzate 0..1: omettile se non localizzabili. Se sul foglio è stampato un totale pagine (es.1di2), riporta anche lettura.pagine_totali_dichiarate=2; null se non indicato. Non inventare citazioni e conserva i numeri di pagina ORIGINALI indicati nella rilettura.
 Rispondi SOLO con questo JSON:
 {"fornitore":{"ragione_sociale":null,"partita_iva":null,"codice_fiscale":null},"numero_documento":null,"data_documento":null,"data_consegna":null,"pagamento":null,"righe":[{"codice_articolo":null,"descrizione":"","quantita":null,"unita":null,"prezzo_unitario":null,"sconto_percentuale":null,"importo":null,"iva_percentuale":null}],"imponibile":null,"iva":null,"totale":null,"note":null,"avvisi":[]}`;
 
@@ -113,7 +114,7 @@ export function normalizzaOrdineFornitore(v: unknown): OrdineFornitoreLetto {
     const l = rec(x);
     const descrizione = testo(l.descrizione) ?? testo(l.codice_articolo);
     if (!descrizione) continue;
-    let quantita = numeroLetto(l.quantita);
+    let quantita = numeroDocumento(l.quantita);
     if (quantita !== null && !(quantita > 0)) quantita = null;
     let prezzo = numeroLetto(l.prezzo_unitario);
     const importo = numeroLetto(l.importo);

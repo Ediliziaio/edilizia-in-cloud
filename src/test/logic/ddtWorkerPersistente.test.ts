@@ -206,3 +206,9 @@ it("abbonamento sospeso: errore subito con un messaggio che non invita a riprova
   expect(String(updates[0].last_error)).toMatch(/abbonamento è sospeso/);
   expect(String(updates[0].last_error)).not.toMatch(/riprovare/);
 });
+it("la scadenza condivisa dei fallback viene ritentata come un timeout, senza perdere l’originale", async () => {
+  m.ai.mockRejectedValue(erroreRouter("AiTurnLimitError", "AI turn limit: time"));
+  expect((await processaDocumento(db,"job")).stato).toBe("queued");
+  expect(updates[0]).toMatchObject({status:"queued",lease_id:null});
+  expect(updates[0]).not.toHaveProperty("files");
+});

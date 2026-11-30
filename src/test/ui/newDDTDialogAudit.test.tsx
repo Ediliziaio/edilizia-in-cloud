@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ContestoDocumentoPopup } from "@/lib/orders/documentoPopup";
 const m = vi.hoisted(() => ({
-  create: vi.fn(), upload: vi.fn(), close: vi.fn(), created: vi.fn(), invoke: vi.fn(), carica: vi.fn(),
+  prepara: vi.fn(), create: vi.fn(), upload: vi.fn(), close: vi.fn(), created: vi.fn(), invoke: vi.fn(), carica: vi.fn(),
   lettura: undefined as "ai_subito" | "solo_foto" | undefined, cantieri: [] as unknown[], bolle: [] as unknown[], fornitori: [] as unknown[],
 }));
+vi.mock("@/lib/ddt/preparaPagineBolla", () => ({preparaPagineBolla: m.prepara}));
 vi.mock("@/hooks/useImpostazioniAcquisti", () => ({ useLetturaBolleTelefono: () => ({ data: m.lettura }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: false, canEditWarehouse: true, isAdmin: false }) }));
@@ -48,6 +49,12 @@ beforeEach(() => {
   m.upload.mockReset().mockResolvedValue(undefined);
   m.close.mockReset(); m.created.mockReset();
   m.invoke.mockReset();
+  m.prepara.mockReset().mockImplementation(async () => {
+    const bytes = new TextEncoder().encode("%PDF lettura sintetica");
+    const file = new File([bytes], "bolla-tutte-le-pagine.pdf", {type:"application/pdf"});
+    Object.defineProperty(file, "arrayBuffer", {value: async (): Promise<ArrayBuffer> => bytes.buffer});
+    return file;
+  });
   m.lettura = undefined; m.cantieri = []; m.bolle = []; m.fornitori = [];
   m.carica.mockReset().mockResolvedValue({ stato: "caricato", righe: 1, escluse: [] });
   URL.createObjectURL = vi.fn(() => "blob:foto");
@@ -150,6 +157,8 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.click(lettura);
     compila();
     expect(await screen.findByDisplayValue("Coppi")).toBeInTheDocument();
+    expect(m.prepara.mock.calls[0][0].map((f: File) => f.name)).toEqual(["pagina1.jpg","pagina2.jpg"]);
+    expect(m.invoke).toHaveBeenCalledWith("ddt-ai-extract", {body: expect.objectContaining({mime_type:"application/pdf",file_name:"bolla-tutte-le-pagine.pdf"})});
     expect(screen.getByLabelText("Prezzo riga 1")).toHaveValue(1.2);
     expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).toBeChecked();
     if (!(screen.getByLabelText("Numero bolla") as HTMLInputElement).value)
