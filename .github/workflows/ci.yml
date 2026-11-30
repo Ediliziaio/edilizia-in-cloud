@@ -180,6 +180,7 @@ jobs:
           src/test/logic/collegaDdtFattura.test.ts
           src/test/logic/riferimentiTestualiRicevuta.test.ts
           src/test/logic/acquistiCatena.test.ts
+          src/test/logic/acquistiOrdineNumeroIngressoSql.test.ts
           src/test/logic/catenaFatturaServer.test.ts
           src/test/logic/regolePrimaDellAi.test.ts
 
