@@ -69899,5 +69899,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} طلب مستنيين رد",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} بند لسه محتاجين تسعير: الأسعار ينفع تتحط بعدين.",
   "{n} voci senza prezzo: restano da quotare.": "{n} بند من غير سعر: لسه محتاجين تسعير.",
+  "Approva 1 rapportino": "وافق على تقرير واحد",
+  "Approva {n} rapportini": "وافق على {n} تقارير",
+  "Fatti {fatti} di {totale}": "تم {fatti} من {totale}",
+  "Seleziona tutti i rapportini da approvare": "حدّد كل التقارير المطلوب الموافقة عليها",
+  "Seleziona il rapportino: {cantiere}, {data}": "حدّد التقرير: {cantiere}، {data}",
+  "{n} approvati": "{n} تمّت الموافقة",
+  "{n} lasciati in attesa": "{n} فضلوا في الانتظار",
+  "Approvazione fermata": "الموافقة وقفت",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "التقارير اللي فيها تنبيهات بتفضل في الانتظار، عن قصد: افتحها وأكّدها بنفسك.",
+  "Rapportini lasciati in attesa": "التقارير اللي فضلت في الانتظار",
+  "Fermi da oltre {n} giorni": "واقفين من أكتر من {n} أيام",
 };
 export default dizionario;

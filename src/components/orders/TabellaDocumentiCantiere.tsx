@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { ArrowUpRight, Download, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   linkGiornale,
   nomeCantiereGiornale,
@@ -48,12 +49,26 @@ export function TabellaDocumentiCantiere({
   onPdf,
   pdfInCorso,
   giornoLungo,
+  selezione,
+  azioniRiga,
 }: {
   righe: DocumentoCantiere[];
   onApri: (id: string) => void;
   onPdf: (r: RapportinoRiga) => void;
   pdfInCorso: string | null;
   giornoLungo: (giorno: string) => string;
+  /** Approvazione a lotti: le caselle compaiono solo sulle righe che si possono scegliere. */
+  selezione?: {
+    scelti: ReadonlySet<string>;
+    selezionabile: (r: RapportinoRiga) => boolean;
+    onAlterna: (id: string) => void;
+    onTutti: () => void;
+    tuttiScelti: boolean;
+    alcuniScelti: boolean;
+    quanti: number;
+  };
+  /** Azioni secondarie sulla riga (es. «Elimina»), accanto al PDF. */
+  azioniRiga?: (r: RapportinoRiga) => ReactNode;
 }) {
   const t = useT();
   const [pagina, setPagina] = useState(0);
@@ -67,6 +82,7 @@ export function TabellaDocumentiCantiere({
           className="w-full min-w-[1000px] table-fixed border-collapse text-sm"
         >
           <colgroup>
+            {selezione && <col className="w-10" />}
             <col className="w-[6.5rem]" />
             <col className="w-[6.5rem]" />
             <col className="w-32" />
@@ -75,10 +91,20 @@ export function TabellaDocumentiCantiere({
             <col className="w-32" />
             <col className="w-16" />
             <col className="w-12" />
-            <col className="w-14" />
+            <col className={azioniRiga ? "w-24" : "w-14"} />
           </colgroup>
           <thead className="border-b bg-slate-50 text-xs text-slate-500">
             <tr>
+              {selezione && (
+                <th scope="col" className="px-3 py-2">
+                  <Checkbox
+                    aria-label={t("Seleziona tutti i rapportini da approvare")}
+                    disabled={selezione.quanti === 0}
+                    checked={selezione.tuttiScelti ? true : selezione.alcuniScelti ? "indeterminate" : false}
+                    onCheckedChange={() => selezione.onTutti()}
+                  />
+                </th>
+              )}
               {[
                 t("Data"),
                 t("Stato"),
@@ -141,6 +167,17 @@ export function TabellaDocumentiCantiere({
                       : undefined
                   }
                 >
+                  {selezione && (
+                    <td className="px-3" onClick={(e) => e.stopPropagation()}>
+                      {d.tipo === "rapportino" && selezione.selezionabile(d.riga) && (
+                        <Checkbox
+                          aria-label={t("Seleziona il rapportino: {cantiere}, {data}", { cantiere, data: d.data })}
+                          checked={selezione.scelti.has(d.riga.id)}
+                          onCheckedChange={() => selezione.onAlterna(d.riga.id)}
+                        />
+                      )}
+                    </td>
+                  )}
                   <td className="truncate px-3" title={giornoLungo(d.data)}>
                     {format(parseISO(d.data), "dd/MM/yyyy")}
                   </td>
@@ -214,7 +251,7 @@ export function TabellaDocumentiCantiere({
                       ? d.riga.giornale_foto?.length
                       : d.riga.foto_urls?.length) || "—"}
                   </td>
-                  <td className="px-1">
+                  <td className="px-1" onClick={azioniRiga ? (e) => e.stopPropagation() : undefined}>
                     {d.tipo === "giornale" ? (
                       <Button
                         asChild
@@ -231,6 +268,7 @@ export function TabellaDocumentiCantiere({
                         </Link>
                       </Button>
                     ) : (
+                      <div className="flex items-center">
                       <Button
                         type="button"
                         variant="ghost"
@@ -250,6 +288,8 @@ export function TabellaDocumentiCantiere({
                           <Download className="h-4 w-4" />
                         )}
                       </Button>
+                      {azioniRiga?.(d.riga)}
+                      </div>
                     )}
                   </td>
                 </tr>

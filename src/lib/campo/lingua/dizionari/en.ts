@@ -69899,5 +69899,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} requests awaiting reply",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} items are still to be priced: the prices can be entered later.",
   "{n} voci senza prezzo: restano da quotare.": "{n} items without a price: still to be priced.",
+  "Approva 1 rapportino": "Approve 1 report",
+  "Approva {n} rapportini": "Approve {n} reports",
+  "Fatti {fatti} di {totale}": "Done {fatti} of {totale}",
+  "Seleziona tutti i rapportini da approvare": "Select all reports to approve",
+  "Seleziona il rapportino: {cantiere}, {data}": "Select the report: {cantiere}, {data}",
+  "{n} approvati": "{n} approved",
+  "{n} lasciati in attesa": "{n} left pending",
+  "Approvazione fermata": "Approval stopped",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Reports with warnings to check stay pending, on purpose: open them and confirm yourself.",
+  "Rapportini lasciati in attesa": "Reports left pending",
+  "Fermi da oltre {n} giorni": "Pending for over {n} days",
 };
 export default dizionario;

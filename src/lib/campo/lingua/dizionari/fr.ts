@@ -69899,5 +69899,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} demandes en attente de réponse",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} postes restent à chiffrer : les prix peuvent être saisis plus tard.",
   "{n} voci senza prezzo: restano da quotare.": "{n} postes sans prix : restent à chiffrer.",
+  "Approva 1 rapportino": "Approuver 1 rapport",
+  "Approva {n} rapportini": "Approuver {n} rapports",
+  "Fatti {fatti} di {totale}": "Fait : {fatti} sur {totale}",
+  "Seleziona tutti i rapportini da approvare": "Sélectionner tous les rapports à approuver",
+  "Seleziona il rapportino: {cantiere}, {data}": "Sélectionner le rapport : {cantiere}, {data}",
+  "{n} approvati": "{n} approuvés",
+  "{n} lasciati in attesa": "{n} laissés en attente",
+  "Approvazione fermata": "Approbation arrêtée",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Les rapports avec des avertissements restent en attente, volontairement : ouvrez-les et confirmez vous-même.",
+  "Rapportini lasciati in attesa": "Rapports laissés en attente",
+  "Fermi da oltre {n} giorni": "En attente depuis plus de {n} jours",
 };
 export default dizionario;
