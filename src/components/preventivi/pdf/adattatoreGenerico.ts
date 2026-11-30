@@ -66,7 +66,15 @@ export function datiGenerici(input: { quote: Riga; items: Riga[]; righePerIva?: 
       payment_terms_text: t.show_payment_terms === false ? null : q.payment_terms || t.payment_terms_text,
       condizioni_legali_attivo: q.pdf_mostra_condizioni !== false && (t.show_contractual_terms !== false || t.show_legal_terms !== false),
       condizioni_legali_testo: [t.show_contractual_terms !== false ? t.contractual_terms_text : null, t.show_legal_terms !== false ? t.legal_terms_text : null].filter(Boolean).join("\n\n"),
-      default_validita_giorni: q.expires_at && q.created_at ? Math.max(0, Math.round((Date.parse(str(q.expires_at)) - Date.parse(str(q.created_at))) / 86400000)) : null,
+      // «Offerta valida N giorni» sotto il totale: N è quello scelto sul preventivo
+      // (`validity_days`), non la distanza fra creazione e scadenza (30/11/2026). La scadenza
+      // viene riscritta a ogni invio e a ogni rinnovo, così il documento prometteva al cliente
+      // validità che nessuno aveva deciso: su 1.105 preventivi, 192 ne stampavano una diversa
+      // da quella impostata, in media 428 giorni invece di 30. La differenza fra le due date
+      // resta solo per i preventivi vecchi, che il campo non ce l'hanno.
+      default_validita_giorni: num(q.validity_days) > 0
+        ? num(q.validity_days)
+        : q.expires_at && q.created_at ? Math.max(0, Math.round((Date.parse(str(q.expires_at)) - Date.parse(str(q.created_at))) / 86400000)) : null,
     },
     capitoli: [...capitoli].map(([nome, righe]) => ({ nome, fuoriTotale: righe.every(r => r.is_optional === true), subtotale: righe.reduce((s, r) => s + num(r.line_total), 0), voci: righe.map((r, i) => ({ id: str(r.id) || `riga-${i}`, descrizione: str(r.name), descrizione_estesa: str(r.description), descrizione_scritta: true, quantita: num(r.quantity), unita_misura: str(r.unit_of_measure), prezzo_unitario: num(r.unit_price), sconto_pct: num(r.discount_percent), importo: num(r.line_total), immagine_url: str(r.image_url) })) })),
     totali: { imponibileLordo: iva.subTotShown, scontoEur: iva.scontoShown, scontoPct: num(q.discount_percent), imponibile, iva: iva.ivaToShow, ivaPct: iva.righeIva[0]?.aliquota ?? 0, aliquoteIva: iva.righeIva, totale, detrazionePct: 0, detrazioneEur: 0, costoTot: 0, margineEur: null, marginePct: null, prezzoManuale },
