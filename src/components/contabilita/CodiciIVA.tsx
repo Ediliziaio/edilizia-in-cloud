@@ -65,7 +65,7 @@ export function CodiciIVA() {
   const spenti = s.codici.filter((c) => !c.attivo).length;
   const righe = mostraSpenti ? s.codici : s.codici.filter((c) => c.attivo);
   const off = !s.puoModificare || s.isSalvando;
-  const precarica = () => void s.precarica().catch((): undefined => undefined);
+  const precarica = (): void => void s.precarica().catch((): undefined => undefined);
 
   return (
     <section className="space-y-3 rounded-xl border bg-white p-5">

@@ -52,7 +52,7 @@ export function useIvaCodici() {
     },
   });
 
-  const invalida = () => void qc.invalidateQueries({ queryKey: key });
+  const invalida = (): void => void qc.invalidateQueries({ queryKey: key });
   const errore = (e: unknown, fallback: string) =>
     toast.error(
       e instanceof Error && /duplicate key|already exists/i.test(e.message)
