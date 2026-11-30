@@ -149,6 +149,23 @@ it("non ripropone una consegna già completata dalla somma di decimali", () => {
   expect(screen.queryByRole("checkbox", { name: /Cemento Da confermare/ })).not.toBeInTheDocument();
 });
 
+// 30/11/2026 — L'articolo mancante lo rifiutava solo il database, dopo il clic su Conferma e con
+// lo stesso messaggio per qualunque riga: sembrava che la bolla non si potesse caricare.
+it("dice sulla riga che manca l’articolo, prima del clic su Conferma", async () => {
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
+  selezionaRiga();
+  await waitFor(() =>
+    expect(screen.getByText(/Scegli l’articolo della commessa/)).toBeInTheDocument(),
+  );
+  expect(screen.getByRole("combobox", { name: "Articolo della commessa" })).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("checkbox", { name: /Ho controllato quantità/ })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Crea nuovi articoli per le selezionate" }));
+  expect(screen.queryByText(/Scegli l’articolo della commessa/)).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: /Ho controllato quantità/ })).toBeEnabled();
+  expect(m.rpc).not.toHaveBeenCalled();
+});
+
 it("propone il residuo decimale della bolla senza cifre spurie", () => {
   m.quantita = 0.3;
   m.consegne = [{ id: "k", riga_id: "r1", quantita: 0.1, tipo: "ingresso", destinazione: "cantiere", unita_misura: "sacchi" }];

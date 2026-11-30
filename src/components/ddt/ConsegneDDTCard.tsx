@@ -254,6 +254,17 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
         : null;
     return errore ? [[r.riga_id, errore] as const] : [];
   }));
+  // 30/11/2026 — L’articolo mancante lo rifiutava solo il database, dopo il clic su Conferma e con
+  // lo stesso messaggio per qualunque riga («Scegli un articolo della commessa oppure conferma la
+  // creazione di un nuovo articolo»): con cinque o sei righe davanti sembrava che la bolla non si
+  // potesse caricare. Ora si vede sulla riga, prima del clic.
+  const erroriArticolo = new Map(catalogo.isLoading ? [] : righeDaInviare.flatMap((r) => {
+    if (r.tipo !== "ingresso" || r.crea_articolo) return [];
+    if (r.destinazione === "cantiere" ? r.order_item_id : r.stock_item_id) return [];
+    return [[r.riga_id, r.destinazione === "cantiere"
+      ? t("Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».")
+      : t("Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».")] as const];
+  }));
   const salva = useMutation({
     meta: { silent: true }, // L’errore specifico è già gestito qui sotto.
     mutationFn: async () => {
@@ -261,6 +272,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
         !confermo ||
         !righeDaInviare.length ||
         erroriQuantita.size > 0 ||
+        erroriArticolo.size > 0 ||
         righeDaInviare.some(
           (r) => !Number.isFinite(r.quantita) || r.quantita <= 0,
         )
@@ -636,6 +648,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                               </label>
                             ) : (
                               tipo !== "servizio" && (
+                                <>
                                 <label className="block space-y-1 text-xs">
                                   {dest === "cantiere"
                                     ? t("Articolo della commessa")
@@ -644,6 +657,8 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                                     className={input}
                                     value={valore}
                                     disabled={catalogo.isLoading}
+                                    aria-invalid={erroriArticolo.has(r.id) || undefined}
+                                    aria-describedby={erroriArticolo.has(r.id) ? `${r.id}-errore-articolo` : undefined}
                                     onChange={(e) =>
                                       cambia(r.id, { articolo: e.target.value })
                                     }
@@ -663,6 +678,12 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                                     ))}
                                   </UniformSelect>
                                 </label>
+                                {erroriArticolo.has(r.id) && (
+                                  <p role="alert" id={`${r.id}-errore-articolo`} className="text-xs text-destructive">
+                                    {erroriArticolo.get(r.id)}
+                                  </p>
+                                )}
+                                </>
                               )
                             )}
                             {catalogo.isError && (
@@ -724,7 +745,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                         type="checkbox"
                         className="mt-0.5 h-4 w-4"
                         checked={confermo}
-                        disabled={!righeDaInviare.length || erroriQuantita.size > 0 || salva.isPending}
+                        disabled={!righeDaInviare.length || erroriQuantita.size > 0 || erroriArticolo.size > 0 || salva.isPending}
                         onChange={(e) => setConfermo(e.target.checked)}
                       />
                       {t("Ho controllato quantità, destinazione e articoli delle righe selezionate.")}
@@ -737,6 +758,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                           !confermo ||
                           !righeDaInviare.length ||
                           erroriQuantita.size > 0 ||
+                          erroriArticolo.size > 0 ||
                           salva.isPending ||
                           catalogo.isError
                         }
