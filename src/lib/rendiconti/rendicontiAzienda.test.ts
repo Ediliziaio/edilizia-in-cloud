@@ -39,3 +39,13 @@ describe("filtraRendicontiAzienda", () => {
     expect(filtraRendicontiAzienda(tutti, { ...FILTRI_AZIENDA_VUOTI, cerca: "rossi getto" })).toEqual([a]);
   });
 });
+
+describe("filtro lavori / trasporti", () => {
+  const con = (n_trasporti: number) => ({ ...(arricchisciRendiconto(base(), { id: "o1", client_name: "C" }) as RendicontoAzienda), n_trasporti });
+  it("separa i rendiconti che hanno righe di trasporto", () => {
+    const righe = [con(0), con(2)];
+    expect(filtraRendicontiAzienda(righe, { ...FILTRI_AZIENDA_VUOTI, tipo: "trasporti" })).toHaveLength(1);
+    expect(filtraRendicontiAzienda(righe, { ...FILTRI_AZIENDA_VUOTI, tipo: "lavori" })).toHaveLength(1);
+    expect(filtraRendicontiAzienda(righe, FILTRI_AZIENDA_VUOTI)).toHaveLength(2);
+  });
+});

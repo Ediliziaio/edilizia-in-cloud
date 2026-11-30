@@ -116,7 +116,7 @@ export default function RendicontiAzienda() {
     </p>;
   }
   const nomeStato: Record<StatoRendiconto, string> = { bozza: tr("Bozza"), confermato: tr("Confermato"), annullato: tr("Annullato") };
-  const filtriAttivi = !!(filtri.cantiere || filtri.committente || filtri.stato || filtri.fatturazione || filtri.cerca.trim());
+  const filtriAttivi = !!(filtri.cantiere || filtri.committente || filtri.stato || filtri.fatturazione || filtri.tipo || filtri.cerca.trim());
   const nomeFatturazione: Record<FiltroFatturazione, string> = {
     validi: tr("Tutti tranne gli annullati"), da_fatturare: tr("Da fatturare"), bozza: tr("In bozza"),
     da_sal: tr("Da mettere nel rendiconto"), nel_sal: tr("Nel rendiconto, da fatturare"), fatturato: tr("Fatturato"),
@@ -210,6 +210,8 @@ export default function RendicontiAzienda() {
               <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri((f) => ({ ...f, committente: v }))} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
               <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri((f) => ({ ...f, stato: v as FiltriRendicontiAzienda["stato"] }))} className={cn(TENDINA_STATO_BARRA, "w-32 max-sm:flex-1")}
                 options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Bozza") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
+              <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri((f) => ({ ...f, tipo: v as FiltriRendicontiAzienda["tipo"] }))} className="h-8 w-32 text-xs max-sm:flex-1"
+                options={[{ value: "", label: tr("Lavori e trasporti") }, { value: "lavori", label: tr("Solo lavori") }, { value: "trasporti", label: tr("Solo trasporti") }]} />
               <OfficeSelect label={tr("Fatturazione")} value={filtri.fatturazione} onValueChange={(v) => setFiltri((f) => ({ ...f, fatturazione: v as FiltriRendicontiAzienda["fatturazione"] }))} className="h-8 w-40 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Fatturazione") }, ...(Object.entries(nomeFatturazione) as Array<[FiltroFatturazione, string]>).map(([value, label]) => ({ value, label }))]} />
               {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}

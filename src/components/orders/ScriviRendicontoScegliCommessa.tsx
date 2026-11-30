@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, NotebookPen } from "lucide-react";
+import { Loader2, NotebookPen, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiornalieroEditor";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
 import { usePermissions } from "@/hooks/usePermissions";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -37,7 +38,9 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   const [fase, setFase] = useState<Fase>(null);
   const [commessa, setCommessa] = useState<string | null>(null);
   const [giorno, setGiorno] = useState(() => campoWorkDay());
-  const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
+  const [aperto, setAperto] = useState<{ id: string; orderId: string; trasporti: boolean } | null>(null);
+  /** Lavori o solo trasporti, come nella commessa: il foglio dei trasporti nasce con un viaggio pronto. */
+  const [trasporti, setTrasporti] = useState(false);
   const [prova, setProva] = useState<{ orderId: string; esito: EsitoDaRapportini } | null>(null);
 
   const aggiorna = () => {
@@ -51,7 +54,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
       setFase(null);
       if (r.aggiunti > 0) toast.success(t("Prese le voci di {n} rapportini", { n: r.rapportini }));
       aggiorna();
-      setAperto({ id: r.id, orderId });
+      setAperto({ id: r.id, orderId, trasporti });
     },
     onError: (e) => toast.error(messaggioErrore(e, t("Rendiconto non aperto"))),
   });
@@ -74,6 +77,20 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
 
   if (!canEditOrders) return null;
   const esito = prova?.esito;
+  /** La scelta che decide tutto sta per prima: un foglio di soli trasporti è un altro documento. */
+  const tipo = (
+    <div className="space-y-1.5">
+      <Label>{t("Che cosa scrivi")}</Label>
+      <div role="group" aria-label={t("Che cosa scrivi")} className={RIGA_PILLOLE}>
+        {([[false, t("Lavori")], [true, t("Solo trasporti")]] as const).map(([v, etichetta]) => (
+          <button key={String(v)} type="button" aria-pressed={trasporti === v} onClick={() => setTrasporti(v)}
+            className={cn(PILLOLA, trasporti === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
+            {v && <Truck className="mr-1 inline h-3 w-3" />}{etichetta}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   const scelta = (
     <div className="space-y-1.5">
       <Label>{t("Commessa")}</Label>
@@ -83,17 +100,19 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
 
   return (
     <>
-      <Button size="sm" className={cn(BOTTONE_NUOVO, className)} onClick={() => { setCommessa(null); setGiorno(campoWorkDay()); setFase("commessa"); }}>
+      <Button size="sm" className={cn(BOTTONE_NUOVO, className)} onClick={() => { setCommessa(null); setGiorno(campoWorkDay()); setTrasporti(false); setFase("commessa"); }}>
         <NotebookPen className="h-3.5 w-3.5" />{t("Scrivi rendiconto")}
       </Button>
 
       <Dialog open={fase !== null} onOpenChange={(o) => { if (!o) setFase(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("Scrivi rendiconto")}</DialogTitle>
-            {fase === "giorno" && <DialogDescription>{t("Se quel giorno ci sono rapportini, il rendiconto prende le loro voci.")}</DialogDescription>}
+            <DialogTitle>{trasporti ? t("Scrivi rendiconto trasporti") : t("Scrivi rendiconto")}</DialogTitle>
+            {fase === "giorno" && <DialogDescription>{trasporti
+              ? t("Il foglio nasce con un viaggio da compilare. Se quel giorno ci sono rapportini, prende anche le loro voci.")
+              : t("Se quel giorno ci sono rapportini, il rendiconto prende le loro voci.")}</DialogDescription>}
           </DialogHeader>
-          {fase === "commessa" ? scelta : (
+          {fase === "commessa" ? <div className="space-y-3">{tipo}{scelta}</div> : (
             <label className="grid gap-1 text-xs text-muted-foreground">{t("Giorno")}
               <Input type="date" aria-label={t("Giorno")} className="h-9 w-40" value={giorno} onChange={(e) => setGiorno(e.target.value)} />
             </label>
@@ -157,6 +176,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
 
       {aperto && (
         <RendicontoGiornalieroEditor key={aperto.id} orderId={aperto.orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}
+          partiDaTrasporti={aperto.trasporti}
           onClose={() => { setAperto(null); aggiorna(); }} />
       )}
     </>

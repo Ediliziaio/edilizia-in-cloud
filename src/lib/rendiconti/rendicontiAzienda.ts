@@ -46,8 +46,13 @@ export function arricchisciRendiconto(r: RendicontoGiornaliero, commessa: Commes
 }
 
 /** `fatturazione`: a che punto è col committente (bozza, da mettere nel SAL, nel SAL da fatturare, fatturato). */
-export interface FiltriRendicontiAzienda { cantiere: string; committente: string; stato: "" | StatoRendiconto; fatturazione: "" | FiltroFatturazione; cerca: string }
-export const FILTRI_AZIENDA_VUOTI: FiltriRendicontiAzienda = { cantiere: "", committente: "", stato: "", fatturazione: "", cerca: "" };
+export interface FiltriRendicontiAzienda {
+  cantiere: string; committente: string; stato: "" | StatoRendiconto; fatturazione: "" | FiltroFatturazione;
+  /** «trasporti» = il rendiconto ha almeno una riga di trasporto; «lavori» = nessuna. */
+  tipo: "" | "lavori" | "trasporti";
+  cerca: string;
+}
+export const FILTRI_AZIENDA_VUOTI: FiltriRendicontiAzienda = { cantiere: "", committente: "", stato: "", fatturazione: "", tipo: "", cerca: "" };
 
 /** `committente` è l'id cliente, o il nome quando il cliente non ha scheda (stessa chiave di `chiaveCommittente`). */
 export const chiaveCommittente = (r: Pick<RendicontoAzienda, "committente_id" | "committente_nome">) => r.committente_id ?? `nome:${r.committente_nome}`;
@@ -59,6 +64,7 @@ export function filtraRendicontiAzienda(righe: readonly RendicontoAzienda[], f: 
     if (f.committente && chiaveCommittente(r) !== f.committente) return false;
     if (f.stato && r.stato !== f.stato) return false;
     if (f.fatturazione && !rispettaFatturazione(r, f.fatturazione)) return false;
+    if (f.tipo && (r.n_trasporti > 0) !== (f.tipo === "trasporti")) return false;
     if (parole.length) {
       const testo = [r.commessa_nome, r.commessa_codice, r.committente_nome, r.descrizione_lavori, r.note, `n. ${r.numero}`]
         .filter(Boolean).join(" ").toLocaleLowerCase("it");
