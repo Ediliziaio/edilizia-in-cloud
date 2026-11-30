@@ -91,7 +91,9 @@ beforeAll(async () => {
   db = new PGlite();
   await db.waitReady;
   await db.exec(readFileSync("src/test/fixtures/iva_registri_base.sql", "utf8"));
-  for (const f of ["20290720100000_iva_codici_anagrafica.sql", "20290720110000_iva_riepilogo_registri.sql"]) {
+  for (const f of ["20290720100000_iva_codici_anagrafica.sql", "20290720110000_iva_riepilogo_registri.sql",
+    // P0-1 dell'audit: l'aliquota del reverse charge si prende, non si presume.
+    "20290725100000_iva_riepilogo_registri_aliquota_reverse_charge.sql"]) {
     const sql = readFileSync(`supabase/migrations/${f}`, "utf8");
     // Le migrazioni sono idempotenti: si applicano due volte, come in produzione.
     await db.exec(sql);

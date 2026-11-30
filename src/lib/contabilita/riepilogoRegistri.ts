@@ -26,9 +26,22 @@ export interface RegistroIvaRiepilogo {
   righe: RigaRegistroIva[];
   totale: ValoriRegistroIva;
 }
+/**
+ * I contatori che il riepilogo produce, gli stessi del motore: quante fatture
+ * in reverse charge aspettano l'aliquota, e quali. Un periodo con una di
+ * queste righe non si dichiara calcolabile (P0-1 dell'audit del 30/11/2026):
+ * l'imposta non si presume, e il numero che manca si dice.
+ */
+export interface DocumentiRegistriIva {
+  reverse_charge: number;
+  reverse_charge_aliquota_ignota: number;
+  reverse_charge_da_chiedere: { id?: string; numero?: string; data?: string; imponibile?: number }[];
+}
+
 export interface RiepilogoRegistriIva {
   calcolabile: boolean;
   motivo?: string;
+  documenti?: DocumentiRegistriIva;
   etichetta?: string;
   anno?: number;
   periodo?: number;
@@ -61,9 +74,22 @@ export function leggiRiepilogoRegistri(dati: unknown): RiepilogoRegistriIva {
   const d = (dati ?? {}) as Record<string, unknown>;
   const registri = Array.isArray(d.registri) ? (d.registri as Record<string, unknown>[]) : [];
   const lati = (d.totali_lato ?? {}) as Record<string, Record<string, unknown>>;
+  const doc = (d.documenti ?? {}) as Record<string, unknown>;
   return {
     calcolabile: d.calcolabile === true,
     motivo: typeof d.motivo === "string" ? d.motivo : undefined,
+    documenti: {
+      reverse_charge: numero(doc.reverse_charge),
+      reverse_charge_aliquota_ignota: numero(doc.reverse_charge_aliquota_ignota),
+      reverse_charge_da_chiedere: Array.isArray(doc.reverse_charge_da_chiedere)
+        ? (doc.reverse_charge_da_chiedere as Record<string, unknown>[]).map((x) => ({
+            id: typeof x.id === "string" ? x.id : undefined,
+            numero: x.numero == null ? undefined : String(x.numero),
+            data: x.data == null ? undefined : String(x.data),
+            imponibile: numero(x.imponibile),
+          }))
+        : [],
+    },
     etichetta: typeof d.etichetta === "string" ? d.etichetta : undefined,
     anno: typeof d.anno === "number" ? d.anno : undefined,
     periodo: typeof d.periodo === "number" ? d.periodo : undefined,

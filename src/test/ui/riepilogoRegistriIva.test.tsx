@@ -87,7 +87,38 @@ describe("RiepilogoRegistriIva", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("4RE");
   });
 
-  it("un periodo non calcolabile non occupa spazio", async () => {
+  // P0-1 dell'audit del 30/11/2026: il registro che non si può certificare
+  // non deve sparire, perché è il foglio che si confronta con lo studio. I
+  // numeri restano, e sopra c'è scritto perché non valgono come certificati.
+  it("un periodo con numeri ma non certificabile li mostra e dice perché", async () => {
+    rpc.mockResolvedValue({
+      data: {
+        ...dati,
+        calcolabile: false,
+        motivo: "Nel registro ci sono fatture reverse charge senza aliquota di integrazione: indicala sul documento o col codice IVA della riga.",
+        documenti: {
+          reverse_charge: 2, reverse_charge_aliquota_ignota: 2,
+          reverse_charge_da_chiedere: [
+            { id: "a1", numero: "40", data: "2026-10-02", imponibile: 14000 },
+            { id: "a2", numero: "41", data: "2026-10-12", imponibile: 20000 },
+          ],
+        },
+      },
+      error: null,
+    });
+    monta();
+    await waitFor(() => expect(screen.getByText("Riepilogo per registri IVA")).toBeInTheDocument());
+    expect(screen.getByText("da verificare")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Riepilogo per registri IVA/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("senza aliquota di integrazione");
+    // Quali fatture aspettano l'aliquota, per nome e per importo.
+    expect(screen.getByText(/n\. 40 del 2026-10-02/)).toBeInTheDocument();
+    expect(screen.getByText(/n\. 41 del 2026-10-12/)).toBeInTheDocument();
+    // I registri ci sono ancora.
+    expect(screen.getByText("Acquisti 1 — ACQUISTI")).toBeInTheDocument();
+  });
+
+  it("un periodo non calcolabile e senza registri non occupa spazio", async () => {
     rpc.mockResolvedValue({ data: { calcolabile: false, motivo: "Compila le Impostazioni IVA." }, error: null });
     const { container } = monta();
     await waitFor(() => expect(container.textContent).not.toContain("Riepilogo per registri…"));

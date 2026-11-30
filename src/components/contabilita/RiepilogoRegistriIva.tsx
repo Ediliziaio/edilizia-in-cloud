@@ -107,10 +107,14 @@ export function RiepilogoRegistriIva({ company, anno, periodo }: { company: stri
   const scarti = useMemo(() => scartiDelDoppioPassaggio(registri), [registri]);
   const acquisti = r?.totali_lato?.acquisti;
   const vendite = r?.totali_lato?.vendite;
+  const daChiedere = useMemo(() => r?.documenti?.reverse_charge_da_chiedere ?? [], [r?.documenti]);
 
   if (query.isPending) return <p className="text-xs text-muted-foreground">{t("Riepilogo per registri…")}</p>;
   if (query.isError) return null;
-  if (!r?.calcolabile) return null;
+  // Un periodo che non si può certificare non sparisce: i numeri restano in
+  // vista e il motivo è scritto (P0-1 e P0-2 dell'audit del 30/11/2026).
+  // Senza registri non c'è niente da mostrare: lì sì, il blocco non c'è.
+  if (!r || (!r.calcolabile && registri.length === 0)) return null;
 
   return (
     <div className="rounded-md border bg-white">
@@ -121,7 +125,13 @@ export function RiepilogoRegistriIva({ company, anno, periodo }: { company: stri
         className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
       >
         <span className="text-sm font-medium">{t("Riepilogo per registri IVA")}</span>
-        {/* Compattato non vuol dire nascosto: i due totali restano in testa. */}
+        {/* Compattato non vuol dire nascosto: i due totali restano in testa,
+            e accanto, se i numeri non si possono certificare, lo dice. */}
+        {!r.calcolabile && (
+          <span className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-800">
+            {t("da verificare")}
+          </span>
+        )}
         <span className="ml-auto flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
           {!!vendite && <span>{t("Vendite")} {formatCurrency(vendite.imposta)}</span>}
           {!!acquisti && <span>{t("Acquisti")} {formatCurrency(acquisti.imposta_detraibile)}</span>}
@@ -130,6 +140,19 @@ export function RiepilogoRegistriIva({ company, anno, periodo }: { company: stri
       </button>
       {aperto && (
         <div className="space-y-3 border-t px-3 py-2">
+          {!r.calcolabile && !!r.motivo && (
+            <p role="alert" className="rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">
+              {t("Questi numeri non si possono certificare:")} {r.motivo}
+            </p>
+          )}
+          {daChiedere.length > 0 && (
+            <p className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
+              {t("Fatture in attesa dell’aliquota di integrazione:")}{" "}
+              {daChiedere
+                .map((d) => `n. ${d.numero ?? "—"} del ${d.data ?? "—"} (${formatCurrency(d.imponibile ?? 0)})`)
+                .join(" · ")}
+            </p>
+          )}
           {registri.map((reg) => (
             <section key={reg.chiave}>
               <h4 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{reg.nome}</h4>
