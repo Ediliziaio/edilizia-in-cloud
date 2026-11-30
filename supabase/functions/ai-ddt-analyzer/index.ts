@@ -23,7 +23,7 @@
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { PROMPT_LETTORE_DDT as SYSTEM_PROMPT, parteFileDdt, improntaDdt } from "../_shared/lettoreDdt.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
@@ -32,7 +32,8 @@ import { base64ToBytes } from "../_shared/base64.ts";
 import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
 import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
-import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
+import { DDT_EXTRACTION_VERSION } from "../_shared/estrazioneDdt.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { daVerificaDdt, ISTRUZIONI_VERIFICA_MAGAZZINO, perVerificaDdt } from "./adattatore.ts";
 
@@ -126,7 +127,7 @@ Deno.serve(async (req: Request) => {
         responseFormat: { type: "json_object" },
         companyId: company_id,
         userId,
-        idempotencyKey: `${idempotencyKey}:verificata-v1:${passo.tentativo}`,
+        idempotencyKey: `${idempotencyKey}:${DDT_EXTRACTION_VERSION}:${passo.tentativo}`,
       });
         const parsed = leggiJsonDalModello(ai.content);
         return parsed ? { ...ai, content: JSON.stringify(perVerificaDdt(parsed)) } : ai;

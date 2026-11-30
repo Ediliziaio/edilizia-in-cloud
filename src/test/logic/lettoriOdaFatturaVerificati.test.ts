@@ -1,7 +1,7 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MODELLO_LETTURA_ACCURATA } from "../../../supabase/functions/_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR } from "../../../supabase/functions/_shared/modelloOcr.ts";
 const stato = vi.hoisted(() => ({
   handler: null as null | ((req: Request) => Promise<Response>),
   risposte: [] as unknown[], router: vi.fn(), rimborso: vi.fn(), pagine: vi.fn(), permesso: vi.fn(), accesso: vi.fn(),
@@ -62,7 +62,7 @@ it("ODA troncato rimborsa e usa un solo secondo tentativo accurato entro il budg
   stato.rimborso.mockResolvedValue({rimborsato:true});
   stato.risposte = [risposta(ordine(), { rawResponse: { choices: [{ finish_reason: "length" }] } }), risposta(ordine())];
   const r = await chiama("oda"); expect(r.status).toBe(200); expect(stato.rimborso).toHaveBeenCalledTimes(1);
-  expect(stato.router).toHaveBeenCalledTimes(2); expect(stato.router.mock.calls[1][0]).toMatchObject({ forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true });
+  expect(stato.router).toHaveBeenCalledTimes(2); expect(stato.router.mock.calls[1][0]).toMatchObject({ forceModel: MODELLO_OCR, disableModelFallback: true });
   expect(stato.router.mock.calls[1][0].params.timeoutMs).toBeLessThanOrEqual(135000);
   expect(r.body.ai_meta.cost_billed_eur).toBeCloseTo(.1);
 });

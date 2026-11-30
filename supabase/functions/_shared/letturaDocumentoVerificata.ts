@@ -3,6 +3,7 @@ import { controllaDocumento, num } from "./controlliDocumento.ts";
 import { normalizzaEvidenze } from "../../../shared/documenti/evidenze.ts";
 import { AiTurnControl } from "./aiTurnControl.ts";
 import { numeroDocumento } from "../../../shared/documenti/numeri.ts";
+import { problemiIntegritaDdt, richiedeVerificaUmanaDdt } from "../../../shared/documenti/integritaDdt.ts";
 
 type Dati = Record<string, unknown>;
 export interface RispostaDocumento {
@@ -34,6 +35,7 @@ export function problemiLetturaDocumento(tipo: string, d: Dati, pagineAttese?: n
   const problemi: ProblemaLettura[] = [];
   const aggiungi = (codice: string, campo: string, messaggio: string) => problemi.push({ codice, campo, messaggio });
   const ddt = tipo === "ddt";
+  if (ddt) problemi.push(...problemiIntegritaDdt(d, pagineAttese));
   const confidenza = numeroDocumento(d.confidence);
   if (confidenza !== null && confidenza >= 0 && confidenza < .6) aggiungi("confidenza_bassa", "confidence", "Il lettore segnala una lettura incerta: confronta i dati con l’originale.");
   const tabella = ddt ? "righe_merce" : "righe";
@@ -53,6 +55,7 @@ export function problemiLetturaDocumento(tipo: string, d: Dati, pagineAttese?: n
   const lettura = oggetto(d.lettura);
   const dichiarate = num(lettura.righe_rilevate);
   if (dichiarate !== null && dichiarate > righe.length) aggiungi("righe_mancanti", tabella, `Il lettore vede ${dichiarate} righe ma ne ha trascritte ${righe.length}.`);
+  if (dichiarate !== null && dichiarate >= 0 && dichiarate < righe.length) aggiungi("righe_eccedenti", tabella, `Il lettore dichiara ${dichiarate} righe ma ne ha trascritte ${righe.length}: verifica note o righe aggiunte.`);
   if (lettura.completa === false) aggiungi("copertura_incompleta", "lettura", "Il lettore segnala parti del documento non lette.");
   if (Array.isArray(lettura.problemi) && lettura.problemi.some(p => typeof p === "string" && p.trim())) aggiungi("parti_da_controllare", "lettura", "Il lettore segnala parti da controllare sull’originale.");
   const pagineStampate = numeroDocumento(lettura.pagine_totali_dichiarate);
@@ -135,6 +138,16 @@ function conservaPrimaLettura(tipo: string, base: Dati, nuova: Dati): Dati | nul
     for (const [k, v] of Object.entries(prima)) {
       if (["__proto__", "constructor", "prototype", "revisione", "lettura", "evidenze", "warnings", "confidence", "_indice_ocr"].includes(k) || Array.isArray(v)) continue;
       const campo = percorso ? `${percorso}.${k}` : k;
+      // I metadati d'integrità possono soltanto aumentare la cautela. Non sono
+      // quantità/codici commerciali da fissare alla prima ipotesi del modello.
+      if (campo === "classificazione_documento") {
+        if (!String(oggetto(dopo[k]).tipo ?? "").trim()) dopo[k] = v;
+        continue;
+      }
+      if (k === "codice_incompleto" && typeof v === "boolean" && typeof dopo[k] === "boolean") {
+        dopo[k] = v || dopo[k];
+        continue;
+      }
       if (v && typeof v === "object") {
         if (!dopo[k] || typeof dopo[k] !== "object" || Array.isArray(dopo[k])) dopo[k] = {};
         conserva(v as Dati, dopo[k] as Dati, campo);
@@ -177,6 +190,7 @@ export async function leggiDocumentoVerificato<T extends RispostaDocumento>(opzi
   const timeoutPrimo = Math.max(1, Math.min(70_000, scadenza - ora()));
   let risposta = await opzioni.leggi({ tentativo: 0, modalita: "completa", problemi: [], pagine: [], precedente: null, timeoutMs: timeoutPrimo, controlloTempo: controllo(timeoutPrimo) });
   const tentativi = [risposta];
+  const segnalazioniControllo: ProblemaLettura[] = [];
   let dati = leggiJsonDalModello(risposta.content);
   if (dati) delete dati.revisione; // Lo stato di controllo è calcolato dal programma, mai dall’AI.
   const nonUsabile = !dati || rispostaTroncata(risposta);
@@ -187,7 +201,8 @@ export async function leggiDocumentoVerificato<T extends RispostaDocumento>(opzi
   if (nonUsabile) await rimborsa(risposta, "lettura JSON incompleta");
   const problemi = nonUsabile ? [{ codice: "risposta_incompleta", campo: "lettura", messaggio: "Risposta interrotta o illeggibile." }] : problemiLetturaDocumento(opzioni.tipo, dati!, opzioni.pagineAttese);
   let rilettura = false;
-  if (problemi.length && scadenza - ora() >= 25_000) {
+  const verificaUmana = opzioni.tipo === "ddt" && problemi.some(richiedeVerificaUmanaDdt);
+  if (problemi.length && !verificaUmana && scadenza - ora() >= 25_000) {
     const completa = nonUsabile || problemi.some(p => ["righe_assenti", "righe_mancanti", "copertura_incompleta", "parti_da_controllare", "pagine_mancanti", "confidenza_bassa"].includes(p.codice) || ["totali", "righe", "righe_merce", "riepilogo_iva"].includes(p.campo));
     const evidenze = normalizzaEvidenze(dati?.evidenze);
     const pagine = completa ? [] : [...new Set(evidenze.filter(e => problemi.some(p => p.campo === e.campo)).map(e => e.pagina))];
@@ -208,6 +223,11 @@ export async function leggiDocumentoVerificato<T extends RispostaDocumento>(opzi
         const numeroDopo = Array.isArray(letta[righe]) ? (letta[righe] as unknown[]).length : 0;
         const identita = opzioni.tipo === "ddt" ? ["mittente.partita_iva", "destinatario.partita_iva"] : opzioni.tipo === "fattura" ? ["cedente.piva", "cessionario.piva"] : ["fornitore.partita_iva", "fornitore.piva"];
         const coerente = identita.every(k => !presente(dati && valore(dati, k)) || !presente(valore(letta, k)) || String(valore(dati!, k)).replace(/\W/g, "") === String(valore(letta, k)).replace(/\W/g, ""));
+        if (opzioni.tipo === "ddt" && coerente && (nonUsabile || !presente(prima) || presente(dopo) && String(prima) === String(dopo))) {
+          // Anche se la seconda tabella non è abbastanza buona da sostituire
+          // la prima, una nuova anomalia sullo stesso documento resta visibile.
+          segnalazioniControllo.push(...problemiIntegritaDdt(letta, opzioni.pagineAttese).filter(richiedeVerificaUmanaDdt));
+        }
         if ((nonUsabile || !presente(prima) || (presente(dopo) && String(prima) === String(dopo))) && coerente && numeroDopo >= numeroPrima && (nonUsabile || problemiLetturaDocumento(opzioni.tipo, letta, opzioni.pagineAttese).length <= problemi.length)) {
           const unita = nonUsabile || !dati ? letta : conservaPrimaLettura(opzioni.tipo, dati, letta);
           if (unita) { dati = unita; risposta = seconda; }
@@ -220,8 +240,11 @@ export async function leggiDocumentoVerificato<T extends RispostaDocumento>(opzi
   }
   if (!dati || (nonUsabile && risposta === tentativi[0])) throw new LetturaDocumentoIncompleta();
   const precedenti = oggetto(dati.revisione);
-  const rimasti = [...problemiLetturaDocumento(opzioni.tipo, dati, opzioni.pagineAttese), ...(Array.isArray(precedenti.dubbi) ? precedenti.dubbi as ProblemaLettura[] : [])];
-  return { risposta, tentativi, dati: { ...dati, revisione: { ...precedenti, rilettura, problemi: rimasti, completa: rimasti.length === 0 }, evidenze: normalizzaEvidenze(dati.evidenze, opzioni.pagineAttese ?? 1000) } };
+  const rimasti = [...problemiLetturaDocumento(opzioni.tipo, dati, opzioni.pagineAttese), ...(Array.isArray(precedenti.dubbi) ? precedenti.dubbi as ProblemaLettura[] : []), ...segnalazioniControllo]
+    .filter((p, i, tutti) => tutti.findIndex(a => a.codice === p.codice && a.campo === p.campo) === i);
+  const conProposte = Array.isArray(precedenti.proposte) && precedenti.proposte.length > 0;
+  const modalita = opzioni.tipo === "ddt" && rimasti.some(richiedeVerificaUmanaDdt) ? "manuale" : rimasti.length || conProposte ? "assistita" : "verificata";
+  return { risposta, tentativi, dati: { ...dati, revisione: { ...precedenti, rilettura, problemi: rimasti, completa: rimasti.length === 0 && !conProposte, modalita }, evidenze: normalizzaEvidenze(dati.evidenze, opzioni.pagineAttese ?? 1000) } };
 }
 
 export function istruzioniRilettura(passo: PassoLettura): string {

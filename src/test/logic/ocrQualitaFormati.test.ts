@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { limiteImportazioneDocumento, MAX_DOCUMENTO_OCR_BYTE, MAX_COMPUTO_NATIVO_BYTE, mimeDocumentoOcr } from "../../../shared/documenti/formati";
 import { ACCEPT_DOCUMENTI_DDT, erroreDocumento, preparaDocumento } from "@/lib/ddt/preparaDocumento";
 import { getSmartImportFileKind, getSmartImportMaxSize } from "@/lib/documenti/smartDocumentImport";
-import { analizzaFotoDocumento, copiaLeggibileDocumento, convertiBmpDocumento, valutaPixelDocumento } from "@/lib/files/qualitaDocumento";
+import { analizzaFotoDocumento, controllaFotoPrimaInvio, copiaLeggibileDocumento, convertiBmpDocumento, valutaPixelDocumento } from "@/lib/files/qualitaDocumento";
 import { convertiHeic } from "@/lib/files/convertiHeic";
 
 vi.mock("@/lib/files/convertiHeic", () => ({ convertiHeic: vi.fn() }));
@@ -16,7 +16,60 @@ function pixel(w: number, h: number, valore: (x: number, y: number) => number, a
   return data;
 }
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.mocked(convertiHeic).mockReset(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.mocked(convertiHeic).mockReset(); });
+
+describe("Qualità prima dell'invio, senza alterare gli originali", () => {
+  it("salta PDF/Excel e non avvia il decoder né una richiesta di rete", async () => {
+    const decoder = vi.fn(); vi.stubGlobal("createImageBitmap", decoder);
+    expect(await controllaFotoPrimaInvio([new File(["pdf"], "documento.pdf"), new File(["xls"], "computo.xlsx")])).toEqual([]);
+    expect(decoder).not.toHaveBeenCalled();
+  });
+
+  it("riusa il controllo per lo stesso File e riesegue soltanto la richiesta esplicita", async () => {
+    const close = vi.fn();
+    const decoder = vi.fn(async () => ({ width: 2400, height: 3200, close }));
+    vi.stubGlobal("createImageBitmap", decoder);
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: vi.fn(), getImageData: () => ({ data: pixel(canvas.width, canvas.height, (x, y) => x % 7 < 3 && y % 12 < 4 ? 0 : 255) }) }) };
+    vi.spyOn(document, "createElement").mockReturnValue(canvas as unknown as HTMLCanvasElement);
+    const foto = new File(["originale"], "fronte.jpg", { type: "image/jpeg", lastModified: 123 });
+    expect((await analizzaFotoDocumento(foto))?.avvisi).toEqual([]);
+    expect(await controllaFotoPrimaInvio([foto])).toEqual([]);
+    expect(decoder).toHaveBeenCalledTimes(1);
+    await analizzaFotoDocumento(foto, undefined, true);
+    expect(decoder).toHaveBeenCalledTimes(2);
+    expect(foto.size).toBe(9); expect(foto.lastModified).toBe(123);
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it("un decoder guasto suggerisce una verifica manuale e non blocca la disponibilità del file", async () => {
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => { throw new Error("decoder indisponibile"); }));
+    const foto = new File(["originale"], "retro.jpg");
+    expect(await controllaFotoPrimaInvio([foto])).toEqual([{ file: foto, messaggio: expect.stringContaining("non disponibile") }]);
+    expect(foto.size).toBe(9);
+  });
+
+  it("il budget è totale, non riparte per ogni foto; annullare rilascia il bitmap tardivo", async () => {
+    vi.useFakeTimers();
+    const close = vi.fn(); let risolvi!: (b: { width: number; height: number; close: () => void }) => void;
+    const decoder = vi.fn(() => new Promise(r => { risolvi = r; }));
+    vi.stubGlobal("createImageBitmap", decoder);
+    const files = [new File(["a"], "a.jpg"), new File(["b"], "b.jpg")];
+    const attesa = controllaFotoPrimaInvio(files, { tempoMassimoMs: 50 });
+    await vi.advanceTimersByTimeAsync(51);
+    const avvisi = await attesa;
+    expect(avvisi.map(a => a.file)).toEqual(files);
+    expect(avvisi.every(a => a.messaggio.includes("non disponibile"))).toBe(true);
+    expect(decoder).toHaveBeenCalledTimes(1);
+    risolvi({ width: 1200, height: 1600, close });
+    await Promise.resolve(); await Promise.resolve();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("un annullamento richiesto dal chiamante non viene presentato come qualità negativa", async () => {
+    const controller = new AbortController(); controller.abort();
+    await expect(controllaFotoPrimaInvio([new File(["a"], "a.jpg")], { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
 
 describe("Contratto formati e limiti OCR", () => {
   it("applica 18 MiB a PDF e tutte le foto, 50 solo ai computi nativi", () => {

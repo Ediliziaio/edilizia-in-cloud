@@ -6,7 +6,7 @@ import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { chiamataInternaValida } from "../_shared/chiamataInterna.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { arrayBufferToBase64 } from "../_shared/base64.ts";
 import { extractPdfWithCoverage } from "../_shared/pdfExtraction.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";

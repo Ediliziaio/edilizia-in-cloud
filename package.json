@@ -26,6 +26,7 @@
     "build:seo": "npm run build:images && npm run build:preventivi && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} vite build && npm run playwright:ensure && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} node scripts/prerender.mjs && npm run prerender:verify && npm run routes:genera",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:ocr": "node scripts/test-ocr.mjs",
     "test:watch": "vitest",
     "test:fotovoltaico": "vitest run src/test/logic/fotovoltaicoPdfTemplate.test.ts src/test/logic/fv*.test.ts src/test/ui/fv*.test.tsx src/test/wizard-audit/fvBolletteSql.test.ts src/test/ui/fotovoltaicoWizardGuscio.test.tsx src/test/ui/fullFvEditor.test.tsx src/test/logic/modelliPreventivoModuliEdili.test.ts --maxWorkers=2 && node scripts/test-fv-rilievi-storage.mjs && node scripts/test-fv-bollette-lavori.mjs && npm run test:pdf-runtime",
     "test:preventivatore-ai": "vitest run --config vitest.preventivatore.config.ts",

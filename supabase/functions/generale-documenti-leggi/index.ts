@@ -41,6 +41,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { requireAuth } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete, chiaveModelloOcr } from "../_shared/modelloOcr.ts";
 import { bloccoAiPerUtente } from "../_shared/erroriAi.ts";
 import { chiamataInternaValida } from "../_shared/chiamataInterna.ts";
 import { arrayBufferToBase64 } from "../_shared/base64.ts";
@@ -166,9 +167,9 @@ async function ocrPagina(db: Db, l: Lettura, p: Pagina): Promise<"ok" | "pausa">
     ? { type: "file", file: { filename: `pagina-${p.numero}.pdf`, file_data: `data:${mime};base64,${arrayBufferToBase64(byte)}` } }
     : { type: "image_url", image_url: { url: `data:${mime};base64,${arrayBufferToBase64(byte)}` } };
   const impronta = p.hash ?? `${l.id}:${p.file_id}:${p.numero}`;
-  const cacheKey = `gdl-ocr:${impronta}`;
+  const cacheKey = chiaveModelloOcr(`gdl-ocr:${impronta}`);
   try {
-    const r = await aiRouterComplete({
+    const r = await aiOcrComplete({
       // deno-lint-ignore no-explicit-any
       supabase: db as any, taskKey: TASK_OCR, companyId: l.company_id, userId: l.created_by ?? undefined,
       idempotencyKey: `gdl-ocr:${l.company_id}:${impronta}:${p.includi ? "inclusa:" : ""}${p.tentativi}`, cacheKey, cacheTtlDays: 90, cacheSoloSeFinita: true,
@@ -228,7 +229,7 @@ async function pagineConTesto(db: Db, l: Lettura): Promise<PaginaTesto[]> {
 }
 
 async function chiamaEstrazione(db: Db, l: Lettura, i: number, testo: string, tentativo: number) {
-  return await aiRouterComplete({
+  return await aiOcrComplete({
     // deno-lint-ignore no-explicit-any
     supabase: db as any, taskKey: TASK_ESTRAI, companyId: l.company_id, userId: l.created_by ?? undefined,
     idempotencyKey: `gdl-estrai:${l.id}:${i}:${testo.length}:${tentativo}`,

@@ -14,6 +14,8 @@
  * l'utente deve guardare (`daVerificare`).
  */
 
+import { problemiIntegritaDdt } from "../../../shared/documenti/integritaDdt.ts";
+
 export type Gravita = "info" | "warn" | "error";
 
 export interface AvvisoDocumento {
@@ -237,6 +239,11 @@ function controllaFattura(f: Dati, tipo: string, r: Raccolta, oggi: Date) {
 }
 
 function controllaDdt(f: Dati, r: Raccolta, oggi: Date) {
+  // Il riepilogo legacy conta già le quantità non positive sotto:
+  // non penalizzare due volte lo stesso dato nel punteggio documento.
+  for (const p of problemiIntegritaDdt(f)) {
+    if (p.codice !== "quantita_non_positiva") r.aggiungi(p.codice, p.campo, p.messaggio, "warn");
+  }
   const nome = (v: unknown): string => {
     const o = oggetto(v);
     return (typeof v === "string" ? v : typeof o?.ragione_sociale === "string" ? o.ragione_sociale : "").trim();

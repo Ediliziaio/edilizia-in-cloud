@@ -17,6 +17,27 @@ it("mostra indicazioni comprensibili e permette un nuovo controllo", async () =>
   expect(analizzaFotoDocumento).toHaveBeenCalledTimes(2);
 });
 
+it("un nuovo array con gli stessi file non ricontrolla né cancella l'esito, ma una foto sostitutiva sì", async () => {
+  vi.mocked(analizzaFotoDocumento).mockResolvedValue(esito([]));
+  const foto = new File(["foto"], "bolla.jpg");
+  const {rerender} = render(<QualitaDocumento files={[foto]} primaInvio />);
+  await screen.findByText(/Dimensioni e contrasto controllati/);
+  rerender(<QualitaDocumento files={[foto]} primaInvio />);
+  expect(analizzaFotoDocumento).toHaveBeenCalledTimes(1);
+  const sostituita = new File(["nuova"], "bolla.jpg");
+  rerender(<QualitaDocumento files={[sostituita]} primaInvio />);
+  await waitFor(() => expect(analizzaFotoDocumento).toHaveBeenCalledTimes(2));
+});
+
+it("prima dell'invio mostra il messaggio corretto e ricontrolla su richiesta esplicita", async () => {
+  vi.mocked(analizzaFotoDocumento).mockResolvedValue(esito(["Foto piccola"]));
+  render(<QualitaDocumento files={[new File(["foto"], "bolla.jpg")]} primaInvio />);
+  expect(await screen.findByText("Controlla le foto prima di inviarle")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name: "Ricontrolla le foto"}));
+  await waitFor(() => expect(analizzaFotoDocumento).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(analizzaFotoDocumento).mock.calls[1][2]).toBe(true);
+});
+
 it("ignora il controllo precedente dopo che il documento cambia", async () => {
   let risolvi!: (q: QualitaFotoDocumento) => void;
   vi.mocked(analizzaFotoDocumento).mockImplementationOnce(() => new Promise(r => { risolvi = r; })).mockResolvedValue(esito([]));

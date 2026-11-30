@@ -6,32 +6,35 @@ import {webcrypto} from "node:crypto";
 import {describe, expect, it, vi} from "vitest";
 import * as formati from "../../../shared/documenti/formati";
 import {BUCKET_ANALISI_DOCUMENTI, valutaFile} from "../../../supabase/functions/_shared/storageAmmesso";
+import {richiedeRevisioneSegmenti} from "../../../shared/documenti/segmentazione";
 import {tipoFileDdt} from "../../../supabase/functions/_shared/tipoFileDdt";
 
 const azienda = "d2000000-0000-4000-a000-000000000002", utente = "1dbe6ceb-6b04-4d43-a617-8a709cb22f07";
 const source = ts.createSourceFile("index.ts", readFileSync("supabase/functions/ai-document-analyzer/index.ts", "utf8"), ts.ScriptTarget.ES2022, true);
 // Esegue il vero handler con confini storage/DB/provider finti. Nessuna chiamata HTTP o AI.
 const code = ts.transpileModule(source.statements.filter(s => !ts.isImportDeclaration(s)).map(s => s.getText(source)).join("\n"), {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None}}).outputText;
-function banco(files: Record<string, {size: number; arrayBuffer: () => Promise<ArrayBuffer>}>, cached?: Record<string, unknown>) {
+function banco(files: Record<string, {size: number; arrayBuffer: () => Promise<ArrayBuffer>}>, cached?: Record<string, unknown>, routerPayload?: Record<string, unknown>) {
   let handler!: (r: Request) => Promise<Response>;
   const inserti: Record<string, unknown>[] = [], aggiornamenti: Record<string, unknown>[] = [];
-  const invoke = vi.fn(async (nome: string, _options?: {body?: Record<string, unknown>}) => ({data: nome === "document-ai-router" ? {doc_type: "ddt", confidence: .9, next_action: {kind: "manual"}} : {}, error: null as null}));
+  const invoke = vi.fn(async (nome: string, _options?: {body?: Record<string, unknown>}) => ({data: nome === "document-ai-router" ? routerPayload ?? {doc_type: "ddt", confidence: .9, next_action: {kind: "manual"}} : {}, error: null as null}));
   const download = vi.fn(async (path: string) => ({data: files[path], error: files[path] ? null : {message: "missing"}}));
   const db = {
     storage: {from: () => ({download, upload: vi.fn(async () => ({error: null as null}))})},
     functions: {invoke},
     from: (table: string) => {
+      let scritto = false;
       const q = {
         select: () => q, eq: () => q,
-        insert: (p: Record<string, unknown>) => { inserti.push(p); return q; },
-        update: (p: Record<string, unknown>) => { aggiornamenti.push(p); return q; },
-        single: async () => ({data: table === "profiles" ? {company_id: azienda} : {id: "analysis-test"}, error: null as null}),
-        maybeSingle: async () => ({data: cached ?? null, error: null as null}),
+        insert: (p: Record<string, unknown>) => { inserti.push(p); scritto = true; return q; },
+        update: (p: Record<string, unknown>) => { aggiornamenti.push(p); scritto = true; return q; },
+        single: async () => ({data: table === "profiles" ? {company_id: azienda} : {id: "analysis-test", updated_at: "2026-11-30T10:00:00.000Z"}, error: null as null}),
+        maybeSingle: async () => ({data: scritto ? {id: "analysis-test", updated_at: "2026-11-30T10:00:00.000Z"} : cached ?? null, error: null as null}),
       }; return q;
     },
   };
   vm.runInNewContext(code, {
-    ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, crypto: webcrypto, Response, console,
+    Deno: {env: {get: () => "test-config"}}, createClient: () => ({from: db.from, rpc: async () => ({data: false, error: null})}),
+    ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, richiedeRevisioneSegmenti, crypto: webcrypto, Response, console,
     serve: (fn: typeof handler) => { handler = fn; },
     getCorsHeaders: () => ({}),
     requireAuth: async () => ({userId: utente, supabaseAdmin: db}), requireCompanyAccess: async (): Promise<void> => {}, gateAiPayment: async (): Promise<null> => null,
@@ -107,5 +110,27 @@ describe("Smart analyzer: limiti reali e originale", () => {
   it("non tenta la lettura AI quando manca il file e non salva record di successo", async () => {
     const b = banco({}); expect((await b.call()).status).toBe(404);
     expect(b.inserti).toHaveLength(0); expect(b.invoke).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("Metriche analisi: pagine fisiche e costo parziale esplicito", () => {
+  it("salva le pagine del server e distingue il costo classificatore dal costo totale", async () => {
+    const b = banco({[`${azienda}/ddt.pdf`]: blob("%PDF-1.7 prova")}, undefined, {doc_type: "ddt", confidence: .9, file: {pages_count: 3}, ai_meta: {model_used: "anthropic/claude-haiku-5.5", cost_eur: .012}, next_action: {kind: "manual"}});
+    const res = await b.call(); const body = await res.json();
+    expect(res.status).toBe(200); expect(body.pages_count).toBe(3);
+    expect(body.structured_fields._analysis_metrics).toMatchObject({page_count: 3, classifier_model: "anthropic/claude-haiku-5.5", classifier_cost_eur: .012, cost_scope: "classification_only"});
+    expect(b.aggiornamenti.find(x => x.status === "success")).toMatchObject({pages_count: 3, cost_eur: .012});
+  });
+  it("non inventa pagine o costo quando non sono disponibili o validi", async () => {
+    const b = banco({[`${azienda}/ddt.pdf`]: blob("%PDF-1.7 prova")}, undefined, {doc_type: "ddt", file: {pages_count: -2}, ai_meta: {cost_eur: -1}, next_action: {kind: "manual"}});
+    const body = await (await b.call()).json();
+    expect(body.pages_count).toBeNull(); expect(body.cost_eur).toBeNull();
+  });
+  it("restituisce le metriche persistite anche leggendo il risultato dalla cache", async () => {
+    const b = banco({[`${azienda}/ddt.pdf`]: blob("%PDF-1.7 prova")}, {id: "cached", status: "success", doc_type: "ddt", pages_count: 2, processing_time_ms: 987, cost_eur: .01});
+    const body = await (await b.call()).json();
+    expect(body).toMatchObject({cached: true, pages_count: 2, processing_time_ms: 987, cost_eur: .01});
+    expect(b.invoke).not.toHaveBeenCalled();
   });
 });

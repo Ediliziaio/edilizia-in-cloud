@@ -1,4 +1,5 @@
 import { ESTENSIONI_COMPUTO_NATIVO, ESTENSIONI_DOCUMENTO_OCR, MAX_COMPUTO_NATIVO_BYTE, MAX_DOCUMENTO_OCR_BYTE, limiteImportazioneDocumento } from "../../../shared/documenti/formati";
+import { richiedeRevisioneSegmenti } from "../../../shared/documenti/segmentazione";
 export const SMART_CLASSIFIER_MAX_SIZE = MAX_DOCUMENTO_OCR_BYTE;
 /** Tetto assoluto: PDF e foto hanno il limite OCR più basso, prima del caricamento. */
 export const SMART_IMPORT_MAX_SIZE = MAX_COMPUTO_NATIVO_BYTE;
@@ -163,7 +164,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function isReviewInternalKey(key: string): boolean {
+export function isReviewInternalKey(key: string): boolean {
   return key.startsWith("_") || ["raw_text", "full_text", "ocr_text", "document_text"].includes(key);
 }
 
@@ -329,7 +330,7 @@ function getMissingCriticalFields(docType: string, fields: SmartDocumentReviewFi
 
   if (docType === "fattura" || docType === "ricevuta") {
     return [
-      { label: "Fornitore", checks: ["fornitore", "mittente", "supplier"] },
+      { label: "Fornitore", checks: ["fornitore", "mittente", "supplier", "cedente"] },
       { label: "Numero documento", checks: [/numero/i, /number/i] },
       { label: "Data documento", checks: [/data/i, /date/i] },
       { label: "Totale/importo", checks: [/totale/i, /importo/i, /amount/i] },
@@ -396,6 +397,13 @@ export function buildSmartImportActionPlan(params: {
   structuredFields?: Record<string, unknown> | null;
 }): SmartImportActionPlan {
   const { docType, nextAction, parserUsed, structuredFields } = params;
+  // Vale anche da inbox/cache e dopo una correzione manuale del tipo: il parser non
+  // può ricevere l'intero fascicolo misto al posto del singolo documento.
+  if (richiedeRevisioneSegmenti(structuredFields)) return {
+    kind: "manual",
+    label: "Verifica i gruppi di pagine",
+    hint: "Separa i documenti prima di importarli singolarmente. L’originale è conservato.",
+  };
   const computoUploadId = readComputoUploadId(structuredFields);
   const isComputoLike = docType === "computo_metrico" || docType === "preventivo";
 
@@ -478,13 +486,15 @@ export function buildSmartDocumentInboxAction(row: SmartDocumentInboxRow): Smart
 
 export function buildSmartDocumentReviewModel(row: SmartDocumentInboxRow): SmartDocumentReviewModel {
   const warnings = row.validation_warnings ?? [];
-  const fields = collectReviewFields(row.structured_fields, warnings).slice(0, 12);
+  const allFields = collectReviewFields(row.structured_fields, warnings);
+  // Il limite rende compatta l'anteprima, non deve nascondere dati ai controlli.
+  const fields = allFields.slice(0, 12);
   const groups = collectReviewGroups(row.structured_fields);
-  const lowConfidenceCount = fields.filter(
+  const lowConfidenceCount = allFields.filter(
     (field) => field.confidence !== null && field.confidence < SMART_LOW_CONFIDENCE_THRESHOLD,
   ).length;
-  const sourceEvidenceCount = fields.filter((field) => !!field.source).length;
-  const missingCritical = getMissingCriticalFields(row.doc_type, fields, groups);
+  const sourceEvidenceCount = allFields.filter((field) => !!field.source).length;
+  const missingCritical = getMissingCriticalFields(row.doc_type, allFields, groups);
   const errorCount = warnings.filter((warning) => warning.severity === "error").length;
   const warnCount = warnings.filter((warning) => warning.severity === "warn").length;
 

@@ -238,7 +238,9 @@ describe("l'elenco coincide con quello che l'app manda davvero", () => {
     const s = leggi("src/components/documenti/SmartDocumentImportModal.tsx");
     expect(s).toMatch(/storageBucket = "documenti-smart",/);
     expect(s).toContain('usedBucket = "computi";');
-    expect(s).toContain("const path = `${companyId}/smart-");
+    expect(s).toContain("const path = riusa?.path ?? `${companyId}/smart-");
+    // Il percorso riusato appartiene allo stesso file, azienda e bucket richiesto.
+    expect(s).toContain("precedente?.file === file && precedente.companyId === companyId && precedente.bucketRichiesto === storageBucket");
     for (const b of ["documenti-smart", "computi"]) {
       expect(ha(BUCKET_ANALISI_DOCUMENTI, b, "azienda"), b).toBe(true);
       expect(ha(BUCKET_LETTURA_GENERICA, b, "azienda"), b).toBe(true);

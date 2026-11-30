@@ -12,7 +12,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callOpenAI, transcribeAudioWhisper } from "./openai.ts";
 import { downloadMetaMedia } from "./metaMedia.ts";
 import { resolveWhatsAppSender } from "../_shared/resolveWhatsAppSender.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { chargeAndLogDirect, estimateWhisperCostUsd } from "../_shared/ai-provider/directApi.ts";
 import { precallCheck } from "../_shared/ai-provider/billing.ts";
 

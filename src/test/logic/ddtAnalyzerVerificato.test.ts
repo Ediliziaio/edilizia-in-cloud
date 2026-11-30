@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MODELLO_LETTURA_ACCURATA } from "../../../supabase/functions/_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR } from "../../../supabase/functions/_shared/modelloOcr.ts";
 import { daVerificaDdt, perVerificaDdt } from "../../../supabase/functions/ai-ddt-analyzer/adattatore.ts";
 const stato = vi.hoisted(() => ({ handler: null as null | ((req: Request) => Promise<Response>), router: vi.fn(), rimborso: vi.fn(), pagine: vi.fn(), conta: vi.fn(), accesso: vi.fn(), db: null as unknown, filtriStock: [] as unknown[][] }));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({ requireAuth: async () => ({ userId: "u", supabaseAdmin: stato.db }), requireCompanyAccess: (...a: unknown[]) => stato.accesso(...a) }));
@@ -44,7 +44,7 @@ it("JSON troncato viene rimborsato, riletto accuratamente e tutte le righe vengo
   stato.router.mockResolvedValueOnce(risposta(documento(), { rawResponse: { choices: [{ finish_reason: "length" }] } }))
     .mockResolvedValueOnce(risposta(documento({ items: [item(), item({ code: "C2", quantity: 3 }), item({ code: "C3", quantity: 4 })], lettura: { completa: true, pagine_lette: [1], righe_rilevate: 3 } })));
   const r = await chiama(); expect(r.status).toBe(200); expect(stato.rimborso).toHaveBeenCalledTimes(1); expect(r.body.extracted.items).toHaveLength(3);
-  expect(stato.router.mock.calls[1][0]).toMatchObject({ taskKey: "ddt_ocr", forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true });
+  expect(stato.router.mock.calls[1][0]).toMatchObject({ taskKey: "ddt_ocr", forceModel: MODELLO_OCR, disableModelFallback: true });
   expect(r.body.ai_meta.cost_billed_eur).toBe(0.2);
 });
 it("recupera righe mancanti e propone una quantità discordante senza sovrascriverla", async () => {
