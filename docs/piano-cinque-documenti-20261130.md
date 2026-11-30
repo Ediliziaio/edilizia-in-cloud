@@ -32,17 +32,33 @@ stimati.
 
 ## I lotti, in ordine
 
-### Lotto 0 — La falla (subito, piccolo)
+### Lotto 0 — FATTO il 30/11
+`rapportino_rimasto_fuori` porta la guardia nel proprio corpo. Provato prima e dopo con utenti veri.
+
+### Lotto 0 (come era scritto nel piano)
 Guardia (`puo_vedere_commessa` + `can_view_order_amounts`) su `rapportino_rimasto_fuori`, più la
 scansione di tutte le `SECURITY DEFINER` eseguibili da `authenticated` e prive di controllo.
 **Prova:** un utente di un'altra azienda non deve più ottenere righe. Serve una migrazione.
 
-### Lotto 1 — Sbloccare la coda (piccolo, valore immediato)
+### Lotto 1 — FATTO il 30/11
+Approvazione in blocco con avanzamento e riepilogo dei saltati, «Elimina» sulla riga, arretrato oltre
+7 giorni nella fascia. La regola di approvazione vive in un posto solo; chi ha avvisi non si approva
+in blocco.
+
+### Lotto 1 (come era scritto nel piano)
 Approvazione in blocco con anteprima di ore e conflitti (a lotti di 10-20, i trigger sono ~20 per
 riga); «Annulla» separato da «Rifiuta»; avviso sui rapportini fermi da più di N giorni.
 **Prova:** 89 rapportini smaltiti senza aprirli uno a uno; i costi compaiono a valle.
 
-### Lotto 2 — Le 59 commesse invisibili (medio)
+### Lotto 2 — FATTO il 30/11, ridimensionato
+La premessa era falsa: delle 59 commesse «invisibili» 51 sono gusci vuoti di una sola azienda e solo
+4 avevano un rendiconto da recuperare. Il problema vero era un altro: la stessa commessa aveva due
+ricavi, 3.322 € nella scheda e 0 € nelle pagine d'azienda. Applicata la regola «a misura vale quello
+che rendiconti» in forma prudente (vale solo dove non c'è un importo): applicarla alla lettera
+avrebbe azzerato 620.542 € e 20.000 € di due aziende VERE segnate «a misura» che i rendiconti non li
+usano. Cambiate 8 commesse, tutte di prova.
+
+### Lotto 2 (come era scritto nel piano)
 Il rendiconto confermato entra nel ricavo della commessa, così le commesse a economia tornano nel
 margine. Attenzione al doppio conteggio con SAL e fatture.
 **Prova:** le 59 commesse smettono di avere semaforo grigio; i totali delle altre non cambiano.
@@ -72,7 +88,29 @@ periodo e «solo firmate»; accendere la bozza automatica su un'azienda vera e c
 **Prova:** una pagina nuova non raggiunge il cliente senza una scelta; il PDF per il cliente non
 contiene bozze.
 
-### Lotto 7 — Prestazioni (medio)
+### Lotto 7 — Prestazioni — FATTO il 30/11, con tre smentite
+Misurato prima di toccare, e tre cose del piano si sono rivelate false:
+- **l'indice composto su `campo_rapportini` non serve**: creato in una transazione annullata, 349 ms
+  contro 316, stessi blocchi. Non va aggiunto;
+- **i troncamenti silenziosi non mordono**: il tetto è 2.000 righe per azienda e mese (massimo reale
+  220) e 1.000 per commessa (massimo reale 40);
+- **i diritti per riga nella proiezione dell'economia pesano poco**: toglierli dà il 30%, non vale il
+  rischio sull'impianto dei permessi.
+
+La causa vera era un'altra: la regola restrittiva `office_financial_select` su `campo_rapportini`
+chiamava `private.office_order_rights(order_id)` **per ogni riga**, e quella funzione interroga
+`orders` a ogni chiamata (~2 ms). Su 4.272 rapportini: ~21 secondi, oltre il tetto di 20 s del
+client. Riscritta (visibilità per riga 0,13 ms + diritti dell'azienda 0,02 ms): **0,96 s**, con righe
+identiche per titolare, impiegato, impiegato+dipendente e subappaltatore in due aziende.
+Più: scorrimento a cursore al posto dell'offset, e commessa/autore/dipendente letti una volta per
+chiave invece che agganciati a ogni riga (4.272 letture della stessa commessa → 288).
+
+**Resta aperto:** «Tutti i periodi» su 4.272 rapportini non finisce entro i 20 s, ma non per il
+database (lettura 0,96 s, costi 67 ms, carico 6,8 MB). Il tempo se ne va nel browser. La strada non è
+ottimizzare ancora: è smettere di caricare l'intero periodo per mostrare un elenco — totali calcolati
+dal database, elenco una pagina alla volta.
+
+### Lotto 7 (come era scritto nel piano)
 Diritti calcolati una volta per azienda invece che per riga; filtro azienda dentro la proiezione
 dell'economia; indici composti su `campo_rapportini`; via i troncamenti silenziosi
 (`useCostiPersonale` a 2.000, letture senza limite).
