@@ -52,7 +52,13 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
   const giorni = typeof periodo === "string" ? giorniDelMese(periodo) : null;
   const intervallo = giorni ? { da: giorni[0], a: giorni[giorni.length - 1] } : periodo as IntervalloRapportini;
   const righe: RapportinoCompleto[] = [];
-  for (let da = 0; ; da += PAGINA) {
+  /* Scorrimento a cursore, non a offset: con l'offset ogni blocco rilegge e riordina da capo tutto
+     quello che lo precede, e le regole di riga si rivalutano ogni volta. Su un'azienda con 4.272
+     rapportini un blocco da mille costava 5,3 secondi: cinque blocchi superavano il tetto dei 20
+     secondi e la pagina si arrendeva con «non riesco a leggere tutti i documenti». Col cursore ogni
+     blocco guarda solo la sua fetta. L'ordine (data_lavoro desc, id) è lo stesso di prima. */
+  let cursore: { data: string; id: string } | null = null;
+  for (;;) {
     if (signal?.aborted) throw new DOMException("Lettura annullata", "AbortError");
     let query = db
       .from("campo_rapportini")
@@ -61,14 +67,21 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
       .is("annullato_at", null);
     if (intervallo.da) query = query.gte("data_lavoro", intervallo.da);
     if (intervallo.a) query = query.lte("data_lavoro", intervallo.a);
+    if (cursore) query = query.or(`data_lavoro.lt.${cursore.data},and(data_lavoro.eq.${cursore.data},id.gt.${cursore.id})`);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query
       .order("data_lavoro", { ascending: false })
       .order("id")
-      .range(da, da + PAGINA - 1);
+      .limit(PAGINA);
     if (error) throw error;
-    righe.push(...((data ?? []) as RapportinoCompleto[]));
-    if (!data || data.length < PAGINA) break;
+    const blocco = (data ?? []) as RapportinoCompleto[];
+    righe.push(...blocco);
+    if (blocco.length < PAGINA) break;
+    const ultimo = blocco[blocco.length - 1];
+    const prossimo = { data: ultimo.data_lavoro, id: ultimo.id };
+    // Se il cursore non avanza la lettura non finirebbe mai: meglio fermarsi che girare a vuoto.
+    if (cursore && cursore.data === prossimo.data && cursore.id === prossimo.id) break;
+    cursore = prossimo;
   }
   if (conCosti) {
     const costi = new Map((await leggiCostiRapportini(intervallo, signal)).map((c) => [c.id, c.costo_manodopera]));

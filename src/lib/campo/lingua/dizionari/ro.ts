@@ -70021,5 +70021,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} cereri în așteptarea răspunsului",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} articole rămân de ofertat: prețurile se pot pune mai târziu.",
   "{n} voci senza prezzo: restano da quotare.": "{n} articole fără preț: rămân de ofertat.",
+  "Approva 1 rapportino": "Aprobă 1 raport",
+  "Approva {n} rapportini": "Aprobă {n} rapoarte",
+  "Fatti {fatti} di {totale}": "Făcute {fatti} din {totale}",
+  "Seleziona tutti i rapportini da approvare": "Selectează toate rapoartele de aprobat",
+  "Seleziona il rapportino: {cantiere}, {data}": "Selectează raportul: {cantiere}, {data}",
+  "{n} approvati": "{n} aprobate",
+  "{n} lasciati in attesa": "{n} lăsate în așteptare",
+  "Approvazione fermata": "Aprobare oprită",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Rapoartele cu avertizări rămân în așteptare, intenționat: deschide-le și confirmă-le tu.",
+  "Rapportini lasciati in attesa": "Rapoarte lăsate în așteptare",
+  "Fermi da oltre {n} giorni": "În așteptare de peste {n} zile",
 };
 export default dizionario;

@@ -1,4 +1,6 @@
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
+import { BarraApprovazioneMultipla } from "@/components/orders/BarraApprovazioneMultipla";
+import { alternaTutti, contaArretrato, GIORNI_ARRETRATO, inArretrato, selezionabile, selezioneValida } from "@/lib/orders/approvazioneMultipla";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 /**
  * Commesse → Rapportini: documenti operativi e pagine del giornale nello stesso
@@ -172,6 +174,9 @@ function Pagina({ companyId }: { companyId?: string }) {
   const stato = params.get("rap_stato") || "";
   const testo = params.get("rap_q") || "";
   const aperto = params.get("rap_id");
+  const arretrato = params.get("rap_arretrato") === "1";
+  const { canApprove, puoDecidereSu } = useDecisioneRapportino("");
+  const [scelta, setScelta] = useState<{ chiave: string; ids: Set<string> }>({ chiave: "", ids: new Set() });
 
   const imposta = (patch: Record<string, string | null>, replace = true) =>
     setParams((prev) => {
@@ -195,7 +200,12 @@ function Pagina({ companyId }: { companyId?: string }) {
     puoLeggereGiornali && tipo !== "rapportino" ? letturaGiornali.refetch() : undefined,
   ]);
 
-  const senzaGiorno = useMemo(() => filtraRapportini(righe, { cantiere, persona, stato, testo }), [righe, cantiere, persona, stato, testo]);
+  const senzaGiorno = useMemo(() => {
+    const base = filtraRapportini(righe, { cantiere, persona, stato, testo });
+    return arretrato ? base.filter((r) => inArretrato(r, oggi)) : base;
+  }, [righe, cantiere, persona, stato, testo, arretrato, oggi]);
+  // L'arretrato si conta a prescindere dal suo stesso filtro, così il numero resta e il clic lo toglie.
+  const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo }), oggi), [righe, cantiere, persona, testo, oggi]);
   const filtrate = useMemo(() => filtraRapportini(senzaGiorno, { giorno }), [senzaGiorno, giorno]);
   const giornaliFiltrati = useMemo(() => filtraGiornali(giornali, { cantiere, persona, stato, testo, giorno }), [giornali, cantiere, persona, stato, testo, giorno]);
   const documenti = useMemo(() => documentiCantiere(filtrate, giornaliFiltrati, tipo), [filtrate, giornaliFiltrati, tipo]);
@@ -225,11 +235,18 @@ function Pagina({ companyId }: { companyId?: string }) {
   const elencoNavigabile = giorni.flatMap((g) => g.righe);
   const indiceAperto = elencoNavigabile.findIndex((r) => r.id === aperto);
   const selezionato = righe.find((r) => r.id === aperto) ?? null;
-  const filtriAttivi = !!(giorno || cantiere || persona || stato || testo || (puoLeggereGiornali && tipo !== "tutti"));
-  const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_persona: null, rap_stato: null, rap_q: null, rap_tipo: null, rap_vista: null });
+  // La selezione vive finché non cambiano filtri o periodo; poi si svuota da sola.
+  const chiaveFiltri = [tipo, periodo, periodoLabel, giorno, cantiere, persona, stato, testo, arretrato].join("|");
+  const selezionabili = useMemo(() => canApprove ? filtrate.filter((r) => selezionabile(r, puoDecidereSu)) : [], [canApprove, filtrate, puoDecidereSu]);
+  const idSelezionabili = useMemo(() => new Set(selezionabili.map((r) => r.id)), [selezionabili]);
+  const sceltiIds = useMemo(() => selezioneValida(scelta.chiave === chiaveFiltri ? scelta.ids : new Set<string>(), selezionabili), [scelta, chiaveFiltri, selezionabili]);
+  const sceltiRighe = selezionabili.filter((r) => sceltiIds.has(r.id)).map((r) => ({ id: r.id, orderId: r.order_id, etichetta: `${nomeCantiere(r)} · ${giornoBreve(r.data_lavoro)}` }));
+  const alternaUno = (id: string) => setScelta({ chiave: chiaveFiltri, ids: new Set(sceltiIds.has(id) ? [...sceltiIds].filter((x) => x !== id) : [...sceltiIds, id]) });
+  const filtriAttivi = !!(arretrato || giorno || cantiere || persona || stato || testo || (puoLeggereGiornali && tipo !== "tutti"));
+  const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_persona: null, rap_stato: null, rap_q: null, rap_tipo: null, rap_vista: null, rap_arretrato: null });
   const vaiA = (patch: Record<string, string | null>) => imposta({ rap_vista: null, ...patch });
 
-  const numeri: { label: string; valore: string; nota?: string; onClick?: () => void; evidenza?: boolean; soloScrivania?: boolean }[] = tipo === "giornale" ? [
+  const numeri: { label: string; valore: string; nota?: string; onClick?: () => void; evidenza?: boolean; attivo?: boolean; soloScrivania?: boolean }[] = tipo === "giornale" ? [
     { label: t("Giornali lavori"), valore: giornaliFiltrati.length.toLocaleString(intlCampo()) },
     { label: t("Firmati"), valore: giornaliFiltrati.filter((g) => g.stato === "firmata").length.toLocaleString(intlCampo()) },
     { label: t("Cantieri"), valore: new Set(giornaliFiltrati.map((g) => g.order_id)).size.toLocaleString(intlCampo()) },
@@ -252,6 +269,13 @@ function Pagina({ companyId }: { companyId?: string }) {
       evidenza: totali.daApprovare > 0,
       onClick: () => imposta({ rap_stato: stato === "inviato" ? null : "inviato" }),
     },
+    ...(nArretrato > 0 || arretrato ? [{
+      label: t("Fermi da oltre {n} giorni", { n: GIORNI_ARRETRATO }),
+      valore: nArretrato.toLocaleString(intlCampo()),
+      evidenza: nArretrato > 0,
+      attivo: arretrato,
+      onClick: () => imposta(arretrato ? { rap_arretrato: null, rap_stato: null } : { rap_arretrato: "1", rap_stato: "inviato" }),
+    }] : []),
     ...(canViewCosts ? [{
       label: t("Manodopera"),
       soloScrivania: true,
@@ -340,7 +364,7 @@ function Pagina({ companyId }: { companyId?: string }) {
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="grid gap-0">
               <OperationalSummary embedded compatto fascia label={t("Riepilogo rapportini")} title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? tipo === "rapportino" ? t("Tutti i rapportini") : t("Tutti i documenti del cantiere") : periodoLabel} icon={NotebookPen}>
-                {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={!!n.onClick && stato === (tipo === "giornale" ? "bozza" : "inviato")} />)}
+                {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === (tipo === "giornale" ? "bozza" : "inviato"))} />)}
               </OperationalSummary>
 
               {tipo !== "giornale" && <details className="group border-t border-slate-200">
@@ -444,6 +468,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   { key: "rap_persona", value: persona, label: opzioniPersone.find((v) => v.value === persona)?.label },
                   { key: "rap_stato", value: stato, label: stato === "firmata" ? t("Firmata") : t(STATI[stato as StatoRapportino]?.label ?? "") },
                   { key: "rap_q", value: testo, label: t("Ricerca: {testo}", { testo }) },
+                  { key: "rap_arretrato", value: arretrato ? "1" : "", label: t("Fermi da oltre {n} giorni", { n: GIORNI_ARRETRATO }) },
                 ].filter((f) => f.value).map((f) => <button key={f.key} type="button" aria-label={t("Togli filtro: {filtro}", { filtro: String(f.label ?? "") })} onClick={() => imposta({ [f.key]: null })}
                   className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:bg-slate-100">
                   {f.label}<X className="h-3 w-3" aria-hidden="true" />
@@ -454,10 +479,18 @@ function Pagina({ companyId }: { companyId?: string }) {
               </div>
             )}
 
+            {canApprove && tipo !== "giornale" && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
+              onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} />}
             {documenti.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{tipo === "rapportino" ? t("Nessun rapportino con questi filtri.") : t("Nessun documento con questi filtri.")}</p>
             ) : vista === "elenco" ? (
-              <TabellaDocumentiCantiere key={[tipo, periodo, periodoLabel, giorno, cantiere, persona, stato, testo].join("|")} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo} />
+              <TabellaDocumentiCantiere key={chiaveFiltri} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo}
+                  selezione={canApprove && tipo !== "giornale" ? {
+                    scelti: sceltiIds, selezionabile: (r) => idSelezionabili.has(r.id), onAlterna: alternaUno, quanti: selezionabili.length,
+                    onTutti: () => setScelta({ chiave: chiaveFiltri, ids: alternaTutti(sceltiIds, selezionabili) }),
+                    tuttiScelti: selezionabili.length > 0 && sceltiIds.size === selezionabili.length, alcuniScelti: sceltiIds.size > 0 && sceltiIds.size < selezionabili.length,
+                  } : undefined}
+                  azioniRiga={canApprove ? (r) => <AzioniRapportino compatto report={r} orderId={r.order_id} /> : undefined} />
             ) : vista === "giorni" ? (
               <div>
                 <div aria-hidden="true" className="hidden border-b border-slate-200 bg-slate-50 py-2 pl-3 pr-[3.25rem] text-xs font-semibold text-slate-500 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:gap-x-3">

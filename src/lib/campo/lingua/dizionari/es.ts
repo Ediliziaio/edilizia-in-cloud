@@ -69899,5 +69899,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} solicitudes pendientes de respuesta",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} partidas quedan por cotizar: los precios se pueden poner después.",
   "{n} voci senza prezzo: restano da quotare.": "{n} partidas sin precio: quedan por cotizar.",
+  "Approva 1 rapportino": "Aprobar 1 parte",
+  "Approva {n} rapportini": "Aprobar {n} partes",
+  "Fatti {fatti} di {totale}": "Hechos {fatti} de {totale}",
+  "Seleziona tutti i rapportini da approvare": "Seleccionar todos los partes por aprobar",
+  "Seleziona il rapportino: {cantiere}, {data}": "Seleccionar el parte: {cantiere}, {data}",
+  "{n} approvati": "{n} aprobados",
+  "{n} lasciati in attesa": "{n} dejados en espera",
+  "Approvazione fermata": "Aprobación detenida",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Los partes con avisos por revisar quedan en espera, a propósito: ábrelos y confírmalos tú.",
+  "Rapportini lasciati in attesa": "Partes dejados en espera",
+  "Fermi da oltre {n} giorni": "En espera desde hace más de {n} días",
 };
 export default dizionario;

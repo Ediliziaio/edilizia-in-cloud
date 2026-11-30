@@ -69936,5 +69936,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} kërkesa në pritje të përgjigjes",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} zëra mbeten për t'u kuotuar: çmimet mund të vihen më vonë.",
   "{n} voci senza prezzo: restano da quotare.": "{n} zëra pa çmim: mbeten për t'u kuotuar.",
+  "Approva 1 rapportino": "Mirato 1 raport",
+  "Approva {n} rapportini": "Mirato {n} raporte",
+  "Fatti {fatti} di {totale}": "Të bëra {fatti} nga {totale}",
+  "Seleziona tutti i rapportini da approvare": "Zgjidh të gjitha raportet për t'u miratuar",
+  "Seleziona il rapportino: {cantiere}, {data}": "Zgjidh raportin: {cantiere}, {data}",
+  "{n} approvati": "{n} të miratuar",
+  "{n} lasciati in attesa": "{n} lënë në pritje",
+  "Approvazione fermata": "Miratimi u ndal",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Raportet me paralajmërime mbeten në pritje, qëllimisht: hapi dhe konfirmoji vetë.",
+  "Rapportini lasciati in attesa": "Raporte të lëna në pritje",
+  "Fermi da oltre {n} giorni": "Në pritje prej mbi {n} ditësh",
 };
 export default dizionario;

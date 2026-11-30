@@ -1,13 +1,16 @@
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CorreggiRapportino } from "./CorreggiRapportino";
 import { AnnullaRapportinoDialog, useDecisioneRapportino } from "./DecisioneRapportino";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** La rimozione usa l'annullamento contabile, conservando storico e riferimenti. */
-export function AzioniRapportino({ report, orderId, onFatto }: {
+export function AzioniRapportino({ report, orderId, onFatto, compatto }: {
   report: { id: string; updated_at?: string | null; annullato_at?: string | null; approvato?: boolean | null; stato?: string | null; ufficio_employee_id?: string | null };
   orderId: string; onFatto?: () => void;
+  /** Sulla riga dell'elenco: solo l'icona di rimozione (stessa logica di annullamento del popup, niente «Correggi»). */
+  compatto?: boolean;
 }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
@@ -18,10 +21,14 @@ export function AzioniRapportino({ report, orderId, onFatto }: {
   if (!canApprove || report.annullato_at) return null;
   const elimina = !report.approvato && report.stato !== "approvato";
   return <>
-    {!(report.ufficio_employee_id && report.stato === "rifiutato") && <CorreggiRapportino rapportinoId={report.id} orderId={orderId} onCorretto={onFatto} />}
-    <Button type="button" size="sm" variant="outline" className="text-red-700" disabled={!report.updated_at} onClick={() => setAperto(true)}>
-      {elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
-    </Button>
+    {!compatto && !(report.ufficio_employee_id && report.stato === "rifiutato") && <CorreggiRapportino rapportinoId={report.id} orderId={orderId} onCorretto={onFatto} />}
+    {compatto
+      ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-red-700" disabled={!report.updated_at}
+          aria-label={elimina ? t("Elimina rapportino") : t("Annulla rapportino")} title={elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
+          onClick={() => setAperto(true)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
+      : <Button type="button" size="sm" variant="outline" className="text-red-700" disabled={!report.updated_at} onClick={() => setAperto(true)}>
+          {elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
+        </Button>}
     {aperto && report.updated_at && <AnnullaRapportinoDialog elimina={elimina} motivo={motivo} onMotivo={setMotivo} busy={annullaMutation.isPending}
       rapportino={{ id: report.id, updatedAt: report.updated_at }}
       onClose={() => { if (!annullaMutation.isPending) setAperto(false); }}

@@ -69899,5 +69899,16 @@ const dizionario: Dizionario = {
   "{n} richieste in attesa di risposta": "{n} Anfragen warten auf Antwort",
   "{n} voci restano da quotare: i prezzi si possono mettere dopo.": "{n} Positionen sind noch anzubieten: die Preise können später eingetragen werden.",
   "{n} voci senza prezzo: restano da quotare.": "{n} Positionen ohne Preis: noch anzubieten.",
+  "Approva 1 rapportino": "1 Tagesbericht freigeben",
+  "Approva {n} rapportini": "{n} Tagesberichte freigeben",
+  "Fatti {fatti} di {totale}": "{fatti} von {totale} erledigt",
+  "Seleziona tutti i rapportini da approvare": "Alle freizugebenden Tagesberichte auswählen",
+  "Seleziona il rapportino: {cantiere}, {data}": "Tagesbericht auswählen: {cantiere}, {data}",
+  "{n} approvati": "{n} freigegeben",
+  "{n} lasciati in attesa": "{n} bleiben offen",
+  "Approvazione fermata": "Freigabe gestoppt",
+  "Chi ha avvisi da guardare resta in attesa, di proposito: aprilo e confermali tu.": "Berichte mit Hinweisen bleiben absichtlich offen: öffnen und selbst bestätigen.",
+  "Rapportini lasciati in attesa": "Offene Tagesberichte",
+  "Fermi da oltre {n} giorni": "Seit über {n} Tagen offen",
 };
 export default dizionario;
