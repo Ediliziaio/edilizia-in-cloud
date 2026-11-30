@@ -26,6 +26,17 @@ const invia = (t, cambia = {}) => fetch(indirizzo + "/render", { method: "POST",
   "Content-Type": "model/gltf-binary", "X-Planimetria-Render": JSON.stringify(parametri), Origin: "https://app.example.com", ...cambia.headers },
   body: cambia.body ?? glb(), signal: AbortSignal.timeout(10000) });
 
+async function attendiMotoreLibero() {
+  const limite = Date.now() + 3000;
+  do {
+    const health = await fetch(indirizzo + "/health", { signal: AbortSignal.timeout(1000) });
+    assert.equal(health.status, 200);
+    if ((await health.json()).occupato === false) return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  } while (Date.now() < limite);
+  assert.fail("Il motore non ha terminato la pulizia del lavoro precedente entro 3 secondi.");
+}
+
 before(async () => {
   cartella = await mkdtemp(join(tmpdir(), "motore-protocollo-"));
   const blenderFinto = join(cartella, "blender-fixture.mjs");
@@ -44,7 +55,12 @@ before(async () => {
   ({ serverMotore: ingresso } = await import("./server.mts"));
   ingresso.listen(0, "127.0.0.1"); await once(ingresso, "listening"); indirizzo = `http://127.0.0.1:${ingresso.address().port}`;
 });
-beforeEach(() => { callbacks.length = 0; statoCallback = 200; });
+beforeEach(async () => {
+  // La risposta HTTP precede il finally che elimina i file e libera il motore.
+  // Il test successivo parte solo quando quella pulizia è realmente finita.
+  await attendiMotoreLibero();
+  callbacks.length = 0; statoCallback = 200;
+});
 after(async () => { ingresso?.closeAllConnections(); http?.closeAllConnections(); await Promise.all([ingresso, http].filter(Boolean).map(s => new Promise(resolve => s.close(resolve)))); if (cartella) await rm(cartella, { recursive: true, force: true }); });
 
 test("HTTP: nessun addebito regolato per ticket mancante o origine vietata", async () => {
