@@ -36,6 +36,10 @@ const COLONNE: { k: keyof ValoriRegistroIva; nome: string; lato?: "acquisti" | "
   { k: "imposta_detraibile", nome: "Detraibile", lato: "acquisti" },
   { k: "imposta_indetraibile", nome: "Indetraibile", lato: "acquisti" },
   { k: "imposta_differita", nome: "Differita", lato: "vendite" },
+  // L'imposta in scissione dei pagamenti è dentro «Imposta» — la fattura si annota
+  // per intero (DM 23/1/2015 art. 2 c. 2) — ma qui si legge a parte: sul foglio
+  // dello studio non va confusa con l'imposta dovuta, che la versa il committente.
+  { k: "imposta_split_payment", nome: "Split payment", lato: "vendite" },
   { k: "non_imponibile_esente", nome: "Non imp./esente" },
 ];
 

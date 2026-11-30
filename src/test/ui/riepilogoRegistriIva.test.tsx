@@ -13,7 +13,8 @@ vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s 
 
 const valori = (imponibile: string, imposta: string, resto: Record<string, string> = {}) => ({
   imponibile, imposta, imposta_detraibile: imposta, imposta_indetraibile: "0.00",
-  imposta_differita: "0.00", non_imponibile_esente: "0.00", ...resto,
+  imposta_differita: "0.00", non_imponibile_esente: "0.00",
+  imposta_split_payment: "0.00", ...resto,
 });
 type Valori = ReturnType<typeof valori>;
 type Riga = Valori & { codice: string; descrizione: string };
@@ -75,6 +76,24 @@ describe("RiepilogoRegistriIva", () => {
     expect(screen.getAllByText("Differita")).toHaveLength(3);
     // «Imponibile» torna in ogni registro e nel riepilogo per lato.
     expect(screen.getAllByText("Imponibile")).toHaveLength(5);
+  });
+
+  // L14: l'imposta in scissione dei pagamenti è dentro «Imposta» — la fattura si
+  // annota per intero (DM 23/1/2015 art. 2 c. 2) — ma sul foglio dello studio si
+  // legge a parte, perché non è imposta dovuta: la versa il committente.
+  it("isola l'imposta in split payment, e solo sulle vendite", async () => {
+    const conSplit = structuredClone(dati);
+    conSplit.registri[1].righe[0].imposta_split_payment = "2200.00";
+    conSplit.registri[1].totale.imposta_split_payment = "2200.00";
+    conSplit.totali_lato.vendite.imposta_split_payment = "2200.00";
+    rpc.mockResolvedValue({ data: conSplit, error: null });
+    monta();
+    await waitFor(() => expect(screen.getByText("Riepilogo per registri IVA")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Riepilogo per registri IVA/ }));
+    // Tre registri di vendita più il riepilogo del lato: la colonna non compare
+    // sugli acquisti, dove sarebbe sempre a zero.
+    expect(screen.getAllByText("Split payment")).toHaveLength(3);
+    expect(screen.getAllByText(/2\.200,00/).length).toBeGreaterThan(0);
   });
 
   it("segnala a voce alta un doppio passaggio che non torna", async () => {

@@ -13,6 +13,14 @@ export interface ValoriRegistroIva {
   imposta_indetraibile: number;
   imposta_differita: number;
   non_imponibile_esente: number;
+  /**
+   * Imposta in scissione dei pagamenti (art. 17-ter DPR 633/72, dal 2027 art. 65
+   * del Testo unico IVA): la versa il committente. È un SOTTOINSIEME di `imposta`,
+   * come `imposta_differita`, non un addendo: non si somma ai totali, si legge
+   * accanto. La fattura si annota per intero (DM 23 gennaio 2015 art. 2 c. 2), ma
+   * questa quota non concorre alla liquidazione del periodo.
+   */
+  imposta_split_payment: number;
 }
 export interface RigaRegistroIva extends ValoriRegistroIva {
   codice: string;
@@ -69,6 +77,7 @@ export const CAMPI_REGISTRO_IVA = [
   "imposta_indetraibile",
   "imposta_differita",
   "non_imponibile_esente",
+  "imposta_split_payment",
 ] as const;
 
 const numero = (v: unknown): number => {
@@ -133,6 +142,15 @@ export function leggiRiepilogoRegistri(dati: unknown): RiepilogoRegistriIva {
 /** Una riga senza movimenti: lo studio la stampa, e si tiene più in basso. */
 export const rigaVuota = (r: RigaRegistroIva): boolean =>
   CAMPI_REGISTRO_IVA.every((c) => r[c] === 0);
+
+/**
+ * L'imposta dovuta nel periodo, dal lato del registro vendite: il totale annotato
+ * meno la quota in scissione dei pagamenti, che la versa il committente. È questa,
+ * e non il totale, che deve coincidere col VP4 della liquidazione: la differenza
+ * legittima fra i due numeri è esattamente l'imposta in split payment.
+ */
+export const impostaDovutaDelRegistro = (v: ValoriRegistroIva): number =>
+  Math.round((v.imposta - v.imposta_split_payment) * 100) / 100;
 
 /**
  * Il doppio passaggio visto dal lato del controllo: ogni riga di un registro
