@@ -5,7 +5,7 @@ import { FullLaborCostCalculator } from "@/components/hr/FullLaborCostCalculator
 import { CostoPersonaHr } from "@/components/hr/CostoPersonaHr";
 import { HR_COST_FIELDS } from "@/lib/personale/laborCostPlan";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), permissions: { canViewPersone: true, canViewCosts: false, solaLettura: false, isLoading: false } }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), permissions: { canViewPersone: true, canEditPersone: true, canViewCosts: false, solaLettura: false, isLoading: false } }));
 vi.mock("@/hooks/useOperai", () => ({ useCostoPersona: mocks.read, useSalvaCostoPersona: () => ({ mutate: mocks.save, isPending: false }), messaggioErroreOperai: (_e: unknown, s: string) => s, oggiRoma: () => "2026-10-13" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.permissions }));
 vi.mock("@/hooks/useHrLaborReconciliation", () => ({ useHrLaborReconciliation: () => ({ isPending: true }) }));
@@ -13,7 +13,7 @@ const cost = { ha_scheda_costo: true, costo_orario: 16, costo_orario_scritto: nu
 const values = { gross: "30000", employer: "9000", tfr: "2100", buildingFund: "3000", other: "1200", recoveries: "0", contractHours: "2080", nonProductiveHours: "320" };
 const fill = () => HR_COST_FIELDS.forEach(([key, label]) => fireEvent.change(screen.getByLabelText(`${label}${key.includes("Hours") ? " (h)" : " (€)"}`), { target: { value: values[key] } }));
 afterEach(cleanup);
-beforeEach(() => { vi.clearAllMocks(); Object.assign(mocks.permissions, { canViewPersone: true, canViewCosts: false, solaLettura: false, isLoading: false }); mocks.read.mockReturnValue({ data: cost, isLoading: false, error: null }); });
+beforeEach(() => { vi.clearAllMocks(); Object.assign(mocks.permissions, { canViewPersone: true, canEditPersone: true, canViewCosts: false, solaLettura: false, isLoading: false }); mocks.read.mockReturnValue({ data: cost, isLoading: false, error: null }); });
 describe("Calcolatore pieno in HR", () => {
   it("propone la tariffa ma non effettua un salvataggio automatico", () => {
     const propose = vi.fn(); render(<FullLaborCostCalculator onPropose={propose} />); fill();
@@ -69,7 +69,7 @@ describe("Costo persona HR: salvataggio mirato e bozza protetta", () => {
     expect(screen.getByLabelText("Lordo al mese (€)")).toBeDisabled(); expect(screen.getByRole("button", { name: "Salva il costo" })).toBeDisabled();
   });
   it("senza permesso HR non mostra dati riservati presenti in cache", () => {
-    mocks.permissions.canViewPersone = false; view(); expect(screen.queryByText("Costo per le commesse")).not.toBeInTheDocument();
+    mocks.permissions.canViewPersone = false; mocks.permissions.canEditPersone = false; view(); expect(screen.queryByText("Costo per le commesse")).not.toBeInTheDocument();
   });
   it("errore di lettura non diventa un costo vuoto editabile", () => {
     mocks.read.mockReturnValue({ data: undefined, isLoading: false, error: new Error("offline") }); view();

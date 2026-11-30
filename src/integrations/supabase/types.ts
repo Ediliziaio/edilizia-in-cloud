@@ -129514,6 +129514,7 @@ export type Database = {
           can_edit_mezzi: boolean
           can_edit_operai: boolean
           can_edit_orders: boolean | null
+          can_edit_persone: boolean
           can_edit_preventivi: boolean
           can_edit_settings: boolean | null
           can_edit_settings_bundle: boolean
@@ -129633,6 +129634,7 @@ export type Database = {
           can_edit_mezzi?: boolean
           can_edit_operai?: boolean
           can_edit_orders?: boolean | null
+          can_edit_persone?: boolean
           can_edit_preventivi?: boolean
           can_edit_settings?: boolean | null
           can_edit_settings_bundle?: boolean
@@ -129752,6 +129754,7 @@ export type Database = {
           can_edit_mezzi?: boolean
           can_edit_operai?: boolean
           can_edit_orders?: boolean | null
+          can_edit_persone?: boolean
           can_edit_preventivi?: boolean
           can_edit_settings?: boolean | null
           can_edit_settings_bundle?: boolean

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCostoPersona, useSalvaCostoPersona } from "@/hooks/useOperai";
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), company: "c", p: { canViewPersone: true, solaLettura: false, isLoading: false } }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), company: "c", p: { canViewPersone: true, canEditPersone: true, solaLettura: false, isLoading: false } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc, from: mocks.from } }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => mocks.company }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.p }));
@@ -20,7 +20,7 @@ const saveMount = () => {
   return { qc, ...renderHook(() => useSalvaCostoPersona("h"), { wrapper }) };
 };
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.company = "c"; Object.assign(mocks.p, { canViewPersone: true, solaLettura: false, isLoading: false });
+  vi.clearAllMocks(); mocks.company = "c"; Object.assign(mocks.p, { canViewPersone: true, canEditPersone: true, solaLettura: false, isLoading: false });
   mocks.from.mockImplementation(() => {
     const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: "h" }, error: null }) };
     q.select.mockReturnValue(q); q.eq.mockReturnValue(q); return q;
@@ -74,6 +74,6 @@ describe("Tariffa HR: permessi, conferma e cache delle commesse", () => {
     expect(qc.getQueryData(["personale", "costo", "h", "c"])).toBeUndefined();
   });
   it("non legge costo HR senza permesso neppure con un ID conosciuto", () => {
-    mocks.p.canViewPersone = false; mount(true); expect(mocks.from).not.toHaveBeenCalled(); expect(mocks.rpc).not.toHaveBeenCalled();
+    mocks.p.canViewPersone = false; mocks.p.canEditPersone = false; mount(true); expect(mocks.from).not.toHaveBeenCalled(); expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

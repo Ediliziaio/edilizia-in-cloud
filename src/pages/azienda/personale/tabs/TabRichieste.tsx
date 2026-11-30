@@ -68,7 +68,7 @@ export function TabRichieste() {
   const t = useT();
   const permissions=usePermissions();
   const canApprove=!permissions.isLoading && !permissions.solaLettura && permissions.isAdmin;
-  const canCreate=!permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canCreate=!permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const [statoFilter, setStatoFilter] = useState<RichiestaStatoFilter>("tutte");
   const [searchText, setSearchText] = useState("");
   const [showNew, setShowNew] = useState(false);

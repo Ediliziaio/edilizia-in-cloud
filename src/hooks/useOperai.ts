@@ -534,7 +534,7 @@ export function useSalvaCostoPersona(profiloId: string) {
   const permissions = usePermissions();
   return useMutation({
     mutationFn: async (draft: HrCostSaveDraft) => {
-      if (!companyId || permissions.isLoading || !permissions.canViewPersone || permissions.solaLettura) throw new Error("Non puoi modificare il costo di questa persona.");
+      if (!companyId || permissions.isLoading || !permissions.canEditPersone || permissions.solaLettura) throw new Error("Non puoi modificare il costo di questa persona.");
       const dati = normalizeHrCostSave(draft);
       const { data: profile, error: profileError } = await supabase.from("hr_profili").select("id")
         .eq("id", profiloId).eq("company_id", companyId).maybeSingle();

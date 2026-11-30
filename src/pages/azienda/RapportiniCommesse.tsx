@@ -3,9 +3,11 @@ import { BarraApprovazioneMultipla } from "@/components/orders/BarraApprovazione
 import { alternaTutti, contaArretrato, GIORNI_ARRETRATO, inArretrato, selezionabile, selezioneValida } from "@/lib/orders/approvazioneMultipla";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 /**
- * Commesse → Rapportini: documenti operativi e pagine del giornale nello stesso
- * elenco. Le viste delle ore lavorano soltanto sui rapportini: il giornale
- * riepiloga la giornata e non duplica ore o costi. Periodi e cantieri sono comuni.
+ * Commesse → Rapportini: i documenti operativi del cantiere.
+ *
+ * Fino al 30/11/2026 qui dentro finivano anche le pagine del giornale dei lavori, con una
+ * tendina «Tipo documento» per separarle. Ora il giornale ha la sua pillola accanto a
+ * Rendiconti, e questo elenco torna a essere una cosa sola: i rapportini.
  */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -20,9 +22,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
-import { useGiornaliPeriodo } from "@/hooks/useGiornaliPeriodo";
 import { TabellaDocumentiCantiere } from "@/components/orders/TabellaDocumentiCantiere";
-import { COLONNE_DOCUMENTI_CANTIERE, documentiCantiere, filtraGiornali, nomeCantiereGiornale, righeCsvDocumenti, type TipoDocumentoCantiere, type GiornaleRiga } from "@/lib/orders/documentiCantiere";
+import { documentiCantiere } from "@/lib/orders/documentiCantiere";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNomiFasiCommessa, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
@@ -76,7 +77,6 @@ const STATI: Record<StatoRapportino, { label: string; classe: string }> = {
 };
 
 const RAPPORTINI_VUOTI: RapportinoCompleto[] = [];
-const GIORNALI_VUOTI: GiornaleRiga[] = [];
 const ORE_CELLA = ["", "bg-blue-100 text-blue-900", "bg-blue-200 text-blue-950", "bg-blue-500 text-white", "bg-blue-700 text-white"];
 
 const ore = (n: number) => `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} h`;
@@ -163,14 +163,10 @@ export default function RapportiniCommesse() {
 
 function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
-  const { canViewCosts, canEditOrders, canViewGiornaleLavori } = usePermissions();
-  const accessoGiornale = useFeatureAccess("cantieri_avanzati");
-  const { isScopriPlan } = useSubscriptionLimits();
-  const puoLeggereGiornali = !!canViewGiornaleLavori && !isScopriPlan && (accessoGiornale.isEnabled || accessoGiornale.isPreview);
+  const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
-  const telefonoRap = useIsMobile(640);
   const pdf = useScaricaPdf();
   const [params, setParams] = useSearchParams();
   const oggi = campoWorkDay();
@@ -183,10 +179,7 @@ function Pagina({ companyId }: { companyId?: string }) {
     : "mese";
   const intervallo = intervalloRapportini(periodo, oggi, mese, params.get("rap_da") ?? "", params.get("rap_a") ?? "");
   const periodoLabel = intervallo ? etichettaPeriodoRapportini(intervallo) : t("Periodo da completare");
-  const tipoRichiesto = params.get("rap_tipo");
-  const tipo: TipoDocumentoCantiere = !puoLeggereGiornali ? "rapportino" : ["tutti", "rapportino", "giornale"].includes(tipoRichiesto ?? "")
-    ? tipoRichiesto as TipoDocumentoCantiere : (vistaRichiesta && vistaRichiesta !== "elenco") || params.get("rap_persona") ? "rapportino" : "tutti";
-  const visteDisponibili = VISTE.filter((v) => (tipo === "rapportino" || v.id === "elenco") && !(v.soloScrivania && (isMobile || periodo !== "mese")));
+  const visteDisponibili = VISTE.filter((v) => !(v.soloScrivania && (isMobile || periodo !== "mese")));
   const vista = visteDisponibili.some((v) => v.id === vistaRichiesta) ? vistaRichiesta! : "elenco";
   const giorno = params.get("rap_giorno") || "";
   const cantiere = params.get("rap_cantiere") || "";
@@ -208,17 +201,12 @@ function Pagina({ companyId }: { companyId?: string }) {
       return next;
     }, { replace });
 
-  const letturaRapportini = useRapportiniMese(companyId, tipo === "giornale" ? null : periodo === "mese" ? mese : intervallo, canViewCosts);
-  const letturaGiornali = useGiornaliPeriodo(companyId, intervallo, puoLeggereGiornali && tipo !== "rapportino");
-  const righe = tipo === "giornale" ? RAPPORTINI_VUOTI : letturaRapportini.data ?? RAPPORTINI_VUOTI;
-  const giornali = puoLeggereGiornali && tipo !== "rapportino" ? letturaGiornali.data ?? GIORNALI_VUOTI : GIORNALI_VUOTI;
-  const isLoading = (tipo !== "giornale" && letturaRapportini.isLoading) || (puoLeggereGiornali && tipo !== "rapportino" && letturaGiornali.isLoading);
-  const isError = (tipo !== "giornale" && letturaRapportini.isError) || (puoLeggereGiornali && tipo !== "rapportino" && letturaGiornali.isError);
-  const isFetching = letturaRapportini.isFetching || letturaGiornali.isFetching;
-  const refetch = () => Promise.all([
-    tipo !== "giornale" ? letturaRapportini.refetch() : undefined,
-    puoLeggereGiornali && tipo !== "rapportino" ? letturaGiornali.refetch() : undefined,
-  ]);
+  const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
+  const righe = letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const isLoading = letturaRapportini.isLoading;
+  const isError = letturaRapportini.isError;
+  const isFetching = letturaRapportini.isFetching;
+  const refetch = () => letturaRapportini.refetch();
 
   const senzaGiorno = useMemo(() => {
     const base = filtraRapportini(righe, { cantiere, persona, stato, testo });
@@ -227,8 +215,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   // L'arretrato si conta a prescindere dal suo stesso filtro, così il numero resta e il clic lo toglie.
   const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo }), oggi), [righe, cantiere, persona, testo, oggi]);
   const filtrate = useMemo(() => filtraRapportini(senzaGiorno, { giorno }), [senzaGiorno, giorno]);
-  const giornaliFiltrati = useMemo(() => filtraGiornali(giornali, { cantiere, persona, stato, testo, giorno }), [giornali, cantiere, persona, stato, testo, giorno]);
-  const documenti = useMemo(() => documentiCantiere(filtrate, giornaliFiltrati, tipo), [filtrate, giornaliFiltrati, tipo]);
+  const documenti = useMemo(() => documentiCantiere(filtrate, [], "rapportino"), [filtrate]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
   const andamento = andamentoMese(senzaGiorno, mese);
   const cantieri = useMemo(() => perCantiere(filtrate), [filtrate]);
@@ -238,12 +225,11 @@ function Pagina({ companyId }: { companyId?: string }) {
   // Le tendine propongono tutto il mese, non solo quello che i filtri lasciano.
   const opzioniCantieri = useMemo(() => {
     const uniche = new Map(perCantiere(righe).map((c) => [c.orderId, { value: c.orderId, label: c.codice ? `${c.nome} · ${c.codice}` : c.nome }]));
-    for (const g of giornali) if (!uniche.has(g.order_id)) uniche.set(g.order_id, { value: g.order_id, label: [nomeCantiereGiornale(g), g.order?.order_code].filter(Boolean).join(" · ") });
     const voci = [...uniche.values()]
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
     const scelto = cantiere && !voci.some((v) => v.value === cantiere) ? [{ value: cantiere, label: t("Cantiere scelto") }] : [];
     return [{ value: "", label: t("Cantieri") }, ...scelto, ...voci];
-  }, [righe, giornali, cantiere]);
+  }, [righe, cantiere]);
   const opzioniPersone = useMemo(() => {
     const voci = perPersona(righe).map((p) => ({ value: p.chiave, label: p.ditta ? t("{nome} (ditta)", { nome: String(p.nome ?? "") }) : p.nome }))
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
@@ -256,25 +242,20 @@ function Pagina({ companyId }: { companyId?: string }) {
   const indiceAperto = elencoNavigabile.findIndex((r) => r.id === aperto);
   const selezionato = righe.find((r) => r.id === aperto) ?? null;
   // La selezione vive finché non cambiano filtri o periodo; poi si svuota da sola.
-  const chiaveFiltri = [tipo, periodo, periodoLabel, giorno, cantiere, persona, stato, testo, arretrato].join("|");
+  const chiaveFiltri = [periodo, periodoLabel, giorno, cantiere, persona, stato, testo, arretrato].join("|");
   const selezionabili = useMemo(() => canApprove ? filtrate.filter((r) => selezionabile(r, puoDecidereSu)) : [], [canApprove, filtrate, puoDecidereSu]);
   const idSelezionabili = useMemo(() => new Set(selezionabili.map((r) => r.id)), [selezionabili]);
   const sceltiIds = useMemo(() => selezioneValida(scelta.chiave === chiaveFiltri ? scelta.ids : new Set<string>(), selezionabili), [scelta, chiaveFiltri, selezionabili]);
   const sceltiRighe = selezionabili.filter((r) => sceltiIds.has(r.id)).map((r) => ({ id: r.id, orderId: r.order_id, etichetta: `${nomeCantiere(r)} · ${giornoBreve(r.data_lavoro)}` }));
   const alternaUno = (id: string) => setScelta({ chiave: chiaveFiltri, ids: new Set(sceltiIds.has(id) ? [...sceltiIds].filter((x) => x !== id) : [...sceltiIds, id]) });
-  const filtriAttivi = !!(arretrato || giorno || cantiere || persona || stato || testo || (puoLeggereGiornali && tipo !== "tutti"));
-  const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_persona: null, rap_stato: null, rap_q: null, rap_tipo: null, rap_vista: null, rap_arretrato: null });
+  const filtriAttivi = !!(arretrato || giorno || cantiere || persona || stato || testo);
+  const pulisci = () => imposta({ rap_giorno: null, rap_cantiere: null, rap_persona: null, rap_stato: null, rap_q: null, rap_vista: null, rap_arretrato: null });
   const vaiA = (patch: Record<string, string | null>) => imposta({ rap_vista: null, ...patch });
 
-  const numeri: { label: string; valore: string; nota?: string; onClick?: () => void; evidenza?: boolean; attivo?: boolean; soloScrivania?: boolean }[] = tipo === "giornale" ? [
-    { label: t("Giornali lavori"), valore: giornaliFiltrati.length.toLocaleString(intlCampo()) },
-    { label: t("Firmati"), valore: giornaliFiltrati.filter((g) => g.stato === "firmata").length.toLocaleString(intlCampo()) },
-    { label: t("Cantieri"), valore: new Set(giornaliFiltrati.map((g) => g.order_id)).size.toLocaleString(intlCampo()) },
-    { label: t("Da firmare"), valore: giornaliFiltrati.filter((g) => g.stato !== "firmata").length.toLocaleString(intlCampo()), onClick: () => imposta({ rap_stato: stato === "bozza" ? null : "bozza" }) },
-  ] : [
-    { label: tipo === "rapportino" ? t("Rapportini") : t("Documenti"), valore: (tipo === "rapportino" ? totali.rapportini : documenti.length).toLocaleString(intlCampo()), nota: tipo === "tutti" ? t("{n} rapportini · {giornali} giornali", { n: filtrate.length, giornali: giornaliFiltrati.length }) : undefined },
-    { label: t("Ore lavorate"), valore: ore(totali.ore), nota: tipo === "tutti" ? t("Dai rapportini, senza duplicati") : undefined },
-    { label: t("Cantieri"), valore: (tipo === "rapportino" ? totali.cantieri : new Set(documenti.map((d) => d.riga.order_id)).size).toLocaleString(intlCampo()) },
+  const numeri: { label: string; valore: string; nota?: string; onClick?: () => void; evidenza?: boolean; attivo?: boolean; soloScrivania?: boolean }[] = [
+    { label: t("Rapportini"), valore: totali.rapportini.toLocaleString(intlCampo()) },
+    { label: t("Ore lavorate"), valore: ore(totali.ore) },
+    { label: t("Cantieri"), valore: totali.cantieri.toLocaleString(intlCampo()) },
     { label: t("Persone"), valore: totali.persone.toLocaleString(intlCampo()), soloScrivania: true },
     {
       label: t("Giorni lavorati"),
@@ -306,8 +287,7 @@ function Pagina({ companyId }: { companyId?: string }) {
 
   const esportaCsv = () => {
     const suffisso = giorno || (periodo === "mese" ? mese : intervallo?.da ? `${intervallo.da}_${intervallo.a}` : "tutti");
-    if (tipo !== "rapportino") exportToCSV(righeCsvDocumenti(documenti), COLONNE_DOCUMENTI_CANTIERE, `documenti-cantiere-${suffisso}.csv`);
-    else exportToCSV(righeCsv(filtrate, canViewCosts), COLONNE_CSV.filter((c) => canViewCosts || c.key !== "costo"), `rapportini-${suffisso}.csv`);
+    exportToCSV(righeCsv(filtrate, canViewCosts), COLONNE_CSV.filter((c) => canViewCosts || c.key !== "costo"), `rapportini-${suffisso}.csv`);
   };
 
   return (
@@ -320,15 +300,6 @@ function Pagina({ companyId }: { companyId?: string }) {
         altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
         azioni={<>
           {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={t("Aggiornamento")} />}
-          {/* Telefono: il tipo a pillole tonde come le sezioni; periodo e mese sulla riga sotto. */}
-          {puoLeggereGiornali && telefonoRap && <div role="group" aria-label={t("Tipo documento")} className={cn(RIGA_PILLOLE, "w-full")}>
-            {([["tutti", t("Tutti")], ["rapportino", t("Rapportini")], ["giornale", t("Giornali lavori")]] as const).map(([v, etichetta]) => (
-              <button key={v} type="button" aria-pressed={tipo === v} className={cn(PILLOLA, tipo === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}
-                onClick={() => imposta({ rap_tipo: v, rap_vista: null, rap_persona: null, rap_stato: null })}>{etichetta}</button>
-            ))}
-          </div>}
-          {puoLeggereGiornali && !telefonoRap && <OfficeSelect label={t("Tipo documento")} value={tipo} onValueChange={(v) => imposta({ rap_tipo: v, rap_vista: null, rap_persona: null, rap_stato: null })}
-            options={[{ value: "tutti", label: t("Tutti i documenti") }, { value: "rapportino", label: t("Rapportini") }, { value: "giornale", label: t("Giornali lavori") }]} className="h-8 w-44 text-xs" />}
           <OfficeSelect label={t("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
             options={[{ value: "tutti", label: t("Tutti i periodi") }, { value: "ultimi30", label: t("Ultimi 30 giorni") }, { value: "mese", label: t("Mese") }, { value: "anno", label: t("Quest’anno") }, { value: "personalizzato", label: t("Periodo personalizzato") }]} className="h-8 w-44 text-xs max-sm:w-auto max-sm:flex-1" />
           {periodo === "personalizzato" && <div className="flex flex-wrap items-center gap-2">
@@ -350,11 +321,11 @@ function Pagina({ companyId }: { companyId?: string }) {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>}
-          {tipo !== "giornale" && intervallo && !isError && !isLoading && !isMobile && <RapportiPeriodoDialog compatto key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
+          {intervallo && !isError && !isLoading && !isMobile && <RapportiPeriodoDialog compatto key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
         </>}
       />
 
-      {tipo !== "giornale" && intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
+      {intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
       {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {t("Non riesco a leggere tutti i documenti: i numeri non sarebbero affidabili.")}
@@ -366,16 +337,14 @@ function Pagina({ companyId }: { companyId?: string }) {
           {!isMobile && <Skeleton className="h-40 w-full rounded-xl" />}
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
-      ) : righe.length === 0 && giornali.length === 0 ? (
+      ) : righe.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
           <ClipboardList className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-slate-700">{periodo === "mese"
-            ? (tipo === "rapportino"
-              ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
-              : t(meseConAd(mese) ? "Nessun documento ad {mese}" : "Nessun documento a {mese}", { mese: etichettaMese(mese).toLowerCase() }))
+            ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
             : periodo === "tutti"
-              ? (tipo === "rapportino" ? t("Nessun rapportino registrato") : t("Nessun documento registrato"))
-              : (tipo === "rapportino" ? t("Nessun rapportino dal {periodo}", { periodo: periodoLabel }) : t("Nessun documento dal {periodo}", { periodo: periodoLabel }))}</p>
+              ? t("Nessun rapportino registrato")
+              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}</p>
           {periodo === "mese" && <Button variant="outline" size="sm" className="mt-3" onClick={() => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null })}>{t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() })}</Button>}
         </div>
       ) : (
@@ -383,12 +352,12 @@ function Pagina({ companyId }: { companyId?: string }) {
           {/* Il riepilogo del mese: stessa fascia blu della scheda Commesse */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="grid gap-0">
-              <OperationalSummary embedded compatto fascia label={t("Riepilogo rapportini")} title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? tipo === "rapportino" ? t("Tutti i rapportini") : t("Tutti i documenti del cantiere") : periodoLabel} icon={NotebookPen}>
-                {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === (tipo === "giornale" ? "bozza" : "inviato"))} />)}
+              <OperationalSummary embedded compatto fascia label={t("Riepilogo rapportini")} title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? t("Tutti i rapportini") : periodoLabel} icon={NotebookPen}>
+                {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === "inviato")} />)}
               </OperationalSummary>
 
-              {tipo !== "giornale" && <details className="group border-t border-slate-200">
-                <summary className="cursor-pointer px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{tipo === "tutti" ? t("Statistiche dei rapportini") : periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}</summary>
+              <details className="group border-t border-slate-200">
+                <summary className="cursor-pointer px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}</summary>
                 <div className="grid grid-cols-2 gap-3 px-4 pb-3 sm:grid-cols-4">
                   {numeri.filter((n) => n.soloScrivania).map((n) => <div key={n.label}>
                     <span className="block text-xs font-semibold uppercase text-slate-500">{n.label}</span>
@@ -446,7 +415,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   </div>
                 </aside>
               )}
-              </details>}
+              </details>
             </div>
           </section>
 
@@ -460,9 +429,9 @@ function Pagina({ companyId }: { companyId?: string }) {
                     aria-label={t("Cerca nei rapportini")} className="h-8 w-full pl-8 text-xs" />
                 </div>
                 <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-44 text-xs max-sm:flex-1" />
-                {tipo === "rapportino" && <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-40 text-xs max-sm:flex-1" />}
+                <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-40 text-xs max-sm:flex-1" />
                 <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className={cn(TENDINA_STATO_BARRA, "max-sm:flex-1")}
-                  options={[{ value: "", label: t("Stati") }, ...(tipo === "giornale" ? [] : (["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) }))), { value: "bozza", label: t("Bozza") }, ...(tipo === "rapportino" ? [] : [{ value: "firmata", label: t("Firmata") }])]} />
+                  options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
               </div>
               {/* Ricerca e filtri a sinistra, il modo di dividere l'elenco a destra: come nelle altre schede. */}
               <div role="tablist" aria-label={t("Dividi i rapportini")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
@@ -486,26 +455,25 @@ function Pagina({ companyId }: { companyId?: string }) {
                 {[
                   { key: "rap_cantiere", value: cantiere, label: opzioniCantieri.find((v) => v.value === cantiere)?.label },
                   { key: "rap_persona", value: persona, label: opzioniPersone.find((v) => v.value === persona)?.label },
-                  { key: "rap_stato", value: stato, label: stato === "firmata" ? t("Firmata") : t(STATI[stato as StatoRapportino]?.label ?? "") },
+                  { key: "rap_stato", value: stato, label: t(STATI[stato as StatoRapportino]?.label ?? "") },
                   { key: "rap_q", value: testo, label: t("Ricerca: {testo}", { testo }) },
                   { key: "rap_arretrato", value: arretrato ? "1" : "", label: t("Fermi da oltre {n} giorni", { n: GIORNI_ARRETRATO }) },
                 ].filter((f) => f.value).map((f) => <button key={f.key} type="button" aria-label={t("Togli filtro: {filtro}", { filtro: String(f.label ?? "") })} onClick={() => imposta({ [f.key]: null })}
                   className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:bg-slate-100">
                   {f.label}<X className="h-3 w-3" aria-hidden="true" />
                 </button>)}
-                {puoLeggereGiornali && tipo !== "tutti" && <span className="rounded-full border border-slate-200 bg-white px-2 py-1">{tipo === "giornale" ? t("Giornali lavori") : t("Rapportini")}</span>}
-                <span>{t(documenti.length === 1 ? "{n} documento su {totale}" : "{n} documenti su {totale}", { n: documenti.length.toLocaleString(intlCampo()), totale: (righe.length + giornali.length).toLocaleString(intlCampo()) })}</span>
+                <span>{t(documenti.length === 1 ? "{n} rapportino su {totale}" : "{n} rapportini su {totale}", { n: documenti.length.toLocaleString(intlCampo()), totale: righe.length.toLocaleString(intlCampo()) })}</span>
                 <button type="button" className="ml-auto font-medium text-slate-700 underline-offset-2 hover:underline" onClick={pulisci}>{t("Togli i filtri")}</button>
               </div>
             )}
 
-            {canApprove && tipo !== "giornale" && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
+            {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
               onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} />}
             {documenti.length === 0 ? (
-              <p className="px-4 py-10 text-center text-sm text-slate-500">{tipo === "rapportino" ? t("Nessun rapportino con questi filtri.") : t("Nessun documento con questi filtri.")}</p>
+              <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>
             ) : vista === "elenco" ? (
               <TabellaDocumentiCantiere key={chiaveFiltri} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo}
-                  selezione={canApprove && tipo !== "giornale" ? {
+                  selezione={canApprove ? {
                     scelti: sceltiIds, selezionabile: (r) => idSelezionabili.has(r.id), onAlterna: alternaUno, quanti: selezionabili.length,
                     onTutti: () => setScelta({ chiave: chiaveFiltri, ids: alternaTutti(sceltiIds, selezionabili) }),
                     tuttiScelti: selezionabili.length > 0 && sceltiIds.size === selezionabili.length, alcuniScelti: sceltiIds.size > 0 && sceltiIds.size < selezionabili.length,

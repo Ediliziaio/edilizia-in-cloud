@@ -45,7 +45,7 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
   const t = useT();
   const { data: docs = [], isLoading, isError, refetch } = useHrDocumenti(profiloId);
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const isMobile = useIsMobile();
   const upsert = useUpsertHrDocumento(profiloId);
   const del = useDeleteHrDocumento(profiloId);

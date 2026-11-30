@@ -44,7 +44,7 @@ export function TabProfili() {
   const companyId = useEffectiveCompanyId();
   const { data: utentiAzienda } = useCompanyStaffUsers(companyId);
   const statiApp = useStatiAppOperai().data;
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [search, setSearch] = useState("");
   const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati">("attivi");

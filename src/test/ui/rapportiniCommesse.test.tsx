@@ -320,91 +320,29 @@ describe("Rapportini: elenco compatto e periodi", () => {
   });
 });
 
-const scegliDocumento = (etichetta: string, opzione: string) => {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: etichetta }), { key: "Enter" });
-  fireEvent.click(screen.getByRole("option", { name: opzione }));
-};
-
-describe("giornali e rapportini nell'elenco comune", () => {
+/* Dal 30/11/2026 il giornale dei lavori ha la sua pillola: qui dentro non entra più, e la
+   tendina «Tipo documento» non serve. Una pagina del giornale in questo elenco vorrebbe dire
+   che il filtro è tornato. */
+describe("l'elenco è dei soli rapportini", () => {
   beforeEach(() => {
     stato.canViewGiornale = true;
     stato.giornali = [
       { id: "g1", order_id: "o1", data_lavori: "2026-09-02", stato: "bozza", lavorazioni_eseguite: "Diario posa guaina", personale_presente: 3, order: { client_name: "Rossi", order_code: "ORD-1" }, giornale_foto: [{ id: "foto1" }] },
-      { id: "g2", order_id: "o3", data_lavori: "2026-09-04", stato: "firmata", lavorazioni_eseguite: "Diario sopralluogo tetto", personale_presente: 2, order: { client_name: "Cantiere del solo giornale", order_code: "ORD-3" } },
     ] satisfies GiornaleRiga[];
   });
-  it("apre tutti i documenti in una riga ciascuno, con stato e tipo distinti", () => {
+
+  it("non legge i giornali e non li mette in tabella, nemmeno con il permesso", () => {
     apri("?tab=rapportini&rap_periodo=tutti", false);
-    const tabella = screen.getByRole("table", { name: "Elenco rapportini" });
-    expect(within(tabella).getAllByRole("row")).toHaveLength(6);
-    expect(within(tabella).getAllByRole("columnheader").map((n) => n.textContent).slice(0, 3)).toEqual(["Data", "Stato", "Tipo"]);
-    expect(within(tabella).getAllByRole("row")[1]).toHaveTextContent("Diario sopralluogo tetto");
-    expect(screen.getByText("Firmata")).toBeInTheDocument();
-    expect(stato.chiamateGiornali[0]).toEqual(["c1", {}, true]);
-    const card = within(screen.getByRole("region", { name: "Riepilogo rapportini" })).getByText("Ore lavorate", { selector: "span" }).parentElement!;
-    expect(within(card).getByText("14 h")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Riepilogo rapportini" })).getByText("Documenti", { selector: "span" }).parentElement).toHaveTextContent("5");
-  });
-  it("i collegamenti portano alla pagina esatta del giornale", () => {
-    apri("?tab=rapportini", false);
-    expect(screen.getByRole("link", { name: /Apri giornale lavori: Cantiere del solo giornale/ })).toHaveAttribute("href", "/azienda/giornale-lavori?ordine=o3&pagina=g2");
-    expect(screen.getByText("Diario sopralluogo tetto")).toHaveAttribute("title", "Diario sopralluogo tetto");
-  });
-  it("i soli giornali mantengono il periodo senza leggere o sommare i rapportini", () => {
-    apri("?tab=rapportini&rap_tipo=giornale&rap_periodo=personalizzato&rap_da=2026-09-01&rap_a=2026-11-11", false);
-    expect(stato.chiamate[0][1]).toBeNull();
-    expect(stato.chiamateGiornali[0]).toEqual(["c1", { da: "2026-09-01", a: "2026-11-11" }, true]);
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(2);
-    expect(screen.queryByText("Ore lavorate")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Crea documento PDF" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Persona" })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Riepilogo rapportini" })).getByText("Da firmare", { selector: "span" }).parentElement).toHaveTextContent("1");
-  });
-  it("cambiare tipo azzera solo i filtri incompatibili e mantiene date e cantiere", () => {
-    apri("?tab=rapportini&rap_tipo=rapportino&rap_vista=persone&rap_persona=e:a&rap_stato=approvato&rap_cantiere=o1&rap_periodo=mese&rap_mese=2026-09", false);
-    scegliDocumento("Tipo documento", "Giornali lavori");
-    expect(indirizzo()).toContain("rap_tipo=giornale");
-    expect(indirizzo()).toContain("rap_cantiere=o1");
-    expect(indirizzo()).toContain("rap_mese=2026-09");
-    expect(indirizzo()).not.toMatch(/rap_persona|rap_stato|rap_vista/);
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(1);
-    expect(screen.getByText("Diario posa guaina")).toBeInTheDocument();
-  });
-  it("firmata filtra i giornali senza scambiare la firma con l'approvazione", () => {
-    apri("?tab=rapportini&rap_stato=firmata", false);
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(1);
-    expect(screen.getByText("Diario sopralluogo tetto")).toBeInTheDocument();
-    expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
-  });
-  it("un errore dei giornali non mostra totali parziali; si può passare ai rapportini", () => {
-    stato.erroreGiornali = true;
-    apri("?tab=rapportini", false);
-    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere tutti i documenti");
-    expect(screen.queryByText("Ore lavorate")).not.toBeInTheDocument();
-    scegliDocumento("Tipo documento", "Rapportini");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(3);
-  });
-  it("l'export di tutti i documenti mantiene i giornali ma non duplica ore e costi", async () => {
-    apri("?tab=rapportini", false);
-    // L'esportazione sta nel menu «⋯» della testata comune (25/11/2026).
-    const menu = screen.getByRole("button", { name: "Altre azioni" });
-    fireEvent.keyDown(menu, { key: "Enter", code: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV (Excel)" }));
-    const [righe] = stato.esporta.mock.calls[0];
-    expect(righe).toHaveLength(5);
-    expect(righe.filter((r: { tipo: string }) => r.tipo === "Giornale lavori").every((r: { ore: string }) => r.ore === "")).toBe(true);
-    expect(righe.every((r: object) => !("costo" in r))).toBe(true);
-  });
-  it.each(["permesso", "funzione", "piano"])("non legge né mostra giornali senza accesso: %s", (blocco) => {
-    if (blocco === "permesso") stato.canViewGiornale = false;
-    if (blocco === "funzione") stato.featureEnabled = false;
-    if (blocco === "piano") stato.scopri = true;
-    apri("?tab=rapportini&rap_tipo=giornale", false);
-    expect(stato.chiamateGiornali[0][2]).toBe(false);
-    expect(screen.queryByRole("combobox", { name: "Tipo documento" })).not.toBeInTheDocument();
+    expect(stato.chiamateGiornali).toHaveLength(0);
     expect(screen.queryByText("Diario posa guaina")).not.toBeInTheDocument();
     expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(3);
+  });
+
+  it("niente tendina «Tipo documento», e un vecchio indirizzo con rap_tipo non cambia nulla", () => {
+    apri("?tab=rapportini&rap_tipo=giornale&rap_periodo=tutti", false);
+    expect(screen.queryByRole("combobox", { name: "Tipo documento" })).not.toBeInTheDocument();
+    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(screen.getByText("Ore lavorate")).toBeInTheDocument();
   });
 });
 

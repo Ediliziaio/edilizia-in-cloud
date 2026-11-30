@@ -28,7 +28,7 @@ export const DEFAULT_PERMISSIONS: StaffPermissions = {
   can_view_financial_reports: false, can_view_margins: false,
   can_manage_payments: false, can_manage_suppliers: false,
   // Persone
-  can_view_persone: false, can_view_employees: false, can_view_users: false,
+  can_view_persone: false, can_edit_persone: false, can_view_employees: false, can_view_users: false,
   can_view_giornale_lavori: false, can_view_messaggi_esterni: false,
   can_edit_giornale_lavori: false,
   can_view_sopralluoghi: false, can_view_preventivi: false, can_edit_preventivi: false,
@@ -131,6 +131,7 @@ export const OPERATIONAL_EDIT_PAIRS: readonly (readonly [BooleanPermissionKey, B
   ["can_view_customers", "can_edit_customers"],
   ["can_view_tickets", "can_edit_tickets"],
   ["can_view_giornale_lavori", "can_edit_giornale_lavori"],
+  ["can_view_persone", "can_edit_persone"],
   ["can_view_marketing_contacts", "can_edit_marketing_contacts"],
   ["can_view_marketing_opportunities", "can_edit_marketing_opportunities"],
   ["can_view_preventivi", "can_edit_preventivi"],
@@ -229,7 +230,7 @@ export const FINANZA_SECTIONS: PermissionSectionDef[] = [
 ];
 
 export const PERSONE_SECTIONS: PermissionSectionDef[] = [
-  { label: "Personale & HR",                  viewKey: "can_view_persone",          editKey: null, description: "Schede del personale, presenze e timbrature, con accesso ai dati individuali riservati del personale. La chat del team è di tutti." },
+  { label: "Personale & HR",                  viewKey: "can_view_persone",          editKey: null, description: "Schede del personale, presenze, assenze, timbrature, documenti, richieste, sedi e candidati, con accesso ai dati individuali riservati: chi li vede li gestisce, salvo «Sola lettura». Buste paga, cedolini e chiusura del mese restano all’amministratore. La chat del team è di tutti." },
   { label: "Schede dei dipendenti",           viewKey: "can_view_employees",         editKey: null, description: "Legge le schede dei dipendenti, con stipendio lordo e netto e costo orario. Le modifica solo l'amministratore (Persone & Accessi → Dipendenti)." },
   { label: "Elenco utenti",                   viewKey: "can_view_users",             editKey: null, description: "Mostra l'elenco degli utenti dentro Persone & Accessi. Serve anche «Persone & Accessi» più sotto, in Impostazioni." },
   { label: "Giornale Lavori",                 viewKey: "can_view_giornale_lavori",   editKey: null, description: "Rapportini e giornale lavori: chi li vede li compila, salvo «Sola lettura»" },

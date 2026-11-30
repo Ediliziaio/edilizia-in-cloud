@@ -40,7 +40,7 @@ export const STAFF_PERMISSION_DEFAULTS: Record<string, boolean | string[] | stri
   can_view_financial_reports: false, can_view_margins: false,
   can_manage_payments: false, can_manage_suppliers: false,
   // Persone
-  can_view_persone: false, can_view_employees: false, can_view_users: false,
+  can_view_persone: false, can_edit_persone: false, can_view_employees: false, can_view_users: false,
   can_view_giornale_lavori: false, can_view_messaggi_esterni: false,
   can_edit_giornale_lavori: false,
   can_view_sopralluoghi: false, can_view_preventivi: false, can_edit_preventivi: false,

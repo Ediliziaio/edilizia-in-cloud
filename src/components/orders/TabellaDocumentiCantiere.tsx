@@ -71,6 +71,10 @@ export function TabellaDocumentiCantiere({
   azioniRiga?: (r: RapportinoRiga) => ReactNode;
 }) {
   const t = useT();
+  /* La colonna «Tipo» distingue rapportino e pagina di giornale. Dove arrivano solo rapportini
+     — l'elenco di Commesse → Rapportini, dal 30/11/2026 — direbbe sempre la stessa parola:
+     si toglie, invece di sprecare larghezza in una tabella già fitta. */
+  const conTipo = righe.some((d) => d.tipo === "giornale");
   const [pagina, setPagina] = useState(0);
   const pagine = Math.max(1, Math.ceil(righe.length / 50));
   const attuale = Math.min(pagina, pagine - 1);
@@ -85,7 +89,7 @@ export function TabellaDocumentiCantiere({
             {selezione && <col className="w-10" />}
             <col className="w-[6.5rem]" />
             <col className="w-[6.5rem]" />
-            <col className="w-32" />
+            {conTipo && <col className="w-32" />}
             <col className="w-44" />
             <col />
             <col className="w-32" />
@@ -108,7 +112,7 @@ export function TabellaDocumentiCantiere({
               {[
                 t("Data"),
                 t("Stato"),
-                t("Tipo"),
+                ...(conTipo ? [t("Tipo")] : []),
                 t("Cantiere"),
                 t("Lavori eseguiti"),
                 t("Persone / presenze"),
@@ -189,14 +193,16 @@ export function TabellaDocumentiCantiere({
                       {t(stato.label)}
                     </Badge>
                   </td>
-                  <td
-                    className="truncate px-3 text-xs"
-                    title={
-                      d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")
-                    }
-                  >
-                    {d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")}
-                  </td>
+                  {conTipo && (
+                    <td
+                      className="truncate px-3 text-xs"
+                      title={
+                        d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")
+                      }
+                    >
+                      {d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")}
+                    </td>
+                  )}
                   <td className="min-w-0 px-3">
                     {d.tipo === "giornale" ? (
                       <Link
