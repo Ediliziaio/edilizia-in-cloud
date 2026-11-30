@@ -119,6 +119,27 @@ function annullabile<T>(promessa: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+function verificaContesto(renderer: THREE.WebGLRenderer): WebGLRenderingContext | WebGL2RenderingContext {
+  const gl = renderer.getContext();
+  if (gl.isContextLost()) throw new Error("La scheda grafica ha interrotto il render. Riprova con la qualità rapida.");
+  return gl;
+}
+
+/** Un PNG può essere codificato anche se la GPU ha restituito solo pixel trasparenti. */
+function verificaFotogramma(renderer: THREE.WebGLRenderer, larghezza: number, altezza: number): void {
+  const gl = verificaContesto(renderer);
+  const centro = new Uint8Array(4);
+  gl.readPixels(Math.floor(larghezza / 2), Math.floor(altezza / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, centro);
+  if (centro[3] > 0) { verificaContesto(renderer); return; }
+  // Il centro può essere trasparente in una scena valida: basta un pixel visibile
+  // in qualunque punto. La lettura completa serve soltanto in questo caso.
+  const pixel = new Uint8Array(larghezza * altezza * 4);
+  gl.readPixels(0, 0, larghezza, altezza, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  verificaContesto(renderer);
+  for (let i = 3; i < pixel.length; i += 4) if (pixel[i] > 0) return;
+  throw new Error("La scheda grafica ha restituito un'immagine vuota. Riprova con la qualità rapida.");
+}
+
 export async function renderFotorealisticoBrowser(
   scena: Scena3D,
   inquadratura: InquadraturaBrowser,
@@ -234,8 +255,10 @@ export async function renderFotorealisticoBrowser(
     renderer.setRenderTarget(null);
     pulizia.render(renderer);
     signal.throwIfAborted();
+    verificaFotogramma(renderer, larghezza, altezza);
     const png = await annullabile(new Promise<Blob>((ok, ko) => canvas.toBlob(b => (b ? ok(b) : ko(new Error("Immagine non creata."))), "image/png")), signal);
     signal.throwIfAborted();
+    verificaContesto(renderer);
     onAvanzamento?.(1);
     return png;
   } finally {

@@ -4,7 +4,8 @@ import type { Scena3D } from "@/lib/planimetrie/tred";
 import { renderFotorealisticoBrowser, type InquadraturaBrowser } from "./renderBrowser";
 
 const stato = vi.hoisted(() => ({
-  gpu: { setPixelRatio: vi.fn(), setSize: vi.fn(), getContext: () => ({ isContextLost: () => false }),
+  contesto: { isContextLost: vi.fn(() => false), readPixels: vi.fn(), RGBA: 6408, UNSIGNED_BYTE: 5121 },
+  gpu: { setPixelRatio: vi.fn(), setSize: vi.fn(), getContext: (): unknown => stato.contesto,
     getContextAttributes: () => ({ premultipliedAlpha: false }), setRenderTarget: vi.fn(), dispose: vi.fn(), forceContextLoss: vi.fn() },
   crea: vi.fn(), libera: vi.fn(), texture: vi.fn(), scena: vi.fn(), traccia: vi.fn(), liberaTracer: vi.fn(),
   liberaDenoise: vi.fn(), liberaQuad: vi.fn(), renderQuad: vi.fn(), liberaCielo: vi.fn(), canali: [] as { close1: ReturnType<typeof vi.fn>; close2: ReturnType<typeof vi.fn> }[],
@@ -41,6 +42,8 @@ beforeEach(() => {
   vi.clearAllMocks(); stato.canali.length = 0;
   stato.crea.mockImplementation(() => new THREE.Group()); stato.texture.mockResolvedValue(undefined); stato.scena.mockImplementation(() => undefined);
   stato.renderQuad.mockImplementation(() => undefined); stato.traccia.mockImplementation(() => undefined);
+  stato.contesto.isContextLost.mockReturnValue(false);
+  stato.contesto.readPixels.mockImplementation((_x, _y, _w, _h, _formato, _tipo, pixel: Uint8Array) => { pixel[3] = 255; });
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (callback) { completaPng = callback; });
   vi.stubGlobal("MessageChannel", class {
     port1 = { onmessage: undefined as undefined | (() => void), close: vi.fn() };
@@ -100,6 +103,37 @@ describe("render browser: risultato, annullamento e risorse", () => {
   it("PNG nullo è un errore, senza100%", async () => {
     const avanzamenti = vi.fn(), lavoro = renderFotorealisticoBrowser(scena, vista, new AbortController().signal, avanzamenti);
     const verifica = expect(lavoro).rejects.toThrow("Immagine non creata"); await attesaPng(); completaPng(null); await verifica;
+    expect(avanzamenti).not.toHaveBeenCalledWith(1); expect(stato.gpu.dispose).toHaveBeenCalledOnce();
+  });
+  it("rifiuta un fotogramma interamente trasparente prima della codifica e del100%", async () => {
+    stato.contesto.readPixels.mockImplementation(() => undefined);
+    const avanzamenti = vi.fn();
+    await expect(renderFotorealisticoBrowser(scena, vista, new AbortController().signal, avanzamenti)).rejects.toThrow("immagine vuota");
+    expect(stato.contesto.readPixels).toHaveBeenCalledTimes(2);
+    expect(HTMLCanvasElement.prototype.toBlob).not.toHaveBeenCalled();
+    expect(avanzamenti).not.toHaveBeenCalledWith(1);
+    expect(stato.liberaQuad).toHaveBeenCalledOnce(); expect(stato.gpu.dispose).toHaveBeenCalledOnce();
+  });
+  it("accetta anche un solo pixel visibile fuori dal centro", async () => {
+    stato.contesto.readPixels.mockImplementation((_x, _y, w, _h, _formato, _tipo, pixel: Uint8Array) => {
+      if (w > 1) pixel[pixel.length - 1] = 1;
+    });
+    const lavoro = renderFotorealisticoBrowser(scena, vista, new AbortController().signal);
+    await attesaPng(); const png = new Blob(["png"]); completaPng(png);
+    await expect(lavoro).resolves.toBe(png);
+    expect(stato.contesto.readPixels).toHaveBeenCalledTimes(2);
+  });
+  it("rifiuta la perdita del contesto durante il filtro finale", async () => {
+    stato.renderQuad.mockImplementation(() => stato.contesto.isContextLost.mockReturnValue(true));
+    const avanzamenti = vi.fn();
+    await expect(renderFotorealisticoBrowser(scena, vista, new AbortController().signal, avanzamenti)).rejects.toThrow("scheda grafica");
+    expect(HTMLCanvasElement.prototype.toBlob).not.toHaveBeenCalled(); expect(avanzamenti).not.toHaveBeenCalledWith(1);
+    expect(stato.gpu.dispose).toHaveBeenCalledOnce();
+  });
+  it("rifiuta la perdita del contesto durante la codifica PNG", async () => {
+    const avanzamenti = vi.fn(), lavoro = renderFotorealisticoBrowser(scena, vista, new AbortController().signal, avanzamenti);
+    const verifica = expect(lavoro).rejects.toThrow("scheda grafica");
+    await attesaPng(); stato.contesto.isContextLost.mockReturnValue(true); completaPng(new Blob(["png"])); await verifica;
     expect(avanzamenti).not.toHaveBeenCalledWith(1); expect(stato.gpu.dispose).toHaveBeenCalledOnce();
   });
   it("le geometrie e i materiali condivisi dagli alberi si liberano una sola volta", async () => {
