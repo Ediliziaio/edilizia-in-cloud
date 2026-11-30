@@ -6,7 +6,7 @@
  * Stessa finestra usata sul dettaglio (card Merce) e subito dopo aver creato un
  * ticket con «merce da ordinare», così l'OdA parte senza passaggi in più.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +36,8 @@ export function OrdinaMerceDialog({ open, onOpenChange, ticketId, orderId, compa
   const [supplierId, setSupplierId] = useState("");
   const [descrizione, setDescrizione] = useState("");
   const [attesa, setAttesa] = useState("");
+  const ordineCreato = useRef<string | null>(null);
+  const [ordineIncompleto, setOrdineIncompleto] = useState(false);
 
   const { data: fornitori = [] } = useQuery({
     queryKey: ["fornitori-attivi", companyId],
@@ -54,6 +56,8 @@ export function OrdinaMerceDialog({ open, onOpenChange, ticketId, orderId, compa
     mutationFn: async () => {
       if (!supplierId) throw new Error(t("Scegli il fornitore"));
       if (!descrizione.trim()) throw new Error(t("Scrivi cosa stai ordinando"));
+      let odaId = ordineCreato.current;
+      if (!odaId) {
       const { data: po, error } = await supabase
         .from("purchase_orders")
         .insert({
@@ -69,15 +73,21 @@ export function OrdinaMerceDialog({ open, onOpenChange, ticketId, orderId, compa
         .select("id")
         .single();
       if (error) throw error;
+      odaId = (po as { id: string }).id;
+      ordineCreato.current = odaId;
+      setOrdineIncompleto(true);
+      }
       // Il ticket entra in attesa merce: è lo stato che spiega perché è fermo.
       const { error: tErr } = await supabase
         .from("tickets")
         .update({ merce_richiesta: true, status: "in_attesa_merce" } as never)
-        .eq("id", ticketId);
-      if (tErr) throw tErr;
-      return (po as { id: string }).id;
+        .eq("id", ticketId).eq("company_id", companyId).select("id").single();
+      if (tErr) throw new Error(t("Ordine creato, ma assistenza non aggiornata. Riprova per completare senza creare un altro ordine."));
+      return odaId;
     },
     onSuccess: (odaId) => {
+      ordineCreato.current = null;
+      setOrdineIncompleto(false);
       qc.invalidateQueries({ queryKey: ["ticket-merce", ticketId] });
       qc.invalidateQueries({ queryKey: ["ticket", ticketId] });
       toast.success(t("Ordine creato: l'assistenza è in attesa merce"));
@@ -93,9 +103,10 @@ export function OrdinaMerceDialog({ open, onOpenChange, ticketId, orderId, compa
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{t("Ordina materiale per l'assistenza")}</DialogTitle></DialogHeader>
         <div className="space-y-3">
+          {ordineIncompleto && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("L'ordine è già stato creato, ma l'assistenza non è stata aggiornata. Premi di nuovo Crea ordine per completare; non ricaricare la pagina prima di aver verificato l'ordine.")}</p>}
           <div className="space-y-1.5">
             <Label className="text-xs">{t("Fornitore *")}</Label>
-            <Select value={supplierId} onValueChange={setSupplierId}>
+            <Select value={supplierId} onValueChange={setSupplierId} disabled={ordineIncompleto}>
               <SelectTrigger><SelectValue placeholder={t("Scegli il fornitore")} /></SelectTrigger>
               <SelectContent>
                 {fornitori.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
@@ -104,12 +115,12 @@ export function OrdinaMerceDialog({ open, onOpenChange, ticketId, orderId, compa
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">{t("Cosa serve *")}</Label>
-            <Input value={descrizione} onChange={(e) => setDescrizione(e.target.value)}
+            <Input value={descrizione} disabled={ordineIncompleto} onChange={(e) => setDescrizione(e.target.value)}
                    placeholder={t("Es. maniglia cromata + cerniera anta")} />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">{t("Arrivo previsto")}</Label>
-            <Input type="date" value={attesa} onChange={(e) => setAttesa(e.target.value)} />
+            <Input type="date" value={attesa} disabled={ordineIncompleto} onChange={(e) => setAttesa(e.target.value)} />
           </div>
           <p className="text-xs text-muted-foreground">
             {orderId ? t("Viene creato un ordine fornitore in bozza collegato a questa assistenza e alla commessa") : t("Viene creato un ordine fornitore in bozza collegato a questa assistenza")}{". "}{t("L'assistenza passa in \"attesa merce\" e il materiale è tracciato come ogni ordine (arrivo, magazzino).")}

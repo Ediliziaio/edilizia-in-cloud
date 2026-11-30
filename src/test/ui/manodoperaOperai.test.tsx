@@ -1,7 +1,5 @@
 /**
- * Manodopera e Mezzi → Operai (26/09/2026). La giornata dice chi è al lavoro,
- * chi è in pausa, chi non ha timbrato e in quale cantiere è (o è previsto); i
- * riquadri in cima filtrano. L'elenco mostra costo orario e documenti. Chi può
+ * Manodopera e Mezzi → Operai. L'elenco mostra squadra, documenti e mezzi. Chi può
  * solo guardare non vede «Nuovo operaio». La pagina mostra solo le schede che
  * la persona può aprire.
  */
@@ -64,70 +62,11 @@ beforeAll(() => {
 afterAll(() => vi.restoreAllMocks());
 afterEach(() => cleanup());
 
-const N = null as unknown;
-const riga = (o: Record<string, unknown>) => ({
-  profilo_id: "p", nome: "Nome", cognome: "Cognome", mansione: "Muratore", colore_avatar: N,
-  stato: "non_timbrato", assenza: N, prima_entrata: N, ultima_uscita: N, ultimo_tipo: N, ultima_ora: N,
-  ore_lavorate: N, fuori_zona: false, cantiere_id: N, cantiere: N, previsto_id: N, previsto: N,
-  squadra_id: N, squadra: N, squadra_colore: N, mezzi: N, rapportino: N, ...o,
-});
-
-describe("Operai, la giornata", () => {
-  it("divide per squadra, dice chi lavora e dove, e filtra chi non ha timbrato", () => {
-    stato.giornata = [
-      riga({ profilo_id: "a", nome: "Luca", cognome: "Barbieri", stato: "al_lavoro", prima_entrata: "07:30:00", ore_lavorate: 3.5, cantiere_id: "o1", cantiere: "ORD-2026-001 · Costruzioni Rossi Srl", squadra_id: "s1", squadra: "Squadra Posa Nord", squadra_colore: "#EA580C" }),
-      riga({ profilo_id: "b", nome: "Marco", cognome: "Verdi", stato: "in_pausa", prima_entrata: "07:45:00", previsto_id: "o1", previsto: "ORD-2026-001 · Costruzioni Rossi Srl", squadra_id: "s1", squadra: "Squadra Posa Nord", squadra_colore: "#EA580C" }),
-      riga({ profilo_id: "c", nome: "Anna", cognome: "Neri", stato: "assente", assenza: "ferie" }),
-      riga({ profilo_id: "d", nome: "Paolo", cognome: "Gialli", stato: "non_timbrato" }),
-    ];
-    render(<MemoryRouter><OperaiTab /></MemoryRouter>);
-
-    const posa = screen.getByRole("region", { name: "Squadra Posa Nord" });
-    expect(within(posa).getByText(/2 su 2 al lavoro/)).toBeTruthy(); // oggi (mock) conta chi lavora ora
-    expect(within(posa).getByText("Al lavoro")).toBeTruthy();
-    expect(within(posa).getByText("In pausa")).toBeTruthy();
-    expect(within(posa).getAllByText(/3 h 30 min/).length).toBeGreaterThan(0);
-    for (const l of within(posa).getAllByRole("link", { name: "ORD-2026-001 · Costruzioni Rossi Srl" })) {
-      expect(l.getAttribute("href")).toBe("/azienda/ordini/o1");
-    }
-    expect(within(posa).getByText("Previsto:")).toBeTruthy();
-    const senza = screen.getByRole("region", { name: "Senza squadra" });
-    expect(within(senza).getByText("In ferie")).toBeTruthy();
-
-    // Il riquadro «Non hanno timbrato» lascia solo chi non ha timbrato.
-    fireEvent.click(screen.getAllByRole("button", { name: /Non hanno timbrato/ })[0]);
-    expect(screen.queryByRole("region", { name: "Squadra Posa Nord" })).toBeNull();
-    expect(within(screen.getByRole("region", { name: "Senza squadra" })).getByText("Paolo Gialli")).toBeTruthy();
-  });
-
-  it("«Cosa è successo»: rapportini, guasti e uscite non timbrate, e la ricerca li filtra", () => {
-    stato.giornata = [
-      riga({ profilo_id: "a", nome: "Luca", cognome: "Barbieri", stato: "uscita_mancante", prima_entrata: "07:30:00", mezzi: "Ducato bianco" }),
-      riga({ profilo_id: "b", nome: "Anna", cognome: "Neri", stato: "uscito", prima_entrata: "07:30:00", ultima_uscita: "16:30:00" }),
-    ];
-    stato.diario = [
-      { quando: "2026-09-24T06:10:00Z", tipo: "segnalazione", titolo: "Guasto · Generatore 3 kW", testo: "Non parte a freddo", chi: "Davide Costa", order_id: null, cantiere: null, mezzo_id: "m1", mezzo: "Generatore 3 kW" },
-      { quando: "2026-09-24T15:00:00Z", tipo: "rapportino", titolo: "Rapportino · 7 h", testo: "Montate le ultime 2 finestre", chi: "Luca Ferrari", order_id: "o1", cantiere: "ORD-2026-029 · Fabio Riva", mezzo_id: null, mezzo: null },
-    ];
-    render(<MemoryRouter><OperaiTab /></MemoryRouter>);
-
-    const diario = screen.getByRole("region", { name: "Cosa è successo" });
-    expect(within(diario).getByText("Guasto · Generatore 3 kW")).toBeTruthy();
-    expect(within(diario).getByText("Uscita non timbrata")).toBeTruthy();
-    expect(screen.getByText("Ducato bianco")).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText("Cerca nella giornata"), { target: { value: "generatore" } });
-    expect(within(diario).queryByText("Rapportino · 7 h")).toBeNull();
-    expect(within(diario).getByText("Guasto · Generatore 3 kW")).toBeTruthy();
-    stato.diario = [];
-  });
-
-  it("nel giorno di riposo non dice «non ha timbrato» a nessuno", () => {
-    stato.giornata = [riga({ profilo_id: "a", stato: "riposo" }), riga({ profilo_id: "b", stato: "riposo" })];
-    render(<MemoryRouter><OperaiTab /></MemoryRouter>);
-    expect(screen.getByText(/giorno di riposo per tutti/)).toBeTruthy();
-    expect(screen.queryByText("Non ha timbrato")).toBeNull();
-    expect(screen.getAllByText("A riposo").length).toBe(2);
+describe("Vista iniziale degli operai", () => {
+  it.each(["/azienda/manodopera?tab=operai", "/azienda/manodopera?tab=operai&vista=oggi"])("apre l’elenco per %s", (url) => {
+    render(<MemoryRouter initialEntries={[url]}><OperaiTab /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "Elenco" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Giornata" })).toBeNull();
   });
 });
 
@@ -176,6 +115,7 @@ describe("Operai, l'elenco", () => {
   it("chi può solo guardare non vede «Nuovo operaio»", () => {
     stato.permessi = { ...stato.permessi, solaLettura: true };
     stato.giornata = [];
+    stato.operai = [];
     render(<MemoryRouter><OperaiTab /></MemoryRouter>);
     expect(screen.queryByRole("button", { name: /Nuovo/ })).toBeNull();
     expect(screen.getByText("Non ci sono ancora operai")).toBeTruthy();

@@ -774,7 +774,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
             )}
             {!aperte.length && !consegne.data?.length && (
               <p className="text-sm text-muted-foreground">
-                {t("Le righe non hanno quantità da confermare, oppure sono già state ricevute con la procedura precedente.")}
+                {!(righe.data ?? []).length ? t("Aggiungi prima le righe e le quantità nella sezione Merce sulla bolla. Potrai poi abbinarle all'ordine e confermare la consegna qui.") : t("Le righe non hanno quantità da confermare, oppure sono già state ricevute con la procedura precedente.")}
               </p>
             )}
           </>

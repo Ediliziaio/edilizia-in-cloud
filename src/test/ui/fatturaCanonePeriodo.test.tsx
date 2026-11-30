@@ -1,0 +1,20 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+const state = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ effectiveCompany: { id: 'azienda' } }) }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
+vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: null }) }));
+vi.mock('@/hooks/useDocumentiFiscali', () => ({ useCreateDocumento: () => ({ mutate: state.mutate, isPending: false }) }));
+import { CreaFatturaAssistenzaDialog } from '@/components/tickets/CreaFatturaAssistenzaDialog';
+afterEach(() => { cleanup(); state.mutate.mockReset(); });
+it('richiede un periodo valido e lo invia con il contratto', () => {
+ render(<MemoryRouter><CreaFatturaAssistenzaDialog open onOpenChange={() => {}} contrattoId="contratto" customerId={null} customerName="Cliente" defaultDescrizione="Canone" defaultImporto={180} /></MemoryRouter>);
+ const crea=screen.getByRole('button',{name:/Crea fattura ·/}); expect(crea).toBeDisabled();
+ fireEvent.change(screen.getByLabelText('Periodo canone dal'),{target:{value:'2026-01-01'}});
+ fireEvent.change(screen.getByLabelText('Periodo canone al'),{target:{value:'2026-06-30'}});
+ expect(crea).toBeEnabled(); fireEvent.click(crea);
+ expect(state.mutate).toHaveBeenCalledOnce();
+ expect(state.mutate.mock.calls[0][0]).toMatchObject({ daCanone: { contrattoId: 'contratto', dal: '2026-01-01', al: '2026-06-30' }, tipo: 'fattura' });
+});

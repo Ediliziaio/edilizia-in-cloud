@@ -5,6 +5,8 @@ import { useConsegneDDT } from "@/hooks/useConsegneDDT";
 import { PaginaDocumentoGenerale, percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
 import { ricezioneNonAllineata } from "@/lib/magazzino/ricezioneNonAllineata";
 import { useFileDDT } from "@/hooks/useFileDDT";
+import { useQueryClient } from "@tanstack/react-query";
+import { riceviResiduoOda } from "@/lib/orders/riceviResiduoOda";
 // ============================================================================
 // DDTRicezioneDetail — la scheda di una bolla ricevuta
 // ----------------------------------------------------------------------------
@@ -110,6 +112,7 @@ export default function DDTRicezioneDetail() {
 
 function ContenutoDDTRicezioneDetail() {
   const t = useT();
+  const queryClient = useQueryClient();
   const { ddtId: ddtIdIndirizzo } = useParams();
   const ddtId = useIdDocumento(ddtIdIndirizzo);
   const navigate = useNavigaDocumento();
@@ -344,6 +347,7 @@ function ContenutoDDTRicezioneDetail() {
   // ── Goods receipts ───────────────────────────────────────
   const [receiveItemId, setReceiveItemId] = useState<string | null>(null);
   const [receiveQty, setReceiveQty] = useState("");
+  const [ricezioneOdaInCorso, setRicezioneOdaInCorso] = useState(false);
   const [receiveQuality, setReceiveQuality] = useState<
     "ok" | "damaged" | "partial" | "pending"
   >("ok");
@@ -396,14 +400,8 @@ function ContenutoDDTRicezioneDetail() {
       toast.error(t("Verifica e conferma l’ordine prima di registrare una ricezione."));
       return;
     }
-    if (ricezioneNonAllineata(it, receipts)) {
+    if (it.order_item_id && ricezioneNonAllineata(it, receipts)) {
       toast.error(t("Ricezione già registrata: verifica il riepilogo OdA prima di aggiungere altra merce."));
-      return;
-    }
-    if (!it.order_item_id) {
-      toast.error(
-        t("Questo articolo ODA non è collegato a una riga d'ordine cliente. Collegalo per registrare la ricezione.")
-      );
       return;
     }
     setReceiveItemId(itemId);
@@ -418,7 +416,7 @@ function ContenutoDDTRicezioneDetail() {
       toast.error(t("Lo stato dell’ordine non consente nuove ricezioni."));
       return;
     }
-    if (ricezioneNonAllineata(selectedItem, receipts)) {
+    if (selectedItem.order_item_id && ricezioneNonAllineata(selectedItem, receipts)) {
       toast.error(t("Ricezione già registrata: il riepilogo OdA deve essere verificato."));
       return;
     }
@@ -447,7 +445,18 @@ function ContenutoDDTRicezioneDetail() {
       return;
     }
     if (!selectedItem.order_item_id) {
-      toast.error(t("Articolo dell'ordine mancante"));
+      if (ricezioneOdaInCorso) return;
+      if (receiveQuality !== "ok") { toast.error(t("Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.")); return; }
+      setRicezioneOdaInCorso(true);
+      void riceviResiduoOda({ companyId: ddt.company_id, odaId: ddt.purchase_order_id, ddtId: ddt.id, data: ddt.data_ricezione, warehouseId: ddt.warehouse_id, note: receiveNotes.trim() || null, quantitaPerRiga: { [selectedItem.id]: qty } })
+        .then(async (esito) => {
+          if (esito.errori.length || !esito.righe) throw new Error(esito.errori[0]?.errore || "Nessuna quantità registrata.");
+          await queryClient.invalidateQueries();
+          setReceiveItemId(null); setReceiveQty(""); setReceiveNotes("");
+          toast.success(t("Quantità ricevuta registrata"));
+        })
+        .catch((e: Error) => toast.error(e.message || t("Ricezione non registrata")))
+        .finally(() => setRicezioneOdaInCorso(false));
       return;
     }
     createGoodsReceipt.mutate(
@@ -1072,7 +1081,7 @@ function ContenutoDDTRicezioneDetail() {
                       const pending = itemPendingQty(it);
                       const pct = qty > 0 ? Math.round((recv / qty) * 100) : 0;
                       const linkedToOrder = !!it.order_item_id;
-                      const nonAllineata = ricezioneNonAllineata(it, receipts);
+                      const nonAllineata = !!it.order_item_id && ricezioneNonAllineata(it, receipts);
                       const isReceiving = receiveItemId === it.id;
                       return (
                         <div key={it.id} className="p-3">
@@ -1110,7 +1119,7 @@ function ContenutoDDTRicezioneDetail() {
                                 )}
                               </div>
                             </div>
-                            {ddt?.destinazione !== "cantiere" && !isReceiving && pending > 0 && linkedToOrder && (
+                            {ddt?.destinazione !== "cantiere" && !isReceiving && pending > 0 && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1192,10 +1201,10 @@ function ContenutoDDTRicezioneDetail() {
                                   size="sm"
                                   onClick={submitReceive}
                                   disabled={
-                                    createGoodsReceipt.isPending || !receiveQty
+                                    createGoodsReceipt.isPending || ricezioneOdaInCorso || !receiveQty
                                   }
                                 >
-                                  {createGoodsReceipt.isPending ? (
+                                  {createGoodsReceipt.isPending || ricezioneOdaInCorso ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <>

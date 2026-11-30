@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { orarioDopoTrascinamento, PX_ORA } from "@/lib/programmazione/calendarioGiorno";
 import {
-  aggiungiMinuti, aggiungiSquadra, avvisi, abilitazioniDaTitoli, viaggiDelGiro, puntiDelGiro, linkNavigatore, commissioniAgganciate, doveAlle, capoMancante, spostaGruppo, agendaPersone, completaConProposta, cambiaDurata, chiaveNome, proponiRiempimento, spostaOrario, testoProgramma, unisciIntervento, documentiScaduti, esitoSera, giorniLavorativiDopo, giro, giornoDelCantiere, kmGiro, ripetiSuGiorni, giornoOraRoma, leggiOrario, ruoloPersona, testoGiornoCantiere, conteggi, copiaGiornata, ora, proponiGiornata, siSovrappongono, sposta, spostaGiorno,
+  aggiungiMinuti, aggiungiSquadra, aggiungiUsciteMancanti, avvisi, abilitazioniDaTitoli, viaggiDelGiro, puntiDelGiro, linkNavigatore, commissioniAgganciate, doveAlle, capoMancante, spostaGruppo, agendaPersone, completaConProposta, cambiaDurata, chiaveNome, proponiRiempimento, spostaOrario, testoProgramma, unisciIntervento, documentiScaduti, esitoSera, giorniLavorativiDopo, giro, giornoDelCantiere, kmGiro, ripetiSuGiorni, giornoOraRoma, leggiOrario, ruoloPersona, testoGiornoCantiere, conteggi, copiaGiornata, ora, proponiGiornata, siSovrappongono, sposta, spostaGiorno,
   type Giornata, type Intervento, type PersonaGiorno,
 } from "@/lib/programmazione/giornata";
 
@@ -14,6 +14,16 @@ const intervento = (id: string, extra: Partial<Intervento> = {}): Intervento => 
 });
 
 describe("programmazione della giornata", () => {
+  it("integra una nuova assistenza senza duplicarla o sovrascrivere le assegnazioni già salvate", () => {
+    const esistente = intervento("a", { tipo: "manutenzione", fonteId: "t1", persone: ["luca"] });
+    const g: Giornata = { giorno: "2026-11-27", interventi: [esistente] };
+    const uscita = { id: "t2", tipo: "manutenzione" as const, titolo: "Riparazione", codice: "Assistenza", orderId: null, indirizzo: "Via Roma", inizio: "09:00", fine: "10:00", persone: ["marco"], note: null, punto: { lat: 45, lng: 9 } };
+    const aggiornata = aggiungiUsciteMancanti(g, [uscita, uscita]);
+    expect(aggiornata.interventi).toHaveLength(2);
+    expect(aggiornata.interventi.find((i) => i.fonteId === "t1")?.persone).toEqual(["luca"]);
+    expect(aggiornata.interventi.find((i) => i.fonteId === "t2")).toMatchObject({ fine: "10:00", persone: ["marco"], punto: { lat: 45, lng: 9 } });
+    expect(aggiungiUsciteMancanti(aggiornata, [uscita])).toBe(aggiornata);
+  });
   it("propone le persone sulla commessa della loro squadra, senza gli assenti", () => {
     const g = proponiGiornata({
       giorno: "2026-11-27",
@@ -414,5 +424,15 @@ describe("programmazione della giornata", () => {
     expect(alle(12, 15)).toMatchObject({ stato: "viaggio", intervento: null, arrivo: "12:30" });
     expect(alle(13)).toMatchObject({ stato: "rientrato", punto: sede });
     expect(doveAlle(v, [], undefined, 600)).toBeNull();
+  });
+});
+
+describe("persone dell'uscita con squadra", () => {
+  it("unisce i componenti della squadra al tecnico senza duplicarlo", async () => {
+    const { personeConSquadra } = await import("@/lib/programmazione/giornata");
+    const squadre = [{ id: "s1", componenti: [{ id: "p1" }, { id: "p2" }] }, { id: "s2", componenti: [{ id: "p3" }] }];
+    expect(personeConSquadra(["p1"], "s1", squadre)).toEqual(["p1", "p2"]);
+    expect(personeConSquadra(["p1"], null, squadre)).toEqual(["p1"]);
+    expect(personeConSquadra(["p1"], "assente", squadre)).toEqual(["p1"]);
   });
 });

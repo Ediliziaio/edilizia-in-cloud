@@ -1,0 +1,23 @@
+import { afterEach, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const stato = vi.hoisted(() => ({ filtri: [] as Array<[string, unknown]> }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => { const q = { select: () => q, eq: (k: string,v: unknown) => { stato.filtri.push([k,v]); return q; }, in: (k: string,v: unknown) => { stato.filtri.push([k,v]); return q; }, order: () => q, range: async () => ({ data: table === "purchase_orders" ? [{ id: "oda1", oda_number: "ODA-1" }] : table === "ddt_ordini_collegati" ? [{ id: "legame1", ddt_id: "b1" }, { id: "legame2", ddt_id: "b1" }] : [{ id: "b1", purchase_order_id: "altro-oda", numero_ddt: "DDT-1", data_ricezione: "2026-11-30", stato: "ricevuto" }], error: null }) }; return q; } } }));
+vi.mock("@/components/ddt/NewDDTDialog", () => ({ NewDDTDialog: ({ prefillPurchaseOrderId }: { prefillPurchaseOrderId: string }) => <p>Nuova bolla per {prefillPurchaseOrderId}</p> }));
+import { BolleAssistenza } from "@/components/tickets/BolleAssistenza";
+afterEach(() => { cleanup(); stato.filtri = []; });
+it("mostra le bolle dell'ordine dell'assistenza e apre il caricamento con l'ordine selezionato", async () => {
+ const c = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+ render(<QueryClientProvider client={c}><MemoryRouter><BolleAssistenza companyId="c1" ticketId="t1" canUpload canViewOrders /></MemoryRouter></QueryClientProvider>);
+ expect(await screen.findByText(/DDT-1/)).toBeVisible();
+ expect(stato.filtri).toContainEqual(["company_id", "c1"]);
+ expect(stato.filtri).toContainEqual(["ticket_id", "t1"]);
+ expect(stato.filtri).toContainEqual(["purchase_order_id", ["oda1"]]);
+ expect(stato.filtri).toContainEqual(["id", ["b1"]]);
+ expect(screen.getAllByText(/DDT-1/)).toHaveLength(1);
+ fireEvent.change(screen.getByLabelText("Ordine d'acquisto"), { target: { value: "oda1" } });
+ fireEvent.click(screen.getByRole("button", { name: "Carica bolla" }));
+ expect(await screen.findByText("Nuova bolla per oda1")).toBeVisible();
+});

@@ -20,6 +20,7 @@ export interface PurchaseOrder {
   expected_delivery_date: string | null;
   actual_delivery_date: string | null;
   order_id: string | null;
+  ticket_id?: string | null;
   subtotal: number;
   vat_total: number;
   total: number;

@@ -31,6 +31,7 @@ export interface SupplierRfq {
   titolo: string;
   descrizione: string | null;
   order_id: string | null;
+  ticket_id?: string | null;
   data_fabbisogno: string | null;
   scadenza_offerte: string | null;
   status: string;

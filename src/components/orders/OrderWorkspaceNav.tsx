@@ -19,6 +19,7 @@ export function OrderWorkspaceNav<T extends string>({
 }) {
   const isMobile = useIsMobile();
   const t = useT();
+  const description = views.find((view) => view.value === value)?.description;
   // Telefono: la tendina basta, senza riga sotto né spazio in più (06/10/2026).
   if (isMobile) return <nav data-order-navigation aria-label={t(label)} className="min-h-0">
     <UniformSelect aria-label={t(label)} value={value} onChange={event => {
@@ -66,9 +67,7 @@ export function OrderWorkspaceNav<T extends string>({
           );
         })}
       </nav>
-      <p className="commessa-section-description">
-        {(() => { const d = views.find((view) => view.value === value)?.description; return d ? t(d) : d; })()}
-      </p>
+      {description && <p className="commessa-section-description">{t(description)}</p>}
     </div>
   );
 }

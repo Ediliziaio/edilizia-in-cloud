@@ -42,11 +42,13 @@ function dataIt(d: string | null) {
 
 export function TicketMerceCard({
   ticketId, orderId, companyId,
-  ticket,
+  ticket, canEdit = true, canViewPurchases = true,
 }: {
   ticketId: string;
   orderId: string | null;
   companyId: string;
+  canEdit?: boolean;
+  canViewPurchases?: boolean;
   ticket?: { merce_stato?: string | null; merce_mancante?: string | null } | null;
 }) {
   const t = useT();
@@ -62,7 +64,7 @@ export function TicketMerceCard({
   // fornitore (la maggior parte) e alimenta i filtri «merce da arrivare/arrivata».
   const salvaStato = useMutation({
     mutationFn: async (patch: { merce_stato: TicketMerceStato | null; merce_mancante?: string | null }) => {
-      const { error } = await supabase.from("tickets").update(patch as never).eq("id", ticketId);
+      const { error } = await supabase.from("tickets").update(patch as never).eq("id", ticketId).eq("company_id", companyId);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -75,12 +77,14 @@ export function TicketMerceCard({
 
   const [aperto, setAperto] = useState(false);
 
-  const { data: ordini = [], isLoading } = useQuery({
+  const { data: ordini = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["ticket-merce", ticketId],
+    enabled: canViewPurchases,
     queryFn: async (): Promise<OdaRow[]> => {
       const { data, error } = await supabase
         .from("purchase_orders")
         .select("id, oda_number, status, expected_delivery_date, actual_delivery_date, total, supplier:suppliers(name)")
+        .eq("company_id", companyId)
         .eq("ticket_id", ticketId as never)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -102,14 +106,15 @@ export function TicketMerceCard({
             <Package className="h-4 w-4 text-muted-foreground" />
             <h3 className="text-sm font-semibold">{t("Merce")}</h3>
           </div>
-          <Button size="sm" variant="outline" onClick={() => setAperto(true)}>
+          {canViewPurchases && <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setAperto(true)}>
             <Plus className="mr-1 h-3.5 w-3.5" /> {t("Ordina")}
-          </Button>
+          </Button>}
         </div>
 
         {/* Stato merce del ticket: vale anche senza ordini a fornitore. */}
         <div className="space-y-2">
           <Select
+            disabled={!canEdit}
             value={merceStato ?? "__nessuna__"}
             onValueChange={(v) =>
               salvaStato.mutate({
@@ -134,6 +139,7 @@ export function TicketMerceCard({
                 <AlertTriangle className="h-3.5 w-3.5" /> {t("Bolla incompleta: cosa manca")}
               </div>
               <Textarea
+                disabled={!canEdit}
                 value={mancante}
                 onChange={(e) => setMancante(e.target.value)}
                 onBlur={() => {
@@ -149,7 +155,7 @@ export function TicketMerceCard({
                 <Button
                   size="sm"
                   className="w-full"
-                  disabled={salvaStato.isPending}
+                  disabled={!canEdit || salvaStato.isPending}
                   onClick={() =>
                     salvaStato.mutate({ merce_stato: "arrivata_parziale", merce_mancante: mancante.trim() || null })
                   }
@@ -169,8 +175,10 @@ export function TicketMerceCard({
           </div>
         )}
 
-        {isLoading ? (
+        {!canViewPurchases ? null : isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        ) : isError ? (
+          <p role="alert" className="text-xs text-amber-700">{t("Non riesco a caricare gli ordini.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
         ) : ordini.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             {t("Nessun materiale ordinato per questa assistenza.")}

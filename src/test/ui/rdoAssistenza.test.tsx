@@ -1,0 +1,31 @@
+import { afterEach, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+const stato = vi.hoisted(() => ({ chiamate: [] as Record<string, unknown>[], errori: 0 }));
+vi.mock("@/components/tickets/ArticoliAssistenza", () => ({ useArticoliAssistenza: () => ({ isLoading: false, isError: false, data: [{ id: "a1", nome: "Guarnizione", quantita: 3, unita: "pz", misure: "2 m" }] }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: [], error: null }) }; return q; }, rpc: async (_nome: string, params: Record<string, unknown>) => { stato.chiamate.push(params); if (stato.errori > 0) { stato.errori--; return { data: null, error: new Error("Risposta persa") }; } return { data: "rdo1", error: null }; } } }));
+import { RichiesteOffertaAssistenza } from "@/components/tickets/RichiesteOffertaAssistenza";
+afterEach(() => { cleanup(); stato.chiamate = []; stato.errori = 0; });
+it("crea una richiesta autonoma con gli articoli scelti senza inviarla al fornitore", async () => {
+ const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+ render(<QueryClientProvider client={client}><MemoryRouter><RichiesteOffertaAssistenza companyId="c1" ticketId="t1" canEdit /></MemoryRouter></QueryClientProvider>);
+ fireEvent.change(await screen.findByLabelText("Cosa serve *"), { target: { value: "Ricambi" } });
+ fireEvent.click(screen.getByRole("checkbox", { name: /Guarnizione/ }));
+ fireEvent.click(screen.getByRole("button", { name: "Crea richiesta in bozza" }));
+ await waitFor(() => expect(stato.chiamate).toHaveLength(1));
+ expect(stato.chiamate[0]).toMatchObject({ p_ticket: "t1", p_titolo: "Ricambi", p_articoli: ["a1"] });
+ expect(stato.chiamate[0].p_operazione).toBeTruthy();
+});
+it("ritenta una risposta persa con lo stesso identificativo e gli stessi articoli", async () => {
+ stato.errori = 1;
+ const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+ render(<QueryClientProvider client={client}><MemoryRouter><RichiesteOffertaAssistenza companyId="c1" ticketId="t1" canEdit /></MemoryRouter></QueryClientProvider>);
+ fireEvent.change(await screen.findByLabelText("Cosa serve *"), { target: { value: "Ricambi" } });
+ fireEvent.click(screen.getByRole("checkbox", { name: /Guarnizione/ }));
+ fireEvent.click(screen.getByRole("button", { name: "Crea richiesta in bozza" }));
+ fireEvent.click(await screen.findByRole("button", { name: "Riprova creazione" }));
+ await waitFor(() => expect(stato.chiamate).toHaveLength(2));
+ expect(stato.chiamate[1]).toEqual(stato.chiamate[0]);
+});
