@@ -144,6 +144,70 @@ export function useLetturaBolleTelefono(companyId: string | null | undefined) {
   });
 }
 
+/**
+ * La quadratura dello scadenzario: da quando suona, e se suona (30/11/2026,
+ * migrazioni da 20290708400000 a 20290708600000).
+ *
+ * Uno scarto dello 0,7% su una distinta Ri.Ba. è arrotondamento, uno dell'8% è
+ * un problema. Le due soglie vanno superate INSIEME sullo stesso addebito (la
+ * percentuale sola grida sui piccoli, l'importo solo sui grandi), e
+ * `quadratura_soglie` è l'unica fonte: la leggono questa pagina e il controllo
+ * del canarino, così la pagina e l'email non dicono due cose diverse. A soglia
+ * vuota vale quella di piattaforma.
+ */
+export interface SoglieQuadratura {
+  attiva: boolean;
+  /** Le soglie che valgono adesso (sue, oppure di piattaforma). */
+  scarto_pct: number;
+  scarto_euro: number;
+  /** Ogni quante ore il promemoria, se non è sistemato (di piattaforma). */
+  promemoria_ore: number;
+  /** Quelle scritte da questa azienda: null = vale quella di piattaforma. */
+  sua_pct: number | null;
+  sua_euro: number | null;
+}
+
+export const chiaveSoglieQuadratura = (companyId: string | null | undefined) =>
+  ["impostazioni-quadratura", companyId] as const;
+
+export function useSoglieQuadratura(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: chiaveSoglieQuadratura(companyId),
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<SoglieQuadratura> => {
+      const { data, error } = await db.rpc("quadratura_soglie", { p_company_id: companyId });
+      if (error) throw new Error(error.message);
+      return data as SoglieQuadratura;
+    },
+  });
+}
+
+export function useSalvaSoglieQuadratura() {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (nuove: { attiva: boolean; pct: number | null; euro: number | null }) => {
+      const { data, error } = await db.rpc("quadratura_impostazioni_salva", {
+        p_company: companyId,
+        p_avvisi: nuove.attiva,
+        p_scarto_pct: nuove.pct,
+        p_scarto_euro: nuove.euro,
+      });
+      if (error) throw new Error(error.message);
+      return data as SoglieQuadratura;
+    },
+    onSuccess: (soglie) => {
+      qc.setQueryData(chiaveSoglieQuadratura(companyId), soglie);
+      toast.success("Avvisi della quadratura salvati");
+    },
+    onError: (e: unknown) => {
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
+    },
+  });
+}
+
 export function useSalvaLetturaBolleTelefono() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;

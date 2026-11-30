@@ -1,0 +1,282 @@
+/**
+ * quadraturaAllarmeTesti — le parole dell'avviso «lo scadenzario non torna con
+ * la banca»: quale azienda, cosa non torna, di quanto. Logica pura (niente
+ * Deno, niente rete): la usano il controllo del canarino, il rapporto del
+ * mattino e i test.
+ *
+ * PERCHÉ ESISTE. Il 31/08/2026 la banca ha ritirato 49.287,74 € di Ri.Ba. e
+ * nello scadenzario di Impresa Vulcano ne risultavano 24.616. Il titolare
+ * l'ha scoperto da solo a fine novembre, guardando l'estratto conto. Il
+ * confronto con la banca ora c'è, ma è una pagina: bisogna andarla a guardare.
+ * Qui diventa una riga per azienda nel rapporto del mattino e un'email quando
+ * una distinta nuova non quadra.
+ *
+ * L'oggetto si deve capire dalla lista della posta, senza aprirlo:
+ * «URGENTE — Impresa Vulcano S.r.l.: lo scadenzario non torna con la banca per
+ * 19.087,40 €».
+ */
+
+/** Nell'email si elencano le prime, poi «e altre N»: cinquanta righe non si leggono. */
+export const RIGHE_IN_EMAIL = 12;
+/** Quante righe per azienda: le quattro più grosse, il resto si conta. */
+export const RIGHE_PER_AZIENDA = 4;
+
+/** Un addebito della banca (distinta Ri.Ba. o RID) che non torna con le nostre rate. */
+export interface DistintaFuoriSoglia {
+  data: string | null;
+  /** 'riba' o 'rid': il titolare va a cercare due cose diverse. */
+  strumento?: string | null;
+  banca: number | null;
+  nostre: number | null;
+  riba: number | null;
+  scarto: number | null;
+  scarto_pct: number | null;
+}
+
+/** Gli altri numeri dello scadenzario, come li dà `scadenzario_quadratura`. */
+export interface AltriNumeri {
+  [chiave: string]: { quante?: number; importo?: number; scarto_massimo?: number } | undefined;
+}
+
+/** Un'azienda che non quadra, come la dà `ops_quadratura_aziende()`. */
+export interface AziendaCheNonQuadra {
+  company_id: string;
+  azienda: string;
+  distinte: number;
+  distinte_riba?: number | null;
+  distinte_rid?: number | null;
+  scarto_massimo: number | null;
+  banca: number | null;
+  nostre: number | null;
+  dalla: string | null;
+  elenco: DistintaFuoriSoglia[] | null;
+  soglia_pct: number | null;
+  soglia_euro: number | null;
+  impronta: string;
+  altro: AltriNumeri | null;
+}
+
+export interface EsitoControlloQuadratura {
+  azione: "niente" | "avvisa" | "aspetta" | "risolto";
+  /** Perché si avvisa: primo allarme, una distinta nuova non quadra, promemoria. */
+  motivo?: "primo" | "nuova" | "promemoria";
+  allarme?: string;
+  aziende?: number;
+  distinte?: number;
+  scarto_massimo?: number | null;
+  elenco?: AziendaCheNonQuadra[];
+  avviso_numero?: number;
+  aperto_il?: string;
+  ore_aperto?: number;
+  aziende_prima?: AziendaCheNonQuadra[];
+  avvisi_mandati?: number;
+  prossimo_avviso?: string;
+}
+
+export interface EsitoQuadratura {
+  azione: EsitoControlloQuadratura["azione"];
+  motivo: EsitoControlloQuadratura["motivo"] | null;
+  aziende: number;
+  distinte: number;
+  scarto_massimo: number | null;
+  avviso_inviato: boolean;
+  oggetto: string | null;
+  errori: string[];
+  /** Solo con `anteprima`: l'avviso che sarebbe partito. */
+  anteprima?: Avviso;
+}
+
+export interface Avviso {
+  oggetto: string;
+  sommario: string;
+  dettagli: Array<[string, string]>;
+}
+
+export const motivoErrore = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * «19.087,40 €», «1.223,22 €» — i soldi si leggono come li scrive un
+ * commercialista. `useGrouping: "always"` perché in italiano, per difetto, i
+ * numeri di quattro cifre non vengono raggruppati («1223,22»): in una colonna
+ * di importi è il modo più rapido per leggere mille al posto di diecimila.
+ */
+export function euro(v: number | null | undefined): string {
+  const n = Number(v ?? 0);
+  if (!Number.isFinite(n)) return "—";
+  return `${n.toLocaleString("it-IT", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: "always",
+  })} €`;
+}
+
+/** «-38,7%», «+725,2%» — col segno, e la virgola dei decimali. */
+export function percento(v: number | null | undefined): string {
+  const n = Number(v ?? 0);
+  if (!Number.isFinite(n)) return "—";
+  const segno = n > 0 ? "+" : "";
+  return `${segno}${n.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`;
+}
+
+/** «31/08/2026» dalla data ISO che arriva dal database. */
+export function giorno(iso: string | null | undefined): string {
+  if (!iso) return "senza data";
+  const [a, m, g] = String(iso).slice(0, 10).split("-");
+  return g && m && a ? `${g}/${m}/${a}` : String(iso);
+}
+
+/** Le etichette degli altri numeri dello scadenzario, nell'ordine di gravità. */
+const ALTRO: Array<[string, string]> = [
+  ["distinte_non_riconciliate", "distinte Ri.Ba. da abbinare"],
+  // Dal lotto dei RID (20290707810000): gli addebiti SDD si contano a parte.
+  ["rid_non_abbinati", "addebiti RID da abbinare"],
+  ["note_credito_scollegate", "note di credito da collegare"],
+  ["fatture_non_registrate", "fatture ricevute da registrare"],
+  ["rate_senza_data", "rate senza scadenza"],
+  ["uscite_banca_non_abbinate", "uscite in banca da abbinare"],
+];
+
+/** «40 fatture ricevute da registrare (123.340,62 €) · 98 rate senza scadenza (…)». */
+export function contorno(altro: AltriNumeri | null | undefined): string {
+  if (!altro) return "";
+  return ALTRO
+    .map(([chiave, etichetta]) => ({ voce: altro[chiave], etichetta }))
+    .filter((v) => (v.voce?.quante ?? 0) > 0)
+    .map((v) => `${v.voce!.quante} ${v.etichetta}${v.voce!.importo ? ` (${euro(v.voce!.importo)})` : ""}`)
+    .join(" · ");
+}
+
+/** «distinta Ri.Ba. del 31/08/2026», «addebiti RID del 02/11/2026». */
+export function etichettaAddebito(d: DistintaFuoriSoglia): string {
+  const che = d.strumento === "rid" ? "addebiti RID" : "distinta Ri.Ba.";
+  return `${che} del ${giorno(d.data)}`;
+}
+
+/**
+ * La riga di un addebito: la banca da una parte, noi dall'altra, lo scarto in
+ * mezzo. È la frase che il titolare può confrontare con l'estratto conto.
+ */
+export function rigaDistinta(d: DistintaFuoriSoglia): string {
+  const pct = d.scarto_pct == null ? "" : ` (${percento(d.scarto_pct)})`;
+  const nostre = d.strumento === "rid" ? "RID" : "Ri.Ba.";
+  return `la banca ha ritirato ${euro(d.banca)}, a noi risultano ${euro(d.nostre)}` +
+    ` su ${d.riba ?? 0} ${nostre} — scarto ${euro(d.scarto)}${pct}`;
+}
+
+/**
+ * Quanti e di quale strumento: «15 addebiti (3 distinte Ri.Ba. e 12 RID)».
+ * Il titolare va a cercare due cose diverse, quindi si dice quale.
+ */
+export function quantiAddebiti(a: AziendaCheNonQuadra): string {
+  const riba = Number(a.distinte_riba ?? 0);
+  const rid = Number(a.distinte_rid ?? 0);
+  const pezzi = [
+    riba > 0 ? `${riba} ${riba === 1 ? "distinta Ri.Ba." : "distinte Ri.Ba."}` : "",
+    rid > 0 ? `${rid} RID` : "",
+  ].filter(Boolean);
+  if (pezzi.length === 0) return `${a.distinte} ${a.distinte === 1 ? "addebito" : "addebiti"}`;
+  if (pezzi.length === 1) return pezzi[0];
+  return `${a.distinte} addebiti (${pezzi.join(" e ")})`;
+}
+
+/**
+ * Le righe di un'azienda, dalla più grossa: nell'email ne stanno quattro, e
+ * devono essere i soldi che contano. Per data si sarebbe letto per primo un
+ * RID da 1.954 € e si sarebbe perso lo scarto Ri.Ba. da 19.087 €.
+ */
+export function perGravita(elenco: DistintaFuoriSoglia[] | null | undefined): DistintaFuoriSoglia[] {
+  return [...(elenco ?? [])].sort((a, b) => Math.abs(Number(b.scarto ?? 0)) - Math.abs(Number(a.scarto ?? 0)));
+}
+
+/** La riga per azienda del rapporto del mattino: cosa non torna e di quanto. */
+export function righeMattino(elenco: AziendaCheNonQuadra[]): Array<Record<string, unknown>> {
+  return elenco.map((a) => {
+    const peggiore = perGravita(a.elenco)[0];
+    const riga: Record<string, unknown> = {
+      azienda: a.azienda,
+      "non torna per": euro(a.scarto_massimo) + (peggiore ? ` sulla ${etichettaAddebito(peggiore)}` : ""),
+      "fuori soglia": `${quantiAddebiti(a)} dal ${giorno(a.dalla)}`,
+      "banca contro noi": `${euro(a.banca)} contro ${euro(a.nostre)}`,
+    };
+    const resto = contorno(a.altro);
+    if (resto) riga["nello scadenzario"] = resto;
+    return riga;
+  });
+}
+
+/** L'avviso da spedire: oggetto che si legge dalla lista della posta, senza aprirlo. */
+export function componiAvvisoQuadratura(
+  elenco: AziendaCheNonQuadra[],
+  opzioni: { motivo?: EsitoControlloQuadratura["motivo"]; avvisoNumero?: number } = {},
+): Avviso {
+  const n = elenco.length;
+  const peggiore = elenco.reduce<AziendaCheNonQuadra | null>(
+    (m, a) => (m == null || Number(a.scarto_massimo ?? 0) > Number(m.scarto_massimo ?? 0) ? a : m),
+    null,
+  );
+  const quanto = euro(peggiore?.scarto_massimo);
+  const oggetto = n === 1
+    ? `URGENTE — ${elenco[0].azienda}: lo scadenzario non torna con la banca per ${quanto}`
+    : `URGENTE — ${n} aziende: lo scadenzario non torna con la banca, fino a ${quanto}`;
+
+  const distinte = elenco.reduce((t, a) => t + Number(a.distinte ?? 0), 0);
+  const quali = n === 1
+    ? quantiAddebiti(elenco[0])
+    : `${distinte} ${distinte === 1 ? "addebito" : "addebiti"}`;
+  const sommario = `${quali} che la banca ha fatto` +
+    ` non corrispondono a quello che risulta nello scadenzario` +
+    `${n === 1 ? ` di ${elenco[0].azienda}` : ` di ${n} aziende`}${n === 1 && elenco[0].azienda.endsWith(".") ? "" : "."}` +
+    " La banca è l'unica prova di quello che è uscito davvero: se non torna, nello scadenzario manca o avanza qualcosa.";
+
+  const dettagli: Array<[string, string]> = [];
+  for (const a of elenco.slice(0, RIGHE_IN_EMAIL)) {
+    // Le più grosse prima, e solo quattro per azienda: un elenco di quindici
+    // righe da duemila euro nasconde quella da diciannovemila.
+    const righe = perGravita(a.elenco);
+    for (const d of righe.slice(0, RIGHE_PER_AZIENDA)) {
+      dettagli.push([`${a.azienda} — ${etichettaAddebito(d)}`, rigaDistinta(d)]);
+    }
+    if (righe.length > RIGHE_PER_AZIENDA) {
+      dettagli.push([`${a.azienda} — e altro`, `altri ${righe.length - RIGHE_PER_AZIENDA} addebiti oltre soglia, più piccoli`]);
+    }
+    const resto = contorno(a.altro);
+    if (resto) dettagli.push([`${a.azienda} — nello scadenzario`, resto]);
+  }
+  if (n > RIGHE_IN_EMAIL) dettagli.push(["e altre", `${n - RIGHE_IN_EMAIL} aziende`]);
+
+  if (opzioni.motivo === "nuova") {
+    dettagli.push(["Cos'è cambiato", "una distinta che prima quadrava (o che prima non c'era) adesso non torna"]);
+  }
+  if (opzioni.motivo === "promemoria" && opzioni.avvisoNumero && opzioni.avvisoNumero > 1) {
+    dettagli.push(["Promemoria", `${opzioni.avvisoNumero}° avviso: non è ancora sistemato`]);
+  }
+  const soglia = peggiore?.soglia_euro != null && peggiore?.soglia_pct != null
+    ? `si avvisa oltre ${Number(peggiore.soglia_pct).toLocaleString("it-IT")}%` +
+      ` E oltre ${euro(peggiore.soglia_euro)} sullo stesso addebito`
+    : null;
+  dettagli.push([
+    "Cosa fare",
+    "Scadenzario → «Confronto con la banca»: ogni riga dice quali rate risultano a noi per quel" +
+    " giorno di addebito. Se mancano, la fattura non è registrata o la rata non ha scadenza." +
+    (soglia ? ` La soglia è tarabile in Impostazioni → Acquisti (${soglia}).` : ""),
+  ]);
+  return { oggetto, sommario, dettagli };
+}
+
+/** Quando torna a posto si dice: il silenzio non prova niente. */
+export function componiRipristinoQuadratura(esito: EsitoControlloQuadratura): Avviso {
+  const prima = esito.aziende_prima ?? [];
+  const dettagli: Array<[string, string]> = [
+    ["Aziende rimesse a posto", String(prima.length)],
+    ["Allarme aperto per", esito.ore_aperto != null ? `${esito.ore_aperto} ore` : "poco"],
+    ["Avvisi mandati", String(esito.avvisi_mandati ?? 0)],
+  ];
+  if (prima.length > 0) {
+    dettagli.push(["Erano", prima.slice(0, RIGHE_IN_EMAIL).map((a) => a.azienda).join(", ")]);
+  }
+  return {
+    oggetto: "Risolto — lo scadenzario torna con la banca",
+    sommario: "Nessuna distinta Ri.Ba. fuori soglia: l'allarme si chiude.",
+    dettagli,
+  };
+}

@@ -69988,5 +69988,14 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} Nr. {numero} geht als PDF im Anhang hinaus, mit der Zusammenfassung im E-Mail-Text.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "Das ist das echte Dokument: dieselbe Datei, die Sie mit «PDF speichern» herunterladen und die der Kunde als Anhang erhält.",
   "è il file che parte al cliente": "es ist die Datei, die an den Kunden geht",
+  "Quadratura dello scadenzario": "Abstimmung der Fälligkeiten",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Jeden Tag werden die im Fälligkeitsplan geführten Ri.Ba. und RID mit dem verglichen, was die Bank tatsächlich abgebucht hat. Stimmt es nicht, kommt der Hinweis mit dem Betrag im Morgenbericht.",
+  "Avvisami quando lo scadenzario non torna con la banca": "Melde mir, wenn der Fälligkeitsplan nicht mit der Bank übereinstimmt",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Ein: ein Hinweis, wenn eine neue Abbuchung nicht stimmt, und eine Erinnerung pro Tag, solange es so bleibt. Der Vergleich auf der Seite der Fälligkeiten ist ohnehin da.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Aus: keine Hinweise. Der Vergleich bleibt auf der Seite der Fälligkeiten, aber man muss hinsehen — so ist eine Differenz von 24.671 € drei Monate lang unbemerkt geblieben.",
+  "Scarto minimo in percentuale": "Mindestabweichung in Prozent",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Darunter ist es Rundung. Leer: der Wert der Plattform gilt.",
+  "Scarto minimo in euro": "Mindestabweichung in Euro",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "Die beiden Schwellen gelten zusammen: ein Hinweis nur, wenn dieselbe Abbuchung beide überschreitet. Leer: der Wert der Plattform gilt.",
 };
 export default dizionario;

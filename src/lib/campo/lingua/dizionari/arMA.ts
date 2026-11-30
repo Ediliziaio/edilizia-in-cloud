@@ -69988,5 +69988,14 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} رقم {numero} يُرسل مرفقًا بصيغة PDF، مع الملخص في نص الرسالة.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "هذا هو المستند الحقيقي: نفس الملف الذي تنزّله بزر «حفظ PDF» والذي يستلمه العميل مرفقًا.",
   "è il file che parte al cliente": "هو الملف الذي يصل إلى العميل",
+  "Quadratura dello scadenzario": "مطابقة جدول الاستحقاقات",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "كل نهار، الـ Ri.Ba. والـ RID اللي كاينين ف جدول الاستحقاقات كيتقارنو مع اللي خلّصه البنك بالفعل. إلى ما تطابقوش، التنبيه كيوصل ف تقرير الصباح مع المبلغ.",
+  "Avvisami quando lo scadenzario non torna con la banca": "نبّهني ملي جدول الاستحقاقات ما يتطابقش مع البنك",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "مشعول: تنبيه ملي خصم جديد ما يتطابقش، وتذكير مرة ف النهار حتى يتصلّح. المقارنة ف صفحة الاستحقاقات كاينة ف جميع الحالات.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "مطفي: ما كاين حتى تنبيه. المقارنة كتبقى ف صفحة الاستحقاقات، ولكن خاصك تمشي تشوفها — هكا فرق 24.671 € دوز تلاتة شهور بلا ما حد يلاحظو.",
+  "Scarto minimo in percentuale": "أدنى فرق بالنسبة المئوية",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "تحت هاد النسبة كيكون تقريب. خاوي: كتطبق ديال المنصة.",
+  "Scarto minimo in euro": "أدنى فرق بالأورو",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "الحدّين كيتطبقو مع بعضهم: التنبيه كيوصل غير إلى نفس الخصم فات بجوج. خاوي: كتطبق ديال المنصة.",
 };
 export default dizionario;

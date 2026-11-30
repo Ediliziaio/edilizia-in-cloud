@@ -69988,5 +69988,14 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} No. {numero} goes out as a PDF attachment, with the summary in the email text.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "This is the real document: the same file you download with «Save PDF» and that the customer receives as an attachment.",
   "è il file che parte al cliente": "it is the file that goes to the customer",
+  "Quadratura dello scadenzario": "Payables reconciliation",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Every day the Ri.Ba. and RID direct debits listed in the payables schedule are compared with what the bank actually charged. When they don't match, the alert comes in the morning report with the amount.",
+  "Avvisami quando lo scadenzario non torna con la banca": "Alert me when the payables schedule doesn't match the bank",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "On: an alert when a new charge doesn't match, and one reminder a day while it stays that way. The comparison on the payables page is there either way.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Off: no alerts. The comparison stays on the payables page, but you have to go and look at it — that is how a 24,671 € difference went unnoticed for three months.",
+  "Scarto minimo in percentuale": "Minimum difference in percent",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Below this share it is rounding. Empty: the platform value applies.",
+  "Scarto minimo in euro": "Minimum difference in euro",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "The two thresholds apply together: an alert only if the same charge exceeds both. Empty: the platform value applies.",
 };
 export default dizionario;

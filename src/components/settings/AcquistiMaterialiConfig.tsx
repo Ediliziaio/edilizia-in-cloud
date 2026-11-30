@@ -1,13 +1,18 @@
 // src/components/settings/AcquistiMaterialiConfig.tsx
 // Impostazioni → Acquisti e materiali: se i materiali si comprano solo dopo la
 // validazione del tecnico, e i dati che servono al fabbisogno (giorni di
-// consegna, promemoria all'ufficio acquisti).
+// consegna, promemoria all'ufficio acquisti), e la soglia oltre cui la
+// quadratura dello scadenzario con la banca diventa un avviso (30/11/2026).
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RigaImpostazione, RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
-import { useImpostazioniAcquisti, useQuantiValidatori, type ImpostazioniAcquisti } from "@/hooks/useImpostazioniAcquisti";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  useImpostazioniAcquisti, useQuantiValidatori, useSalvaSoglieQuadratura, useSoglieQuadratura,
+  type ImpostazioniAcquisti, type SoglieQuadratura,
+} from "@/hooks/useImpostazioniAcquisti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function AcquistiMaterialiConfig({ puoModificare }: { puoModificare: boolean }) {
@@ -150,6 +155,8 @@ function Modulo({ iniziali, isLoading, salva, salvaConferma, puoModificare }: {
         />
       </SezioneImpostazione>
 
+      <QuadraturaScadenzarioConfig puoModificare={puoModificare} />
+
       {!puoModificare && (
         <p className="text-xs text-muted-foreground">{tr("Le cambia l'amministratore o chi modifica la configurazione ordini.")}</p>
       )}
@@ -157,5 +164,112 @@ function Modulo({ iniziali, isLoading, salva, salvaConferma, puoModificare }: {
         <Button type="button" size="sm" variant="outline" onClick={() => salva.mutate(bozza)}>{tr("Riprova a salvare")}</Button>
       )}
     </div>
+  );
+}
+
+/**
+ * Quadratura dello scadenzario: quando la differenza con la banca diventa un
+ * avviso, e se avvisare (30/11/2026).
+ *
+ * Il 31/08 la banca aveva ritirato 49.287,74 € di Ri.Ba. e nello scadenzario ne
+ * risultavano 24.616: il titolare l'ha scoperto da solo a fine novembre. Ora il
+ * controllo lo dice nel rapporto del mattino, ma a una soglia: uno scarto dello
+ * 0,7% è arrotondamento, uno dell'8% è un problema. Le due soglie valgono
+ * INSIEME sullo stesso addebito, e si possono lasciare vuote (vale quella di
+ * piattaforma) o spegnere del tutto — una spia che suona sempre non la guarda
+ * nessuno.
+ */
+function QuadraturaScadenzarioConfig({ puoModificare }: { puoModificare: boolean }) {
+  const tr = useT();
+  const { effectiveCompany } = useAuth();
+  const soglie = useSoglieQuadratura(effectiveCompany?.id);
+  const salva = useSalvaSoglieQuadratura();
+  const s = soglie.data;
+  // I campi ripartono dai valori salvati quando arrivano: `key` sulla sezione.
+  return <QuadraturaModulo
+    key={`${s?.attiva}-${s?.sua_pct}-${s?.sua_euro}`}
+    tr={tr} soglie={s} salva={salva}
+    bloccato={!puoModificare || soglie.isLoading || salva.isPending}
+  />;
+}
+
+function QuadraturaModulo({ tr, soglie, salva, bloccato }: {
+  tr: (s: string) => string;
+  soglie: SoglieQuadratura | undefined;
+  salva: ReturnType<typeof useSalvaSoglieQuadratura>;
+  bloccato: boolean;
+}) {
+  const attiva = soglie?.attiva ?? true;
+  const [pct, setPct] = useState(soglie?.sua_pct == null ? "" : String(soglie.sua_pct));
+  const [euroSoglia, setEuroSoglia] = useState(soglie?.sua_euro == null ? "" : String(soglie.sua_euro));
+
+  // Un numero fuori scala non si salva: si torna al valore di prima. Vuoto NON
+  // è zero, è «vale quella di piattaforma».
+  const leggi = (testo: string, massimo: number): number | null | undefined => {
+    if (testo.trim() === "") return null;
+    const n = Number(testo.replace(",", "."));
+    return Number.isFinite(n) && n >= 0 && n <= massimo ? n : undefined;
+  };
+  const scrivi = (nuove: { attiva: boolean; pct: string; euro: string }) => {
+    const p = leggi(nuove.pct, 100);
+    const e = leggi(nuove.euro, 1_000_000);
+    if (p === undefined || e === undefined) {
+      setPct(soglie?.sua_pct == null ? "" : String(soglie.sua_pct));
+      setEuroSoglia(soglie?.sua_euro == null ? "" : String(soglie.sua_euro));
+      return;
+    }
+    if (nuove.attiva === attiva && p === (soglie?.sua_pct ?? null) && e === (soglie?.sua_euro ?? null)) return;
+    salva.mutate({ attiva: nuove.attiva, pct: p, euro: e });
+  };
+
+  return (
+    <SezioneImpostazione
+      id="quadratura-scadenzario"
+      titolo={tr("Quadratura dello scadenzario")}
+      descrizione={tr("Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.")}
+    >
+      <RigaInterruttore
+        id="quadratura-avvisi"
+        titolo={tr("Avvisami quando lo scadenzario non torna con la banca")}
+        descrizione={attiva
+          ? tr("Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.")
+          : tr("Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.")}
+        checked={attiva}
+        disabled={bloccato}
+        onCheckedChange={(v) => scrivi({ attiva: v, pct, euro: euroSoglia })}
+      />
+      {attiva && (<>
+        <RigaImpostazione
+          titolo={tr("Scarto minimo in percentuale")}
+          descrizione={tr("Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.")}
+          htmlFor="quadratura-pct"
+          comando={
+            <div className="flex items-center gap-1.5">
+              <Input id="quadratura-pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums"
+                placeholder={String(soglie?.scarto_pct ?? 1)} value={pct} disabled={bloccato}
+                onChange={(e) => setPct(e.target.value)}
+                onBlur={() => scrivi({ attiva, pct, euro: euroSoglia })}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+              <span className="text-xs text-muted-foreground">%</span>
+            </div>
+          }
+        />
+        <RigaImpostazione
+          titolo={tr("Scarto minimo in euro")}
+          descrizione={tr("Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.")}
+          htmlFor="quadratura-euro"
+          comando={
+            <div className="flex items-center gap-1.5">
+              <Input id="quadratura-euro" inputMode="decimal" className="h-8 w-20 text-right tabular-nums"
+                placeholder={String(soglie?.scarto_euro ?? 500)} value={euroSoglia} disabled={bloccato}
+                onChange={(e) => setEuroSoglia(e.target.value)}
+                onBlur={() => scrivi({ attiva, pct, euro: euroSoglia })}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+              <span className="text-xs text-muted-foreground">€</span>
+            </div>
+          }
+        />
+      </>)}
+    </SezioneImpostazione>
   );
 }

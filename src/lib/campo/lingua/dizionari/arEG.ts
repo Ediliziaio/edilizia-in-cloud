@@ -69988,5 +69988,14 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} رقم {numero} يُرسل مرفقًا بصيغة PDF، مع الملخص في نص الرسالة.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "هذا هو المستند الحقيقي: نفس الملف الذي تنزّله بزر «حفظ PDF» والذي يستلمه العميل مرفقًا.",
   "è il file che parte al cliente": "هو الملف الذي يصل إلى العميل",
+  "Quadratura dello scadenzario": "مطابقة جدول السدادات",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "كل يوم الـ Ri.Ba. والـ RID الموجودين في جدول السدادات بيتقارنوا باللي البنك خصمه فعلاً. لما مايتطابقوش، التنبيه بيوصل في تقرير الصباح مع المبلغ.",
+  "Avvisami quando lo scadenzario non torna con la banca": "نبّهني لما جدول السدادات مايتطابقش مع البنك",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "مفتوح: تنبيه لما يكون فيه خصم جديد مش مطابق، وتذكير مرة في اليوم طول ما هو كده. المقارنة في صفحة السدادات موجودة على أي حال.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "مقفول: مفيش تنبيهات. المقارنة بتفضل في صفحة السدادات، بس لازم تروح تبصّ عليها — كده فرق 24.671 € فضل تلات شهور من غير ما حد ياخد باله.",
+  "Scarto minimo in percentuale": "أقل فرق بالنسبة المئوية",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "تحت النسبة دي بيكون تقريب. فاضي: بيسري بتاع المنصة.",
+  "Scarto minimo in euro": "أقل فرق باليورو",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "الحدّين بيسريوا مع بعض: التنبيه بيطلع بس لو نفس الخصم عدّى الاتنين. فاضي: بيسري بتاع المنصة.",
 };
 export default dizionario;

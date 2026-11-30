@@ -70123,5 +70123,14 @@ const dizionario: Dizionario = {
   "Segnalata come spam": "Semnalată ca spam",
   "Ultimo invio a {destinatario}{altri}": "Ultima trimitere către {destinatario}{altri}",
   " · {n} invii in tutto": " · {n} trimiteri în total",
+  "Quadratura dello scadenzario": "Reconcilierea scadențarului",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "În fiecare zi, Ri.Ba. și RID care apar în scadențar se compară cu ce a debitat efectiv banca. Când nu se potrivește, avertizarea ajunge în raportul de dimineață, cu suma.",
+  "Avvisami quando lo scadenzario non torna con la banca": "Anunță-mă când scadențarul nu se potrivește cu banca",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Pornit: o avertizare când un debit nou nu se potrivește și o reamintire pe zi cât timp rămâne așa. Comparația din pagina scadențarului există oricum.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Oprit: nicio avertizare. Comparația rămâne în pagina scadențarului, dar trebuie să te duci să o vezi — așa a trecut neobservată o diferență de 24.671 € timp de trei luni.",
+  "Scarto minimo in percentuale": "Diferența minimă în procente",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Sub acest procent este rotunjire. Gol: se aplică cea a platformei.",
+  "Scarto minimo in euro": "Diferența minimă în euro",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "Cele două limite se aplică împreună: se avertizează doar dacă același debit le depășește pe amândouă. Gol: se aplică cea a platformei.",
 };
 export default dizionario;

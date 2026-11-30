@@ -69988,5 +69988,14 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} N° {numero} part en pièce jointe, en PDF, avec le récapitulatif dans le texte de l'e-mail.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "C'est le vrai document : le même fichier que vous téléchargez avec « Enregistrer le PDF » et que le client reçoit en pièce jointe.",
   "è il file che parte al cliente": "c'est le fichier qui part au client",
+  "Quadratura dello scadenzario": "Rapprochement de l'échéancier",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Chaque jour, les Ri.Ba. et les RID inscrits à l'échéancier sont comparés à ce que la banque a réellement prélevé. En cas d'écart, l'alerte arrive dans le rapport du matin avec le montant.",
+  "Avvisami quando lo scadenzario non torna con la banca": "M'alerter quand l'échéancier ne correspond pas à la banque",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Activé : une alerte quand un nouveau prélèvement ne correspond pas, et un rappel par jour tant que cela dure. La comparaison sur la page de l'échéancier reste de toute façon.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Désactivé : aucune alerte. La comparaison reste sur la page de l'échéancier, mais il faut aller la regarder — c'est ainsi qu'un écart de 24 671 € est passé inaperçu pendant trois mois.",
+  "Scarto minimo in percentuale": "Écart minimum en pourcentage",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "En dessous de ce taux, c'est un arrondi. Vide : celui de la plateforme s'applique.",
+  "Scarto minimo in euro": "Écart minimum en euros",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "Les deux seuils comptent ensemble : l'alerte part seulement si le même prélèvement dépasse les deux. Vide : celui de la plateforme s'applique.",
 };
 export default dizionario;

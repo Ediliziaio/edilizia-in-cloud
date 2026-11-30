@@ -70038,5 +70038,14 @@ const dizionario: Dizionario = {
   "Segnalata come spam": "E raportuar si spam",
   "Ultimo invio a {destinatario}{altri}": "Dërgesa e fundit te {destinatario}{altri}",
   " · {n} invii in tutto": " · {n} dërgesa gjithsej",
+  "Quadratura dello scadenzario": "Barazimi i afateve të pagesave",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Çdo ditë Ri.Ba. dhe RID që shfaqen në listën e afateve krahasohen me atë që banka ka debituar vërtet. Kur nuk përputhet, njoftimi vjen në raportin e mëngjesit me shumën.",
+  "Avvisami quando lo scadenzario non torna con la banca": "Njoftomë kur lista e afateve nuk përputhet me bankën",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Ndezur: një njoftim kur një debitim i ri nuk përputhet, dhe një kujtesë në ditë sa kohë qëndron kështu. Krahasimi në faqen e afateve është gjithsesi.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Fikur: asnjë njoftim. Krahasimi mbetet në faqen e afateve, por duhet të shkosh ta shikosh — kështu një diferencë prej 24.671 € kaloi pa u vënë re për tre muaj.",
+  "Scarto minimo in percentuale": "Diferenca minimale në përqindje",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Nën këtë masë është rrumbullakim. Bosh: vlen ajo e platformës.",
+  "Scarto minimo in euro": "Diferenca minimale në euro",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "Dy pragjet vlejnë bashkë: njoftohet vetëm nëse i njëjti debitim i kalon të dy. Bosh: vlen ajo e platformës.",
 };
 export default dizionario;

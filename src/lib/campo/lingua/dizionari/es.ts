@@ -69988,5 +69988,14 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} N.º {numero} sale adjunta, en PDF, con el resumen en el texto del correo.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "Es el documento real: el mismo archivo que descargas con «Guardar PDF» y que el cliente recibe adjunto.",
   "è il file che parte al cliente": "es el archivo que sale al cliente",
+  "Quadratura dello scadenzario": "Cuadre del calendario de pagos",
+  "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Cada día los Ri.Ba. y los RID que constan en el calendario de pagos se comparan con lo que el banco ha cargado realmente. Cuando no cuadra, el aviso llega en el informe de la mañana con el importe.",
+  "Avvisami quando lo scadenzario non torna con la banca": "Avísame cuando el calendario de pagos no cuadre con el banco",
+  "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Activado: un aviso cuando un cargo nuevo no cuadra, y un recordatorio al día mientras siga así. La comparación en la página del calendario de pagos está igualmente.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Desactivado: ningún aviso. La comparación sigue en la página del calendario de pagos, pero hay que ir a mirarla: así es como una diferencia de 24.671 € pasó inadvertida durante tres meses.",
+  "Scarto minimo in percentuale": "Diferencia mínima en porcentaje",
+  "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Por debajo de esta cuota es redondeo. Vacío: vale la de la plataforma.",
+  "Scarto minimo in euro": "Diferencia mínima en euros",
+  "Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.": "Los dos umbrales valen juntos: se avisa solo si el mismo cargo supera los dos. Vacío: vale la de la plataforma.",
 };
 export default dizionario;
