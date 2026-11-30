@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
+import { CodiciIVA } from "@/components/contabilita/CodiciIVA";
 import {
   impostazioniMancanti,
   useImpostazioniIVA,
@@ -42,7 +43,13 @@ export function ImpostazioniIVA({ anno, onSalvate }: { anno: number; onSalvate?:
   const cfAzienda = String(azienda?.codice_fiscale || azienda?.partita_iva || "").replace(/^IT/i, "").trim().toUpperCase() || null;
   // La chiave rimonta il modulo quando cambiano anno o riga salvata: i valori
   // iniziali vengono sempre dal database, mai da quelli dell'anno prima.
-  return <Modulo key={`${anno}:${s.impostazioni?.aggiornato_il ?? "nuova"}`} anno={anno} s={s} cfAzienda={cfAzienda} onSalvate={onSalvate} />;
+  return (
+    <div className="space-y-5">
+      <Modulo key={`${anno}:${s.impostazioni?.aggiornato_il ?? "nuova"}`} anno={anno} s={s} cfAzienda={cfAzienda} onSalvate={onSalvate} />
+      {/* I codici IVA non sono dell'anno: l'anagrafica è dell'azienda. */}
+      <CodiciIVA />
+    </div>
+  );
 }
 
 function iniziali(s: ReturnType<typeof useImpostazioniIVA>, cfAzienda: string | null): Valori {
