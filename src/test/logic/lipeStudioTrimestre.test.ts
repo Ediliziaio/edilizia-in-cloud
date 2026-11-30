@@ -24,7 +24,7 @@ import { xmlLipe, type ComunicazioneLipe, type RighiLipe } from "@/lib/contabili
 
 const INTERMEDIARIO = "50000020581";
 
-const STUDIO = `﻿<?xml version="1.0" encoding="utf-8"?>
+const STUDIO = `\ufeff<?xml version="1.0" encoding="utf-8"?>
 <iv:Fornitura xmlns:cm="urn:www.agenziaentrate.gov.it:specificheTecniche:common" xmlns:tm="urn:www.agenziaentrate.gov.it:specificheTecniche:telent:v1" xmlns:sc="urn:www.agenziaentrate.gov.it:specificheTecniche:sco:common" xmlns:iv="urn:www.agenziaentrate.gov.it:specificheTecniche:sco:ivp">
   <iv:Intestazione>
     <iv:CodiceFornitura>IVP18</iv:CodiceFornitura>
