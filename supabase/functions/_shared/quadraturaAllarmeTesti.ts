@@ -26,6 +26,12 @@ export interface DistintaFuoriSoglia {
   data: string | null;
   /** 'riba' o 'rid': il titolare va a cercare due cose diverse. */
   strumento?: string | null;
+  /**
+   * La descrizione del movimento come l'ha scritta la banca. NON è il nome del
+   * fornitore: a volte lo contiene («Wind Tre S.p.A.»), a volte no («SEPA 21015
+   * LONATE POZZOLO», che è un paese). Si cita, non si interpreta.
+   */
+  causale?: string | null;
   banca: number | null;
   nostre: number | null;
   riba: number | null;
@@ -146,6 +152,33 @@ export function contorno(altro: AltriNumeri | null | undefined): string {
     .join(" · ");
 }
 
+/**
+ * La causale della banca, ridotta a quello che si legge (30/11/2026).
+ *
+ * Le descrizioni arrivano con la frase ripetuta due volte e con la coda dei
+ * numeri di contratto: «RITIRO DISPOSIZIONE ELETTRONICA RIBA RITIRO
+ * DISPOSIZIONE ELETTRONICA RIBA PER N. 0015 DEL 31/08/26», «ADDEBITO SDD
+ * FINANZIAMENTI MercedesBenzFiSerIT S.p. N: 1171090510/18 ID:740714…». Qui si
+ * tolgono la ripetizione e la coda, e si taglia a 80 caratteri: resta la riga
+ * che il titolare riconosce sull'estratto conto. Non si estrae nessun «nome del
+ * fornitore»: un dato che sembra preciso e non lo è è peggio di nessun dato.
+ */
+export function causaleBreve(causale: string | null | undefined): string | null {
+  if (!causale) return null;
+  let testo = String(causale).replace(/\s+/g, " ").trim();
+  // La coda tecnica: numero di contratto, identificativo del mandato, debitore.
+  testo = testo.split(/\s(?:N:|ID:|DEB:)/)[0].trim();
+  // La frase ripetuta: le prime m parole uguali alle m successive.
+  const parole = testo.split(" ");
+  for (let m = Math.floor(parole.length / 2); m >= 2; m--) {
+    if (parole.slice(0, m).join(" ") === parole.slice(m, 2 * m).join(" ")) {
+      testo = parole.slice(m).join(" ");
+      break;
+    }
+  }
+  return testo.length > 80 ? `${testo.slice(0, 79).trimEnd()}…` : testo;
+}
+
 /** «distinta Ri.Ba. del 31/08/2026», «addebiti RID del 02/11/2026». */
 export function etichettaAddebito(d: DistintaFuoriSoglia): string {
   const che = d.strumento === "rid" ? "addebiti RID" : "distinta Ri.Ba.";
@@ -164,13 +197,15 @@ export function etichettaAddebito(d: DistintaFuoriSoglia): string {
  */
 export function rigaDistinta(d: DistintaFuoriSoglia): string {
   const nostre = d.strumento === "rid" ? "RID" : "Ri.Ba.";
+  const inBanca = causaleBreve(d.causale);
+  const citazione = inBanca ? ` — in banca: «${inBanca}»` : "";
   if (Number(d.riba ?? 0) === 0 && Number(d.nostre ?? 0) === 0) {
     return `la banca ha addebitato ${euro(d.banca)} e in piattaforma non c'è nessuna rata ${nostre}:` +
-      " è un costo che manca";
+      ` è un costo che manca${citazione}`;
   }
   const pct = d.scarto_pct == null ? "" : ` (${percento(d.scarto_pct)})`;
   return `la banca ha ritirato ${euro(d.banca)}, a noi risultano ${euro(d.nostre)}` +
-    ` su ${d.riba ?? 0} ${nostre} — scarto ${euro(d.scarto)}${pct}`;
+    ` su ${d.riba ?? 0} ${nostre} — scarto ${euro(d.scarto)}${pct}${citazione}`;
 }
 
 /**
@@ -237,11 +272,16 @@ export function vociAvviso(a: AziendaCheNonQuadra): VoceAvviso[] {
     }
     const che = righe[0].strumento === "rid" ? "RID" : "Ri.Ba.";
     const totale = righe.reduce((t, d) => t + Math.abs(Number(d.banca ?? 0)), 0);
+    // La causale si cita solo se è la stessa su tutte: con due descrizioni
+    // diverse una sola sarebbe una mezza verità.
+    const causali = new Set(righe.map((d) => causaleBreve(d.causale) ?? ""));
+    const comune = causali.size === 1 ? [...causali][0] : "";
     voci.push({
       etichetta: `addebiti ${che} da ${euro(righe[0].banca)}, sempre uguali`,
       testo: `${righe.length} volte (${righe.map((d) => giorno(d.data)).join(", ")}): ${euro(totale)}` +
         ` usciti dal conto e in piattaforma non c'è nessuna rata ${che}. Un importo che si ripete` +
-        " è un costo fisso: è un fornitore le cui fatture non entrano, non tre problemi diversi",
+        " è un costo fisso: è un fornitore le cui fatture non entrano, non più problemi diversi" +
+        (comune ? ` — in banca: «${comune}»` : ""),
       peso: totale,
     });
   }

@@ -16,6 +16,7 @@ import {
   componiAvvisoQuadratura,
   componiRipristinoQuadratura,
   contorno,
+  causaleBreve,
   etichettaAddebito,
   euro,
   percento,
@@ -59,7 +60,10 @@ const vulcano = (elenco: DistintaFuoriSoglia[]): AziendaCheNonQuadra => ({
   },
 });
 
-const grossa = addebito("2026-08-31", "riba", 49287.74, 30200.34, 15);
+const grossa: DistintaFuoriSoglia = {
+  ...addebito("2026-08-31", "riba", 49287.74, 30200.34, 15),
+  causale: "RITIRO DISPOSIZIONE ELETTRONICA RIBA RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0015 DEL 31/08/26",
+};
 const ridPiccoli = [
   addebito("2026-08-20", "rid", 1193.5, 3148.48),
   addebito("2026-08-24", "rid", 1079.17, 4594.85),
@@ -91,6 +95,27 @@ describe("i numeri e le date, come li legge un commercialista", () => {
   });
 });
 
+describe("la causale della banca si cita, non si interpreta", () => {
+  it("toglie la frase ripetuta due volte", () => {
+    expect(causaleBreve("RITIRO DISPOSIZIONE ELETTRONICA RIBA RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0015 DEL 31/08/26"))
+      .toBe("RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0015 DEL 31/08/26");
+  });
+
+  it("toglie la coda dei numeri di contratto e del mandato", () => {
+    // Le tre Mercedes differiscono solo nel numero di contratto: tagliata la
+    // coda, la citazione è la stessa e il gruppo può mostrarla.
+    const a = causaleBreve("ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p. N: 1171090510/18 ID:740714391471244-0005 DEB: IMPRESA VULCANO S.R.L.");
+    const b = causaleBreve("ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p. N: 1196503678/67 ID:740714391471244-0005 DEB: IMPRESA VULCANO S.R.L.");
+    expect(a).toBe("ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p.");
+    expect(b).toBe(a);
+  });
+
+  it("senza causale non inventa niente", () => {
+    expect(causaleBreve(null)).toBeNull();
+    expect(causaleBreve("")).toBeNull();
+  });
+});
+
 describe("Ri.Ba. e RID non si confondono", () => {
   it("l'etichetta dice quale strumento è", () => {
     expect(etichettaAddebito(grossa)).toBe("distinta Ri.Ba. del 31/08/2026");
@@ -99,7 +124,8 @@ describe("Ri.Ba. e RID non si confondono", () => {
 
   it("la riga mette la banca e noi uno accanto all'altro, con lo scarto", () => {
     expect(rigaDistinta(grossa)).toBe(
-      "la banca ha ritirato 49.287,74 €, a noi risultano 30.200,34 € su 15 Ri.Ba. — scarto -19.087,40 € (-38,7%)",
+      "la banca ha ritirato 49.287,74 €, a noi risultano 30.200,34 € su 15 Ri.Ba. — scarto -19.087,40 €" +
+        " (-38,7%) — in banca: «RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0015 DEL 31/08/26»",
     );
   });
 
@@ -113,6 +139,9 @@ describe("Ri.Ba. e RID non si confondono", () => {
     expect(rigaDistinta(senzaRata)).toBe(
       "la banca ha addebitato 1.593,87 € e in piattaforma non c'è nessuna rata RID: è un costo che manca",
     );
+    // Con la causale, la riga che il titolare ha davanti sull'estratto conto.
+    expect(rigaDistinta({ ...senzaRata, causale: "ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p. N: 1171090510/18" }))
+      .toContain("in banca: «ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p.»");
   });
 
   it("il conteggio li separa: tre Ri.Ba. e dodici RID non sono quindici Ri.Ba.", () => {
@@ -155,14 +184,17 @@ describe("l'avviso da spedire", () => {
     // Su Vulcano sono i tre canoni Mercedes da 1.593,87 € (31/08, 30/09, 30/11):
     // la banca li paga e in piattaforma non c'è nessuna rata. Come tre righe
     // uguali occupavano tre dei quattro posti dell'email.
-    const mercedes = ["2026-08-31", "2026-09-30", "2026-11-30"].map((data): DistintaFuoriSoglia => ({
+    const mercedes = ["2026-08-31", "2026-09-30", "2026-11-30"].map((data, i): DistintaFuoriSoglia => ({
       data, strumento: "rid", banca: 1593.87, nostre: 0, riba: 0, scarto: -1593.87, scarto_pct: -100,
+      causale: `ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p. N: 117109051${i}/18 ID:7407143914`,
     }));
     const voci = vociAvviso(vulcano([grossa, ...mercedes]));
     expect(voci).toHaveLength(2);
     expect(voci[1].etichetta).toBe("addebiti RID da 1.593,87 €, sempre uguali");
     expect(voci[1].testo).toContain("3 volte (31/08/2026, 30/09/2026, 30/11/2026): 4.781,61 €");
     expect(voci[1].testo).toContain("un fornitore le cui fatture non entrano");
+    // La citazione c'è perché, tolta la coda, le tre causali sono la stessa.
+    expect(voci[1].testo).toContain("in banca: «ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p.»");
     // Il gruppo pesa il totale, ma 19.087 € restano sopra 4.781 €.
     expect(voci[0].peso).toBeGreaterThan(voci[1].peso);
   });
