@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { CampiModulo } from "@/components/campo/CampiModulo";
@@ -327,22 +328,32 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale }: { orderId:
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label={tr("Tipo di rapportino")} className="grid gap-2 sm:grid-cols-2">
-        {([
-          { v: "lavori" as const, icona: Hammer, titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
-          { v: "trasporti" as const, icona: Truck, titolo: tr("Rapportino trasporti"),
+      {(() => {
+        const voci = [
+          { v: "lavori" as const, icona: Hammer, corto: tr("Lavori"), titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
+          { v: "trasporti" as const, icona: Truck, corto: tr("Trasporti"), titolo: tr("Rapportino trasporti"),
             sotto: canViewCosts ? tr("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km") : tr("Serve il permesso Costi o Acquisti") },
-        ]).map(({ v, icona: Icona, titolo, sotto }) => (
-          <button key={v} type="button" role="radio" aria-checked={tipo === v} disabled={v === "trasporti" && !canViewCosts}
-            onClick={() => setTipoScelto(v)}
-            className={cn("flex items-start gap-2 rounded-lg border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60",
-              tipo === v ? "border-blue-600 bg-blue-50 text-blue-950" : "border-border hover:bg-slate-50")}>
-            <Icona className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0"><span className="block text-sm font-medium">{titolo}</span>
-              <span className="block text-xs text-muted-foreground">{sotto}</span></span>
-          </button>
-        ))}
-      </div>
+        ];
+        return (
+          <div className="space-y-1.5">
+            <div role="radiogroup" aria-label={tr("Tipo di rapportino")} className={RIGA_PILLOLE}>
+              {voci.map(({ v, icona: Icona, corto, titolo, sotto }) => (
+                <button key={v} type="button" role="radio" aria-checked={tipo === v} aria-label={titolo} title={sotto}
+                  disabled={v === "trasporti" && !canViewCosts} onClick={() => setTipoScelto(v)}
+                  className={cn(PILLOLA, "disabled:cursor-not-allowed disabled:opacity-60", tipo === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
+                  <Icona className="mr-1 inline h-3 w-3" />{corto}
+                  {/* Il motivo sta sul comando spento, per chi legge con lo schermo e per il test. */}
+                  {v === "trasporti" && !canViewCosts && <span className="sr-only"> — {sotto}</span>}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {voci.find((x) => x.v === tipo)?.sotto}
+              {!canViewCosts && tipo !== "trasporti" && <span className="ml-1 text-amber-700">{tr("I trasporti servono il permesso Costi o Acquisti.")}</span>}
+            </p>
+          </div>
+        );
+      })()}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8" aria-expanded={!!periodo}
           onClick={() => setPeriodo(periodo ? null : { dal: giorni[giorni.length - 1].data, al: oggi, feriali: true })}>
