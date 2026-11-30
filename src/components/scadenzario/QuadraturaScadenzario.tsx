@@ -35,6 +35,7 @@ const db = supabase as any;
 const DOVE: Record<ChiaveQuadratura, string | null> = {
   distinte_con_scarto: null,
   distinte_non_riconciliate: "/azienda/tesoreria",
+  rid_non_abbinati: "/azienda/tesoreria",
   note_credito_scollegate: "/azienda/documenti/fatture-ricevute?tipo=TD04",
   fatture_non_registrate: "/azienda/documenti/fatture-ricevute?contab=non",
   rate_senza_data: null,
@@ -66,8 +67,9 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
   });
 
   const ETICHETTE: Record<ChiaveQuadratura, string> = {
-    distinte_con_scarto: t("distinte Ri.Ba. che non quadrano"),
+    distinte_con_scarto: t("addebiti Ri.Ba./RID che non quadrano"),
     distinte_non_riconciliate: t("distinte Ri.Ba. da abbinare"),
+    rid_non_abbinati: t("addebiti RID da abbinare"),
     note_credito_scollegate: t("note di credito da collegare"),
     fatture_non_registrate: t("fatture ricevute da registrare"),
     rate_senza_data: t("rate senza scadenza"),
@@ -108,21 +110,22 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
             </p>
           : <table className="w-full whitespace-nowrap text-left text-xs [&_td]:px-2.5 [&_th]:px-2.5 [&_td]:py-1 [&_th]:py-1.5">
               <thead className="bg-muted/50 text-[11px]"><tr>
-                <th><Landmark aria-hidden="true" className="mr-1 inline h-3 w-3" />{t("Distinta Ri.Ba.")}</th>
+                <th><Landmark aria-hidden="true" className="mr-1 inline h-3 w-3" />{t("Addebito della banca")}</th>
                 <th className="text-right">{t("Addebitato")}</th>
-                <th className="text-right">{t("Nelle nostre Ri.Ba.")}</th>
+                <th className="text-right">{t("Nelle nostre rate")}</th>
                 <th className="text-right">{t("Scarto")}</th>
                 <th>{t("Abbinata")}</th>
               </tr></thead>
               <tbody>{(distinte.data ?? []).map((r, i) => {
                 const scarto = r.scarto ?? 0;
                 const grave = scartoGrave(r.scarto);
-                return <tr key={`${r.riga}-${r.data_distinta ?? i}`} className="border-t">
-                  <td>{r.data_distinta ? formatDateIt(r.data_distinta)
+                return <tr key={`${r.strumento}-${r.riga}-${r.data_distinta ?? i}`} className="border-t">
+                  <td><span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">{r.strumento === "rid" ? t("RID") : t("Ri.Ba.")}</span>
+                    {r.data_distinta ? formatDateIt(r.data_distinta)
                     : r.riga === "futura" ? t("Non ancora addebitate")
                     : r.riga === "senza_distinta" ? t("Scadute e mai addebitate")
                     : t("Senza scadenza")}
-                    <span className="ml-1.5 text-muted-foreground">{t("{n} Ri.Ba.", { n: r.riba_nostre })}</span></td>
+                    <span className="ml-1.5 text-muted-foreground">{t("{n} rate", { n: r.riba_nostre })}</span></td>
                   <td className="text-right tabular-nums">{r.importo_banca != null ? formatCurrency(r.importo_banca) : "—"}</td>
                   <td className="text-right tabular-nums">{formatCurrency(r.importo_nostro)}</td>
                   <td className={cn("text-right font-semibold tabular-nums", grave && "text-destructive")}>
@@ -134,7 +137,7 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
               })}</tbody>
             </table>}
         <p className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">
-          {t("Una Ri.Ba. appartiene alla distinta che la ritira entro una settimana dalla scadenza. «Scadute e mai addebitate» comprende anche il periodo precedente al collegamento della banca, che non si può confrontare.")}
+          {t("Una rata appartiene all'addebito che la ritira entro una settimana dalla scadenza; Ri.Ba. e RID non si sommano mai nella stessa riga. «Scadute e mai addebitate» comprende anche il periodo precedente al collegamento della banca, che non si può confrontare.")}
         </p>
       </div>}
     </section>

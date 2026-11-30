@@ -19,6 +19,8 @@ export interface Quadratura {
   rate_senza_data: VoceQuadratura;
   note_credito_scollegate: VoceQuadratura;
   distinte_non_riconciliate: VoceQuadratura;
+  /** I RID contati a parte dalle Ri.Ba.: si chiudono in un altro posto (30/11/2026). */
+  rid_non_abbinati: VoceQuadratura;
   distinte_con_scarto: VoceQuadratura;
   uscite_banca_non_abbinate: VoceQuadratura;
 }
@@ -26,7 +28,11 @@ export interface Quadratura {
 /** Una riga del confronto con la banca: una distinta, oppure futura / senza distinta / senza data. */
 export interface RigaDistinta {
   riga: string;
+  /** Ri.Ba. o RID: due strumenti, due righe, mai sommati insieme. */
+  strumento: "riba" | "rid";
   data_distinta: string | null;
+  /** C'è solo quando quel giorno l'addebito è uno: è da lì che si abbina. */
+  movimento_id: string | null;
   importo_banca: number | null;
   riconciliata: boolean | null;
   riba_nostre: number;
@@ -45,8 +51,9 @@ export type ChiaveQuadratura = keyof Quadratura;
 export function vociDaMostrare(q: Quadratura | undefined): { chiave: ChiaveQuadratura; voce: VoceQuadratura }[] {
   if (!q) return [];
   const ordine: ChiaveQuadratura[] = [
-    "distinte_con_scarto", "distinte_non_riconciliate", "note_credito_scollegate",
-    "fatture_non_registrate", "rate_senza_data", "uscite_banca_non_abbinate",
+    "distinte_con_scarto", "distinte_non_riconciliate", "rid_non_abbinati",
+    "note_credito_scollegate", "fatture_non_registrate", "rate_senza_data",
+    "uscite_banca_non_abbinate",
   ];
   return ordine.map((chiave) => ({ chiave, voce: q[chiave] })).filter((v) => (v.voce?.quante ?? 0) > 0);
 }
