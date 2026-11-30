@@ -36,6 +36,8 @@ Non sono state apportate migrazioni, modifiche al database o variazioni al login
 
 Esito: **106 test Vitest e 12 percorsi browser superati**, nessun errore JavaScript nei percorsi provati. Lint del codice aggiunto e dell’ingresso app senza errori né avvisi; typecheck dedicato e build della preview superati. La build emette un avviso sulla dimensione del solo modulo PDF caricato a richiesta.
 
+Le verifiche estese dell’intero gestionale non sono confermate: `VITE_APP_MODE=mobile vite build --outDir dist-mobile-v1-app` è stato interrotto dopo oltre 17 minuti (13.363 moduli trasformati, output non completato); il typecheck globale `tsc -p tsconfig.app.json` è stato interrotto dopo oltre 10 minuti senza esito. Non sono conteggiati tra i controlli superati. Il typecheck dedicato della V1 e la build della preview hanno invece terminato con codice 0.
+
 Il registro automatico dei percorsi è in `output/mobile-v1/e2e-results.json`, con screenshot e un PDF effettivamente generato. Sono verificati dati persistenti, foto dopo riapertura, idempotenza, correzioni, IVA, ripartizioni, isolamento della vista per ruolo, bozze dopo errore, retry, offline, ricerca, periodi e pulsante indietro.
 
 I test di dominio e integrazione usano Vitest. L’integrazione sessione è verificata con client simulato: dimostra i filtri e l’abilitazione delle query, non certifica le policy sul database remoto. Non è stata usata una sessione aziendale autenticata nel browser.
