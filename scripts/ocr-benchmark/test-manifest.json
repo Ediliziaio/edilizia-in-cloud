@@ -38,6 +38,7 @@
   "src/test/logic/smartDocumentAnalyzer.test.ts",
   "src/test/logic/smartDocumentImport.test.ts",
   "src/test/logic/ufficioLingua.test.ts",
+  "src/test/logic/whatsappPdfScansione.test.ts",
   "src/test/security/documentAiAnalysisReadonlySql.test.ts",
   "src/test/security/documentAiAnalyzerCasSql.test.ts",
   "src/test/security/documentAiAnalyzerConcurrency.test.ts",
