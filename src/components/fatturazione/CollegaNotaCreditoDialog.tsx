@@ -7,7 +7,7 @@
  * sola fattura di quel fornitore, importo uguale al centesimo) la trova già pronta da confermare; negli altri
  * casi si vede la proposta e si sceglie. In ogni caso conferma una persona: qui niente si collega da solo.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -93,20 +93,24 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
   const esito = data?.esito;
   const proposte = esito?.proposte ?? [];
 
-  const [importi, setImporti] = useState<Record<string, string>>({});
   const [cerca, setCerca] = useState("");
-  const [letto, setLetto] = useState(false);
   const [salvataggio, setSalvataggio] = useState(false);
+  // Quello che ha scritto una persona; finché non scrive niente valgono gli importi
+  // di partenza. Si calcolano, non si copiano in uno stato dentro un effetto: una
+  // copia va aggiornata quando la fonte cambia, e ci si dimentica sempre.
+  const [modifiche, setModifiche] = useState<Record<string, string> | null>(null);
 
-  // Si parte da com'è ora; se non c'è ancora niente, da quello che dice l'XML.
-  useEffect(() => {
-    if (!data || letto) return;
-    setLetto(true);
-    const iniziali = data.storni.length > 0
+  // Si parte da com'è ora; se non c'è ancora niente, da quello che dice la fattura.
+  const iniziali = useMemo(() => {
+    if (!data) return {};
+    const base = data.storni.length > 0
       ? data.storni.map((s) => [s.fattura_id, Number(s.importo)] as const)
       : data.esito.proposte.map((p) => [p.fattura_id, Number(p.importo)] as const);
-    setImporti(Object.fromEntries(iniziali.map(([id, v]) => [id, testoImporto(v)])));
-  }, [data, letto]);
+    return Object.fromEntries(base.map(([id, v]) => [id, testoImporto(v)]));
+  }, [data]);
+  const importi = modifiche ?? iniziali;
+  const setImporti = (v: Record<string, string> | ((prima: Record<string, string>) => Record<string, string>)) =>
+    setModifiche(typeof v === "function" ? v(importi) : v);
 
   const collegata = (data?.storni.length ?? 0) > 0;
   const candidate = useMemo(() => data?.candidate ?? [], [data?.candidate]);
