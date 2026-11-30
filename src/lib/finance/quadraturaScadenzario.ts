@@ -1,0 +1,57 @@
+/**
+ * La quadratura dello scadenzario: i numeri che devono stare a zero (30/11/2026).
+ *
+ * Logica pura, separata dal componente perché si possa provare da sola. Le due
+ * fonti sono `scadenzario_quadratura` (i contatori) e `riba_quadratura_distinte`
+ * (ogni distinta Ri.Ba. della banca accanto alle Ri.Ba. che risultano a noi).
+ */
+
+/** Un numero della quadratura: quante cose e quanto valgono. */
+export interface VoceQuadratura {
+  quante: number;
+  importo?: number;
+  /** Solo per le distinte che non quadrano: lo scarto più grosso. */
+  scarto_massimo?: number;
+}
+
+export interface Quadratura {
+  fatture_non_registrate: VoceQuadratura;
+  rate_senza_data: VoceQuadratura;
+  note_credito_scollegate: VoceQuadratura;
+  distinte_non_riconciliate: VoceQuadratura;
+  distinte_con_scarto: VoceQuadratura;
+  uscite_banca_non_abbinate: VoceQuadratura;
+}
+
+/** Una riga del confronto con la banca: una distinta, oppure futura / senza distinta / senza data. */
+export interface RigaDistinta {
+  riga: string;
+  data_distinta: string | null;
+  importo_banca: number | null;
+  riconciliata: boolean | null;
+  riba_nostre: number;
+  importo_nostro: number;
+  scarto: number | null;
+  scarto_pct: number | null;
+}
+
+export type ChiaveQuadratura = keyof Quadratura;
+
+/**
+ * Le voci da mostrare, in ordine di gravità: prima le distinte che non quadrano
+ * (la banca ha addebitato una cifra diversa), poi quello che si chiude con un
+ * clic, per ultimo il lavoro di riconciliazione. Le voci a zero non si mostrano.
+ */
+export function vociDaMostrare(q: Quadratura | undefined): { chiave: ChiaveQuadratura; voce: VoceQuadratura }[] {
+  if (!q) return [];
+  const ordine: ChiaveQuadratura[] = [
+    "distinte_con_scarto", "distinte_non_riconciliate", "note_credito_scollegate",
+    "fatture_non_registrate", "rate_senza_data", "uscite_banca_non_abbinate",
+  ];
+  return ordine.map((chiave) => ({ chiave, voce: q[chiave] })).filter((v) => (v.voce?.quante ?? 0) > 0);
+}
+
+/** Uno scarto sotto l'euro è arrotondamento, non un problema. */
+export function scartoGrave(scarto: number | null | undefined): boolean {
+  return Math.abs(Number(scarto ?? 0)) > 1;
+}
