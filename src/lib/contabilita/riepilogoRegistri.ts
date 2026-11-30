@@ -1,0 +1,118 @@
+/**
+ * Il «Riepilogo per registri IVA»: i tipi e le due domande che la tabella fa
+ * ai numeri (30/11/2026).
+ *
+ * I numeri arrivano da `iva_riepilogo_registri` come stringhe decimali — è
+ * così che PostgREST serializza i `numeric`, per non perdere centesimi in un
+ * double. Si convertono qui, in un posto solo.
+ */
+export interface ValoriRegistroIva {
+  imponibile: number;
+  imposta: number;
+  imposta_detraibile: number;
+  imposta_indetraibile: number;
+  imposta_differita: number;
+  non_imponibile_esente: number;
+}
+export interface RigaRegistroIva extends ValoriRegistroIva {
+  codice: string;
+  descrizione: string;
+}
+export interface RegistroIvaRiepilogo {
+  chiave: "acquisti_1" | "vendite_1" | "vendite_2" | "vendite_3";
+  nome: string;
+  lato: "acquisti" | "vendite";
+  ordine: number;
+  righe: RigaRegistroIva[];
+  totale: ValoriRegistroIva;
+}
+export interface RiepilogoRegistriIva {
+  calcolabile: boolean;
+  motivo?: string;
+  etichetta?: string;
+  anno?: number;
+  periodo?: number;
+  dal?: string;
+  al?: string;
+  registri?: RegistroIvaRiepilogo[];
+  totali_lato?: Partial<Record<"acquisti" | "vendite", ValoriRegistroIva>>;
+  avvisi?: string[];
+}
+
+export const CAMPI_REGISTRO_IVA = [
+  "imponibile",
+  "imposta",
+  "imposta_detraibile",
+  "imposta_indetraibile",
+  "imposta_differita",
+  "non_imponibile_esente",
+] as const;
+
+const numero = (v: unknown): number => {
+  const n = typeof v === "number" ? v : Number.parseFloat(String(v ?? ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const valori = (v: Partial<Record<string, unknown>> | undefined): ValoriRegistroIva =>
+  Object.fromEntries(CAMPI_REGISTRO_IVA.map((c) => [c, numero(v?.[c])])) as unknown as ValoriRegistroIva;
+
+/** Normalizza la risposta della RPC: numeri veri, elenchi mai `undefined`. */
+export function leggiRiepilogoRegistri(dati: unknown): RiepilogoRegistriIva {
+  const d = (dati ?? {}) as Record<string, unknown>;
+  const registri = Array.isArray(d.registri) ? (d.registri as Record<string, unknown>[]) : [];
+  const lati = (d.totali_lato ?? {}) as Record<string, Record<string, unknown>>;
+  return {
+    calcolabile: d.calcolabile === true,
+    motivo: typeof d.motivo === "string" ? d.motivo : undefined,
+    etichetta: typeof d.etichetta === "string" ? d.etichetta : undefined,
+    anno: typeof d.anno === "number" ? d.anno : undefined,
+    periodo: typeof d.periodo === "number" ? d.periodo : undefined,
+    dal: typeof d.dal === "string" ? d.dal : undefined,
+    al: typeof d.al === "string" ? d.al : undefined,
+    avvisi: Array.isArray(d.avvisi) ? d.avvisi.map(String) : undefined,
+    registri: registri.map((r) => ({
+      chiave: String(r.chiave) as RegistroIvaRiepilogo["chiave"],
+      nome: String(r.nome ?? ""),
+      lato: r.lato === "acquisti" ? "acquisti" : "vendite",
+      ordine: numero(r.ordine),
+      righe: (Array.isArray(r.righe) ? (r.righe as Record<string, unknown>[]) : []).map((x) => ({
+        codice: String(x.codice ?? ""),
+        descrizione: String(x.descrizione ?? ""),
+        ...valori(x),
+      })),
+      totale: valori(r.totale as Record<string, unknown>),
+    })),
+    totali_lato: {
+      ...(lati.acquisti ? { acquisti: valori(lati.acquisti) } : {}),
+      ...(lati.vendite ? { vendite: valori(lati.vendite) } : {}),
+    },
+  };
+}
+
+/** Una riga senza movimenti: lo studio la stampa, e si tiene più in basso. */
+export const rigaVuota = (r: RigaRegistroIva): boolean =>
+  CAMPI_REGISTRO_IVA.every((c) => r[c] === 0);
+
+/**
+ * Il doppio passaggio visto dal lato del controllo: ogni riga di un registro
+ * vendite proiettato deve avere la gemella in acquisti, con gli stessi numeri.
+ * Se non ce l'ha, il riepilogo sta mentendo su qualcosa.
+ */
+export function scartiDelDoppioPassaggio(registri: readonly RegistroIvaRiepilogo[]): string[] {
+  const acquisti = registri.find((r) => r.chiave === "acquisti_1");
+  if (!acquisti) return [];
+  const fuori: string[] = [];
+  for (const reg of registri) {
+    if (reg.chiave !== "vendite_2" && reg.chiave !== "vendite_3") continue;
+    for (const riga of reg.righe) {
+      if (rigaVuota(riga)) continue;
+      const gemella = acquisti.righe.find((x) => x.codice === riga.codice);
+      if (!gemella) {
+        fuori.push(`${riga.codice}: in ${reg.nome} ma non nel registro acquisti`);
+      } else if (gemella.imponibile !== riga.imponibile || gemella.imposta !== riga.imposta) {
+        fuori.push(`${riga.codice}: ${reg.nome} e acquisti non coincidono`);
+      }
+    }
+  }
+  return fuori;
+}
