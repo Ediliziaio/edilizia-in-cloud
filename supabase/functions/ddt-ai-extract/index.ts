@@ -18,15 +18,19 @@ import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { BUCKET_ANALISI_DOCUMENTI, valutaFile } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
-import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
 import { controllaDocumento } from "../_shared/controlliDocumento.ts";
 import { base64ToBytes, bytesToBase64 } from "../_shared/base64.ts";
 import { testoDentroIlPdf } from "../_shared/documentoTestoPrima.ts";
-import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
+import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 
 import { DDT_EXTRACTION_PROMPT, normalizeDdtPayload } from "../_shared/estrazioneDdt.ts";
+import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
+import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
+import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
+import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
 
 Deno.serve(async (req) => {
+  const scadenza = Date.now() + 135_000;
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return errorResponse("POST only", 405, cors);
@@ -102,7 +106,21 @@ Deno.serve(async (req) => {
       fingerprintInput = `${storage_bucket}/${storage_path}`;
     }
 
-    const normalizedMimeType = resolvedMimeType || "application/pdf";
+    let bytes = base64ToBytes(base64);
+    if (bytes.byteLength > 18 * 1024 * 1024) return errorResponse("Documento troppo grande (max 18 MB)", 413, cors);
+    let normalizedMimeType = tipoFileDdt(bytes);
+    const improntaOriginale = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+    if (normalizedMimeType === "image/bmp") {
+      const { bmpInPng } = await import("../_shared/conversioneBmp.ts");
+      bytes = await bmpInPng(bytes); normalizedMimeType = "image/png"; base64 = bytesToBase64(bytes);
+    } else if (normalizedMimeType === "image/heic") {
+      const { heicInJpeg } = await import("../_shared/conversioneHeic.ts");
+      bytes = await heicInJpeg(bytes); normalizedMimeType = "image/jpeg"; base64 = bytesToBase64(bytes);
+    }
+    if (!normalizedMimeType || !["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(normalizedMimeType)) {
+      return errorResponse("Carica un PDF o una foto JPEG, PNG o WebP valida. Converti HEIC e BMP prima della lettura.", 400, cors);
+    }
+    fingerprintInput = Array.from(improntaOriginale).map(b => b.toString(16).padStart(2, "0")).join("");
     const dataUrl = `data:${normalizedMimeType};base64,${base64}`;
     const isImage = normalizedMimeType.startsWith("image/");
 
@@ -131,32 +149,36 @@ Deno.serve(async (req) => {
       resolvedMimeType,
       testoPdf ? "testo" : "file",
     ]);
-    const aiResult = await aiRouterComplete({
+    const originali = [{ bytes: base64ToBytes(base64), mime: normalizedMimeType, nome: resolvedFileName }];
+    const pagineAttese = await pagineDegliOriginali(originali);
+    const verifica = await leggiDocumentoVerificato<Awaited<ReturnType<typeof aiRouterComplete>>>({
+      tipo: "ddt", pagineAttese, scadenza,
+      rimborsa: (r, motivo) => rimborsaAddebitoAi(supabaseAdmin, { ledgerId: r.ledgerId, motivo }),
+      leggi: async passo => {
+        const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
+        const contenuto = selezionate.length ? selezionate : userContent;
+        return aiRouterComplete({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: supabaseAdmin as any,
       taskKey: "pdf_vision_extract",
       messages: [
         { role: "system", content: conRegoleDocumento(DDT_EXTRACTION_PROMPT) },
-        { role: "user", content: userContent },
+        { role: "user", content: [...contenuto, ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : [])] },
       ],
-      params: { temperature: 0.0, max_tokens: 6000 },
+      turnControl: passo.controlloTempo,
+      ...(passo.tentativo ? { forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true } : {}),
+      params: { temperature: 0.0, max_tokens: passo.tentativo && passo.modalita === "completa" ? 16000 : 10000, timeoutMs: Math.max(1, Math.min(passo.timeoutMs, scadenza - Date.now())) },
       responseFormat: { type: "json_object" },
       companyId: company_id,
       userId,
-      idempotencyKey,
+      idempotencyKey: `${idempotencyKey}:verificata-v1:${passo.tentativo}`,
+        });
+      },
     });
+    const aiResult = verifica.risposta;
     const elapsedMs = Date.now() - t0;
 
-    const letto = leggiJsonDalModello(aiResult.content);
-    if (!letto) {
-      console.error("[ddt-ai-extract] risposta del modello non leggibile:", String(aiResult.content ?? "").slice(0, 200));
-      // Il provider ha lavorato ma la lettura non serve: errore nostro, si rimborsa (16/11/2026).
-      // deno-lint-ignore no-explicit-any
-      await rimborsaAddebitoAi(supabaseAdmin as any, { ledgerId: aiResult.ledgerId, motivo: "risposta JSON non leggibile" });
-      const e = letturaNonRiuscita();
-      return jsonResponse(e.body, e.status, cors);
-    }
-    const ddt = normalizeDdtPayload(letto);
+    const ddt = normalizeDdtPayload(verifica.dati);
     // Cosa non torna nella lettura (mittente = destinatario, righe senza quantità, totali…) e quali campi guardare.
     const controlli = controllaDocumento("ddt", ddt);
 
@@ -223,13 +245,15 @@ Deno.serve(async (req) => {
       ai_meta: {
         model_used: aiResult.modelUsed,
         tokens: aiResult.totalTokens,
-        cost_eur: aiResult.costRealEur,
-        cost_billed_eur: aiResult.costBilledEur,
+        cost_eur: verifica.tentativi.reduce((s, r) => s + (r.costRealEur ?? 0), 0),
+        cost_billed_eur: verifica.tentativi.reduce((s, r) => s + (r.rimborsato || r.chargeSkipped ? 0 : r.costBilledEur ?? 0), 0),
+        letture: verifica.tentativi.length,
         elapsed_ms: elapsedMs,
       },
     }, 200, cors);
   } catch (err) {
     if (err instanceof Response) return err;
+    if (err instanceof LetturaDocumentoIncompleta) return errorResponse(err.message, 502, cors);
     const e = erroreAiPerUtente(err);
     if (e) return jsonResponse(e.body, e.status, getCorsHeaders(req));
     return errorResponse(err instanceof Error ? err.message : String(err), 500, getCorsHeaders(req));

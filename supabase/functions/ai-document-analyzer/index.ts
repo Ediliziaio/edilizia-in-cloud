@@ -34,6 +34,8 @@ import { BUCKET_ANALISI_DOCUMENTI, valutaFile } from "../_shared/storageAmmesso.
 import { controllaDocumento, statoAnalisi } from "../_shared/controlliDocumento.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { erroreAiPerUtente, erroreDaCorpo, type ErroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { ESTENSIONI_COMPUTO_NATIVO, MAX_DOCUMENTO_OCR_BYTE, estensioneDocumento, limiteImportazioneDocumento, mimeDocumentoOcr } from "../../../shared/documenti/formati.ts";
+import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
 
 interface AnalyzeRequest {
   storage_bucket: string;
@@ -42,6 +44,11 @@ interface AnalyzeRequest {
   file_name?: string;
   mime_type?: string;
   file_size?: number;
+  original_storage_bucket?: string;
+  original_storage_path?: string;
+  original_file_name?: string;
+  original_mime_type?: string;
+  original_file_size?: number;
   hint?: string;
 }
 
@@ -60,7 +67,17 @@ interface ParserInvocation {
   metadata?: AnyRecord;
 }
 
-const ROUTER_CLASSIFIER_MAX_SIZE = 18 * 1024 * 1024;
+class ErroreFileDocumento extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+function verificaDimensioneDocumento(nome: string, size: unknown, mime = ""): void {
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) throw new ErroreFileDocumento("Il documento è vuoto o la dimensione non è valida.", 400);
+  const limite = mime === "application/pdf" || mime.startsWith("image/") ? MAX_DOCUMENTO_OCR_BYTE : limiteImportazioneDocumento(nome);
+  if (size > limite) throw new ErroreFileDocumento(limite === MAX_DOCUMENTO_OCR_BYTE
+    ? "PDF e foto: massimo 18 MB. Dividi il documento o usa l'importazione computi dedicata."
+    : "Il computo supera il limite di 50 MB.", 413);
+}
 
 /** Un errore di un'altra funzione, già nella forma da dare al client (codice e stato): si rilancia com'è. */
 class ErroreRilanciato extends Error {
@@ -97,17 +114,21 @@ async function hashStorageFile(
   supabase: any,
   bucket: string,
   path: string,
-): Promise<string | null> {
-  try {
-    const { data, error } = await supabase.storage.from(bucket).download(path);
-    if (error || !data) return null;
-    const buffer = await data.arrayBuffer();
-    const hashBuf = await crypto.subtle.digest("SHA-256", buffer);
-    return Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  } catch (e) {
-    console.warn("[ai-document-analyzer] hashStorageFile fallita:", e instanceof Error ? e.message : e);
-    return null;
-  }
+  fileName: string,
+  mimeType: string,
+): Promise<{ sha256: string; size: number }> {
+  const { data, error } = await supabase.storage.from(bucket).download(path);
+  if (error || !data) throw new ErroreFileDocumento("Documento non trovato nello storage: caricalo di nuovo.", 404);
+  // Conta i byte reali prima di allocare/base64/invocare altri parser: file_size del client non è una prova.
+  verificaDimensioneDocumento(fileName, data.size, mimeType);
+  if (typeof data.type === "string") verificaDimensioneDocumento(fileName, data.size, data.type.toLowerCase());
+  const buffer = await data.arrayBuffer();
+  verificaDimensioneDocumento(fileName, buffer.byteLength, mimeType);
+  // Un PDF rinominato .xlsx non ottiene il limite riservato ai computi nativi.
+  const formatoReale = tipoFileDdt(new Uint8Array(buffer));
+  if (formatoReale) verificaDimensioneDocumento(fileName, buffer.byteLength, formatoReale);
+  const hashBuf = await crypto.subtle.digest("SHA-256", buffer);
+  return {sha256: Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join(""), size: buffer.byteLength};
 }
 
 function safeStorageName(name: string): string {
@@ -400,7 +421,13 @@ serve(async (req) => {
       return errorResponse("storage_bucket and storage_path required", 400, cors);
     }
     const resolvedFileName = file_name ?? storage_path.split("/").pop() ?? "documento";
-    const resolvedMimeType = mime_type ?? "application/pdf";
+    const resolvedMimeType = (mime_type || mimeDocumentoOcr({name: resolvedFileName}) || "application/octet-stream").split(";")[0].trim().toLowerCase();
+    const haOriginale = body.original_storage_bucket !== undefined || body.original_storage_path !== undefined;
+    if (haOriginale && (!body.original_storage_bucket || !body.original_storage_path)) return errorResponse("Riferimento all'originale incompleto", 400, cors);
+    const originalBucket = body.original_storage_bucket ?? storage_bucket;
+    const originalPath = body.original_storage_path ?? storage_path;
+    const originalName = body.original_file_name ?? (haOriginale ? originalPath.split("/").pop() ?? resolvedFileName : resolvedFileName);
+    const originalMime = (body.original_mime_type || (haOriginale ? mimeDocumentoOcr({name: originalName}) || resolvedMimeType : resolvedMimeType)).split(";")[0].trim().toLowerCase();
 
     // Resolve company_id dell'utente, ma rispetta l'azienda effettiva passata dal client
     // (necessario per super admin / company switcher).
@@ -421,13 +448,23 @@ serve(async (req) => {
     const fileAmmesso = valutaFile({ bucket: storage_bucket, path: storage_path }, BUCKET_ANALISI_DOCUMENTI, { companyId, userId });
     if (!fileAmmesso.ok) return errorResponse("Bucket o percorso del file non validi", 400, cors);
     if (!fileAmmesso.conChiaveDiServizio) return errorResponse("File fuori dalle cartelle ammesse", 403, cors);
+    const originaleAmmesso = valutaFile({ bucket: originalBucket, path: originalPath }, BUCKET_ANALISI_DOCUMENTI, { companyId, userId });
+    if (!originaleAmmesso.ok) return errorResponse("Bucket o percorso dell'originale non validi", 400, cors);
+    if (!originaleAmmesso.conChiaveDiServizio) return errorResponse("Originale fuori dalle cartelle ammesse", 403, cors);
+    if (file_size !== undefined) verificaDimensioneDocumento(resolvedFileName, file_size, resolvedMimeType);
+    if (body.original_file_size !== undefined) verificaDimensioneDocumento(originalName, body.original_file_size, originalMime);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, companyId, cors);
     if (paymentBlock) return paymentBlock;
 
     // ── 1) Hash file (idempotency) ──────────────────────────────────────
-    const sha256 = await hashStorageFile(supabaseAdmin, storage_bucket, storage_path);
+    const letto = await hashStorageFile(supabaseAdmin, storage_bucket, storage_path, resolvedFileName, resolvedMimeType);
+    const originale = originalBucket === storage_bucket && originalPath === storage_path ? letto
+      : await hashStorageFile(supabaseAdmin, originalBucket, originalPath, originalName, originalMime);
+    const sha256 = originale.sha256;
+    const originalFile = {storage_bucket: originalBucket, storage_path: originalPath, name: originalName, mime_type: originalMime, size: originale.size};
+    const documentFiles = { originale: originalFile, lettura: {storage_bucket, storage_path, name: resolvedFileName, mime_type: resolvedMimeType, size: letto.size} };
     // Riga esistente NON riusabile come cache (failed/processing): va
     // RICICLATA, non re-inserita — l'unique (company_id, sha256_hash)
     // trasformava ogni retry dello stesso PDF in un 500 "duplicate key".
@@ -435,7 +472,7 @@ serve(async (req) => {
     if (sha256) {
       const { data: existing } = await supabaseAdmin
         .from("document_analysis_results")
-        .select("id, doc_type, classification_confidence, parser_used, structured_fields, validation_warnings, status, processing_time_ms, cost_eur")
+        .select("id, doc_type, classification_confidence, parser_used, structured_fields, validation_warnings, status, processing_time_ms, cost_eur, storage_bucket, storage_path, file_name, mime_type, file_size_bytes")
         .eq("company_id", companyId)
         .eq("sha256_hash", sha256)
         .maybeSingle();
@@ -452,6 +489,7 @@ serve(async (req) => {
             valid: (existing.validation_warnings ?? []).filter((w: ValidationWarning) => w.severity === "error").length === 0,
           },
           status: existing.status,
+          file: {storage_bucket: existing.storage_bucket, storage_path: existing.storage_path, name: existing.file_name, mime_type: existing.mime_type, size: existing.file_size_bytes},
         }, 200, cors);
       }
       if (existing) staleRowId = existing.id;
@@ -460,11 +498,13 @@ serve(async (req) => {
     // ── 2) Insert (o riciclo) pending record ────────────────────────────
     const pendingFields = {
       company_id: companyId,
-      storage_bucket,
-      storage_path,
-      file_name: resolvedFileName,
-      mime_type: resolvedMimeType,
-      file_size_bytes: file_size,
+      storage_bucket: originalBucket,
+      storage_path: originalPath,
+      file_name: originalName,
+      mime_type: originalMime,
+      file_size_bytes: originale.size,
+      // Nessuna colonna nuova: il JSON conserva anche la copia usata per leggere, distinta dall'allegato.
+      structured_fields: { _document_files: documentFiles },
       sha256_hash: sha256,
       doc_type: "documento_generico",
       parser_used: "pending",
@@ -499,26 +539,25 @@ serve(async (req) => {
       next_action?: { kind?: string; autoflow_function?: string };
       ai_meta?: { model_used?: string; cost_eur?: number };
     } = {};
-    const fileExt = resolvedFileName.split(".").pop()?.toLowerCase() ?? "";
-    const canTreatLargeFileAsComputo = !!file_size
-      && file_size > ROUTER_CLASSIFIER_MAX_SIZE
-      && ["pdf", "xlsx", "xls", "xpwe", "dcf"].includes(fileExt);
+    const fileExt = estensioneDocumento(resolvedFileName);
+    const formatoComputoNativo = (ESTENSIONI_COMPUTO_NATIVO as readonly string[]).includes(fileExt)
+      && resolvedMimeType !== "application/pdf" && !resolvedMimeType.startsWith("image/");
 
-    if (canTreatLargeFileAsComputo) {
+    if (formatoComputoNativo) {
       routerOut = {
         success: true,
         doc_type: "computo_metrico",
         confidence: 0.55,
-        reasoning: "File sopra soglia del classificatore universale: instradato al parser computo/preventivo dedicato da 50MB.",
+        reasoning: "Formato nativo Excel/XPWE/DCF: lettura nel parser computi dedicato; verifica il contenuto prima di importarlo.",
         key_fields: {
           file_name: resolvedFileName,
-          file_size_mb: Math.round((file_size / (1024 * 1024)) * 10) / 10,
+          file_size_mb: Math.round((letto.size / (1024 * 1024)) * 10) / 10,
         },
         next_action: {
           kind: "autoflow",
           autoflow_function: "computo-ai-extract",
         },
-        ai_meta: { model_used: "large-file-bypass", cost_eur: 0 },
+        ai_meta: { model_used: "native-computo-format", cost_eur: 0 },
       };
     } else try {
       const { data: routerRes, error: routerErr } = await supabaseAdmin.functions.invoke(
@@ -528,7 +567,7 @@ serve(async (req) => {
             storage_bucket,
             storage_path,
             file_name: resolvedFileName,
-            file_size,
+            file_size: letto.size,
             mime_type: resolvedMimeType,
             hint,
             company_id: companyId,
@@ -576,7 +615,7 @@ serve(async (req) => {
           storageBucket: storage_bucket,
           storagePath: storage_path,
           fileName: resolvedFileName,
-          fileSize: file_size,
+          fileSize: letto.size,
           mimeType: resolvedMimeType,
           hint,
         });
@@ -644,6 +683,7 @@ serve(async (req) => {
     // ── 6) Update document_analysis_results ─────────────────────────────
     const costEur = typeof routerOut.ai_meta?.cost_eur === "number" ? routerOut.ai_meta.cost_eur : null;
     const processingMs = Date.now() - t0;
+    structuredFields = { ...(structuredFields ?? {}), _document_files: documentFiles };
 
     await supabaseAdmin
       .from("document_analysis_results")
@@ -668,9 +708,9 @@ serve(async (req) => {
           extracted: structuredFields ?? {},
           company_id: companyId,
           file_info: {
-            storage_bucket,
-            storage_path,
-            file_name: resolvedFileName,
+            storage_bucket: originalBucket,
+            storage_path: originalPath,
+            file_name: originalName,
           },
         },
         headers: { Authorization: req.headers.get("Authorization") ?? "" },
@@ -699,16 +739,11 @@ serve(async (req) => {
       status: finalStatus,
       processing_time_ms: processingMs,
       cost_eur: costEur,
-      file: {
-        storage_bucket,
-        storage_path,
-        name: resolvedFileName,
-        size: file_size ?? null,
-        mime_type: resolvedMimeType,
-      },
+      file: originalFile,
     }, 200, cors);
   } catch (err) {
     if (err instanceof Response) return err;
+    if (err instanceof ErroreFileDocumento) return errorResponse(err.message, err.status, getCorsHeaders(req));
     const noto = erroreAiPerUtente(err);
     if (noto) return jsonResponse(noto.body, noto.status, getCorsHeaders(req));
     return errorResponse(err instanceof Error ? err.message : String(err), 500, getCorsHeaders(req));

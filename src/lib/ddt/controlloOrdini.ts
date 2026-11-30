@@ -1,8 +1,10 @@
 import type { RigaOrdine } from "./abbinaRigheOrdine";
+import { unitaCompatibili } from "./unitaConfronto";
 
 export interface RigaControlloOrdine extends RigaOrdine {
-  inBolla: number;
-  accettataQui: number;
+  inBolla: number | null;
+  accettataQui: number | null;
+  unitaDaVerificare: boolean;
   daRicevere: number;
   eccedenza: number;
   stato: "da_ricevere" | "parziale" | "completa" | "eccedenza";
@@ -15,21 +17,37 @@ export function controllaOrdini(
     id?: string;
     purchase_order_item_id?: string | null;
     quantita: number | null;
+    unita_misura?: string | null;
   }>,
   consegne: Array<{
+    id?: string;
     riga_id?: string;
     purchase_order_item_id?: string | null;
     quantita: number;
     tipo: string;
+    unita_misura?: string | null;
   }>,
 ): RigaControlloOrdine[] {
+  // Query con join e ripetizioni di paginazione non devono raddoppiare una riga persistita.
+  const uniche = <T extends {id?: string}>(righe: T[]) => {
+    const viste = new Set<string>();
+    return righe.filter(r => !r.id || !viste.has(r.id) && !!viste.add(r.id));
+  };
+  bolle = uniche(bolle); consegne = uniche(consegne); ordini = uniche(ordini);
   return ordini.map((r) => {
+    const dirette = bolle.filter(b => b.purchase_order_item_id === r.id);
+    const accettate = consegne.filter(c => c.purchase_order_item_id === r.id && c.tipo !== "servizio");
+    const unitaAccettateIncerte = accettate.some(c => !unitaCompatibili(c.unita_misura, r.unit_of_measure));
+    const unitaBollaIncerte = dirette.some(b => !unitaCompatibili(b.unita_misura, r.unit_of_measure)
+      || consegne.some(c => !!b.id && c.riga_id === b.id && c.purchase_order_item_id !== r.id && c.tipo !== "servizio" && !unitaCompatibili(c.unita_misura, b.unita_misura)));
+
     const ricevuta = cifra(r.quantity_received);
     const daRicevere = Math.max(0, arrotonda(cifra(r.quantity) - ricevuta));
     const eccedenza = Math.max(0, arrotonda(ricevuta - cifra(r.quantity)));
     return {
       ...r,
-      inBolla: arrotonda(
+      unitaDaVerificare: unitaBollaIncerte || unitaAccettateIncerte,
+      inBolla: unitaBollaIncerte || unitaAccettateIncerte ? null : arrotonda(
         bolle
           .filter((b) => b.purchase_order_item_id === r.id)
           .reduce(
@@ -43,7 +61,7 @@ export function controllaOrdini(
                       (c) =>
                         !!b.id &&
                         c.riga_id === b.id &&
-                        c.purchase_order_item_id !== r.id,
+                        c.purchase_order_item_id !== r.id && c.tipo !== "servizio",
                     )
                     .reduce((q, c) => q + cifra(c.quantita), 0),
               ),
@@ -52,14 +70,14 @@ export function controllaOrdini(
           consegne
             .filter(
               (c) =>
-                c.purchase_order_item_id === r.id &&
+                c.purchase_order_item_id === r.id && c.tipo !== "servizio" &&
                 !!c.riga_id &&
                 bolle.find((b) => b.id === c.riga_id)
                   ?.purchase_order_item_id !== r.id,
             )
             .reduce((q, c) => q + cifra(c.quantita), 0),
       ),
-      accettataQui: arrotonda(
+      accettataQui: unitaAccettateIncerte ? null : arrotonda(
         consegne
           .filter(
             (c) => c.purchase_order_item_id === r.id && c.tipo !== "servizio",

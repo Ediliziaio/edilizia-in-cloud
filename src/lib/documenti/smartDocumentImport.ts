@@ -1,19 +1,11 @@
-export const SMART_CLASSIFIER_MAX_SIZE = 18 * 1024 * 1024;
-export const SMART_IMPORT_MAX_SIZE = 50 * 1024 * 1024;
+import { ESTENSIONI_COMPUTO_NATIVO, ESTENSIONI_DOCUMENTO_OCR, MAX_COMPUTO_NATIVO_BYTE, MAX_DOCUMENTO_OCR_BYTE, limiteImportazioneDocumento } from "../../../shared/documenti/formati";
+export const SMART_CLASSIFIER_MAX_SIZE = MAX_DOCUMENTO_OCR_BYTE;
+/** Tetto assoluto: PDF e foto hanno il limite OCR più basso, prima del caricamento. */
+export const SMART_IMPORT_MAX_SIZE = MAX_COMPUTO_NATIVO_BYTE;
+export const getSmartImportMaxSize = limiteImportazioneDocumento;
 export const SMART_LOW_CONFIDENCE_THRESHOLD = 0.7;
 
-export const SMART_ACCEPTED_EXT = [
-  ".pdf",
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".heic",
-  ".webp",
-  ".xlsx",
-  ".xls",
-  ".xpwe",
-  ".dcf",
-] as const;
+export const SMART_ACCEPTED_EXT = [...ESTENSIONI_DOCUMENTO_OCR, ...ESTENSIONI_COMPUTO_NATIVO].map(e => "." + e);
 
 export const SMART_DOC_TYPE_LABEL: Record<string, string> = {
   computo_metrico: "Computo metrico",
@@ -380,7 +372,7 @@ export function getSmartImportRiskLevel(
 export function getSmartImportFileKind(fileName: string, mimeType?: string | null): SmartImportFileKind {
   const lower = fileName.toLowerCase();
   const mime = (mimeType ?? "").toLowerCase();
-  if (mime.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/i.test(lower)) return "image";
+  if (mime.startsWith("image/") || /\.(jpe?g|png|webp|hei[cf]|bmp)$/i.test(lower)) return "image";
   if (mime === "application/pdf" || lower.endsWith(".pdf")) return "pdf";
   if (/\.(xlsx|xls)$/i.test(lower)) return "spreadsheet";
   if (/\.(xpwe|dcf)$/i.test(lower)) return "computo_data";

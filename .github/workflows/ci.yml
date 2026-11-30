@@ -547,6 +547,32 @@ jobs:
           src/test/ui/supplyDocumentBoards.test.tsx
           src/test/ui/acquistiPermessi.test.tsx
 
+      - name: Run OCR quantities, review, source evidence and tenant memory
+        if: matrix.group == 'access'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/letturaDocumentoVerificata.test.ts
+          src/test/logic/controlliOrdineAcquisto.test.ts
+          src/test/logic/partiRiletturaDocumento.test.ts
+          src/test/logic/preparaPagineBolla.test.ts
+          src/test/logic/evidenzeRevisioneDdt.test.ts
+          src/test/logic/ocrQualitaFormati.test.ts
+          src/test/logic/ocrBmpServer.test.ts
+          src/test/logic/ocrRequestTimeout.test.ts
+          src/test/logic/lettoriOdaFatturaVerificati.test.ts
+          src/test/logic/letturaPdfImportazione.test.ts
+          src/test/logic/smartDocumentAnalyzer.test.ts
+          src/test/logic/memoriaCorrezioni*.test.ts
+          src/test/security/memoriaCorrezioniSql.test.ts
+          src/test/security/ddtArriviUnitaSql.test.ts
+          src/test/ui/evidenzeDocumento.test.tsx
+          src/test/ui/qualitaDocumento.test.tsx
+          src/test/ui/smartDocumentImportLifecycle.test.tsx
+          src/test/ui/ddtAttachmentUploader.test.tsx
+          src/test/ui/newDDTMultipagina.test.tsx
+          src/test/ui/newDDTDialogAudit.test.tsx
+          src/test/ui/memoriaCorrezioniBolla.test.tsx
+
       - name: Run invoice comparison and AI reconciliation regressions
         if: matrix.group == 'economics'
         run: >-

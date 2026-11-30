@@ -82,7 +82,7 @@ export type EsitoPiva = "ok" | "mancante" | "non_valida" | "estera";
  * giudica, invece di darlo per sbagliato.
  */
 export function verificaPiva(piva: unknown): EsitoPiva {
-  const pulita = String(piva ?? "").replace(/[\s.\-]/g, "").toUpperCase();
+  const pulita = String(piva ?? "").replace(/[\s.-]/g, "").toUpperCase();
   if (!pulita) return "mancante";
   const prefisso = /^([A-Z]{2})(.+)$/.exec(pulita);
   if (prefisso && prefisso[1] !== "IT") return "estera";
@@ -281,6 +281,43 @@ function controllaDdt(f: Dati, r: Raccolta, oggi: Date) {
   }
 }
 
+/** Ordini: campi nativi del lettore, senza trattarli come fatture o inventare prezzi. */
+function controllaOrdineAcquisto(f: Dati, r: Raccolta, oggi: Date) {
+  const piva = leggi(f, "fornitore.partita_iva", "fornitore.piva");
+  if (piva !== undefined && verificaPiva(piva) === "non_valida") {
+    r.aggiungi("invalid_piva_fornitore", "fornitore.partita_iva", `P.IVA fornitore non valida: ${String(piva)}`, "warn");
+  }
+  controllaData(r, "data_documento", leggi(f, "data_documento"), "Data ordine", oggi);
+  controllaData(r, "data_consegna", leggi(f, "data_consegna"), "Data consegna", oggi, true);
+  const imponibile = num(f.imponibile), iva = num(f.iva), totale = num(f.totale);
+  if (imponibile !== null && iva !== null && totale !== null && !vicini(imponibile + iva, totale, TOL_FATTURA)) {
+    r.aggiungi("ordine_totale_mismatch", "totale", `Totale ${euro(totale)} ≠ imponibile (${euro(imponibile)}) + IVA (${euro(iva)}) = ${euro(imponibile + iva)}`, "warn");
+  }
+  const righe = elenco(f.righe);
+  // Con importi mancanti non si confronta una somma parziale con il totale.
+  if (!righe.length || imponibile === null) return;
+  let somma = 0, sommaScontata = 0;
+  for (const v of righe) {
+    const row = oggetto(v);
+    const importo = row ? num(row.importo) : null;
+    if (importo === null || !row) return;
+    somma += importo;
+    let netto = importo;
+    const q = num(row.quantita), prezzo = num(row.prezzo_unitario);
+    const sconto = num(typeof row.sconto_percentuale === "string" ? row.sconto_percentuale.replace(/%/g, "") : row.sconto_percentuale);
+    // Il documento può esporre un importo lordo con sconto a fianco oppure
+    // importi già netti: il valore trascritto resta intatto in entrambi i casi.
+    if (q !== null && prezzo !== null && sconto !== null && sconto > 0 && sconto <= 100 && vicini(importo, q * prezzo, TOL_FATTURA)) {
+      netto = importo * (1 - sconto / 100);
+    }
+    sommaScontata += netto;
+  }
+  const tolleranza = Math.max(TOL_FATTURA, righe.length * 0.005);
+  if (!vicini(somma, imponibile, tolleranza) && !vicini(sommaScontata, imponibile, tolleranza)) {
+    r.aggiungi("ordine_righe_imponibile_mismatch", "righe", `Somma importi righe ${euro(somma)} ≠ imponibile ${euro(imponibile)}: verifica anche sconti e spese di documento`, "warn");
+  }
+}
+
 function controllaComputo(f: Dati, r: Raccolta) {
   const totale = num(leggi(f, "totale", "total", "totale_lavori"));
   const righe = elenco(leggi(f, "righe", "voci", "lines"));
@@ -316,6 +353,7 @@ export function controllaDocumento(tipo: string, campi: Dati | null | undefined,
     return { warnings: r.warnings, score: 0.4, daVerificare: [] };
   }
   if (TIPI_FATTURA.has(tipo)) controllaFattura(f, tipo, r, oggi);
+  else if (tipo === "ordine_acquisto") controllaOrdineAcquisto(f, r, oggi);
   else if (TIPI_COMPUTO.has(tipo)) controllaComputo(f, r);
   else if (TIPI_DDT.has(tipo)) controllaDdt(f, r, oggi);
   return riassumi(r.warnings);

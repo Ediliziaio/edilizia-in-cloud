@@ -10,6 +10,9 @@
  * Senza import: lo usano la edge function `oda-leggi-documento` e i test dell'app.
  */
 
+import { normalizzaEvidenze, type EvidenzaDocumento } from "../../../shared/documenti/evidenze.ts";
+import { numeroDocumento } from "../../../shared/documenti/numeri.ts";
+
 export const ORDINE_FORNITORE_PROMPT = `Sei un impiegato dell'ufficio acquisti di un'impresa edile italiana. Hai davanti un ordine d'acquisto: il modulo d'ordine di un fornitore, una conferma d'ordine o un ordine firmato dall'impresa, in PDF o in foto.
 Il tuo compito è solo TRASCRIVERE quello che c'è scritto. Non confrontare, non correggere, non completare.
 Regole:
@@ -22,6 +25,9 @@ Regole:
 - Date in formato YYYY-MM-DD. data_consegna è la consegna richiesta o prevista, se scritta.
 - numero_documento è il numero dell'ordine o della conferma come scritto (es. «ORD 2026/145»).
 - Un dato che non c'è o non si legge è null: non inventare mai. Se una pagina o una riga non si legge, dichiaralo in avvisi.
+- Quantità è soltanto il valore nella colonna quantità: non ricavarla da imballi, misure, pesi nella descrizione o dall'importo. Non convertire automaticamente confezioni in pezzi. Mantieni anche quantità decimali.
+- Leggi tutte le pagine e le continuazioni. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1],"righe_rilevate":numero delle righe viste,"problemi":[]}. Non dichiarare completa una pagina illeggibile.
+- Aggiungi "evidenze":[{"campo":"numero_documento oppure righe.0.quantita (indici da zero)","pagina":1,"testo":"citazione esatta dall'originale","riquadro":[0,0,1,1]}]. Coordinate facoltative normalizzate 0..1: omettile se non localizzabili. Se sul foglio è stampato un totale pagine (es.1di2), riporta anche lettura.pagine_totali_dichiarate=2; null se non indicato. Non inventare citazioni e conserva i numeri di pagina ORIGINALI indicati nella rilettura.
 Rispondi SOLO con questo JSON:
 {"fornitore":{"ragione_sociale":null,"partita_iva":null,"codice_fiscale":null},"numero_documento":null,"data_documento":null,"data_consegna":null,"pagamento":null,"righe":[{"codice_articolo":null,"descrizione":"","quantita":null,"unita":null,"prezzo_unitario":null,"sconto_percentuale":null,"importo":null,"iva_percentuale":null}],"imponibile":null,"iva":null,"totale":null,"note":null,"avvisi":[]}`;
 
@@ -47,6 +53,9 @@ export interface OrdineFornitoreLetto {
   totale: number | null;
   note: string | null;
   avvisi: string[];
+  evidenze?: EvidenzaDocumento[];
+  lettura?: Record<string, unknown>;
+  revisione?: Record<string, unknown>;
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -94,12 +103,18 @@ export function normalizzaOrdineFornitore(v: unknown): OrdineFornitoreLetto {
   const r = rec(v);
   const f = rec(r.fornitore);
   const avvisi = (Array.isArray(r.avvisi) ? r.avvisi : []).map((a) => testo(a, 300)).filter((a): a is string => !!a).slice(0, 20);
+  const revisione = rec(r.revisione);
+  for (const problema of Array.isArray(revisione.problemi) ? revisione.problemi : []) {
+    const messaggio = testo(rec(problema).messaggio, 300);
+    if (messaggio && !avvisi.includes(messaggio)) avvisi.push(messaggio);
+  }
+  if (Array.isArray(revisione.proposte) && revisione.proposte.length) avvisi.push("La rilettura propone valori diversi: confronta le proposte con l'originale prima di registrare l'ordine.");
   const righe: RigaOrdineLetta[] = [];
   for (const x of (Array.isArray(r.righe) ? r.righe : []).slice(0, 300)) {
     const l = rec(x);
     const descrizione = testo(l.descrizione) ?? testo(l.codice_articolo);
     if (!descrizione) continue;
-    let quantita = numeroLetto(l.quantita);
+    let quantita = numeroDocumento(l.quantita);
     if (quantita !== null && !(quantita > 0)) quantita = null;
     let prezzo = numeroLetto(l.prezzo_unitario);
     const importo = numeroLetto(l.importo);
@@ -135,5 +150,8 @@ export function normalizzaOrdineFornitore(v: unknown): OrdineFornitoreLetto {
     totale: numeroLetto(r.totale),
     note: testo(r.note, 1000),
     avvisi,
+    evidenze: normalizzaEvidenze(r.evidenze),
+    lettura: rec(r.lettura),
+    revisione,
   };
 }

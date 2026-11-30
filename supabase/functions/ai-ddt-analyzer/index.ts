@@ -28,6 +28,13 @@ import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { PROMPT_LETTORE_DDT as SYSTEM_PROMPT, parteFileDdt, improntaDdt } from "../_shared/lettoreDdt.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { base64ToBytes } from "../_shared/base64.ts";
+import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
+import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
+import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
+import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
+import { daVerificaDdt, ISTRUZIONI_VERIFICA_MAGAZZINO, perVerificaDdt } from "./adattatore.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -44,6 +51,7 @@ function norm(s: unknown): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const scadenza = Date.now() + 135_000;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
   }
@@ -86,40 +94,46 @@ Deno.serve(async (req: Request) => {
       fingerprint,
     ]);
 
-    let aiResult;
-    try {
-      aiResult = await aiRouterComplete({
+    const mimeRisolto = fileContent.type === "file" ? "application/pdf" : mime?.split(";")[0].trim().toLowerCase() || "image/jpeg";
+    // Gli URL restano al provider: nessun fetch server verso indirizzi scelti dal chiamante.
+    const originali = file_base64 ? [{ bytes: base64ToBytes(file_base64), mime: mimeRisolto, nome: file_name || "ddt" }] : [];
+    const pagineAttese = originali.length ? await pagineDegliOriginali(originali) : null;
+    const verifica = await leggiDocumentoVerificato<Awaited<ReturnType<typeof aiRouterComplete>>>({
+      tipo: "ddt", pagineAttese, scadenza,
+      rimborsa: (r, motivo) => rimborsaAddebitoAi(supabaseAdmin, { ledgerId: r.ledgerId, motivo }),
+      leggi: async passo => {
+        const selezionate = passo.tentativo && originali.length ? await partiPerRilettura(originali, passo.pagine) : [];
+        const ai = await aiRouterComplete({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         supabase: supabaseAdmin as any,
         taskKey: "ddt_ocr",
         messages: [
-          { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
+          { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT + ISTRUZIONI_VERIFICA_MAGAZZINO) },
           {
             role: "user",
             content: [
               { type: "text", text: "Estrai fornitore, numero/data DDT e tutte le righe prodotto da questo documento di trasporto." },
-              fileContent,
+              ...(selezionate.length ? selezionate : [fileContent]),
+              ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : []),
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
             ] as any,
           },
         ],
-        params: { temperature: 0.05, max_tokens: 4500 },
+        turnControl: passo.controlloTempo,
+        ...(passo.tentativo ? { forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true } : {}),
+        params: { temperature: 0, max_tokens: passo.tentativo && passo.modalita === "completa" ? 16000 : 10000,
+          timeoutMs: Math.max(1, Math.min(passo.timeoutMs, scadenza - Date.now())) },
         responseFormat: { type: "json_object" },
         companyId: company_id,
         userId,
-        idempotencyKey,
+        idempotencyKey: `${idempotencyKey}:verificata-v1:${passo.tentativo}`,
       });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return errorResponse(`AI Router error: ${msg}`, 502, cors);
-    }
-
-    let extracted: AnyObj;
-    try {
-      extracted = JSON.parse(aiResult.content);
-    } catch {
-      return errorResponse("AI ha restituito JSON non valido", 502, cors);
-    }
+        const parsed = leggiJsonDalModello(ai.content);
+        return parsed ? { ...ai, content: JSON.stringify(perVerificaDdt(parsed)) } : ai;
+      },
+    });
+    const aiResult = verifica.risposta;
+    const extracted: AnyObj = daVerificaDdt(verifica.dati);
 
     const items: AnyObj[] = Array.isArray(extracted.items) ? extracted.items : [];
 
@@ -129,7 +143,7 @@ Deno.serve(async (req: Request) => {
     // a un articolo esistente invece di crearne uno nuovo.
     type StockHit = { id: string; name: string | null; tracking_mode: string | null };
     type Match = { index: number; stock_item_id: string | null; matched_name: string | null; tracking_mode: string | null; match_type: string };
-    const matches: Match[] = items.map((_, i) => ({ index: i, stock_item_id: null, matched_name: null, tracking_mode: null, match_type: "none" }));
+    const matches: Match[] = items.map((_, i): Match => ({ index: i, stock_item_id: null, matched_name: null, tracking_mode: null, match_type: "none" }));
 
     if (warehouse_id && items.length > 0) {
       const { data: stock } = await supabaseAdmin
@@ -177,12 +191,14 @@ Deno.serve(async (req: Request) => {
       matches,
       ai_meta: {
         model_used: aiResult.modelUsed,
-        tokens: aiResult.totalTokens,
-        cost_billed_eur: aiResult.costBilledEur,
+        tokens: verifica.tentativi.reduce((s, r) => s + (r.totalTokens ?? 0), 0),
+        cost_billed_eur: verifica.tentativi.reduce((s, r) => s + (r.rimborsato || r.chargeSkipped ? 0 : r.costBilledEur ?? 0), 0),
+        letture: verifica.tentativi.length,
       },
     }, 200, cors);
   } catch (err) {
     if (err instanceof Response) return err;
+    if (err instanceof LetturaDocumentoIncompleta) return errorResponse(err.message, 502, cors);
     const noto = erroreAiPerUtente(err);
     if (noto) return jsonResponse(noto.body, noto.status, getCorsHeaders(req));
     return errorResponse(`Errore interno: ${err instanceof Error ? err.message : String(err)}`, 500, getCorsHeaders(req));

@@ -4,7 +4,10 @@ import {
   normalizeDdtPayload,
 } from "../_shared/estrazioneDdt.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
-import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
+import { istruzioniRilettura, leggiDocumentoVerificato } from "../_shared/letturaDocumentoVerificata.ts";
+import { pagineDegliOriginali, partiPerRilettura, type OriginaleLettura } from "../_shared/partiRiletturaDocumento.ts";
+import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { percorsoStorageSicuro } from "../_shared/storageAmmesso.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { parteDocumentoDdt } from "../_shared/lettoreDdt.ts";
@@ -96,6 +99,7 @@ export async function processaDocumento(
   if (claimError) throw claimError;
   const j: DocumentoJob | undefined = jobs?.[0];
   if (!j) return { stato: "nessun_lavoro" };
+  const scadenza = Date.now() + 135_000;
   const attivita = avviaAttivitaAi(db, {
     companyId: j.company_id, userId: j.created_by, flusso: "ddt", fase: "prepara_documento",
     assistente: j.source === "whatsapp" ? "WhatsApp" : null, bollaId: j.id,
@@ -104,6 +108,7 @@ export async function processaDocumento(
     if (!Array.isArray(j.files) || !j.files.length || j.files.length > 12)
       throw new Error("File del documento non validi");
     const contenuti: any[] = [];
+    const originali: OriginaleLettura[] = [];
     let pdfWhatsApp: Uint8Array | undefined;
     const hashes: string[] = [];
     let totale = 0;
@@ -169,6 +174,16 @@ export async function processaDocumento(
         f.prepared_mime = mime;
         f.prepared_name = nome;
       }
+      if (mime === "image/bmp") {
+        const { bmpInPng } = await import("../_shared/conversioneBmp.ts");
+        bytes = await bmpInPng(bytes);
+        mime = "image/png";
+        nome = nome.replace(/\.bmp$/i, "") + ".png";
+        const preparedPath = `${f.path}.lettura.png`;
+        const { error: uploadError } = await db.storage.from(bucket).upload(preparedPath, bytes, { contentType: mime, upsert: false });
+        if (uploadError && !/already exists|duplicate/i.test(uploadError.message) && String(uploadError.statusCode) !== "409") throw new Error("Salvataggio temporaneamente non disponibile");
+        f.prepared_path = preparedPath; f.prepared_mime = mime; f.prepared_name = nome;
+      }
       const effettivo = tipoFileDdt(bytes);
       if (!effettivo || effettivo !== mime)
         throw new Error("Il formato dichiarato non corrisponde al documento");
@@ -185,6 +200,7 @@ export async function processaDocumento(
         ].includes(mime)
       )
         throw new Error("Formato non leggibile");
+      originali.push({ bytes, mime, nome });
       if (j.source === "whatsapp" && j.files.length === 1 && mime === "application/pdf" && !f.origine_pdf) {
         pdfWhatsApp = bytes;
         continue;
@@ -220,31 +236,34 @@ export async function processaDocumento(
       contenuti.push({ type: "text", text: `Documento ${j.files[0].name}` },
         await parteDocumentoDdt({ bytes: pdfWhatsApp, base64: bytesToBase64(pdfWhatsApp), mime: "application/pdf", fileName: j.files[0].name }));
     }
-    const ai = await attivita.misura("documento_in_lettura", () => aiRouterComplete({
-      supabase: db,
-      taskKey: "pdf_vision_extract",
-      companyId: j.company_id,
-      userId: j.created_by ?? undefined,
-      idempotencyKey: `ddt_persistente_${j.company_id}_${j.file_hash}`,
-      messages: [
-        { role: "system", content: conRegoleDocumento(DDT_EXTRACTION_PROMPT) },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Queste pagine appartengono allo stesso documento. Leggi tutte le righe una sola volta, conservando annotazioni e riferimenti.",
-            },
-            ...contenuti,
+    const pagineAttese = await pagineDegliOriginali(originali);
+    const verifica = await attivita.misura("documento_in_lettura", () => leggiDocumentoVerificato<Awaited<ReturnType<typeof aiRouterComplete>>>({
+      tipo: "ddt", pagineAttese, scadenza,
+      rimborsa: (r, motivo) => rimborsaAddebitoAi(db, { ledgerId: r.ledgerId, motivo }),
+      leggi: async passo => {
+        const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
+        return aiRouterComplete({
+          supabase: db, taskKey: "pdf_vision_extract", companyId: j.company_id,
+          userId: j.created_by ?? undefined,
+          idempotencyKey: `ddt_persistente_${j.company_id}_${j.file_hash}:verificata-v1:${passo.tentativo}`,
+          messages: [
+            { role: "system", content: conRegoleDocumento(DDT_EXTRACTION_PROMPT) },
+            { role: "user", content: [
+              { type: "text", text: "Queste pagine appartengono allo stesso documento. Leggi tutte le righe una sola volta, conservando annotazioni e riferimenti. Numera le pagine consecutivamente anche fra allegati." },
+              ...(selezionate.length ? selezionate : contenuti),
+              ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : []),
+            ] },
           ],
-        },
-      ],
-      params: { temperature: 0, max_tokens: 10000 },
-      responseFormat: { type: "json_object" },
+          turnControl: passo.controlloTempo,
+      ...(passo.tentativo ? { forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true } : {}),
+          params: { temperature: 0, max_tokens: passo.tentativo && passo.modalita === "completa" ? 16000 : 10000,
+            timeoutMs: Math.max(1, Math.min(passo.timeoutMs, scadenza - Date.now())) },
+          responseFormat: { type: "json_object" },
+        });
+      },
     }));
-    const parsed = leggiJsonDalModello(ai.content);
-    if (!parsed) throw new Error("Lettura non riuscita: risposta incompleta");
-    const risultato = normalizeDdtPayload(parsed);
+    const ai = verifica.risposta;
+    const risultato = normalizeDdtPayload(verifica.dati);
     const avviso = await avvisoDestinazioneWhatsApp(db, j, risultato);
     attivita.passo("salvataggio", ai.modelUsed);
     const { data: updated, error } = await db
@@ -267,7 +286,7 @@ export async function processaDocumento(
     return { id: j.id, stato: updated?.length ? "review" : "lease_scaduta" };
   } catch (e) {
     const blocco = messaggioBloccoLettura(e);
-    const recuperabile = !blocco && /timeout|429|tempor|502|503|504|fetch|network/i.test(
+    const recuperabile = !blocco && /timeout|AI turn limit: time|429|tempor|502|503|504|fetch|network/i.test(
       String((e as Error)?.message ?? e),
     );
     const riprova = recuperabile && j.attempts < 5;

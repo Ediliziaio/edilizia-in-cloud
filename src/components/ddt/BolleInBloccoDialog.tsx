@@ -671,6 +671,7 @@ function BolleAperte({
       incorporata={incorporata}
       titolo={incorporata ? t("Verifica la bolla") : undefined}
       files={originaliEditor}
+      letturaOriginale={bollaInFinestra.grezzo}
       companyId={companyId}
       testata={bollaInFinestra}
       onTestataChange={(patch) =>

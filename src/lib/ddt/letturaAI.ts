@@ -18,6 +18,7 @@
 // ============================================================================
 
 import type { DDTRigaNuova } from "@/hooks/useDDTRicezione";
+import { numeroDocumento } from "../../../shared/documenti/numeri";
 
 export interface LetturaDDT {
   numero: string | null;
@@ -63,14 +64,7 @@ function testoONull(v: unknown): string | null {
   return basso === "null" || basso === "non leggibile" ? null : s;
 }
 
-function numeroONull(v: unknown): number | null {
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (typeof v !== "string" || !v.trim()) return null;
-  // «1.234,56» all'italiana; «1.5» col punto decimale, come chiede il prompt.
-  const s = v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v;
-  const n = Number(s.trim());
-  return Number.isFinite(n) ? n : null;
-}
+const numeroONull = numeroDocumento;
 
 /** La data in ISO, scartando quello che non è una data vera. */
 function dataONull(v: unknown): string | null {

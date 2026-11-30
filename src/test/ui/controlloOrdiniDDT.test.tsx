@@ -12,6 +12,7 @@ import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   readonly: false,
+  unita: "pz",
   invoke: vi.fn(),
   rpc: vi.fn(),
 }));
@@ -28,7 +29,7 @@ vi.mock("@/hooks/useDDTRicezione", () => ({
         id: "b1",
         descrizione: "Condizionatore inverter",
         quantita: 10,
-        unita_misura: "pz",
+        unita_misura: m.unita,
         purchase_order_item_id: "clima",
       },
     ],
@@ -43,6 +44,7 @@ vi.mock("@/hooks/useConsegneDDT", () => ({
         purchase_order_item_id: "clima",
         quantita: 10,
         tipo: "ingresso",
+        unita_misura: "pz",
       },
     ],
     refetch: vi.fn(),
@@ -95,6 +97,7 @@ import { ControlloOrdiniDDTCard } from "@/components/ddt/ControlloOrdiniDDTCard"
 import type { DDTRicezione } from "@/hooks/useDDTRicezione";
 beforeEach(() => {
   m.readonly = false;
+  m.unita = "pz";
   m.invoke.mockReset();
   m.rpc.mockReset();
 });
@@ -210,4 +213,12 @@ it("in sola lettura lascia il confronto disponibile e nasconde le azioni di modi
   expect(
     screen.queryByRole("button", { name: "Controlla con AI" }),
   ).not.toBeInTheDocument();
+});
+
+it("se le UM differiscono mostra il controllo e non confronta colli con pezzi", () => {
+  m.unita = "colli";
+  mostra();
+  const riga = screen.getByText("Condizionatore inverter").closest("tr")!;
+  expect(within(riga).getByText("UM diverse o mancanti: verifica prima di confrontare le quantità.")).toBeInTheDocument();
+  expect(within(riga).getAllByText("—").length).toBeGreaterThan(0);
 });
