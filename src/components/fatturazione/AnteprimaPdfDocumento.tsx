@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { pdfDocumentoBlob } from "@/lib/fatturazione/generatePDF";
@@ -44,15 +44,11 @@ export function AnteprimaPdfDocumento({
     queryFn: async () => (await pdfDocumentoBlob(documentoId)).blob,
   });
 
-  // L'indirizzo del blob vive quanto il blob che mostra: si crea quando arriva e si
-  // libera quando cambia o quando il componente esce.
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) { setUrl(null); return; }
-    const indirizzo = URL.createObjectURL(blob);
-    setUrl(indirizzo);
-    return () => URL.revokeObjectURL(indirizzo);
-  }, [blob]);
+  // L'indirizzo del blob si ricava dal blob, non si mette in uno stato dentro un
+  // effetto (`react-hooks/set-state-in-effect`): l'effetto qui serve solo a liberarlo
+  // quando il file cambia o la scheda si chiude.
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   const errore = isError ? (erroreQuery instanceof Error ? erroreQuery.message : String(erroreQuery)) : null;
 
