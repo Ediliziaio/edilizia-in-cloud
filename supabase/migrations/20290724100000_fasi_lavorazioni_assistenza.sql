@@ -1,5 +1,9 @@
 -- Ricostruita dal registro delle migrazioni il 30/11/2026: applicata in produzione
 -- lo stesso giorno da un'altra sessione, senza nessun file nel repository né su un ramo.
+-- Rinumerata il 30/11/2026: applicata con un timestamp reale (2026…) dopo tutta la serie
+-- post-datata, quindi in ordine di versione non si poteva rigiocare da zero — il controllo
+-- «Complete offline database reconstruction» si fermava qui. La riga del registro è stata
+-- riallineata a questo nome.
 
 -- Fasi proprie delle assistenze. Nessun legame implicito con le fasi della commessa.
 create table public.assistenza_lavorazioni (
