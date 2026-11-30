@@ -70140,5 +70140,17 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Rihap një faturë · {importo}",
   "Riapri {n} fatture · {importo}": "Rihap {n} fatura · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "me kërkimin ndezur rihapen vetëm {n} të shfaqurat",
+  "Da sapere su questi numeri:": "Për të ditur rreth këtyre shifrave:",
+  "Estremi del versamento": "Të dhënat e pagesës",
+  "Imposta pagata su acquisti": "TVSH e paguar në blerje",
+  "Imposta su vendite": "TVSH mbi shitjet",
+  "Prospetto finale di liquidazione": "Pasqyra përfundimtare e likuidimit",
+  "Riepilogo per attività": "Përmbledhje sipas aktivitetit",
+  "Saldo IVA del periodo": "Saldo e TVSH-së së periudhës",
+  "Scrivendo i totali del registro a mano i controlli automatici non si applicano: verifica che il registro li comprenda.": "Nëse i shkruan me dorë totalet e regjistrit, kontrollet automatike nuk zbatohen: verifiko që regjistri t'i përfshijë.",
+  "{importo} a debito": "{importo} për t'u paguar",
+  "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} dokumente të periudhës nuk përfshihen në këto shifra:",
+  "Beni sorvegliati": "Mjete nën mbikëqyrje",
+  "Caricamento beni sorvegliati…": "Po ngarkohen mjetet nën mbikëqyrje…",
 };
 export default dizionario;

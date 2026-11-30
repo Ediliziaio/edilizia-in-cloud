@@ -70090,5 +70090,17 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Rouvrir une facture · {importo}",
   "Riapri {n} fatture · {importo}": "Rouvrir {n} factures · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "avec la recherche active, seules les {n} affichées sont rouvertes",
+  "Da sapere su questi numeri:": "À savoir sur ces chiffres :",
+  "Estremi del versamento": "Références du versement",
+  "Imposta pagata su acquisti": "TVA payée sur les achats",
+  "Imposta su vendite": "TVA sur les ventes",
+  "Prospetto finale di liquidazione": "État final de liquidation",
+  "Riepilogo per attività": "Récapitulatif par activité",
+  "Saldo IVA del periodo": "Solde de TVA de la période",
+  "Scrivendo i totali del registro a mano i controlli automatici non si applicano: verifica che il registro li comprenda.": "En saisissant les totaux du registre à la main, les contrôles automatiques ne s'appliquent pas : vérifiez que le registre les comprend.",
+  "{importo} a debito": "{importo} à payer",
+  "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} documents de la période ne sont pas inclus dans ces chiffres :",
+  "Beni sorvegliati": "Biens sous surveillance",
+  "Caricamento beni sorvegliati…": "Chargement des biens sous surveillance…",
 };
 export default dizionario;

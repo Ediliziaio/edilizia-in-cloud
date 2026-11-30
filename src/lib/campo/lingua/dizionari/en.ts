@@ -70090,5 +70090,17 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Reopen one invoice · {importo}",
   "Riapri {n} fatture · {importo}": "Reopen {n} invoices · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "with the search on, only the {n} shown are reopened",
+  "Da sapere su questi numeri:": "What to know about these figures:",
+  "Estremi del versamento": "Payment details",
+  "Imposta pagata su acquisti": "Tax paid on purchases",
+  "Imposta su vendite": "Tax on sales",
+  "Prospetto finale di liquidazione": "Final VAT settlement statement",
+  "Riepilogo per attività": "Summary by activity",
+  "Saldo IVA del periodo": "VAT balance for the period",
+  "Scrivendo i totali del registro a mano i controlli automatici non si applicano: verifica che il registro li comprenda.": "If you type the register totals by hand the automatic checks do not apply: make sure the register includes them.",
+  "{importo} a debito": "{importo} payable",
+  "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} documents in the period are not included in these figures:",
+  "Beni sorvegliati": "Monitored assets",
+  "Caricamento beni sorvegliati…": "Loading monitored assets…",
 };
 export default dizionario;

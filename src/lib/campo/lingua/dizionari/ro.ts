@@ -70225,5 +70225,17 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Redeschide o factură · {importo}",
   "Riapri {n} fatture · {importo}": "Redeschide {n} facturi · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "cu căutarea pornită se redeschid doar cele {n} afișate",
+  "Da sapere su questi numeri:": "De știut despre aceste cifre:",
+  "Estremi del versamento": "Detaliile plății",
+  "Imposta pagata su acquisti": "TVA plătită la achiziții",
+  "Imposta su vendite": "TVA pe vânzări",
+  "Prospetto finale di liquidazione": "Situația finală a decontului",
+  "Riepilogo per attività": "Rezumat pe activitate",
+  "Saldo IVA del periodo": "Soldul TVA al perioadei",
+  "Scrivendo i totali del registro a mano i controlli automatici non si applicano: verifica che il registro li comprenda.": "Dacă scrii manual totalurile registrului, controalele automate nu se aplică: verifică dacă registrul le cuprinde.",
+  "{importo} a debito": "{importo} de plată",
+  "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} documente din perioadă nu intră în aceste cifre:",
+  "Beni sorvegliati": "Bunuri sub supraveghere",
+  "Caricamento beni sorvegliati…": "Se încarcă bunurile sub supraveghere…",
 };
 export default dizionario;

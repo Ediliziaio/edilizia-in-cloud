@@ -70090,5 +70090,17 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "حل فاتورة وحدة من جديد · {importo}",
   "Riapri {n} fatture · {importo}": "حل {n} ديال الفاتورات من جديد · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "ملي التقليب خدام، غير {n} اللي بانين كيتحلّو من جديد",
+  "Da sapere su questi numeri:": "ما يجب معرفته عن هذه الأرقام:",
+  "Estremi del versamento": "تفاصيل الدفع",
+  "Imposta pagata su acquisti": "الضريبة المدفوعة على المشتريات",
+  "Imposta su vendite": "الضريبة على المبيعات",
+  "Prospetto finale di liquidazione": "الكشف النهائي للتصفية",
+  "Riepilogo per attività": "ملخص حسب النشاط",
+  "Saldo IVA del periodo": "رصيد الضريبة للفترة",
+  "Scrivendo i totali del registro a mano i controlli automatici non si applicano: verifica che il registro li comprenda.": "عند كتابة مجاميع السجل يدويًا لا تُطبَّق الفحوصات التلقائية: تأكد من أن السجل يشملها.",
+  "{importo} a debito": "{importo} مستحقة الدفع",
+  "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} مستندات من الفترة غير مدرجة في هذه الأرقام:",
+  "Beni sorvegliati": "الأصول الخاضعة للمراقبة",
+  "Caricamento beni sorvegliati…": "جارٍ تحميل الأصول الخاضعة للمراقبة…",
 };
 export default dizionario;
