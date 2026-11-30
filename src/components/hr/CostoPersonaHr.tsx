@@ -42,7 +42,7 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
   const v = edit?.values ?? server;
   const dirty = !!edit && JSON.stringify(edit.values) !== JSON.stringify(edit.baseline);
   const remoteChange = !!edit && JSON.stringify(server) !== JSON.stringify(edit.baseline);
-  const canEdit = permissions.canViewPersone && !permissions.solaLettura && !permissions.isLoading;
+  const canEdit = permissions.canEditPersone && !permissions.solaLettura && !permissions.isLoading;
   const change = (key: keyof typeof server, value: string) => setEdit(old => ({ baseline: old?.baseline ?? server, values: { ...(old?.values ?? server), [key]: value } }));
 
   // Chi non vede il Personale non riceve il dato: niente riquadro.

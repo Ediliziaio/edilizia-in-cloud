@@ -215,15 +215,18 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     ]);
   });
 
+  // Dal 30/11/2026 la pagina si apre con «Personale & HR» e si modifica con la
+  // sua casella «Modifica» (can_edit_persone): le regole di riga chiedono
+  // esattamente questo (migrazioni 20290708100000/200000/300000).
   it("la pagina Personale chiede lo stesso permesso del database", () => {
     expect(leggi("src/routes/companyRoutes.tsx")).toMatch(
       /path="personale"\s+element=\{withCompanyPermission\("canViewPersone"/,
     );
     expect(leggi("src/components/hr/HrDocumentiSection.tsx")).toMatch(
-      /const canEdit = [^;]*\(permissions\.isAdmin \|\| permissions\.canViewPersone\)/,
+      /const canEdit = [^;]*\(permissions\.isAdmin \|\| permissions\.canEditPersone\)/,
     );
     expect(leggi("src/pages/azienda/personale/tabs/TabCandidati.tsx")).toContain(
-      "!(p.isAdmin || p.canViewPersone)) return <CandidatiSolaLettura />",
+      "!(p.isAdmin || p.canEditPersone)) return <CandidatiSolaLettura />",
     );
   });
 

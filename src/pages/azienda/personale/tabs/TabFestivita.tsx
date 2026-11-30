@@ -24,7 +24,7 @@ export function TabFestivita() {
   const { data: festivita = [], isLoading, isError, refetch } = useHrFestivita();
   const importMut = useImportHrFestivita();
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const deleteMut = useDeleteHrFestivita();
   const [editItem, setEditItem] = useState<HrFestivita | null>(null);
   const [showNew, setShowNew] = useState(false);

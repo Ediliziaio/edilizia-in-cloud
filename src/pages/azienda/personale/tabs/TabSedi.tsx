@@ -143,7 +143,7 @@ function SediContent() {
   const canEdit =
     !permissions.isLoading &&
     !permissions.solaLettura &&
-    (permissions.isAdmin || permissions.canViewPersone);
+    (permissions.isAdmin || permissions.canEditPersone);
   const importaMut = useImportaSediAziendali();
   const deleteMut = useDeleteHrSede();
   const [params, setParams] = useSearchParams();

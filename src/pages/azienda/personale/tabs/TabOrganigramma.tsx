@@ -56,7 +56,7 @@ function OrganigrammaContent() {
   const canEdit =
     !permissions.isLoading &&
     !permissions.solaLettura &&
-    (permissions.isAdmin || permissions.canViewPersone);
+    (permissions.isAdmin || permissions.canEditPersone);
   const syncMutation = useSyncFromEmployees();
   const [params, setParams] = useSearchParams();
   const siteFilter = params.get("sede_hr") || "__all__";

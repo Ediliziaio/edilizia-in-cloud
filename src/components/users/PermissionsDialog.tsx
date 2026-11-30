@@ -77,6 +77,7 @@ export interface StaffPermissions {
   can_manage_suppliers: boolean;
   // ── Persone ────────────────────────────────────────────
   can_view_persone: boolean;
+  can_edit_persone: boolean;
   can_view_employees: boolean;
   can_view_users: boolean;
   can_view_giornale_lavori: boolean;

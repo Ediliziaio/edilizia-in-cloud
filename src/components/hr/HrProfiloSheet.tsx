@@ -69,7 +69,7 @@ const ORARIO_TIPO_OPTIONS = [
 export function HrProfiloSheet(props: Props) {
   const t = useT();
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   if (canEdit) return <HrProfiloEditor {...props} />;
   return <Dialog open={props.open && !!props.profilo} onOpenChange={props.onOpenChange}>
     <DialogContent aria-describedby={undefined} className="top-1/2 w-[calc(100%-1.5rem)] rounded-xl sm:max-w-lg"><DialogHeader className="pr-8"><DialogTitle>{props.profilo?.nome} {props.profilo?.cognome}</DialogTitle></DialogHeader>
