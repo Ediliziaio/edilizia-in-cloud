@@ -9,9 +9,9 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: str
   function result() {
     if (table === 'purchase_orders') return { data: [{ id: 'oda' }], error: null as null };
     if (table === 'note_credito_storni') return { data: state.storno ? [{ id: 'storno', nota_id: 'nc', fattura_id: 'f', imponibile: 15 }] : [], error: null as null };
-    if (table === 'fattura_ricevuta_ordini') return { data: filter === 'purchase_order_id' ? [{ fattura_id: 'f' }] : state.condivisa ? [{ fattura_id: 'f', purchase_order_id: 'oda', importo: 30 }, { fattura_id: 'f', purchase_order_id: 'altro', importo: 70 }] : [{ fattura_id: 'f', purchase_order_id: 'oda', importo: 100 }], error: null };
+    if (table === 'fattura_ricevuta_ordini') return { data: filter === 'purchase_order_id' ? [{ fattura_id: 'f' }] : state.condivisa ? [{ fattura_id: 'f', purchase_order_id: 'oda', importo: 30 }, { fattura_id: 'f', purchase_order_id: 'altro', importo: 70 }] : [{ fattura_id: 'f', purchase_order_id: 'oda', importo: 100 }], error: null as null };
     if (table === 'fatture_ricevute' && filter === 'id') return { data: [{ id: 'nc', purchase_order_id: null as null, imponibile_totale: 15, tipo_documento: 'TD04', stato: 'contabilizzata', company_cost_id: null as null }], error: null as null };
-    return { data: [{ id: 'f', purchase_order_id: 'oda', imponibile_totale: 100, tipo_documento: 'TD01', stato: 'contabilizzata', company_cost_id: 'costo' }], error: null };
+    return { data: [{ id: 'f', purchase_order_id: 'oda', imponibile_totale: 100, tipo_documento: 'TD01', stato: 'contabilizzata', company_cost_id: 'costo' }], error: null as null };
   }
   return q;
 } } }));
