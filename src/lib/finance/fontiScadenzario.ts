@@ -3,11 +3,18 @@ import { filtroMetodo } from "./metodoScadenza";
 import type { Scadenza, ScadenzarioFilters } from "@/hooks/useScadenzario";
 
 export const scadenzaDaFonte = (s: Pick<Scadenza, "auto_source">) =>
-  s.auto_source === "fonte_costo" || s.auto_source === "fonte_commessa";
+  s.auto_source === "fonte_costo" || s.auto_source === "fonte_commessa" || s.auto_source === "fonte_fattura";
 
-export function linkFonteScadenza(s: Pick<Scadenza, "auto_source" | "cost_id" | "order_id">) {
+/** La riga viene da una fattura ricevuta che nessuno ha ancora registrato a costo (30/11/2026). */
+export const scadenzaDaFatturaDaRegistrare = (s: Pick<Scadenza, "auto_source" | "fattura_ricevuta_id">) =>
+  s.auto_source === "fonte_fattura" && !!s.fattura_ricevuta_id;
+
+export function linkFonteScadenza(s: Pick<Scadenza, "auto_source" | "cost_id" | "order_id" | "fattura_ricevuta_id">) {
   if (s.auto_source === "fonte_costo" && s.cost_id) return `/azienda/costi?costo=${encodeURIComponent(s.cost_id)}`;
   if (s.auto_source === "fonte_commessa" && s.order_id) return `/azienda/ordini/${s.order_id}`;
+  if (scadenzaDaFatturaDaRegistrare(s)) {
+    return `/azienda/documenti/fatture-ricevute?fattura=${encodeURIComponent(s.fattura_ricevuta_id!)}`;
+  }
   return null;
 }
 
