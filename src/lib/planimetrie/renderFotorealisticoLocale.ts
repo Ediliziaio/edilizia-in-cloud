@@ -71,7 +71,7 @@ export async function renderFotorealisticoLocale(scena: Scena3D, inquadratura: {
   if (!locale && !motoreOnlineAttivo()) {
     if (!pathTracingDisponibile()) throw new Error("Questo browser non può calcolare il render fotorealistico: prova da un computer con Chrome, Edge o Safari aggiornati.");
     const { renderFotorealisticoBrowser } = await import("@/components/planimetrie/tred/renderBrowser");
-    return renderFotorealisticoBrowser(scena, inquadratura, signal, opzioni.onAvanzamento);
+    return renderFotorealisticoBrowser(scena, inquadratura, signal, opzioni.onAvanzamento, campioni);
   }
   const glb = await esportaGlbConFiniture(scena, campioni);
   const body = new Uint8Array(glb).buffer;

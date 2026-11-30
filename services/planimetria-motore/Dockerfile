@@ -37,7 +37,7 @@ RUN python3 -m venv /opt/dwg && /opt/dwg/bin/pip install --no-cache-dir -r /tmp/
 WORKDIR /app
 RUN npm init -y >/dev/null && npm install --omit=dev --no-audit --no-fund sharp@0.35.5 && rm -rf /root/.npm
 # Solo i file che il motore usa davvero.
-COPY services/planimetria-motore/server.mts services/planimetria-motore/server.mts
+COPY services/planimetria-motore/server.mts services/planimetria-motore/rimborso.mts services/planimetria-motore/
 COPY shared/planimetrie/bigliettoMotore.ts shared/planimetrie/renderLocale.ts shared/planimetrie/
 COPY dev/planimetria-editor/renderParametri.mts dev/planimetria-editor/cadPreviewPlugin.mts \
      dev/planimetria-editor/renderFotorealistico.py dev/planimetria-editor/ambiente-cortile.exr \

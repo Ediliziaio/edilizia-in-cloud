@@ -69,3 +69,19 @@ Archivio di riferimento con SHA-256 `e67652d0932cee41683f74711c03d3e192a2af9979e
 - **Sheen Chair**, © 2020 Wayfair, LLC, opera di Eric Chadwick. La poltrona propone il rivestimento originale Mango Velvet. [Opera originale](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/SheenChair) · [Licenza CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 Per la distribuzione web abbiamo conservato la geometria della variante principale, adattato le mappe del colore, della normale e della rugosità ai materiali del gestionale e rimosso le luci di scena incorporate. I contorni 2D e le miniature derivano dalle geometrie. Il GLB esportato include fonte, autore e licenza delle opere presenti.
+
+
+## Modelli originali dei produttori — 30 novembre 2026
+
+I seguenti file derivano dai CAD ufficiali dei produttori e **non sono CC0**:
+
+- `muuto-fiber-chair`: Muuto Fiber Side Chair Tube Base, design Iskos-Berlin.
+- `muuto-midst-table`: Muuto Midst Ø120, design TAF Studio.
+- `kaldewei-oyo-duo`: Kaldewei Meisterstück OYO DUO 1050, design Stefan Diez.
+- `bette-air`: BetteAir 7350, piatto e scarico; senza box, cristallo e rubinetteria.
+
+L’utente ha dichiarato in chat il 30/11/2026 di possedere l’autorizzazione dei produttori per la distribuzione nel gestionale. Questa dichiarazione è registrata nei rispettivi `<id>.provenienza.json` insieme a fonte ufficiale, condizioni, SHA256, misure e adattamenti. Non è stata attribuita una licenza libera né inventato un documento di concessione. I crediti accompagnano anche le esportazioni GLB, OBJ e MTL.
+
+Le texture colore Muuto sono originali; i canali neutri di normale e rugosità sono adattamenti tecnici esplicitati nella provenienza. I CAD Bette/Kaldewei non forniscono UV o texture: lo smalto bianco, il metallo e gli elementi di scarico sono materiali impostati per la visualizzazione, senza fotografie inventate.
+
+Per `poltrona-scocca` è stata verificata separatamente la fonte Poly Haven/Vibrant Nordic e la licenza CC0. Il buffer geometrico originale è rimasto identico; la miniatura è un render locale originale della geometria, non un’immagine del sito Poly Haven. Il relativo manifest conserva hash del download ufficiale e mappe PBR.

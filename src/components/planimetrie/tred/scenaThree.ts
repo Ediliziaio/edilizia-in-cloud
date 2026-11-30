@@ -5,6 +5,7 @@
  * `Vista3DPigra.tsx`), mai dal bundle principale.
  */
 import * as THREE from "three";
+import type { CampioneGlb } from "@/lib/planimetrie/tred/esporta";
 import { textureFiniture } from "./textureFiniture";
 import { uvFinitura } from "@/lib/planimetrie/tred/uvFiniture";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -91,10 +92,10 @@ function geometriaThree(m: Mesh3D, tessitura?: Materiale3D["tessitura"]): THREE.
   return g;
 }
 
-export function creaGruppo(scena: Scena3D, opzioni: { onTextureReady?: () => void } = {}): THREE.Group {
+export function creaGruppo(scena: Scena3D, opzioni: { onTextureReady?: () => void; campioni?: ReadonlyMap<string, CampioneGlb> } = {}): THREE.Group {
   const gruppo = new THREE.Group();
   gruppo.name = "Planimetria";
-  risorseGruppo.set(gruppo, { tessiture: textureFiniture(() => opzioni.onTextureReady?.()), materiali: new Map(), mesh: new Map() });
+  risorseGruppo.set(gruppo, { tessiture: textureFiniture(() => opzioni.onTextureReady?.(), opzioni.campioni), materiali: new Map(), mesh: new Map() });
   aggiornaGruppo(gruppo, scena);
   return gruppo;
 }

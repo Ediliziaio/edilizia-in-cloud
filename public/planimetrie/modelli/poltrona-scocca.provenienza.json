@@ -1,0 +1,118 @@
+{
+  "id": "poltrona-scocca",
+  "opera": "Modern Arm Chair 01",
+  "autore": "Vibrant Nordic",
+  "fornitore": "Poly Haven",
+  "fonte": "https://polyhaven.com/a/modern_arm_chair_01",
+  "licenza": "CC0-1.0",
+  "licenzaURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "dichiarazioneLicenzaURL": "https://polyhaven.com/license",
+  "verificataIl": "2026-11-30",
+  "fonteAPITermini": "https://github.com/Poly-Haven/Public-API/blob/master/ToS.md",
+  "assetAPI": "https://api.polyhaven.com/files/modern_arm_chair_01",
+  "costoProvider": 0,
+  "generazioneAI": false,
+  "dimensioniMeshMetri": {
+    "larghezza": 0.8203444182872772,
+    "profondita": 0.9865616858005524,
+    "altezza": 1.0228520567470696
+  },
+  "misureCatalogoCm": {
+    "larghezza": 82,
+    "profondita": 98.7,
+    "altezza": 102.3
+  },
+  "dimensioniSono": "Ingombro del modello digitale originale; non scheda di misura certificata di un prodotto commerciale.",
+  "triangoli": 8916,
+  "materiali": 2,
+  "vertici": 5851,
+  "sha256GLB": "f643f43ab79a51bad3d6c25af87858ab393429632615107bdbce0d3b247a9509",
+  "sha256BufferGeometrico": "8755f2f498c0bb165660379d1b045465751c16bbeaf553c8dd76bb14c16d1ff6",
+  "bufferOriginaleInvariato": true,
+  "fontiOriginali": [
+    {
+      "file": "originale.gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+      "md5": "a5ce303bc2962fe98b733fcdfa5a842b",
+      "sha256": "d31be520add2603447b43acedbdacf9516866f7c89e9ea9230c9edbac9cc6e6a",
+      "bytes": 5121
+    },
+    {
+      "file": "textures/modern_arm_chair_01_pillow_nor_gl_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_nor_gl_1k.jpg",
+      "md5": "6804f34108fcc755f0c84dd3c638270c",
+      "sha256": "2717b9d22e1d3533e3c7436a0230b00b1d25bf396246679825c8db08edaba0a8",
+      "bytes": 302377
+    },
+    {
+      "file": "textures/modern_arm_chair_01_legs_nor_gl_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_legs_nor_gl_1k.jpg",
+      "md5": "7cece7eccf75588af5b5df9b095d2c97",
+      "sha256": "af328e8530884907cf0d38a675338bb4e2b03c56ed2d21eb5abf505bb67c11de",
+      "bytes": 560864
+    },
+    {
+      "file": "textures/modern_arm_chair_01_pillow_arm_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_arm_1k.jpg",
+      "md5": "772495ddbf26ca3de4b31298f10113b9",
+      "sha256": "fec333290ddfd70e78428251874d30d5410d6d0a956dd84922b0d3f3596e4b7a",
+      "bytes": 321223
+    },
+    {
+      "file": "textures/modern_arm_chair_01_legs_diff_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_legs_diff_1k.jpg",
+      "md5": "778f1897e07ff81b2bc338f3d463ad1f",
+      "sha256": "6291421a8db6cd9bbbc8c141aa087465d698427249f813d24c6e5ccdbf0bf536",
+      "bytes": 460937
+    },
+    {
+      "file": "textures/modern_arm_chair_01_legs_arm_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_legs_arm_1k.jpg",
+      "md5": "9c69cb001df175bddf6d1c2436567fb7",
+      "sha256": "c76b65200a52cf649a865baf7f879dc34277b923edaac7ec8164eaf7c51c935d",
+      "bytes": 577931
+    },
+    {
+      "file": "modern_arm_chair_01.bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modern_arm_chair_01/modern_arm_chair_01.bin",
+      "md5": "5a8f2ea1c79ea484140e484b2a621670",
+      "sha256": "8755f2f498c0bb165660379d1b045465751c16bbeaf553c8dd76bb14c16d1ff6",
+      "bytes": 240728
+    },
+    {
+      "file": "textures/modern_arm_chair_01_pillow_diff_1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_diff_1k.jpg",
+      "md5": "2e4f64c633c3cb1656ad3eabdb3f0607",
+      "sha256": "f1935436b460ad5c03ac7ff9d1e1b4aaedcdc9a503d79c257beb8cdac2e9e1f7",
+      "bytes": 228851
+    }
+  ],
+  "mappeLocali": [
+    {
+      "file": "planimetrie/pbr/catalogo-poltrona-scocca-0-colore.jpg",
+      "sha256": "a1ace64a28f3fd836bb3d708e2162fc119e23f012b00f01f1f5de0bb2c0e37cf"
+    },
+    {
+      "file": "planimetrie/pbr/catalogo-poltrona-scocca-0-normale.jpg",
+      "sha256": "00fec195ed08652c1478088f1bcd068f95ac1cb51e2acb84144d061bbeb1bd4a"
+    },
+    {
+      "file": "planimetrie/pbr/catalogo-poltrona-scocca-0-rugosita.png",
+      "sha256": "c5c179b0a20c406130dc87ab3c7742c10feb797ce706026663c8cfb50e4e2a04"
+    },
+    {
+      "file": "planimetrie/pbr/catalogo-poltrona-scocca-1-colore.jpg",
+      "sha256": "39b83254ee84cfd8c9a0f67d8aa95bb313baece4423cdad7ca25465ea35513d6"
+    },
+    {
+      "file": "planimetrie/pbr/catalogo-poltrona-scocca-1-normale.jpg",
+      "sha256": "123e9efb7bb8eaf89c346d01bca0a6e78a2d81f83acf84ace0fac5f486d0a305"
+    },
+    {
+      "file": "planimetrie/pbr/catalogo-poltrona-scocca-1-rugosita.png",
+      "sha256": "491c11c825d44bbd757e500bd1e08844c2ba21e7f05f06d277927e72039f2edf"
+    }
+  ],
+  "normalizzazione": "Il loader nativo centra la mesh su X/Z, porta il fondo a Y=0 e applica le misure scelte nel progetto; i progetti salvati non vengono riscalati.",
+  "sagoma2D": "Proiezione ortogonale dei triangoli originali, contorni delle imbottiture e sezione superiore; campionamento512px, semplificazione1.15px."
+}
