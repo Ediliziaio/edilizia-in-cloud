@@ -70152,5 +70152,7 @@ const dizionario: Dizionario = {
   "{quanti} documenti del periodo non entrano in questi numeri:": "{quanti} dokumente të periudhës nuk përfshihen në këto shifra:",
   "Beni sorvegliati": "Mjete nën mbikëqyrje",
   "Caricamento beni sorvegliati…": "Po ngarkohen mjetet nën mbikëqyrje…",
+  "Pro-rata definitivo dell'anno (%)": "Pro-rata përfundimtare e vitit (%)",
+  "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Nga deklarata vjetore e TVSH-së. Propozon të përkohshmen e vitit tjetër dhe jep rregullimin.",
 };
 export default dizionario;

@@ -18,10 +18,16 @@ trovavo divergeva, di fermarmi invece di decidere. Diverge. Qui c'è cosa ho let
 | **L14** — l'imposta in split payment non entra nel VP4 | **fatto**: la regola ha un nome, una prova, e la colonna nel registro |
 | **L14** — catena a valle: scadenzario e banca | **difetto trovato e corretto**: 7.498,37 € di credito inesistente su un'azienda vera |
 | **L12** — pro-rata solo sugli acquisti promiscui | **fermo**: la fonte primaria dice che il pro-rata si applica a *tutta* l'imposta a monte |
-| **L12** — percentuale provvisoria e definitiva, conguaglio | pronto ma non applicato: dipende da L12 |
+| **L12** — percentuale provvisoria e definitiva, conguaglio | **fatto**: è testo di legge, non dipende dalla risposta |
 
-Due commit, due migrazioni applicate e riallineate: `20290726100000_iva_split_payment_fuori_dal_vp4`
-e `20290726110000_split_payment_credito_senza_iva`. Nessun push.
+Tre migrazioni applicate e riallineate: `20290726100000_iva_split_payment_fuori_dal_vp4`,
+`20290726110000_split_payment_credito_senza_iva` e
+`20290726120000_iva_pro_rata_provvisoria_definitiva`. Nessun push.
+
+Il §6 racconta i tre interventi che, dopo la conferma sul pro-rata, si potevano fare senza
+aspettare il commercialista: due li ho fatti, **uno l'ho lasciato stare** — e quello
+lasciato stare è un punto in cui questa stessa relazione, nella sua prima versione, diceva
+una cosa che a rileggerla non regge (§6.2).
 
 La bozza di L12 è in `docs/sql-proposte/iva-pro-rata-afferenza-20261130-NON-APPLICARE.sql`,
 **fuori** da `supabase/migrations/`: un file in quella cartella va in produzione al primo
@@ -96,12 +102,13 @@ peggiore.
    fa già così**: `acq_tutte` applica `detraibilita_percentuale` e il pro-rata moltiplica il
    risultato. Niente da correggere, e niente doppia riduzione.
 2. **L'imposta afferente a operazioni escluse / non soggette va sottratta PRIMA del
-   pro-rata**, in tutto (art. 19 c. 2) o per quota con criteri oggettivi (art. 19 c. 4):
+   pro-rata** — ma vedi il §6.2: andandoci a lavorare ho scoperto che l'aritmetica c'è
+   già, e che quello che manca è una classificazione che nessuno ha deciso. In tutto (art. 19 c. 2) o per quota con criteri oggettivi (art. 19 c. 4):
    circolare 328/E par. 3.3, risoluzione 100/E/2005, risposta 2/2021 pag. 19 («devono prima
    sottrarre, dall'imposta relativa agli acquisti, quella afferente ai beni e ai servizi
    utilizzati nelle predette operazioni escluse e, poi, sul restante importo, procedere
-   all'applicazione della percentuale di detrazione»). **Questo pezzo della bozza è giusto**
-   ed è l'unica parte di L12 che si può applicare senza una risposta.
+   all'applicazione della percentuale di detrazione»). Il principio è giusto; **l'intervento
+   no**, e il §6.2 dice perché.
 3. **Resta ferma l'indetraibilità specifica** dell'imposta sui beni e servizi usati
    *esclusivamente* per le operazioni esenti escluse dal rapporto (art. 19-bis c. 2, ultimo
    periodo).
@@ -341,7 +348,9 @@ In ordine di impatto.
    risposta AdE 2/2021) dica ancora che la percentuale si applica a tutta l'imposta a monte,
    allora il nostro calcolo di oggi è corretto e L12 si riduce ai punti del §2.5. Se il
    commercialista sostiene la lettura per afferenza, serve sapere su quale fonte, perché le
-   tre che ho letto dicono il contrario. **Finché non risponde, non cambio il pro-rata.**
+   tre che ho letto dicono il contrario. **Il pro-rata non si tocca** — e dal 30/11/2026
+   tre casi di `ivaProRata.test.ts` lo tengono fermo: cambiarlo richiede cancellarli, cioè
+   dirlo a voce alta.
 2. **Le operazioni escluse / non soggette**: l'azienda ne fa? Se sì, l'imposta afferente va
    sottratta prima del pro-rata (art. 19 c. 2 e c. 4) e serve il criterio oggettivo di
    imputazione. Questo pezzo si può fare subito, con una risposta breve.
@@ -356,6 +365,7 @@ In ordine di impatto.
    enti, o no?
 6. **La percentuale provvisoria di chi inizia l'attività** (art. 19 c. 5, terzo periodo) va
    «determinata presuntivamente»: chi la determina, e il prodotto deve proporla o chiederla?
+   Oggi la chiede, perché non c'è un anno precedente da cui dedurla (§6.3).
 7. **Dove è finita, nel Testo unico, l'esclusione del pro-rata per lotto, lotterie e
    concorsi pronostici** (oggi art. 19 c. 5, quarto periodo). Irrilevante per l'edilizia, ma
    se qualcuno la cerca non la trova.
@@ -385,3 +395,116 @@ In ordine di impatto.
   copia usa-e-getta di `vitest.config.ts` (alias `react`/`react-dom` + `deps.inline` di
   `@tanstack/react-query`): è la trappola già scritta nelle note del lotto 2, non un difetto
   di questo lavoro. Con quella copia: 6/6.
+
+---
+
+## 6. I tre interventi del §2.5, dopo la conferma
+
+Confermato che il pro-rata resta su tutta l'IVA degli acquisti, restavano tre cose che il
+§2.5 dava per applicabili senza aspettare nessuno. Le ho prese una per una, con lo stesso
+metro: fonte primaria, o non si fa.
+
+### 6.1 L'ordine indetraibilità-poi-pro-rata — **non c'era niente da cambiare**
+
+Il motore lo fa già, dal 30 gennaio 2029 (`20290130100000_iva_detraibilita_per_fattura`):
+`acq_tutte` porta `round(imposta * detraibile_pct / 100, 2)`, cioè la quota detraibile
+della riga e non l'imposta lorda, e lo fa anche per il reverse charge. Il VP5 nasce da lì,
+e il pro-rata moltiplica quello.
+
+**Misurato dal vivo su Edilizia Scavolo, transazione annullata**: un acquisto con IVA
+100,00 e `detraibilita_percentuale = 40` muove il VP5 di **+40,00**; il pro-rata al 60% su
+quel numero dà **24,00**. Non 36,00 (pro-rata sull'imposta lorda), non 60,00 (pro-rata al
+posto dell'indetraibilità). È il prodotto delle due percentuali, come i righi VF21, VF27 e
+VF37 del modello IVA.
+
+La fonte, lo ripeto perché è più debole di quanto sembri: **non esiste una circolare
+sull'ordine**. C'è la meccanica del modello IVA approvato con provvedimento del Direttore
+dell'Agenzia, ed è prassi dichiarativa, non un chiarimento interpretativo. Il nostro
+comportamento la segue.
+
+Quindi: nessuna riga di codice. Quello che ho aggiunto è la **prova** — perché un
+comportamento giusto e non provato è un comportamento che il prossimo cambia per sbaglio.
+
+### 6.2 Le operazioni escluse — **non l'ho fatto, e correggo quello che avevo scritto**
+
+Nel §2.5 avevo scritto che questo era «l'unica parte di L12 che si può applicare senza una
+risposta». Andandoci a lavorare mi sono accorto che non regge, per due ragioni.
+
+**L'aritmetica c'è già.** Sottrarre, prima del pro-rata, l'imposta afferente a operazioni
+escluse è esattamente ciò che `detraibilita_percentuale` fa oggi: in tutto con 0, per quota
+con una percentuale. L'ho misurato al §6.1. Un campo nuovo non cambierebbe nessun numero.
+
+**Quello che manca è la classificazione, e nessuno l'ha decisa.** Per sottrarre l'imposta
+«afferente a operazioni escluse» bisogna sapere quali acquisti lo sono — che è la stessa
+domanda aperta del pro-rata, in un'altra forma. E la mia stessa domanda 2 al §4 chiede
+ancora se l'azienda faccia operazioni escluse: non lo so.
+
+Aggiungere ora un secondo campo con la stessa aritmetica del primo creerebbe **due modi di
+dire la stessa cosa** su un dato fiscale — e il doppio modo è come i numeri si disallineano:
+chi scrive 0 nella detraibilità e chi scrive «afferente a escluse» ottengono lo stesso VP5
+ma due registri diversi.
+
+C'è una cosa vera che resta scoperta, e la scrivo invece di risolverla: l'art. 19 c. 4
+chiede che la quota indetraibile sia «determinato secondo criteri oggettivi, coerenti con
+la natura dei beni e servizi acquistati». Oggi `detraibilita_percentuale` è un numero libero
+senza un motivo registrato: il numero è giusto, la sua giustificazione non è scritta da
+nessuna parte. Registrarla è una cosa da fare, ma è una decisione di prodotto che ha bisogno
+delle categorie, non una correzione fiscale. **Resta ferma**, invece, l'indetraibilità
+specifica dell'imposta sui beni e servizi usati *esclusivamente* per le operazioni esenti
+escluse dal rapporto (art. 19-bis c. 2, ultimo periodo), che è un'altra fattispecie ancora.
+
+### 6.3 Percentuale provvisoria e definitiva, col conguaglio — **fatto**
+
+`20290726120000_iva_pro_rata_provvisoria_definitiva`. Questo non dipende da nessuna
+risposta: è **testo di legge**, art. 19 c. 5 secondo periodo DPR 633/72, letto su Normattiva
+(dal 2027 art. 56 c. 5 del Testo unico, dove il periodo è riprodotto parola per parola):
+
+> «Nel corso dell'anno la detrazione è provvisoriamente operata con l'applicazione della
+> percentuale di detrazione dell'anno precedente, salvo conguaglio alla fine dell'anno.»
+
+Fino a oggi la tabella aveva un campo solo, `pro_rata_percentuale`, e **nessuno sapeva se
+dentro ci fosse la provvisoria o la definitiva**. Da qui sono due:
+
+- `pro_rata_percentuale` — quella **applicata** nelle liquidazioni dell'anno;
+- `pro_rata_definitivo_percentuale` — quella **definitiva** dell'anno, dalla dichiarazione.
+  Non entra nelle liquidazioni dell'anno a cui si riferisce: propone la provvisoria
+  dell'anno dopo e determina il conguaglio.
+
+`iva_pro_rata(azienda, anno)` dice quale percentuale si applica **e da dove viene**
+(`fonte`: `anno` o `definitiva_anno_precedente`), e l'avviso della liquidazione lo riporta:
+una percentuale applicata senza che nessuno sappia se è provvisoria o definitiva è il modo
+in cui un conguaglio si dimentica. L'avviso dice anche, ora, che la percentuale si applica a
+**tutta** l'IVA degli acquisti del periodo — così la prossima persona non deve rifare la
+ricerca che ho fatto io.
+
+`iva_pro_rata_conguaglio(azienda, anno)` somma **periodo per periodo**, non sull'anno:
+`round` su dodici mesi non dà lo stesso numero di un `round` sull'anno, e il conguaglio deve
+confrontarsi con quello che si è detratto davvero.
+
+**Misurato dal vivo su Edilizia Scavolo, transazione annullata**, quattro passi:
+
+| | esito |
+|---|---|
+| oggi, nessun pro-rata | `percentuale` nulla, `fonte` nulla — non si inventa niente |
+| definitiva 2025 = 65% | 2026 applica **65%**, fonte `definitiva_anno_precedente` |
+| provvisoria 2026 = 70% | 2026 applica **70%**, fonte `anno`; la proposta 65% si vede ancora |
+| definitiva 2026 = 80% | IVA acquisti dell'anno 118.950,09 · con la provvisoria 83.265,06 · con la definitiva 95.160,07 · **conguaglio +11.895,01** |
+
+Il conguaglio va nella dichiarazione IVA annuale (righi VF34 e VF37), non nella LIPE: il
+prodotto produce il numero e lo dice, non lo mette in un rigo. E non è la rettifica
+dell'art. 19-bis2 c. 4, che è l'istituto pluriennale sui beni ammortizzabili (L13) — la
+funzione lo scrive nella propria nota, perché i due si confondono facilmente.
+
+**Il terzo periodo dell'art. 19 c. 5 non è automatizzato**: chi inizia l'attività usa una
+percentuale «determinata presuntivamente», e chi la determina con quale criterio è una
+domanda al commercialista (§4). Chi inizia l'attività compila a mano, come prima, e nessuna
+proposta gli arriva da un anno precedente che non esiste.
+
+A video: in Impostazioni IVA il campo «Pro-rata definitivo dell'anno (%)» accanto a quello
+della provvisoria. Due frasi nuove, tradotte in tutte e otto le lingue dell'ufficio —
+`ImpostazioniIVA.tsx` è in `BLOCCHI_UFFICIO`, quindi il cricchetto le avrebbe pretese.
+
+Prove: `src/test/logic/ivaProRata.test.ts`, 19 casi. Fra questi, tre che esistono per
+difendere la conclusione del §2 — **la base del pro-rata è il VP5 intero**: se qualcuno
+reintroducesse le quote per afferenza, `vp5_promiscuo` o `afferenza` nel testo della
+sostituzione, quei casi diventano rossi.

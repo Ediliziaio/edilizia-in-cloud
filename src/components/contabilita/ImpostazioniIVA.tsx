@@ -20,6 +20,7 @@ const VUOTE: Valori = {
   regime: "ordinario",
   iva_per_cassa: false,
   pro_rata_percentuale: null,
+  pro_rata_definitivo_percentuale: null,
   attivita_separate: false,
   credito_anno_precedente: 0,
   metodo_acconto: "storico",
@@ -145,6 +146,13 @@ function Modulo({ anno, s, cfAzienda, onSalvate }: { anno: number; s: ReturnType
             placeholder={t("Nessuno")} value={v.pro_rata_percentuale ?? ""}
             onChange={(e) => set("pro_rata_percentuale", e.target.value === "" ? null : Math.min(100, Math.max(0, Number(e.target.value))))} />
           <p className="text-xs text-muted-foreground">{t("Vuoto se l'azienda non fa operazioni esenti.")}</p>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="iva-prorata-def">{t("Pro-rata definitivo dell'anno (%)")}</Label>
+          <Input id="iva-prorata-def" type="number" min={0} max={100} step="1" disabled={off}
+            placeholder={t("Nessuno")} value={v.pro_rata_definitivo_percentuale ?? ""}
+            onChange={(e) => set("pro_rata_definitivo_percentuale", e.target.value === "" ? null : Math.min(100, Math.max(0, Number(e.target.value))))} />
+          <p className="text-xs text-muted-foreground">{t("Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.")}</p>
         </div>
         <div className="space-y-1">
           <Label htmlFor="iva-acconto">{t("Metodo dell'acconto di dicembre")}</Label>

@@ -9,7 +9,13 @@ export interface ImpostazioniIVA {
   periodicita: "mensile" | "trimestrale" | "trimestrale_speciale";
   regime: "ordinario" | "forfettario" | "altro";
   iva_per_cassa: boolean;
+  /** La percentuale APPLICATA nelle liquidazioni dell'anno: provvisoria
+   *  (art. 19 c. 5 secondo periodo DPR 633/72). */
   pro_rata_percentuale: number | null;
+  /** La percentuale DEFINITIVA dell'anno, dalla dichiarazione annuale: propone la
+   *  provvisoria dell'anno dopo e determina il conguaglio. Non entra nelle
+   *  liquidazioni dell'anno a cui si riferisce. */
+  pro_rata_definitivo_percentuale: number | null;
   attivita_separate: boolean;
   credito_anno_precedente: number;
   metodo_acconto: "storico" | "previsionale" | "analitico";
@@ -25,7 +31,7 @@ export interface ImpostazioniIVASalvate extends ImpostazioniIVA {
 }
 
 const COLONNE =
-  "periodicita,regime,iva_per_cassa,pro_rata_percentuale,attivita_separate,credito_anno_precedente,metodo_acconto,cf_contribuente,cf_dichiarante,codice_carica,cf_intermediario,note,aggiornato_il";
+  "periodicita,regime,iva_per_cassa,pro_rata_percentuale,pro_rata_definitivo_percentuale,attivita_separate,credito_anno_precedente,metodo_acconto,cf_contribuente,cf_dichiarante,codice_carica,cf_intermediario,note,aggiornato_il";
 
 /** Cosa manca perché le impostazioni bastino alla liquidazione e alla LIPE. */
 export function impostazioniMancanti(i: ImpostazioniIVA | null | undefined): string[] {
