@@ -8,7 +8,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (tabella: s
  let valori: string[] = [];
  const q = { select: () => q, eq: (k: string, v: unknown) => { chiamate.push([tabella,k,v]); return q; }, in: (_k: string, v: string[]) => { valori=v; return q; }, order: () => q, range: async () => ({ error: null as null, data: tabella === 'tickets' ? [{ id:'t1',impianto_id:'i1' }, { id:'t2',impianto_id:'i2' }].filter(x=>valori.includes(x.id)) : tabella === 'assistenza_lavorazioni' ? [{ id:'f1',ticket_id:'t1',nome:'Riparazione',stato:'da_fare',dal:null,al:null,posizione:0 }].filter(x=>valori.includes(x.ticket_id)) : [{ id:'m1',impianto_id:'i1',nome:'Controllo',stato:'da_fare',dal:null,al:null,posizione:0 }].filter(x=>valori.includes(x.impianto_id)) }) };
  return q;
-}, rpc: async () => stato.servizioMancante ? ({ data: null as null, error: new Error('Servizio non disponibile') }) : ({ data: true, error: null }) } }));
+}, rpc: async () => stato.servizioMancante ? ({ data: null as null, error: new Error('Servizio non disponibile') }) : ({ data: true, error: null as null }) } }));
 import { useFasiAssistenze } from '@/hooks/useProgrammazioneGiornata';
 afterEach(() => { cleanup(); chiamate.length=0; stato.servizioMancante=false; });
 it('carica le fasi dei ticket e degli impianti collegati nell’azienda corrente', async () => {

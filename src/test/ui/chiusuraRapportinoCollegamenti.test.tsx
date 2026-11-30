@@ -8,7 +8,7 @@ vi.mock("@/components/firma/FirmaDigitaleCanvas", () => ({ FirmaDigitaleCanvas: 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => ({
     insert: (values: Record<string, unknown>) => { state.inserts.push(values); return { select: () => ({ single: async () => ({ data: { id: "nuovo" }, error: null as null }) }) }; },
-    update: (values: Record<string, unknown>) => { state.updates.push({ table, values }); return { eq: () => table === "tickets" ? { eq: () => ({ select: () => ({ single: async () => { if (state.ticketFailures > 0) { state.ticketFailures--; return { data: null as null, error: { message: "Errore temporaneo" } }; } return { data: { id: "t1" }, error: null }; } }) }) } : Promise.resolve({ error: null }) }; },
+    update: (values: Record<string, unknown>) => { state.updates.push({ table, values }); return { eq: () => table === "tickets" ? { eq: () => ({ select: () => ({ single: async () => { if (state.ticketFailures > 0) { state.ticketFailures--; return { data: null as null, error: { message: "Errore temporaneo" } }; } return { data: { id: "t1" }, error: null as null }; } }) }) } : Promise.resolve({ error: null }) }; },
   }),
   storage: { from: () => ({ upload: async () => { state.uploads++; return { error: null as null }; }, getPublicUrl: () => ({ data: { publicUrl: "https://example.test/firma.png" } }) }) },
   rpc: async (_name: string, values: Record<string, unknown>) => { state.rpcCalls.push(values); if (state.rpcFailures > 0) { state.rpcFailures--; return { error: { message: "Errore temporaneo" } }; } return { error: null }; },

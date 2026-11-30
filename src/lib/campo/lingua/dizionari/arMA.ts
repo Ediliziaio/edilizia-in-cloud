@@ -70090,5 +70090,7 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "حل فاتورة وحدة من جديد · {importo}",
   "Riapri {n} fatture · {importo}": "حل {n} ديال الفاتورات من جديد · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "ملي التقليب خدام، غير {n} اللي بانين كيتحلّو من جديد",
+  "Assistenza / manutenzione": "المساعدة / الصيانة",
+  "Lead / Potenziali Clienti": "العملاء المحتملون",
 };
 export default dizionario;

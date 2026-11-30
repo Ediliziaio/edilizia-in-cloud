@@ -14,7 +14,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "admin-ticket" ? {
     id: "t1", subject: "Finestra da riparare", descrizione: "Spiffero", status: "in_lavorazione", priority: "normale", tipo: "intervento", created_at: "2026-11-25T10:00:00Z", customer: null as null, order_id: statoTicket.orderId,
-  } : [], isLoading: false, isError: false }),
+  } : [] as never[], isLoading: false, isError: false }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));

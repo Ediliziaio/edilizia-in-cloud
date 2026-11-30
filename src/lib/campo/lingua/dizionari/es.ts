@@ -70090,5 +70090,7 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Reabrir una factura · {importo}",
   "Riapri {n} fatture · {importo}": "Reabrir {n} facturas · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "con la búsqueda activa solo se reabren las {n} mostradas",
+  "Assistenza / manutenzione": "Asistencia / mantenimiento",
+  "Lead / Potenziali Clienti": "Leads / clientes potenciales",
 };
 export default dizionario;

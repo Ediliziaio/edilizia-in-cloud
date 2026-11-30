@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 const state = vi.hoisted(() => ({ calls: [] as Array<[string,string,unknown]>, fail: false }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: string) => {
  const q = { select: () => q, eq: (field: string, value: unknown) => { state.calls.push([table,field,value]); return q; }, in: () => q, order: () => q,
- range: async () => state.fail ? {data:null as null,error:{message:'missing'}} : {data:[{documento_id:'doc',periodo_dal:'2026-01-01',periodo_al:'2026-06-30'}],error:null},
+ range: async () => state.fail ? {data:null as null,error:{message:'missing'}} : {data:[{documento_id:'doc',periodo_dal:'2026-01-01',periodo_al:'2026-06-30'}],error:null as null},
  is: async () => ({data:[{id:'doc',numero:'FT-1',stato:'emessa',totale_da_pagare:122,importo_pagato:30}],error:null as null}) };
  return q;
 } } }));

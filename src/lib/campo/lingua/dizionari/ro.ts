@@ -70225,5 +70225,7 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Redeschide o factură · {importo}",
   "Riapri {n} fatture · {importo}": "Redeschide {n} facturi · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "cu căutarea pornită se redeschid doar cele {n} afișate",
+  "Assistenza / manutenzione": "Asistență / mentenanță",
+  "Lead / Potenziali Clienti": "Leaduri / clienți potențiali",
 };
 export default dizionario;

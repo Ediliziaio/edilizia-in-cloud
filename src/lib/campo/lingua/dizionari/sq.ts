@@ -70140,5 +70140,7 @@ const dizionario: Dizionario = {
   "Riapri una fattura · {importo}": "Rihap një faturë · {importo}",
   "Riapri {n} fatture · {importo}": "Rihap {n} fatura · {importo}",
   "con la ricerca accesa si riaprono solo le {n} mostrate": "me kërkimin ndezur rihapen vetëm {n} të shfaqurat",
+  "Assistenza / manutenzione": "Asistencë / mirëmbajtje",
+  "Lead / Potenziali Clienti": "Klientë të mundshëm",
 };
 export default dizionario;

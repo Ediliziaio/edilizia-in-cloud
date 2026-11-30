@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 const stato = vi.hoisted(() => ({ filters: [] as unknown[][], errore: false }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => {
- const q = { select: () => q, eq: (key: string, value: unknown) => { stato.filters.push([key,value]); return q; }, is: () => q, maybeSingle: async () => stato.errore ? { data: null as null, error: new Error('offline') } : { data: { numero: 'F-1', stato: 'parzialmente_pagata', totale_da_pagare: 122, importo_pagato: 40 }, error: null } };
+ const q = { select: () => q, eq: (key: string, value: unknown) => { stato.filters.push([key,value]); return q; }, is: () => q, maybeSingle: async () => stato.errore ? { data: null as null, error: new Error('offline') } : { data: { numero: 'F-1', stato: 'parzialmente_pagata', totale_da_pagare: 122, importo_pagato: 40 }, error: null as null } };
  return q;
 } } }));
 import { FatturaClienteIntervento } from '@/components/tickets/FatturaClienteIntervento';

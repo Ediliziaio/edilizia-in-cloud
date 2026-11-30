@@ -9,7 +9,7 @@ vi.mock("@/components/ui/select", () => ({ Select: ({ children, value, onValueCh
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
   if (table === "suppliers") { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ id: "f1", name: "Fornitore demo" }], error: null as null }) }; return q; }
   if (table === "purchase_orders") return { insert: () => { stato.insert++; return { select: () => ({ single: async () => ({ data: { id: "oda1" }, error: null as null }) }) }; } };
-  return { update: () => { stato.update++; return { eq: () => ({ eq: () => ({ select: () => ({ single: async () => stato.update === 1 ? { data: null as null, error: { message: "errore" } } : { data: { id: "t1" }, error: null } }) }) }) }; } };
+  return { update: () => { stato.update++; return { eq: () => ({ eq: () => ({ select: () => ({ single: async () => stato.update === 1 ? { data: null as null, error: { message: "errore" } } : { data: { id: "t1" }, error: null as null } }) }) }) }; } };
 } } }));
 import { OrdinaMerceDialog } from "@/components/tickets/OrdinaMerceDialog";
 afterEach(() => { cleanup(); stato.insert = 0; stato.update = 0; });
