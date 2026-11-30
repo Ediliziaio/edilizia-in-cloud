@@ -53,8 +53,8 @@ export function useIvaCodici() {
   });
 
   const invalida = (): void => void qc.invalidateQueries({ queryKey: key });
-  const errore = (e: unknown, fallback: string) =>
-    toast.error(
+  const errore = (e: unknown, fallback: string): void =>
+    void toast.error(
       e instanceof Error && /duplicate key|already exists/i.test(e.message)
         ? "Esiste già un codice con questa sigla."
         : e instanceof Error && /permesso/i.test(e.message)
