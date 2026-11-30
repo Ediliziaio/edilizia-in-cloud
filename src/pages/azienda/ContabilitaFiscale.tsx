@@ -22,6 +22,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const RitenuteBonificiPanel = lazy(
   () => import("@/components/fatturazione/RitenuteBonificiPanel"),
 );
+// Beni sotto sorveglianza per la rettifica della detrazione (art. 19-bis2 DPR 633/72).
+const BeniSorvegliatiPanel = lazy(() =>
+  import("@/components/contabilita/BeniSorvegliati").then((m) => ({
+    default: m.BeniSorvegliati,
+  })),
+);
 /** Per la testata della stampa del registro F24: il mese in lettere, come sul foglio. */
 const MESI_F24 = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
@@ -66,7 +72,8 @@ function Content({
   const view =
     requestedView === "f24" ||
     requestedView === "ritenute_bancarie" ||
-    requestedView === "impostazioni_iva"
+    requestedView === "impostazioni_iva" ||
+    requestedView === "beni_sorvegliati"
       ? requestedView
       : "iva";
   const { selected: periodEntries, unassigned } = partitionFiscalMonths(
@@ -110,6 +117,13 @@ function Content({
         </Button>
         <Button
           size="sm"
+          variant={view === "beni_sorvegliati" ? "default" : "outline"}
+          onClick={() => p.set({ [chiaveVista]: "beni_sorvegliati" })}
+        >
+          {t("Beni sorvegliati")}
+        </Button>
+        <Button
+          size="sm"
           variant={view === "impostazioni_iva" ? "default" : "outline"}
           onClick={() => p.set({ [chiaveVista]: "impostazioni_iva" })}
         >
@@ -129,6 +143,10 @@ function Content({
           fallback={<p role="status">{t("Caricamento registro ritenute…")}</p>}
         >
           <RitenuteBonificiPanel />
+        </Suspense>
+      ) : view === "beni_sorvegliati" ? (
+        <Suspense fallback={<p role="status">{t("Caricamento beni sorvegliati…")}</p>}>
+          <BeniSorvegliatiPanel anno={p.anno} />
         </Suspense>
       ) : view === "impostazioni_iva" ? (
         <ImpostazioniIVA anno={p.anno} onSalvate={() => p.set({ [chiaveVista]: "iva" })} />
