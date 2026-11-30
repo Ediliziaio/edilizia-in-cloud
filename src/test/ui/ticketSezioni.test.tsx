@@ -9,11 +9,11 @@ const chat = vi.hoisted(() => ({ errore: false, refetch: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/hooks/useUnreadTicketCounts", () => ({ useUnreadTicketCounts: () => ({ markTicketAsRead: vi.fn() }) }));
-vi.mock("@/hooks/useTicketMessages", () => ({ useTicketMessages: () => ({ messages: [], olderMessages: false, isError: chat.errore, refetch: chat.refetch }) }));
+vi.mock("@/hooks/useTicketMessages", () => ({ useTicketMessages: () => ({ messages: [] as never[], olderMessages: false, isError: chat.errore, refetch: chat.refetch }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "admin-ticket" ? {
-    id: "t1", subject: "Finestra da riparare", descrizione: "Spiffero", status: "in_lavorazione", priority: "normale", tipo: "intervento", created_at: "2026-11-25T10:00:00Z", customer: null, order_id: statoTicket.orderId,
+    id: "t1", subject: "Finestra da riparare", descrizione: "Spiffero", status: "in_lavorazione", priority: "normale", tipo: "intervento", created_at: "2026-11-25T10:00:00Z", customer: null as null, order_id: statoTicket.orderId,
   } : [], isLoading: false, isError: false }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -27,16 +27,16 @@ vi.mock("@/components/tickets/ArticoliAssistenza", () => ({ ArticoliAssistenza: 
 vi.mock("@/components/tickets/RichiesteOffertaAssistenza", () => ({ RichiesteOffertaAssistenza: () => <div>Richieste assistenza test</div> }));
 vi.mock("@/components/tickets/TicketRichiamiCard", () => ({ TicketRichiamiCard: () => <div>Richiami test</div> }));
 vi.mock("@/components/tickets/TicketChat", () => ({ TicketChat: () => <div>Conversazione test</div> }));
-vi.mock("@/components/tickets/TicketAIConversation", () => ({ TicketAIConversation: () => null }));
-vi.mock("@/components/tickets/TicketAIActivity", () => ({ TicketAIActivity: () => null }));
+vi.mock("@/components/tickets/TicketAIConversation", () => ({ TicketAIConversation: (): null => null }));
+vi.mock("@/components/tickets/TicketAIActivity", () => ({ TicketAIActivity: (): null => null }));
 vi.mock("@/components/tickets/TicketAttachments", () => ({ TicketAttachments: () => <div>Allegati test</div> }));
 vi.mock("@/components/tickets/RapportiniIntervento", () => ({ RapportiniIntervento: () => <div>Rapportini test</div> }));
 vi.mock("@/components/tickets/RendicontoAssistenza", () => ({ RendicontoAssistenza: () => <div>Rendiconto test</div> }));
 vi.mock("@/components/orders/materiali/MaterialiPerFase", () => ({ MaterialiPerFase: ({ orderId }: { orderId: string }) => <div>Articoli commessa {orderId}</div> }));
 vi.mock("@/components/tasks/LinkedTasks", () => ({ LinkedTasks: () => <div>Attività test</div> }));
-vi.mock("@/components/orders/PlaybookEditorDialog", () => ({ PlaybookEditorDialog: () => null }));
-vi.mock("@/components/appointments/AppointmentDialog", () => ({ AppointmentDialog: () => null }));
-vi.mock("@/components/contacts/QuickContactSendDialog", () => ({ QuickContactSendDialog: () => null }));
+vi.mock("@/components/orders/PlaybookEditorDialog", () => ({ PlaybookEditorDialog: (): null => null }));
+vi.mock("@/components/appointments/AppointmentDialog", () => ({ AppointmentDialog: (): null => null }));
+vi.mock("@/components/contacts/QuickContactSendDialog", () => ({ QuickContactSendDialog: (): null => null }));
 vi.mock("@/components/shared/CampoIndirizzo", () => ({ CampoIndirizzo: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} /> }));
 import TicketDetail from "@/pages/azienda/TicketDetail";
 

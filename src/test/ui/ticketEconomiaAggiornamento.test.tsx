@@ -12,7 +12,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = { eq: (k: string, v: unknown) => { chiamate.filtri.push([k,v]); return q; }, is: (k: string, v: unknown) => { chiamate.filtri.push([k,v]); return q; }, select: () => q, maybeSingle: async () => ({ data: chiamate.collegaErrore || chiamate.conflitto ? null : { id: "t1" }, error: chiamate.collegaErrore ? new Error("offline") : null }), then: (resolve: (v: unknown) => void) => Promise.resolve({ error: null }).then(resolve) };
       return q;
     },
-    select: () => ({ eq: () => ({ eq: () => ({ eq: async () => ({ data: [{ ore_lavoro_effettive: 2, ore_lavoro: 3 }, { ore_lavoro_effettive: 1, ore_lavoro: null }], error: null }) }) }) }),
+    select: () => ({ eq: () => ({ eq: () => ({ eq: async () => ({ data: [{ ore_lavoro_effettive: 2, ore_lavoro: 3 }, { ore_lavoro_effettive: 1, ore_lavoro: null }], error: null as null }) }) }) }),
   }), rpc: chiamate.rpc },
 }));
 vi.mock("@/components/tickets/CreaFatturaAssistenzaDialog", () => ({ CreaFatturaAssistenzaDialog: ({ open, onCreated }: { open: boolean; onCreated: (id: string) => Promise<void> }) => open ? <button onClick={() => void onCreated("doc-creato").catch(() => {})}>Simula fattura creata</button> : null }));

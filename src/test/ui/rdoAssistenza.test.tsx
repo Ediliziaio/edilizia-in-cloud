@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 const stato = vi.hoisted(() => ({ chiamate: [] as Record<string, unknown>[], errori: 0 }));
 vi.mock("@/components/tickets/ArticoliAssistenza", () => ({ useArticoliAssistenza: () => ({ isLoading: false, isError: false, data: [{ id: "a1", nome: "Guarnizione", quantita: 3, unita: "pz", misure: "2 m" }] }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: [], error: null }) }; return q; }, rpc: async (_nome: string, params: Record<string, unknown>) => { stato.chiamate.push(params); if (stato.errori > 0) { stato.errori--; return { data: null, error: new Error("Risposta persa") }; } return { data: "rdo1", error: null }; } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => { const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: [] as never[], error: null as null }) }; return q; }, rpc: async (_nome: string, params: Record<string, unknown>) => { stato.chiamate.push(params); if (stato.errori > 0) { stato.errori--; return { data: null as null, error: new Error("Risposta persa") }; } return { data: "rdo1", error: null as null }; } } }));
 import { RichiesteOffertaAssistenza } from "@/components/tickets/RichiesteOffertaAssistenza";
 afterEach(() => { cleanup(); stato.chiamate = []; stato.errori = 0; });
 it("crea una richiesta autonoma con gli articoli scelti senza inviarla al fornitore", async () => {

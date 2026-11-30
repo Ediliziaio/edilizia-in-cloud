@@ -5,10 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const stato = vi.hoisted(() => ({ salvato: null as Record<string, unknown> | null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (_tabella: string) => ({
   select: () => {
-    const chain = { eq: () => chain, maybeSingle: async () => ({ data: stato.salvato ? { ...stato.salvato, id: "doc1", versione: 1 } : null, error: null }), order: async () => ({ data: [{ id: "r1", ore_lavoro_effettive: 2, ore_lavoro: null, materiali_usati: [{ descrizione: "Guarnizione", quantita: 3, unita: "pz" }] }], error: null }) };
+    const chain = { eq: () => chain, maybeSingle: async () => ({ data: stato.salvato ? { ...stato.salvato, id: "doc1", versione: 1 } : null, error: null as null }), order: async () => ({ data: [{ id: "r1", ore_lavoro_effettive: 2, ore_lavoro: null as null, materiali_usati: [{ descrizione: "Guarnizione", quantita: 3, unita: "pz" }] }], error: null as null }) };
     return chain;
   },
-  insert: (payload: Record<string, unknown>) => { stato.salvato = payload; return { select: () => ({ single: async () => ({ data: { versione: 1 }, error: null }) }) }; },
+  insert: (payload: Record<string, unknown>) => { stato.salvato = payload; return { select: () => ({ single: async () => ({ data: { versione: 1 }, error: null as null }) }) }; },
 }) } }));
 import { RendicontoAssistenza } from "@/components/tickets/RendicontoAssistenza";
 afterEach(() => { cleanup(); stato.salvato = null; });

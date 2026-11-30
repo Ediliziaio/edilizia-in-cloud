@@ -7,14 +7,14 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente
 vi.mock("@/components/firma/FirmaDigitaleCanvas", () => ({ FirmaDigitaleCanvas: ({ onFirmaCompleta }: { onFirmaCompleta: (s: string) => void }) => <button onClick={() => onFirmaCompleta("data:image/png;base64,YQ==")}>Firma test</button> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => ({
-    insert: (values: Record<string, unknown>) => { state.inserts.push(values); return { select: () => ({ single: async () => ({ data: { id: "nuovo" }, error: null }) }) }; },
-    update: (values: Record<string, unknown>) => { state.updates.push({ table, values }); return { eq: () => table === "tickets" ? { eq: () => ({ select: () => ({ single: async () => { if (state.ticketFailures > 0) { state.ticketFailures--; return { data: null, error: { message: "Errore temporaneo" } }; } return { data: { id: "t1" }, error: null }; } }) }) } : Promise.resolve({ error: null }) }; },
+    insert: (values: Record<string, unknown>) => { state.inserts.push(values); return { select: () => ({ single: async () => ({ data: { id: "nuovo" }, error: null as null }) }) }; },
+    update: (values: Record<string, unknown>) => { state.updates.push({ table, values }); return { eq: () => table === "tickets" ? { eq: () => ({ select: () => ({ single: async () => { if (state.ticketFailures > 0) { state.ticketFailures--; return { data: null as null, error: { message: "Errore temporaneo" } }; } return { data: { id: "t1" }, error: null }; } }) }) } : Promise.resolve({ error: null }) }; },
   }),
-  storage: { from: () => ({ upload: async () => { state.uploads++; return { error: null }; }, getPublicUrl: () => ({ data: { publicUrl: "https://example.test/firma.png" } }) }) },
+  storage: { from: () => ({ upload: async () => { state.uploads++; return { error: null as null }; }, getPublicUrl: () => ({ data: { publicUrl: "https://example.test/firma.png" } }) }) },
   rpc: async (_name: string, values: Record<string, unknown>) => { state.rpcCalls.push(values); if (state.rpcFailures > 0) { state.rpcFailures--; return { error: { message: "Errore temporaneo" } }; } return { error: null }; },
 } }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "ticket-chiusura" ? { id: "t1", company_id: "azienda", subject: "Intervento", impianto_id: "impianto", customer: null } : queryKey[0] === "piani-chiusura-intervento" ? [{ id: "piano1", titolo: "Visita semestrale" }] : [{ id: "precedente", numero: 1, stato: "firmato", firma_tecnico_url: "firma" }], isLoading: false, isError: false }),
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "ticket-chiusura" ? { id: "t1", company_id: "azienda", subject: "Intervento", impianto_id: "impianto", customer: null as null } : queryKey[0] === "piani-chiusura-intervento" ? [{ id: "piano1", titolo: "Visita semestrale" }] : [{ id: "precedente", numero: 1, stato: "firmato", firma_tecnico_url: "firma" }], isLoading: false, isError: false }),
   useMutation: ({ mutationFn, onSuccess, onError }: { mutationFn: () => Promise<void>; onSuccess: () => void; onError: (e: Error) => void }) => ({ mutate: () => { void mutationFn().then(onSuccess).catch(onError); }, isPending: false }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));

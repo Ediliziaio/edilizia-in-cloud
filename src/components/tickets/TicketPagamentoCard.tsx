@@ -23,6 +23,11 @@ import { FatturaClienteIntervento } from "@/components/tickets/FatturaClienteInt
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const METODI = ["Bonifico", "Contanti", "Carta", "Assegno", "Altro"];
+type FiltroPagamento = {
+  eq: (campo: string, valore: string | number | boolean) => FiltroPagamento;
+  is: (campo: string, valore: null) => FiltroPagamento;
+  select: (campi: string) => { maybeSingle: () => PromiseLike<{ data: { id: string } | null; error: Error | null }> };
+};
 
 export interface TicketPagamento {
   customer_id?: string | null;
@@ -119,7 +124,7 @@ export function TicketPagamentoCard({ ticketId, ticket, companyId, canEdit = tru
       let richiesta = supabase
         .from("tickets")
         .update(valori as never)
-        .eq("id", ticketId).eq("company_id", companyId);
+        .eq("id", ticketId).eq("company_id", companyId) as unknown as FiltroPagamento;
       for (const [campo, valore] of Object.entries(versione.current)) {
         richiesta = valore === null ? richiesta.is(campo, null) : richiesta.eq(campo, valore);
       }

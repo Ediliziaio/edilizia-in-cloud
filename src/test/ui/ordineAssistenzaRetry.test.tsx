@@ -5,11 +5,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const stato = vi.hoisted(() => ({ insert: 0, update: 0 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" } }) }));
 vi.mock("@/components/ui/dialog", () => ({ Dialog: ({ children }: any) => <div>{children}</div>, DialogContent: ({ children }: any) => <div>{children}</div>, DialogHeader: ({ children }: any) => <div>{children}</div>, DialogTitle: ({ children }: any) => <h2>{children}</h2>, DialogFooter: ({ children }: any) => <div>{children}</div> }));
-vi.mock("@/components/ui/select", () => ({ Select: ({ children, value, onValueChange, disabled }: any) => <select aria-label="Fornitore" value={value} disabled={disabled} onChange={(e) => onValueChange(e.target.value)}>{children}</select>, SelectTrigger: () => null, SelectValue: () => null, SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ children, value }: any) => <option value={value}>{children}</option> }));
+vi.mock("@/components/ui/select", () => ({ Select: ({ children, value, onValueChange, disabled }: any) => <select aria-label="Fornitore" value={value} disabled={disabled} onChange={(e) => onValueChange(e.target.value)}>{children}</select>, SelectTrigger: (): null => null, SelectValue: (): null => null, SelectContent: ({ children }: any) => <>{children}</>, SelectItem: ({ children, value }: any) => <option value={value}>{children}</option> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
-  if (table === "suppliers") { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ id: "f1", name: "Fornitore demo" }], error: null }) }; return q; }
-  if (table === "purchase_orders") return { insert: () => { stato.insert++; return { select: () => ({ single: async () => ({ data: { id: "oda1" }, error: null }) }) }; } };
-  return { update: () => { stato.update++; return { eq: () => ({ eq: () => ({ select: () => ({ single: async () => stato.update === 1 ? { data: null, error: { message: "errore" } } : { data: { id: "t1" }, error: null } }) }) }) }; } };
+  if (table === "suppliers") { const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ id: "f1", name: "Fornitore demo" }], error: null as null }) }; return q; }
+  if (table === "purchase_orders") return { insert: () => { stato.insert++; return { select: () => ({ single: async () => ({ data: { id: "oda1" }, error: null as null }) }) }; } };
+  return { update: () => { stato.update++; return { eq: () => ({ eq: () => ({ select: () => ({ single: async () => stato.update === 1 ? { data: null as null, error: { message: "errore" } } : { data: { id: "t1" }, error: null } }) }) }) }; } };
 } } }));
 import { OrdinaMerceDialog } from "@/components/tickets/OrdinaMerceDialog";
 afterEach(() => { cleanup(); stato.insert = 0; stato.update = 0; });

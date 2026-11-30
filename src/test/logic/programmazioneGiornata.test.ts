@@ -17,7 +17,7 @@ describe("programmazione della giornata", () => {
   it("integra una nuova assistenza senza duplicarla o sovrascrivere le assegnazioni già salvate", () => {
     const esistente = intervento("a", { tipo: "manutenzione", fonteId: "t1", persone: ["luca"] });
     const g: Giornata = { giorno: "2026-11-27", interventi: [esistente] };
-    const uscita = { id: "t2", tipo: "manutenzione" as const, titolo: "Riparazione", codice: "Assistenza", orderId: null, indirizzo: "Via Roma", inizio: "09:00", fine: "10:00", persone: ["marco"], note: null, punto: { lat: 45, lng: 9 } };
+    const uscita = { id: "t2", tipo: "manutenzione" as const, titolo: "Riparazione", codice: "Assistenza", orderId: null as null, indirizzo: "Via Roma", inizio: "09:00", fine: "10:00", persone: ["marco"], note: null as null, punto: { lat: 45, lng: 9 } };
     const aggiornata = aggiungiUsciteMancanti(g, [uscita, uscita]);
     expect(aggiornata.interventi).toHaveLength(2);
     expect(aggiornata.interventi.find((i) => i.fonteId === "t1")?.persone).toEqual(["luca"]);

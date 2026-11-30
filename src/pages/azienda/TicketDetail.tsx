@@ -64,6 +64,7 @@ type CampiIntervento = {
   durata: string;
   note: string;
 };
+type LetturaTicket = { eq: (campo: string, valore: string) => LetturaTicket; single: () => PromiseLike<{ data: unknown; error: Error | null }> };
 
 const LavorazioniAssistenza = lazy(() => import("@/components/tickets/LavorazioniAssistenza").then((m) => ({ default: m.LavorazioniAssistenza })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then((m) => ({ default: m.RendicontiGiornalieri })));
@@ -162,7 +163,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const { data: ticket, isLoading: ticketLoading, isError: ticketError, refetch: refetchTicket } = useQuery({
     queryKey: chiaveDettaglio,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const clientTicket = supabase as unknown as { from: (tabella: "tickets") => { select: (campi: string) => LetturaTicket } };
+      const { data, error } = await clientTicket
         .from("tickets")
         .select(`
           id, subject, descrizione, status, priority, tipo, fonte, created_at, customer_id, order_id,

@@ -6,7 +6,7 @@ const queries = vi.hoisted(() => ({ keys: [] as unknown[][] }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => (queries.keys.push(queryKey), { isLoading: false, isError: false, data: [
-    { id: "1", parent_id: null, nome: "Diagnosi", stato: "da_fare", assigned_to: null, squadra_id: null, dal: "2026-12-01", al: null, posizione: 0, versione: 1 },
+    { id: "1", parent_id: null as null, nome: "Diagnosi", stato: "da_fare", assigned_to: null as null, squadra_id: null as null, dal: "2026-12-01", al: null as null, posizione: 0, versione: 1 },
     { id: "2", parent_id: "1", nome: "Verifica serratura", stato: "in_corso", assigned_to: "p1", squadra_id: null, posizione: 0, versione: 1 },
     { id: "3", parent_id: null, nome: "Riparazione", stato: "da_fare", assigned_to: null, squadra_id: null, posizione: 1, versione: 1 },
   ] }),

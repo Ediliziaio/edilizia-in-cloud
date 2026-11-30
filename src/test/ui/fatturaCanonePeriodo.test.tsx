@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 const state = vi.hoisted(() => ({ mutate: vi.fn() }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ effectiveCompany: { id: 'azienda' } }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: null }) }));
+vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: null as null }) }));
 vi.mock('@/hooks/useDocumentiFiscali', () => ({ useCreateDocumento: () => ({ mutate: state.mutate, isPending: false }) }));
 import { CreaFatturaAssistenzaDialog } from '@/components/tickets/CreaFatturaAssistenzaDialog';
 afterEach(() => { cleanup(); state.mutate.mockReset(); });

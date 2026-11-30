@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const stato = vi.hoisted(() => ({ inseriti: [] as Record<string, unknown>[] }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => {
- const q = { select: () => q, eq: () => q, order: () => tabella === "assistenza_lavorazioni" ? Promise.resolve({ data: [{ id: "fase1", nome: "Riparazione" }], error: null }) : q, range: async () => ({ data: stato.inseriti.map((a, i) => ({ ...a, id: `a${i}`, versione: 1 })), error: null }), insert: async (r: Record<string, unknown>) => { stato.inseriti.push(r); return { error: null }; } };
+ const q = { select: () => q, eq: () => q, order: () => tabella === "assistenza_lavorazioni" ? Promise.resolve({ data: [{ id: "fase1", nome: "Riparazione" }], error: null as null }) : q, range: async () => ({ data: stato.inseriti.map((a, i) => ({ ...a, id: `a${i}`, versione: 1 })), error: null as null }), insert: async (r: Record<string, unknown>) => { stato.inseriti.push(r); return { error: null as null }; } };
  return q;
 } } }));
 import { ArticoliAssistenza } from "@/components/tickets/ArticoliAssistenza";

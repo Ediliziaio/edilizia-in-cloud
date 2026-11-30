@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const mock = vi.hoisted(() => ({ chiamate: 0 }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => {
-  const q = { select: () => q, eq: () => q, order: () => q, abortSignal: async () => { mock.chiamate++; return { data: null, error: { code: 'PGRST205', message: 'table missing' } }; } };
+  const q = { select: () => q, eq: () => q, order: () => q, abortSignal: async () => { mock.chiamate++; return { data: null as null, error: { code: 'PGRST205', message: 'table missing' } }; } };
   return q;
 } } }));
 import { LavorazioniAssistenza } from '@/components/tickets/LavorazioniAssistenza';
