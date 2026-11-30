@@ -3,6 +3,7 @@
  * misure, parole della descrizione, quantità. Si abbina da solo solo ciò che è chiaro;
  * il resto lo sceglie una persona, ed è meglio una riga da scegliere che una sbagliata.
  */
+import { normalizzaUnitaConfronto, unitaCompatibili } from "./unitaConfronto";
 import { misureNelTesto, parole } from "@/lib/arrivi/arrivoPosizioni";
 
 export interface RigaBollaDaAbbinare {
@@ -10,6 +11,7 @@ export interface RigaBollaDaAbbinare {
   codice_articolo: string | null;
   descrizione: string;
   quantita: number | null;
+  unita_misura?: string | null;
   purchase_order_item_id?: string | null;
   abbinamento?: "auto" | "manuale" | null;
   arrivo_registrato_il?: string | null;
@@ -38,6 +40,10 @@ const STACCO = 2;
 const pulito = (t: string | null | undefined) => (t ?? "").trim().toLowerCase();
 
 export function punteggioAbbinamento(riga: RigaBollaDaAbbinare, ordine: RigaOrdine): number {
+  // Lo stesso codice non rende confrontabili colli e pezzi o kg e metri quadrati.
+  // Senza entrambe le unità resta soltanto una proposta descrittiva, mai un bonus numerico.
+  const umBolla = normalizzaUnitaConfronto(riga.unita_misura), umOrdine = normalizzaUnitaConfronto(ordine.unit_of_measure);
+  if (umBolla && umOrdine && !unitaCompatibili(umBolla, umOrdine)) return 0;
   let punti = 0;
   const codice = pulito(riga.codice_articolo);
   if (codice && codice === pulito(ordine.sku)) punti += 8;
@@ -58,7 +64,7 @@ export function punteggioAbbinamento(riga: RigaBollaDaAbbinare, ordine: RigaOrdi
   else if (comuni >= 2 && quota >= 0.5) punti += 3;
   else if (comuni >= 1) punti += 1;
 
-  if (riga.quantita != null && Number(riga.quantita) === Number(ordine.quantity)) punti += 1;
+  if (unitaCompatibili(umBolla, umOrdine) && riga.quantita != null && Number(riga.quantita) === Number(ordine.quantity)) punti += 1;
   return punti;
 }
 

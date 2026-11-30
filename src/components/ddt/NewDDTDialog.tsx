@@ -614,6 +614,7 @@ export function NewDDTDialog({
         onOpenChange={(v) => { if (!v) setFase("scelta"); }}
         titolo={tr("Nuovo DDT fornitore")}
         files={files}
+        letturaOriginale={aiLettura}
         companyId={companyId}
         testata={{ numero, data, supplierId: supplierId ?? null, orderId: commessaEffettiva, destinazione: destinazioneEffettiva }}
         onTestataChange={(p) => {

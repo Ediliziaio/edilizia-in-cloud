@@ -1,4 +1,5 @@
-import { num } from "./controlliDocumento.ts";
+import { numeroDocumento } from "../../../shared/documenti/numeri.ts";
+import { normalizzaEvidenze } from "../../../shared/documenti/evidenze.ts";
 
 export const DDT_EXTRACTION_PROMPT = `Sei un esperto di logistica e amministrazione edilizia italiana ed europea.
 Analizza il PDF/immagine allegato (Documento di Trasporto / DDT o CMR internazionale) ed estrai TUTTI i dati strutturati.
@@ -10,6 +11,8 @@ REGOLE GENERALI:
 4. Per le righe merce: una riga per ogni item (anche se compatte sul DDT).
 5. Riconosci codice articolo + descrizione + UM + quantità + (eventuale) prezzo.
 6. Causale tipica: "Vendita", "Reso", "Conto lavorazione", "Trasferimento", "Trasporto internazionale".
+6a. Verifica TUTTE le pagine, comprese continuazioni e note. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1,2],"righe_rilevate":numero delle righe merce viste sull'originale,"problemi":[]}. completa=false se una pagina o riga resta illeggibile. Non inventare righe per raggiungere un conteggio.
+6b. Aggiungi "evidenze":[{"campo":"intestazione.numero_ddt oppure righe_merce.0.quantita (indici da zero)","pagina":1,"testo":"citazione ESATTA del documento","riquadro":[x,y,larghezza,altezza]}]. Coordinate facoltative 0..1 dall'angolo alto sinistro: omettile se non localizzabili. Il testo della citazione deve comparire davvero nella fonte, non essere una spiegazione. Usa i numeri di pagina originali indicati, senza rinumerare le pagine nella rilettura. Nessuna evidenza per dati assenti.
 
 REGOLE MITTENTE/DESTINATARIO (CRITICHE):
 7. **DDT italiano**: usa le etichette e i dati fiscali, MAI la posizione dei riquadri. Il primo box può essere il destinatario e il secondo il luogo di consegna. Il mittente può essere nel logo o nel piè di pagina. Non confondere emittente, cliente e cantiere.
@@ -102,11 +105,7 @@ Restituisci SOLO JSON valido (no markdown):
 }`;
 
 /** Accetta numeri italiani, senza interpretare prezzi o quantità con unità come numeri puri. */
-function numeroLetto(valore: unknown): number | null {
-  if (typeof valore !== "number" && typeof valore !== "string") return null;
-  if (typeof valore === "string" && /[^\d.,+\-\s]/u.test(valore)) return null;
-  return num(typeof valore === "string" ? valore.trim().replace(/^\+/, "") : valore);
-}
+const numeroLetto = numeroDocumento;
 
 // Normalizza l'output AI prima di mostrarlo/salvarlo: l'AI può restituire
 // oggetti quasi corretti ma con array mancanti o confidence fuori range.
@@ -134,8 +133,10 @@ export function normalizeDdtPayload(raw: any): Record<string, unknown> {
 
   return {
     ...ddt,
-    righe_merce: righe.map((row: Record<string, unknown>) => ({
+    evidenze: normalizzaEvidenze(ddt.evidenze),
+    righe_merce: righe.map((row: Record<string, unknown>, indice: number) => ({
       ...row,
+      _indice_ocr: indice,
       descrizione: String(row?.descrizione ?? "").trim(),
       quantita: numeroLetto(row?.quantita),
       unita_misura: row?.unita_misura

@@ -213,6 +213,7 @@ export function RevisioneBollaTelefono({
       onOpenChange={(v) => { if (!v) onChiudi(); }}
       titolo={t("Ecco cosa ha letto l'AI")}
       files={caricamento.data.files}
+      letturaOriginale={caricamento.data.result}
       companyId={documento.company_id}
       testata={testata}
       onTestataChange={(p) => setCorrezioni((c) => ({ ...c, ...p }))}

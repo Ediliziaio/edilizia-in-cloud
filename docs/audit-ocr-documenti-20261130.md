@@ -60,16 +60,16 @@ classificazione e diversi estrattori hanno un limite di 18 MiB.
   di 30 giorni hanno ultimo aggiornamento il 23 novembre: questo dato da solo
   non dimostra un guasto presente né una percentuale di accuratezza.
 
-## Correzione preparata in locale
+## Correzione delle quantità
 
 `normalizeDdtPayload` usava `Number(...)`: `"1.234,56"` diventava `null`,
 `"1.000"` diventava `1`, lo zero diventava assente e un booleano poteva diventare
 una quantità. La confidenza non numerica poteva inoltre diventare `NaN`.
 
-La correzione riusa il parser numerico dei controlli, rifiuta valute/unità nei
+La correzione usa un parser numerico condiviso fra normalizzazione e interfaccia, rifiuta valute/unità nei
 campi numerici, conserva zero e segno per la revisione e restituisce una
 confidenza finita. Quantità assenti restano `null`; zero e valori negativi
-continuano a essere segnalati dai controlli. La correzione non è pubblicata.
+continuano a essere segnalati dai controlli.
 
 Validazione locale: 214 test passati in 12 file, inclusi 25 casi della nuova
 regressione; lint dei due file modificati e controllo semantico TypeScript mirato
@@ -77,22 +77,18 @@ superati. La riproduzione precedente alla correzione falliva in 10 casi.
 Il banco temporaneo abilita la sola cartella delle dipendenze condivise per i
 test Vite: nessuna modifica alla configurazione di produzione.
 
-## Miglioramenti prioritari
+## Implementazioni della release
 
-1. Rilettura mirata dei DDT incompleti: il fallback tecnico esiste, ma una risposta
-   JSON formalmente valida con righe mancanti non comporta una rilettura accurata
-   uniforme in tutti gli ingressi.
-2. Evidenza delle estrazioni DDT: restituire pagina e posizione del dato, per
-   evidenziare sull'originale la riga corrispondente al campo selezionato.
-3. Uniformare formati, limiti e messaggi fra importazione smart, desktop, app e
-   WhatsApp, dichiarando il limite prima del caricamento e proponendo la divisione.
-4. Rafforzare i controlli di completezza sulle tabelle lunghe e sul motivo di
-   fine generazione: il lettore generico verifica esplicitamente `finish_reason`,
-   mentre il lettore DDT non applica lo stesso controllo. Il parser condiviso
-   rifiuta già il JSON troncato, ma questo non prova che tutte le righe siano state lette.
-5. Banco di documenti annotati: misurare esattezza di numero, data, quantità,
-   unità e righe per scansioni, foto storte, CMR e documenti senza prezzi.
-   La confidenza dichiarata dal modello non sostituisce questa misura.
+- Seconda lettura accurata per DDT, ODA e fatture se quantità/unità/tabelle/pagine o totali richiedono verifica. Una sola rilettura, entro135secondi complessivi; quando esistono fonti si inviano solo le pagine interessate. JSON troncati sono rimborsati e non accettati come letture complete.
+- I valori discordanti diventano proposte esplicite. Una seconda tabella non può perdere righe né sostituire un documento/fornitore diverso. Le modifiche manuali prevalgono.
+- Pagina e citazione per campo/riga nell’editor DDT. La posizione AI è indicativa; sui PDF con testo si cerca una citazione esatta univoca prima di ricavarne la geometria. Indici assegnati dal programma mantengono le fonti dopo il riordino.
+- Avvisi locali conservativi su risoluzione, contrasto e possibile scarsa nitidezza. Non certificano l’assenza di riflessi o tagli. Originale conservato, copie HEIC/BMP distinte; nessun filtro aggressivo sui numeri.
+- PDF/foto18MiB, formati nativi Excel/XPWE/DCF50MiB, controlli sui byte effettivi e sull’originale. Un PDF grande non viene più chiamato automaticamente computo.
+- Memoria azienda/fornitore per correzioni confermate di codice, descrizione e unità; nessuna memoria di quantità, prezzi, importi, date o dati fiscali. Applicazione e rimozione esplicite, permessi verificati anche dal database.
+- Confronti ordine/DDT senza equivalenze implicite fra colli, pezzi, peso o superficie. Guardia server aggiunta anche al vecchio percorso di registrazione, prima di somme/scritture, con controllo tenant e rollback.
+- Fatture con lettura incompleta o proposte discordanti sospendono `auto_create`, anche quando richiesto. Restano verificabili nell’anteprima.
+
+Validazione aggregata locale:560test su53suite superati (prima degli ultimi affinamenti UI), comprese migrazioni eseguite realmente in PGlite e gestori reali con servizi simulati. Controllo Deno delle cinque funzioni modificate superato. Il banco `scripts/fixtures/ocr` contiene DDT multipagina, CMR, foto inclinata, ODA e fattura sintetici con risultati attesi. Le prove AI reali e lo stato del deploy vanno riportati nel verbale di rilascio: questi test da soli non certificano l’accuratezza di un provider.
 
 ## Codice principale
 

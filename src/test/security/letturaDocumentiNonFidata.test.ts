@@ -193,7 +193,7 @@ describe("i controlli sui dati letti", () => {
 
   it("la fattura già registrata non si registra due volte con la registrazione automatica", () => {
     const src = sorgente("ai-fattura-ricevuta-ocr");
-    expect(src).toMatch(/if \(autoCreate && !giaRegistrata\)/);
+    expect(src).toMatch(/if \(autoCreate && !giaRegistrata && !autoCreateSospeso\)/);
     expect(src).toContain("fattura_gia_registrata");
   });
 });
@@ -202,7 +202,10 @@ describe("la risposta del modello si legge in un punto solo", () => {
   it("le funzioni che aspettano un oggetto JSON usano leggiJsonDalModello, non un JSON.parse sul contenuto", () => {
     for (const nome of ["ai-importa-condizioni", "document-ai-router", "generic-doc-ai-extract", "ai-fattura-ricevuta-ocr", "ddt-ai-extract"]) {
       const src = sorgente(nome);
-      expect(src, nome).toContain("leggiJsonDalModello(");
+      if (["ai-fattura-ricevuta-ocr", "ddt-ai-extract"].includes(nome)) {
+        expect(src, nome).toMatch(/leggiDocumentoVerificato(?:<[^;]+?>)?\(/);
+        expect(readFileSync(resolve(process.cwd(), "supabase/functions/_shared/letturaDocumentoVerificata.ts"), "utf8")).toContain("leggiJsonDalModello(");
+      } else expect(src, nome).toContain("leggiJsonDalModello(");
       expect(src, nome).not.toMatch(/JSON\.parse\(\s*aiResult\.content/);
     }
   });
