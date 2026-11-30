@@ -206,7 +206,7 @@ export const RIFERIMENTI_IVA = {
     versioni: [
       { norma: "IVA assolta in altro Stato UE", breve: "IVA assolta in altro Stato UE", dal: null, al: FINE_DPR, fonte: "testo in uso, senza articolo" },
       { norma: `IVA assolta in altro Stato UE – art. 23 e artt. 149-151 ${TU}`, breve: `IVA assolta in altro Stato UE art. 23, 149-151 ${TU}`, dal: INIZIO_TU, al: null, fonte: `${SDI}, natura N7` },
-    ],
+    ] as VersioneRiferimento[],
   },
   non_soggetta_altri_casi: senzaNorma("Non soggetta – altri casi (N2.2)", "Non soggette - altri casi"),
   non_imponibile_altri_casi: senzaNorma("Non imponibile – altre operazioni (N3.6)", "Non imponibili - altre operazioni"),

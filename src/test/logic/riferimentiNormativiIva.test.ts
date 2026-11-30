@@ -66,7 +66,7 @@ describe("senza corrispondenza verificata si ferma, non inventa", () => {
     expect(riferimentoNormativo("aliquota_4_prima_casa", DIC_2026)).toMatchObject({ ok: true });
     const e = riferimentoNormativo("aliquota_4_prima_casa", GEN_2027);
     expect(e.ok).toBe(false);
-    if (!e.ok) expect(e.motivo).toMatch(/da confermare/);
+    expect((e as { motivo?: string }).motivo).toMatch(/da confermare/);
   });
 
   it("art. 64 c. 8 TU: cellulari, elettronica ed energia fino al 31/12/2026, poi niente", () => {
