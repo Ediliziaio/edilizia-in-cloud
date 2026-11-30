@@ -73,8 +73,12 @@ async function excelInTesto(file: File): Promise<string> {
  * l'app. Entrano da approvare: all'approvazione le ore di ognuno diventano costo
  * col suo costo orario, come per il capocantiere.
  */
-export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onApertaChange, senzaPulsante = false, giornoIniziale }: {
+export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onApertaChange, senzaPulsante = false, giornoIniziale, tipo, nascondiScelta }: {
   orderId: string; className?: string;
+  /** Il tipo scelto prima di arrivare qui (la finestra «Scrivi rapportini» lo chiede insieme alla commessa). */
+  tipo?: TipoRapportinoUfficio;
+  /** La scelta è già stata fatta fuori: non si ripete dentro la finestra. */
+  nascondiScelta?: boolean;
   /** Il giorno da cui partire (29/11/2026): dal Giornale dei lavori si scrive il rapportino di QUEL giorno. */
   giornoIniziale?: string;
   /** Aperto da fuori: il menu «Silvio AI» della commessa porta qui per i rapportini dai documenti. */
@@ -93,7 +97,8 @@ export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onA
           <NotebookPen className="mr-1.5 h-4 w-4" />{t("Scrivi rapportini")}
         </Button>
       )}
-      <FinestraRapportiniUfficio orderId={orderId} aperta={aperta} onApertaChange={setAperta} giornoIniziale={giornoIniziale} />
+      <FinestraRapportiniUfficio orderId={orderId} aperta={aperta} onApertaChange={setAperta} giornoIniziale={giornoIniziale}
+        tipo={tipo} nascondiScelta={nascondiScelta} />
     </>
   );
 }
@@ -121,8 +126,9 @@ export function NuoviRapportiniUfficio({ orderId }: { orderId: string }) {
   );
 }
 
-function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, giornoIniziale }: {
+function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, giornoIniziale, nascondiScelta }: {
   orderId: string; aperta: boolean; onApertaChange: (v: boolean) => void; tipo?: TipoRapportinoUfficio; giornoIniziale?: string;
+  nascondiScelta?: boolean;
 }) {
   const t = useT();
   return (
@@ -132,7 +138,8 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, gior
           <DialogTitle>{t("Rapportini dall'ufficio")}</DialogTitle>
           <DialogDescription>{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
         </DialogHeader>
-        {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} giornoIniziale={giornoIniziale} onFatto={() => onApertaChange(false)} />}
+        {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} giornoIniziale={giornoIniziale} nascondiScelta={nascondiScelta}
+          onFatto={() => onApertaChange(false)} />}
       </DialogContent>
     </Dialog>
   );
@@ -140,7 +147,7 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, gior
 
 const dbx = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale }: { orderId: string; onFatto: () => void; tipoIniziale?: TipoRapportinoUfficio; giornoIniziale?: string }) {
+function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScelta }: { orderId: string; onFatto: () => void; tipoIniziale?: TipoRapportinoUfficio; giornoIniziale?: string; nascondiScelta?: boolean }) {
   const tr = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
@@ -328,7 +335,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale }: { orderId:
 
   return (
     <div className="space-y-4">
-      {(() => {
+      {nascondiScelta ? null : (() => {
         const voci = [
           { v: "lavori" as const, icona: Hammer, corto: tr("Lavori"), titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
           { v: "trasporti" as const, icona: Truck, corto: tr("Trasporti"), titolo: tr("Rapportino trasporti"),
