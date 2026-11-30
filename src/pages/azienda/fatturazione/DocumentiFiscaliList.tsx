@@ -62,7 +62,7 @@ import {
   Download, Eye, Pencil, Copy, CreditCard, Trash2, FileWarning, FileText, ReceiptText,
   AlertCircle, CheckCircle2, Clock, Truck, RotateCcw, FileSpreadsheet,
   BarChart3, Settings2, BookUser, Wallet, Archive, Calculator, ShieldCheck,
-  Link2, Landmark,
+  Link2, Landmark, MailCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -969,6 +969,13 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
         </div>
 
         {elencoEmesse && <FiltriFattureEmesse valore={filtriEmesse} cambia={cambiaFiltriEmesse} />}
+        {/* «Posta inviata» (30/11/2026): tutto quello che è stato mandato ai clienti,
+            con esito e allegato — la domanda da cui è partito tutto. */}
+        {elencoEmesse && (
+          <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+            <Link to="/azienda/documenti/posta-inviata"><MailCheck className="h-3.5 w-3.5" />{tr("Posta inviata")}</Link>
+          </Button>
+        )}
         {elencoEmesse && <SceltaColonneEmesse {...sceltaColonne} ordinamento={soloBozzeFatture ? undefined : {
           valore: ordinamento,
           cambia: v => { setOrdinamento(v as "progressivo" | "data"); vaiAPagina(0); clearSelection(); },

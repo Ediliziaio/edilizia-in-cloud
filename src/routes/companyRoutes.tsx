@@ -274,6 +274,8 @@ const SettingsEmailPreferences = lazy(() => import("@/pages/azienda/settings/Set
 const SettingsBranding = lazy(() => import("@/pages/azienda/settings/SettingsBranding"));
 // v8.6.57 — Wrapper unificato Fatturazione (tab provider esterni + nativa SDI)
 const SettingsFatturazioneUnified = lazy(() => import("@/pages/azienda/settings/SettingsFatturazioneUnified"));
+// «Posta inviata» (30/11/2026): i documenti mandati ai clienti, con esito e allegato.
+const PostaInviata = lazy(() => import("@/pages/azienda/fatturazione/PostaInviata"));
 const SettingsBanca = lazy(() => import("@/pages/azienda/settings/SettingsBanca"));
 const SettingsSubscriptionBilling = lazy(() => import("@/pages/azienda/settings/SettingsSubscriptionBilling"));
 // Apple Guideline 3.1.1 — su iOS native (Capacitor) nascondiamo upgrade/billing
@@ -845,6 +847,7 @@ export default function CompanyRoutesContainer() {
         {/* Il dettaglio di una fattura in `invoices` (vecchi link, notifiche, segnalibri):
             porta al dettaglio dell'hub, uguale per tutte le modalità. */}
         <Route path="fatturazione/:id" element={<RimandoFatturaImportata />} />
+        <Route path="documenti/posta-inviata" element={withCompanyPermission("canViewBilling", <PostaInviata />)} />
         {/* Scadenzario: NON legato alla modalita' di fatturazione. Contiene anche
             pagamenti fornitori, costi e scadenze fiscali, che esistono in entrambe
             le modalita'; e sette punti dell'app ci rimandano (cruscotto, previsionale,
