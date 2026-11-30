@@ -993,12 +993,12 @@ function SmartDocumentImportSession({
             </div>
 
             {/* Reasoning — mobile no: spiegazione, non serve per proseguire. */}
-            <div className="text-sm bg-slate-50 rounded-lg p-3 max-sm:hidden">
+            {result.reasoning && <div className="text-sm bg-slate-50 rounded-lg p-3 max-sm:hidden">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">
                 {t("Perché?")}
               </p>
               <p className="text-slate-700 italic">{result.reasoning}</p>
-            </div>
+            </div>}
 
             {result.validation?.warnings && result.validation.warnings.length > 0 && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">

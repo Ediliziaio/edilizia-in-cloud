@@ -41,20 +41,20 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useContrattiDitte } from '@/hooks/useContrattiDitte';
 import {
-  CATEGORIE_SUGGERITE, durcDaGuardare, mancanzeDitta, numeroWhatsApp, richiestaDocumenti, vistaPredefinita, type VistaDitte,
+  CATEGORIE_SUGGERITE, durcDaGuardare, mancanzeDitta, numeroWhatsApp, richiestaDocumenti, type VistaDitte,
 } from '@/lib/subappaltatori/gruppi';
 import { DurcPastiglia, VistaCantieri, VistaPerLavoro, VistaPerZona, type InfoDitta } from '@/components/subappaltatori/VisteDitte';
 import { cn } from '@/lib/utils';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Le viste della pagina (06/10/2026): da telefono solo le due raggruppate. */
+/** Le viste disponibili su computer e telefono. */
 const VISTE: Array<{ v: VistaDitte; etichetta: string }> = [
+  { v: 'elenco', etichetta: 'Elenco' },
   { v: 'lavoro', etichetta: 'Per lavoro' },
   { v: 'zona', etichetta: 'Per zona' },
   { v: 'cantieri', etichetta: 'Cantieri' },
-  { v: 'elenco', etichetta: 'Elenco' },
 ];
-const VISTE_TELEFONO: ReadonlySet<VistaDitte> = new Set(['lavoro', 'zona']);
+const VISTE_TELEFONO: ReadonlySet<VistaDitte> = new Set(['elenco', 'lavoro', 'zona']);
 
 /** Oggi, «yyyy-MM-dd», nel fuso di chi guarda. */
 function oggiLocale() {
@@ -322,13 +322,12 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
     return { ditte: subappaltatori.length, alLavoro, senzaDocumenti, durcScaduti };
   }, [subappaltatori, mancanzePer, oggi, alLavoroIds]);
 
-  // ── Vista: dall'indirizzo, altrimenti quella che i dati dell'azienda reggono ─
+  // ── Vista richiesta, con elenco iniziale ─
   const visteDisponibili = isMobile ? VISTE.filter(x => VISTE_TELEFONO.has(x.v)) : VISTE;
-  const predefinita = useMemo(() => vistaPredefinita(subappaltatori), [subappaltatori]);
   const richiesta = searchParams.get('vista') as VistaDitte | null;
   const vista: VistaDitte = richiesta && visteDisponibili.some(x => x.v === richiesta)
     ? richiesta
-    : visteDisponibili.some(x => x.v === predefinita) ? predefinita : 'lavoro';
+    : 'elenco';
   const cambiaVista = (v: VistaDitte) => {
     const next = new URLSearchParams(searchParams);
     next.set('vista', v);
@@ -738,8 +737,8 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
         <VistaCantieri ditte={filtered} contratti={contratti} oggi={oggi} vedeImporti={canViewCosts} />
       ) : (
         <>
-        {/* ── Tabella desktop (md+) ─────────────────────────────────────── */}
-        <Card className="hidden md:block">
+        {/* Elenco consultabile anche da telefono. */}
+        <Card>
           <CardContent className="p-0">
             {erroreContratti && <div role="alert" className="p-2 text-sm">{tr("Commesse e importi non disponibili.")} <Button variant="link" onClick={() => void rileggiContratti()}>{tr("Riprova")}</Button></div>}
             <BarraScorrimentoOrizzontale contenitore={contenitore} className="mx-3" />

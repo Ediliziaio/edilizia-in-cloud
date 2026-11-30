@@ -430,10 +430,30 @@ function rispostaAnalisiEsistente(row: AnyRecord, cors: Record<string, string>):
   if (row.status === "success" || row.status === "review_required") {
     const segmentiDaRivedere = richiedeRevisioneSegmenti(row.structured_fields as AnyRecord | null);
     const warnings = (row.validation_warnings ?? []) as ValidationWarning[];
+    const fields = campiPubbliciAnalisi(row.structured_fields) ?? {};
+    const review = fields._analysis_review && typeof fields._analysis_review === "object" && !Array.isArray(fields._analysis_review)
+      ? fields._analysis_review as AnyRecord : {};
+    // Le analisi precedenti non conservavano il riepilogo del classificatore.
+    // Mostra solo valori realmente estratti, senza riaprire file o chiamare l'AI.
+    const legacyFields: AnyRecord = {};
+    for (const [key, value] of Object.entries(fields)) {
+      if (key.startsWith("_") || ["raw_text", "full_text", "ocr_text", "document_text"].includes(key)) continue;
+      if (value === null || ["string", "number", "boolean"].includes(typeof value)) legacyFields[key] = value;
+      else if (value && typeof value === "object" && !Array.isArray(value)) {
+        for (const [childKey, childValue] of Object.entries(value)) {
+          if (!childKey.startsWith("_") && !["raw_text", "full_text", "ocr_text", "document_text"].includes(childKey) && (childValue === null || ["string", "number", "boolean"].includes(typeof childValue))) legacyFields[`${key}_${childKey}`] = childValue;
+        }
+      }
+    }
+    const haParser = typeof row.parser_used === "string" && !["pending", "router_only", "router_classified"].includes(row.parser_used);
     return jsonResponse({ analysis_id: row.id, cached: true, doc_type: row.doc_type,
       classification_confidence: row.classification_confidence, parser_used: row.parser_used,
+      reasoning: review.reasoning ?? null,
+      key_fields: review.key_fields ?? legacyFields,
+      // È solo la CTA di revisione: non invoca il parser e non registra dati.
+      next_action: segmentiDaRivedere ? { kind: "manual" } : review.next_action ?? (haParser && Object.keys(fields).some(key => !key.startsWith("_")) ? { kind: "autoflow" } : { kind: "manual" }),
       structured_fields: campiPubbliciAnalisi(row.structured_fields),
-      validation: { warnings, valid: !segmentiDaRivedere && !warnings.some(w => w.severity === "error") },
+      validation: { warnings, valid: !segmentiDaRivedere && !warnings.some(w => w.severity === "error"), score: review.score ?? null },
       status: segmentiDaRivedere ? "review_required" : row.status,
       pages_count: row.pages_count ?? null, processing_time_ms: row.processing_time_ms ?? null, cost_eur: row.cost_eur ?? null,
       file: { storage_bucket: row.storage_bucket, storage_path: row.storage_path, name: row.file_name, mime_type: row.mime_type, size: row.file_size_bytes },
@@ -764,6 +784,7 @@ serve(async (req) => {
     structuredFields = { ...(structuredFields ?? {}),
       ...(keyFields?._document_segments ? { _document_segments: keyFields._document_segments } : {}),
       _document_files: documentFiles,
+      _analysis_review: { reasoning: routerOut.reasoning ?? null, key_fields: campiPubbliciAnalisi(keyFields), next_action: routerOut.next_action ?? null, score },
       _analysis_metrics: { page_count: pageCount, classifier_model: routerOut.ai_meta?.model_used ?? null, classifier_cost_eur: costEur, cost_scope: "classification_only" } };
 
     await saveOwned({

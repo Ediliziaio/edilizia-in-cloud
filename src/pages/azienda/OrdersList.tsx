@@ -33,7 +33,7 @@ import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
-import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, Receipt, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, CalendarRange } from "lucide-react";
+import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, Receipt, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -2130,7 +2130,6 @@ export default function OrdersList() {
 
   const tabs = [
     { id: "ordini", label: tr("Commesse"), icon: ClipboardList, show: !soloAcquisti },
-    { id: "programmazione", label: tr("Programmazione"), icon: CalendarRange, show: permissions.canViewOrders },
     // Giorno per giorno cosa si è lavorato: l'elenco di tutti i cantieri, con le statistiche del mese.
     { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders },
     { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
@@ -2144,7 +2143,8 @@ export default function OrdersList() {
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
     { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile },
   ].filter((t) => t.show);
-  const activeTab = tabs.some((tab) => tab.id === requestedTab) ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
+  const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
+    ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
 
   useEffect(() => {
     // La vecchia scheda «Quanto lavora Silvio»: i link salvati arrivano dove sta adesso.
@@ -2175,8 +2175,8 @@ export default function OrdersList() {
   return (
     <div className="space-y-3 overflow-x-hidden">
       {/* ─── Tab navigation ─────────────────────────────────────────── */}
-      {activeTab !== "ordini" && navigazioneCompatta}
-      <div className="hidden rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:block">
+      {activeTab !== "ordini" && activeTab !== "programmazione" && navigazioneCompatta}
+      <div className={activeTab === "programmazione" ? "hidden" : "hidden rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:block"}>
         <nav
           className="flex min-h-0 flex-wrap items-center gap-1 px-0.5"
           role="tablist"

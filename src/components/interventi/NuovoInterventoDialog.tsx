@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyCustomers } from "@/hooks/useCompanyCustomers";
@@ -61,6 +61,7 @@ export function NuovoInterventoDialog({
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [customerId, setCustomerId] = useState(defaultCustomerId ?? "");
   const [orderId, setOrderId] = useState("");
@@ -169,6 +170,7 @@ export function NuovoInterventoDialog({
       return ticket.id;
     },
     onSuccess: (ticketId) => {
+      void queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
       toast.success(tr("Intervento creato con successo"));
       onSuccess?.();
       handleClose();

@@ -460,7 +460,8 @@ function ContenutoPurchaseOrderDetail() {
                 </span>
               </Link>
             ) : null}
-            {!order.order_id && <span className="text-xs">{t("Magazzino")}</span>}
+            {order.ticket_id && <Link to={`/azienda/assistenza/${order.ticket_id}`} className="text-xs text-primary underline">{t("Assistenza / manutenzione")}</Link>}
+            {!order.order_id && !order.ticket_id && <span className="text-xs">{t("Magazzino")}</span>}
             {order.expected_delivery_date && <span className="text-xs">
               {t("Consegna")} {format(new Date(order.expected_delivery_date), "dd/MM/yyyy")}
               {order.expected_delivery_date < format(new Date(), "yyyy-MM-dd") && !["bozza", "ricevuto", "annullato"].includes(order.status) && " · In ritardo"}
@@ -777,12 +778,12 @@ function ContenutoPurchaseOrderDetail() {
                   l'eccezione. Cambiandola, il costo gia' generato la segue. */}
               <div className="space-y-1 pt-1">
                 <span className="text-slate-500">{t("Commessa (facoltativa)")}</span>
-                {!order.order_id && <div className="rounded-lg border border-orange-100 bg-orange-50 px-3 py-2 text-xs text-orange-900"><p className="font-semibold">{t("Acquisto per magazzino / materiali di consumo")}</p><p className="mt-1">{t("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")}</p></div>}
+                {!order.order_id && <div className="rounded-lg border border-orange-100 bg-orange-50 px-3 py-2 text-xs text-orange-900"><p className="font-semibold">{order.ticket_id ? t("Ordine collegato a un intervento") : t("Acquisto per magazzino / materiali di consumo")}</p><p className="mt-1">{order.ticket_id ? t("La commessa è facoltativa. La destinazione della merce si gestisce separatamente.") : t("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")}</p></div>}
                 <CommessaCombobox
                   value={order.order_id}
                   disabled={!permissions.canEditOrders || update.isPending || editingDetails}
                   onChange={handleCommessaChange}
-                  nessunaLabel={t("Magazzino / consumo (senza commessa)")}
+                  nessunaLabel={order.ticket_id ? t("Nessuna commessa collegata") : t("Magazzino / consumo (senza commessa)")}
                   className="h-8 text-xs"
                 />
                 {order.order_id && permissions.canEditOrders && <Button size="sm" variant="ghost" className="h-auto w-full justify-start whitespace-normal py-2 text-xs text-slate-600" disabled={update.isPending || editingDetails} onClick={()=>handleCommessaChange(null)}><Package className="mr-1.5 h-3.5 w-3.5 shrink-0" />{t("Acquisto per magazzino / materiali di consumo")}</Button>}

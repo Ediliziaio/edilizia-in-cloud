@@ -1524,7 +1524,7 @@ export default function MarketingContacts() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 max-lg:hidden">
             <ContactRound className="h-4 w-4" />
           </div>
-          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Contatti")}</h1>
+          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Lead / Potenziali Clienti")}</h1>
           {!isLoading && (activeTab === "all" || senzaListeMobile) && (
             <Badge className="bg-orange-100 tabular-nums text-orange-700 hover:bg-orange-100">{totalCount.toLocaleString(intlCampo())}</Badge>
           )}

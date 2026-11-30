@@ -58,15 +58,16 @@ function useVociFase(faseId: string, aperto: boolean) {
   });
 }
 
-export function RiepilogoFase({ fase, giorno, scelta, onScegli, children }: {
+export function RiepilogoFase({ fase, giorno, scelta, onScegli, children, servizio = false }: {
   fase: FaseGiorno;
   giorno: string;
   scelta: boolean;
   onScegli: (faseId: string | null) => void;
   children: ReactNode;
+  servizio?: boolean;
 }) {
   const [aperto, setAperto] = useState(false);
-  const voci = useVociFase(fase.id, aperto);
+  const voci = useVociFase(fase.id, aperto && !servizio);
   const st = statoFase(fase.stato);
   const g = giornoDelCantiere(giorno, fase.dal, fase.al);
   return (
@@ -85,7 +86,7 @@ export function RiepilogoFase({ fase, giorno, scelta, onScegli, children }: {
           </div>
           {fase.note && <p className="flex gap-1 text-[11px] text-slate-600"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />{fase.note}</p>}
         </div>
-        <div className="max-h-56 overflow-y-auto p-3">
+        {!servizio && <div className="max-h-56 overflow-y-auto p-3">
           <p className="mb-1 text-[10px] font-semibold text-slate-500">Da fare</p>
           {voci.isLoading ? (
             <p className="text-[11px] text-slate-400">Carico le voci…</p>
@@ -101,12 +102,12 @@ export function RiepilogoFase({ fase, giorno, scelta, onScegli, children }: {
               ))}
             </ul>
           )}
-        </div>
+        </div>}
         <div className="border-t border-slate-100 p-2">
           <button type="button" onClick={() => { onScegli(scelta ? null : fase.id); setAperto(false); }}
             className={cn("flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium",
               scelta ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-orange-500 text-white hover:bg-orange-600")}>
-            {scelta ? "Lavorano su tutto il cantiere" : <><Check className="h-3.5 w-3.5" /> Oggi lavorano su questa</>}
+            {scelta ? (servizio ? "Rimuovi lavorazione" : "Lavorano su tutto il cantiere") : <><Check className="h-3.5 w-3.5" /> Oggi lavorano su questa</>}
           </button>
         </div>
       </PopoverContent>

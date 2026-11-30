@@ -28,6 +28,9 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   customerId: string | null;
+  /** Assente per il canone di manutenzione, che non appartiene a un singolo intervento. */
+  ticketId?: string;
+  contrattoId?: string;
   customerName: string;
   /** Descrizione proposta per la riga (es. oggetto dell'intervento). */
   defaultDescrizione: string;
@@ -49,7 +52,7 @@ function fmt(v: number): string {
 }
 
 export function CreaFatturaAssistenzaDialog({
-  open, onOpenChange, customerId, customerName, defaultDescrizione, defaultImporto, orderId, defaultNota, onCreated,
+  open, onOpenChange, ticketId, contrattoId, customerId, customerName, defaultDescrizione, defaultImporto, orderId, defaultNota, onCreated,
 }: Props) {
   const t = useT();
   const navigate = useNavigate();
@@ -61,6 +64,8 @@ export function CreaFatturaAssistenzaDialog({
   const [importo, setImporto] = useState(defaultImporto > 0 ? String(defaultImporto) : "");
   const [aliquota, setAliquota] = useState("22");
   const [nota, setNota] = useState(defaultNota ?? "");
+  const [periodoDal, setPeriodoDal] = useState("");
+  const [periodoAl, setPeriodoAl] = useState("");
 
   // Riallinea i valori proposti a ogni apertura (il dialog resta montato).
   useEffect(() => {
@@ -69,6 +74,8 @@ export function CreaFatturaAssistenzaDialog({
       setImporto(defaultImporto > 0 ? String(defaultImporto) : "");
       setAliquota("22");
       setNota(defaultNota ?? "");
+      setPeriodoDal("");
+      setPeriodoAl("");
     }
   }, [open, defaultDescrizione, defaultImporto, defaultNota]);
 
@@ -112,6 +119,10 @@ export function CreaFatturaAssistenzaDialog({
       toast.error(t("Indica l'importo della fattura"));
       return;
     }
+    if (contrattoId && (!periodoDal || !periodoAl || periodoDal > periodoAl)) {
+      toast.error(t("Indica un periodo di canone valido"));
+      return;
+    }
     const clienteSnapshot: ClienteSnapshot | undefined = anag
       ? {
           ragione_sociale: (anag.ragione_sociale as string) || customerName,
@@ -133,18 +144,24 @@ export function CreaFatturaAssistenzaDialog({
     createMutation.mutate(
       {
         tipo: "fattura" as const,
+        daTicketId: ticketId,
+        ...(contrattoId && { daCanone: { contrattoId, dal: periodoDal, al: periodoAl } }),
         ...(clienteSnapshot && { cliente_snapshot: clienteSnapshot }),
         ...(anag?.id && { anagrafica_id: anag.id }),
         righe: [riga],
         ...(orderId && { ordine_id: orderId }),
-        note_documento: nota.trim() || undefined,
+        note_documento: [nota.trim(), contrattoId ? `Periodo canone ${periodoDal} — ${periodoAl}` : ""].filter(Boolean).join(" · ") || undefined,
       },
       {
         onSuccess: async (doc) => {
           try {
             await onCreated?.(doc.id);
           } catch {
-            // Il collegamento è best-effort: la fattura resta comunque creata.
+            // Il documento esiste già: restiamo sulla scheda affinché l'utente
+            // possa aprirlo o ritentare il collegamento senza crearne un altro.
+            toast.error(t("Fattura creata ma non collegata all'intervento"));
+            onOpenChange(false);
+            return;
           }
           onOpenChange(false);
           navigate(`/azienda/documenti/${doc.id}`);
@@ -181,6 +198,7 @@ export function CreaFatturaAssistenzaDialog({
         </div>
 
         <div className="space-y-3">
+          {contrattoId && <div className="space-y-2 rounded-lg border bg-slate-50 p-3"><p className="text-sm font-medium">{t("Periodo del canone")}</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-xs">{t("Dal")}<Input aria-label={t("Periodo canone dal")} type="date" value={periodoDal} onChange={(e) => setPeriodoDal(e.target.value)} /></label><label className="space-y-1 text-xs">{t("Al")}<Input aria-label={t("Periodo canone al")} type="date" min={periodoDal || undefined} value={periodoAl} onChange={(e) => setPeriodoAl(e.target.value)} /></label></div><p className="text-xs text-muted-foreground">{t("Le fatture create da qui per lo stesso periodo vengono riaperte; verifica eventuali fatture precedenti non collegate.")}</p></div>}
           <div className="space-y-1.5">
             <Label className="text-xs">{t("Descrizione")}</Label>
             <Textarea rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)}
@@ -218,7 +236,7 @@ export function CreaFatturaAssistenzaDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-          <Button onClick={crea} disabled={createMutation.isPending || imponibileNum <= 0}>
+          <Button onClick={crea} disabled={createMutation.isPending || imponibileNum <= 0 || !!(contrattoId && (!periodoDal || !periodoAl || periodoDal > periodoAl))}>
             {createMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Receipt className="mr-1.5 h-4 w-4" />}
             {createMutation.isPending ? t("Creazione…") : t("Crea fattura · {totale}", { totale: fmt(totale) })}
           </Button>

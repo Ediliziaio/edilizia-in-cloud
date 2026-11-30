@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { RiepilogoCommessa, RiepilogoFase } from "@/components/programmazione/RiepiloghiProgrammazione";
 import {
-  chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useMeteoPunti, usePuntiCommesse, type FaseGiorno, type GiornataServer, type StatoSalvataggio,
+  chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useFasiAssistenze, useMeteoPunti, usePuntiCommesse, type FaseGiorno, type GiornataServer, type StatoSalvataggio,
 } from "@/hooks/useProgrammazioneGiornata";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -55,7 +55,7 @@ import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
 import { ID_GRIGLIA, orarioDopoTrascinamento } from "@/lib/programmazione/calendarioGiorno";
 import {
-  aggiorna, aggiungiMinuti, aggiungiSquadra, leggiOrario, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
+  aggiorna, aggiungiMinuti, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, leggiOrario, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
   giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaGruppo, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
   type Suggerimento, type EsitoSera, type Giornata, type Punto, interventoDaCommessa, nuovoId, sposta,
   commissioniAgganciate, giornoDelCantiere, type TipoIntervento, spostaGiorno, testoGiornoCantiere, togliIntervento, type Avviso, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
@@ -153,6 +153,7 @@ export default function ProgrammazioneGiornata() {
   const dati = useBozzaGiornata(giorno);
   const qc = useQueryClient();
   const { giornata, cambia, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
+  const usciteMancanti = giornata && dati.daBozza ? dati.uscite.filter((u) => !giornata.interventi.some((i) => i.tipo === u.tipo && i.fonteId === u.id)) : [];
 
   const [trascinato, setTrascinato] = useState<Trascinato | null>(null);
   const [scelto, setScelto] = useState<Trascinato | null>(null);
@@ -273,6 +274,8 @@ export default function ProgrammazioneGiornata() {
 
   const orderIds = useMemo(() => [...new Set((giornata?.interventi ?? []).map((i) => i.orderId).filter((x): x is string => !!x))], [giornata]);
   const fasiQ = useFasiCommesse(companyId, giorno, orderIds);
+  const ticketIds = useMemo(() => [...new Set((giornata?.interventi ?? []).filter(i => i.tipo === "manutenzione" && i.fonteId).map(i => i.fonteId!))], [giornata]);
+  const fasiAssistenze = useFasiAssistenze(companyId, giorno, ticketIds, permessi.canViewTickets);
   const fasiPerCommessa = useMemo(() => {
     const out = new Map<string, FaseGiorno[]>();
     for (const f of fasiQ.data ?? []) out.set(f.orderId, [...(out.get(f.orderId) ?? []), f]);
@@ -528,7 +531,7 @@ export default function ProgrammazioneGiornata() {
         personaDi={personaDi}
         mezzoDi={mezzoDi}
         squadraDellaPersona={squadraDellaPersona}
-        fasi={i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : []}
+        fasi={fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
         avvisi={elencoAvvisi}
         quanti={quanti}
         assenti={assenti}
@@ -569,6 +572,7 @@ export default function ProgrammazioneGiornata() {
   return (
     <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
       <div className="space-y-3">
+        {fasiAssistenze.isError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Non riesco a caricare le lavorazioni delle assistenze. La giornata resta disponibile. <button type="button" className="underline" onClick={() => void fasiAssistenze.refetch()}>Riprova</button></div>}
         {/* ── Testata: giorno, numeri, azioni ── */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
           <div className="flex items-center gap-1">
@@ -790,6 +794,11 @@ export default function ProgrammazioneGiornata() {
             ) : (
               <Copertura scoperti={scoperti} coperti={coperti} scelta={copertura} onScegli={setCopertura} scheda={scheda} />
             )}
+            {usciteMancanti.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+              <span>{usciteMancanti.length} {usciteMancanti.length === 1 ? "assistenza o sopralluogo disponibile" : "assistenze o sopralluoghi disponibili"} nella giornata salvata. Le assegnazioni già preparate restano conservate.</span>
+              <Button size="sm" variant="outline" disabled={!permessi.canEditOrders || permessi.solaLettura} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>Aggiungi alla giornata</Button>
+            </div>}
+            {dati.daBozza && <p className="mt-2 text-xs text-slate-500">La giornata salvata è indipendente: controlla gli orari e gli interventi cambiati o chiusi nella scheda di origine.</p>}
             <p className="mt-2 text-[11px] text-slate-400">
               Trascina o tocca una persona e poi l'intervento. Dall'elenco si aggiunge (anche a più interventi), da un intervento all'altro si sposta, con ⌥/Alt si copia, sull'elenco si toglie.
               {!dati.daBozza ? " Proposta dalle squadre, dal calendario delle commesse, dai sopralluoghi e dalle assistenze." : ""}
@@ -1158,7 +1167,7 @@ function SchedaIntervento({
     .filter((x) => x.qui.length > 0);
   const capoProposto = capoMancante(i, capoCommessa, squadre);
   const capoDiverso = !!i.capoId && !!i.orderId && i.tipo === "commessa" && i.capoId !== capoCommessa;
-  const aperte = fasi.filter((f) => f.stato !== "completata");
+  const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
   const oggi = aperte.filter((f) => f.attivaOggi);
   // Le lavorazioni da mostrare: quelle in calendario oggi, altrimenti le prime aperte; la scelta sempre.
   const inVista = (() => {
@@ -1311,7 +1320,7 @@ function SchedaIntervento({
               {inVista.map((f) => {
                 const scelta = i.faseId === f.id;
                 return (
-                  <RiepilogoFase key={f.id} fase={f} giorno={giorno} scelta={scelta} onScegli={scegliFase}>
+                  <RiepilogoFase key={f.id} fase={f} giorno={giorno} scelta={scelta} onScegli={scegliFase} servizio={i.tipo === "manutenzione"}>
                     <button type="button"
                       className={cn("inline-flex max-w-[11rem] items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px]",
                         scelta ? "bg-orange-500 font-medium text-white" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300")}>
@@ -1322,7 +1331,7 @@ function SchedaIntervento({
                   </RiepilogoFase>
                 );
               })}
-              {restano > 0 && i.orderId && (
+              {restano > 0 && i.orderId && i.tipo !== "manutenzione" && (
                 <RiepilogoCommessa orderId={i.orderId} giorno={giorno} fasi={fasi} faseScelta={i.faseId} onScegliFase={scegliFase}>
                   <button type="button" className="rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100">+{restano} lavorazioni</button>
                 </RiepilogoCommessa>
