@@ -40,7 +40,7 @@ beforeAll(async()=>{
  const source=readFileSync('supabase/migrations/20290110140000_bolla_registra_arrivo_piu_ordini.sql','utf8');
  await db.exec(source.slice(source.indexOf('create or replace function public.bolla_registra_arrivo')));
  await db.exec(readFileSync('supabase/migrations/20290110150000_bolla_stato_tutti_gli_ordini.sql','utf8'));
- const migration=readFileSync('supabase/migrations/20290709110000_ddt_arrivi_unita_compatibili.sql','utf8');
+ const migration=readFileSync('supabase/migrations/20290713110000_ddt_arrivi_unita_compatibili.sql','utf8');
  await db.exec(migration);await db.exec(migration); // Ripetibile, conserva la patch dello stato precedente.
 },60000);
 beforeEach(async()=>{
@@ -113,7 +113,7 @@ it('fallisce senza sostituire funzioni inattese durante la migrazione',async()=>
  const attuale=(await db.query<{def:string}>("select pg_get_functiondef('public.bolla_registra_arrivo(uuid)'::regprocedure) as def")).rows[0].def;
  await db.exec("create or replace function public.bolla_registra_arrivo(p_ddt uuid) returns jsonb language sql security definer set search_path=public as $$ select '{}'::jsonb $$;");
  try {
-   await expect(db.exec(readFileSync('supabase/migrations/20290709110000_ddt_arrivi_unita_compatibili.sql','utf8'))).rejects.toThrow(/il corpo di bolla_registra_arrivo è cambiato/);
+   await expect(db.exec(readFileSync('supabase/migrations/20290713110000_ddt_arrivi_unita_compatibili.sql','utf8'))).rejects.toThrow(/il corpo di bolla_registra_arrivo è cambiato/);
    const def=(await db.query<{def:string}>("select pg_get_functiondef('public.bolla_registra_arrivo(uuid)'::regprocedure) as def")).rows[0].def;
    expect(def).not.toContain('ddt_arrivo_guardia_unita_v1');
  } finally {await db.exec(attuale);}

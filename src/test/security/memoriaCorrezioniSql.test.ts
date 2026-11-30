@@ -27,7 +27,7 @@ beforeAll(async () => {
     grant usage on schema public,auth to authenticated,anon;
     grant select on public.suppliers to authenticated;
   `);
-  await db.exec(readFileSync("supabase/migrations/20290709100000_ocr_memoria_correzioni_fornitore.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290713100000_ocr_memoria_correzioni_fornitore.sql", "utf8"));
 }, 60000);
 beforeEach(async () => {
   await db.exec(`reset role; truncate companies cascade;

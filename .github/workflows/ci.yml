@@ -564,6 +564,7 @@ jobs:
           src/test/ui/evidenzeDocumento.test.tsx
           src/test/ui/qualitaDocumento.test.tsx
           src/test/ui/smartDocumentImportLifecycle.test.tsx
+          src/test/ui/ddtAttachmentUploader.test.tsx
           src/test/ui/memoriaCorrezioniBolla.test.tsx
 
       - name: Run invoice comparison and AI reconciliation regressions
