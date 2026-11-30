@@ -18,6 +18,7 @@ import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidaz
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { ComunicazioniLipe } from "./ComunicazioniLipe";
+import { RiepilogoRegistriIva } from "./RiepilogoRegistriIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -187,6 +188,8 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   return (
     <div className="space-y-3 border-t bg-muted/20 p-3">
       {r && !r.calcolabile && <p role="alert" className="text-sm text-amber-800">{r.motivo}</p>}
+      {/* Il foglio dello studio comincia da qui: i registri, poi i righi VP. */}
+      <RiepilogoRegistriIva company={company} anno={anno} periodo={periodo} />
       {!bloccata && !righi && r?.anteprima && !usaRegistro && (
         <div className="rounded-md border border-dashed bg-white p-2">
           <p className="text-xs text-muted-foreground">{t("Stima dalle fatture del periodo: serve a leggere i numeri, non si conferma da qui.")}</p>
