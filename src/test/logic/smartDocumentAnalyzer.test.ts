@@ -133,4 +133,23 @@ describe("Metriche analisi: pagine fisiche e costo parziale esplicito", () => {
     expect(body).toMatchObject({cached: true, pages_count: 2, processing_time_ms: 987, cost_eur: .01});
     expect(b.invoke).not.toHaveBeenCalled();
   });
+  it("il documento già letto conserva riepilogo, motivazione e accesso alla revisione senza AI", async () => {
+    const review = {reasoning: "DDT con due pagine", key_fields: {numero_ddt: "TEST-1", n_righe: 4}, next_action: {kind: "autoflow", autoflow_function: "ddt-ai-extract"}, score: .9};
+    const b = banco({[`${azienda}/ddt.pdf`]: blob("%PDF-1.7 prova")}, {id: "cached", status: "success", doc_type: "ddt", parser_used: "ddt-ai-extract", structured_fields: {intestazione: {numero_ddt: "TEST-1"}, _analysis_review: review}});
+    const body = await (await b.call()).json();
+    expect(body).toMatchObject({cached: true, reasoning: review.reasoning, key_fields: review.key_fields, next_action: review.next_action, validation: {score: .9}});
+    expect(b.invoke).not.toHaveBeenCalled(); expect(b.inserti).toHaveLength(0);
+  });
+  it("le vecchie analisi riaprono i dati estratti senza esporre metadati o inventare riepiloghi", async () => {
+    const b = banco({[`${azienda}/ddt.pdf`]: blob("%PDF-1.7 prova")}, {id: "cached", status: "success", doc_type: "ddt", parser_used: "ddt-ai-extract", structured_fields: {intestazione: {numero_ddt: "TEST-1"}, raw_text: "testo lungo", _analysis_claim: "segreto", _document_files: {originale: "interno"}}});
+    const body = await (await b.call()).json();
+    expect(body).toMatchObject({cached: true, key_fields: {intestazione_numero_ddt: "TEST-1"}, next_action: {kind: "autoflow"}});
+    expect(body.key_fields).toEqual({intestazione_numero_ddt: "TEST-1"}); expect(b.invoke).not.toHaveBeenCalled();
+  });
+  it("salva il riepilogo di revisione insieme ai dati del parser", async () => {
+    const review = {doc_type: "ddt", confidence: .9, reasoning: "DDT riconosciuto", key_fields: {numero_ddt: "TEST-1"}, next_action: {kind: "manual"}};
+    const b = banco({[`${azienda}/ddt.pdf`]: blob("%PDF-1.7 prova")}, undefined, review);
+    await b.call();
+    expect(b.aggiornamenti.find(x => x.status === "success")).toMatchObject({structured_fields: {_analysis_review: {reasoning: review.reasoning, key_fields: review.key_fields, next_action: review.next_action}}});
+  });
 });

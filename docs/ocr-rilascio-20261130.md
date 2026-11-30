@@ -57,6 +57,21 @@ build di produzione, controlli Deno e prove SQL isolate dei permessi/concorrenza
 Il dry-run del database elenca soltanto le due migrazioni OCR di questo rilascio.
 Il verbale delle prove live viene completato dopo la distribuzione.
 
+## Collaudo dal gestionale live
+
+Verificati in Demo Azienda 2: DDT PDF di due pagine con quantità italiane,
+fattura con sconto, CMR senza prezzi, fascicolo DDT/fattura, foto inclinata e
+HEIC. Le foto di una sola pagina segnalano la seconda pagina mancante. Il PDF
+misto propone pagine 1–2 e 3, impedisce la lettura verticale dell'intero fascicolo
+e prepara copie soltanto dopo conferma. Nessuna registrazione contabile o di
+magazzino viene confermata dalle prove.
+
+La ripetizione del DDT recupera lo stesso job senza nuove chiamate AI. Il collaudo
+ha rilevato che il DTO della cache ometteva riepilogo, motivazione e azione di
+revisione: ora vengono conservati insieme all'analisi. Per le letture precedenti,
+la revisione usa i soli valori estratti già presenti e non riavvia l'OCR. I
+fascicoli misti restano bloccati anche quando recuperati dalla cache.
+
 ## Limiti mantenuti espliciti
 
 Questa pubblicazione non certifica accuratezza OCR al 100%, non crea una nuova
