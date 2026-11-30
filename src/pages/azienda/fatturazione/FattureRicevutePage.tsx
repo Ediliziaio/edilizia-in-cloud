@@ -446,7 +446,7 @@ export default function FattureRicevutePage() {
   const filtriUrl = useFiltriUrl("ricevute", {
     cerca: "", stato: "all", tipo: "all", categoria: "all", ordine: "all",
     metodo: "all", allegati: "all", daverificare: "0", darettificare: "0",
-    contab: "all", pagamento: "all", mese: "",
+    contab: "all", pagamento: "all", mese: "", notecredito: "all",
   });
   /**
    * I filtri si cambiano anche nella forma `set(prima => dopo)`, come i `useState` che
@@ -554,6 +554,15 @@ export default function FattureRicevutePage() {
   // «Da pagare»: le fatture dei fornitori non ancora pagate (né a mano né con tutte le rate).
   const pagamentoFilter = filtriUrl.valori.pagamento as "all" | "da_pagare";
   const setPagamentoFilter = (v: Aggiorna<"all" | "da_pagare">) => cambiaFiltro("pagamento", v, pagamentoFilter);
+  // «Note da collegare»: una nota di credito ricevuta che non storna ancora nessuna fattura. Finché
+  // non è collegata il debito verso quel fornitore resta più alto del vero, e quel lavoro non si
+  // vedeva da nessuna parte: su Impresa Vulcano erano 33 note per 71.581 € (30/11/2026).
+  const noteFilter = filtriUrl.valori.notecredito as "all" | "da_collegare";
+  const setNoteFilter = (v: Aggiorna<"all" | "da_collegare">) => cambiaFiltro("notecredito", v, noteFilter);
+  const notaDaCollegare = useCallback(
+    (f: FatturaRicevuta) => isNotaCreditoRicevuta(f.tipo_documento) && f.stato !== "rifiutata" && !storni?.perNota.has(f.id),
+    [storni],
+  );
   const { data: saldi, isError: erroreSaldi, refetch: rileggiSaldi } = useSaldiRicevute(companyId, annoFilter);
   const pagataIl = useCallback((id: string) => saldi?.get(id)?.pagata_il ?? null, [saldi]);
   const stornataDelTutto = useCallback((f: FatturaRicevuta) => {
@@ -845,13 +854,15 @@ export default function FattureRicevutePage() {
       daVerificare: fatture.filter((f) => f.stato !== "rifiutata" && !verificata(f) && verifiche[f.id] !== "da_rettificare").length,
       daRettificare: fatture.filter((f) => verifiche[f.id] === "da_rettificare").length,
       daPagare: fatture.filter(daPagare).length,
+      noteDaCollegare: fatture.filter(notaDaCollegare).length,
     }),
-    [fatture, haCollegamento, verificata, verifiche, daPagare, storni],
+    [fatture, haCollegamento, verificata, verifiche, daPagare, storni, notaDaCollegare],
   );
   // Quelli dentro «Altri filtri»: si contano sul bottone, altrimenti non si vedono.
   const opzioniMetodo = useMemo(() => [...new Set(fatture.flatMap((f) => metodiPagamento(f.piano_pagamento)))].sort(), [fatture]);
   const altriFiltriAttivi = (metodoFilter !== "all" ? 1 : 0) + (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0);
   const filtriAttivi =
+    (noteFilter !== "all" ? 1 : 0) +
     (statoFilter !== "all" ? 1 : 0) +
     (tipoFilter !== "all" ? 1 : 0) +
     (categoriaFilter !== "all" ? 1 : 0) +
@@ -931,6 +942,9 @@ export default function FattureRicevutePage() {
     if (pagamentoFilter === "da_pagare") {
       result = result.filter(daPagare);
     }
+    if (noteFilter === "da_collegare") {
+      result = result.filter(notaDaCollegare);
+    }
     const termini = terminiRicercaRicevute(ricercaDifferita);
     if (termini.length) result = result.filter((f) => corrispondeTestoPronto(termini, testiRicerca.get(f.id)));
     const segno = ordinamento.dir === "asc" ? 1 : -1;
@@ -943,7 +957,7 @@ export default function FattureRicevutePage() {
       }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, storni, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
+  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
 
   // Modifiche in blocco: si selezionano le fatture che l'elenco mostra, anche dopo aver filtrato.
   const puoInBlocco = !permessiCosti.solaLettura;
@@ -1506,6 +1520,7 @@ export default function FattureRicevutePage() {
             { attivo: ordineFilter === "senza", fai: () => setOrdineFilter((v) => (v === "senza" ? "all" : "senza")), n: conteggi.senzaOrdine, testo: "Da collegare" },
             { attivo: contabFilter === "da_contabilizzare", fai: () => setContabFilter((v) => (v === "all" ? "da_contabilizzare" : "all")), n: conteggi.daContabilizzare, testo: "Da contabilizzare" },
             { attivo: pagamentoFilter === "da_pagare", fai: () => setPagamentoFilter((v) => (v === "da_pagare" ? "all" : "da_pagare")), n: conteggi.daPagare, testo: "Da pagare" },
+            { attivo: noteFilter === "da_collegare", fai: () => setNoteFilter((v) => (v === "da_collegare" ? "all" : "da_collegare")), n: conteggi.noteDaCollegare, testo: "Note da collegare" },
             { attivo: categoriaFilter === "__nessuna__", fai: () => setCategoriaFilter((v) => (v === "__nessuna__" ? "all" : "__nessuna__")), n: kpi.daClassificare, testo: "Da classificare" },
           ]).filter((c) => (verifichePronte || !["Da verificare", "Da rettificare"].includes(c.testo)) && (c.n > 0 || c.attivo)).map((c) => (
             <ChipFiltro key={c.testo} attivo={c.attivo} onClick={c.fai} conteggio={c.n}>{c.testo}</ChipFiltro>
