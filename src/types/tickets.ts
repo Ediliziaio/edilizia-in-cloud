@@ -159,6 +159,19 @@ export interface TicketDetail {
   squadra_id?: string | null;
   /** Fattura nata da questo intervento (impostata da "Crea fattura"). */
   documento_fiscale_id?: string | null;
+  scadenza_id?: string | null;
+  a_pagamento?: boolean | null;
+  motivo_gratuito?: string | null;
+  importo_preventivato?: number | null;
+  importo_finale?: number | null;
+  pagato?: boolean | null;
+  data_pagamento?: string | null;
+  metodo_pagamento?: string | null;
+  note_pagamento?: string | null;
+  ore_effettive?: number | null;
+  costo_orario_applicato?: number | null;
+  costo_trasferta?: number | null;
+  costo_materiale?: number | null;
   category: string | null;
   internal_notes: string | null;
   /** Campi "intervento" — erano esclusivi di InterventiDetail, ora qui per unificazione. */
