@@ -22,6 +22,13 @@ interface RigaQuota {
   orders: { order_code: string } | null;
 }
 
+/**
+ * Annotata `string` di proposito: con i tipi del database generati, far dedurre a
+ * TypeScript l'embed su una tabella larga come `prima_nota_entries` fa esplodere
+ * l'inferenza (TS2589). Le righe vengono poi lette come `RigaQuota`.
+ */
+const SELECT_QUOTE: string = "id, description, category, amount, direction, orders(order_code)";
+
 export function etichettaQuota(gruppo: { descrizione: string; importo: number } | null | undefined) {
   return gruppo ? `Quota di «${gruppo.descrizione}» · ${formatCurrency(Number(gruppo.importo))}` : null;
 }
@@ -59,7 +66,7 @@ export function QuoteDelMovimento({ gruppo, correnteId, onApri, apribile = () =>
     queryKey: ["prima-nota-quote-gruppo", gruppo.id],
     queryFn: async () => {
       const { data, error } = await supabase.from("prima_nota_entries")
-        .select("id, description, category, amount, direction, orders(order_code)")
+        .select(SELECT_QUOTE)
         .eq("gruppo_id" as never, gruppo.id as never)
         .order("created_at");
       if (error) throw error;

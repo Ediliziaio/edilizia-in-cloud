@@ -102,8 +102,10 @@ export function useRendicontoCassa(anno: number) {
       const primaNota = allPaymentRows<RigaPrimaNota>((from, to) =>
         db
           .from("prima_nota_entries")
+          // Annotata `string` di proposito: tre embed su una tabella larga fanno esplodere
+          // l'inferenza coi tipi generati (TS2589); le righe sono già `RigaPrimaNota`.
           .select(
-            "id,direction,amount,entry_date,category,description,supplier_id,order_item_id,order_id,invoice_id,documento_fiscale_id,installment_id,bank_transaction_id,account_label,cost:company_costs(category),installment:order_installments(type),supplier:suppliers(name)",
+            "id,direction,amount,entry_date,category,description,supplier_id,order_item_id,order_id,invoice_id,documento_fiscale_id,installment_id,bank_transaction_id,account_label,cost:company_costs(category),installment:order_installments(type),supplier:suppliers(name)" as string,
           )
           .eq("company_id", companyId)
           .gte("entry_date", `${anno}-01-01`)
