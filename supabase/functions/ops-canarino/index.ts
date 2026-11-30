@@ -22,6 +22,7 @@ import { oraDiRoma, rapportoClientiMarketing, ricordaPriorita } from "./clienti-
 import { statoPiattaforma } from "./stato.ts";
 import { controllaCreditoAI, provaAvvisoCreditoAI } from "./creditoAI.ts";
 import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts";
+import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
 import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
 import { appuntamentiDiOggi, giornoLungo } from "./appuntamenti.ts";
 import { componiMattino, rigaSegnale } from "../_shared/mattino.ts";
@@ -129,6 +130,24 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
     } catch (err) {
       console.error("[ops-canarino backup]", err);
+      return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
+    }
+  }
+
+  // I documenti partiti senza allegato (30/11/2026): l'email della fattura è andata ai
+  // clienti senza il PDF per mesi e l'abbiamo saputo da loro, non dal sistema. Un test
+  // protegge il codice; questo guarda quello che è davvero uscito. Il perché e le regole
+  // stanno in allegatiMancanti.ts.
+  if (modo === "allegati") {
+    try {
+      if (prova) {
+        const p = await provaAvvisoAllegati(supabase);
+        return new Response(JSON.stringify({ ok: p.inviata, prova: true, oggetto: p.oggetto }), { headers: corsH });
+      }
+      const esito = await controllaAllegatiMancanti(supabase, { anteprima });
+      return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
+    } catch (err) {
+      console.error("[ops-canarino allegati]", err);
       return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
     }
   }
