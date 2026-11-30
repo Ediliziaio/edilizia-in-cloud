@@ -1,3 +1,5 @@
+import { num } from "./controlliDocumento.ts";
+
 export const DDT_EXTRACTION_PROMPT = `Sei un esperto di logistica e amministrazione edilizia italiana ed europea.
 Analizza il PDF/immagine allegato (Documento di Trasporto / DDT o CMR internazionale) ed estrai TUTTI i dati strutturati.
 
@@ -99,6 +101,13 @@ Restituisci SOLO JSON valido (no markdown):
   "warnings": ["string"]
 }`;
 
+/** Accetta numeri italiani, senza interpretare prezzi o quantità con unità come numeri puri. */
+function numeroLetto(valore: unknown): number | null {
+  if (typeof valore !== "number" && typeof valore !== "string") return null;
+  if (typeof valore === "string" && /[^\d.,+\-\s]/u.test(valore)) return null;
+  return num(typeof valore === "string" ? valore.trim().replace(/^\+/, "") : valore);
+}
+
 // Normalizza l'output AI prima di mostrarlo/salvarlo: l'AI può restituire
 // oggetti quasi corretti ma con array mancanti o confidence fuori range.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -128,12 +137,12 @@ export function normalizeDdtPayload(raw: any): Record<string, unknown> {
     righe_merce: righe.map((row: Record<string, unknown>) => ({
       ...row,
       descrizione: String(row?.descrizione ?? "").trim(),
-      quantita: Number(row?.quantita ?? 0) || null,
+      quantita: numeroLetto(row?.quantita),
       unita_misura: row?.unita_misura
         ? String(row.unita_misura).trim().toLowerCase()
         : null,
     })),
-    confidence: Math.max(0, Math.min(1, Number(ddt.confidence ?? 0.55))),
+    confidence: Math.max(0, Math.min(1, numeroLetto(ddt.confidence) ?? 0.55)),
     warnings: Array.from(new Set(warnings.map(String))),
   };
 }
