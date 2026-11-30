@@ -72,7 +72,8 @@ interface Dettaglio {
   riparto: { id?: string; codice?: string; nome: string; centesimi: number; percentuale: number | null }[];
   rateRegistrate: { id: string; numero: number; scadenza: string | null; metodo: string | null; importo: number | null; stato: string; pagata_il: string | null; updated_at: string }[];
   ordini: Array<{ id: string; oda_number: string; importo: number | null; commessa: { id: string; order_code: string } | null }>;
-  costo: { id: string; amount: number | null; category: string | null; commessa: { id: string; order_code: string } | null; ripartito: boolean } | null;
+  costo: { id: string; amount: number | null; category: string | null; commessa: { id: string; order_code: string } | null; ripartito: boolean;
+           registrata_dal_sistema: boolean; registrazione_motivo: string | null } | null;
   fornitore: { id: string; name: string; tipo?: string | null } | null;
   /** Senza fornitore: le schede dell'anagrafica con la stessa partita IVA (o codice fiscale). */
   candidatiFornitore: Array<{ id: string; name: string }>;
@@ -238,7 +239,8 @@ async function leggiDettaglio(fatturaId: string, companyId: string): Promise<Det
     fattura: { ...f, errore_xml: erroreXml, pagata_il: pagamento.data?.pagata_il ?? f.pagata_il, rate_pagate: pagamento.data?.rate_pagate, rate_totali: pagamento.data?.rate_totali },
     ordini,
     costo: costo.data
-      ? { id: costo.data.id, amount: costo.data.amount ?? null, category: costo.data.category ?? null, commessa: commessaDi(costo.data.orders), ripartito: allocazioni.length > 1 }
+      ? { id: costo.data.id, amount: costo.data.amount ?? null, category: costo.data.category ?? null, commessa: commessaDi(costo.data.orders), ripartito: allocazioni.length > 1,
+          registrata_dal_sistema: costo.data.registrata_dal_sistema === true, registrazione_motivo: costo.data.registrazione_motivo ?? null }
       : null,
     fornitore: fornitore.data ?? null,
     candidatiFornitore,
@@ -699,7 +701,7 @@ function ContenutoRiepilogo({
                       {permessi.canViewCosts && !permessi.solaLettura
                         ? <DisfaRegistrazione fatturaId={String(f.id)} companyId={companyId ?? undefined} /> : null}
                       {d.costo.registrazione_motivo
-                        ? <span className="basis-full text-xs text-muted-foreground">{String(d.costo.registrazione_motivo)}</span> : null}
+                        ? <span className="basis-full text-xs text-muted-foreground">{d.costo.registrazione_motivo}</span> : null}
                     </span>
                   ) : (
                     <span className="flex flex-wrap items-center gap-2">

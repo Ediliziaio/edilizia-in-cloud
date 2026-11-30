@@ -1,12 +1,12 @@
 // La frase della riga «Registrazione automatica» in Impostazioni → Automazioni, e il registro
 // degli automatismi che la contiene. Niente render: solo le funzioni pure e l'elenco.
 import { describe, expect, it } from "vitest";
-import { testoUltimaRegistrazione } from "@/hooks/useRegistrazioneAutomatica";
+import { testoUltimaRegistrazione, type AnteprimaRegistrazione } from "@/hooks/useRegistrazioneAutomatica";
 import { AUTOMATISMI } from "@/components/settings/automazioni/registroAutomatismi";
 import { NOME_FLUSSO } from "@/components/acquisti/MisuraAcquisti";
 import { etichettaRegola } from "@/lib/acquisti/verificaCollegamenti";
 
-const anteprima = (guardate: number, passerebbero: number) => ({
+const anteprima = (guardate: number, passerebbero: number): AnteprimaRegistrazione => ({
   interruttore_acceso: false, guardate, passerebbero, importo_passerebbero: 0,
   restano_a_mano: guardate - passerebbero, non_guardate: 0, motivi_no: [], esempi_certe: [],
 });

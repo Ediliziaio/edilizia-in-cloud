@@ -113,7 +113,7 @@ export function useAnteprimaRegistrazione(companyId: string | undefined, attiva 
 export function useRegistraLeCerte(companyId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (limite = 50) => {
+    mutationFn: async (limite: number) => {
       if (!companyId) throw new Error("Azienda non disponibile");
       const { data, error } = await db.rpc("fatture_registra_automatiche", { p_company: companyId, p_limite: limite });
       if (error) throw error;

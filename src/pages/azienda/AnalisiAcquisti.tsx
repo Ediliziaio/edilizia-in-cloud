@@ -61,7 +61,7 @@ import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 const eur0 = (v: number) =>
   new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
 
-const SCHEDE = ["panoramica", "fornitori", "commesse", "prezzi", "scadenze", "da-sistemare"] as const;
+const SCHEDE = ["panoramica", "fornitori", "commesse", "prezzi", "scadenze", "da-sistemare", "automazioni"] as const;
 type Scheda = (typeof SCHEDE)[number];
 
 const PERIODI: Array<{ id: SceltaPeriodo; label: string }> = [
