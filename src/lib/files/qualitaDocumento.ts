@@ -80,8 +80,8 @@ export async function analizzaFotoDocumento(file: File, signal?: AbortSignal): P
   } finally { aperta.chiudi(); canvas.width = canvas.height = 1; }
 }
 
-/** BMP non è accettato dai lettori visivi: converti una copia PNG senza perdere l'originale. */
-export async function convertiBmpDocumento(file: File): Promise<File> {
+/** Copia PNG per formati che il destinatario non gestisce, mantenendo i pixel e l'originale. */
+async function convertiImmagineDocumentoPng(file: File): Promise<File> {
   const aperta = await apriImmagine(file), canvas = document.createElement("canvas");
   try {
     if (aperta.larghezza * aperta.altezza > 24_000_000) throw new Error("Foto molto grande: scegli una copia JPG o PNG per la lettura.");
@@ -89,6 +89,12 @@ export async function convertiBmpDocumento(file: File): Promise<File> {
     const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Conversione immagine non disponibile");
     ctx.drawImage(aperta.immagine, 0, 0);
     const png = await new Promise<Blob>((ok, ko) => canvas.toBlob(b => b?.size ? ok(b) : ko(new Error("Conversione immagine non riuscita")), "image/png"));
-    return new File([png], file.name.replace(/\.bmp$/i, "") + ".png", {type: "image/png", lastModified: file.lastModified});
+    return new File([png], file.name.replace(/\.(?:bmp|webp)$/i, "") + ".png", {type: "image/png", lastModified: file.lastModified});
   } finally { aperta.chiudi(); canvas.width = canvas.height = 1; }
 }
+
+/** BMP non è accettato dai lettori visivi. */
+export const convertiBmpDocumento = convertiImmagineDocumentoPng;
+
+/** pdf-lib non incorpora WebP: convertirlo permette di conservare tutte le pagine della bolla. */
+export const convertiWebpDocumento = convertiImmagineDocumentoPng;
