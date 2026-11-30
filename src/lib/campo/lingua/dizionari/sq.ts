@@ -25959,6 +25959,7 @@ const dizionario: Dizionario = {
   "Cerca DDT per numero": "Kërko DDT sipas numrit",
   "Cerca il numero DDT…": "Kërko numrin e DDT-së…",
   "Bolle del fornitore della fattura.": "Fletëdërgesat e furnitorit të faturës.",
+  "· registrata il {data}": "· regjistruar më {data}",
   "Bolle dell’azienda: controlla il fornitore prima di collegare.": "Fletëdërgesat e firmës: kontrollo furnitorin para se të lidhësh.",
   "Cerco i DDT…": "Po kërkoj DDT-të…",
   "Nessun DDT trovato. Carica la bolla o registra il solo riferimento.": "Nuk u gjet asnjë DDT. Ngarko fletëdërgesën ose regjistro vetëm referencën.",

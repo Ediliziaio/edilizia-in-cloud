@@ -31,6 +31,7 @@ vi.mock("@/lib/ddt/documentiPersistenti", () => ({
   },
 }));
 import { messaggioPrezzoBolla, riferimentoDellaBolla, salvaCollegamentoDdt } from "@/lib/fatturazione/collegaDdt";
+import { dataBolla, giornoRegistrazioneDiverso } from "../../../shared/acquisti/dataBolla";
 const args = {
   companyId: "a",
   fatturaId: "f",
@@ -178,7 +179,63 @@ describe("collegamento della bolla reale alla fattura", () => {
     expect(fake.rpc).toEqual([{ nome: "ddt_prezzi_dal_collegamento", argomenti: { p_fattura: "f", p_ddt: "d" } }]);
     expect(messaggioPrezzoBolla(esito.prezzo)).toMatch(/aggiornato dalla fattura/);
   });
+
+  // 30/11/2026 — La data della bolla era presa da `data_ricezione`, il giorno in cui l'ufficio la
+  // registra. Chi lavora l'arretrato carica oggi bolle di settimane prima: il riferimento della
+  // fattura usciva dalla tolleranza di ±10 giorni e ne nasceva uno doppio, lasciando quello vero
+  // «da collegare». Ora conta la data letta sul documento.
+  it("una bolla caricata in ritardo completa il riferimento della fattura invece di duplicarlo", async () => {
+    fake.risposte.push(
+      { data: { id: "d", numero_ddt: "4471", data_ricezione: "2026-11-27",
+                ai_lettura: { intestazione: { data_ddt: "2026-11-04" } }, supplier_id: "s" }, error: null },
+      { data: { id: "f", fornitore_id: "s" }, error: null },
+      { data: [{ id: "xml", numero_ddt: "4471", data_ddt: "2026-11-04", ddt_ricezione_id: null }], error: null },
+      { data: { id: "xml" }, error: null },
+    );
+    await salvaCollegamentoDdt({ ...args, numero: "4471", data: "2026-11-04" });
+    // Una sola scrittura, e è l'aggiornamento del riferimento che c'era: nessun inserimento.
+    expect(fake.scritture).toEqual([{ tabella: "fattura_ddt", campi: { ddt_ricezione_id: "d" } }]);
+    expect(fake.chiamate).toContainEqual({ tabella: "fattura_ddt", azione: "eq", valore: ["id", "xml"] });
+  });
+  it("senza lettura AI la data resta il giorno in cui la bolla è stata registrata", async () => {
+    prepara();
+    await salvaCollegamentoDdt(args);
+    expect(fake.scritture[0]).toMatchObject({ campi: { data_ddt: "2026-11-11" } });
+  });
+  it("la data del documento finisce nel riferimento nuovo, non quella di registrazione", async () => {
+    fake.risposte.push(
+      { data: { id: "d", numero_ddt: "4471", data_ricezione: "2026-11-27",
+                ai_lettura: { intestazione: { data_ddt: "2026-11-04" } }, supplier_id: "s" }, error: null },
+      { data: { id: "f", fornitore_id: "s" }, error: null },
+      { data: [], error: null },
+      { data: { id: "link" }, error: null },
+    );
+    await salvaCollegamentoDdt({ ...args, numero: "4471", data: null });
+    expect(fake.scritture[0]).toMatchObject({ campi: { numero_ddt: "4471", data_ddt: "2026-11-04", ddt_ricezione_id: "d" } });
+  });
 });
+
+describe("la data di una bolla", () => {
+  it("è quella letta sul documento quando il foglio la dice", () => {
+    expect(dataBolla({ data_ricezione: "2026-11-27", ai_lettura: { intestazione: { data_ddt: "2026-11-04" } } })).toBe("2026-11-04");
+  });
+  it("è il giorno di registrazione quando la lettura non c'è, è vuota o non è una data", () => {
+    for (const ai of [null, undefined, {}, { intestazione: {} }, { intestazione: { data_ddt: "" } }, { intestazione: { data_ddt: "n.d." } }, "non un oggetto"])
+      expect(dataBolla({ data_ricezione: "2026-11-27", ai_lettura: ai })).toBe("2026-11-27");
+  });
+  it("accetta le date scritte all'italiana e normalizza", () => {
+    expect(dataBolla({ data_ricezione: "2026-11-27", ai_lettura: { intestazione: { data_ddt: "04/11/2026" } } })).toBe("2026-11-04");
+    expect(dataBolla({ data_ricezione: "2026-11-27T10:30:00+00:00" })).toBe("2026-11-27");
+  });
+  it("senza niente da datare non inventa una data", () => {
+    expect(dataBolla(null)).toBeNull();
+    expect(dataBolla({ data_ricezione: null })).toBeNull();
+  });
+  it("il giorno di registrazione si mostra solo quando è diverso da quello del documento", () => {
+    expect(giornoRegistrazioneDiverso({ data_ricezione: "2026-11-27", ai_lettura: { intestazione: { data_ddt: "2026-11-04" } } })).toBe("2026-11-27");
+    expect(giornoRegistrazioneDiverso({ data_ricezione: "2026-11-27", ai_lettura: { intestazione: { data_ddt: "2026-11-27" } } })).toBeNull();
+    expect(giornoRegistrazioneDiverso({ data_ricezione: "2026-11-27" })).toBeNull();
+  });
 
 describe("riferimento della fattura per una bolla", () => {
   const r = (numero_ddt: string, data_ddt: string | null, ddt_ricezione_id: string | null = null) => ({ numero_ddt, data_ddt, ddt_ricezione_id });
@@ -192,4 +249,5 @@ describe("riferimento della fattura per una bolla", () => {
   it("un riferimento già collegato non si riprende", () => {
     expect(riferimentoDellaBolla([r("2026-DT05-0004727", "2026-09-15", "altra")], "4727/05", "2026-09-15")).toBeNull();
   });
+});
 });
