@@ -9,7 +9,8 @@ import { useBillingMode } from "@/contexts/BillingModeContext";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
-import { downloadNativePDF, apriDocumentoInScheda } from "@/lib/fatturazione/generatePDF";
+import { downloadNativePDF, apriPdfDocumento, scaricaPdfDocumento } from "@/lib/fatturazione/generatePDF";
+import { AnteprimaPdfDocumento } from "@/components/fatturazione/AnteprimaPdfDocumento";
 import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { faseSdi, motivoSdi } from "@/lib/fatturazione/sdiCassetto";
 import { useInvioSdi, useAggiornaStatoSdi } from "@/hooks/useInvioSdi";
@@ -143,17 +144,25 @@ export default function DocumentoDetail() {
     finally { setNcLoading(false); }
   };
 
-  // Stampa nativa del browser: «Salva PDF» e «Stampa» aprono lo stesso dialogo,
-  // da cui si sceglie la stampante o «Salva come PDF» (testo vero, non immagine).
+  /**
+   * «Salva PDF» scarica il file vero, quello che il cliente riceve in allegato
+   * (30/11/2026: «devi mandare esattamente il PDF che si scarica»). «Stampa» resta la
+   * stampa nativa del browser, che è una stampa e non un file.
+   */
   const handleStampa = async (salva: boolean) => {
     if (pdfBusy) return;
     setPdfBusy(true);
     setPdfMessaggio(salva
-      ? t("Preparazione della stampa. Per salvare il PDF scegli «Salva come PDF» nel dialogo del browser: non è un download automatico.")
+      ? t("Preparazione del PDF…")
       : t("Preparazione del documento per la stampa…"));
     try {
-      await downloadNativePDF(doc.id, doc.numero);
-      setPdfMessaggio(t("Stampa richiesta. Se il dialogo non compare nel browser integrato, apri il portale nel browser esterno e riprova. Nessun documento è stato emesso o inviato."));
+      if (salva) {
+        await scaricaPdfDocumento(doc.id, doc.numero);
+        setPdfMessaggio(t("PDF scaricato: è lo stesso file che il cliente riceve in allegato. Nessun documento è stato emesso o inviato."));
+      } else {
+        await downloadNativePDF(doc.id, doc.numero);
+        setPdfMessaggio(t("Stampa richiesta. Se il dialogo non compare nel browser integrato, apri il portale nel browser esterno e riprova. Nessun documento è stato emesso o inviato."));
+      }
     } catch (err: unknown) {
       setPdfMessaggio(t("PDF non preparato: {errore}", { errore: t(getErrorMessage(err)) }));
       toast.error(t("Errore nella preparazione del PDF"), { description: getErrorMessage(err) });
@@ -165,8 +174,8 @@ export default function DocumentoDetail() {
     setPdfBusy(true);
     setPdfMessaggio(t("Apertura del documento in una nuova scheda…"));
     try {
-      await apriDocumentoInScheda(doc.id);
-      setPdfMessaggio(t("Documento aperto nella nuova scheda. Per ottenere un PDF usa la stampa del browser."));
+      await apriPdfDocumento(doc.id);
+      setPdfMessaggio(t("Documento aperto nella nuova scheda: è lo stesso PDF che parte in allegato al cliente."));
     } catch (err: unknown) {
       setPdfMessaggio(t("Documento non aperto: {errore}", { errore: t(getErrorMessage(err)) }));
       toast.error(t("Impossibile aprire il PDF"), { description: getErrorMessage(err) });
@@ -439,18 +448,24 @@ export default function DocumentoDetail() {
       <section className="max-sm:hidden" aria-label={t("Anteprima del documento")}>
         <div className="mb-3 text-center">
           <h2 className="text-lg font-semibold">{t("Anteprima del documento")}</h2>
-          <p className="text-sm text-muted-foreground">{t("per vedere l'originale premi «Apri PDF»")}</p>
+          <p className="text-sm text-muted-foreground">{t("è il file che parte al cliente")}</p>
         </div>
         <div className="mx-auto flex max-w-4xl justify-end pb-1.5">
           <Link to="/azienda/impostazioni/fatturazione?tab=nativa&sezione=pdf" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
             {t("Personalizza lo stile delle tue fatture")} <Pencil className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <div className="mx-auto flex max-w-4xl justify-center overflow-x-auto rounded-xl border bg-muted/30 p-6 shadow-inner">
-          <PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={0.9} />
+        {/* Il PDF vero, non un disegno somigliante: quello che scarichi e che il
+            cliente riceve in allegato, col logo nella misura scelta. */}
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-xl border bg-muted/30 p-3 shadow-inner">
+          <AnteprimaPdfDocumento
+            documentoId={doc.id}
+            versione={doc.updated_at}
+            riserva={<PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={0.9} />}
+          />
         </div>
         <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-muted-foreground">
-          {t("Questa anteprima può differire leggermente dal PDF generato: premi «Apri PDF» per il documento reale.")}
+          {t("È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.")}
         </p>
       </section>
 

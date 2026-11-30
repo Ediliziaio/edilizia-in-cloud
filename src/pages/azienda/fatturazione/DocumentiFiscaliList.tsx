@@ -4,6 +4,7 @@ import { useContabilitaGeneraleAttiva } from "@/components/contabilita/Contabili
 import { supabase } from "@/integrations/supabase/client";
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { CelleEmesse, IntestazioniEmesse, SceltaColonneEmesse, STICKY_SELEZIONE, useColonneEmesse } from "@/components/fatturazione/ColonneFattureEmesse";
+import { InviiEmailDocumenti } from "@/components/fatturazione/StoricoEmailDocumento";
 import { FILTRI_EMESSE_VUOTI, FiltriEmesseAttivi, FiltriFattureEmesse, type FiltriEmesse } from "@/components/fatturazione/FiltriFattureEmesse";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { useState, useMemo, useCallback, useEffect } from "react";
@@ -1134,6 +1135,8 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
         <div className={cn("overflow-hidden rounded-lg border", soloTabella)}>
           <BarraScorrimentoOrizzontale contenitore={riquadroTabella} className="mx-3 my-2" />
           <div>
+            {/* Una sola andata per sapere quali fatture sono già partite per email. */}
+            <InviiEmailDocumenti ids={docs.map((d) => d.id)}>
             <Table wrapperRef={setRiquadroTabella} wrapperClassName={elencoEmesse ? "max-h-[70vh] tabella-scorrevole" : undefined} className={elencoEmesse ? "[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap" : undefined}>
               <TableHeader className={elencoEmesse ? "sticky top-0 z-10 bg-card shadow-[0_1px_0_hsl(var(--border))]" : undefined}>
                  <TableRow>
@@ -1481,6 +1484,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                 })}
               </TableBody>
             </Table>
+            </InviiEmailDocumenti>
           </div>
 
           {/* Footer */}
