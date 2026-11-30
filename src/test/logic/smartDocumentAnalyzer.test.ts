@@ -33,7 +33,7 @@ function banco(files: Record<string, {size: number; arrayBuffer: () => Promise<A
     },
   };
   vm.runInNewContext(code, {
-    Deno: {env: {get: () => "test-config"}}, createClient: () => ({from: db.from, rpc: async () => ({data: false, error: null})}),
+    Deno: {env: {get: () => "test-config"}}, createClient: () => ({from: db.from, rpc: async () => ({data: false, error: null as null})}),
     ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, richiedeRevisioneSegmenti, crypto: webcrypto, Response, console,
     serve: (fn: typeof handler) => { handler = fn; },
     getCorsHeaders: () => ({}),

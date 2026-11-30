@@ -3,7 +3,7 @@ vi.mock("../../../supabase/functions/_shared/requirePaymentMethod.ts",()=>({chec
 vi.mock("../../../supabase/functions/_shared/allarmeAI.ts",()=>({segnalaErroreAI:vi.fn()}));
 import { aiOcrComplete, MODELLO_OCR } from "../../../supabase/functions/_shared/modelloOcr";
 function db(block=false) {
-  return {from:()=>({insert:async()=>({error:null})}),rpc:async(name:string)=>{
+  return {from:()=>({insert:async()=>({error:null as null})}),rpc:async(name:string)=>{
     if(name==="get_ai_router_config")return{data:{primary_model:"google/gemini-2.5-flash",fallback_models:["openai/gpt-4o-mini"],default_params:{temperature:.2},tier_key:"test"}};
     if(name==="precheck_ai_credit")return{data:{ok:true}};
     if(name==="check_company_budget_v2")return{data:{cap_status:block?"soft_cap":"ok",on_soft_cap:"downgrade_models",effective_usage_pct:95}};
