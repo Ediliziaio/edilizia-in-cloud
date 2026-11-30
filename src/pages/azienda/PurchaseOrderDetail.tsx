@@ -3,6 +3,7 @@ import { CLASSE_DIALOG_CONFRONTO } from "@/components/acquisti/RiepilogoConfront
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
 import { FornituraOrdineCard } from "@/components/acquisti/FornituraOrdineCard";
 import { progressoOrdine } from "@/lib/ddt/controlloOrdini";
+import {riepilogoQuantitaDDT, type DocumentoQuantitaDDT} from "@/lib/ddt/riepilogoConsegne";
 import { cn } from "@/lib/utils";
 import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
@@ -85,6 +86,11 @@ const OdaReceiveSheet = lazy(() =>
 );
 
 const fmtEur = (n: number) => formatCurrency(n);
+
+export function QuantitaDDTCollegato({ddt}: {ddt: DocumentoQuantitaDDT}) {
+  const riepilogo = riepilogoQuantitaDDT(ddt);
+  return <>{riepilogo === "0" ? "—" : riepilogo}</>;
+}
 
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
@@ -183,14 +189,15 @@ function ContenutoPurchaseOrderDetail() {
   const ddtOrdine = useQuery({
     queryKey: ["ddt-ricezione", odaId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("ddt_ricezione").select("*").eq("company_id", order!.company_id).eq("purchase_order_id", odaId!).order("data_ricezione", { ascending: false });
+      const campiDDT = "*,righe_quantita:ddt_righe(quantita,unita_misura),consegne:ddt_consegne(tipo,quantita,unita_misura,destinazione,warehouses(name))";
+      const { data, error } = await supabase.from("ddt_ricezione").select(campiDDT).eq("company_id", order!.company_id).eq("purchase_order_id", odaId!).order("data_ricezione", { ascending: false });
       if (error) throw error;
       const legami = await loadCatalogPages<{ id: string; ddt_id: string }>((a, b) => documentiDb.from("ddt_ordini_collegati").select("id,ddt_id").eq("company_id", order!.company_id).eq("purchase_order_id", odaId!).order("ddt_id").range(a, b));
       const legate = legami.map((r) => ({ ddt_ricezione_id: r.ddt_id }));
       const note = new Set((data ?? []).map((d) => d.id));
       const altre = [...new Set((legate ?? []).map((r) => r.ddt_ricezione_id))].filter((id) => !note.has(id));
       if (altre.length === 0) return data || [];
-      const { data: extra, error: errExtra } = await supabase.from("ddt_ricezione").select("*").eq("company_id", order!.company_id).in("id", altre);
+      const { data: extra, error: errExtra } = await supabase.from("ddt_ricezione").select(campiDDT).eq("company_id", order!.company_id).in("id", altre);
       if (errExtra) throw errExtra;
       return [...(data ?? []), ...(extra ?? [])].sort((a, b) => String(b.data_ricezione).localeCompare(String(a.data_ricezione)));
     },
@@ -886,7 +893,7 @@ function ContenutoPurchaseOrderDetail() {
                 <p className="py-3 text-center text-xs text-slate-500">{t("Nessun DDT registrato")}</p>
               ) : (
                 <div className="space-y-1.5 mt-2 max-h-80 overflow-y-auto pr-1">
-                  {(ddtList as {
+                  {(ddtList as (DocumentoQuantitaDDT & {
                     id: string;
                     numero_ddt: string;
                     data_ricezione: string;
@@ -897,7 +904,7 @@ function ContenutoPurchaseOrderDetail() {
                     ddt_file_url?: string | null;
                     has_damages?: boolean;
                     destinazione?: "magazzino" | "cantiere" | null;
-                  }[]).map((ddt) => {
+                  })[]).map((ddt) => {
                     const attachCount =
                       (Array.isArray(ddt.attachments) ? ddt.attachments.length : 0) +
                       (ddt.ddt_file_url ? 1 : 0);
@@ -915,7 +922,7 @@ function ContenutoPurchaseOrderDetail() {
                           </div>
                           <p className="text-slate-500 mt-0.5">
                             {ddt.data_ricezione?.split("-").reverse().join("/")} ·{" "}
-                            {Number(ddt.quantita_ricevuta).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} {t("unità")}
+                            <QuantitaDDTCollegato ddt={ddt} />
                             {/* Dove è andata la merce: in magazzino (giacenza) o dritta in cantiere. */}
                             {ddt.destinazione && ` · ${ddt.destinazione === "cantiere" ? t("in cantiere") : t("in magazzino")}`}
                           </p>

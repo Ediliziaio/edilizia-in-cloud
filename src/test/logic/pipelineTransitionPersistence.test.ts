@@ -12,14 +12,22 @@ const state = vi.hoisted(() => ({
   writeError: false,
   responses: 1,
   deliveries: 0,
+  lines: [] as Array<{id: string; quantita: number | null; unita_misura: string | null}>,
+  deliveryRows: null as Array<{id: string; tipo: string; quantita: number; unita_misura: string; destinazione: string}> | null,
+  quantityReadError: false,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (table: string) => {
       let updating = false;
+      let from = 0, to = Number.POSITIVE_INFINITY;
       const query = {
         select: () => query,
         limit: () => query,
+        order: () => query,
+        range: (start: number, end: number) => {
+          from = start; to = end; state.filters.push(["range", table, start, end]); return query;
+        },
         eq: (...args: unknown[]) => {
           state.filters.push(args);
           return query;
@@ -49,11 +57,12 @@ vi.mock("@/integrations/supabase/client", () => ({
               table === "supplier_rfq_suppliers"
                 ? Array.from({ length: state.responses }, () => ({ id: "s" }))
                 : table === "ddt_consegne"
-                  ? Array.from({ length: state.deliveries }, () => ({
-                      id: "consegna",
-                    }))
+                  ? (state.deliveryRows ?? Array.from({ length: state.deliveries }, (_, i) => ({
+                      id: `consegna-${i}`, tipo: "ingresso", quantita: 1, unita_misura: "pz", destinazione: "magazzino",
+                    }))).slice(from, to + 1)
+                  : table === "ddt_righe" ? state.lines.slice(from, to + 1)
                   : [],
-            error: null,
+            error: state.quantityReadError && ["ddt_righe", "ddt_consegne"].includes(table) ? {message: "quantity unavailable"} : null,
           }),
       };
       return query;
@@ -83,6 +92,7 @@ beforeEach(() => {
   state.writeError = false;
   state.responses = 1;
   state.deliveries = 0;
+  state.lines = []; state.deliveryRows = null; state.quantityReadError = false;
 });
 describe("Salvataggio pipeline", () => {
   it("salva con perimetro aziendale, confronto stato e timestamp, e aggiorna le date del rilievo", async () => {
@@ -195,3 +205,38 @@ it.each([0, 1])(
     expect(state.filters).toContainEqual(["company_id", "co"]);
   },
 );
+
+describe("Quantità per unità nella verifica pipeline", () => {
+  const piano = () => planPipelineTransition("ddt", {...doc, status: "ricevuto", stage: "ricevuto", quantity: 1}, "verificato")!;
+  const ricevuto = (scalar: number | null = 0) => {state.row = {id: "1", stato: "ricevuto", quantita_ricevuta: scalar, has_damages: false};};
+  it("riconosce righe miste positive anche con totale legacy zero, senza sommarle o modificarle", async () => {
+    ricevuto(); state.lines = [{id: "kg", quantita: 8, unita_misura: "kg"}, {id: "pz", quantita: 3, unita_misura: "pz"}];
+    await savePipelineTransition(piano(), "co", "user");
+    expect(state.updates).toHaveLength(1); expect(state.updates[0]).toMatchObject({stato: "verificato"});
+    expect(state.updates[0]).not.toHaveProperty("quantita_ricevuta");
+    expect(state.filters).toContainEqual(["ddt_ricezione_id", "1"]);
+    expect(state.filters).toContainEqual(["quantita_ricevuta", 0]);
+  });
+  it("le righe prive di quantità ricevute prevalgono su una vecchia somma di testata", async () => {
+    ricevuto(308); state.lines = [{id: "zero", quantita: 0, unita_misura: "kg"}, {id: "nonletta", quantita: null, unita_misura: "pz"}];
+    await expect(savePipelineTransition(piano(), "co", "user")).rejects.toThrow("controllo nel dettaglio"); expect(state.updates).toHaveLength(0);
+  });
+  it("un ingresso interamente reso e un servizio non costituiscono merce ancora ricevuta", async () => {
+    ricevuto(308); state.row.ricezione_esplicita = true;
+    state.deliveryRows = [{id: "i", tipo: "ingresso", quantita: 5, unita_misura: "kg", destinazione: "magazzino"}, {id: "r", tipo: "reso", quantita: 5, unita_misura: "kg", destinazione: "magazzino"}, {id: "s", tipo: "servizio", quantita: 2, unita_misura: "ore", destinazione: "cantiere"}];
+    await expect(savePipelineTransition(piano(), "co", "user")).rejects.toThrow("controllo nel dettaglio"); expect(state.updates).toHaveLength(0);
+    state.deliveryRows[1].unita_misura = "pz";
+    await savePipelineTransition(piano(), "co", "user"); expect(state.updates).toHaveLength(1);
+  });
+  it("legge anche le righe oltre la prima pagina REST e gestisce la testata null", async () => {
+    ricevuto(null); state.lines = Array.from({length: 250}, (_, i) => ({id: `z-${i}`, quantita: 0, unita_misura: "kg"}));
+    state.lines.push({id: "ultima", quantita: 1, unita_misura: "pz"});
+    await savePipelineTransition(piano(), "co", "user"); expect(state.updates).toHaveLength(1);
+    expect(state.filters).toContainEqual(["range", "ddt_righe", 250, 499]);
+    expect(state.filters).toContainEqual(["quantita_ricevuta", null]);
+  });
+  it("non ripiega sul totale della testata quando la rilettura delle quantità fallisce", async () => {
+    ricevuto(308); state.quantityReadError = true;
+    await expect(savePipelineTransition(piano(), "co", "user")).rejects.toThrow(); expect(state.updates).toHaveLength(0);
+  });
+});

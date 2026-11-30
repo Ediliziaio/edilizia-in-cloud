@@ -181,3 +181,28 @@ export function csvLiquidazioneContabile(righe: readonly RigaLiquidazione[]): st
       .map(cella).join(";")),
   ].join("\r\n");
 }
+
+/** Le righe per il foglio Excel: importi come numeri, lo stato e l'avviso in parole. */
+export function righeExcelLiquidazioneContabile(righe: readonly RigaLiquidazione[]) {
+  return righe.map((r) => ({
+    periodo: r.periodo,
+    iva_vendite: r.iva_vendite,
+    iva_acquisti: r.iva_acquisti,
+    compensato: r.compensato,
+    interessi: r.interessi ?? 0,
+    da_versare: r.da_versare + (r.interessi ?? 0),
+    a_credito: r.a_credito,
+    stato: statoConAvviso(r),
+  }));
+}
+
+export const COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE = [
+  { header: "Periodo", key: "periodo", width: 16 },
+  { header: "IVA vendite", key: "iva_vendite", type: "number" as const, width: 15 },
+  { header: "IVA acquisti", key: "iva_acquisti", type: "number" as const, width: 15 },
+  { header: "Credito prec. usato", key: "compensato", type: "number" as const, width: 18 },
+  { header: "Interessi 1%", key: "interessi", type: "number" as const, width: 14 },
+  { header: "Da versare", key: "da_versare", type: "number" as const, width: 15 },
+  { header: "A credito", key: "a_credito", type: "number" as const, width: 15 },
+  { header: "Stato", key: "stato", width: 56 },
+];

@@ -18,8 +18,14 @@ import {
 } from "@/components/ui/dialog";
 import type { RitenutaBonifico } from "@/lib/fatturazione/bonificiParlanti";
 import { exportToCSV } from "@/lib/csvExport";
+import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
+import { leggiIntestazioneAzienda } from "@/lib/contabilita/documentoContabile";
+import { htmlRitenuteBonifici } from "@/lib/contabilita/stampaRitenuteBonifici";
 import { RitenuteSubiteFatture } from "./RitenuteSubiteFatture";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+  "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 
 export default function RitenuteBonificiPanel() {
   const t = useT();
@@ -53,6 +59,17 @@ export default function RitenuteBonificiPanel() {
   );
   const [page, setPage] = useState(0);
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 30) - 1));
+  const [stampa, setStampa] = useState<string | null>(null);
+  // Il foglio da portare allo studio con le certificazioni della banca (30/11/2026).
+  const periodoStampa = period.tipo === "mensile"
+    ? `${MESI[period.mese - 1] ?? ""} ${period.anno}`.trim()
+    : `${period.trimestre}° trimestre ${period.anno}`;
+  const apriStampa = async () => {
+    const azienda = await leggiIntestazioneAzienda(rows[0]?.company_id);
+    setStampa(htmlRitenuteBonifici({
+      azienda, periodo: periodoStampa, righe: rows, filtrato: filter !== "tutte" || !!search.trim(),
+    }));
+  };
   const pick = (row: RitenutaBonifico, azione: "certifica" | "storna") => {
     setChoice({ row, azione });
     setReference("");
@@ -197,7 +214,15 @@ export default function RitenuteBonificiPanel() {
             >
               {t("Esporta righe filtrate")}
             </Button>
+            <Button variant="outline" disabled={!rows.length} onClick={() => void apriStampa()}>
+              {t("Stampa registro")}
+            </Button>
           </div>
+          {stampa && (
+            <PrintPreviewModal open onOpenChange={(v) => { if (!v) setStampa(null); }} htmlContent={stampa}
+              title={t("Ritenute bancarie — anteprima di stampa")}
+              fileName={`ritenute-bonifici-${period.anno}-${first}-${last}`} soloPdf />
+          )}
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">

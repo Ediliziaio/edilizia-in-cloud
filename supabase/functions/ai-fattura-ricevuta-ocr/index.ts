@@ -38,7 +38,7 @@ import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncomple
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
 import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
 
-const SYSTEM_PROMPT = `Estrai da fattura passiva italiana i seguenti campi in JSON.
+const SYSTEM_PROMPT = `Estrai da una fattura fornitore, italiana o estera, i seguenti campi in JSON.
 
 Output SCHEMA (no commenti, no markdown):
 {
@@ -48,7 +48,7 @@ Output SCHEMA (no commenti, no markdown):
   "tipo_documento": "TD01 (fattura) | TD04 (nota credito) | TD05 (nota debito) | other",
   "cedente": {
     "ragione_sociale": "string",
-    "piva": "IT00000000000 | null",
+    "piva": "identificativo IVA come scritto sul documento | null",
     "cf": "string | null",
     "indirizzo": "string | null",
     "cap": "string | null",
@@ -70,6 +70,7 @@ Output SCHEMA (no commenti, no markdown):
 
 Se un campo non è leggibile → null.
 Numeri come number (no stringhe). Decimali con punto.
+Conserva esattamente il prefisso nazionale della partita IVA del fornitore: per esempio DE123456789 resta DE123456789. Non aggiungere IT agli identificativi esteri e non sostituire il paese del fornitore con quello del destinatario. Se il prefisso non è scritto, non inventarlo.
 Lingua italiano. Se è una NOTA CREDITO usa numeri positivi e segna tipo_documento='TD04'.
 Quantità è soltanto il numero nella sua colonna: non ricavarlo da misure, confezioni, peso nella descrizione o dall'importo. Non convertire confezioni in pezzi e conserva i decimali.
 Controlla tutte le pagine e tutte le righe, comprese continuazioni. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1],"righe_rilevate":numero delle righe viste,"problemi":[]}. Se una parte resta illeggibile, completa=false.
@@ -180,7 +181,7 @@ Deno.serve(async (req: Request) => {
       },
       leggi: async passo => {
         const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
-        const cacheKey = chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v1_${passo.tentativo}_${passo.modalita}`, impronta);
+        const cacheKey = chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v2_${passo.tentativo}_${passo.modalita}`, impronta);
         const risposta = await aiRouterComplete({
           supabase: supabaseAdmin,
           taskKey: "fattura_ricevuta_ocr",

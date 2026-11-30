@@ -75,7 +75,7 @@ it("fattura incompleta sospende auto_create e non inserisce dati da verificare",
 it("fattura completa resta anteprima e mantiene cache/versione separate per tentativo", async () => {
   stato.risposte = [risposta(fattura())]; const r = await chiama("fattura"); expect(r.status).toBe(200); expect(stato.inserimenti).toEqual([]);
   expect(stato.router.mock.calls[0][0]).toMatchObject({ cacheTtlDays: 365, cacheSoloSeFinita: true });
-  expect(stato.router.mock.calls[0][0].cacheKey).toContain("verificata_v1_0_completa");
+  expect(stato.router.mock.calls[0][0].cacheKey).toContain("verificata_v2_0_completa");
 });
 it("fattura restituisce e registra quantità/importi italiani come numeri, conservando null", async () => {
   stato.risposte = [risposta(fattura({ imponibile_totale: "25,00", iva_totale: "5,50", totale_documento: "30,50",

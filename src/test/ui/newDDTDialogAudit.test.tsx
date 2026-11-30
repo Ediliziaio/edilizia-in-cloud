@@ -45,6 +45,7 @@ vi.mock("@/components/ddt/DDTAttachmentUploader", () => ({
 }));
 import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   m.create.mockReset().mockResolvedValue({ id: "d" });
   m.upload.mockReset().mockResolvedValue(undefined);
   m.close.mockReset(); m.created.mockReset();
@@ -227,4 +228,50 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(targa).toHaveValue("XX999YY");
     expect(screen.queryByLabelText("Corriere")).not.toBeInTheDocument();
   });
+});
+
+it("una bolla con pezzi, mq, metri e confezioni si salva per righe senza un totale misto", async () => {
+  const merci = [
+    {descrizione:"Tasselli",quantita:1000,unita_misura:"pz"},
+    {descrizione:"Pannelli",quantita:12.5,unita_misura:"mq"},
+    {descrizione:"Profilo",quantita:.75,unita_misura:"ml"},
+    {descrizione:"Confezioni",quantita:2,unita_misura:"conf"},
+  ];
+  m.invoke.mockResolvedValue({data:{success:true,ddt:{intestazione:{numero_ddt:"MISTO-2P",data_ddt:"2026-11-10"},righe_merce:merci}},error:null});
+  open(null);
+  fireEvent.click(screen.getByRole("button",{name:"Carica foto finta"}));
+  fireEvent.click(screen.getByRole("switch",{name:"Leggi con l'AI"}));compila();
+  await screen.findByDisplayValue("Tasselli");
+  expect(screen.queryByRole("spinbutton",{name:"Quantità ricevuta"})).not.toBeInTheDocument();
+  const riepilogo=screen.getByLabelText("Quantità ricevuta per unità");
+  expect(riepilogo).toHaveTextContent("1000 pz");expect(riepilogo).toHaveTextContent("12,5 mq");
+  expect(riepilogo).toHaveTextContent("0,75 ml");expect(riepilogo).toHaveTextContent("2 conf");
+  expect(screen.queryByDisplayValue("1015.25")).not.toBeInTheDocument();
+  const salva=screen.getByRole("button",{name:"Registra DDT"});expect(salva).toBeEnabled();fireEvent.click(salva);
+  await waitFor(()=>expect(m.create).toHaveBeenCalledOnce());
+  expect(m.create.mock.calls[0][0]).toMatchObject({quantita_ricevuta:0,righe:merci.map(r=>expect.objectContaining(r))});
+  expect(m.carica).toHaveBeenCalledWith("d");
+});
+it.each([false,true])('lettura incompleta o con proposte disattiva ricezione completa e carico (%s)',async proposte=>{
+ m.invoke.mockResolvedValue({data:{success:true,ddt:{intestazione:{numero_ddt:'DA-CONTROLLARE',data_ddt:'2026-11-10'},righe_merce:[{descrizione:'Coppi',quantita:4,unita_misura:'pz'}],revisione:{completa:proposte,proposte:proposte?[{campo:'righe_merce.0.quantita'}]:[]}}},error:null});
+ open(null);fireEvent.click(screen.getByRole('button',{name:'Carica foto finta'}));fireEvent.click(screen.getByRole('switch',{name:"Leggi con l'AI"}));compila();
+ await screen.findByDisplayValue('Coppi');
+ expect(screen.getByRole('combobox',{name:'Stato DDT'})).toHaveTextContent('Atteso');
+ expect(screen.getByRole('checkbox',{name:'Carica in magazzino'})).not.toBeChecked();
+ fireEvent.click(screen.getByRole('button',{name:'Registra DDT'}));
+ await waitFor(()=>expect(m.create).toHaveBeenCalledOnce());
+ expect(m.create.mock.calls[0][0].stato).toBe('atteso');expect(m.carica).not.toHaveBeenCalled();
+});
+it('l’AI incompleta arrivata dopo mantiene stato e carico scelti esplicitamente',async()=>{
+ let resolve!:(r:unknown)=>void;
+ m.invoke.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+ open(null);fireEvent.click(screen.getByRole('button',{name:'Carica foto finta'}));fireEvent.click(screen.getByRole('switch',{name:"Leggi con l'AI"}));compila();
+ await waitFor(()=>expect(m.invoke).toHaveBeenCalledOnce());
+ fireEvent.click(screen.getByRole('combobox',{name:'Stato DDT'}));fireEvent.click(await screen.findByRole('option',{name:'Parziale'}));
+ const carico=screen.getByRole('checkbox',{name:'Carica in magazzino'});fireEvent.click(carico);fireEvent.click(carico);
+ expect(carico).toBeChecked();
+ resolve({data:{success:true,ddt:{intestazione:{numero_ddt:'MANUALE',data_ddt:'2026-11-10'},righe_merce:[{descrizione:'Coppi manuali',quantita:4,unita_misura:'pz'}],revisione:{completa:false,proposte:[]}}},error:null});
+ await screen.findByDisplayValue('Coppi manuali');
+ expect(screen.getByRole('combobox',{name:'Stato DDT'})).toHaveTextContent('Parziale');
+ expect(screen.getByRole('checkbox',{name:'Carica in magazzino'})).toBeChecked();
 });

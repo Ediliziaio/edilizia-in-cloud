@@ -1,3 +1,4 @@
+import { formattaQuantitaPerUnita, quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
 // ============================================================================
 // NewDDTDialog — la bolla del fornitore, in un solo passaggio (12/11/2026)
 // ----------------------------------------------------------------------------
@@ -61,7 +62,7 @@ import { DDTAttachmentUploader } from "./DDTAttachmentUploader";
 import { FinestraBollaFotoRighe, SezioneBolla } from "./FinestraBollaFotoRighe";
 import { CampoConProposte } from "./CampoConProposte";
 import { useProposteTrasporto } from "@/hooks/useProposteTrasporto";
-import { leggiDDTdaAI, quantitaTotale } from "@/lib/ddt/letturaAI";
+import { leggiDDTdaAI } from "@/lib/ddt/letturaAI";
 import { useLetturaBolleTelefono } from "@/hooks/useImpostazioniAcquisti";
 import { commessaDallaDestinazione, type CommessaProposta } from "../../../shared/acquisti/destinazioneBolla";
 import { confrontaNumeri, giorniFra, numeroDocumento } from "../../../shared/acquisti/normalizza";
@@ -75,7 +76,7 @@ import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import {
   avvisaEsitoCarico, caricaAlSalvataggio, mostraSpuntaCarico,
 } from "@/lib/ddt/caricoAlSalvataggio";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { preparaPagineBolla } from "@/lib/ddt/preparaPagineBolla";
 
@@ -156,6 +157,8 @@ export function NewDDTDialog({
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(format(new Date(), "yyyy-MM-dd"));
   const dataToccata = useRef(false);
+  const statoToccato = useRef(false);
+  const caricoToccato = useRef(false);
   const [riferimentiOrdini, setRiferimentiOrdini] = useState("");
   const [collegaCitati, setCollegaCitati] = useState(true);
 
@@ -241,9 +244,12 @@ export function NewDDTDialog({
     setOraArrivo((o) => o || letta.oraInizioTrasporto || "");
     setNote((n) => n || letta.note || "");
     setRighe((attuali) => (attuali.length ? attuali : letta.righe));
-    const totale = quantitaTotale(letta.righe);
-    setQty((q) => q || (totale > 0 ? String(totale) : ""));
     const documento = grezzo && typeof grezzo === "object" ? (grezzo as Record<string, unknown>) : null;
+    const revisione = documento?.revisione && typeof documento.revisione === "object" ? documento.revisione as Record<string, unknown> : null;
+    if (revisione?.completa === false || Array.isArray(revisione?.proposte) && revisione.proposte.length > 0) {
+      if (!statoToccato.current) setStato("atteso");
+      if (!caricoToccato.current) setCaricaMagazzino(false);
+    }
     setAiLettura(documento);
     setRiferimentiOrdini(v => v || riferimentoOrdineLetto(documento));
     setAiConfidenza(letta.confidenza);
@@ -259,7 +265,7 @@ export function NewDDTDialog({
   useLayoutEffect(() => { applicaCorrente.current = applicaLetturaAI; });
   useLayoutEffect(() => {
     sessioneLettura.current = Symbol("lettura-bolla");
-    if (!open) { dataToccata.current = false; letturaCompletata.current = null; }
+    if (!open) { dataToccata.current = false; statoToccato.current = false; caricoToccato.current = false; letturaCompletata.current = null; }
     return () => { sessioneLettura.current = undefined; };
   }, [open, fase, pagine, companyId]);
   useEffect(() => {
@@ -400,7 +406,7 @@ export function NewDDTDialog({
   });
 
   const documento = pagine[0] ?? null;
-  const erroreVerifica = erroreVerificaDDT({ data, stato, quantita: qty, righe, haDocumento: !!documento });
+  const erroreVerifica = erroreVerificaDDT({ data, stato, quantita: righe.length ? "" : qty, righe, haDocumento: !!documento });
   const problemi = problemiBolla({ numero, data, destinazione: destinazioneEffettiva, orderId: commessaEffettiva, righe });
   const bloccata = problemi.length ? problemi.join(" · ") : erroreVerifica;
 
@@ -486,7 +492,7 @@ export function NewDDTDialog({
         ai_avvisi: aiAvvisi,
         numero_ddt: numero.trim(),
         data_ricezione: data,
-        quantita_ricevuta: citati.citati ? 0 : parseFloat(qty) || quantitaTotale(righe) || 0,
+        quantita_ricevuta: citati.citati ? 0 : quantitaRicevutaLegacy(righe, Number(qty || 0)),
         stato: citati.citati && stato !== "non_conforme" ? "atteso" : stato,
         note: note.trim() || null,
         warehouse_id: warehouseId,
@@ -719,7 +725,7 @@ export function NewDDTDialog({
             </p>
           ) : null
         }
-        carico={{ visibile: spuntaCarico, valore: caricaMagazzino, onChange: setCaricaMagazzino }}
+        carico={{ visibile: spuntaCarico, valore: caricaMagazzino, onChange: (v) => { caricoToccato.current = true; setCaricaMagazzino(v); } }}
         conferma={{ etichetta: "Registra DDT", onConferma: () => void registra(), inCorso: isSubmitting, bloccata }}
         etichettaChiudi="Indietro"
       >
@@ -824,7 +830,7 @@ export function NewDDTDialog({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Stato")}
-              <Select value={stato} onValueChange={(v) => setStato(v as DDTStato)}>
+              <Select value={stato} onValueChange={(v) => { statoToccato.current = true; setStato(v as DDTStato); }}>
                 <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Stato DDT")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {STATI.map((s) => <SelectItem key={s.key} value={s.key}>{tr(s.label)}</SelectItem>)}
@@ -833,8 +839,8 @@ export function NewDDTDialog({
             </label>
             <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Quantità ricevuta")}
-              <Input type="number" min="0" step="0.01" aria-label={tr("Quantità ricevuta")} value={qty} onChange={(e) => setQty(e.target.value)}
-                placeholder={righe.length ? String(quantitaTotale(righe)) : "0"} className="h-9 text-right text-sm text-foreground" />
+              {righe.length ? <output aria-label={tr("Quantità ricevuta per unità")} className="block min-h-9 rounded-md border bg-muted/30 px-3 py-2 text-sm text-foreground">{formattaQuantitaPerUnita(righe, intlCampo(), tr)}</output>
+                : <Input type="number" min="0" step="0.01" aria-label={tr("Quantità ricevuta")} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" className="h-9 text-right text-sm text-foreground" />}
             </label>
             <label className="col-span-2 space-y-1 text-xs text-muted-foreground">
               {tr("Ricevuto da")}

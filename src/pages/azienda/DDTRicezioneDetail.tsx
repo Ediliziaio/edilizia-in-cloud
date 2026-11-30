@@ -1,3 +1,4 @@
+import { quantitaOmogenea, quantitaRicevutaLegacy, formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 import type * as React from "react";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
@@ -182,7 +183,7 @@ function ContenutoDDTRicezioneDetail() {
           numero_ddt: editHeader.numero_ddt.trim(),
           data_ricezione: editHeader.data_ricezione,
           stato: editHeader.stato,
-          quantita_ricevuta: parseFloat(editHeader.quantita_ricevuta) || 0,
+          quantita_ricevuta: quantitaRicevutaLegacy(righeMerce, Number(editHeader.quantita_ricevuta || 0)),
           warehouse_id: editHeader.warehouse_id,
           note: editHeader.note.trim() || null,
         },
@@ -790,7 +791,7 @@ function ContenutoDDTRicezioneDetail() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="ddt-edit-quantita" className="text-xs">{t("Quantità ricevuta")}</Label>
-                <Input
+                {righeMerce.length ? <output className="block min-h-9 rounded-md border px-3 py-2 text-sm" aria-label={t("Quantità ricevuta per unità")}>{formattaQuantitaPerUnita(righeMerce, intlCampo(), t)}</output> : <Input
                   id="ddt-edit-quantita"
                   type="number"
                   min="0"
@@ -802,7 +803,7 @@ function ContenutoDDTRicezioneDetail() {
                       quantita_ricevuta: e.target.value,
                     })
                   }
-                />
+                />}
               </div>
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">{t("Magazzino")}</Label>
@@ -851,7 +852,7 @@ function ContenutoDDTRicezioneDetail() {
             aiAvvisi={ddt?.ai_avvisi}
             ricezioni={receipts.length}
             quantitaInTestata={
-              ddt?.quantita_ricevuta != null ? Number(ddt.quantita_ricevuta) : null
+              righeMerce.length ? quantitaOmogenea(righeMerce) : ddt?.quantita_ricevuta != null ? Number(ddt.quantita_ricevuta) : null
             }
           />
 

@@ -40,6 +40,13 @@ async function leggiLipe(companyId: string, anno: number): Promise<{ lipe: LipeC
 
 const PAGINA = 1000;
 
+/** Il nome del cliente dallo scatto salvato in fattura: ragione sociale, o nome e cognome. */
+function nomeCliente(c: { ragione_sociale?: string; denominazione?: string; nome?: string; cognome?: string } | null | undefined): string | null {
+  if (!c) return null;
+  const nome = c.ragione_sociale || c.denominazione || [c.nome, c.cognome].filter(Boolean).join(" ").trim();
+  return nome || null;
+}
+
 async function tutteLePagine(leggi: (da: number, a: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>) {
   const righe: unknown[] = [];
   for (let da = 0; ; da += PAGINA) {
@@ -60,10 +67,10 @@ export function useControlloIva(companyId: string, anno: number) {
         db.from("fatture_ricevute").select("id", { count: "exact", head: true }).eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .is("data_ricezione_sdi", null).is("ricezione_dichiarata_il", null),
-        tutteLePagine((da, a) => db.from("fatture_vendite_iva").select("data_emissione").eq("company_id", companyId)
+        tutteLePagine((da, a) => db.from("fatture_vendite_iva").select("data_emissione, numero, totale_documento, cliente_snapshot").eq("company_id", companyId)
           .gte("data_emissione", dal).lte("data_emissione", al).is("deleted_at", null)
           .or("imponibile_totale.is.null,iva_totale.is.null").order("data_emissione").range(da, a)),
-        tutteLePagine((da, a) => db.from("fatture_ricevute").select("data_fattura").eq("company_id", companyId)
+        tutteLePagine((da, a) => db.from("fatture_ricevute").select("data_fattura, numero_fattura, totale_documento, cedente_ragione_sociale").eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .or("imponibile_totale.is.null,iva_totale.is.null").order("data_fattura").range(da, a)),
         leggiLipe(companyId, anno),
@@ -84,8 +91,16 @@ export function useControlloIva(companyId: string, anno: number) {
         lipeRegistrate: lipe.registrate,
         f24Iva: f24DaPagare.error || f24Pagati.error ? null : { daPagare: f24DaPagare.count ?? 0, pagati: f24Pagati.count ?? 0 },
         senzaImporti: [
-          ...(emesse as Array<{ data_emissione: string }>).map((r) => ({ data: r.data_emissione, lato: "emesse" as const })),
-          ...(ricevute as Array<{ data_fattura: string }>).map((r) => ({ data: r.data_fattura, lato: "ricevute" as const })),
+          ...(emesse as Array<{ data_emissione: string; numero?: string | null; totale_documento?: number | null; cliente_snapshot?: { ragione_sociale?: string; denominazione?: string; nome?: string; cognome?: string } | null }>)
+            .map((r) => ({
+              data: r.data_emissione, lato: "emesse" as const, numero: r.numero ?? null,
+              controparte: nomeCliente(r.cliente_snapshot), totale: r.totale_documento ?? null,
+            })),
+          ...(ricevute as Array<{ data_fattura: string; numero_fattura?: string | null; totale_documento?: number | null; cedente_ragione_sociale?: string | null }>)
+            .map((r) => ({
+              data: r.data_fattura, lato: "ricevute" as const, numero: r.numero_fattura ?? null,
+              controparte: r.cedente_ragione_sociale ?? null, totale: r.totale_documento ?? null,
+            })),
         ],
       };
     },

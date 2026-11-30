@@ -20,7 +20,7 @@ import { COLORI_GRAFICO, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, eu
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, FileInput, Lock, Plus, Printer, ReceiptText, Search, Trash2, Undo2, X } from "lucide-react";
+import { Download, FileInput, FileSpreadsheet, Lock, Plus, Printer, ReceiptText, Search, Trash2, Undo2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
@@ -60,7 +60,9 @@ import { RimanenzeFineAnno } from "@/components/contabilita/RimanenzeFineAnno";
 import { FiscalPeriodFilters } from "@/components/fatturazione/FiscalPeriodFilters";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
-import { csvLiquidazioneContabile, differenzaLipe, htmlLiquidazioneContabile, importiPerPeriodo, righeLiquidazione, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
+import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { FattureSenzaImporti } from "./FattureSenzaImporti";
+import { COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE, csvLiquidazioneContabile, differenzaLipe, htmlLiquidazioneContabile, importiPerPeriodo, righeExcelLiquidazioneContabile, righeLiquidazione, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
 import { avvisoPeriodo, incompletiPerPeriodo, type DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
 import { useControlloIva } from "@/hooks/useControlloIva";
 import { PercorsoIva } from "@/components/contabilita/ControlloIva";
@@ -1709,6 +1711,7 @@ function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }
   const conPeriodo = sotto === "registri" || (sotto === "liquidazione" && (vistaLiquidazione === "f24" || vistaLiquidazione === "ritenute_bancarie"));
   const registriAperti = permessi.canViewBilling && (documenti.isEnabled || documenti.isPreview);
   const controllo = useControlloIva(companyId, anno);
+  const anagraficaIva = useAnagraficaAzienda();
   // Il percorso segue quello che si fa nelle sottoschede (LIPE confermata, giroconto, F24): si rilegge cambiando scheda.
   const { refetch: rileggiPercorso } = controllo;
   const sottoPrima = useRef(sotto);
@@ -1726,6 +1729,7 @@ function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }
   return (
     <div className="space-y-3">
       <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} />
+      <FattureSenzaImporti anno={anno} documenti={controllo.data?.senzaImporti ?? []} azienda={intestazioneDa(anagraficaIva.data)} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div role="group" aria-label={t("Strumenti IVA")} className="flex flex-wrap gap-1">
           {SOTTOVISTE_IVA.map(([k, l]) => (
@@ -1824,8 +1828,17 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
             <Button size="sm" variant="outline" onClick={() => setStampa(htmlLiquidazioneContabile({ azienda: intestazioneDa(anagrafica.data), anno, trimestrale, righe: righeLiquidazione(periodi, esiti.data!, incompleti) }))}>
               <Printer className="mr-1 h-4 w-4" />{t("Stampa liquidazioni")}
             </Button>
+            <Button size="sm" variant="outline" onClick={() => void exportXlsx({
+              filename: `liquidazioni-iva-${anno}-${trimestrale ? "trimestrali" : "mensili"}.xlsx`,
+              brand: { company_name: anagrafica.data?.ragione_sociale || undefined,
+                title: `Liquidazioni IVA ${trimestrale ? "trimestrali" : "mensili"}`, subtitle: `Esercizio ${anno}` },
+              sheets: [{ name: "Liquidazioni IVA", columns: COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE,
+                rows: righeExcelLiquidazioneContabile(righeLiquidazione(periodi, esiti.data!, incompleti)) as unknown[] }] as never,
+            })}>
+              <FileSpreadsheet className="mr-1 h-4 w-4" />{t("Excel")}
+            </Button>
             <Button size="sm" variant="outline" onClick={() => scaricaCsv(`liquidazioni-iva-${anno}-${trimestrale ? "trimestrali" : "mensili"}`, csvLiquidazioneContabile(righeLiquidazione(periodi, esiti.data!, incompleti)))}>
-              <Download className="mr-1 h-4 w-4" />{t("Esporta")}
+              <Download className="mr-1 h-4 w-4" />{t("Esporta CSV")}
             </Button>
           </div>
         )}

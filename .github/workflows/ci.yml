@@ -222,7 +222,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify migration diagnostics never reveal SQL or secrets
-        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images
       - name: Replay every migration with network and cron disabled
         run: python3 scripts/test-migration-history.py
 
@@ -562,16 +562,19 @@ jobs:
           src/test/logic/ocrRequestTimeout.test.ts
           src/test/logic/lettoriOdaFatturaVerificati.test.ts
           src/test/logic/letturaPdfImportazione.test.ts
+          src/test/logic/ddtQuantitaPerUnita.test.ts
           src/test/logic/smartDocumentAnalyzer.test.ts
           src/test/logic/memoriaCorrezioni*.test.ts
           src/test/security/memoriaCorrezioniSql.test.ts
           src/test/security/ddtArriviUnitaSql.test.ts
+          src/test/security/ddtTotaliPerUnitaSql.test.ts
           src/test/ui/evidenzeDocumento.test.tsx
           src/test/ui/qualitaDocumento.test.tsx
           src/test/ui/smartDocumentImportLifecycle.test.tsx
           src/test/ui/ddtAttachmentUploader.test.tsx
           src/test/ui/newDDTMultipagina.test.tsx
           src/test/ui/newDDTDialogAudit.test.tsx
+          src/test/ui/ddtQuantitaConsumer.test.tsx
           src/test/ui/memoriaCorrezioniBolla.test.tsx
 
       - name: Run invoice comparison and AI reconciliation regressions
