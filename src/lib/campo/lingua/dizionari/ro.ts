@@ -70227,5 +70227,10 @@ const dizionario: Dizionario = {
   "con la ricerca accesa si riaprono solo le {n} mostrate": "cu căutarea pornită se redeschid doar cele {n} afișate",
   "Assistenza / manutenzione": "Asistență / mentenanță",
   "Lead / Potenziali Clienti": "Leaduri / clienți potențiali",
+  "Aggiungi prima le righe e le quantità nella sezione Merce sulla bolla. Potrai poi abbinarle all'ordine e confermare la consegna qui.": "Adaugă mai întâi pozițiile și cantitățile în secțiunea Marfă a avizului. Apoi le poți asocia comenzii și poți confirma livrarea aici.",
+  "Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.": "Pentru această recepție înregistrează doar marfa conformă; semnalează separat eventualele daune.",
+  "Quantità ricevuta registrata": "Cantitatea primită a fost înregistrată",
+  "Ordine collegato a un intervento": "Comandă asociată unei intervenții",
+  "La commessa è facoltativa. La destinazione della merce si gestisce separatamente.": "Lucrarea este opțională. Destinația mărfii se gestionează separat.",
 };
 export default dizionario;

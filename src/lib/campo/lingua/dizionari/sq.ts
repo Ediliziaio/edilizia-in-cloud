@@ -70142,5 +70142,10 @@ const dizionario: Dizionario = {
   "con la ricerca accesa si riaprono solo le {n} mostrate": "me kërkimin ndezur rihapen vetëm {n} të shfaqurat",
   "Assistenza / manutenzione": "Asistencë / mirëmbajtje",
   "Lead / Potenziali Clienti": "Klientë të mundshëm",
+  "Aggiungi prima le righe e le quantità nella sezione Merce sulla bolla. Potrai poi abbinarle all'ordine e confermare la consegna qui.": "Shto fillimisht zërat dhe sasitë te seksioni Mallra i fletëdorëzimit. Më pas mund t’i lidhësh me porosinë dhe të konfirmosh dorëzimin këtu.",
+  "Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.": "Për këtë pranim regjistro vetëm mallrat e rregullta; raporto veçmas çdo dëmtim.",
+  "Quantità ricevuta registrata": "Sasia e marrë u regjistrua",
+  "Ordine collegato a un intervento": "Porosi e lidhur me një ndërhyrje",
+  "La commessa è facoltativa. La destinazione della merce si gestisce separatamente.": "Projekti është opsional. Destinacioni i mallrave menaxhohet veçmas.",
 };
 export default dizionario;

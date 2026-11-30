@@ -5,7 +5,7 @@ export type StornoFatturaIntervento = { id: string; nota_id: string; fattura_id:
 
 /** Storna soltanto importi sicuramente attribuibili: su fatture condivise
  * l'attribuzione della nota alle singole commesse richiede una ripartizione. */
-export function riconciliaStorniIntervento(ordini: string[], fatture: FatturaIntervento[], quote: QuotaFatturaIntervento[], storni: StornoFatturaIntervento[]) {
+export function riconciliaStorniIntervento(ordini: string[], fatture: FatturaIntervento[], quote: QuotaFatturaIntervento[], storni: StornoFatturaIntervento[], tuttiStorniNota: StornoFatturaIntervento[] = storni) {
   const documenti = new Map(fatture.map(f => [f.id, f]));
   const ordiniIntervento = new Set(ordini);
   const unici = [...new Map(storni.map(s => [s.id, s])).values()];
@@ -13,7 +13,9 @@ export function riconciliaStorniIntervento(ordini: string[], fatture: FatturaInt
   const base = calcolaFattureIntervento(ordini, fatture.filter(f => !noteCollegate.has(f.id)), quote);
   let storniDaVerificare = 0;
   const perFattura = new Map<string, StornoFatturaIntervento[]>();
+  const perNota = new Map<string, StornoFatturaIntervento[]>();
   for (const storno of unici) perFattura.set(storno.fattura_id, [...(perFattura.get(storno.fattura_id) ?? []), storno]);
+  for (const storno of new Map(tuttiStorniNota.map(s => [s.id, s])).values()) perNota.set(storno.nota_id, [...(perNota.get(storno.nota_id) ?? []), storno]);
   for (const [id, righe] of perFattura) {
     const fattura = documenti.get(id);
     const parti = quote.filter(q => q.fattura_id === id);
@@ -23,7 +25,16 @@ export function riconciliaStorniIntervento(ordini: string[], fatture: FatturaInt
       ? parti.every(q => ordiniIntervento.has(q.purchase_order_id) && Number.isFinite(Number(q.importo)) && Number(q.importo) > 0) && new Set(parti.map(q => q.purchase_order_id)).size === parti.length && Math.abs(sommaQuote - totale) < 0.005
       : !!fattura?.purchase_order_id && ordiniIntervento.has(fattura.purchase_order_id);
     const importo = righe.reduce((n, s) => n + Number(s.imponibile), 0);
-    if (!fattura || fattura.stato !== 'contabilizzata' || !fattura.company_cost_id || !Number.isFinite(totale) || !interamenteQui || righe.some(s => s.imponibile == null || !Number.isFinite(Number(s.imponibile)) || Number(s.imponibile) <= 0) || importo > totale + 0.005) {
+    const noteValide = righe.every(s => {
+      const nota = documenti.get(s.nota_id);
+      const totaleNota = nota?.imponibile_totale == null ? NaN : Math.abs(Number(nota.imponibile_totale));
+      const righeNota = perNota.get(s.nota_id) ?? [];
+      const sommaStorni = righeNota.reduce((n, r) => n + Number(r.imponibile), 0);
+      return !!nota && nota.stato === 'contabilizzata' && ['TD04', 'TD08', 'passive_credit_note'].includes(nota.tipo_documento || '')
+        && righeNota.some(r => r.id === s.id) && righeNota.every(r => r.imponibile != null && Number.isFinite(Number(r.imponibile)) && Number(r.imponibile) > 0)
+        && Number.isFinite(totaleNota) && Number.isFinite(sommaStorni) && sommaStorni <= totaleNota + 0.005;
+    });
+    if (!fattura || fattura.stato !== 'contabilizzata' || !fattura.company_cost_id || !Number.isFinite(totale) || !interamenteQui || !noteValide || righe.some(s => s.imponibile == null || !Number.isFinite(Number(s.imponibile)) || Number(s.imponibile) <= 0) || importo > totale + 0.005) {
       storniDaVerificare += righe.length;
       continue;
     }

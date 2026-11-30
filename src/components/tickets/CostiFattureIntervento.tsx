@@ -67,7 +67,26 @@ export function useCostiFattureIntervento(companyId: string, ticketId: string) {
       storni.push(...(data ?? []));
       if (!data || data.length < 200) break;
     }
-    return riconciliaStorniIntervento(orders, [...invoices.values()], quote, storni);
+    // Lo storno da solo non prova che la nota sia stata contabilizzata.
+    // Una nota può non avere né OdA né costo collegato e non essere stata
+    // caricata dalle query precedenti: verificarla prima di ridurre il costo.
+    const noteIds = [...new Set(storni.map(s => s.nota_id))];
+    const noteDaLeggere = noteIds.filter(id => !invoices.has(id));
+    for (let i = 0; i < noteDaLeggere.length; i += 100) {
+      const { data, error } = await supabase.from('fatture_ricevute').select('id,purchase_order_id,imponibile_totale,tipo_documento,stato,company_cost_id').eq('company_id', companyId).in('id', noteDaLeggere.slice(i, i + 100));
+      if (error) throw error;
+      for (const f of data ?? []) invoices.set(f.id, f);
+    }
+    // Una nota può stornare più fatture, anche di altri interventi: la somma
+    // completa serve a verificare che non superi l'imponibile della nota.
+    const tuttiStorniNota: StornoFatturaIntervento[] = [];
+    for (let i = 0; i < noteIds.length; i += 100) for (let offset = 0; ; offset += 200) {
+      const { data, error } = await (supabase as any).from('note_credito_storni').select('id,nota_id,fattura_id,imponibile').eq('company_id', companyId).in('nota_id', noteIds.slice(i, i + 100)).order('id').range(offset, offset + 199);
+      if (error) throw error;
+      tuttiStorniNota.push(...(data ?? []));
+      if (!data || data.length < 200) break;
+    }
+    return riconciliaStorniIntervento(orders, [...invoices.values()], quote, storni, tuttiStorniNota);
   } });
  }
 

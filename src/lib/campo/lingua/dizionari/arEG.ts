@@ -70092,5 +70092,10 @@ const dizionario: Dizionario = {
   "con la ricerca accesa si riaprono solo le {n} mostrate": "والبحث شغال، بيتفتح تاني بس الـ {n} الظاهرين",
   "Assistenza / manutenzione": "الدعم / الصيانة",
   "Lead / Potenziali Clienti": "العملاء المحتملون",
+  "Aggiungi prima le righe e le quantità nella sezione Merce sulla bolla. Potrai poi abbinarle all'ordine e confermare la consegna qui.": "أضف أولاً البنود والكميات في قسم البضاعة بإذن التسليم. يمكنك بعد ذلك ربطها بالطلب وتأكيد التسليم هنا.",
+  "Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.": "في هذا الاستلام، سجّل البضاعة المطابقة فقط وأبلغ عن أي تلف بشكل منفصل.",
+  "Quantità ricevuta registrata": "تم تسجيل الكمية المستلمة",
+  "Ordine collegato a un intervento": "طلب مرتبط بتدخل",
+  "La commessa è facoltativa. La destinazione della merce si gestisce separatamente.": "المشروع اختياري. تتم إدارة وجهة البضاعة بشكل منفصل.",
 };
 export default dizionario;

@@ -70092,5 +70092,10 @@ const dizionario: Dizionario = {
   "con la ricerca accesa si riaprono solo le {n} mostrate": "mit eingeschalteter Suche werden nur die {n} angezeigten wieder geöffnet",
   "Assistenza / manutenzione": "Kundendienst / Wartung",
   "Lead / Potenziali Clienti": "Leads / potenzielle Kunden",
+  "Aggiungi prima le righe e le quantità nella sezione Merce sulla bolla. Potrai poi abbinarle all'ordine e confermare la consegna qui.": "Fügen Sie zuerst die Positionen und Mengen im Warenbereich des Lieferscheins hinzu. Danach können Sie diese der Bestellung zuordnen und die Lieferung hier bestätigen.",
+  "Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.": "Erfassen Sie bei diesem Wareneingang nur einwandfreie Ware; melden Sie Schäden gesondert.",
+  "Quantità ricevuta registrata": "Erhaltene Menge erfasst",
+  "Ordine collegato a un intervento": "Mit einem Einsatz verknüpfte Bestellung",
+  "La commessa è facoltativa. La destinazione della merce si gestisce separatamente.": "Das Projekt ist optional. Der Bestimmungsort der Ware wird separat verwaltet.",
 };
 export default dizionario;

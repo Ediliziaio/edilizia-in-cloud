@@ -41,6 +41,20 @@ it('attribuisce una nota parziale una sola volta quando la fattura appartiene in
  const storno = { id: 's1', nota_id: 'nc', fattura_id: 'f1', imponibile: 15 };
  expect(riconciliaStorniIntervento(['oda1'], [f(), nota], [], [storno, storno])).toEqual({ totale: 85, contabilizzate: 2, daVerificare: 0, storniDaVerificare: 0 });
 });
+it('non riduce il costo per una nota mancante, non contabilizzata o con storni superiori al suo imponibile', () => {
+ const storno = { id: 's1', nota_id: 'nc', fattura_id: 'f1', imponibile: 15 };
+ const nota = f({ id: 'nc', purchase_order_id: null, tipo_documento: 'TD04', imponibile_totale: 15 });
+ for (const fatture of [[f()], [f(), { ...nota, stato: 'non_letta' }], [f(), { ...nota, imponibile_totale: 10 }], [f(), { ...nota, tipo_documento: 'TD01' }]]) {
+  expect(riconciliaStorniIntervento(['oda1'], fatture, [], [storno])).toEqual({ totale: 100, contabilizzate: 1, daVerificare: 0, storniDaVerificare: 1 });
+ }
+});
+it('verifica anche gli storni della stessa nota su altre fatture', () => {
+ const nota = f({ id: 'nc', purchase_order_id: null, tipo_documento: 'TD04', imponibile_totale: 20 });
+ const storno = { id: 's1', nota_id: 'nc', fattura_id: 'f1', imponibile: 15 };
+ const altro = { id: 's2', nota_id: 'nc', fattura_id: 'altra', imponibile: 10 };
+ expect(riconciliaStorniIntervento(['oda1'], [f(), nota], [], [storno], [storno, altro]).storniDaVerificare).toBe(1);
+ expect(riconciliaStorniIntervento(['oda1'], [f(), nota], [], [storno], []).storniDaVerificare).toBe(1);
+});
 it('non inventa la ripartizione dello storno di una fattura condivisa', () => {
  const quote = [{ fattura_id: 'f1', purchase_order_id: 'oda1', importo: 40 }, { fattura_id: 'f1', purchase_order_id: 'altra', importo: 60 }];
  expect(riconciliaStorniIntervento(['oda1'], [f()], quote, [{ id: 's', nota_id: 'nc', fattura_id: 'f1', imponibile: 15 }])).toEqual({ totale: 40, contabilizzate: 1, daVerificare: 0, storniDaVerificare: 1 });

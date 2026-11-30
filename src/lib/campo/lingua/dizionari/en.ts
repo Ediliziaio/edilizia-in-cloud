@@ -70092,5 +70092,10 @@ const dizionario: Dizionario = {
   "con la ricerca accesa si riaprono solo le {n} mostrate": "with the search on, only the {n} shown are reopened",
   "Assistenza / manutenzione": "Assistance / maintenance",
   "Lead / Potenziali Clienti": "Leads / potential customers",
+  "Aggiungi prima le righe e le quantità nella sezione Merce sulla bolla. Potrai poi abbinarle all'ordine e confermare la consegna qui.": "First add the items and quantities in the Goods section of the delivery note. You can then match them to the order and confirm delivery here.",
+  "Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.": "For this receipt, record only conforming goods; report any damage separately.",
+  "Quantità ricevuta registrata": "Received quantity recorded",
+  "Ordine collegato a un intervento": "Order linked to a service job",
+  "La commessa è facoltativa. La destinazione della merce si gestisce separatamente.": "The project is optional. The destination of the goods is managed separately.",
 };
 export default dizionario;
