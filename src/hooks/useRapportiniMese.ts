@@ -16,11 +16,29 @@ const CAMPI = [
   "firma_cliente_url, firma_cliente_nome, source, created_at, ufficio_created_by, pdf_url",
   // Per approvare e rifiutare dal popup: chi l'ha scritto e la versione letta.
   "user_id, updated_at, ufficio_employee_id",
-  // Più relazioni verso profiles: la chiave va detta.
-  "order:orders!campo_rapportini_order_id_fkey(order_code, client_name, client_email, client_address, description, work_address, deleted_at)",
-  "operaio:profiles!campo_rapportini_user_id_fkey(first_name, last_name)",
-  "dipendente:employees!campo_rapportini_ufficio_employee_id_fkey(first_name, last_name)",
 ].join(", ");
+
+/* Commessa, autore e dipendente NON si chiedono agganciati alla riga: un'azienda con 4.272
+   rapportini su 288 commesse chiedeva 4.272 volte la stessa commessa, ognuna con le sue regole di
+   riga. Si leggono una volta sole per chiave e si uniscono qui. */
+const BLOCCO_CHIAVI = 150;
+
+async function perChiave<T extends { id: string }>(
+  tabella: string, colonne: string, chiavi: string[], signal?: AbortSignal,
+): Promise<Map<string, T>> {
+  const mappa = new Map<string, T>();
+  const unici = [...new Set(chiavi.filter(Boolean))];
+  for (let i = 0; i < unici.length; i += BLOCCO_CHIAVI) {
+    if (signal?.aborted) throw new DOMException("Lettura annullata", "AbortError");
+    let q = db.from(tabella).select(colonne).in("id", unici.slice(i, i + BLOCCO_CHIAVI));
+    if (signal) q = q.abortSignal(signal);
+    const { data, error } = await q;
+    // Un'anagrafica che non si può leggere lascia il nome vuoto: l'elenco non si ferma per questo.
+    if (error) break;
+    for (const r of (data ?? []) as T[]) mappa.set(r.id, r);
+  }
+  return mappa;
+}
 
 export interface RapportinoCompleto extends RapportinoRiga {
   user_id?: string | null;
@@ -83,10 +101,23 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
     if (cursore && cursore.data === prossimo.data && cursore.id === prossimo.id) break;
     cursore = prossimo;
   }
+  const [commesse, autori, dipendenti] = await Promise.all([
+    perChiave<{ id: string; deleted_at?: string | null }>(
+      "orders", "id, order_code, client_name, client_email, client_address, description, work_address, deleted_at",
+      righe.map((r) => r.order_id as string), signal),
+    perChiave<{ id: string }>("profiles", "id, first_name, last_name", righe.map((r) => r.user_id ?? ""), signal),
+    perChiave<{ id: string }>("employees", "id, first_name, last_name", righe.map((r) => r.ufficio_employee_id ?? ""), signal),
+  ]);
+  for (const r of righe) {
+    r.order = (commesse.get(r.order_id as string) ?? null) as RapportinoCompleto["order"];
+    r.operaio = (r.user_id ? autori.get(r.user_id) ?? null : null) as RapportinoCompleto["operaio"];
+    r.dipendente = (r.ufficio_employee_id ? dipendenti.get(r.ufficio_employee_id) ?? null : null) as RapportinoCompleto["dipendente"];
+  }
   if (conCosti) {
     const costi = new Map((await leggiCostiRapportini(intervallo, signal)).map((c) => [c.id, c.costo_manodopera]));
     for (const r of righe) r.costo_manodopera = costi.get(r.id) ?? null;
   }
+  // Come prima: un rapportino di una commessa che non si vede, o nel cestino, non si elenca.
   return righe.filter((r) => r.order && !r.order.deleted_at);
 }
 
