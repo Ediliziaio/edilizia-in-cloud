@@ -70045,5 +70045,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "Las facturas no registradas entran en el vencimiento",
   "Le fatture non registrate restano fuori dallo scadenzario": "Las facturas no registradas quedan fuera del vencimiento",
   "Posta inviata": "Correo enviado",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "Un pago reabierto: ha vuelto entre los que hay que pagar",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} pagos reabiertos: han vuelto entre los que hay que pagar",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "Mientras sigan así no se pueden conciliar con el movimiento del banco. Abre la lista: las eliges una a una y las devuelves entre las que hay que pagar.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "Aparecen pagadas, pero el pago no está registrado",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. Elige las facturas (ya están todas marcadas). 2. «Reabrir» quita el pago que no consta en ninguna parte y las devuelve entre las que hay que pagar. 3. Luego las casas con el movimiento del banco, o usas «Marcar pagada» en la factura, que sí registra el apunte.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "No se borra nada: las facturas se quedan donde están, y quien ha pagado de verdad puede volver a marcarlas pagadas en un clic. Los suministros y los recibos domiciliados suelen estar pagados de verdad: a esos conviene sacarlos de la selección y casarlos con el movimiento del banco.",
+  "Cerca fornitore o numero": "Busca proveedor o número",
+  "Nessuna fattura con questo testo": "Ninguna factura con este texto",
+  "{n} scelte su {tot}": "{n} elegidas de {tot}",
+  "Riapri una fattura · {importo}": "Reabrir una factura · {importo}",
+  "Riapri {n} fatture · {importo}": "Reabrir {n} facturas · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "con la búsqueda activa solo se reabren las {n} mostradas",
 };
 export default dizionario;

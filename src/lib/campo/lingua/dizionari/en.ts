@@ -70045,5 +70045,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "Unrecorded invoices enter the payment schedule",
   "Le fatture non registrate restano fuori dallo scadenzario": "Unrecorded invoices stay out of the payment schedule",
   "Posta inviata": "Sent mail",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "One payment reopened: it is back among those to pay",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} payments reopened: they are back among those to pay",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "While they stay like this they cannot be matched with the bank movement. Open the list: pick them one by one and put them back among those to pay.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "They show as paid, but the payment is not recorded",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. Choose the invoices (they are all ticked already). 2. «Reopen» removes the payment that is recorded nowhere and puts them back among those to pay. 3. Then you match them with the bank movement, or use «Mark paid» on the invoice, which really does record the entry.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "Nothing is deleted: the invoices stay where they are, and whoever really paid can mark them paid again in one click. Utility bills and direct debits are often really paid: better to leave those out of the selection and match them with the bank movement.",
+  "Cerca fornitore o numero": "Search supplier or number",
+  "Nessuna fattura con questo testo": "No invoice with this text",
+  "{n} scelte su {tot}": "{n} chosen out of {tot}",
+  "Riapri una fattura · {importo}": "Reopen one invoice · {importo}",
+  "Riapri {n} fatture · {importo}": "Reopen {n} invoices · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "with the search on, only the {n} shown are reopened",
 };
 export default dizionario;

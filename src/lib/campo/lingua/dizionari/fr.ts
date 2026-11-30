@@ -70045,5 +70045,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "Les factures non enregistrées entrent dans l'échéancier",
   "Le fatture non registrate restano fuori dallo scadenzario": "Les factures non enregistrées restent hors de l'échéancier",
   "Posta inviata": "Courrier envoyé",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "Un paiement rouvert : il est revenu parmi ceux à payer",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} paiements rouverts : ils sont revenus parmi ceux à payer",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "Tant qu'elles restent ainsi, elles ne peuvent pas être rapprochées du mouvement bancaire. Ouvre la liste : tu les choisis une par une et tu les remets parmi celles à payer.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "Elles apparaissent payées, mais le paiement n'est pas enregistré",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. Choisis les factures (elles sont déjà toutes cochées). 2. « Rouvrir » enlève le paiement qui n'est enregistré nulle part et les remet parmi celles à payer. 3. Ensuite tu les rapproches du mouvement bancaire, ou tu utilises « Marquer payée » sur la facture, qui enregistre vraiment l'écriture.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "Rien n'est supprimé : les factures restent où elles sont, et celui qui a vraiment payé peut les remarquer payées en un clic. Les factures de services et les prélèvements automatiques sont souvent vraiment payés : mieux vaut les sortir de la sélection et les rapprocher du mouvement bancaire.",
+  "Cerca fornitore o numero": "Chercher fournisseur ou numéro",
+  "Nessuna fattura con questo testo": "Aucune facture avec ce texte",
+  "{n} scelte su {tot}": "{n} choisies sur {tot}",
+  "Riapri una fattura · {importo}": "Rouvrir une facture · {importo}",
+  "Riapri {n} fatture · {importo}": "Rouvrir {n} factures · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "avec la recherche active, seules les {n} affichées sont rouvertes",
 };
 export default dizionario;

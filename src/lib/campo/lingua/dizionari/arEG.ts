@@ -70045,5 +70045,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "الفواتير المش متسجلة بتدخل جدول الاستحقاقات",
   "Le fatture non registrate restano fuori dallo scadenzario": "الفواتير المش متسجلة بتفضل بره جدول الاستحقاقات",
   "Posta inviata": "البريد المُرسَل",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "دفعة واحدة اتفتحت تاني: رجعت مع اللي لسه مدفوعش",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} دفعات اتفتحت تاني: رجعت مع اللي لسه مدفوعش",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "طول ما هي كده مش هينفع تتطابق مع حركة البنك. افتح القايمة: تختارهم واحدة واحدة وترجّعهم مع اللي لسه مدفوعش.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "بتبان مدفوعة، بس الدفع مش متسجّل",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. اختار الفواتير (كلها متعلّمة أصلاً). 2. «افتح تاني» بيشيل الدفع اللي مش متسجّل في أي حتة ويرجّعهم مع اللي لسه مدفوعش. 3. بعدين تطابقهم مع حركة البنك، أو تستعمل «علّمها مدفوعة» على الفاتورة، اللي بتسجّل القيد فعلاً.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "مفيش حاجة بتتمسح: الفواتير بتفضل مكانها، واللي دفع فعلاً يقدر يعلّمها مدفوعة تاني بضغطة. فواتير المرافق والخصم الأوتوماتيكي غالباً مدفوعة فعلاً: دي الأحسن تشيلها من الاختيار وتطابقها مع حركة البنك.",
+  "Cerca fornitore o numero": "دوّر على المورّد أو الرقم",
+  "Nessuna fattura con questo testo": "مفيش فاتورة بالنص ده",
+  "{n} scelte su {tot}": "{n} مختارة من {tot}",
+  "Riapri una fattura · {importo}": "افتح فاتورة واحدة تاني · {importo}",
+  "Riapri {n} fatture · {importo}": "افتح {n} فواتير تاني · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "والبحث شغال، بيتفتح تاني بس الـ {n} الظاهرين",
 };
 export default dizionario;

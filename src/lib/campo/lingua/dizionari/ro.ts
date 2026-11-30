@@ -70180,5 +70180,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "Facturile neînregistrate intră în scadențar",
   "Le fatture non registrate restano fuori dallo scadenzario": "Facturile neînregistrate rămân în afara scadențarului",
   "Posta inviata": "Corespondență trimisă",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "O plată redeschisă: a revenit printre cele de plătit",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} plăți redeschise: au revenit printre cele de plătit",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "Cât timp rămân așa nu pot fi reconciliate cu mișcarea din bancă. Deschide lista: le alegi una câte una și le readuci printre cele de plătit.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "Apar ca plătite, dar plata nu e înregistrată",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. Alege facturile (sunt deja toate bifate). 2. «Redeschide» scoate plata care nu rezultă de nicăieri și le readuce printre cele de plătit. 3. Apoi le potrivești cu mișcarea din bancă, sau folosești «Marchează plătită» pe factură, care înregistrează nota cu adevărat.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "Nu se șterge nimic: facturile rămân unde sunt, iar cine a plătit cu adevărat le poate marca din nou plătite dintr-un clic. Utilitățile și debitările automate sunt adesea plătite cu adevărat: pe acelea e mai bine să le scoți din selecție și să le potrivești cu mișcarea din bancă.",
+  "Cerca fornitore o numero": "Caută furnizor sau număr",
+  "Nessuna fattura con questo testo": "Nicio factură cu acest text",
+  "{n} scelte su {tot}": "{n} alese din {tot}",
+  "Riapri una fattura · {importo}": "Redeschide o factură · {importo}",
+  "Riapri {n} fatture · {importo}": "Redeschide {n} facturi · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "cu căutarea pornită se redeschid doar cele {n} afișate",
 };
 export default dizionario;

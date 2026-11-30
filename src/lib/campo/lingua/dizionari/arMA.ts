@@ -70045,5 +70045,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "الفواتير غير المسجلة كيدخلو لجدول الاستحقاقات",
   "Le fatture non registrate restano fuori dallo scadenzario": "الفواتير غير المسجلة كيبقاو برا من جدول الاستحقاقات",
   "Posta inviata": "البريد المُرسَل",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "تخلّص واحد تحلّ من جديد: رجع مع اللي خاصهم يتخلصو",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} ديال التخليصات تحلّو من جديد: رجعو مع اللي خاصهم يتخلصو",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "ما دامو هكا ما يمكنش تقارنهم مع حركة البنك. حل اللائحة: تخيّرهم وحدة بوحدة وترجّعهم مع اللي خاصهم يتخلصو.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "كيبانو متخلّصين، ولكن التخليص ماشي مسجّل",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. خيّر الفاتورات (كاملين مسجّلين من قبل). 2. «حل من جديد» كيحيّد التخليص اللي ما كيبان فحتى بلاصة وكيرجّعهم مع اللي خاصهم يتخلصو. 3. من بعد تقارنهم مع حركة البنك، ولا تستعمل «علّم بلي تخلصات» فالفاتورة، اللي كتسجّل القيد بصح.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "ما كيتمسح والو: الفاتورات كيبقاو فبلاصتهم، واللي خلّص بصح يقدر يعاود يعلّمهم متخلّصين بكليك. فاتورات الضو والما والاقتطاعات الأوتوماتيكية بزاف ديال المرات متخلّصة بصح: هادوك حسن تحيّدهم من الاختيار وتقارنهم مع حركة البنك.",
+  "Cerca fornitore o numero": "قلّب على المورّد ولا الرقم",
+  "Nessuna fattura con questo testo": "حتى فاتورة بهاد النص",
+  "{n} scelte su {tot}": "{n} مختارين من {tot}",
+  "Riapri una fattura · {importo}": "حل فاتورة وحدة من جديد · {importo}",
+  "Riapri {n} fatture · {importo}": "حل {n} ديال الفاتورات من جديد · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "ملي التقليب خدام، غير {n} اللي بانين كيتحلّو من جديد",
 };
 export default dizionario;

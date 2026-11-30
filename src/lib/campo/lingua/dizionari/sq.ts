@@ -70095,5 +70095,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "Faturat e paregjistruara hyjnë në afatet",
   "Le fatture non registrate restano fuori dallo scadenzario": "Faturat e paregjistruara mbeten jashtë afateve",
   "Posta inviata": "Posta e dërguar",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "Një pagesë u rihap: u kthye mes atyre për t'u paguar",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} pagesa u rihapën: u kthyen mes atyre për t'u paguar",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "Derisa rrinë kështu nuk mund të barazohen me lëvizjen e bankës. Hap listën: i zgjedh një nga një dhe i kthen mes atyre për t'u paguar.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "Dalin si të paguara, por pagesa nuk është e regjistruar",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. Zgjidh faturat (janë të gjitha të shënuara). 2. «Rihap» heq pagesën që nuk del askund dhe i kthen mes atyre për t'u paguar. 3. Pastaj i përputh me lëvizjen e bankës, ose përdor «Shëno të paguar» te fatura, që e regjistron vërtet shënimin.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "Nuk fshihet asgjë: faturat mbeten aty ku janë, dhe kush ka paguar vërtet mund t'i shënojë sërish të paguara me një klikim. Faturat e shërbimeve dhe debitimet automatike shpesh janë paguar vërtet: ato është mirë t'i heqësh nga zgjedhja dhe t'i përputhësh me lëvizjen e bankës.",
+  "Cerca fornitore o numero": "Kërko furnitor ose numër",
+  "Nessuna fattura con questo testo": "Asnjë faturë me këtë tekst",
+  "{n} scelte su {tot}": "{n} të zgjedhura nga {tot}",
+  "Riapri una fattura · {importo}": "Rihap një faturë · {importo}",
+  "Riapri {n} fatture · {importo}": "Rihap {n} fatura · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "me kërkimin ndezur rihapen vetëm {n} të shfaqurat",
 };
 export default dizionario;

@@ -70045,5 +70045,18 @@ const dizionario: Dizionario = {
   "Le fatture non registrate entrano nello scadenzario": "Nicht erfasste Rechnungen kommen in den Fälligkeitsplan",
   "Le fatture non registrate restano fuori dallo scadenzario": "Nicht erfasste Rechnungen bleiben außerhalb des Fälligkeitsplans",
   "Posta inviata": "Gesendete Post",
+  "Un pagamento riaperto: è tornato fra quelli da pagare": "Eine Zahlung wieder geöffnet: sie ist zurück bei den offenen",
+  "{n} pagamenti riaperti: sono tornati fra quelli da pagare": "{n} Zahlungen wieder geöffnet: sie sind zurück bei den offenen",
+  "Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: le scegli una per una e le riporti fra quelle da pagare.": "Solange sie so bleiben, lassen sie sich nicht mit der Bankbewegung abgleichen. Öffne die Liste: du wählst sie einzeln aus und stellst sie zurück zu den offenen.",
+  "({n})": "({n})",
+  "Risultano pagate, ma il pagamento non è registrato": "Sie gelten als bezahlt, aber die Zahlung ist nicht erfasst",
+  "1. Scegli le fatture (sono già spuntate tutte). 2. «Riapri» toglie il pagamento che non risulta da nessuna parte e le riporta fra quelle da pagare. 3. Poi le abbini al movimento della banca, oppure usi «Segna pagata» sulla fattura, che la scrittura la registra davvero.": "1. Wähle die Rechnungen (sie sind schon alle angehakt). 2. «Wieder öffnen» nimmt die Zahlung weg, die nirgends erfasst ist, und stellt sie zurück zu den offenen. 3. Danach gleichst du sie mit der Bankbewegung ab oder nutzt «Als bezahlt markieren» auf der Rechnung, das die Buchung wirklich erfasst.",
+  "Non si cancella niente: le fatture restano dove sono, e chi ha pagato davvero può risegnarle pagate in un clic. Le utenze e gli addebiti automatici sono spesso pagati sul serio: quelli conviene toglierli dalla scelta e abbinarli al movimento della banca.": "Es wird nichts gelöscht: die Rechnungen bleiben, wo sie sind, und wer wirklich bezahlt hat, markiert sie mit einem Klick wieder als bezahlt. Nebenkosten und Lastschriften sind oft wirklich bezahlt: die nimmst du besser aus der Auswahl und gleichst sie mit der Bankbewegung ab.",
+  "Cerca fornitore o numero": "Lieferant oder Nummer suchen",
+  "Nessuna fattura con questo testo": "Keine Rechnung mit diesem Text",
+  "{n} scelte su {tot}": "{n} von {tot} gewählt",
+  "Riapri una fattura · {importo}": "Eine Rechnung wieder öffnen · {importo}",
+  "Riapri {n} fatture · {importo}": "{n} Rechnungen wieder öffnen · {importo}",
+  "con la ricerca accesa si riaprono solo le {n} mostrate": "mit eingeschalteter Suche werden nur die {n} angezeigten wieder geöffnet",
 };
 export default dizionario;
