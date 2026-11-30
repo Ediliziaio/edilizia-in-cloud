@@ -122,4 +122,7 @@ sul suo ramo, non ancora committato) con versioni DPR / Testo unico per data. No
 - Dal vivo (Demo 2, `demo2@azienda.srl`, transazione annullata): precarica 14 codici con le 7 norme; un
   salvataggio senza `p_norma` lascia la norma; con stringa vuota la toglie. `anon` non esegue né
   `iva_codice_salva` né `iva_codici_precarica`; resta una sola versione di `iva_codice_salva`.
+- `typecheck:ci`: 2 errori, **nessuno di L17**. Sono i due TS7011 del lotto 1 (`const invalida = () => void …`
+  in `useIvaCodici.ts:57`, `const precarica = () => void …` in `CodiciIVA.tsx:70`), arrivati col cherry-pick;
+  la sessione del lotto 1 li corregge sul suo ramo, e qui sono lasciati come sono per non creare un conflitto.
 - Il componente `CodiciIVA` non l'ho provato coi test React: nel worktree falliscono tutti (due copie di React).
