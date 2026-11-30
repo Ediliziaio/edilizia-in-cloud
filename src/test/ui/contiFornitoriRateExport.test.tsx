@@ -97,7 +97,9 @@ describe("Conti predefiniti dei fornitori", () => {
     fireEvent.change(screen.getByLabelText("Conto di costo"), { target: { value: "leasing" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva regola" }));
     await waitFor(() => expect(screen.getByRole("list")).toHaveTextContent(/FI d’Italia demo.*Leasing/));
-    expect(stato.inserisci).toHaveBeenCalledWith({ company_id: "c1", fornitore_id: "s1", categoria_id: "leasing" });
+    // `costo_generale` è nato con la cartella «Spese generali» (30/11/2026): la regola
+    // salvata dice anche se le fatture di quel fornitore sono spese generali.
+    expect(stato.inserisci).toHaveBeenCalledWith({ company_id: "c1", fornitore_id: "s1", categoria_id: "leasing", costo_generale: false });
   });
 
   it("trova il fornitore per codice fiscale e conserva il conto salvato da un’altra scheda", async () => {

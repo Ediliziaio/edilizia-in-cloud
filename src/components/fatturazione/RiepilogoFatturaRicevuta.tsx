@@ -1,4 +1,5 @@
 import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog";
+import { ScadenzaAMano } from "./ScadenzaAMano";
 import { statoConsentePagamentoRata } from "@/lib/fatturazione/rateFornitoriScadenzario";
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
 import { nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
@@ -29,6 +30,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { CollegamentiFattura } from "@/components/fatturazione/CollegamentiFattura";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { NoteInterneFattura } from "@/components/fatturazione/NoteInterneFattura";
+import { DisfaRegistrazione } from "@/components/fatturazione/DisfaRegistrazione";
 import { CollegaFatturaCommesseDialog } from "./CollegaFatturaCommesseDialog";
 import { ContoDiCosto } from "@/components/fatturazione/ContoDiCosto";
 import { ContoRigaMenu, ProposteContiRighe, useContiRighe } from "@/components/fatturazione/ContoPerRiga";
@@ -70,7 +72,8 @@ interface Dettaglio {
   riparto: { id?: string; codice?: string; nome: string; centesimi: number; percentuale: number | null }[];
   rateRegistrate: { id: string; numero: number; scadenza: string | null; metodo: string | null; importo: number | null; stato: string; pagata_il: string | null; updated_at: string }[];
   ordini: Array<{ id: string; oda_number: string; importo: number | null; commessa: { id: string; order_code: string } | null }>;
-  costo: { id: string; amount: number | null; category: string | null; commessa: { id: string; order_code: string } | null; ripartito: boolean } | null;
+  costo: { id: string; amount: number | null; category: string | null; commessa: { id: string; order_code: string } | null; ripartito: boolean;
+           registrata_dal_sistema: boolean; registrazione_motivo: string | null } | null;
   fornitore: { id: string; name: string; tipo?: string | null } | null;
   /** Senza fornitore: le schede dell'anagrafica con la stessa partita IVA (o codice fiscale). */
   candidatiFornitore: Array<{ id: string; name: string }>;
@@ -131,7 +134,7 @@ async function leggiDettaglio(fatturaId: string, companyId: string): Promise<Det
       ? db.from("purchase_orders").select("id, oda_number, orders(id, order_code)").eq("id", f.purchase_order_id).eq("company_id", companyId).maybeSingle()
       : Promise.resolve({ data: null }),
     f.company_cost_id
-      ? db.from("company_costs").select("id, amount, category, order_id, allocations, quota_magazzino, orders(id, order_code)").eq("id", f.company_cost_id).eq("company_id", companyId).maybeSingle()
+      ? db.from("company_costs").select("id, amount, category, order_id, allocations, quota_magazzino, registrata_dal_sistema, registrazione_motivo, orders(id, order_code)").eq("id", f.company_cost_id).eq("company_id", companyId).maybeSingle()
       : Promise.resolve({ data: null }),
     f.fornitore_id
       ? db.from("suppliers").select("id, name, tipo").eq("id", f.fornitore_id).eq("company_id", companyId).maybeSingle()
@@ -236,7 +239,8 @@ async function leggiDettaglio(fatturaId: string, companyId: string): Promise<Det
     fattura: { ...f, errore_xml: erroreXml, pagata_il: pagamento.data?.pagata_il ?? f.pagata_il, rate_pagate: pagamento.data?.rate_pagate, rate_totali: pagamento.data?.rate_totali },
     ordini,
     costo: costo.data
-      ? { id: costo.data.id, amount: costo.data.amount ?? null, category: costo.data.category ?? null, commessa: commessaDi(costo.data.orders), ripartito: allocazioni.length > 1 }
+      ? { id: costo.data.id, amount: costo.data.amount ?? null, category: costo.data.category ?? null, commessa: commessaDi(costo.data.orders), ripartito: allocazioni.length > 1,
+          registrata_dal_sistema: costo.data.registrata_dal_sistema === true, registrazione_motivo: costo.data.registrazione_motivo ?? null }
       : null,
     fornitore: fornitore.data ?? null,
     candidatiFornitore,
@@ -401,6 +405,10 @@ function ContenutoRiepilogo({
   const pianoDocumento = pagamentoDaMostrare(f);
   const rateRegistrate = d?.rateRegistrate ?? [];
   const rateNonSaldate = rateRegistrate.filter(r => r.stato !== "pagata" && !r.pagata_il);
+  // La scadenza si mette a mano quando il documento non la dice (30/11/2026): serve a
+  // chi gestisce i costi, non si tocca una nota di credito e non in sola lettura.
+  const puoCambiareScadenza = !!f && permessi.canViewCosts && !permessi.solaLettura
+    && !nonSiPaga(String(f.tipo_documento ?? "")) && f.stato !== "rifiutata";
   const scadenze = rateRegistrate.length
     ? rateRegistrate.filter(r => r.stato === "pagata" || r.pagata_il || statoConsentePagamentoRata(r.stato))
       .map(r => ({ data: r.scadenza, pagata: r.stato === "pagata" || !!r.pagata_il, importo: r.importo, metodo: etichettaModalitaPagamento(r.metodo) }))
@@ -685,7 +693,16 @@ function ContenutoRiepilogo({
                 <dt className="text-muted-foreground">{t("Nei costi")}</dt>
                 <dd>
                   {d.costo ? (
-                    <span>{t("Sì, contabilizzata")}{d.costo.amount != null ? ` (${formatCurrency(d.costo.amount)})` : ""}</span>
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <span>{t("Sì, contabilizzata")}{d.costo.amount != null ? ` (${formatCurrency(d.costo.amount)})` : ""}</span>
+                      {/* Una registrazione fatta dal sistema dice che è stata lui e perché, e si disfa
+                          come una fatta a mano (docs/automazioni-acquisti.md, lotto 7). */}
+                      {d.costo.registrata_dal_sistema ? <Badge variant="outline" className="text-[10px]">{t("registrata dal sistema")}</Badge> : null}
+                      {permessi.canViewCosts && !permessi.solaLettura
+                        ? <DisfaRegistrazione fatturaId={String(f.id)} companyId={companyId ?? undefined} /> : null}
+                      {d.costo.registrazione_motivo
+                        ? <span className="basis-full text-xs text-muted-foreground">{d.costo.registrazione_motivo}</span> : null}
+                    </span>
                   ) : (
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-muted-foreground">{t("Non ancora contabilizzata")}</span>
@@ -718,11 +735,16 @@ function ContenutoRiepilogo({
               <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
                 {!nonSiPaga(String(f.tipo_documento ?? "")) && <>
                   <dt className="text-muted-foreground">{scadenze.length > 1 && !saldata ? t("Prossima scadenza") : t("Scadenza pagamento")}</dt>
-                  <dd>{scadenza?.data ? <>
+                  <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">{scadenza?.data ? <span>
                     <strong>{formatDateShort(scadenza.data)}</strong>
                     {scadenza.importo != null && ` · ${formatCurrency(scadenza.importo)}`}
                     {scadenza.metodo && ` · ${/^(riba|ri\.ba\.?)$/i.test(scadenza.metodo) ? "Ri.Ba." : scadenza.metodo}`}
-                  </> : t("Non indicata")}</dd>
+                  </span> : <span className="text-amber-800 dark:text-amber-300">{t("Non indicata")}</span>}
+                    {/* Il documento non sempre la dice: qui si mette a mano (30/11/2026). Con più rate
+                        si cambia quella giusta dall'elenco delle rate, qui sotto. */}
+                    {puoCambiareScadenza && scadenze.length <= 1 && !saldata &&
+                      <ScadenzaAMano fatturaId={String(f.id)} scadenza={scadenza?.data ?? null} />}
+                  </dd>
                 </>}
                 <dt className="text-muted-foreground">{t("Pagamento")}</dt>
                 <dd>
@@ -731,7 +753,8 @@ function ContenutoRiepilogo({
                   {!nonSiPaga(String(f.tipo_documento ?? "")) && rateRegistrate.length > 0 && <div className="space-y-1">
                     {!statoPagamento && <div className="font-medium">{t("Residuo fattura")} · {rateNonSaldate.some(r => r.importo == null) ? t("Da verificare") : formatCurrency(rateNonSaldate.reduce((somma,r) => somma + Math.round((r.importo ?? 0) * 100), 0) / 100)}</div>}
                     {!saldata && rateNonSaldate.map(r => <div key={r.id || r.numero} className="flex flex-wrap items-center gap-2 text-xs">
-                      <span>{t("Rata {numero}", { numero: String(r.numero ?? "") })} · {r.scadenza ? formatDateShort(r.scadenza) : t("senza scadenza")}{r.importo != null && ` · ${formatCurrency(r.importo)}`}</span>
+                      <span>{t("Rata {numero}", { numero: String(r.numero ?? "") })} · {r.scadenza ? formatDateShort(r.scadenza) : <span className="text-amber-800 dark:text-amber-300">{t("senza scadenza")}</span>}{r.importo != null && ` · ${formatCurrency(r.importo)}`}</span>
+                      {puoCambiareScadenza && <ScadenzaAMano fatturaId={String(f.id)} rata={Number(r.numero)} scadenza={r.scadenza} />}
                       {r.stato === "da_bloccare" && <span className="text-muted-foreground">{t("Da bloccare")}</span>}
                       {r.stato === "richiamata" && <span className="text-muted-foreground">{t("Richiamata")}</span>}
                       {!d.costo && !siPagaNelPannello && permessi.canViewCosts && !permessi.solaLettura && r.id && r.importo != null && r.updated_at && statoConsentePagamentoRata(r.stato) &&

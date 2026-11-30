@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 /**
- * Nota di credito ricevuta → fattura da stornare (04/11/2026, caso F). I numeri dei riferimenti hanno la forma di note vere.
- * Il comportamento su rate e costo sta nel database ed è provato in transazione annullata.
+ * Nota di credito ricevuta → fattura da stornare (04/11/2026, caso F): i conti della scelta a mano.
+ * Chi PROPONE la fattura è il database (`nota_credito_proposta`), provato in
+ * src/test/logic/notaCreditoProposta.test.ts su un Postgres in memoria. Il comportamento su rate e
+ * costo sta nel database ed è provato in transazione annullata.
  */
 import { describe, expect, it } from "vitest";
 import {
-  capienza, importoNotaCredito, numeroNormalizzato, problemaQuote, proponiStorno, quotaIniziale, riassumiStorni, riferimentiDaXml,
+  capienza, importoNotaCredito, numeroNormalizzato, problemaQuote, quotaIniziale, riassumiStorni,
   type FatturaCandidata,
 } from "@/lib/fatturazione/notaCreditoStorno";
-import type { LettoreXml } from "../../../supabase/functions/_shared/fatturapaReader";
 
 const f = (id: string, numero: string, totale: number, extra: Partial<FatturaCandidata> = {}): FatturaCandidata =>
   ({ id, numero_fattura: numero, data_fattura: "2026-01-10", totale_documento: totale, ...extra });
@@ -33,78 +34,16 @@ describe("il numero della fattura citata", () => {
   });
 });
 
-describe("la proposta non collega mai una fattura incerta", () => {
-  it("riferimento univoco: la propone con l'importo della nota", () => {
-    const r = proponiStorno([{ numero: "FPR 13/26", data: null }], [f("a", "FPR 13/26", 1352), f("b", "FPR 14/26", 500)], { importo: 1352 });
-    expect(r).toEqual({ proposte: [{ fatturaId: "a", importo: 1352 }], irrisolti: [] });
+describe("gli importi quando si scegli a mano", () => {
+  // Come si spalmano gli importi su più fatture, e cosa accade a una nota più grande della
+  // fattura, lo decide ora `nota_credito_proposta`: si prova in notaCreditoProposta.test.ts.
+  it("cinque note sulla stessa fattura: la capienza tiene conto di quanto è già stornato", () => {
+    expect(capienza(f("a", "V25215599", 667.95, { stornato: 549 }))).toBe(118.95);
   });
-  it("trova anche chi scrive «FATTURA nr. 20/2026» nel riferimento", () => {
-    const r = proponiStorno([{ numero: "FATTURA nr. 20/2026", data: null }], [f("a", "20/2026", 1000)], { importo: 1000 });
-    expect(r.proposte).toEqual([{ fatturaId: "a", importo: 1000 }]);
+  it("una fattura già stornata del tutto non ha più capienza", () => {
+    expect(capienza(f("a", "A", 100, { stornato: 100 }))).toBe(0);
   });
-  it("non c'è: nessuna proposta, e lo dice", () => {
-    const r = proponiStorno([{ numero: "492", data: null }], [f("a", "491", 100)], { importo: 100 });
-    expect(r.proposte).toEqual([]);
-    expect(r.irrisolti).toEqual([{ riferimento: { numero: "492", data: null }, motivo: "non_trovata", candidati: [] }]);
-  });
-  it("due fatture con lo stesso numero e nessuna data: scegli tu", () => {
-    const r = proponiStorno([{ numero: "1", data: null }], [f("a", "1", 100, { data_fattura: "2025-02-01" }), f("b", "1", 100, { data_fattura: "2026-02-01" })], { importo: 100 });
-    expect(r.proposte).toEqual([]);
-    expect(r.irrisolti[0]).toMatchObject({ motivo: "piu_fatture", candidati: ["a", "b"] });
-  });
-  it("la data del riferimento scioglie il dubbio", () => {
-    const r = proponiStorno([{ numero: "1", data: "2026-02-01" }], [f("a", "1", 100, { data_fattura: "2025-02-01" }), f("b", "1", 100, { data_fattura: "2026-02-01" })], { importo: 100 });
-    expect(r.proposte).toEqual([{ fatturaId: "b", importo: 100 }]);
-  });
-  it("una fattura successiva alla nota non può essere quella stornata", () => {
-    const r = proponiStorno([{ numero: "1", data: null }], [f("a", "1", 100, { data_fattura: "2025-02-01" }), f("b", "1", 100, { data_fattura: "2026-12-01" })], { importo: 100, data: "2026-03-01" });
-    expect(r.proposte).toEqual([{ fatturaId: "a", importo: 100 }]);
-  });
-  it("lo stesso numero di un altro anno non si propone, anche se è l'unica", () => {
-    const r = proponiStorno([{ numero: "12", data: "2026-03-10" }], [f("a", "12", 100, { data_fattura: "2024-03-10" })], { importo: 100, data: "2026-04-01" });
-    expect(r.proposte).toEqual([]);
-    expect(r.irrisolti[0]).toMatchObject({ motivo: "data_diversa", candidati: ["a"] });
-  });
-  it("l'unica fattura col numero ma successiva alla nota non si propone", () => {
-    const r = proponiStorno([{ numero: "12", data: null }], [f("a", "12", 100, { data_fattura: "2026-09-01" })], { importo: 100, data: "2026-04-01" });
-    expect(r.proposte).toEqual([]);
-    expect(r.irrisolti[0].motivo).toBe("data_diversa");
-  });
-  it("una data mancante non contraddice nulla", () => {
-    const r = proponiStorno([{ numero: "12", data: "2026-03-10" }], [f("a", "12", 100, { data_fattura: null })], { importo: 100, data: "2026-04-01" });
-    expect(r.proposte).toEqual([{ fatturaId: "a", importo: 100 }]);
-  });
-  it("niente riferimenti, niente proposte", () => {
-    expect(proponiStorno([], [f("a", "1", 100)], { importo: 100 })).toEqual({ proposte: [], irrisolti: [] });
-  });
-  it("la data non basta da sola: con la stessa data resta il dubbio", () => {
-    const r = proponiStorno([{ numero: "1", data: "2026-01-10" }], [f("a", "1", 100), f("b", "1 ", 50)], { importo: 100 });
-    expect(r.irrisolti[0].motivo).toBe("piu_fatture");
-  });
-});
-
-describe("gli importi proposti", () => {
-  it("una nota più grande della fattura non la sfonda: il resto rimane da assegnare", () => {
-    // Nota 67/E da 6.722,20 che cita la 57/E da 1.769,00: caso vero.
-    const r = proponiStorno([{ numero: "57/E", data: null }], [f("a", "57/E", 1769)], { importo: 6722.2 });
-    expect(r.proposte).toEqual([{ fatturaId: "a", importo: 1769 }]);
-  });
-  it("più riferimenti: coprono la nota nell'ordine", () => {
-    const r = proponiStorno([{ numero: "A", data: null }, { numero: "B", data: null }], [f("a", "A", 100), f("b", "B", 100)], { importo: 150 });
-    expect(r.proposte).toEqual([{ fatturaId: "a", importo: 100 }, { fatturaId: "b", importo: 50 }]);
-  });
-  it("cinque note sulla stessa fattura: tiene conto di quanto è già stornato", () => {
-    const fattura = f("a", "V25215599", 667.95, { stornato: 549 });
-    expect(capienza(fattura)).toBe(118.95);
-    expect(proponiStorno([{ numero: "V25215599", data: null }], [fattura], { importo: 366 }).proposte).toEqual([{ fatturaId: "a", importo: 118.95 }]);
-  });
-  it("una fattura già stornata del tutto non si propone", () => {
-    expect(proponiStorno([{ numero: "A", data: null }], [f("a", "A", 100, { stornato: 100 })], { importo: 50 }).proposte).toEqual([]);
-  });
-  it("il segno della nota non conta", () => {
-    expect(proponiStorno([{ numero: "A", data: null }], [f("a", "A", 100)], { importo: -31.39 }).proposte[0].importo).toBe(31.39);
-  });
-  it("a mano: la quota è quanto manca alla nota, fino a quanto la fattura può ricevere", () => {
+  it("la quota è quanto manca alla nota, fino a quanto la fattura può ricevere", () => {
     expect(quotaIniziale(f("a", "A", 100), 150, 0)).toBe(100);
     expect(quotaIniziale(f("a", "A", 100), 150, 100)).toBe(50);
     expect(quotaIniziale(f("a", "A", 100), 150, 150)).toBe(0);
@@ -150,10 +89,3 @@ describe("il riepilogo per la pagina", () => {
   });
 });
 
-describe("il riferimento letto dal file", () => {
-  it("file mancante o illeggibile: nessun riferimento, nessun errore", () => {
-    const parser = new DOMParser() as unknown as LettoreXml;
-    expect(riferimentiDaXml(null, parser)).toEqual([]);
-    expect(riferimentiDaXml("<non-xml", parser)).toEqual([]);
-  });
-});

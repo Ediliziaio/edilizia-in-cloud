@@ -70,6 +70,7 @@ export const ETICHETTA_REGOLA: Record<string, string> = {
   oda_importo_fornitore: "Ordine dello stesso fornitore con lo stesso importo (la fattura non cita l'ordine)",
   oda_numero_importo_fornitore: "Ordine citato nella fattura, stesso fornitore e stesso importo",
   oda_importo_fornitore_storico: "Agganciata all'ordine prima del 15/11 senza conferma: da ricontrollare",
+  registrazione_automatica: "Fattura registrata da sola: fornitore, conto e destinazione erano tutti determinati",
 };
 
 /**

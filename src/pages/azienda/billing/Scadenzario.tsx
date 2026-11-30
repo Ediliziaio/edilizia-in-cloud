@@ -21,6 +21,7 @@ import { AnnullaIncassoDialog } from "@/components/scadenzario/AnnullaIncassoDia
 import { NavigatoreMese, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
 import { RiepilogoPeriodo, type RiquadroPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { RibaNonRegistrate } from "@/components/scadenzario/RibaNonRegistrate";
+import { QuadraturaScadenzario } from "@/components/scadenzario/QuadraturaScadenzario";
 import { giornoPrima, useRiepilogoPeriodo } from "@/lib/finance/riepilogoPeriodoScadenzario";
 import { useSettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
 import { DistintePagamenti } from "@/components/scadenzario/DistintePagamenti";
@@ -568,6 +569,10 @@ export default function Scadenzario() {
         />
       )}
 
+
+      {/* La quadratura (30/11/2026): i numeri che devono stare a zero, e il confronto
+          con le distinte Ri.Ba. che la banca ha addebitato. Se tornano, non si vede. */}
+      <QuadraturaScadenzario companyId={companyId} />
 
       {/* Fatture passive caricate in chat (Silvio) da confermare */}
       <FattureDaRegistrareCard companyId={companyId} />
