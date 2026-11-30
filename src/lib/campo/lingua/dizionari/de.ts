@@ -70037,5 +70037,12 @@ const dizionario: Dizionario = {
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} sind durch diese Wechsel gedeckt: sie gehen zu ihrem Datum von der Bank ab (oder ein), nicht zur Fälligkeit.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "Die Bestätigung war schon da: die Buchung ist aktuell, du musst es nicht erneut versuchen.",
   "Accordi di pagamento": "Zahlungsvereinbarungen",
+  "Fatture ricevute non ancora registrate": "Eingangsrechnungen, noch nicht erfasst",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "Eine eingegangene, aber noch nicht als Kosten erfasste Rechnung kann von selbst in den Fälligkeitsplan kommen, mit ihrem Datum oder ohne, damit sie nicht vergessen wird.",
+  "Fanno parte dello scadenzario": "Gehören zum Fälligkeitsplan",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "Ein: jede Eingangsrechnung ohne Kosten ist eine Zeile im Fälligkeitsplan — mit leerem Datum, wenn sie keines hat, aus der Rechnung zu korrigieren. Einschalten, wenn der Einkauf hier läuft.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Aus: nur erfasste Kosten und ihre Raten. Aus lassen, wenn die Rechnungen aus einem Archiv oder einem anderen Programm kommen: «nicht erfasst» heißt nicht «nicht bezahlt», und man läse eine Schuld, die es nicht gibt.",
+  "Le fatture non registrate entrano nello scadenzario": "Nicht erfasste Rechnungen kommen in den Fälligkeitsplan",
+  "Le fatture non registrate restano fuori dallo scadenzario": "Nicht erfasste Rechnungen bleiben außerhalb des Fälligkeitsplans",
 };
 export default dizionario;

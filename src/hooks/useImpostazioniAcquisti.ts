@@ -227,3 +227,54 @@ export function useSalvaLetturaBolleTelefono() {
     },
   });
 }
+
+/**
+ * Le fatture ricevute non ancora registrate a costo entrano nello scadenzario?
+ * (30/11/2026, migrazioni 20290714100000 e 20290714100200.)
+ *
+ * Su chi registra i costi è esattamente quello che serve: una fattura arrivata
+ * si vede subito, anche senza scadenza. Su chi NON li registra «senza costo»
+ * non vuol dire «non pagata», e l'archivio importato da Fatture in Cloud
+ * diventerebbe debito aperto: su Best Infissi 6.770 fatture per 8.045.554 €,
+ * sei milioni dei quali di anni chiusi. Per questo nasce spento.
+ */
+export const chiaveFattureNelloScadenzario = (companyId: string | null | undefined) =>
+  ["impostazioni-fatture-scadenzario", companyId] as const;
+
+export function useFattureNelloScadenzario(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: chiaveFattureNelloScadenzario(companyId),
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await db.rpc("scadenzario_fatture_non_registrate_stato", { p_company: companyId });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+  });
+}
+
+export function useSalvaFattureNelloScadenzario() {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (attivo: boolean) => {
+      const { error } = await db.rpc("scadenzario_fatture_impostazione_salva", {
+        p_company: companyId, p_attivo: attivo,
+      });
+      if (error) throw new Error(error.message);
+      return attivo;
+    },
+    onSuccess: (attivo) => {
+      qc.setQueryData(chiaveFattureNelloScadenzario(companyId), attivo);
+      qc.invalidateQueries({ queryKey: ["scadenzario"] });
+      toast.success(attivo
+        ? "Le fatture non registrate entrano nello scadenzario"
+        : "Le fatture non registrate restano fuori dallo scadenzario");
+    },
+    onError: (e: unknown) => {
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
+    },
+  });
+}

@@ -70037,5 +70037,12 @@ const dizionario: Dizionario = {
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} مغطيين بهاد الكمبيالات: كيخرجو (ولا كيدخلو) من البنك فالتاريخ ديالهم، ماشي فالاستحقاق.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "التأكيد وصل من قبل: الحركة محدّثة، ما خاصكش تعاود.",
   "Accordi di pagamento": "اتفاقيات الأداء",
+  "Fatture ricevute non ancora registrate": "فواتير متوصل بيها وماتسجلاتش بعد",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "فاتورة وصلت وما تسجلاتش بعد كتكلفة يمكن تدخل بوحدها لجدول الاستحقاقات، باستحقاقها ولا بلاه، وهكذا ما كتتنساش.",
+  "Fanno parte dello scadenzario": "كيدخلو فجدول الاستحقاقات",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "مشعول: كل فاتورة متوصل بيها بلا تكلفة هي سطر فجدول الاستحقاقات — بالتاريخ خاوي إلى ماعندهاش واحد، كيتصحح من الفاتورة. كيتشعل إلى كانت دورة الشراء كتدوز من هنا.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "مطفي: غير التكاليف المسجلة والأقساط ديالها. خليه مطفي إلى كانت الفواتير كتجي من أرشيف ولا من برنامج آخر: «ماتسجلاتش» ماكيعنيش «ماتخلصاتش»، وغادي تقرا دين ماكاينش.",
+  "Le fatture non registrate entrano nello scadenzario": "الفواتير غير المسجلة كيدخلو لجدول الاستحقاقات",
+  "Le fatture non registrate restano fuori dallo scadenzario": "الفواتير غير المسجلة كيبقاو برا من جدول الاستحقاقات",
 };
 export default dizionario;

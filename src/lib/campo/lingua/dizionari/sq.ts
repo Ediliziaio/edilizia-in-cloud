@@ -70087,5 +70087,12 @@ const dizionario: Dizionario = {
   "Assegni ed effetti": "Çeqe dhe efekte",
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} mbulohen nga këto efekte: dalin (ose hyjnë) në bankë në datën e tyre, jo në afat.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "Konfirmimi kishte mbërritur tashmë: lëvizja është e përditësuar, nuk duhet të provosh sërish.",
+  "Fatture ricevute non ancora registrate": "Fatura të marra ende të paregjistruara",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "Një faturë e mbërritur por e paregjistruar në kosto mund të hyjë vetë në afatet, me afatin e vet ose pa, kështu nuk harrohet.",
+  "Fanno parte dello scadenzario": "Bëjnë pjesë në afatet",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "Ndezur: çdo faturë e marrë pa kosto është një rresht i afateve — me datën bosh nëse nuk ka, që korrigjohet nga fatura. Ndizet nëse cikli i blerjeve kalon nga këtu.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Shuar: vetëm kostot e regjistruara dhe ratat e tyre. Mbaje të shuar nëse faturat vijnë nga një arkiv ose nga një program tjetër: «e paregjistruar» nuk do të thotë «e papaguar», dhe do lexohej një borxh që nuk ekziston.",
+  "Le fatture non registrate entrano nello scadenzario": "Faturat e paregjistruara hyjnë në afatet",
+  "Le fatture non registrate restano fuori dallo scadenzario": "Faturat e paregjistruara mbeten jashtë afateve",
 };
 export default dizionario;

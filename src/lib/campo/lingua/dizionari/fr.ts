@@ -70037,5 +70037,12 @@ const dizionario: Dizionario = {
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} sont couverts par ces effets : ils sortent (ou entrent) en banque à leur date, pas à l'échéance.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "La confirmation était déjà arrivée : le mouvement est à jour, pas besoin de réessayer.",
   "Accordi di pagamento": "Accords de paiement",
+  "Fatture ricevute non ancora registrate": "Factures reçues pas encore enregistrées",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "Une facture arrivée mais pas encore enregistrée en coût peut entrer toute seule dans l'échéancier, avec son échéance ou sans, pour ne pas l'oublier.",
+  "Fanno parte dello scadenzario": "Font partie de l'échéancier",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "Activé : chaque facture reçue sans coût est une ligne de l'échéancier — avec la date vide si elle n'en a pas, à corriger depuis la facture. À activer si le cycle d'achats passe par ici.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Désactivé : seulement les coûts enregistrés et leurs échéances. À laisser désactivé si les factures viennent d'une archive ou d'un autre logiciel : « non enregistrée » ne veut pas dire « non payée », et on lirait une dette qui n'existe pas.",
+  "Le fatture non registrate entrano nello scadenzario": "Les factures non enregistrées entrent dans l'échéancier",
+  "Le fatture non registrate restano fuori dallo scadenzario": "Les factures non enregistrées restent hors de l'échéancier",
 };
 export default dizionario;

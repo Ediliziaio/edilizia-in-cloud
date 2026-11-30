@@ -70037,5 +70037,12 @@ const dizionario: Dizionario = {
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} están cubiertos por estos efectos: salen (o entran) en el banco en su fecha, no en el vencimiento.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "La confirmación ya había llegado: el movimiento está actualizado, no hace falta reintentar.",
   "Accordi di pagamento": "Acuerdos de pago",
+  "Fatture ricevute non ancora registrate": "Facturas recibidas aún no registradas",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "Una factura que ha llegado pero aún no está registrada como coste puede entrar sola en el vencimiento, con su fecha o sin ella, para que no se olvide.",
+  "Fanno parte dello scadenzario": "Forman parte del vencimiento",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "Encendido: cada factura recibida sin coste es una línea del vencimiento — con la fecha vacía si no tiene ninguna, a corregir desde la factura. Enciéndelo si el ciclo de compras pasa por aquí.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Apagado: solo los costes registrados y sus plazos. Déjalo apagado si las facturas vienen de un archivo o de otro programa: «no registrada» no quiere decir «no pagada», y se leería una deuda que no existe.",
+  "Le fatture non registrate entrano nello scadenzario": "Las facturas no registradas entran en el vencimiento",
+  "Le fatture non registrate restano fuori dallo scadenzario": "Las facturas no registradas quedan fuera del vencimiento",
 };
 export default dizionario;

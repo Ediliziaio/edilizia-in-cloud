@@ -70172,5 +70172,12 @@ const dizionario: Dizionario = {
   "Assegni ed effetti": "Cecuri și efecte",
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} sunt acoperiți de aceste efecte: ies (sau intră) în bancă la data lor, nu la scadență.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "Confirmarea sosise deja: mișcarea este actualizată, nu trebuie să încerci din nou.",
+  "Fatture ricevute non ancora registrate": "Facturi primite încă neînregistrate",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "O factură sosită dar încă neînregistrată pe cost poate intra singură în scadențar, cu scadența ei sau fără, așa nu se uită.",
+  "Fanno parte dello scadenzario": "Fac parte din scadențar",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "Aprins: fiecare factură primită fără cost este un rând din scadențar — cu data goală dacă nu are una, de corectat din factură. Se aprinde dacă ciclul de achiziții trece de aici.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Stins: numai costurile înregistrate și ratele lor. Ține-l stins dacă facturile vin dintr-o arhivă sau din alt program: «neînregistrată» nu înseamnă «neplătită», și s-ar citi o datorie care nu există.",
+  "Le fatture non registrate entrano nello scadenzario": "Facturile neînregistrate intră în scadențar",
+  "Le fatture non registrate restano fuori dallo scadenzario": "Facturile neînregistrate rămân în afara scadențarului",
 };
 export default dizionario;
