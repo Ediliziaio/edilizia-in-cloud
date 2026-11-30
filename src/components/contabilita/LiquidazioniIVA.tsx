@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { stessiRighiLipe, type RighiLipe } from "@/lib/contabilita/lipeXml";
+import { IMPORTI_A_MANO, TESTI_VERSAMENTO, prospettoLiquidazione, testoManuale, type ManualiLiquidazione, type ProspettoLiquidazione, type VoceProspetto } from "@/lib/contabilita/prospettoLiquidazione";
 import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidazioneIva, type RigaLiquidazioneIva } from "@/lib/contabilita/stampaLiquidazioneIva";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
@@ -41,7 +42,7 @@ export interface CalcoloLiquidazioneIVA {
     scadenza?: string;
     codice?: string;
   };
-  manuali?: Record<string, number | boolean>;
+  manuali?: ManualiLiquidazione;
   avvisi?: string[];
   righi?: RighiLipe;
   /** Stima dalle fatture quando il periodo non si può ancora confermare: solo da leggere. */
@@ -96,19 +97,125 @@ function esito(r: RighiLipe | undefined, t: (testo: string, valori?: Record<stri
   return { testo: t("Nessun importo"), cls: "text-muted-foreground" };
 }
 
+/** «1.234,50 a debito» / «1.234,50 a credito»: il segno si legge, non si indovina. */
+function saldoLeggibile(v: number, t: (testo: string, valori?: Record<string, string | number>) => string) {
+  if (Math.round(v * 100) === 0) return { testo: formatCurrency(0), cls: "text-muted-foreground" };
+  return v > 0
+    ? { testo: t("{importo} a debito", { importo: formatCurrency(v) }), cls: "text-red-700" }
+    : { testo: t("{importo} a credito", { importo: formatCurrency(-v) }), cls: "text-emerald-700" };
+}
+
+/**
+ * Riepilogo per attività e prospetto finale, nell'ordine del foglio dello studio.
+ * Le voci che l'Agenzia non chiede si scrivono qui, dentro la riga del prospetto:
+ * il prospetto è anche il modulo. Le righe non compilate restano vuote.
+ */
+function SezioniProspetto({ prospetto, editabile, manuali, setManuali, testi, setTesti, sbagliati, valoriSalvati }: {
+  prospetto: ProspettoLiquidazione; editabile: boolean;
+  manuali: Record<string, string>; setManuali: (f: (p: Record<string, string>) => Record<string, string>) => void;
+  testi: Record<string, string>; setTesti: (f: (p: Record<string, string>) => Record<string, string>) => void;
+  sbagliati: string[]; valoriSalvati?: ManualiLiquidazione;
+}) {
+  const t = useT();
+  const nomi = new Map(IMPORTI_A_MANO.map((x) => [x.k as string, x.nome]));
+  const estremi = TESTI_VERSAMENTO.map((x) => ({ ...x, valore: editabile ? testi[x.k] ?? "" : testoManuale(valoriSalvati, x.k) }));
+  const conEstremi = editabile || estremi.some((x) => x.valore !== "");
+  /** Il valore della voce: un campo da scrivere se è a mano, altrimenti il numero — o niente. */
+  const importo = (v: VoceProspetto) => {
+    const k = v.manuale;
+    if (editabile && k) return (
+      <Input
+        aria-label={t(nomi.get(k) ?? v.nome)}
+        inputMode="decimal"
+        aria-invalid={sbagliati.includes(k)}
+        className={cn("ml-auto h-7 w-28 text-right text-xs", sbagliati.includes(k) && "border-destructive")}
+        value={manuali[k] ?? ""}
+        onChange={(e) => setManuali((p) => ({ ...p, [k]: e.target.value }))}
+      />
+    );
+    if (v.valore === null) return "";
+    return v.saldo ? saldoLeggibile(v.valore, t).testo : formatCurrency(Math.abs(v.valore));
+  };
+  return (
+    <div className="space-y-3 rounded-md border bg-white p-3">
+      <div>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Riepilogo per attività")}</h4>
+        <table className="mt-1 w-full text-sm"><tbody className="divide-y">
+          <tr><td className="py-1">{t("Imposta su vendite")}</td><td className="py-1 text-right tabular-nums">{formatCurrency(prospetto.attivita.ivaVendite)}</td></tr>
+          <tr><td className="py-1">{t("Imposta pagata su acquisti")}</td><td className="py-1 text-right tabular-nums">{formatCurrency(prospetto.attivita.ivaAcquisti)}</td></tr>
+          <tr className="font-semibold"><td className="py-1">{t("Saldo IVA del periodo")}</td>
+            <td className={cn("py-1 text-right tabular-nums", saldoLeggibile(prospetto.attivita.saldo, t).cls)}>{saldoLeggibile(prospetto.attivita.saldo, t).testo}</td></tr>
+        </tbody></table>
+      </div>
+      <div>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Prospetto finale di liquidazione")}</h4>
+        <table className="mt-1 w-full text-sm"><tbody className="divide-y">
+          {prospetto.voci.map((v) => (
+            <tr key={v.chiave} className={cn(v.totale && "font-semibold")}>
+              <td className={cn("py-1", v.totale && "py-1.5")}>{t(v.nome)}</td>
+              <td className={cn("py-1 text-right tabular-nums", v.saldo && saldoLeggibile(v.valore ?? 0, t).cls)}>{importo(v)}</td>
+            </tr>
+          ))}
+        </tbody></table>
+      </div>
+      <div>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Altri dati")}</h4>
+        <div className="mt-1 grid gap-x-6 sm:grid-cols-2">
+          {prospetto.altriDati.map((v) => (
+            <div key={v.chiave} className="flex items-center justify-between gap-2 border-b py-1 text-sm">
+              <span className="text-muted-foreground">{t(v.nome)}</span>
+              <span className="shrink-0 tabular-nums">{importo(v)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {conEstremi && (
+        <div>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Estremi del versamento")}</h4>
+          <div className="mt-1 grid gap-2 sm:grid-cols-4">
+            {estremi.map((x) => (
+              <label key={x.k} className="block text-xs text-muted-foreground">
+                {t(x.nome)}
+                {editabile ? (
+                  <Input type={x.tipo} aria-label={t(x.nome)} className="mt-0.5 h-7 text-xs"
+                    value={x.valore} onChange={(e) => setTesti((p) => ({ ...p, [x.k]: e.target.value }))} />
+                ) : <span className="mt-0.5 block text-sm text-foreground">{x.valore || "—"}</span>}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScrivere, finito, onCambiato, onApriRegistro }: {
   company: string; anno: number; periodo: number; mensile: boolean; confermata?: LiquidazioneIVAConfermata; puoScrivere: boolean; finito: boolean;
   onCambiato: () => void; onApriRegistro: () => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const [manuali, setManuali] = useState<Record<string, string>>({});
-  const [usaRegistro, setUsaRegistro] = useState(false);
+  // Quello che era stato scritto a mano torna nei campi: così una riapertura si riconferma
+  // con gli stessi numeri invece di perderli per strada.
+  const salvati = confermata?.dati.manuali;
+  const [manuali, setManuali] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(salvati ?? {})) {
+      if (typeof v === "number") out[k] = String(v).replace(".", ",");
+    }
+    return out;
+  });
+  const [testi, setTesti] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const { k } of TESTI_VERSAMENTO) out[k] = testoManuale(salvati, k);
+    return out;
+  });
+  const [usaRegistro, setUsaRegistro] = useState(salvati?.totali_registro === true);
   const bloccata = !!confermata;
   const inviati = inviata(confermata);
 
-  const { valori, sbagliati } = useMemo(() => {
-    const out: Record<string, number | boolean> = {};
+  const { valori, perIlCalcolo, sbagliati } = useMemo(() => {
+    const out: ManualiLiquidazione = {};
     const errori: string[] = [];
     if (usaRegistro) out.totali_registro = true;
     for (const [k, v] of Object.entries(manuali)) {
@@ -118,17 +225,25 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
       if (n !== null) out[k] = n;
       else errori.push(k);
     }
-    return { valori: out, sbagliati: errori };
-  }, [manuali, usaRegistro]);
+    // Gli estremi del versamento sono testo: non entrano nei calcoli né nel file LIPE,
+    // e restano fuori da quello che si manda a ricalcolare i righi.
+    const calcolo = { ...out };
+    for (const { k } of TESTI_VERSAMENTO) {
+      const v = (testi[k] ?? "").trim();
+      if (v !== "") out[k] = v.slice(0, 60);
+    }
+    return { valori: out, perIlCalcolo: calcolo, sbagliati: errori };
+  }, [manuali, testi, usaRegistro]);
 
   // Confermato: si ricalcola lo stesso, per accorgersi se i documenti sono cambiati.
   const manualiUsati = confermata ? confermata.dati.manuali ?? {} : valori;
+  const manualiCalcolo = confermata ? manualiUsati : perIlCalcolo;
   const calcolo = useQuery({
-    queryKey: ["liquidazione-righi", company, anno, periodo, manualiUsati],
+    queryKey: ["liquidazione-righi", company, anno, periodo, manualiCalcolo],
     staleTime: 0,
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const { data, error } = await db.rpc("liquidazione_iva_righi", { p_company: company, p_anno: anno, p_periodo: periodo, p_manuali: manualiUsati });
+      const { data, error } = await db.rpc("liquidazione_iva_righi", { p_company: company, p_anno: anno, p_periodo: periodo, p_manuali: manualiCalcolo });
       if (error) throw error;
       return data as CalcoloLiquidazioneIVA;
     },
@@ -239,6 +354,11 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
           </tr>}
         </tbody>
       </table>}
+      {righi && (
+        <SezioniProspetto prospetto={prospettoLiquidazione(righi, manualiUsati)} editabile={!bloccata && puoScrivere}
+          manuali={manuali} setManuali={setManuali} testi={testi} setTesti={setTesti}
+          sbagliati={sbagliati} valoriSalvati={manualiUsati} />
+      )}
       {!!r?.credito_anno_disponibile && !bloccata && (
         <p className="text-xs text-muted-foreground">{t("Credito dell'anno precedente ancora disponibile: {valore}.", { valore: formatCurrency(r.credito_anno_disponibile!) })}</p>
       )}
