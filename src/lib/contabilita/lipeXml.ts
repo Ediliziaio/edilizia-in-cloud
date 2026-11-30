@@ -100,7 +100,15 @@ export function controlliLipe(c: ComunicazioneLipe, ora = new Date()): string[] 
   if (!/^[0-7]\d{10}$/.test(partitaIva) || !validaPartitaIva(partitaIva).valida || partitaIva === "00000000000")
     e.push("Partita IVA non valida.");
   if (!Number.isInteger(c.anno) || c.anno < annoInvio - 1 || c.anno > annoInvio) e.push("Anno d'imposta non ammesso per la trasmissione LIPE.");
-  if (cf.length !== 16 && !dichiarante) e.push("Manca il codice fiscale di chi firma (dichiarante).");
+  // Il dichiarante NON è obbligatorio, nemmeno per una società (30/11/2026). Fino a oggi qui
+  // c'era un controllo che lo pretendeva quando il codice fiscale del contribuente non era di
+  // 16 caratteri, e bloccava la generazione del file per ogni SRL. Tre riscontri dicono che era
+  // più stretto del tracciato: `comunicazioneIvp_2018_v1.xsd` dà `CFDichiarante` e
+  // `CodiceCaricaDichiarante` con `minOccurs="0"` (obbligatoria è solo `FirmaDichiarazione`);
+  // il file che lo studio di Edilizia Scavolo ha trasmesso per il I trimestre 2026
+  // (`IT01827210707_LI_E2610.xml`, SRL, codice fiscale di 11 cifre) non li contiene; e quel file
+  // valida contro lo schema ufficiale. Se il dichiarante c'è resta controllato, riga per riga,
+  // dai tre controlli qui sotto.
   if (dichiarante && (dichiarante.length !== 16 || !validaCodiceFiscale(dichiarante).valida))
     e.push("Indica il codice fiscale di 16 caratteri della persona fisica dichiarante.");
   if (dichiarante && dichiarante === cf) e.push("Compila il dichiarante solo quando è diverso dal contribuente.");

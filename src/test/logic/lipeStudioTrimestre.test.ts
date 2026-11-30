@@ -188,3 +188,25 @@ describe.skipIf(!haXmllint)("I trimestre 2026: tutti e due i file rispettano lo 
     expect(valido(x, "fuori_posto")).toBe(false);
   });
 });
+
+/**
+ * Il dichiarante non è obbligatorio, nemmeno per una società (30/11/2026).
+ * Lo schema ufficiale lo dà con `minOccurs="0"`, e il file che lo studio ha trasmesso per
+ * Edilizia Scavolo — una SRL — non lo contiene. Prima di oggi il nostro codice lo pretendeva e
+ * rifiutava di generare il file: un'azienda non poteva produrre da noi quello che il suo studio
+ * produceva.
+ */
+it("una società genera il file anche senza dichiarante", () => {
+  const righi = {
+    vp2: 353704.03, vp3: 232685.20, vp4: 44376.29, vp5: 50572.52,
+    vp6_debito: 0, vp6_credito: 6196.23, vp7: 0, vp8: 0, vp9: 0, vp10: 0,
+    vp11: 0, vp12: 0, vp13: 0, vp14_debito: 0, vp14_credito: 6196.23,
+  };
+  const xml = xmlLipe({
+    anno: 2026, codiceFiscale: "01827210707", partitaIva: "01827210707",
+    cfIntermediario: "MTSNNG61B14B550E", impegnoPresentazione: 2, dataImpegno: "2026-05-08",
+    moduli: [{ mese: 1, righi }],
+  } as never);
+  expect(xml).not.toContain("CFDichiarante");
+  expect(xml).toContain("<iv:FirmaDichiarazione>1</iv:FirmaDichiarazione>");
+});
