@@ -70094,5 +70094,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Shuar: vetëm kostot e regjistruara dhe ratat e tyre. Mbaje të shuar nëse faturat vijnë nga një arkiv ose nga një program tjetër: «e paregjistruar» nuk do të thotë «e papaguar», dhe do lexohej një borxh që nuk ekziston.",
   "Le fatture non registrate entrano nello scadenzario": "Faturat e paregjistruara hyjnë në afatet",
   "Le fatture non registrate restano fuori dallo scadenzario": "Faturat e paregjistruara mbeten jashtë afateve",
+  "Posta inviata": "Posta e dërguar",
 };
 export default dizionario;

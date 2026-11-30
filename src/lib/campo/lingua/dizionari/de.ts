@@ -70044,5 +70044,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Aus: nur erfasste Kosten und ihre Raten. Aus lassen, wenn die Rechnungen aus einem Archiv oder einem anderen Programm kommen: «nicht erfasst» heißt nicht «nicht bezahlt», und man läse eine Schuld, die es nicht gibt.",
   "Le fatture non registrate entrano nello scadenzario": "Nicht erfasste Rechnungen kommen in den Fälligkeitsplan",
   "Le fatture non registrate restano fuori dallo scadenzario": "Nicht erfasste Rechnungen bleiben außerhalb des Fälligkeitsplans",
+  "Posta inviata": "Gesendete Post",
 };
 export default dizionario;

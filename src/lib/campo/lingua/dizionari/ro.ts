@@ -70179,5 +70179,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Stins: numai costurile înregistrate și ratele lor. Ține-l stins dacă facturile vin dintr-o arhivă sau din alt program: «neînregistrată» nu înseamnă «neplătită», și s-ar citi o datorie care nu există.",
   "Le fatture non registrate entrano nello scadenzario": "Facturile neînregistrate intră în scadențar",
   "Le fatture non registrate restano fuori dallo scadenzario": "Facturile neînregistrate rămân în afara scadențarului",
+  "Posta inviata": "Corespondență trimisă",
 };
 export default dizionario;

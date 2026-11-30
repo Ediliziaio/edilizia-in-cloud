@@ -70044,5 +70044,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Désactivé : seulement les coûts enregistrés et leurs échéances. À laisser désactivé si les factures viennent d'une archive ou d'un autre logiciel : « non enregistrée » ne veut pas dire « non payée », et on lirait une dette qui n'existe pas.",
   "Le fatture non registrate entrano nello scadenzario": "Les factures non enregistrées entrent dans l'échéancier",
   "Le fatture non registrate restano fuori dallo scadenzario": "Les factures non enregistrées restent hors de l'échéancier",
+  "Posta inviata": "Courrier envoyé",
 };
 export default dizionario;

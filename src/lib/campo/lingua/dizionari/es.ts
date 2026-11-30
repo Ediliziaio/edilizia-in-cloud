@@ -70044,5 +70044,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Apagado: solo los costes registrados y sus plazos. Déjalo apagado si las facturas vienen de un archivo o de otro programa: «no registrada» no quiere decir «no pagada», y se leería una deuda que no existe.",
   "Le fatture non registrate entrano nello scadenzario": "Las facturas no registradas entran en el vencimiento",
   "Le fatture non registrate restano fuori dallo scadenzario": "Las facturas no registradas quedan fuera del vencimiento",
+  "Posta inviata": "Correo enviado",
 };
 export default dizionario;

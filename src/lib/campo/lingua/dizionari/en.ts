@@ -70044,5 +70044,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Off: only recorded costs and their instalments. Leave it off if the invoices come from an archive or another program: «not recorded» does not mean «not paid», and you would read a debt that does not exist.",
   "Le fatture non registrate entrano nello scadenzario": "Unrecorded invoices enter the payment schedule",
   "Le fatture non registrate restano fuori dallo scadenzario": "Unrecorded invoices stay out of the payment schedule",
+  "Posta inviata": "Sent mail",
 };
 export default dizionario;

@@ -70044,5 +70044,6 @@ const dizionario: Dizionario = {
   "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "مطفي: غير التكاليف المسجلة والأقساط ديالها. خليه مطفي إلى كانت الفواتير كتجي من أرشيف ولا من برنامج آخر: «ماتسجلاتش» ماكيعنيش «ماتخلصاتش»، وغادي تقرا دين ماكاينش.",
   "Le fatture non registrate entrano nello scadenzario": "الفواتير غير المسجلة كيدخلو لجدول الاستحقاقات",
   "Le fatture non registrate restano fuori dallo scadenzario": "الفواتير غير المسجلة كيبقاو برا من جدول الاستحقاقات",
+  "Posta inviata": "البريد المُرسَل",
 };
 export default dizionario;
