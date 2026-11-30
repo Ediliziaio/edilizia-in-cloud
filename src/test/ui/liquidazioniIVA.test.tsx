@@ -178,11 +178,23 @@ describe("liquidazione IVA", () => {
   });
 
   it("dati del frontespizio sbagliati: niente file e dice perché", async () => {
+    // Un dichiarante che non è un codice fiscale valido. Fino al 30/11/2026 qui si provava
+    // il dichiarante MANCANTE, ma il tracciato lo dà facoltativo (`minOccurs="0"`) e lo
+    // studio di Edilizia Scavolo trasmette senza: una società senza dichiarante deve poter
+    // scaricare il file, e il caso ha il suo test in `lipeStudioTrimestre`.
+    s.imp = { ...imp, cf_dichiarante: "NONVALIDO00000X" };
+    s.anno = [{ id: "r1", dal: "2026-01-01", al: "2026-03-31", stato: "reviewed_commercialista", protocollo: null, dati: { calcolabile: true, trimestre: 1, righi } }];
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText(/codice fiscale di 16 caratteri della persona fisica dichiarante/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scarica XML" })).toBeDisabled();
+  });
+
+  it("una società senza dichiarante scarica il file lo stesso", async () => {
     s.imp = { ...imp, cf_dichiarante: null };
     s.anno = [{ id: "r1", dal: "2026-01-01", al: "2026-03-31", stato: "reviewed_commercialista", protocollo: null, dati: { calcolabile: true, trimestre: 1, righi } }];
     wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
-    expect(await screen.findByText(/Manca il codice fiscale di chi firma/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Scarica XML" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Scarica XML" })).toBeEnabled();
+    expect(screen.queryByText(/Manca il codice fiscale di chi firma/)).not.toBeInTheDocument();
   });
 });
 
