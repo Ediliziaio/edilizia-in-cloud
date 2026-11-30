@@ -19,6 +19,11 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+// `fattura_ricevuta_imposta_scadenza` è del 30/11/2026 e in `types.ts` non c'è: su
+// questo progetto i tipi generati non si rigenerano a ogni migrazione.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any;
+
 export function ScadenzaAMano({ fatturaId, rata, scadenza, etichetta }: {
   fatturaId: string;
   /** Il numero della rata da cambiare; assente per una fattura a rata unica. */
@@ -34,11 +39,11 @@ export function ScadenzaAMano({ fatturaId, rata, scadenza, etichetta }: {
   const [data, setData] = useState(scadenza ?? "");
   const salva = useMutation({
     mutationFn: async (iso: string) => {
-      const { error } = await supabase.rpc("fattura_ricevuta_imposta_scadenza", {
+      const { error } = await db.rpc("fattura_ricevuta_imposta_scadenza", {
         p_fattura_id: fatturaId,
         p_scadenza: iso,
         p_rata: rata ?? null,
-      } as never);
+      });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
