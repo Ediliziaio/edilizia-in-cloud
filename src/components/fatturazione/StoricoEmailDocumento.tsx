@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { Loader2, MailCheck, Paperclip } from "lucide-react";
+import { Loader2, Mail, MailCheck, MailOpen, Paperclip } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -243,5 +243,67 @@ export function StoricoEmailCliente({ email, limite = 20 }: { email: string | nu
         })}
       </ul>
     </section>
+  );
+}
+
+// ─── Lo scadenzario: il cliente l'ha almeno aperta? ──────────────────────────
+
+/**
+ * «Non ha pagato» e «non l'ha nemmeno aperta» sono due solleciti diversi (30/11/2026).
+ * Qui, per le fatture visibili nello scadenzario, l'ultimo invio e se è stato aperto:
+ * una sola andata per pagina, letta dalle celle attraverso il contesto.
+ */
+export interface InvioFattura {
+  fattura_id: string;
+  inviata_il: string;
+  aperta_il: string | null;
+  destinatario: string | null;
+  stato: string | null;
+}
+
+const ContestoFatture = createContext<Map<string, InvioFattura>>(new Map());
+
+export function InviiEmailFatture({ ids, children }: { ids: (string | null | undefined)[]; children: ReactNode }) {
+  const chiave = useMemo(
+    () => [...new Set(ids.filter((i): i is string => !!i))].sort().join(","),
+    [ids],
+  );
+  const { data } = useQuery({
+    queryKey: ["fatture-email-ultimo-invio", chiave],
+    enabled: chiave.length > 0,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async (): Promise<InvioFattura[]> => {
+      const { data, error } = await (supabase as any).rpc("fatture_email_ultimo_invio", {
+        p_fatture: chiave.split(","),
+      });
+      if (error) throw error;
+      return (data ?? []) as InvioFattura[];
+    },
+  });
+  const mappa = useMemo(() => new Map((data ?? []).map((r) => [r.fattura_id, r])), [data]);
+  return <ContestoFatture.Provider value={mappa}>{children}</ContestoFatture.Provider>;
+}
+
+/** L'icona accanto al documento: busta aperta se il cliente l'ha letta, chiusa se no. */
+export function EmailAlCliente({ fatturaId }: { fatturaId: string | null | undefined }) {
+  const t = useT();
+  const invio = useContext(ContestoFatture).get(fatturaId ?? "");
+  if (!invio) return null;
+  const aperta = !!invio.aperta_il;
+  return (
+    <span
+      className={`ml-1 inline-flex align-middle ${aperta ? "text-emerald-600" : "text-muted-foreground"}`}
+      title={aperta
+        ? t("Mandata per email il {quando} a {destinatario}, e aperta dal cliente", {
+            quando: quando(invio.inviata_il), destinatario: String(invio.destinatario ?? ""),
+          })
+        : t("Mandata per email il {quando} a {destinatario}, non ancora aperta", {
+            quando: quando(invio.inviata_il), destinatario: String(invio.destinatario ?? ""),
+          })}
+      aria-label={aperta ? t("Aperta dal cliente") : t("Inviata, non ancora aperta")}
+    >
+      {aperta ? <MailOpen className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />}
+    </span>
   );
 }

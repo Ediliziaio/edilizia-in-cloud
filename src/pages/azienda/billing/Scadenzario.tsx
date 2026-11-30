@@ -58,6 +58,7 @@ import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { formatCurrency } from "@/lib/formatters";
 import { ALTRI_FILTRI_VUOTI, CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
 import { SceltaEntitaInline, type OpzioneEntita } from "@/components/scadenzario/SceltaEntitaScadenzario";
+import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumento";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // Il grafico per mese si apre a richiesta (25/11/2026): chiuso, l'elenco parte sotto i numeri.
@@ -683,6 +684,9 @@ export default function Scadenzario() {
               uscite={annullabili.filter((s) => s.direction === "uscita").reduce((n, s) => n + Number(s.amount), 0)}
               azione={tr("Annulla selezionate")} inCorso={cancelMany.isPending} escluse={escluse} onPagina={selezione.pagina} onAzione={() => void annullaSelezionate()} />}
             <ErroriOperazioneRighe errori={erroriAnnullamento} />
+            {/* «L'ha almeno aperta?» (30/11/2026): una sola andata per la pagina, letta
+                dalle celle del documento. Senza il permesso Fatturazione non torna nulla. */}
+            <InviiEmailFatture ids={filtered.map((s) => s.invoice_id ?? null)}>
             <ScadenzarioTable
               effetti={effettiRiga}
               rimandoVuoto={rimandoVuoto}
@@ -703,6 +707,7 @@ export default function Scadenzario() {
               onAdd={() => setNewOpen(true)}
               onRowClick={(s) => setDettaglio(s.id)}
             />
+            </InviiEmailFatture>
             {/* Mobile: solo precedente/successiva (via righe per pagina e salti). Il
                 contenitore c'è solo quando la paginazione compare, per non
                 lasciare un margine vuoto sul desktop. */}
