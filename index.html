@@ -420,7 +420,7 @@
           'ediliziaincloud.com': true,
           'www.ediliziaincloud.com': true
         };
-        var PRIVATE_PREFIXES = /^\/(app|admin|azienda|cliente|dipendente|venditore|partner|produttore|tecnico|campo|entra|portale|portale-cliente|login|admin-login|clienti-login|lavori-login|commercialista-login|produttore-login|referral-login|auth-callback|reset-password|cambia-password|accetta-preventivo|preventivo|offerta|firma|firma-odv|firma-fea|booking|prenota|documenti-cantiere|nps|feedback|ref|talent-profile)(\/|$)/;
+        var PRIVATE_PREFIXES = /^\/(mobile|mobile-preview|app|admin|azienda|cliente|dipendente|venditore|partner|produttore|tecnico|campo|entra|portale|portale-cliente|login|admin-login|clienti-login|lavori-login|commercialista-login|produttore-login|referral-login|auth-callback|reset-password|cambia-password|accetta-preventivo|preventivo|offerta|firma|firma-odv|firma-fea|booking|prenota|documenti-cantiere|nps|feedback|ref|talent-profile)(\/|$)/;
         var isPublicMarketingPage = !!MARKETING_HOSTS[window.location.hostname] && !PRIVATE_PREFIXES.test(window.location.pathname || '/');
 
         // Flag letto da src/lib/meta/fbcTracker.ts (trackPixel) per non sparare

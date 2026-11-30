@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-11-30T11:29:43.224Z",
+  "device": "Playwright Chromium · 390×844, 320×740, 1440×1000",
+  "network": "Rete locale; offline simulato; nessun rallentamento artificiale",
+  "results": [
+    {
+      "name": "Home mobile, nessun errore e nessun overflow",
+      "ms": 878,
+      "status": "passed"
+    },
+    {
+      "name": "Crea fase e sottofase, riapri e modifica",
+      "ms": 2638,
+      "status": "passed"
+    },
+    {
+      "name": "Quantità incrementale, correzione cumulativa e storico",
+      "ms": 1349,
+      "status": "passed"
+    },
+    {
+      "name": "Rapportino con foto in meno di un minuto; riapertura e incremento unico",
+      "ms": 1616,
+      "status": "passed"
+    },
+    {
+      "name": "Invio fallito conserva la bozza, ricarica e retry senza doppioni",
+      "ms": 1548,
+      "status": "passed"
+    },
+    {
+      "name": "Fattura collegata al costo senza doppio importo; ripartizione verificata",
+      "ms": 943,
+      "status": "passed"
+    },
+    {
+      "name": "Preventivo: cliente inline, listino, voce manuale, sconto, modifica e PDF",
+      "ms": 2310,
+      "status": "passed"
+    },
+    {
+      "name": "Opportunità creata, aggiornata e persistente",
+      "ms": 1742,
+      "status": "passed"
+    },
+    {
+      "name": "Ruoli: operaio isolato, navigazione e URL diretti protetti",
+      "ms": 1875,
+      "status": "passed"
+    },
+    {
+      "name": "Offline conserva inserimenti e back chiude il pannello",
+      "ms": 811,
+      "status": "passed"
+    },
+    {
+      "name": "Ricerca, grafico per periodo, desktop, 320px e movimento ridotto",
+      "ms": 2759,
+      "status": "passed"
+    },
+    {
+      "name": "Due schede senza Web Locks: nessuna sovrascrittura e recupero del conflitto",
+      "ms": 1231,
+      "status": "passed"
+    }
+  ],
+  "errors": []
+}

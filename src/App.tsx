@@ -57,6 +57,8 @@ const AdminRoutesContainer = lazy(() => import("@/routes/adminRoutes"));
 const CompanyRoutesContainer = lazy(() => import("@/routes/companyRoutes"));
 const TecnicoRoutesContainer = lazy(() => import("@/routes/tecnicoRoutes"));
 const CampoRoutesContainer = lazy(() => import("@/routes/campoRoutes"));
+const MobileV1Preview = lazy(() => import("@/mobile-v1/App"));
+const MobileV1Live = lazy(() => import("@/mobile-v1/Live"));
 import { customerRoutes, employeeRoutes, salespersonRoutes, partnerRoutes, produttoreRoutes } from "@/routes/portalRoutes";
 // 🛠️ 2026-05-22: tecnicoRoutes/campoRoutes ora caricati via lazy containers
 // (TecnicoRoutesContainer/CampoRoutesContainer sopra) → rimossi gli import diretti
@@ -480,10 +482,10 @@ function CityOrNotFound() {
 
 const MARKETING_ANALYTICS_HOSTS = new Set(["ediliziaincloud.com", "www.ediliziaincloud.com"]);
 const PRIVATE_ANALYTICS_PREFIXES =
-  /^\/(app|admin|azienda|commercialista|cliente|dipendente|venditore|partner|produttore|produttore-login|tecnico|campo|entra|portale|portale-cliente|login|carica-file|admin-login|clienti-login|lavori-login|referral-login|commercialista-login|auth-callback|reset-password|cambia-password|accetta-preventivo|preventivo|offerta|firma|firma-odv|firma-fea|firma-sal|booking|prenota|appuntamento|nps|feedback|ref|talent-profile|candidatura|q)(\/|$)/;
+  /^\/(mobile|mobile-preview|app|admin|azienda|commercialista|cliente|dipendente|venditore|partner|produttore|produttore-login|tecnico|campo|entra|portale|portale-cliente|login|carica-file|admin-login|clienti-login|lavori-login|referral-login|commercialista-login|auth-callback|reset-password|cambia-password|accetta-preventivo|preventivo|offerta|firma|firma-odv|firma-fea|firma-sal|booking|prenota|appuntamento|nps|feedback|ref|talent-profile|candidatura|q)(\/|$)/;
 
 const PRIVATE_APP_PREFIXES =
-  /^\/(app|admin|azienda|commercialista|cliente|dipendente|venditore|partner|produttore|tecnico|campo|entra|portale|portale-cliente|talent-profile|candidatura|q)(\/|$)/;
+  /^\/(mobile|mobile-preview|app|admin|azienda|commercialista|cliente|dipendente|venditore|partner|produttore|tecnico|campo|entra|portale|portale-cliente|talent-profile|candidatura|q)(\/|$)/;
 
 function canTrackMarketingPage(pathname: string) {
   if (typeof window === "undefined") return false;
@@ -620,6 +622,8 @@ const Gestionale = () => (
           <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Public Routes */}
+              <Route path="/mobile-preview/*" element={<MobileV1Preview />} />
+              <Route path="/mobile/*" element={<ProtectedRoute allowedRoles={["company_admin","company_staff","multi_company_user","salesperson","employee","subcontractor"]}><MobileV1Live /></ProtectedRoute>} />
               <Route path="/home" element={<Navigate to="/" replace />} />
               <Route path="/register" element={<Navigate to="/demo/" replace />} />
               <Route path="/demo" element={<Demo />} />

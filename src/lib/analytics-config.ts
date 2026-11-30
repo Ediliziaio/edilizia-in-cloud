@@ -90,6 +90,8 @@ export const SITE_ANALYTICS_CONFIG = {
     "/per"
   ],
   "excludedPathPrefixes": [
+    "/mobile",
+    "/mobile-preview",
     "/api",
     "/auth",
     "/app",

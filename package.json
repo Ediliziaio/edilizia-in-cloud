@@ -63,7 +63,12 @@
     "check:edge-runtime": "cd scripts/fixtures/edge-runtime && npx --yes deno@2.9.6 check --frozen --lock=deno.lock ../../../supabase/functions/bank-distyra/index.ts ../../../supabase/functions/dispatch-global-webhooks/index.ts ../../../supabase/functions/send-webhook/index.ts ../../../supabase/functions/silvio-chat/index.ts ../../../supabase/functions/silvio-execute-action/index.ts ../../../supabase/functions/fv-leggi-bolletta/index.ts ../../../supabase/functions/fv-calcolo-finanziario/index.ts ../../../supabase/functions/fv-genera-pdf/index.ts",
     "test:pdf-runtime": "cd scripts/fixtures/edge-runtime && npx --yes deno@2.9.6 run --frozen --lock=deno.lock --allow-env=NODE_ENV smoke-pdf.ts",
     "lint:ci": "node scripts/eslint-ratchet.mjs",
-    "test:stabilizzazione-ui": "vitest run src/test/ui/openwaInboxSelezione.test.tsx src/test/ui/nuovaScadenzaAccessibile.test.tsx src/test/ui/fattureModificheConcorrenti.test.tsx src/test/ui/silvioFabPannello.test.tsx src/test/logic/prerenderIndexShell.test.ts --maxWorkers=2"
+    "test:stabilizzazione-ui": "vitest run src/test/ui/openwaInboxSelezione.test.tsx src/test/ui/nuovaScadenzaAccessibile.test.tsx src/test/ui/fattureModificheConcorrenti.test.tsx src/test/ui/silvioFabPannello.test.tsx src/test/logic/prerenderIndexShell.test.ts --maxWorkers=2",
+    "dev:mobile-v1": "vite --config vite.mobile-v1.config.ts",
+    "build:mobile-v1": "vite build --config vite.mobile-v1.config.ts",
+    "preview:mobile-v1": "vite preview --config vite.mobile-v1.config.ts --host 127.0.0.1 --port 4187 --strictPort",
+    "test:mobile-v1": "vitest run src/test/mobile-v1 --maxWorkers=2",
+    "test:mobile-v1:browser": "node scripts/mobile-v1-e2e.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.5.1",

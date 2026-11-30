@@ -1,0 +1,29 @@
+{
+  "timestamp": "2026-11-30T11:30:40.665Z",
+  "results": [
+    {
+      "mode": "locale",
+      "browser": "148.0.7778.96",
+      "viewport": "390×844",
+      "cache": "fredda",
+      "network": "localhost senza throttling",
+      "homeReadyMs": 819,
+      "lcpMs": 464,
+      "domContentLoadedMs": 211,
+      "transferredBytes": 156845,
+      "pdfLoaded": false
+    },
+    {
+      "mode": "rete-cantiere-simulata",
+      "browser": "148.0.7778.96",
+      "viewport": "390×844",
+      "cache": "fredda",
+      "network": "150 ms latenza; 200 KiB/s download; 90 KiB/s upload; CPU 4×",
+      "homeReadyMs": 2259,
+      "lcpMs": 1804,
+      "domContentLoadedMs": 960,
+      "transferredBytes": 156845,
+      "pdfLoaded": false
+    }
+  ]
+}

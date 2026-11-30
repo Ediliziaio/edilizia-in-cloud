@@ -69,3 +69,8 @@ __pycache__/
 
 # File temporaneo delle verifiche di tipo (tsconfig.tmp-*.json): si crea e si cancella da sé.
 tsconfig.tmp-*.json
+
+# Preview mobile V1: build e risultati locali
+/dist-mobile-v1/
+/output/mobile-v1/
+/dist-mobile-v1-app/
