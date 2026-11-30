@@ -119,13 +119,13 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
               <tbody>{(distinte.data ?? []).map((r, i) => {
                 const scarto = r.scarto ?? 0;
                 const grave = scartoGrave(r.scarto);
-                return <tr key={`${r.strumento}-${r.riga}-${r.data_distinta ?? i}`} className="border-t">
+                return <tr key={`${r.movimento_id ?? r.strumento}-${r.riga}-${r.data_distinta ?? ""}-${i}`} className="border-t">
                   <td><span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[10px] uppercase text-muted-foreground">{r.strumento === "rid" ? t("RID") : t("Ri.Ba.")}</span>
                     {r.data_distinta ? formatDateIt(r.data_distinta)
                     : r.riga === "futura" ? t("Non ancora addebitate")
                     : r.riga === "senza_distinta" ? t("Scadute e mai addebitate")
                     : t("Senza scadenza")}
-                    <span className="ml-1.5 text-muted-foreground">{t("{n} rate", { n: r.riba_nostre })}</span></td>
+                    <span className="ml-1.5 text-muted-foreground">{r.riba_nostre === 0 && r.riga === "distinta" ? t("nessuna rata nostra") : t("{n} rate", { n: r.riba_nostre })}</span></td>
                   <td className="text-right tabular-nums">{r.importo_banca != null ? formatCurrency(r.importo_banca) : "—"}</td>
                   <td className="text-right tabular-nums">{formatCurrency(r.importo_nostro)}</td>
                   <td className={cn("text-right font-semibold tabular-nums", grave && "text-destructive")}>
@@ -137,7 +137,7 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
               })}</tbody>
             </table>}
         <p className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">
-          {t("Una rata appartiene all'addebito che la ritira entro una settimana dalla scadenza; Ri.Ba. e RID non si sommano mai nella stessa riga. «Scadute e mai addebitate» comprende anche il periodo precedente al collegamento della banca, che non si può confrontare.")}
+          {t("Una distinta Ri.Ba. è il blocco che la banca ritira in un giorno; un RID è un singolo addebito, accoppiato a una rata dello stesso importo entro una settimana dalla scadenza, e solo quando la scelta è unica. «Scadute e mai addebitate» comprende anche il periodo precedente al collegamento della banca, che non si può confrontare.")}
         </p>
       </div>}
     </section>

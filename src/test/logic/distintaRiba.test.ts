@@ -32,6 +32,10 @@ const FATTURA = "f0000000-0000-4000-a000-00000000f001";
 const sqlA = readFileSync("supabase/migrations/20290707810000_quadratura_riba_e_rid.sql", "utf8")
   .split("create or replace function public.scadenzario_quadratura")[0];
 const sqlB = readFileSync("supabase/migrations/20290707820000_distinta_chiude_le_sue_rate.sql", "utf8");
+// La correzione dei RID rifà l'accoppiamento e `distinta_proposta`: va dopo, come
+// in produzione.
+const sqlC = readFileSync("supabase/migrations/20290707830000_rid_accoppiati_per_importo.sql", "utf8");
+const SDD = "b0000000-0000-4000-a000-0000000000d2";
 
 let db: PGlite;
 
@@ -78,6 +82,7 @@ beforeAll(async () => {
   `);
   await db.exec(sqlA);
   await db.exec(sqlB);
+  await db.exec(sqlC);
   await db.exec(`
     insert into suppliers(id, company_id, name)
       values ('d0000000-0000-4000-a000-00000000d001', '${AZIENDA}', 'Lonati Cave');
@@ -88,7 +93,10 @@ beforeAll(async () => {
     -- La distinta: la banca ha ritirato 1.000 € il 2 novembre.
     insert into bank_transactions(id, company_id, booking_date, amount, description, reconciliation_status)
       values ('${DISTINTA}', '${AZIENDA}', '2026-11-02', -1000,
-              'RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0030', 'pending');
+              'RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0030', 'pending'),
+      -- Un RID: un mandato, un addebito, una rata dello stesso importo.
+             ('${SDD}', '${AZIENDA}', '2026-11-02', -253.35,
+              'SDD Core - Richiesta Incasso SEPA RID 1517064 CTR 1', 'pending');
   `);
 });
 afterAll(async () => { await db?.close(); });
@@ -177,6 +185,35 @@ describe("distinta_proposta: che cosa si può chiudere, e perché no", () => {
     const p = await proposta();
     expect(Number(p.importo_banca)).toBe(1000);
     expect(Number(p.residuo)).toBe(700);
+  });
+});
+
+describe("distinta_proposta su un RID: la sola rata accoppiata per importo", () => {
+  it("propone la rata dello stesso importo, e non quelle che passano di lì", async () => {
+    await rata("e0000000-0000-4000-a000-0000000d0001", 253.35);
+    // Stessa finestra, importo diverso: non è di questo addebito.
+    await rata("e0000000-0000-4000-a000-0000000d0002", 900, { numero: 2 });
+    await db.exec(`update rate_fornitori set metodo = 'rid'`);
+    const r = await db.query<{ p: PropostaDistinta }>(
+      "select public.distinta_proposta($1) as p", [SDD]);
+    const p = r.rows[0].p;
+    expect(p.strumento).toBe("rid");
+    expect(Number(p.residuo)).toBe(253.35);
+    expect(p.rate).toHaveLength(1);
+    expect(Number(p.rate[0].importo_proposto)).toBe(253.35);
+    // Un RID è un addebito per sé: non c'è niente «altro, quel giorno».
+    expect(p.altri_addebiti_quel_giorno).toBe(0);
+    // E la somma coincide subito: il comando è acceso.
+    expect(impedimento(p, new Set([p.rate[0].rata_id]))).toBeNull();
+  });
+
+  it("senza nessuna rata dello stesso importo non propone niente", async () => {
+    await rata("e0000000-0000-4000-a000-0000000d0003", 900);
+    await db.exec(`update rate_fornitori set metodo = 'rid'`);
+    const r = await db.query<{ p: PropostaDistinta }>(
+      "select public.distinta_proposta($1) as p", [SDD]);
+    expect(r.rows[0].p.rate).toHaveLength(0);
+    expect(impedimento(r.rows[0].p, new Set())).toBe("nessuna_scelta");
   });
 });
 

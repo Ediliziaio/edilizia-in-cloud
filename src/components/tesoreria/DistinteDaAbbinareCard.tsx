@@ -11,6 +11,10 @@
  * l'estratto conto. Ogni riga dice quanto ha preso la banca, quanto risulta a
  * noi e lo scarto: le righe a scarto zero si chiudono con un comando, le altre
  * si aprono per capire. Se non c'è niente da abbinare il riquadro non c'è.
+ *
+ * Una riga Ri.Ba. è la distinta di un giorno (il blocco che la banca ritira);
+ * una riga RID è un singolo addebito, accoppiato alla sua rata per importo. Per
+ * questo un giorno può avere una riga Ri.Ba. e quattro righe RID.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -77,10 +81,12 @@ export function DistinteDaAbbinareCard({ companyId }: { companyId: string }) {
           {t("La banca ha addebitato questi importi in blocco. Finché non sono abbinati, le rate restano aperte nello scadenzario anche se i soldi sono usciti.")}
         </p>
         <div className="divide-y rounded-xl border">
-          {mostrate.map((r) => {
+          {mostrate.map((r, i) => {
             const grave = scartoGrave(r.scarto);
+            // Un giorno può avere più addebiti RID: la chiave è il movimento.
             return (
-              <div key={`${r.strumento}-${r.data_distinta}`} className="flex items-center gap-3 px-3 py-2 text-sm">
+              <div key={r.movimento_id ?? `${r.strumento}-${r.data_distinta}-${i}`}
+                className="flex items-center gap-3 px-3 py-2 text-sm">
                 <span className="w-20 shrink-0 tabular-nums text-xs text-muted-foreground">
                   {r.data_distinta ? formatDateIt(r.data_distinta) : "—"}
                 </span>
@@ -88,7 +94,9 @@ export function DistinteDaAbbinareCard({ companyId }: { companyId: string }) {
                   <p className="font-medium">
                     {r.strumento === "rid" ? t("Addebito RID") : t("Distinta Ri.Ba.")}
                     <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      {t("{n} rate a noi", { n: String(r.riba_nostre) })}
+                      {r.riba_nostre === 0
+                      ? t("nessuna rata nostra")
+                      : t("{n} rate a noi", { n: String(r.riba_nostre) })}
                     </span>
                   </p>
                   <p className="truncate text-[11px] text-muted-foreground">
@@ -115,11 +123,12 @@ export function DistinteDaAbbinareCard({ companyId }: { companyId: string }) {
                     {grave ? t("Guarda") : t("Abbina")}
                   </Button>
                 ) : (
-                  // Più addebiti dello stesso tipo quel giorno: il confronto è
-                  // sul totale del giorno, l'abbinamento va fatto movimento per
-                  // movimento dalla riconciliazione.
+                  // Due distinte Ri.Ba. nello stesso giorno: il confronto è sul
+                  // totale della giornata e non si sa da quale movimento
+                  // partire, quindi si abbina dalla riconciliazione. Per i RID
+                  // non capita: ogni addebito è una riga sua.
                   <span className="w-[72px] shrink-0 text-right text-[11px] text-muted-foreground">
-                    {t("più addebiti")}
+                    {t("più distinte")}
                   </span>
                 )}
               </div>

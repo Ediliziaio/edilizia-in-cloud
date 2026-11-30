@@ -8,12 +8,17 @@
  * appartenga solo all'addebito che la ritira entro una settimana, e che il
  * resto esca nelle righe a sé.
  *
- * Dal 30/11 (lotto RID) ci sono due cose in più da tenere:
+ * Dal 30/11 ci sono i RID, e sono un'altra cosa:
  *   · Ri.Ba. e RID non si sommano mai nella stessa riga, nemmeno quando la
  *     banca li addebita lo stesso giorno;
- *   · il confronto è per GIORNO, non per movimento: la banca addebita quattro
- *     RID diversi il 2 settembre, e assegnarli tutti al primo inventava tre
- *     scarti che non esistono.
+ *   · una distinta Ri.Ba. è un BLOCCO e si confronta a totale di giornata; un
+ *     RID è un mandato, e si accoppia a UNA rata per importo esatto. Sommare i
+ *     RID di una giornata contro le rate della settimana produceva percentuali
+ *     inventate (+5935% su Vulcano);
+ *   · si accoppia solo quando la scelta è unica da entrambi i lati. Allineare
+ *     per ordine di data non funziona, e il test lo tiene: undici rate mensili
+ *     e quattro addebiti (la banca è collegata da agosto) non si allineano, e
+ *     ordinando non si formava nessuna delle coppie vere.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -21,16 +26,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { scartoGrave, vociDaMostrare, type Quadratura } from "@/lib/finance/quadraturaScadenzario";
 
+// Il primo file contiene anche `scadenzario_quadratura`, che legge mezzo
+// schema: qui si prova l'assegnazione, che sta nella prima metà. Il secondo
+// corregge l'accoppiamento dei RID e va applicato dopo, come in produzione.
 const sql = readFileSync("supabase/migrations/20290707810000_quadratura_riba_e_rid.sql", "utf8")
-  // Il file contiene anche `scadenzario_quadratura`, che legge mezzo schema:
-  // qui si prova l'assegnazione, che sta nella prima metà.
   .split("create or replace function public.scadenzario_quadratura")[0];
+const sqlRid = readFileSync("supabase/migrations/20290707830000_rid_accoppiati_per_importo.sql", "utf8")
+  // `distinta_proposta` è del lotto dell'abbinamento e qui non serve.
+  .split("create or replace function public.distinta_proposta")[0];
 const AZIENDA = "a0000000-0000-4000-a000-000000000001";
 
 let db: PGlite;
 type Riga = { riga: string; strumento: string; data_distinta: string | Date | null;
               movimento_id: string | null; importo_banca: number | null; riconciliata: boolean | null;
-              riba_nostre: number; importo_nostro: number; scarto: number | null };
+              riba_nostre: number; importo_nostro: number; scarto: number | null; scarto_pct: number | null };
 
 beforeAll(async () => {
   db = new PGlite();
@@ -48,6 +57,7 @@ beforeAll(async () => {
       metodo text, stato text, scadenza date, pagata_il date, importo numeric);
   `);
   await db.exec(sql);
+  await db.exec(sqlRid);
   const addebito = (data: string, importo: number, stato: string | null, causale: string) =>
     db.query(
       `insert into bank_transactions(company_id, booking_date, amount, description, reconciliation_status)
@@ -75,22 +85,45 @@ beforeAll(async () => {
   await rata("riba", null, 50);                   // senza scadenza né pagamento
   await rata("riba", "2026-08-31", 99, null, "stornata"); // stornata: non conta
 
-  // Lo stesso 31 agosto la banca addebita anche due RID, da due mandati diversi.
+  // Lo stesso 31 agosto la banca addebita anche due RID, da due mandati diversi:
+  // ognuno si accoppia alla SUA rata, e non si sommano fra loro.
   await sdd("2026-08-31", 60, "pending", "Fastweb S.p.A.");
   await sdd("2026-08-31", 40, "pending", "Wind Tre S.p.A.");
-  await rata("rid", "2026-08-31", 100);           // la coppia di RID fa esattamente 100
-  await rata("rid", "2026-05-31", 777);           // RID arretrato
+  await rata("rid", "2026-08-31", 60);
+  await rata("rid", "2026-08-30", 40);
+  await rata("rid", "2026-05-31", 777);           // RID arretrato, mai addebitato
+  // Un addebito che in piattaforma non ha nessuna rata (lo Stellantis di Vulcano).
+  await sdd("2026-09-07", 347.86, "pending", "STELLANTIS FINANCIAL");
+  // Due rate dello stesso importo nella stessa finestra: la scelta non è unica,
+  // quindi non si accoppia niente e lo si va a vedere.
+  await sdd("2026-10-05", 500, "pending", "Pillar srl");
+  await rata("rid", "2026-10-01", 500);
+  await rata("rid", "2026-10-02", 500);
+  // Il leasing mensile da 97,60 €: rate da giugno, banca collegata da agosto.
+  // Ordinando per data non si accoppiava nulla; con l'univocità sì.
+  for (const giorno of ["2026-06-30", "2026-07-31", "2026-08-31", "2026-09-30"])
+    await rata("rid", giorno, 97.6);
+  await sdd("2026-08-31", 97.6, "pending", "I.V.N.G. S.p.a.");
+  await sdd("2026-09-30", 97.6, "pending", "I.V.N.G. S.p.a.");
 });
 afterAll(async () => { await db?.close(); });
+
+async function righe(): Promise<Riga[]> {
+  const r = await db.query<Riga>("select * from public.riba_quadratura_distinte($1)", [AZIENDA]);
+  return r.rows;
+}
+const giorno = (d: string | Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+/** I RID di un giorno: più di uno, perché ogni addebito ha la sua riga. */
+const righeRid = (tutte: Riga[], data: string) =>
+  tutte.filter((x) => x.strumento === "rid" && x.riga === "distinta" && giorno(x.data_distinta) === data);
 
 async function leggi(): Promise<Record<string, Riga>> {
   const r = await db.query<Riga>("select * from public.riba_quadratura_distinte($1)", [AZIENDA]);
   const per: Record<string, Riga> = {};
   // PGlite restituisce una `date` come oggetto Date: la chiave è strumento + giorno in ISO.
-  for (const x of r.rows) {
-    const quando = x.data_distinta ? new Date(x.data_distinta).toISOString().slice(0, 10) : x.riga;
-    per[`${x.strumento}:${quando}`] = x;
-  }
+  // Per le Ri.Ba. la chiave basta (una distinta per giorno); i RID di un giorno
+  // sono più di uno e si leggono con `righeRid`.
+  for (const x of r.rows) per[`${x.strumento}:${giorno(x.data_distinta) ?? x.riga}`] = x;
   return per;
 }
 
@@ -134,29 +167,54 @@ describe("riba_quadratura_distinte", () => {
     expect(r["riba:2026-11-02"].riconciliata).toBe(true);
   });
 
-  it("i RID stanno in righe loro: lo stesso giorno non si somma con le Ri.Ba.", async () => {
+  it("i RID non si sommano con le Ri.Ba. dello stesso giorno", async () => {
     const r = await leggi();
-    // Lo stesso 31/08 ci sono due righe, una per strumento, con numeri diversi.
     expect(Number(r["riba:2026-08-31"].importo_banca)).toBe(1000);
-    expect(Number(r["rid:2026-08-31"].importo_banca)).toBe(100);
-    expect(Number(r["rid:2026-08-31"].importo_nostro)).toBe(100);
-    expect(Number(r["rid:2026-08-31"].scarto)).toBe(0);
+    // Il 31/08 ci sono tre addebiti RID (60, 40, 97,60): righe distinte, non 1.000.
+    expect(righeRid(await righe(), "2026-08-31")).toHaveLength(3);
   });
 
-  it("due addebiti dello stesso giorno fanno una riga sola, e non si abbina da lì", async () => {
-    const r = await leggi();
-    // Il confronto è sul totale del giorno: due RID per 60 + 40 contro una rata
-    // da 100. Senza `movimento_id` non si offre il comando, perché non si sa
-    // quale dei due movimenti chiuda quella rata.
-    expect(r["rid:2026-08-31"].riba_nostre).toBe(1);
-    expect(r["rid:2026-08-31"].movimento_id).toBeNull();
-    // Dove l'addebito è uno, invece, il movimento c'è.
-    expect(r["riba:2026-08-31"].movimento_id).not.toBeNull();
+  it("ogni RID si accoppia alla sua rata, uno a uno, e il movimento c'è", async () => {
+    const rid = righeRid(await righe(), "2026-08-31");
+    const sessanta = rid.find((x) => Number(x.importo_banca) === 60)!;
+    const quaranta = rid.find((x) => Number(x.importo_banca) === 40)!;
+    for (const x of [sessanta, quaranta]) {
+      expect(x.riba_nostre).toBe(1);
+      expect(Number(x.scarto)).toBe(0);
+      // Da qui si abbina: l'addebito è uno e la rata è una.
+      expect(x.movimento_id).not.toBeNull();
+    }
+  });
+
+  it("un addebito senza nessuna rata dello stesso importo è uno scarto pieno", async () => {
+    const rid = righeRid(await righe(), "2026-09-07");
+    expect(rid).toHaveLength(1);
+    expect(rid[0].riba_nostre).toBe(0);
+    expect(Number(rid[0].scarto)).toBe(-347.86);
+    // Mai una percentuale inventata: al massimo -100%, cioè «non c'è».
+    expect(Number(rid[0].scarto_pct)).toBe(-100);
+  });
+
+  it("con due rate possibili non si accoppia niente, e lo si va a vedere", async () => {
+    const rid = righeRid(await righe(), "2026-10-05");
+    expect(rid[0].riba_nostre).toBe(0);
+    expect(Number(rid[0].scarto)).toBe(-500);
+  });
+
+  it("undici rate mensili e la banca collegata a metà: le coppie vere si formano", async () => {
+    // È il caso che l'allineamento per ordine di data sbagliava tutto: le rate
+    // da 97,60 € partono da giugno, gli addebiti da agosto.
+    for (const giorno of ["2026-08-31", "2026-09-30"]) {
+      const x = righeRid(await righe(), giorno).find((y) => Number(y.importo_banca) === 97.6)!;
+      expect(x.riba_nostre).toBe(1);
+      expect(Number(x.scarto)).toBe(0);
+    }
   });
 
   it("l'arretrato dei RID non finisce in quello delle Ri.Ba.", async () => {
     const r = await leggi();
-    expect(Number(r["rid:senza_distinta"].importo_nostro)).toBe(777);
+    // 777 + le due da 500 ambigue + le due rate da 97,60 di giugno e luglio.
+    expect(Number(r["rid:senza_distinta"].importo_nostro)).toBe(1972.2);
     expect(Number(r["riba:senza_distinta"].importo_nostro)).toBe(7000);
   });
 });
