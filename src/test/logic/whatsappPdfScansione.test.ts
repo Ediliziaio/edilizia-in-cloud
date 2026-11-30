@@ -80,7 +80,9 @@ describe("PDF scansionato ricevuto su WhatsApp", () => {
         companyId: "azienda",
         userId: "utente",
         taskKey: "pdf_vision_extract",
-        idempotencyKey: "wa_ddt_pdf_azienda_messaggio",
+        idempotencyKey: "wa_ddt_pdf_azienda_messaggio:ocr-haiku-5.5-v1",
+        forceModel: "anthropic/claude-haiku-5.5",
+        disableModelFallback: true,
       }),
     );
     const call = m.ai.mock.calls[0][0];

@@ -1,12 +1,13 @@
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import {
   DDT_EXTRACTION_PROMPT,
+  DDT_EXTRACTION_VERSION,
   normalizeDdtPayload,
 } from "../_shared/estrazioneDdt.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { istruzioniRilettura, leggiDocumentoVerificato } from "../_shared/letturaDocumentoVerificata.ts";
 import { pagineDegliOriginali, partiPerRilettura, type OriginaleLettura } from "../_shared/partiRiletturaDocumento.ts";
-import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { percorsoStorageSicuro } from "../_shared/storageAmmesso.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
@@ -245,11 +246,11 @@ export async function processaDocumento(
         return aiRouterComplete({
           supabase: db, taskKey: "pdf_vision_extract", companyId: j.company_id,
           userId: j.created_by ?? undefined,
-          idempotencyKey: `ddt_persistente_${j.company_id}_${j.file_hash}:verificata-v1:${passo.tentativo}`,
+          idempotencyKey: `ddt_persistente_${j.company_id}_${j.file_hash}:${DDT_EXTRACTION_VERSION}:${passo.tentativo}`,
           messages: [
             { role: "system", content: conRegoleDocumento(DDT_EXTRACTION_PROMPT) },
             { role: "user", content: [
-              { type: "text", text: "Queste pagine appartengono allo stesso documento. Leggi tutte le righe una sola volta, conservando annotazioni e riferimenti. Numera le pagine consecutivamente anche fra allegati." },
+              { type: "text", text: "Queste pagine sono state caricate insieme: verifica se appartengono allo stesso documento o se sono versioni discordanti. Leggi le righe senza sommare documenti diversi e conserva annotazioni e riferimenti. Numera le posizioni nel file consecutivamente anche fra allegati, separatamente dalla numerazione stampata." },
               ...(selezionate.length ? selezionate : contenuti),
               ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : []),
             ] },

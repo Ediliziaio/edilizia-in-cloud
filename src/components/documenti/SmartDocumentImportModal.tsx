@@ -57,6 +57,7 @@ import {
   getSmartImportFileKind,
   getSmartImportRiskLevel,
   requiresDocTypeConfirmation,
+  isReviewInternalKey,
   type SmartValidationWarning,
 } from "@/lib/documenti/smartDocumentImport";
 import type { JSX } from "react";
@@ -64,7 +65,11 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { preparaDocumento, mimeDocumento } from "@/lib/ddt/preparaDocumento";
 import { QualitaDocumento } from "./QualitaDocumento";
+import { useConfermaQualitaFoto } from "./useConfermaQualitaFoto";
+import { PdfSeparatiDocumento } from "./PdfSeparatiDocumento";
 import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
+import { attendiAnalisiDocumento, ErroreAttesaAnalisi } from "@/lib/documenti/attendiAnalisiDocumento";
+import { leggiSegmentazioneDocumento, richiedeRevisioneSegmenti } from "../../../shared/documenti/segmentazione";
 
 // Sostituiamo i tip di AIProcessingStage iniettando un wrapper minimale.
 // (Per non duplicare tutto il file riusiamo lo stesso componente — i tip
@@ -112,9 +117,7 @@ interface ClassifyResponse {
     hint?: string;
   };
   ai_meta: {
-    model_used: string;
-    cost_billed_eur: number;
-    elapsed_ms: number;
+    model_used: string | null;
   };
   file?: {
     storage_bucket: string;
@@ -166,11 +169,6 @@ interface DeepExtractResponse {
   summary?: string;
   confidence?: number;
   warnings?: string[];
-  ai_meta: {
-    model_used: string;
-    cost_billed_eur: number;
-    elapsed_ms: number;
-  };
 }
 
 interface LinkerSuggestion {
@@ -290,6 +288,9 @@ function SmartDocumentImportSession({
 }: Props) {
   const t = useT();
   const descrizioneId = useId();
+  const confermaQualita = useConfermaQualitaFoto();
+  const [verificandoFoto, setVerificandoFoto] = useState(false);
+  const preflightAttivo = useRef(false);
   const navigate = useNavigate();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -301,6 +302,7 @@ function SmartDocumentImportSession({
     useState<"uploading" | "extracting_text" | "analyzing_ai" | "validating" | "review" | "failed" | null>(null);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [riprovaConsentita, setRiprovaConsentita] = useState(true);
   const [result, setResult] = useState<ClassifyResponse | null>(null);
   const [selectedDocType, setSelectedDocType] = useState<string>("altro");
   const [deepResult, setDeepResult] = useState<DeepExtractResponse | null>(null);
@@ -308,6 +310,7 @@ function SmartDocumentImportSession({
   const [linking, setLinking] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const operazione = useRef(0);
+  const caricamento = useRef<{ file: File; companyId: string; bucketRichiesto: string; bucket: string; path: string; lettura: File; percorsoLettura: string; copiaCaricata: boolean } | null>(null);
   useLayoutEffect(() => () => { operazione.current++; }, []);
 
   const reset = () => {
@@ -317,11 +320,13 @@ function SmartDocumentImportSession({
     setClassifyStatus(null);
     setProgress("");
     setError(null);
+    setRiprovaConsentita(true);
     setResult(null);
     setSelectedDocType("altro");
     setDeepResult(null);
     setLinkerResult(null);
     setLinking(false);
+    setVerificandoFoto(false);
   };
 
   const handleClose = () => {
@@ -330,6 +335,7 @@ function SmartDocumentImportSession({
   };
 
   const handleFileSelect = useCallback((f: File) => {
+    if (preflightAttivo.current) return;
     const ext = "." + f.name.split(".").pop()?.toLowerCase();
     if (!ACCEPTED_EXT.some(accepted => accepted === ext)) {
       toast.error(t("Formato non supportato. Usa PDF, immagine, Excel, XPWE o DCF."));
@@ -357,15 +363,26 @@ function SmartDocumentImportSession({
   );
 
   const handleStartClassify = async () => {
-    if (!file || !companyId || !user) return;
+    if (!file || !companyId || !user || preflightAttivo.current) return;
     const estensione = "." + file.name.split(".").pop()?.toLowerCase();
     if (!ACCEPTED_EXT.includes(estensione)) { toast.error(t("Formato non supportato. Usa PDF, immagine, Excel, XPWE o DCF.")); return; }
     const limite = getSmartImportMaxSize(file.name);
     if (!file.size || file.size > limite) { toast.error(t("File troppo grande o vuoto (max {MAX_SIZE}).", { MAX_SIZE: formatBytes(limite) })); return; }
     const tentativo = ++operazione.current;
     const attuale = () => tentativo === operazione.current;
+    preflightAttivo.current = true;
+    setVerificandoFoto(true);
+    let procedi: boolean;
+    try {
+      procedi = await confermaQualita([file], attuale);
+    } finally {
+      preflightAttivo.current = false;
+      if (attuale()) setVerificandoFoto(false);
+    }
+    if (!procedi || !attuale()) return;
     setStep(2);
     setError(null);
+    setRiprovaConsentita(true);
     setClassifyStatus("uploading");
     setProgress(t("Carico il file…"));
 
@@ -373,29 +390,32 @@ function SmartDocumentImportSession({
       // Conserva l'originale. I formati fotografici non accettati dall'AI hanno
       // una copia di lettura distinta; allegati e download restano sull'originale.
       const tipoFile = getSmartImportFileKind(file.name, file.type);
-      const lettura = ["pdf", "image"].includes(tipoFile) ? (await preparaDocumento(file)).lettura : file;
+      const precedente = caricamento.current;
+      const riusa = precedente?.file === file && precedente.companyId === companyId && precedente.bucketRichiesto === storageBucket ? precedente : null;
+      const lettura = riusa?.lettura ?? (["pdf", "image"].includes(tipoFile) ? (await preparaDocumento(file)).lettura : file);
       if (!attuale()) return;
       // 1. Upload to storage. Try preferred bucket first, fallback su "computi"
-      const path = `${companyId}/smart-${Date.now()}-${safeStorageName(file.name)}`;
+      const path = riusa?.path ?? `${companyId}/smart-${Date.now()}-${safeStorageName(file.name)}`;
 
-      let usedBucket = storageBucket;
-      let upErr = (
-        await supabase.storage.from(storageBucket).upload(path, file)
-      ).error;
-      if (!attuale()) return;
-
-      if (upErr && upErr.message?.includes("Bucket not found")) {
-        // Bucket non ancora creato → fallback su "computi" che esiste sicuramente
-        usedBucket = "computi";
-        upErr = (await supabase.storage.from("computi").upload(path, file)).error;
+      let usedBucket = riusa?.bucket ?? storageBucket;
+      if (!riusa) {
+        let upErr = (await supabase.storage.from(storageBucket).upload(path, file)).error;
         if (!attuale()) return;
+        if (upErr && upErr.message?.includes("Bucket not found")) {
+          usedBucket = "computi";
+          upErr = (await supabase.storage.from("computi").upload(path, file)).error;
+          if (!attuale()) return;
+        }
+        if (upErr) throw new Error(`Upload: ${upErr.message}`);
       }
-      if (upErr) throw new Error(`Upload: ${upErr.message}`);
-      const percorsoLettura = lettura === file ? path : `${path}-lettura-${safeStorageName(lettura.name)}`;
-      if (percorsoLettura !== path) {
+      const percorsoLettura = riusa?.percorsoLettura ?? (lettura === file ? path : `${path}-lettura-${safeStorageName(lettura.name)}`);
+      const ricevuta = riusa ?? { file, companyId, bucketRichiesto: storageBucket, bucket: usedBucket, path, lettura, percorsoLettura, copiaCaricata: percorsoLettura === path };
+      caricamento.current = ricevuta;
+      if (!ricevuta.copiaCaricata) {
         const { error: erroreCopia } = await supabase.storage.from(usedBucket).upload(percorsoLettura, lettura);
         if (!attuale()) return;
         if (erroreCopia) throw new Error(t("Originale conservato. La copia per la lettura non si è caricata: riprova."));
+        ricevuta.copiaCaricata = true;
       }
 
       setClassifyStatus("extracting_text");
@@ -404,10 +424,18 @@ function SmartDocumentImportSession({
       // 2. Invoke analyzer: classifica, salva audit e prova il parser verticale.
       setClassifyStatus("analyzing_ai");
       setProgress(t("L'AI classifica il documento ed estrae i dati utili…"));
-      const { data, error: fnErr } = await supabase.functions.invoke<AnalyzerResponse>(
+      const { data, error: fnErr } = await attendiAnalisiDocumento({
+        attiva: attuale,
+        leggiStato: async (id) => {
+          const esito = await supabase.from("document_analysis_results").select("status,error_message")
+            .eq("id", id).eq("company_id", companyId).maybeSingle();
+          return { status: esito.data?.status ?? null, error: esito.error, errorMessage: esito.data?.error_message ?? null };
+        },
+        invoca: (cachedOnlyAnalysisId) => supabase.functions.invoke<AnalyzerResponse>(
         "ai-document-analyzer",
         {
           body: {
+            ...(cachedOnlyAnalysisId ? { cached_only_analysis_id: cachedOnlyAnalysisId } : {}),
             storage_bucket: usedBucket,
             storage_path: percorsoLettura,
             file_name: lettura.name,
@@ -421,7 +449,8 @@ function SmartDocumentImportSession({
             company_id: companyId,
           },
         }
-      );
+        ),
+      });
       if (!attuale()) return;
 
       if (fnErr || !data?.doc_type) {
@@ -433,13 +462,24 @@ function SmartDocumentImportSession({
         if (ctx && typeof ctx.text === "function") {
           try {
             const body = await ctx.clone().text();
-            const parsed = JSON.parse(body) as { error?: string; message?: string };
+            const parsed = JSON.parse(body) as { error?: string; message?: string; error_message?: string; code?: string };
             realMsg = parsed.error ?? parsed.message ?? realMsg;
+            if (realMsg === "analysis_outcome_uncertain" || parsed.error_message === "analysis_outcome_uncertain" || parsed.code === "analysis_reconciliation_required") {
+              setRiprovaConsentita(false);
+              realMsg = t("L'invio è già stato avviato e l'esito è da verificare prima di riprovare. L'originale è conservato.");
+            }
           } catch { /* body non-JSON */ }
+        }
+        if (realMsg === "analysis_outcome_uncertain") {
+          setRiprovaConsentita(false);
+          realMsg = t("L'invio è già stato avviato e l'esito è da verificare prima di riprovare. L'originale è conservato.");
         }
         throw new Error(realMsg);
       }
 
+      const metriche = data.structured_fields?._analysis_metrics;
+      const modelloClassificatore = metriche && typeof metriche === "object" && !Array.isArray(metriche)
+        ? (metriche as Record<string, unknown>).classifier_model : null;
       const normalized: ClassifyResponse = {
         success: true,
         analysis_id: data.analysis_id,
@@ -453,9 +493,7 @@ function SmartDocumentImportSession({
           hint: t("Documento analizzato. Verifica manualmente il tipo prima di proseguire."),
         },
         ai_meta: {
-          model_used: data.parser_used ?? "ai-document-analyzer",
-          cost_billed_eur: data.cost_eur ?? 0,
-          elapsed_ms: data.processing_time_ms ?? 0,
+          model_used: typeof modelloClassificatore === "string" && modelloClassificatore.trim() ? modelloClassificatore.trim() : null,
         },
         file: data.file ? { ...data.file, storage_bucket: usedBucket, storage_path: path, name: file.name, size: file.size, mime_type: mimeDocumento(file) || file.type } : data.file,
         parser_used: data.parser_used,
@@ -483,12 +521,24 @@ function SmartDocumentImportSession({
     } catch (e) {
       if (!attuale()) return;
       setClassifyStatus("failed");
-      setError(messaggioErrore(e));
+      if (e instanceof ErroreAttesaAnalisi) {
+        if (e.motivo === "riconciliazione_richiesta") setRiprovaConsentita(false);
+        const messaggi = {
+          scaduta: t("L'analisi è ancora in corso. Riapri il documento tra poco, senza caricarlo di nuovo."),
+          annullata: t("Analisi annullata."),
+          stato_non_disponibile: t("Non riesco a verificare lo stato dell'analisi. Riprova senza caricare di nuovo il file."),
+          analisi_fallita: t("La lettura del documento non è riuscita. Riprova dall'originale conservato."),
+          risposta_non_valida: t("La lettura non è ancora pronta per la revisione. Riprova senza caricare di nuovo il file."),
+          riconciliazione_richiesta: t("L'invio è già stato avviato e l'esito è da verificare prima di riprovare. L'originale è conservato."),
+        };
+        setError(messaggi[e.motivo]);
+      } else setError(messaggioErrore(e));
     }
   };
 
   const handleAction = async () => {
     if (!result) return;
+    if (richiedeRevisioneSegmenti(result.structured_fields) || richiedeRevisioneSegmenti(result.key_fields)) return;
 
     const isAiType = selectedDocType === result.doc_type;
     const plan = buildSmartImportActionPlan({
@@ -517,11 +567,6 @@ function SmartDocumentImportSession({
         summary: result.analysis_id ? t("Documento analizzato e salvato (#{id}).", { id: result.analysis_id.slice(0, 8) }) : t("Documento analizzato e salvato."),
         confidence: result.validation?.score ?? result.confidence,
         warnings: result.validation?.warnings?.map((warning) => warning.message ?? t("Verifica consigliata")),
-        ai_meta: {
-          model_used: result.parser_used ?? result.ai_meta.model_used,
-          cost_billed_eur: result.cost_eur ?? result.ai_meta.cost_billed_eur,
-          elapsed_ms: result.processing_time_ms ?? result.ai_meta.elapsed_ms,
-        },
       });
       setStep(4);
       if (selectedDocType === "ddt" && result.file) {
@@ -701,13 +746,13 @@ function SmartDocumentImportSession({
         <ul className="list-disc list-inside space-y-1">
           {val.slice(0, 8).map((item, i) => (
             <li key={i} className="text-xs">
-              {typeof item === "object"
-                ? Object.entries(item as Record<string, unknown>).slice(0, 4).map(([k, v]) => (
+              {item !== null && typeof item === "object"
+                ? Object.entries(item as Record<string, unknown>).filter(([k]) => !isReviewInternalKey(k)).slice(0, 4).map(([k, v]) => (
                     <span key={k} className="mr-2">
                       <span className="text-slate-500">{k}:</span> {String(v ?? "—")}
                     </span>
                   ))
-                : String(item)}
+                : item == null ? "—" : String(item)}
             </li>
           ))}
           {val.length > 8 && <li className="text-xs text-slate-500">{t("…+{n} altre", { n: val.length - 8 })}</li>}
@@ -715,7 +760,7 @@ function SmartDocumentImportSession({
       );
     }
     if (typeof val === "object") {
-      const entries = Object.entries(val as Record<string, unknown>);
+      const entries = Object.entries(val as Record<string, unknown>).filter(([k]) => !isReviewInternalKey(k));
       if (entries.length === 0) return <span className="text-muted-foreground italic">—</span>;
       if (depth >= 2) return <span className="text-muted-foreground italic">…</span>;
       return (
@@ -733,6 +778,8 @@ function SmartDocumentImportSession({
   };
 
   const selectedMatchesAi = result ? selectedDocType === result.doc_type : true;
+  const segmentazione = result ? leggiSegmentazioneDocumento(result.structured_fields) ?? leggiSegmentazioneDocumento(result.key_fields) : null;
+  const segmentiDaVerificare = result ? richiedeRevisioneSegmenti(result.structured_fields) || richiedeRevisioneSegmenti(result.key_fields) : false;
   const actionPlan = result
     ? buildSmartImportActionPlan({
         docType: selectedDocType,
@@ -793,6 +840,7 @@ function SmartDocumentImportSession({
               <input
                 ref={fileInputRef}
                 type="file"
+                disabled={verificandoFoto}
                 className="hidden"
                 accept={ACCEPTED_EXT.join(",")}
                 onChange={(e) => {
@@ -810,6 +858,7 @@ function SmartDocumentImportSession({
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={verificandoFoto}
                     aria-label={t("Rimuovi documento")}
                     onClick={(e) => { e.stopPropagation(); setFile(null); }}
                   >
@@ -827,11 +876,11 @@ function SmartDocumentImportSession({
               )}
             </div>
 
-            {file && <QualitaDocumento files={[file]} />}
+            {file && <QualitaDocumento files={[file]} primaInvio />}
 
             <div className="flex justify-end">
-              <Button onClick={handleStartClassify} disabled={!file} className="max-sm:w-full">
-                <Sparkles className="h-4 w-4 mr-1" /> {t("Analizza e prepara importazione")}
+              <Button onClick={handleStartClassify} disabled={!file || verificandoFoto} className="max-sm:w-full">
+                <Sparkles className="h-4 w-4 mr-1" /> {verificandoFoto ? t("Controllo le foto…") : t("Analizza e prepara importazione")}
               </Button>
             </div>
           </div>
@@ -843,6 +892,7 @@ function SmartDocumentImportSession({
             progress={progress}
             error={error}
             onRetry={() => { reset(); }}
+            onRetryRead={riprovaConsentita ? () => void handleStartClassify() : undefined}
             onCancel={handleClose}
           />
         )}
@@ -894,6 +944,18 @@ function SmartDocumentImportSession({
               </div>
             </div>
 
+            {segmentiDaVerificare && <section aria-label={t("Verifica i gruppi di pagine")} className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+              <p className="font-semibold">{t("Verifica i gruppi di pagine")}</p>
+              <p>{t("Gruppi di pagine proposti: verifica e separa i documenti prima di importarli. L'originale è conservato.")}</p>
+              {segmentazione && <ul className="list-disc space-y-1 pl-4">{segmentazione.segments.map((segmento, i) => <li key={i}>
+                {t("Pagine {da}–{a} · {tipo}", { da: segmento.start_page, a: segmento.end_page,
+                  tipo: DOC_TYPE_LABEL[segmento.doc_type] ? t(DOC_TYPE_LABEL[segmento.doc_type]) : segmento.doc_type })}
+                {segmento.label ? ` · ${segmento.label}` : ""}
+              </li>)}</ul>}
+              <p className="text-xs text-muted-foreground">{t("Le pagine indicate sono quelle del file caricato.")}</p>
+              {segmentazione && <PdfSeparatiDocumento key={result.analysis_id ?? file?.name} file={file} segmentazione={segmentazione} analysisId={result.analysis_id} />}
+            </section>}
+
             {/* Override tipo documento */}
             <div className="rounded-lg border bg-white p-3 space-y-2">
               <div className="flex items-center justify-between gap-3">
@@ -911,7 +973,7 @@ function SmartDocumentImportSession({
                   </Badge>
                 )}
               </div>
-              <Select value={selectedDocType} onValueChange={setSelectedDocType}>
+              <Select value={selectedDocType} onValueChange={setSelectedDocType} disabled={segmentiDaVerificare}>
                 <SelectTrigger>
                   <SelectValue placeholder={t("Tipo documento")} />
                 </SelectTrigger>
@@ -961,7 +1023,7 @@ function SmartDocumentImportSession({
                   {t("Dati estratti")}
                 </p>
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                  {Object.entries(result.key_fields).map(([k, v]) => (
+                  {Object.entries(result.key_fields).filter(([k]) => !isReviewInternalKey(k)).map(([k, v]) => (
                     <div key={k} className="contents">
                       <dt className="text-slate-500">{k.replace(/_/g, " ")}</dt>
                       <dd className="text-slate-800 font-medium truncate" title={String(v)}>
@@ -976,7 +1038,7 @@ function SmartDocumentImportSession({
             {/* AI meta — mobile no: modello, tempi e costo sono dati tecnici. */}
             <p className="text-[10px] text-muted-foreground text-right max-sm:hidden">
               {result.analysis_id ? t("job {analysis_id} · ", { analysis_id: result.analysis_id.slice(0, 8) }) : ""}
-              {result.ai_meta.model_used} · {(result.ai_meta.elapsed_ms / 1000).toFixed(1)}s · €{result.ai_meta.cost_billed_eur.toFixed(4)}
+              {result.ai_meta.model_used}
             </p>
 
             {/* CTA — mobile: il passo avanti riempie la riga. */}
@@ -984,8 +1046,8 @@ function SmartDocumentImportSession({
               <Button variant="outline" onClick={handleClose}>
                 {t("Chiudi")}
               </Button>
-              <Button onClick={handleAction} className="gap-1 max-sm:flex-1">
-                {actionPlan?.label ?? t("Continua")}
+              <Button onClick={handleAction} disabled={segmentiDaVerificare} className="gap-1 max-sm:flex-1">
+                {segmentiDaVerificare ? t("Separa i documenti prima di continuare") : actionPlan?.label ?? t("Continua")}
                 {actionPlan?.kind === "redirect" && <ExternalLink className="h-4 w-4" />}
                 {actionPlan?.kind === "computo_review" && <ArrowRight className="h-4 w-4" />}
                 {actionPlan?.kind === "review_extracted" && <ArrowRight className="h-4 w-4" />}
@@ -1030,7 +1092,6 @@ function SmartDocumentImportSession({
             {/* Footer meta + actions */}
             <div className="flex items-center justify-between border-t pt-3">
               <div className="text-[10px] text-muted-foreground max-sm:hidden">
-                {deepResult.ai_meta.model_used} · {(deepResult.ai_meta.elapsed_ms / 1000).toFixed(1)}s · €{deepResult.ai_meta.cost_billed_eur.toFixed(4)}
                 {deepResult.confidence != null && (
                   <span className="ml-2">{t("· confidence {valore}%", { valore: (deepResult.confidence * 100).toFixed(0) })}</span>
                 )}
@@ -1256,7 +1317,7 @@ function SmartDocumentImportSession({
               <p className="text-[10px] text-muted-foreground max-sm:hidden">
                 {t("Policy: soglia auto {valore}%", { valore: (linkerResult.policy.auto_execute_threshold * 100).toFixed(0) })}
                 {linkerResult.policy.always_confirm && ` ${t("· sempre conferma")}`}
-                {linkerResult.ai_meta && ` · ${linkerResult.ai_meta.model_used} · €${linkerResult.ai_meta.cost_billed_eur.toFixed(4)}`}
+                {linkerResult.ai_meta && ` · ${linkerResult.ai_meta.model_used}`}
               </p>
               <div className="flex gap-2 max-sm:w-full">
                 <Button variant="outline" onClick={() => setStep(4)}>

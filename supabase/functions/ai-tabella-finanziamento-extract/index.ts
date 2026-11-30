@@ -141,7 +141,7 @@ async function callOpenAIChunk(
   let content = "{}";
   let tokensIn = 0, tokensOut = 0;
   try {
-    const { aiRouterComplete } = await import("../_shared/aiRouter.ts");
+    const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
     const idempotencyKey = await buildStableAiIdempotencyKey("tabella_finanziamento_extract", [
       companyId ?? null,
       userId ?? null,

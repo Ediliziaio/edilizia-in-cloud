@@ -12,8 +12,9 @@
 import { requireAuth } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
 import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
@@ -51,7 +52,9 @@ Deno.serve(async (req: Request) => {
     if (paymentBlock) return paymentBlock;
 
     const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
-    const impronta = await buildStableAiIdempotencyKey("campo_scontrino_foto", [base64.slice(0, 6000), String(base64.length)]);
+    // SHA dell'intero contenuto inoltrato, mai soltanto l'intestazione della foto.
+    const fotoSha256 = await sha256Hex(new TextEncoder().encode(base64));
+    const impronta = await buildStableAiIdempotencyKey("campo_scontrino_foto", [fotoSha256, mime]);
     const aiResult = await aiRouterComplete({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: supabaseAdmin as any,

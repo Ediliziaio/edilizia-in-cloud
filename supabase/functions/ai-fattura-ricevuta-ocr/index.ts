@@ -24,7 +24,7 @@ import { puoCaricareFatturaRicevuta } from "../_shared/permessoDocumentoFiscale.
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete, chiaveModelloOcr } from "../_shared/modelloOcr.ts";
 import { BUCKET_OCR_FATTURA, valutaFile } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { controllaDocumento, conAvvisi } from "../_shared/controlliDocumento.ts";
@@ -36,7 +36,7 @@ import { normalizzaNumeriFattura } from "../../../shared/documenti/fattura.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
-import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
 
 const SYSTEM_PROMPT = `Estrai da una fattura fornitore, italiana o estera, i seguenti campi in JSON.
 
@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
       },
       leggi: async passo => {
         const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
-        const cacheKey = chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v2_${passo.tentativo}_${passo.modalita}`, impronta);
+        const cacheKey = chiaveModelloOcr(chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v2_${passo.tentativo}_${passo.modalita}`, impronta));
         const risposta = await aiRouterComplete({
           supabase: supabaseAdmin,
           taskKey: "fattura_ricevuta_ocr",

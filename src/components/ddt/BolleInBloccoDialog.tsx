@@ -89,6 +89,7 @@ import {
   motivoScartoFile,
   perAttenzione,
   problemiBloccanti,
+  richiedeControlloLettura,
   pronte,
   type BollaLetta,
   type BollaSenzaOriginale,
@@ -442,7 +443,7 @@ function BolleAperte({
     [bolle, doppi, selezionate],
   );
   const modificabili = bolle.filter(
-    (b) => b.stato === "letta" && b.esito !== "salvata" && !b.ddtCreatoId,
+    (b) => b.stato === "letta" && b.esito !== "salvata" && !b.ddtCreatoId && !richiedeControlloLettura(b),
   );
   const selezioneAttiva = new Set(
     modificabili.filter((b) => selezionate.has(b.id)).map((b) => b.id),
@@ -492,10 +493,13 @@ function BolleAperte({
 
   const conferma = async (lista: BollaLetta[] = daSalvare) => {
     if (salvataggioAttivo.current) return;
+    // Anche il percorso della finestra singola e i retry devono rispettare la revisione.
+    const idonee = pronte(lista, doppi);
+    if (!idonee.length) return;
     salvataggioAttivo.current = true;
     setSalvando(true);
     daAbbinare.current = 0;
-    await inParallelo(lista, QUANTE_INSIEME, async (b) => {
+    await inParallelo(idonee, QUANTE_INSIEME, async (b) => {
       try {
         const completa = b.ddtCreatoId ? null : daCompletare.get(b.id);
         if (completa) {
@@ -663,6 +667,19 @@ function BolleAperte({
       }}
     />
   );
+  const usaDatiBolla = () => {
+    if (!bollaInFinestra || salvando) return;
+    const controllata = { ...bollaInFinestra, letturaControllata: true };
+    cambia(controllata.id, { letturaControllata: true });
+    if (!incorporata) setFinestraPer(null);
+    else void conferma([controllata]);
+  };
+  const bloccoEditor = bollaInFinestra
+    ? inLettura ? t("aspetta la fine delle letture")
+      : doppi.get(bollaInFinestra.id) && !bollaInFinestra.caricaComunque
+        ? t("Conferma che si tratta di una versione distinta")
+        : problemiBloccanti({ ...bollaInFinestra, letturaControllata: true }).join(" · ") || null
+    : null;
   const editorBolla = bollaInFinestra && (
     <FinestraBollaFotoRighe
       open
@@ -688,6 +705,9 @@ function BolleAperte({
       stato={incorporata && bollaInFinestra.motivoEsito ? <p role="alert" className="text-sm text-destructive">{bollaInFinestra.motivoEsito}</p> : undefined}
       disabled={salvando || !!bollaInFinestra.ddtCreatoId}
       avvisi={[
+        ...(richiedeControlloLettura(bollaInFinestra)
+          ? [t("Lettura da controllare: confronta i dati con l'originale prima di confermarli.")]
+          : []),
         ...(doppi.get(bollaInFinestra.id) && !bollaInFinestra.caricaComunque
           ? [t("Stesso numero, data e fornitore già presenti")]
           : []),
@@ -701,22 +721,20 @@ function BolleAperte({
         valore: caricaMagazzino,
         onChange: setCaricaMagazzino,
       }}
-      conferma={{
-        etichetta: t("Registra la bolla"),
+      conferma={bollaInFinestra.ddtCreatoId ? undefined : {
+        etichetta: t(incorporata ? "Registra la bolla" : "Usa questi dati"),
         inCorso: salvando,
-        bloccata:
-          inLettura
-            ? t("aspetta la fine delle letture")
-            : doppi.get(bollaInFinestra.id) && !bollaInFinestra.caricaComunque
-              ? t("Conferma che si tratta di una versione distinta")
-              : incorporata ? problemiBloccanti(bollaInFinestra).join(" · ") || null : null,
-        onConferma: () => {
-          const b = bollaInFinestra;
-          if (!incorporata) setFinestraPer(null);
-          void conferma([b]);
-        },
+        bloccata: bloccoEditor,
+        onConferma: usaDatiBolla,
       }}
     >
+      {bollaInFinestra.ddtCreatoId && (
+        <div className="space-y-2 rounded-lg border p-3 text-sm">
+          <p>{t("La bolla è già registrata: i dati restano invariati. Controlla l'originale prima di riprovare il completamento.")}</p>
+          <Button type="button" disabled={salvando || !!bloccoEditor} title={bloccoEditor ?? undefined}
+            onClick={usaDatiBolla}>{t(incorporata ? "Riprova registrazione" : "Usa questi dati")}</Button>
+        </div>
+      )}
       {incorporata && (
         <>
           {!bollaInFinestra.supplierId && bollaInFinestra.fornitoreLetto && puoCreareFornitore && (
@@ -990,7 +1008,8 @@ function BolleAperte({
                           salvando ||
                           b.stato !== "letta" ||
                           b.esito === "salvata" ||
-                          !!b.ddtCreatoId
+                          !!b.ddtCreatoId ||
+                          richiedeControlloLettura(b)
                         }
                         checked={selezionate.has(b.id)}
                         onCheckedChange={(v) =>
@@ -1339,7 +1358,7 @@ function BolleAperte({
                           type="button"
                           size="sm"
                           variant={b.righe.length ? "outline" : "default"}
-                          disabled={salvando || !!b.ddtCreatoId}
+                          disabled={salvando}
                           onClick={() => setFinestraPer(b.id)}
                         >
                           {b.righe.length

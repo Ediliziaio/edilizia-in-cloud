@@ -21,7 +21,10 @@ const m = vi.hoisted(() => ({
   online: true,
   toast: vi.fn(),
   comprimi: vi.fn(),
+  qualita: vi.fn(),
 }));
+vi.mock("@/components/documenti/QualitaDocumento", () => ({ QualitaDocumento: (): null => null }));
+vi.mock("@/lib/files/qualitaDocumento", async (orig) => ({ ...(await orig<typeof import("@/lib/files/qualitaDocumento")>()), controllaFotoPrimaInvio: m.qualita }));
 vi.mock("@/lib/campo/compressImage", () => ({ compressImage: m.comprimi }));
 vi.mock("@/hooks/campo/useNetworkStatus", () => ({ useNetworkStatus: () => m.online }));
 vi.mock("@/hooks/useImpostazioniAcquisti", () => ({
@@ -72,6 +75,7 @@ vi.mock("@/components/ddt/DividiPdfPannello", () => ({
 }));
 import CampoDDT from "@/pages/campo/CampoDDT";
 beforeEach(() => {
+  m.qualita.mockReset().mockResolvedValue([]);
   m.ufficio = false;
   m.online = true;
   m.lettura = "ai_subito";
@@ -88,6 +92,23 @@ beforeEach(() => {
   m.enqueue.mockReset().mockResolvedValue("operazione");
   m.process.mockReset().mockResolvedValue(undefined);
   m.comprimi.mockReset().mockResolvedValue(new Blob(["ruotata"], { type: "image/jpeg" }));
+});
+it("il preflight avvisa anche offline: annullare conserva le foto, inviare comunque usa la coda esistente", async () => {
+  m.online = false;
+  const foto = new File(["foto originale"], "scura.jpg", {type: "image/jpeg"});
+  m.qualita.mockResolvedValue([{file: foto, messaggio: "Contrasto molto basso"}]);
+  const conferma = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  apri();
+  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), {target: {files: [foto]}});
+  await screen.findByText("1. scura.jpg");
+  fireEvent.click(screen.getByRole("button", {name: "Salva la bolla sul telefono"}));
+  await waitFor(() => expect(conferma).toHaveBeenCalledTimes(1));
+  expect(m.enqueue).not.toHaveBeenCalled(); expect(screen.getByText("1. scura.jpg")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name: "Salva la bolla sul telefono"}));
+  await waitFor(() => expect(m.enqueue).toHaveBeenCalledTimes(1));
+  expect(m.enqueue.mock.calls[0][0].payload.fileNames).toEqual(["scura.jpg"]);
+  expect(new TextDecoder().decode(m.enqueue.mock.calls[0][0].payload.files[0])).toBe("foto originale");
+  conferma.mockRestore();
 });
 const apri = () =>
   render(

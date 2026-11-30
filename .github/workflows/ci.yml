@@ -34,6 +34,18 @@ env:
   SUPABASE_PROJECT_ID: rsbrguhkodgnqfomrevo
 
 jobs:
+  ocr-documents:
+    name: OCR quantities, isolation and Haiku routing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run test:ocr
+
   mobile-documents:
     name: Mobile document upload, preview and permissions
     runs-on: ubuntu-latest
@@ -1178,7 +1190,7 @@ jobs:
     runs-on: ubuntu-latest
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
-    needs: [typecheck, test, migration-history, chat-health, integrations]
+    needs: [typecheck, test, migration-history, chat-health, integrations, ocr-documents]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

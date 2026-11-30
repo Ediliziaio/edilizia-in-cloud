@@ -15,7 +15,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { messaggioErroreLettura } from "../_shared/computoErroreLettura.ts";
 import { bloccoAiPerUtente, erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
