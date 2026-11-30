@@ -1765,6 +1765,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/contabilita/ContiPerRuolo.tsx",
     "src/components/contabilita/DaVerificareCard.tsx",
     "src/components/contabilita/F24Generator.tsx",
+    "src/components/contabilita/FattureSenzaImporti.tsx",
     "src/components/contabilita/ImpostazioniIVA.tsx",
     "src/components/contabilita/ImposteFineAnno.tsx",
     "src/components/contabilita/LiquidazioneIVA.tsx",

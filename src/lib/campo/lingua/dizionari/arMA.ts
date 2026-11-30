@@ -69993,5 +69993,14 @@ const dizionario: Dizionario = {
   "Quantità ricevuta per unità": "الكمية المستلمة حسب الوحدة",
   "UM da verificare": "الوحدة خاصها التحقق",
   "quantità da verificare": "الكمية خاصها التحقق",
+  "Stampa prospetto": "طبع البيان",
+  "Stampa registro": "طبع السجل",
+  "Liquidazione IVA — anteprima di stampa": "تصفية IVA — معاينة الطباعة",
+  "Registro F24 — anteprima di stampa": "سجل F24 — معاينة الطباعة",
+  "Ritenute bancarie — anteprima di stampa": "الاقتطاعات البنكية — معاينة الطباعة",
+  "Fatture senza importi — anteprima di stampa": "فواتير بلا مبالغ — معاينة الطباعة",
+  "{n} fatture col solo totale ({mesi}): la loro IVA non è nei registri": "{n} فاتورة بالمجموع فقط ({mesi}): الـ IVA ديالها ماشي في السجلات",
+  "{emesse} emesse e {ricevute} ricevute · {totEmesse} e {totRicevute} di totali documento, senza imponibile né imposta": "{emesse} صادرة و{ricevute} واردة · {totEmesse} و{totRicevute} من مجاميع الوثائق، بلا وعاء ضريبي وبلا ضريبة",
+  "Vedi quali sono": "شوف شمن فواتير",
 };
 export default dizionario;

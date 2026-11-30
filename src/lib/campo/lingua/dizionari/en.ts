@@ -69993,5 +69993,14 @@ const dizionario: Dizionario = {
   "Quantità ricevuta per unità": "Received quantity by unit",
   "UM da verificare": "Unit to check",
   "quantità da verificare": "quantity to check",
+  "Stampa prospetto": "Print statement",
+  "Stampa registro": "Print register",
+  "Liquidazione IVA — anteprima di stampa": "VAT settlement — print preview",
+  "Registro F24 — anteprima di stampa": "F24 register — print preview",
+  "Ritenute bancarie — anteprima di stampa": "Bank withholdings — print preview",
+  "Fatture senza importi — anteprima di stampa": "Invoices without amounts — print preview",
+  "{n} fatture col solo totale ({mesi}): la loro IVA non è nei registri": "{n} invoices with the total only ({mesi}): their VAT is not in the registers",
+  "{emesse} emesse e {ricevute} ricevute · {totEmesse} e {totRicevute} di totali documento, senza imponibile né imposta": "{emesse} issued and {ricevute} received · {totEmesse} and {totRicevute} of document totals, with no taxable amount and no tax",
+  "Vedi quali sono": "See which ones",
 };
 export default dizionario;

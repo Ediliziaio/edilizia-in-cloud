@@ -22,6 +22,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const RitenuteBonificiPanel = lazy(
   () => import("@/components/fatturazione/RitenuteBonificiPanel"),
 );
+/** Per la testata della stampa del registro F24: il mese in lettere, come sul foglio. */
+const MESI_F24 = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+  "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 export default function ContabilitaFiscale({
   embedded = false,
 }: { embedded?: boolean } = {}) {
@@ -191,6 +194,9 @@ function Content({
                   periodEntries.some((r) => r.id === e.id),
                 )}
                 readOnly={!f.canEdit}
+                periodoEtichetta={p.tipo === "mensile"
+                  ? `${MESI_F24[p.mese - 1] ?? ""} ${p.anno}`.trim()
+                  : `${p.trimestre}° trimestre ${p.anno}`}
                 periodMonth={p.tipo === "mensile" ? p.mese : undefined}
                 periodMonths={
                   p.tipo === "mensile"

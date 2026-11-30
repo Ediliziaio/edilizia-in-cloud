@@ -70128,5 +70128,14 @@ const dizionario: Dizionario = {
   "Quantità ricevuta per unità": "Cantitate primită pe unitate",
   "UM da verificare": "Unitate de verificat",
   "quantità da verificare": "cantitate de verificat",
+  "Stampa prospetto": "Tipărește prospectul",
+  "Stampa registro": "Tipărește registrul",
+  "Liquidazione IVA — anteprima di stampa": "Decontul de TVA — previzualizare tipărire",
+  "Registro F24 — anteprima di stampa": "Registrul F24 — previzualizare tipărire",
+  "Ritenute bancarie — anteprima di stampa": "Rețineri bancare — previzualizare tipărire",
+  "Fatture senza importi — anteprima di stampa": "Facturi fără sume — previzualizare tipărire",
+  "{n} fatture col solo totale ({mesi}): la loro IVA non è nei registri": "{n} facturi doar cu totalul ({mesi}): TVA-ul lor nu este în registre",
+  "{emesse} emesse e {ricevute} ricevute · {totEmesse} e {totRicevute} di totali documento, senza imponibile né imposta": "{emesse} emise și {ricevute} primite · {totEmesse} și {totRicevute} de totaluri document, fără bază impozabilă și fără taxă",
+  "Vedi quali sono": "Vezi care sunt",
 };
 export default dizionario;

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -14,6 +14,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { stessiRighiLipe, type RighiLipe } from "@/lib/contabilita/lipeXml";
+import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidazioneIva, type RigaLiquidazioneIva } from "@/lib/contabilita/stampaLiquidazioneIva";
+import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { ComunicazioniLipe } from "./ComunicazioniLipe";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -289,6 +292,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   const { data: azienda } = useAnagraficaAzienda();
   // undefined = segue il primo periodo da confermare; null = chiuso a mano.
   const [aperto, setAperto] = useState<number | null | undefined>(undefined);
+  const [stampa, setStampa] = useState<string | null>(null);
 
   const lista = useQuery({
     queryKey: ["liquidazioni-iva", company, anno],
@@ -377,8 +381,52 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
     URL.revokeObjectURL(url);
   };
 
+  /**
+   * Il foglio da portare allo studio (30/11/2026): la stessa tabella che si vede qui, coi righi VP
+   * di ogni periodo. I periodi non confermati escono come stima \u2014 il prospetto serve anche per
+   * controllare prima di confermare, non solo a cose fatte.
+   */
+  const righeProspetto = (): RigaLiquidazioneIva[] => periodi.map((p) => {
+    const c = confermate.get(p.dal);
+    return {
+      periodo: mensile ? p.nome : `${p.periodo}° trimestre`,
+      righi: c?.dati.righi,
+      stima: c ? undefined : stimaDi.get(p.dal),
+      stato: c ? statoLiquidazione(c) : finito(p.dal) ? "Da confermare" : "In corso",
+      saldoAnnuale: c?.dati.trimestre === 5,
+    };
+  });
+  const intestazioneStampa = () => ({
+    ragione_sociale: azienda?.ragione_sociale ?? "", partita_iva: azienda?.partita_iva ?? null,
+    codice_fiscale: azienda?.codice_fiscale ?? null, indirizzo_via: azienda?.indirizzo_via ?? null,
+    indirizzo_numero_civico: azienda?.indirizzo_numero_civico ?? null, indirizzo_cap: azienda?.indirizzo_cap ?? null,
+    indirizzo_comune: azienda?.indirizzo_comune ?? null, indirizzo_provincia: azienda?.indirizzo_provincia ?? null,
+    logo_url: azienda?.logo_url ?? null,
+  });
+  /** Excel col dettaglio di tutti i righi VP, come numeri: lo studio li somma e li ricontrolla. */
+  const scaricaExcel = (): void => void exportXlsx({
+    filename: `liquidazione-iva-${anno}.xlsx`,
+    brand: {
+      company_name: azienda?.ragione_sociale || undefined,
+      title: `Liquidazione IVA periodica ${mensile ? "mensile" : "trimestrale"}`,
+      subtitle: `Anno ${anno}`,
+    },
+    sheets: [{
+      name: "Liquidazione IVA",
+      rows: righeExcelLiquidazioneIva(righeProspetto()) as unknown[],
+      columns: COLONNE_EXCEL_LIQUIDAZIONE_IVA,
+    }] as never,
+  });
+  const apriStampa = () => setStampa(htmlLiquidazioniIva({
+    azienda: intestazioneStampa(), anno, trimestrale: !mensile, righe: righeProspetto(),
+  }));
+
   return (
     <div className="space-y-4">
+      {stampa && (
+        <PrintPreviewModal open onOpenChange={(v) => { if (!v) setStampa(null); }} htmlContent={stampa}
+          title={tr("Liquidazione IVA — anteprima di stampa")} fileName={`liquidazione-iva-${anno}`} soloPdf />
+      )}
       <div className="overflow-hidden rounded-xl border bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div>
@@ -386,7 +434,13 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
             <p className="text-xs text-muted-foreground">{tr("{fatti} di {finiti} periodi già finiti confermati · si confermano in ordine, poi si scarica il file", { fatti, finiti: periodi.filter((p) => finito(p.dal)).length })}</p>
           </div>
           <div className="flex items-center gap-3">
-          {fatti > 0 && <button type="button" onClick={esportaCsv} className="text-xs text-primary hover:underline">{tr("Esporta tabella")}</button>}
+          <Button size="sm" variant="outline" onClick={apriStampa}>
+            <Printer className="mr-1 h-4 w-4" />{tr("Stampa prospetto")}
+          </Button>
+          <Button size="sm" variant="outline" onClick={scaricaExcel}>
+            <FileSpreadsheet className="mr-1 h-4 w-4" />{tr("Excel")}
+          </Button>
+          {fatti > 0 && <button type="button" onClick={esportaCsv} className="text-xs text-primary hover:underline">{tr("Esporta CSV")}</button>}
           <button type="button" onClick={onApriImpostazioni} className="text-xs text-muted-foreground hover:underline">
             {mensile ? tr("Mensile") : impostazioni.periodicita === "trimestrale" ? tr("Trimestrale su opzione") : tr("Trimestrale speciale")} · {tr("cambia")}
           </button>

@@ -70043,5 +70043,14 @@ const dizionario: Dizionario = {
   "Quantità ricevuta per unità": "Sasia e marrë sipas njësisë",
   "UM da verificare": "Njësia për t’u verifikuar",
   "quantità da verificare": "sasia për t’u verifikuar",
+  "Stampa prospetto": "Printo pasqyrën",
+  "Stampa registro": "Printo regjistrin",
+  "Liquidazione IVA — anteprima di stampa": "Likuidimi i TVSH-së — parapamje e printimit",
+  "Registro F24 — anteprima di stampa": "Regjistri F24 — parapamje e printimit",
+  "Ritenute bancarie — anteprima di stampa": "Ndalesat bankare — parapamje e printimit",
+  "Fatture senza importi — anteprima di stampa": "Fatura pa shuma — parapamje e printimit",
+  "{n} fatture col solo totale ({mesi}): la loro IVA non è nei registri": "{n} fatura vetëm me totalin ({mesi}): TVSH-ja e tyre nuk është në regjistra",
+  "{emesse} emesse e {ricevute} ricevute · {totEmesse} e {totRicevute} di totali documento, senza imponibile né imposta": "{emesse} të lëshuara dhe {ricevute} të marra · {totEmesse} dhe {totRicevute} totale dokumenti, pa bazë të tatueshme dhe pa tatim",
+  "Vedi quali sono": "Shiko kush janë",
 };
 export default dizionario;

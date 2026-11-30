@@ -13,6 +13,24 @@ export interface DocumentoSenzaImporti {
   /** Data che decide il periodo: emissione per le vendite, data della fattura per gli acquisti. */
   data: string;
   lato: "emesse" | "ricevute";
+  /** Per mostrarle una per una (30/11/2026): «fammi vedere quali sono», non solo quante. */
+  numero?: string | null;
+  controparte?: string | null;
+  /** L'unico importo che l'import ha portato: il totale del documento. */
+  totale?: number | null;
+}
+
+/** Le righe dell'elenco «fatture senza importi», ordinate per data e lato. */
+export function elencoSenzaImporti(documenti: readonly DocumentoSenzaImporti[]): DocumentoSenzaImporti[] {
+  return [...documenti].sort((a, b) =>
+    a.data.localeCompare(b.data) || a.lato.localeCompare(b.lato) || String(a.numero ?? "").localeCompare(String(b.numero ?? "")));
+}
+
+/** Il totale dei documenti senza importi: quanto vale la parte di IVA che nessun conto conosce. */
+export function totaleSenzaImporti(documenti: readonly DocumentoSenzaImporti[]): { emesse: number; ricevute: number } {
+  const somma = (lato: "emesse" | "ricevute") =>
+    documenti.filter((d) => d.lato === lato).reduce((t, d) => t + Math.round((Number(d.totale) || 0) * 100), 0) / 100;
+  return { emesse: somma("emesse"), ricevute: somma("ricevute") };
 }
 
 export interface IncompletiPeriodo { emesse: number; ricevute: number }

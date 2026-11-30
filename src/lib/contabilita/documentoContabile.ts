@@ -72,6 +72,12 @@ export interface DocumentoContabile<R> {
   piede?: string;
   /** Righe da evidenziare: i subtotali dentro l'elenco. */
   evidenzia?: (riga: R) => boolean;
+  /**
+   * Il verso del foglio. Oltre le sei colonne il ritratto schiaccia i numeri e manda a capo le
+   * descrizioni: i prospetti larghi (registro F24, liquidazione periodica, ritenute) escono in
+   * orizzontale, col foglio A4 girato anche nel PDF della stampa (30/11/2026).
+   */
+  orientamento?: "verticale" | "orizzontale";
 }
 
 const esc = (s: unknown): string =>
@@ -114,6 +120,11 @@ export function htmlDocumentoContabile<R>(d: DocumentoContabile<R>): string {
   const indirizzo = indirizzoDiUnaRiga(a);
   const identificativi = identificativiAzienda(a);
   const generato = oggiInLettere();
+  const verso = d.orientamento === "orizzontale" ? "landscape" : "portrait";
+  const larghezza = d.orientamento === "orizzontale" ? 1123 : 794;
+  // In orizzontale il foglio è più basso: 2 mm in meno sopra e sotto. In verticale resta 1,2 cm,
+  // com'era per tutti i documenti contabili già stampati.
+  const margini = d.orientamento === "orizzontale" ? "1cm 1.2cm" : "1.2cm";
 
   const intestazioneTabella = d.colonne
     .map((c) => {
@@ -178,8 +189,8 @@ export function htmlDocumentoContabile<R>(d: DocumentoContabile<R>): string {
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 body{font-family:"Helvetica Neue",Arial,sans-serif;font-size:9pt;color:#1e293b;background:#ffffff;}
-@media print{@page{size:A4;margin:1.2cm;}}
-.page{max-width:794px;margin:0 auto;padding:20px 26px 26px;}
+@media print{@page{size:A4 ${verso};margin:${margini};}}
+.page{max-width:${larghezza}px;margin:0 auto;padding:20px 26px 26px;}
 table{table-layout:auto;width:100%;border-collapse:collapse;}
 thead{display:table-header-group;}
 tr{break-inside:avoid;}
@@ -219,4 +230,28 @@ ${totali}
 
 <div class="piede">${esc(d.piede ?? AVVERTENZA_DOCUMENTO)}</div>
 </div></body></html>`;
+}
+
+/**
+ * La testata dell'azienda letta al momento della stampa (30/11/2026).
+ *
+ * I pannelli che stampano (registro F24, ritenute bancarie) vengono montati anche senza i
+ * provider dell'app — le loro prove li rendono con i soli dati finti — quindi non possono
+ * usare un hook per l'anagrafica: la leggono qui, una volta, quando si premi «Stampa», con
+ * il company_id che hanno già nelle righe. Se la lettura non riesce, la testata resta col
+ * nome generico: il foglio esce comunque.
+ */
+export async function leggiIntestazioneAzienda(companyId: string | null | undefined): Promise<AziendaIntestazione> {
+  if (!companyId) return {};
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data } = await supabase
+      .from("anagrafica_azienda" as never)
+      .select("ragione_sociale, partita_iva, codice_fiscale, indirizzo_via, indirizzo_numero_civico, indirizzo_cap, indirizzo_comune, indirizzo_provincia, logo_url")
+      .eq("company_id", companyId)
+      .maybeSingle();
+    return (data ?? {}) as AziendaIntestazione;
+  } catch {
+    return {};
+  }
 }

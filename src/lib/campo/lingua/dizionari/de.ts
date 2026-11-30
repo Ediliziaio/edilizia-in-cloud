@@ -69993,5 +69993,14 @@ const dizionario: Dizionario = {
   "Quantità ricevuta per unità": "Empfangene Menge je Einheit",
   "UM da verificare": "Einheit prüfen",
   "quantità da verificare": "Menge prüfen",
+  "Stampa prospetto": "Übersicht drucken",
+  "Stampa registro": "Register drucken",
+  "Liquidazione IVA — anteprima di stampa": "IVA-Abrechnung — Druckvorschau",
+  "Registro F24 — anteprima di stampa": "F24-Register — Druckvorschau",
+  "Ritenute bancarie — anteprima di stampa": "Bankeinbehalte — Druckvorschau",
+  "Fatture senza importi — anteprima di stampa": "Rechnungen ohne Beträge — Druckvorschau",
+  "{n} fatture col solo totale ({mesi}): la loro IVA non è nei registri": "{n} Rechnungen nur mit Gesamtbetrag ({mesi}): ihre IVA steht nicht in den Registern",
+  "{emesse} emesse e {ricevute} ricevute · {totEmesse} e {totRicevute} di totali documento, senza imponibile né imposta": "{emesse} ausgestellt und {ricevute} erhalten · {totEmesse} und {totRicevute} an Dokumentsummen, ohne Bemessungsgrundlage und ohne Steuer",
+  "Vedi quali sono": "Ansehen, welche",
 };
 export default dizionario;
