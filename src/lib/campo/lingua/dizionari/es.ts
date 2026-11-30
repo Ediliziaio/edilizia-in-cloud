@@ -25370,6 +25370,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "Artículo de almacén",
   "Scegli un articolo o creane uno nuovo": "Elige un artículo o crea uno nuevo",
   "+ Crea nuovo articolo dalla bolla": "+ Crear nuevo artículo desde el albarán",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Elige el artículo del encargo, o «Crear nuevo artículo desde el albarán».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Elige el artículo de almacén, o «Crear nuevo artículo desde el albarán».",
   "unità da confermare": "unidad por confirmar",
   "Articoli non disponibili.": "Artículos no disponibles.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "Si el artículo no tiene una unidad registrada, confirmo que es",

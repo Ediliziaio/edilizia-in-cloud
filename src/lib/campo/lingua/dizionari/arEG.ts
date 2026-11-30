@@ -25370,6 +25370,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "صنف مخزن",
   "Scegli un articolo o creane uno nuovo": "اختار صنف أو اعمل صنف جديد",
   "+ Crea nuovo articolo dalla bolla": "+ اعمل صنف جديد من البون",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "اختار صنف الشغلانة، أو «اعمل صنف جديد من البون».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "اختار صنف المخزن، أو «اعمل صنف جديد من البون».",
   "unità da confermare": "وحدة محتاجة تأكيد",
   "Articoli non disponibili.": "الأصناف مش متاحة.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "لو الصنف مالوش وحدة متسجلة، بأكّد إنها",

@@ -25370,6 +25370,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "Article de dépôt",
   "Scegli un articolo o creane uno nuovo": "Choisis un article ou crées-en un nouveau",
   "+ Crea nuovo articolo dalla bolla": "+ Créer un nouvel article depuis le bon",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Choisis l’article de l’affaire, ou «Créer un nouvel article depuis le bon».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Choisis l’article de dépôt, ou «Créer un nouvel article depuis le bon».",
   "unità da confermare": "unité à confirmer",
   "Articoli non disponibili.": "Articles non disponibles.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "Si l’article n’a pas d’unité enregistrée, je confirme que c’est",
