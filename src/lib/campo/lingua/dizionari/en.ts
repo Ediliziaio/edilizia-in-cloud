@@ -70037,5 +70037,12 @@ const dizionario: Dizionario = {
   "{importo} sono coperti da questi effetti: escono (o entrano) in banca alla loro data, non alla scadenza.": "{importo} are covered by these bills: they leave (or enter) the bank on their own date, not on the due date.",
   "La conferma era già arrivata: il movimento è aggiornato, non serve riprovare.": "The confirmation had already arrived: the entry is up to date, no need to try again.",
   "Accordi di pagamento": "Payment agreements",
+  "Fatture ricevute non ancora registrate": "Received invoices not yet recorded",
+  "Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.": "An invoice that has arrived but is not yet recorded as a cost can enter the payment schedule by itself, with its due date or without, so it is not forgotten.",
+  "Fanno parte dello scadenzario": "They are part of the payment schedule",
+  "Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.": "On: every received invoice with no cost is a line in the payment schedule — with an empty date if it has none, to be corrected from the invoice. Turn it on if the purchase cycle runs here.",
+  "Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.": "Off: only recorded costs and their instalments. Leave it off if the invoices come from an archive or another program: «not recorded» does not mean «not paid», and you would read a debt that does not exist.",
+  "Le fatture non registrate entrano nello scadenzario": "Unrecorded invoices enter the payment schedule",
+  "Le fatture non registrate restano fuori dallo scadenzario": "Unrecorded invoices stay out of the payment schedule",
 };
 export default dizionario;

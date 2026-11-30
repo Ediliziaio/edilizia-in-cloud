@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { RigaImpostazione, RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  useImpostazioniAcquisti, useQuantiValidatori, useSalvaSoglieQuadratura, useSoglieQuadratura,
+  useFattureNelloScadenzario, useImpostazioniAcquisti, useQuantiValidatori,
+  useSalvaFattureNelloScadenzario, useSalvaSoglieQuadratura, useSoglieQuadratura,
   type ImpostazioniAcquisti, type SoglieQuadratura,
 } from "@/hooks/useImpostazioniAcquisti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -156,6 +157,7 @@ function Modulo({ iniziali, isLoading, salva, salvaConferma, puoModificare }: {
       </SezioneImpostazione>
 
       <QuadraturaScadenzarioConfig puoModificare={puoModificare} />
+      <FattureNelloScadenzarioConfig puoModificare={puoModificare} />
 
       {!puoModificare && (
         <p className="text-xs text-muted-foreground">{tr("Le cambia l'amministratore o chi modifica la configurazione ordini.")}</p>
@@ -270,6 +272,39 @@ function QuadraturaModulo({ tr, soglie, salva, bloccato }: {
           }
         />
       </>)}
+    </SezioneImpostazione>
+  );
+}
+
+/**
+ * Le fatture ricevute non ancora registrate a costo entrano nello scadenzario?
+ * (30/11/2026.) Nasce spento, e il testo dice a cosa serve accenderlo: su chi
+ * non registra i costi l'archivio importato diventerebbe debito aperto.
+ */
+function FattureNelloScadenzarioConfig({ puoModificare }: { puoModificare: boolean }) {
+  const tr = useT();
+  const { effectiveCompany } = useAuth();
+  const stato = useFattureNelloScadenzario(effectiveCompany?.id);
+  const salva = useSalvaFattureNelloScadenzario();
+  const attivo = stato.data === true;
+  const bloccato = !puoModificare || salva.isPending || stato.isLoading;
+
+  return (
+    <SezioneImpostazione
+      id="fatture-nello-scadenzario"
+      titolo={tr("Fatture ricevute non ancora registrate")}
+      descrizione={tr("Una fattura arrivata ma non ancora registrata a costo può entrare nello scadenzario da sé, con la sua scadenza o senza, così non si dimentica.")}
+    >
+      <RigaInterruttore
+        id="fatture-scadenzario"
+        titolo={tr("Fanno parte dello scadenzario")}
+        descrizione={attivo
+          ? tr("Acceso: ogni fattura ricevuta senza costo è una riga dello scadenzario — con la data vuota se non ne ha una, da correggere dalla fattura. Va acceso se il ciclo acquisti passa da qui.")
+          : tr("Spento: solo i costi registrati e le loro rate. Tenerlo spento se le fatture arrivano da un archivio o da un altro programma: «non registrata» non vuol dire «non pagata», e si leggerebbe un debito che non esiste.")}
+        checked={attivo}
+        disabled={bloccato}
+        onCheckedChange={(v) => salva.mutate(v)}
+      />
     </SezioneImpostazione>
   );
 }
