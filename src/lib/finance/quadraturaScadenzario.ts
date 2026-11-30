@@ -39,6 +39,14 @@ export interface RigaDistinta {
   importo_nostro: number;
   scarto: number | null;
   scarto_pct: number | null;
+  /**
+   * La causale della banca, parola per parola. C'è solo quando la riga è un
+   * movimento solo. Non è il nome del fornitore e non va spacciata per tale:
+   * sugli addebiti SDD `creditor_name` è vuoto, e nella descrizione il nome a
+   * volte c'è («ADDEBITO SDD FINANZIAMENTI MercedesBenzFiSerIT S.p.A.») e a
+   * volte è un numero di contratto o un paese («SEPA 21015 LONATE POZZOLO»).
+   */
+  causale: string | null;
 }
 
 export type ChiaveQuadratura = keyof Quadratura;

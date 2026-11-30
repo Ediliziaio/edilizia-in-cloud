@@ -100,10 +100,15 @@ export function DistinteDaAbbinareCard({ companyId }: { companyId: string }) {
                     </span>
                   </p>
                   <p className="truncate text-[11px] text-muted-foreground">
-                    {t("banca {banca} · a noi {nostre}", {
-                      banca: formatCurrency(r.importo_banca ?? 0),
-                      nostre: formatCurrency(r.importo_nostro),
-                    })}
+                    {/* Senza nessuna rata accanto, l'unica cosa utile è sapere
+                        CHE COSA la banca ha addebitato: le sue parole, quelle
+                        che il titolare ha sull'estratto conto. */}
+                    {r.riba_nostre === 0 && r.causale
+                      ? r.causale
+                      : t("banca {banca} · a noi {nostre}", {
+                          banca: formatCurrency(r.importo_banca ?? 0),
+                          nostre: formatCurrency(r.importo_nostro),
+                        })}
                   </p>
                 </div>
                 <span className={cn("shrink-0 text-right tabular-nums text-xs font-semibold",

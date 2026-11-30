@@ -34,12 +34,13 @@ const sql = readFileSync("supabase/migrations/20290707810000_quadratura_riba_e_r
 const sqlRid = readFileSync("supabase/migrations/20290707830000_rid_accoppiati_per_importo.sql", "utf8")
   // `distinta_proposta` è del lotto dell'abbinamento e qui non serve.
   .split("create or replace function public.distinta_proposta")[0];
+const sqlCausale = readFileSync("supabase/migrations/20290707840000_quadratura_porta_la_causale.sql", "utf8");
 const AZIENDA = "a0000000-0000-4000-a000-000000000001";
 
 let db: PGlite;
 type Riga = { riga: string; strumento: string; data_distinta: string | Date | null;
               movimento_id: string | null; importo_banca: number | null; riconciliata: boolean | null;
-              riba_nostre: number; importo_nostro: number; scarto: number | null; scarto_pct: number | null };
+              riba_nostre: number; importo_nostro: number; scarto: number | null; scarto_pct: number | null; causale: string | null };
 
 beforeAll(async () => {
   db = new PGlite();
@@ -58,6 +59,7 @@ beforeAll(async () => {
   `);
   await db.exec(sql);
   await db.exec(sqlRid);
+  await db.exec(sqlCausale);
   const addebito = (data: string, importo: number, stato: string | null, causale: string) =>
     db.query(
       `insert into bank_transactions(company_id, booking_date, amount, description, reconciliation_status)
@@ -193,6 +195,19 @@ describe("riba_quadratura_distinte", () => {
     expect(Number(rid[0].scarto)).toBe(-347.86);
     // Mai una percentuale inventata: al massimo -100%, cioè «non c'è».
     expect(Number(rid[0].scarto_pct)).toBe(-100);
+    // E porta la causale della banca, che è l'unica cosa utile quando non c'è
+    // nessuna rata da mostrare: dice quale addebito andare a cercare.
+    expect(rid[0].causale).toContain("STELLANTIS FINANCIAL");
+  });
+
+  it("la causale c'è per un addebito solo, non per due nello stesso giorno", async () => {
+    const tutte = await righe();
+    // Il 31/08 la distinta Ri.Ba. è una: la causale c'è.
+    const unaSola = tutte.find((x) => x.strumento === "riba" && giorno(x.data_distinta) === "2026-08-31")!;
+    expect(unaSola.causale).toContain("RITIRO DISPOSIZIONE ELETTRONICA RIBA");
+    // Le righe riassuntive (futura, senza_distinta, senza_data) non ne hanno:
+    // non sono un movimento.
+    expect(tutte.find((x) => x.riga === "senza_distinta")!.causale).toBeNull();
   });
 
   it("con due rate possibili non si accoppia niente, e lo si va a vedere", async () => {

@@ -125,7 +125,12 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
                     : r.riga === "futura" ? t("Non ancora addebitate")
                     : r.riga === "senza_distinta" ? t("Scadute e mai addebitate")
                     : t("Senza scadenza")}
-                    <span className="ml-1.5 text-muted-foreground">{r.riba_nostre === 0 && r.riga === "distinta" ? t("nessuna rata nostra") : t("{n} rate", { n: r.riba_nostre })}</span></td>
+                    <span className="ml-1.5 text-muted-foreground">{r.riba_nostre === 0 && r.riga === "distinta" ? t("nessuna rata nostra") : t("{n} rate", { n: r.riba_nostre })}</span>
+                    {/* La causale della banca, dove non c'è nessuna rata da
+                        mostrare: dice quale addebito andare a cercare. */}
+                    {r.riba_nostre === 0 && r.causale
+                      ? <span className="ml-1.5 text-[10px] text-muted-foreground">{r.causale.slice(0, 48)}</span>
+                      : null}</td>
                   <td className="text-right tabular-nums">{r.importo_banca != null ? formatCurrency(r.importo_banca) : "—"}</td>
                   <td className="text-right tabular-nums">{formatCurrency(r.importo_nostro)}</td>
                   <td className={cn("text-right font-semibold tabular-nums", grave && "text-destructive")}>
