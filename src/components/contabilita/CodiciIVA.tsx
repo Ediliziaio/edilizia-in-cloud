@@ -38,6 +38,7 @@ const VUOTO: CodiceIvaDaSalvare = {
   natura_sdi: null,
   registro: null,
   attivo: true,
+  norma: null,
 };
 
 const daRiga = (c: CodiceIva): CodiceIvaDaSalvare => ({
@@ -51,6 +52,7 @@ const daRiga = (c: CodiceIva): CodiceIvaDaSalvare => ({
   natura_sdi: c.natura_sdi,
   registro: c.registro,
   attivo: c.attivo,
+  norma: c.norma ?? null,
 });
 
 export function CodiciIVA() {
@@ -130,6 +132,7 @@ export function CodiciIVA() {
                   <td className="py-1.5 pr-2 font-mono font-medium">{c.codice}</td>
                   <td className="py-1.5 pr-2">
                     {t(c.descrizione)}
+                    {c.norma && <span className="ml-2 text-xs text-muted-foreground">{c.norma}</span>}
                     {!c.attivo && (
                       <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">{t("disattivato")}</span>
                     )}
@@ -285,6 +288,20 @@ export function CodiciIVA() {
                 value={bozza.natura_sdi ?? ""}
                 onChange={(e) => setBozza({ ...bozza, natura_sdi: e.target.value.trim().toUpperCase() || null })}
               />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="codice-iva-norma">{t("Norma (titolo di inapplicabilità)")}</Label>
+              <Input
+                id="codice-iva-norma"
+                disabled={off}
+                maxLength={160}
+                placeholder="art. 10 DPR 633/1972"
+                value={bozza.norma ?? ""}
+                onChange={(e) => setBozza({ ...bozza, norma: e.target.value || null })}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("Stampata nel registro IVA accanto al titolo, per le operazioni senza imposta. Vuota se non c'è un articolo: non se ne inventa uno.")}
+              </p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="codice-iva-registro">{t("Anche nel registro vendite")}</Label>

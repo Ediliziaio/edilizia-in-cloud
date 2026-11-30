@@ -40,6 +40,11 @@ export interface CodiceIva {
   /** Compilato solo quando il codice genera anche una riga nel registro vendite. */
   registro: RegistroIvaCodice | null;
   attivo: boolean;
+  /**
+   * La norma del titolo di inapplicabilità (artt. 23 c. 3 e 25 c. 1 DPR 633/72):
+   * «art. 10 DPR 633/1972». NULL = nessuna; il registro lo segnala, non la inventa.
+   */
+  norma?: string | null;
 }
 
 export const REGIMI_IVA: ReadonlyArray<{ valore: RegimeIva; etichetta: string }> = [

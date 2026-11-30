@@ -6,7 +6,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import type { CodiceIva, LatoIva, RegimeIva, RegistroIvaCodice } from "@/lib/contabilita/ivaCodici";
 
 const COLONNE =
-  "id,codice,descrizione,aliquota,lato,regime,detraibile_percentuale,natura_sdi,registro,attivo";
+  "id,codice,descrizione,aliquota,lato,regime,detraibile_percentuale,natura_sdi,registro,attivo,norma";
 
 export interface CodiceIvaDaSalvare {
   id?: string | null;
@@ -19,6 +19,8 @@ export interface CodiceIvaDaSalvare {
   natura_sdi: string | null;
   registro: RegistroIvaCodice | null;
   attivo: boolean;
+  /** «art. 10 DPR 633/1972»; vuota = nessuna norma (la si toglie). */
+  norma: string | null;
 }
 
 /**
@@ -79,6 +81,8 @@ export function useIvaCodici() {
         p_natura: v.natura_sdi,
         p_registro: v.registro,
         p_attivo: v.attivo,
+        // Stringa vuota = togli la norma; NULL lascerebbe quella che c'è.
+        p_norma: v.norma ?? "",
       } as never);
       if (error) throw error;
     },

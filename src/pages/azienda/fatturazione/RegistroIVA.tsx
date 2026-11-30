@@ -38,6 +38,7 @@ import { fiscalDate, fiscalVatGroups } from "@/lib/fatturazione/fiscalInsights";
 import { chiaveProtocolloIva, useRegistriIva } from "@/hooks/useRegistriIva";
 import { AssegnaProtocolliIva, GestioneSezionaliIva } from "@/components/fatturazione/ProtocolliIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useIvaCodici } from "@/hooks/useIvaCodici";
 
 function etichettaAliquota(r: { rate: string; nature: string }): string {
   const aliquota = r.rate || "Da verificare";
@@ -163,6 +164,9 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
   // Prima dei return qui sotto: un hook dopo un return anticipato manda in errore la pagina.
   const [stampa, setStampa] = useState<string | null>(null);
   const anagrafica = useAnagraficaAzienda();
+  // La norma del titolo di inapplicabilità sta sui codici IVA dell'azienda (L17):
+  // finché non sono caricati, la stampa usa l'insieme standard.
+  const ivaCodici = useIvaCodici();
   if (!company)
     return <p>{tr("Seleziona un’azienda per consultare i dati fiscali.")}</p>;
   if (
@@ -196,7 +200,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     logo_url: anagrafica.data?.logo_url ?? null,
   };
   const apriStampa = () =>
-    setStampa(htmlRegistroIva({ azienda: intestazione, righe: filtered, lato: side, dal: p.dal, al: p.al, sezionale: registri.perSezionale.get(sezionale)?.nome }));
+    setStampa(htmlRegistroIva({ azienda: intestazione, righe: filtered, lato: side, dal: p.dal, al: p.al, sezionale: registri.perSezionale.get(sezionale)?.nome, codici: ivaCodici.codici.length ? ivaCodici.codici : null }));
   const scaricaExcel = async () => {
     await exportXlsx({
       filename: `registro-iva-${side}-${p.dal}-${p.al}.xlsx`,
@@ -207,7 +211,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
       },
       sheets: [{
         name: "Registro IVA",
-        rows: righeExcelIva(filtered) as unknown[],
+        rows: righeExcelIva(filtered, { codici: ivaCodici.codici.length ? ivaCodici.codici : null }) as unknown[],
         columns: [
           { header: "Data documento", key: "data", width: 14 },
           { header: side === "acquisti" ? "Data detrazione" : "Data periodo", key: "periodo", width: 14 },
@@ -221,6 +225,8 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
           { header: "Imposta", key: "imposta", type: "number", width: 14 },
           { header: "Aliquota", key: "aliquota", width: 10 },
           { header: "Natura", key: "natura", width: 10 },
+          { header: "Titolo di inapplicabilità", key: "titolo_inapplicabilita", width: 28 },
+          { header: "Norma", key: "norma", width: 34 },
           { header: "Nota", key: "nota", width: 34 },
         ],
       }] as never,
