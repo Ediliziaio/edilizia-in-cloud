@@ -53825,16 +53825,19 @@ export type Database = {
         Row: {
           categoria_id: string
           company_id: string
+          costo_generale: boolean
           fornitore_id: string
         }
         Insert: {
           categoria_id: string
           company_id: string
+          costo_generale?: boolean
           fornitore_id: string
         }
         Update: {
           categoria_id?: string
           company_id?: string
+          costo_generale?: boolean
           fornitore_id?: string
         }
         Relationships: [

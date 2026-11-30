@@ -30,6 +30,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { CollegamentiFattura } from "@/components/fatturazione/CollegamentiFattura";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { NoteInterneFattura } from "@/components/fatturazione/NoteInterneFattura";
+import { DisfaRegistrazione } from "@/components/fatturazione/DisfaRegistrazione";
 import { CollegaFatturaCommesseDialog } from "./CollegaFatturaCommesseDialog";
 import { ContoDiCosto } from "@/components/fatturazione/ContoDiCosto";
 import { ContoRigaMenu, ProposteContiRighe, useContiRighe } from "@/components/fatturazione/ContoPerRiga";
@@ -132,7 +133,7 @@ async function leggiDettaglio(fatturaId: string, companyId: string): Promise<Det
       ? db.from("purchase_orders").select("id, oda_number, orders(id, order_code)").eq("id", f.purchase_order_id).eq("company_id", companyId).maybeSingle()
       : Promise.resolve({ data: null }),
     f.company_cost_id
-      ? db.from("company_costs").select("id, amount, category, order_id, allocations, quota_magazzino, orders(id, order_code)").eq("id", f.company_cost_id).eq("company_id", companyId).maybeSingle()
+      ? db.from("company_costs").select("id, amount, category, order_id, allocations, quota_magazzino, registrata_dal_sistema, registrazione_motivo, orders(id, order_code)").eq("id", f.company_cost_id).eq("company_id", companyId).maybeSingle()
       : Promise.resolve({ data: null }),
     f.fornitore_id
       ? db.from("suppliers").select("id, name, tipo").eq("id", f.fornitore_id).eq("company_id", companyId).maybeSingle()
@@ -690,7 +691,16 @@ function ContenutoRiepilogo({
                 <dt className="text-muted-foreground">{t("Nei costi")}</dt>
                 <dd>
                   {d.costo ? (
-                    <span>{t("Sì, contabilizzata")}{d.costo.amount != null ? ` (${formatCurrency(d.costo.amount)})` : ""}</span>
+                    <span className="flex flex-wrap items-center gap-x-2">
+                      <span>{t("Sì, contabilizzata")}{d.costo.amount != null ? ` (${formatCurrency(d.costo.amount)})` : ""}</span>
+                      {/* Una registrazione fatta dal sistema dice che è stata lui e perché, e si disfa
+                          come una fatta a mano (docs/automazioni-acquisti.md, lotto 7). */}
+                      {d.costo.registrata_dal_sistema ? <Badge variant="outline" className="text-[10px]">{t("registrata dal sistema")}</Badge> : null}
+                      {permessi.canViewCosts && !permessi.solaLettura
+                        ? <DisfaRegistrazione fatturaId={String(f.id)} companyId={companyId ?? undefined} /> : null}
+                      {d.costo.registrazione_motivo
+                        ? <span className="basis-full text-xs text-muted-foreground">{String(d.costo.registrazione_motivo)}</span> : null}
+                    </span>
                   ) : (
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-muted-foreground">{t("Non ancora contabilizzata")}</span>

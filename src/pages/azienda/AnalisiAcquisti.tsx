@@ -19,6 +19,7 @@ import { useProcurementAnalysis } from "@/hooks/useProcurementAnalysis";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { FattureDaSistemare } from "@/components/fatturazione/FattureDaSistemare";
+import { MisuraAcquisti } from "@/components/acquisti/MisuraAcquisti";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -717,6 +718,7 @@ export default function AnalisiAcquisti() {
             {t && t.scadutoConteggio > 0 && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-semibold text-white">{t.scadutoConteggio}</span>}
           </TabsTrigger>
           <TabsTrigger value="da-sistemare">Da sistemare</TabsTrigger>
+          <TabsTrigger value="automazioni">{tr("Automazioni")}</TabsTrigger>
         </TabsList>
         {scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} className="ml-auto" />}
         </div>
@@ -972,6 +974,11 @@ export default function AnalisiAcquisti() {
         {/* ── Fatture da sistemare (23/11/2026) ── */}
         <TabsContent value="da-sistemare" className="mt-4">
           {scheda === "da-sistemare" && <FattureDaSistemare />}
+        </TabsContent>
+
+        {/* ── Automazioni: quanto il ciclo acquisti si chiude da sé (lotto 6, 30/11/2026) ── */}
+        <TabsContent value="automazioni" className="mt-4">
+          {scheda === "automazioni" && <MisuraAcquisti />}
         </TabsContent>
       </Tabs>
     </div>

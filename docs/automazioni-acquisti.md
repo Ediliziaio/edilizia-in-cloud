@@ -443,5 +443,82 @@ public e anon, `GRANT` ad authenticated e service_role. Dopo: 0 funzioni non cla
 5. Popup di verifica nella fattura ricevuta: ordine/DDT/fattura/commessa affiancati, il perché
    (prove e percorso), collega/ripartisci/conferma/rifiuta/annulla, lavoro in massa con i
    verificati separati dalle eccezioni.
-6. Misura in pagina: % fatture chiuse senza AI, correzioni manuali (annullati/rifiutati sul
-   totale), chiamate AI evitate.
+6. ~~Misura in pagina~~ — **fatto il 30/11** (migrazione `20290712100100_acquisti_misura_automazioni`):
+   `acquisti_misura(azienda, giorni)` in una chiamata — fatture arrivate, registrate, registrate da
+   sole, % chiuse senza AI (una fattura è «chiusa senza AI» se nel registro `lavori_ai_esiti` non ha
+   nessun lavoro `con_ai`: per i flussi `fattura_*` la chiave è l'id della fattura), correzioni
+   manuali (annullati/rifiutati sui collegamenti fatti dalle regole), chiamate AI fatte ed evitate
+   per flusso, quanto resta «da attribuire» (costi senza commessa, senza magazzino e senza la
+   dichiarazione di spese generali del fornitore) e il dettaglio regola per regola, che resta quello
+   di `acquisti_misura_collegamenti`. Si guarda in **Analisi acquisti → Automazioni**
+   (`/azienda/analisi-acquisti?scheda=automazioni`), con il periodo scegliibile (7 / 30 / 90 / 365
+   giorni). Il riquadro in Impostazioni → Automazioni resta dov'è.
+
+7. **Registrazione automatica delle fatture ricevute** — **fatto il 30/11** (migrazione
+   `20290712100000_registrazione_automatica_fatture`). Il problema: registrare è sempre stato un
+   gesto a mano, e se nessuno lo fa nessuno se ne accorge — su Impresa Vulcano 41 fatture per
+   123.925,61 €, fra cui due IMBERTI LEGNAMI del 31/12/2025 per 69.300 € ferme in «letta» da undici
+   mesi. Dal 30/11 il pagamento di una fattura non registrata entra comunque nello scadenzario, ma
+   il costo no: contabilità, commessa e controllo di gestione restano indietro.
+
+   `fattura_registrazione_valuta(fattura)` dà il giudizio, senza scrivere niente. Dice **certa**
+   solo se, tutti insieme:
+   - il fornitore è in rubrica, riconosciuto dalla **P.IVA o dal codice fiscale** (mai dal nome),
+     unico, e se una persona ne aveva collegato un altro quello vince e blocca;
+   - il **conto di costo è determinato**: scelto a mano sulla fattura, o il conto predefinito del
+     fornitore, o il tipo del fornitore. Non basta la categoria indovinata dall'AI, e il ripiego su
+     `materiali` è un no;
+   - la **commessa è certa**: l'ordine d'acquisto, ma solo se l'ha scelto una persona
+     (`aggancio_oda_manuale`) o se la traccia dell'ordine è verificata — l'aggancio per solo importo
+     uguale (`oda_importo_*`) non identifica (§6.2); oppure il collegamento fattura → commessa della
+     catena già confermato (stato `collegato` o oltre); oppure **nessuna commessa** e per quel
+     fornitore è dichiarato `fornitori_conti_costo.costo_generale` («i costi di questo fornitore sono
+     spese generali»). Due commesse collegate, una commessa soltanto proposta, un `order_id_suggerito`
+     mai confermato, una fattura divisa fra più ordini: tutti no;
+   - nessuna anomalia in `anomalie_rilevate`, `verifica_manuale` diverso da `da_verificare`,
+     imponibile presente e > 0, e imponibile + IVA = totale al centesimo;
+   - non è una nota di credito, un'autofattura o una fattura di subappalto (hanno strade loro);
+   - nessuno aveva **disfatto** quella registrazione: una regola non contraddice una persona.
+
+   `fattura_registra_automatica(fattura)` chiama `contabilizza_fattura_ricevuta` — la funzione di
+   sempre, un costo registrato dal sistema è identico a uno registrato a mano — e poi scrive su
+   `company_costs` `registrata_dal_sistema` e `registrazione_motivo` («fornitore riconosciuto da
+   P.IVA 01234567890 (Imberti Legnami Srl), conto del fornitore «Materiali edili», commessa dalla
+   catena (catena_ddt_ordine) — DDT 1068 → ordine ODA-2026-0039»), più una riga in
+   `acquisti_collegamenti` con regola `registrazione_automatica`, esito `automatico`, stato
+   `collegato`. Non passa da `acquisti_collegamento_registra`: quello applicherebbe l'interruttore
+   del *collegamento* automatico, che qui non c'entra.
+
+   `fatture_registra_automatiche(azienda, limite)` è il giro a lotti (tetto 500, `lock_timeout 3s`,
+   `statement_timeout 120s`, una fattura che non va non ferma le altre); lo lancia il servizio o una
+   persona col permesso sui costi, per recuperare lo storico.
+   `fatture_registra_automatiche_giro(per_azienda)` fa il giro di tutte le aziende che l'hanno
+   accesa: SQL puro dentro il database, nessun pg_net, quindi non tocca la coda degli altri cron.
+   **Il cron non è ancora creato**: finché nessuno accende l'interruttore sarebbe un no-op, e si
+   crea con una migrazione successiva, quando il titolare dice di sì.
+
+   **L'interruttore** è `company_governance_settings.registrazione_automatica_fatture`, **spento per
+   tutte le aziende**, letto solo lato server con `azienda_registrazione_automatica(azienda)`. È un
+   interruttore a parte da `collegamento_automatico`: collegare due documenti è una cosa, far nascere
+   una riga di costo in contabilità è un'altra. La riga è la prima di Impostazioni → Automazioni.
+
+   **L'anteprima**, `fatture_registrazione_anteprima(azienda, limite)`, di sola lettura: quante
+   fatture non registrate passerebbero, per quale imponibile, e per le altre il motivo del no
+   raggruppato dal più comune, con un esempio delle venti più grosse che passerebbero. Si apre dalla
+   riga delle impostazioni («Guarda quali passerebbero») e non dipende dall'interruttore: si guarda
+   prima di accenderlo.
+
+   **La via di ritorno**, `fattura_registrazione_disfa(fattura, motivo)`: cancella il costo con le
+   sue rate, riporta la fattura a «letta», scrive il motivo nelle note interne e annulla la traccia —
+   e da lì il giro non la rifà più. Funziona identica su una registrazione fatta a mano. Rifiuta, e
+   lo dice in chiaro, se il costo è segnato pagato, ha una rata pagata, un movimento in prima nota o
+   un effetto, è stato ridotto da una nota di credito, o è di più fatture. Il pulsante «Disfa» sta
+   nel riepilogo della fattura ricevuta, accanto a «Nei costi», col motivo della registrazione sotto.
+
+   **Misura in produzione il 30/11/2026** (Impresa Vulcano, 78 fatture non registrate): 0
+   passerebbero oggi. Il motivo dominante è «nessuna commessa, e per questo fornitore non è dichiarato
+   che i costi sono spese generali» (66 fatture, 120.123 €); di queste, **38 fatture per 75.141,05 €
+   da 24 fornitori** fallirebbero *solo* per quella dichiarazione mancante. Gli altri motivi: nota di
+   credito 33, commessa soltanto proposta 12, senza imponibile 4, importi che non tornano 2, nessun
+   conto 1. Lettura: la leva è dichiarare «spese generali» (o il conto) per i fornitori ricorrenti,
+   non allentare le regole.

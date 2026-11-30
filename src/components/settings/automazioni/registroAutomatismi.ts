@@ -8,6 +8,12 @@
  */
 import type { ComponentType } from "react";
 import { useCollegamentoAutomatico, useSalvaCollegamentoAutomatico } from "@/hooks/useCollegamentoAutomatico";
+import {
+  useRegistrazioneAutomatica,
+  useSalvaRegistrazioneAutomatica,
+  useUltimaRegistrazioneAutomatica,
+} from "@/hooks/useRegistrazioneAutomatica";
+import { AnteprimaRegistrazione } from "@/components/acquisti/AnteprimaRegistrazioneDialog";
 import { VerificaCollegamentiDialog } from "@/components/acquisti/VerificaCollegamentiDialog";
 import { useUltimoCollegamento } from "@/hooks/useUltimoCollegamento";
 import { useUltimoCollegamentoSubappalti } from "@/hooks/useUltimoCollegamentoSubappalti";
@@ -62,7 +68,30 @@ export function useStatoCollegamento(companyId: string): StatoAutomatismo {
   return { acceso: data, caricamento: isLoading, cambia: (v) => salva.mutate(v), salvataggio: salva.isPending };
 }
 
+/**
+ * La registrazione automatica delle fatture ricevute ha un interruttore SUO, non quello comune
+ * dei collegamenti: collegare due documenti è una cosa, far nascere una riga di costo in
+ * contabilità è un'altra, e il titolare la accende dopo aver guardato l'anteprima.
+ */
+export function useStatoRegistrazione(companyId: string): StatoAutomatismo {
+  const { data = false, isLoading } = useRegistrazioneAutomatica(companyId);
+  const salva = useSalvaRegistrazioneAutomatica(companyId);
+  return { acceso: data, caricamento: isLoading, cambia: (v) => salva.mutate(v), salvataggio: salva.isPending };
+}
+
 export const AUTOMATISMI: Automatismo[] = [
+  {
+    id: "registrazione-fatture-ricevute",
+    area: "Fatture ricevute",
+    titolo: "Registrazione automatica delle fatture ricevute",
+    cosaFa:
+      "Registra da sé la fattura solo quando non c'è niente da decidere: il fornitore è riconosciuto dalla partita IVA o dal codice fiscale (mai dal nome), il conto di costo è il suo o quello del suo tipo, la commessa è certa (l'ordine che hai scelto, o la catena bolla → ordine già confermata) oppure non ce n'è e per quel fornitore hai dichiarato che i costi sono spese generali, nessuna anomalia, nessuna verifica in attesa, importi che tornano. Niente AI. Note di credito, autofatture e fatture di subappalto non passano mai da qui.",
+    daSpento:
+      "Da spento registri tu, come sempre. Prima di accenderlo guarda l'anteprima: dice quante delle tue fatture passerebbero e, per le altre, il motivo del no. Una registrazione fatta dal sistema si disfa come una fatta a mano, e la riga di costo dice perché l'ha fatta.",
+    useStato: useStatoRegistrazione,
+    useUltimoEsito: useUltimaRegistrazioneAutomatica,
+    Azione: AnteprimaRegistrazione,
+  },
   {
     id: "collegamento-documenti",
     area: "Tutti i collegamenti",

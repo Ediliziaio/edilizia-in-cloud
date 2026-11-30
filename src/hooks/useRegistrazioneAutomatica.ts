@@ -1,0 +1,210 @@
+/**
+ * L'interruttore della registrazione automatica delle fatture ricevute, e la sua anteprima
+ * (docs/automazioni-acquisti.md, lotto 7 del 30/11/2026).
+ *
+ * È un interruttore a parte da quello del collegamento automatico: collegare due documenti è
+ * una cosa, far nascere una riga di costo in contabilità è un'altra, e il titolare la accende
+ * dopo aver guardato l'anteprima.
+ *
+ * Lettura dal server (`azienda_registrazione_automatica`): spento se manca la riga o se la
+ * lettura fallisce — nel dubbio non si registra niente. Scrittura su
+ * `company_governance_settings.registrazione_automatica_fatture`, che la policy `cgs_write`
+ * riserva all'amministratore dell'azienda.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any;
+
+const chiave = (companyId: string | undefined) => ["registrazione-automatica", companyId] as const;
+const chiaveAnteprima = (companyId: string | undefined) => ["registrazione-anteprima", companyId] as const;
+
+/** Un motivo per cui alcune fatture non passerebbero il controllo, col loro peso. */
+export interface MotivoNo {
+  motivo: string;
+  fatture: number;
+  importo: number;
+}
+
+/** Una fattura che passerebbe, con la frase che spiega perché. */
+export interface EsempioCerta {
+  fattura_id: string;
+  numero: string | null;
+  data: string | null;
+  cedente: string | null;
+  imponibile: number | null;
+  motivo: string | null;
+}
+
+export interface AnteprimaRegistrazione {
+  interruttore_acceso: boolean;
+  guardate: number;
+  passerebbero: number;
+  importo_passerebbero: number;
+  restano_a_mano: number;
+  non_guardate: number;
+  motivi_no: MotivoNo[];
+  esempi_certe: EsempioCerta[];
+}
+
+export function useRegistrazioneAutomatica(companyId: string | undefined) {
+  return useQuery({
+    queryKey: chiave(companyId),
+    enabled: !!companyId,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<boolean> => {
+      if (!companyId) return false;
+      const { data, error } = await db.rpc("azienda_registrazione_automatica", { p_company: companyId });
+      if (error) return false;
+      return data === true;
+    },
+  });
+}
+
+export function useSalvaRegistrazioneAutomatica(companyId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (acceso: boolean) => {
+      if (!companyId) throw new Error("Azienda non disponibile");
+      const { error } = await db
+        .from("company_governance_settings")
+        .upsert(
+          { company_id: companyId, registrazione_automatica_fatture: acceso, updated_at: new Date().toISOString() },
+          { onConflict: "company_id" },
+        );
+      if (error) throw error;
+    },
+    onSuccess: (_d, acceso) => {
+      toast.success(
+        acceso
+          ? "Registrazione automatica accesa: solo le fatture dove non c'è niente da decidere"
+          : "Registrazione automatica spenta: le fatture le registri tu",
+      );
+      void qc.invalidateQueries({ queryKey: chiave(companyId) });
+      void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
+    },
+    onError: (e) => toast.error("Impostazione non salvata", { description: e instanceof Error ? e.message : String(e) }),
+  });
+}
+
+/**
+ * L'anteprima: quante fatture non registrate passerebbero il controllo, e per le altre il motivo
+ * del no. Non scrive niente, e non dipende dall'interruttore: si guarda prima di accenderlo.
+ * `null` se la lettura fallisce (permesso, rete): la pagina lo dice e non inventa numeri.
+ */
+export function useAnteprimaRegistrazione(companyId: string | undefined, attiva = true) {
+  return useQuery({
+    queryKey: chiaveAnteprima(companyId),
+    enabled: !!companyId && attiva,
+    staleTime: 2 * 60 * 1000,
+    queryFn: async (): Promise<AnteprimaRegistrazione | null> => {
+      if (!companyId) return null;
+      const { data, error } = await db.rpc("fatture_registrazione_anteprima", { p_company: companyId, p_limite: 3000 });
+      if (error || !data) return null;
+      return data as AnteprimaRegistrazione;
+    },
+  });
+}
+
+/** Il giro a lotti: registra le certe adesso (serve a recuperare le dimenticate). */
+export function useRegistraLeCerte(companyId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (limite = 50) => {
+      if (!companyId) throw new Error("Azienda non disponibile");
+      const { data, error } = await db.rpc("fatture_registra_automatiche", { p_company: companyId, p_limite: limite });
+      if (error) throw error;
+      const righe = (data ?? []) as Array<{ esito: string }>;
+      return { registrate: righe.filter((r) => r.esito === "registrata").length, guardate: righe.length };
+    },
+    onSuccess: ({ registrate, guardate }) => {
+      toast.success(
+        registrate === 0
+          ? "Nessuna fattura era pronta da registrare da sola"
+          : `${registrate} ${registrate === 1 ? "fattura registrata" : "fatture registrate"} su ${guardate} guardate`,
+      );
+      void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
+      void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
+      void qc.invalidateQueries({ queryKey: ["misura-acquisti", companyId] });
+    },
+    onError: (e) => toast.error("Giro non eseguito", { description: e instanceof Error ? e.message : String(e) }),
+  });
+}
+
+/** Disfa la registrazione di una fattura: cancella il costo e annulla la traccia, col motivo. */
+export function useDisfaRegistrazione(companyId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ fatturaId, motivo }: { fatturaId: string; motivo: string }) => {
+      const { data, error } = await db.rpc("fattura_registrazione_disfa", { p_fattura: fatturaId, p_motivo: motivo });
+      if (error) throw error;
+      return data as { esito: string };
+    },
+    onSuccess: (r) => {
+      toast.success(
+        r?.esito === "disfatta" ? "Registrazione disfatta: la fattura è tornata da registrare" : "Questa fattura non aveva un costo registrato",
+      );
+      void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
+      void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
+    },
+    onError: (e) => toast.error("Registrazione non disfatta", { description: e instanceof Error ? e.message : String(e) }),
+  });
+}
+
+/**
+ * L'ultimo esito per la riga delle impostazioni: quante passerebbero (se è spenta) oppure
+ * l'ultima registrazione fatta da sola (se è accesa).
+ */
+export function testoUltimaRegistrazione(
+  acceso: boolean,
+  anteprima: AnteprimaRegistrazione | null | undefined,
+  ultima: { updated_at: string; stato: string } | null,
+): UltimoEsito | null {
+  if (!acceso) {
+    if (!anteprima) return null;
+    if (anteprima.passerebbero === 0)
+      return {
+        quando: null,
+        testo:
+          anteprima.guardate === 0
+            ? "Non ci sono fatture da registrare"
+            : `Nessuna delle ${anteprima.guardate} fatture da registrare passerebbe il controllo: guarda i motivi`,
+        tono: "neutro",
+      };
+    return {
+      quando: null,
+      testo: `${anteprima.passerebbero} delle ${anteprima.guardate} fatture da registrare passerebbero il controllo`,
+      tono: "attenzione",
+    };
+  }
+  if (!ultima) return { quando: null, testo: "Accesa, nessuna fattura registrata da sola per ora", tono: "neutro" };
+  if (ultima.stato === "annullato" || ultima.stato === "rifiutato")
+    return { quando: ultima.updated_at, testo: "Ultima registrazione automatica disfatta da una persona", tono: "neutro" };
+  return { quando: ultima.updated_at, testo: "Ultima fattura registrata da sola", tono: "ok" };
+}
+
+export function useUltimaRegistrazioneAutomatica(companyId: string): UltimoEsito | null | undefined {
+  const { data: acceso = false } = useRegistrazioneAutomatica(companyId);
+  const { data: anteprima } = useAnteprimaRegistrazione(companyId, !acceso);
+  const { data } = useQuery({
+    queryKey: ["ultima-registrazione-automatica", companyId, acceso],
+    enabled: !!companyId && acceso,
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data: r, error } = await db
+        .from("acquisti_collegamenti")
+        .select("stato, updated_at")
+        .eq("company_id", companyId)
+        .eq("regola", "registrazione_automatica")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) return null;
+      return (r as { stato: string; updated_at: string } | null) ?? null;
+    },
+  });
+  return testoUltimaRegistrazione(acceso, anteprima, data ?? null);
+}
