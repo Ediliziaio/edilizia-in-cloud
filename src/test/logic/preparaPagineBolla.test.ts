@@ -48,8 +48,10 @@ describe("Tutte le pagine di una sola bolla", () => {
     const doc = await PDFDocument.load(await leggi(out)), page = doc.getPage(0), scale = Math.min(1, 842 / Math.max(embedded.width, embedded.height));
     expect(page.getWidth()).toBeCloseTo(embedded.height * scale); expect(page.getHeight()).toBeCloseTo(embedded.width * scale);
     const contents = page.node.Contents() as PDFArray;
-    const stream = doc.context.lookup(contents.get(0), PDFRawStream);
-    const text = new TextDecoder().decode(decodePDFRawStream(stream).decode());
+    const stream = doc.context.lookup(contents.get(0));
+    expect(stream).toBeInstanceOf(PDFRawStream);
+    if (!(stream instanceof PDFRawStream)) throw new Error("Contenuto PDF non decodificabile");
+    const text = new TextDecoder().decode(Uint8Array.from(decodePDFRawStream(stream).decode()).buffer);
     const matrix = text.match(/([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) cm/)!.slice(1).map(Number);
     const expected = orientation === 6 ? [0,-scale,scale,0,0,embedded.width*scale] : [0,scale,-scale,0,embedded.height*scale,0];
     matrix.forEach((n, i) => expect(n).toBeCloseTo(expected[i]));

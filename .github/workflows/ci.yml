@@ -560,6 +560,7 @@ jobs:
           src/test/logic/ocrBmpServer.test.ts
           src/test/logic/ocrRequestTimeout.test.ts
           src/test/logic/lettoriOdaFatturaVerificati.test.ts
+          src/test/logic/letturaPdfImportazione.test.ts
           src/test/logic/smartDocumentAnalyzer.test.ts
           src/test/logic/memoriaCorrezioni*.test.ts
           src/test/security/memoriaCorrezioniSql.test.ts

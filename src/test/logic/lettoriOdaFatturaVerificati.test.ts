@@ -77,6 +77,13 @@ it("fattura completa resta anteprima e mantiene cache/versione separate per tent
   expect(stato.router.mock.calls[0][0]).toMatchObject({ cacheTtlDays: 365, cacheSoloSeFinita: true });
   expect(stato.router.mock.calls[0][0].cacheKey).toContain("verificata_v1_0_completa");
 });
+it("fattura restituisce e registra quantità/importi italiani come numeri, conservando null", async () => {
+  stato.risposte = [risposta(fattura({ imponibile_totale: "25,00", iva_totale: "5,50", totale_documento: "30,50",
+    righe: [{ descrizione: "Cemento", quantita: "2,5", um: "kg", prezzo_unit: "10,00", totale_riga: "25,00", iva_pct: "22" }] }))];
+  const r = await chiama("fattura", { auto_create: true }); expect(r.status).toBe(200);
+  expect(r.body.extracted.righe[0]).toMatchObject({ quantita: 2.5, prezzo_unit: 10, totale_riga: 25, iva_pct: 22 });
+  expect(stato.inserimenti[0]).toMatchObject({ imponibile_totale: 25, iva_totale: 5.5, totale_documento: 30.5, righe: [{ quantita: 2.5 }] });
+});
 it("fattura completa si registra solo se richiesto e il permesso è valido", async () => {
   stato.risposte = [risposta(fattura())]; const r = await chiama("fattura", { auto_create: true });
   expect(r.status).toBe(200); expect(stato.inserimenti).toHaveLength(1); expect(r.body.created_invoice_id).toBe("inserita");

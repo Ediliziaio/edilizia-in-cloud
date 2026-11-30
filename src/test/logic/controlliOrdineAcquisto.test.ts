@@ -4,7 +4,7 @@ import { problemiLetturaDocumento } from "../../../supabase/functions/_shared/le
 
 const oggi = new Date("2026-11-30T12:00:00Z");
 const ordine = (extra: Record<string, unknown> = {}) => ({
-  numero_documento: "O-7", data_documento: "2026-11-27", data_consegna: null,
+  numero_documento: "O-7", data_documento: "2026-11-27", data_consegna: null as null,
   fornitore: { ragione_sociale: "Fornitore", partita_iva: "IT01114601006" },
   imponibile: 100, iva: 22, totale: 122,
   righe: [{ descrizione: "Cemento", quantita: 10, unita: "kg", prezzo_unitario: 10, importo: 100 }],

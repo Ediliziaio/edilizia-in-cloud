@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
     // a un articolo esistente invece di crearne uno nuovo.
     type StockHit = { id: string; name: string | null; tracking_mode: string | null };
     type Match = { index: number; stock_item_id: string | null; matched_name: string | null; tracking_mode: string | null; match_type: string };
-    const matches: Match[] = items.map((_, i) => ({ index: i, stock_item_id: null, matched_name: null, tracking_mode: null, match_type: "none" }));
+    const matches: Match[] = items.map((_, i): Match => ({ index: i, stock_item_id: null, matched_name: null, tracking_mode: null, match_type: "none" }));
 
     if (warehouse_id && items.length > 0) {
       const { data: stock } = await supabaseAdmin

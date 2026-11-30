@@ -32,6 +32,7 @@ import { bytesToBase64 } from "../_shared/base64.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { chiaveLetturaFile, improntaFile } from "../_shared/improntaFile.ts";
 import { sha256Hex } from "../_shared/improntaDocumento.ts";
+import { normalizzaNumeriFattura } from "../../../shared/documenti/fattura.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
@@ -207,7 +208,7 @@ Deno.serve(async (req: Request) => {
       },
     });
     const aiResult = verifica.risposta;
-    const parsed = verifica.dati;
+    const parsed = normalizzaNumeriFattura(verifica.dati);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const cedente = (parsed.cedente ?? {}) as any;

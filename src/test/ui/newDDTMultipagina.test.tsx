@@ -6,7 +6,7 @@ import type {TestataBolla} from "@/lib/ddt/righeBolla";
 type Risposta = {data: {success: boolean; ddt: Record<string, unknown>}; error: null};
 const m = vi.hoisted(() => ({prepare: vi.fn<(files: ReadonlyArray<File>, signal?: AbortSignal) => Promise<File>>(), invoke: vi.fn<(name: string, options: unknown) => Promise<Risposta>>(), create: vi.fn()}));
 vi.mock("@/lib/ddt/preparaPagineBolla", () => ({preparaPagineBolla: m.prepare}));
-vi.mock("@/lib/orders/documentoPopup", () => ({useNavigaDocumento: () => vi.fn(), useContestoDocumentoPopup: () => null}));
+vi.mock("@/lib/orders/documentoPopup", () => ({useNavigaDocumento: () => vi.fn(), useContestoDocumentoPopup: (): null => null}));
 vi.mock("@/hooks/useImpostazioniAcquisti", () => ({useLetturaBolleTelefono: () => ({data: "ai_subito"})}));
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany: {id: "azienda"}})}));
 vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({solaLettura: false, canEditWarehouse: false})}));
@@ -23,11 +23,11 @@ vi.mock("@/integrations/supabase/client", () => ({supabase: {
 }}));
 vi.mock("@/components/ddt/DDTAttachmentUploader", () => ({DDTAttachmentUploader: ({title, onFilesSelected}: {title?: string; onFilesSelected: (files: {file: File; kind: "ddt"}[]) => void}) => title ? <button onClick={() => onFilesSelected([1,2].map(n => ({file: new File([String(n)], `pagina${n}.jpg`, {type: "image/jpeg"}), kind: "ddt"})))}>Due pagine</button> : null}));
 vi.mock("@/components/ddt/FinestraBollaFotoRighe", () => ({
-  SezioneBolla: () => null,
+  SezioneBolla: (): null => null,
   FinestraBollaFotoRighe: ({open, testata, onTestataChange}: {open: boolean; testata: TestataBolla; onTestataChange: (p: Partial<TestataBolla>) => void}) => open ? <div><input aria-label="Data manuale" value={testata.data} onChange={e => onTestataChange({data: e.target.value})} /><output aria-label="Numero letto">{testata.numero}</output></div> : null,
 }));
-vi.mock("@/components/orders/SupplierSelect", () => ({SupplierSelect: () => null}));
-vi.mock("@/components/warehouse/WarehouseSelect", () => ({WarehouseSelect: () => null}));
+vi.mock("@/components/orders/SupplierSelect", () => ({SupplierSelect: (): null => null}));
+vi.mock("@/components/warehouse/WarehouseSelect", () => ({WarehouseSelect: (): null => null}));
 import {NewDDTDialog} from "@/components/ddt/NewDDTDialog";
 
 beforeEach(() => {

@@ -53,6 +53,7 @@ import { chiaveEmessa, chiaveRicevuta, errorePassaggero, inParallelo, tempoRiman
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { bytesToBase64 } from "../../../supabase/functions/_shared/base64";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AVVISO_PDF_DA_VERIFICARE, valutaPdfPerImportazione } from "@/lib/fatturazione/letturaPdfImportazione";
 
 type Fase = "scelta" | "lettura" | "elenco" | "importa" | "fine";
 
@@ -186,18 +187,28 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
           continue;
         }
         const duplicata = Boolean(data?.gia_registrata);
+        const lettura = valutaPdfPerImportazione(data);
+        if (duplicata) {
+          void supabase.storage.from("documenti-smart").remove([percorso]);
+          const voce: VoceImport = { id, nome: f.name, origine: "pdf", pdf: f, stato: "duplicata", inclusa: false,
+            dati: lettura.pronta ? lettura.dati : null };
+          out.push(voce); pdfLetti.current.set(chiaveFile, voce);
+          setLette({ fatti: i + 1, totale: pdf.length });
+          continue;
+        }
+        if (lettura.pronta === false) {
+          void supabase.storage.from("documenti-smart").remove([percorso]);
+          const voce: VoceImport = { id, nome: f.name, origine: "pdf", pdf: f, stato: "errore", inclusa: false, dati: null,
+            motivo: [t(AVVISO_PDF_DA_VERIFICARE), ...lettura.avvisi].join(" · ") };
+          out.push(voce); pdfLetti.current.set(chiaveFile, voce);
+          setLette({ fatti: i + 1, totale: pdf.length });
+          continue;
+        }
         out.push({
-          id, nome: f.name, origine: "pdf", pdf: f, stato: duplicata ? "duplicata" : "pronta", inclusa: !duplicata,
-          dati: {
-            numero, data: dataFattura,
-            soggetto: String(letto?.cedente?.ragione_sociale ?? "—"),
-            imponibile: Number(letto?.imponibile_totale ?? 0),
-            iva: Number(letto?.iva_totale ?? 0),
-            totale: Number(letto?.totale_documento ?? 0),
-            direzione: "passiva",
-          },
+          id, nome: f.name, origine: "pdf", pdf: f, stato: "pronta", inclusa: true,
+          dati: lettura.dati,
           // Quel che ha letto l'AI serve alla scrittura: resta attaccato alla voce.
-          letturaPdf: { campi: letto as Record<string, unknown>, percorso },
+          letturaPdf: { campi: lettura.campi, percorso },
         });
       } catch (e) {
         out.push({ id, nome: f.name, origine: "pdf", dati: null, stato: "errore", inclusa: false, pdf: f,
@@ -265,7 +276,11 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
   };
 
   const importaPdf = async (v: VoceImport): Promise<EsitoImport> => {
+    if (v.stato === "duplicata") return { nome: v.nome, stato: "duplicata", direzione: "passiva" };
     const letto = v.letturaPdf?.campi ?? {};
+    if (v.stato !== "pronta" || !valutaPdfPerImportazione({ ok: true, extracted: letto }).pronta) {
+      return { nome: v.nome, stato: "errore", motivo: t(AVVISO_PDF_DA_VERIFICARE), direzione: "passiva" };
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const cedente = (letto.cedente ?? {}) as any;
     try {
