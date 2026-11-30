@@ -22,6 +22,7 @@ import {
   giorno,
   perGravita,
   quantiAddebiti,
+  vociAvviso,
   RIGHE_PER_AZIENDA,
   rigaDistinta,
   righeMattino,
@@ -148,6 +149,22 @@ describe("l'avviso da spedire", () => {
     expect(righe).toHaveLength(RIGHE_PER_AZIENDA);
     expect(valore(dettagli, "Impresa Vulcano S.r.l. — e altro"))
       .toBe("altri 2 addebiti oltre soglia, più piccoli");
+  });
+
+  it("gli addebiti uguali senza rata sono un problema solo, non tre", () => {
+    // Su Vulcano sono i tre canoni Mercedes da 1.593,87 € (31/08, 30/09, 30/11):
+    // la banca li paga e in piattaforma non c'è nessuna rata. Come tre righe
+    // uguali occupavano tre dei quattro posti dell'email.
+    const mercedes = ["2026-08-31", "2026-09-30", "2026-11-30"].map((data): DistintaFuoriSoglia => ({
+      data, strumento: "rid", banca: 1593.87, nostre: 0, riba: 0, scarto: -1593.87, scarto_pct: -100,
+    }));
+    const voci = vociAvviso(vulcano([grossa, ...mercedes]));
+    expect(voci).toHaveLength(2);
+    expect(voci[1].etichetta).toBe("addebiti RID da 1.593,87 €, sempre uguali");
+    expect(voci[1].testo).toContain("3 volte (31/08/2026, 30/09/2026, 30/11/2026): 4.781,61 €");
+    expect(voci[1].testo).toContain("un fornitore le cui fatture non entrano");
+    // Il gruppo pesa il totale, ma 19.087 € restano sopra 4.781 €.
+    expect(voci[0].peso).toBeGreaterThan(voci[1].peso);
   });
 
   it("gli altri numeri dello scadenzario fanno da contorno, non da titolo", () => {

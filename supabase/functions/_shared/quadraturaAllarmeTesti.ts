@@ -198,6 +198,56 @@ export function perGravita(elenco: DistintaFuoriSoglia[] | null | undefined): Di
   return [...(elenco ?? [])].sort((a, b) => Math.abs(Number(b.scarto ?? 0)) - Math.abs(Number(a.scarto ?? 0)));
 }
 
+/** Una voce dell'email: un addebito, oppure più addebiti uguali messi insieme. */
+export interface VoceAvviso {
+  etichetta: string;
+  testo: string;
+  /** Quanto pesa in euro: serve a ordinare, e per un gruppo è il totale. */
+  peso: number;
+}
+
+const senzaRata = (d: DistintaFuoriSoglia) =>
+  Number(d.riba ?? 0) === 0 && Number(d.nostre ?? 0) === 0;
+
+/**
+ * Le voci di un'azienda per l'email, dalla più pesante in euro.
+ *
+ * Gli addebiti senza nessuna rata e dello STESSO importo si raggruppano
+ * (30/11/2026): su Vulcano sono tre canoni Mercedes da 1.593,87 € (31/08,
+ * 30/09, 30/11) che la banca ha pagato e che in piattaforma non esistono. Non
+ * sono tre problemi, è uno — un fornitore le cui fatture non entrano — e come
+ * tre righe uguali occupava tre dei quattro posti dell'email.
+ */
+export function vociAvviso(a: AziendaCheNonQuadra): VoceAvviso[] {
+  const gruppi = new Map<string, DistintaFuoriSoglia[]>();
+  const voci: VoceAvviso[] = [];
+  for (const d of a.elenco ?? []) {
+    if (!senzaRata(d)) {
+      voci.push({ etichetta: etichettaAddebito(d), testo: rigaDistinta(d), peso: Math.abs(Number(d.scarto ?? 0)) });
+      continue;
+    }
+    const chiave = `${d.strumento ?? "riba"}|${Number(d.banca ?? 0).toFixed(2)}`;
+    gruppi.set(chiave, [...(gruppi.get(chiave) ?? []), d]);
+  }
+  for (const righe of gruppi.values()) {
+    if (righe.length === 1) {
+      const d = righe[0];
+      voci.push({ etichetta: etichettaAddebito(d), testo: rigaDistinta(d), peso: Math.abs(Number(d.scarto ?? 0)) });
+      continue;
+    }
+    const che = righe[0].strumento === "rid" ? "RID" : "Ri.Ba.";
+    const totale = righe.reduce((t, d) => t + Math.abs(Number(d.banca ?? 0)), 0);
+    voci.push({
+      etichetta: `addebiti ${che} da ${euro(righe[0].banca)}, sempre uguali`,
+      testo: `${righe.length} volte (${righe.map((d) => giorno(d.data)).join(", ")}): ${euro(totale)}` +
+        ` usciti dal conto e in piattaforma non c'è nessuna rata ${che}. Un importo che si ripete` +
+        " è un costo fisso: è un fornitore le cui fatture non entrano, non tre problemi diversi",
+      peso: totale,
+    });
+  }
+  return voci.sort((x, y) => y.peso - x.peso);
+}
+
 /** La riga per azienda del rapporto del mattino: cosa non torna e di quanto. */
 export function righeMattino(elenco: AziendaCheNonQuadra[]): Array<Record<string, unknown>> {
   return elenco.map((a) => {
@@ -240,14 +290,14 @@ export function componiAvvisoQuadratura(
 
   const dettagli: Array<[string, string]> = [];
   for (const a of elenco.slice(0, RIGHE_IN_EMAIL)) {
-    // Le più grosse prima, e solo quattro per azienda: un elenco di quindici
+    // Le più grosse prima, e solo quattro voci per azienda: un elenco lungo di
     // righe da duemila euro nasconde quella da diciannovemila.
-    const righe = perGravita(a.elenco);
-    for (const d of righe.slice(0, RIGHE_PER_AZIENDA)) {
-      dettagli.push([`${a.azienda} — ${etichettaAddebito(d)}`, rigaDistinta(d)]);
+    const voci = vociAvviso(a);
+    for (const v of voci.slice(0, RIGHE_PER_AZIENDA)) {
+      dettagli.push([`${a.azienda} — ${v.etichetta}`, v.testo]);
     }
-    if (righe.length > RIGHE_PER_AZIENDA) {
-      dettagli.push([`${a.azienda} — e altro`, `altri ${righe.length - RIGHE_PER_AZIENDA} addebiti oltre soglia, più piccoli`]);
+    if (voci.length > RIGHE_PER_AZIENDA) {
+      dettagli.push([`${a.azienda} — e altro`, `altri ${voci.length - RIGHE_PER_AZIENDA} addebiti oltre soglia, più piccoli`]);
     }
     const resto = contorno(a.altro);
     if (resto) dettagli.push([`${a.azienda} — nello scadenzario`, resto]);
