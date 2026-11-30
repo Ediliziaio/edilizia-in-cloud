@@ -1,3 +1,4 @@
+import { quantitaOmogenea } from "./quantitaPerUnita";
 // ============================================================================
 // La lettura di una bolla fatta dall'AI, tradotta in quello che serve all'app
 // ----------------------------------------------------------------------------
@@ -224,9 +225,9 @@ export function leggiDDTdaAI(grezzo: unknown): LetturaDDT {
   };
 }
 
-/** La somma delle quantità: è quella che la maschera propone come «ricevuta». */
-export function quantitaTotale(righe: DDTRigaNuova[]): number {
-  return righe.reduce((s, r) => s + (r.quantita ?? 0), 0);
+/** Nessun totale numerico può sommare pezzi, metri e confezioni fra loro. */
+export function quantitaTotale(righe: DDTRigaNuova[]): number | null {
+  return quantitaOmogenea(righe);
 }
 
 /**

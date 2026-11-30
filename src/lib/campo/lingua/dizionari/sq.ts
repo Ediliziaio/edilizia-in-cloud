@@ -70038,5 +70038,10 @@ const dizionario: Dizionario = {
   "Segnalata come spam": "E raportuar si spam",
   "Ultimo invio a {destinatario}{altri}": "Dërgesa e fundit te {destinatario}{altri}",
   " · {n} invii in tutto": " · {n} dërgesa gjithsej",
+
+  // Quantità delle bolle raggruppate per unità.
+  "Quantità ricevuta per unità": "Sasia e marrë sipas njësisë",
+  "UM da verificare": "Njësia për t’u verifikuar",
+  "quantità da verificare": "sasia për t’u verifikuar",
 };
 export default dizionario;

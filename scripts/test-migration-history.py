@@ -6,6 +6,7 @@ Requires Docker; images can be preloaded. Errors report filenames, never SQL.
 from pathlib import Path
 import json, os, re, subprocess, tempfile, time, uuid
 from migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics
+from migration_history_images import pull_image
 ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
 STORAGE = 'public.ecr.aws/supabase/storage-api:v1.84.19'
@@ -29,7 +30,7 @@ def extension_metadata():
 try:
     for image in [PG, STORAGE, AUTH]:
         if subprocess.run(['docker','image','inspect',image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            run(['docker','pull',image])
+            pull_image(image, run)
     stage = 'postgres_start'
     run(['docker','run','-d','--name',name,'--network','none','-e','POSTGRES_PASSWORD=offline-fixture-only',PG])
     for attempt in range(120):

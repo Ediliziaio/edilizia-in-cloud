@@ -69988,5 +69988,10 @@ const dizionario: Dizionario = {
   "{docLabel} N° {numero} parte in allegato, in PDF, con il riepilogo nel testo dell'email.": "{docLabel} Nr. {numero} geht als PDF im Anhang hinaus, mit der Zusammenfassung im E-Mail-Text.",
   "È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.": "Das ist das echte Dokument: dieselbe Datei, die Sie mit «PDF speichern» herunterladen und die der Kunde als Anhang erhält.",
   "è il file che parte al cliente": "es ist die Datei, die an den Kunden geht",
+
+  // Quantità delle bolle raggruppate per unità.
+  "Quantità ricevuta per unità": "Empfangene Menge je Einheit",
+  "UM da verificare": "Einheit prüfen",
+  "quantità da verificare": "Menge prüfen",
 };
 export default dizionario;

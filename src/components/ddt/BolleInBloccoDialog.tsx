@@ -1,3 +1,4 @@
+import { quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
 /**
  * Caricare tante bolle insieme (05/11/2026): si scelgono i file, ognuno viene letto, e prima di salvare
  * si vede una riga per bolla con quello che il sistema ha capito. Niente entra senza conferma.
@@ -49,7 +50,7 @@ import {
 } from "@/lib/ddt/documentiPersistenti";
 import { ACCEPT_DOCUMENTI_DDT } from "@/lib/ddt/preparaDocumento";
 import { inParallelo } from "@/lib/fatturazione/importMassivo";
-import { leggiDDTdaAI, quantitaTotale } from "@/lib/ddt/letturaAI";
+import { leggiDDTdaAI } from "@/lib/ddt/letturaAI";
 import {
   scansioneComeFoto,
   contaPagine,
@@ -565,7 +566,7 @@ function BolleAperte({
                 ai_avvisi: b.avvisi,
                 numero_ddt: b.numero.trim(),
                 data_ricezione: b.data,
-                quantita_ricevuta: quantitaTotale(b.righe),
+                quantita_ricevuta: quantitaRicevutaLegacy(b.righe),
                 stato: "ricevuto",
                 note: b.note,
                 warehouse_id: b.warehouseId ?? warehouseId ?? null,

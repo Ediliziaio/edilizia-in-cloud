@@ -1,3 +1,4 @@
+import { quantitaOmogenea } from "@/lib/ddt/quantitaPerUnita";
 import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { createPortal } from "react-dom";
 import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
@@ -107,7 +108,7 @@ import {
 } from "@/components/orders/OperationalBoard";
 import { usePermissions } from "@/hooks/usePermissions";
 import { idBollaValido } from "../../../shared/aiAttivita";
-import {
+import { haQuantitaRicevutaDDT,
   riepilogoQuantitaDDT,
   destinazioneConsegneDDT,
   magazziniConsegneDDT,
@@ -158,9 +159,12 @@ function getSortValue(d: DDTRicezioneWithJoins, key: DDTSortKey) {
     case "allegati":
       return (d.attachments?.length ?? 0) + (d.ddt_file_url ? 1 : 0);
     case "quantita":
-      return d.ricezione_esplicita
-        ? riepilogoQuantitaDDT(d)
-        : Number(d.quantita_ricevuta ?? 0);
+      if (!d.ricezione_esplicita && !d.consegne?.length) {
+        if (!d.righe_quantita?.length) return Number(d.quantita_ricevuta ?? 0);
+        const omogenea = quantitaOmogenea(d.righe_quantita);
+        if (omogenea !== null) return omogenea;
+      }
+      return riepilogoQuantitaDDT(d);
     case "stato":
       return (
         DDT_STATO_META[d.stato as keyof typeof DDT_STATO_META]?.label ?? d.stato
@@ -461,11 +465,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           stage: stage(d),
           href: `/azienda/ddt/${d.id}`,
           damages: d.has_damages,
-          quantity: d.ricezione_esplicita
-            ? d.consegne?.some((c) => c.tipo === "ingresso")
-              ? 1
-              : 0
-            : Number(d.quantita_ricevuta),
+          quantity: haQuantitaRicevutaDDT(d) ? 1 : 0,
         },
         target,
       );
@@ -596,7 +596,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     if (row.tipo !== "ddt") return [];
     const d = row.ddt;
     return [{ id: d.id, label: d.numero_ddt, href: `/azienda/ddt/${d.id}`,
-      phase: { id: d.id, label: d.numero_ddt, href: `/azienda/ddt/${d.id}`, status: d.stato, stage: stage(d), damages: d.has_damages, quantity: d.ricezione_esplicita ? (d.consegne?.some(c => c.tipo === "ingresso") ? 1 : 0) : Number(d.quantita_ricevuta) },
+      phase: { id: d.id, label: d.numero_ddt, href: `/azienda/ddt/${d.id}`, status: d.stato, stage: stage(d), damages: d.has_damages, quantity: haQuantitaRicevutaDDT(d) ? 1 : 0 },
       values: { fornitore: fornitoreNomeDi(d) ?? "", commessa: commessaCodiceDi(d) ?? "", oda: d.purchase_orders?.oda_number ?? "", data: d.data_ricezione ?? "", stato: DDT_STATO_META[d.stato as keyof typeof DDT_STATO_META]?.label ?? d.stato, quantita: riepilogoQuantitaDDT(d) },
     }];
   }), canCreate && view === "elenco", {

@@ -105,7 +105,7 @@ describe("lettura OCR: lo stesso file due volte, una sola lettura AI", () => {
 
   it("la funzione OCR usa l'impronta del file come chiave della cache", () => {
     const src = readFileSync("supabase/functions/ai-fattura-ricevuta-ocr/index.ts", "utf8");
-    expect(src).toContain('const cacheKey = chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v1_${passo.tentativo}_${passo.modalita}`, impronta)');
+    expect(src).toContain('const cacheKey = chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v2_${passo.tentativo}_${passo.modalita}`, impronta)');
     expect(src).toMatch(/cacheSoloSeFinita:\s*true/);
     expect(src).toMatch(/cacheKey,\s*motivo:/);
     expect(src).toContain("cacheTtlDays: 365");

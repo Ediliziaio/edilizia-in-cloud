@@ -22,13 +22,14 @@ import { formatCurrency } from "@/lib/formatters";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import {riepilogoQuantitaDDT, type DocumentoQuantitaDDT} from "@/lib/ddt/riepilogoConsegne";
 interface Props {
   /** id magazzino selezionato in UI; null = tutti i magazzini visibili via RLS. */
   warehouseFilter: string | null;
   onRegisterArrival?: () => void;
 }
 
-interface DDTRow {
+interface DDTRow extends DocumentoQuantitaDDT {
   id: string;
   numero_ddt: string;
   data_ricezione: string;
@@ -117,7 +118,9 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
         .from("ddt_ricezione")
         .select(`
           id, numero_ddt, data_ricezione, stato, quantita_ricevuta,
-          warehouse_id, purchase_order_id, note,
+          warehouse_id, purchase_order_id, note, ricezione_esplicita,
+          righe_quantita:ddt_righe(quantita,unita_misura),
+          consegne:ddt_consegne(tipo,quantita,unita_misura,destinazione,warehouses(name)),
           warehouse:warehouses (name),
           purchase_order:purchase_orders (oda_number, supplier_id)
         `)
@@ -219,7 +222,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
                 </TableHeader>
                 <TableBody>
                   {ddts.map((d) => {
-                    const qta = typeof d.quantita_ricevuta === "number" ? d.quantita_ricevuta : 0;
+                    const qta = riepilogoQuantitaDDT(d);
                     // Clic sulla riga = la bolla (righe, verifica, collegamenti); l'ordine resta su «Apri ODA».
                     return (
                       <TableRow key={d.id} className={cn(RIGA, "cursor-pointer")}
@@ -238,7 +241,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival }: Props) {
                         </TableCell>
                         <TableCell className="text-sm">{d.purchase_order?.oda_number ?? "—"}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{d.warehouse?.name ?? "—"}</TableCell>
-                        <TableCell className="text-center">{qta > 0 ? qta : "—"}</TableCell>
+                        <TableCell className="text-center">{qta === "0" ? "—" : qta}</TableCell>
                         <TableCell className="text-right">
                           {/* Solo se c'è un ordine: senza, il bottone portava a una pagina vuota. */}
                           {d.purchase_order_id ? <Button

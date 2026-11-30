@@ -1,3 +1,4 @@
+import { formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 /**
  * «Controlla la bolla» (12/11/2026): a sinistra la foto o il PDF della bolla, sempre
  * aperti e ingrandibili; a destra testata e righe da correggere o scrivere a mano.
@@ -338,6 +339,7 @@ export function RigheBollaEditor({
           </span>
         )}
       </div>
+      {righe.length > 0 && <p className="border-b bg-muted/10 px-3 py-2 text-xs" aria-label={t("Quantità per unità")}>{formattaQuantitaPerUnita(righe, intlCampo(), t)}</p>}
       {righe.length > 0 && (
         <div className={cn("hidden grid-cols-[6.5rem_minmax(0,1fr)_5rem_4rem_6rem_2rem] gap-1.5 px-2 pt-2 text-[11px] font-medium text-muted-foreground", c.intestazione)} aria-hidden="true">
           <span>{t("Codice")}</span><span>{t("Descrizione")}</span><span className="text-right">{t("Q.tà")}</span><span>UM</span><span className="text-right">{t("Prezzo €/UM")}</span><span />

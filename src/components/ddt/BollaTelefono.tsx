@@ -1,3 +1,4 @@
+import { quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
 /**
  * La bolla dal telefono, dopo la foto (12/11/2026). Due casi, la stessa finestra
  * «Controlla la bolla» in versione telefono (foto sopra, righe sotto):
@@ -35,7 +36,7 @@ import {
   leggiPersistente,
   type DocumentoPersistente,
 } from "@/lib/ddt/documentiPersistenti";
-import { leggiDDTdaAI, quantitaTotale } from "@/lib/ddt/letturaAI";
+import { leggiDDTdaAI } from "@/lib/ddt/letturaAI";
 import { completaLetturaConTelefono, type RiferimentiTelefono } from "@/lib/ddt/riferimentiTelefono";
 import { righeNonRese, righeTelefonoValide, righeVisteValide, rigaDaRigaVista } from "@/lib/ddt/righeViste";
 import { abbinaFornitore, type FornitoreInRubrica } from "@/lib/ddt/abbinaFornitore";
@@ -311,7 +312,7 @@ export function CompilaBollaTelefono({
         righe,
         numero_ddt: testata.numero.trim(),
         data_ricezione: testata.data,
-        quantita_ricevuta: quantitaTotale(righe),
+        quantita_ricevuta: quantitaRicevutaLegacy(righe),
         stato: "ricevuto",
       });
       await uploadMainDDT.mutateAsync({ ddtId: creata.id, file: files[0], silenzioso: true });

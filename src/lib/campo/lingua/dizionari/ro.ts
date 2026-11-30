@@ -70123,5 +70123,10 @@ const dizionario: Dizionario = {
   "Segnalata come spam": "Semnalată ca spam",
   "Ultimo invio a {destinatario}{altri}": "Ultima trimitere către {destinatario}{altri}",
   " · {n} invii in tutto": " · {n} trimiteri în total",
+
+  // Quantità delle bolle raggruppate per unità.
+  "Quantità ricevuta per unità": "Cantitate primită pe unitate",
+  "UM da verificare": "Unitate de verificat",
+  "quantità da verificare": "cantitate de verificat",
 };
 export default dizionario;

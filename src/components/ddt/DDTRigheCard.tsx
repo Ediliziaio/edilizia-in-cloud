@@ -1,3 +1,4 @@
+import {quantitaOmogenea, quantitaPerUnita as raggruppaQuantitaPerUnita} from "@/lib/ddt/quantitaPerUnita";
 // ============================================================================
 // Merce sulla bolla — che cosa c'è scritto sul documento del fornitore
 // ----------------------------------------------------------------------------
@@ -189,17 +190,13 @@ export function DDTRigheCard({
 
   const importi = righe.map((r) => importoRiga(r)).filter((v): v is number => v != null);
   const totale = importi.length > 0 ? importi.reduce((s, v) => s + v, 0) : null;
-  const quantitaRighe = righe.reduce((s, r) => s + (r.quantita ?? 0), 0);
-  const quantitaPerUnita = new Map<string, number>();
-  for (const r of righe) {
-    if (r.quantita == null) continue;
-    const um = r.unita_misura?.trim().toLowerCase() || "UM da indicare";
-    quantitaPerUnita.set(um, (quantitaPerUnita.get(um) ?? 0) + r.quantita);
-  }
+  const quantitaRighe = quantitaOmogenea(righe);
+  const gruppiQuantita = raggruppaQuantitaPerUnita(righe);
+  const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.unita || "UM da indicare", g.quantita]));
   const senzaPrezzo = righe.filter((r) => importoRiga(r) == null).length;
   // Scarto fra la quantità in testata e la somma delle righe: una testata a
   // zero è un campo vuoto, non uno scarto (vedi avvisoQuantitaTestata).
-  const avvisoQuantita = avvisoQuantitaTestata(quantitaInTestata, quantitaRighe, quantitaPerUnita.size);
+  const avvisoQuantita = quantitaRighe === null ? null : avvisoQuantitaTestata(quantitaInTestata, quantitaRighe, quantitaPerUnita.size);
 
   const apriModifica = (r: DDTRiga) => {
     setInModifica(r.id);
