@@ -75,5 +75,6 @@ test('chiamante reale: libera il budget dal reasoning e continua a rifiutare ris
   await complete([{role:'user',content:'Computo sintetico'}], 8000, {});
   assert.equal(captured.params.reasoning.effort, 'low');
   assert.equal(captured.params.max_tokens, 8000);
+  assert.equal(captured.params.timeoutMs, 120000);
   await assert.rejects(() => build('length')([],8000,{}), /interrotta|incompleta/);
 });

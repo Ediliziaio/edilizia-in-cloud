@@ -24,6 +24,8 @@ Le chiamate usano **`anthropic/claude-haiku-5.5` effettivo**, senza fallback. Di
 
 Il nuovo test della pagina singola è incluso nel manifest della suite OCR eseguita dalla CI.
 
+Allineato anche il timeout applicativo ai 120 secondi già usati nel collaudo, sia per l'analisi sia per l'OCR per pagina. Nel router questo seleziona un solo tentativo, senza ripetizioni automatiche costose. Il limite complessivo di copertura del PDF e il blocco delle estrazioni parziali restano attivi.
+
 ## Come è stato collaudato online
 
 È stato distribuito un accesso QA temporaneo, autenticato con token casuale a scadenza verificato tramite hash e limitato alle impronte esatte dei due PDF pubblici. Verificati 401 senza autenticazione, 400 per documento estraneo e 400 per impronta non ammessa. Le chiavi OpenRouter e di servizio non sono state scaricate né mostrate.
