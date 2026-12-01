@@ -32,20 +32,28 @@ beforeAll(async () => {
   local = await openLocalDatabase(join(directory, "postgres"));
   await local.db.query("INSERT INTO marketing_contacts(id,company_id,phone) VALUES($1,$2,$3),($4,$5,$6)", [CA, A, PHONE, CB, B, "393338765433"]);
   await local.db.query("INSERT INTO company_openwa_sessions(id,company_id,provider_session_id,state,identity_verified,phone) VALUES($1,$2,'test-a','connected',true,'393330000001'),($3,$4,'test-b','connected',true,'393330000002')", [SA, A, SB, B]);
-  // Fields follow the existing Meta message type. Bootstrap intentionally has no Meta table.
+  // Bootstrap has no Meta table. Start with the historical schema before late CRM/receipt columns.
   await local.db.exec(`
     CREATE TABLE ai_whatsapp_numbers(id uuid PRIMARY KEY,company_id uuid NOT NULL REFERENCES companies(id),stato text DEFAULT 'active',numero text);
     CREATE TABLE whatsapp_sessions(id uuid PRIMARY KEY,company_id uuid NOT NULL REFERENCES companies(id));
-    CREATE TABLE whatsapp_messages(id uuid PRIMARY KEY,company_id uuid NOT NULL REFERENCES companies(id),contact_id uuid,wa_number_id uuid REFERENCES ai_whatsapp_numbers(id),session_id uuid REFERENCES whatsapp_sessions(id),wa_message_id text NOT NULL UNIQUE,direction text NOT NULL,from_phone text NOT NULL,to_phone text NOT NULL,content_text text,message_type text NOT NULL,delivery_status text,created_at timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE whatsapp_messages(id uuid PRIMARY KEY,company_id uuid NOT NULL REFERENCES companies(id),wa_number_id uuid REFERENCES ai_whatsapp_numbers(id),session_id uuid REFERENCES whatsapp_sessions(id),wa_message_id text NOT NULL UNIQUE,direction text NOT NULL,from_phone text NOT NULL,to_phone text NOT NULL,content_text text,message_type text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
   `);
   await local.db.query("INSERT INTO ai_whatsapp_numbers(id,company_id,numero) VALUES($1,$2,'393339900001'),($3,$4,'393339900002')", [NA, A, NB, B]);
   await local.db.query("INSERT INTO whatsapp_sessions VALUES($1,$2),($3,$4)", [SA, A, SB, B]);
   await local.db.exec(`
-    CREATE TABLE flow_execution_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,enrollment_id uuid,trigger_data jsonb,created_at timestamptz DEFAULT now());
+    CREATE TABLE flow_execution_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,enrollment_id uuid,trigger_data jsonb,started_at timestamptz DEFAULT now());
     CREATE TABLE automation_queue(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,enrollment_id uuid,context_json jsonb,status text DEFAULT 'pending');
     CREATE TABLE automation_execution_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL,enrollment_id uuid,input_json jsonb,output_json jsonb);
   `);
   const sql = await readFile("supabase/migrations/20261201204756_company_whatsapp_provider_automation_events.sql", "utf8");
+  const historicalColumns = () => local.db.query<{column_name:string}>("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='whatsapp_messages' AND column_name IN('contact_id','delivery_status') ORDER BY column_name");
+  expect((await historicalColumns()).rows).toHaveLength(0);
+  const historicalGuard = sql.match(/ALTER TABLE IF EXISTS public\.whatsapp_messages[\s\S]*?;/)?.[0];
+  expect(historicalGuard).toBeTruthy();
+  await local.db.exec(historicalGuard!);
+  expect((await historicalColumns()).rows.map(row => row.column_name)).toEqual(["contact_id", "delivery_status"]);
+  // The same production guard remains harmless when current columns already exist.
+  await local.db.exec(historicalGuard!);
   // Execute the production conditional attachment after the fixture's Meta schema exists.
   for (const block of sql.match(/DO \$\$ BEGIN[\s\S]*?END \$\$;/g) ?? []) {
     if (block.includes("ON public.whatsapp_messages")) await local.db.exec(block);

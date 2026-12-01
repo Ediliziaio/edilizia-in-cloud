@@ -67,6 +67,11 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.company_whatsapp_provider_automation_event() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.company_whatsapp_provider_automation_event() TO service_role;
+-- Ensure Meta event columns exist during chronological migration replay.
+ALTER TABLE IF EXISTS public.whatsapp_messages
+ ADD COLUMN IF NOT EXISTS contact_id uuid,
+ ADD COLUMN IF NOT EXISTS delivery_status text;
+
 CREATE TRIGGER company_openwa_provider_automation_event AFTER INSERT OR UPDATE OF status,contact_id ON public.company_openwa_messages
  FOR EACH ROW EXECUTE FUNCTION public.company_whatsapp_provider_automation_event();
 DO $$ BEGIN
@@ -131,7 +136,7 @@ BEGIN
  doc:=to_jsonb(NEW);
  payload:=CASE TG_TABLE_NAME WHEN 'automation_queue' THEN doc->'context_json'->'payload' WHEN 'flow_execution_runs' THEN doc->'trigger_data'->'payload' ELSE doc->'input_json'->'payload' END;
  IF (payload IS NULL OR payload->>'message_id' IS NULL) AND TG_TABLE_NAME='automation_execution_log' AND to_regclass('public.flow_execution_runs') IS NOT NULL THEN
-  EXECUTE 'SELECT trigger_data->''payload'' FROM public.flow_execution_runs WHERE enrollment_id=$1::uuid AND company_id=$2::uuid ORDER BY created_at DESC LIMIT 1' INTO payload USING doc->>'enrollment_id',doc->>'company_id';
+  EXECUTE 'SELECT trigger_data->''payload'' FROM public.flow_execution_runs WHERE enrollment_id=$1::uuid AND company_id=$2::uuid ORDER BY started_at DESC LIMIT 1' INTO payload USING doc->>'enrollment_id',doc->>'company_id';
  END IF;
  source_id:=payload->>'message_id';source_provider:=payload->>'provider';
  IF source_provider IS NULL OR source_provider NOT IN('meta','openwa') OR source_id IS NULL OR source_id !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN RETURN NEW; END IF;
