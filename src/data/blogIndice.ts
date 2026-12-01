@@ -1932,7 +1932,7 @@ export const blogIndice: BlogPostScheda[] = [
       "role": "Founder",
       "avatar": FLO_AVATAR
     },
-    "coverImage": "/blog/covers/intelligenza-artificiale-edilizia-2026.jpg"
+    "coverImage": "/blog/covers/ai-gestionale-edile-2027.jpg"
   },
   {
     "id": "56",
@@ -1975,7 +1975,7 @@ export const blogIndice: BlogPostScheda[] = [
       "role": "Founder",
       "avatar": FLO_AVATAR
     },
-    "coverImage": "/blog/covers/quanto-costa-gestionale-impresa-edile.jpg"
+    "coverImage": "/blog/covers/costo-gestionale-edilizia-2027.jpg"
   },
   {
     "id": "60",

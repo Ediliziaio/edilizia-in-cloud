@@ -2,6 +2,9 @@ Il budget cantieri 2027 serve a capire quali lavori puoi eseguire, con quali per
 
 Questa guida propone un metodo per preparare il piano annuale e aggiornarlo durante il lavoro. Gli esempi sono interamente illustrativi, con importi al netto dell'IVA quando non diversamente indicato. Non sono previsioni sul mercato o risultati di clienti. Puoi utilizzare il [modello di budget cantieri 2027](/downloads/2027/budget-cantieri-2027.csv) per raccogliere i dati e preparare una verifica con chi segue organizzazione, amministrazione e controllo economico dell'impresa.
 
+## Immagine di apertura
+!{"src":"/blog/covers/budget-cantieri-2027.jpg","alt":"Tre modelli di edifici in fasi diverse accanto a una griglia di pianificazione dei lavori","caption":"Sequenza dei lavori e disponibilità delle squadre vanno lette insieme. Illustrazione editoriale."}
+
 ## Parti dai lavori acquisiti e mantieni separate le opportunità
 
 Elenca le commesse già approvate con valore contrattuale, periodo di esecuzione, lavorazioni residue e referente. Per i lavori iniziati prima dell'anno, considera quello che resta da fare e da incassare, senza attribuire al 2027 l'intero contratto come se fosse appena partito. Il piano deve avere un'apertura verificabile.

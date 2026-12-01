@@ -12,7 +12,7 @@ export const blogPosts2027Updates: Record<string, Partial<BlogPost>> = {
       "gestionale edilizia 2027",
       "costo totale software"
     ],
-    "coverImage": "/blog/covers/quanto-costa-gestionale-impresa-edile.jpg",
+    "coverImage": "/blog/covers/costo-gestionale-edilizia-2027.jpg",
     "updatedAt": "2026-12-01",
     "readTime": 12,
     "content": [
@@ -337,7 +337,7 @@ export const blogPosts2027Updates: Record<string, Partial<BlogPost>> = {
       "intelligenza artificiale edilizia 2027",
       "rapportini AI"
     ],
-    "coverImage": "/blog/covers/intelligenza-artificiale-edilizia-2026.jpg",
+    "coverImage": "/blog/covers/ai-gestionale-edile-2027.jpg",
     "updatedAt": "2026-12-01",
     "readTime": 12,
     "content": [
@@ -430,6 +430,12 @@ export const blogPosts2027New: BlogPost[] = [
         "body": "Cambiare gestionale edilizia nel 2027 significa trasferire il controllo dei lavori, prima ancora dei file. Un archivio di clienti importato correttamente non basta se perdi il collegamento fra una commessa aperta, le ore già lavorate, i materiali ordinati e le somme ancora da incassare. Il cambio riesce quando il primo giorno nel nuovo sistema sai spiegare gli stessi numeri che avevi verificato nel precedente.\n\nQuesta guida propone un percorso per una piccola o media impresa edile: inventario dei dati, prova su un cantiere, verifica dei saldi e avvio progressivo. Il calendario va adattato alla quantità e alla qualità dello storico. Non promette un'importazione automatica da qualsiasi programma: formati supportati, attività del fornitore e costi devono essere definiti prima di iniziare. Per preparare la scelta trovi anche il [confronto dei gestionali edilizia per il 2027](/blog/migliori-software-gestionali-edilizia-confronto/)."
       },
       {
+        "type": "image",
+        "src": "/blog/covers/migrazione-gestionale-edilizia-2027.jpg",
+        "alt": "Documenti di commessa ordinati su un tavolo di lavoro con un tablet e strumenti di misura",
+        "caption": "Prima del trasferimento, organizza documenti, riferimenti e dati delle commesse. Illustrazione editoriale."
+      },
+      {
         "type": "section",
         "heading": "Scegli una data di passaggio che abbia un significato operativo",
         "body": "L'inizio dell'anno è una data comprensibile, ma non elimina i lavori avviati prima. Un cantiere iniziato a novembre può proseguire fino a marzo: il suo costo non riparte da zero il primo gennaio. Prima di scegliere la data, elenca le commesse aperte e verifica quali hanno ordini, acconti, varianti o lavorazioni da approvare.\n\nEvita di fissare il passaggio nello stesso giorno in cui devi consegnare un lavoro importante o chiudere una rendicontazione urgente. Scegli un momento in cui titolare, ufficio e referente del fornitore possano seguire le verifiche. Definisci cosa si registra nel vecchio sistema fino a quella data e cosa nasce nel nuovo dal giorno successivo.\n\nScrivi la regola in una pagina accessibile a tutti. Una data comunicata soltanto a voce produce registrazioni doppie: il caposquadra continua a compilare il vecchio rapportino e l'ufficio inserisce gli stessi dati nel nuovo programma. Il confine deve essere riconoscibile anche da chi lavora lontano dall'ufficio."
@@ -520,6 +526,12 @@ export const blogPosts2027New: BlogPost[] = [
       {
         "type": "intro",
         "body": "Il budget cantieri 2027 serve a capire quali lavori puoi eseguire, con quali persone e con quali impegni di cassa. Non coincide con un obiettivo di fatturato scritto a inizio anno. Deve collegare commesse approvate, calendario delle lavorazioni, acquisti, costi e incassi previsti, distinguendo ciò che è acquisito da ciò che speri di vendere.\n\nQuesta guida propone un metodo per preparare il piano annuale e aggiornarlo durante il lavoro. Gli esempi sono interamente illustrativi, con importi al netto dell'IVA quando non diversamente indicato. Non sono previsioni sul mercato o risultati di clienti. Puoi utilizzare il [modello di budget cantieri 2027](/downloads/2027/budget-cantieri-2027.csv) per raccogliere i dati e preparare una verifica con chi segue organizzazione, amministrazione e controllo economico dell'impresa."
+      },
+      {
+        "type": "image",
+        "src": "/blog/covers/budget-cantieri-2027.jpg",
+        "alt": "Tre modelli di edifici in fasi diverse accanto a una griglia di pianificazione dei lavori",
+        "caption": "Sequenza dei lavori e disponibilità delle squadre vanno lette insieme. Illustrazione editoriale."
       },
       {
         "type": "section",

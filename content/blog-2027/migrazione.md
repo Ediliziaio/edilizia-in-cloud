@@ -2,6 +2,9 @@ Cambiare gestionale edilizia nel 2027 significa trasferire il controllo dei lavo
 
 Questa guida propone un percorso per una piccola o media impresa edile: inventario dei dati, prova su un cantiere, verifica dei saldi e avvio progressivo. Il calendario va adattato alla quantità e alla qualità dello storico. Non promette un'importazione automatica da qualsiasi programma: formati supportati, attività del fornitore e costi devono essere definiti prima di iniziare. Per preparare la scelta trovi anche il [confronto dei gestionali edilizia per il 2027](/blog/migliori-software-gestionali-edilizia-confronto/).
 
+## Immagine di apertura
+!{"src":"/blog/covers/migrazione-gestionale-edilizia-2027.jpg","alt":"Documenti di commessa ordinati su un tavolo di lavoro con un tablet e strumenti di misura","caption":"Prima del trasferimento, organizza documenti, riferimenti e dati delle commesse. Illustrazione editoriale."}
+
 ## Scegli una data di passaggio che abbia un significato operativo
 
 L'inizio dell'anno è una data comprensibile, ma non elimina i lavori avviati prima. Un cantiere iniziato a novembre può proseguire fino a marzo: il suo costo non riparte da zero il primo gennaio. Prima di scegliere la data, elenca le commesse aperte e verifica quali hanno ordini, acconti, varianti o lavorazioni da approvare.
