@@ -1,5 +1,5 @@
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { Shield, Clock, Star, ArrowRight, Phone, TrendingDown } from "lucide-react";
+import { Shield, Clock, Quote, ArrowRight, Phone, TrendingDown } from "lucide-react";
 
 // Icone edilizia floating
 // Schema esplicito per evitare cast `as any` sul positioning (left | right).
@@ -157,8 +157,8 @@ export default function FinalCtaSection() {
             </span>
             <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-300" />
             <span className="flex items-center gap-2">
-              <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-              4.9/5 stelle
+              <Quote className="w-4 h-4 text-eic-orange" />
+              Recensioni delle imprese
             </span>
           </div>
         </div>

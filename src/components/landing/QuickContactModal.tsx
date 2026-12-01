@@ -10,7 +10,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  */
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { X, Send, CheckCircle2, Loader2, Star, Phone } from "lucide-react";
+import { X, Send, CheckCircle2, Loader2, Phone } from "lucide-react";
 import { submitPublicLeadToCrm } from "@/lib/publicLeadSubmit";
 
 // Helper exportato in coabitazione col componente: pattern intenzionale per
@@ -342,17 +342,9 @@ export default function QuickContactModal() {
                 )}
               </button>
 
-              {/* Social proof nel punto più fragile del funnel: il form */}
-              <div className="flex items-center justify-center gap-1.5 pt-2">
-                <span className="flex items-center gap-0.5">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <Star key={i} size={12} className="fill-amber-400 text-amber-400" />
-                  ))}
-                </span>
-                <span className="text-[11px] font-semibold text-[#111111]/70">4.9/5</span>
-                <span className="text-[11px] text-[#111111]/40">·</span>
-                <span className="text-[11px] text-[#111111]/55">oltre 150 aziende</span>
-              </div>
+              <p className="pt-2 text-center text-xs text-[#111111]/70">
+                Configurazione e avvio assistiti.
+              </p>
 
               <p className="text-center text-[10px] text-[#111111]/40 leading-relaxed pt-1">
                 Titolare: Domus Group S.r.l. — Risposta entro 24h lavorative.

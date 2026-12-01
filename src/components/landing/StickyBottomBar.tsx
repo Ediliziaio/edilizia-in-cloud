@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAlzaChat } from "@/hooks/useAlzaChat";
-import { ShieldCheck, ArrowRight, Star } from "lucide-react";
+import { ShieldCheck, ArrowRight, Quote } from "lucide-react";
 import { openContactModal } from "@/components/landing/QuickContactModal";
 
 export default function StickyBottomBar() {
@@ -42,17 +42,9 @@ export default function StickyBottomBar() {
       </div>
 
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-2.5 md:px-4 md:py-4">
-        {/* Social proof al posto del countdown finto: stessa pressione,
-            zero puzza di televendita. */}
         <div className="hidden items-center gap-2 sm:flex">
-          <span className="flex items-center gap-1">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Star key={i} size={13} className="fill-amber-400 text-amber-400" />
-            ))}
-          </span>
-          <span className="text-[12px] font-semibold text-white/85">4.9/5</span>
-          <span className="text-[12px] text-white/50">·</span>
-          <span className="text-[12px] text-white/70">oltre 150 aziende</span>
+          <Quote size={15} className="text-eic-orange" aria-hidden="true" />
+          <span className="text-[12px] font-semibold text-white/85">Recensioni delle imprese</span>
         </div>
 
         {/* Text — short, sticky */}
