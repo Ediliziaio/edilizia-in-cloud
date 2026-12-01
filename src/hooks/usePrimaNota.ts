@@ -8,6 +8,8 @@ import { ACCONTI_SU_FATTURE_IN_CLOUD } from "@/lib/fatturazione/incassi";
 import { eseguiPerRiga } from "@/lib/operazioniPerRiga";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { inviaRegistrazioneManuale, ErroreRegistrazioneManuale, type RichiestaRegistrazioneManuale } from "@/lib/primaNota/possibiliDuplicati";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 
 /**
@@ -155,6 +157,7 @@ export function usePrimaNota(
   pageSize = 50,
   { includeMonthlyChart = true }: { includeMonthlyChart?: boolean } = {},
 ) {
+  const t = useT();
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
@@ -288,90 +291,40 @@ export function usePrimaNota(
   };
 
   const createMutation = useMutation({
-    mutationFn: async (params: {
-      direction: "entrata" | "uscita";
-      category: string;
-      description: string;
-      amount: number;
-      entry_date: string;
-      payment_method?: string;
-      reference_number?: string;
-      supplier_id?: string | null;
-      order_id?: string | null;
-      /** Incasso di una fattura emessa: chiude anche la fattura e la sua scadenza. */
-      invoice_id?: string | null;
-      account_label?: string;
-      bank_account_id?: string | null;
-      conto_liquidita_id?: string | null;
-      attachment_url?: string;
-      attachment_name?: string;
-      notes?: string;
-    }) => {
-      const { data: riga, error } = await supabase.from("prima_nota_entries").insert({
-        company_id: companyId!,
-        direction: params.direction,
-        category: params.category,
-        description: params.description,
-        amount: params.amount,
-        entry_date: params.entry_date,
-        payment_method: params.payment_method || null,
-        reference_number: params.reference_number || null,
-        supplier_id: params.supplier_id || null,
-        order_id: params.order_id || null,
-        invoice_id: params.invoice_id || null,
-        account_label: params.account_label || "banca",
-        bank_account_id: params.bank_account_id || null,
-        conto_liquidita_id: params.conto_liquidita_id || null,
-        attachment_url: params.attachment_url || null,
-        attachment_name: params.attachment_name || null,
-        notes: params.notes || null,
-        is_auto: false,
-        created_by: (await supabase.auth.getUser()).data.user?.id,
-      } as never).select("id").single();
-      if (error) throw error;
-      // L'incasso di una fattura passa anche dal registro dei pagamenti, come la
-      // riconciliazione bancaria: lì i trigger ricalcolano pagato, stato e scadenze.
-      // Se non riesce, si toglie la riga appena scritta: niente incasso a metà.
-      if (params.invoice_id && riga?.id) {
-        const { error: errPagamento } = await supabase.from("invoice_payments").insert({
-          invoice_id: params.invoice_id,
-          company_id: companyId!,
-          amount: params.amount,
-          payment_date: params.entry_date,
-          payment_method: params.payment_method || null,
-          reference: `prima_nota:${riga.id}`,
-          notes: "Incasso registrato dalla Prima nota",
-        } as never);
-        if (errPagamento) {
-          // Il delete che le regole d'accesso non lasciano fare non dà errore: tocca
-          // zero righe. Si controlla, così una riga rimasta a metà non passa in silenzio
-          // (e chi riprova non la duplica senza saperlo).
-          const { data: tolte } = await supabase.from("prima_nota_entries").delete().eq("id", riga.id).select("id");
-          if (!tolte || tolte.length === 0) {
-            throw new Error(
-              "La fattura non è stata aggiornata (manca il permesso sugli incassi) e la riga di prima nota è rimasta: " +
-              "non riprovare, chiedi a un amministratore di registrare l'incasso dalla fattura e di togliere la riga.",
-            );
-          }
-          throw errPagamento;
+    retry: false,
+    mutationFn: async (richiesta: RichiestaRegistrazioneManuale) => {
+      if (!companyId || richiesta.companyId !== companyId) throw new ErroreRegistrazioneManuale("Azienda della richiesta non valida", true, "42501");
+      const esito = await inviaRegistrazioneManuale(richiesta);
+      if (!("invoice_id" in esito)) return { ...esito, allineamento: null as null };
+      // Una ricevuta recuperata non ripete mai un aggiornamento remoto incrementale.
+      let allineamento: "ok" | "non_allineata" | "solo_qui" | "da_verificare" | null = null;
+      if (esito.invoice_id) {
+        if (esito.replayed || esito.esito === "gia_registrata") {
+          const { data: f } = await supabase.from("invoices").select("external_provider").eq("company_id", richiesta.companyId).eq("id", esito.invoice_id).maybeSingle();
+          if (f?.external_provider === "fattureincloud") allineamento = "da_verificare";
+        } else {
+          allineamento = await allineaFattureInCloud(esito.invoice_id, richiesta.dati.amount, richiesta.dati.entry_date);
         }
-        return await allineaFattureInCloud(params.invoice_id, params.amount, params.entry_date);
       }
-      return null;
+      return { ...esito, allineamento };
     },
-    onSuccess: (gestionale, params) => {
-      toast.success(params.invoice_id ? "Incasso registrato e fattura aggiornata" : "Registrazione creata",
-        gestionale === "non_allineata"
-          ? { description: "Su Fatture in Cloud non è stato registrato: va segnato anche lì." }
-          : gestionale === "solo_qui"
-            ? { description: "È un acconto: su Fatture in Cloud va registrato a mano (lì per ora si segna solo il saldo)." }
-            : undefined);
+    onSuccess: (risultato, richiesta) => {
+      if (!("invoice_id" in risultato)) return;
+      const titolo = risultato.replayed ? t("Registrazione già presente") : risultato.invoice_id ? t("Incasso registrato e fattura aggiornata") : t("Registrazione creata");
+      toast.success(titolo,
+        risultato.allineamento === "da_verificare"
+          ? { description: t("Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.") }
+          : risultato.allineamento === "non_allineata"
+            ? { description: "Su Fatture in Cloud non è stato registrato: va segnato anche lì." }
+            : risultato.allineamento === "solo_qui"
+              ? { description: "È un acconto: su Fatture in Cloud va registrato a mano (lì per ora si segna solo il saldo)." }
+              : undefined);
       queryClient.invalidateQueries({ queryKey: queryKeys.primaNota.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(companyId) });
-      if (params.invoice_id) {
+      queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(richiesta.companyId) });
+      if (risultato.invoice_id) {
         queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
         queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
-        queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.scadenze(companyId) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.scadenze(richiesta.companyId) });
       }
     },
     onError: (e) => toast.error("Errore", { description: String(e) }),

@@ -23,7 +23,7 @@ export function RdoDettagliCard({rfq,disabled,onSave,onEditingChange,riepilogo=[
  const [editing,setEditing]=useState(false);
  const toggle=(v:boolean)=>{setEditing(v);onEditingChange(v);};
  const celle:Riepilogo[]=[
-  {etichetta:t("Commessa"),valore:rfq.orders?.order_code || t("Magazzino / consumo")},
+  {etichetta:rfq.ticket_id ? t("Intervento") : t("Commessa"),valore:rfq.ticket_id ? t("Assistenza / manutenzione") : rfq.orders?.order_code || t("Magazzino / consumo")},
   {etichetta:t("Serve entro"),valore:dataIt(rfq.data_fabbisogno) || t("Da indicare")},
   {etichetta:t("Offerte entro"),valore:dataIt(rfq.scadenza_offerte) || t("Da indicare")},
   ...riepilogo,

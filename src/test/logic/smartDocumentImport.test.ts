@@ -14,6 +14,14 @@ import {
 } from "@/lib/documenti/smartDocumentImport";
 
 describe("smart document import rules", () => {
+  it.each(["ddt", "fattura", "computo_metrico", "preventivo", "contratto"])("blocks whole mixed-file actions even after overriding type to %s", docType => {
+    expect(buildSmartImportActionPlan({docType, nextAction:{kind:"autoflow",autoflow_function:"computo-ai-extract"},
+      parserUsed:"computo-ai-extract", structuredFields:{_document_segments:{requires_human_decision:true}, _parser_meta:{computo_upload_id:"never-open"}}})).toMatchObject({kind:"manual"});
+  });
+  it.each([{version:2,requires_human_decision:false}, null, {version:1,requires_human_decision:false,segments:[]}])("does not reopen whole-file actions for a corrupted cached contract %j", contract => {
+    expect(buildSmartImportActionPlan({docType:"computo_metrico", parserUsed:"computo-ai-extract",
+      structuredFields:{_document_segments:contract,_parser_meta:{computo_upload_id:"never"}}})).toMatchObject({kind:"manual"});
+  });
   it("keeps the universal uploader aligned with the computo uploader limit", () => {
     expect(SMART_IMPORT_MAX_SIZE).toBe(50 * 1024 * 1024);
     expect(SMART_CLASSIFIER_MAX_SIZE).toBe(18 * 1024 * 1024);
@@ -231,6 +239,45 @@ describe("smart document import rules", () => {
     ]);
     expect(review.missingCritical).toContain("Totale/importo");
     expect(review.reviewScore).toBeLessThan(100);
+  });
+
+  it("checks the complete extraction even when critical fields fall outside the compact preview", () => {
+    const review = buildSmartDocumentReviewModel({
+      id: "ana-complete-review",
+      doc_type: "fattura",
+      structured_fields: {
+        ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`dettaglio_${i}`, `Valore ${i}`])),
+        fornitore: "Fornitore di prova",
+        numero_fattura: "TEST-001",
+        data_fattura: "2026-11-30",
+        totale_documento: 120,
+        _field_confidence: { totale_documento: 0.4 },
+        _source_refs: { totale_documento: { page: 2, text: "Totale documento 120,00" } },
+      },
+    });
+
+    expect(review.fields).toHaveLength(12);
+    expect(review.missingCritical).toEqual([]);
+    expect(review.lowConfidenceCount).toBe(1);
+    expect(review.sourceEvidenceCount).toBe(1);
+    expect(review.reviewScore).toBe(92);
+  });
+
+  it("recognizes the supplier under the cedente schema returned by the invoice extractor", () => {
+    const review = buildSmartDocumentReviewModel({
+      id: "ana-invoice-native-schema",
+      doc_type: "fattura",
+      parser_used: "ai-fattura-ricevuta-ocr",
+      structured_fields: {
+        cedente: { ragione_sociale: "Fornitore di prova", piva: "DE123456789" },
+        numero_fattura: "TEST-002",
+        data_fattura: "2026-11-30",
+        totale_documento: 120,
+      },
+    });
+
+    expect(review.missingCritical).toEqual([]);
+    expect(review.reviewScore).toBe(100);
   });
 
   it("keeps review previews concise and excludes internal parser metadata", () => {

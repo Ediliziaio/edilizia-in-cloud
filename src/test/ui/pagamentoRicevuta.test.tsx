@@ -11,7 +11,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: (m: string, opzioni?: { action?: { onClick: () => void } }) => { s.toast.push(m); s.annulla = opzioni?.action?.onClick; }, error: (m: string) => s.toast.push(m) } }));
 
-import { PagamentoRicevutaCella, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
+import sorgenteRiepilogo from "@/components/fatturazione/RiepilogoFatturaRicevuta.tsx?raw";
+import { PagamentoRicevutaCella, TogliSaldoRicevuta, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 
 const monta = (pagataIl: string | null, tipo = "expense", forma: "chip" | "icona" | "pulsante" = "pulsante") => render(
   <QueryClientProvider client={new QueryClient()}>
@@ -63,6 +64,33 @@ describe("Pagamento delle fatture ricevute", () => {
     expect(etichettaTipoRicevuta("expense")).toBe("Fattura");
     expect(etichettaTipoRicevuta("passive_credit_note")).toBe("Nota di credito");
     expect(etichettaTipoRicevuta("TD24")).toBe("Fattura differita");
+  });
+
+  // 30/11/2026: «risulta saldata ma non compare nessun movimento». Il comando dentro il pannello.
+  it("nel pannello della fattura: un clic toglie il saldo che non ha nessun movimento dietro", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TogliSaldoRicevuta id="r1" numero="611" tipo="expense" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Togli il pagamento/ }));
+    await waitFor(() => expect(s.chiamate[0]).toEqual(["annulla_saldo_fattura_ricevuta", { p_id: "r1", p_richiesta: null }]));
+  });
+
+  it("una nota di credito non ha niente da togliere", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TogliSaldoRicevuta id="r1" numero="611" tipo="TD04" />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("il pannello lo mostra solo quando la tabella dei movimenti è vuota, e a chi vede i costi", () => {
+    expect(sorgenteRiepilogo).toContain("<TogliSaldoRicevuta");
+    expect(sorgenteRiepilogo).toContain("statoPagamento.movimenti.length === 0");
+    expect(sorgenteRiepilogo).toContain("permessi.canViewCosts && !permessi.solaLettura");
+    expect(sorgenteRiepilogo).toContain("Risulta pagata, ma nessun pagamento è registrato.");
   });
 
   it("la pagina ha il filtro «Da pagare» e il pagamento nella colonna Stato", () => {

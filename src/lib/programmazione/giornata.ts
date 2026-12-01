@@ -49,6 +49,17 @@ export interface Intervento {
   momento?: "prima" | "dopo" | null;
 }
 
+/** Una manutenzione non può usare nuove fasi della commessa come proprie.
+ * Una scelta preesistente resta visibile per poterla eventualmente rimuovere. */
+export function fasiVisibiliPerIntervento<T extends { id: string }>(intervento: Pick<Intervento, "tipo" | "faseId" | "fonteId">, fasiCommessa: T[], fasiAssistenza: (T & { ticketId: string })[] = []): T[] {
+  if (intervento.tipo !== "manutenzione") return fasiCommessa;
+  // La fonte è il ticket, non la commessa: due assistenze della stessa
+  // commessa non devono mostrare o assegnare le lavorazioni una dell'altra.
+  const proprie = fasiAssistenza.filter((fase) => !!intervento.fonteId && fase.ticketId === intervento.fonteId);
+  const precedente = fasiCommessa.filter((fase) => fase.id === intervento.faseId && !proprie.some((p) => p.id === fase.id));
+  return [...proprie, ...precedente];
+}
+
 export interface Punto {
   lat: number;
   lng: number;
@@ -150,12 +161,31 @@ export interface UscitaGiorno {
   punto?: Punto | null;
 }
 
+/** Aggiunge su richiesta le nuove uscite senza sostituire il lavoro già pianificato. */
+export function aggiungiUsciteMancanti(g: Giornata, uscite: UscitaGiorno[]): Giornata {
+  const fonti = new Set(g.interventi.filter((i) => i.fonteId).map((i) => `${i.tipo}:${i.fonteId}`));
+  const nuove: Intervento[] = [];
+  for (const u of uscite) {
+    const chiave = `${u.tipo}:${u.id}`;
+    if (fonti.has(chiave)) continue;
+    fonti.add(chiave);
+    nuove.push({ id: nuovoId(), tipo: u.tipo, orderId: u.orderId, codice: u.codice, titolo: u.titolo, indirizzo: u.indirizzo, faseId: null, inizio: u.inizio, fine: u.fine, persone: [...u.persone], capoId: null, mezzi: [], note: u.note, fonteId: u.id, punto: u.punto ?? null });
+  }
+  return nuove.length ? { ...g, interventi: ordina([...g.interventi, ...nuove]) } : g;
+}
+
 export interface SquadraGiorno {
   id: string;
   nome: string;
   colore: string | null;
   responsabileId: string | null;
   componenti: string[];
+}
+
+/** Le assegnazioni al singolo e alla squadra possono coincidere. */
+export function personeConSquadra(persone: string[], squadraId: string | null | undefined, squadre: Array<{ id: string; componenti: Array<{ id: string }> }>): string[] {
+  const componenti = squadre.find((s) => s.id === squadraId)?.componenti ?? [];
+  return [...new Set([...persone, ...componenti.map((c) => c.id)])];
 }
 
 export interface MezzoGiorno {

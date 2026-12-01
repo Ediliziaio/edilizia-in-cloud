@@ -19,7 +19,7 @@ import { readSiteForecast, siteForecastAvailable, SITE_WEATHER_DAYS } from "@/li
 import { useMezzi } from "@/hooks/useMezzi";
 import { etichettaGiornata, statoNoto } from "@/lib/manodopera/giornata";
 import {
-  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, completaConProposta, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, completaConProposta, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
 export interface FaseGiorno {
@@ -168,11 +168,47 @@ export function useFasiCommesse(companyId: string | null, giorno: string, orderI
   });
 }
 
+export function useFasiAssistenze(companyId: string | null, giorno: string, ticketIds: string[], abilitato: boolean) {
+  const chiave = [...ticketIds].sort().join(",");
+  return useQuery({
+    queryKey: ["programmazione", "fasi-assistenza", companyId, giorno, chiave],
+    enabled: !!companyId && abilitato && ticketIds.length > 0,
+    queryFn: async () => {
+      // I tipi del database saranno rigenerati dopo la migrazione.
+      const db = supabase as any;
+      const disponibilita = await db.rpc("programmazione_fasi_servizio_disponibili");
+      if (disponibilita.error || disponibilita.data !== true) throw disponibilita.error ?? new Error("Il servizio lavorazioni non è aggiornato.");
+      type Riga = { id: string; nome: string; stato: string; dal: string | null; al: string | null; posizione: number; ticket_id?: string; impianto_id?: string };
+      const tutteLePagine = async <T,>(tabella: string, campi: string, campo: string, ids: string[]) => {
+        const righe: T[] = [];
+        for (let i = 0; i < ids.length; i += 100) for (let offset = 0; ; offset += 200) {
+          const { data, error } = await db.from(tabella).select(campi).eq("company_id", companyId).in(campo, ids.slice(i, i + 100)).order("id").range(offset, offset + 199);
+          if (error) throw error;
+          righe.push(...(data ?? []));
+          if (!data || data.length < 200) break;
+        }
+        return righe;
+      };
+      const [tickets, assistenze] = await Promise.all([
+        tutteLePagine<{ id: string; impianto_id: string | null }>("tickets", "id,impianto_id", "id", ticketIds),
+        tutteLePagine<Riga>("assistenza_lavorazioni", "id,ticket_id,nome,stato,dal,al,posizione", "ticket_id", ticketIds),
+      ]);
+      const impianti = [...new Set(tickets.map((t: { impianto_id: string | null }) => t.impianto_id).filter(Boolean))] as string[];
+      const manutenzioni = impianti.length ? await tutteLePagine<Riga>("manutenzione_lavorazioni", "id,impianto_id,nome,stato,dal,al,posizione", "impianto_id", impianti) : [];
+      const ordine = (a: Riga, b: Riga) => a.posizione - b.posizione || a.id.localeCompare(b.id);
+      const mappa = (f: Riga, ticketId: string): FaseGiorno & { ticketId: string } => ({ id: f.id, orderId: ticketId, ticketId, nome: f.nome, stato: f.stato, attivaOggi: !!f.dal && f.dal <= giorno && (f.al ?? f.dal) >= giorno, percentuale: f.stato === "completata" ? 100 : 0, dal: f.dal, al: f.al, note: null });
+      return [...assistenze.sort(ordine).map((f: Riga) => mappa(f, f.ticket_id!)), ...tickets.flatMap((t: { id: string; impianto_id: string | null }) => manutenzioni.filter((f: Riga) => !!t.impianto_id && f.impianto_id === t.impianto_id).sort(ordine).map((f: Riga) => mappa(f, t.id)))];
+    },
+    staleTime: 30_000,
+  });
+}
+
 export interface UscitaGrezza extends Omit<UscitaGiorno, "persone"> {
   /** Nomi delle persone previste (profiles), da abbinare al Personale. */
   nomi: { nome: string | null; cognome: string | null }[];
   /** Account di chi ci va: con la programmazione nel database si abbinano per account, non per nome. */
   utenti: string[];
+  squadraId?: string | null;
 }
 
 type RigaSopralluogo = {
@@ -184,7 +220,8 @@ type RigaSopralluogo = {
 };
 type RigaAssistenza = {
   id: string; subject: string; indirizzo_intervento: string | null; data_intervento_prevista: string | null;
-  order_id: string | null; assigned_to: string | null; tipo: string | null;
+  durata_ore: number | null; lat_intervento: number | null; lng_intervento: number | null;
+  order_id: string | null; assigned_to: string | null; squadra_id: string | null; tipo: string | null;
   customer: { first_name: string | null; last_name: string | null } | null;
 };
 
@@ -211,7 +248,7 @@ function useUsciteDelGiorno(companyId: string | null, giorno: string) {
           .limit(200),
         supabase
           .from("tickets")
-          .select("id, subject, indirizzo_intervento, data_intervento_prevista, order_id, assigned_to, tipo, customer:profiles!tickets_customer_id_fkey(first_name, last_name)")
+          .select("id, subject, indirizzo_intervento, data_intervento_prevista, durata_ore, lat_intervento, lng_intervento, order_id, assigned_to, squadra_id, tipo, customer:profiles!tickets_customer_id_fkey(first_name, last_name)")
           .eq("company_id", companyId!)
           .not("status", "in", "(risolto,chiuso)")
           .gte("data_intervento_prevista", da)
@@ -271,10 +308,12 @@ function useUsciteDelGiorno(companyId: string | null, giorno: string) {
           orderId: t.order_id,
           indirizzo: t.indirizzo_intervento,
           inizio: h,
-          fine: null,
+          fine: h && t.durata_ore != null && t.durata_ore > 0 ? aggiungiMinuti(h, Math.round(t.durata_ore * 60)) : null,
           note: null,
+          punto: punto(t.lat_intervento, t.lng_intervento),
           nomi: t.assigned_to && nomi.get(t.assigned_to) ? [nomi.get(t.assigned_to)!] : [],
           utenti: t.assigned_to ? [t.assigned_to] : [],
+          squadraId: t.squadra_id,
         });
       }
       return out;
@@ -513,13 +552,13 @@ export function useDatiGiornata(giorno: string) {
     // Con il database: account → persona, esatto. Senza: per nome e cognome.
     const perUtente = new Map<string, string>();
     for (const [profilo, utente] of Object.entries(serverQ.data?.utenti ?? {})) perUtente.set(utente, profilo);
-    return (usciteQ.data ?? []).map(({ nomi, utenti, ...u }) => ({
+    return (usciteQ.data ?? []).map(({ nomi, utenti, squadraId, ...u }) => ({
       ...u,
-      persone: [...new Set(perUtente.size
+      persone: personeConSquadra(perUtente.size
         ? utenti.map((id) => perUtente.get(id)).filter((x): x is string => !!x)
-        : nomi.map((n) => perNome.get(chiaveNome(n.nome, n.cognome))).filter((x): x is string => !!x))],
+        : nomi.map((n) => perNome.get(chiaveNome(n.nome, n.cognome))).filter((x): x is string => !!x), squadraId, squadreQ.data ?? []),
     }));
-  }, [usciteQ.data, personeBase, serverQ.data]);
+  }, [usciteQ.data, personeBase, serverQ.data, squadreQ.data]);
 
   const persone = useMemo<PersonaGiorno[]>(() => {
     const conUscite = new Set(uscite.flatMap((u) => u.persone));

@@ -3,6 +3,7 @@
  * commessa, e lo stesso file caricato una seconda volta non crea un doppione.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { webcrypto } from "node:crypto";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -10,49 +11,35 @@ import { improntaVoci, rigaDaVoce, tipoArchivio } from "@/lib/computo/computoDaV
 import type { VoceImportata } from "@/lib/computo/importaVoci";
 import { voceVuota } from "@/lib/computo/editorNativo";
 
-/** Un database finto: ricorda i computi salvati e la loro impronta. */
+/** Contratto RPC simulato per il wiring UI; integrità e transazioni sono nei test SQL separati. */
 const db = vi.hoisted(() => ({
-  uploads: [] as { id: string; order_id: string; stato: string; raw_extracted_json: { impronta: string } }[],
-  voci: [] as Record<string, unknown>[],
-  misure: [] as Record<string, unknown>[],
-  file: [] as string[],
+  uploads: [] as Record<string, unknown>[], voci: [] as Record<string, unknown>[], misure: [] as Record<string, unknown>[],
+  file: [] as string[], calls: [] as { nome: string; args: Record<string, unknown> }[],
+  fail: null as { code?: string; message: string } | null,
+  uncertain: false,
 }));
-
-vi.mock("@/integrations/supabase/client", () => {
-  const tabella = (nome: string) => {
-    const filtri: Record<string, unknown> = {};
-    let inserite: Record<string, unknown>[] | null = null;
-    const q: Record<string, unknown> = {};
-    q.select = () => q;
-    q.eq = (c: string, v: unknown) => { filtri[c] = v; return q; };
-    q.neq = (c: string, v: unknown) => { filtri[`!${c}`] = v; return q; };
-    q.limit = () => q;
-    q.update = () => q;
-    q.delete = () => q;
-    q.insert = (righe: Record<string, unknown> | Record<string, unknown>[]) => {
-      const elenco = Array.isArray(righe) ? righe : [righe];
-      inserite = elenco.map((r, i) => ({ id: `${nome}-${(nome === "computo_uploads" ? db.uploads : nome === "computo_voci_estratte" ? db.voci : db.misure).length + i + 1}`, ...r }));
-      if (nome === "computo_uploads") db.uploads.push(...(inserite as never[]));
-      else if (nome === "computo_voci_estratte") db.voci.push(...inserite);
-      else db.misure.push(...inserite);
-      return q;
-    };
-    q.single = () => Promise.resolve({ data: inserite?.[0] ?? null, error: null });
-    q.then = (ok: (v: unknown) => unknown) => {
-      if (inserite) return Promise.resolve({ data: inserite, error: null }).then(ok);
-      const trovati = db.uploads.filter((u) => u.order_id === filtri.order_id && u.stato !== filtri["!stato"]
-        && u.raw_extracted_json.impronta === filtri["raw_extracted_json->>impronta"]);
-      return Promise.resolve({ data: trovati, error: null }).then(ok);
-    };
-    return q;
-  };
-  return {
-    supabase: {
-      from: tabella,
-      storage: { from: () => ({ upload: (p: string, _f: File, o?: { contentType?: string }) => { db.file.push(`${p}|${o?.contentType}`); return Promise.resolve({ error: null }); } }) },
-    },
-  };
-});
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  from: () => { throw new Error("Il salvataggio non deve scrivere direttamente nelle tabelle"); },
+  rpc: async (nome: string, args: Record<string, unknown>) => {
+    db.calls.push({ nome, args });
+    if (db.fail) return { data: null as unknown, error: db.fail };
+    const testata = args.p_testata as Record<string, unknown>;
+    const righe = args.p_righe as { voce: Record<string, unknown>; misure: Record<string, unknown>[] }[];
+    let esistente = db.uploads.find(u => u.id === args.p_request);
+    const riusato = !!esistente;
+    if (!esistente) {
+      esistente = { id: args.p_request, order_id: args.p_order, company_id: args.p_company, ...testata,
+        stato: "bozza", extraction_status: "completed", raw_extracted_json: testata };
+      db.uploads.push(esistente);
+      db.voci.push(...righe.map(r => r.voce));db.misure.push(...righe.flatMap(r => r.misure));
+    }
+    if (db.uncertain) { db.uncertain = false; throw new Error("Risposta persa dopo il commit"); }
+    return { data: { id: esistente.id, riusato, righe: righe.length, misure: righe.flatMap(r => r.misure).length, impronta: "server" }, error: null as { message: string; code?: string } | null };
+  },
+  storage: { from: () => ({ upload: async (p: string, _f: File, o?: { contentType?: string }) => {
+    db.file.push(`${p}|${o?.contentType}`);return { error: null as { message: string } | null };
+  } }) },
+} }));
 
 import { useSalvaComputoImportato } from "@/hooks/useComputoCommessa";
 
@@ -66,7 +53,10 @@ const VOCI = [
 const wrapper = ({ children }: { children: ReactNode }) =>
   <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 
-beforeEach(() => { db.uploads = []; db.voci = []; db.misure = []; db.file = []; });
+beforeEach(() => {
+  vi.restoreAllMocks();vi.stubGlobal("crypto", webcrypto);sessionStorage.clear();
+  db.uploads = []; db.voci = []; db.misure = []; db.file = [];db.calls = [];db.fail = null;db.uncertain = false;
+});
 
 describe("computo dalle voci importate", () => {
   it("le righe del computo della commessa: codici, capitolo, misure", () => {
@@ -111,4 +101,50 @@ describe("computo dalle voci importate", () => {
     expect(db.uploads[0]).toMatchObject({ storage_path: "", file_name: "computo.csv", extraction_status: "completed" });
     expect(db.voci).toHaveLength(2);
   });
+  it("una risposta persa riprende la stessa UUID senza riarchiviare file né appendere righe", async () => {
+    const { result } = renderHook(() => useSalvaComputoImportato("o-retry", "c-retry", "u-retry"), { wrapper });
+    const dati = { voci: VOCI, file: [{file:new File(["x"],"prova.xlsx"),formato:"Excel",via:"browser" as const}], totaleDocumento:3000 };
+    db.uncertain = true;await expect(result.current.mutateAsync(dati)).rejects.toThrow(/persa/);
+    expect(await result.current.mutateAsync(dati)).toMatchObject({riusato:true});
+    expect(db.calls[0].args).toEqual(db.calls[1].args);expect(db.file).toHaveLength(1);expect(db.uploads).toHaveLength(1);
+    expect(db.calls[0].nome).toBe("computo_importa_commessa_atomico");
+  });
+  it("SQL non installato è errore esplicito, non un fallback non atomico", async () => {
+    const { result } = renderHook(() => useSalvaComputoImportato("o1", "c1", "u1"), { wrapper });
+    db.fail={code:"PGRST202",message:"missing function"};
+    await expect(result.current.mutateAsync({voci:VOCI,file:[],totaleDocumento:null})).rejects.toThrow(/non ancora attivata/);
+    expect(db.uploads).toHaveLength(0);
+  });
+  it("conserva locator reali nel contratto RPC senza inventare pagina o coordinate", async () => {
+    const { result } = renderHook(() => useSalvaComputoImportato("o1", "c1", "u1"), { wrapper });
+    await result.current.mutateAsync({voci:[{...VOCI[0],provenienza_documentale:{foglio:"Foglio1",cella:"D18"}}],file:[],totaleDocumento:null});
+    const testata=db.calls[0].args.p_testata as {provenienze:unknown[]};
+    expect(testata.provenienze).toEqual([{ordine:0,documento_ref:"prova.csv",posizione_ref:"1",provenienza_documentale:{foglio:"Foglio1",cella:"D18"}}]);
+  });
+
+  it("storage bloccato usa il journal in memoria e riprende la stessa richiesta nella pagina", async () => {
+    vi.spyOn(Storage.prototype,"getItem").mockImplementation(()=>{throw new Error("Bloccato");});
+    vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw new Error("Bloccato");});
+    const {result}=renderHook(()=>useSalvaComputoImportato("o-private","c-private","u-private"),{wrapper});
+    const dati={voci:VOCI,file:[{file:new File(["x"],"privato.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null as number | null};
+    db.uncertain=true;await expect(result.current.mutateAsync(dati)).rejects.toThrow(/persa/);
+    expect(await result.current.mutateAsync(dati)).toMatchObject({riusato:true});
+    expect(db.calls[0].args).toEqual(db.calls[1].args);expect(db.file).toHaveLength(1);
+  });
+  it("file con stesso nome e dimensione ma byte diversi hanno SHA e richieste diverse",async()=>{
+    const {result}=renderHook(()=>useSalvaComputoImportato("o1","c1","u1"),{wrapper});
+    for(const contenuto of ['uno','due'])await result.current.mutateAsync({voci:VOCI,file:[{file:new File([contenuto],"uguale.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null});
+    const files=db.calls.map(c=>(c.args.p_testata as {file:{sha256:string}[]}).file[0]);
+    expect(files[0].sha256).toMatch(/^[a-f0-9]{64}$/);expect(files[0].sha256).not.toBe(files[1].sha256);
+    expect(db.calls[0].args.p_request).not.toBe(db.calls[1].args.p_request);
+  });
+  it("quota storage esaurita con letture ancora possibili non perde il retry in memoria", async () => {
+    vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw new Error("Quota esaurita");});
+    const {result}=renderHook(()=>useSalvaComputoImportato("o-quota","c-quota","u-quota"),{wrapper});
+    const dati={voci:VOCI,file:[{file:new File(["x"],"quota.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null as number | null};
+    db.uncertain=true;await expect(result.current.mutateAsync(dati)).rejects.toThrow(/persa/);
+    expect(await result.current.mutateAsync(dati)).toMatchObject({riusato:true});
+    expect(db.calls[0].args).toEqual(db.calls[1].args);expect(db.file).toHaveLength(1);
+  });
+
 });

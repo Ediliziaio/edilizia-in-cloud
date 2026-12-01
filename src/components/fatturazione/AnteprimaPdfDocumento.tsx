@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { pdfDocumentoBlob } from "@/lib/fatturazione/generatePDF";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -15,6 +16,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  *
  * Se il PDF non si genera (rete, permessi, un documento appena creato), si ricade sul
  * disegno HTML passato in `riserva`: meglio un'anteprima somigliante che un riquadro vuoto.
+ *
+ * Il file lo tiene react-query per dieci minuti: riaprendo la stessa fattura — e capita
+ * di continuo, aprendo e chiudendo le schede — il server non la rigenera da capo. La
+ * chiave porta dentro `versione`, quindi appena il documento cambia l'anteprima si
+ * rifà, e non si rischia di guardare un PDF vecchio.
  */
 export function AnteprimaPdfDocumento({
   documentoId,
@@ -27,42 +33,24 @@ export function AnteprimaPdfDocumento({
   versione?: string | number | null;
 }) {
   const t = useT();
-  /**
-   * Uno stato solo, con dentro la chiave del documento a cui appartiene: così l'effetto
-   * non azzera niente in modo sincrono (lo vieta `react-hooks/set-state-in-effect`) e
-   * una risposta in ritardo non può sovrascrivere l'anteprima di un altro documento.
-   */
   const chiave = `${documentoId}|${versione ?? ""}`;
-  const [esito, setEsito] = useState<{ chiave: string; url?: string; errore?: string } | null>(null);
-  const urlCorrente = useRef<string | null>(null);
 
-  useEffect(() => {
-    let annullato = false;
-    (async () => {
-      try {
-        const { blob } = await pdfDocumentoBlob(documentoId);
-        if (annullato) return;
-        const nuovo = URL.createObjectURL(blob);
-        if (urlCorrente.current) URL.revokeObjectURL(urlCorrente.current);
-        urlCorrente.current = nuovo;
-        setEsito({ chiave, url: nuovo });
-      } catch (e) {
-        if (!annullato) setEsito({ chiave, errore: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-    return () => { annullato = true; };
-  }, [documentoId, chiave]);
+  const { data: blob, isError, error: erroreQuery } = useQuery({
+    queryKey: ["anteprima-pdf-documento", chiave],
+    enabled: !!documentoId,
+    retry: false,
+    staleTime: 10 * 60_000,
+    gcTime: 15 * 60_000,
+    queryFn: async () => (await pdfDocumentoBlob(documentoId)).blob,
+  });
 
-  // Finché l'esito è quello del documento precedente vale come «sto ancora caricando».
-  const corrente = esito?.chiave === chiave ? esito : null;
-  const url = corrente?.url ?? null;
-  const errore = corrente?.errore ?? null;
+  // L'indirizzo del blob si ricava dal blob, non si mette in uno stato dentro un
+  // effetto (`react-hooks/set-state-in-effect`): l'effetto qui serve solo a liberarlo
+  // quando il file cambia o la scheda si chiude.
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
-  // L'oggetto URL vive quanto il componente: si libera all'uscita, non a ogni giro.
-  useEffect(() => () => {
-    if (urlCorrente.current) URL.revokeObjectURL(urlCorrente.current);
-    urlCorrente.current = null;
-  }, []);
+  const errore = isError ? (erroreQuery instanceof Error ? erroreQuery.message : String(erroreQuery)) : null;
 
   if (errore) {
     return (

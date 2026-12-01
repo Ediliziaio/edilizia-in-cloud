@@ -355,7 +355,7 @@ export function TicketChat({
           <p className="text-sm font-medium text-primary">{t("Rilascia per allegare")}</p>
         </div>
       )}
-      <CardHeader className="border-b flex-shrink-0 max-sm:px-3 max-sm:py-2.5">
+      <CardHeader className="border-b flex-shrink-0 p-4 max-sm:px-3 max-sm:py-2.5">
         <CardTitle className="text-lg max-sm:text-sm">{t("Conversazione")}</CardTitle>
       </CardHeader>
       <CardContent
@@ -375,8 +375,8 @@ export function TicketChat({
           </div>
         )}
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-center py-12 max-sm:py-1">
-            <MessageSquare className="h-12 w-12 text-muted-foreground/40 mb-3 max-sm:hidden" />
+          <div className="flex flex-col items-center justify-center text-center py-5 max-sm:py-1">
+            <MessageSquare className="h-8 w-8 text-muted-foreground/40 mb-2 max-sm:hidden" />
             <p className="text-sm font-medium text-muted-foreground max-sm:text-xs max-sm:font-normal">{t("Nessun messaggio")}</p>
             <p className="text-xs text-muted-foreground/70 mt-1 max-sm:hidden">{t("Scrivi il primo messaggio per iniziare la conversazione.")}</p>
           </div>

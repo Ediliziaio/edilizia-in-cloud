@@ -20,7 +20,7 @@ vi.mock("@/hooks/useDDTRicezione", () => ({ useDDTRicezioneMutations: () => ({ c
 vi.mock("@/integrations/supabase/client", () => {
   const da = (t: string) => {
     const q: Record<string, unknown> = {};
-    Object.assign(q, { select: () => q, eq: () => q, is: () => q, order: () => q, ilike: () => q, limit: () => Promise.resolve({ data: t === "orders" ? m.cantieri : t === "ddt_ricezione" ? m.bolle : t === "suppliers" ? m.fornitori : [], error: null }) });
+    Object.assign(q, { select: () => q, eq: () => q, is: () => q, order: () => q, ilike: () => q, range: () => Promise.resolve({ data: t === "ddt_ricezione" ? m.bolle : [], error: null }), maybeSingle: () => Promise.resolve({ data: null, error: null }), limit: () => Promise.resolve({ data: t === "orders" ? m.cantieri : t === "ddt_ricezione" ? m.bolle : t === "suppliers" ? m.fornitori : [], error: null }) });
     return q;
   };
   return { supabase: { from: da, functions: { invoke: m.invoke } } };
@@ -81,7 +81,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(m.create).toHaveBeenCalledTimes(1);
   });
 
-  it("senza documento non si salva «dopo»; compilando, numero e contenuto bloccano la registrazione", () => {
+  it("senza documento non si salva «dopo»; un DDT atteso si può salvare senza quantità ricevuta", () => {
     open();
     expect(screen.getByRole("button", { name: "Salva e compila dopo" })).toBeDisabled();
     compila();
@@ -89,7 +89,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(registra).toBeDisabled();
     expect(screen.getByText(/manca il numero/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-SIM" } });
-    expect(registra).toBeDisabled();
+    expect(registra).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "5" } });
     expect(registra).toBeEnabled();
     expect(m.create).not.toHaveBeenCalled();
@@ -146,6 +146,16 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(m.invoke).not.toHaveBeenCalled();
   });
 
+  it("se fallisce l'allegato mantiene il DDT creato e chiude evitando un nuovo inserimento", async () => {
+    m.upload.mockRejectedValueOnce(new Error("storage non disponibile"));
+    open(null);
+    fireEvent.click(screen.getByRole("button", { name: "Carica foto finta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva e compila dopo" }));
+    await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
+    expect(m.create).toHaveBeenCalledTimes(1);
+    expect(m.created).toHaveBeenCalledWith("d");
+  });
+
   it("«Compila ora» con l'AI riempie testata e righe, prezzo compreso, e al salvataggio carica il magazzino", async () => {
     m.invoke.mockResolvedValue({
       data: { success: true, ddt: { intestazione: { numero_ddt: "B-77", data_ddt: "2026-11-10" }, righe_merce: [{ descrizione: "Coppi", quantita: 40, unita_misura: "pz", prezzo_unitario_eur: 1.2 }] } },
@@ -161,7 +171,8 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(m.prepara.mock.calls[0][0].map((f: File) => f.name)).toEqual(["pagina1.jpg","pagina2.jpg"]);
     expect(m.invoke).toHaveBeenCalledWith("ddt-ai-extract", {body: expect.objectContaining({mime_type:"application/pdf",file_name:"bolla-tutte-le-pagine.pdf"})});
     expect(screen.getByLabelText("Prezzo riga 1")).toHaveValue(1.2);
-    expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
     if (!(screen.getByLabelText("Numero bolla") as HTMLInputElement).value)
       fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "B-77" } });
     fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
@@ -203,6 +214,20 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     expect(screen.getByRole("button", { name: "Aprila e allega lì l’originale" })).toBeInTheDocument();
   });
 
+  it("consente lo stesso numero di bolla quando il fornitore riparte da un nuovo anno", async () => {
+    m.lettura = "ai_subito";
+    m.fornitori = [{ id: "s1", name: "Fornitore Demo", vat_number: "01234567890", fiscal_code: null }];
+    m.bolle = [{ id: "b1", numero_ddt: "379/MAG", data_ricezione: "2025-12-30", note: null }];
+    m.invoke.mockResolvedValue({ data: { success: true, ddt: { intestazione: { numero_ddt: "379/MAG", data_ddt: "2026-01-02" }, mittente: { ragione_sociale: "Fornitore Demo", partita_iva: "01234567890" }, righe_merce: [{ descrizione: "Materiale", quantita: 1, unita_misura: "pz" }] } }, error: null });
+    open(null);
+    fireEvent.click(screen.getByRole("button", { name: "Carica foto finta" }));
+    await new Promise((r) => setTimeout(r, 50));
+    compila();
+    await screen.findByDisplayValue("379/MAG");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Registra DDT" })).toBeEnabled());
+    expect(screen.queryByText(/Questo fornitore ha già la bolla/)).not.toBeInTheDocument();
+  });
+
   it("senza l'AI non parte nessuna lettura e togliendo la spunta non si carica", async () => {
     open(null);
     fireEvent.click(screen.getByRole("button", { name: "Carica foto finta" }));
@@ -213,10 +238,26 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
     fireEvent.change(screen.getByLabelText("Descrizione riga 1"), { target: { value: "Tubo" } });
     fireEvent.change(screen.getByLabelText("Quantità riga 1"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
+    expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
     await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
     expect(m.carica).not.toHaveBeenCalled();
+  });
+
+  it("apre il DDT incompleto senza caricare la merce se le righe non sono state salvate", async () => {
+    m.create.mockResolvedValue({ id: "d", righeIncomplete: true });
+    function Indirizzo() { return <output aria-label="Indirizzo attuale">{useLocation().pathname}</output>; }
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><Indirizzo /><NewDDTDialog open restaQui onOpenChange={m.close} onCreated={m.created} /></MemoryRouter></QueryClientProvider>);
+    compila();
+    fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "B-INCOMPLETO" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
+    fireEvent.change(screen.getByLabelText("Descrizione riga 1"), { target: { value: "Tubo" } });
+    fireEvent.change(screen.getByLabelText("Quantità riga 1"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    await waitFor(() => expect(screen.getByLabelText("Indirizzo attuale")).toHaveTextContent("/azienda/ddt/d"));
+    expect(m.carica).not.toHaveBeenCalled();
+    expect(m.created).toHaveBeenCalledWith("d");
   });
 
   it("ritirata da noi: la targa si sceglie fra i mezzi, ma si scrive anche a mano", async () => {
@@ -250,7 +291,7 @@ it("una bolla con pezzi, mq, metri e confezioni si salva per righe senza un tota
   const salva=screen.getByRole("button",{name:"Registra DDT"});expect(salva).toBeEnabled();fireEvent.click(salva);
   await waitFor(()=>expect(m.create).toHaveBeenCalledOnce());
   expect(m.create.mock.calls[0][0]).toMatchObject({quantita_ricevuta:0,righe:merci.map(r=>expect.objectContaining(r))});
-  expect(m.carica).toHaveBeenCalledWith("d");
+  expect(m.carica).not.toHaveBeenCalled();
 });
 it.each([false,true])('lettura incompleta o con proposte disattiva ricezione completa e carico (%s)',async proposte=>{
  m.invoke.mockResolvedValue({data:{success:true,ddt:{intestazione:{numero_ddt:'DA-CONTROLLARE',data_ddt:'2026-11-10'},righe_merce:[{descrizione:'Coppi',quantita:4,unita_misura:'pz'}],revisione:{completa:proposte,proposte:proposte?[{campo:'righe_merce.0.quantita'}]:[]}}},error:null});
@@ -268,7 +309,7 @@ it('l’AI incompleta arrivata dopo mantiene stato e carico scelti esplicitament
  open(null);fireEvent.click(screen.getByRole('button',{name:'Carica foto finta'}));fireEvent.click(screen.getByRole('switch',{name:"Leggi con l'AI"}));compila();
  await waitFor(()=>expect(m.invoke).toHaveBeenCalledOnce());
  fireEvent.click(screen.getByRole('combobox',{name:'Stato DDT'}));fireEvent.click(await screen.findByRole('option',{name:'Parziale'}));
- const carico=screen.getByRole('checkbox',{name:'Carica in magazzino'});fireEvent.click(carico);fireEvent.click(carico);
+ const carico=screen.getByRole('checkbox',{name:'Carica in magazzino'});fireEvent.click(carico);
  expect(carico).toBeChecked();
  resolve({data:{success:true,ddt:{intestazione:{numero_ddt:'MANUALE',data_ddt:'2026-11-10'},righe_merce:[{descrizione:'Coppi manuali',quantita:4,unita_misura:'pz'}],revisione:{completa:false,proposte:[]}}},error:null});
  await screen.findByDisplayValue('Coppi manuali');

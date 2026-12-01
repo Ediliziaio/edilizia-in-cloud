@@ -113,6 +113,10 @@ export function classificaServizio(v: VoceServizio): ServizioComputo | null {
   // Da qui solo le voci della sicurezza e delle opere provvisionali: fuori, «trasporto» o «smontaggio»
   // compaiono in mille voci di lavoro.
   if (!v.is_sicurezza) {
+    if (/^(?:trasporto|conferimento)\b/.test(t) && /\b(?:risulta|macerie|rifiut|discarica)\w*/.test(t)) {
+      return { ...base, tipo: "prestazione", mesi: null, pezzi: null,
+        nota: "Trasporto e conferimento dei materiali di risulta: prestazione da affidare, nessun materiale nuovo da acquistare." };
+    }
     // Lavorazione data a una ditta (23/11/2026): si contratta, i materiali sono nel suo prezzo.
     if (AFFIDATA_A_TERZI.test(t)) {
       return { ...base, tipo: "subappalto", mesi: null, pezzi: null,

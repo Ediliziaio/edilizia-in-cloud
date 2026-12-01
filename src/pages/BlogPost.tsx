@@ -349,6 +349,11 @@ export default function BlogPost() {
       const m = part.match(/^\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)$/);
       if (!m) return <span key={i}>{linkify(part)}</span>;
       const [, label, url] = m;
+      // I modelli sono file: il router SPA non deve trasformare il download
+      // in una navigazione verso una pagina dell'app che non esiste.
+      if (url.startsWith("/downloads/") && /\.csv$/i.test(url)) {
+        return <a key={i} href={url} download className="font-medium text-eic-orange underline underline-offset-2 hover:text-eic-orange-dark">{label}</a>;
+      }
       if (url.startsWith("http")) {
         // I nostri stessi brand NON vanno in nofollow: sarebbe buttare via il
         // segnale verso proprieta' nostre. E niente noreferrer, così il sito di

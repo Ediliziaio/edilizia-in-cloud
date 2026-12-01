@@ -88,6 +88,32 @@ export function useSegnaRicevutaPagata() {
   });
 }
 
+/**
+ * «Risulta pagata, ma non compare nessun movimento» (30/11/2026). Dentro il pannello della
+ * fattura il comando «Togli il pagamento» sta sulla riga del movimento: se la data del saldo è
+ * l'unica cosa scritta, di righe non ce n'è e non c'era niente da togliere. Questo è lo stesso
+ * comando della pastiglia verde in elenco, messo dove la fattura si guarda.
+ */
+export function TogliSaldoRicevuta({ id, numero, tipo }: { id: string; numero: string; tipo: string }) {
+  const t = useT();
+  const segna = useSegnaRicevutaPagata();
+  const inCorso = segna.isPending && segna.variables?.id === id;
+  if (nonSiPaga(tipo)) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-7 gap-1 px-2 text-xs"
+      disabled={inCorso}
+      onClick={() => segna.mutate({ id, pagata: false, numero })}
+    >
+      {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
+      {t("Togli il pagamento")}
+    </Button>
+  );
+}
+
 /** Le parole, in un posto solo: se il titolare ne preferisce altre, si cambiano qui. */
 export const PAROLE_PAGAMENTO_RICEVUTA = { fatto: "Pagata", azione: "Segna pagata", annulla: "annulla il saldo" };
 

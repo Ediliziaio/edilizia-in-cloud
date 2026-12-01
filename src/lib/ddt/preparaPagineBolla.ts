@@ -1,4 +1,5 @@
 import { preparaDocumento, MAX_DOCUMENTO_BYTE, MAX_PAGINE_DDT, mimeDocumento } from "./preparaDocumento";
+import { convertiWebpDocumento } from "@/lib/files/qualitaDocumento";
 
 /** L'orientamento del JPEG non viene applicato automaticamente da pdf-lib. */
 export function orientamentoJpeg(bytes: Uint8Array): number {
@@ -46,10 +47,13 @@ export async function preparaPagineBolla(files: ReadonlyArray<File>, signal?: Ab
   for (const file of files) {
     signal?.throwIfAborted();
     try {
-      const { lettura } = await preparaDocumento(file);
+      let { lettura } = await preparaDocumento(file);
       signal?.throwIfAborted();
+      if (mimeDocumento(lettura) === "image/webp") {
+        lettura = await convertiWebpDocumento(lettura);
+        signal?.throwIfAborted();
+      }
       const mime = mimeDocumento(lettura);
-      if (mime === "image/webp") throw new Error("Per unire questa foto WebP alle altre pagine, salvala prima come JPG o PNG.");
       const bytes = new Uint8Array(await lettura.arrayBuffer());
       signal?.throwIfAborted();
       if (mime === "application/pdf") {

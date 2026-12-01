@@ -27,6 +27,7 @@ const TIPO_LABELS: Record<string, { label: string; color: string }> = {
 
 import { NotaRiga } from "@/components/shared/NotaRiga";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { EmailAlCliente } from "@/components/fatturazione/StoricoEmailDocumento";
 
 interface Props {
   scadenze: Scadenza[];
@@ -298,6 +299,10 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     documento: <td key="documento">
                   <span className="block max-w-[150px] truncate font-mono text-xs min-[1800px]:max-w-[260px]" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
                     {[commesse, documento].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}
+                    {/* Se la fattura è stata mandata per email: busta aperta quando il
+                        cliente l'ha letta. Serve a distinguere «non paga» da «non l'ha
+                        nemmeno vista» (30/11/2026). */}
+                    <EmailAlCliente fatturaId={s.invoice_id} />
                   </span>
                 </td>,
                     metodo: <td key="metodo" className="text-xs" title={s.payment_method ?? undefined}>

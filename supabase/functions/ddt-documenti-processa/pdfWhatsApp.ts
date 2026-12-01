@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { gruppiDdtVerificabili, numeroBollaDaTesto, paginaDiTotale } from "../../../shared/ddtPaginePdf.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { estraiPagineTestoPdf } from "../_shared/pdfExtraction.ts";

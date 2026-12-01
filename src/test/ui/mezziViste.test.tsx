@@ -38,6 +38,7 @@ vi.mock("@/hooks/useMezzi", () => ({
   useDocumentiRegistrati: () => ({ data: stato.documenti }),
   useMontaggiInCorso: () => ({ data: stato.montaggi }),
 }));
+vi.mock("@/components/mezzi/MezziSenzaVoceListino", () => ({ MezziSenzaVoceListino: (): null => null }));
 // I dialoghi hanno i loro test: qui conta la pagina.
 vi.mock("@/components/mezzi/MezzoFormDialog", () => ({ MezzoFormDialog: (): null => null }));
 vi.mock("@/components/mezzi/EtichetteQrDialog", () => ({ EtichetteQrDialog: (): null => null }));
@@ -71,7 +72,7 @@ function Indirizzo() {
   const l = useLocation();
   return <p data-testid="indirizzo">{l.search}</p>;
 }
-const apri = (cerca = "") =>
+const apri = (cerca = "?per=tipo") =>
   render(
     <MemoryRouter initialEntries={[`/azienda/mezzi${cerca}`]}>
       <Routes>
@@ -111,6 +112,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Mezzi in gruppi", () => {
+  it.each(["", "?vista=attrezzature"])("apre l’elenco per %s", (indirizzo) => {
+    if (indirizzo) stato.mezzi = [mezzo({ id: "t1", nome: "Trapano", tipo: "attrezzatura", classe: "attrezzatura" })];
+    apri(indirizzo);
+    expect(screen.getByRole("button", { name: "Elenco" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+
   it("si apre per tipo: i furgoni insieme, chi è sul cantiere e chi è da sistemare, e su ogni furgone cosa manca", () => {
     apri();
     expect(screen.getByRole("button", { name: "Per tipo" })).toHaveAttribute("aria-pressed", "true");
@@ -195,12 +203,12 @@ describe("Mezzi in gruppi", () => {
     expect(righe.find((r) => r.textContent?.includes("Gru Merlo"))).toHaveTextContent("In officina");
   });
 
-  it("dal telefono due viste sole; un indirizzo all'elenco apre per tipo", () => {
+  it("dal telefono l’elenco resta disponibile", () => {
     stato.mobile = true;
     apri("?per=elenco");
     const viste = within(screen.getByRole("group", { name: "Vista" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(viste).toEqual(["Per tipo", "Dove sono"]);
-    expect(screen.getByRole("button", { name: "Per tipo" })).toHaveAttribute("aria-pressed", "true");
+    expect(viste).toEqual(["Elenco", "Per tipo", "Dove sono"]);
+    expect(screen.getByRole("button", { name: "Elenco" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("sotto i 768px niente filtro per categoria, ma il bottone delle categorie resta (da tablet si vede)", () => {

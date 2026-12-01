@@ -78,6 +78,7 @@ import {
   componiFattura,
   profiloDaCliente,
   testoTrattenuta,
+  testoClausolaAllaData,
 } from "@/lib/fatturazione/clausoleFattura";
 import { useCondizioniDocumento } from "@/hooks/useCondizioniDocumento";
 import { testoPiano } from "@/lib/condizioni/archivio";
@@ -788,7 +789,7 @@ export function CreaFatturaDialog({
     return testiClausole[id]
       ?? clausoleMie.find((c) => c.id === id)?.testo
       ?? clausoleDAzienda.find((c) => c.id === id)?.testo
-      ?? clausola(id)?.testo ?? "";
+      ?? (clausola(id) ? testoClausolaAllaData(clausola(id)!) : "");
   };
   const toggleClausolaAzienda = (id: string) =>
     setAziendaTolte((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);

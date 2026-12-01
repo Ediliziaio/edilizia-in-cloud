@@ -143,10 +143,8 @@ export const macroAreas: MacroArea[] = [
       // ─── Operativo ───
       // Sopralluoghi si apre solo dalla scheda Commesse (surveys_module).
       { title: "Commesse", url: "/azienda/ordini", icon: ClipboardList, permissionKey: "canViewOrders", moduleKey: "orders" },
-      // Ordine del menu (27/09, richiesta founder): Clienti subito sotto le
-      // Commesse; Magazzino sotto Manodopera e Mezzi.
-      { title: "Clienti", url: "/azienda/clienti", icon: Users, permissionKey: "canViewCustomers", moduleKey: "customers" },
       { title: "Programmazione", url: "/azienda/ordini?tab=programmazione", icon: CalendarRange, permissionKey: "canViewOrders", moduleKey: "orders" },
+      { title: "Clienti", url: "/azienda/clienti", icon: Users, permissionKey: "canViewCustomers", moduleKey: "customers" },
       // Operai, Subappaltatori e Mezzi in una voce sola, con tre schede (26/09):
       // ognuna ha il suo permesso, e la voce si vede se almeno una è
       // disponibile (regola in lib/manodopera/schede, applicata da CompanyLayout).
@@ -214,7 +212,7 @@ export const macroAreas: MacroArea[] = [
     title: "Persone",
     icon: Users2,
     items: [
-      { title: "Personale & HR", url: "/azienda/personale", icon: UserCheck, permissionKey: "canViewPersone", featureKey: "hr_personale" },
+      { title: "Gestione del Personale", url: "/azienda/personale", icon: UserCheck, permissionKey: "canViewPersone", featureKey: "hr_personale" },
       // MP-CLEANUP: "Messaggi Esterni" rimosso (feature legacy sostituita da Hub WhatsApp multi-numero)
     ],
   },
@@ -252,7 +250,7 @@ export const macroAreas: MacroArea[] = [
       // Call Center NON è una voce di sidebar: è un cruscotto, raggiungibile dal
       // selettore dei cruscotti in /azienda/cruscotto/aziendale («Cruscotto Call
       // Center»). La rotta /azienda/call-center resta (redirect di ruolo + selettore).
-      { title: "Contatti / Lead", url: "/azienda/marketing/contatti", icon: ContactRound, permissionKey: "canViewMarketingContacts", featureKey: "crm_modulo", groupLabel: "CRM & Vendita" },
+      { title: "Lead / Potenziali Clienti", url: "/azienda/marketing/contatti", icon: ContactRound, permissionKey: "canViewMarketingContacts", featureKey: "crm_modulo", groupLabel: "CRM & Vendita" },
       { title: "Opportunità", url: "/azienda/marketing/opportunita", icon: Target, permissionKey: "canViewMarketingOpportunities", featureKey: "crm_modulo" },
       // Flag dedicato (non crm_modulo): il Piano Marketing tiene il CRM ma spegne i preventivi.
       // Stesso permesso della rotta (canViewPreventivi): prima usava le
@@ -348,7 +346,7 @@ export const internalNavItems: NavItem[] = [
   // MP-CLEANUP: "Messaggi Esterni" rimosso
   { title: "Chat", url: "/azienda/chat", icon: MessageCircle, permissionKey: "canViewPersone", category: "internal", subcategory: "gi_team" },
   { title: "Silvio AI", url: "/azienda/silvio-ai", icon: Sparkles, isBeta: true, permissionKey: "canViewPersone", category: "internal", subcategory: "gi_team" },
-  { title: "Personale & HR", url: "/azienda/personale", icon: Users, permissionKey: "canViewPersone", category: "internal", subcategory: "gi_team" },
+  { title: "Gestione del Personale", url: "/azienda/personale", icon: Users, permissionKey: "canViewPersone", category: "internal", subcategory: "gi_team" },
   { title: "Crea corsi", url: "/azienda/corsi", icon: SquarePen, permissionKey: "canCreateCourses", category: "internal", subcategory: "gi_team" },
   { title: "Portale", url: "/azienda/personale/portale", icon: GraduationCap, permissionKey: "canManagePortal", category: "internal", subcategory: "gi_team" },
   { title: "Automazioni", url: "/azienda/automazioni", icon: Zap, permissionKey: "canViewAutomazioni", category: "internal", subcategory: "gi_automation" },

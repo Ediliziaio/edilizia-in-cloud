@@ -50,7 +50,13 @@ export function instrada(file: Pick<File, "name" | "type" | "size">): Instradame
 
 // ── Le voci da rivedere ──────────────────────────────────────────────────────
 
+export interface ProvenienzaDocumentaleImportazione {
+  file?: string; pagina?: number; foglio?: string; cella?: string; posizione?: string; versione?: string | number;
+}
+
 export interface VoceImportata extends VoceEditor {
+  /** Locator documentale: conserva solo coordinate realmente lette, mai dedotte. */
+  provenienza_documentale?: ProvenienzaDocumentaleImportazione;
   /** Numeri stampati, validi finché quantità, prezzo e unità non vengono revisionati. */
   valoriDocumento?: { quantita: number | null; prezzo: number | null; unita: string; importo: number | null };
   /** Cosa controllare prima di aggiungerla. Vuoto: la voce è completa. */
@@ -106,7 +112,10 @@ export function daComputoStrutturato(c: ComputoStrutturato, origine: string): { 
   const diverse = new Set(esito.scostamenti.map(s => s.voce - 1));
   const voci = esito.voci.map((v, i) => ({ ...conAvvisi({ ...v, fonte: (v.fonte || `Importato da ${origine}`).slice(0, 500) }, origine, [
     ...(diverse.has(i) ? ["Quantità diversa da quella scritta nel documento"] : []), ...(c.voci[i]?.avvisi ?? []),
-  ]), valoriDocumento: { quantita: c.voci[i]?.quantita ?? null, prezzo: c.voci[i]?.prezzo_unitario ?? null,
+  ]), provenienza_documentale: { file: origine,
+    ...(c.voci[i]?.pagina != null ? { pagina: c.voci[i].pagina! } : {}),
+    ...c.voci[i]?.provenienza_documentale },
+    valoriDocumento: { quantita: c.voci[i]?.quantita ?? null, prezzo: c.voci[i]?.prezzo_unitario ?? null,
     unita: c.voci[i]?.unita_misura ?? "", importo: c.voci[i]?.importo ?? null } }));
   return { esito, voci };
 }
@@ -123,7 +132,7 @@ export function daEstrazioneServer(estratte: ComputoVoceEstratta[], origine: str
       ...(e.confidence < FIDUCIA_MINIMA ? ["Lettura incerta: confronta col documento"] : []),
       ...(e.warnings ?? []).filter(Boolean).slice(0, 2),
     ];
-    return conAvvisi(v, origine, extra);
+    return { ...conAvvisi(v, origine, extra), provenienza_documentale: { file: origine, posizione: `voce estratta ${i + 1}` } };
   });
   return {
     esito: { voci: editor, intestazione: {}, totaleDocumento: null, totaleRicalcolato: totaleVoci(editor), scostamenti: [], descrizioniTroncate: 0, avvisi: [] },

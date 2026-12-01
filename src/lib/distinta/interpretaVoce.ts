@@ -71,6 +71,9 @@ const NATURA_DELLA_CAUSA: Record<CausaEsclusione, NaturaVoce[]> = {
   assistenza: ["lavorazione"],
   solo_posa: ["lavorazione"],
   committente: ["lavorazione", "fornitura_committente"],
+  unita_mancante: ["ambigua"],
+  informativa: ["informativa"],
+  ambigua: ["ambigua"],
 };
 
 const unisci = (...n: NaturaVoce[]): NaturaVoce[] => [...new Set(n)];
@@ -119,8 +122,8 @@ export function interpretaVoce(v: VoceServizio, scomposizioni: Scomposizione[] =
     let nature = NATURA_DELLA_CAUSA[causa];
     // «Demolizione… compreso trasporto e smaltimento a discarica»: è anche una prestazione da pagare.
     if (causa === "demolizione" && SMALTIMENTO.test(testo)) nature = unisci(...nature, "prestazione");
-    if (causa === "quantita_mancante") {
-      daChiarire.push(`Manca la quantità${base.unita ? "" : " e l'unità di misura"}: senza, non si può dire che cosa serve né quanto.`);
+    if (["quantita_mancante", "unita_mancante", "ambigua"].includes(causa)) {
+      daChiarire.push(c.motivo);
       return { ...base, nature, esito: "da_chiarire", motivo: c.motivo, daChiarire };
     }
     if (causa === "committente") daChiarire.push("Conferma col committente che cosa fornisce e quando arriva in cantiere.");

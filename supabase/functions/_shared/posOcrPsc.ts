@@ -1,5 +1,5 @@
 import type { RiepilogoOcrPsc } from "./posOcrStato.ts";
-import { aiRouterComplete } from "./aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "./modelloOcr.ts";
 import { arrayBufferToBase64 } from "./base64.ts";
 import { erroreAiPerUtente } from "./erroriAi.ts";
 import { extractPdfWithCoverage } from "./pdfExtraction.ts";

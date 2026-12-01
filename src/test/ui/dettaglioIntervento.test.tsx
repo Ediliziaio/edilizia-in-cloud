@@ -107,6 +107,19 @@ describe("DettaglioIntervento", () => {
     expect(onCambia2).toHaveBeenCalledWith({ faseId: null });
   });
 
+  it("permette di scegliere la lavorazione di un'assistenza senza commessa", () => {
+    const fasi: FaseGiorno[] = [{ id: "fa", orderId: "t1", nome: "Verifica guasto", stato: "da_fare", attivaOggi: true, percentuale: 0, dal: null, al: null, note: null }];
+    const onCambia = vista({ tipo: "manutenzione", orderId: null, fonteId: "t1" }, { fasi, commessa: undefined });
+    fireEvent.click(screen.getByRole("button", { name: /Verifica guasto/ }));
+    expect(onCambia).toHaveBeenCalledWith({ faseId: "fa" });
+  });
+  it("mantiene rimovibile la fase dell'assistenza dopo il completamento", () => {
+    const fasi: FaseGiorno[] = [{ id: "fa", orderId: "t1", nome: "Verifica guasto", stato: "completata", attivaOggi: false, percentuale: 100, dal: null, al: null, note: null }];
+    const onCambia = vista({ tipo: "manutenzione", orderId: null, fonteId: "t1", faseId: "fa" }, { fasi, commessa: undefined });
+    fireEvent.click(screen.getByRole("button", { name: /Verifica guasto/ }));
+    expect(onCambia).toHaveBeenCalledWith({ faseId: null });
+  });
+
   it("l'orario si mette da qui, ed è alternativo al momento della giornata", () => {
     const onCambia = vista();
     fireEvent.change(screen.getByLabelText("Ora d'inizio"), { target: { value: "08:00" } });

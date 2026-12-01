@@ -47,10 +47,11 @@ import { blogPostsConfrontoMercato } from "./blogPostsConfrontoMercato";
 import { blogPostsConfrontoDiretti } from "./blogPostsConfrontoDiretti";
 import { blogPostsPillarGestione } from "./blogPostsPillarGestione";
 import { blogPostsCantierePmi } from "./blogPostsCantierePmi";
+import { blogPosts2027Updates, blogPosts2027New } from "./blogPosts2027";
 
 export { FLO_AVATAR };
 
-export const blogPosts: BlogPost[] = [
+const blogPostsBase: BlogPost[] = [
 {
   "id": "seo-20261117-varianti",
   "slug": "registro-varianti-cantiere-versioni-costi",
@@ -6724,6 +6725,15 @@ export const blogPosts: BlogPost[] = [
       },
     ],
   },
+];
+
+// Gli aggiornamenti mantengono slug, identificativo e pubblicazione originari.
+// I video delle versioni precedenti non sono presentati come prove del 2027.
+export const blogPosts: BlogPost[] = [
+  ...blogPosts2027New,
+  ...blogPostsBase.map((post) => blogPosts2027Updates[post.slug]
+    ? { ...post, ...blogPosts2027Updates[post.slug], video: undefined }
+    : post),
 ];
 
 export const categories = [

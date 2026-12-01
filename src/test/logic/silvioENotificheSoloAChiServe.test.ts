@@ -16,7 +16,13 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Questi controlli leggono TUTTO `src` e le funzioni edge: sulla macchina di uno sviluppatore,
+// con altri typecheck in corso, superano i 5 secondi di serie e diventano rossi senza che nulla
+// sia rotto — è successo il 30/11/2026, due volte, e ogni volta è costato tempo a cercare un
+// guasto che non c'era. Il tempo vero dei test è meno di un secondo.
+vi.setConfig({ testTimeout: 60_000 });
 
 const ROOT = join(__dirname, "../../..");
 const codice = readFileSync(join(ROOT, "supabase/migrations/20280926091500_silvio_e_notifiche_solo_a_chi_serve.sql"), "utf8")

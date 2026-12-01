@@ -53,7 +53,7 @@ function Indirizzo() {
   const l = useLocation();
   return <p data-testid="indirizzo">{l.search}</p>;
 }
-const apri = (cerca = "?tab=subappaltatori") =>
+const apri = (cerca = "?tab=subappaltatori&vista=lavoro") =>
   render(
     <MemoryRouter initialEntries={[`/azienda/manodopera${cerca}`]}>
       <Routes>
@@ -177,13 +177,13 @@ describe("Subappaltatori in gruppi", () => {
     stato.mobile = true;
     apri("?tab=subappaltatori&vista=cantieri");
     const viste = within(screen.getByRole("group", { name: "Vista" })).getAllByRole("button").map((b) => b.textContent);
-    expect(viste).toEqual(["Per lavoro", "Per zona"]);
-    expect(screen.getByRole("button", { name: "Per lavoro" })).toHaveAttribute("aria-pressed", "true");
+    expect(viste).toEqual(["Elenco", "Per lavoro", "Per zona"]);
+    expect(screen.getByRole("button", { name: "Elenco" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("senza tipi di lavoro ma con le province, si apre per zona", () => {
+  it("senza tipi di lavoro resta aperto l’elenco", () => {
     stato.ditte = (stato.ditte as SubappaltatoreConDashboard[]).map((d): SubappaltatoreConDashboard => ({ ...d, tipo_lavori: null }));
-    apri();
-    expect(screen.getByRole("button", { name: "Per zona" })).toHaveAttribute("aria-pressed", "true");
+    apri("?tab=subappaltatori");
+    expect(screen.getByRole("button", { name: "Elenco" })).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -21,6 +21,7 @@ export interface ComputoMisura {
 export interface ComputoLivello { numero: number | null; nome: string }
 
 export interface ComputoVoceStrutturata {
+  provenienza_documentale?: { pagina?: number; foglio?: string; cella?: string; posizione?: string };
   /** Una fase ricostruita non è un'intestazione stampata nel PDF. */
   origine_fase?: "riepilogo" | "descrizione";
   numero_ordine: string;
@@ -344,6 +345,7 @@ export function computoComeEstrazione(c: ComputoStrutturato, controllo = control
       super_categoria: v.super_categoria?.nome ?? null, categoria: v.categoria?.nome ?? null, sotto_categoria: v.sotto_categoria?.nome ?? null,
       is_sicurezza: v.is_sicurezza, is_detrazione: v.is_detrazione, a_corpo: v.a_corpo,
       misure: v.misure,
+      ...(v.provenienza_documentale ? { provenienza_documentale: v.provenienza_documentale } : {}),
     });
   }
   for (const cap of capitoli) cap.totale = arrotonda(cap.voci.reduce((s, v) => s + (Number(v.importo) || 0), 0));
@@ -354,5 +356,6 @@ export function computoComeEstrazione(c: ComputoStrutturato, controllo = control
     controllo_totali: controllo,
     riepiloghi: c.riepiloghi,
     prezzari: c.prezzari,
+    avvisi_lettura: c.avvisi,
   };
 }

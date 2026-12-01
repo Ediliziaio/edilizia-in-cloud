@@ -229,6 +229,7 @@ In ordine di costo unitario:
 - **Gli altri flussi.** Le sessioni B, C e D li agganciano con una riga (`registraEsitoLavoroAi`) nei flussi che riducono: lettura bolle, abbinamenti, rapportini.
 - **La misura vera, 30 giorni al 15/11 sera** (`ai_metriche_piattaforma(30)`): 2.084 chiamate, 1.970 addebitate, 84,40 € addebitati su 29,55 € di costo reale, costo medio 0,043 € per chiamata addebitata; lavori chiusi senza AI **93,5%** (triage email: 3.536 email con le regole, 245 con Haiku). Il registro `lavori_ai_esiti` si riempie man mano che i flussi lo scrivono; il triage email si legge da `email_inbox.classificato_da`, che c'era già.
 - **Dove la vede il titolare.** Pannello admin → AI Provider & Margini → riquadro «AI: addebiti e lavori senza AI» (`AdminAiAddebitiMisureCard`, da `ai_metriche_piattaforma`): totali, lavori senza AI per flusso, chiamate/costo/addebitato/costo medio per compito, per azienda (con il costo non addebitato), e quanto paga la piattaforma per conto suo. L'azienda vede la sua parte in «Consumo AI del team».
+- **01/12/2026 — i documenti di una distinta Ri.Ba.** (`distinta-leggi-documento`, banco di lavoro della distinta). Excel e CSV li legge il browser (`src/lib/finance/distintaRibaTabella.ts`): zero chiamate, e non esce un byte. Un PDF col testo dentro si legge dal testo (`documentoTestoPrima`) e l'esito è `senza_ai`, flusso `distinta_leggi_documento`; la visione (`pdf_vision_extract`, R, azienda da `requireCompanyAccess`) parte solo sulle scansioni — e le dodici contabili della banca di Impresa Vulcano lo sono tutte. Abbinamenti, somme e le otto famiglie delle differenze sono SQL (`distinta_confronto`): l'aritmetica non passa dall'AI. Se la risposta non si legge o non contiene effetti, l'addebito si rimborsa (`rimborsaAddebitoAi`).
 - **Controlli già presenti prima dell'AI.** La cache delle risposte (`cacheTtlDays`), l'impronta del file sulle bolle persistenti (`ddt_persistente_<azienda>_<hash>`), la guardia SDI sugli allegati XML/p7m e il filtro dei candidati nell'estrazione degli allegati. Il triage email L1/L2 usa regole e mittente imparato e chiama Haiku solo per i casi irrisolti.
 
 ## 7. Correzioni, file per file
@@ -457,3 +458,17 @@ I valori sono nella migrazione `20290417120100_ai_ricarico_per_compito_prezzi.sq
   - omaggio del mese di 0,03 € che salda 0,03 € di un debito di 0,0455 € (residuo 0,0155 €);
   - con la tabella piena: `preventivo_genera` 3,06×, `email_triage` 13,63×, compito nuovo 3×
     (`default`), `vision_po` 3×.
+
+## 11. Punti nuovi (01/12/2026)
+
+- **`uscita-chiedi-fattura`** — compito `uscita_chiedi_fattura`, strada `aiRouterComplete`.
+  Scrive l'email con cui si chiede al fornitore la fattura di un'uscita di banca che non ha
+  nessun documento (lotto 4 del piano Ri.Ba.: la coda delle uscite senza documento).
+  - L'azienda la decide il server, leggendo il movimento col token dell'utente: se le regole di
+    riga non gliela fanno vedere, la funzione non la vede. Il corpo della richiesta porta solo gli
+    id, mai la company.
+  - Idempotenza e cache sul **movimento** (`uscita_chiedi_fattura:<movimento>`, 7 giorni):
+    rileggere o riaprire lo stesso suggerimento non richiama il provider e non si paga due volte.
+    Riscrivere a mano è una chiamata nuova, e si paga.
+  - Nessuna riga in `ai_ricarico_compito`: prende la riga `default` (3×). Se diventa frequente,
+    si guarda `ai_ricarico_anteprima(30)` e si decide un prezzo suo.

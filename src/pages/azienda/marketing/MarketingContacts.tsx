@@ -6,8 +6,10 @@ import { useState, useCallback, useEffect, useMemo } from "react";
 import { filtroSoloMiei, usePipelines } from "@/hooks/useOpportunitiesData";
 import { refreshCrmContacts } from "@/lib/refreshCrmContacts";
 import { useContactsLive } from "@/hooks/useContactsLive";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useURLFilters } from "@/hooks/useURLFilters";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
+import { leggiFiltriContatti, scriviFiltriContatti } from "@/lib/marketing/filtriContattiUrl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Upload, Plus, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
@@ -552,7 +554,22 @@ export default function MarketingContacts() {
     meseFilter: { key: "mese", defaultValue: "" },
     // Drill-down dalla reportistica CRM-vendite: ?source=<fonte>
     source: { key: "source", defaultValue: "" },
+    // Il pannello dei filtri (gruppi di regole), in JSON: vedi `filtriContattiUrl`.
+    filtri: { key: "filtri", defaultValue: "" },
   });
+  /**
+   * E si ricordano per questa scheda del browser (01/12/2026): «filtro i contatti, apro una
+   * scheda, torno indietro e devo rifare tutto». L'indirizzo li aveva già quasi tutti, ma il
+   * ritorno dal menu va all'indirizzo nudo. Le deviazioni da cui si entra — il preset del
+   * cruscotto, il mese di un grafico, la fonte della reportistica — stanno nell'indirizzo ma
+   * non in memoria: chi arriva da un grafico deve vedere quel taglio e nient'altro, se no il
+   * numero del grafico e quello dell'elenco non tornano.
+   */
+  useOperationalViewMemory(
+    "contatti",
+    ["tab", "q", "ordina", "dir", "qualita", "filtri", "pagina", "per_pagina", "filter", "mese", "source"],
+    { nonRicordare: ["filter", "mese", "source"] },
+  );
 
   const normalizedUrl = useMemo(
     () => normalizeContactsUrlState({
@@ -576,8 +593,13 @@ export default function MarketingContacts() {
     }
   }, [activeTab, setURLParam, urlFilters.activeTab]);
 
-  const [searchInput, setSearchInput] = useState(urlFilters.searchInput);
-  const search = useDebounce(searchInput, 350);
+  // La ricerca: il campo risponde a ogni lettera, l'indirizzo si scrive a dita ferme, e il
+  // campo segue l'indirizzo quando cambia da fuori (ripristino, indietro, un link).
+  const { testo: searchInput, scriviTesto: setSearchInput, fermo: search } = useRicercaUrl(
+    urlFilters.searchInput,
+    (testo) => setURLParam("searchInput", testo),
+    350,
+  );
   const page = normalizedUrl.page;
   const setPage = useCallback((v: number) => setURLParam("page", Math.max(1, Math.floor(v))), [setURLParam]);
   const pageSize = normalizedUrl.pageSize;
@@ -603,7 +625,14 @@ export default function MarketingContacts() {
   const colonneContatti = useColonneTabella("contatti", definizioneColonne, vecchieColonne, traduciColonneContatti);
   const visibleColumns = colonneContatti.visibili;
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
-  const [filters, setFilters] = useState<ContactFilters>(EMPTY_CONTACT_FILTERS);
+  // Il pannello sta nell'indirizzo: prima era l'unico filtro rimasto in `useState`, e usciva
+  // dalla pagina con la pagina. L'oggetto è lo stesso finché l'indirizzo non cambia, perché
+  // mezza pagina lo guarda per identità (chiavi delle query, effetti, conteggi).
+  const filters = useMemo<ContactFilters>(() => leggiFiltriContatti(urlFilters.filtri), [urlFilters.filtri]);
+  const setFilters = useCallback(
+    (f: ContactFilters) => setURLParam("filtri", scriviFiltriContatti(f)),
+    [setURLParam],
+  );
   const [exporting, setExporting] = useState(false);
   // Conserva la selezione, non una copia della riga: l'anteprima deve seguire
   // i dati aggiornati dopo salvataggi e riconciliazioni in background.
@@ -681,16 +710,6 @@ export default function MarketingContacts() {
   // Drill-down per fonte (dalla reportistica CRM-vendite): ?source=<fonte>
   const sourceFilter = (urlFilters.source || "").trim();
   const clearSourceFilter = useCallback(() => setURLParam("source", ""), [setURLParam]);
-
-  useEffect(() => {
-    setSearchInput(urlFilters.searchInput);
-  }, [urlFilters.searchInput]);
-
-  useEffect(() => {
-    if (search !== urlFilters.searchInput) {
-      setURLParam("searchInput", search);
-    }
-  }, [search, setURLParam, urlFilters.searchInput]);
 
 
   useEffect(() => {
@@ -1524,7 +1543,7 @@ export default function MarketingContacts() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 max-lg:hidden">
             <ContactRound className="h-4 w-4" />
           </div>
-          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Contatti")}</h1>
+          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Lead / Potenziali Clienti")}</h1>
           {!isLoading && (activeTab === "all" || senzaListeMobile) && (
             <Badge className="bg-orange-100 tabular-nums text-orange-700 hover:bg-orange-100">{totalCount.toLocaleString(intlCampo())}</Badge>
           )}

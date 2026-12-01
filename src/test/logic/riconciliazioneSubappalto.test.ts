@@ -67,7 +67,7 @@ describe("testo standard del contratto (Dimora Torino, 31/10/2026)", () => {
   it("ha le clausole di Dimora: reverse charge, polizza RC, penali a scaglioni, verifica finale", async () => {
     const { articoliContratto } = await import("@/lib/subappaltatori/contrattoSubappaltoHtml");
     const testo = articoliContratto(dati).flatMap((a) => [a.titolo, ...a.paragrafi]).join("\n");
-    expect(testo).toContain("art. 17, comma 6, lettera a), DPR 633/1972");
+    expect(testo).toContain("art. 17, c. 6, lett. a), DPR 633/1972"); // stipulato il 30/10/2026
     expect(testo).toContain("500.000,00 €");
     expect(testo).toMatch(/200,00 € al giorno fino al decimo giorno lavorativo e di 400,00 €/);
     expect(testo).toContain("art. 1665 c.c.");

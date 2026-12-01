@@ -70,6 +70,10 @@ const riga = (r: Partial<RapportinoCompleto> & { id: string }): RapportinoComple
 });
 
 beforeEach(() => {
+  // Dal 01/12/2026 questa scheda ricorda i filtri per la scheda del browser: senza
+  // ripulire, il «rap_periodo=tutti» di una prova si rimetterebbe nella prova dopo, che
+  // invece entra dall'indirizzo nudo.
+  sessionStorage.clear();
   stato.ruolo = undefined;
   stato.canViewCosts = true;
   stato.canViewGiornale = false;

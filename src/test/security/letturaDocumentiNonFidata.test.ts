@@ -55,6 +55,7 @@ const CON_REGOLE_CONDIVISE = [
   "campo-scontrino-leggi", // 24/11/2026: la foto dello scontrino dell'operaio
   "ai-tabella-finanziamento-extract",
   "ddt-ai-extract",
+  "distinta-leggi-documento", // 01/12/2026: la distinta Ri.Ba. e la contabile che la banca manda all'azienda
   "document-ai-router",
   "fv-leggi-bolletta", // 26/11/2026: la bolletta elettrica che il cliente carica per il preventivo fotovoltaico
   "genera-pos", // 26/11/2026: la trascrizione delle pagine del PSC del committente

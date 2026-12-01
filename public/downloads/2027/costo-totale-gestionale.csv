@@ -1,0 +1,8 @@
+voce;tipo;quantita;costo_unitario_ipotetico_euro;costo_12_mesi_ipotetico_euro;costo_36_mesi_ipotetico_euro;note
+Canone;Esborso esterno;12;120;1440;4320;Esempio illustrativo al netto IVA - non e un listino
+Avvio;Esborso esterno;1;600;600;600;Verificare perimetro e attivita incluse
+Migrazione;Esborso esterno;1;300;300;300;Non duplicare se gia inclusa nell'avvio
+Servizi aggiuntivi;Esborso esterno;1;180;180;540;Ipotesi annuale invariata per i tre anni
+Totale esterno;Esborso esterno;;;2520;5760;Somma delle quattro voci esterne
+Tempo interno;Impegno economico separato;12;30;360;360;Ipotesi di 12 ore iniziali - non fattura del fornitore
+Totale economico esempio;Totale;;;2880;6120;Nessun aumento o altra attivita ricorrente nell'ipotesi

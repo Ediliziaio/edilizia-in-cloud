@@ -292,7 +292,7 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
   const daArchivio = !!daComputi && sorgente === "computo";
 
   return <Dialog open={open} onOpenChange={o => { if (!o) chiudi(); }}>
-    <DialogContent className={passo === "anteprima" ? "flex max-h-[92dvh] max-w-6xl flex-col" : "max-h-[92dvh] max-w-xl overflow-y-auto"}>
+    <DialogContent ampiezza={passo === "anteprima" ? "spazio" : undefined} className={passo === "anteprima" ? "flex max-h-[92dvh] max-w-6xl flex-col" : "max-h-[92dvh] max-w-xl overflow-y-auto"}>
       <style>{`
         .importa-voci-scan{position:absolute;left:0;right:0;height:30%;background:linear-gradient(180deg,transparent,hsl(var(--primary)/.35),transparent);animation:importa-voci-scan 1.4s ease-in-out infinite}
         @keyframes importa-voci-scan{0%{top:-30%}100%{top:100%}}
@@ -370,13 +370,18 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
           {lavoriLetti.map(l => {
             const e = l.letto!.esito;
             const torna = e.totaleDocumento !== null && Math.abs(e.totaleDocumento - e.totaleRicalcolato) < 0.005;
-            return <p key={l.chiave} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            const perimetro = e.avvisi.some(a => a.startsWith("Perimetro:"));
+            return <div key={l.chiave}><p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="font-medium">{l.file.name}</span>
               <span className="text-muted-foreground">{l.letto!.voci.length} {tTesto("voci ·")} {l.formato}{l.letto!.via === "server" ? ` ${tTesto("· letto con l'AI")}` : ""}</span>
-              {torna && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{tTesto("totale uguale al documento")}</span>}
+              {torna && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{tTesto(perimetro ? "totale delle voci lette verificato" : "totale uguale al documento")}</span>}
               {e.totaleDocumento !== null && !torna && <span className="text-amber-800">{tTesto("il documento dice {totaleDocumento} €, ricalcolato {totaleRicalcolato} €", { totaleDocumento: formatEuro(e.totaleDocumento), totaleRicalcolato: formatEuro(e.totaleRicalcolato) })}</span>}
               {e.descrizioniTroncate > 0 && <span className="text-amber-800">{tTesto("{descrizioniTroncate} descrizioni accorciate da PriMus nel PDF: il testo intero è nel file XPWE", { descrizioniTroncate: String(e.descrizioniTroncate ?? "") })}</span>}
-            </p>;
+            </p>
+              {!!e.avvisi.length && <ul aria-label={tTesto("Note di lettura")} className="mt-1 space-y-1 text-muted-foreground">
+                {e.avvisi.map((a, i) => <li key={i} className={a.startsWith("Perimetro") ? "rounded border border-amber-200 bg-amber-50 p-2 text-amber-900" : "text-[11px]"}>{a}</li>)}
+              </ul>}
+            </div>;
           })}
           {fonte && <p className="flex flex-wrap items-center gap-x-2">
             <span className="font-medium">{fonte.nome}</span>

@@ -18,6 +18,6 @@ export function emissioneConDataOdierna(doc: DocumentoInEmissione) {
 
 export function avvisoEmissione(doc: DocumentoInEmissione) {
   return emissioneConDataOdierna(doc)
-    ? "La data di emissione sarà aggiornata a oggi (ora italiana) e il numero definitivo (progressivo) sarà assegnato adesso. Scadenze e importi restano invariati. L'invio allo SDI è il passaggio successivo."
+    ? "Il numero definitivo (progressivo) sarà assegnato adesso; la data è quella qui sotto, oggi se non la cambi. Scadenze e importi restano invariati. L'invio allo SDI è il passaggio successivo."
     : "Il numero e la data già presenti saranno mantenuti e verificati. L'invio allo SDI è il passaggio successivo.";
 }

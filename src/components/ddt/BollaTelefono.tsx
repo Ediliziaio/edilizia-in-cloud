@@ -154,7 +154,7 @@ export function RevisioneBollaTelefono({
   // senza richiamare il modello. La riga nasce `manuale`, come ogni riga scritta a mano.
   const viste = useMemo(() => righeVisteValide(caricamento.data?.righeViste), [caricamento.data?.righeViste]);
   const nonRese = useMemo(() => (viste ? righeNonRese(viste, righe) : []), [viste, righe]);
-  const [carica, setCarica] = useState(true);
+  const [carica, setCarica] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   // 12/11/2026 — Senza magazzini la bolla si registra lo stesso (warehouse_id nullo,
@@ -295,7 +295,7 @@ export function CompilaBollaTelefono({
     numero: riferimenti?.numero ?? "", data: riferimenti?.data ?? oggi(), supplierId: null, orderId, destinazione,
   });
   const [righe, setRighe] = useState<DDTRigaNuova[]>([]);
-  const [carica, setCarica] = useState(true);
+  const [carica, setCarica] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const spunta = mostraSpuntaCarico({ destinazione, puoMagazzino: permessi.canEditWarehouse && !permessi.solaLettura });
   const pagine = useMemo(() => files, [files]);
@@ -305,6 +305,7 @@ export function CompilaBollaTelefono({
     try {
       const creata = await createDDT.mutateAsync({
         silenzioso: true,
+        soloDocumento: true,
         magazzinoFacoltativo: true,
         order_id: orderId,
         supplier_id: testata.supplierId,
@@ -313,7 +314,7 @@ export function CompilaBollaTelefono({
         numero_ddt: testata.numero.trim(),
         data_ricezione: testata.data,
         quantita_ricevuta: quantitaRicevutaLegacy(righe),
-        stato: "ricevuto",
+        stato: "atteso",
       });
       await uploadMainDDT.mutateAsync({ ddtId: creata.id, file: files[0], silenzioso: true });
       if (files.length > 1)
@@ -363,7 +364,7 @@ export function useSalvaSoloDocumento() {
       numero_ddt: "",
       data_ricezione: oggi(),
       quantita_ricevuta: 0,
-      stato: "ricevuto",
+      stato: "atteso",
       righe: [],
     });
     await uploadMainDDT.mutateAsync({ ddtId: creata.id, file: files[0], silenzioso: true });

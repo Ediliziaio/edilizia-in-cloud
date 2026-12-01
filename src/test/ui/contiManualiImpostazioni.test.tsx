@@ -16,7 +16,7 @@ const db = vi.hoisted(() => ({
   admin: true,
 }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "impresa" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "impresa" }, user: { id: "test-conti" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ isAdmin: db.admin, canViewBankBalances: db.admin, solaLettura: !db.admin }),
 }));
@@ -29,7 +29,7 @@ vi.mock("@/components/orders/CommessaCombobox", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: async (): Promise<RisultatoLettura> => ({ data: [], error: null }),
+    rpc: async (name: string) => ({ data: name === "prima_nota_registra_manuale" ? { esito: "anteprima", candidati: [] as unknown[], impronta: "snapshot", replayed: false } : [] as unknown[], error: null as null }),
     from: (table: string) => {
       const filters: Array<[string, unknown]> = [];
       let insert: Record<string, unknown> | undefined;
@@ -110,7 +110,7 @@ it("crea un conto senza connessione e lo rende subito selezionabile in prima not
   fireEvent.click(screen.getByRole("button", { name: "Registra" }));
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
     amount: 27.5, bank_account_id: "manuale-1", account_label: "Conto operativo",
-  })));
+  }), expect.objectContaining({ companyId: "impresa" })));
 });
 
 it("mostra i conti manuali già esistenti e modifica il nome senza intervenire sul saldo", async () => {

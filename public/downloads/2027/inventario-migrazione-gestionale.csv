@@ -1,0 +1,8 @@
+gruppo_dati;origine;formato;responsabile;quantita;destinazione;controllo;esito;note
+Anagrafiche clienti;;;;;;Confronto identificativi e referenti;;
+Commesse aperte;;;;;;Codici e versioni approvate;;
+Costi registrati;;;;;;Riconciliazione con prospetto verificato;;
+Ordini e consegne;;;;;;Quantita residue e documenti collegati;;
+Crediti e debiti;;;;;;Documento - pagato - residuo;;
+Documenti e allegati;;;;;;Recupero originali e collegamenti;;
+Ruoli e accessi;;;;;;Prova con ciascun ruolo;;
