@@ -22,7 +22,22 @@ Prova bundle completa: 13.444 moduli, 116,56 secondi, RSS misurato del processo 
 
 ## Verifiche e revisione
 
-Suite backend dedicata, test UI/runtime automazioni, regressioni WhatsApp/automazioni, test script di build e controllo Deno frozen sui sei endpoint. I risultati finali e i log sono allegati alla consegna. Typecheck mirato include gli otto adattatori, integrazioni, inbox e flow builder con le dichiarazioni condivise del progetto.
+Main incorporato: `0783ec41c724fe6cc0c7ca0ab2a69e45261df51b`, senza conflitti.
+
+| Controllo finale | Esito |
+|---|---|
+| Backend SQL/API/autorizzazioni/queue/STOP | 133 test superati, 5 file |
+| Interfaccia e runtime automazioni | 41 test superati, 8 file |
+| Regressioni WhatsApp e automazioni | 712 test superati, 29 file |
+| Script build | 11 test superati |
+| Regressione landing dal nuovo main | 3 test superati |
+| TypeScript mirato | exit 0 |
+| Deno frozen | sei endpoint verificati, exit 0 |
+| Security gate picomatch | quattro copie verificate, exit 0 |
+| ESLint sul nuovo perimetro dedicato | exit 0 |
+| Compilazione script reporter Python | superata |
+
+Totale suite locali riportate: **900 test superati**, senza sommare di nuovo i controlli indipendenti. I risultati finali e i log sono allegati alla consegna. Typecheck mirato include gli otto adattatori, integrazioni, inbox e flow builder con le dichiarazioni condivise del progetto.
 
 Revisione indipendente ha individuato e verificato le correzioni di: race retention/reinvio, permessi per record, policy retention revocata durante pulizia, contatore coda non filtrato, memoria worker non conteggiata e copia public ricorsiva. Nessun P1 residuo individuato nel perimetro esaminato. Le prove sono locali con provider simulato e SQL reale PGlite; non certificano la disponibilità del gateway.
 

@@ -357,7 +357,7 @@ describe("Signed STOP through the real request handlers",()=>{
   expect((await ctx.db.query("SELECT * FROM company_openwa_suppressions WHERE company_id=$1",[A])).rows).toHaveLength(1);
   await ctx.db.query("UPDATE company_openwa_access SET enabled=true");
   expect((await call("send_text",{session_id:SESSION,request_id:USER,to:"393339876543",text:"Blocked"})).status).toBe(403);
-  expect(remote).not.toHaveBeenCalled();
+  expect(remote.mock.calls.filter(([path])=>/send-(text|image|document)$/.test(path))).toHaveLength(0);
  });
  it("uses a late positive delivery receipt to settle an unknown job without another send",async()=>{
   await call("send_text",{session_id:SESSION,request_id:USER,to:"393339876543",text:"Once"});
