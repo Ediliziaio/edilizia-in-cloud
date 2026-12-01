@@ -69,3 +69,8 @@ __pycache__/
 
 # File temporaneo delle verifiche di tipo (tsconfig.tmp-*.json): si crea e si cancella da sé.
 tsconfig.tmp-*.json
+
+# Private local WhatsApp state, device credentials and compiled runtime
+/work/company-openwa-local-data/
+/work/company-openwa-local-runtime/
+/work/local-openwa-gateway/

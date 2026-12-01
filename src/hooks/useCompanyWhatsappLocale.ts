@@ -37,6 +37,29 @@ export async function companyWaInvoke<T = Record<string, unknown>>(
   companyId: string | null,
   params: Record<string, unknown> = {},
 ): Promise<T> {
+  if (
+    import.meta.env.DEV && import.meta.env.VITE_COMPANY_OPENWA_LOCAL === "1"
+  ) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error("Accedi per usare WhatsApp Locale.");
+    const response = await fetch(
+      "/__company-openwa-local/functions/v1/company-openwa",
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(30000),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ ...params, action, company_id: companyId }),
+      },
+    );
+    const data = await response.json();
+    if (!response.ok || data?.error) {
+      throw new Error(data?.error || "Operazione WhatsApp Locale non riuscita");
+    }
+    return data as T;
+  }
   const { data, error } = await supabase.functions.invoke("company-openwa", {
     body: { ...params, action, company_id: companyId },
   });
