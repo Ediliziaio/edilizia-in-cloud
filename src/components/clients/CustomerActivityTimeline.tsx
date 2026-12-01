@@ -321,7 +321,7 @@ export function CustomerActivityTimeline({
         description: [
           tr(esito.testo),
           // Da quale casella è uscita: con più mittenti in azienda cambia la lettura.
-          invio.mittente ? tr("da {mittente}", { mittente: invio.mittente }) : null,
+          invio.mittente ? tr("Da {nome}", { nome: invio.mittente }) : null,
           allegati.length ? `📎 ${allegati.join(", ")}` : null,
           esito.grave && invio.errore ? invio.errore : null,
         ].filter(Boolean).join(" — "),
