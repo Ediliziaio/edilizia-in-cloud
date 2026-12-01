@@ -1,21 +1,7 @@
-import { ArrowLeft, ArrowRight, Pause, Play, Quote } from "lucide-react";
+import { ArrowLeft, ArrowRight, Quote } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { companyLogos, type CompanyLogo } from "@/data/companyLogos";
 import { landingReviews, type LandingReview } from "@/data/landingReviews";
 import "./TestimonialsSection.css";
-
-function LogoSequence({ logos, duplicate = false }: { logos: readonly CompanyLogo[]; duplicate?: boolean }) {
-  return (
-    <ul className={`eic-proof-logo-sequence${duplicate ? " eic-proof-logo-duplicate" : ""}`} aria-hidden={duplicate || undefined}>
-      {logos.map((logo) => (
-        <li key={logo.name} className="eic-proof-logo-tile">
-          <img src={logo.src} alt={duplicate ? "" : logo.name} width={logo.width} height={logo.height} loading="lazy" decoding="async" />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function ReviewCard({ review }: { review: LandingReview }) {
   const [expanded, setExpanded] = useState(false);
@@ -62,22 +48,10 @@ function ReviewCard({ review }: { review: LandingReview }) {
 }
 
 export default function TestimonialsSection() {
-  const { ref, isVisible } = useScrollAnimation({ triggerOnce: false, threshold: 0, rootMargin: "80px 0px" });
-  const [paused, setPaused] = useState(false);
-  const [hovering, setHovering] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [tabHidden, setTabHidden] = useState(false);
   const [range, setRange] = useState({ first: 0, last: 0 });
   const scroller = useRef<HTMLDivElement>(null);
   const reviewsId = useId();
   const noteId = useId();
-
-  useEffect(() => {
-    const updateVisibility = () => setTabHidden(document.hidden);
-    updateVisibility();
-    document.addEventListener("visibilitychange", updateVisibility);
-    return () => document.removeEventListener("visibilitychange", updateVisibility);
-  }, []);
 
   const syncRange = useCallback(() => {
     const el = scroller.current;
@@ -110,32 +84,13 @@ export default function TestimonialsSection() {
     el.scrollTo({ left: target.offsetLeft - first.offsetLeft, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
-  const running = isVisible && !paused && !hovering && !focused && !tabHidden;
-
   return (
     <section id="recensioni" className="eic-proof-section" aria-labelledby="eic-proof-heading">
-      <div ref={ref} className="eic-proof-container">
+      <div className="eic-proof-container">
         <div className="eic-proof-intro">
           <p className="eic-proof-eyebrow"><span />Esperienze con Edilizia in Cloud</p>
           <h2 id="eic-proof-heading">Chi lo usa,<br /><span>lo racconta.</span></h2>
           <p className="eic-proof-description">Cantieri, preventivi, conti. La gestione di ogni giorno, nelle parole di chi ci lavora.</p>
-        </div>
-
-        <div className="eic-proof-logo-header">
-          <h3>Le aziende</h3>
-          <button type="button" className="eic-proof-pause" onClick={() => setPaused((value) => !value)} aria-pressed={paused} aria-label={paused ? "Riprendi lo scorrimento dei loghi" : "Metti in pausa lo scorrimento dei loghi"}>
-            {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{paused ? "Riprendi" : "Pausa scorrimento"}
-          </button>
-          <p className="eic-proof-reduced-hint">Scorri per vedere le aziende</p>
-        </div>
-        <div className="eic-proof-logo-area" data-running={running} onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
-          {[companyLogos.slice(0, 15), companyLogos.slice(15)].map((logos, row) => (
-            <div key={row} className="eic-proof-logo-lane" role="region" aria-label={`Loghi delle aziende, fila ${row + 1}`} tabIndex={0}>
-              <div className={`eic-proof-logo-track${row === 1 ? " eic-proof-logo-track-reverse" : ""}`}>
-                <LogoSequence logos={logos} /><LogoSequence logos={logos} duplicate />
-              </div>
-            </div>
-          ))}
         </div>
 
         <div className="eic-proof-reviews-header">

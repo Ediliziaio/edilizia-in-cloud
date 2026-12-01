@@ -36,6 +36,7 @@ const PainPointsSection = lazy(() => import("@/components/landing/PainPointsSect
 const SolutionSection = lazy(() => import("@/components/landing/SolutionSection"));
 const ModulesSection = lazy(() => import("@/components/landing/ModulesSection"));
 const TestimonialsSection = lazy(() => import("@/components/landing/TestimonialsSection"));
+const CompanyLogoMarquee = lazy(() => import("@/components/landing/CompanyLogoMarquee"));
 const LandingFooter = lazy(() => import("@/components/landing/LandingFooter"));
 
 const ARANCIO = "#F97415";
@@ -663,6 +664,9 @@ export default function Offerta2MesiGratis() {
       <LandingNavbar />
       <main>
         <HeroOfferta />
+        <Suspense fallback={<div className="h-[290px] min-[601px]:h-[328px]" aria-hidden="true" />}>
+          <CompanyLogoMarquee />
+        </Suspense>
         <Suspense fallback={<Fallback />}>
           <StatsSection />
         </Suspense>

@@ -871,15 +871,16 @@ export default function Prezzi() {
             </h2>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm">
-            <table className="w-full text-sm border-collapse">
+          <p id="confronto-piani-scroll" className="mb-3 text-center text-sm text-gray-600 sm:hidden">Scorri la tabella per confrontare tutti i piani.</p>
+          <div role="region" aria-label="Confronto delle funzionalità dei piani" aria-describedby="confronto-piani-scroll" tabIndex={0} className="overflow-x-auto rounded-2xl border border-gray-200 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-eic-orange">
+            <table className="w-full min-w-[640px] text-sm border-collapse">
               <thead>
                 <tr className="sticky top-0 z-10 bg-[#111111] text-white">
-                  <th className="text-left px-5 py-4 font-semibold w-2/5">Funzionalit{"\u00e0"}</th>
-                  <th className="text-center px-3 py-4 font-semibold text-gray-400">Scopri</th>
-                  <th className="text-center px-3 py-4 font-semibold">Gestionale</th>
-                  <th className="text-center px-3 py-4 font-semibold bg-eic-orange">Professionista</th>
-                  <th className="text-center px-3 py-4 font-semibold">Impresa AI</th>
+                  <th scope="col" className="text-left px-5 py-4 font-semibold w-2/5">Funzionalit{"\u00e0"}</th>
+                  <th scope="col" className="text-center px-3 py-4 font-semibold text-gray-400">Scopri</th>
+                  <th scope="col" className="text-center px-3 py-4 font-semibold">Gestionale</th>
+                  <th scope="col" className="text-center px-3 py-4 font-semibold bg-eic-orange">Professionista</th>
+                  <th scope="col" className="text-center px-3 py-4 font-semibold">Impresa AI</th>
                 </tr>
               </thead>
               <tbody>

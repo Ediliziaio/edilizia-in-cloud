@@ -23,6 +23,7 @@ const FunzioniViveSection = lazy(() => import("@/components/landing/FunzioniVive
 const LavagnaFlussoSection = lazy(() => import("@/components/landing/LavagnaFlussoSection"));
 const ModulesSection = lazy(() => import("@/components/landing/ModulesSection"));
 const TestimonialsSection = lazy(() => import("@/components/landing/TestimonialsSection"));
+const CompanyLogoMarquee = lazy(() => import("@/components/landing/CompanyLogoMarquee"));
 const GuaranteeSection = lazy(() => import("@/components/landing/GuaranteeSection"));
 const PricingSection = lazy(() => import("@/components/landing/PricingSection"));
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
@@ -130,6 +131,9 @@ export default function Home() {
         <LandingNavbar />
       </Suspense>
       <HeroSection />
+      <Suspense fallback={<div className="h-[290px] min-[601px]:h-[328px]" aria-hidden="true" />}>
+        <CompanyLogoMarquee />
+      </Suspense>
       <Suspense fallback={<div className="h-32" aria-hidden="true" />}>
         <StatsSection />
       </Suspense>
