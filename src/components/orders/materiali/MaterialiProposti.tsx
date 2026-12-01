@@ -21,6 +21,7 @@ import {
   articoloDaMateriale, prezzoRiga, quantitaAcquisto,
   type ArticoloCatalogo, type Collegamento, type MaterialeCollegato, type SceltaArticolo, type VoceListino,
 } from "@/lib/distinta/collegaArticoli";
+import type { CorrezioneFabbisogno } from "@/lib/distinta/rettificheFabbisogno";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type FiltroMateriali = "tutti" | "da_controllare" | "senza_articolo" | "senza_prezzo" | "in_magazzino";
@@ -41,18 +42,83 @@ const ETICHETTE_FILTRO: Record<FiltroMateriali, string> = {
   tutti: "Tutti", da_controllare: "Da controllare", senza_articolo: "Senza articolo", senza_prezzo: "Senza prezzo", in_magazzino: "In magazzino",
 };
 
-function Sicurezza({ m }: { m: MaterialeCollegato }) {
+function Evidenze({ m }: { m: MaterialeCollegato }) {
   const t = useT();
-  if (m.verifica_acquisto?.stato === "da_verificare") return <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800"
-    title={m.verifica_acquisto.motivi.join("\n")}><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />{t("Da verificare")}</span>;
-  const v = m.affidabilita;
-  const [testo, colore] = v >= 0.85 ? [t("Sicuro"), "bg-emerald-500"] : v >= 0.65 ? [t("Probabile"), "bg-sky-500"] : [t("Da controllare"), "bg-amber-500"];
-  const dettagli = [`${testo} ${Math.round(v * 100)}%`, t(ETICHETTA_FONTE_MATERIALE[m.fonte]), ...m.note].join("\n");
-  return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] tabular-nums text-slate-600" title={dettagli} aria-label={`${testo} ${Math.round(v * 100)}%`}>
-      <span className={cn("h-2 w-2 rounded-full", colore)} aria-hidden />{Math.round(v * 100)}%
-    </span>
-  );
+  const verifica = m.verifica_acquisto?.stato;
+  const testo = verifica === "da_verificare" ? t("Da verificare") : verifica === "confermata" ? t("Verificata")
+    : m.proposta_ai ? t("Proposta AI") : t(ETICHETTA_FONTE_MATERIALE[m.fonte]);
+  const dettagli = [t(ETICHETTA_FONTE_MATERIALE[m.fonte]), ...(m.verifica_acquisto?.motivi ?? []), ...m.note].join("\n");
+  return <span className={cn("inline-flex items-center gap-1 text-[11px] font-medium", verifica === "da_verificare" || m.proposta_ai ? "text-amber-800" : "text-slate-600")}
+    title={dettagli} aria-label={testo} data-evidenza-materiale={verifica ?? "fonte"}>
+    {verifica === "da_verificare" && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />}{testo}
+  </span>;
+}
+
+function OrigineECalcolo({ m }: { m: MaterialeCollegato }) {
+  const t = useT();
+  const mancanti = [...new Set([...(m.dati_documentali?.dati_mancanti ?? []), ...(m.verifica_acquisto?.motivi ?? [])])];
+  return <details className="mt-1 whitespace-normal rounded border border-slate-200 bg-white p-2 text-[11px] text-slate-700">
+    <summary className="cursor-pointer font-medium" aria-label={t("Origine e calcolo di {nome}", { nome: m.descrizione })}>{t("Origine e calcolo")}</summary>
+    <div className="mt-2 space-y-2 break-words">
+      <p>{t(ETICHETTA_FONTE_MATERIALE[m.fonte])}</p>
+      <dl className="grid grid-cols-1 gap-1">
+        <div><dt className="inline font-medium">{t("Quantità tecnica netta")}: </dt><dd className="inline">{num(m.quantita_netta)} {m.unita_misura}</dd></div>
+        <div><dt className="inline font-medium">{t("Sfrido")}: </dt><dd className="inline">{m.sfrido == null ? t("Vedi le singole origini") : `${num(m.sfrido)}%`}</dd></div>
+        <div><dt className="inline font-medium">{t("Quantità tecnica lorda")}: </dt><dd className="inline">{num(m.quantita_calcolata)} {m.unita_misura}</dd></div>
+      </dl>
+      {m.conversione && <p>{m.conversione.testo}{m.conversione.comune ? ` · ${t("Ipotesi di confezione da confermare")}` : ""}</p>}
+      {m.origini.map((o, i) => <div key={i} className="border-t pt-1">
+        <p>{o.tipo === "computo" ? [o.codice, o.descrizione].filter(Boolean).join(" · ") : o.tipo === "contratto" ? o.descrizione : [o.documento, o.simbolo, o.locale].filter(Boolean).join(" · ")}</p>
+        {o.tipo === "computo" && o.provenienza_documentale && <p className="text-slate-500">
+          {[o.provenienza_documentale.file,
+            o.provenienza_documentale.pagina != null ? t("Pagina {n}", { n: o.provenienza_documentale.pagina }) : null,
+            o.provenienza_documentale.foglio ? t("Foglio {nome}", { nome: o.provenienza_documentale.foglio }) : null,
+            o.provenienza_documentale.cella ? t("Cella {cella}", { cella: o.provenienza_documentale.cella }) : null,
+            o.provenienza_documentale.posizione, o.provenienza_documentale.versione].filter(Boolean).join(" · ")}
+        </p>}
+        {o.tipo === "computo" && o.calcolo && <>
+          <p>{t("Calcolo")}: {num(o.calcolo.base)} × {num(o.calcolo.coefficiente)} × {num(o.calcolo.fattore_spessore)} = {num(o.calcolo.quantita_netta)} {o.calcolo.unita}; +{num(o.calcolo.sfrido_percentuale)}% = {num(o.calcolo.quantita_lorda)} {o.calcolo.unita}</p>
+          <p>{t("Regola di calcolo v{versione}", { versione: o.calcolo.versione })} · {t(ETICHETTA_FONTE_MATERIALE[o.calcolo.fonte])}</p>
+        </>}
+      </div>)}
+      {mancanti.length > 0 && <div className="rounded bg-amber-50 p-2 text-amber-950">
+        <p className="font-medium">{t("Verifiche richieste")}</p><ul className="list-disc pl-4">{mancanti.map(x => <li key={x}>{x}</li>)}</ul>
+      </div>}
+    </div>
+  </details>;
+}
+
+type ValoriRettifica = Omit<CorrezioneFabbisogno, "chiave" | "impronta_origini" | "utente" | "data">;
+
+function RettificaMateriale({ m, onApplica, onReset }: { m: MaterialeCollegato; onApplica: (v: ValoriRettifica) => void; onReset: () => void }) {
+  const t = useT();
+  const r = m.rettifica_fabbisogno;
+  const [netta, setNetta] = useState(String(m.quantita_netta));
+  const [sfrido, setSfrido] = useState(m.sfrido == null ? "" : String(m.sfrido));
+  const [fornitura, setFornitura] = useState<NonNullable<CorrezioneFabbisogno["fornitura"]>>(r?.fornitura ?? "impresa");
+  const [motivo, setMotivo] = useState(r?.motivazione ?? "");
+  const [fonte, setFonte] = useState(r?.fonte_tecnica ?? "");
+  const n = Number(netta.replace(",", ".")), sp = Number(sfrido.replace(",", "."));
+  const valida = !!netta.trim() && !!sfrido.trim() && Number.isFinite(n) && n >= 0 && Number.isFinite(sp) && sp >= 0 && !!motivo.trim();
+  return <details className="mt-1 whitespace-normal rounded border border-slate-200 bg-white p-2 text-[11px]">
+    <summary className="cursor-pointer font-medium">{t("Rettifica il fabbisogno")}</summary>
+    <div className="mt-2 space-y-2" role="group" aria-label={t("Rettifica di {nome}", { nome: m.descrizione })}>
+      <p>{t("Le voci del computo restano invariate. La rettifica richiede una nuova selezione prima del salvataggio.")}</p>
+      {r && <p className="font-medium text-amber-900">{r.stato === "sospesa" ? t("Rettifica sospesa: le origini sono cambiate") : t("Rettifica manuale applicata")}</p>}
+      <label className="block">{t("Quantità tecnica netta")} ({m.unita_misura})<input type="text" inputMode="decimal" className="mt-1 w-full rounded border p-1" value={netta} onChange={e => setNetta(e.target.value)} /></label>
+      <label className="block">{t("Sfrido")} (%)<input type="text" inputMode="decimal" className="mt-1 w-full rounded border p-1" value={sfrido} onChange={e => setSfrido(e.target.value)} /></label>
+      <label className="block">{t("Responsabile della fornitura")}<select className="mt-1 w-full rounded border p-1" value={fornitura} onChange={e => setFornitura(e.target.value as typeof fornitura)}>
+        <option value="impresa">{t("Impresa")}</option><option value="committente">{t("Committente")}</option>
+        <option value="altra_impresa">{t("Altra impresa")}</option><option value="recupero">{t("Materiale di recupero")}</option>
+      </select></label>
+      <label className="block">{t("Motivazione della rettifica")}<input className="mt-1 w-full rounded border p-1" value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+      <label className="block">{t("Fonte tecnica della rettifica")}<input className="mt-1 w-full rounded border p-1" value={fonte} onChange={e => setFonte(e.target.value)} /></label>
+      <p>{t("Prima: {netta} nette, {lorda} lorde", { netta: num(m.quantita_netta), lorda: num(m.quantita_calcolata) })} {m.unita_misura}</p>
+      <p>{t("Dopo: {netta} nette, {lorda} lorde", { netta: valida ? num(n) : "—", lorda: valida ? num(fornitura === "impresa" ? n * (1 + sp / 100) : 0) : "—" })} {m.unita_misura}</p>
+      <button type="button" className="rounded border px-2 py-1 font-medium disabled:opacity-50" disabled={!valida} onClick={() => onApplica({ quantita_netta: n, sfrido_percentuale: sp, fornitura, motivazione: motivo.trim(), fonte_tecnica: fonte.trim() })}>{t("Applica la rettifica")}</button>
+      {r && <button type="button" className="ml-2 underline" onClick={onReset}>{t("Ripristina il calcolo originale")}</button>}
+    </div>
+  </details>;
 }
 
 function provenienza(origini: OrigineRiga[], t: Traduci): { breve: string; tutte: string } {
@@ -130,7 +196,7 @@ function SceltaArticoloRiga({ m, articoli, listini, fornitori, mostraPrezzi, onS
       {trovati.length > 0 && <ul className="max-h-48 space-y-0.5 overflow-auto" aria-label={tr("Risultati della ricerca")}>{trovati.map((t) => <Voce key={`${t.tipo}:${t.id}`} {...t} />)}</ul>}
       {cerca.trim().length >= 2 && !trovati.length && <p className="text-[11px] text-slate-500">{tr("Niente nel catalogo con «{cerca}».", { cerca: cerca.trim() })}</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {onAggiungiAlCatalogo && (
+        {onAggiungiAlCatalogo && m.verifica_acquisto?.stato !== "da_verificare" && (
           <button type="button" disabled={aggiungo} className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 underline-offset-2 hover:underline disabled:opacity-60"
             onClick={async () => {
               setAggiungo(true);
@@ -148,7 +214,7 @@ function SceltaArticoloRiga({ m, articoli, listini, fornitori, mostraPrezzi, onS
 }
 
 export function MaterialiProposti({
-  materiali, accesa, setAccese, perFase, nomeFase, articoli, listini, fornitori, mostraPrezzi, onScegliArticolo, onAggiungiAlCatalogo, avvisiCosto,
+  materiali, accesa, setAccese, perFase, nomeFase, articoli, listini, fornitori, mostraPrezzi, onScegliArticolo, onAggiungiAlCatalogo, avvisiCosto, onRettifica, onResetRettifica,
 }: {
   materiali: MaterialeCollegato[];
   accesa: (m: MaterialeCollegato) => boolean;
@@ -164,6 +230,8 @@ export function MaterialiProposti({
   onAggiungiAlCatalogo?: (m: MaterialeCollegato) => Promise<string | null>;
   /** Materiali (chiave) le cui voci costano meno dei loro materiali: quantità o resa da controllare. */
   avvisiCosto?: Map<string, string>;
+  onRettifica?: (chiave: string, valori: ValoriRettifica) => void;
+  onResetRettifica?: (chiave: string) => void;
 }) {
   const t = useT();
   const [filtro, setFiltro] = useState<FiltroMateriali>("tutti");
@@ -172,7 +240,8 @@ export function MaterialiProposti({
   const conteggi = useMemo(() => Object.fromEntries((Object.keys(ETICHETTE_FILTRO) as FiltroMateriali[])
     .map((f) => [f, materiali.filter((m) => filtraMateriali(m, f, avvisiCosto)).length])) as Record<FiltroMateriali, number>, [materiali, avvisiCosto]);
   const accesi = materiali.filter(accesa);
-  const tuttiAccesi = !!materiali.length && accesi.length === materiali.length;
+  const acquistabili = materiali.filter(m => m.quantita_calcolata > 0);
+  const tuttiAccesi = !!acquistabili.length && acquistabili.every(accesa);
   const colonne = mostraPrezzi ? 7 : 5;
 
   return (
@@ -181,7 +250,7 @@ export function MaterialiProposti({
         <label className="mr-1 flex items-center gap-1.5 text-xs font-medium">
           <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" aria-label={t("Seleziona tutti i materiali")} checked={tuttiAccesi}
             ref={(el) => { if (el) el.indeterminate = accesi.length > 0 && !tuttiAccesi; }}
-            onChange={(e) => { const si = e.target.checked; setAccese(() => Object.fromEntries(materiali.map((r) => [r.chiave, si]))); }} />
+            onChange={(e) => { const si = e.target.checked; setAccese(() => Object.fromEntries(materiali.map((r) => [r.chiave, si && r.quantita_calcolata > 0]))); }} />
           {accesi.length === materiali.length ? t("{n} materiali", { n: materiali.length }) : t("{accesi} su {totale}", { accesi: accesi.length, totale: materiali.length })}
         </label>
         {(Object.keys(ETICHETTE_FILTRO) as FiltroMateriali[]).filter((f) => f === "tutti" || conteggi[f] > 0)
@@ -196,18 +265,18 @@ export function MaterialiProposti({
           ))}
       </div>
 
-      <table className="w-full table-fixed text-xs">
-        <colgroup>
+      <table className="w-full text-xs sm:table-fixed max-sm:block">
+        <colgroup className="max-sm:hidden">
           <col className="w-7" /><col /><col className="w-28" /><col className="w-56" />
           {mostraPrezzi && <><col className="w-24" /><col className="w-24" /></>}
-          <col className="w-14" />
+          <col className="w-28" />
         </colgroup>
-        <thead className="text-[10px] uppercase tracking-wide text-slate-500">
+        <thead className="max-sm:hidden text-[10px] uppercase tracking-wide text-slate-500">
           <tr>
             <th /><th className="py-1.5 text-left font-medium">{t("Materiale")}</th><th className="text-right font-medium">{t("Da ordinare")}</th>
             <th className="pl-3 text-left font-medium">{t("Articolo · fornitore")}</th>
             {mostraPrezzi && <><th className="text-right font-medium">{t("Prezzo")}</th><th className="text-right font-medium">{t("Totale")}</th></>}
-            <th className="text-right font-medium" title={t("Quanto è sicura la proposta")}>{t("Sic.")}</th>
+            <th className="text-right font-medium" title={t("Fonti e verifiche della proposta")}>{t("Verifica")}</th>
           </tr>
         </thead>
         {perFase.map(([fase, tutte]) => {
@@ -217,21 +286,21 @@ export function MaterialiProposti({
           const totaleFase = tutte.filter(accesa).reduce((s, m) => s + (prezzoRiga(m)?.totale ?? 0), 0);
           const collegati = tutte.filter((m) => m.collegamento).length;
           return (
-            <tbody key={fase} className="border-t">
-              <tr className="bg-slate-50">
+            <tbody key={fase} className="border-t max-sm:block">
+              <tr className="bg-slate-50 max-sm:flex max-sm:items-start">
                 <td className="py-1.5 pl-1">
                   <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" aria-label={t("Seleziona i materiali di {fase}", { fase: nomeFase(fase) })}
-                    checked={tutte.every(accesa)} ref={(el) => { if (el) el.indeterminate = tutte.some(accesa) && !tutte.every(accesa); }}
-                    onChange={(e) => { const si = e.target.checked; setAccese((a) => ({ ...a, ...Object.fromEntries(tutte.map((r) => [r.chiave, si])) })); }} />
+                    checked={tutte.some(r => r.quantita_calcolata > 0) && tutte.filter(r => r.quantita_calcolata > 0).every(accesa)} ref={(el) => { if (el) el.indeterminate = tutte.some(accesa) && !tutte.every(accesa); }}
+                    onChange={(e) => { const si = e.target.checked; setAccese((a) => ({ ...a, ...Object.fromEntries(tutte.map((r) => [r.chiave, si && r.quantita_calcolata > 0])) })); }} />
                 </td>
                 <td colSpan={colonne - 1} className="py-1.5">
                   <button type="button" onClick={() => setChiuse((c) => ({ ...c, [fase]: !chiusa }))} aria-expanded={!chiusa}
-                    className="flex w-full items-center gap-2 text-left">
+                    className="flex w-full flex-wrap items-center gap-2 text-left">
                     <ChevronDown className={cn("h-3.5 w-3.5 text-slate-500 transition-transform", chiusa && "-rotate-90")} aria-hidden />
                     <span className="font-semibold text-slate-900">{nomeFase(fase)}</span>
                     <span className="text-slate-500">· {tutte.some((r) => !accesa(r)) ? t("{accesi} su {totale}", { accesi: tutte.filter(accesa).length, totale: tutte.length }) : tutte.filter(accesa).length}</span>
                     <span className="text-[11px] text-slate-500">· {t("collegati {collegati}/{totale}", { collegati, totale: tutte.length })}</span>
-                    {mostraPrezzi && totaleFase > 0 && <span className="ml-auto pr-14 tabular-nums font-medium text-slate-700">{euro(totaleFase)}</span>}
+                    {mostraPrezzi && totaleFase > 0 && <span className="ml-auto pr-14 max-sm:pr-0 tabular-nums font-medium text-slate-700">{euro(totaleFase)}</span>}
                   </button>
                 </td>
               </tr>
@@ -243,17 +312,19 @@ export function MaterialiProposti({
                 const on = accesa(m);
                 return (
                   <Fragment key={m.chiave}>
-                    <tr className={cn("border-t border-slate-100 align-top hover:bg-slate-50/60", !on && "opacity-50")} data-materiale={m.descrizione}>
-                      <td className="py-1.5 pl-1">
-                        <Checkbox checked={on} aria-label={t("Includi {nome}", { nome: m.descrizione })} onCheckedChange={(v) => setAccese((a) => ({ ...a, [m.chiave]: v === true }))} />
+                    <tr className={cn("border-t border-slate-100 align-top hover:bg-slate-50/60 max-sm:grid max-sm:grid-cols-[1.25rem_1fr] max-sm:gap-x-2 max-sm:py-2", !on && "opacity-50")} data-materiale={m.descrizione}>
+                      <td className="py-1.5 pl-1 max-sm:row-span-6">
+                        <Checkbox disabled={m.quantita_calcolata <= 0 || m.rettifica_fabbisogno?.stato === "sospesa"} checked={on} aria-label={t("Includi {nome}", { nome: m.descrizione })} onCheckedChange={(v) => setAccese((a) => ({ ...a, [m.chiave]: v === true }))} />
                       </td>
-                      <td className="min-w-0 py-1.5 pr-2">
-                        <p className="truncate" title={[m.descrizione, m.specifiche].filter(Boolean).join(" · ")}>
+                      <td className="min-w-0 py-1.5 pr-2 max-sm:col-start-2 max-sm:pr-0">
+                        <p className="truncate max-sm:whitespace-normal max-sm:break-words" title={[m.descrizione, m.specifiche].filter(Boolean).join(" · ")}>
                           <span className="font-medium text-slate-900">{m.descrizione}</span>
                           {m.specifiche && <span className="text-slate-500"> · {m.specifiche}</span>}
                         </p>
                         <p className="truncate text-[11px] text-slate-500" title={p.tutte}>{p.breve}</p>
                         {m.note.map((n) => <p key={n} className="truncate text-[11px] text-slate-500" title={n}>{n}</p>)}
+                        <OrigineECalcolo m={m} />
+                        {onRettifica && <RettificaMateriale key={JSON.stringify([m.origini, m.rettifica_fabbisogno])} m={m} onApplica={v => onRettifica(m.chiave, v)} onReset={() => onResetRettifica?.(m.chiave)} />}
                         {m.verifica_acquisto?.stato === "da_verificare" && <p className="text-[11px] font-medium text-amber-800">{t("Dati da completare prima dell'acquisto")}</p>}
                         {avvisiCosto?.get(m.chiave) && (
                           <p className="flex items-center gap-1 text-[11px] font-medium text-amber-800" title={avvisiCosto.get(m.chiave)}>
@@ -261,13 +332,14 @@ export function MaterialiProposti({
                           </p>
                         )}
                       </td>
-                      <td className="py-1.5 text-right tabular-nums">
+                      <td className="py-1.5 text-right tabular-nums max-sm:col-start-2 max-sm:text-left">
+                        <span className="mr-1 font-medium sm:hidden">{t("Da ordinare")}:</span>
                         <span className="font-medium text-slate-900">{num(q.quantita)} {q.unita}</span>
                         {m.conversione
                           ? <span className="block text-[11px] text-slate-500" title={m.conversione.comune ? t("Confezione d'uso comune: cambia scegliendo l'articolo") : m.conversione.testo}>{num(m.quantita_calcolata)} {m.unita_misura}{m.conversione.comune ? " · " + t("uso comune") : ""}</span>
                           : m.sfrido ? <span className="block text-[11px] text-slate-400">{t("+{n}% sfrido", { n: m.sfrido })}</span> : null}
                       </td>
-                      <td className="min-w-0 py-1.5 pl-3">
+                      <td className="min-w-0 py-1.5 pl-3 max-sm:col-start-2 max-sm:pl-0">
                         <button type="button" onClick={() => setAperta(aperta === m.chiave ? null : m.chiave)} aria-expanded={aperta === m.chiave}
                           aria-label={c ? t("Cambia l'articolo di {nome}", { nome: m.descrizione }) : t("Scegli l'articolo di {nome}", { nome: m.descrizione })}
                           className={cn("group flex w-full min-w-0 items-start gap-1 rounded px-1 py-0.5 text-left hover:bg-slate-100",
@@ -287,14 +359,14 @@ export function MaterialiProposti({
                       </td>
                       {mostraPrezzi && (
                         <>
-                          <td className="py-1.5 text-right tabular-nums text-slate-700">{prezzo ? <>{euro(prezzo.unitario)}<span className="block text-[11px] text-slate-400">/{prezzo.unita}</span></> : <span className="text-slate-400">—</span>}</td>
-                          <td className="py-1.5 text-right font-medium tabular-nums text-slate-900">{prezzo ? euro(prezzo.totale) : <span className="font-normal text-slate-400">—</span>}</td>
+                          <td className="py-1.5 text-right tabular-nums text-slate-700 max-sm:col-start-2 max-sm:text-left"><span className="mr-1 sm:hidden">{t("Prezzo")}:</span>{prezzo ? <>{euro(prezzo.unitario)}<span className="block text-[11px] text-slate-400">/{prezzo.unita}</span></> : <span className="text-slate-400">—</span>}</td>
+                          <td className="py-1.5 text-right font-medium tabular-nums text-slate-900 max-sm:col-start-2 max-sm:text-left"><span className="mr-1 sm:hidden">{t("Totale")}:</span>{prezzo ? euro(prezzo.totale) : <span className="font-normal text-slate-400">—</span>}</td>
                         </>
                       )}
-                      <td className="py-1.5 pr-1 text-right"><Sicurezza m={m} /></td>
+                      <td className="py-1.5 pr-1 text-right max-sm:col-start-2 max-sm:text-left"><Evidenze m={m} /></td>
                     </tr>
                     {aperta === m.chiave && (
-                      <tr className="bg-slate-50/80">
+                      <tr className="bg-slate-50/80 max-sm:block">
                         <td />
                         <td colSpan={colonne - 1} className="py-2 pr-2">
                           <SceltaArticoloRiga m={m} articoli={articoli} listini={listini} fornitori={fornitori} mostraPrezzi={mostraPrezzi}

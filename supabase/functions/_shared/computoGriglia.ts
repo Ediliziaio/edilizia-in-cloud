@@ -255,6 +255,7 @@ const elencoBreve = (numeri: string[], max = 12) => {
 // ── Il foglio ────────────────────────────────────────────────────────────────
 
 interface Padre {
+  riga_documento?: number;
   numero: string;
   codice: string;
   descrizione: string;
@@ -326,7 +327,7 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
     if (c) c.importo = arrotonda(c.importo + importo);
     else totaliCapitoli.set(chiave, { livello: "categoria", codice: numero, nome, importo });
   };
-  const nuovaVoce = (v: { numero: string; codice: string; descrizione: string; unita: string; quantita: number | null; prezzo: number | null; importo: number | null }) => {
+  const nuovaVoce = (v: { numero: string; codice: string; descrizione: string; unita: string; quantita: number | null; prezzo: number | null; importo: number | null; riga_documento?: number }) => {
     const voce: ComputoVoceStrutturata = {
       numero_ordine: v.numero,
       codici: v.codice ? [v.codice] : [],
@@ -347,6 +348,7 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
       misure: [],
       pagina: null,
       avvisi: [],
+      ...(v.riga_documento ? { provenienza_documentale: { posizione: `riga tabella ${v.riga_documento}` } } : {}),
     };
     voci.push(voce);
     return voce;
@@ -357,7 +359,7 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
     if (p && !p.conDati && !p.figli) {
       nuovaVoce({
         numero: p.numero, codice: p.codice, descrizione: [p.descrizione, ...p.righe].join("\n"),
-        unita: "", quantita: null, prezzo: null, importo: p.importo,
+        unita: "", quantita: null, prezzo: null, importo: p.importo, riga_documento: p.riga_documento,
       });
     }
     st.padre = null;
@@ -379,6 +381,7 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
   };
 
   for (const [indice, riga] of corpo.entries()) {
+    const rigaDocumento = intestazione.ultima + indice + 2;
     const testo = testoDi(riga);
     const cellaNumero = cella(riga, "numero");
     const n = numeroDiRiga(cellaNumero);
@@ -416,11 +419,11 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
       chiudiPadre();
       const codice = cella(riga, "codice").testo;
       if (!dati) {
-        st.padre = { numero: n.testo, codice, descrizione: testo, importo, conDati: false, figli: 0, sotto: null, righe: [] };
+        st.padre = { numero: n.testo, codice, descrizione: testo, importo, conDati: false, figli: 0, sotto: null, righe: [], riga_documento: rigaDocumento };
         st.ultima = null;
         continue;
       }
-      const voce = nuovaVoce({ numero: n.testo, codice, descrizione: testo || "Voce senza descrizione", ...numeriDi(riga) });
+      const voce = nuovaVoce({ numero: n.testo, codice, descrizione: testo || "Voce senza descrizione", ...numeriDi(riga), riga_documento: rigaDocumento });
       st.ultima = voce;
       st.padre = { numero: n.testo, codice, descrizione: voce.descrizione, importo, conDati: true, figli: 0, sotto: null, righe: [] };
       continue;
@@ -452,7 +455,7 @@ export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
         if (breve !== nomePadre) descrizione += `\n${nomePadre}`;
       }
       if (p) p.figli++;
-      st.ultima = nuovaVoce({ numero: p?.numero ?? "", codice: codice || p?.codice || "", descrizione, ...numeriDi(riga) });
+      st.ultima = nuovaVoce({ numero: p?.numero ?? "", codice: codice || p?.codice || "", descrizione, ...numeriDi(riga), riga_documento: rigaDocumento });
       continue;
     }
 

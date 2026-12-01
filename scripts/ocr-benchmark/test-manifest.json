@@ -3,6 +3,7 @@
   "src/test/logic/bankStatementIdempotency.test.ts",
   "src/test/logic/computoAiExtractRouting.test.ts",
   "src/test/logic/computoExtractionQuality.test.ts",
+  "src/test/logic/computoOcrPagina.test.ts",
   "src/test/logic/controlliDocumento.test.ts",
   "src/test/logic/controlliOrdineAcquisto.test.ts",
   "src/test/logic/controlloDocumentoLettura.test.ts",

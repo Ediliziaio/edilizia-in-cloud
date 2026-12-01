@@ -15,8 +15,8 @@ const ordine = (status = "confermato", quantity = 20) => ({ id: "po-riga", order
   purchase_orders: { id: "po", oda_number: "ODA-1", status } });
 
 describe("piano acquisti: residuo, giacenze e tempi", () => {
-  it("100 kg necessari meno 20 ordinati e 30 disponibili = 50 kg, poi arrotonda a sacchi", () => {
-    const m = materiale("m1");
+  it("100 kg meno 20 ordinati e 30 disponibili = 50 kg, poi 2 sacchi del formato documentato", () => {
+    const m = { ...materiale("m1"), collegamento: { tipo: "articolo" as const, id: "cemento25", nome: "Cemento sacco 25 kg", fonte: "scelto" as const, prezzo: null, unita: "sacco", supplier_id: null } };
     const [r] = pianoAcquisti([m], contesto({ magazzino: [stock()], esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }], coperture: [ordine()] }));
     expect(r).toMatchObject({ necessario: 100, ordinato: 20, daMagazzino: 30, daComprare: 50, nuovoOrdine: 50, acquisto: { quantita: 2, unita: "sacco" } });
     expect(m.quantita_calcolata).toBe(100);
