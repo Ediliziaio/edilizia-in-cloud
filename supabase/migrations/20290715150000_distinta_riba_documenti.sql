@@ -1,5 +1,28 @@
 -- ============================================================================
 -- Dentro l'addebito Ri.Ba. si caricano i documenti (01/12/2026)
+-- ----------------------------------------------------------------------------
+-- `distinta_abbina` chiude una distinta solo quando le rate scelte fanno, al
+-- centesimo, l'addebito. È la regola giusta e non si tocca. Ma su Impresa
+-- Vulcano la distinta del 30/09 balla, quella del 2/11 di 7.542,56 €, e la
+-- persona rimaneva con una differenza e nessun modo di spiegarla: la finestra
+-- la mostrava e si fermava lì.
+--
+-- Qui arrivano i documenti che la differenza la spiegano: l'Excel che l'ufficio
+-- compila effetto per effetto, la contabile della banca, l'avviso di insoluto.
+-- Questa migrazione è il posto dove si posano (`distinta_documenti`) con gli
+-- effetti che ci sono scritti (`distinta_effetti_documento`), e dove resta
+-- scritto quello che una persona ha poi corretto (`distinta_correzioni`): chi,
+-- quando, da quale documento, e come si disfa.
+--
+-- I FILE NON SI ARCHIVIANO, SI LEGGONO. Di ogni documento si tiene il nome,
+-- l'impronta SHA-256, la via con cui è stato letto e le righe lette. Lo stesso
+-- file caricato due volte non raddoppia gli effetti (l'impronta è unica per
+-- movimento); un documento sbagliato si rimuove e le sue righe escono dal
+-- confronto, senza cancellare la traccia.
+--
+-- LE SCRITTURE PASSANO SOLO DALLE FUNZIONI. Dal browser queste tre tabelle si
+-- leggono e basta: registrare un effetto a mano vorrebbe dire inventarsi cosa
+-- c'era scritto nel documento della banca.
 -- ============================================================================
 
 create table if not exists public.distinta_documenti (
@@ -7,7 +30,10 @@ create table if not exists public.distinta_documenti (
   company_id uuid not null references public.companies(id) on delete cascade,
   movimento_id uuid not null references public.bank_transactions(id) on delete cascade,
   nome_file text not null check (length(btrim(nome_file)) between 1 and 300),
+  -- Che documento è: lo dice chi carica, perché un insoluto si legge al
+  -- contrario (quegli effetti NON sono stati pagati).
   genere text not null default 'distinta' check (genere in ('distinta', 'contabile', 'insoluto')),
+  -- Come è stato letto: la regola «prima il testo, poi la vista».
   via_lettura text not null check (via_lettura in ('excel', 'csv', 'pdf_testo', 'pdf_visione', 'a_mano')),
   impronta text check (impronta is null or impronta ~ '^[0-9a-f]{64}$'),
   effetti integer not null default 0 check (effetti >= 0),
@@ -19,6 +45,8 @@ create table if not exists public.distinta_documenti (
   rimosso_il timestamptz
 );
 
+-- Lo stesso file, sullo stesso addebito, una volta sola. Un documento rimosso
+-- libera il posto: si può ricaricare dopo averlo corretto.
 create unique index if not exists distinta_documenti_impronta_idx
   on public.distinta_documenti(movimento_id, impronta)
   where impronta is not null and rimosso_il is null;
@@ -33,6 +61,7 @@ create table if not exists public.distinta_effetti_documento (
   numero text,
   fornitore text,
   importo numeric not null check (importo <> 0),
+  -- La riga del file da cui viene: serve a dire «riga 18 del tuo Excel».
   riga integer,
   created_at timestamptz not null default now()
 );
@@ -46,6 +75,7 @@ create table if not exists public.distinta_correzioni (
   company_id uuid not null references public.companies(id) on delete cascade,
   movimento_id uuid not null references public.bank_transactions(id) on delete cascade,
   documento_id uuid references public.distinta_documenti(id) on delete set null,
+  -- Il nome della famiglia: una differenza senza nome non si scrive.
   famiglia text not null check (famiglia in (
     'rata_non_spezzata', 'metodo_sbagliato', 'data_spostata', 'ritenuta_o_bollo',
     'sconto_o_arrotondamento', 'insoluto', 'nostra_rata_in_piu', 'fattura_mancante')),
@@ -55,7 +85,9 @@ create table if not exists public.distinta_correzioni (
   rata_id uuid,
   fornitore_id uuid,
   fattura_ricevuta_id uuid,
+  -- Gli effetti del documento che l'hanno motivata, com'erano letti.
   effetti jsonb not null default '[]'::jsonb,
+  -- Com'erano le rate prima: è l'unica cosa che permette di disfare.
   prima jsonb not null default '{}'::jsonb,
   dopo jsonb not null default '{}'::jsonb,
   importo numeric,
@@ -76,6 +108,7 @@ alter table public.distinta_correzioni enable row level security;
 revoke all on public.distinta_documenti from public, anon;
 revoke all on public.distinta_effetti_documento from public, anon;
 revoke all on public.distinta_correzioni from public, anon;
+-- Sola lettura dal browser: chi scrive sono le funzioni qui sotto.
 grant select on public.distinta_documenti to authenticated;
 grant select on public.distinta_effetti_documento to authenticated;
 grant select on public.distinta_correzioni to authenticated;
@@ -104,6 +137,18 @@ drop policy if exists distinta_correzioni_blocco on public.distinta_correzioni;
 create policy distinta_correzioni_blocco on public.distinta_correzioni as restrictive for all to authenticated
   using (not (select public.utente_bloccato())) with check (not (select public.utente_bloccato()));
 
+-- ----------------------------------------------------------------------------
+-- Confrontare un nome e un numero scritti da due uffici diversi
+-- ----------------------------------------------------------------------------
+-- Senza estensioni: `pg_trgm` c'è in produzione ma non su PGlite, dove girano
+-- i test, e una regola che nei test non si può provare è una regola che nessuno
+-- controlla. Bastano tre prove, tutte esatte:
+--   · la chiave uguale («CANDIANI SRL» = «Candiani s.r.l.»);
+--   · una chiave che comincia come l'altra («PASERIO» dentro «PASERIO &
+--     PARTNERS DI PASERIO SANDRA E VIGNATI GIULIA»);
+--   · lo scheletro di consonanti uguale («galmberti» → glmbrt ← «GALIMBERTI»).
+-- Quello che resta fuori da queste tre è il lavoro dell'AI, e solo quello.
+
 create or replace function private.chiave_fornitore(p_nome text)
 returns text
 language sql
@@ -112,8 +157,10 @@ set search_path to ''
 as $$
   select nullif(btrim(regexp_replace(
     regexp_replace(
+      -- Senza `unaccent`: l'estensione c'è in produzione e non su PGlite.
       translate(lower(coalesce(p_nome, '')),
                 'àáâäãåèéêëìíîïòóôöõùúûüçñ', 'aaaaaaeeeeiiiiooooouuuucn'),
+      -- Le forme sociali e i riempitivi non distinguono un fornitore da un altro.
       '\m(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?|soc\.?|societa|unipersonale|&\s*c\.?|di|e|s\.?c\.?)\M',
       ' ', 'g'),
     '[^a-z0-9]+', ' ', 'g')), '');
@@ -148,6 +195,10 @@ as $$
 $$;
 revoke all on function private.nomi_simili(text, text) from public, anon, authenticated, service_role;
 
+-- Il numero di fattura: «808/A», «FTV/00862», «000357/026», «1/1476». Si
+-- confronta senza zeri davanti e senza punteggiatura, ma NON si spezza: «1/1476»
+-- e «1476» sono due fatture diverse, e confonderle chiuderebbe il pagamento
+-- sbagliato.
 create or replace function private.chiave_numero_fattura(p_numero text)
 returns text
 language sql
@@ -160,6 +211,8 @@ as $$
 $$;
 revoke all on function private.chiave_numero_fattura(text) from public, anon, authenticated, service_role;
 
+-- Un importo dentro una frase italiana: le prove del classificatore le legge
+-- una persona, e «180.00» non è un importo che qualcuno scriverebbe.
 create or replace function private.euro_it(p_importo numeric)
 returns text
 language sql
@@ -170,6 +223,16 @@ as $$
     to_char(coalesce(p_importo, 0), 'FM999G999G990D00'), '.', '§'), ',', '.'), '§', ',');
 $$;
 revoke all on function private.euro_it(numeric) from public, anon, authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- Posare un documento letto
+-- ----------------------------------------------------------------------------
+-- Gli effetti arrivano già letti: da Excel o CSV li legge il browser
+-- (`src/lib/finance/distintaRibaTabella.ts`, nessuna AI), da un PDF la funzione
+-- edge `distinta-leggi-documento` — col testo se il PDF ce l'ha dentro, con la
+-- visione solo se è una scansione. Qui si controlla chi scrive, che il
+-- movimento sia davvero un addebito Ri.Ba./RID di quell'azienda, e che gli
+-- importi siano numeri.
 
 create or replace function public.distinta_documento_registra(
   p_movimento uuid,
@@ -215,6 +278,8 @@ begin
       using errcode = '22023';
   end if;
 
+  -- Lo stesso file due volte non raddoppia niente: si torna il documento che
+  -- c'è già, e chi ha cliccato due volte vede lo stesso elenco.
   if p_impronta is not null then
     select d.id into v_gia from public.distinta_documenti d
      where d.movimento_id = p_movimento and d.impronta = p_impronta and d.rimosso_il is null;
@@ -265,6 +330,8 @@ grant execute on function public.distinta_documento_registra(uuid, text, text, j
 comment on function public.distinta_documento_registra(uuid, text, text, jsonb, text, text, text) is
   'Posa su un addebito Ri.Ba./RID un documento già letto (Excel, CSV, testo del PDF o visione) con i suoi effetti. Lo stesso file, riconosciuto dall''impronta, non si carica due volte.';
 
+-- Un documento sbagliato esce dal confronto, ma la traccia resta: chi l'ha
+-- caricato e chi l'ha rimosso si leggono sempre.
 create or replace function public.distinta_documento_rimuovi(p_documento uuid)
 returns jsonb
 language plpgsql

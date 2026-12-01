@@ -16,6 +16,14 @@
  * La via di ritorno è nella stessa finestra: «Disfà l'abbinamento» riapre le
  * rate e rimette il movimento da abbinare. Chi e quando resta scritto nelle
  * righe di riconciliazione, che non si cancellano.
+ *
+ * 01/12/2026 — IL BANCO DI LAVORO. Sotto l'elenco si caricano i documenti: la
+ * distinta che l'ufficio tiene in Excel, la contabile della banca, l'avviso di
+ * insoluto (`DistintaDocumentiArea`). Appena c'è un documento l'elenco delle
+ * rate lascia il posto al confronto effetto per effetto — nostro, loro, scarto
+ * — e il comando di chiusura passa da `distinta_chiudi`, che pretende che non
+ * resti niente da decidere e poi richiama `distinta_abbina`: la somma al
+ * centesimo resta la regola, e le correzioni servono a farla tornare davvero.
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,6 +43,7 @@ import {
   type PropostaDistinta,
 } from "@/lib/finance/distintaRiba";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { DistintaDocumentiArea } from "./DistintaDocumentiArea";
 
 // Le tre funzioni sono del 30/11/2026 e in `types.ts` non ci sono: su questo
 // progetto i tipi generati non si rigenerano a ogni migrazione.
@@ -69,6 +78,21 @@ export function DistintaRibaDialog({
   });
   const p = proposta.data;
 
+  // Quanti documenti ci sono su questo addebito: con almeno uno, l'elenco delle
+  // rate diventa il confronto a tre colonne, che dice la stessa cosa e di più.
+  const documenti = useQuery<number>({
+    queryKey: ["distinta-documenti", movimentoId],
+    queryFn: async () => {
+      const { data, error } = await db
+        .from("distinta_documenti").select("id")
+        .eq("movimento_id", movimentoId).is("rimosso_il", null);
+      if (error) throw new Error(error.message);
+      return (data ?? []).length;
+    },
+    staleTime: 0,
+  });
+  const conDocumenti = (documenti.data ?? 0) > 0;
+
   const scelte = useMemo(
     () => new Set(sceltePredefinite(p).filter((id) => !togliate.has(id))),
     [p, togliate],
@@ -89,6 +113,8 @@ export function DistintaRibaDialog({
   function aggiorna() {
     refreshFinancialQueries(queryClient);
     void queryClient.invalidateQueries({ queryKey: ["distinta-proposta", movimentoId] });
+    void queryClient.invalidateQueries({ queryKey: ["distinta-documenti", movimentoId] });
+    void queryClient.invalidateQueries({ queryKey: ["distinta-confronto", movimentoId] });
     void queryClient.invalidateQueries({ queryKey: ["riba-fornitori", companyId] });
     void queryClient.invalidateQueries({ queryKey: ["distinte-da-abbinare", companyId] });
     void queryClient.invalidateQueries({ queryKey: ["scadenzario", "quadratura", companyId] });
@@ -189,6 +215,7 @@ export function DistintaRibaDialog({
               </p>
             )}
 
+            {!conDocumenti && (
             <div className="min-h-0 flex-1 divide-y overflow-y-auto">
               {p.rate.length === 0 && (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">
@@ -243,10 +270,21 @@ export function DistintaRibaDialog({
                 );
               })}
             </div>
+            )}
+
+            <DistintaDocumentiArea
+              companyId={companyId}
+              movimentoId={movimentoId}
+              dataDistinta={p.data ?? null}
+              onChiusa={onClose}
+            />
 
             <div className="shrink-0 space-y-2 border-t bg-background px-4 py-3">
-              {blocco && <p className="text-xs text-muted-foreground">{SPIEGAZIONE[blocco]}</p>}
+              {blocco && !conDocumenti && (
+                <p className="text-xs text-muted-foreground">{SPIEGAZIONE[blocco]}</p>
+              )}
               <div className="flex flex-wrap items-center gap-2">
+                {!conDocumenti && (
                 <Button
                   size="sm"
                   disabled={!!blocco || occupato}
@@ -254,7 +292,8 @@ export function DistintaRibaDialog({
                 >
                   {t("Chiudi {n} rate e abbina il movimento", { n: String(scelte.size) })}
                 </Button>
-                {togliate.size > 0 && (
+                )}
+                {!conDocumenti && togliate.size > 0 && (
                   <Button size="sm" variant="ghost" disabled={occupato}
                     onClick={() => setTogliate(new Set())}>
                     {t("Riprendi tutte quelle possibili")}
