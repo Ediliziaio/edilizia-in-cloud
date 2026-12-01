@@ -1310,8 +1310,6 @@ export function buildForecastLedger(
   );
   for (const f of s.receivedInvoices ?? []) {
     if (f.company_cost_id || f.storico_esterno) continue;
-    // Pagata per intero (data sulla fattura, le rate restano senza): non è più un'uscita da prevedere.
-    if (f.pagata_il) continue;
     if (["rifiutata", "annullata", "scartata"].includes(f.stato ?? ""))
       continue;
     const tipo = f.tipo_documento ?? "";
@@ -1322,6 +1320,9 @@ export function buildForecastLedger(
       continue;
     // La fattura di un ordine d'acquisto prende il posto della stima dell'ordine.
     if (f.purchase_order_id) odaConFattura.add(f.purchase_order_id);
+    // Anche quando è già pagata, la fattura sostituisce la stima dell'ordine:
+    // altrimenti il previsionale ripropone un'uscita già sostenuta.
+    if (f.pagata_il) continue;
     const netto = toCents(f.netto_a_pagare ?? f.totale_documento ?? 0);
     const piano =
       Array.isArray(f.piano_pagamento) && f.piano_pagamento.length
@@ -1429,6 +1430,19 @@ export function buildForecastLedger(
   }
 
   const costPurchases = new Set(s.costs.map((c) => c.purchase_order_id));
+  // Il collegamento in testata non prova che la fattura copra tutto l'ordine.
+  // Il previsionale storico esclude la stima dell'ODA quando trova una fattura
+  // o un costo: segnaliamo il possibile residuo invece di farlo sparire senza
+  // avviso. Non stimiamo la quota per differenza finché mancano ripartizioni
+  // certe delle righe, perché una fattura può riguardare anche altri acquisti.
+  const documentiPerOda = new Map<string, number>();
+  for (const f of s.receivedInvoices ?? []) {
+    if (!f.purchase_order_id || f.storico_esterno || ["rifiutata", "annullata", "scartata"].includes(f.stato ?? "") ||
+        NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "") || AUTOFATTURE_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
+    const importo = Number(f.totale_documento);
+    if (!Number.isFinite(importo) || importo <= 0) continue;
+    documentiPerOda.set(f.purchase_order_id, (documentiPerOda.get(f.purchase_order_id) ?? 0) + toCents(importo));
+  }
   const itemsById = new Map(s.items.map((i) => [i.id, i]));
   const itemsByPurchase = new Map<string, Set<string>>();
   for (const pi of s.purchaseItems) {
@@ -1438,6 +1452,15 @@ export function buildForecastLedger(
     else itemsByPurchase.set(pi.purchase_order_id, new Set([pi.order_item_id]));
   }
   for (const p of s.purchases) {
+    const documenti = documentiPerOda.get(p.id);
+    if (documenti == null && (costPurchases.has(p.id) || odaConFattura.has(p.id)) &&
+        ["inviato", "confermato", "parziale", "ricevuto"].includes(p.status)) {
+      warnings.add(`Ordine ${p.oda_number || p.id}: il residuo non è verificabile dai documenti disponibili. Controlla se manca una quota nella previsione.`);
+    }
+    if (documenti != null && Number.isFinite(Number(p.total)) && documenti < toCents(p.total) - 1 &&
+        (costPurchases.has(p.id) || odaConFattura.has(p.id))) {
+      warnings.add(`Ordine ${p.oda_number || p.id}: le fatture collegate sono inferiori al totale dell'ordine. Verifica il residuo: potrebbe non essere incluso nella previsione.`);
+    }
     // «Ricevuto» non vuol dire pagato: finché la merce non diventa una spesa registrata
     // (che porta la sua scadenza), l'ODA ricevuto resta un'uscita da pianificare.
     if (

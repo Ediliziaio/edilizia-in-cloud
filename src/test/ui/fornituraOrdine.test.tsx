@@ -13,6 +13,29 @@ const base = {
   ddt: 1,
 };
 
+it("può nascondere la tabella riepilogativa ripetuta mantenendo i documenti", () => {
+  const apriDdt = vi.fn();
+  render(<FornituraOrdineCard {...base} righe={[{ quantity: 4, quantity_received: 2, unit_of_measure: "m" }]} mostraRiepilogoQuantita={false} apriDdt={apriDdt} />);
+  expect(screen.queryByRole("table", { name: "Quantità della fornitura per unità di misura" })).not.toBeInTheDocument();
+  expect(screen.getByText("0 di 1 righe ricevute per intero")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Confronta DDT" }));
+  expect(apriDdt).toHaveBeenCalledOnce();
+});
+
+it("può evitare la sezione DDT ripetuta mantenendo gli altri documenti", () => {
+  render(<FornituraOrdineCard {...base} righe={[]} mostraDdt={false} apriDdt={vi.fn()} apriContabilita={vi.fn()} />);
+  expect(screen.queryByText("DDT e arrivi")).not.toBeInTheDocument();
+  expect(screen.getByText("Richiesta d’offerta")).toBeVisible();
+  expect(screen.getByRole("button", { name: /Apri la contabilità/ })).toBeVisible();
+});
+
+it("nella vista compatta mantiene accessibile il collegamento alla contabilità", () => {
+  const apriContabilita = vi.fn();
+  render(<FornituraOrdineCard {...base} righe={[{ quantity: 4, quantity_received: 2, unit_of_measure: "m" }]} compatto mostraDdt={false} apriContabilita={apriContabilita} />);
+  fireEvent.click(screen.getByRole("button", { name: /Apri la contabilità/ }));
+  expect(apriContabilita).toHaveBeenCalledOnce();
+});
+
 it("apre il confronto e aggiorna il residuo per unità quando arrivano le quantità confermate", () => {
   const apriDdt = vi.fn();
   const righe = [

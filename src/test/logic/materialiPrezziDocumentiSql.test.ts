@@ -26,6 +26,7 @@ beforeAll(async()=>{
  await db.exec(oda.slice(inizio,oda.indexOf('$function$;',inizio)+'$function$;'.length));
  await db.exec('create trigger materiali_prezzo_da_ordine after insert or update of unit_price on purchase_order_items for each row execute function materiali_prezzo_da_ordine()');
  await db.exec(nuova()); await db.exec(nuova());
+ await db.exec(sql("20290801080000_fattura_parziale_non_valorizza_residuo.sql"));
 },60000);
 beforeEach(async()=>{
  await db.exec(`reset role;truncate ddt_valorizzazioni,fattura_ddt,fatture_ricevute,ddt_consegne,ddt_operazioni_consegna,ddt_righe,ddt_ricezione,purchase_order_items,purchase_orders,order_items,warehouse_movements,warehouse_stock,warehouses,orders,suppliers,profiles,companies cascade;

@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("senza AI, dal telefono: si scrive guardando la foto, nasce la bolla con tutte le pagine e la merce entra in magazzino", async () => {
+it("senza AI, dal telefono: la bolla si salva con le foto senza caricare la merce", async () => {
   const fatto = vi.fn();
   const pagine = [new File(["a"], "p1.jpg", { type: "image/jpeg" }), new File(["b"], "p2.jpg", { type: "image/jpeg" })];
   conClient(<CompilaBollaTelefono files={pagine} companyId="c" orderId={null} etichettaCantiere="In magazzino (senza commessa)" onFatto={fatto} onChiudi={vi.fn()} />);
@@ -61,7 +61,8 @@ it("senza AI, dal telefono: si scrive guardando la foto, nasce la bolla con tutt
   expect(m.create.mock.calls[0][0]).toMatchObject({ destinazione: "magazzino", order_id: null, numero_ddt: "B-9", quantita_ricevuta: 10, magazzinoFacoltativo: true });
   expect(m.upload).toHaveBeenCalledWith({ ddtId: "d", file: pagine[0], silenzioso: true });
   expect(m.upload).toHaveBeenCalledWith({ ddtId: "d", files: [{ file: pagine[1], kind: "bolla" }] });
-  expect(m.carica).toHaveBeenCalledWith("d");
+  expect(m.carica).not.toHaveBeenCalled();
+  expect(m.create.mock.calls[0][0]).toMatchObject({ soloDocumento: true, stato: "atteso" });
 });
 
 it("con l'AI: si vede cosa ha letto (fornitore riconosciuto, numero, righe) e si conferma con ddt_documento_registra", async () => {

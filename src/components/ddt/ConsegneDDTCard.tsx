@@ -4,7 +4,7 @@ import {
   useConsegneDDT,
   type ConsegnaDdt as Consegna,
 } from "@/hooks/useConsegneDDT";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { CheckCircle2, PackageCheck, Loader2, Info } from "lucide-react";
@@ -28,6 +28,8 @@ import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { useControlloOrdiniDDT, useResiduiDestinazioni } from "@/hooks/useControlloOrdiniDDT";
 import { quantitaResiduaDDT } from "@/lib/ddt/riepilogoConsegne";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useAuthUser } from "@/contexts/AuthContext";
+import { chiaveOperazioneConsegna, leggiOperazioneConsegna, rimuoviOperazioneConsegna, salvaOperazioneConsegna, type OperazioneConsegnaPendente } from "@/lib/ddt/operazioneConsegnaPersistente";
 
 interface Scelta {
   ordineAcquisto?: string;
@@ -60,6 +62,7 @@ const SPIEGAZIONE =
 
 export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
   const t = useT();
+  const { user } = useAuthUser();
   const permessi = usePermissions();
   const puoConfermare =
     !permessi.solaLettura &&
@@ -87,7 +90,19 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
   const [selezione, setSelezione] = useState<Set<string>>(new Set());
   const [scelte, setScelte] = useState<Record<string, Scelta>>({});
   const [confermo, setConfermo] = useState(false);
-  const operazione = useRef<{ json: string; id: string } | null>(null);
+  const chiaveOperazione = user?.id ? chiaveOperazioneConsegna(ddt.company_id, ddt.id, user.id) : null;
+  const chiaveArchivio = ["ddt-consegna-pendente", chiaveOperazione] as const;
+  const archivio = useQuery({
+    queryKey: chiaveArchivio,
+    enabled: !!chiaveOperazione,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: () => leggiOperazioneConsegna(localStorage, chiaveOperazione!),
+  });
+  const pendente = archivio.data ?? null;
+  const erroreArchivio = archivio.isError;
+  const archivioCaricato = archivio.isSuccess;
+  const setPendente = (op: OperazioneConsegnaPendente | null) => qc.setQueryData(chiaveArchivio, op);
   const cambia = (id: string, patch: Scelta) => {
     setScelte((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
     setConfermo(false);
@@ -226,6 +241,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
             String(residui.get(r.id) ?? 0)
           ).replace(",", "."),
         ),
+        residuo_atteso: residui.get(r.id) ?? 0,
         destinazione: dest,
         order_id: s.orderId ?? ddt.order_id,
         warehouse_id:
@@ -254,6 +270,21 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
         : null;
     return errore ? [[r.riga_id, errore] as const] : [];
   }));
+  const inviaOperazione = async (op: OperazioneConsegnaPendente) => {
+    const { data, error } = await db.rpc("ddt_conferma_consegna", {
+      p_id: op.id, p_ddt: ddt.id, p_righe: op.righe,
+    });
+    if (error) {
+      // Questi SQLSTATE sono risposte certe del database: la transazione è
+      // stata annullata. Per timeout/rete l'esito resta incerto e si conserva.
+      if (chiaveOperazione && ['40001', 'P0001', '42501', '23503', '23505', '23514', '22023'].includes(error.code ?? '')) {
+        rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
+        setPendente(null);
+      }
+      throw error;
+    }
+    return { op, giaRegistrata: !!(data as { gia_registrata?: boolean } | null)?.gia_registrata };
+  };
   const salva = useMutation({
     meta: { silent: true }, // L’errore specifico è già gestito qui sotto.
     mutationFn: async () => {
@@ -276,35 +307,54 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
         throw new Error(
           t("Scegli la commessa di destinazione delle righe che vanno in cantiere"),
         );
-      const json = JSON.stringify(righeDaInviare);
-      if (operazione.current?.json !== json)
-        operazione.current = { json, id: crypto.randomUUID() };
-      const { error } = await db.rpc("ddt_conferma_consegna", {
-        p_id: operazione.current.id,
-        p_ddt: ddt.id,
-        p_righe: righeDaInviare,
-      });
-      if (error) throw error;
+      if (!chiaveOperazione || !archivioCaricato || erroreArchivio) throw new Error("Impossibile conservare la conferma in modo sicuro. Ricarica e riprova.");
+      const esistente = leggiOperazioneConsegna(localStorage, chiaveOperazione);
+      if (esistente) { setPendente(esistente); throw new Error("Prima verifica la conferma precedente."); }
+      const op = { id: crypto.randomUUID(), righe: righeDaInviare };
+      salvaOperazioneConsegna(localStorage, chiaveOperazione, op);
+      setPendente(op);
+      return inviaOperazione(op);
     },
-    onSuccess: () => {
-      operazione.current = null;
+    onSuccess: ({ op, giaRegistrata }) => {
+      if (chiaveOperazione) rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
+      setPendente(null);
       setSelezione(new Set());
       setScelte({});
       setConfermo(false);
-      toast.success(t("Consegna confermata: aggiornate solo le quantità scelte"));
+      toast.success(giaRegistrata ? "La conferma precedente era già stata registrata." : t("Consegna confermata: aggiornate solo le quantità scelte"));
       refreshMaterialQueries(qc);
       void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
     },
     onError: (e: Error) => {
-      toast.error(t("Consegna non confermata"), {
+      toast.error("Esito della consegna da verificare", {
         description: messaggioErroreConsegna(e.message, nessunMagazzino),
       });
       void consegne.refetch();
     },
   });
+  const riprendi = useMutation({
+    meta: { silent: true },
+    mutationFn: async () => {
+      if (!chiaveOperazione) throw new Error("Sessione non disponibile.");
+      const op = leggiOperazioneConsegna(localStorage, chiaveOperazione);
+      if (!op) throw new Error("La conferma non è più disponibile. Ricarica la pagina.");
+      return inviaOperazione(op);
+    },
+    onSuccess: ({ op, giaRegistrata }) => {
+      if (chiaveOperazione) rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
+      setPendente(null); setSelezione(new Set()); setScelte({}); setConfermo(false);
+      toast.success(giaRegistrata ? "La conferma precedente era già stata registrata." : "Consegna precedente confermata.");
+      refreshMaterialQueries(qc); void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+    },
+    onError: (e: Error) => { toast.error("Esito della consegna da verificare", { description: e.message }); void consegne.refetch(); },
+  });
 
   return (
     <Card>
+      {(pendente || erroreArchivio) && <div role="alert" className="m-4 space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        <p>{erroreArchivio ? "Non riesco a leggere la conferma precedente. Verifica la consegna prima di procedere." : "Una conferma precedente potrebbe essere stata registrata. Verifica il suo esito prima di registrare altre quantità."}</p>
+        {pendente && <Button type="button" size="sm" variant="outline" disabled={!puoConfermare || riprendi.isPending || salva.isPending} onClick={() => riprendi.mutate()}>Verifica conferma precedente</Button>}
+      </div>}
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -738,6 +788,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                           !righeDaInviare.length ||
                           erroriQuantita.size > 0 ||
                           salva.isPending ||
+                          riprendi.isPending || !!pendente || erroreArchivio || !archivioCaricato || !chiaveOperazione ||
                           catalogo.isError
                         }
                         onClick={() => salva.mutate()}

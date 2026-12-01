@@ -9,11 +9,10 @@
  * confermare, se manca qualcosa si corregge solo la riga che non torna. Chi ha
  * la bolla in mano può farla leggere dall'AI invece di digitare.
  *
- * Il salvataggio passa dalla RPC `oda_registra_arrivo`: aggiorna le righe (mai
- * oltre il residuo), crea la bolla, carica il magazzino solo per le righe
- * abbinate a un articolo e porta l'ordine in «parziale» o «ricevuto».
+ * La ricezione senza DDT usa una richiesta idempotente verso il magazzino.
+ * Per una bolla effettiva si usa il flusso documentale dedicato.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, PackageCheck, Camera, RotateCcw, Warehouse, X } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +22,8 @@ import { useElencoArrivo } from "@/hooks/useArrivoPosizioni";
 import { ArrivoPosizioniPanel } from "@/components/ddt/ArrivoPosizioniPanel";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { Sheet, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { SheetContentOperativo as SheetContent } from "@/components/orders/generali/design/ContestoOperativo";
+import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { DialogContentOperativo, SheetContentOperativo as SheetContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,6 +39,12 @@ import {
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { abbinaArticoliArrivo, proponiQuantitaEstratte } from "@/lib/orders/proposteArrivoOda";
+import { preparaRichiestaRicezione, completaRichiestaRicezione, leggiRichiestaRicezione } from "@/lib/orders/richiestaRicezioneOda";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useAuth } from "@/contexts/AuthContext";
+import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
+import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
 
 interface ArticoloMagazzino {
   id: string;
@@ -54,6 +60,7 @@ interface RigaOda {
   unit_of_measure: string | null;
   quantity: number;
   quantity_received: number | null;
+  stock_item_id: string | null;
 }
 
 function oggiIso(): string {
@@ -67,6 +74,10 @@ export function OdaArrivoMerceSheet({
   companyId,
   warehouseId = null,
   inline = false,
+  popup = false,
+  onOpenDdt,
+  onShowDdt,
+  mostraDocumento = true,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -76,16 +87,32 @@ export function OdaArrivoMerceSheet({
   warehouseId?: string | null;
   /** Dentro la pagina dell'ordine invece del pannello laterale. */
   inline?: boolean;
+  popup?: boolean;
+  onOpenDdt?: () => void;
+  onShowDdt?: () => void;
+  mostraDocumento?: boolean;
 }) {
   const t = useT();
+  const permissions = usePermissions();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [modalitaDdt, setModalitaDdt] = useState(false);
   const [quantita, setQuantita] = useState<Record<string, string>>({});
   const [numeroBolla, setNumeroBolla] = useState("");
   const [dataBolla, setDataBolla] = useState(oggiIso());
   const [note, setNote] = useState("");
   const [analisiInCorso, setAnalisiInCorso] = useState(false);
   const [magazzinoScelto, setMagazzinoScelto] = useState<string | null>(null);
+  const [richiestaPendente, setRichiestaPendente] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
+  const chiaveRichiesta = `eic:ricezione-oda:${companyId}:${odaId}:${user?.id ?? "senza-utente"}`;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try { setRichiestaPendente(!!sessionStorage.getItem(chiaveRichiesta)); }
+      catch { setRichiestaPendente(true); }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [chiaveRichiesta, open]);
 
   const { data: righe = [], isLoading } = useQuery({
     queryKey: ["oda-arrivo-righe", odaId],
@@ -93,7 +120,7 @@ export function OdaArrivoMerceSheet({
     queryFn: async (): Promise<RigaOda[]> => {
       const { data, error } = await supabase
         .from("purchase_order_items")
-        .select("id, description, sku, unit_of_measure, quantity, quantity_received")
+        .select("id, description, sku, unit_of_measure, quantity, quantity_received, stock_item_id")
         .eq("purchase_order_id", odaId)
         .order("sort_order", { ascending: true });
       if (error) throw error;
@@ -152,14 +179,15 @@ export function OdaArrivoMerceSheet({
   const magazzinoId = warehouseId ?? magazzinoScelto ?? magazzini[0]?.id ?? null;
 
   const { data: articoli = [] } = useQuery({
-    queryKey: ["oda-arrivo-articoli", companyId],
-    enabled: open && !!companyId,
+    queryKey: ["oda-arrivo-articoli", companyId, magazzinoId],
+    enabled: open && !!companyId && !!magazzinoId,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<ArticoloMagazzino[]> => {
       const { data, error } = await supabase
         .from("warehouse_stock")
         .select("id, name, internal_code, barcode")
         .eq("company_id", companyId)
+        .eq("warehouse_id", magazzinoId!)
         .limit(2000);
       if (error) throw error;
       return (data ?? []) as ArticoloMagazzino[];
@@ -181,24 +209,12 @@ export function OdaArrivoMerceSheet({
   // esatto: nessuna somiglianza approssimativa, un carico sull'articolo
   // sbagliato è peggio di nessun carico.
   const abbinamenti = useMemo(() => {
-    const perCodice = new Map<string, ArticoloMagazzino>();
-    const perNome = new Map<string, ArticoloMagazzino>();
-    for (const a of articoli) {
-      for (const codice of [a.internal_code, a.barcode]) {
-        const k = (codice ?? "").trim().toLowerCase();
-        if (k && !perCodice.has(k)) perCodice.set(k, a);
-      }
-      const n = (a.name ?? "").trim().toLowerCase();
-      if (n && !perNome.has(n)) perNome.set(n, a);
+    const proposte = abbinaArticoliArrivo(daRicevere, articoli);
+    for (const r of daRicevere) if (r.stock_item_id) {
+      const esplicito = articoli.find(a => a.id === r.stock_item_id);
+      if (esplicito) proposte[r.id] = esplicito; else delete proposte[r.id];
     }
-    const out: Record<string, ArticoloMagazzino> = {};
-    for (const r of daRicevere) {
-      const sku = (r.sku ?? "").trim().toLowerCase();
-      const desc = (r.description ?? "").trim().toLowerCase();
-      const trovato = (sku ? perCodice.get(sku) : undefined) ?? (desc ? perNome.get(desc) : undefined);
-      if (trovato) out[r.id] = trovato;
-    }
-    return out;
+    return proposte;
   }, [articoli, daRicevere]);
 
   const righeAbbinate = useMemo(
@@ -212,6 +228,7 @@ export function OdaArrivoMerceSheet({
 
   const chiudi = (v: boolean) => {
     if (!v) {
+      setModalitaDdt(false);
       setQuantita({});
       setNumeroBolla("");
       setDataBolla(oggiIso());
@@ -220,15 +237,8 @@ export function OdaArrivoMerceSheet({
     onOpenChange(v);
   };
 
-  const totale = useMemo(
-    () => daRicevere.reduce((s, r) => s + (Number(quantita[r.id] ?? residuo[r.id] ?? 0) || 0), 0),
-    [daRicevere, quantita, residuo],
-  );
-  const totaleAtteso = useMemo(
-    () => daRicevere.reduce((s, r) => s + (residuo[r.id] ?? 0), 0),
-    [daRicevere, residuo],
-  );
-  const mancaQualcosa = totale < totaleAtteso;
+  const righeSelezionate = daRicevere.filter((r) => Number(quantita[r.id] ?? residuo[r.id] ?? 0) > 0).length;
+  const mancaQualcosa = daRicevere.some((r) => Number(quantita[r.id] ?? residuo[r.id] ?? 0) < (residuo[r.id] ?? 0));
 
   const tuttoArrivato = () =>
     setQuantita(Object.fromEntries(daRicevere.map((r) => [r.id, String(residuo[r.id] ?? 0)])));
@@ -262,24 +272,9 @@ export function OdaArrivoMerceSheet({
       if (!payload?.success) throw new Error(payload?.error ?? t("Non sono riuscito a leggere la bolla"));
 
       const estratte = payload.extracted?.items ?? [];
-      const prossime: Record<string, string> = Object.fromEntries(daRicevere.map((r) => [r.id, valoreRiga(r.id)]));
-      let abbinate = 0;
-      for (const voce of estratte) {
-        const q = Number(voce.quantity ?? 0);
-        if (!q || q <= 0) continue;
-        const codice = (voce.code ?? "").trim().toLowerCase();
-        const desc = (voce.description ?? "").trim().toLowerCase();
-        const riga = daRicevere.find((r) => {
-          const sku = (r.sku ?? "").trim().toLowerCase();
-          if (codice && sku && sku === codice) return true;
-          const rd = (r.description ?? "").trim().toLowerCase();
-          return !!rd && !!desc && (rd.includes(desc) || desc.includes(rd));
-        });
-        if (riga) {
-          prossime[riga.id] = String(Math.min(q, residuo[riga.id] ?? q));
-          abbinate++;
-        }
-      }
+      // L'estrazione non prova che le altre righe siano arrivate. La nuova
+      // proposta parte da zero, anche se il modulo mostrava il residuo.
+      const { quantita: prossime, abbinate } = proponiQuantitaEstratte(daRicevere, residuo, estratte);
       setQuantita(prossime);
       const numeroLetto = payload.extracted?.ddt_number || payload.extracted?.document_number;
       const dataLetta = payload.extracted?.ddt_date || payload.extracted?.document_date;
@@ -301,6 +296,13 @@ export function OdaArrivoMerceSheet({
 
   const registra = useMutation({
     mutationFn: async () => {
+      if (richiestaPendente || sessionStorage.getItem(chiaveRichiesta)) throw new Error("Verifica prima la ricezione precedente.");
+      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
+      if (!magazzinoId) throw new Error(t("Seleziona il magazzino di destinazione"));
+      if (daRicevere.some((r) => {
+        const n = Number(quantita[r.id] ?? residuo[r.id] ?? 0);
+        return !Number.isFinite(n) || n < 0 || n > (residuo[r.id] ?? 0);
+      })) throw new Error("Controlla le quantità: non possono essere negative o superare il residuo dell'ordine.");
       const payload = daRicevere
         .map((r) => ({
           item_id: r.id,
@@ -311,25 +313,36 @@ export function OdaArrivoMerceSheet({
         }))
         .filter((r) => r.quantity > 0);
       if (payload.length === 0) throw new Error(t("Non hai indicato nessuna quantità arrivata."));
-      const { data, error } = await supabase.rpc("oda_registra_arrivo" as never, {
-        p_oda_id: odaId,
-        p_righe: payload,
-        p_ddt_number: numeroBolla.trim() || null,
-        p_ddt_data: dataBolla || null,
-        p_warehouse_id: magazzinoId,
-        p_note: note.trim() || null,
-      } as never);
-      if (error) throw error;
-      // La RPC restituisce una tabella a una riga. Il nome è castato (il tipo
-      // generato non conosce ancora questa funzione), quindi `data` arriva senza
-      // forma: si passa da `unknown` e si sceglie la riga a mano.
-      const grezzo: unknown = data;
-      const riga = Array.isArray(grezzo) ? grezzo[0] : grezzo;
-      return (riga ?? null) as {
-        righe_registrate: number;
-        quantita_totale: number;
-        oda_completo: boolean;
-      } | null;
+      if (payload.some((r) => !r.stock_item_id)) throw new Error("Una o più righe non sono abbinate in modo univoco a un articolo del magazzino scelto. Verifica gli articoli prima di registrare.");
+      if (numeroBolla.trim()) throw new Error("Per ricevere con un DDT usa Documenti in ingresso: questo pannello registra solo ricezioni senza DDT.");
+      {
+        if (payload.some((r) => daRicevere.find(item => item.id === r.item_id)?.stock_item_id !== r.stock_item_id)) {
+          throw new Error("Collega prima ogni riga dell'ordine all'articolo del magazzino scelto: la proposta per nome o codice va verificata.");
+        }
+        if (!dataBolla) throw new Error("Indica la data effettiva di ricezione.");
+        const scans = payload.map(r => ({ oda_item_id: r.item_id, stock_item_id: r.stock_item_id, quantity: r.quantity, expected_received: Number(daRicevere.find(item => item.id === r.item_id)?.quantity_received ?? 0), serial_numbers: [] as string[] }));
+        const contenuto = JSON.stringify({ companyId, odaId, warehouseId: magazzinoId, scans, data: dataBolla, note: note.trim() || null });
+        const requestId = preparaRichiestaRicezione(sessionStorage, chiaveRichiesta, contenuto, () => crypto.randomUUID());
+        setRichiestaPendente(true);
+        const { data, error } = await supabase.rpc("warehouse_receive_oda_autonoma" as never, {
+          p_oda_id: odaId, p_warehouse_id: magazzinoId, p_scans: scans, p_received_date: dataBolla, p_request_id: requestId, p_notes: note.trim() || null,
+        } as never);
+        if (error) {
+          // Questi codici sono risposte definitive del database/PostgREST:
+          // la transazione è stata annullata. Un timeout resta invece dubbio.
+          if (["22023", "42501", "PT409", "PGRST202"].includes(error.code)) {
+            completaRichiestaRicezione(sessionStorage, chiaveRichiesta, requestId);
+            setRichiestaPendente(false);
+          }
+          if (error.code === "PGRST202") throw new Error("Il servizio di ricezione senza DDT non è disponibile. Aggiorna il database locale prima di riprovare.");
+          throw error;
+        }
+        completaRichiestaRicezione(sessionStorage, chiaveRichiesta, requestId);
+        setRichiestaPendente(false);
+        const esito = data as unknown as { shipped_items: number; oda_now_complete: boolean } | null;
+        return { righe_registrate: esito?.shipped_items ?? 0, quantita_totale: 0, oda_completo: !!esito?.oda_now_complete };
+      }
+
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.detail(odaId) });
@@ -361,15 +374,41 @@ export function OdaArrivoMerceSheet({
       );
       chiudi(false);
     },
-    onError: (e) => toast.error(t("Arrivo non registrato"), { description: userErrorMessage(e) }),
+    onError: (e) => toast.error(t("Arrivo non registrato"), { description: userErrorMessage(e, e instanceof Error ? e.message : undefined) }),
+  });
+
+  const riprendi = useMutation({
+    mutationFn: async () => {
+      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
+      const richiesta = leggiRichiestaRicezione(sessionStorage, chiaveRichiesta);
+      if (!richiesta) throw new Error("Nessuna richiesta precedente da verificare.");
+      const precedente = JSON.parse(richiesta.contenuto) as { companyId: string; odaId: string; warehouseId: string; scans: unknown[]; data: string; note: string | null };
+      if (precedente.companyId !== companyId || precedente.odaId !== odaId || !Array.isArray(precedente.scans)) throw new Error("Richiesta precedente non valida: controlla l'ordine.");
+      const { error } = await supabase.rpc("warehouse_receive_oda_autonoma" as never, {
+        p_oda_id: odaId, p_warehouse_id: precedente.warehouseId, p_scans: precedente.scans,
+        p_received_date: precedente.data, p_request_id: richiesta.id, p_notes: precedente.note,
+      } as never);
+      if (error) throw error;
+      completaRichiestaRicezione(sessionStorage, chiaveRichiesta, richiesta.id);
+    },
+    onSuccess: () => {
+      setRichiestaPendente(false);
+      void queryClient.invalidateQueries({ queryKey: ["oda-arrivo-righe", odaId] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+      toast.success("Ricezione precedente verificata. L'ordine e il magazzino sono stati aggiornati.");
+      chiudi(false);
+    },
+    onError: (e) => toast.error("Ricezione non verificata", { description: userErrorMessage(e, e instanceof Error ? e.message : undefined) }),
   });
 
   const avviso = daRicevere.length > 0
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
-  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || totale<=0} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mancaQualcosa?t("Registra arrivo parziale"):t("Registra arrivo")}</Button>;
+  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mancaQualcosa ? "Conferma ricezione parziale senza DDT" : "Conferma ricezione senza DDT"}</Button>;
   const corpo = (
     <>
+        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>Verifica la ricezione precedente</Button></div>}
         {inline && suMisura.size > 0 && <div className="mt-3"><ArrivoPosizioniPanel odaId={odaId} compatto /></div>}
         {!inline && suMisura.size > 0 && (
           <div className="mt-3 space-y-2 rounded-lg border p-3 text-sm">
@@ -394,38 +433,29 @@ export function OdaArrivoMerceSheet({
           )
         ) : (
           <div className="mt-4 space-y-4">
-            {inline && suMisura.size > 0 && <h3 className="text-sm font-semibold">{t("Gli altri articoli")}</h3>}
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={tuttoArrivato} className="flex-1">
-                {t("È arrivato tutto")}
-              </Button>
-              <Button size="sm" variant="outline" onClick={azzera}>
-                <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t("Azzera")}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={analisiInCorso}
-                onClick={() => fileRef.current?.click()}
-              >
-                {analisiInCorso ? (
-                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Camera className="mr-1 h-3.5 w-3.5" />
-                )}
-                {t("Foto bolla")}
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void leggiBolla(f);
-                }}
-              />
+            {!mostraDocumento && <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-sm">
+              <p className="font-semibold text-slate-900">{t("Hai ricevuto anche un DDT?")}</p>
+              <p className="mt-1 text-xs text-slate-600">{popup ? t("Carica o compila la bolla collegata a questo ordine, poi verifica e conferma le quantità arrivate.") : t("Registra la bolla oppure apri i DDT già collegati. Se la merce è già stata registrata, collega la ricezione senza creare un altro carico.")}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {onOpenDdt && <Button type="button" size="sm" variant="outline" onClick={popup ? () => setModalitaDdt(true) : onOpenDdt}>{popup ? t("Carica o compila DDT") : t("Registra DDT")}</Button>}
+                {!popup && onShowDdt && <Button type="button" size="sm" variant="ghost" onClick={onShowDdt}>{t("Vedi DDT collegati")}</Button>}
+              </div>
+            </div>}
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-slate-900">{t("Ricezione senza DDT")}</p>
+              <p className="text-xs text-muted-foreground">{t("Usa questo modulo se la merce arriva senza bolla. Registra solo articoli già collegati all’ordine nel magazzino selezionato; per consegne in cantiere o articoli con matricola usa il relativo percorso dedicato.")}</p>
             </div>
+            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza DDT.</p>}
+            {inline && suMisura.size > 0 && <h3 className="text-sm font-semibold">{t("Gli altri articoli")}</h3>}
+            <div className="flex flex-wrap items-center gap-2">
+              {mancaQualcosa && <Button size="sm" variant="outline" onClick={tuttoArrivato}>
+                {t("È arrivato tutto")}
+              </Button>}
+              {daRicevere.length > 1 && <Button size="sm" variant="ghost" onClick={azzera}>
+                <RotateCcw className="mr-1 h-3.5 w-3.5" /> {t("Azzera")}
+              </Button>}
+            </div>
+
 
             <div className="space-y-2">
               {daRicevere.map((r) => {
@@ -435,7 +465,7 @@ export function OdaArrivoMerceSheet({
                 return (
                   <div
                     key={r.id}
-                    className={`rounded-lg border p-3 ${parziale ? "border-red-200 bg-red-50" : "border-border"}`}
+                    className={`rounded-lg border p-3 ${parziale ? "border-blue-200 bg-blue-50/50" : "border-border"}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -465,15 +495,56 @@ export function OdaArrivoMerceSheet({
                         {t("Carico su {articolo}", { articolo: abbinamenti[r.id].name || t("articolo di magazzino") })}
                       </p>
                     )}
-                    {parziale && (
-                      <p className="mt-2 text-xs font-medium text-red-700">{t("Ne mancano {res}: la riga resta aperta sull'ordine.", { res: res - val })}</p>
+                    {val > 0 && val <= res && (
+                      <p className="mt-2 text-xs font-medium text-slate-700">
+                        {t("Dopo questa ricezione: {ricevuti} {unita} ricevuti · {residuo} {unita} da ricevere", {
+                          ricevuti: Number(r.quantity_received ?? 0) + val,
+                          residuo: res - val,
+                          unita: r.unit_of_measure || t("pz"),
+                        })}
+                      </p>
                     )}
                   </div>
                 );
               })}
             </div>
 
-            {!warehouseId && magazzini.length > 1 && righeAbbinate > 0 && (
+            {mostraDocumento && <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium text-slate-700">{t("Hai un DDT o una bolla?")}</summary>
+              <div className="mt-3 space-y-3">
+              <p className="text-xs text-muted-foreground">{t("Registra il DDT nel flusso documentale. Se la merce è già stata registrata, potrai collegarla senza creare un altro carico.")}</p>
+              {onOpenDdt ? <Button type="button" size="sm" variant="outline" onClick={onOpenDdt}>{t("Registra DDT")}</Button> : <Button asChild size="sm" variant="outline"><Link to={`/azienda/ordini-acquisto/${odaId}`}>{t("Apri l'ordine per registrare il DDT")}</Link></Button>}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={analisiInCorso}
+                onClick={() => fileRef.current?.click()}
+              >
+                {analisiInCorso ? (
+                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Camera className="mr-1 h-3.5 w-3.5" />
+                )}
+                {t("Foto bolla")}
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*,application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void leggiBolla(f);
+                }}
+              />
+              <div className="space-y-1">
+                <Label htmlFor={`arrivo-numero-${odaId}`} className="text-xs">{t("Numero bolla")}</Label>
+                <Input id={`arrivo-numero-${odaId}`} value={numeroBolla} onChange={(e) => setNumeroBolla(e.target.value)} placeholder={t("Se non ce l'hai, lascia vuoto")} />
+              </div>
+              </div>
+            </details>}
+
+            {!warehouseId && magazzini.length > 1 && (
               <div className="space-y-1">
                 <Label className="text-xs">{t("Magazzino di destinazione")}</Label>
                 <Select value={magazzinoId ?? undefined} onValueChange={setMagazzinoScelto}>
@@ -493,25 +564,17 @@ export function OdaArrivoMerceSheet({
 
             {magazzinoId && righeAbbinate === 0 && articoli.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                {t("Nessuna riga corrisponde a un articolo di magazzino: l'arrivo aggiorna l'ordine, la giacenza resta invariata.")}
+                Nessuna riga è abbinata in modo univoco a un articolo del magazzino scelto. Verifica gli articoli prima di registrare.
               </p>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor={`arrivo-numero-${odaId}`} className="text-xs">{t("Numero bolla")}</Label>
-                <Input
-                  id={`arrivo-numero-${odaId}`}
-                  value={numeroBolla}
-                  onChange={(e) => setNumeroBolla(e.target.value)}
-                  placeholder={t("Se non ce l'hai, lascia vuoto")}
-                />
-              </div>
+            <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium text-slate-700">{t("Data e note")}: {dataBolla.split("-").reverse().join("/")}</summary>
+              <div className="mt-3 space-y-3">
               <div className="space-y-1">
                 <Label htmlFor={`arrivo-data-${odaId}`} className="text-xs">{t("Data")}</Label>
                 <Input id={`arrivo-data-${odaId}`} type="date" value={dataBolla} onChange={(e) => setDataBolla(e.target.value)} />
               </div>
-            </div>
 
             <div className="space-y-1">
               <Label htmlFor={`arrivo-note-${odaId}`} className="text-xs">{t("Note (facoltative)")}</Label>
@@ -523,19 +586,41 @@ export function OdaArrivoMerceSheet({
                 placeholder={t("Es. imballo danneggiato, mancano le viti")}
               />
             </div>
+              </div>
+            </details>
 
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
               <span>{t("In arrivo ora")}</span>
               <span className="flex items-center gap-2 font-semibold">
-                {totale} / {totaleAtteso}
-                {mancaQualcosa && <Badge className="bg-red-100 text-red-800">{t("incompleto")}</Badge>}
+                {righeSelezionate} / {daRicevere.length} righe
+                {mancaQualcosa && <Badge className="bg-blue-100 text-blue-800">{t("arrivo parziale")}</Badge>}
               </span>
             </div>
 
           </div>
         )}
+        {mostraDocumento && <CollegaRicezioneDdt key={`${companyId}:${odaId}:${user?.id ?? ""}`} odaId={odaId} companyId={companyId} userId={user?.id} abilitato={permissions.canEditWarehouse && !permissions.solaLettura} />}
     </>
   );
+
+  if (popup) {
+    return <Dialog open={open} onOpenChange={chiudi}>
+      <DialogContentOperativo struttura="contenuta" ampiezza="modulo">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-primary" aria-hidden="true" />{t("Registra arrivo merce")}</DialogTitle>
+          <DialogDescription>{modalitaDdt ? t("Carica il DDT e verifica gli articoli prima di registrarlo.") : avviso}</DialogDescription>
+        </DialogHeader>
+        <div className="commessa-modal-body">{modalitaDdt ? <NewDDTDialog incorporata open prefillPurchaseOrderId={odaId} restaQui onOpenChange={(v) => { if (!v) setModalitaDdt(false); }} onCreated={() => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.detail(odaId) });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.items(odaId) });
+          void queryClient.invalidateQueries({ queryKey: ["ddt-ricezione", odaId] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+          chiudi(false);
+        }} /> : corpo}</div>
+        {!modalitaDdt && !isLoading && daRicevere.length > 0 && <div className="shrink-0 border-t pt-3">{azioneRegistra}</div>}
+      </DialogContentOperativo>
+    </Dialog>;
+  }
 
   if (inline) {
     return (
