@@ -1,3 +1,4 @@
+import CompanyWhatsappLocalAutomations from "@/components/whatsapp-locale/CompanyWhatsappLocalAutomations";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,6 +49,11 @@ const CATEGORIE: { value: CategoriaFiltro; label: string; icon: ReactNode }[] = 
 ];
 
 export default function AutomazioniUnified() {
+  return import.meta.env.DEV && import.meta.env.VITE_COMPANY_OPENWA_LOCAL === "1"
+    ? <CompanyWhatsappLocalAutomations />
+    : <HostedAutomazioniUnified />;
+}
+function HostedAutomazioniUnified() {
   const t = useT();
   const navigate = useNavigate();
   const isMobile = useIsMobile();

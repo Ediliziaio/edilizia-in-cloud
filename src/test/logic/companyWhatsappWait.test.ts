@@ -1,0 +1,9 @@
+import {describe,it,expect} from 'vitest';
+import {matchesCompanyWhatsappWait} from '../../../supabase/functions/_shared/automationWhatsappWait';
+const context={waiting_for:'company_whatsapp_locale_message_received',await_session_id:'a',wait_started_at:'2026-12-01T10:00:00Z'};
+const event={trigger_event:'company_whatsapp_locale_message_received',created_at:'2026-12-01T10:01:00Z',payload:{provider:'openwa',session_id:'a'}};
+describe('Provider-specific WhatsApp waits',()=>{
+ it('matches only the provider, event, selected session and new reply',()=>{expect(matchesCompanyWhatsappWait(context,event)).toBe(true);expect(matchesCompanyWhatsappWait(context,{...event,payload:{provider:'meta',session_id:'a'}})).toBe(false);expect(matchesCompanyWhatsappWait(context,{...event,payload:{provider:'openwa',session_id:'b'}})).toBe(false);expect(matchesCompanyWhatsappWait(context,{...event,created_at:'2026-12-01T09:59:59Z'})).toBe(false);});
+ it('does not complete new waits using legacy events or incomplete scope',()=>{expect(matchesCompanyWhatsappWait(context,{...event,trigger_event:'whatsapp_message_received'})).toBe(false);expect(matchesCompanyWhatsappWait({...context,await_session_id:''},event)).toBe(false);expect(matchesCompanyWhatsappWait({...context,wait_started_at:''},event)).toBe(false);});
+ it('keeps Meta separated from Locale and preserves legacy contracts',()=>{const meta={waiting_for:'company_whatsapp_meta_message_received',wait_started_at:context.wait_started_at};expect(matchesCompanyWhatsappWait(meta,{...event,trigger_event:'company_whatsapp_meta_message_received',payload:{provider:'meta',session_id:'meta-number'}})).toBe(true);expect(matchesCompanyWhatsappWait(meta,event)).toBe(false);expect(matchesCompanyWhatsappWait({waiting_for:'whatsapp_message_received'},event)).toBe(true);});
+});

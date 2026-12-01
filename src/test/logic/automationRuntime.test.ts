@@ -24,6 +24,8 @@ import { readAutomationCustomField, resolveAutomationCustomConfig, writeAutomati
 import { AUTOMATION_NATIVE_FIELDS,customFieldId } from "../../../supabase/functions/_shared/automationFieldContract";
 import { platformSubscriptionPlan } from "../../../supabase/functions/_shared/platformSubscriptionPlan";
 import { confrontoConOggi, eOperatoreData } from "../../../supabase/functions/_shared/condizioniData";
+import { matchesCompanyWhatsappWait } from "../../../supabase/functions/_shared/automationWhatsappWait";
+import { prendiInCarico } from "../../../supabase/functions/_shared/presaInCarico";
 
 const engine = fs.readFileSync("supabase/functions/process-automation/index.ts", "utf8");
 // Load the real opt-in bridge in the same isolated VM; never stub its tenant guard.
@@ -46,6 +48,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     actionConfigErrors, conditionConfigErrors, delayConfigErrors,
     automationWebhookUrl,
     automationNextContext,
+    matchesCompanyWhatsappWait,
     nomeOpportunitaPulito,
     completeEnrollmentIfIdle: (...args: any[]) => load("completeEnrollmentIfIdle")(...args),
     markQueueItem: (...args: any[]) => load("markQueueItem")(...args),
@@ -825,7 +828,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
     flowAuthorIsAllowedSuperAdmin: async () => true,
     resolveUserEmail: async () => "admin@example.it",
     escapeEmailValue, generateTempPassword: () => "test-password-never-sent",
-    swallow: async (p: Promise<unknown>) => { try { await p; } catch {} },
+    swallow: async (p: Promise<unknown>) => { try { await p; } catch { /* Optional test side effects deliberately ignore rejected promises. */ } },
     emitPlatformEvent: async () => true,
     creaFasiCommessa: async () => ({ fasi: 4 }),
     platformCompanyAdmin: async () => ({ userId: actorId, email: "admin@example.it" }),
@@ -1059,4 +1062,59 @@ describe("authenticated incoming webhook routing",()=>{
   const mock=db();const result=await load("handleTrigger")(mock,{trigger_event:"webhook_received",company_id:id,entity_id:chosen,payload:{}});expect(result.status).toBe(400);expect(mock.calls).toHaveLength(0);
  });
  it("matches only the selected endpoint",()=>{expect(matchesAutomationTriggerConfig({webhook_endpoint_id:id},{webhook_endpoint_id:chosen})).toBe(false);expect(matchesAutomationTriggerConfig({webhook_endpoint_id:id},{webhook_endpoint_id:id})).toBe(true);});
+});
+
+
+describe.each([
+  ["Locale", "company_whatsapp_locale_message_received", "openwa"],
+  ["Meta", "company_whatsapp_meta_message_received", "meta"],
+])("real provider-specific %s waiting transitions in the VM", (_label, canonical, provider) => {
+  const start = "2026-12-01T10:00:00.000Z";
+  function waiting(eventPatch: Record<string, unknown> = {}, payloadPatch: Record<string, unknown> = {}) {
+    const item = { id: "queue", flow_id: "flow", enrollment_id: "enrollment", company_id: "company", entity_id: id, current_node_id: "next", context_json: { waiting_for: canonical, await_event: canonical, await_session_id: chosen, wait_started_at: start, wait_node_id: "wait" } };
+    const mock = db(q => {
+      if (has(q, "insert")) return { data: [{ id: "successor" }], error: null as null };
+      if (has(q, "update")) return { data: [{ id: "updated" }], error: null as null };
+      if (q.table === "automation_queue") return { data: eq(q,"status") === "waiting" ? [item] : [{ id: "successor" }], error: null as null };
+      if (q.table === "automation_enrollments") return { data: { status: "waiting" }, error: null as null };
+      if (q.table === "automation_connections") return { data: [{ from_node_id: "wait", to_node_id: "next", label: "event" }], error: null as null };
+      throw new Error(`Unexpected waiting query ${q.table}`);
+    });
+    const event = { entity_id: id, company_id: "company", trigger_event: canonical, created_at: "2026-12-01T10:00:01.000Z", ...eventPatch, payload: { provider, ...(provider === "openwa" ? { session_id: chosen } : { wa_number_id: chosen }), ...payloadPatch } };
+    const run = () => load("resolveWaitingEnrollments", { canResumeAutomationEnrollment: load("canResumeAutomationEnrollment"), prendiInCarico })(mock, event);
+    return { mock, run };
+  }
+  it.each([
+    ["matching reply", {}, {}, true],
+    ["reply exactly at lower time bound", { created_at: start }, {}, true],
+    ["wrong provider", {}, { provider: "other" }, false],
+    ["wrong session/number", {}, { session_id: id, wa_number_id: id }, false],
+    ["reply predating this wait", { created_at: "2026-12-01T09:59:59.999Z" }, {}, false],
+    ["missing event time", { created_at: undefined }, {}, false],
+    ["invalid event time", { created_at: "invalid" }, {}, false],
+    ["legacy event", { trigger_event: "whatsapp_message_received" }, {}, false],
+    ["redacted source", {}, { redacted: true }, false],
+    ["STOP before this wait", { created_at: "2026-12-01T09:00:00.000Z" }, { optout: true }, false],
+  ])("%s uses the real matching helper before any claim or successor", async (_scenario, eventPatch, payloadPatch, matches) => {
+    const { mock, run } = waiting(eventPatch as Record<string, unknown>, payloadPatch as Record<string, unknown>);
+    await run();
+    expect(eq(mock.calls[0], "company_id")).toBe("company");
+    expect(eq(mock.calls[0], "entity_id")).toBe(id);
+    expect(mock.calls.filter(q => q.table === "automation_queue" && has(q,"insert"))).toHaveLength(matches ? 1 : 0);
+    expect(mock.calls.some(q => q.table === "automation_queue" && q.steps.some(s => s[0] === "update" && s[1].status === "processing"))).toBe(matches);
+    if (!matches) expect(mock.calls.some(q => has(q,"update"))).toBe(false);
+  });
+  it("a current scoped STOP cancels early without claiming or loading the event branch", async () => {
+    const { mock, run } = waiting({}, { optout: true });
+    await run();
+    expect(mock.calls.some(q => q.table === "automation_connections")).toBe(false);
+    expect(mock.calls.some(q => has(q,"insert"))).toBe(false);
+    expect(mock.calls.some(q => q.steps.some(s => s[0] === "update" && s[1].status === "processing"))).toBe(false);
+    const cancelled = mock.calls.find(q => q.table === "automation_queue" && has(q,"update"))!;
+    expect(cancelled.steps.find(s => s[0] === "update")?.[1].status).toBe("cancelled");
+    expect(eq(cancelled,"company_id")).toBe("company");expect(eq(cancelled,"flow_id")).toBe("flow");expect(eq(cancelled,"status")).toBe("waiting");
+    const closed = mock.calls.find(q => q.table === "automation_enrollments" && has(q,"update"))!;
+    expect(closed.steps.find(s => s[0] === "update")?.[1].status).toBe("canceled");
+    expect(closed.steps).toContainEqual(["in","status",["waiting","active"]]);
+  });
 });

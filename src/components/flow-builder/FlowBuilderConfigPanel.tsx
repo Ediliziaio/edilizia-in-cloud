@@ -104,6 +104,8 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   email_aperta: "communication",
   email_cliccata: "communication",
   whatsapp_ricevuto: "communication",
+  whatsapp_meta_ricevuto: "communication",
+  whatsapp_locale_azienda_ricevuto: "communication",
   email_ricevuta: "communication",
   // Il lead Facebook iscrive un CONTATTO (meta-process-leads → entity_type
   // 'contact'): categoria "contact" così i filtri offrono i campi contatto e
@@ -1235,7 +1237,7 @@ function ConfigField({
         <Select value={value || "__none__"} onValueChange={(v)=>{onChange(v==="__none__"?null:v);onPatch?.({sessione_locale:v==="__none__"?null:v,allegato_locale:null});}}>
           <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli il numero aziendale")}/></SelectTrigger>
           <SelectContent>
-            <SelectItem value="__none__">{tr("Scegli il numero aziendale")}</SelectItem>
+            <SelectItem value="__none__">{tr(field.required ? "Scegli il numero aziendale" : "Tutti i numeri aziendali")}</SelectItem>
             {(sessioniWhatsappAzienda?.enabled?sessioniWhatsappAzienda.sessions:[]).map((session)=><SelectItem key={session.id} value={session.id}>{session.phone?`+${session.phone}`:tr("Numero da collegare")}{session.state!=="connected"?` · ${tr("scollegato")}`:""}</SelectItem>)}
           </SelectContent>
         </Select>

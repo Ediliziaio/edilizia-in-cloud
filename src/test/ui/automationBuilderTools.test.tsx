@@ -12,7 +12,7 @@ afterEach(() => {cleanup();db.calls=[];db.fail=false;});
 const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{ui}</QueryClientProvider>);
 describe("automation builder navigation and truthful stats", () => {
   it("conditions tab excludes email/actions and platform-only items", () => {
-    render(<ActionCatalogList search="" onlyConditions onSelect={vi.fn()} onDragStart={vi.fn()}/>);
+    wrap(<ActionCatalogList search="" onlyConditions onSelect={vi.fn()} onDragStart={vi.fn()}/>);
     fireEvent.click(screen.getByRole("button",{name:/Logica & Flusso/}));
     expect(screen.getByRole("button",{name:/SE condizione /})).toBeInTheDocument();
     expect(screen.queryByRole("button",{name:/Invia email/})).not.toBeInTheDocument();

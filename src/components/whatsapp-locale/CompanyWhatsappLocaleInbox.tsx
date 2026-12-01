@@ -8,6 +8,10 @@ import {
 } from "@/hooks/useCompanyWhatsappLocale";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+const MESSAGE_STATE: Record<string, string> = {
+  received: "Ricevuto", sending: "Invio in corso", sent: "Accettato dal provider",
+  delivered: "Consegnato", read: "Letto", failed: "Non inviato", unknown: "Esito da verificare",
+};
 export default function CompanyWhatsappLocaleInbox(
   { companyId, canSend = false }: { companyId: string; canSend?: boolean },
 ) {
@@ -45,6 +49,7 @@ export default function CompanyWhatsappLocaleInbox(
   const activeChat = useRef("");
   const draftVersion = useRef(0);
   const sending = useRef(false);
+  const threadRows = q.data?.pages.flatMap((page) => page.threads) ?? [];
   const chats = [
     ...new Set(
       q.data?.pages.flatMap((page) => page.threads).map((thread) =>
@@ -74,7 +79,7 @@ export default function CompanyWhatsappLocaleInbox(
       ) ?? [],
     ).values(),
   ];
-  const connected = state.data?.enabled &&
+  const connected = state.data?.enabled && !state.data.suspended &&
     state.data.sessions.some((s) =>
       s.id === sessionId && s.state === "connected"
     );
@@ -132,6 +137,7 @@ export default function CompanyWhatsappLocaleInbox(
   return (
     <section className="space-y-3" aria-label="Conversazioni WhatsApp Locale">
       <h2 className="text-lg font-semibold">WhatsApp Locale aziendale</h2>
+      <p className="text-sm text-muted-foreground">Messaggi e risposte dei numeri Locale dell’azienda. Meta resta un canale separato; nessun cambio automatico di provider.</p>
       {(q.isError || history.isError) && (
         <p role="alert">
           Conversazioni non disponibili o permessi insufficienti.
@@ -139,11 +145,15 @@ export default function CompanyWhatsappLocaleInbox(
       )}
       <div className="grid gap-3 md:grid-cols-[240px_1fr]">
         <div className="max-h-[60vh] overflow-auto space-y-2">
-          {chats.map((c) => (
+          {chats.map((c) => {
+            const latest = threadRows.find((row) => `${row.session_id}|${row.chat_id}` === c);
+            const session = state.data?.sessions.find((row) => row.id === latest?.session_id);
+            return (
             <Button
               key={c}
+              aria-label={c.split("|")[1]}
               variant={chat === c ? "default" : "outline"}
-              className="w-full justify-start"
+              className="h-auto w-full justify-start whitespace-normal text-left"
               onClick={() => {
                 activeChat.current = c;
                 draftVersion.current++;
@@ -153,9 +163,13 @@ export default function CompanyWhatsappLocaleInbox(
                 requestId.current = null;
               }}
             >
-              {c.split("|")[1]}
+              <span className="min-w-0 space-y-1">
+                <span className="block break-all">{c.split("|")[1]}</span>
+                <span className="block text-xs">Locale · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</span>
+                <span className="block line-clamp-2 text-xs font-normal">{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: {latest?.body || "Allegato"}</span>
+              </span>
             </Button>
-          ))}
+          ); })}
           {q.hasNextPage && (
             <Button
               variant="outline"
@@ -168,6 +182,11 @@ export default function CompanyWhatsappLocaleInbox(
           {!chats.length && !q.isLoading && <p>Nessun messaggio.</p>}
         </div>
         <div className="space-y-3">
+          {chat && <div className="rounded border p-2 text-sm">
+            <strong>Canale: WhatsApp Locale</strong>
+            <p>Numero aziendale: {state.data?.sessions.find((s) => s.id === sessionId)?.phone ? `+${state.data.sessions.find((s) => s.id === sessionId)!.phone}` : "Identità da verificare"}</p>
+            <p className="text-xs text-muted-foreground">La risposta usa questa sessione e questa conversazione, senza passare a Meta.</p>
+          </div>}
           <div className="max-h-[50vh] overflow-auto space-y-2">
             {history.hasNextPage && (
               <Button
@@ -209,7 +228,7 @@ export default function CompanyWhatsappLocaleInbox(
                   </Button>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  {new Date(m.created_at).toLocaleString("it-IT")} · {m.status}
+                  {m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp Locale · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}
                 </p>
               </div>
             ))}

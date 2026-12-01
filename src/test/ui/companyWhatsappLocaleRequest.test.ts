@@ -50,11 +50,10 @@ describe("CRM WhatsApp Locale request identity", () => {
       "src/pages/azienda/conversazioni/ConversazioniInbox.tsx",
       "utf8",
     );
-    expect(
-      inbox.match(
-        /localWaState\.data\?\.enabled && !localWaState\.data\.record_only/g,
-      ),
-    ).toHaveLength(3);
+    expect(inbox).toContain("companyWhatsappInboxAccess(companyId, localWaState.data, localPermissions)");
+    expect(inbox).toContain("showCompanyLocal && localAccess.canRead");
+    expect(inbox).toContain("canSend={localAccess.canSend}");
+    expect(inbox).not.toContain("localPermissions.canEditMarketing ||");
   });
 });
 

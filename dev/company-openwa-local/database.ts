@@ -14,6 +14,8 @@ const migrations = [
  '20261201172933_company_openwa_suppression.sql',
  '20261201180756_company_openwa_queue_media.sql',
  '20261201180824_company_openwa_optout_release.sql',
+ '20261201204756_company_whatsapp_provider_automation_events.sql',
+ '20261201212300_company_whatsapp_event_source_time.sql',
 ];
 const identifier = (value: string): string => {
  if (!/^[a-z_][a-z0-9_]*$/i.test(value)) throw new Error('Invalid SQL identifier');
@@ -160,6 +162,7 @@ export async function openLocalDatabase(dataDir:string){
     CREATE TABLE IF NOT EXISTS public.companies(id uuid PRIMARY KEY,status text,name text);
     CREATE TABLE IF NOT EXISTS public.staff_permissions(company_id uuid,user_id uuid,only_assigned boolean DEFAULT false,only_my_warehouse boolean DEFAULT false,sola_lettura boolean DEFAULT false,PRIMARY KEY(company_id,user_id));
     CREATE TABLE IF NOT EXISTS public.marketing_contacts(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id),phone text,optout_whatsapp boolean DEFAULT false,marketing_consent boolean DEFAULT false,opt_out boolean DEFAULT false,deleted_at timestamptz);
+    CREATE TABLE IF NOT EXISTS public.automation_trigger_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL REFERENCES companies(id),trigger_event text NOT NULL,entity_id text NOT NULL,entity_type text DEFAULT 'contact',payload jsonb DEFAULT '{}',processed boolean DEFAULT false,created_at timestamptz DEFAULT now());
     CREATE SCHEMA IF NOT EXISTS storage;
     CREATE TABLE IF NOT EXISTS storage.buckets(id text PRIMARY KEY,name text,public boolean);
     CREATE TABLE IF NOT EXISTS storage.objects(id uuid,bucket_id text);

@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   invoke: vi.fn(),
-  status: { enabled: true, sessions: [{ id: "s", state: "connected" }] },
+  status: { enabled: true, suspended: false, sessions: [{ id: "s", state: "connected", phone: "393339999999" }] },
 }));
 vi.mock(
   "@/hooks/useCompanyWhatsappLocale",
@@ -62,6 +62,7 @@ function mount(canSend = true) {
   );
 }
 beforeEach(() => {
+  api.status.suspended = false;
   api.invoke.mockReset();
   api.invoke.mockImplementation(async (
     action: string,
@@ -71,6 +72,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Company WhatsApp inbox draft and permissions", () => {
+  it("shows inbound previews, the Local provider and the receiving company number",async()=>{
+    mount();
+    const thread=await screen.findByRole("button",{name:messages[0].chat_id});
+    expect(thread).toHaveTextContent("Ricevuto: A");
+    expect(thread).toHaveTextContent("Locale · +393339999999");
+    fireEvent.click(thread);
+    expect(screen.getByText("Canale: WhatsApp Locale")).toBeInTheDocument();
+    expect(screen.getByText("Numero aziendale: +393339999999")).toBeInTheDocument();
+    expect(await screen.findByText(/Ricevuto · WhatsApp Locale/)).toBeInTheDocument();
+  });
+  it("blocks replies when the provider is suspended even if the caller permits sends",async()=>{
+    api.status.suspended=true;
+    mount();
+    fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"),{target:{value:"Risposta"}});
+    expect(screen.getByRole("button",{name:"Invia con questo numero WhatsApp Locale"})).toBeDisabled();
+    expect(api.invoke.mock.calls.filter(([action])=>action==="send_text")).toHaveLength(0);
+  });
+
   it("preserves the draft in another chat when the previous send completes", async () => {
     let finish: () => void = () => {};
     api.invoke.mockImplementation(async (

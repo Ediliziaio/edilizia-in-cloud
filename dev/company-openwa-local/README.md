@@ -1,7 +1,7 @@
 # WhatsApp Locale sul Mac
 
 Questo host esegue i core di produzione `companyOpenWaHandler`, webhook, coda,
-riconciliazione e retention con PostgreSQL PGlite persistente. Le sei migrazioni
+riconciliazione e retention con PostgreSQL PGlite persistente. Le otto migrazioni
 reali vengono applicate una sola volta, con hash e transazione. Non è la demo
 simulata sulla porta 5191.
 
@@ -67,9 +67,23 @@ rispondono retry e i job rimangono in attesa. Se due aziende hanno job pronti,
 tenere aperte le rispettive sessioni: il claim globale si ferma se manca uno
 degli autori. Nessun token o ruolo viene inventato per un worker.
 
-I trigger delle automazioni hosted non vengono trasferiti o eseguiti sul Mac;
-la coda locale elabora solo job realmente accodati nelle API locali. Il test
-non prova le collisioni con numeri già registrati nella piattaforma hosted,
+La pagina `/azienda/automazioni`, in questa modalità locale, permette di creare
+bozze, attivare/disattivare sequenze WhatsApp Locale e avviarle manualmente su
+un contatto oppure sul trigger di messaggio Locale ricevuto. Sono supportate
+sequenze lineari trigger → invio testo/foto/PDF → attesa risposta: le altre
+azioni non vengono simulate o trasformate. Un passo di invio procede solo dopo
+il job confermato inviato. L’attesa è vincolata allo stesso provider, azienda,
+numero e contatto; le risposte immediate vengono conservate. STOP blocca nuovi
+invii e chiude le attese. Riprocessare lo stesso evento non reinvia il messaggio.
+I flussi cloud esistenti sono mostrati separatamente in sola lettura; i loro
+trigger non vengono trasferiti sul Mac. Meta continua a usare le sue azioni e
+le sue credenziali, senza conversioni automatiche o fallback.
+
+Le risposte sono visibili in Chat → Conversazioni, filtro WhatsApp Locale,
+oppure nella pagina WhatsApp Locale → Conversazioni. Il collegamento diretto è
+`/azienda/chat?tab=conversazioni&provider=openwa`. La chat Team resta distinta.
+
+Il test non prova le collisioni con numeri già registrati nella piattaforma hosted,
 VPN/VPS o l'operatività continua con il Mac spento. Il vincolo HTTPS di
 produzione resta intatto: HTTP è usato esclusivamente dalle dipendenze
 iniettate del processo locale, vincolato a loopback. SSRF gateway resta attivo

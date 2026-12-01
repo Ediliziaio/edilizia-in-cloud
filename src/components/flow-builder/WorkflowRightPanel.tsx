@@ -181,7 +181,7 @@ function CatalogPanel({
       {/* Items */}
       <ScrollArea className="flex-1">
         {effectiveTab === "trigger" && (
-          <TriggerCatalogList search={search} onSelect={handleSelect} onDragStart={onDragStart} isAdmin={isAdmin} />
+          <TriggerCatalogList search={search} onSelect={handleSelect} onDragStart={onDragStart} isAdmin={isAdmin} companyId={companyId} />
         )}
         {(effectiveTab === "action" || effectiveTab === "condition") && (
           <ActionCatalogList

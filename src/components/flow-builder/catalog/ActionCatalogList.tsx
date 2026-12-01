@@ -54,7 +54,7 @@ interface ActionCatalogListProps {
 export function ActionCatalogList({ search, onSelect, onDragStart, includeConditions = true, onlyConditions = false, isAdmin = false, companyId }: ActionCatalogListProps) {
   const t = useT();
   const companyWa=useCompanyWhatsappLocale(companyId,!isAdmin);
-  const companyLocalEnabled=!isAdmin&&companyWa.data?.enabled===true;
+  const companyLocalEnabled=!isAdmin&&companyWa.data?.enabled===true&&!companyWa.data.record_only;
   const CATEGORY_ORDER = useMemo(() => {
     const preferred = isAdmin ? ADMIN_CATEGORY_ORDER : COMPANY_CATEGORY_ORDER;
     return [...preferred, ...Object.keys(ACTIONS_BY_CATEGORY).filter(cat => !preferred.includes(cat) && cat !== "logica" && cat !== "piattaforma")];

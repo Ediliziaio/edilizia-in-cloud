@@ -1,3 +1,4 @@
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
@@ -33,10 +34,13 @@ interface TriggerCatalogListProps {
   onSelect: (item: CatalogItem) => void;
   onDragStart: (item: CatalogItem) => void;
   isAdmin?: boolean;
+  companyId?: string;
 }
 
-export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = false }: TriggerCatalogListProps) {
+export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = false, companyId }: TriggerCatalogListProps) {
   const tr = useT();
+  const companyWa = useCompanyWhatsappLocale(companyId, !isAdmin);
+  const companyLocalEnabled = !isAdmin && companyWa.data?.enabled === true && !companyWa.data.record_only;
   const CATEGORY_ORDER = isAdmin ? ADMIN_CATEGORY_ORDER : COMPANY_CATEGORY_ORDER;
   const [expanded, setExpanded] = useState<Set<string>>(new Set(isAdmin ? ["piattaforma"] : ["crm"]));
   const [recents] = useState<string[]>(() => {
@@ -53,6 +57,7 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       const triggers = TRIGGERS_BY_CATEGORY[cat];
       if (!triggers) continue;
       const items = triggers
+        .filter(t => t.id !== "whatsapp_locale_azienda_ricevuto" || companyLocalEnabled)
         .filter(t => !q || t.label.toLowerCase().includes(q) || t.description.toLowerCase().includes(q))
         .map(t => ({
           id: t.id, label: t.label, description: t.description, icon: t.icon,
@@ -62,7 +67,7 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       if (items.length > 0) result.push({ category: cat, items });
     }
     return result;
-  }, [search, CATEGORY_ORDER]);
+  }, [search, CATEGORY_ORDER, companyLocalEnabled]);
 
   const recentItems = useMemo(() => {
     if (search) return [];
@@ -70,13 +75,13 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       .map(id => TRIGGER_CATALOG.find(t => t.id === id))
       // Separazione: nel builder azienda i "recenti" non possono riproporre
       // un trigger di piattaforma salvato in localStorage.
-      .filter(t => Boolean(t) && (isAdmin || t!.categoria !== "piattaforma"))
+      .filter(t => Boolean(t) && (isAdmin || t!.categoria !== "piattaforma") && (t!.id !== "whatsapp_locale_azienda_ricevuto" || companyLocalEnabled))
       .map(t => ({
         id: t!.id, label: t!.label, description: t!.description, icon: t!.icon,
         category: t!.categoria, categoryLabel: CATEGORY_LABELS[t!.categoria] ?? t!.categoria,
         kind: "trigger" as const, configSchema: t!.configSchema, outputVariables: t!.outputVariables,
       }));
-  }, [recents, search, isAdmin]);
+  }, [recents, search, isAdmin, companyLocalEnabled]);
 
   const toggle = (cat: string) => {
     setExpanded(prev => {

@@ -1,3 +1,10 @@
+import {
+  handleLocalAutomation,
+  initializeLocalAutomations,
+  localAutomationAdmin,
+  LocalAutomationError,
+  tickLocalAutomations,
+} from "./automations.ts";
 /** Local-only host for the production company WhatsApp handlers. No hosted writes. */
 import { createServer } from "node:http";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -87,6 +94,7 @@ const { db, admin: databaseAdmin } = await openLocalDatabase(
   resolve(DATA, "postgres"),
 );
 const local: any = databaseAdmin;
+await initializeLocalAutomations(db, databaseAdmin);
 const mediaDir = resolve(DATA, "media");
 await mkdir(mediaDir, { recursive: true, mode: 0o700 });
 const mediaPath = (path: string) => {
@@ -243,100 +251,101 @@ async function authorize(
     });
   }
 }
-const handler = createCompanyOpenWaHandler({
-  authenticate: async (req: Request) => {
-    const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
-    if (!token) {
-      throw new Response(JSON.stringify({ error: "Accesso richiesto" }), {
-        status: 401,
-      });
-    }
-    const reader = readonlyClient(token);
-    const { data, error } = await reader.auth.getUser(token);
-    if (error || !data.user) {
-      throw new Response(
-        JSON.stringify({ error: "Sessione scaduta. Accedi nuovamente." }),
-        { status: 401 },
-      );
-    }
-    const body = await req.clone().json().catch(() => ({}));
-    if (!COMPANIES.has(body.company_id)) {
-      throw new Response(
-        JSON.stringify({
-          error:
-            "Prova locale disponibile solo per Demo Azienda 2 e Solaria Edilizia.",
-        }),
-        { status: 403 },
-      );
-    }
-    const hybrid = {
-      ...local,
-      from: (table: string) =>
-        identityTables.has(table) ? reader.from(table) : local.from(table),
-      rpc: async (name: string, args: any) => {
-        if (name === "has_permission_for_company") {
-          return reader.rpc(name, args);
-        }
-        if (name === "company_openwa_contacts") {
-          try {
-            // RLS can hide opposed contacts from a restricted native-record reader.
-            // The local trial requires complete, unrestricted CRM visibility here.
-            await authorizeCompanyOpenWa(hybrid, data.user.id, args.p_company, [
-              "can_view_marketing_contacts",
-            ]);
-            return {
-              data: await hostedPhoneContacts(
-                reader,
-                args.p_company,
-                args.p_phone,
-              ),
-              error: null as null,
-            };
-          } catch (e) {
-            return {
-              data: null as null,
-              error: { message: (e as Error).message },
-            };
-          }
-        }
-        return local.rpc(name, args);
-      },
-      auth: {
-        admin: {
-          getUserById: async (id: string) =>
-            id === data.user.id
-              ? { data: { user: data.user }, error: null as null }
-              : {
-                data: { user: null as null },
-                error: new Error("Access denied"),
-              },
-        },
-      },
-    };
-    requestContexts.set(hybrid, {
-      reader,
-      userId: data.user.id,
-      companyId: body.company_id,
+async function authenticate(req: Request) {
+  const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) {
+    throw new Response(JSON.stringify({ error: "Accesso richiesto" }), {
+      status: 401,
     });
-    // Preserve current hosted company status locally for webhook/queue gates.
-    const company = await reader.from("companies").select("id,status").eq(
-      "id",
-      body.company_id,
-    ).maybeSingle();
-    if (company.error || !company.data) {
-      throw new Response(
-        JSON.stringify({
-          error: "Impossibile verificare l’accesso aziendale.",
-        }),
-        { status: 403 },
-      );
-    }
-    await db.query("UPDATE companies SET status=$1 WHERE id=$2", [
-      company.data.status,
-      body.company_id,
-    ]);
-    return { userId: data.user.id, admin: hybrid, readClient: reader };
-  },
+  }
+  const reader = readonlyClient(token);
+  const { data, error } = await reader.auth.getUser(token);
+  if (error || !data.user) {
+    throw new Response(
+      JSON.stringify({ error: "Sessione scaduta. Accedi nuovamente." }),
+      { status: 401 },
+    );
+  }
+  const body = await req.clone().json().catch(() => ({}));
+  if (!COMPANIES.has(body.company_id)) {
+    throw new Response(
+      JSON.stringify({
+        error:
+          "Prova locale disponibile solo per Demo Azienda 2 e Solaria Edilizia.",
+      }),
+      { status: 403 },
+    );
+  }
+  const hybrid = localAutomationAdmin(db, {
+    ...local,
+    from: (table: string) =>
+      identityTables.has(table) ? reader.from(table) : local.from(table),
+    rpc: async (name: string, args: any) => {
+      if (name === "has_permission_for_company") {
+        return reader.rpc(name, args);
+      }
+      if (name === "company_openwa_contacts") {
+        try {
+          // RLS can hide opposed contacts from a restricted native-record reader.
+          // The local trial requires complete, unrestricted CRM visibility here.
+          await authorizeCompanyOpenWa(hybrid, data.user.id, args.p_company, [
+            "can_view_marketing_contacts",
+          ]);
+          return {
+            data: await hostedPhoneContacts(
+              reader,
+              args.p_company,
+              args.p_phone,
+            ),
+            error: null as null,
+          };
+        } catch (e) {
+          return {
+            data: null as null,
+            error: { message: (e as Error).message },
+          };
+        }
+      }
+      return local.rpc(name, args);
+    },
+    auth: {
+      admin: {
+        getUserById: async (id: string) =>
+          id === data.user.id
+            ? { data: { user: data.user }, error: null as null }
+            : {
+              data: { user: null as null },
+              error: new Error("Access denied"),
+            },
+      },
+    },
+  });
+  requestContexts.set(hybrid, {
+    reader,
+    userId: data.user.id,
+    companyId: body.company_id,
+  });
+  // Preserve current hosted company status locally for webhook/queue gates.
+  const company = await reader.from("companies").select("id,status").eq(
+    "id",
+    body.company_id,
+  ).maybeSingle();
+  if (company.error || !company.data) {
+    throw new Response(
+      JSON.stringify({
+        error: "Impossibile verificare l’accesso aziendale.",
+      }),
+      { status: 403 },
+    );
+  }
+  await db.query("UPDATE companies SET status=$1 WHERE id=$2", [
+    company.data.status,
+    body.company_id,
+  ]);
+  return { userId: data.user.id, admin: hybrid, readClient: reader };
+}
+const handler = createCompanyOpenWaHandler({
+  authenticate,
   authorize,
   authorizeRecord: (a: any, u: string, c: string, p: string[]) =>
     authorize(a, u, c, p, { allowRowScoped: true }),
@@ -389,6 +398,7 @@ const server = createServer(async (incoming, outgoing) => {
           [[...COMPANIES]],
         )).rows,
         hostedWrites: false,
+        automations:{enabled:true,flows:(await db.query<{count:number}>('SELECT count(*)::int AS count FROM automation_flows')).rows[0].count,runs:(await db.query<{count:number}>('SELECT count(*)::int AS count FROM automation_enrollments')).rows[0].count},
         sessions: (await db.query(
           "SELECT id,company_id,state,revoked_at,revocation_pending,(provider_session_id IS NOT NULL) AS provider_bound,last_error FROM company_openwa_sessions",
         )).rows,
@@ -476,7 +486,72 @@ const server = createServer(async (incoming, outgoing) => {
           : json({
             error: "Apri WhatsApp Locale per verificare lo stato aziendale.",
           }, 503);
-      } else response = await handler(req);
+      } else {
+        const body = await req.clone().json().catch(() => ({}));
+        if (
+          typeof body.action === "string" &&
+          body.action.startsWith("automation_")
+        ) {
+          try {
+            const auth = await authenticate(req);
+            await authorize(auth.admin, auth.userId, body.company_id, [
+              "can_edit_marketing_automations",
+              "can_edit_automazioni",
+              "can_edit_marketing",
+            ]);
+            const ctx = {
+              admin: auth.admin,
+              userId: auth.userId,
+              companyId: body.company_id,
+              verifiedAt: Date.now(),
+            };
+            if (body.action === "automation_contacts") {
+              await authorizeCompanyOpenWa(
+                auth.admin,
+                auth.userId,
+                body.company_id,
+                ["can_view_marketing_contacts"],
+              );
+              const search = String(body.search ?? "").trim().slice(0, 100);
+              if (search.length < 2) response = json({ contacts: [] });
+              else {
+                const safe = search.replace(/[%_*]/g, "");
+                const results = await Promise.all(
+                  ["first_name", "last_name", "phone"].map((field) =>
+                    auth.readClient.from("marketing_contacts").select(
+                      "id,first_name,last_name,phone,marketing_consent",
+                    ).eq("company_id", body.company_id).ilike(
+                      field,
+                      "%" + safe + "%",
+                    ).limit(20)
+                  ),
+                );
+                if (results.some((result) => result.error)) {
+                  throw new LocalAutomationError(
+                    "Impossibile leggere i contatti autorizzati",
+                    403,
+                  );
+                }
+                response = json({
+                  contacts: [...new Map(
+                    results.flatMap((result) => result.data ?? []).map(
+                      (contact) => [contact.id, contact],
+                    ),
+                  ).values()].slice(0, 30),
+                });
+              }
+            } else {response = json(
+                await handleLocalAutomation(db, ctx, body.action, body),
+              );}
+          } catch (error) {
+            response = error instanceof Response ? error : json({
+              error: error instanceof Error
+                ? error.message
+                : "Automazione non disponibile",
+            }, error instanceof LocalAutomationError ? error.status : 503);
+          }
+        } else response = await handler(req);
+      }
     } else response = json({ error: "Not found" }, 404);
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
@@ -502,7 +577,26 @@ server.listen(
         " (local database, hosted writes forbidden)",
     ),
 );
+let automationBusy = false;
+const automationTimer = setInterval(async () => {
+  if (automationBusy) return;
+  automationBusy = true;
+  try {
+    for (const ctx of [...contexts.values()]) {
+      if (Date.now() - ctx.verifiedAt >= 60000) continue;
+      const check = await ctx.reader.auth.getUser();
+      if (check.error || check.data?.user?.id !== ctx.userId) continue;
+      await tickLocalAutomations(db, ctx);
+    }
+  } catch {
+    console.warn("[local-openwa] automation tick unavailable; retrying later");
+  } finally {
+    automationBusy = false;
+  }
+}, 3000);
+automationTimer.unref();
 const shutdown = () => {
+  clearInterval(automationTimer);
   stopWorkers();
   server.close(() =>
     void db.close().then(async () => {
