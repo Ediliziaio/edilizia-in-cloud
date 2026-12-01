@@ -277,7 +277,7 @@ describe("ricerca fatture locale", () => {
   });
   it("apre il padre ricevuto tramite callback senza affidarsi al cambio query della stessa pagina", async () => {
     const origin: InvoiceSearchOrigin = {kind:'allegato',id:'file-1',label:'Scheda tecnica.pdf',relation:'esplicita',content:'metadata'};
-    const invoice = {...result,matches:[{field:'allegato_nome',line:null,text:'Scheda tecnica.pdf',origin}]};
+    const invoice: InvoiceSearchResult = {...result,matches:[{field:'allegato_nome',line:null,text:'Scheda tecnica.pdf',origin}]};
     state.response.data = {results:[invoice],hasMore:false,coverage:{}};
     const onOpenDocument = vi.fn();
     const client = new QueryClient();
