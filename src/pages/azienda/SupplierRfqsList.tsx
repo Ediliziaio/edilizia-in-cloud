@@ -1,3 +1,6 @@
+import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
+import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
+import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
@@ -137,6 +140,8 @@ export default function SupplierRfqsList() {
     (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin);
   const view = params.get("rdo_vista") === "pipeline" ? "pipeline" : "elenco";
   const search = params.get("rdo_cerca") ?? "";
+  const ricercaDocumento = useMemo(() => compileDocumentSearch(search), [search]);
+  const ricercaAttiva = !!search.trim();
   const archive = useOperationalArchive(
     "rdo_ambito",
     params.has("rdo_stato") || view === "elenco" ? "all" : "active",
@@ -224,15 +229,7 @@ export default function SupplierRfqsList() {
   );
   const invited = new Set(Object.values(contatori).flatMap((c) => c.fornitori));
   const availableSuppliers = suppliers.filter((s) => invited.has(s.id));
-  const base = rfqs.filter((r) => {
-    const q = search.trim().toLocaleLowerCase("it");
-    if (
-      q &&
-      ![r.rfq_number, r.titolo, r.descrizione, r.orders?.order_code].some((v) =>
-        v?.toLocaleLowerCase("it").includes(q),
-      )
-    )
-      return false;
+  const metadataBase = rfqs.filter((r) => {
     if (
       order === "none" ? !!r.order_id : order !== "all" && r.order_id !== order
     )
@@ -241,6 +238,12 @@ export default function SupplierRfqsList() {
       return false;
     return inOperationalPeriod(r.created_at, period, undefined, {da:dateFrom,a:dateTo});
   });
+  const matchesStatus = (r: SupplierRfq, value: string) => value === "tutti" || (value === "aperte" ? OPEN.includes(r.status) : r.status === value);
+  const matchesFocus = (r: SupplierRfq) => !focus || (focus === "scadute" ? overdue(r) : OPEN.includes(r.status) && (focus === "risposte" ? (contatori[r.id]?.risposte ?? 0) > 0 : (contatori[r.id]?.inAttesa ?? 0) > 0));
+  const candidates = metadataBase.filter(r => matchesStatus(r, status) && matchesFocus(r) && inOperationalScope(!OPEN.includes(r.status), archive.scope));
+  const contenutiRicerca = useSupplierRfqSearchContents(candidates.map(r => r.id), !!search.trim() && !ricercaDocumento.errors.length);
+  const documentiPreparati = useMemo(() => new Map((ricercaAttiva ? rfqs : []).map(r => [r.id, prepareDocumentSearchFields(rfqSearchFields(r, contenutiRicerca.data?.get(r.id)))])), [rfqs, contenutiRicerca.data, ricercaAttiva]);
+  const base = (search.trim() ? candidates : metadataBase).filter(r => !ricercaDocumento.errors.length && (!search.trim() || (!!contenutiRicerca.data && ricercaDocumento.matchesPrepared(documentiPreparati.get(r.id)!))));
   const kpis = {
     aperte: base.filter((r) => OPEN.includes(r.status)).length,
     risposte: base.filter(
@@ -251,9 +254,6 @@ export default function SupplierRfqsList() {
     ).length,
     aggiudicate: base.filter((r) => r.status === "aggiudicata").length,
   };
-  const matchesStatus = (r: SupplierRfq, value: string) =>
-    value === "tutti" ||
-    (value === "aperte" ? OPEN.includes(r.status) : r.status === value);
   const focused = base.filter(
     (r) =>
       !focus ||
@@ -450,7 +450,7 @@ export default function SupplierRfqsList() {
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca richieste d’offerta")}
-              placeholder={t("Cerca richiesta, oggetto o commessa…")}
+              placeholder={t("Cerca richiesta, articoli o note…")}
               value={search}
               onChange={(e) => update({ cerca: e.target.value })}
               className="h-8 pl-9 text-xs"
@@ -555,7 +555,7 @@ export default function SupplierRfqsList() {
         </div>
       </div></OperationalExtraFilters></div>
       </section>
-      {isError ? (
+      {ricercaDocumento.errors.length ? <p role="alert" className="text-sm text-destructive">{ricercaDocumento.errors.map(error => t(error)).join(' ')}</p> : contenutiRicerca.isSearching ? <Skeleton className="h-60 w-full" /> : contenutiRicerca.isError ? <div role="alert" className="rounded border p-3 text-sm">{t(contenutiRicerca.error instanceof PurchasingSearchError ? contenutiRicerca.error.message : "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.")} {!(contenutiRicerca.error instanceof PurchasingSearchError && contenutiRicerca.error.kind === "too-broad") && <Button variant="link" size="sm" onClick={() => void contenutiRicerca.refetch()}>{t("Riprova")}</Button>}</div> : isError ? (
         <div role="alert" className="rounded-xl border p-6 text-sm">
           {t("Impossibile caricare le richieste d’offerta. Riprova ricaricando la pagina.")}
         </div>

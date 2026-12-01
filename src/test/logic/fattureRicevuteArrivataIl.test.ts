@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { giorniDallaFattura } from "@/pages/azienda/fatturazione/FattureRicevutePage";
 
@@ -18,21 +20,20 @@ describe("fatture ricevute: arrivata il", () => {
 
 describe("fatture ricevute: le due date a vista (12/11/2026)", () => {
   // Una fattura emessa a settembre può arrivare oggi dallo SDI: servono tutte e due, ognuna col suo nome.
-  const { readFileSync } = require("node:fs") as typeof import("node:fs");
-  const { join } = require("node:path") as typeof import("node:path");
   const pagina = readFileSync(join(__dirname, "../../..", "src/pages/azienda/fatturazione/FattureRicevutePage.tsx"), "utf8");
   const riepilogo = readFileSync(join(__dirname, "../../..", "src/components/fatturazione/RiepilogoFatturaRicevuta.tsx"), "utf8");
 
   it("in tabella due colonne: «Emessa il» e «Arrivata il»", () => {
-    expect(pagina).toContain(">Emessa il</IntestazioneOrdinabile>");
-    expect(pagina).toContain("<TableHead>Arrivata il</TableHead>");
+    expect(pagina).toMatch(/<IntestazioneOrdinabile[^\n]*>\{tr\("Emessa il"\)\}<\/IntestazioneOrdinabile>/);
+    expect(pagina).toMatch(/<TableHead[^\n]*>\{tr\("Arrivata il"\)\}<\/TableHead>/);
     expect(pagina).toContain("<DataEmissione f={f} />");
     expect(pagina).toContain("<DataArrivo f={f} />");
   });
 
   it("nella finestra e sul telefono le date hanno il loro nome", () => {
-    expect(riepilogo).toContain("· emessa il {formatDateShort(");
-    expect(pagina).toContain("· emessa il {formatDateShort(dettaglioMobile.data_fattura)}");
-    expect(pagina).toContain("arrivata dallo SDI il");
+    expect(riepilogo).toMatch(/t\("emessa il \{data\}", \{ data: formatDateShort\(String\(f\.data_fattura/);
+    expect(pagina).toMatch(/tr\("N\. \{numero\} · emessa il \{data\}"[^\n]*data: formatDateShort\(dettaglioMobile\.data_fattura\)/);
+    expect(pagina).toMatch(/tr\("arrivata dallo SDI il \{data_ricezione_sdi\}"[^\n]*data_ricezione_sdi: formatDateTime\(dettaglioMobile\.data_ricezione_sdi\)/);
+    expect(riepilogo).toMatch(/t\("arrivata dallo SDI il \{data\}"[^\n]*data: formatDateShort\(String\(f\.data_ricezione_sdi\)/);
   });
 });

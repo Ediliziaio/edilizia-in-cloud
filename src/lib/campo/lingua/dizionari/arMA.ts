@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "البحث ما متوفرش. عاود حاول.",
+  "Riprova ricerca": "عاود البحث",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "البحث فالمحتوى ما متوفرش: البحث كيتدار فمعطيات اللائحة.",
+  "Cerca DDT, articoli, note o riferimenti…": "قلب على وثائق التسليم، المواد، الملاحظات ولا المراجع…",
+  "Verifica dei permessi di ricerca…": "كنتحققو من صلاحيات البحث…",
+  "Cerca richiesta, articoli o note…": "قلب على الطلبات، المواد ولا الملاحظات…",
+  "Cerca OdA, articoli o note…": "قلب على أوامر الشراء، المواد ولا الملاحظات…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "ما عندكش الصلاحية باش تقلب فمحتوى وثائق التسليم.",
+  "Impossibile verificare i permessi di ricerca.": "ما قدرناش نتحققو من صلاحيات البحث.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "ما قدرناش نقلبو فمحتوى الطلبات. البحث ما كاملش.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "ما قدرناش نقلبو فمحتوى أوامر الشراء. البحث ما كاملش.",
+  "Non hai accesso ai contenuti di questi documenti.": "ما عندكش الصلاحية تدخل لمحتوى هاد الوثائق.",
+  "Contenuti della ricerca non disponibili. Riprova.": "محتوى البحث ما متوفرش. عاود حاول.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "البحث فات 20,000 سطر. اختار وثائق أقل باستعمال فلاتر اللائحة وعاود حاول.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "الصلاحيات ما متوفرينش. عاود حمّل الصفحة وعاود حاول.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "بالنسبة للتواريخ، الحالة والمبالغ، استعمل فلاتر اللائحة.",
   "DDT già registrato: apri quello esistente.": "تم تسجيل مذكرة التسليم بالفعل: افتح المذكرة الموجودة.",
   "DDT creato, ma allegato non caricato": "تم إنشاء مستند نقل البضائع، ولكن لم يتم تحميل المرفق",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "افتح مستند نقل البضائع الذي تم إنشاؤه وأضف المرفق دون إنشاء مستند آخر.",

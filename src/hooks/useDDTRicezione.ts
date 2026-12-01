@@ -1,3 +1,6 @@
+import { withAbortableClientTimeout } from "@/lib/query-timeout";
+import { usePermissions } from "@/hooks/usePermissions";
+import { COLONNE_RICERCA_RIGHE_DDT, leggiRigheRicercaBolle } from "@/lib/ddt/ricercaBolle";
 import { quantitaRicevutaLegacy, type RigaQuantitaDDT } from "@/lib/ddt/quantitaPerUnita";
 // ============================================================================
 // useDDTRicezione — Hooks per la gestione DDT fornitori (UX procedurale)
@@ -86,7 +89,7 @@ export interface DDTRicezione {
   numero_ddt: string;
   data_ricezione: string;
   quantita_ricevuta: number;
-  righe_quantita?: RigaQuantitaDDT[];
+  righe_quantita?: (RigaQuantitaDDT & Partial<Pick<DDTRiga, "descrizione" | "codice_articolo" | "testo_grezzo" | "note">>)[];
   stato: DDTStato;
   note: string | null;
   created_at: string;
@@ -230,13 +233,22 @@ export function useDDTRicezioneList(filters?: {
   purchaseOrderId?: string;
   fromDate?: string;
   toDate?: string;
+  searchContents?: boolean;
 }) {
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
   const companyId = effectiveCompany?.id;
+  const permissions = usePermissions();
+  const searchScope = filters?.searchContents ? JSON.stringify([
+    user?.id, role,
+    Object.entries(permissions).filter(([, value]) => typeof value === "boolean" || Array.isArray(value))
+      .sort(([a], [b]) => a.localeCompare(b)),
+  ]) : null;
+  const canSearchContents = !!user?.id && !permissions.isLoading && !permissions.loadError
+    && (permissions.canViewOrders || permissions.canViewWarehouse || permissions.canManagePurchasing || permissions.isAdmin);
 
-  return useQuery<DDTRicezioneWithJoins[]>({
-    queryKey: [...queryKeys.ddtRicezione.list(companyId, filters), "consegne-v2"],
-    queryFn: async () => {
+  const query = useQuery<DDTRicezioneWithJoins[]>({
+    queryKey: [...queryKeys.ddtRicezione.list(companyId, filters), "consegne-testo-v3", searchScope],
+    queryFn: async ({ signal }) => {
       // Tutte le pagine, a blocchi di 500. Prima c'era un tetto di 500 bolle:
       // contatori, schede ed esportazione vedevano solo quelle senza dirlo.
       // La query si ricostruisce a ogni pagina: un builder già eseguito non si riusa.
@@ -277,12 +289,28 @@ export function useDDTRicezioneList(filters?: {
       };
       // Il fornitore ora è una colonna della bolla: si filtra nella query,
       // non a valle su un campo dell'ODA che le bolle senza ordine non hanno.
-      return await readAllOrderRows<DDTRicezioneWithJoins>(pagina);
+      const documents = await readAllOrderRows<DDTRicezioneWithJoins>(pagina);
+      if (!filters?.searchContents || !documents.length) return documents;
+      // Text is read once per search session, not once per keystroke. Child pagination has
+      // its own stable order and the same tenant + readable parent scope; no prices.
+      const lines = await withAbortableClientTimeout(requestSignal => leggiRigheRicercaBolle(
+        companyId!, documents.map(d => d.id),
+        (company, ids, from, to) => db.from("ddt_righe").select(COLONNE_RICERCA_RIGHE_DDT)
+          .eq("company_id", company).in("ddt_ricezione_id", ids)
+          .order("ddt_ricezione_id").order("posizione").order("id")
+          .range(from, to).abortSignal(requestSignal), requestSignal),
+      "Ricerca righe DDT", 12_000, signal);
+      return documents.map(d => ({ ...d, righe_quantita: lines.get(d.id) ?? [] }));
     },
-    enabled: !!companyId,
+    enabled: !!companyId && (!filters?.searchContents || canSearchContents),
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
+  const searchAccessState = !filters?.searchContents ? "ready" as const
+    : permissions.isLoading ? "loading" as const
+    : permissions.loadError ? "error" as const
+    : !canSearchContents ? "denied" as const : "ready" as const;
+  return { ...query, searchAccessState };
 }
 
 // ============================================================================

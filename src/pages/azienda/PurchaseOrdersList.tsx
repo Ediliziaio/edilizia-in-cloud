@@ -1,3 +1,6 @@
+import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
+import { purchaseOrderSearchFields, rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
+import { PurchasingSearchError, usePurchaseOrderSearchContents, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
 import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { createPortal } from "react-dom";
 import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
@@ -417,6 +420,8 @@ export default function PurchaseOrdersList() {
       { replace: true },
     );
   const search = filtri.cerca;
+  const ricercaDocumento = useMemo(() => compileDocumentSearch(search), [search]);
+  const ricercaAttiva = !!search.trim();
   const setSearch = (v: string) => imposta("cerca", v);
   const [newOpen, setNewOpen] = useState(false);
   const [newSupplierId, setNewSupplierId] = useState("");
@@ -541,22 +546,42 @@ export default function PurchaseOrdersList() {
   }, [materiali, filtri.commessa]);
 
   const oggi = new Date().toLocaleDateString("en-CA");
+  const candidatiRicerca = useMemo(() => filtraOda(orders, materiali, { ...filtri, cerca: '' }, oggi), [orders, materiali, filtri, oggi]);
+  const idRicerca = useMemo(() => candidatiRicerca.map(order => order.id), [candidatiRicerca]);
+  const contenutiRicerca = usePurchaseOrderSearchContents(idRicerca, !!search.trim() && !ricercaDocumento.errors.length);
+  const ordiniPreparati = useMemo(() => new Map((ricercaAttiva ? orders : []).map(order => [order.id, prepareDocumentSearchFields(purchaseOrderSearchFields(order, contenutiRicerca.data?.get(order.id)))])), [orders, contenutiRicerca.data, ricercaAttiva]);
+  const ordiniRicercati = useMemo(() => !search.trim() ? orders : !contenutiRicerca.data ? [] : orders.filter(order => ricercaDocumento.matchesPrepared(ordiniPreparati.get(order.id)!)), [orders, search, ricercaDocumento, contenutiRicerca.data, ordiniPreparati]);
+  const richiesteCandidate = useMemo(() => rfqs.filter(rfq => {
+    if (filtri.stato || filtri.periodo) return false;
+    if (filtri.commessa === '_nessuna' ? !!rfq.order_id : filtri.commessa && rfq.order_id !== filtri.commessa) return false;
+    if (filtri.fornitore === '_nessuno') return false;
+    if (filtri.fornitore && rfq.supplier_id_aggiudicato !== filtri.fornitore && !contatori[rfq.id]?.fornitori.includes(filtri.fornitore)) return false;
+    return !filtri.fase || materiali.some(m => m.phase_id === filtri.fase && m.rfqId === rfq.id);
+  }), [rfqs, filtri, contatori, materiali]);
+  const idRichiesteRicerca = useMemo(() => richiesteCandidate.map(rfq => rfq.id), [richiesteCandidate]);
+  const contenutiRichieste = useSupplierRfqSearchContents(idRichiesteRicerca, vistaPrincipale === 'pipeline' && !!search.trim() && !ricercaDocumento.errors.length);
+  const richiestePreparate = useMemo(() => new Map((ricercaAttiva ? rfqs : []).map(rfq => [rfq.id, prepareDocumentSearchFields(rfqSearchFields(rfq, contenutiRichieste.data?.get(rfq.id)))])), [rfqs, contenutiRichieste.data, ricercaAttiva]);
+  const materialiPreparati = useMemo(() => new Map((ricercaAttiva ? materiali : []).map(m => [m.id, prepareDocumentSearchFields([[m.name, m.specifiche, m.commessa, m.fase]])])), [materiali, ricercaAttiva]);
+  const richiesteRicercate = useMemo(() => !search.trim() ? rfqs : !contenutiRichieste.data ? [] : richiesteCandidate.filter(rfq => ricercaDocumento.matchesPrepared(richiestePreparate.get(rfq.id)!)), [rfqs, richiesteCandidate, search, ricercaDocumento, contenutiRichieste.data, richiestePreparate]);
+  const materialiRicercati = useMemo(() => !search.trim() ? materiali : materiali.filter(materiale => ricercaDocumento.matchesPrepared(materialiPreparati.get(materiale.id)!)), [materiali, search, ricercaDocumento, materialiPreparati]);
+  const caricaContenuti = contenutiRicerca.isSearching || (vistaPrincipale === 'pipeline' && contenutiRichieste.isSearching);
+  const erroreContenuti = contenutiRicerca.isError ? contenutiRicerca.error : vistaPrincipale === 'pipeline' && contenutiRichieste.isError ? contenutiRichieste.error : null;
   const tutteColonne = useMemo(
     () =>
       costruisciPipeline({
-        materiali,
-        rfqs,
+        materiali: materialiRicercati.filter(m => !filtri.fase || m.phase_id === filtri.fase),
+        rfqs: richiesteRicercate.filter(r => !filtri.fase || materiali.some(m => m.phase_id === filtri.fase && m.rfqId === r.id)),
         contatori,
-        oda: orders,
-        filtri,
+        oda: filtraOda(ordiniRicercati, materiali, { ...filtri, cerca: '' }, oggi),
+        filtri: { ...filtri, cerca: '', fase: null },
         oggi,
       }),
-    [materiali, rfqs, contatori, orders, filtri, oggi],
+    [materiali, materialiRicercati, richiesteRicercate, contatori, ordiniRicercati, filtri, oggi],
   );
 
   const tuttiFiltrati = useMemo(
-    () => filtraOda(orders, materiali, filtri, oggi),
-    [orders, materiali, filtri, oggi],
+    () => filtraOda(ordiniRicercati, materiali, { ...filtri, cerca: '' }, oggi),
+    [ordiniRicercati, materiali, filtri, oggi],
   );
 
   const fonte: FontePipelineAcquisti = [
@@ -807,9 +832,9 @@ export default function PurchaseOrdersList() {
   // I numeri sulle schede seguono i filtri comuni: «Da mandare 3» per la commessa scelta.
   const counts = useMemo(() => {
     const base = filtraOda(
-      orders,
+      ordiniRicercati,
       materiali,
-      { ...filtri, stato: undefined },
+      { ...filtri, cerca: '' },
       oggi,
     );
     const inCorso = base.filter((o) =>
@@ -822,7 +847,7 @@ export default function PurchaseOrdersList() {
       ricevuti: base.filter((o) => o.status === "ricevuto").length,
       annullati: base.filter((o) => o.status === "annullato").length,
     };
-  }, [orders, materiali, filtri, oggi]);
+  }, [ordiniRicercati, materiali, filtri, oggi]);
 
   /**
    * KPI rifatti il 2026-08-06. I precedenti raccontavano poco:
@@ -840,9 +865,9 @@ export default function PurchaseOrdersList() {
   const kpis = useMemo(() => {
     const oggi = new Date().toLocaleDateString("en-CA"); // confronto su data locale
     const base = filtraOda(
-      orders,
+      ordiniRicercati,
       materiali,
-      { ...filtri, stato: undefined },
+      { ...filtri, cerca: '' },
       oggi,
     );
     const inCorso = base.filter((o) =>
@@ -869,7 +894,7 @@ export default function PurchaseOrdersList() {
         base.filter((o) => !["bozza", "annullato"].includes(o.status)),
       ),
     };
-  }, [orders, materiali, filtri]);
+  }, [ordiniRicercati, materiali, filtri]);
 
   const handleCreate = () => {
     if (!newSupplierId || !newOrigine) return;
@@ -1146,7 +1171,7 @@ export default function PurchaseOrdersList() {
               placeholder={
                 vistaPrincipale === "pipeline"
                   ? tTesto("Cerca ordine, richiesta o materiale…")
-                  : tTesto("Cerca OdA, fornitore o commessa…")
+                  : tTesto("Cerca OdA, articoli o note…")
               }
               aria-label={tTesto("Cerca negli acquisti")}
               value={search}
@@ -1424,7 +1449,7 @@ export default function PurchaseOrdersList() {
       </section>
 
       {/* Pipeline o tabella */}
-      {vistaPrincipale === "pipeline" ? (
+      {ricercaDocumento.errors.length ? <p role="alert" className="text-sm text-destructive">{ricercaDocumento.errors.map(error => tTesto(error)).join(' ')}</p> : caricaContenuti ? <Skeleton className="h-60 w-full" /> : erroreContenuti ? <Alert variant="destructive"><AlertDescription>{tTesto(erroreContenuti instanceof PurchasingSearchError ? erroreContenuti.message : "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.")} {!(erroreContenuti instanceof PurchasingSearchError && erroreContenuti.kind === "too-broad") && <Button variant="link" size="sm" onClick={() => { if (contenutiRicerca.isError) void contenutiRicerca.refetch(); if (contenutiRichieste.isError) void contenutiRichieste.refetch(); }}>{tTesto("Riprova")}</Button>}</AlertDescription></Alert> : vistaPrincipale === "pipeline" ? (
         isError || materialiQuery.isError ? (
           <Alert variant="destructive">
             <AlertDescription>
