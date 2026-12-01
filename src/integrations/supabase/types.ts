@@ -92096,6 +92096,7 @@ export type Database = {
           foto_urls: Json
           id: string
           importo_venduto: number | null
+          iniziata_il: string | null
           legacy_order_item_id: string | null
           name: string
           notes: string | null
@@ -92116,6 +92117,7 @@ export type Database = {
           foto_urls?: Json
           id?: string
           importo_venduto?: number | null
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name: string
           notes?: string | null
@@ -92136,6 +92138,7 @@ export type Database = {
           foto_urls?: Json
           id?: string
           importo_venduto?: number | null
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string
           notes?: string | null
@@ -151724,6 +151727,7 @@ export type Database = {
           foto_urls: Json | null
           id: string | null
           importo_venduto: number | null
+          iniziata_il: string | null
           legacy_order_item_id: string | null
           name: string | null
           notes: string | null
@@ -151744,6 +151748,7 @@ export type Database = {
           foto_urls?: Json | null
           id?: string | null
           importo_venduto?: never
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string | null
           notes?: string | null
@@ -151764,6 +151769,7 @@ export type Database = {
           foto_urls?: Json | null
           id?: string | null
           importo_venduto?: never
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string | null
           notes?: string | null

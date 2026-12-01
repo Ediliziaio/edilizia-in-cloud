@@ -4,8 +4,9 @@
  * del cantiere.
  *
  * Date reali delle fasi:
- * - inizio: il primo rapportino inviato o approvato che indica la fase tra
- *   quelle lavorate (campo_rapportini.fasi_lavorate), anche con 0 ore;
+ * - inizio: il giorno scritto a mano dall'ufficio (iniziata_il); senza, il
+ *   primo rapportino inviato o approvato che indica la fase tra quelle
+ *   lavorate (campo_rapportini.fasi_lavorate), anche con 0 ore;
  * - fine: per una fase completata, il giorno in cui è stata chiusa
  *   (completata_il), altrimenti l'ultimo rapportino sulla fase.
  * Le date sono giorni di calendario «yyyy-MM-dd»: i conti si fanno in UTC,
@@ -39,6 +40,8 @@ export interface FaseInput {
   end_date: string | null;
   /** Giorno di chiusura «yyyy-MM-dd», se registrato. */
   completata_il: string | null;
+  /** Inizio reale scritto a mano «yyyy-MM-dd»: quando c'è, vince sul primo rapportino. */
+  iniziata_il?: string | null;
 }
 
 export interface FaseCrono {
@@ -53,6 +56,8 @@ export interface FaseCrono {
   realeFine: string | null;
   /** La fine reale è il giorno di chiusura registrato (non l'ultimo rapportino). */
   chiusuraRegistrata: boolean;
+  /** L'inizio reale è stato scritto a mano (non dedotto dal primo rapportino). */
+  inizioRegistrato: boolean;
   /** Giorni oltre la fine prevista: chiusa tardi, o ancora aperta a fine prevista passata. */
   ritardoFine: number;
   /** Giorni di ritardo sull'inizio: iniziata tardi, o non ancora iniziata a inizio previsto passato. */
@@ -104,6 +109,16 @@ export function giornoLocale(istante: string): string {
   if (Number.isNaN(d.getTime())) return istante.slice(0, 10);
   const due = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`;
+}
+
+/**
+ * L'inverso di `giornoLocale`: l'istante da salvare perché quel giorno di
+ * calendario torni uguale a chi guarda. Mezzogiorno locale, così nessun fuso
+ * lo sposta al giorno prima o dopo.
+ */
+export function istanteDelGiorno(giorno: string): string {
+  const [anno, mese, g] = giorno.slice(0, 10).split("-").map(Number);
+  return new Date(anno, (mese || 1) - 1, g || 1, 12, 0, 0, 0).toISOString();
 }
 
 export function giorniTra(da: string, a: string): number {
@@ -167,11 +182,13 @@ export function fasiCronoprogramma(
     const completata = f.status === "completata";
     const previstoInizio = planningDay(f.start_date) || null;
     const previstoFine = planningDay(f.end_date) || null;
-    const realeInizio = planningDay(lavoro?.primo) || null;
+    const inizioScritto = planningDay(f.iniziata_il) || null;
+    const realeInizio = inizioScritto ?? (planningDay(lavoro?.primo) || null);
     const chiusura = planningDay(f.completata_il) || null;
     const realeFine = completata ? (chiusura ?? (planningDay(lavoro?.ultimo) || null)) : null;
     const dateIncoerenti = !!((f.start_date && !previstoInizio) || (f.end_date && !previstoFine) ||
-      (f.completata_il && !chiusura) || (previstoInizio && previstoFine && previstoFine < previstoInizio) ||
+      (f.completata_il && !chiusura) || (f.iniziata_il && !inizioScritto) ||
+      (previstoInizio && previstoFine && previstoFine < previstoInizio) ||
       (realeInizio && realeFine && realeFine < realeInizio));
 
     let ritardoFine = 0;
@@ -195,6 +212,7 @@ export function fasiCronoprogramma(
       realeInizio,
       realeFine,
       chiusuraRegistrata: completata && !!chiusura,
+      inizioRegistrato: !!inizioScritto,
       ritardoFine,
       ritardoInizio,
       ore: lavoro?.ore ?? 0,
