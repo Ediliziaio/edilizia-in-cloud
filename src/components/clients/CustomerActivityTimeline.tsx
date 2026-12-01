@@ -299,7 +299,7 @@ export function CustomerActivityTimeline({
         title: tr("Chiamata"),
         description: [
           c.outcome ? maiuscola(String(c.outcome).replace(/_/g, " ")) : null,
-          minuti ? tr("{minuti} min", { minuti: String(minuti) }) : null,
+          minuti ? tr("{mins} min", { mins: String(minuti) }) : null,
           c.notes || null,
         ].filter(Boolean).join(" · ") || undefined,
         timestamp: c.started_at,
