@@ -131,7 +131,7 @@ export default function Home() {
         <LandingNavbar />
       </Suspense>
       <HeroSection />
-      <Suspense fallback={<div className="h-[290px] min-[601px]:h-[328px]" aria-hidden="true" />}>
+      <Suspense fallback={<div className="h-[192px] min-[601px]:h-[216px]" aria-hidden="true" />}>
         <CompanyLogoMarquee />
       </Suspense>
       <Suspense fallback={<div className="h-32" aria-hidden="true" />}>

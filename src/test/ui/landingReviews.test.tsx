@@ -19,6 +19,7 @@ describe("Recensioni e loghi della landing", () => {
     expect(within(reviews).queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByText(/5 stelle|Casi Studio Reali|80.000 €|360.000 €/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(30);
+    expect(screen.getAllByRole("region", { name: "Loghi delle aziende" })).toHaveLength(1);
     for (const logo of companyLogos) expect(screen.getByRole("img", { name: logo.name })).toBeInTheDocument();
   });
 

@@ -4,7 +4,6 @@
 .eic-proof-logo-header h2 { font-size: 12px; font-weight: 650; color: #5b6863; }
 .eic-proof-pause { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font-size: 12px; font-weight: 600; color: #354c45; border: 1px solid #d4dcd5; padding: 6px 12px; border-radius: 999px; background: transparent; }
 .eic-proof-pause:hover { background: #fff; }
-.eic-proof-logo-area { display: grid; gap: 12px; }
 .eic-proof-logo-lane { overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent); }
 .eic-proof-logo-track { display: flex; width: max-content; }
 .eic-proof-logo-sequence { display: flex; flex: 0 0 auto; align-items: stretch; gap: 12px; padding-right: 12px; margin: 0; list-style: none; }
@@ -13,8 +12,7 @@
 .eic-proof-reduced-hint { display: none; font-size: 12px; color: #5b6863; }
 @keyframes eic-proof-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: no-preference) {
-  .eic-proof-logo-track { animation: eic-proof-drift 105s linear infinite; animation-play-state: paused; }
-  .eic-proof-logo-track-reverse { animation-direction: reverse; animation-duration: 115s; }
+  .eic-proof-logo-track { animation: eic-proof-drift 210s linear infinite; animation-play-state: paused; }
   .eic-proof-logo-area[data-running="true"] .eic-proof-logo-track { animation-play-state: running; will-change: transform; }
 }
 
@@ -23,7 +21,6 @@
   .eic-company-band { padding: 24px 0; }
   .eic-proof-logo-tile { width: 152px; height: 88px; padding: 12px; }
   .eic-proof-logo-sequence { gap: 10px; padding-right: 10px; }
-  .eic-proof-logo-area { gap: 10px; }
   .eic-proof-logo-lane { mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {

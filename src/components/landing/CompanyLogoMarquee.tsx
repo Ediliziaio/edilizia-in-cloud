@@ -44,13 +44,11 @@ export default function CompanyLogoMarquee() {
           <p className="eic-proof-reduced-hint">Scorri per vedere le aziende</p>
         </div>
         <div className="eic-proof-logo-area" data-running={running} onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
-          {[companyLogos.slice(0, 15), companyLogos.slice(15)].map((logos, row) => (
-            <div key={row} className="eic-proof-logo-lane" role="region" aria-label={`Loghi delle aziende, fila ${row + 1}`} tabIndex={0}>
-              <div className={`eic-proof-logo-track${row === 1 ? " eic-proof-logo-track-reverse" : ""}`}>
-                <LogoSequence logos={logos} /><LogoSequence logos={logos} duplicate />
-              </div>
+          <div className="eic-proof-logo-lane" role="region" aria-label="Loghi delle aziende" tabIndex={0}>
+            <div className="eic-proof-logo-track">
+              <LogoSequence logos={companyLogos} /><LogoSequence logos={companyLogos} duplicate />
             </div>
-          ))}
+          </div>
         </div>
       </div>
     </section>
