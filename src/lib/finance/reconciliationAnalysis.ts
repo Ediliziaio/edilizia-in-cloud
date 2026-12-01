@@ -350,9 +350,14 @@ export function coincideImporto(ricerca: string, importo: number): boolean {
 /** «1.234,50», «1234.5», «1234,5 €» → 1234.5; null se non è un importo. */
 export function leggiImporto(testo: string): number | null {
   const pulito = testo.replace(/[€\s]/g, "");
-  if (!/^\d[\d.,]*$/.test(pulito)) return null;
-  const n = Number(/,/.test(pulito) ? pulito.replace(/\./g, "").replace(",", ".") : pulito);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+  // Un punto seguito da tre cifre può indicare sia i millesimi sia le migliaia:
+  // chiediamo di precisare l'importo, evitando di registrare 1,23 al posto di 1.234 €.
+  const italiano = /^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,2}$/;
+  const decimale = /^\d+(?:\.\d{1,2})?$/;
+  const migliaiaMultiple = /^\d{1,3}(?:\.\d{3}){2,}$/;
+  if (!italiano.test(pulito) && !decimale.test(pulito) && !migliaiaMultiple.test(pulito)) return null;
+  const n = Number(italiano.test(pulito) ? pulito.replace(/\./g, "").replace(",", ".") : migliaiaMultiple.test(pulito) ? pulito.replace(/\./g, "") : pulito);
+  return Number.isFinite(n) ? n : null;
 }
 
 export interface CandidatoCombinazione {

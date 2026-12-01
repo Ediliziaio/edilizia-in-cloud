@@ -40,6 +40,11 @@ function draft(id = "t1", amount = "100"): BankDraft {
   };
 }
 describe("lotto bancario", () => {
+  it("blocca una quota ambigua senza trasformarla in un importo diverso", () => {
+    const d = draft("t1", "1.234");
+    expect(draftProblem(d, [d])).toContain("Scrivi un importo valido");
+    expect(draftPayload(d).rows[0].importo).toBeNull();
+  });
   it("ammette saldo singolo e conserva revisioni e importi nel payload", () => {
     const d = draft();
     expect(draftProblem(d, [d])).toBeNull();
