@@ -1,0 +1,193 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+export const A = "11111111-1111-4111-8111-111111111111",
+  B = "22222222-2222-4222-8222-222222222222",
+  USER = "33333333-3333-4333-8333-333333333333";
+const ident = (s: string) => {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(s)) throw new Error("Bad identifier");
+  return `"${s}"`;
+};
+// Small PostgREST transport adapter: every filter, constraint and RPC below is
+// evaluated by real PostgreSQL (PGlite), not an in-memory imitation of policies.
+class Query implements PromiseLike<any> {
+  op = "select";
+  fields = "*";
+  conditions: string[] = [];
+  params: any[] = [];
+  values: any;
+  conflict: string | undefined;
+  sort = "";
+  cap = "";
+  one = false;
+  nullable = false;
+  returning = false;
+  constructor(private db: PGlite, private table: string) {}
+  bind(v: any) {
+    this.params.push(v);
+    return `$${this.params.length}`;
+  }
+  select(f = "*") {
+    this.fields = f;
+    this.returning = true;
+    return this;
+  }
+  insert(v: any) {
+    this.op = "insert";
+    this.values = v;
+    return this;
+  }
+  upsert(v: any, opts: any) {
+    this.op = "upsert";
+    this.values = v;
+    this.conflict = opts.onConflict;
+    return this;
+  }
+  update(v: any) {
+    this.op = "update";
+    this.values = v;
+    return this;
+  }
+  eq(k: string, v: any) {
+    this.conditions.push(`${ident(k)}=${this.bind(v)}`);
+    return this;
+  }
+  is(k: string, v: any) {
+    if (v !== null) throw new Error("Only null supported");
+    this.conditions.push(`${ident(k)} IS NULL`);
+    return this;
+  }
+  gte(k: string, v: any) {
+    this.conditions.push(`${ident(k)}>=${this.bind(v)}`);
+    return this;
+  }
+  lte(k: string, v: any) {
+    this.conditions.push(`${ident(k)}<=${this.bind(v)}`);
+    return this;
+  }
+  ilike(k: string, v: any) {
+    this.conditions.push(`${ident(k)} ILIKE ${this.bind(v)}`);
+    return this;
+  }
+  order(k: string, o?: any) {
+    this.sort = ` ORDER BY ${ident(k)} ${
+      o?.ascending === false ? "DESC" : "ASC"
+    }`;
+    return this;
+  }
+  limit(n: number) {
+    this.cap = ` LIMIT ${Number(n)}`;
+    return this;
+  }
+  single() {
+    this.one = true;
+    return this;
+  }
+  maybeSingle() {
+    this.one = true;
+    this.nullable = true;
+    return this;
+  }
+  async run() {
+    try {
+      const table = `public.${ident(this.table)}`;
+      const fields = this.fields === "*"
+        ? "*"
+        : this.fields.split(",").map(ident).join(",");
+      const where = this.conditions.length
+        ? ` WHERE ${this.conditions.join(" AND ")}`
+        : "";
+      let sql = "";
+      if (this.op === "select") {
+        sql = `SELECT ${fields} FROM ${table}${where}${this.sort}${this.cap}`;
+      } else if (this.op === "update") {
+        sql = `UPDATE ${table} SET ${
+          Object.entries(this.values).map(([k, v]) =>
+            `${ident(k)}=${this.bind(v)}`
+          ).join(",")
+        }${where}`;
+      } else {
+        const entries = Object.entries(this.values);
+        sql = `INSERT INTO ${table}(${
+          entries.map(([k]) => ident(k)).join(",")
+        }) VALUES(${entries.map(([, v]) => this.bind(v)).join(",")})`;
+        if (this.op === "upsert") {
+          sql += ` ON CONFLICT(${ident(this.conflict!)}) DO UPDATE SET ${
+            entries.filter(([k]) => k !== this.conflict).map(([k]) =>
+              `${ident(k)}=excluded.${ident(k)}`
+            ).join(",")
+          }`;
+        }
+      }
+      if (this.op !== "select" && this.returning) sql += ` RETURNING ${fields}`;
+      const r = await this.db.query(sql, this.params);
+      if (
+        this.one && (r.rows.length > 1 || (!this.nullable && !r.rows.length))
+      ) throw new Error("Cardinality error");
+      return { data: this.one ? r.rows[0] ?? null : r.rows, error: null };
+    } catch (e: any) {
+      return { data: null, error: { message: e.message, code: e.code } };
+    }
+  }
+  then<TResult1 = any, TResult2 = never>(
+    yes?: ((value: any) => TResult1 | PromiseLike<TResult1>) | null,
+    no?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
+  ): PromiseLike<TResult1 | TResult2> {
+    return this.run().then(yes, no);
+  }
+}
+export async function makeDb() {
+  const db = new PGlite();
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+    CREATE TABLE public.companies(id uuid PRIMARY KEY,status text);
+    CREATE TABLE public.marketing_contacts(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id),phone text,optout_whatsapp boolean DEFAULT false);
+    CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean);
+    CREATE TABLE storage.objects(id uuid,bucket_id text); ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+  `);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20261201164026_company_openwa_isolated_sessions.sql",
+      "utf8",
+    ),
+  );
+  await db.query("INSERT INTO companies VALUES($1,'active'),($2,'active')", [
+    A,
+    B,
+  ]);
+  const files = new Map<string, Uint8Array>();
+  const admin = {
+    from: (table: string) => new Query(db, table),
+    rpc: async (name: string, args: any) => {
+      try {
+        const entries = Object.entries(args);
+        const sql = `SELECT * FROM public.${ident(name)}(${
+          entries.map(([k], i) => `${ident(k)} => $${i + 1}`).join(",")
+        })`;
+        const r = await db.query<any>(sql, entries.map(([, v]) => v));
+        return {
+          data: name === "company_openwa_contacts"
+            ? r.rows
+            : name === "company_openwa_reserve"
+            ? r.rows[0]
+            : r.rows[0]?.[name],
+          error: null,
+        };
+      } catch (e: any) {
+        return { data: null, error: { code: e.code, message: e.message } };
+      }
+    },
+    storage: {
+      from: () => ({
+        upload: async (path: string, bytes: Uint8Array) => {
+          files.set(path, bytes);
+          return { error: null };
+        },
+        createSignedUrl: async (path: string) => ({
+          data: { signedUrl: `https://storage.example/${path}?signed=1` },
+          error: null,
+        }),
+      }),
+    },
+  };
+  return { db, admin, files };
+}

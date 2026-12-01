@@ -1,0 +1,59 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
+export interface CompanyWaSession {
+  id: string;
+  state: string;
+  phone: string | null;
+  profile_name: string | null;
+  last_connected_at: string | null;
+  last_seen_at: string | null;
+  last_error: string | null;
+}
+export interface CompanyWaStatus {
+  enabled: boolean;
+  suspended: boolean;
+  preferred_provider?: "meta" | "openwa";
+  sessions: CompanyWaSession[];
+}
+export interface CompanyWaMessage {
+  id: string;
+  session_id: string;
+  contact_id?: string | null;
+  chat_id?: string;
+  body: string | null;
+  direction: string;
+  status: string;
+  media_path: string | null;
+  media_type: string | null;
+  created_at: string;
+}
+export async function companyWaInvoke<T = Record<string, unknown>>(
+  action: string,
+  companyId: string | null,
+  params: Record<string, unknown> = {},
+): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("company-openwa", {
+    body: { ...params, action, company_id: companyId },
+  });
+  if (error) {
+    throw new Error(
+      await edgeErrorMessage(error, "Operazione WhatsApp Locale non riuscita"),
+    );
+  }
+  if (data?.error) throw new Error(String(data.error));
+  return data as T;
+}
+export function useCompanyWhatsappLocale(
+  companyId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["company-openwa", companyId],
+    enabled: !!companyId && enabled,
+    queryFn: () => companyWaInvoke<CompanyWaStatus>("status", companyId!),
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+}

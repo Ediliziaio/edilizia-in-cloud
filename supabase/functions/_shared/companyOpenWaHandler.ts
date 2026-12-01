@@ -1,0 +1,830 @@
+import {
+  channelAllowed,
+  COMPANY_OPENWA_PLATFORM,
+  companyOpenWaState,
+  tenantPhone,
+  tenantSessionName,
+  validUuid,
+} from "./companyOpenWaPolicy.ts";
+import { eQrNonPronto, statoGrezzoDaPayload } from "./openwaStato.ts";
+import { OWA_PATHS } from "./openwaPaths.ts";
+import type { OwaFetchResult } from "./openwaSend.ts";
+
+type Admin = any;
+export type CompanyOpenWaDeps = {
+  authenticate: (req: Request) => Promise<{ userId: string; admin: Admin }>;
+  superAdmin: (admin: Admin, userId: string) => Promise<void>;
+  authorize: (
+    admin: Admin,
+    userId: string,
+    companyId: string,
+    permissions: string[],
+  ) => Promise<void>;
+  remote: (path: string, init?: RequestInit) => Promise<OwaFetchResult>;
+  webhook: () => Promise<{ url: string; secret: string }>;
+};
+class ChannelError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+function fail(status: number, message: string): never {
+  throw new ChannelError(status, message);
+}
+async function result<T = any>(q: any): Promise<T> {
+  const { data, error } = await q;
+  if (error) throw new Error("Database operation failed");
+  return data;
+}
+const sessionFields =
+  "id,state,phone,profile_name,last_connected_at,last_seen_at,last_error,created_at,revoked_at";
+const viewPermissions = [
+  "can_view_settings_integrations",
+  "can_edit_settings_integrations",
+  "can_view_marketing_contacts",
+  "can_view_marketing",
+  "can_edit_marketing",
+];
+const conversationPermissions = [
+  "can_view_marketing_contacts",
+  "can_view_marketing",
+  "can_edit_marketing",
+];
+const sendPermissions = [
+  "can_edit_marketing_contacts",
+  "can_edit_marketing",
+  "can_edit_settings_integrations",
+];
+async function accessState(admin: Admin, companyId: string) {
+  const [access, company] = await Promise.all([
+    result<any>(
+      admin.from("company_openwa_access").select("*").eq(
+        "company_id",
+        companyId,
+      ).maybeSingle(),
+    ),
+    result<any>(
+      admin.from("companies").select("status").eq("id", companyId)
+        .maybeSingle(),
+    ),
+  ]);
+  return { access, allowed: channelAllowed(access, company) };
+}
+async function audit(
+  admin: Admin,
+  companyId: string | null,
+  userId: string,
+  action: string,
+  details: Record<string, unknown> = {},
+) {
+  await result(
+    admin.from("company_openwa_audit").insert({
+      company_id: companyId,
+      actor_id: userId,
+      action,
+      details,
+    }),
+  );
+}
+async function remoteOk(
+  deps: CompanyOpenWaDeps,
+  path: string,
+  init?: RequestInit,
+) {
+  const r = await deps.remote(path, init);
+  if (!r.ok) {
+    fail(503, "Servizio WhatsApp temporaneamente non disponibile. Riprova.");
+  }
+  return r;
+}
+export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
+  return async (req: Request, cors: Record<string, string> = {}) => {
+    const headers = {
+      ...cors,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    };
+    const reply = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), { status, headers });
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (req.method !== "POST") {
+      return reply({ error: "Metodo non consentito" }, 405);
+    }
+    let lease: { admin: Admin; companyId: string; token: string } | null = null;
+    try {
+      const { userId, admin } = await deps.authenticate(req);
+      if (Number(req.headers.get("content-length") ?? 0) > 12_000_000) {
+        fail(413, "Richiesta troppo grande");
+      }
+      const raw = await req.text();
+      if (raw.length > 12_000_000) fail(413, "Richiesta troppo grande");
+      let body: any;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        fail(400, "Richiesta non valida");
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        fail(400, "Richiesta non valida");
+      }
+      const action = String(body.action ?? "");
+      if (action !== "send_media" && raw.length > 40_000) {
+        fail(413, "Richiesta troppo grande");
+      }
+      const companyId = body.company_id;
+      if (action.startsWith("admin_")) {
+        await deps.superAdmin(admin, userId);
+        if (action === "admin_monitor") {
+          const [access, sessions, capacity, audits] = await Promise.all([
+            result(
+              admin.from("company_openwa_access").select(
+                "company_id,enabled,suspended,max_sessions,updated_at",
+              ),
+            ),
+            result(
+              admin.from("company_openwa_sessions").select(
+                `company_id,${sessionFields}`,
+              ).is("revoked_at", null),
+            ),
+            result(
+              admin.from("company_openwa_capacity").select("max_sessions")
+                .single(),
+            ),
+            result(
+              admin.from("company_openwa_audit").select("*").order(
+                "created_at",
+                { ascending: false },
+              ).limit(100),
+            ),
+          ]);
+          return reply({ access, sessions, capacity, audits });
+        }
+        if (action === "admin_capacity") {
+          if (
+            !Number.isInteger(body.max_sessions) || body.max_sessions < 0 ||
+            body.max_sessions > 500
+          ) fail(400, "Limite non valido");
+          await result(
+            admin.from("company_openwa_capacity").update({
+              max_sessions: body.max_sessions,
+              updated_at: new Date().toISOString(),
+            }).eq("singleton", true),
+          );
+          await audit(admin, null, userId, "capacity_changed", {
+            max_sessions: body.max_sessions,
+          });
+          return reply({ ok: true });
+        }
+        if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
+          fail(400, "Azienda non valida");
+        }
+        if (action === "admin_get") {
+          const { access } = await accessState(admin, companyId);
+          const sessions = await result(
+            admin.from("company_openwa_sessions").select(sessionFields).eq(
+              "company_id",
+              companyId,
+            ).is("revoked_at", null),
+          );
+          const audits = await result(
+            admin.from("company_openwa_audit").select(
+              "id,action,created_at,details",
+            ).eq("company_id", companyId).order("created_at", {
+              ascending: false,
+            }).limit(20),
+          );
+          return reply({ access, sessions, audits });
+        }
+        if (action === "admin_access") {
+          if (
+            typeof body.enabled !== "boolean" ||
+            typeof body.suspended !== "boolean" ||
+            !Number.isInteger(body.max_sessions) || body.max_sessions < 1 ||
+            body.max_sessions > 10
+          ) fail(400, "Abilitazione non valida");
+          const prior = (await accessState(admin, companyId)).access;
+          const dailyLimit = body.daily_limit ?? prior?.daily_limit ?? 50,
+            gap = body.min_gap_seconds ?? prior?.min_gap_seconds ?? 5;
+          if (
+            !Number.isInteger(dailyLimit) || dailyLimit < 0 ||
+            dailyLimit > 500 || !Number.isInteger(gap) || gap < 5 || gap > 3600
+          ) fail(400, "Limiti di invio non validi");
+          await result(
+            admin.from("company_openwa_access").upsert({
+              company_id: companyId,
+              preferred_provider: prior?.preferred_provider ?? "meta",
+              daily_limit: dailyLimit,
+              min_gap_seconds: gap,
+              enabled: body.enabled,
+              suspended: body.suspended,
+              max_sessions: body.max_sessions,
+              updated_by: userId,
+              updated_at: new Date().toISOString(),
+            }, { onConflict: "company_id" }),
+          );
+          await audit(admin, companyId, userId, "access_changed", {
+            enabled: body.enabled,
+            suspended: body.suspended,
+            max_sessions: body.max_sessions,
+          });
+          // Revoke access first. A failed stop never restores send authorization.
+          const sessions = await result<any[]>(
+            admin.from("company_openwa_sessions").select(
+              "id,provider_session_id",
+            ).eq("company_id", companyId).is("revoked_at", null),
+          );
+          let pending = 0;
+          if (!body.enabled || body.suspended) {
+            for (const s of sessions ?? []) {
+              if (!s.provider_session_id) {
+                continue;
+              }
+              const stopped = await deps.remote(
+                OWA_PATHS.stopSession(s.provider_session_id),
+                { method: "POST" },
+              );
+              if (!stopped.ok && stopped.status !== 404) pending++;
+              await result(
+                admin.from("company_openwa_sessions").update({
+                  state: "disconnected",
+                  last_error: stopped.ok
+                    ? null
+                    : "Arresto remoto da verificare",
+                }).eq("id", s.id),
+              );
+            }
+          }
+          return reply({ ok: true, stop_pending: pending });
+        }
+        if (action !== "admin_revoke") fail(400, "Azione non valida");
+      } else {
+        if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
+          fail(400, "Azienda non valida");
+        }
+        const permissions = action === "set_provider"
+          ? ["can_edit_settings_integrations"]
+          : ["send_text", "send_media"].includes(action)
+          ? sendPermissions
+          : action === "messages" || action === "media" || action === "inbox"
+          ? conversationPermissions
+          : ["connect", "disconnect", "refresh", "qr"].includes(action)
+          ? ["can_edit_settings_integrations"]
+          : viewPermissions;
+        await deps.authorize(admin, userId, companyId, permissions);
+        const { access, allowed } = await accessState(admin, companyId);
+        if (action === "status") {
+          if (!allowed) {
+            return reply({
+              enabled: false,
+              suspended: !!access?.suspended,
+              preferred_provider: access?.preferred_provider ?? "meta",
+              sessions: [],
+            });
+          }
+          const sessions = await result(
+            admin.from("company_openwa_sessions").select(sessionFields).eq(
+              "company_id",
+              companyId,
+            ).is("revoked_at", null),
+          );
+          return reply({
+            enabled: true,
+            suspended: false,
+            preferred_provider: access.preferred_provider,
+            sessions,
+          });
+        }
+        // Historical messages remain available with conversation permission after
+        // disabling the integration; all session operations and sends are denied.
+        if (action === "inbox") {
+          const messages = await result(
+            admin.from("company_openwa_messages").select(
+              "id,session_id,contact_id,chat_id,body,direction,status,media_path,media_type,created_at",
+            ).eq("company_id", companyId).order("created_at", {
+              ascending: false,
+            }).limit(100),
+          );
+          return reply({ messages });
+        }
+        if (action === "messages") {
+          if (!validUuid(body.contact_id)) fail(400, "Contatto non valido");
+          const contact = await result(
+            admin.from("marketing_contacts").select("id").eq(
+              "id",
+              body.contact_id,
+            ).eq("company_id", companyId).maybeSingle(),
+          );
+          if (!contact) fail(404, "Contatto non trovato");
+          const messages = await result(
+            admin.from("company_openwa_messages").select(
+              "id,session_id,body,direction,status,media_path,media_type,created_at",
+            ).eq("company_id", companyId).eq("contact_id", body.contact_id)
+              .order("created_at", { ascending: false }).limit(200),
+          );
+          return reply({ messages });
+        }
+        if (action === "media") {
+          if (!validUuid(body.message_id)) fail(400, "Messaggio non valido");
+          const message = await result<any>(
+            admin.from("company_openwa_messages").select("media_path").eq(
+              "id",
+              body.message_id,
+            ).eq("company_id", companyId).maybeSingle(),
+          );
+          if (!message?.media_path?.startsWith(`${companyId}/`)) {
+            fail(404, "Allegato non trovato");
+          }
+          const signed = await result<any>(
+            admin.storage.from("company-openwa-media").createSignedUrl(
+              message.media_path,
+              60,
+            ),
+          );
+          return reply({ url: signed.signedUrl });
+        }
+        if (action === "set_provider") {
+          if (body.provider !== "meta" && body.provider !== "openwa") {
+            fail(400, "Provider non valido");
+          }
+          if (body.provider === "openwa" && !allowed) {
+            fail(403, "WhatsApp Locale non abilitato.");
+          }
+          if (!access) fail(403, "Integrazione non configurata.");
+          await result(
+            admin.from("company_openwa_access").update({
+              preferred_provider: body.provider,
+            }).eq("company_id", companyId),
+          );
+          await audit(admin, companyId, userId, "preferred_provider_changed", {
+            provider: body.provider,
+          });
+          return reply({ ok: true });
+        }
+        if (!allowed) {
+          fail(403, "WhatsApp Locale non è abilitato per questa azienda.");
+        }
+        if (
+          !["connect", "disconnect", "refresh", "qr", "send_text", "send_media"]
+            .includes(action)
+        ) fail(400, "Azione non valida");
+      }
+      // All provider mutations and polls serialized per company, cross-worker.
+      const token = crypto.randomUUID();
+      const acquired = await result<boolean>(
+        admin.rpc("company_openwa_acquire", {
+          p_company: companyId,
+          p_token: token,
+        }),
+      );
+      if (!acquired) {
+        fail(409, "Operazione già in corso. Attendi qualche secondo.");
+      }
+      lease = { admin, companyId, token };
+      if (
+        action !== "admin_revoke" &&
+        !(await accessState(admin, companyId)).allowed
+      ) fail(403, "Canale sospeso o disabilitato.");
+      let session: any;
+      if (body.session_id) {
+        if (!validUuid(body.session_id)) fail(400, "Sessione non valida");
+        session = await result(
+          admin.from("company_openwa_sessions").select("*").eq(
+            "id",
+            body.session_id,
+          ).eq("company_id", companyId).is("revoked_at", null).maybeSingle(),
+        );
+        if (!session) fail(404, "Sessione non trovata");
+      } else if (action === "connect") {
+        const existing = await result<any[]>(
+          admin.from("company_openwa_sessions").select("*").eq(
+            "company_id",
+            companyId,
+          ).is("revoked_at", null).order("created_at").limit(1),
+        );
+        session = existing?.[0];
+        if (!session) {
+          const reserved = await admin.rpc("company_openwa_reserve", {
+            p_company: companyId,
+            p_user: userId,
+            p_token: token,
+          });
+          if (reserved.error) {
+            fail(
+              409,
+              "Capacità delle sessioni esaurita o servizio non ancora attivato.",
+            );
+          }
+          session = reserved.data;
+        }
+      } else fail(400, "Seleziona una sessione.");
+
+      if (
+        session.revocation_pending && action !== "admin_revoke" &&
+        action !== "disconnect"
+      ) fail(409, "Revoca da completare: riprova lo scollegamento.");
+      if (action === "admin_revoke" || action === "disconnect") {
+        // Stop sends locally before revoking remote credentials. Do not mark the
+        // row revoked until DELETE is confirmed; a failed revoke can be retried.
+        await result(
+          admin.from("company_openwa_sessions").update({
+            state: "disconnected",
+            revocation_pending: true,
+          }).eq("id", session.id),
+        );
+        if (session.provider_session_id) {
+          const removed = await deps.remote(
+            OWA_PATHS.deleteSession(session.provider_session_id),
+            { method: "DELETE" },
+          );
+          if (!removed.ok && removed.status !== 404) {
+            await result(
+              admin.from("company_openwa_sessions").update({
+                last_error: "Revoca remota da riprovare",
+              }).eq("id", session.id),
+            );
+            fail(
+              503,
+              "Revoca remota non confermata. Riprova lo scollegamento.",
+            );
+          }
+        }
+        await result(
+          admin.from("company_openwa_sessions").update({
+            state: "revoked",
+            revoked_at: new Date().toISOString(),
+            last_error: null,
+          }).eq("id", session.id),
+        );
+        await audit(admin, companyId, userId, "session_revoked", {
+          session_id: session.id,
+        });
+        return reply({ ok: true });
+      }
+      if (action === "connect") {
+        const hook = await deps.webhook(); // requires a readable, non-empty secret
+        if (!session.provider_session_id) {
+          const name = tenantSessionName(session.id);
+          let created = await deps.remote(OWA_PATHS.createSession(), {
+            method: "POST",
+            body: JSON.stringify({ name }),
+          });
+          // Recovery after a crash between remote creation and local save. Only
+          // adopt our own random session name, never a user-supplied identifier.
+          if (created.status === 409) {
+            const list = await remoteOk(deps, OWA_PATHS.createSession());
+            const items = Array.isArray(list.json)
+              ? list.json
+              : list.json?.data;
+            const own = items?.find((s: any) =>
+              (s.name ?? s.sessionName) === name
+            );
+            if (own) created = { ...created, ok: true, json: own };
+          }
+          const remoteId = created.ok
+            ? (created.json?.id ?? created.json?.session?.id)
+            : null;
+          if (typeof remoteId !== "string" || !remoteId) {
+            fail(503, "Creazione sessione non confermata. Riprova.");
+          }
+          await result(
+            admin.from("company_openwa_sessions").update({
+              provider_session_id: remoteId,
+              state: "connecting",
+              last_error: null,
+            }).eq("id", session.id),
+          );
+          session.provider_session_id = remoteId;
+        }
+        // Replace only our own registration; duplicate deliveries are also
+        // deduplicated atomically by the database's per-session unique index.
+        const hooks = await remoteOk(
+          deps,
+          OWA_PATHS.createWebhook(session.provider_session_id),
+        );
+        const items = Array.isArray(hooks.json)
+          ? hooks.json
+          : hooks.json?.data ?? [];
+        if (!items.some((h: any) => h.url === hook.url && h.active !== false)) {
+          await remoteOk(
+            deps,
+            OWA_PATHS.createWebhook(session.provider_session_id),
+            {
+              method: "POST",
+              body: JSON.stringify({
+                url: hook.url,
+                secret: hook.secret,
+                events: ["message.received", "session.status"],
+              }),
+            },
+          );
+        }
+        if (!(await accessState(admin, companyId)).allowed) {
+          fail(403, "Canale sospeso o disabilitato.");
+        }
+        const started = await deps.remote(
+          OWA_PATHS.startSession(session.provider_session_id),
+          { method: "POST" },
+        );
+        if (
+          !started.ok &&
+          !(started.status === 400 && /already started/i.test(started.text))
+        ) fail(503, "Avvio della sessione non confermato. Riprova.");
+        await audit(admin, companyId, userId, "session_started", {
+          session_id: session.id,
+        });
+        return reply({ ok: true, session_id: session.id });
+      }
+      if (!session.provider_session_id) {
+        fail(409, "Completa prima il collegamento.");
+      }
+      if (action === "qr") {
+        const r = await deps.remote(
+          OWA_PATHS.getQr(session.provider_session_id),
+        );
+        if (eQrNonPronto(r)) return reply({ waiting: true });
+        if (!r.ok) fail(503, "QR non disponibile. Riprova.");
+        const qr = r.json?.qr ?? r.json?.qrCode ?? r.json?.data?.qr ??
+          r.json?.data?.qrCode;
+        if (typeof qr !== "string" || qr.length > 100_000) {
+          return reply({ waiting: true });
+        }
+        return reply({ qr });
+      }
+      const current = await remoteOk(
+        deps,
+        OWA_PATHS.status(session.provider_session_id),
+      );
+      const state = companyOpenWaState(statoGrezzoDaPayload(current.json));
+      const phone = tenantPhone(
+        current.json?.phone ?? current.json?.me?.phone ??
+          current.json?.data?.phone,
+      );
+      const patch: any = { last_seen_at: new Date().toISOString() };
+      if (state) {
+        patch.state = state;
+        patch.last_provider_event_at = new Date().toISOString();
+      }
+      if (phone) patch.phone = phone;
+      const profileName = current.json?.pushName ??
+        current.json?.data?.pushName;
+      if (typeof profileName === "string") {
+        patch.profile_name = profileName.slice(0, 200);
+      }
+      if (state === "connected") {
+        patch.last_connected_at = session.state === "connected"
+          ? session.last_connected_at
+          : new Date().toISOString();
+      }
+      const synced = await admin.from("company_openwa_sessions").update(patch)
+        .eq("id", session.id);
+      if (synced.error) {
+        fail(
+          409,
+          "Questo numero risulta già collegato a un’altra azienda. Scollegalo prima.",
+        );
+      }
+      if (action === "refresh") {
+        return reply({
+          ok: true,
+          state: state ?? session.state,
+          phone: phone ?? session.phone,
+        });
+      }
+      if (state !== "connected") {
+        fail(409, "WhatsApp non è connesso. Ricollega il telefono.");
+      }
+      if (!validUuid(body.request_id)) {
+        fail(400, "Identificativo invio mancante");
+      }
+      const text = typeof body.text === "string" ? body.text.trim() : "";
+      if (action === "send_media" && text.length > 1024) {
+        fail(400, "La didascalia può contenere massimo 1024 caratteri.");
+      }
+      if ((!text && action !== "send_media") || text.length > 4096) {
+        fail(400, "Scrivi un messaggio di massimo 4096 caratteri.");
+      }
+      let to = tenantPhone(body.to), contactId: string | null = null;
+      if (body.contact_id) {
+        if (!validUuid(body.contact_id)) fail(400, "Contatto non valido");
+        const contact = await result<any>(
+          admin.from("marketing_contacts").select("id,phone,optout_whatsapp")
+            .eq("id", body.contact_id).eq("company_id", companyId)
+            .maybeSingle(),
+        );
+        if (!contact) fail(404, "Contatto non trovato");
+        if (contact.optout_whatsapp) {
+          fail(403, "Il contatto ha rinunciato ai messaggi WhatsApp.");
+        }
+        to = tenantPhone(contact.phone);
+        contactId = contact.id;
+      }
+      if (!to) {
+        fail(
+          400,
+          "Numero destinatario non valido. Usa il prefisso internazionale.",
+        );
+      }
+      // Explicit destination never overrides the selected CRM contact. Free-form
+      // test sends still honor opt-out on every matching company contact.
+      const contacts = await result<any[]>(
+        admin.rpc("company_openwa_contacts", {
+          p_company: companyId,
+          p_phone: to,
+        }),
+      );
+      const matching = (contacts ?? []).filter((c) =>
+        tenantPhone(c.phone) === to
+      );
+      if (matching.some((c) => c.optout_whatsapp)) {
+        fail(403, "Il destinatario ha rinunciato ai messaggi WhatsApp.");
+      }
+      if (!contactId && matching.length === 1) contactId = matching[0].id;
+      const fingerprint = [
+        ...new Uint8Array(
+          await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(
+              JSON.stringify({
+                session: session.id,
+                to,
+                text,
+                media: body.media_base64 ?? null,
+                type: body.media_type ?? null,
+              }),
+            ),
+          ),
+        ),
+      ].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const previous = await result<any>(
+        admin.from("company_openwa_messages").select(
+          "id,status,request_fingerprint",
+        ).eq("company_id", companyId).eq("request_id", body.request_id)
+          .maybeSingle(),
+      );
+      if (previous) {
+        if (previous.request_fingerprint !== fingerprint) {
+          fail(409, "Identificativo invio già usato per un messaggio diverso.");
+        }
+        if (previous.status !== "sent") {
+          fail(
+            409,
+            "Invio già registrato con esito non confermato. Verifica prima di inviare di nuovo.",
+          );
+        }
+        return reply({ ok: true, duplicate: true, message: previous });
+      }
+      // Enforce a conservative rate bound; no automatic retries or fallback to
+      // another provider/number, especially after an ambiguous network timeout.
+      const recent = await result<any[]>(
+        admin.from("company_openwa_messages").select("id,created_at").eq(
+          "company_id",
+          companyId,
+        ).eq("direction", "outbound").gte(
+          "created_at",
+          new Date(Date.now() - 86400_000).toISOString(),
+        ).order("created_at", { ascending: false }).limit(501),
+      );
+      const limits = (await accessState(admin, companyId)).access;
+      if (
+        !limits || recent.length >= limits.daily_limit ||
+        (recent[0] &&
+          Date.now() - Date.parse(recent[0].created_at) <
+            limits.min_gap_seconds * 1000)
+      ) fail(429, "Limite di invio raggiunto. Attendi prima di riprovare.");
+      if (!(await accessState(admin, companyId)).allowed) {
+        fail(403, "Canale sospeso o disabilitato.");
+      }
+      let mediaPath: string | null = null,
+        mediaType: string | null = null,
+        mediaUrl: string | null = null;
+      if (action === "send_media") {
+        const allowed: Record<string, string> = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp",
+          "application/pdf": "pdf",
+        };
+        mediaType = String(body.media_type ?? "");
+        if (!allowed[mediaType] || typeof body.media_base64 !== "string") {
+          fail(400, "Formato non supportato: usa JPEG, PNG, WebP o PDF.");
+        }
+        if (body.media_base64.length > 10_700_000) {
+          fail(413, "Allegato troppo grande: massimo 8 MB.");
+        }
+        let bytes: Uint8Array;
+        try {
+          bytes = Uint8Array.from(
+            atob(body.media_base64),
+            (c) => c.charCodeAt(0),
+          );
+        } catch {
+          fail(400, "Allegato non valido.");
+        }
+        if (bytes.length > 8_000_000) {
+          fail(413, "Allegato troppo grande: massimo 8 MB.");
+        }
+        mediaPath = `${companyId}/${session.id}/outbound-${body.request_id}.${
+          allowed[mediaType]
+        }`;
+        await result(
+          admin.storage.from("company-openwa-media").upload(mediaPath, bytes, {
+            contentType: mediaType,
+            upsert: true,
+          }),
+        );
+        const signed = await result<any>(
+          admin.storage.from("company-openwa-media").createSignedUrl(
+            mediaPath,
+            60,
+          ),
+        );
+        mediaUrl = signed?.signedUrl;
+        if (!mediaUrl) fail(503, "Allegato non accessibile.");
+      }
+      const chatId = `${to}@c.us`;
+      const message = await result<any>(
+        admin.from("company_openwa_messages").insert({
+          company_id: companyId,
+          session_id: session.id,
+          request_id: body.request_id,
+          request_fingerprint: fingerprint,
+          contact_id: contactId,
+          chat_id: chatId,
+          direction: "outbound",
+          body: text || null,
+          media_path: mediaPath,
+          media_type: mediaType,
+          status: "sending",
+        }).select("id").single(),
+      );
+      if (!(await accessState(admin, companyId)).allowed) {
+        fail(403, "Canale sospeso o disabilitato.");
+      }
+      const sendPath = mediaPath
+        ? (mediaType === "application/pdf"
+          ? OWA_PATHS.sendDocument(session.provider_session_id)
+          : OWA_PATHS.sendImage(session.provider_session_id))
+        : OWA_PATHS.sendText(session.provider_session_id);
+      const sent = await deps.remote(sendPath, {
+        method: "POST",
+        body: JSON.stringify(
+          mediaPath
+            ? {
+              chatId,
+              url: mediaUrl,
+              caption: text || undefined,
+              filename: mediaType === "application/pdf"
+                ? "documento.pdf"
+                : undefined,
+            }
+            : { chatId, text },
+        ),
+      });
+      const providerId = sent.json?.id ?? sent.json?.messageId ?? null;
+      const status = sent.ok && providerId
+        ? "sent"
+        : sent.status === 0 || sent.ok
+        ? "unknown"
+        : "failed";
+      await result(
+        admin.from("company_openwa_messages").update({
+          status,
+          provider_msg_id: typeof providerId === "string" ? providerId : null,
+          error: status === "sent" ? null : "Invio non confermato dal provider",
+        }).eq("id", message.id),
+      );
+      if (status !== "sent") {
+        fail(
+          502,
+          status === "unknown"
+            ? "Esito incerto: verifica sul telefono prima di un nuovo invio."
+            : "Invio non riuscito.",
+        );
+      }
+      return reply({ ok: true, message_id: message.id, status });
+    } catch (e) {
+      if (e instanceof Response) {
+        return new Response(await e.text(), {
+          status: e.status,
+          headers: { ...Object.fromEntries(e.headers), ...headers },
+        });
+      }
+      if (e instanceof ChannelError) {
+        return reply({ error: e.message }, e.status);
+      }
+      return reply(
+        { error: "Operazione non riuscita. Riprova tra poco." },
+        500,
+      );
+    } finally {
+      if (lease) {
+        try {
+          await lease.admin.rpc("company_openwa_release", {
+            p_company: lease.companyId,
+            p_token: lease.token,
+          });
+        } catch { /* lease expires */ }
+      }
+    }
+  };
+}

@@ -25,7 +25,7 @@
     "playwright:ensure": "npx --yes playwright install chromium-headless-shell || npx --yes playwright install chromium",
     "build:seo": "npm run build:images && npm run build:preventivi && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} vite build && npm run playwright:ensure && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} node scripts/prerender.mjs && npm run prerender:verify && npm run routes:genera",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run && npm run test:company-openwa",
     "test:ocr": "node scripts/test-ocr.mjs",
     "test:watch": "vitest",
     "test:fotovoltaico": "vitest run src/test/logic/fotovoltaicoPdfTemplate.test.ts src/test/logic/fv*.test.ts src/test/ui/fv*.test.tsx src/test/wizard-audit/fvBolletteSql.test.ts src/test/ui/fotovoltaicoWizardGuscio.test.tsx src/test/ui/fullFvEditor.test.tsx src/test/logic/modelliPreventivoModuliEdili.test.ts --maxWorkers=2 && node scripts/test-fv-rilievi-storage.mjs && node scripts/test-fv-bollette-lavori.mjs && npm run test:pdf-runtime",
@@ -64,7 +64,8 @@
     "check:edge-runtime": "cd scripts/fixtures/edge-runtime && npx --yes deno@2.9.6 check --frozen --lock=deno.lock ../../../supabase/functions/bank-distyra/index.ts ../../../supabase/functions/dispatch-global-webhooks/index.ts ../../../supabase/functions/send-webhook/index.ts ../../../supabase/functions/silvio-chat/index.ts ../../../supabase/functions/silvio-execute-action/index.ts ../../../supabase/functions/fv-leggi-bolletta/index.ts ../../../supabase/functions/fv-calcolo-finanziario/index.ts ../../../supabase/functions/fv-genera-pdf/index.ts",
     "test:pdf-runtime": "cd scripts/fixtures/edge-runtime && npx --yes deno@2.9.6 run --frozen --lock=deno.lock --allow-env=NODE_ENV smoke-pdf.ts",
     "lint:ci": "node scripts/eslint-ratchet.mjs",
-    "test:stabilizzazione-ui": "vitest run src/test/ui/openwaInboxSelezione.test.tsx src/test/ui/nuovaScadenzaAccessibile.test.tsx src/test/ui/fattureModificheConcorrenti.test.tsx src/test/ui/silvioFabPannello.test.tsx src/test/logic/prerenderIndexShell.test.ts --maxWorkers=2"
+    "test:stabilizzazione-ui": "vitest run src/test/ui/openwaInboxSelezione.test.tsx src/test/ui/nuovaScadenzaAccessibile.test.tsx src/test/ui/fattureModificheConcorrenti.test.tsx src/test/ui/silvioFabPannello.test.tsx src/test/logic/prerenderIndexShell.test.ts --maxWorkers=2",
+    "test:company-openwa": "vitest run --config vitest.company-openwa.config.ts"
   },
   "dependencies": {
     "@capacitor/android": "8.5.1",

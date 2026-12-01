@@ -1,3 +1,4 @@
+import { companyWaInvoke, type CompanyWaMessage } from "@/hooks/useCompanyWhatsappLocale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -194,8 +195,12 @@ export function UnifiedContactTimeline({
   // aziendale la query fallisce o torna vuota → si degrada a [] in silenzio,
   // il canale semplicemente non esiste li'.
   const { data: waLocale = [] } = useQuery({
-    queryKey: ["unified_wa_locale", contactId],
+    queryKey: ["unified_wa_locale", contactId, companyId],
     queryFn: async () => {
+      if(companyId !== "00000000-0000-0000-0000-000000000001") {
+        const r=await companyWaInvoke<{messages:CompanyWaMessage[]}>('messages',companyId,{contact_id:contactId});
+        return r.messages.map(m=>({...m,media_url:m.media_path}));
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from("openwa_messages")

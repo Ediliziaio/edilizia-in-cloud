@@ -1,3 +1,4 @@
+import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo, useEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
 import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
@@ -166,10 +167,13 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const [tagPopoverOpen, setTagPopoverOpen] = useState(false);
   const [fieldSearch, setFieldSearch] = useState("");
   const [messageText, setMessageText] = useState("");
-  const [messageChannel, setMessageChannel] = useState<"whatsapp" | "whatsapp_locale" | "email" | "sms">("whatsapp");
+  const [selectedMessageChannel, setMessageChannel] = useState<"whatsapp" | "whatsapp_locale" | "email" | "sms" | null>(null);
   // Contesto piattaforma (superadmin): niente Preventivo (l'opzione non esiste lì)
   // e in più il canale WhatsApp Locale (pool numeri non-ufficiali, solo piattaforma).
   const isPlatformContext = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
+  const companyWa = useCompanyWhatsappLocale(effectiveCompany?.id, !isPlatformContext);
+  const messageChannel=selectedMessageChannel ?? (companyWa.data?.preferred_provider==='openwa' ? "whatsapp_locale" : "whatsapp");
+  const companyWaRequest = useRef<{key:string;id:string}|null>(null);
   const [waLocaleSending, setWaLocaleSending] = useState(false);
   // Auto-grow della textarea composer: cresce col contenuto fino a max-height,
   // poi scrolla. shadcn Textarea è statica, quindi lo facciamo a mano.
@@ -464,9 +468,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     if (!text || to.length < 6 || waLocaleSending) return;
     setWaLocaleSending(true);
     try {
-      const { data, error } = await supabase.functions.invoke("openwa-gateway", {
-        body: { action: "send_text", contact_id: id ?? null, to, text },
-      });
+      const localSession=companyWa.data?.sessions.find(s=>s.state==='connected');
+      const requestKey=`${effectiveCompany?.id}:${id}:${text}`;
+      if(companyWaRequest.current?.key!==requestKey) companyWaRequest.current={key:requestKey,id:crypto.randomUUID()};
+      const { data, error } = isPlatformContext
+        ? await supabase.functions.invoke("openwa-gateway", {body:{action:"send_text",contact_id:id??null,to,text}})
+        : {data:await companyWaInvoke('send_text',effectiveCompany!.id,{contact_id:id,to,text,session_id:localSession?.id,request_id:companyWaRequest.current.id}),error:null};
       if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
       setMessageText("");
@@ -1587,7 +1594,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             {([
               contact.email && { key: "email" as const, icon: Mail, label: "Email", active: "bg-violet-100 text-violet-700 ring-1 ring-violet-300" },
               contact.phone && { key: "whatsapp" as const, icon: MessageSquare, label: "WhatsApp", active: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" },
-              contact.phone && isPlatformContext && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WA Locale", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: "Canale non-ufficiale dal pool numeri della piattaforma (rotazione per tag e capacità giornaliera)" },
+              contact.phone && (isPlatformContext || companyWa.data?.enabled) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WA Locale", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp Locale della piattaforma" : "WhatsApp Locale della tua azienda" },
               contact.phone && { key: "sms" as const, icon: Smartphone, label: "SMS", active: "bg-sky-100 text-sky-700 ring-1 ring-sky-300" },
             ].filter(Boolean) as Array<{ key: typeof messageChannel; icon: typeof Mail; label: string; active: string; title?: string }>).map((ch) => {
               const Icon = ch.icon;
@@ -1611,7 +1618,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
           {/* Riga contestuale: spiega il canale attivo (e per SMS/WA il limite). */}
           {messageChannel === "whatsapp_locale" && (
             <p className="px-3.5 pt-1.5 text-[11px] text-teal-700 flex items-center gap-1">
-              <MessageSquare className="h-3 w-3 shrink-0" /> {tr("Canale non ufficiale · pool numeri piattaforma · nessuna finestra 24h")}
+              <MessageSquare className="h-3 w-3 shrink-0" /> {tr(isPlatformContext ? "Canale non ufficiale · numeri piattaforma" : "Canale non ufficiale · numero WhatsApp della tua azienda")}
             </p>
           )}
           {messageChannel === "sms" && (
