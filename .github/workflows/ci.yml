@@ -1245,7 +1245,7 @@ jobs:
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
-    needs: [frontend-build, typecheck, lint-regressions, test, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
+    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
