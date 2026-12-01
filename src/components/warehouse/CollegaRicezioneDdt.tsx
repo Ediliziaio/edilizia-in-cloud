@@ -86,6 +86,7 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
       setMessaggio(t("Collegamento registrato senza un nuovo carico di magazzino."));
       await client.invalidateQueries({ queryKey: ["ricezione-autonoma-candidati-ddt", companyId, odaId, userId] });
       await client.invalidateQueries({ queryKey: ["ddt"] });
+      await client.invalidateQueries({ queryKey: ["ddt-quote-ricezioni", companyId] });
     } catch (e) {
       const codice = typeof e === "object" && e !== null && "code" in e ? String(e.code) : "";
       setMessaggio(codice === "PT409" ? t("I dati sono cambiati. Aggiorna e verifica di nuovo.") : ["22023", "42501", "PGRST202"].includes(codice) ? t("Verifica non completata. Riprova o controlla i dati.") : t("Esito non confermato. Verifica la richiesta precedente prima di riprovare."));

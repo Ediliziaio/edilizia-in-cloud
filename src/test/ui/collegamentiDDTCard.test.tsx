@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   update: vi.fn(),
   consegne: [] as Array<Record<string, unknown>>,
   righe: [] as Array<Record<string, unknown>>,
+  quote: [] as Array<{riga_id: string; quantita: number}>,
 }));
 
 /** Una catena PostgREST finta: ogni metodo restituisce sé stessa, e alla fine risponde. */
@@ -30,6 +31,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 vi.mock("@/hooks/useConsegneDDT", () => ({
   useConsegneDDT: () => ({ data: m.consegne, isLoading: false, isError: false }),
 }));
+vi.mock("@/hooks/useQuoteRicezioniDDT", () => ({ useQuoteRicezioniDDT: () => ({ data: m.quote, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useDDTRicezione", () => ({
   useDDTRighe: () => ({ data: m.righe, isLoading: false, isError: false }),
 }));
@@ -60,6 +62,7 @@ afterEach(() => {
   m.update.mockReset();
   m.consegne = [];
   m.righe = [];
+  m.quote = [];
 });
 
 const ddt = (extra: Record<string, unknown> = {}) =>
@@ -89,6 +92,16 @@ const apri = (d = ddt(), onApriConsegne?: () => void) =>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+
+it("riconosce una ricezione già collegata senza chiedere un nuovo carico", () => {
+  m.righe = [{ id: "r1", quantita: 2 }];
+  m.quote = [{ riga_id: "r1", quantita: 2 }];
+  apri(ddt({ destinazione: "magazzino" }));
+  expect(screen.getByText("Ricevuto")).toBeInTheDocument();
+  expect(screen.queryByText(/riga da caricare/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Modifica/ }));
+  expect(screen.getByText("L'arrivo è già registrato su quest'ordine.")).toBeInTheDocument();
+});
 
 it("mostra tutte le commesse della bolla, anche quelle delle consegne, e la fattura", async () => {
   m.consegne = [{ id: "k1", riga_id: "r1", quantita: 2, order_id: "c2", tipo: "ingresso", destinazione: "cantiere" }];

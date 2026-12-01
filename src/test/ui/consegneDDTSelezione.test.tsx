@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
   toastError: vi.fn(),
   magazzini: [] as Array<{ id: string }>,
   consegne: [] as Array<Record<string, unknown>>,
+  quote: [] as Array<{riga_id: string; quantita: number}>,
+  quoteError: false,
   quantita: 10,
 }));
 vi.mock("sonner", () => ({ toast: { error: m.toastError, success: vi.fn() } }));
@@ -21,6 +23,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 vi.mock("@/hooks/useConsegneDDT", () => ({
   useConsegneDDT: () => ({ data: m.consegne, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock("@/hooks/useQuoteRicezioniDDT", () => ({ useQuoteRicezioniDDT: () => ({ data: m.quote, isLoading: false, isError: m.quoteError, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useDDTRicezione", () => ({
   useDDTRighe: () => ({
     data: [
@@ -79,9 +82,31 @@ beforeEach(() => {
   m.toastError.mockReset();
   m.magazzini = [];
   m.consegne = [];
+  m.quote = [];
+  m.quoteError = false;
   m.quantita = 10;
 });
 afterEach(cleanup);
+
+it("non propone una seconda consegna per quantità già collegate a una ricezione", () => {
+  m.quote = [{ riga_id: "r1", quantita: 10 }];
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
+  expect(screen.queryByRole("button", { name: "Seleziona tutte" })).not.toBeInTheDocument();
+});
+
+it("propone solo il residuo se la ricezione collegata copre parte della bolla", () => {
+  m.quote = [{ riga_id: "r1", quantita: 4 }];
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
+  selezionaRiga();
+  expect(screen.getByRole("textbox", { name: "Quantità consegnata Cemento" })).toHaveValue("6");
+});
+
+it("blocca la consegna se non riesce a controllare le ricezioni collegate", () => {
+  m.quoteError = true;
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a controllare le consegne precedenti");
+  expect(screen.queryByRole("button", { name: "Seleziona tutte" })).not.toBeInTheDocument();
+});
 
 // 11/11/2026 — Spunta, «Conferma N consegne» e «Crea nuovi articoli» erano
 // sempre in pagina, anche a zero righe scelte («Conferma 0 consegne»).
