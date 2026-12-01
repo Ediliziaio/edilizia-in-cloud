@@ -26,7 +26,7 @@ beforeEach(async () => {
       admin: {
         getUserById: async () => ({
           data: { user: { email: "authorized@example.test" } },
-          error: null,
+          error: null as null,
         }),
       },
     },
@@ -34,7 +34,7 @@ beforeEach(async () => {
       name === "has_permission_for_company"
         ? {
           data: permissions.has(`${args._company_id}:${args._permission}`),
-          error: null,
+          error: null as null,
         }
         : ctx.admin.rpc(name, args),
   };
@@ -124,7 +124,7 @@ describe("Actual company authorization helper; permission RPC responses controll
     await ctx.db.query("UPDATE user_roles SET role='super_admin'");
     admin.auth.admin.getUserById = async () => ({
       data: { user: { email: "removed@example.test" } },
-      error: null,
+      error: null as null,
     });
     await expect(requireCompanyOpenWaSuperAdmin(admin, USER)).rejects
       .toMatchObject({ status: 403 });

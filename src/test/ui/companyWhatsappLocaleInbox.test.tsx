@@ -37,7 +37,10 @@ const messages = [{
   status: "received",
   created_at: "2026-12-01T10:00:00Z",
 }];
-function readData(action: string, params: Record<string, unknown> = {}) {
+function readData(action: string, params: Record<string, unknown> = {}):
+  | { threads: typeof messages; next_cursor: null }
+  | { messages: typeof messages; next_cursor: null }
+  | undefined {
   if (action === "threads") return { threads: messages, next_cursor: null };
   if (action === "thread_messages") {
     return {

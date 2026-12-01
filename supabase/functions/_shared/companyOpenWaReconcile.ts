@@ -111,7 +111,12 @@ export async function reconcileCompanyOpenWa(
           { method: revoke ? "DELETE" : "POST" },
         );
         if (!r.ok && r.status !== 404) throw new Error("Stop not confirmed");
-        const patch = revoke
+        const patch: {
+          state: "revoked" | "disconnected";
+          revoked_at?: string;
+          revocation_pending?: boolean;
+          last_error: string | null;
+        } = revoke
           ? {
             state: "revoked",
             revoked_at: new Date().toISOString(),

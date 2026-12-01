@@ -1,14 +1,14 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { A, B, makeDb, USER } from "../helpers/companyOpenWaDb";
-import { createCompanyOpenWaHandler } from "../../../supabase/functions/_shared/companyOpenWaHandler";
+import { createCompanyOpenWaHandler, type CompanyOpenWaDeps } from "../../../supabase/functions/_shared/companyOpenWaHandler";
 import { recordCompanyOpenWaStop } from "../../../supabase/functions/_shared/companyOpenWaSuppression";
 const SESSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   CONTACT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   PHONE = "393339876543";
 let ctx: Awaited<ReturnType<typeof makeDb>>,
   handler: ReturnType<typeof createCompanyOpenWaHandler>,
-  superAdmin: ReturnType<typeof vi.fn>;
+  superAdmin: Mock<CompanyOpenWaDeps["superAdmin"]>;
 const call = (action: string, extra: any = {}) =>
   handler(
     new Request("https://test", {
@@ -54,7 +54,7 @@ beforeEach(async () => {
     "INSERT INTO marketing_contacts(id,company_id,phone) VALUES($1,$2,$3)",
     [CONTACT, A, PHONE],
   );
-  superAdmin = vi.fn(async () => {});
+  superAdmin = vi.fn<CompanyOpenWaDeps["superAdmin"]>(async () => {});
   handler = createCompanyOpenWaHandler({
     authenticate: async () => ({ admin: ctx.admin, userId: USER }),
     superAdmin,

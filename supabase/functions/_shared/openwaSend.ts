@@ -354,7 +354,7 @@ export async function sendOpenWaMessage(admin: Admin, params: SendParams): Promi
     await owaFetch(cfg, OWA_PATHS.typing(chosen.session_id), {
       method: "POST",
       body: JSON.stringify({ chatId: sendChatId, state: "typing" }),
-    }).catch(() => null);
+    }).catch((): null => null);
     await sleep(humanDelayMs(text.length));
   }
 

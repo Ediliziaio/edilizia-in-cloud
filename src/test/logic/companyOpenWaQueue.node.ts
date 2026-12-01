@@ -75,10 +75,10 @@ beforeEach(async () => {
     ...ctx.admin,
     rpc: async (name: string, args: any) =>
       name === "has_permission_for_company"
-        ? { data: true, error: null }
+        ? { data: true, error: null as null }
         : ctx.admin.rpc(name, args),
   };
-  vi.stubGlobal("Deno", { env: { get: () => undefined } });
+  vi.stubGlobal("Deno", { env: { get: (): string | undefined => undefined } });
 });
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -133,7 +133,7 @@ describe("Persistent company automation queue", () => {
   it("denies enqueue when author lost required permission", async () => {
     admin.rpc = async (name: string, args: any) =>
       name === "has_permission_for_company"
-        ? { data: false, error: null }
+        ? { data: false, error: null as null }
         : ctx.admin.rpc(name, args);
     await expect(enqueueCompanyOpenWa(admin, input())).rejects.toMatchObject({
       status: 403,

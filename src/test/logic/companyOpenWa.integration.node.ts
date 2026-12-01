@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCompanyOpenWaHandler } from "../../../supabase/functions/_shared/companyOpenWaHandler";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { createCompanyOpenWaHandler, type CompanyOpenWaDeps } from "../../../supabase/functions/_shared/companyOpenWaHandler";
 import { createCompanyOpenWaWebhook } from "../../../supabase/functions/_shared/companyOpenWaWebhook";
 import {
   channelAllowed,
@@ -13,7 +13,7 @@ const SA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   SB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 let ctx: Awaited<ReturnType<typeof makeDb>>,
   handler: ReturnType<typeof createCompanyOpenWaHandler>,
-  remote: ReturnType<typeof vi.fn>;
+  remote: Mock<CompanyOpenWaDeps["remote"]>;
 const ok = (json: any = {}) => ({
   ok: true,
   status: 200,
@@ -66,7 +66,7 @@ async function hook(payload: any, signed = true) {
 }
 beforeEach(async () => {
   ctx = await makeDb();
-  remote = vi.fn(async (path: string) =>
+  remote = vi.fn<CompanyOpenWaDeps["remote"]>(async (path: string) =>
     path.endsWith("send-text")
       ? ok({ id: "msg-1" })
       : ok({ status: "ready", phone: "393331234567" })
@@ -612,7 +612,7 @@ describe("Manual document sending", () => {
     expect(
       remote.mock.calls.some(([p, i]) =>
         p.endsWith("send-document") &&
-        JSON.parse(i.body).url.includes("signed=1")
+        JSON.parse(i.body as string).url.includes("signed=1")
       ),
     ).toBe(true);
   });

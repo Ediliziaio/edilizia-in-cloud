@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 export const A = "11111111-1111-4111-8111-111111111111",
   B = "22222222-2222-4222-8222-222222222222",
   USER = "33333333-3333-4333-8333-333333333333";
+// Dynamic SQL rows keep the adapter's existing data shape; failures are
+// explicitly nullable and permit minimal transport-error fixtures.
+type TestDbError = { message?: string; code?: string } | null;
+interface TestDbReply<T = any> { data: T | null; error: TestDbError }
+interface TestStorageWriteReply { error: TestDbError }
 const ident = (s: string) => {
   if (!/^[a-z_][a-z0-9_]*$/i.test(s)) throw new Error("Bad identifier");
   return `"${s}"`;
@@ -91,7 +96,7 @@ class Query implements PromiseLike<any> {
     this.nullable = true;
     return this;
   }
-  async run() {
+  async run(): Promise<TestDbReply> {
     try {
       const table = `public.${ident(this.table)}`;
       const fields = this.fields === "*"
@@ -127,7 +132,7 @@ class Query implements PromiseLike<any> {
       if (
         this.one && (r.rows.length > 1 || (!this.nullable && !r.rows.length))
       ) throw new Error("Cardinality error");
-      return { data: this.one ? r.rows[0] ?? null : r.rows, error: null };
+      return { data: this.one ? r.rows[0] ?? null : r.rows, error: null as null };
     } catch (e: any) {
       return { data: null, error: { message: e.message, code: e.code } };
     }
@@ -167,7 +172,7 @@ export async function makeDb() {
   const files = new Map<string, Uint8Array>();
   const admin = {
     from: (table: string) => new Query(db, table),
-    rpc: async (name: string, args: any) => {
+    rpc: async (name: string, args: any): Promise<TestDbReply> => {
       try {
         const entries = Object.entries(args);
         const sql = `SELECT * FROM public.${ident(name)}(${
@@ -180,7 +185,7 @@ export async function makeDb() {
             : name === "company_openwa_reserve"
             ? r.rows[0]
             : r.rows[0]?.[name],
-          error: null,
+          error: null as null,
         };
       } catch (e: any) {
         return { data: null, error: { code: e.code, message: e.message } };
@@ -188,14 +193,14 @@ export async function makeDb() {
     },
     storage: {
       from: () => ({
-        upload: async (path: string, bytes: Uint8Array) => {
+        upload: async (path: string, bytes: Uint8Array): Promise<TestStorageWriteReply> => {
           files.set(path, bytes);
-          return { error: null };
+          return { error: null as null };
         },
-        remove:async(paths:string[])=>{for(const path of paths)files.delete(path);return {error:null};},
-        createSignedUrl: async (path: string) => ({
+        remove:async(paths:string[]): Promise<TestStorageWriteReply>=>{for(const path of paths)files.delete(path);return {error:null as null};},
+        createSignedUrl: async (path: string): Promise<TestDbReply<{signedUrl:string}>> => ({
           data: { signedUrl: `https://storage.example/${path}?signed=1` },
-          error: null,
+          error: null as null,
         }),
       }),
     },

@@ -57,10 +57,10 @@ beforeEach(async () => {
     ...ctx.admin,
     rpc: async (name: string, args: any) =>
       name === "has_permission_for_company"
-        ? { data: true, error: null }
+        ? { data: true, error: null as null }
         : ctx.admin.rpc(name, args),
   };
-  vi.stubGlobal("Deno", { env: { get: () => undefined } });
+  vi.stubGlobal("Deno", { env: { get: (): string | undefined => undefined } });
 });
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -161,7 +161,7 @@ describe("Persistent, tenant-scoped suppression", () => {
   it("fails closed when suppression lookup is unavailable", async () => {
     const broken = {
       ...admin,
-      rpc: async () => ({ data: null, error: { code: "08006" } }),
+      rpc: async () => ({ data: null as null, error: { code: "08006" } }),
     };
     await expect(isCompanyOpenWaSuppressed(broken, A, PHONE)).rejects.toThrow(
       "non disponibile",

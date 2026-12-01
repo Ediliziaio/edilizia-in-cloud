@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { A, B, makeDb, USER } from "../helpers/companyOpenWaDb";
 import {
   authorizeCompanyWaContextRecord,
   resolveCompanyWaContext,
 } from "../../../supabase/functions/_shared/companyOpenWaContext";
-import { createCompanyOpenWaHandler } from "../../../supabase/functions/_shared/companyOpenWaHandler";
+import { createCompanyOpenWaHandler, type CompanyOpenWaDeps } from "../../../supabase/functions/_shared/companyOpenWaHandler";
 import { createCompanyOpenWaWebhook } from "../../../supabase/functions/_shared/companyOpenWaWebhook";
 import {
   maintainCompanyOpenWa,
@@ -19,7 +19,7 @@ const SESSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   CONTACT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 let ctx: Awaited<ReturnType<typeof makeDb>>,
   handler: ReturnType<typeof createCompanyOpenWaHandler>,
-  remote: ReturnType<typeof vi.fn>;
+  remote: Mock<CompanyOpenWaDeps["remote"]>;
 const ok = (json: any) => ({
   ok: true,
   status: 200,
@@ -68,7 +68,7 @@ beforeEach(async () => {
     "INSERT INTO company_openwa_sessions(id,company_id,provider_session_id,state,identity_verified,phone) VALUES($1,$2,'remote-a','connected',true,'393331234567')",
     [SESSION, A],
   );
-  remote = vi.fn(async (path: string) =>
+  remote = vi.fn<CompanyOpenWaDeps["remote"]>(async (path: string) =>
     path.endsWith("send-text")
       ? ok({ id: "msg-1" })
       : ok({ status: "ready", phone: "393331234567" })
@@ -403,7 +403,7 @@ describe("Retention serialization and record-scoped reads", () => {
           eq() {
             return this;
           },
-          maybeSingle: async () => ({ data: null, error: null }),
+          maybeSingle: async (): Promise<{ data: null; error: null }> => ({ data: null, error: null }),
         }),
       }),
     };
