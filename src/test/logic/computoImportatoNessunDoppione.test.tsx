@@ -22,7 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => { throw new Error("Il salvataggio non deve scrivere direttamente nelle tabelle"); },
   rpc: async (nome: string, args: Record<string, unknown>) => {
     db.calls.push({ nome, args });
-    if (db.fail) return { data: null, error: db.fail };
+    if (db.fail) return { data: null as unknown, error: db.fail };
     const testata = args.p_testata as Record<string, unknown>;
     const righe = args.p_righe as { voce: Record<string, unknown>; misure: Record<string, unknown>[] }[];
     let esistente = db.uploads.find(u => u.id === args.p_request);
@@ -34,10 +34,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       db.voci.push(...righe.map(r => r.voce));db.misure.push(...righe.flatMap(r => r.misure));
     }
     if (db.uncertain) { db.uncertain = false; throw new Error("Risposta persa dopo il commit"); }
-    return { data: { id: esistente.id, riusato, righe: righe.length, misure: righe.flatMap(r => r.misure).length, impronta: "server" }, error: null };
+    return { data: { id: esistente.id, riusato, righe: righe.length, misure: righe.flatMap(r => r.misure).length, impronta: "server" }, error: null as { message: string; code?: string } | null };
   },
   storage: { from: () => ({ upload: async (p: string, _f: File, o?: { contentType?: string }) => {
-    db.file.push(`${p}|${o?.contentType}`);return { error: null };
+    db.file.push(`${p}|${o?.contentType}`);return { error: null as { message: string } | null };
   } }) },
 } }));
 
@@ -126,7 +126,7 @@ describe("computo dalle voci importate", () => {
     vi.spyOn(Storage.prototype,"getItem").mockImplementation(()=>{throw new Error("Bloccato");});
     vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw new Error("Bloccato");});
     const {result}=renderHook(()=>useSalvaComputoImportato("o-private","c-private","u-private"),{wrapper});
-    const dati={voci:VOCI,file:[{file:new File(["x"],"privato.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null};
+    const dati={voci:VOCI,file:[{file:new File(["x"],"privato.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null as number | null};
     db.uncertain=true;await expect(result.current.mutateAsync(dati)).rejects.toThrow(/persa/);
     expect(await result.current.mutateAsync(dati)).toMatchObject({riusato:true});
     expect(db.calls[0].args).toEqual(db.calls[1].args);expect(db.file).toHaveLength(1);
@@ -141,7 +141,7 @@ describe("computo dalle voci importate", () => {
   it("quota storage esaurita con letture ancora possibili non perde il retry in memoria", async () => {
     vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw new Error("Quota esaurita");});
     const {result}=renderHook(()=>useSalvaComputoImportato("o-quota","c-quota","u-quota"),{wrapper});
-    const dati={voci:VOCI,file:[{file:new File(["x"],"quota.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null};
+    const dati={voci:VOCI,file:[{file:new File(["x"],"quota.xlsx"),formato:"Excel",via:"browser" as const}],totaleDocumento:null as number | null};
     db.uncertain=true;await expect(result.current.mutateAsync(dati)).rejects.toThrow(/persa/);
     expect(await result.current.mutateAsync(dati)).toMatchObject({riusato:true});
     expect(db.calls[0].args).toEqual(db.calls[1].args);expect(db.file).toHaveLength(1);

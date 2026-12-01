@@ -50,6 +50,8 @@ Il rollback SQL in `docs/sql-proposte/computo-importazione-atomica.rollback.sql`
 
 Il controllo Supabase del primo push segnalava sette versioni già registrate online e senza file nel repository: `20290715150000`, `20290715151000`, `20290715152000`, `20290716110000`, `20290716110100`, `20290717150000`, `20290717160000`. Riguardano distinte Ri.Ba., classificazione/chiusura delle uscite senza documento e completezza dello storico bancario. I file sono stati recuperati dagli statement del registro remoto: tutti e sette corrispondono tramite MD5 del testo, ignorando solo i newline finali. Non sono stati rieseguiti né modificati dati bancari o contabili per questo riallineamento. La nuova migrazione computi risultava già correttamente allineata.
 
+Durante i controlli un'altra sessione ha registrato anche `20290729100000_comunicazioni_scheda_email`: recuperato il file con lo stesso criterio, senza rieseguirlo. Il main successivo della landing (`14d5c9114`) è stato integrato senza conflitti. Il successivo errore di confezionamento funzioni risultava un timeout di 10 secondi nel download di `@supabase/auth-js` da esm.sh, durante la funzione `send-error-ticket`, non un errore del codice OCR.
+
 ## Verifiche del rilascio
 
 - Suite allargata computo/fabbisogno/lingue/UI/SQL: 940 passati e uno escluso condizionalmente perché richiede `COMPUTO_SOURCE_JSON`, non configurato. La prova specifica della pagina OCR aggiunge sette casi nuovi, verificati insieme alle quattro regressioni di routing.
@@ -57,6 +59,7 @@ Il controllo Supabase del primo push segnalava sette versioni già registrate on
 - Suite OCR completa del gestionale, incluso il nuovo controllo pagina: **944 test superati in 63 file**. Le suite si sovrappongono: questi numeri non vanno sommati alla suite computi per dichiarare un numero di casi distinti.
 - Cinque controlli PostgreSQL 17 effimero con due connessioni concorrenti: lock realmente osservato e nessun duplicato.
 - TypeScript selettivo: zero diagnostiche in nove file. Non equivale al controllo globale, demandato anche alla CI del rilascio.
+- Il primo controllo globale ha trovato sedici diagnostiche nuove nelle fixture: array/null senza tipo e dichiarazione del modulo MJS mancante. Aggiunti tipi espliciti e contratto `.d.mts`, senza cambiare la logica applicativa o alzare la baseline. Verifica selettiva dei sei file interessati: zero diagnostiche con tipi Node; 108 regressioni passate in cinque file. Il controllo globale deve comunque riuscire nella CI del commit finale.
 - `deno check` della vera funzione con lock congelato passato. Avviso relativo a canvas non installato nel controllo statico, senza esecuzione di OCR locale.
 - Lint del frontend modificato senza errori; lint esplicito del server senza errori, con avvisi preesistenti di tipi `any` e codice non usato, documentati nel log.
 - La build completa e i controlli globali vanno verificati sullo SHA effettivamente pubblicato: non usare le build dei cicli precedenti come prova del rilascio attuale.

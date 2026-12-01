@@ -8,7 +8,7 @@ import { interpretaVoce } from "@/lib/distinta/interpretaVoce";
 const v = (extra: Partial<VoceComputo> = {}): VoceComputo => ({ id: "sorgente", descrizione_breve: "Fornitura di cemento CEM II", quantita: 40, unita_misura: "kg", ...extra });
 const genera = (extra: Partial<VoceComputo> = {}) => generaDistinta({ voci: [v(extra)], scomposizioni: [] });
 const collega = (extra: Partial<VoceComputo> = {}) => collegaMateriali(genera(extra).righe, { articoli: [], listini: [], giaUsati: [] });
-const contesto = { magazzino: [], esistenti: [], coperture: [], fasi: [], fornitori: [] };
+const contesto: Parameters<typeof pianoAcquisti>[1] = { magazzino: [], esistenti: [], coperture: [], fasi: [], fornitori: [] };
 
 describe("Integrità del fabbisogno deterministico", () => {
   it.each([NaN, Infinity, -Infinity, -1, 0])("non trasforma la quantità %s in un acquisto", quantita => {
@@ -116,7 +116,7 @@ describe("Rettifiche separate dal documento originale", () => {
     expect(r.verifica_acquisto?.campi_mancanti).toContain("fonte_tecnica");
   });
   it("sfridi misti senza nuova scelta: sospende senza rompere la riapertura", () => {
-    const mista = { ...base, sfrido: null };
+    const mista = { ...base, sfrido: null as number | null };
     const [r] = applicaCorrezioniFabbisogno([mista], { [base.chiave]: correzione({ impronta_origini: improntaOriginiFabbisogno(mista), sfrido_percentuale: undefined }) });
     expect(r.quantita_calcolata).toBe(base.quantita_calcolata); expect(r.rettifica_fabbisogno?.stato).toBe("sospesa");
   });

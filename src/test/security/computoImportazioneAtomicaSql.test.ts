@@ -147,7 +147,7 @@ describe('importazione commessa atomica — SQL reale con auth sintetico',()=>{
  });
 
  it('stesse voci ma originali con byte diversi richiedono revisione esplicita e CAS',async()=>{
-  const file={nome:'computo.xlsx',formato:'Excel',via:'browser',dimensione:100,percorso:null,sha256:'a'.repeat(64)};
+  const file={nome:'computo.xlsx',formato:'Excel',via:'browser',dimensione:100,percorso:null as string | null,sha256:'a'.repeat(64)};
   await save(db,{testata:header({file:[file]})});
   const seconda=header({file:[{...file,sha256:'b'.repeat(64)}]});
   const request='d3000000-0000-4000-a000-000000000044';
@@ -159,7 +159,7 @@ describe('importazione commessa atomica — SQL reale con auth sintetico',()=>{
   expect(raw).toMatchObject({_importazione_commessa_v1:{revisione_di:ids.request,originali:[{sha256:'b'.repeat(64)}]}});
  });
  it('originale legacy senza SHA non viene dichiarato uguale: revisione esplicita',async()=>{
-  const file={nome:'computo.xlsx',formato:'Excel',via:'browser',dimensione:100,percorso:null,sha256:'a'.repeat(64)};
+  const file={nome:'computo.xlsx',formato:'Excel',via:'browser',dimensione:100,percorso:null as string | null,sha256:'a'.repeat(64)};
   await save(db,{testata:header({file:[file]})});
   await db.exec(`update public.computo_uploads set raw_extracted_json=jsonb_set((raw_extracted_json-'_importazione_commessa_v1')||'{"impronta":"legacy"}'::jsonb,'{file,0}',(raw_extracted_json->'file'->0)-'sha256')`);
   await expect(save(db,{request:'d3000000-0000-4000-a000-000000000045',testata:header({file:[file],impronta_legacy:'legacy'})})).rejects.toThrow(/preesistente senza impronta/);

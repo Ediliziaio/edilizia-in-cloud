@@ -161,7 +161,7 @@ describe("Master computo→fabbisogno: aspettative indipendenti dai risultati de
 
   it("16 revisione già ordinata: differenza esplicita e nessuna mutazione di ordini o scelta confermata", () => {
     const [prima] = collega([voce("s16", "Fornitura di cemento CEM II", 100, "kg")]);
-    const esistenti = [{ id: "articolo-commessa", chiave_materiale: prima.chiave, stock_item_id: null, name: prima.descrizione,
+    const esistenti = [{ id: "articolo-commessa", chiave_materiale: prima.chiave, stock_item_id: null as string | null, name: prima.descrizione,
       quantita_calcolata: 100, origini: structuredClone(prima.origini), unita_misura: "kg" }];
     const ordine = { id: "oda-riga", order_item_id: "articolo-commessa", quantity: 100, quantity_received: 40, unit_of_measure: "kg",
       purchase_orders: { id: "oda", oda_number: "SYN-ODA", status: "confermato" } };
