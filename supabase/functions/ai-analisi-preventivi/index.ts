@@ -3,6 +3,7 @@ import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -18,10 +19,13 @@ Deno.serve(async (req) => {
       company_id,
       periodo_mesi = 12,
       domanda,
+      solo_dati = false,
     }: {
       company_id: string;
       periodo_mesi?: number;
       domanda?: string;
+      /** Solo i numeri per i riquadri in cima: non si chiama l'AI e non si paga niente. */
+      solo_dati?: boolean;
     } = body;
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, corsH);
@@ -36,25 +40,42 @@ Deno.serve(async (req) => {
     cutoff.setMonth(cutoff.getMonth() - periodo_mesi);
     const cutoffDate = cutoff.toISOString();
 
-    // Query preventivi from view
-    const { data: preventivi, error: prevErr } = await supabaseAdmin
-      .from("v_preventivo_analisi")
-      .select("*")
+    // I preventivi si leggono da `quotes`, non da `v_preventivo_analisi` (01/12/2026).
+    // Quella vista è `security_invoker` e filtra su `get_my_company_id()`, che per il
+    // service role è NULL: qui tornava SEMPRE zero righe e l'analisi girava a vuoto,
+    // pagando la chiamata AI su un elenco vuoto. Il filtro per azienda va scritto a mano,
+    // perché il service role non passa dalle regole di riga; l'appartenenza l'ha già
+    // controllata `requireCompanyAccess` qui sopra.
+    const { data: righeQuotes, error: prevErr } = await supabaseAdmin
+      .from("quotes")
+      .select(
+        "id, quote_number, tipo_lavoro, status, created_at, signed_at, total, totale_costo_interno, totale_overhead, margine_totale_percentuale, client_name, client_company",
+      )
       .eq("company_id", company_id)
       .in("status", ["accettata", "convertita"])
       .gte("created_at", cutoffDate);
 
     if (prevErr) throw new Error(`Preventivi query error: ${prevErr.message}`);
 
-    // Query prodotti top/bottom — two-step to avoid unsupported PostgREST join filters
-    const { data: acceptedQuotes } = await supabaseAdmin
-      .from("quotes")
-      .select("id")
-      .eq("company_id", company_id)
-      .in("status", ["accettata", "convertita"])
-      .gte("created_at", cutoffDate);
+    // Stesse chiavi che la vista esponeva e che la pagina si aspetta, più il nome del
+    // cliente, che nella vista non c'era: nel prompt usciva sempre «Cliente».
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const preventivi = (righeQuotes ?? []).map((q: any) => ({
+      quote_id: q.id as string,
+      company_id,
+      quote_number: q.quote_number as string | null,
+      tipo_lavoro: q.tipo_lavoro as string | null,
+      status: q.status as string | null,
+      created_at: q.created_at as string | null,
+      signed_at: q.signed_at as string | null,
+      ricavo_totale: q.total as number | null,
+      costo_totale: q.totale_costo_interno as number | null,
+      overhead: q.totale_overhead as number | null,
+      margine_pct: q.margine_totale_percentuale as number | null,
+      cliente_nome: (q.client_company || q.client_name) as string | null,
+    }));
 
-    const quoteIds = (acceptedQuotes ?? []).map((q: any) => q.id as string);
+    const quoteIds = preventivi.map((p) => p.quote_id);
 
     let prodottiStats: any[] | null = null;
     if (quoteIds.length > 0) {
@@ -90,6 +111,33 @@ Deno.serve(async (req) => {
     })();
 
     const valoreMediano = totalPreventivi > 0 ? ricavoTotale / totalPreventivi : 0;
+
+    // Niente AI dove non serve. La pagina chiama questa funzione due volte: una al
+    // caricamento per i soli riquadri in cima (`solo_dati`), una quando si chiede
+    // l'analisi. Prima la prima chiamata pagava un'analisi che nessuno leggeva, e senza
+    // preventivi si pagava un prompt vuoto. Un lavoro chiuso senza AI si registra, non si
+    // paga (CLAUDE.md, «Ogni chiamata AI a pagamento ha un'azienda che la paga»).
+    if (solo_dati || totalPreventivi === 0) {
+      await registraEsitoLavoroAi(supabaseAdmin, {
+        companyId: company_id,
+        flusso: "analisi_preventivi",
+        chiave: `${periodo_mesi}m`,
+        esito: "senza_ai",
+        chiamateAi: 0,
+        motivo: solo_dati ? "richiesti i soli numeri" : "nessun preventivo nel periodo",
+      });
+      return jsonResponse({
+        analisi: null,
+        ai_meta: null,
+        dati: {
+          totalPreventivi,
+          ricavoTotale,
+          margineMediano,
+          valoreMediano,
+          preventivi: preventivi.slice(0, 30),
+        },
+      });
+    }
 
     // Format preventivi for Claude
     const preventiviFormatted = (preventivi ?? [])
@@ -183,7 +231,7 @@ Deno.serve(async (req) => {
         ricavoTotale,
         margineMediano,
         valoreMediano,
-        preventivi: preventivi?.slice(0, 30),
+        preventivi: preventivi.slice(0, 30),
       },
     });
   } catch (err) {
