@@ -18,6 +18,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { etichettaMetodoCosto } from "@/lib/costi/metodiPagamento";
 import { consegnatoFatturatoOda, contabilitaOda, quantitaFornitura, type RataOda, type RigaOdaConsegna } from "@/lib/orders/odaContabilita";
 import { quotaIvata } from "@/lib/fatturazione/quoteOrdini";
+import { lordoQuotaRicezione } from "@/lib/orders/quoteRicezioniOda";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Costo {
@@ -38,6 +39,7 @@ interface Fattura {
   tipo_documento: string | null;
   company_cost_id: string | null;
   imponibile_totale: number | string | null;
+  righe?: unknown;
 }
 
 const dataIt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -59,7 +61,7 @@ export function OdaAccountingCard({
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["oda-contabilita", odaId],
     queryFn: async () => {
-      const [costiRes, fattureRes, quoteRes] = await Promise.all([
+      const [costiRes, fattureRes, quoteRes, ricezioniRes] = await Promise.all([
         documentiDb
           .from("company_costs")
           .select("id, amount, is_paid, due_date, paid_date")
@@ -74,12 +76,20 @@ export function OdaAccountingCard({
           .from("fattura_ricevuta_ordini")
           .select("importo, fattura:fatture_ricevute(id, numero_fattura, data_fattura, totale_documento, imponibile_totale, stato, tipo_documento, company_cost_id)")
           .eq("purchase_order_id", odaId),
+        documentiDb.rpc("oda_fatture_ricezioni_riepilogo", { p_oda: odaId }),
       ]);
       // Un errore di lettura NON deve diventare "nessun costo registrato":
       // la card affermerebbe con sicurezza il contrario del vero.
       if (costiRes.error) throw costiRes.error;
       if (fattureRes.error) throw fattureRes.error;
       if (quoteRes.error) throw quoteRes.error;
+      if (ricezioniRes.error) throw ricezioniRes.error;
+      if (!Array.isArray(ricezioniRes.data)) throw new Error("Riepilogo fatture non disponibile");
+      const idsRicezioni = new Set<string>();
+      for (const q of ricezioniRes.data) {
+        if (!q || typeof q.fattura_id !== "string" || !q.fattura_id || idsRicezioni.has(q.fattura_id) || q.imponibile == null || !Number.isFinite(Number(q.imponibile)) || Number(q.imponibile) < 0 || typeof q.da_verificare !== "boolean") throw new Error("Riepilogo fatture non valido");
+        idsRicezioni.add(q.fattura_id);
+      }
       const quote = ((quoteRes.data ?? []) as Array<{
         importo: number | string;
         fattura: (Fattura & { imponibile_totale: number | string | null }) | null;
@@ -95,8 +105,26 @@ export function OdaAccountingCard({
             q.fattura!.totale_documento != null ? Number(q.fattura!.totale_documento) : null,
           ),
         }));
+      const giaPresenti = new Set([...((fattureRes.data ?? []) as Fattura[]), ...quote].map((f) => f.id));
+      const attribuzioni = (ricezioniRes.data as Array<{ fattura_id: string; imponibile: number | string; da_verificare: boolean }>).filter((q) => !giaPresenti.has(q.fattura_id));
+      const indirette: Array<Fattura & { quota: number }> = [];
+      let daVerificare = false;
+      if (attribuzioni.length) {
+        const res = await documentiDb.from("fatture_ricevute").select("id, numero_fattura, data_fattura, totale_documento, stato, tipo_documento, company_cost_id, imponibile_totale, righe").in("id", attribuzioni.map((q) => q.fattura_id));
+        if (res.error) throw res.error;
+        const documenti = (res.data ?? []) as Fattura[];
+        if (documenti.length !== new Set(attribuzioni.map((q) => q.fattura_id)).size) throw new Error("Fatture collegate non disponibili");
+        for (const q of attribuzioni) {
+          const fattura = documenti.find((f) => f.id === q.fattura_id)!;
+          const netto = Number(q.imponibile);
+          const base = fattura.imponibile_totale == null ? null : Number(fattura.imponibile_totale);
+          const lordo = lordoQuotaRicezione(netto, base, fattura.totale_documento == null ? null : Number(fattura.totale_documento), fattura.righe);
+          if (q.da_verificare || lordo == null) { daVerificare = true; continue; }
+          indirette.push({ ...fattura, imponibile_totale: netto, totale_documento: lordo, quota: netto / base! });
+        }
+      }
       const costi = (costiRes.data ?? []) as Costo[];
-      const quoteMancanti = quote.filter(q => q.company_cost_id && !costi.some(c => c.id === q.company_cost_id));
+      const quoteMancanti = [...quote, ...indirette].filter(q => q.company_cost_id && !costi.some(c => c.id === q.company_cost_id));
       if (quoteMancanti.length) {
         const res = await documentiDb.from('company_costs')
           .select('id, amount, is_paid, due_date, paid_date').is('annullato_il', null)
@@ -123,10 +151,11 @@ export function OdaAccountingCard({
         costi,
         // Se un documento storico compare in entrambi i collegamenti, la
         // ripartizione esplicita prevale sul totale dell'intera fattura.
-        fatture: [...new Map([...((fattureRes.data ?? []) as Fattura[]), ...quote]
+        fatture: [...new Map([...indirette, ...((fattureRes.data ?? []) as Fattura[]), ...quote]
           .filter(f => !['annullata', 'scartata', 'rifiutata'].includes(f.stato ?? ''))
           .map(f => [f.id, f])).values()],
         rate,
+        daVerificare,
       };
     },
     enabled: !!odaId && stato !== "bozza" && stato !== "annullato",
@@ -171,6 +200,10 @@ export function OdaAccountingCard({
                 {nonPagati > 0 ? t("{n} da pagare", { n: nonPagati }) : t("pagato")}
               </span>
             </button>
+          ) : data?.daVerificare ? (
+            <span className="text-right text-amber-700 text-xs">{t("Da verificare")}</span>
+          ) : fatture.length > 0 ? (
+            <span className="text-right text-slate-400 text-xs">{t("Non ancora contabilizzata")}</span>
           ) : (
             <span className="text-right text-slate-400 text-xs max-w-[60%]">
               {t("Nessuno: l'ordine è ancora un impegno finché non si registra un costo o una fattura")}
@@ -180,7 +213,9 @@ export function OdaAccountingCard({
 
         <div className="flex items-start justify-between gap-3">
           <span className="text-slate-500">{t("Fatturato IVA compresa")}</span>
-          {fatture.length > 0 ? (
+          {data?.daVerificare ? (
+            <span className="text-right text-amber-700 text-xs">{t("Da verificare")}</span>
+          ) : fatture.length > 0 ? (
             <button type="button" disabled={!costi.length} onClick={()=>setPagamentiAperti(true)} className="text-right group">
               <span className="font-semibold text-slate-900 group-hover:text-orange-600 inline-flex items-center gap-1">
                 {formatCurrency(conto.fatturato)}
@@ -240,7 +275,7 @@ export function OdaAccountingCard({
           </div>
         )}
 
-        {conto.stato === "eccede" && (
+        {!data?.daVerificare && conto.stato === "eccede" && (
           <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
             <span>
@@ -248,7 +283,7 @@ export function OdaAccountingCard({
             </span>
           </div>
         )}
-        {conto.stato === "parziale" && (
+        {!data?.daVerificare && conto.stato === "parziale" && (
           <p className="flex items-start gap-1.5 text-xs text-slate-600">
             <FileText className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" />
             <span>
@@ -256,13 +291,13 @@ export function OdaAccountingCard({
             </span>
           </p>
         )}
-        {conto.stato === "combacia" && (
+        {!data?.daVerificare && conto.stato === "combacia" && (
           <p className="flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
             <CheckCircle2 className="h-3.5 w-3.5" /> {t("Fatture e ordine combaciano")}
           </p>
         )}
 
-        {costi.length === 0 && fatture.length === 0 && !!righe?.length && quantita.unita.every(q => q.ricevute === 0) && (
+        {!data?.daVerificare && costi.length === 0 && fatture.length === 0 && !!righe?.length && quantita.unita.every(q => q.ricevute === 0) && (
           <p className="flex items-start gap-1.5 text-[11px] text-slate-400 pt-1">
             <FileText className="h-3 w-3 shrink-0 mt-0.5" />
             {t("Finché non arrivano merce e fattura, questo ordine è un impegno: non pesa ancora sui costi né sulla cassa.")}

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OdaAccountingCard } from "@/components/orders/OdaAccountingCard";
@@ -12,11 +12,15 @@ let DATI: Record<string, unknown[]> = {
     { numero: 2, scadenza: "2026-12-15", importo: 1500, metodo: "riba", stato: "da_pagare" },
   ],
 };
+let RICEZIONI: unknown[] = [];
+let INDIRETTE: unknown[] = [];
+afterEach(() => { RICEZIONI = []; INDIRETTE = []; });
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async () => ({ data: RICEZIONI, error: null }),
     from: (tabella: string) => {
-      const risposta = Promise.resolve({ data: DATI[tabella] ?? [], error: null });
-      const q = { select: () => q, eq: () => q, is: () => q, in: () => q, then: (resolve: (v: unknown) => void) => risposta.then(resolve) };
+      let elencoPerId = false;
+      const q = { select: () => q, eq: () => q, is: () => q, in: () => { elencoPerId = true; return q; }, then: (resolve: (v: unknown) => void) => Promise.resolve({ data: tabella === "fatture_ricevute" && elencoPerId ? INDIRETTE : DATI[tabella] ?? [], error: null }).then(resolve) };
       return q;
     },
   },
@@ -72,5 +76,36 @@ describe("Scheda Contabilità dell'ODA", () => {
     expect(await screen.findByText("Da valorizzare")).toBeTruthy();
     expect(screen.getByText(/1 righe senza prezzo/)).toBeTruthy();
     expect(screen.queryByText(/Finché non arrivano merce e fattura/)).toBeNull();
+  });
+
+  it("conta soltanto la quota delle fatture collegate alle ricezioni", async () => {
+    DATI = { company_costs: [], fatture_ricevute: [], fattura_ricevuta_ordini: [], rate_fornitori: [] };
+    RICEZIONI = [{ fattura_id: "fr", imponibile: 100, da_verificare: false }];
+    INDIRETTE = [{ id: "fr", numero_fattura: "FR-1", data_fattura: "2026-10-31", totale_documento: 244, imponibile_totale: 200, righe: [{ aliquota_iva: "22" }], stato: "contabilizzata", tipo_documento: "TD01" }];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><OdaAccountingCard odaId="oda5" totaleOrdine={122} stato="ricevuto" /></QueryClientProvider>);
+    expect(await screen.findByText("Fatture e ordine combaciano")).toBeTruthy();
+    expect(screen.getByText(/n\. FR-1/)).toBeTruthy();
+  });
+
+  it("non somma la stessa fattura collegata sia all'ordine sia a una ricezione", async () => {
+    const fattura = { id: "fr", numero_fattura: "FR-1", data_fattura: "2026-10-31", totale_documento: 122, imponibile_totale: 100, stato: "contabilizzata", tipo_documento: "TD01" };
+    DATI = { company_costs: [], fatture_ricevute: [fattura], fattura_ricevuta_ordini: [], rate_fornitori: [] };
+    RICEZIONI = [{ fattura_id: "fr", imponibile: 100, da_verificare: false }];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><OdaAccountingCard odaId="oda7" totaleOrdine={122} stato="ricevuto" /></QueryClientProvider>);
+    expect(await screen.findByText("Fatture e ordine combaciano")).toBeTruthy();
+    expect(screen.queryByText(/in più dell'ordine/)).toBeNull();
+  });
+
+  it("non presenta come certo un totale con IVA mista sulla quota indiretta", async () => {
+    DATI = { company_costs: [], fatture_ricevute: [], fattura_ricevuta_ordini: [], rate_fornitori: [] };
+    RICEZIONI = [{ fattura_id: "fr", imponibile: 100, da_verificare: false }];
+    INDIRETTE = [{ id: "fr", numero_fattura: "FR-2", imponibile_totale: 200, totale_documento: 232, righe: [{ aliquota_iva: "22" }, { aliquota_iva: "10" }] }];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><OdaAccountingCard odaId="oda6" totaleOrdine={122} stato="ricevuto" /></QueryClientProvider>);
+    expect((await screen.findAllByText("Da verificare")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Fatture e ordine combaciano")).toBeNull();
+    expect(screen.queryByText("Non ancora arrivata")).toBeNull();
   });
 });

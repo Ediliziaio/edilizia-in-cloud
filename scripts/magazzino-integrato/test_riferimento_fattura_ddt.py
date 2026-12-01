@@ -17,10 +17,19 @@ def verifica():
   return 'insert into fattura_ddt(company_id,fattura_ricevuta_id,numero_ddt,data_ddt,ddt_ricezione_id,origine) values('+','.join([qa.lit(qa.AZ),qa.lit(invoice),qa.lit('QA-'+x['ddt']),'current_date',qa.lit(x['ddt']),qa.lit('manuale')])+')'
  r=qa.execute(documento(invoices[1]));assert r.returncode!=0 and 'PT409' in r.stderr,r.stderr
  qa.must(documento(invoices[0]))
+ r=qa.actor_call('(select json_agg(x) from public.oda_fatture_ricezioni_riepilogo('+qa.lit(x['po'])+') x)')
+ assert r.returncode==0,r.stderr
+ import json
+ riepilogo=json.loads(r.stdout.splitlines()[0]); assert len(riepilogo)==1 and riepilogo[0]['fattura_id']==invoices[0] and float(riepilogo[0]['imponibile'])==80 and not riepilogo[0]['da_verificare'],riepilogo
  doppia='insert into ddt_valorizzazioni(company_id,ddt_id,riga_id,fattura_id,quantita,prezzo_unitario,origine) values('+','.join([qa.lit(qa.AZ),qa.lit(x['ddt']),qa.lit(x['row']),qa.lit(invoices[0]),'4','20',qa.lit('manuale')])+')'
  r=qa.execute(doppia);assert r.returncode!=0 and 'PT409' in r.stderr,r.stderr
  stato=qa.must('select quantity::text||\',\'||unit_cost::text||\',\'||(select count(*) from warehouse_movements where stock_item_id='+qa.lit(x['stock'])+')::text from warehouse_stock where id='+qa.lit(x['stock']))
  assert stato=='4,20.0000,1',stato
+ quota=qa.must('select id from fattura_ricezione_autonoma_quote where fattura_id='+qa.lit(invoices[0])+' and ricezione_id='+qa.lit(rec))
+ rettifica='public.fattura_rettifica_ricezione_autonoma('+','.join([qa.lit(quota),'1',qa.lit('Correzione QA'),'null','null',qa.lit(qa.uid()),'false'])+')'
+ r=qa.actor_call(rettifica);assert r.returncode==0,r.stderr
+ r=qa.actor_call('(select json_agg(x) from public.oda_fatture_ricezioni_riepilogo('+qa.lit(x['po'])+') x)');assert r.returncode==0,r.stderr
+ riepilogo=json.loads(r.stdout.splitlines()[0]);assert len(riepilogo)==1 and float(riepilogo[0]['imponibile'])==60 and riepilogo[0]['da_verificare'],riepilogo
  print('PASS riferimento documentale: stessa fattura ammessa; altra fattura e seconda valorizzazione respinte; un solo movimento')
 
 if __name__=='__main__':verifica()

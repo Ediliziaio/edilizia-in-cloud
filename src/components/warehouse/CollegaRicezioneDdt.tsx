@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,6 +85,7 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
       }
       completaRichiestaRicezione(sessionStorage, chiave, id); setPendente(false);
       setMessaggio(t("Collegamento registrato senza un nuovo carico di magazzino."));
+      refreshFinancialQueries(client);
       await client.invalidateQueries({ queryKey: ["ricezione-autonoma-candidati-ddt", companyId, odaId, userId] });
       await client.invalidateQueries({ queryKey: ["ddt"] });
       await client.invalidateQueries({ queryKey: ["ddt-quote-ricezioni", companyId] });

@@ -34,4 +34,7 @@ for i, ddt in enumerate((ddt2, x['ddt'], ddt2)):
  assert result['righe_prezzate']==(1 if i==0 else 0),result
 state=qa.must('select quantity::text||\',\'||unit_cost::text||\',\'||prezzo_da_definire::text||\',\'||(select count(*) from warehouse_movements where stock_item_id='+qa.lit(x['stock'])+')::text||\',\'||(select count(*) from ddt_valorizzazioni where fattura_id='+qa.lit(invoice)+')::text from warehouse_stock where id='+qa.lit(x['stock']))
 assert state=='4,25.0000,false,2,2',state
+res=qa.actor_call('(select json_agg(x) from public.oda_fatture_ricezioni_riepilogo('+qa.lit(x['po'])+') x)')
+assert res.returncode==0,res.stderr
+riepilogo=json.loads(res.stdout.splitlines()[0]); assert len(riepilogo)==1 and riepilogo[0]['fattura_id']==invoice and float(riepilogo[0]['imponibile'])==100 and not riepilogo[0]['da_verificare'],riepilogo
 print('PASS una fattura XML, due DDT e retry: 4 m, due movimenti, costo medio 25, due valorizzazioni')
