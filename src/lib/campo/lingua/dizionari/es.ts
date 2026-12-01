@@ -13428,6 +13428,7 @@ const dizionario: Dizionario = {
   "un giorno": "un día",
   "Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.": "Queda un día para enviarla al SDI: el envío es un paso aparte.",
   "Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.": "Quedan {n} días para enviarla al SDI: el envío es un paso aparte.",
+  "Clicca per correggere le date reali.": "Haz clic para corregir las fechas reales.",
   "Date fase": "Fechas de la fase",
   "dal": "del",
   "Controlla le date: devono essere valide e la fine non può precedere l'inizio.": "Revisa las fechas: deben ser válidas y el final no puede ser anterior al inicio.",

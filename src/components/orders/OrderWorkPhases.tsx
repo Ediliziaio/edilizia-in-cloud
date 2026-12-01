@@ -1597,6 +1597,9 @@ function PhaseCard({
   const [targetSection, setTargetSection] = useState<{ section: PlanningSection } | null>(null);
   const consumedTarget = useRef<typeof targetSection>(null);
   const datesRef = useRef<HTMLDivElement>(null);
+  // Il campo della fine reale: ci si arriva anche dalla frase «finita il…».
+  const fineRealeRef = useRef<HTMLInputElement>(null);
+  const inizioRealeRef = useRef<HTMLInputElement>(null);
   const peopleRef = useRef<HTMLDivElement>(null);
   const materialsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2041,6 +2044,7 @@ function PhaseCard({
                   <span>{tr("iniziata il")}</span>
                   <Input
                     type="date"
+                    ref={inizioRealeRef}
                     disabled={!canEditOrders}
                     max={oggi}
                     key={`${phase.id}-begun-${phase.iniziata_il ?? ""}`}
@@ -2063,6 +2067,7 @@ function PhaseCard({
                   <span>{tr("finita il")}</span>
                   <Input
                     type="date"
+                    ref={fineRealeRef}
                     disabled={!canEditOrders}
                     max={oggi}
                     key={`${phase.id}-done-${phase.completata_il ?? ""}`}
@@ -2081,7 +2086,17 @@ function PhaseCard({
                   />
                 </label>}
                 {/* Di lato alle date: previsti contro reali, fine vera e ritardo */}
-                {tempi && <TempiFase fase={tempi} oggi={oggi} className="max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3" />}
+                {tempi && <TempiFase
+                  fase={tempi}
+                  oggi={oggi}
+                  className="max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3"
+                  onCorreggi={canEditOrders ? () => {
+                    const campo = fineRealeRef.current ?? inizioRealeRef.current;
+                    campo?.focus();
+                    // Chrome e Safari aprono il calendario; altrove resta il fuoco.
+                    (campo as HTMLInputElement & { showPicker?: () => void })?.showPicker?.();
+                  } : undefined}
+                />}
                 {squadreFase.length > 0 && (
                   <span className="text-[11px] text-muted-foreground max-sm:hidden">{tr("Le squadre della fase seguono queste date.")}</span>
                 )}

@@ -14361,6 +14361,7 @@ const dizionario: Dizionario = {
   "un giorno": "një ditë",
   "Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.": "Ka mbetur një ditë për ta dërguar në SDI: dërgimi është hap më vete.",
   "Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.": "Kanë mbetur {n} ditë për ta dërguar në SDI: dërgimi është hap më vete.",
+  "Clicca per correggere le date reali.": "Kliko për të korrigjuar datat reale.",
   "Date fase": "Datat e fazës",
   "dal": "nga",
   "Controlla le date: devono essere valide e la fine non può precedere l'inizio.": "Kontrollo datat: duhet të jenë të vlefshme dhe fundi nuk mund të jetë para fillimit.",

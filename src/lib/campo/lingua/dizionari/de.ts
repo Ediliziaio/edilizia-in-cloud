@@ -13428,6 +13428,7 @@ const dizionario: Dizionario = {
   "un giorno": "einem Tag",
   "Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.": "Es bleibt ein Tag für die Übermittlung an das SDI: das Senden ist ein eigener Schritt.",
   "Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.": "Es bleiben {n} Tage für die Übermittlung an das SDI: das Senden ist ein eigener Schritt.",
+  "Clicca per correggere le date reali.": "Zum Korrigieren der tatsächlichen Termine klicken.",
   "Date fase": "Phasentermine",
   "dal": "vom",
   "Controlla le date: devono essere valide e la fine non può precedere l'inizio.": "Prüf die Daten: Sie müssen gültig sein, und das Ende darf nicht vor dem Beginn liegen.",

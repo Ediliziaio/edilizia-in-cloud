@@ -13428,6 +13428,7 @@ const dizionario: Dizionario = {
   "un giorno": "نهار واحد",
   "Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.": "بقا نهار واحد باش تصيفطها ل SDI: الإرسال خطوة بوحدها.",
   "Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.": "بقاو {n} يام باش تصيفطها ل SDI: الإرسال خطوة بوحدها.",
+  "Clicca per correggere le date reali.": "كليكي باش تصحح التواريخ ديال بصح.",
   "Date fase": "التواريخ ديال المرحلة",
   "dal": "من",
   "Controlla le date: devono essere valide e la fine non può precedere l'inizio.": "راجع التواريخ: خاصهم يكونو صحاح والنهاية ما تقدرش تكون قبل البداية.",

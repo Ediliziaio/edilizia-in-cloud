@@ -14361,6 +14361,7 @@ const dizionario: Dizionario = {
   "un giorno": "o zi",
   "Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.": "A mai rămas o zi ca s-o trimiți la SDI: trimiterea e un pas separat.",
   "Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.": "Mai sunt {n} zile ca s-o trimiți la SDI: trimiterea e un pas separat.",
+  "Clicca per correggere le date reali.": "Dă clic pentru a corecta datele reale.",
   "Date fase": "Date fază",
   "dal": "de la",
   "Controlla le date: devono essere valide e la fine non può precedere l'inizio.": "Verifică datele: trebuie să fie valide, iar sfârșitul nu poate fi înaintea începutului.",

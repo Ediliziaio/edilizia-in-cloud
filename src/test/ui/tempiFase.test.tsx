@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TempiFase, ilGiorno, testoTempi } from "@/components/orders/TempiFase";
 import { fasiCronoprogramma, type FaseInput } from "@/lib/orders/cronoprogramma";
 
@@ -92,5 +92,22 @@ describe("accanto alle date", () => {
     const tempi = screen.getByTestId("tempi-f1");
     expect(tempi).toHaveTextContent("Previsti 7 giorni · doveva finire il 05/08 · 62 giorni di ritardo");
     expect(screen.getByText("62 giorni di ritardo", { selector: ".sm\\:hidden" })).toBeInTheDocument();
+  });
+});
+
+describe("la frase porta alle date reali (01/12/2026)", () => {
+  it("con onCorreggi è un pulsante che chiama chi apre il campo", () => {
+    const onCorreggi = vi.fn();
+    const f = fase({ status: "completata", start_date: "2026-09-16", end_date: "2026-09-16", completata_il: "2026-11-19" });
+    render(<TempiFase fase={f} oggi={oggi} onCorreggi={onCorreggi} />);
+    const bottone = screen.getByRole("button");
+    expect(bottone).toHaveTextContent("finita il 19/11");
+    fireEvent.click(bottone);
+    expect(onCorreggi).toHaveBeenCalledTimes(1);
+  });
+
+  it("senza (chi non può modificare) resta testo, non un pulsante", () => {
+    render(<TempiFase fase={fase({ status: "completata", completata_il: "2026-11-19" })} oggi={oggi} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

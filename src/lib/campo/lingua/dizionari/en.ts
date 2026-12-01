@@ -13428,6 +13428,7 @@ const dizionario: Dizionario = {
   "un giorno": "one day",
   "Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.": "One day left to send it to the SDI: sending is a separate step.",
   "Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.": "{n} days left to send it to the SDI: sending is a separate step.",
+  "Clicca per correggere le date reali.": "Click to correct the actual dates.",
   "Date fase": "Stage dates",
   "dal": "from",
   "Controlla le date: devono essere valide e la fine non può precedere l'inizio.": "Check the dates: they must be valid and the end cannot be before the start.",

@@ -115,14 +115,27 @@ function fonti(f: FaseCrono, tr: Traduttore): string | undefined {
  * erano previsti, quanti ce ne sono voluti, quando è finita davvero e di
  * quanto si è sforato. Da telefono solo la versione breve, se qualcosa non va.
  */
-export function TempiFase({ fase, oggi, className }: { fase: FaseCrono; oggi: string; className?: string }) {
+export function TempiFase({ fase, oggi, className, onCorreggi }: { fase: FaseCrono; oggi: string; className?: string; onCorreggi?: () => void }) {
   const tr = useT();
   const testo = testoTempi(fase, oggi, tr);
   if (!testo || !testo.lungo) return null;
+  const dentro = <>
+    <span className="max-sm:hidden">{testo.lungo}</span>
+    {testo.breve && <span className="sm:hidden">{testo.breve}</span>}
+  </>;
+  const stile = cn("text-xs tabular-nums", COLORE[testo.tono], className);
+  // «finita il 19/11 · 64 giorni di ritardo» è la frase che il titolare legge
+  // per prima: si clicca e si corregge lì, senza cercare il campo (01/12/2026).
+  if (!onCorreggi) return <span className={stile} data-testid={`tempi-${fase.id}`} title={fonti(fase, tr)}>{dentro}</span>;
   return (
-    <span className={cn("text-xs tabular-nums", COLORE[testo.tono], className)} data-testid={`tempi-${fase.id}`} title={fonti(fase, tr)}>
-      <span className="max-sm:hidden">{testo.lungo}</span>
-      {testo.breve && <span className="sm:hidden">{testo.breve}</span>}
-    </span>
+    <button
+      type="button"
+      onClick={onCorreggi}
+      className={cn(stile, "rounded text-left underline decoration-dotted underline-offset-2 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary")}
+      data-testid={`tempi-${fase.id}`}
+      title={[fonti(fase, tr), tr("Clicca per correggere le date reali.")].filter(Boolean).join(" ")}
+    >
+      {dentro}
+    </button>
   );
 }
