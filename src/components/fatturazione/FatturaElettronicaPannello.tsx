@@ -27,7 +27,8 @@ import { fatturaXmlTabellareHtml, generaPdfFatturaXml } from "@/lib/fatturazione
 import { verificaFormale, type RisultatoVerifica } from "@/lib/fatturazione/verificaFormale";
 import { stampaPreventivoNativo } from "@/lib/fotovoltaico/htmlToPdf";
 import type { AnagraficaAzienda, DocumentoFiscale } from "@/types/fatturazione";
-import { avvisoEmissione } from "@/lib/fatturazione/emissioneBozza";
+import { avvisoEmissione, emissioneConDataOdierna } from "@/lib/fatturazione/emissioneBozza";
+import { ScegliDataEmissione, oggiIso } from "@/components/fatturazione/ScegliDataEmissione";
 import { annoDelDocumento } from "@/lib/fatturazione/primaEmissione";
 import { AvvisoNumerazione } from "@/components/fatturazione/AvvisoNumerazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -42,7 +43,8 @@ interface Props {
   isAggiorna?: boolean;
   onEsportaXml: () => void;
   /** «Emetti» per una bozza: assegna il numero definitivo e la porta a «Da inviare allo SDI». */
-  onEmetti?: () => void;
+  /** Emette; con una data, il documento prende quella (fine mese). */
+  onEmetti?: (data?: string) => void;
   isEmitting?: boolean;
 }
 
@@ -99,6 +101,8 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
   const [vista, setVista] = useState<{ html: string; titolo: string } | null>(null);
   const [verifica, setVerifica] = useState<RisultatoVerifica | null>(null);
   const [lavoro, setLavoro] = useState<"vista" | "verifica" | "pdf" | null>(null);
+  // La data con cui emettere: oggi, salvo che la si cambi nel dialogo.
+  const [dataEmissione, setDataEmissione] = useState(oggiIso);
 
   const f = faseSdi(doc as never);
   const bozza = doc.stato === "bozza";
@@ -213,10 +217,14 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
                   <AlertDialogDescription>{t("Emetti questa {tipoLabel}? {avviso} L'emissione non può essere annullata.", { tipoLabel: t(tipoLabel), avviso: t(avvisoEmissione(doc)) })}</AlertDialogDescription>
                   {/* La numerazione, finché si è in tempo (16/11/2026). */}
                   <AvvisoNumerazione companyId={doc.company_id} tipo={doc.tipo} anno={annoDelDocumento(doc)} />
+                  {/* Fine mese: la fattura si data 30/11 anche se la emetti il 1º dicembre. */}
+                  {emissioneConDataOdierna(doc) && (
+                    <ScegliDataEmissione valore={dataEmissione} onChange={setDataEmissione} disabled={isEmitting} />
+                  )}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={onEmetti} disabled={isEmitting}>
+                  <AlertDialogAction onClick={() => onEmetti?.(emissioneConDataOdierna(doc) ? dataEmissione : undefined)} disabled={isEmitting}>
                     {isEmitting ? t("Emissione in corso…") : t("Emetti documento")}
                   </AlertDialogAction>
                 </AlertDialogFooter>

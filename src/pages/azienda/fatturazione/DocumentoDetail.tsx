@@ -39,7 +39,8 @@ import { useEffect, useState } from "react";
 import { TIPI_SDI } from "@/lib/fatturazione/sdiCassetto";
 import type { AnagraficaAzienda, RigaDocumento } from "@/types/fatturazione";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
-import { avvisoEmissione } from "@/lib/fatturazione/emissioneBozza";
+import { avvisoEmissione, emissioneConDataOdierna } from "@/lib/fatturazione/emissioneBozza";
+import { ScegliDataEmissione, oggiIso } from "@/components/fatturazione/ScegliDataEmissione";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { annoDelDocumento } from "@/lib/fatturazione/primaEmissione";
 import { AvvisoNumerazione } from "@/components/fatturazione/AvvisoNumerazione";
@@ -95,6 +96,8 @@ export default function DocumentoDetail() {
   const [convertLoading, setConvertLoading] = useState(false);
   const [pagaAperto, setPagaAperto] = useState(false);
   const [emailAperta, setEmailAperta] = useState(false);
+  // La data con cui emettere: oggi, salvo che la si cambi nel dialogo.
+  const [dataEmissione, setDataEmissione] = useState(oggiIso);
   // Invio e esito, gli stessi dell'editor: dopo l'invio la pagina si rilegge da
   // sola e passa a «In elaborazione» (24/09/2026).
   const invioSdi = useInvioSdi();
@@ -199,9 +202,9 @@ export default function DocumentoDetail() {
   // Emissione dal dettaglio: il documento è già salvato (non in modifica), quindi
   // basta la mutation; a esito riuscito si rilegge e il riquadro SDI avanza a
   // «Da inviare allo SDI». L'esito e gli errori li annuncia useEmittiDocumento.
-  const handleEmetti = () => {
+  const handleEmetti = (data?: string) => {
     if (emittiMutation.isPending) return;
-    emittiMutation.mutate(doc.id, { onSuccess: () => { void refetch(); } });
+    emittiMutation.mutate({ id: doc.id, data: data ?? null }, { onSuccess: () => { void refetch(); } });
   };
 
   const handleConvertToFattura = async () => {
@@ -290,10 +293,14 @@ export default function DocumentoDetail() {
                 <AlertDialogDescription>{t("Emetti questa {tipoLabel}? {doc} L'emissione non può essere annullata.", { tipoLabel: String(tipoLabel ?? ""), doc: String(avvisoEmissione(doc) ?? "") })}</AlertDialogDescription>
                 {/* La numerazione, finché si è in tempo (16/11/2026). */}
                 <AvvisoNumerazione companyId={doc.company_id} tipo={doc.tipo} anno={annoDelDocumento(doc)} />
+                {/* Fine mese: la fattura si data 30/11 anche se la emetti il 1º dicembre. */}
+                {emissioneConDataOdierna(doc) && (
+                  <ScegliDataEmissione valore={dataEmissione} onChange={setDataEmissione} disabled={emittiMutation.isPending} />
+                )}
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleEmetti} disabled={emittiMutation.isPending}>
+                <AlertDialogAction onClick={() => handleEmetti(emissioneConDataOdierna(doc) ? dataEmissione : undefined)} disabled={emittiMutation.isPending}>
                   {emittiMutation.isPending ? t("Emissione in corso…") : t("Emetti documento")}
                 </AlertDialogAction>
               </AlertDialogFooter>

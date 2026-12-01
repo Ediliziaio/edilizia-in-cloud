@@ -51,9 +51,13 @@ describe("FatturaElettronicaPannello: «Emetti» per una bozza", () => {
     // La conferma avverte che il numero definitivo è assegnato adesso, senza ritorno.
     fireEvent.click(emetti);
     expect(await screen.findByText(/numero definitivo/i)).toBeInTheDocument();
-    expect(screen.getByText(/aggiornata a oggi/)).toBeInTheDocument();
+    // Dal 01/12/2026 la data si sceglie lì: oggi se non la si cambia.
+    expect(screen.getByText(/la data è quella qui sotto, oggi se non la cambi/)).toBeInTheDocument();
+    expect(screen.getByTestId("data-emissione-scelta")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Emetti documento" }));
     expect(onEmetti).toHaveBeenCalledTimes(1);
+    // La data scelta arriva a chi emette: senza, il documento prenderebbe oggi.
+    expect(onEmetti).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
   });
 
   it("senza il gancio onEmetti il riquadro resta com'era: nessun pulsante «Emetti»", () => {
@@ -88,7 +92,7 @@ describe("FatturaElettronicaPannello: «Emetti» per una bozza", () => {
 describe("DocumentoDetail: l'azione «Emetti» sul dettaglio", () => {
   it("riusa useEmittiDocumento e rilegge il documento a emissione riuscita", () => {
     expect(sorgenteDettaglio).toContain("useEmittiDocumento");
-    expect(sorgenteDettaglio).toContain("emittiMutation.mutate(doc.id, { onSuccess: () => { void refetch(); } })");
+    expect(sorgenteDettaglio).toContain("emittiMutation.mutate({ id: doc.id, data: data ?? null }, { onSuccess: () => { void refetch(); } })");
   });
 
   it("mostra «Emetti» solo per una bozza SDI nativa, mai per fatturazione esterna, proforma o preventivo", () => {

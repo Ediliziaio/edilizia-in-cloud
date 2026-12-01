@@ -68,6 +68,15 @@ describe("Un solo ingresso atomico per l'emissione nell'app", () => {
     expect(m.rpc).toHaveBeenCalledExactlyOnceWith("documento_emetti_oggi",{p_documento_id:"draft"});
     expect(m.calls.some(x=>["update","insert"].includes(String(x[0])))).toBe(false);
   });
+  it("con una data scelta passa dal motore che la scrive, sempre in una chiamata sola (01/12/2026)", async () => {
+    await (useEmittiDocumento() as unknown as {mutationFn:(a:unknown)=>Promise<unknown>}).mutationFn({id:"draft",data:"2026-11-30"});
+    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("documento_emetti_in_data",{p_documento_id:"draft",p_data:"2026-11-30"});
+    expect(m.calls.some(x=>["update","insert"].includes(String(x[0])))).toBe(false);
+  });
+  it("senza data resta l'emissione di oggi", async () => {
+    await (useEmittiDocumento() as unknown as {mutationFn:(a:unknown)=>Promise<unknown>}).mutationFn({id:"draft"});
+    expect(m.rpc).toHaveBeenCalledExactlyOnceWith("documento_emetti_oggi",{p_documento_id:"draft"});
+  });
   it("propaga il motivo concreto del server, senza retry automatico dell'emissione", async () => {
     m.rpc.mockResolvedValue({error:{message:"Cronologia incoerente"}});
     await expect((useEmittiDocumento() as unknown as {mutationFn:(id:string)=>Promise<unknown>}).mutationFn("draft")).rejects.toThrow("Cronologia incoerente");
@@ -76,9 +85,10 @@ describe("Un solo ingresso atomico per l'emissione nell'app", () => {
 });
 
 describe("Conferma coerente con i dati definitivi", () => {
-  it("spiega data automatica, numero non prenotato, scadenze invariate e invio separato", () => {
+  it("spiega data scelta, numero non prenotato, scadenze invariate e invio separato", () => {
     expect(emissioneConDataOdierna(m.row)).toBe(true);
-    expect(avvisoEmissione(m.row)).toMatch(/aggiornata a oggi/);
+    // Dal 01/12/2026 la data si sceglie nel dialogo (fatture di fine mese).
+    expect(avvisoEmissione(m.row)).toMatch(/la data è quella qui sotto, oggi se non la cambi/);
     expect(avvisoEmissione(m.row)).toMatch(/Scadenze e importi restano invariati/);
     expect(avvisoEmissione(m.row)).toMatch(/SDI è il passaggio successivo/);
   });

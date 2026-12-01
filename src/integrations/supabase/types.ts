@@ -163572,6 +163572,10 @@ export type Database = {
         Returns: Json
       }
       documento_emetti: { Args: { p_documento_id: string }; Returns: Json }
+      documento_emetti_in_data: {
+        Args: { p_data?: string; p_documento_id: string }
+        Returns: Json
+      }
       documento_emetti_oggi: { Args: { p_documento_id: string }; Returns: Json }
       documento_fattura_da_ddt: {
         Args: { p_company_id: string; p_dati: Json; p_ddt_id: string }
