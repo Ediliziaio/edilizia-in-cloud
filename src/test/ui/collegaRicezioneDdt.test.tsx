@@ -2,12 +2,13 @@ import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 const stato = vi.hoisted(() => ({ rpc: vi.fn(), lingua: "it" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: stato.rpc } }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({useT: () => (s:string, valori:Record<string,string|number> = {}) => (stato.lingua === "en" ? ({"Collega ricezioni ai DDT":"Link receipts to delivery notes", "Aggiorna dalla prima pagina":"Refresh from first page"} as Record<string,string>)[s] ?? s : s).replace(/\{(\w+)\}/g, (_m,k:string) => String(valori[k] ?? ""))}));
 import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
 const candidato = { ricezione_id:"rec", receipt_date:"2026-11-30", description:"Cemento", unit_of_measure:"pz", ddt_id:"ddt", numero_ddt:"42", data_ricezione:"2026-12-01", riga_id:"riga", residuo_ddt:5, residuo_ricezione:3, collegata:1, compatibile:true, unita_da_verificare:false, esclusa:false, descrizione_bolla:"Cemento", unita_bolla:"pz" };
-function apri(abilitato = true) { render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><CollegaRicezioneDdt odaId="oda" companyId="azienda" userId="utente" abilitato={abilitato} /></QueryClientProvider>); }
+function apri(abilitato = true) { render(<MemoryRouter><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><CollegaRicezioneDdt odaId="oda" companyId="azienda" userId="utente" abilitato={abilitato} /></QueryClientProvider></MemoryRouter>); }
 beforeEach(() => { sessionStorage.clear(); stato.rpc.mockReset(); stato.lingua="it"; });
 afterEach(cleanup);
 it("mostra residui e collega solo la quantità confermata", async () => {
@@ -52,6 +53,7 @@ it("mostra il limite e naviga le pagine usando il cursore", async () => {
 it("richiede verifica esplicita e motivazione prima di indicare una consegna diversa", async () => {
  stato.rpc.mockImplementation(async (nome:string) => nome === "ricezione_autonoma_candidati_ddt" ? {data:{candidati:[{...candidato,compatibile:false,collegata:0}],altra_pagina:false},error:null} : {data:{},error:null});
  apri();fireEvent.click(screen.getByText("Collega ricezioni ai DDT"));
+ expect(await screen.findByRole("link",{name:"Apri DDT"})).toHaveAttribute("href", "/azienda/ddt/ddt");
  fireEvent.click(await screen.findByText("La bolla riguarda una consegna diversa"));
  fireEvent.click(screen.getByText("Registra verifica"));
  expect(screen.getByRole("alert")).toHaveTextContent("almeno 10 caratteri");

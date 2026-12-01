@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -119,6 +120,7 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
         <p>{t("Ricezione")} {c.receipt_date} · {t("Bolla")} {c.data_ricezione || t("senza data")}</p>
         <p>{t("Residuo ricezione")}: {c.residuo_ricezione} {c.unit_of_measure} · {t("Residuo bolla")}: {c.residuo_ddt} {c.unit_of_measure} · {t("Già collegati")}: {c.collegata}</p>
         {typeof c.unita_da_verificare !== "boolean" ? <p role="alert">{t("Lettura non disponibile. Verifica che il servizio dati sia aggiornato e riprova.")}</p> : (c.unita_da_verificare || !c.compatibile) && <p>{c.unita_da_verificare ? t("Unità storica non verificata: serve una verifica separata.") : t("Per collegare, abbina la riga della bolla allo stesso articolo dell’ordine e verifica fornitore e unità.")}</p>}
+        {c.unita_da_verificare === false && !c.compatibile && <Button asChild type="button" variant="outline" size="sm"><Link to={`/azienda/ddt/${c.ddt_id}`}>{t("Apri DDT")}</Link></Button>}
         {c.compatibile && c.unita_da_verificare === false && !c.esclusa && max > 0 && <div className="flex gap-2"><Input aria-label={t("Quantità da collegare {articolo} DDT {numero}",{articolo:c.description || t("articolo"),numero:c.numero_ddt || t("senza numero")})} type="number" min="0" max={max} step="any" value={quantita[key] ?? ""} onChange={e => setQuantita(v => ({ ...v, [key]: e.target.value }))} /><Button type="button" disabled={occupato || pendente} onClick={() => collega(c)}>{t("Collega")}</Button></div>}
         {c.unita_da_verificare === false && Number(c.residuo_ricezione)>0 && Number(c.collegata)===0 && <VerificaDiversa c={c} companyId={companyId} userId={userId} aggiorna={() => void query.refetch()} />}
       </div>; })}
