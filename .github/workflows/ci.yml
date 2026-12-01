@@ -337,12 +337,23 @@ jobs:
           node --input-type=module -e
           "import { chromium } from 'playwright'; const browser = await chromium.launch({headless:true}); await browser.close();"
       - name: Build application and prerender public routes
-        # La build di Vite supera gli 8 GB di heap (OOM il 23/11/2026 su cc0efb69d e prima su
-        # 281b9a352). Il runner ha 16 GB: qui 12 GB. Cloudflare Pages resta sul default di
-        # package.json (8 GB), perché il suo ambiente di build non ne ha di più.
+        # On the 16 GB runner, a 12 GiB process-tree budget leaves OS headroom.
+        # Bun + Tailwind workers use the aggregate RSS guard; BUILD_HEAP_MB only
+        # controls the subsequent Node prerender heap. Pages/local keep the
+        # launcher's separate 8 GiB default; no guard or build stage is skipped.
         env:
+          BUILD_MAX_RSS_MB: '12288'
           BUILD_HEAP_MB: '12288'
+          EIC_BUILD_METRICS_FILE: work/build-memory/frontend-bundle.json
         run: npm run build
+      - name: Save bundle resource diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build-metrics-${{ github.sha }}
+          path: work/build-memory/*.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify prerendered routes
         run: npm run prerender:verify
       - name: Save build output
@@ -350,6 +361,7 @@ jobs:
         with:
           name: frontend-${{ github.sha }}
           path: dist
+          include-hidden-files: true
           retention-days: 3
 
   # ─────────────────────────────────────────────────────────────────────────
@@ -1223,6 +1235,50 @@ jobs:
       - name: Clean up test container
         if: always()
         run: docker rm -f quote-cad-ci 2>/dev/null || true
+
+  deploy-frontend:
+    name: Deploy verified frontend artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Require every validation job, including critical-tests/document-search
+    # through their strict "test" aggregate. No PR/tag or failed/skipped gate
+    # can publish; the artifact is downloaded from this run and exact commit.
+    needs: [frontend-build, typecheck, lint-regressions, test, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download verified output from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
+          path: dist
+      - name: Recheck downloaded prerendered output
+        run: |
+          test -f dist/index.html
+          test -f dist/_routes.json
+          node scripts/prerender-verify.mjs
+      - name: Install pinned upload CLI
+        run: npm install --global wrangler@4.170.0
+      - name: Publish prebuilt assets and same-commit Pages Functions
+        # Checkout retains functions/ and shared/ for Wrangler's Pages Functions
+        # bundling. It does not rerun Vite, install app deps or change bindings.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          wrangler pages deploy dist --project-name edilizia-in-cloud --branch main --commit-hash "$GITHUB_SHA"
 
   deploy-functions:
     name: Deploy edge functions

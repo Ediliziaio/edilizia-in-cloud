@@ -70556,5 +70556,11 @@ const dizionario: Dizionario = {
   "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "No tengo los movimientos del banco {periodi}: la comparación con el banco no cubre ese período.",
   "Carica l'estratto conto": "Cargar el extracto bancario",
   "Crea un conto e carica l'estratto conto": "Crea una cuenta y carga el extracto bancario",
+  "Scegli il numero aziendale": "Elige el número de la empresa",
+  "Tutti i numeri aziendali": "Todos los números de la empresa",
+  "Numero da collegare": "Número por conectar",
+  "scollegato": "desconectado",
+  "Messaggio WhatsApp Locale": "Mensaje de WhatsApp Locale",
+  "Invia messaggio WhatsApp Locale": "Enviar mensaje de WhatsApp Locale",
 };
 export default dizionario;

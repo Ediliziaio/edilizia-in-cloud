@@ -16,6 +16,7 @@ const migrations = [
  '20261201180824_company_openwa_optout_release.sql',
  '20261201204756_company_whatsapp_provider_automation_events.sql',
  '20261201212300_company_whatsapp_event_source_time.sql',
+ '20261201215900_company_openwa_alerts_safe_updates.sql',
 ];
 const identifier = (value: string): string => {
  if (!/^[a-z_][a-z0-9_]*$/i.test(value)) throw new Error('Invalid SQL identifier');

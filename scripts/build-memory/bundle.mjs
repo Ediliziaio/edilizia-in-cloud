@@ -54,8 +54,9 @@ export async function runBundle({root=resolve(import.meta.dirname,'../..'),args=
  const initialFreeBytes=Number(initialDisk.bavail)*Number(initialDisk.bsize);
  const initialViolation=resourceViolation({rssBytes:0,freeBytes:initialFreeBytes,maxRssBytes,minFreeBytes});
  if(initialViolation)throw new Error(initialViolation);
+ console.log(`[build] Limite RSS albero processi: ${maxRssBytes/1024/1024} MiB; riserva disco: ${minFreeBytes/1024/1024} MiB`);
  const child=spawn(invocation.command,invocation.args,{cwd:root,env,stdio:'inherit',detached:process.platform!=='win32'});
- const metrics={runtime:`Bun ${version.stdout.trim()}`,peakRssBytes:0,minimumFreeBytes:initialFreeBytes,seconds:0,exitCode:null,safetyStop:null};
+ const metrics={platform:process.platform,arch:process.arch,rssScope:'sum-of-process-tree-rss',maxRssBytes,minFreeBytes,rssAtSafetyStopBytes:null,runtime:`Bun ${version.stdout.trim()}`,peakRssBytes:0,minimumFreeBytes:initialFreeBytes,seconds:0,exitCode:null,safetyStop:null};
  const started=Date.now();
  const killTree=signal=>{if(child.pid)signalProcessTree(child.pid,signal);};
  let escalation;
@@ -69,7 +70,7 @@ export async function runBundle({root=resolve(import.meta.dirname,'../..'),args=
   if(process.platform!=='win32'&&child.pid){const memory=spawnSync('ps',['-axo','pid=,ppid=,rss='],{encoding:'utf8',timeout:1000});if(memory.status===0)rssBytes=processTreeRss(memory.stdout,child.pid);}
   if(Number.isFinite(rssBytes))metrics.peakRssBytes=Math.max(metrics.peakRssBytes,rssBytes);
   const violation=resourceViolation({rssBytes,freeBytes,maxRssBytes,minFreeBytes});
-  if(violation&&!metrics.safetyStop){metrics.safetyStop=violation;console.error(`[build] ${violation}: arresto controllato`);stop('SIGTERM');}
+  if(violation&&!metrics.safetyStop){metrics.safetyStop=violation;metrics.rssAtSafetyStopBytes=rssBytes;console.error(`[build] ${violation}: arresto controllato (RSS ${Math.ceil(rssBytes/1024/1024)}/${maxRssBytes/1024/1024} MiB; disco ${Math.floor(freeBytes/1024/1024)}/${minFreeBytes/1024/1024} MiB)`);stop('SIGTERM');}
  },500);
  try {
   const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>resolve(code??(signal?1:0)));});

@@ -70556,5 +70556,11 @@ const dizionario: Dizionario = {
   "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "Mir fehlen die Bankbewegungen {periodi}: Der Abgleich mit der Bank deckt diesen Zeitraum nicht ab.",
   "Carica l'estratto conto": "Kontoauszug hochladen",
   "Crea un conto e carica l'estratto conto": "Konto anlegen und Kontoauszug hochladen",
+  "Scegli il numero aziendale": "Unternehmensnummer auswählen",
+  "Tutti i numeri aziendali": "Alle Unternehmensnummern",
+  "Numero da collegare": "Zu verbindende Nummer",
+  "scollegato": "getrennt",
+  "Messaggio WhatsApp Locale": "WhatsApp-Locale-Nachricht",
+  "Invia messaggio WhatsApp Locale": "WhatsApp-Locale-Nachricht senden",
 };
 export default dizionario;

@@ -938,7 +938,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         );
         if (
           existingHook?.id &&
-          !["message.ack", "message.receipt", "message.failed"].every((e) =>
+          !["message.ack", "message.failed"].every((e) =>
             existingHook.events?.includes(e)
           )
         ) {
@@ -948,13 +948,12 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               encodeURIComponent(existingHook.id)
             }`,
             {
-              method: "PATCH",
+              method: "PUT",
               body: JSON.stringify({
                 events: [
                   "message.received",
                   "session.status",
                   "message.ack",
-                  "message.receipt",
                   "message.failed",
                 ],
               }),
@@ -974,7 +973,6 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
                   "message.received",
                   "session.status",
                   "message.ack",
-                  "message.receipt",
                   "message.failed",
                 ],
               }),

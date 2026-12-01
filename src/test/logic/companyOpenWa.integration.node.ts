@@ -88,6 +88,29 @@ afterEach(async () => {
   await ctx.db.close();
 });
 describe("Company WhatsApp: actual database and HTTP handler", () => {
+  it.each([false, true])("registers gateway v0.23.3-compatible webhook events and method (existing=%s)", async (existing) => {
+    await ctx.db.query("UPDATE company_openwa_capacity SET max_sessions=2");
+    await ctx.db.query("INSERT INTO company_openwa_access(company_id,enabled) VALUES($1,true)", [A]);
+    // The deployed v0.23.3 Create/UpdateWebhookDto accepts these subscriptions;
+    // message.receipt is a parser compatibility alias, not a gateway event.
+    const supported = new Set(["message.received", "session.status", "message.ack", "message.failed"]);
+    remote.mockImplementation(async (path, init) => {
+      if (path === "/api/sessions" && init?.method === "POST") return ok({ id: "created-remote" });
+      if (path.endsWith("/webhooks") && !init) return ok(existing ? [{ id: "hook-1", url: "https://test/webhook", events: ["message.received", "session.status"] }] : []);
+      if (path.includes("/webhooks") && init) {
+        const body = JSON.parse(String(init.body)) as {events:string[]};
+        const method = path.endsWith("/hook-1") ? "PUT" : "POST";
+        if (init.method !== method || body.events.some(event => !supported.has(event))) return { ok:false,status:400,json:{error:"Unsupported webhook contract"},text:"Unsupported webhook contract" };
+        return ok({ id:"hook-1" });
+      }
+      return ok({});
+    });
+    expect((await call("connect")).status).toBe(200);
+    const writes = remote.mock.calls.filter(([path, init]) => path.includes("/webhooks") && init);
+    expect(writes).toHaveLength(1);
+    expect(writes[0][1]?.method).toBe(existing ? "PUT" : "POST");
+    expect(JSON.parse(String(writes[0][1]?.body)).events).toEqual([...supported]);
+  });
   it("defaults to unavailable; no provider call for disabled tenant", async () => {
     expect(await (await call("status")).json()).toMatchObject({
       enabled: false,
