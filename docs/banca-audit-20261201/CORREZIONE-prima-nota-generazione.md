@@ -34,7 +34,7 @@ Runner separato e riproducibile offline `scripts/test-banca-prima-nota-fix-nativ
 
 - `--baseline`: FAIL atteso sul codice originale, due righe invece di una.
 - Baseline repository `20290423122500_tesoreria_no_abbinamento_ambiguo.sql` confrontata su PostgreSQL 17 con il checkpoint source-only: entrambe **9c34e02f66c8ed4c1524d77eb66cac6b**, senza allargare la guardia a versioni ignote.
-- Dopo il fix: **9 scenari PASS** su PostgreSQL 17 temporaneo con dati interamente sintetici.
+- Dopo il fix: **14 scenari PASS** su PostgreSQL 17 temporaneo con dati interamente sintetici.
 - Generico: una sola uscita di 100 e riepilogo di 100; conto, identità di origine e payload del ponte conservati; ripetizione senza nuove righe.
 - Mutuo `17.01`: capitale 95, interessi 4, spese 1 → due righe 95 e 5, un costo di 5, totale finanziario 100; ripetizione senza duplicazioni.
 - Prestito `17.02`: capitale 90, interessi 9, spese 1 → due righe 90 e 10, un costo di 10, totale 100.
@@ -42,6 +42,10 @@ Runner separato e riproducibile offline `scripts/test-banca-prima-nota-fix-nativ
 - Chiusura pubblica manuale: il ponte originale continua a creare una sola riga `bank_alignment`.
 - Ponte ambiguo e provenienza inattesa: rollback dell’intero movimento, nessuna nuova riga e nessuna chiusura lasciata a metà.
 - Rollback/riapplicazione: hash precedente/corretto verificati, dati preservati. Override sconosciuto: sia forward sia rollback rifiutano senza toccare i dati.
+- Registrazione manuale già collegata al movimento bancario: la chiusura automatica salta quel movimento e conserva l’intera riga, compresi ID, importo e `is_auto=false`.
+- Una o due registrazioni manuali non collegate, con stesso conto/importo/data: il ponte richiede verifica; la chiusura privata annulla il proprio tentativo, conserva tutte le righe manuali immutate e lascia il movimento `pending`. Non trasforma arbitrariamente la fonte manuale in automatica e non crea una nuova uscita.
+- Due movimenti bancari distinti con importo e data uguali restano due fatti: la funzione genera una rappresentazione per ciascun identificativo, senza fonderli per sola somiglianza.
+- Registrazione manuale sul primo movimento e chiusura automatica sul secondo, identico per data/importo: entrambe le fonti restano distinte, quella manuale è preservata e solo il secondo riceve la propria riga automatica.
 - `node --check` del runner: PASS. Nessuna dipendenza o servizio a pagamento introdotto.
 
 Sono installati i cinque corpi reali letti dall’agente principale, il vero `bank_movimento_ripartizione`, il helper cassa del repository e i trigger reali del ponte, del conto, dell’azienda del pagamento e del ciclo di vita delle prove. Sono presenti anche i corpi reali di `costo_non_nasce_annullato` e `costo_allinea_rate_fornitori` con i trigger del repository: il secondo è AFTER UPDATE OF is_paid, quindi non scatta sull’INSERT del costo della rata. Schema ridotto e claim/permessi sono fixture dichiarate; automazioni esterne e l’intero insieme dei trigger aziendali non sono simulati. Il runner registra gli hash degli input e rimuove il cluster temporaneo al termine.
