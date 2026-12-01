@@ -5,14 +5,14 @@ import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { corrispondeTestoPronto, terminiRicercaRicevute, testoRicercaRicevute, type TestoRicerca } from "@/lib/fatturazione/ricercaRicevute";
 import { leggiXmlRicevuta, scaricaOriginaleRicevuta } from "@/lib/fatturazione/originaleRicevuta";
-import { useState, useMemo, useCallback, useEffect, useDeferredValue, type ComponentProps, type ReactNode } from "react";
+import { useState, useMemo, useCallback, useDeferredValue, type ComponentProps, type ReactNode } from "react";
 import { useTestoCheSegue } from "@/hooks/useTestoCheSegue";
 import { cn } from "@/lib/utils";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { PagamentiSegnatiDaSistemare } from "@/components/fatturazione/PagamentiSegnatiDaSistemare";
-import { useDebounce } from "@/hooks/useDebounce";
 import { idAttivitaValido } from "../../../../shared/aiAttivita";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -461,15 +461,13 @@ export default function FattureRicevutePage() {
   ) => filtriUrl.imposta(chiave, risolvi(v, attuale));
 
   // La ricerca si digita: l'indirizzo si scrive solo quando le dita si fermano, se no ogni
-  // lettera passerebbe dal router su un elenco di più di mille fatture.
-  const [searchQuery, setSearchQuery] = useState(() => filtriUrl.valori.cerca);
-  const ricercaFerma = useDebounce(searchQuery, 300);
-  useEffect(() => {
-    const testo = ricercaFerma.trim();
-    if (testo === filtriUrl.valori.cerca) return;
-    filtriUrl.imposta("cerca", testo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- si scrive quando cambia la ricerca, non quando cambiano gli altri filtri
-  }, [ricercaFerma]);
+  // lettera passerebbe dal router su un elenco di più di mille fatture. E il campo segue
+  // l'indirizzo quando è l'indirizzo a cambiare (ripristino, tasto indietro, «Azzera»):
+  // prima era inizializzato una volta sola e restava vuoto sopra la ricerca ricordata.
+  const { testo: searchQuery, scriviTesto: setSearchQuery } = useRicercaUrl(
+    filtriUrl.valori.cerca,
+    (testo) => filtriUrl.imposta("cerca", testo),
+  );
 
   const statoFilter = filtriUrl.valori.stato;
   const setStatoFilter = (v: Aggiorna<string>) => cambiaFiltro("stato", v, statoFilter);

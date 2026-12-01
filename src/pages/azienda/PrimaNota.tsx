@@ -34,6 +34,8 @@ import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { costruisciRegistro, htmlRegistroPrimaNota, periodoInLettere, righeExcelPrimaNota } from "@/lib/contabilita/registroPrimaNota";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DaVerificareCard } from "@/components/contabilita/DaVerificareCard";
 import { toast } from "sonner";
@@ -111,7 +113,20 @@ function PrimaNotaInner() {
   });
   const { effectiveCompany } = useAuth();
   const contiPrimaNota = useContiPrimaNota(effectiveCompany?.id);
-  const [contoFiltro, setContoFiltro] = useState("tutti");
+  /**
+   * I filtri stanno nell'indirizzo e si ricordano (01/12/2026). Prima stavano tutti in
+   * `useState` e non c'era niente nell'indirizzo: si apriva una registrazione, si tornava, e
+   * periodo, conto, direzione e ricerca erano da rifare — nemmeno il tasto indietro li
+   * ritrovava. Il periodo di partenza resta il mese corrente: è il valore predefinito,
+   * quindi non si scrive nell'indirizzo, e chi arriva senza niente in memoria vede il mese.
+   */
+  const meseDiPartenza = { da: format(startOfMonth(new Date()), "yyyy-MM-dd"), a: format(endOfMonth(new Date()), "yyyy-MM-dd") };
+  const filtriUrl = useFiltriUrl("prima-nota", {
+    conto: "tutti", dal: meseDiPartenza.da, al: meseDiPartenza.a,
+    verso: "", tipo: "tutte", cerca: "",
+  });
+  const contoFiltro = filtriUrl.valori.conto;
+  const setContoFiltro = (v: string) => filtriUrl.imposta("conto", v);
   const permessi = usePermissions();
   const confirm = useConfirm();
   const apriOrigine = (e: PrimaNotaEntry) => navigate(e.bank_transaction_id ? linkTesoreriaMovimento(e.bank_transaction_id) : e.documento_fiscale_id ? linkFattura(e.documento_fiscale_id, true) : e.cost_id ? `/azienda/costi?costo=${encodeURIComponent(e.cost_id)}` : e.scadenza_id ? "/azienda/scadenzario" : e.invoice_id ? linkFattura(e.invoice_id, false) : "/azienda/documenti");
@@ -123,15 +138,24 @@ function PrimaNotaInner() {
   const [pageSize, setPageSize] = useState(50);
 
   const [allineaAperto, setAllineaAperto] = useState(false);
-  const [fromDate, setFromDate] = useState(() => format(startOfMonth(new Date()), "yyyy-MM-dd"));
-  const [toDate, setToDate] = useState(() => format(endOfMonth(new Date()), "yyyy-MM-dd"));
-  const [direction, setDirection] = useState<"entrata" | "uscita" | "">("");
-  const [search, setSearch] = useState("");
+  const fromDate = filtriUrl.valori.dal;
+  const setFromDate = (v: string) => filtriUrl.imposta("dal", v);
+  const toDate = filtriUrl.valori.al;
+  const setToDate = (v: string) => filtriUrl.imposta("al", v);
+  const direction = filtriUrl.valori.verso as "entrata" | "uscita" | "";
+  const setDirection = (v: "entrata" | "uscita" | "") => filtriUrl.imposta("verso", v);
+  // La ricerca filtra subito come prima; nell'indirizzo ci va a dita ferme, e tornando
+  // all'elenco il campo la ritrova.
+  const { testo: search, scriviTesto: setSearch } = useRicercaUrl(
+    filtriUrl.valori.cerca,
+    (testo) => filtriUrl.imposta("cerca", testo),
+  );
   const [newOpen, setNewOpen] = useState(false);
   // La registrazione da modificare: lo stesso modulo della nuova, già compilato.
   const [modificaDalDettaglio, setModificaDalDettaglio] = useState(false);
   const [daModificare, setDaModificare] = useState<PrimaNotaEntry | null>(null);
-  const [autoView, setAutoView] = useState<"tutte" | "auto" | "manuali">("tutte");
+  const autoView = filtriUrl.valori.tipo as "tutte" | "auto" | "manuali";
+  const setAutoView = (v: "tutte" | "auto" | "manuali") => filtriUrl.imposta("tipo", v);
 
   const isAutoFilter = autoView === "auto" ? true : autoView === "manuali" ? false : null;
 
@@ -827,7 +851,7 @@ function PrimaNotaInner() {
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
         attivi={nFiltriMobile}
-        onAzzera={() => { setDirection(""); setAutoView("tutte"); setContoFiltro("tutti"); setFromDate(meseCorrente.da); setToDate(meseCorrente.a); setPage(1); }}
+        onAzzera={() => { filtriUrl.impostaPiu({ verso: "", tipo: "tutte", conto: "tutti", dal: meseCorrente.da, al: meseCorrente.a }); setPage(1); }}
         risultati={isLoading ? undefined : totalCount}
       >
         <GruppoFiltri>

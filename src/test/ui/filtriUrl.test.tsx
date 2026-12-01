@@ -39,6 +39,33 @@ function Elenco() {
   );
 }
 
+function ElencoConDeviazione() {
+  const { imposta, impostaPiu } = useFiltriUrl(
+    "prova-deviazione",
+    { cerca: "", stato: "all", arretrato: "0" },
+    [],
+    undefined,
+    ["arretrato"],
+  );
+  return (
+    <div>
+      <button onClick={() => imposta("stato", "pagate")}>Solo pagate</button>
+      <button onClick={() => impostaPiu({ arretrato: "1" })}>Vai in arretrato</button>
+    </div>
+  );
+}
+
+function AppConDeviazione({ da = "/elenco" }: { da?: string }) {
+  return (
+    <MemoryRouter initialEntries={[da]}>
+      <Routes>
+        <Route path="/elenco" element={<ElencoConDeviazione />} />
+      </Routes>
+      <Indirizzo />
+    </MemoryRouter>
+  );
+}
+
 function Indirizzo() {
   const l = useLocation();
   return <p data-testid="indirizzo">{l.pathname + l.search}</p>;
@@ -125,6 +152,31 @@ describe("i filtri di un elenco", () => {
     // Come chi esce dalla fattura e ritorna all'elenco dal menu: nessun parametro.
     render(<App />);
     expect(valori()).toBe("Indecal|pagate|all");
+  });
+
+  it("una deviazione di passaggio sta nell'indirizzo ma non nella memoria", () => {
+    // `nonRicordare` (01/12/2026): nello Scadenzario è «Arretrato» col periodo da cui si è
+    // partiti. Ricordarlo riaprirebbe l'elenco dentro una deviazione di ieri.
+    const primo = render(<AppConDeviazione />);
+    fireEvent.click(screen.getByText("Solo pagate"));
+    fireEvent.click(screen.getByText("Vai in arretrato"));
+    expect(indirizzo()).toContain("arretrato=1");
+    primo.unmount();
+
+    render(<AppConDeviazione />);
+    expect(indirizzo()).toContain("stato=pagate");
+    expect(indirizzo()).not.toContain("arretrato");
+  });
+
+  it("arrivando da un grafico con la sua deviazione, i filtri in memoria non si rimettono", () => {
+    // Il numero del grafico e quello dell'elenco devono tornare: chi apre «?arretrato=1»
+    // vede quello e nient'altro, non quello più i filtri della sessione.
+    const primo = render(<AppConDeviazione />);
+    fireEvent.click(screen.getByText("Solo pagate"));
+    primo.unmount();
+
+    render(<AppConDeviazione da="/elenco?arretrato=1" />);
+    expect(indirizzo()).toBe("/elenco?arretrato=1");
   });
 
   it("ma «Azzera» è una scelta, e viene ricordata com'è", () => {

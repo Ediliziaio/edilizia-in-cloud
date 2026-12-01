@@ -24,6 +24,9 @@ import { Download, FileInput, FileSpreadsheet, Lock, Plus, Printer, ReceiptText,
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
+import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -173,6 +176,13 @@ export default function ContabilitaGenerale() {
   const p = useFiscalPeriod();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  /**
+   * Vista, esercizio e conto del mastrino stavano già nell'indirizzo, ma tornando qui dal
+   * menu — o rientrando da una fattura aperta dall'elenco — si ripartiva da «Scritture» e
+   * dall'anno corrente (01/12/2026). «Nuova scrittura» non si ricorda: è una finestra che si
+   * apre, non un filtro, e riaprirebbe il modulo vuoto ogni volta che si entra.
+   */
+  useOperationalViewMemory("contabilita", ["vista", "anno", "conto", "iva"]);
   const richiesta = p.params.get("vista");
   const vista = richiesta === "conti" || richiesta === "giornale" || richiesta === "bilancio" || richiesta === "mastrini" || richiesta === "iva" || richiesta === "fine"
     ? richiesta : "scritture";
@@ -270,9 +280,15 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
   const mastri = conti.filter((c) => !c.movimentabile);
   const nomeMastro = new Map(mastri.map((m) => [m.id, `${m.codice} ${m.descrizione}`]));
   const [modifica, setModifica] = useState<ContoContabile | null>(null);
-  const [soloDaConfermare, setSoloDaConfermare] = useState(false);
+  // Ricerca e «solo da confermare» nell'indirizzo, con la memoria della scheda (01/12/2026).
+  const filtriUrl = useFiltriUrl("cg-conti", { pc_cerca: "", pc_daconf: "0" });
+  const soloDaConfermare = filtriUrl.valori.pc_daconf === "1";
+  const setSoloDaConfermare = (v: boolean) => filtriUrl.imposta("pc_daconf", v ? "1" : "0");
   const daConfermare = conti.filter((c) => c.nota);
-  const [ricerca, setRicerca] = useState("");
+  const { testo: ricerca, scriviTesto: setRicerca } = useRicercaUrl(
+    filtriUrl.valori.pc_cerca,
+    (testo) => filtriUrl.imposta("pc_cerca", testo),
+  );
   const termine = ricerca.trim().toLocaleLowerCase("it");
   const visibili = (soloDaConfermare ? daConfermare : conti).filter(c =>
     [c.codice, c.descrizione, c.natura, c.voce_cee, c.codice_standard].some(v => v?.toLowerCase().includes(termine)));
@@ -460,11 +476,26 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const [mostra, setMostra] = useState(300);
   const colonneScritture = useColonneTabella("contabilita-scritture", DEF_SCRITTURE);
   const [definitiva, setDefinitiva] = useState(false);
-  const [filtro, setFiltro] = useState<GruppoOrigine>("tutte");
-  const [mostraStorico, setMostraStorico] = useState(false);
+  /**
+   * Ricerca, mese, origine e storni stanno nell'indirizzo e si ricordano (01/12/2026): prima
+   * erano `useState`, e chi apriva la fattura di una scrittura e tornava indietro trovava
+   * l'elenco intero da rifiltrare. I nomi hanno il prefisso `cg_` perché «mese» nell'indirizzo
+   * è già il mese fiscale (1-12) di tutte le altre viste: due filtri diversi, stesso nome.
+   */
+  const filtriUrl = useFiltriUrl("cg-scritture", {
+    cg_cerca: "", cg_mese: "", cg_origine: "tutte", cg_storico: "0",
+  });
+  const filtro = filtriUrl.valori.cg_origine as GruppoOrigine;
+  const setFiltro = (v: GruppoOrigine) => filtriUrl.imposta("cg_origine", v);
+  const mostraStorico = filtriUrl.valori.cg_storico === "1";
+  const setMostraStorico = (v: boolean) => filtriUrl.imposta("cg_storico", v ? "1" : "0");
+  const mese = filtriUrl.valori.cg_mese;
+  const setMese = (v: string) => filtriUrl.imposta("cg_mese", v);
   // Ricerca e mese (16/11/2026): con un migliaio di scritture l'elenco senza filtri non si legge.
-  const [cerca, setCerca] = useState("");
-  const [mese, setMese] = useState("");
+  const { testo: cerca, scriviTesto: setCerca } = useRicercaUrl(
+    filtriUrl.valori.cg_cerca,
+    (testo) => filtriUrl.imposta("cg_cerca", testo),
+  );
   const nomi = useMemo(() => new Map(conti.map((c) => [c.id, `${c.codice} ${c.descrizione}`])), [conti]);
   // Fatture emesse e ricevute, incassi e pagamenti, movimenti di prima nota e F24 pagati
   // dell'esercizio diventano scritture.
@@ -604,7 +635,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
               {MESI.map((m, i) => <SelectItem key={m} value={String(i + 1).padStart(2, "0")}>{nomeMese(anno, i, true)}</SelectItem>)}
             </SelectContent>
           </Select>
-          {conFiltri && <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" onClick={() => { setCerca(""); setMese(""); }}><X className="mr-1 h-3.5 w-3.5" />{tTesto("Azzera")}</Button>}
+          {conFiltri && <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" onClick={() => { setCerca(""); filtriUrl.impostaPiu({ cg_cerca: "", cg_mese: "" }); }}><X className="mr-1 h-3.5 w-3.5" />{tTesto("Azzera")}</Button>}
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

@@ -23,6 +23,7 @@ import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { siPuoRipristinare } from "@/lib/fatturazione/cestino";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { documentoEliminabile, emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -276,12 +277,12 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // diversa. I due interruttori diventano "1"/"0": nell'indirizzo ci vanno solo stringhe.
   const filtriUrl = useFiltriUrl("emesse", {
     sdi: "all", incasso: "all", cliente: "", commessa: "", dal: "", al: "",
-    note: "0", allegati: "0", mese: "", ordina: "progressivo",
+    note: "0", allegati: "0", mese: "", ordina: "progressivo", cerca: "",
   // Il cestino si ricorda ma non si ripristina (26/11/2026): chi apre i documenti eliminati ci
   // resta dentro, e da lì in poi l'elenco si riapriva sempre sul Cestino — anche dopo essere
   // usciti e rientrati, perché la memoria è della scheda del browser. Impresa Vulcano ha
   // segnalato «le fatture non ancora inviate a SDI non ci sono più»: erano tutte al loro posto.
-  }, ["cerca", "stato", "pagina", "tab", "tipo"], { tipo: ["annullate"] });
+  }, ["stato", "pagina", "tab", "tipo"], { tipo: ["annullate"] });
   const filtriEmesse: FiltriEmesse = useMemo(() => ({
     sdi: filtriUrl.valori.sdi, incasso: filtriUrl.valori.incasso,
     cliente: filtriUrl.valori.cliente, commessa: filtriUrl.valori.commessa,
@@ -330,16 +331,21 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   const selectedMonth = filtriUrl.valori.mese || null;
   const setSelectedMonth = (v: string | null) => filtriUrl.imposta("mese", v ?? "");
   const [timelineYear, setTimelineYear] = useState(new Date().getFullYear());
-  // «?cerca=» arriva da Clienti fiscali: le fatture di quel cliente.
-  const [searchRaw, setSearchRaw] = useState(() => searchParams.get("cerca") ?? "");
-  const search = useDebounce(searchRaw, 300);
+  // «?cerca=» arriva da Clienti fiscali: le fatture di quel cliente. Il campo segue
+  // l'indirizzo nei due versi (01/12/2026): prima era inizializzato una volta sola al
+  // montaggio, e la ricerca che la memoria dell'elenco rimetteva nell'indirizzo subito
+  // dopo non si vedeva nel campo né filtrava niente — «sulle emesse non si salva».
+  const { testo: searchRaw, scriviTesto: setSearchRaw, fermo: search } = useRicercaUrl(
+    filtriUrl.valori.cerca,
+    (testo) => filtriUrl.imposta("cerca", testo),
+  );
   // «?pagina=» (da 1): con la ricerca, è ciò che riporta ai risultati chi apre
-  // una fattura e torna indietro. Prima stavano solo in memoria e si perdevano.
-  const [page, setPage] = useState(() => Math.max(0, (Number(searchParams.get("pagina")) || 1) - 1));
-  // La pagina va nell'indirizzo da chi la cambia (vaiAPagina, o i filtri che la tolgono
-  // da sé), nello stesso tocco: un effetto che la riscriveva dopo faceva gara con i filtri.
+  // una fattura e torna indietro. Prima stava solo in memoria e si perdeva.
+  // La pagina è quella dell'indirizzo, non una copia: prima era letta una volta sola al
+  // montaggio, e chi tornava all'elenco riapriva la pagina 1 di una ricerca che stava a
+  // pagina 3. Chi la cambia scrive l'indirizzo, e i filtri la tolgono da sé.
+  const page = Math.max(0, (Number(searchParams.get("pagina")) || 1) - 1);
   const vaiAPagina = (n: number) => {
-    setPage(n);
     const attesa = n > 0 ? String(n + 1) : null;
     if (searchParams.get("pagina") === attesa) return;
     setSearchParams((attuali) => {
@@ -348,20 +354,6 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       return prossimi;
     }, { replace: true });
   };
-  useEffect(() => {
-    // Solo la ricerca già «ferma» (300ms): i filtri che la azzerano scrivono l'indirizzo da
-    // sé, e reagire al campo appena svuotato faceva gara con loro («?stato=bozza» spariva).
-    // Solo se cambia davvero: ogni riscrittura è una voce nuova di cronologia.
-    const testo = search.trim();
-    if ((searchParams.get("cerca") ?? "") === testo) return;
-    setSearchParams((attuali) => {
-      const prossimi = new URLSearchParams(attuali);
-      if (testo) prossimi.set("cerca", testo); else prossimi.delete("cerca");
-      prossimi.delete("pagina");
-      return prossimi;
-    }, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- si scrive l'URL quando cambia la ricerca, non quando lo cambiano altri
-  }, [search]);
   const [deleteTarget, setDeleteTarget] = useState<DocumentoFiscale | null>(null);
   const [payTarget, setPayTarget] = useState<DocumentoFiscale | null>(null);
   // «Incassi e banca» dal menu della riga: l'id, così la finestra segue la fattura aggiornata.
@@ -384,7 +376,6 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
 
   /** `anche` finisce nella stessa scrittura dell'indirizzo: vedi `azzeraCon` nel hook. */
   const azzeraFiltriElenco = (anche?: Record<string, string>) => {
-    setPage(0);
     setSearchRaw("");
     filtriUrl.azzeraCon({ cerca: "", ...anche });
     clearSelection();
@@ -624,7 +615,6 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
     }
     if ("dal" in patch || "al" in patch) cambi.mese = "";
     filtriUrl.impostaPiu(cambi);
-    setPage(0);
     clearSelection();
   };
 
@@ -910,7 +900,6 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
               // Mese e intervallo di date sono due modi di dire la stessa cosa: scegliendo
               // il mese l'intervallo si toglie, in una scrittura sola dell'indirizzo.
               filtriUrl.impostaPiu({ mese: m ?? "", dal: "", al: "" });
-              setPage(0);
               clearSelection();
             }}
             year={timelineYear}
@@ -939,14 +928,14 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       <CercaConFiltri
         className={soloVistaCompatta}
         valore={searchRaw}
-        onCambia={(v) => { setSearchRaw(v); setPage(0); clearSelection(); }}
+        onCambia={(v) => { setSearchRaw(v); vaiAPagina(0); clearSelection(); }}
         segnaposto={tr("Cerca documenti")}
         filtriAttivi={(activeTab !== "fattura" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + nFiltriEmesse}
         onApriFiltri={() => setFiltriMobileAperti(true)}
       />
       <div className={cn("flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm", soloTabella)}>
         {!isTrash && (
-          <Select value={statoFilter} onValueChange={(v) => { setStatoFilter(v); setPage(0); clearSelection(); }}>
+          <Select value={statoFilter} onValueChange={(v) => { setStatoFilter(v); clearSelection(); }}>
             <SelectTrigger aria-label={tr("Filtra per stato")} className="h-8 w-[160px] text-xs 2xl:w-[190px]">
               <SelectValue placeholder={tr("Stato")} />
             </SelectTrigger>
@@ -963,7 +952,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
             placeholder={tr("Cliente, numero, importo, data o note…")}
             aria-label={tr("Cerca fatture per cliente, numero, importo, data o note")}
             value={searchRaw}
-            onChange={(e) => { setSearchRaw(e.target.value); setPage(0); clearSelection(); }}
+            onChange={(e) => { setSearchRaw(e.target.value); vaiAPagina(0); clearSelection(); }}
             className="pl-8 h-8 text-xs"
           />
         </div>
@@ -1527,7 +1516,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
             scelte={TIPO_TABS.map(({ id, label }) => ({ value: id, label }))} />
           {!isTrash && (
             <SceltaFiltro titolo={tr("Stato")} valore={statoFilter} scelte={statiFiltro}
-              onScegli={v => { setStatoFilter(v); setPage(0); clearSelection(); }} />
+              onScegli={v => { setStatoFilter(v); clearSelection(); }} />
           )}
           {elencoEmesse && <DettaglioFiltri titolo={tr("Altri filtri")} riepilogo={nFiltriEmesse ? String(nFiltriEmesse) : undefined}>
             <FiltriFattureEmesse valore={filtriEmesse} cambia={cambiaFiltriEmesse} compatto />
