@@ -45,8 +45,8 @@ describe('Avvisi DDT della fattura',()=>{
   it('porta alle singole bolle per verificare le righe senza registrare la ricezione dalla fattura',async()=>{
     consegne.conferma.mockReset();
     monta({ddt:[bolla(1),bolla(2),bolla(3,'mancante')]});
-    expect(await screen.findByText('Spunta le righe arrivate davvero per confermarle.')).toBeVisible();
-    expect(screen.getByRole('link',{name:'Apri DDT DDT-1'})).toHaveAttribute('href','/azienda/ddt/d1');
+    expect(await screen.findByRole('link',{name:'Apri DDT DDT-1'})).toHaveAttribute('href','/azienda/ddt/d1');
+    expect(screen.queryByText('Spunta le righe arrivate davvero per confermarle.')).toBeNull();
     expect(screen.getByRole('link',{name:'Apri DDT DDT-2'})).toHaveAttribute('href','/azienda/ddt/d2');
     expect(screen.queryByRole('button',{name:'Conferma le consegne'})).not.toBeInTheDocument();
     expect(consegne.conferma).not.toHaveBeenCalled();
