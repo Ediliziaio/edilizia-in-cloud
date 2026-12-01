@@ -1,6 +1,17 @@
+-- Dalla comunicazione al documento che la riguarda (01/12/2026).
+--
+-- Nella scheda la riga diceva «Preventivo da firmare — Offerta PREV-2026-0999» e
+-- finiva lì: per aprire il preventivo bisognava andarlo a cercare. Il registro degli
+-- invii però l'aggancio ce l'ha già nei metadati (`quote_id`, `documento_id`,
+-- `invoice_id`, `order_id`, `appointment_id`): basta restituirlo, e la riga diventa
+-- un collegamento. È anche il modo giusto di «aprire l'allegato»: il PDF vero sta sul
+-- documento, nel registro c'è solo il nome del file.
+
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
+-- Un testo che forse è un uuid: senza questa, un metadato sporco farebbe fallire
+-- tutta la lettura con «invalid input syntax for type uuid».
 create or replace function public.uuid_o_null(p_testo text)
 returns uuid
 language sql
@@ -125,6 +136,7 @@ begin
            ),
            r.template_type,
            r.area,
+           -- Il primo aggancio che c'è: il documento vale più dell'appuntamento.
            (case
               when public.uuid_o_null(r.metadata->>'documento_id') is not null then 'documento'
               when public.uuid_o_null(r.metadata->>'invoice_id')   is not null then 'fattura_importata'
@@ -147,4 +159,3 @@ comment on function public.scheda_email_inviate(text, uuid, integer) is
 
 revoke all on function public.scheda_email_inviate(text, uuid, integer) from public, anon;
 grant execute on function public.scheda_email_inviate(text, uuid, integer) to authenticated, service_role;
-
