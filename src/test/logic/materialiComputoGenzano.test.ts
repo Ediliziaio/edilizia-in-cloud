@@ -75,11 +75,12 @@ describe("capitoli del computo nelle fasi della commessa (Genzano)", () => {
 });
 
 describe("spessore dal sovrapprezzo per ogni cm in più", () => {
-  it("senza misure: tutto il cappotto a 3 + 9 = 12 cm", () => {
+  it("senza misure: il rapporto ambiguo non inventa nove centimetri su tutta la superficie", () => {
     const r = generaDistinta({ voci: vociLavori(), scomposizioni: [], riserva: catalogoComeScomposizioni() });
     const pannelli = r.righe.filter((m) => /pannell/i.test(m.descrizione) && /cappotto/i.test(`${m.descrizione} ${m.specifiche}`));
-    expect(pannelli.some((m) => /12 cm/.test(m.specifiche ?? ""))).toBe(true);
-    expect(pannelli.some((m) => /\b3 cm/.test(m.specifiche ?? ""))).toBe(false);
+    expect(pannelli.some((m) => /12 cm/.test(m.specifiche ?? ""))).toBe(false);
+    expect(pannelli.some((m) => /\b3 cm/.test(m.specifiche ?? ""))).toBe(true);
+    expect(pannelli.every(m => m.verifica_acquisto?.stato === "da_verificare")).toBe(true);
   });
 
   it("con le misure: 3.054,24 m² a 12 cm, i 50,15 m² di aggetti restano a 3 cm", async () => {

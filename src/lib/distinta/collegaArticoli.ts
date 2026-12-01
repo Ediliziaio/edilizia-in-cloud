@@ -66,7 +66,7 @@ export interface DatiCatalogo {
 /** Un abbinamento possibile, col perché: la finestra li mostra a un clic. */
 export interface Candidato {
   collegamento: Collegamento;
-  /** 0-1: quanto è probabile che sia lui. */
+  /** Indice di ranking 0–1, non probabilità calibrata. */
   punteggio: number;
   motivo: string;
   /** Abbastanza sicuro da collegarlo senza chiedere. */
@@ -138,7 +138,7 @@ const PAROLE_VUOTE = new Set([
 
 /** Unità di confezione: il materiale si conta in kg o litri, l'articolo a confezioni. */
 // «tanic»: tanica e taniche (14/11/2026, il fissativo «tanica 5 l» del listino non si collegava).
-const CONFEZIONI = /^(sacc|sacch|secch|latt|tanic|confez|conf|bidon|fust|cartuc|rotol)/;
+const CONFEZIONI = /^(sacc|sacch|secch|latt|tanic|confez|conf|bidon|fust|cartuc|rotol|scatol|pacc)/;
 
 /** Le radici significative: prime 6 lettere, niente numeri da soli. */
 function radici(s: string): string[] {
@@ -150,7 +150,9 @@ function radici(s: string): string[] {
 
 
 /** Peso o volume di una confezione scritto nel nome dell'articolo («sacco 25 kg», «secchio 14 l»). */
-export function contenutoConfezione(nome: string): { quantita: number; unita: "kg" | "l" | "m" } | null {
+export function contenutoConfezione(nome: string): { quantita: number; unita: "kg" | "l" | "m" | "mq" } | null {
+  const superficie = /\b(?:confezion\w*|conf\.?|scatol\w*|pacc\w*)\s*(?:da\s*)?(\d+(?:[.,]\d+)?)\s*(?:m²|m2|mq)(?=\s|[).,;]|$)/i.exec(nome);
+  if (superficie) return { quantita: Number(superficie[1].replace(",", ".")), unita: "mq" };
   const barra = /\bbarre?\s+(?:da\s+)?(\d+(?:[.,]\d+)?)\s*m\b/i.exec(nome);
   if (barra && Number(barra[1].replace(",", ".")) > 0) return { quantita: Number(barra[1].replace(",", ".")), unita: "m" };
   const m = normalizzaTesto(nome).match(/\b(\d+(?:\.\d+)?)\s?(kg|lt|l)\b/);
@@ -162,10 +164,11 @@ export function contenutoConfezione(nome: string): { quantita: number; unita: "k
 function unitaCompatibili(materiale: string, articolo: string | null | undefined, nomeArticolo: string): boolean {
   const a = normalizzaUnita(articolo);
   const m = normalizzaUnita(materiale);
-  if (!articolo?.trim() || a === m) return true;
+  if (!articolo?.trim()) return false;
+  if (a === m) return true;
   if (["cad", "pz"].includes(a) && ["cad", "pz"].includes(m)) return true;
   // kg o litri contro un articolo a confezione con il contenuto scritto nel nome.
-  if (["kg", "l", "m"].includes(m) && (CONFEZIONI.test(a) || /^(?:cad|pz|barra|barre)$/.test(a))) {
+  if (["kg", "l", "m", "mq"].includes(m) && (CONFEZIONI.test(a) || /^(?:cad|pz|barra|barre)$/.test(a))) {
     return contenutoConfezione(nomeArticolo)?.unita === m;
   }
   return false;
@@ -224,7 +227,32 @@ function famigliaProdotto(s: string): string | null {
 /** Materiale e articolo dicono cose diverse: prodotto, materia, misure o classe. */
 export function nomiInConflitto(materiale: string, articolo: string): boolean {
   const a = famigliaProdotto(materiale), b = famigliaProdotto(articolo);
-  return !!a && !!b && a !== b || disgiunti(materie(materiale), materie(articolo)) || disgiunti(misure(materiale), misure(articolo)) || disgiunti(classi(materiale), classi(articolo));
+  const richieste = proprietaTecniche(materiale), offerte = proprietaTecniche(articolo);
+  return !!a && !!b && a !== b || disgiunti(materie(materiale), materie(articolo)) || disgiunti(misure(materiale), misure(articolo)) || disgiunti(classi(materiale), classi(articolo))
+    || [...richieste].some(([tipo, valori]) => disgiunti(valori, offerte.get(tipo) ?? new Set()));
+}
+
+/** Grandezze con ruolo esplicito: una confezione da 25 kg non è lo spessore di una lastra. */
+function proprietaTecniche(s: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const aggiungi = (tipo: string, valore: string) => out.set(tipo, new Set([...(out.get(tipo) ?? []), valore]));
+  const t = s.toLowerCase().replace(/,/g, ".");
+  for (const m of t.matchAll(/(?:^|\s)(spessore|sp\.?|diametro|dn|ø)\s*(?:di\s*)?(\d+(?:\.\d+)?)\s*(mm|cm|m)?\b/g)) {
+    const tipo = /^(spessore|sp)/.test(m[1]) ? "spessore" : "diametro";
+    // DN e diametri nominali senza unità si esprimono in mm, lo spessore senza unità resta da definire.
+    if (!m[3] && tipo === "spessore") continue;
+    aggiungi(tipo, String(Number(m[2]) * (m[3] === "cm" ? 10 : m[3] === "m" ? 1000 : 1)));
+  }
+  for (const m of t.matchAll(/(?:^|[^\d.])(\d+(?:\.\d+)?)\s*(mm²|mm2|mmq|kwp|kwh|kw)(?=\s|[).,;]|$)/g)) aggiungi(m[2].startsWith("mm") ? "sezione" : m[2], String(Number(m[1])));
+  for (const m of t.matchAll(/\b(r?ei)\s*(\d{2,3})\b/g)) aggiungi("resistenza_fuoco", `${m[1]}${m[2]}`);
+  return out;
+}
+
+function specificheConfermate(materiale: string, articolo: string): boolean {
+  const richieste = proprietaTecniche(materiale), offerte = proprietaTecniche(articolo);
+  if ([...richieste].some(([tipo, valori]) => !offerte.has(tipo) || disgiunti(valori, offerte.get(tipo)!))) return false;
+  if (classi(materiale).size && ![...classi(materiale)].some(v => classi(articolo).has(v))) return false;
+  return !misure(materiale).size || [...misure(materiale)].some(v => misure(articolo).has(v));
 }
 
 /** Quanto il nome di un articolo assomiglia al materiale: radici in comune sul totale del materiale. */
@@ -278,7 +306,8 @@ export function candidatiArticolo(r: RigaDistintaCalcolata, dati: DatiCatalogo, 
     if (nomiInConflitto(`${r.descrizione} ${r.specifiche ?? ""}`, c.nome) || !unitaCompatibili(r.unita_misura, c.unita, c.nome)) return;
     const k = `${c.tipo}:${c.id}`;
     const prima = out.get(k);
-    if (!prima || prima.punteggio < punteggio) out.set(k, { collegamento: c, punteggio, motivo, automatico: automatico || !!prima?.automatico });
+    if (!prima || prima.punteggio < punteggio) out.set(k, { collegamento: c, punteggio, motivo,
+      automatico: (automatico || !!prima?.automatico) && specificheConfermate(`${r.descrizione} ${r.specifiche ?? ""}`, c.nome) });
   };
   const nome = normalizzaTesto(r.descrizione);
   // 1. Scelto a mano l'ultima volta.
@@ -317,7 +346,12 @@ export function candidatiArticolo(r: RigaDistintaCalcolata, dati: DatiCatalogo, 
     const p = Math.max(somiglianzaNome(r.descrizione, l.descrizione), somiglianzaNome(testo, l.descrizione) * 0.95, nomiInConflitto(r.descrizione, l.descrizione) ? 0 : stessoGetto(l.descrizione)) - 0.01;
     if (p >= 0.5) metti(daListino(l, "nome"), p * 0.85, `Nome simile ${Math.round(p * 100)}%${l.listino ? ` · ${l.listino}` : ""}`, p >= SOGLIA_NOME);
   }
-  return [...out.values()].sort((a, b) => b.punteggio - a.punteggio).slice(0, quanti);
+  const ordinati = [...out.values()].sort((a, b) => b.punteggio - a.punteggio || a.collegamento.id.localeCompare(b.collegamento.id));
+  const primo = ordinati[0];
+  if (primo && ordinati.slice(1).some(c => c.collegamento.fonte === primo.collegamento.fonte && primo.punteggio - c.punteggio < 0.03)) {
+    for (const c of ordinati) { c.automatico = false; c.motivo += " · più corrispondenze compatibili: scegli l'articolo"; }
+  }
+  return ordinati.slice(0, quanti);
 }
 
 export function trovaCollegamento(r: RigaDistintaCalcolata, dati: DatiCatalogo): Collegamento | null {
@@ -330,6 +364,7 @@ export function inMagazzino(r: RigaDistintaCalcolata, magazzino: VoceMagazzino[]
   let migliore: { v: VoceMagazzino; p: number } | null = null;
   for (const v of magazzino) {
     if (!(Number(v.quantity_available) > 0)) continue;
+    if (!unitaCompatibili(r.unita_misura, v.unita_misura, v.name) || nomiInConflitto(`${r.descrizione} ${r.specifiche ?? ""}`, v.name)) continue;
     const perCodice = !!v.internal_code && codici.includes(v.internal_code.trim().toUpperCase());
     const p = perCodice ? 1 : unitaCompatibili(r.unita_misura, v.unita_misura, v.name) ? somiglianzaNome(r.descrizione, v.name) : 0;
     if (p >= SOGLIA_NOME && (!migliore || p > migliore.p)) migliore = { v, p };
@@ -341,12 +376,13 @@ const formato = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits
 
 /** Da kg o litri alle confezioni dell'articolo, quando il nome dice quanto ne contiene. */
 export function convertiInConfezioni(quantita: number, unitaMateriale: string, c: Collegamento | null, descrizione?: string): Conversione | null {
+  if (!Number.isFinite(quantita) || quantita < 0 || !unitaMateriale.trim()) return null;
   const m = normalizzaUnita(unitaMateriale);
-  if (m !== "kg" && m !== "l" && m !== "m") return null;
+  if (m !== "kg" && m !== "l" && m !== "m" && m !== "mq") return null;
   // Un articolo o un listino venduto a kg o litri: si ordina così, niente confezioni.
   if (c && normalizzaUnita(c.unita) === m) return null;
   const contenuto = c ? contenutoConfezione(c.nome) : null;
-  if (!contenuto || contenuto.unita !== m) {
+  if (!contenuto || !Number.isFinite(contenuto.quantita) || contenuto.quantita <= 0 || contenuto.unita !== m) {
     // Senza una confezione scritta nell'articolo: quella d'uso comune, se il materiale ne ha una.
     const barra = !c && m === "m" && descrizione ? contenutoConfezione(descrizione) : null;
     if (barra?.unita === "m") {
@@ -386,32 +422,38 @@ export function collegaMateriali(
     const gia = r.article_template_id ? dati.articoli.find((a) => a.id === r.article_template_id) : undefined;
     const candidati = candidatiArticolo(r, dati);
     const scelta = scelte[r.chiave];
-    const collegamento = scelta ? daScelta(scelta, candidati, dati)
+    const proposto = scelta ? daScelta(scelta, candidati, dati)
       : gia ? daArticolo(gia, "codice") : candidati.find((c) => c.automatico)?.collegamento ?? null;
+    const incoerente = (!!r.article_template_id && !gia && !scelta) || (!!proposto && (nomiInConflitto(`${r.descrizione} ${r.specifiche ?? ""}`, proposto.nome)
+      || !unitaCompatibili(r.unita_misura, proposto.unita, proposto.nome)));
+    const collegamento = incoerente ? null : proposto;
     const conversione = convertiInConfezioni(r.quantita_calcolata, r.unita_misura, collegamento, r.descrizione);
     const affidabilita = !collegamento || (gia && !scelta) ? r.affidabilita : Math.min(0.99, r.affidabilita + BONUS[collegamento.fonte]);
     return {
       ...r,
-      article_template_id: collegamento?.tipo === "articolo" ? collegamento.id : scelta ? null : r.article_template_id,
+      article_template_id: collegamento?.tipo === "articolo" ? collegamento.id : scelta || incoerente ? null : r.article_template_id,
       supplier_id: collegamento?.supplier_id ?? (scelta ? null : r.supplier_id) ?? null,
       affidabilita,
       collegamento,
       conversione,
       candidati,
       magazzino: dati.magazzino?.length ? inMagazzino(r, dati.magazzino) : null,
+      ...(incoerente ? { verifica_acquisto: { stato: "da_verificare" as const,
+        motivi: [...(r.verifica_acquisto?.motivi ?? []), "Articolo scelto incompatibile con unità o caratteristiche tecniche: scegli un prodotto compatibile."],
+        campi_mancanti: [...(r.verifica_acquisto?.campi_mancanti ?? []), "articolo_compatibile"] } } : {}),
     };
   });
 }
 
 /** La quantità che si ordina davvero: nelle confezioni, se ci sono. */
 export function quantitaAcquisto(m: MaterialeCollegato): { quantita: number; unita: string } {
-  return m.conversione ? { quantita: m.conversione.quantita, unita: m.conversione.unita } : { quantita: m.quantita_calcolata, unita: m.unita_misura };
+  return m.conversione && !m.conversione.comune ? { quantita: m.conversione.quantita, unita: m.conversione.unita } : { quantita: m.quantita_calcolata, unita: m.unita_misura };
 }
 
 /** Prezzo d'acquisto per l'unità d'ordine e totale della riga, dal collegamento (null se non c'è un prezzo). */
 export function prezzoRiga(m: MaterialeCollegato): { unitario: number; unita: string; totale: number } | null {
   const c = m.collegamento;
-  if (!c?.prezzo || !(c.prezzo > 0)) return null;
+  if (!c?.prezzo || !Number.isFinite(c.prezzo) || !(c.prezzo > 0)) return null;
   const q = quantitaAcquisto(m);
   return { unitario: c.prezzo, unita: q.unita, totale: Math.round(c.prezzo * q.quantita * 100) / 100 };
 }
@@ -423,7 +465,7 @@ export function prezzoRiga(m: MaterialeCollegato): { unitario: number; unita: st
  * sacchi viene dall'articolo. La specifica va nella descrizione, se dice qualcosa.
  */
 export function articoloDaMateriale(m: MaterialeCollegato): { name: string; unit_of_measure: string; description: string | null; supplier_id: string | null } {
-  const c = m.conversione;
+  const c = m.conversione?.comune ? null : m.conversione;
   const confezione = c?.comune ? ` ${c.unita} ${c.contenuto.toLocaleString("it-IT")} ${normalizzaUnita(m.unita_misura)}` : "";
   const spec = m.specifiche && !/da progetto|dalla voce/i.test(m.specifiche) ? m.specifiche : null;
   return {
@@ -461,10 +503,13 @@ export function rigaDaSalvare(m: MaterialeCollegato) {
   return {
     ...riga,
     specifiche: [riga.specifiche, extra].filter(Boolean).join(" · ") || null,
-    unita_misura: conversione ? conversione.unita : riga.unita_misura,
-    quantita_calcolata: conversione ? conversione.quantita : riga.quantita_calcolata,
-    quantita_netta: conversione ? Math.round((riga.quantita_netta / conversione.contenuto) * 10000) / 10000 : riga.quantita_netta,
-    origini: riga.origini.map((o) => ({ ...o, fonte, affidabilita, note, ...(riga.verifica_acquisto ? { verifica_acquisto: riga.verifica_acquisto } : {}) })),
+    unita_misura: conversione && !conversione.comune ? conversione.unita : riga.unita_misura,
+    quantita_calcolata: conversione && !conversione.comune ? conversione.quantita : riga.quantita_calcolata,
+    quantita_netta: conversione && !conversione.comune ? Math.round((riga.quantita_netta / conversione.contenuto) * 10000) / 10000 : riga.quantita_netta,
+    origini: riga.origini.map((o) => ({ ...o, fonte, affidabilita, note,
+      ...(riga.rettifica_fabbisogno ? { rettifica_fabbisogno: riga.rettifica_fabbisogno } : {}),
+      ...(conversione && !conversione.comune ? { confezione_acquisto: { versione: 1, contenuto: conversione.contenuto, unita_tecnica: m.unita_misura, quantita_tecnica: m.quantita_calcolata, quantita: conversione.quantita, unita: conversione.unita, articolo_id: collegamento?.id ?? null } } : {}),
+      ...(riga.verifica_acquisto ? { verifica_acquisto: riga.verifica_acquisto } : {}) })),
     // Il prezzo del listino del fornitore (netto, per l'unità d'acquisto): l'articolo
     // dell'azienda, se c'è, vince nel database (materiali_salva_generazione).
     purchase_price: collegamento?.tipo === "listino" && collegamento.prezzo ? collegamento.prezzo : null,

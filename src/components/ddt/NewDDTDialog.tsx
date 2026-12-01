@@ -1,3 +1,4 @@
+import { formattaQuantitaPerUnita, quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
 // ============================================================================
 // NewDDTDialog — la bolla del fornitore, in un solo passaggio (12/11/2026)
 // ----------------------------------------------------------------------------
@@ -61,7 +62,7 @@ import { DDTAttachmentUploader } from "./DDTAttachmentUploader";
 import { FinestraBollaFotoRighe, SezioneBolla } from "./FinestraBollaFotoRighe";
 import { CampoConProposte } from "./CampoConProposte";
 import { useProposteTrasporto } from "@/hooks/useProposteTrasporto";
-import { leggiDDTdaAI, quantitaTotale } from "@/lib/ddt/letturaAI";
+import { leggiDDTdaAI } from "@/lib/ddt/letturaAI";
 import { useLetturaBolleTelefono } from "@/hooks/useImpostazioniAcquisti";
 import { commessaDallaDestinazione, type CommessaProposta } from "../../../shared/acquisti/destinazioneBolla";
 import { confrontaNumeri, giorniFra, numeroDocumento } from "../../../shared/acquisti/normalizza";
@@ -75,7 +76,7 @@ import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import {
   avvisaEsitoCarico, caricaAlSalvataggio, mostraSpuntaCarico,
 } from "@/lib/ddt/caricoAlSalvataggio";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { preparaPagineBolla } from "@/lib/ddt/preparaPagineBolla";
 
@@ -103,6 +104,7 @@ const NOME_MAGAZZINO = "Magazzino principale";
 
 interface NewDDTDialogProps {
   open: boolean;
+  incorporata?: boolean;
   onOpenChange: (open: boolean) => void;
   /** Pre-seleziona un ODA (usato dal dettaglio PO per "Registra DDT") */
   prefillPurchaseOrderId?: string | null;
@@ -128,6 +130,7 @@ const bottoneScelta = (attivo: boolean) =>
 
 export function NewDDTDialog({
   open,
+  incorporata = false,
   onOpenChange,
   prefillPurchaseOrderId,
   prefillOrderId,
@@ -156,6 +159,8 @@ export function NewDDTDialog({
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(format(new Date(), "yyyy-MM-dd"));
   const dataToccata = useRef(false);
+  const statoToccato = useRef(false);
+  const caricoToccato = useRef(false);
   const [riferimentiOrdini, setRiferimentiOrdini] = useState("");
   const [collegaCitati, setCollegaCitati] = useState(true);
 
@@ -194,7 +199,7 @@ export function NewDDTDialog({
     errore: elencoMagazzini.error,
   });
   const [qty, setQty] = useState("");
-  const [stato, setStato] = useState<DDTStato>("ricevuto");
+  const [stato, setStato] = useState<DDTStato>("atteso");
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [nomeMagazzino, setNomeMagazzino] = useState(NOME_MAGAZZINO);
   const [creandoMagazzino, setCreandoMagazzino] = useState(false);
@@ -202,7 +207,7 @@ export function NewDDTDialog({
   const [hasDamages, setHasDamages] = useState(false);
   const [nonConformita, setNonConformita] = useState("");
   const [note, setNote] = useState("");
-  const [caricaMagazzino, setCaricaMagazzino] = useState(true);
+  const [caricaMagazzino, setCaricaMagazzino] = useState(false);
 
   const { createDDT } = useDDTRicezioneMutations(poId || null);
   const { uploadMainDDT, uploadAttachments } = useDDTAttachments();
@@ -241,9 +246,12 @@ export function NewDDTDialog({
     setOraArrivo((o) => o || letta.oraInizioTrasporto || "");
     setNote((n) => n || letta.note || "");
     setRighe((attuali) => (attuali.length ? attuali : letta.righe));
-    const totale = quantitaTotale(letta.righe);
-    setQty((q) => q || (totale > 0 ? String(totale) : ""));
     const documento = grezzo && typeof grezzo === "object" ? (grezzo as Record<string, unknown>) : null;
+    const revisione = documento?.revisione && typeof documento.revisione === "object" ? documento.revisione as Record<string, unknown> : null;
+    if (revisione?.completa === false || Array.isArray(revisione?.proposte) && revisione.proposte.length > 0) {
+      if (!statoToccato.current) setStato("atteso");
+      if (!caricoToccato.current) setCaricaMagazzino(false);
+    }
     setAiLettura(documento);
     setRiferimentiOrdini(v => v || riferimentoOrdineLetto(documento));
     setAiConfidenza(letta.confidenza);
@@ -259,7 +267,7 @@ export function NewDDTDialog({
   useLayoutEffect(() => { applicaCorrente.current = applicaLetturaAI; });
   useLayoutEffect(() => {
     sessioneLettura.current = Symbol("lettura-bolla");
-    if (!open) { dataToccata.current = false; letturaCompletata.current = null; }
+    if (!open) { dataToccata.current = false; statoToccato.current = false; caricoToccato.current = false; letturaCompletata.current = null; }
     return () => { sessioneLettura.current = undefined; };
   }, [open, fase, pagine, companyId]);
   useEffect(() => {
@@ -308,8 +316,8 @@ export function NewDDTDialog({
       setTrasportoACuraDi(null); setPorto(null); setCorriere(""); setTargaMezzo(""); setAutistaNome("");
       setAutistaTelefono(""); setOraArrivo(""); setOraPartenza("");
       setDestinazioneScelta(prefillOrderId ? "cantiere" : "magazzino"); setDestinazioneToccata(false);
-      setQty(""); setStato("ricevuto"); setWarehouseId(null); setNomeMagazzino(NOME_MAGAZZINO);
-      setRicevutoDaNome(""); setHasDamages(false); setNonConformita(""); setNote(""); setCaricaMagazzino(true);
+      setQty(""); setStato("atteso"); setWarehouseId(null); setNomeMagazzino(NOME_MAGAZZINO);
+      setRicevutoDaNome(""); setHasDamages(false); setNonConformita(""); setNote(""); setCaricaMagazzino(false);
     }, 200);
     return () => window.clearTimeout(timerId);
   }, [open, prefillPurchaseOrderId, prefillOrderId]);
@@ -343,44 +351,56 @@ export function NewDDTDialog({
 
   // La stessa bolla c'è già (registrata dalla fattura, o due volte per sbaglio): lo si dice prima di
   // registrarne una seconda (23/11/2026). Stesso fornitore, stesso numero letto, data entro 10 giorni.
+  const availablePOs = useMemo(() => orders.filter((o) => o.status !== "annullato"), [orders]);
+  const selectedPO = useMemo(() => availablePOs.find((o) => o.id === poId) ?? null, [availablePOs, poId]);
+  // Il dettaglio deve funzionare anche se l'elenco completo degli ordini non è disponibile.
+  const fornitoreOrdine = useQuery({
+    queryKey: ["ddt-fornitore-ordine", companyId, poId],
+    enabled: open && !!companyId && !!poId && !selectedPO?.supplier_id,
+    queryFn: async () => {
+      const { data: ordine, error } = await documentiDb.from("purchase_orders").select("supplier_id").eq("company_id", companyId).eq("id", poId).maybeSingle();
+      if (error) throw error;
+      return (ordine as { supplier_id: string | null } | null)?.supplier_id ?? null;
+    },
+  });
   const chiaveNumero = numeroDocumento(numero)?.chiave ?? "";
-  const fornitoreDoppio = supplierId ?? null;
+  const fornitoreDoppio = selectedPO?.supplier_id ?? fornitoreOrdine.data ?? supplierId ?? null;
   const doppione = useQuery({
     queryKey: ["ddt-stesso-numero", companyId, fornitoreDoppio, chiaveNumero],
     enabled: open && fase === "compila" && !!companyId && !!fornitoreDoppio && chiaveNumero.length >= 2,
     staleTime: 30_000,
-    queryFn: async () => {
-      const { data: trovate, error } = await documentiDb.from("ddt_ricezione").select("id, numero_ddt, data_ricezione, note")
-        .eq("company_id", companyId).eq("supplier_id", fornitoreDoppio).ilike("numero_ddt", `%${chiaveNumero}%`).limit(20);
-      if (error) return null;
-      return ((trovate ?? []) as Array<{ id: string; numero_ddt: string; data_ricezione: string; note: string | null }>);
-    },
+    // Il confronto normalizza separatori e spazi: filtrare il numero normalizzato
+    // con ILIKE sul valore originale perde, ad esempio, «379/MAG».
+    queryFn: () => loadCatalogPages<{ id: string; numero_ddt: string; data_ricezione: string; note: string | null }>(
+      (a, b) => documentiDb.from("ddt_ricezione").select("id, numero_ddt, data_ricezione, note")
+        .eq("company_id", companyId).eq("supplier_id", fornitoreDoppio).order("id").range(a, b),
+    ),
   });
   const bollaGiaRegistrata = (doppione.data ?? []).find((d) => {
     const esito = confrontaNumeri(numeroDocumento(d.numero_ddt), numeroDocumento(numero));
     const giorni = giorniFra(d.data_ricezione, data);
-    return esito === "uguale" || (esito === "compatibile" && giorni != null && Math.abs(giorni) <= 10);
+    const stessoAnno = d.data_ricezione?.slice(0, 4) === data.slice(0, 4);
+    return stessoAnno && (esito === "uguale" || (esito === "compatibile" && giorni != null && Math.abs(giorni) <= 10));
   }) ?? null;
 
-  const availablePOs = useMemo(() => orders.filter((o) => o.status !== "annullato"), [orders]);
-  const selectedPO = useMemo(() => availablePOs.find((o) => o.id === poId) ?? null, [availablePOs, poId]);
-  const supplierEffettivo = selectedPO?.supplier_id ?? supplierId ?? null;
+  const supplierEffettivo = selectedPO?.supplier_id ?? fornitoreOrdine.data ?? supplierId ?? null;
   const citati = useMemo(() => ordiniCitatiNellaBolla(
     companyId ?? "", supplierEffettivo, data, riferimentiOrdini, note, righe, availablePOs,
   ), [companyId, supplierEffettivo, data, riferimentiOrdini, note, righe, availablePOs]);
   const idsCitati = citati.ordini.map(o => o.id);
+  const idsDaConfrontare = Array.from(new Set([...idsCitati, ...(prefillPurchaseOrderId && poId ? [poId] : [])]));
   const righeOrdiniCitati = useQuery({
-    queryKey: ["ddt-righe-ordini-citati", companyId, idsCitati],
-    enabled: open && fase === "compila" && !!companyId && idsCitati.length > 0,
+    queryKey: ["ddt-righe-ordini-citati", companyId, idsDaConfrontare],
+    enabled: open && fase === "compila" && !!companyId && idsDaConfrontare.length > 0,
     queryFn: () => loadCatalogPages<RigaOrdine & { order_items?: { gruppo_id?: string; measure_status?: string } | null }>(
       (a,b) => documentiDb.from("purchase_order_items")
         .select("id,purchase_order_id,description,sku,unit_of_measure,quantity,quantity_received,order_items(gruppo_id,measure_status)")
-        .eq("company_id", companyId).in("purchase_order_id", idsCitati).order("id").range(a,b),
+        .eq("company_id", companyId).in("purchase_order_id", idsDaConfrontare).order("id").range(a,b),
     ),
   });
   const abbinamentiCitati = abbinaRigheAgliOrdiniCitati(righe, (righeOrdiniCitati.data ?? []).map(o => ({
     ...o, su_misura: !!o.order_items?.gruppo_id || !!o.order_items?.measure_status,
-  })), citati.perRiga);
+  })), righe.map((_, i) => citati.perRiga[i]?.length ? citati.perRiga[i] : (prefillPurchaseOrderId && poId ? [poId] : [])));
 
   // «In cantiere» si può dire solo se si sa quale: con l'ODA la commessa arriva
   // dall'ordine, altrimenti è quella scelta a mano.
@@ -392,17 +412,16 @@ export function NewDDTDialog({
     commessaNota,
     nessunMagazzino,
   });
-  // Con l'ODA e «ricevuto completo» la merce la carica già l'arrivo dell'ordine.
-  const caricoDallOrdine = !!poId && (stato === "ricevuto" || stato === "verificato");
-  const spuntaCarico = !citati.citati && !caricoDallOrdine && mostraSpuntaCarico({
+  // L'OdA collegato non prova che l'intero residuo sia arrivato.
+  const spuntaCarico = !citati.citati && mostraSpuntaCarico({
     destinazione: destinazioneEffettiva,
     puoMagazzino: permessi.canEditWarehouse && !permessi.solaLettura,
   });
 
   const documento = pagine[0] ?? null;
-  const erroreVerifica = erroreVerificaDDT({ data, stato, quantita: qty, righe, haDocumento: !!documento });
+  const erroreVerifica = erroreVerificaDDT({ data, stato, quantita: righe.length ? "" : qty, righe, haDocumento: !!documento });
   const problemi = problemiBolla({ numero, data, destinazione: destinazioneEffettiva, orderId: commessaEffettiva, righe });
-  const bloccata = problemi.length ? problemi.join(" · ") : erroreVerifica;
+  const bloccata = bollaGiaRegistrata ? tr("DDT già registrato: apri quello esistente.") : problemi.length ? problemi.join(" · ") : erroreVerifica;
 
   // ── Salvataggio ───────────────────────────────────
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -455,10 +474,17 @@ export function NewDDTDialog({
         numero_ddt: numero.trim(),
         data_ricezione: data,
         quantita_ricevuta: 0,
-        stato: "ricevuto",
+        stato: "atteso",
         righe: [],
       });
-      await caricaFile(created.id);
+      try {
+        await caricaFile(created.id);
+      } catch {
+        onCreated?.(created.id);
+        onOpenChange(false);
+        toast.error(tr("DDT creato, ma allegato non caricato"), { description: tr("Apri il DDT creato e aggiungi l'allegato senza crearne un altro."), action: { label: tr("Apri DDT"), onClick: () => navigate(`/azienda/ddt/${created.id}`) } });
+        return;
+      }
       dopoIlSalvataggio(created.id, numero.trim() || "da compilare");
     });
 
@@ -469,7 +495,7 @@ export function NewDDTDialog({
     }
     return conGuardia(async () => {
       const created = await createDDT.mutateAsync({
-        soloDocumento: citati.citati,
+        soloDocumento: true,
         ordini_citati: collegaCitati ? idsCitati : [],
         purchase_order_id: poId || null,
         order_id: poId ? null : orderId,
@@ -486,7 +512,7 @@ export function NewDDTDialog({
         ai_avvisi: aiAvvisi,
         numero_ddt: numero.trim(),
         data_ricezione: data,
-        quantita_ricevuta: citati.citati ? 0 : parseFloat(qty) || quantitaTotale(righe) || 0,
+        quantita_ricevuta: citati.citati ? 0 : quantitaRicevutaLegacy(righe, Number(qty || 0)),
         stato: citati.citati && stato !== "non_conforme" ? "atteso" : stato,
         note: note.trim() || null,
         warehouse_id: warehouseId,
@@ -500,7 +526,20 @@ export function NewDDTDialog({
         non_conformita: nonConformita.trim() || null,
         has_damages: hasDamages,
       });
-      await caricaFile(created.id);
+      try {
+        await caricaFile(created.id);
+      } catch {
+        onCreated?.(created.id);
+        onOpenChange(false);
+        toast.error(tr("DDT creato, ma allegato non caricato"), { description: created.righeIncomplete ? tr("Apri il DDT creato: allegato e righe sono da completare.") : tr("Apri il DDT creato e aggiungi l'allegato senza crearne un altro."), action: { label: tr("Apri DDT"), onClick: () => navigate(`/azienda/ddt/${created.id}`) } });
+        return;
+      }
+      if (created.righeIncomplete) {
+        onCreated?.(created.id);
+        onOpenChange(false);
+        navigate(`/azienda/ddt/${created.id}`);
+        return;
+      }
       if (spuntaCarico && caricaMagazzino) avvisaEsitoCarico(await caricaAlSalvataggio(created.id), numero.trim());
       dopoIlSalvataggio(created.id, numero.trim());
     });
@@ -531,22 +570,21 @@ export function NewDDTDialog({
 
   const files = useMemo(() => pagine.map((p) => p.file), [pagine]);
 
-  // ── La prima finestra: il documento e la scelta ───
-  return (
+  // La stessa compilazione può vivere nella finestra di ricezione dell'ordine.
+  const scelta = (
     <>
-      <Dialog open={open && fase === "scelta"} onOpenChange={(v) => { if (!isSubmitting) onOpenChange(v); }}>
-        <DialogContent ampiezza="modulo" struttura="scorrevole" className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <FileCheck className="h-5 w-5 text-primary" />
               {tr("Nuovo DDT fornitore")}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              {tr("Carica la bolla, poi registrala subito col solo documento o compilala ora guardando la foto.")}
+              {tr("Allega una foto o un PDF, oppure compila i dati a mano anche senza allegato.")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
+            {poId && !incorporata && <p className="rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-slate-700">{tr("La merce è arrivata senza DDT? Chiudi questa finestra e usa «Arrivata merce» nell'ordine. Potrai collegare il documento in seguito.")}</p>}
             {pagine.length === 0 ? (
               <DDTAttachmentUploader
                 title={tr("Carica la bolla")}
@@ -631,10 +669,19 @@ export function NewDDTDialog({
               {tr("Compila ora")}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
+    </>
+  );
 
-      <FinestraBollaFotoRighe
+  return (
+    <>
+      {incorporata ? (open && fase === "scelta" && scelta) : (
+        <Dialog open={open && fase === "scelta"} onOpenChange={(v) => { if (!isSubmitting) onOpenChange(v); }}>
+          <DialogContent ampiezza="modulo" struttura="scorrevole" className="max-w-lg">{scelta}</DialogContent>
+        </Dialog>
+      )}
+      {incorporata && open && fase === "compila" && <Button type="button" variant="ghost" onClick={() => setFase("scelta")}>{tr("Indietro")}</Button>}
+      {(!incorporata || (open && fase === "compila")) && <FinestraBollaFotoRighe
+        incorporata={incorporata}
         open={open && fase === "compila"}
         onOpenChange={(v) => { if (!v) setFase("scelta"); }}
         titolo={tr("Nuovo DDT fornitore")}
@@ -683,6 +730,20 @@ export function NewDDTDialog({
               Commessa {propostaCommessa.codice ?? ""} proposta dall’indirizzo scritto sulla bolla ({propostaCommessa.motivo}). Controlla prima di registrare.
             </p>
           )}
+          {prefillPurchaseOrderId && righe.length > 0 && <div className="col-span-full rounded-md border bg-slate-50 p-3 text-xs" aria-live="polite">
+            <p className="font-medium">{tr("Confronto con l'ordine")}</p>
+            {righeOrdiniCitati.isFetching ? <p>{tr("Confronto in corso…")}</p> : righeOrdiniCitati.isError ? <p role="alert">{tr("Impossibile confrontare le righe: verifica l'ordine prima di confermare.")}</p> : <ul className="mt-1 space-y-1">{righe.map((r, i) => {
+              const abbinata = abbinamentiCitati[i];
+              return <li key={i}>{r.descrizione || r.codice_articolo || tr("Articolo")} · {abbinata ? `${tr("Abbinato")} · ${tr("arrivano")} ${r.quantita} ${r.unita_misura || ""} · ${tr("mancavano")} ${Math.max(0, Number(abbinata.quantity) - Number(abbinata.quantity_received ?? 0))}` : tr("Da verificare: nessun abbinamento univoco")}</li>;
+            })}</ul>}
+            {!righeOrdiniCitati.isFetching && !righeOrdiniCitati.isError && (righeOrdiniCitati.data ?? []).filter(o => o.purchase_order_id === poId).map(o => {
+              const inBolla = righe.reduce((totale, r, i) => totale + ((r.purchase_order_item_id === o.id || abbinamentiCitati[i]?.id === o.id) ? Number(r.quantita || 0) : 0), 0);
+              const giaRicevuto = Number(o.quantity_received ?? 0);
+              const residuo = Math.max(0, Number(o.quantity) - giaRicevuto - inBolla);
+              return <p key={o.id} className="mt-1">{o.description || o.sku || tr("Articolo")} · {tr("ordinati")} {o.quantity} · {tr("già ricevuti")} {giaRicevuto} · {tr("in questo DDT")} {inBolla} · {tr("resterebbero")} {residuo} {o.unit_of_measure || ""}</p>;
+            })}
+            <p className="mt-1 text-muted-foreground">{tr("Quantità del DDT da verificare: il residuo previsto non è una conferma di ricezione.")}</p>
+          </div>}
           <div className="col-span-full space-y-1">
             <Label htmlFor="ddt-ordini-citati">{tr("Riferimenti ordini d’acquisto")}</Label>
             <Input id="ddt-ordini-citati" value={riferimentiOrdini} onChange={e => setRiferimentiOrdini(e.target.value)}
@@ -719,7 +780,7 @@ export function NewDDTDialog({
             </p>
           ) : null
         }
-        carico={{ visibile: spuntaCarico, valore: caricaMagazzino, onChange: setCaricaMagazzino }}
+        carico={{ visibile: spuntaCarico, valore: caricaMagazzino, onChange: (v) => { caricoToccato.current = true; setCaricaMagazzino(v); } }}
         conferma={{ etichetta: "Registra DDT", onConferma: () => void registra(), inCorso: isSubmitting, bloccata }}
         etichettaChiudi="Indietro"
       >
@@ -824,7 +885,7 @@ export function NewDDTDialog({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Stato")}
-              <Select value={stato} onValueChange={(v) => setStato(v as DDTStato)}>
+              <Select value={stato} onValueChange={(v) => { statoToccato.current = true; setStato(v as DDTStato); }}>
                 <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Stato DDT")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {STATI.map((s) => <SelectItem key={s.key} value={s.key}>{tr(s.label)}</SelectItem>)}
@@ -833,8 +894,8 @@ export function NewDDTDialog({
             </label>
             <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Quantità ricevuta")}
-              <Input type="number" min="0" step="0.01" aria-label={tr("Quantità ricevuta")} value={qty} onChange={(e) => setQty(e.target.value)}
-                placeholder={righe.length ? String(quantitaTotale(righe)) : "0"} className="h-9 text-right text-sm text-foreground" />
+              {righe.length ? <output aria-label={tr("Quantità ricevuta per unità")} className="block min-h-9 rounded-md border bg-muted/30 px-3 py-2 text-sm text-foreground">{formattaQuantitaPerUnita(righe, intlCampo(), tr)}</output>
+                : <Input type="number" min="0" step="0.01" aria-label={tr("Quantità ricevuta")} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" className="h-9 text-right text-sm text-foreground" />}
             </label>
             <label className="col-span-2 space-y-1 text-xs text-muted-foreground">
               {tr("Ricevuto da")}
@@ -851,7 +912,7 @@ export function NewDDTDialog({
           )}
           <Textarea aria-label={tr("Note")} value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={tr("Note interne (facoltative)")} className="mt-2 text-sm" />
         </SezioneBolla>
-      </FinestraBollaFotoRighe>
+      </FinestraBollaFotoRighe>}
     </>
   );
 }

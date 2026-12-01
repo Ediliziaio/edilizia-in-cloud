@@ -35,10 +35,13 @@ describe("i filtri delle fatture ricevute", () => {
     }
   });
 
-  it("la ricerca aspetta che le dita si fermino prima di scrivere l'indirizzo", () => {
-    // Su un elenco di più di mille fatture, una scrittura per lettera passerebbe dal router.
-    expect(pagina).toContain("useDebounce(searchQuery, 300)");
+  it("la ricerca passa dal campo legato all'indirizzo nei due versi", () => {
+    // Su un elenco di più di mille fatture una scrittura per lettera passerebbe dal router,
+    // e un campo che non segue l'indirizzo non mostra la ricerca ricordata: ci pensa
+    // `useRicercaUrl`, provato dal vivo in `ricercaRicordata.test.tsx`.
+    expect(pagina).toContain("useRicercaUrl(");
     expect(pagina).toContain('filtriUrl.imposta("cerca", testo)');
+    expect(pagina, "la ricerca è tornata in useState").not.toMatch(/const \[searchQuery, set/);
   });
 
   it("«Azzera» scrive l'indirizzo una volta sola, non dodici", () => {

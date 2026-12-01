@@ -53825,16 +53825,19 @@ export type Database = {
         Row: {
           categoria_id: string
           company_id: string
+          costo_generale: boolean
           fornitore_id: string
         }
         Insert: {
           categoria_id: string
           company_id: string
+          costo_generale?: boolean
           fornitore_id: string
         }
         Update: {
           categoria_id?: string
           company_id?: string
+          costo_generale?: boolean
           fornitore_id?: string
         }
         Relationships: [
@@ -92093,6 +92096,7 @@ export type Database = {
           foto_urls: Json
           id: string
           importo_venduto: number | null
+          iniziata_il: string | null
           legacy_order_item_id: string | null
           name: string
           notes: string | null
@@ -92113,6 +92117,7 @@ export type Database = {
           foto_urls?: Json
           id?: string
           importo_venduto?: number | null
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name: string
           notes?: string | null
@@ -92133,6 +92138,7 @@ export type Database = {
           foto_urls?: Json
           id?: string
           importo_venduto?: number | null
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string
           notes?: string | null
@@ -151721,6 +151727,7 @@ export type Database = {
           foto_urls: Json | null
           id: string | null
           importo_venduto: number | null
+          iniziata_il: string | null
           legacy_order_item_id: string | null
           name: string | null
           notes: string | null
@@ -151741,6 +151748,7 @@ export type Database = {
           foto_urls?: Json | null
           id?: string | null
           importo_venduto?: never
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string | null
           notes?: string | null
@@ -151761,6 +151769,7 @@ export type Database = {
           foto_urls?: Json | null
           id?: string | null
           importo_venduto?: never
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string | null
           notes?: string | null
@@ -163563,6 +163572,10 @@ export type Database = {
         Returns: Json
       }
       documento_emetti: { Args: { p_documento_id: string }; Returns: Json }
+      documento_emetti_in_data: {
+        Args: { p_data?: string; p_documento_id: string }
+        Returns: Json
+      }
       documento_emetti_oggi: { Args: { p_documento_id: string }; Returns: Json }
       documento_fattura_da_ddt: {
         Args: { p_company_id: string; p_dati: Json; p_ddt_id: string }

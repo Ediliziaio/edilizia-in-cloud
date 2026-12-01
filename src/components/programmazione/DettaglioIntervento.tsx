@@ -7,7 +7,7 @@
  * tutte le lavorazioni, i documenti di chi esce. Qui c'è tutto, e soprattutto
  * **cosa manca** per poter dire che questo intervento è a posto.
  */
-import { AlertTriangle, Building2, CalendarRange, Copy, Crown, ExternalLink, FileText, HardHat, MapPin, Package, Phone, ShieldAlert, Trash2, Truck, Users, X } from "lucide-react";
+import { AlertTriangle, Building2, CalendarRange, Copy, Crown, ExternalLink, FileText, HardHat, MapPin, Package, Phone, ShieldAlert, Trash2, Truck, Users, Wrench, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,7 +64,7 @@ export function DettaglioIntervento({
   onFisso: (quanti: number | "fine") => void;
   onSalvaSquadra: () => void;
 }) {
-  const aperte = fasi.filter((f) => f.stato !== "completata");
+  const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
   const g = commessa ? giornoDelCantiere(giorno, commessa.dal ?? null, commessa.al ?? null) : null;
   const capoProposto = capoMancante(i, capoCommessa, squadre);
   const miei = avvisi.filter((a) => "interventoId" in a ? a.interventoId === i.id : a.interventi.includes(i.id));
@@ -105,6 +105,11 @@ export function DettaglioIntervento({
 
         {/* Quello che si fa più spesso: chiamare, aprire la commessa, andarci. */}
         <div className="flex flex-wrap gap-1.5">
+          {i.tipo === "manutenzione" && i.fonteId && (
+            <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs">
+              <a href={`/azienda/assistenza/${i.fonteId}`} target="_blank" rel="noreferrer"><Wrench className="h-3.5 w-3.5" /> Apri assistenza <ExternalLink className="h-3 w-3 opacity-60" /></a>
+            </Button>
+          )}
           {i.orderId && (
             <Button asChild variant="outline" size="sm" className="h-7 gap-1.5 text-xs">
               <a href={`/azienda/ordini/${i.orderId}`} target="_blank" rel="noreferrer"><HardHat className="h-3.5 w-3.5" /> Apri la commessa <ExternalLink className="h-3 w-3 opacity-60" /></a>
@@ -281,7 +286,7 @@ export function DettaglioIntervento({
         </Sezione>
 
         {aperte.length > 0 && (
-          <Sezione titolo={`Lavorazioni aperte (${aperte.length})`}>
+          <Sezione titolo={`Lavorazioni (${aperte.length})`}>
             <ul className="space-y-0.5">
               {aperte.map((f) => (
                 <li key={f.id}>

@@ -133,6 +133,38 @@ function contaPerFile(output) {
 }
 
 // Il turno si prende solo se tsc gira davvero (non con TYPECHECK_OUTPUT_FILE).
+/**
+ * La cartella è indietro? (30/11/2026)
+ *
+ * Il 30 novembre questa cartella era divergente da `main` di 295 commit, con settanta
+ * file non committati di sessioni diverse: i typecheck mostravano errori che su `main`
+ * non esistevano, un modulo importato non c'era ancora, e si sono perse ore a inseguire
+ * guasti immaginari. Qui non si blocca niente — si dice soltanto, prima del controllo,
+ * così chi legge sa con che cosa sta confrontando il suo lavoro.
+ */
+function avvisaSeCartellaIndietro() {
+  if (process.env.CI) return;
+  const git = (...args) => execFileSync("git", args, { cwd: RADICE, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const indietro = Number(git("rev-list", "--count", "HEAD..origin/main"));
+    const avanti = Number(git("rev-list", "--count", "origin/main..HEAD"));
+    const sporchi = git("status", "--porcelain").split("\n").filter((r) => r.startsWith(" M")).length;
+    if (indietro >= 50 || avanti > 0) {
+      const pezzi = [];
+      if (indietro > 0) pezzi.push(`${indietro} commit indietro`);
+      if (avanti > 0) pezzi.push(`${avanti} commit locali non pubblicati`);
+      console.warn(
+        `\n⚠︎  La cartella è ${pezzi.join(" e ")} rispetto a origin/main` +
+        (sporchi > 0 ? `, con ${sporchi} file modificati non committati` : "") + ".\n" +
+        "    Gli errori che vedrai potrebbero non esistere su main, e un modulo nuovo potrebbe mancare.\n" +
+        "    Prima di dare la colpa al tuo lavoro: `git fetch` e confronta con origin/main.\n",
+      );
+    }
+  } catch { /* fuori da un repo, o senza origin: non è compito di questo script dirlo */ }
+}
+
+avvisaSeCartellaIndietro();
+
 const libera = process.env.TYPECHECK_OUTPUT_FILE ? () => {} : prendiTurno();
 let output;
 try { output = eseguiTsc(); } finally { libera(); }

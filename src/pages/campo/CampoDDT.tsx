@@ -9,6 +9,8 @@ import { useCampoAssignments } from "@/hooks/campo/useCampoAssignments";
 import { useCampoUfficio } from "@/hooks/campo/useCampoUfficio";
 import { useNetworkStatus } from "@/hooks/campo/useNetworkStatus";
 import { AnteprimaFotoCampo } from "@/components/campo/AnteprimaFotoCampo";
+import { QualitaDocumento } from "@/components/documenti/QualitaDocumento";
+import { useConfermaQualitaFoto } from "@/components/documenti/useConfermaQualitaFoto";
 import { cantiereBolla } from "@/lib/campo/cantiereBolla";
 import { leggiByte } from "@/lib/files/leggiByte";
 import { leggiScansioneBolla, scannerBolleDisponibile, scansionaBolla } from "@/lib/mobile/scannerBolle";
@@ -85,6 +87,9 @@ export default function CampoDDT() {
  */
 export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: string | null; cantiereFisso?: string }) {
   const t = useT();
+  const confermaQualita = useConfermaQualitaFoto();
+  const vistaAttiva = useRef(true);
+  useEffect(() => { vistaAttiva.current = true; return () => { vistaAttiva.current = false; }; }, []);
   const { user } = useAuth();
   const assegnazioni = useCampoAssignments();
   const [params] = useSearchParams();
@@ -414,6 +419,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
     blocco.current = true;
     setSalvando(true);
     try {
+      if (!(await confermaQualita(files, () => vistaAttiva.current))) return;
       if (soloDocumento) {
         await salvaSoloDocumento(files, orderId);
         svuotaBolla();
@@ -685,6 +691,7 @@ export function CampoDDTEditor({ companyId, cantiereFisso }: { companyId?: strin
                 </li>
               ))}
             </ul>
+            <QualitaDocumento files={files} primaInvio />
             <p className="text-xs text-muted-foreground">{files.length === 12 ? t("Hai raggiunto il limite di 12 pagine.") : t("Per una bolla diversa, salva questa e inizia un nuovo invio.")}</p>
           </>
         )}

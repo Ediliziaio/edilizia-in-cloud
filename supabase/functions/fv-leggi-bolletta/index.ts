@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import * as headers from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { extractPdfWithCoverage } from "../_shared/pdfExtraction.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { serveConMetriche } from "../_shared/withMetrics.ts";

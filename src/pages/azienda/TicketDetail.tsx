@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TicketPagamentoCard } from "@/components/tickets/TicketPagamentoCard";
 import { TicketMerceCard } from "@/components/tickets/TicketMerceCard";
+import { TicketMaterialiUsati } from "@/components/tickets/TicketMaterialiUsati";
+import { TicketFattureFornitori } from "@/components/tickets/TicketFattureFornitori";
+import { TicketContoEconomico } from "@/components/tickets/TicketContoEconomico";
+import { ContoEconomicoConFatture, CostiFattureIntervento } from "@/components/tickets/CostiFattureIntervento";
+import { OrderWorkspaceNav } from "@/components/orders/OrderWorkspaceNav";
+import { MATERIALI_VIEWS, COSTI_VIEWS } from "@/lib/orders/detailNavigation";
 import { TicketRichiamiCard } from "@/components/tickets/TicketRichiamiCard";
 import { TicketCostiCard } from "@/components/tickets/TicketCostiCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -23,7 +29,7 @@ import { toast } from "sonner";
 import {
   ArrowLeft, Package, User, Mail, Phone, MapPin, Clock, CalendarPlus, MessageCircle,
   AlertCircle, RefreshCw, Save, ChevronDown, Wrench, Loader2, CheckCircle2,
-  LifeBuoy, AlertTriangle, Sparkles, ListChecks,
+  LifeBuoy, AlertTriangle, Sparkles, ListChecks, LayoutDashboard, Wallet, Receipt,
 } from "lucide-react";
 import { AppointmentDialog } from "@/components/appointments/AppointmentDialog";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
@@ -39,15 +45,12 @@ import {
   SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { TicketChat } from "@/components/tickets/TicketChat";
-import { TicketAIConversation } from "@/components/tickets/TicketAIConversation";
 import { TicketAIActivity } from "@/components/tickets/TicketAIActivity";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
 import { PlaybookEditorDialog } from "@/components/orders/PlaybookEditorDialog";
 import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { TicketAttachments } from "@/components/tickets/TicketAttachments";
 import { RapportiniIntervento } from "@/components/tickets/RapportiniIntervento";
-import { useUnreadTicketCounts } from "@/hooks/useUnreadTicketCounts";
 import type { TicketDetail as TicketDetailType } from "@/types/tickets";
 import { useTicketMessages } from "@/hooks/useTicketMessages";
 import { SUPPORT_PRIORITIES, TICKET_STATI, TICKET_FASI } from "@/types/tickets";
@@ -61,6 +64,18 @@ type CampiIntervento = {
   durata: string;
   note: string;
 };
+type LetturaTicket = { eq: (campo: string, valore: string) => LetturaTicket; single: () => PromiseLike<{ data: unknown; error: Error | null }> };
+
+const LavorazioniAssistenza = lazy(() => import("@/components/tickets/LavorazioniAssistenza").then((m) => ({ default: m.LavorazioniAssistenza })));
+const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then((m) => ({ default: m.RendicontiGiornalieri })));
+const RendicontoAssistenza = lazy(() => import("@/components/tickets/RendicontoAssistenza").then((m) => ({ default: m.RendicontoAssistenza })));
+const OfferteCommessa = lazy(() => import("@/components/orders/OrderRichiesteOfferta").then((m) => ({ default: m.OrderRichiesteOfferta })));
+const BolleCommessa = lazy(() => import("@/components/orders/OrderDocumentiFornitore").then((m) => ({ default: m.OrderBolleDdtCard })));
+const MaterialiCommessa = lazy(() => import("@/components/orders/materiali/MaterialiPerFase").then((m) => ({ default: m.MaterialiPerFase })));
+const UsciteCommessa = lazy(() => import("@/components/orders/QuadroPagamentiCommessa").then((m) => ({ default: m.UsciteCommessa })));
+const ArticoliAssistenza = lazy(() => import("@/components/tickets/ArticoliAssistenza").then((m) => ({ default: m.ArticoliAssistenza })));
+const RichiesteOffertaAssistenza = lazy(() => import("@/components/tickets/RichiesteOffertaAssistenza").then((m) => ({ default: m.RichiesteOffertaAssistenza })));
+const BolleAssistenza = lazy(() => import("@/components/tickets/BolleAssistenza").then((m) => ({ default: m.BolleAssistenza })));
 
 export default function TicketDetail() {
   const { id } = useParams<{ id: string }>();
@@ -68,12 +83,60 @@ export default function TicketDetail() {
   return <SchedaTicket key={`${effectiveCompany?.id ?? ""}:${id ?? ""}`} id={id} />;
 }
 
-function SchedaTicket({ id }: { id: string | undefined }) {
+export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?: () => void }) {
   const tr = useT();
   const navigate = useNavigate();
-  
+  const tornaAllaLista = () => onTorna ? onTorna() : navigate("/azienda/assistenza");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sezioneRichiesta = searchParams.get("scheda");
+  const sezioneValida = ["panoramica", "lavoro", "materiali", "costi", "economia"].includes(sezioneRichiesta ?? "") ? sezioneRichiesta! : "panoramica";
+  const vistaRichiesta = searchParams.get("vista_lavoro");
+  const diarioRichiesto = searchParams.get("sezione_diario") === "rendiconti" || vistaRichiesta === "rendiconti" ? "rendiconti" : "rapportini";
+  const [rendicontoVisitato, setRendicontoVisitato] = useState(diarioRichiesto === "rendiconti");
+  const vistaLavoroRichiesta = vistaRichiesta === "rendiconti" ? "rapportini" : ["intervento", "lavorazioni", "rapportini", "attivita", "documenti"].includes(vistaRichiesta ?? "") ? vistaRichiesta! : "lavorazioni";
+  const vaiADiario = (value: "rapportini" | "rendiconti") => {
+    if (value === "rendiconti") setRendicontoVisitato(true);
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("vista_lavoro", "rapportini"); if (value === "rapportini") next.delete("sezione_diario"); else next.set("sezione_diario", value); return next; }, { replace: true });
+  };
+  const materialeRichiesto = searchParams.get("vista_materiali");
+  const vaiAVistaMateriali = (value: string) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (value === "articoli") next.delete("vista_materiali"); else next.set("vista_materiali", value);
+    return next;
+  }, { replace: true });
+  const vaiAVistaLavoro = (value: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value === "lavorazioni") next.delete("vista_lavoro"); else next.set("vista_lavoro", value);
+      return next;
+    }, { replace: true });
+  };
+  const vaiASezione = (value: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value === "panoramica") next.delete("scheda");
+      else next.set("scheda", value);
+      if (value === "materiali" && next.get("vista_materiali") === "fatture") next.delete("vista_materiali");
+      return next;
+    }, { replace: true });
+  };
+
   const { effectiveCompany } = useAuth();
-  const { canEditTickets } = usePermissions();
+  const { canEditTickets, canEditOrders, canEditWarehouse, canViewCosts, canViewBilling, canViewOrders, canViewOrderAmounts, canViewWarehouse, canManagePurchasing, solaLettura } = usePermissions();
+  const vistaMateriali = materialeRichiesto === "merce" ? "acquisti" : materialeRichiesto === "usati" ? "articoli" : MATERIALI_VIEWS.find((v) => v.value === materialeRichiesto)?.value ?? "articoli";
+  const costiRichiesti = searchParams.get("vista_costi") ?? (materialeRichiesto === "fatture" ? "fornitori" : null);
+  const vistaCosti = costiRichiesti === "fornitori" && (!canManagePurchasing || !canViewBilling) ? "tutte" : COSTI_VIEWS.find((v) => v.value === costiRichiesti)?.value ?? "tutte";
+  const vistaEconomia = searchParams.get("vista_economia") === "pagamenti" ? "pagamenti" : "margini";
+  const vaiAVisteEconomiche = (sezione: "costi" | "economia", vista: string) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev); next.set("scheda", sezione); next.set(sezione === "costi" ? "vista_costi" : "vista_economia", vista); return next;
+  }, { replace: true });
+  const vistaLavoro = vistaLavoroRichiesta;
+  const sezioneDiario = diarioRichiesto === "rendiconti" && canViewCosts ? "rendiconti" : "rapportini";
+  const puoModificare = !!canEditTickets && !solaLettura;
+  const [confermaChiusura, setConfermaChiusura] = useState(false);
+  const [usciteCommessaAperte, setUsciteCommessaAperte] = useState(false);
+  const [articoliCommessaAperti, setArticoliCommessaAperti] = useState(false);
+  const sezione = (sezioneValida === "economia" || sezioneValida === "costi") && !canViewCosts ? "panoramica" : sezioneValida === "materiali" && materialeRichiesto === "fatture" && canViewCosts ? "costi" : sezioneValida;
   // Flusso di lavoro dell'assistenza: stesso motore delle commesse
   // (src/lib/flussoLavoro.ts), agganciato al ticket invece che alla commessa.
   const [flussoInCorso, setFlussoInCorso] = useState(false);
@@ -95,28 +158,19 @@ function SchedaTicket({ id }: { id: string | undefined }) {
   const [contattoCanale, setContattoCanale] = useState<"whatsapp" | "email" | null>(null);
   // Editing "dettagli intervento" inline
   const [bozzaIntervento, setBozzaIntervento] = useState<Partial<CampiIntervento>>({});
-  const { markTicketAsRead } = useUnreadTicketCounts();
 
-  // Mark ticket as read when opening
-  useEffect(() => {
-    if (id) {
-      markTicketAsRead(id);
-    }
-  }, [id, markTicketAsRead]);
-
-  const chiaveDettaglio = [...queryKeys.adminTicket.detail(id), effectiveCompany?.id] as const;
+  const chiaveDettaglio = [...queryKeys.adminTicket.detail(id), effectiveCompany?.id, !!canViewCosts] as const;
   const { data: ticket, isLoading: ticketLoading, isError: ticketError, refetch: refetchTicket } = useQuery({
     queryKey: chiaveDettaglio,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const clientTicket = supabase as unknown as { from: (tabella: "tickets") => { select: (campi: string) => LetturaTicket } };
+      const { data, error } = await clientTicket
         .from("tickets")
         .select(`
           id, subject, descrizione, status, priority, tipo, fonte, created_at, customer_id, order_id,
           assigned_to, squadra_id, category, internal_notes,
-          a_pagamento, motivo_gratuito, importo_preventivato, importo_finale,
-          pagato, data_pagamento, metodo_pagamento, note_pagamento, merce_richiesta,
-          ore_effettive, costo_orario_applicato, costo_trasferta, costo_materiale, scadenza_id,
-          documento_fiscale_id,
+          merce_richiesta,
+          ${canViewCosts ? "a_pagamento, motivo_gratuito, importo_preventivato, importo_finale, pagato, data_pagamento, metodo_pagamento, note_pagamento, ore_effettive, costo_orario_applicato, costo_trasferta, costo_materiale, scadenza_id, documento_fiscale_id," : ""}
           richiami_count, ultimo_richiamo_at, note_richiami,
           merce_stato, merce_mancante, merce_arrivata_at,
           updated_at, last_message_at,
@@ -150,9 +204,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
     setBozzaIntervento((bozza) => ({ ...bozza, [chiave]: valore }));
   };
 
-  const {
-    messages, isLoading: messagesLoading, isError: messagesError, refetch: refetchMessages, olderMessages,
-  } = useTicketMessages(id, queryKeys.adminTicketMessages.byTicket(id));
+  const { messages, refetch: refetchMessages } = useTicketMessages(id, queryKeys.adminTicketMessages.byTicket(id));
 
   // Staff members for assignment dropdown — use staff_permissions (company-level RLS)
   const { data: staffMembers = [] } = useQuery({
@@ -197,14 +249,25 @@ function SchedaTicket({ id }: { id: string | undefined }) {
     staleTime: 10 * 60 * 1000,
   });
 
-  const chatInvalidateKeys = useMemo(
-    () => [
-      queryKeys.adminTicketMessages.byTicket(id),
-      queryKeys.ticketAttachments.byTicket(id),
-      queryKeys.companyTickets.all,
-    ],
-    [id]
-  );
+  // La stessa sorgente della vista Lavorazioni: il riepilogo non inventa un avanzamento.
+  const fasiAssistenza = useQuery({
+    queryKey: ["assistenza-lavorazioni", effectiveCompany?.id, id],
+    enabled: !!effectiveCompany?.id && !!id,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("assistenza_lavorazioni")
+        .select("id,parent_id,nome,stato,assigned_to,squadra_id,dal,al,posizione,versione")
+        .eq("company_id", effectiveCompany!.id).eq("ticket_id", id!).order("posizione").order("created_at");
+      if (error) throw error;
+      return (data ?? []) as { id: string; parent_id: string | null; stato: string }[];
+    },
+  });
+  const apriLavoro = (vista: string) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.set("scheda", "lavoro");
+    if (vista === "lavorazioni") next.delete("vista_lavoro"); else next.set("vista_lavoro", vista);
+    return next;
+  }, { replace: true });
+
 
   const { data: tecnici = [] } = useQuery({
     queryKey: ["tecnici-escalation", effectiveCompany?.id],
@@ -247,6 +310,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
       // i campi intervento aggiornati dopo invalidate.
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: () => toast.error(tr("Errore nella conversione")),
   });
@@ -284,6 +348,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
       toast.success(tr("Dettagli intervento salvati"));
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: (err: Error) => toast.error(err.message || tr("Errore salvataggio")),
   });
@@ -307,6 +372,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
       toast.success(tr("Intervento chiuso"));
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: () => toast.error(tr("Errore chiusura intervento")),
   });
@@ -332,6 +398,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
       toast.success(tr("Ticket aggiornato con successo."));
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: () => {
       toast.error(tr("Impossibile aggiornare il ticket."));
@@ -370,7 +437,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
 
   // Escalation azienda→piattaforma: inoltra il ticket al supporto della piattaforma
   // riusando support-ai-chat (action escalate → inbox support_messages superadmin).
-  if (ticketLoading || messagesLoading) {
+  if (ticketLoading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-48" />
@@ -382,10 +449,10 @@ function SchedaTicket({ id }: { id: string | undefined }) {
     );
   }
 
-  if (ticketError || messagesError) {
+  if (ticketError) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={() => navigate("/azienda/assistenza")}>
+        <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={tornaAllaLista}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <Alert variant="destructive">
@@ -405,7 +472,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">{tr("Ticket non trovato")}</p>
-        <Button variant="link" onClick={() => navigate("/azienda/assistenza")}>
+        <Button variant="link" onClick={tornaAllaLista}>
           {tr("Torna all'assistenza")}
         </Button>
       </div>
@@ -421,17 +488,14 @@ function SchedaTicket({ id }: { id: string | undefined }) {
   const tipoLabel = isEmergenza ? "Emergenza" : isIntervento ? "Intervento" : "Supporto";
 
   return (
-    // Mobile: altezza libera, la pagina scorre (chat, poi dettagli). Con
-    // l'altezza fissa chat (60vh) e dettagli (50vh) non ci stavano e i
-    // dettagli finivano disegnati sopra la chat (le frecce a metà messaggi).
-    <div className="flex flex-col h-[calc(100vh-200px)] md:h-[calc(100vh-120px)] max-md:h-auto">
+    <div className="space-y-4 pb-6">
       {/* Header migliorato con badge */}
-      <div className="flex items-start gap-4 pb-4 max-md:relative max-md:flex-wrap max-md:gap-2 max-md:pb-3">
-        <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={() => navigate("/azienda/assistenza")}>
+      <div className="relative flex flex-wrap items-start gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm max-md:gap-2 max-md:p-3">
+        <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={tornaAllaLista}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="flex-1 min-w-0 max-md:order-2 max-md:basis-full">
-          <div className="flex items-center gap-2 flex-wrap max-md:gap-1.5 max-md:min-h-9 max-md:pr-[122px]">
+        <div className="flex-1 min-w-0 max-md:basis-full">
+          <div className="flex items-center gap-2 flex-wrap max-md:gap-1.5 max-md:min-h-9">
             <Badge
               variant="outline"
               className="gap-1 text-[11px]"
@@ -458,17 +522,16 @@ function SchedaTicket({ id }: { id: string | undefined }) {
           <p className="text-sm text-muted-foreground mt-0.5 max-md:text-xs">
             {tr("Aperto")} {formatRelativeTime(ticket.created_at)}
             {ticket.data_intervento_effettiva && (
-              <>{" "}{tr("· Chiuso il {valore}", { valore: new Date(ticket.data_intervento_effettiva).toLocaleDateString(intlCampo()) })}</>
+              <>{" "}{tr("· Intervento eseguito il {valore}", { valore: new Date(ticket.data_intervento_effettiva).toLocaleDateString(intlCampo()) })}</>
             )}
           </p>
         </div>
-        {/* Mobile: i tre bottoni sulla riga dei badge, in alto a destra (prima
-            avevano una riga loro, vuota a sinistra). */}
-        <div className="flex items-center gap-2 shrink-0 max-md:absolute max-md:right-0 max-md:top-0 max-md:gap-1.5 [&>button]:max-md:h-9 [&>button]:max-md:w-9 [&>button]:max-md:p-0">
+        <div className="flex w-full flex-wrap items-center gap-2 border-t border-slate-200 pt-3 max-md:gap-1.5 [&>button]:max-sm:h-9 [&>button]:max-sm:w-9 [&>button]:max-sm:p-0">
           {/* Azioni rapide come nelle commesse: scrivi al cliente senza uscire. */}
           {ticket.customer?.phone && (
             <Button
               variant="outline"
+              aria-label={tr("WhatsApp al cliente")}
               className="tap-compact gap-2 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
               onClick={() => setContattoCanale("whatsapp")}
             >
@@ -479,6 +542,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
           {ticket.customer?.email && (
             <Button
               variant="outline"
+              aria-label={tr("Email al cliente")}
               className="tap-compact gap-2 text-blue-700 border-blue-300 hover:bg-blue-50"
               onClick={() => setContattoCanale("email")}
             >
@@ -490,7 +554,9 @@ function SchedaTicket({ id }: { id: string | undefined }) {
           {!isIntervento && (
             <Button
               variant="outline"
+              aria-label={tr("Converti in Intervento")}
               className="tap-compact gap-2 text-orange-700 border-orange-300 hover:bg-orange-50"
+              disabled={!puoModificare}
               onClick={() => setEscalationOpen(true)}
             >
               <Wrench className="h-4 w-4" />
@@ -500,19 +566,25 @@ function SchedaTicket({ id }: { id: string | undefined }) {
           {/* Crea appuntamento calendario */}
           <Button
             variant="outline"
+            aria-label={tr("Appuntamento")}
             className="tap-compact gap-2"
+            disabled={!puoModificare}
             onClick={() => setAppointmentOpen(true)}
           >
             <CalendarPlus className="h-4 w-4" />
             <span className="hidden sm:inline">{tr("Appuntamento")}</span>
           </Button>
+          {puoModificare && <Button asChild variant="outline" className="tap-compact gap-2" aria-label={tr("Compila rapportino")}>
+            <Link to={`/azienda/assistenza/${ticket.id}/chiudi`}><ListChecks className="h-4 w-4" /><span className="hidden sm:inline">{tr("Rapportino")}</span></Link>
+          </Button>}
           {/* Chiudi intervento — visibile per tutti i tipi se non già chiuso */}
           {!isClosed && (
             <Button
               variant="outline"
+              aria-label={tr("Chiudi")}
               className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50"
-              onClick={() => chiudiMutation.mutate()}
-              disabled={chiudiMutation.isPending}
+              onClick={() => setConfermaChiusura(true)}
+              disabled={!puoModificare || chiudiMutation.isPending}
             >
               {chiudiMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               <span className="hidden sm:inline">{tr("Chiudi")}</span>
@@ -521,25 +593,51 @@ function SchedaTicket({ id }: { id: string | undefined }) {
         </div>
       </div>
 
-      <Separator className="mb-4" />
+      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="rounded-xl bg-[#183a65] p-4 text-white shadow-sm sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-blue-100 underline-offset-2 hover:underline">{tr("Apri costi ed economia")} →</button></div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="rounded-lg border border-white/15 bg-white/10 px-3 py-2.5"><p className="text-xs uppercase tracking-wide text-blue-100">{tr("Corrispettivo")}</p><p className="mt-1 text-base font-semibold">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</p><p className="mt-1 text-xs text-blue-100">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</p></div>
+          <div className="rounded-lg border border-white/15 bg-white/10 px-3 py-2.5"><p className="text-xs uppercase tracking-wide text-blue-100">{tr("Pagamento")}</p><p className="mt-1 text-base font-semibold">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</p><p className="mt-1 text-xs text-blue-100">{tr("Stato registrato sull'intervento")}</p></div>
+          <button type="button" onClick={() => vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 px-3 py-2.5 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-blue-100">{tr("Manodopera, trasferta e materiali")}</span></button>
+        </div>
+      </section>}
+      <section aria-label={tr("Riepilogo intervento")} className="overflow-hidden rounded-xl border border-slate-200 border-t-2 border-t-orange-400 bg-white shadow-sm">
+        <div className="grid grid-cols-2 divide-x divide-slate-100 lg:grid-cols-4">
+          <div className="min-w-0 px-3 py-3"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Stato intervento")}</p><p className="mt-1 text-sm font-semibold">{tr(getTicketStatusLabel(ticket.status))}</p><p className="mt-1 text-xs text-muted-foreground">{tr("Priorità")}: {tr(getTicketPriorityLabel(ticket.priority))}</p></div>
+          <button type="button" onClick={() => apriLavoro("lavorazioni")} className="min-w-0 px-3 py-3 text-left hover:bg-orange-50/70"><span className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Lavorazioni")} →</span><span className="mt-1 block text-sm font-semibold">{fasiAssistenza.isError ? tr("Dati non disponibili") : fasiAssistenza.isLoading ? tr("Caricamento…") : fasiAssistenza.data?.length ? tr("{n} fasi e sottofasi", { n: String(fasiAssistenza.data.length) }) : tr("Nessuna fase")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Apri fasi e assegnazioni")}</span></button>
+          <button type="button" onClick={() => vaiASezione("panoramica")} className="min-w-0 border-t border-slate-100 px-3 py-3 text-left hover:bg-orange-50/70 lg:border-t-0"><span className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Visita prevista")} →</span><span className="mt-1 block text-sm font-semibold">{dataPrevista && Number.isFinite(dataPrevista.getTime()) ? dataPrevista.toLocaleString(intlCampo(), { dateStyle: "medium", timeStyle: "short" }) : tr("Da programmare")}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{ticket.indirizzo_intervento || tr("Indirizzo da indicare")}</span></button>
+          <button type="button" onClick={() => apriLavoro("rapportini")} className="min-w-0 border-t border-slate-100 px-3 py-3 text-left hover:bg-orange-50/70 lg:border-t-0"><span className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Rapportini e rendiconti")} →</span><span className="mt-1 block text-sm font-semibold">{tr("Apri il diario")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Visite, rapportini e rendiconti")}</span></button>
+        </div>
+      </section>
+      <nav aria-label={tr("Aree dell'assistenza")} className="flex min-h-0 w-full flex-wrap items-stretch gap-x-4 border-b border-slate-200">
+        {[
+          { id: "panoramica", label: tr("Panoramica"), Icon: LayoutDashboard },
+          { id: "lavoro", label: tr("Lavoro"), Icon: Wrench },
+          { id: "materiali", label: tr("Materiali"), Icon: Package },
+          ...(canViewCosts ? [{ id: "costi", label: tr("Costi"), Icon: Receipt }, { id: "economia", label: tr("Economia"), Icon: Wallet }] : []),
+        ].map(({ id: voce, label, Icon }) => (
+          <button key={voce} type="button" aria-pressed={sezione === voce} onClick={() => vaiASezione(voce)}
+            className={`inline-flex min-h-11 items-center gap-1.5 border-b-2 px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 ${sezione === voce ? "border-orange-600 font-semibold text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"}`}>
+            <Icon className="h-4 w-4" aria-hidden="true" />{label}
+          </button>
+        ))}
+      </nav>
 
-      {/* Layout: mobile stacked, desktop columns with independent scroll */}
-      {/* Pannello a sinistra a larghezza fissa (280/320/380px): a un terzo di
-          pagina, a 768, era di 224px e le tendine si tagliavano; a 1920 di 560
-          con dentro etichette e tendine corte. */}
-      <div className="flex flex-col md:grid md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)] gap-6 flex-1 min-h-0 max-md:flex-none max-md:gap-3">
-        {/* Sidebar: on mobile scrolls naturally, on desktop has fixed scroll */}
-        <div className="order-2 md:order-1 overflow-y-auto pr-1 space-y-4 max-h-[50vh] md:max-h-[calc(100vh-220px)] max-md:max-h-none max-md:overflow-visible max-md:space-y-3 max-md:pr-0">
+      {/* I pannelli rimangono montati per conservare le bozze mentre si cambia sezione. */}
+      <div className={sezione === "panoramica" ? "grid items-start gap-4 lg:grid-cols-2" : "w-full"}>
+        <div className="space-y-4">
+          <div hidden={sezione !== "panoramica"} className="space-y-4">
           {/* Card unificata: Gestione + Contesto */}
           <Card>
             <CardContent className="p-4 space-y-3">
+              <h2 className="border-l-4 border-orange-500 pl-3 text-base font-semibold">{tr("Gestione intervento")}</h2>
               {/* Stato */}
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs text-muted-foreground shrink-0">{tr("Stato")}</label>
                 <Select
                   value={ticket.status}
                   onValueChange={(v) => updateTicketMutation.mutate({ status: v })}
-                  disabled={updateTicketMutation.isPending}
+                  disabled={!puoModificare || updateTicketMutation.isPending}
                 >
                   <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                     <SelectValue />
@@ -590,7 +688,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                     size="icon"
                     className="h-8 w-8 text-violet-600 hover:text-violet-700 dark:text-violet-400"
                     onClick={handleAiTriage}
-                    disabled={aiTriaging || updateTicketMutation.isPending}
+                    disabled={!puoModificare || aiTriaging || updateTicketMutation.isPending}
                     title={tr("Triage AI: suggerisci priorità")}
                   >
                     {aiTriaging ? (
@@ -602,7 +700,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                   <Select
                     value={ticket.priority}
                     onValueChange={(v) => updateTicketMutation.mutate({ priority: v })}
-                    disabled={updateTicketMutation.isPending}
+                    disabled={!puoModificare || updateTicketMutation.isPending}
                   >
                     <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                       <SelectValue />
@@ -622,7 +720,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                 <Select
                   value={ticket.assigned_to || "unassigned"}
                   onValueChange={(v) => updateTicketMutation.mutate({ assigned_to: v === "unassigned" ? null : v })}
-                  disabled={updateTicketMutation.isPending}
+                  disabled={!puoModificare || updateTicketMutation.isPending}
                 >
                   <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                     <SelectValue placeholder={tr("Non assegnato")} />
@@ -645,7 +743,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                   <Select
                     value={ticket.squadra_id || "nessuna"}
                     onValueChange={(v) => updateTicketMutation.mutate({ squadra_id: v === "nessuna" ? null : v })}
-                    disabled={updateTicketMutation.isPending}
+                    disabled={!puoModificare || updateTicketMutation.isPending}
                   >
                     <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                       <SelectValue placeholder={tr("Nessuna squadra")} />
@@ -703,9 +801,9 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                     <Link to={`/azienda/ordini/${ticket.order.id}`} className="flex items-start gap-2 text-primary hover:underline">
                       <Package className="h-3.5 w-3.5 mt-0.5" />
                       <span className="text-xs">
-                        {ticket.order.description.length > 50
-                          ? ticket.order.description.substring(0, 50) + "..."
-                          : ticket.order.description}
+                        {(ticket.order.description ?? "").length > 50
+                          ? (ticket.order.description ?? "").substring(0, 50) + "..."
+                          : ticket.order.description || tr("Commessa collegata")}
                       </span>
                     </Link>
                   </div>
@@ -713,23 +811,6 @@ function SchedaTicket({ id }: { id: string | undefined }) {
               )}
             </CardContent>
           </Card>
-
-          {/* Pagamento e merce: le due domande che l'ufficio si fa su ogni
-              assistenza — chi paga, e quando arriva il pezzo. */}
-          <TicketPagamentoCard ticketId={ticket.id} ticket={ticket as never} companyId={effectiveCompany?.id ?? ""} />
-          {effectiveCompany?.id && (
-            <TicketCostiCard ticketId={ticket.id} ticket={ticket as never} companyId={effectiveCompany.id} />
-          )}
-          {effectiveCompany?.id && (
-            <TicketMerceCard
-              ticketId={ticket.id}
-              orderId={ticket.order_id ?? null}
-              companyId={effectiveCompany.id}
-              ticket={ticket as never}
-            />
-          )}
-
-          <TicketRichiamiCard ticketId={ticket.id} ticket={ticket as never} />
 
           {/* Dettagli Intervento — sempre visibile se tipo è intervento/emergenza,
               altrimenti rimane collassato finché non si schedula */}
@@ -749,7 +830,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                       chiaviIntervento.filter((chiave) => campiIntervento[chiave] !== valoriSalvati[chiave])
                         .map((chiave) => [chiave, campiIntervento[chiave]]),
                     ))}
-                    disabled={saveInterventoMutation.isPending}
+                    disabled={!puoModificare || saveInterventoMutation.isPending}
                   >
                     {saveInterventoMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Save className="h-3 w-3 mr-1" />}
                     {tr("Salva")}
@@ -768,7 +849,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                   onChange={(valore) => cambiaCampo("indirizzo", valore)}
                   placeholder={tr("Via, n°, città…")}
                   className="h-8 text-xs"
-                  disabled={isClosed}
+                  disabled={isClosed || !puoModificare}
                 />
               </div>
 
@@ -780,7 +861,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                     value={campiIntervento.data}
                     onChange={(e) => cambiaCampo("data", e.target.value)}
                     className="h-8 text-xs"
-                    disabled={isClosed}
+                    disabled={isClosed || !puoModificare}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -796,7 +877,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                     onChange={(e) => cambiaCampo("durata", e.target.value)}
                     placeholder="2"
                     className="h-8 text-xs"
-                    disabled={isClosed}
+                    disabled={isClosed || !puoModificare}
                   />
                 </div>
               </div>
@@ -816,12 +897,64 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                   placeholder={tr("Istruzioni, materiali, accessi…")}
                   rows={2}
                   className="text-xs resize-none"
-                  disabled={isClosed}
+                  disabled={isClosed || !puoModificare}
                 />
               </div>
             </CardContent>
           </Card>
 
+          </div>
+          <div hidden={sezione !== "costi"} className="space-y-4">
+            <OrderWorkspaceNav label="Viste di fatture e costi" views={COSTI_VIEWS.filter((v) => v.value !== "fornitori" || (!!canManagePurchasing && !!canViewBilling)).map((v) => ({ ...v, description: v.value === "tutte" ? "Costi e documenti collegati a questo intervento." : v.value === "manodopera" ? "Ore e costo manuale dell'intervento." : v.description }))} value={vistaCosti} onChange={(v) => vaiAVisteEconomiche("costi", v)} />
+            <details hidden={vistaCosti !== "tutte" && vistaCosti !== "manodopera"} className="rounded-lg border bg-white p-4">
+              <summary className="cursor-pointer text-sm font-semibold">{tr("Stima manuale di manodopera e materiali")}</summary>
+              <p className="my-3 text-xs text-muted-foreground">{tr("Usa questi valori per una stima dell'intervento. Sono separati dalle fatture e possono riferirsi agli stessi costi: verificali prima di sommarli.")}</p>
+              {canViewCosts && effectiveCompany?.id && <TicketCostiCard ticketId={ticket.id} ticket={ticket as never} companyId={effectiveCompany.id} canEdit={puoModificare} />}
+            </details>
+            {vistaCosti === "subappaltatori" && sezione === "costi" && <div className="rounded-lg border bg-white p-4 text-sm text-muted-foreground"><p>{tr("I costi dei subappaltatori non sono ancora collegati direttamente a questo intervento.")}</p>{ticket.order_id && canViewOrders && <Button asChild size="sm" variant="outline" className="mt-3"><Link to={`/azienda/ordini/${ticket.order_id}?tab=costi&vista_costi=subappaltatori`}>{tr("Apri i subappaltatori della commessa")}</Link></Button>}</div>}
+            {vistaCosti === "altri" && sezione === "costi" && <div className="rounded-lg border bg-white p-4 text-sm text-muted-foreground">{tr("Gli altri costi non sono ancora collegati direttamente a questo intervento.")}</div>}
+            {(vistaCosti === "fornitori" || vistaCosti === "tutte") && sezione === "costi" && canManagePurchasing && canViewBilling && effectiveCompany?.id && <TicketFattureFornitori companyId={effectiveCompany.id} ticketId={ticket.id} />}
+            {vistaCosti === "tutte" && sezione === "costi" && ticket.order_id && canViewOrders && <details className="rounded-lg border bg-white p-4" onToggle={(event) => setUsciteCommessaAperte(event.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold">{tr("Pagamenti dell'intera commessa collegata")}</summary><p className="my-3 text-sm text-muted-foreground">{tr("Questi pagamenti comprendono anche eventuali altri lavori: non vengono attribuiti automaticamente all'assistenza.")}</p>{usciteCommessaAperte && <Suspense fallback={<Skeleton className="h-24" />}><UsciteCommessa orderId={ticket.order_id} onApriSubappalti={() => navigate(`/azienda/ordini/${ticket.order_id}?tab=costi&vista_costi=subappaltatori`)} onApriMezzi={() => navigate(`/azienda/ordini/${ticket.order_id}?tab=cantiere`)} /></Suspense>}</details>}
+            {vistaCosti === "subappaltatori" && <div className="rounded-lg border bg-white p-4 text-sm">{ticket.order_id && canViewOrders ? <><p>{tr("Subappalti e pagamenti sono riferiti all'intera commessa collegata.")}</p><Button asChild size="sm" variant="outline" className="mt-3"><Link to={`/azienda/ordini/${ticket.order_id}?tab=costi&vista_costi=subappaltatori`}>{tr("Apri subappalti della commessa")}</Link></Button></> : tr("Non è ancora disponibile un registro subappalti autonomo per questa assistenza.")}</div>}
+            {ticket.order_id && canViewOrders && <p className="rounded-lg border bg-slate-50 p-3 text-xs text-muted-foreground">{tr("I costi della commessa collegata possono comprendere altri lavori.")} <Link className="text-primary underline" to={`/azienda/ordini/${ticket.order_id}?tab=costi`}>{tr("Apri tutti i costi della commessa")}</Link></p>}
+          </div>
+          <div hidden={sezione !== "economia"} className="space-y-4">
+            <OrderWorkspaceNav label="Viste economiche" views={[{ value: "margini", label: "Margini e costi", description: "Risultato parziale dell'assistenza e costi da verificare." }, { value: "pagamenti", label: "Fatture e Incassi", description: "Corrispettivo e stato del pagamento dell'intervento." }]} value={vistaEconomia} onChange={(v) => vaiAVisteEconomiche("economia", v)} />
+            {canViewCosts && <div hidden={vistaEconomia !== "margini"} className="space-y-3">{canViewBilling && canManagePurchasing && effectiveCompany?.id && sezione === "economia" && vistaEconomia === "margini" ? <><ContoEconomicoConFatture companyId={effectiveCompany.id} ticketId={ticket.id} ticket={ticket as never} onCosti={() => vaiAVisteEconomiche("costi", "tutte")} onPagamenti={() => vaiAVisteEconomiche("economia", "pagamenti")} /><CostiFattureIntervento companyId={effectiveCompany.id} ticketId={ticket.id} /></> : <TicketContoEconomico ticket={ticket as never} onCosti={() => vaiAVisteEconomiche("costi", "tutte")} onPagamenti={() => vaiAVisteEconomiche("economia", "pagamenti")} />}</div>}
+            {canViewCosts && <div hidden={vistaEconomia !== "pagamenti"}><TicketPagamentoCard ticketId={ticket.id} ticket={ticket as never} companyId={effectiveCompany?.id ?? ""} canEdit={puoModificare} canViewBilling={!!canViewBilling} /></div>}
+            {ticket.order_id && canViewOrders && <p className="rounded-lg border bg-slate-50 p-3 text-xs text-muted-foreground">{tr("Fatture, incassi e margini dell'intera commessa sono separati da quelli dell'assistenza.")} <Link className="text-primary underline" to={`/azienda/ordini/${ticket.order_id}?tab=finanza`}>{tr("Apri economia della commessa")}</Link></p>}
+          </div>
+          <div hidden={sezione !== "materiali"} className="space-y-4">
+            <OrderWorkspaceNav label="Viste dei materiali" views={MATERIALI_VIEWS.filter((v) => (v.value !== "offerte" && v.value !== "acquisti") || !!canManagePurchasing)} value={vistaMateriali} onChange={vaiAVistaMateriali} />
+            <div hidden={vistaMateriali !== "articoli"} className="space-y-3">
+              {effectiveCompany?.id && sezione === "materiali" && vistaMateriali === "articoli" && <Suspense fallback={<Skeleton className="h-24" />}><ArticoliAssistenza companyId={effectiveCompany.id} ticketId={ticket.id} canEdit={puoModificare} /></Suspense>}
+              <p className="text-sm text-muted-foreground">{tr("Materiali indicati nei rapportini: non costituiscono automaticamente uno scarico di magazzino.")}</p>
+              {effectiveCompany?.id && <TicketMaterialiUsati companyId={effectiveCompany.id} ticketId={ticket.id} attivo={sezione === "materiali" && vistaMateriali === "articoli"} />}
+              {ticket.order_id && canViewOrders && sezione === "materiali" && vistaMateriali === "articoli" && <details className="rounded-lg border bg-white p-4" onToggle={(event) => setArticoliCommessaAperti(event.currentTarget.open)}><summary className="cursor-pointer text-sm font-semibold">{tr("Articoli e misure della commessa collegata")}</summary><p className="my-3 text-sm text-muted-foreground">{tr("Questa vista comprende tutta la commessa e può contenere materiali di altri lavori. Le modifiche agiscono sulla commessa.")}</p>{articoliCommessaAperti && <Suspense fallback={<Skeleton className="h-24" />}><MaterialiCommessa orderId={ticket.order_id} /></Suspense>}<Button asChild size="sm" variant="outline" className="mt-3"><Link to={`/azienda/ordini/${ticket.order_id}?tab=articoli`}>{tr("Apri e modifica gli articoli nella commessa")}</Link></Button></details>}
+            </div>
+            <div hidden={vistaMateriali !== "acquisti"} className="space-y-4">
+              {effectiveCompany?.id && <TicketMerceCard ticketId={ticket.id} orderId={ticket.order_id ?? null} companyId={effectiveCompany.id} ticket={ticket as never} canEdit={puoModificare} canViewPurchases={!!canManagePurchasing} />}
+            </div>
+            {vistaMateriali === "offerte" && sezione === "materiali" && canManagePurchasing && <div className="space-y-3">{effectiveCompany?.id && <Suspense fallback={<Skeleton className="h-24" />}><RichiesteOffertaAssistenza companyId={effectiveCompany.id} ticketId={ticket.id} canEdit={puoModificare} /></Suspense>}{ticket.order_id && canViewOrders && <details className="rounded-lg border bg-white p-4"><summary className="cursor-pointer text-sm font-semibold">{tr("Richieste dell'intera commessa collegata")}</summary><p className="my-3 text-sm text-muted-foreground">{tr("Possono comprendere altri lavori e non sono richieste specifiche dell'assistenza.")}</p><Suspense fallback={<Skeleton className="h-24" />}><OfferteCommessa orderId={ticket.order_id} /></Suspense></details>}</div>}
+            {vistaMateriali === "bolle" && sezione === "materiali" && <div className="space-y-3">{effectiveCompany?.id && (canViewWarehouse || canManagePurchasing || canViewOrders) && <Suspense fallback={<Skeleton className="h-24" />}><BolleAssistenza companyId={effectiveCompany.id} ticketId={ticket.id} canUpload={!solaLettura && !!(canManagePurchasing || canEditWarehouse || canEditOrders)} canViewOrders={!!canViewOrders} /></Suspense>}{ticket.order_id && canViewOrders && <details className="rounded-lg border bg-white p-4"><summary className="cursor-pointer text-sm font-semibold">{tr("Bolle e DDT dell'intera commessa collegata")}</summary><p className="my-3 text-sm text-muted-foreground">{tr("Comprende anche eventuali altri lavori della commessa.")}</p><Suspense fallback={<Skeleton className="h-24" />}><BolleCommessa orderId={ticket.order_id} puoAprireDocumenti={!!canViewBilling} /></Suspense></details>}</div>}
+            {vistaMateriali === "magazzino" && sezione === "materiali" && <div className="rounded-lg border bg-white p-4 text-sm"><p>{tr("I materiali dei rapportini non sono automaticamente movimenti di magazzino.")}</p>{canViewWarehouse && <Button asChild size="sm" variant="outline" className="mt-3"><Link to="/azienda/magazzino">{tr("Apri magazzino")}</Link></Button>}</div>}
+          </div>
+          <div hidden={sezione !== "lavoro"} className="space-y-4">
+          <OrderWorkspaceNav label="Viste del lavoro" value={vistaLavoro} onChange={vaiAVistaLavoro} views={[
+            { value: "lavorazioni", label: "Lavorazioni", description: "Fasi, assegnazioni e avanzamento dell'intervento." },
+            { value: "intervento", label: "Note e richiami", description: "Informazioni operative e richiami del cliente." },
+            { value: "rapportini", label: "Rapportini", description: "Visite, rapportini e rendiconti." },
+            { value: "attivita", label: "Attività", description: "Attività collegate all'intervento." },
+            { value: "documenti", label: "Documenti e foto", description: "Allegati dell'intervento." },
+          ]} />
+          <div hidden={vistaLavoro !== "lavorazioni"}>
+            {sezione === "lavoro" && vistaLavoro === "lavorazioni" && effectiveCompany?.id && <Suspense fallback={<Skeleton className="h-24" />}><LavorazioniAssistenza ticketId={ticket.id} companyId={effectiveCompany.id} canEdit={puoModificare} staff={staffMembers} squadre={squadre} puoVedereProgrammazione={!!canViewOrders} /></Suspense>}
+          </div>
+          <div hidden={vistaLavoro !== "intervento"}>
+          <div className="space-y-4">
+
+          <div className="space-y-4">
+          <TicketRichiamiCard ticketId={ticket.id} ticket={ticket as never} canEdit={puoModificare} />
           {/* Note Interne collassabili */}
           <Collapsible open={notesOpen} onOpenChange={setAperturaNote}>
             <Card>
@@ -835,6 +968,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                 <CardContent className="pt-0 px-4 pb-4 space-y-2">
                   <Textarea
                     value={internalNotes}
+                    disabled={!puoModificare}
                     onChange={(e) => setBozzaNote(e.target.value)}
                     placeholder={tr("Note visibili solo allo staff...")}
                     rows={3}
@@ -845,7 +979,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                     size="sm"
                     variant="outline"
                     className="w-full"
-                    disabled={updateTicketMutation.isPending || internalNotes === (ticket.internal_notes || "")}
+                    disabled={!puoModificare || updateTicketMutation.isPending || internalNotes === (ticket.internal_notes || "")}
                     onClick={() => updateTicketMutation.mutate({ internal_notes: internalNotes || null })}
                   >
                     <Save className="h-3.5 w-3.5 mr-1.5" />
@@ -856,12 +990,38 @@ function SchedaTicket({ id }: { id: string | undefined }) {
             </Card>
           </Collapsible>
 
-          {/* Rapportini dell'intervento: chi l'ha fatto, ore, foto, firma. */}
-          <RapportiniIntervento ticketId={ticket.id} canEdit={canEditTickets} />
+          </div>
+          </div>
+          </div>
+          <div hidden={vistaLavoro !== "rapportini"} className="space-y-3">
+            <div role="group" aria-label={tr("Rapportini e rendiconti")} className="inline-flex rounded-md border bg-muted/40 p-0.5">
+              {[
+                { id: "rapportini" as const, label: tr("Rapportini") },
+                ...(canViewCosts ? [{ id: "rendiconti" as const, label: tr("Rendiconti al committente") }] : []),
+              ].map((voce) => <button key={voce.id} type="button" aria-pressed={sezioneDiario === voce.id} onClick={() => vaiADiario(voce.id)} className={`h-7 rounded px-3 text-xs font-medium transition-colors ${sezioneDiario === voce.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{voce.label}</button>)}
+            </div>
+            <div hidden={sezioneDiario !== "rapportini"}><RapportiniIntervento ticketId={ticket.id} canEdit={puoModificare} /></div>
+          <div hidden={sezioneDiario !== "rendiconti" || !canViewCosts} className="space-y-4">
+          {(rendicontoVisitato || (sezione === "lavoro" && vistaLavoro === "rapportini" && sezioneDiario === "rendiconti")) && ticket.order_id && canViewOrders && canViewOrderAmounts && (
+            <Card><CardContent className="space-y-2 p-4">
+              <h3 className="text-sm font-semibold">{tr("Rendiconti al committente")}</h3>
+              <p className="text-sm text-muted-foreground">{tr("Apri i rendiconti della commessa collegata. Comprendono tutte le lavorazioni della commessa, non solo questa assistenza.")}</p>
+              <details className="rounded-lg border p-3">
+                <summary className="cursor-pointer text-sm font-medium">{tr("Gestisci i rendiconti della commessa")}</summary>
+                <p className="mt-2 text-xs text-muted-foreground">{tr("I rapportini di assistenza non vengono importati automaticamente: verifica le voci del rendiconto prima di confermarlo.")}</p>
+                <div className="mt-3"><Suspense fallback={<Skeleton className="h-24" />}><RendicontiGiornalieri orderId={ticket.order_id} /></Suspense></div>
+              </details>
+              <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini/${ticket.order_id}?tab=cantiere&vista_cantiere=diario&sezione=rendiconti`}>{tr("Apri rendiconti della commessa")}</Link></Button>
+            </CardContent></Card>
+          )}
+          {(rendicontoVisitato || (sezione === "lavoro" && vistaLavoro === "rapportini" && sezioneDiario === "rendiconti")) && !ticket.order_id && canViewCosts && effectiveCompany?.id && <Suspense fallback={<Skeleton className="h-24" />}><RendicontoAssistenza key={ticket.id} ticketId={ticket.id} companyId={effectiveCompany.id} titolo={ticket.subject} canEdit={puoModificare} /></Suspense>}
 
-          {/* Documenti e foto allegati all'intervento. */}
-          <TicketAttachments ticketId={ticket.id} />
-
+          </div>
+          </div>
+          <div hidden={vistaLavoro !== "documenti"}>
+            <TicketAttachments ticketId={ticket.id} canUpload={puoModificare} />
+          </div>
+          <div hidden={vistaLavoro !== "attivita"} className="space-y-4">
           {/* Flusso di lavoro: crea in blocco le attività dell'assistenza,
               già incatenate e assegnate come configurato in "Gestisci". */}
           <div className="flex items-center gap-2 flex-wrap rounded-lg border bg-muted/20 px-3 py-2">
@@ -872,7 +1032,7 @@ function SchedaTicket({ id }: { id: string | undefined }) {
               <Button
                 size="sm"
                 className="h-7 text-xs"
-                disabled={flussoInCorso || !effectiveCompany?.id}
+                disabled={!puoModificare || flussoInCorso || !effectiveCompany?.id}
                 onClick={async () => {
                   if (!effectiveCompany?.id) return;
                   setFlussoInCorso(true);
@@ -899,18 +1059,19 @@ function SchedaTicket({ id }: { id: string | undefined }) {
                 <Sparkles className="h-3.5 w-3.5 mr-1" />
                 {flussoInCorso ? tr("Applico…") : tr("Applica flusso")}
               </Button>
-              <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground max-md:hidden" onClick={() => setEditorFlussoAperto(true)}>
+              <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground max-md:hidden" disabled={!puoModificare} onClick={() => setEditorFlussoAperto(true)}>
                 {tr("Gestisci")}
               </Button>
             </div>
           </div>
 
           {/* Linked Tasks */}
-          <LinkedTasks
+          {sezione === "lavoro" && vistaLavoro === "attivita" && <LinkedTasks
             ticketId={ticket.id}
             category="assistenza"
             companyId={effectiveCompany?.id}
-          />
+            editable={puoModificare}
+          />}
 
           {effectiveCompany?.id && (
             <PlaybookEditorDialog
@@ -921,25 +1082,32 @@ function SchedaTicket({ id }: { id: string | undefined }) {
               vertical={ticket.category ?? null}
             />
           )}
+          </div>
+          </div>
         </div>
 
-        {/* Chat: on mobile first, on desktop second */}
-        <div className="order-1 md:order-2 min-h-0 space-y-4">
+        {/* Informazioni operative e attività collegate all'intervento. */}
+        <div hidden={sezione !== "panoramica"} className="min-w-0 space-y-4">
+          {sezione === "panoramica" && <LinkedTasks ticketId={ticket.id} category="assistenza" companyId={effectiveCompany?.id} editable={puoModificare} title={tr("Attività dell'intervento")} description={tr("Attività da svolgere e completate, collegate a questa assistenza.")} />}
+          <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div><p className="text-xs text-muted-foreground">{tr("Visita prevista")}</p><p className="mt-1 text-sm font-semibold">{dataPrevista ? dataPrevista.toLocaleString(intlCampo(), { dateStyle: "medium", timeStyle: "short" }) : tr("Da programmare")}</p>{ticket.indirizzo_intervento && <p className="mt-1 text-xs text-muted-foreground">{ticket.indirizzo_intervento}</p>}</div>
+            {canViewOrders && <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini?tab=programmazione${dataPrevista ? `&giorno=${format(dataPrevista, "yyyy-MM-dd")}` : ""}`}>{tr("Apri programmazione")}</Link></Button>}
+          </CardContent></Card>
           {ticket.descrizione && <Card><CardContent className="p-4"><h2 className="mb-3 text-sm font-semibold">{tr("Richiesta del cliente")}</h2><p className="whitespace-pre-wrap break-words text-sm leading-6">{ticket.descrizione}</p></CardContent></Card>}
-          {effectiveCompany?.id && <TicketAIConversation companyId={effectiveCompany.id} ticketId={ticket.id}/>}
           {effectiveCompany?.id && <TicketAIActivity companyId={effectiveCompany.id} ticketId={ticket.id}/>}
-          <TicketChat
-            ticketId={ticket.id}
-            messages={messages}
-            olderMessages={olderMessages}
-            customerId={ticket.customer_id}
-            invalidateKeys={chatInvalidateKeys}
-            // Conversazione vuota: alta quanto il suo contenuto. Con 60vh fissi, sul telefono una
-            // scatola vuota di ~480 px spingeva stato e scadenze fuori dalla prima schermata.
-            height={messages.length === 0 && !olderMessages ? "auto" : "min(60vh, calc(100vh - 220px))"}
-          />
         </div>
       </div>
+
+      <Dialog open={confermaChiusura} onOpenChange={setConfermaChiusura}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{tr("Chiudi intervento")}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{tr("Puoi compilare il rapportino con note, ore e firma, oppure chiudere senza rapportino se non è necessario.")}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setConfermaChiusura(false); navigate(`/azienda/assistenza/${ticket.id}/chiudi`); }}>{tr("Compila rapportino")}</Button>
+            <Button disabled={!puoModificare || chiudiMutation.isPending} onClick={() => { chiudiMutation.mutate(); setConfermaChiusura(false); }}>{tr("Chiudi senza rapportino")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog Escalation Ticket → Intervento */}
       <Dialog open={escalationOpen} onOpenChange={setEscalationOpen}>

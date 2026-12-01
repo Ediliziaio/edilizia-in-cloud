@@ -26,6 +26,7 @@
     "build:seo": "npm run build:images && npm run build:preventivi && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} vite build && npm run playwright:ensure && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} node scripts/prerender.mjs && npm run prerender:verify && npm run routes:genera",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:ocr": "node scripts/test-ocr.mjs",
     "test:watch": "vitest",
     "test:fotovoltaico": "vitest run src/test/logic/fotovoltaicoPdfTemplate.test.ts src/test/logic/fv*.test.ts src/test/ui/fv*.test.tsx src/test/wizard-audit/fvBolletteSql.test.ts src/test/ui/fotovoltaicoWizardGuscio.test.tsx src/test/ui/fullFvEditor.test.tsx src/test/logic/modelliPreventivoModuliEdili.test.ts --maxWorkers=2 && node scripts/test-fv-rilievi-storage.mjs && node scripts/test-fv-bollette-lavori.mjs && npm run test:pdf-runtime",
     "test:preventivatore-ai": "vitest run --config vitest.preventivatore.config.ts",
@@ -169,7 +170,7 @@
     "react-hook-form": "^7.76.1",
     "react-is": "^19.2.6",
     "react-leaflet": "^5.0.0",
-    "react-router-dom": "^7.18.4",
+    "react-router-dom": "^7.18.5",
     "recharts": "^3.8.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
@@ -259,7 +260,8 @@
     "uuid@^7": "11.1.1",
     "esbuild@^0.27.0 || ^0.28.0": "0.28.2",
     "glob@^13": "14.0.6",
-    "uuid@^8": "11.1.1"
+    "uuid@^8": "11.1.1",
+    "cross-spawn": "7.1.0"
   },
   "patchedDependencies": {
     "picomatch@4.0.4": "patches/picomatch@4.0.4.patch",

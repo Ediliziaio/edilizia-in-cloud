@@ -141,6 +141,20 @@ export function completaMaterialiDaDocumenti(righe: RigaDistintaCalcolata[], voc
         if (!prodotto) quantita_documento = (quantita_documento ?? 0) + Number(v.quantita);
         unita_documento = "pz";
       }
+      if (/^(?:(?:modul[oi]|pannell[oi])|generatore(?: solare)?) fotovoltaic[oi]\b/.test(t)
+        && /^modulo fotovoltaico\b/.test(titolo) && aPezzi(v.unita_misura)) {
+        // A 600 W module in the source must not inherit the standard recipe's 400–450 W example.
+        specifiche.push(testo);
+        spec = `Prestazioni come da voce ${v.numero_ordine ?? v.codice_prezzario ?? v.id}: ${testo.replace(/(\d)\s*-\s*(?=\d)/g, "$1-")}`;
+        mancanti.push("Modello del modulo fotovoltaico e compatibilità con struttura, inverter e schema stringhe da confermare sul progetto.");
+        quantita = "documentata";
+        if (!prodotto) quantita_documento = (quantita_documento ?? 0) + Number(v.quantita);
+        unita_documento = "pz";
+      }
+      if (/^quadro elettrico\b/.test(t) && /^quadro elettrico\b/.test(titolo)) {
+        specifiche.push(testo);
+        mancanti.push("Configurazione e distinta di ciascun quadro: verificare dimensioni, grado IP, apparecchiature e schema unifilare prima dell'ordine.");
+      }
       if (prodotto) {
         specifiche.push(prodotto.specifiche); quantita = "documentata";
         quantita_documento = (quantita_documento ?? 0) + Number(v.quantita); unita_documento = prodotto.unita;

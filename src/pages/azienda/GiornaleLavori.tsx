@@ -4,6 +4,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -135,7 +136,12 @@ interface EsitoBozza {
  * Commesse → Rapportini (`incorporata`), dove il titolo lo dà già la pillola: lì la
  * testata grande sparisce e i suoi due pulsanti scendono nella riga dei filtri.
  */
-export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderIdFisso?: string; incorporata?: boolean }) {
+function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelectedOrderId }: {
+  orderIdFisso?: string;
+  incorporata?: boolean;
+  selectedOrderId: string;
+  setSelectedOrderId: (valore: string) => void;
+}) {
   const tr = useT();
   const formId = useId();
   const { effectiveCompany } = useAuth();
@@ -151,7 +157,6 @@ export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderId
   const paginaDaAprire = searchParams.get("pagina");
   const { lat: gpsLat, lng: gpsLng, status: gpsStatus, requestPosition } = useGPS(companyId || null);
 
-  const [selectedOrderId, setSelectedOrderId] = useState(orderIdFisso || searchParams.get("ordine") || "");
   const [isExporting, setIsExporting] = useState(false);
   /* L'esportazione mandava fuori sempre tutte le pagine, bozze comprese: chi la girava al
      committente gli dava anche quello che non era stato verificato. Ora si sceglie, e la scelta
@@ -1650,6 +1655,37 @@ export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderId
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/**
+ * Il cantiere scelto: nell'indirizzo e ricordato (01/12/2026). Prima stava in `useState`,
+ * letto dall'indirizzo una volta sola: si apriva una pagina del giornale, si tornava, e il
+ * cantiere era da scegliere di nuovo. Dentro una commessa non c'è scelta da ricordare — il
+ * cantiere è quello — e lì l'indirizzo non si tocca.
+ */
+export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderIdFisso?: string; incorporata?: boolean }) {
+  if (orderIdFisso) {
+    return (
+      <GiornaleCorpo
+        orderIdFisso={orderIdFisso}
+        incorporata={incorporata}
+        selectedOrderId={orderIdFisso}
+        setSelectedOrderId={() => {}}
+      />
+    );
+  }
+  return <GiornaleSuTutteLeCommesse incorporata={incorporata} />;
+}
+
+function GiornaleSuTutteLeCommesse({ incorporata }: { incorporata?: boolean }) {
+  const filtri = useFiltriUrl("giornale", { ordine: "" });
+  return (
+    <GiornaleCorpo
+      incorporata={incorporata}
+      selectedOrderId={filtri.valori.ordine}
+      setSelectedOrderId={(valore) => filtri.imposta("ordine", valore)}
+    />
   );
 }
 

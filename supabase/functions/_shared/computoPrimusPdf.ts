@@ -237,8 +237,8 @@ export function leggiComputoPrimus(pagine: PdfPaginaPosizionata[]): ComputoStrut
       if (/^pag\.\s*\d+$/i.test(tutto) || /^PriMus\b/i.test(tutto) || /^-{5,}$/.test(tutto)) continue;
       // Pagine senza la riga delle colonne (i riepiloghi): l'intestazione si riconosce dalle parole.
       if (!intest && pezzi.every(p => PAROLE_INTESTAZIONE.has(compatto(p.text)))) continue;
-      const mComm = /^COMMITTENTE:\s*(.+)$/i.exec(tutto);
-      if (mComm) { metadata.committente ??= mComm[1].trim(); continue; }
+      const mComm = /^COMMITTENTE:\s*(.*)$/i.exec(tutto);
+      if (mComm) { if (mComm[1].trim()) metadata.committente ??= mComm[1].trim(); continue; }
       const c = compatto(tutto);
       if (c === "RIPORTO" || c.startsWith("ARIPORTARE") || c.startsWith("RIPORTO")) continue;
 
@@ -308,7 +308,9 @@ export function leggiComputoPrimus(pagine: PdfPaginaPosizionata[]): ComputoStrut
       if (primo) {
         const n = Number(primo);
         const attesa = corrente ? Number(corrente.voce.numero_ordine) + 1 : null;
-        const nuova = !corrente || corrente.chiusa || (n === attesa && !!riga.testo);
+        // A wrapped tariff suffix «02» is not the next ordinal «2» while a description is open.
+        const suffisso = corrente && !corrente.chiusa && /^0\d+$/.test(primo) && !riga.codici[0].includes("/");
+        const nuova = !suffisso && (!corrente || corrente.chiusa || (n === attesa && !!riga.testo));
         if (nuova) {
           if (corrente && !corrente.chiusa) avvisi.push(`Voce ${corrente.voce.numero_ordine}: non chiusa prima della ${n}.`);
           chiudiCorrente();

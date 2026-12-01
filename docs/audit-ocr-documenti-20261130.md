@@ -106,3 +106,19 @@ Validazione aggregata locale: 560 test su 53 suite superati (prima degli ultimi 
 
 I test verificano regole, conversioni e flussi simulati. Non certificano la
 qualità OCR su documenti reali non ancora confrontati con una trascrizione corretta.
+
+## Affinamenti dopo le prove reali nel gestionale
+
+Nella Demo Azienda 2, senza registrare documenti aziendali, il lettore online ha restituito:
+
+- DDT PDF di due pagine: quattro righe, 1000 pz / 12,5 mq / 0,75 ml / 2 conf.
+- CMR: 1250,5 kg e 3 colli, senza prezzi inventati.
+- Ordine con sconto: prezzo netto 18, imponibile 250, IVA 55, totale 305.
+- Foto della sola prima pagina: due righe visibili; seconda pagina mancante segnalata anche dopo la rilettura.
+- Due fotografie: quattro righe e fonte della quarta riga aperta correttamente sulla seconda foto.
+
+Le prove hanno evidenziato due problemi ulteriori: la testata legacy sommava unità diverse e il prompt fattura poteva indurre ad aggiungere IT alla partita IVA estera. La prima fattura di prova è rimasta bloccata nell’anteprima, senza scrittura contabile.
+
+La correzione mostra gruppi separati per UM in editor, liste, magazzino e OdA, con prerequisiti di ricezione ricavati dalle righe/consegne e nessuna somma di dimensioni incompatibili. La migrazione 20290713120000 mantiene la compatibilità della colonna legacy e protegge i controlli concorrenti: righe e movimenti restano autorevoli. Si applica dopo l’uscita del frontend aggiornato. Una lettura incompleta propone lo stato atteso e il carico disattivato, rispettando le scelte già modificate dalla persona.
+
+Il prompt fattura ora conserva il prefisso nazionale del fornitore e usa una versione cache distinta; la prova reale viene ripetuta dopo il rilascio di questa correzione. I download delle immagini ufficiali del banco SQL hanno tentativi limitati e timeout, dopo errori transitori osservati sui runner; un fallimento persistente continua a bloccare il controllo e non espone l’output SQL.

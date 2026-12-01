@@ -38,7 +38,7 @@ describe("stato dei materiali di una fase: i pulsanti giusti a chi può", () => 
 });
 
 describe("risposte dell'AI ripulite", () => {
-  it("scomposizioni: solo voci richieste, componenti con quantità sensate, sfrido nei limiti", () => {
+  it("scomposizioni: solo voci richieste; uno sfrido fuori limite richiede revisione, non viene ridotto", () => {
     const r = pulisciScomposizioni(leggiJson("```json\n" + JSON.stringify({
       scomposizioni: [
         { voce_id: "v1", nome: "Punto presa", parole_chiave: ["punto presa", ""], componenti: [
@@ -55,8 +55,8 @@ describe("risposte dell'AI ripulite", () => {
     expect(r[0].parole_chiave).toEqual(["punto presa"]);
     expect(r[0].componenti.map((c) => [c.descrizione, c.quantita_per_unita, c.sfrido_percentuale])).toEqual([
       ["Scatola 503", 1, 0],
-      ["Cavo FS17 1x2,5", 18.5, 50],
     ]);
+    expect(r[0].stato).toBe("dati_mancanti");
   });
 
   it("simboli: solo quelli della legenda, quantità intere, confidenza tra 0 e 1, doppioni sommati", () => {

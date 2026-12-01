@@ -3,6 +3,7 @@ import { CLASSE_DIALOG_CONFRONTO } from "@/components/acquisti/RiepilogoConfront
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
 import { FornituraOrdineCard } from "@/components/acquisti/FornituraOrdineCard";
 import { progressoOrdine } from "@/lib/ddt/controlloOrdini";
+import {riepilogoQuantitaDDT, type DocumentoQuantitaDDT} from "@/lib/ddt/riepilogoConsegne";
 import { cn } from "@/lib/utils";
 import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
@@ -35,7 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft, Loader2, Plus, Send, CheckCircle2, Package, XCircle, ExternalLink, FileCheck, ShieldCheck, Paperclip,
@@ -54,6 +55,7 @@ import type { DDTStato } from "@/hooks/useDDTRicezione";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/formatters";
 import { ConfrontoConfermaOrdineDialog } from "@/components/orders/ConfrontoConfermaOrdineDialog";
@@ -86,6 +88,11 @@ const OdaReceiveSheet = lazy(() =>
 
 const fmtEur = (n: number) => formatCurrency(n);
 
+export function QuantitaDDTCollegato({ddt}: {ddt: DocumentoQuantitaDDT}) {
+  const riepilogo = riepilogoQuantitaDDT(ddt);
+  return <>{riepilogo === "0" ? "—" : riepilogo}</>;
+}
+
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
   inviato: <Send className="h-3.5 w-3.5 mr-1" />,
@@ -106,7 +113,7 @@ function ContenutoPurchaseOrderDetail() {
   const navigate = useNavigaDocumento();
   const inPopup = useDentroPopupDocumento();
   const aspettoGenerale = useAspettoOperativo();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const { order, isLoading, items, isItemsLoading, addItem, updateItem, deleteItem, impostaIvaRighe } = usePurchaseOrderDetail(odaId || null);
   const { data: residuiDestinazioni } = useResiduiDestinazioni(effectiveCompany?.id,
     odaId && items.some(i => i.destinazioni_previste?.length) ? [odaId] : []);
@@ -183,14 +190,15 @@ function ContenutoPurchaseOrderDetail() {
   const ddtOrdine = useQuery({
     queryKey: ["ddt-ricezione", odaId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("ddt_ricezione").select("*").eq("company_id", order!.company_id).eq("purchase_order_id", odaId!).order("data_ricezione", { ascending: false });
+      const campiDDT = "*,righe_quantita:ddt_righe(quantita,unita_misura),consegne:ddt_consegne(tipo,quantita,unita_misura,destinazione,warehouses(name))";
+      const { data, error } = await supabase.from("ddt_ricezione").select(campiDDT).eq("company_id", order!.company_id).eq("purchase_order_id", odaId!).order("data_ricezione", { ascending: false });
       if (error) throw error;
       const legami = await loadCatalogPages<{ id: string; ddt_id: string }>((a, b) => documentiDb.from("ddt_ordini_collegati").select("id,ddt_id").eq("company_id", order!.company_id).eq("purchase_order_id", odaId!).order("ddt_id").range(a, b));
       const legate = legami.map((r) => ({ ddt_ricezione_id: r.ddt_id }));
       const note = new Set((data ?? []).map((d) => d.id));
       const altre = [...new Set((legate ?? []).map((r) => r.ddt_ricezione_id))].filter((id) => !note.has(id));
       if (altre.length === 0) return data || [];
-      const { data: extra, error: errExtra } = await supabase.from("ddt_ricezione").select("*").eq("company_id", order!.company_id).in("id", altre);
+      const { data: extra, error: errExtra } = await supabase.from("ddt_ricezione").select(campiDDT).eq("company_id", order!.company_id).in("id", altre);
       if (errExtra) throw errExtra;
       return [...(data ?? []), ...(extra ?? [])].sort((a, b) => String(b.data_ricezione).localeCompare(String(a.data_ricezione)));
     },
@@ -404,7 +412,7 @@ function ContenutoPurchaseOrderDetail() {
       ? [{ id: "voce", etichetta: t("Già ordinato a voce"), icona: STATUS_ICONS.inviato, azione: (): void => { void handleStatusChange("inviato"); } }]
       : []),
     ...(order.status !== "bozza"
-      ? statiPrincipali.filter(ns => ns !== "confermato").map((ns) => ({ id: ns, etichetta: t("Segna: {valore}", { valore: String(STATUS_LABELS[ns] ?? ns).toLowerCase() }), icona: STATUS_ICONS[ns], azione: (): void => { void handleStatusChange(ns); } }))
+      ? statiPrincipali.filter(ns => ns !== "confermato").map((ns) => ({ id: ns, etichetta: ns === "ricevuto" ? t("Segna ordine come ricevuto") : t("Segna: {valore}", { valore: String(STATUS_LABELS[ns] ?? ns).toLowerCase() }), icona: STATUS_ICONS[ns], azione: (): void => { void handleStatusChange(ns); } }))
       : []),
   ];
 
@@ -414,6 +422,7 @@ function ContenutoPurchaseOrderDetail() {
     : ddtList.length === 1 ? () => apriConfrontoDdt(ddtList[0].id)
     : ddtList.length > 1 ? () => sezioneDdt.current?.scrollIntoView({ block: "start" })
     : puoRegistrareDDT && order.status !== "annullato" ? () => setDdtDialogOpen(true) : undefined;
+  const mostraAzioneDdt = !ddtOrdine.isLoading && (ddtOrdine.isError || ddtList.length > 0 || (puoRegistrareDDT && order.status !== "annullato"));
   const apriSezione = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
   const rdo = richiestaOrigine ? `/azienda/richieste-offerta/${richiestaOrigine.id}` : null;
   const mostraContabilita = permissions.canViewCosts && order.status !== "bozza" && order.status !== "annullato";
@@ -435,8 +444,7 @@ function ContenutoPurchaseOrderDetail() {
       </div>}
 
       <QuotePageHeader
-        numero={order.oda_number}
-        numeroSoloDaComputer
+        azioniSottoTitolo
         stato={
           <QuoteChip variant={STATUS_CHIP_VARIANT[order.status] || "default"}>
             {t(STATUS_LABELS[order.status] || order.status)}
@@ -444,6 +452,12 @@ function ContenutoPurchaseOrderDetail() {
         }
         chips={
           <>
+            {canEdit && order.status !== "bozza" && (
+              <Button variant="outline" size="sm" disabled={righeInSalvataggio} onClick={() => setEditingOrderId(isEditable ? null : order.id)}>
+                <Pencil className="h-3.5 w-3.5 mr-1" />
+                {isEditable ? t("Termina modifica") : t("Modifica ordine")}
+              </Button>
+            )}
             {/* Sul telefono il sottotitolo «Fornitore: …» non si vede: il nome va qui. */}
             {supplier?.name && <span className="max-w-full truncate text-xs font-semibold text-slate-700 sm:hidden">{supplier.name}</span>}
             {order.orders?.order_code ? (
@@ -453,7 +467,8 @@ function ContenutoPurchaseOrderDetail() {
                 </span>
               </Link>
             ) : null}
-            {!order.order_id && <span className="text-xs">{t("Magazzino")}</span>}
+            {order.ticket_id && <Link to={`/azienda/assistenza/${order.ticket_id}`} className="text-xs text-primary underline">{t("Assistenza / manutenzione")}</Link>}
+            {!order.order_id && !order.ticket_id && <span className="text-xs">{t("Magazzino")}</span>}
             {order.expected_delivery_date && <span className="text-xs">
               {t("Consegna")} {format(new Date(order.expected_delivery_date), "dd/MM/yyyy")}
               {order.expected_delivery_date < format(new Date(), "yyyy-MM-dd") && !["bozza", "ricevuto", "annullato"].includes(order.status) && " · In ritardo"}
@@ -470,26 +485,16 @@ function ContenutoPurchaseOrderDetail() {
         icon={<ClipboardList className="h-5 w-5" />}
         actions={
           <>
-            {ddtList.length > 0 && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => {
-                if (ddtList.length === 1) apriConfrontoDdt(ddtList[0].id);
-                else sezioneDdt.current?.scrollIntoView({ block: "start" });
-              }}>
-                <ArrowLeftRight className="size-4" aria-hidden="true" />
-                {ddtList.length === 1 ? t("Confronta DDT") : t("DDT collegati ({n})", { n: ddtList.length })}
+            {!senzaPrezzi && <>
+              <Button variant="outline" size="sm" disabled={documentBusy || !effectiveCompany} onClick={() => setPreviewOpen(true)}>
+                <Eye className="mr-1.5 size-4" aria-hidden="true" /> {t("Anteprima PDF")}
               </Button>
-            )}
-            {ddtList.length === 0 && puoRegistrareDDT && order.status !== "annullato" && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDdtDialogOpen(true)}>
-                <FileCheck className="size-4" aria-hidden="true" /> {t("Registra DDT")}
+              <Button variant="outline" size="sm" disabled={downloadingPdf || documentBusy || !effectiveCompany} onClick={downloadPdf}>
+                {downloadingPdf ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <FileDown className="mr-1.5 size-4" aria-hidden="true" />}
+                {downloadingPdf ? t("Preparazione PDF…") : t("Scarica PDF")}
               </Button>
-            )}
-            {canEdit && order.status !== "bozza" && (
-              <Button variant="outline" size="sm" disabled={righeInSalvataggio} onClick={() => setEditingOrderId(isEditable ? null : order.id)}>
-                <Pencil className="h-3.5 w-3.5 mr-1" />
-                {isEditable ? t("Termina modifica") : t("Modifica ordine")}
-              </Button>
-            )}
+              <Button size="sm" variant="outline" disabled={documentBusy} onClick={() => openSend("pdf")}><Paperclip className="mr-1.5 h-4 w-4" aria-hidden="true" />{order.status === "bozza" && origine === "email" ? t("Invia ordine al fornitore") : t("Email con PDF")}</Button>
+            </>}
             {attendeConferma && (
               <QuotePrimaryButton size="sm" disabled={updateStatus.isPending || documentBusy}
                 onClick={() => void registraConferma()}>
@@ -510,16 +515,24 @@ function ContenutoPurchaseOrderDetail() {
                 {infoOrigine.azione}
               </QuotePrimaryButton>
             ))}
-            {vociMenu.length + (puoAnnullare ? 1 : 0) > 0 && (
+            {(!senzaPrezzi || mostraAzioneDdt || vociMenu.length > 0 || puoAnnullare) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm"><MoreHorizontal className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{t("Altre azioni")}</Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  {!senzaPrezzi && <>
+                    <DropdownMenuLabel>{t("Documenti")}</DropdownMenuLabel>
+                    <DropdownMenuItem disabled={documentBusy} onSelect={() => openSend("testo")}><Mail className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{t("Email con testo")}</span></DropdownMenuItem>
+                    {(attendeConferma || !!order.attachment_url) && !vociMenu.some(v => v.id === "verifica") && <DropdownMenuItem onSelect={() => setVerifyDialogOpen(true)}><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{t("Confronta conferma")}</span></DropdownMenuItem>}
+                    {(mostraAzioneDdt || vociMenu.length > 0 || puoAnnullare) && <DropdownMenuSeparator />}
+                  </>}
+                  {(mostraAzioneDdt || vociMenu.length > 0) && <DropdownMenuLabel>{t("Ordine e consegne")}</DropdownMenuLabel>}
+                  {mostraAzioneDdt && <DropdownMenuItem onSelect={() => { if (ddtOrdine.isError) void ddtOrdine.refetch(); else if (ddtList.length === 1) apriConfrontoDdt(ddtList[0].id); else if (ddtList.length > 1) sezioneDdt.current?.scrollIntoView({ block: "start" }); else setDdtDialogOpen(true); }}><FileCheck className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{ddtOrdine.isError ? t("Riprova a caricare i DDT") : ddtList.length ? t("DDT collegati") : t("Registra DDT")}</span></DropdownMenuItem>}
                   {vociMenu.map((v) => (
                     <DropdownMenuItem key={v.id} disabled={updateStatus.isPending} onSelect={v.azione}>{v.icona}<span className="ml-2">{v.etichetta}</span></DropdownMenuItem>
                   ))}
-                  {puoAnnullare && vociMenu.length > 0 && <DropdownMenuSeparator />}
+                  {puoAnnullare && (vociMenu.length > 0 || mostraAzioneDdt || !senzaPrezzi) && <DropdownMenuSeparator />}
                   {puoAnnullare && (
                     <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={updateStatus.isPending} onSelect={() => void chiediAnnullo()}>
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{t("Annulla ordine")}</span>
@@ -532,60 +545,7 @@ function ContenutoPurchaseOrderDetail() {
         }
       />
 
-      {arrivoOpen && arrivoPossibile && (
-        <Suspense fallback={null}>
-          <OdaArrivoMerceSheet
-            inline
-            open
-            onOpenChange={setArrivoOpen}
-            odaId={order.id}
-            companyId={effectiveCompany?.id ?? ""}
-            warehouseId={order.delivery_warehouse_id ?? null}
-          />
-        </Suspense>
-      )}
-
-      {!senzaPrezzi && <section aria-label={t("Azioni rapide ordine")} className="rounded-xl border bg-card p-3 sm:px-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{t("Documenti e invio")}</h2>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <Button variant="outline" size="sm" disabled={documentBusy || !effectiveCompany} onClick={() => setPreviewOpen(true)}>
-              <Eye className="mr-1.5 size-4" aria-hidden="true" /> {t("Anteprima PDF")}
-            </Button>
-            <Button variant="outline" size="sm" disabled={downloadingPdf || documentBusy || !effectiveCompany} onClick={downloadPdf}>
-              {downloadingPdf ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <FileDown className="h-3.5 w-3.5 mr-1" />}
-              {downloadingPdf ? t("Preparazione PDF…") : t("Scarica PDF")}
-            </Button>
-            <Button size="sm" variant={order.status === "bozza" ? "default" : "outline"} disabled={documentBusy} onClick={() => openSend("pdf")}><Paperclip className="mr-1.5 h-4 w-4" />{order.status === "bozza" && origine === "email" ? t("Invia ordine al fornitore") : t("Email con PDF")}</Button>
-            {(attendeConferma || !!order.attachment_url) && <Button size="sm" variant="outline" onClick={() => setVerifyDialogOpen(true)}>
-              <ShieldCheck className="mr-1 h-4 w-4" /> {t("Confronta conferma")}
-            </Button>}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altri documenti")}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={documentBusy} onSelect={() => openSend("testo")}><Mail className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{t("Email con testo")}</span></DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-        {(editingDetails || editingNotesId === order.id) && <p role="status" className="mt-3 text-xs text-amber-700">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
-      </section>}
-
-      <FornituraOrdineCard
-        righe={items} caricamentoRighe={isItemsLoading}
-        richiesta={richiestaOrigine} caricamentoRichiesta={origineOrdine.isLoading} erroreRichiesta={origineOrdine.isError}
-        ddt={ddtList.length} caricamentoDdt={ddtOrdine.isLoading} erroreDdt={ddtOrdine.isError}
-        apriDdt={apriDdt}
-        apriRichiesta={rdo ? () => navigate(rdo) : undefined}
-        apriOriginale={order.attachment_url ? () => setOriginaleFornitoreAperto(true)
-          : rdo && richiestaOrigine?.supplier_id_aggiudicato && permissions.canViewCosts
-            ? () => navigate(`${rdo}?originale=aggiudicata`) : undefined}
-        apriContabilita={mostraContabilita ? () => apriSezione("contabilita-fornitura-oda") : undefined}
-      />
-
-      <AttivitaAcquistoCard attivita={attivitaOda({status:order.status,prezziPendenti:totaliRighe.daConfermare,righe:items.length,email:documentoInvio.destinatario.email,consegna:order.expected_delivery_date,conferma:!!order.attachment_url})}/>
+      {!senzaPrezzi && (editingDetails || editingNotesId === order.id) && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         {/* Left: Editor */}
@@ -620,7 +580,7 @@ function ContenutoPurchaseOrderDetail() {
                 </Button>
               )}
             </div>
-            {!senzaPrezzi && <p className="px-5 pb-3 text-xs text-slate-500 max-sm:hidden">{t("Prezzi di acquisto IVA esclusa. Puoi lasciare il prezzo vuoto e indicarlo come «Da confermare» in attesa del fornitore. Su schermi stretti puoi scorrere la tabella orizzontalmente.")}</p>}
+            {!senzaPrezzi && <p className="px-5 pb-3 text-xs text-slate-500 max-sm:hidden">{isEditable ? t("Prezzi di acquisto IVA esclusa. I prezzi mancanti restano da confermare.") : t("Prezzi di acquisto IVA esclusa.")}</p>}
             {totaliRighe.daConfermare > 0 && <p role="status" className="mx-5 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{totaliRighe.daConfermare === 1 ? t("{n} voce con prezzo da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: 1 }) : t("{n} voci con prezzi da confermare. Gli importi visibili comprendono solo le voci già valorizzate.", { n: totaliRighe.daConfermare })}</p>}
             {isEditable && (
               <p className="px-5 sm:px-6 pb-3 text-xs text-muted-foreground max-sm:hidden" role="status">
@@ -738,6 +698,23 @@ function ContenutoPurchaseOrderDetail() {
             </div>
           </QuoteCard>
 
+      {arrivoOpen && arrivoPossibile && (
+        <Suspense fallback={null}>
+          <OdaArrivoMerceSheet
+            inline
+            popup
+            open
+            onOpenChange={setArrivoOpen}
+            odaId={order.id}
+            companyId={effectiveCompany?.id ?? ""}
+            warehouseId={order.delivery_warehouse_id ?? null}
+            mostraDocumento={false}
+            onOpenDdt={puoRegistrareDDT ? () => { setArrivoOpen(false); setDdtDialogOpen(true); } : undefined}
+          />
+        </Suspense>
+      )}
+
+
           <OdaDettagliCard key={`dettagli-${order.id}`} documento={documentoInvio} orderId={order.order_id} internalNotes={order.internal_notes} condizioniFornitore={condizioniFornitore} paymentMethod={order.payment_method || supplier?.payment_method} canEdit={permissions.canEditOrders} aliquotaFornitore={supplier?.vat_rate} onImpostaIvaRighe={aliquota=>impostaIvaRighe.mutateAsync(aliquota)} onEditingChange={editing=>setEditingDetailsId(editing ? order.id : null)} onSave={patch=>update.mutateAsync({id:order.id,updates:patch})} />
 
           <OdaNoteCard key={`note-${order.id}`} onEditingChange={editing=>setEditingNotesId(editing ? order.id : null)} notes={order.notes} onSave={notes => update.mutateAsync({id:order.id,updates:{notes}})} />
@@ -770,23 +747,17 @@ function ContenutoPurchaseOrderDetail() {
                   l'eccezione. Cambiandola, il costo gia' generato la segue. */}
               <div className="space-y-1 pt-1">
                 <span className="text-slate-500">{t("Commessa (facoltativa)")}</span>
-                {!order.order_id && <div className="rounded-lg border border-orange-100 bg-orange-50 px-3 py-2 text-xs text-orange-900"><p className="font-semibold">{t("Acquisto per magazzino / materiali di consumo")}</p><p className="mt-1">{t("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")}</p></div>}
+                {!order.order_id && <div className="rounded-lg border border-orange-100 bg-orange-50 px-3 py-2 text-xs text-orange-900"><p className="font-semibold">{order.ticket_id ? t("Ordine collegato a un intervento") : t("Acquisto per magazzino / materiali di consumo")}</p><p className="mt-1">{order.ticket_id ? t("La commessa è facoltativa. La destinazione della merce si gestisce separatamente.") : t("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")}</p></div>}
                 <CommessaCombobox
                   value={order.order_id}
                   disabled={!permissions.canEditOrders || update.isPending || editingDetails}
                   onChange={handleCommessaChange}
-                  nessunaLabel={t("Magazzino / consumo (senza commessa)")}
+                  nessunaLabel={order.ticket_id ? t("Nessuna commessa collegata") : t("Magazzino / consumo (senza commessa)")}
                   className="h-8 text-xs"
                 />
                 {order.order_id && permissions.canEditOrders && <Button size="sm" variant="ghost" className="h-auto w-full justify-start whitespace-normal py-2 text-xs text-slate-600" disabled={update.isPending || editingDetails} onClick={()=>handleCommessaChange(null)}><Package className="mr-1.5 h-3.5 w-3.5 shrink-0" />{t("Acquisto per magazzino / materiali di consumo")}</Button>}
               </div>
 
-              {!senzaPrezzi && <div className="rounded-lg bg-gradient-to-br from-slate-50 to-white border border-slate-200 px-3 py-2 mt-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs uppercase tracking-wider font-semibold text-slate-500">{totaliRighe.daConfermare ? t("Totale parziale") : t("Totale")}</span>
-                  <span className="text-xl font-bold text-orange-600 tabular-nums">{importiInAttesa ? t("Da confermare") : fmtEur(totaliRighe.totale)}</span>
-                </div>
-              </div>}
             </div>
           </QuoteCard>
 
@@ -821,11 +792,30 @@ function ContenutoPurchaseOrderDetail() {
             );
           })()}
 
-
+          <FornituraOrdineCard
+            compatto
+        righe={items} caricamentoRighe={isItemsLoading}
+        mostraRiepilogoQuantita={isItemsLoading || items.length > 1}
+        mostraDdt={false}
+        richiesta={richiestaOrigine} caricamentoRichiesta={origineOrdine.isLoading} erroreRichiesta={origineOrdine.isError}
+        ddt={ddtList.length} caricamentoDdt={ddtOrdine.isLoading} erroreDdt={ddtOrdine.isError}
+        apriDdt={apriDdt}
+        apriRichiesta={rdo ? () => navigate(rdo) : undefined}
+        apriOriginale={order.attachment_url ? () => setOriginaleFornitoreAperto(true)
+          : rdo && richiestaOrigine?.supplier_id_aggiudicato && permissions.canViewCosts
+            ? () => navigate(`${rdo}?originale=aggiudicata`) : undefined}
+        apriContabilita={mostraContabilita ? () => apriSezione("contabilita-fornitura-oda") : undefined}
+      />
         </div>
       </div>
 
-      <section id="ddt-ricezione-oda" aria-label={t("Ricezione, documenti e contabilità")} className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-2 [&>*]:min-w-0">
+
+
+      <AttivitaAcquistoCard attivita={attivitaOda({status:order.status,prezziPendenti:totaliRighe.daConfermare,righe:items.length,email:documentoInvio.destinatario.email,consegna:order.expected_delivery_date,conferma:!!order.attachment_url})}/>
+
+
+      <section id="ddt-ricezione-oda" aria-label={t("Ricezione, documenti e contabilità")} className={cn("grid min-w-0 gap-4 [&>*]:min-w-0", (order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && "md:grid-cols-2")}>
+        <div className="min-w-0 space-y-4">
           <section ref={sezioneDdt} aria-label={t("DDT collegati all’ordine")} className="scroll-mt-4">
           <QuoteCard
             title={
@@ -886,7 +876,7 @@ function ContenutoPurchaseOrderDetail() {
                 <p className="py-3 text-center text-xs text-slate-500">{t("Nessun DDT registrato")}</p>
               ) : (
                 <div className="space-y-1.5 mt-2 max-h-80 overflow-y-auto pr-1">
-                  {(ddtList as {
+                  {(ddtList as (DocumentoQuantitaDDT & {
                     id: string;
                     numero_ddt: string;
                     data_ricezione: string;
@@ -897,7 +887,7 @@ function ContenutoPurchaseOrderDetail() {
                     ddt_file_url?: string | null;
                     has_damages?: boolean;
                     destinazione?: "magazzino" | "cantiere" | null;
-                  }[]).map((ddt) => {
+                  })[]).map((ddt) => {
                     const attachCount =
                       (Array.isArray(ddt.attachments) ? ddt.attachments.length : 0) +
                       (ddt.ddt_file_url ? 1 : 0);
@@ -915,7 +905,7 @@ function ContenutoPurchaseOrderDetail() {
                           </div>
                           <p className="text-slate-500 mt-0.5">
                             {ddt.data_ricezione?.split("-").reverse().join("/")} ·{" "}
-                            {Number(ddt.quantita_ricevuta).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} {t("unità")}
+                            <QuantitaDDTCollegato ddt={ddt} />
                             {/* Dove è andata la merce: in magazzino (giacenza) o dritta in cantiere. */}
                             {ddt.destinazione && ` · ${ddt.destinazione === "cantiere" ? t("in cantiere") : t("in magazzino")}`}
                           </p>
@@ -950,9 +940,19 @@ function ContenutoPurchaseOrderDetail() {
                 </div>
               )}
             </div>
+            {effectiveCompany?.id && <CollegaRicezioneDdt key={`${effectiveCompany.id}:${order.id}:${user?.id ?? ""}`} odaId={order.id} companyId={effectiveCompany.id} userId={user?.id} abilitato={permissions.canEditWarehouse && !permissions.solaLettura} />}
           </QuoteCard>
           </section>
 
+          {/* Costo + fattura generati da questo ordine */}
+          {mostraContabilita && (
+            <div id="contabilita-fornitura-oda" className="scroll-mt-4">
+              <OdaAccountingCard odaId={order.id} totaleOrdine={Number(order.total)} stato={order.status} righe={items} />
+            </div>
+          )}
+
+        </div>
+        {(order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && <div className="min-w-0 space-y-4">
           {/* La prova dell'ordine quando non e' partito da qui: conferma del
               sito, modulo firmato, scontrino del banco. */}
           {(order.attachment_url || infoOrigine.vuoleDocumento) && (
@@ -979,13 +979,7 @@ function ContenutoPurchaseOrderDetail() {
             />
           )}
 
-          {/* Costo + fattura generati da questo ordine */}
-          {mostraContabilita && (
-            <div id="contabilita-fornitura-oda" className="scroll-mt-4">
-              <OdaAccountingCard odaId={order.id} totaleOrdine={Number(order.total)} stato={order.status} righe={items} />
-            </div>
-          )}
-
+        </div>}
       </section>
       <StoricoAcquistiCard tipo="oda" id={order.id} revisionKey={JSON.stringify([order.updated_at,items,order.attachment_url])}/>
       {order.status !== "annullato" && <ControlloDocumentoCard obiettivo={{ purchaseOrderId: order.id }} tipo="conferma" onApri={id=>{setVerificaDocumentoId(id);setVerifyDialogOpen(true);}} />}

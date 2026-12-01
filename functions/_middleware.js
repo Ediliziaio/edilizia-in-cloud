@@ -262,14 +262,6 @@ const ROUTES = {
         inLanguage: "it",
 
         featureList: "Gestione cantieri, Preventivi professionali, Fatturazione elettronica SDI, Gestione subappalti, DDT, Ordini fornitori, HR e presenze, Prima nota, App mobile cantiere",
-        // Allineato allo schema della Home React (4.9/127): il sintetico non
-        // dichiarava alcun rating → niente stelle sul brand in SERP.
-        aggregateRating: {
-          "@type": "AggregateRating",
-          ratingValue: "4.9",
-          reviewCount: "127",
-          bestRating: "5",
-        },
         screenshot: "https://www.ediliziaincloud.com/og/eic-default.png",
       },
       {
@@ -2993,7 +2985,7 @@ function resolveRoute(pathname) {
 // Aggiornato 2026-05-25: aggiunti commercialista + referral (portali dedicati
 // introdotti dal commit 359972c97 senza aggiornamento del middleware).
 const PRIVATE_SUBDOMAINS = ["app", "lavori", "clienti", "admin", "commercialista", "referral"];
-const ASSET_EXT_RE = /\.(js|css|png|jpg|jpeg|webp|avif|gif|svg|ico|woff2?|ttf|eot|map|json|xml|txt|pdf|webmanifest)$/i;
+const ASSET_EXT_RE = /\.(js|css|png|jpg|jpeg|webp|avif|gif|svg|ico|woff2?|ttf|eot|map|json|xml|txt|csv|pdf|webmanifest)$/i;
 const PUBLIC_NOINDEX_PATTERNS = [
   /^\/(admin|azienda|cliente|dipendente|venditore|partner|tecnico|campo|portale|portale-cliente|app)(\/|$)/,
   /^\/(login|admin-login|clienti-login|lavori-login|cambia-password|reset-password)(\/|$)/,

@@ -8,7 +8,7 @@ import { perchePrimaNotaNonModificabile, type PrimaNotaEntry } from "@/hooks/use
 // «da incassare» deve contare l'importo di questa registrazione.
 const FATTURA = { id: "f17", invoice_number: "17", issue_date: "2026-05-25", client_company_name: "Cliente prova", total: 52000, paid_amount: 52000, order_id: null as string | null };
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" }, user: { id: "test-modifica" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   storage: { from: () => ({ upload: vi.fn() }) },
   from: (tabella: string) => {

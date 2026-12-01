@@ -47,6 +47,8 @@ interface QuotePageHeaderProps {
   titoloSoloDaComputer?: boolean;
   /** Telefono: niente etichetta col numero quando il titolo lo dice già. */
   numeroSoloDaComputer?: boolean;
+  /** Mantiene il titolo su una riga dedicata quando le azioni sono numerose. */
+  azioniSottoTitolo?: boolean;
 }
 
 export function QuotePageHeader({
@@ -62,6 +64,7 @@ export function QuotePageHeader({
   azioniInRiga,
   titoloSoloDaComputer,
   numeroSoloDaComputer,
+  azioniSottoTitolo,
 }: QuotePageHeaderProps) {
   return (
     <div data-ui="document-header"
@@ -82,7 +85,7 @@ export function QuotePageHeader({
           {lastModified && <span>· {lastModified}</span>}
         </div>
       )}
-      <div className={cn("flex items-start justify-between gap-3 sm:gap-4 flex-wrap", azioniInRiga && "max-sm:flex-nowrap max-sm:items-center")}>
+      <div className={cn("flex items-start justify-between gap-3 sm:gap-4 flex-wrap", azioniInRiga && "max-sm:flex-nowrap max-sm:items-center", azioniSottoTitolo && "flex-col")}>
         <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", titoloSoloDaComputer && "max-sm:hidden")}>
           {icon && (
             // Sul telefono il quadratino-icona non dice niente e toglie spazio al titolo.
@@ -91,7 +94,7 @@ export function QuotePageHeader({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight truncate">
+            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
               {title}
             </h1>
             {subtitle && (
@@ -102,7 +105,7 @@ export function QuotePageHeader({
           </div>
         </div>
         {actions && (
-          <div className={cn("flex w-full sm:w-auto shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2", azioniInRiga && "max-sm:w-auto")}>{actions}</div>
+          <div className={cn("flex w-full sm:w-auto shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2", azioniInRiga && "max-sm:w-auto", azioniSottoTitolo && "sm:w-full border-t border-slate-100 pt-3")}>{actions}</div>
         )}
       </div>
     </div>

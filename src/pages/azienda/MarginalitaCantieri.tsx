@@ -590,7 +590,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       return {
         label: tr("Costi da completare"),
         detail: safeNumber(row.movimenti_magazzino_senza_costo) > 0
-          ? tr(safeNumber(row.movimenti_magazzino_senza_costo) === 1 ? "{n} prelievo di magazzino senza costo: completa la valorizzazione." : "{n} prelievi di magazzino senza costo: completa la valorizzazione.", { n: safeNumber(row.movimenti_magazzino_senza_costo) })
+          ? tr(safeNumber(row.movimenti_magazzino_senza_costo) === 1 ? "{n} prelievo di magazzino con costo mancante o provvisorio: verifica la valorizzazione." : "{n} prelievi di magazzino con costo mancante o provvisorio: verifica la valorizzazione.", { n: safeNumber(row.movimenti_magazzino_senza_costo) })
           : tr("Nessun costo registrato: il margine non è ancora calcolabile."),
         tone: "orange" as const,
         recoveryAmount: 0,

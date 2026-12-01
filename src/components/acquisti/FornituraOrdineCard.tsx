@@ -8,6 +8,9 @@ const numero = { format: (n: number) => new Intl.NumberFormat(intlCampo(), { max
 export function FornituraOrdineCard({
   righe, caricamentoRighe, richiesta, caricamentoRichiesta, erroreRichiesta,
   ddt, caricamentoDdt, erroreDdt, apriDdt, apriRichiesta, apriOriginale, apriContabilita,
+  mostraRiepilogoQuantita = true,
+  mostraDdt = true,
+  compatto = false,
 }: {
   righe: RigaOdaConsegna[];
   caricamentoRighe: boolean;
@@ -21,6 +24,9 @@ export function FornituraOrdineCard({
   apriRichiesta?: () => void;
   apriOriginale?: () => void;
   apriContabilita?: () => void;
+  mostraRiepilogoQuantita?: boolean;
+  mostraDdt?: boolean;
+  compatto?: boolean;
 }) {
   const t = useT();
   const quantita = quantitaFornitura(righe);
@@ -37,7 +43,7 @@ export function FornituraOrdineCard({
           </span>
         )}
       </div>
-      <ol aria-label={t("Documenti della fornitura")} className={`grid gap-px bg-border sm:grid-cols-2 ${apriContabilita ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      <ol aria-label={t("Documenti della fornitura")} className={compatto ? "grid grid-cols-1 gap-px bg-border" : `grid gap-px bg-border sm:grid-cols-2 ${mostraDdt ? (apriContabilita ? "lg:grid-cols-4" : "lg:grid-cols-3") : (apriContabilita ? "lg:grid-cols-3" : "lg:grid-cols-2")}`}>
         <li className="min-w-0 bg-card px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-1.5 text-xs font-semibold"><ClipboardList className="size-3.5 text-primary" aria-hidden="true" /> {t("Richiesta d’offerta")}</div>
           {richiesta && apriRichiesta
@@ -50,7 +56,7 @@ export function FornituraOrdineCard({
             ? <button type="button" className="mt-1 text-left text-xs text-primary hover:underline" onClick={apriOriginale}>{t("Apri l’originale")}</button>
             : <p className="mt-1 text-xs text-muted-foreground">{t("Nessun originale collegato")}</p>}
         </li>
-        <li className="min-w-0 bg-card px-3 py-2.5 sm:px-4">
+        {mostraDdt && <li className="min-w-0 bg-card px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-1.5 text-xs font-semibold"><ArrowLeftRight className="size-3.5 text-primary" aria-hidden="true" /> {t("DDT e arrivi")}</div>
           <p className="mt-1 text-xs text-muted-foreground">
             {caricamentoDdt ? t("Caricamento…") : erroreDdt ? t("Lettura non disponibile") : !ddt ? t("Nessun DDT collegato") : t(ddt === 1 ? "{n} DDT collegato" : "{n} DDT collegati", { n: ddt })}
@@ -58,7 +64,7 @@ export function FornituraOrdineCard({
           {apriDdt && <Button type="button" size="sm" variant="outline" className="mt-1.5 h-7 gap-1 px-2 text-xs" onClick={apriDdt}>
             {ddt === 1 && !erroreDdt ? t("Confronta DDT") : erroreDdt ? t("Riprova") : ddt > 1 ? t("Scegli DDT") : t("Registra DDT")}
           </Button>}
-        </li>
+        </li>}
         {apriContabilita && <li className="min-w-0 bg-card px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-1.5 text-xs font-semibold"><Wallet className="size-3.5 text-primary" aria-hidden="true" /> {t("Fatture e pagamenti")}</div>
           <button type="button" className="mt-1 inline-flex items-center gap-1 text-left text-xs text-primary hover:underline" onClick={apriContabilita}>
@@ -66,7 +72,7 @@ export function FornituraOrdineCard({
           </button>
         </li>}
       </ol>
-      {caricamentoRighe ? <p role="status" className="border-t px-3 py-2.5 text-xs text-muted-foreground sm:px-4">{t("Caricamento quantità…")}</p>
+      {mostraRiepilogoQuantita && (caricamentoRighe ? <p role="status" className="border-t px-3 py-2.5 text-xs text-muted-foreground sm:px-4">{t("Caricamento quantità…")}</p>
         : quantita.righe > 0 && <div className="overflow-x-auto border-t">
           <table className="w-full text-xs">
             <caption className="sr-only">{t("Quantità della fornitura per unità di misura")}</caption>
@@ -83,7 +89,7 @@ export function FornituraOrdineCard({
               <td className={`px-3 py-1.5 text-right font-semibold sm:px-4 ${q.residue > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}>{numero.format(q.residue)}</td>
             </tr>)}</tbody>
           </table>
-        </div>}
+        </div>)}
     </section>
   );
 }

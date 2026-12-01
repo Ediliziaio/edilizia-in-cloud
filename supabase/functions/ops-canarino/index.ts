@@ -22,6 +22,8 @@ import { oraDiRoma, rapportoClientiMarketing, ricordaPriorita } from "./clienti-
 import { statoPiattaforma } from "./stato.ts";
 import { controllaCreditoAI, provaAvvisoCreditoAI } from "./creditoAI.ts";
 import { controllaBackupMancanti, provaAvvisoBackup } from "./backupMancanti.ts";
+import { controllaAllegatiMancanti, provaAvvisoAllegati } from "./allegatiMancanti.ts";
+import { controllaQuadratura, type EsitoQuadratura, provaAvvisoQuadratura } from "./quadratura.ts";
 import { appuntamentiDiOggi, giornoLungo } from "./appuntamenti.ts";
 import { componiMattino, rigaSegnale } from "../_shared/mattino.ts";
 import { componiRiepilogo } from "../_shared/outreachRiepilogo.ts";
@@ -132,6 +134,44 @@ serveConMetricheRapida("ops-canarino", async (req) => {
     }
   }
 
+  // I documenti partiti senza allegato (30/11/2026): l'email della fattura è andata ai
+  // clienti senza il PDF per mesi e l'abbiamo saputo da loro, non dal sistema. Un test
+  // protegge il codice; questo guarda quello che è davvero uscito. Il perché e le regole
+  // stanno in allegatiMancanti.ts.
+  if (modo === "allegati") {
+    try {
+      if (prova) {
+        const p = await provaAvvisoAllegati(supabase);
+        return new Response(JSON.stringify({ ok: p.inviata, prova: true, oggetto: p.oggetto }), { headers: corsH });
+      }
+      const esito = await controllaAllegatiMancanti(supabase, { anteprima });
+      return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
+    } catch (err) {
+      console.error("[ops-canarino allegati]", err);
+      return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
+    }
+  }
+
+  // La quadratura dello scadenzario (30/11/2026): le Ri.Ba. che risultano a noi
+  // contro le distinte che la banca ha davvero addebitato. Su Impresa Vulcano la
+  // differenza era di 24.671 € dal 31 agosto e l'ha scoperta il titolare da
+  // solo, a fine novembre, guardando l'estratto conto. Un'azienda per riga, con
+  // la cifra; soglia tarabile e spegnibile per azienda, e un avviso quando una
+  // distinta nuova non quadra. Il perché e le regole stanno in quadratura.ts.
+  if (modo === "quadratura") {
+    try {
+      if (prova) {
+        const p = await provaAvvisoQuadratura(supabase);
+        return new Response(JSON.stringify({ ok: p.inviata, prova: true, oggetto: p.oggetto }), { headers: corsH });
+      }
+      const esito = await controllaQuadratura(supabase, { anteprima });
+      return new Response(JSON.stringify({ ok: true, ...esito }), { headers: corsH });
+    } catch (err) {
+      console.error("[ops-canarino quadratura]", err);
+      return new Response(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }), { status: 500, headers: corsH });
+    }
+  }
+
   // L'email unica del mattino (25/09/2026): rapporto marketing, outreach di
   // ieri e stato piattaforma in una sola email alle 06:00, con in cima cosa
   // fare oggi. Le tre aree si leggono insieme; una che non risponde lascia il
@@ -229,7 +269,23 @@ serveConMetricheRapida("ops-canarino", async (req) => {
           });
         }
       }
-      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length }), { headers: corsH });
+      // La quadratura dello scadenzario, dopo l'email del mattino (30/11/2026).
+      // Non ha un cron suo: i movimenti bancari arrivano col giro di notte, e
+      // alle 06:00 sono freschi. Il controllo decide da sé se c'è da spedire —
+      // primo allarme, distinta nuova che non quadra, o promemoria dovuto — e
+      // non manda niente quando le distinte fuori soglia sono le stesse di ieri.
+      // Qui si avvisa comunque anche nel rapporto (sezione «Scadenzario che non
+      // torna con la banca»): questa è l'email col MOTIVO e la cifra.
+      let quadratura: EsitoQuadratura | { errore: string } | null = null;
+      if (!prova) {
+        try {
+          quadratura = await controllaQuadratura(supabase);
+        } catch (e) {
+          quadratura = { errore: motivo(e) };
+          console.error("[ops-canarino mattino] quadratura:", e);
+        }
+      }
+      return new Response(JSON.stringify({ ok: true, subject, destinatari: destinatari.length, prova, da_sistemare: daSistemare.length, quadratura }), { headers: corsH });
     } catch (err) {
       console.error("[ops-canarino mattino]", err);
       return new Response(JSON.stringify({ ok: false, error: motivo(err) }), { status: 500, headers: corsH });

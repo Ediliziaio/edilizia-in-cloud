@@ -4,9 +4,9 @@ import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
 
 describe("navigazione di cantiere", () => {
   const items = macroAreas.find(area => area.id === "area_cantieri")!.items;
-  it("mette Programmazione dopo Clienti e Calendario dopo Magazzino", () => {
+  it("mette Programmazione prima di Clienti e Calendario dopo Magazzino", () => {
     const titoli = items.map(item => item.title);
-    expect(titoli.indexOf("Programmazione")).toBe(titoli.indexOf("Clienti") + 1);
+    expect(titoli.indexOf("Programmazione") + 1).toBe(titoli.indexOf("Clienti"));
     expect(titoli.indexOf("Calendario")).toBe(titoli.indexOf("Magazzino") + 1);
     expect(items.find(item => item.title === "Programmazione")).toMatchObject({
       url: "/azienda/ordini?tab=programmazione", permissionKey: "canViewOrders",

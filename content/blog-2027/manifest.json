@@ -1,0 +1,82 @@
+[
+  {
+    "file": "costi.md",
+    "slug": "quanto-costa-gestionale-impresa-edile",
+    "title": "Quanto costa un gestionale edilizia nel 2027?",
+    "excerpt": "Calcola il costo del gestionale edilizia nel 2027: canone, avvio, utenti, formazione e migrazione. Esempio e scheda scaricabile.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "costo gestionale edilizia",
+      "gestionale edilizia 2027",
+      "costo totale software"
+    ],
+    "coverImage": "/blog/covers/costo-gestionale-edilizia-2027.jpg"
+  },
+  {
+    "file": "piccole-imprese.md",
+    "slug": "gestionale-cantiere-piccola-impresa-edile",
+    "title": "Gestionale piccole imprese edili: guida 2027",
+    "excerpt": "Scegli il gestionale per una piccola impresa edile nel 2027: ruoli, dati e prove pratiche con 3, 10 o 20 persone e più cantieri.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "gestionale piccole imprese edili",
+      "gestionale edilizia 2027",
+      "app cantiere"
+    ],
+    "coverImage": "/blog/covers/gestionale-cantiere-piccola-impresa-edile.jpg"
+  },
+  {
+    "file": "margini.md",
+    "slug": "analisi-margini-imprese-edili",
+    "title": "Margini di cantiere 2027: dal preventivo al consuntivo",
+    "excerpt": "Controlla i margini di cantiere nel 2027 con budget, costi registrati e costo a finire. Esempio numerico e scheda di verifica.",
+    "category": "Finanza",
+    "tags": [
+      "margini cantiere",
+      "controllo commesse 2027",
+      "costo a finire"
+    ],
+    "coverImage": "/blog/covers/analisi-margini-imprese-edili.jpg"
+  },
+  {
+    "file": "ai.md",
+    "slug": "intelligenza-artificiale-edilizia-2026",
+    "title": "AI nel gestionale edile: guida pratica per il 2027",
+    "excerpt": "AI nel gestionale edile nel 2027: rapportini, documenti e margini con esempi pratici, controlli umani e limiti da conoscere.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "AI gestionale edilizia",
+      "intelligenza artificiale edilizia 2027",
+      "rapportini AI"
+    ],
+    "coverImage": "/blog/covers/ai-gestionale-edile-2027.jpg"
+  },
+  {
+    "file": "migrazione.md",
+    "slug": "cambiare-gestionale-edilizia-migrazione-dati",
+    "id": "eic-2027-migrazione",
+    "title": "Cambiare gestionale edilizia nel 2027: guida ai dati",
+    "excerpt": "Cambia gestionale edilizia nel 2027 senza perdere il controllo: commesse aperte, saldi, documenti, importazione di prova e riconciliazione.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "cambiare gestionale edilizia",
+      "migrazione dati gestionale",
+      "gestionale edilizia 2027"
+    ],
+    "coverImage": "/blog/covers/migrazione-gestionale-edilizia-2027.jpg"
+  },
+  {
+    "file": "budget.md",
+    "slug": "budget-cantieri-2027-commesse-squadre-cassa",
+    "id": "eic-2027-budget",
+    "title": "Budget cantieri 2027: commesse, squadre e cassa",
+    "excerpt": "Prepara il budget cantieri 2027: lavori acquisiti, capacità delle squadre, acquisti e incassi. Esempio su dodici mesi e modello CSV.",
+    "category": "Finanza",
+    "tags": [
+      "budget cantieri 2027",
+      "pianificazione commesse",
+      "budget impresa edile"
+    ],
+    "coverImage": "/blog/covers/budget-cantieri-2027.jpg"
+  }
+]

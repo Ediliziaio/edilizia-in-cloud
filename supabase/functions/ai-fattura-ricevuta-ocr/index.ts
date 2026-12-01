@@ -24,7 +24,7 @@ import { puoCaricareFatturaRicevuta } from "../_shared/permessoDocumentoFiscale.
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete, chiaveModelloOcr } from "../_shared/modelloOcr.ts";
 import { BUCKET_OCR_FATTURA, valutaFile } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { controllaDocumento, conAvvisi } from "../_shared/controlliDocumento.ts";
@@ -36,9 +36,9 @@ import { normalizzaNumeriFattura } from "../../../shared/documenti/fattura.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
-import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
 
-const SYSTEM_PROMPT = `Estrai da fattura passiva italiana i seguenti campi in JSON.
+const SYSTEM_PROMPT = `Estrai da una fattura fornitore, italiana o estera, i seguenti campi in JSON.
 
 Output SCHEMA (no commenti, no markdown):
 {
@@ -48,7 +48,7 @@ Output SCHEMA (no commenti, no markdown):
   "tipo_documento": "TD01 (fattura) | TD04 (nota credito) | TD05 (nota debito) | other",
   "cedente": {
     "ragione_sociale": "string",
-    "piva": "IT00000000000 | null",
+    "piva": "identificativo IVA come scritto sul documento | null",
     "cf": "string | null",
     "indirizzo": "string | null",
     "cap": "string | null",
@@ -70,6 +70,7 @@ Output SCHEMA (no commenti, no markdown):
 
 Se un campo non è leggibile → null.
 Numeri come number (no stringhe). Decimali con punto.
+Conserva esattamente il prefisso nazionale della partita IVA del fornitore: per esempio DE123456789 resta DE123456789. Non aggiungere IT agli identificativi esteri e non sostituire il paese del fornitore con quello del destinatario. Se il prefisso non è scritto, non inventarlo.
 Lingua italiano. Se è una NOTA CREDITO usa numeri positivi e segna tipo_documento='TD04'.
 Quantità è soltanto il numero nella sua colonna: non ricavarlo da misure, confezioni, peso nella descrizione o dall'importo. Non convertire confezioni in pezzi e conserva i decimali.
 Controlla tutte le pagine e tutte le righe, comprese continuazioni. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1],"righe_rilevate":numero delle righe viste,"problemi":[]}. Se una parte resta illeggibile, completa=false.
@@ -180,7 +181,7 @@ Deno.serve(async (req: Request) => {
       },
       leggi: async passo => {
         const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
-        const cacheKey = chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v1_${passo.tentativo}_${passo.modalita}`, impronta);
+        const cacheKey = chiaveModelloOcr(chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v2_${passo.tentativo}_${passo.modalita}`, impronta));
         const risposta = await aiRouterComplete({
           supabase: supabaseAdmin,
           taskKey: "fattura_ricevuta_ocr",

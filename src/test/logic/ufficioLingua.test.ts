@@ -23,6 +23,34 @@ import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
+it("revisione OCR: anche le frasi dinamiche hanno traduzioni con gli stessi parametri", () => {
+  const frasi = [
+    "Lettura da controllare: confronta i dati con l'originale prima di confermarli.",
+    "La bolla è già registrata: i dati restano invariati. Controlla l'originale prima di riprovare il completamento.",
+    "Quantità alternative riga {n}",
+    "Riga {n} · Quantità riportate anche in {unita}",
+    "altre unità", "Usa questi dati", "Riprova registrazione",
+    "Pagine {da}–{a} · {tipo}", "Scarica {nome}",
+    "Lettura incompleta: confronta pagine e dati con l'originale prima di confermare.",
+    "Riga originale {n}", "Altri avvisi nelle foto: {n}.",
+  ];
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) {
+      expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+      expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+    }
+  }
+});
+
+it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/documenti/QualitaDocumento.tsx",
+    "src/components/documenti/useConfermaQualitaFoto.ts",
+    "src/components/documenti/PdfSeparatiDocumento.tsx",
+  ])).toEqual([]);
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R24": [
@@ -1765,6 +1793,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/contabilita/ContiPerRuolo.tsx",
     "src/components/contabilita/DaVerificareCard.tsx",
     "src/components/contabilita/F24Generator.tsx",
+    "src/components/contabilita/FattureSenzaImporti.tsx",
     "src/components/contabilita/ImpostazioniIVA.tsx",
     "src/components/contabilita/ImposteFineAnno.tsx",
     "src/components/contabilita/LiquidazioneIVA.tsx",
@@ -1844,6 +1873,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/RitenuteBonificiPanel.tsx",
     "src/components/fatturazione/RitenuteSubiteFatture.tsx",
     "src/components/fatturazione/SceltaContoIncasso.tsx",
+    "src/components/fatturazione/ScegliDataEmissione.tsx",
     "src/components/fatturazione/ScegliMezzoFattura.tsx",
     "src/components/fatturazione/SdiStatoBanner.tsx",
     "src/components/fatturazione/SegnaPagataDialog.tsx",

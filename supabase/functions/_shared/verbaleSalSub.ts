@@ -3,6 +3,7 @@ import {
   type RigaAvanzamentoSalSub,
   verificaRigheLavoriSalSub,
 } from "./righeLavoriSalSub.ts";
+import { dicituraAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { type GaranziaSalSub, quadroGaranzieSalSub } from "./garanzieSalSub.ts";
 /** Modello documentale: i valori economici arrivano solo dai record server. */
 export type RigaSalSub = {
@@ -236,7 +237,10 @@ export function benestareFatturazione(d: VerbaleSalSub, r: { lordo: number; rite
       istruzioni: [
         `Intestazione: ${d.impresa.ragione_sociale}${d.impresa.partita_iva ? `, P.IVA ${d.impresa.partita_iva}` : ""}.`,
         `Causale da riportare in fattura: ${rif}.`,
-        "IVA: nei subappalti del settore edile si applica di norma l'inversione contabile (art. 17, c. 6, lett. a, DPR 633/72): fattura senza IVA con l'annotazione «inversione contabile», salvo diverso regime indicato nel contratto.",
+        // La fattura la emette il subappaltatore da oggi in poi: la norma di oggi (dal 2027 art. 64 c. 6 lett. a D.Lgs. 10/2026).
+        dicituraAllaData("rc_subappalto_edile", new Date(),
+          (n) => `IVA: nei subappalti del settore edile si applica di norma l'inversione contabile (${n}): fattura senza IVA con l'annotazione «inversione contabile», salvo diverso regime indicato nel contratto.`,
+          "IVA: nei subappalti del settore edile si applica di norma l'inversione contabile: fattura senza IVA con l'annotazione «inversione contabile», salvo diverso regime indicato nel contratto."),
         d.contratto.modalita_pagamento?.trim().replace(/\.+$/, "") ? `Pagamento: ${d.contratto.modalita_pagamento.trim().replace(/\.+$/, "")}.` : "Pagamento secondo le condizioni del contratto.",
       ],
     };

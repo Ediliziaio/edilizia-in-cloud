@@ -13314,5 +13314,12 @@ const dizionario: Dizionario = {
   "La manutenzione è già stata registrata. Riprova per completare quello che manca senza rifare quello che è già salvato. Chiudendo, lasci il completamento a metà.": "El mantenimiento ya está registrado. Probá de nuevo para completar lo que falta sin repetir lo que ya está guardado. Si cerrás, el mantenimiento se queda a medias.",
   "Non riesco a leggere la manutenzione. Riprova.": "No puedo leer el mantenimiento. Probá de nuevo.",
   "Le scadenze già selezionate restano selezionate.": "Los vencimientos que ya elegiste siguen seleccionados.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "No se pudieron comprobar los registros. Volvé a intentarlo antes de guardar.",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Revisá estos registros antes de agregar otro. El mismo importe y la misma fecha no demuestran que sea la misma operación.",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "Indicaste que es una operación distinta. Pulsá Registrar para comprobarlo de nuevo y continuar.",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "No puedo conservar la solicitud en esta pestaña. Volvé a habilitar el almacenamiento de sesión antes de registrar.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "La solicitud lleva pendiente más de 24 horas: comprobá el mismo envío antes de continuar.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "La respuesta no confirma el resultado. Reintentá la misma solicitud: no se creará un segundo pago.",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Registro recuperado. Comprobá la sincronización con Fatture in Cloud antes de repetir operaciones en el sistema externo.",
 };
 export default dizionario;

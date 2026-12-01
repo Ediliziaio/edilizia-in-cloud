@@ -33,6 +33,7 @@ import { caratteristicheTecniche } from "./caratteristicheVoce";
 import { completaVerificheAcquisto, preparaQuantitaAcquisto, type VerificaAcquisto } from "./verificaAcquisto";
 import { completaMaterialiDaDocumenti, prodottoEsplicito, type DatiDocumentaliMateriale } from "./materialiDocumentali";
 import { prodottoDaVoceDocumentata } from "./prodottiDocumentati";
+import type { RettificaFabbisogno } from "./rettificheFabbisogno";
 
 /** Unità a pezzi, comunque scritte («cad», «cadauno», «pz», «n.»). */
 const aPezzi = (u: string | null | undefined) => ["pz", "cad", "n", "nr"].includes(normalizzaUnita(u));
@@ -57,6 +58,22 @@ export interface VoceComputo {
   is_included?: boolean | null;
   misure?: { id?: string; ordine?: number; descrizione?: string | null; parti_uguali?: number | null; lunghezza?: number | null; larghezza?: number | null; altezza_peso?: number | null; quantita?: number | null; formula?: string | null }[] | null;
   avvisi_acquisto?: string[];
+  /** Avvisi conservati nelle righe native del computo/OCR. */
+  warnings?: (string | null)[] | null;
+  provenienza_documentale?: { file?: string; pagina?: number; foglio?: string; cella?: string; posizione?: string; versione?: string | number };
+}
+
+export interface CalcoloFabbisogno {
+  versione: 1;
+  base: number;
+  coefficiente: number;
+  fattore_spessore: number;
+  quantita_netta: number;
+  sfrido_percentuale: number;
+  quantita_lorda: number;
+  unita: string;
+  ricetta_id?: string;
+  fonte: FonteMateriale;
 }
 
 export interface ComponenteScomposizione {
@@ -131,7 +148,8 @@ export type OrigineRiga =
       verifica_acquisto?: VerificaAcquisto; dati_documentali?: DatiDocumentaliMateriale }
   | { tipo: "computo"; voce_id: string; codice: string | null; descrizione: string; quantita_voce: number; unita_voce: string | null; quantita: number; fonte?: FonteMateriale; nota?: string | null;
       /** La scomposizione della libreria standard usata (il suo codice): per ricordare le scelte dell'utente. */
-      standard?: string | null; note?: string[]; verifica_acquisto?: VerificaAcquisto; dati_documentali?: DatiDocumentaliMateriale }
+      standard?: string | null; note?: string[]; verifica_acquisto?: VerificaAcquisto; dati_documentali?: DatiDocumentaliMateriale;
+      provenienza_documentale?: VoceComputo["provenienza_documentale"]; calcolo?: CalcoloFabbisogno }
   | { tipo: "planimetria"; conteggio_id: string; documento_id: string | null; documento: string | null; locale: string | null; simbolo: string; quantita_simbolo: number; quantita: number;
       ruolo?: "riscontro_quantita" | "riscontro_precedente"; conteggio_versione?: string; pagina?: number; verifica_acquisto?: VerificaAcquisto };
 
@@ -168,6 +186,7 @@ export interface RigaDistintaCalcolata {
   note: string[];
   verifica_acquisto?: VerificaAcquisto;
   dati_documentali?: DatiDocumentaliMateriale;
+  rettifica_fabbisogno?: RettificaFabbisogno;
 }
 
 export interface VoceEsclusa {
@@ -259,8 +278,10 @@ export function punteggioScomposizione(
   if (!s.attiva) return 0;
   const codiceS = (s.codice_prezzario ?? "").trim().toUpperCase();
   const codici = [dati.codice, dati.codiceTariffa, dati.codiceVoce].map((c) => (c ?? "").trim().toUpperCase()).filter(Boolean);
-  const umOk = !s.unita_misura || normalizzaUnita(s.unita_misura) === normalizzaUnita(dati.unita);
-  if (codiceS && codici.includes(codiceS)) return umOk ? 1000 : 900;
+  const umOk = !s.unita_misura || normalizzaUnita(s.unita_misura) === normalizzaUnita(dati.unita)
+    || (!!dati.unita && aPezzi(s.unita_misura) && aPezzi(dati.unita));
+  // Il codice non autorizza a moltiplicare una resa per una base fisica diversa.
+  if (codiceS && codici.includes(codiceS)) return umOk ? 1000 : 0;
   const parole = (s.parole_chiave ?? []).map(normalizzaTesto).filter(Boolean);
   if (!parole.length || !umOk) return 0;
   const testo = ` ${dati.testo} `;
@@ -301,17 +322,20 @@ export function trovaScomposizione(
 ): Scomposizione | null {
   let migliore: Scomposizione | null = null;
   let max = 0;
+  let ambigua = false;
   for (const s of scomposizioni) {
     const p = punteggioScomposizione(s, dati);
-    if (p > max) { max = p; migliore = s; }
+    if (p > max) { max = p; migliore = s; ambigua = false; }
+    else if (p > 0 && p === max && s.id !== migliore?.id) ambigua = true;
   }
-  return migliore;
+  return ambigua ? null : migliore;
 }
 
 /** Perché una voce non compra niente: lo legge chi interpreta la voce, senza rileggere il motivo scritto. */
 export type CausaEsclusione =
   | "tolta" | "detrazione" | "quantita_mancante" | "sovrapprezzo" | "demolizione" | "sicurezza" | "generica" | "subappalto"
-  | "prestazione" | "nolo" | "manodopera" | "smaltimento" | "assistenza" | "solo_posa" | "committente";
+  | "prestazione" | "nolo" | "manodopera" | "smaltimento" | "assistenza" | "solo_posa" | "committente"
+  | "unita_mancante" | "informativa" | "ambigua";
 
 /** Lavorazione data a una ditta: materiali e manodopera sono nel suo prezzo (23/11/2026). */
 export const AFFIDATA_A_TERZI = /\b(?:in subappalto|subappaltat[oaie]|affidat[oaie] (?:in subappalto|a terzi|a (?:una )?(?:ditta|impresa) (?:specializzata|esterna|terza|abilitata|qualificata)))\b/;
@@ -340,7 +364,7 @@ const PREFISSO_FORNITURA = /^(fornitura|f\.?\s?e p\.?|f\.? e p\.? in opera)( e (
 const LAVORAZIONE_DOPO_FORNITURA = /^(punt[oi]|impiant[oi]|realizzazion|esecuzion|opere|lavori|predisposizion|linea|linee|allacci|collegament)/;
 const FORNITURA_DIRETTA = /^(cavo|cavi|tubo|tubi|tubazion|corrugat|guaina|canal(a|ina|ette)|pompa di calore|pompe di calore|modul[oi] (fotovoltaic|fv)|pannell[oi] (fotovoltaic|solar)|inverter|batteri[ae] di accumulo|accumulo|plafonier|lampad|apparecchi[oa]? (illuminant|di illuminazione)|corpo illuminante|quadro elettrico|centrale|rilevator|rivelator|pulsante|segnalatore|interruttore|scatol|cassett|caldaia|radiatore|termosifon|collettore|valvol[ae]|boiler|scaldacqua|scaldabagno|serbatoio|split|unita (interna|esterna)|climatizzator|ventilconvettor|sanitari|vaso|lavabo|piatto doccia|rubinett|miscelator|serramento|infisso|porta|finestra|tegol|coppi|pannell[oi]|lastr[ae]|profilat|travi?|putrell|tondin|rete elettrosaldata|mattoni|blocchi|laterizi|cemento|calcestruzzo|malta|sabbia|ghiaia|piastrell|gres|parquet|battiscopa|vernice|pittura|idropittura|isolante|lana di (roccia|vetro)|polistirene|eps|xps|membrana|guaina)/;
 
-const UNITA_MATERIALE = new Set(["cad", "pz", "m", "mq", "mc", "kg", "t", "q", "l"]);
+const UNITA_MATERIALE = new Set(["cad", "pz", "m", "mq", "mc", "kg", "t", "q", "l", "sacco", "sacchi", "confezione", "confezioni", "secchio", "rotolo", "barra"]);
 const PRODOTTO_FV_CONTATO = /^(?:regolator[ei] di carica\b|concentrator[ei] per (?:\d+ )?batteri[ae]\b|batteri[ae] (?:piombo|litio|al piombo)\b|sistema di commutazione.*batteri)/;
 
 export type ClassificazioneVoce =
@@ -583,7 +607,27 @@ export function classificaVoce(v: VoceComputo, scomposizioni: Scomposizione[], o
   if (v.is_sicurezza) return { tipo: "esclusa", causa: "sicurezza", motivo: "Oneri della sicurezza: non sono materiali da ordinare" };
   if (v.is_detrazione) return { tipo: "esclusa", causa: "detrazione", motivo: "Voce in detrazione" };
   const q = Number(v.quantita ?? 0);
-  if (!(q > 0)) return { tipo: "esclusa", causa: "quantita_mancante", motivo: "Quantità zero o mancante" };
+  if (!Number.isFinite(q) || !(q > 0)) return { tipo: "esclusa", causa: "quantita_mancante", motivo: "Quantità zero, mancante o non valida" };
+  const breve = normalizzaTesto(v.descrizione_breve);
+  if (/^(?:totale|subtotale|riepilogo|riporto|a riportare|sommano|capitolo|titolo)\b/.test(breve)) {
+    return { tipo: "esclusa", causa: "informativa", motivo: "Titolo, totale o riepilogo: non è una seconda fornitura" };
+  }
+  if (!v.unita_misura?.trim()) return { tipo: "esclusa", causa: "unita_mancante", motivo: "Unità di misura mancante: non si assumono pezzi" };
+  // Il perimetro contrattuale precede anche una ricetta approvata dall'azienda.
+  const prestazioniNegate = /\b(?:nessun[ao]?|senza)\s+(?:posa|manodopera|mano d.opera|nolo|noleggio)(?:\s*(?:,|e|o|né)\s*(?:posa|manodopera|mano d.opera|nolo|noleggio))*\b/gi;
+  const testoClassificazione = normalizzaTesto(`${v.descrizione_breve} ${v.descrizione_estesa ?? ""}`.replace(prestazioniNegate, " "));
+  if (SENZA_MATERIALI.test(breve) && !RIFACIMENTO.test(breve)) return { tipo: "esclusa", causa: "demolizione", motivo: "Demolizione, rimozione, scavo o trasporto: nessun materiale da comprare" };
+  if (SOLO_POSA.test(breve)) return { tipo: "esclusa", causa: MATERIALE_DEL_COMMITTENTE.test(testoClassificazione) ? "committente" : "solo_posa", motivo: MATERIALE_DEL_COMMITTENTE.test(testoClassificazione) ? "Solo posa: il materiale lo fornisce il committente" : "Solo posa: il materiale non è da comprare" };
+  if (MATERIALE_DEL_COMMITTENTE.test(testoClassificazione)) return { tipo: "esclusa", causa: "committente", motivo: "Materiale fornito dal committente: non si riacquista" };
+  if (/\b(?:fornit[oaie] da (?:un.altra|altra|una diversa) impresa|fornitura (?:del|a carico del) subappaltatore|recupero e riutilizzo|recuperat[oaie] e riutilizzat[oaie])\b/.test(testoClassificazione)) {
+    return { tipo: "esclusa", causa: "ambigua", motivo: "Materiale fornito da terzi o riutilizzato: definire il perimetro degli eventuali nuovi acquisti" };
+  }
+  // Le prestazioni accessorie incluse non cambiano la natura del prodotto principale.
+  const oggetto = testoClassificazione.split(/\b(?:compres[oaie]|inclus[oaie]|comprensiv[oaie])\b/)[0];
+  const esclusione = NON_MATERIALI.find(({ re }) => re.test(oggetto));
+  if (esclusione && !["generica", "sicurezza"].includes(esclusione.causa)) return { tipo: "esclusa", causa: esclusione.causa, motivo: esclusione.motivo };
+  const um = normalizzaUnita(v.unita_misura);
+  if (um === "h") return { tipo: "esclusa", causa: "manodopera", motivo: "Manodopera (a ore)" };
 
   const esplicito = prodottoEsplicito(v);
   if (esplicito && !SOLO_POSA.test(normalizzaTesto(v.descrizione_breve))
@@ -608,25 +652,17 @@ export function classificaVoce(v: VoceComputo, scomposizioni: Scomposizione[], o
     return { tipo: "esclusa", causa: "sovrapprezzo", motivo: "Sovrapprezzo: i materiali sono già nella voce principale" };
   }
   if (s) {
+    if (!s.componenti.length || s.componenti.some(c => !c.unita_misura?.trim() || !Number.isFinite(Number(c.quantita_per_unita))
+      || Number(c.quantita_per_unita) <= 0 || !Number.isFinite(Number(c.sfrido_percentuale ?? 0)) || Number(c.sfrido_percentuale ?? 0) < 0)) {
+      return { tipo: "senza_scomposizione" };
+    }
     const perCodice = punteggioScomposizione(s, datiVoce) >= 900;
     // Una scomposizione dell'azienda nata dalla libreria (anche ricordata da «Genera dal
     // computo») scala con lo spessore come la libreria.
     const { fattore, nota } = scalaSpessore(s.codice_standard, v);
     return { tipo: "scomposta", scomposizione: s, fonte: perCodice ? "scomposizione_codice" : "scomposizione", fattore, nota };
   }
-
-  const breve = normalizzaTesto(v.descrizione_breve);
-  // Le esclusioni esplicite di prestazioni non trasformano una fornitura
-  // in un noleggio. Limitiamo la rimozione a elenchi di prestazioni noti.
-  const prestazioniNegate = /\b(?:nessun[ao]?|senza)\s+(?:posa|manodopera|mano d.opera|nolo|noleggio)(?:\s*(?:,|e|o|né)\s*(?:posa|manodopera|mano d.opera|nolo|noleggio))*\b/gi;
-  const testoClassificazione = normalizzaTesto(`${v.descrizione_breve} ${v.descrizione_estesa ?? ""}`.replace(prestazioniNegate, " "));
-  // «Rimozione e rifacimento di intonaco»: si toglie e si rifà, il materiale nuovo si compra.
-  if (SENZA_MATERIALI.test(breve) && !RIFACIMENTO.test(breve)) return { tipo: "esclusa", causa: "demolizione", motivo: "Demolizione, rimozione, scavo o trasporto: nessun materiale da comprare" };
-  for (const { re, motivo, causa } of NON_MATERIALI) if (re.test(testoClassificazione)) return { tipo: "esclusa", causa, motivo };
-  const um = normalizzaUnita(v.unita_misura);
-  if (um === "h") return { tipo: "esclusa", causa: "manodopera", motivo: "Manodopera (a ore)" };
-  if (SOLO_POSA.test(breve)) return { tipo: "esclusa", causa: MATERIALE_DEL_COMMITTENTE.test(testoClassificazione) ? "committente" : "solo_posa", motivo: MATERIALE_DEL_COMMITTENTE.test(testoClassificazione) ? "Solo posa: il materiale lo fornisce il committente" : "Solo posa: il materiale non è da comprare" };
-  if (MATERIALE_DEL_COMMITTENTE.test(testoClassificazione)) return { tipo: "esclusa", causa: "committente", motivo: "Materiale fornito dal committente: si fa solo la posa" };
+  if (esclusione) return { tipo: "esclusa", causa: esclusione.causa, motivo: esclusione.motivo };
 
   const prefisso = PREFISSO_FORNITURA.exec(breve);
   const resto = prefisso ? breve.slice(prefisso[0].length) : breve;
@@ -634,6 +670,9 @@ export function classificaVoce(v: VoceComputo, scomposizioni: Scomposizione[], o
   const fornitura = (): ClassificazioneVoce => ({
     tipo: "fornitura",
     nome: conVariante(nomeMateriale(v.descrizione_breve), v.descrizione_breve),
+    // Bespoke panels with different IP ratings, dimensions or equipment are distinct supplies.
+    // Preserve the actual specification before aggregation; no generic panel model is assumed.
+    ...(/^quadro elettrico\b/.test(resto) ? { specifiche: `${v.descrizione_breve} ${v.descrizione_estesa ?? ""}`.trim() } : {}),
     nota: conPosa ? "Posa e manodopera della voce escluse: si compra solo il materiale" : null,
     // Un prodotto su misura (serramento, avvolgibile…) arriva con i suoi accessori: «compresa maniglia»
     // non è un acquisto a parte, e «uno per m²» di maniglie non ha senso (17/11/2026).
@@ -654,6 +693,9 @@ export function classificaVoce(v: VoceComputo, scomposizioni: Scomposizione[], o
   // l'estesa: «compreso calcestruzzo, ferro, casseformi» dice di che opera si tratta.
   // Solo ricette con la parola chiave nell'oggetto della voce, e niente per gli accessori.
   const ricettaPertinente = (r: Scomposizione) => {
+    // The standard library's null base means a counted point/device (cad/n./pz),
+    // not one entire lump-sum installation. Company-specific recipes were handled above.
+    if (v.a_corpo || um === "a corpo" || (!r.unita_misura && !aPezzi(v.unita_misura))) return false;
     const codice = r.codice_standard ?? r.id;
     // Il supporto nominato non è un'opera da costruire: consolidare un solaio non lo rifà.
     if (!ricettaAdattaAllIntervento(codice, breve)) return false;
@@ -697,6 +739,7 @@ export function classificaVoce(v: VoceComputo, scomposizioni: Scomposizione[], o
     return { tipo: "fornitura", nome: nomeMateriale(v.descrizione_breve), unita: "lotto", compresi: [],
       nota: "Lotto a corpo da completare: verificare schema, componenti e inclusioni prima dell'acquisto." };
   }
+  if (v.a_corpo || um === "a corpo") return { tipo: "esclusa", causa: "ambigua", motivo: "Voce a corpo senza distinta verificata: completare quantità e componenti prima dell'acquisto" };
   return { tipo: "senza_scomposizione" };
 }
 
@@ -755,12 +798,13 @@ function partiDaComponenti(
   testoVoce?: string,
 ): Parte[] {
   return s.componenti
-    .filter((c) => Number(c.quantita_per_unita) > 0 && c.descrizione.trim())
+    .filter((c) => Number.isFinite(Number(c.quantita_per_unita)) && Number(c.quantita_per_unita) > 0 && c.unita_misura?.trim() && c.descrizione.trim())
     .map((c) => {
       const scala = fattoreSpessore && SCALA_CON_SPESSORE.has(normalizzaUnita(c.unita_misura)) && !SOLO_SUPERFICIE.test(normalizzaTesto(c.descrizione)) ? fattoreSpessore : 1;
       const netta = quantitaBase * Number(c.quantita_per_unita) * scala;
-      const sfrido = Math.max(0, Number(c.sfrido_percentuale ?? 0));
+      const sfrido = Number.isFinite(Number(c.sfrido_percentuale ?? 0)) ? Math.max(0, Number(c.sfrido_percentuale ?? 0)) : 0;
       const conSfrido = netta * (1 + sfrido / 100);
+      const origine = provenienza(conSfrido);
       return {
         ...base,
         descrizione: testoVoce ? nomeDallaVoce(c.descrizione.trim(), testoVoce) : c.descrizione.trim(),
@@ -769,7 +813,11 @@ function partiDaComponenti(
         netta,
         conSfrido,
         sfrido,
-        provenienza: provenienza(conSfrido),
+        provenienza: origine.tipo === "computo" ? { ...origine, calcolo: {
+          versione: 1 as const, base: quantitaBase, coefficiente: Number(c.quantita_per_unita), fattore_spessore: scala,
+          quantita_netta: netta, sfrido_percentuale: sfrido, quantita_lorda: conSfrido,
+          unita: normalizzaUnita(c.unita_misura), ricetta_id: s.id, fonte: base.fonte,
+        } } : origine,
         categoria: c.categoria || s.categoria || categoriaRiserva,
         article_template_id: c.article_template_id ?? null,
         supplier_id: c.supplier_id ?? null,
@@ -798,7 +846,22 @@ export function generaDistinta(input: {
   const senzaScomposizione: VoceComputo[] = [];
 
   // Lo spessore dei sovrapprezzi «per ogni cm in più» entra nella voce principale (17/11/2026).
-  const tutte = applicaSovrapprezziSpessore(input.voci).map(preparaQuantitaAcquisto);
+  const perIdentita = new Map<string, VoceComputo>();
+  const conflitti = new Set<string>();
+  for (const v of input.voci) {
+    const precedente = perIdentita.get(v.id);
+    if (!precedente) { perIdentita.set(v.id, v); continue; }
+    // Ripetizione della stessa sorgente, non due voci simili con identificativi distinti.
+    const canonico = (x: VoceComputo) => JSON.stringify(Object.keys(x).sort().map(k => [k, x[k as keyof VoceComputo]]));
+    if (canonico(precedente) !== canonico(v)) conflitti.add(v.id);
+  }
+  const uniche = [...perIdentita.values()].map(v => ({ ...v, avvisi_acquisto: [...new Set([
+    ...(v.avvisi_acquisto ?? []),
+    // Il prezzo di lavorazione assente non rende ignota una quantità tecnica già leggibile.
+    ...(v.warnings ?? []).filter((n): n is string => typeof n === "string" && !!n.trim() && !/^(?:Manca il prezzo|Prezzo a zero)$/.test(n.trim())),
+    ...(conflitti.has(v.id) ? ["Identificativo sorgente ripetuto con dati diversi: risolvi il conflitto prima dell'acquisto."] : []),
+  ])] }));
+  const tutte = applicaSovrapprezziSpessore(uniche).map(preparaQuantitaAcquisto);
   // La testa di ogni voce: per non ricomprare un componente che il computo ha già come voce sua.
   const teste = tutte.map((x) => testaVoce(x.descrizione_breve, 2));
   for (const [i, v] of tutte.entries()) {
@@ -811,6 +874,9 @@ export function generaDistinta(input: {
     const origineComputo = (quantita: number, fonteParte: FonteMateriale = fonte, notaParte: string | null = nota): OrigineRiga => ({
       tipo: "computo", voce_id: v.id, codice, descrizione: v.descrizione_breve, quantita_voce: q, unita_voce: v.unita_misura ?? null, quantita,
       fonte: fonteParte, nota: notaParte, ...(standard ? { standard } : {}),
+      ...(v.provenienza_documentale ? { provenienza_documentale: v.provenienza_documentale } : {}),
+      calcolo: { versione: 1, base: q, coefficiente: 1, fattore_spessore: 1, quantita_netta: quantita,
+        sfrido_percentuale: 0, quantita_lorda: quantita, unita: normalizzaUnita(v.unita_misura), fonte: fonteParte },
     });
     const base = {
       origine: "computo" as const, computo_voce_id: v.id, documento_id: null as string | null, documento: null as string | null, locale: null as string | null,
@@ -824,6 +890,10 @@ export function generaDistinta(input: {
         motivo: `${c.tipo === "esclusa" ? `${c.motivo} — ` : ""}${ETICHETTA_SERVIZIO[servizio.tipo]}: ${servizio.nota}` });
     } else if (c.tipo === "esclusa") {
       escluse.push({ voce_id: v.id, codice, descrizione: v.descrizione_breve, quantita: v.quantita ?? null, unita_misura: v.unita_misura ?? null, motivo: c.motivo });
+      if (c.causa === "ambigua" && /^Voce a corpo/.test(c.motivo)) {
+        senzaScomposizione.push(v);
+        avvisi.push({ tipo: "senza_scomposizione", voce_id: v.id, messaggio: c.motivo });
+      }
     } else if (c.tipo === "scomposta") {
       // «Incluso nel pacchetto» (17/11/2026): un componente della libreria o dell'AI che una voce vicina
       // del computo fornisce già (il comando dei ventilconvettori, contato a parte: 26+4+2+1) non si
@@ -921,13 +991,13 @@ export function generaDistinta(input: {
       avvisi.push({ tipo: "conteggio_senza_scomposizione", conteggio_id: k.id, messaggio: `«${k.simbolo}»: classifica il blocco anonimo prima di proporre materiali.` }); continue;
     }
     const q = Number(k.quantita);
-    if (!(q > 0)) continue;
+    if (!Number.isFinite(q) || !(q > 0)) continue;
     const testo = normalizzaTesto(`${k.simbolo} ${k.descrizione_legenda ?? ""}`);
     const unita = normalizzaUnita(k.unita ?? "pz");
     // Una lunghezza (m) trova solo le scomposizioni a metro o senza unità;
     // i pezzi si riconoscono come prima.
     const s = (k.scomposizione_id && attive.find((x) => x.id === k.scomposizione_id))
-      || trovaScomposizione(attive, { codice: k.simbolo, testo, unita: unita === "m" ? "m" : null });
+      || trovaScomposizione(attive, { codice: k.simbolo, testo, unita });
     const provenienza = (quantita: number): OrigineRiga => ({
       tipo: "planimetria", conteggio_id: k.id, documento_id: k.documento_id ?? null, documento: k.documento_nome ?? null,
       locale: k.locale ?? null, simbolo: k.simbolo, quantita_simbolo: q, quantita, ...(k.pagina ? { pagina: k.pagina } : {}),
@@ -961,6 +1031,10 @@ export function generaDistinta(input: {
   // restano a parte, spente, finché un tecnico non le approva.
   const mappa = new Map<string, { parti: Parte[] }>();
   for (const p of parti) {
+    if (!Number.isFinite(p.netta) || !Number.isFinite(p.conSfrido) || p.netta <= 0 || p.conSfrido <= 0) {
+      avvisi.push({ tipo: "quantita_mancante", voce_id: p.computo_voce_id ?? undefined, messaggio: `Calcolo non valido per «${p.descrizione}»: controlla quantità, resa e sfrido.` });
+      continue;
+    }
     const chiave = chiaveRiga(p.descrizione, p.unita, p.specifiche, p.fonte === "proposta_ai" ? `${p.origine}-ai` : p.origine, p.phase_id);
     const g = mappa.get(chiave);
     if (g) g.parti.push(p); else mappa.set(chiave, { parti: [p] });

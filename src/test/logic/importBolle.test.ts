@@ -48,6 +48,31 @@ describe("i doppioni", () => {
 });
 
 describe("cosa va guardato", () => {
+  it("una lettura incompleta o con proposte esce dalla conferma massiva finché la persona usa i dati controllati", () => {
+    const incompleta = bolla({ grezzo: { revisione: { completa: false, problemi: [{ messaggio: "Manca la pagina 2" }] } } });
+    expect(pronte([incompleta], new Map())).toEqual([]);
+    expect(problemiBloccanti(incompleta).join(" ")).toMatch(/controlla.*bolla/i);
+    expect(dubbi(incompleta)).toContain("Manca la pagina 2");
+    // Aprire/modificare un campo non equivale alla conferma esplicita dell'editor.
+    expect(pronte([{ ...incompleta, numero: "corretto" }], new Map())).toEqual([]);
+    const controllata = { ...incompleta, letturaControllata: true };
+    expect(pronte([controllata], new Map())).toEqual([controllata]);
+    expect(pronte([{ ...controllata, data: "" }], new Map())).toEqual([]);
+    const proposta = bolla({ grezzo: { revisione: { completa: true, proposte: [{ campo: "righe_merce.0.quantita" }] } } });
+    expect(pronte([proposta], new Map())).toEqual([]);
+  });
+
+  it("rileggere revoca il controllo precedente; manuali/legacy senza revisione restano utilizzabili", () => {
+    const prima = bolla({ letturaControllata: true });
+    const raw = { revisione: { completa: false }, intestazione: { numero_ddt: "12", data_ddt: "2026-11-01" } };
+    const riletta = conLettura(prima, leggiDDTdaAI(raw), raw, []);
+    expect(riletta.letturaControllata).toBe(false);
+    expect(pronte([riletta], new Map())).toEqual([]);
+    const legacy = bolla({ compilaAMano: true });
+    const completa = bolla({ grezzo: { revisione: { completa: true, problemi: [], proposte: [] } } });
+    expect(pronte([legacy, completa], new Map())).toEqual([legacy, completa]);
+  });
+
   it("senza numero, senza data o in cantiere senza commessa non si salva", () => {
     expect(problemiBloccanti(bolla())).toEqual([]);
     expect(problemiBloccanti(bolla({ numero: " " }))).toEqual(["manca il numero"]);

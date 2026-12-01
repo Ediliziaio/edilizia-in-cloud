@@ -13,6 +13,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TicketAttachmentsProps {
   ticketId: string;
+  canUpload?: boolean;
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -27,7 +28,7 @@ export function TicketAttachments(props: TicketAttachmentsProps) {
   return <AllegatiPerTicket key={props.ticketId} {...props} />;
 }
 
-function AllegatiPerTicket({ ticketId }: TicketAttachmentsProps) {
+function AllegatiPerTicket({ ticketId, canUpload = true }: TicketAttachmentsProps) {
   const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragCounter = useRef(0);
@@ -126,6 +127,7 @@ function AllegatiPerTicket({ ticketId }: TicketAttachmentsProps) {
     uploadMutation.mutate(files);
   };
   const aggiungi = (files: File[]) => {
+    if (!canUpload) return;
     if (inCorso.current || daCompletare.current.length > 0) return;
     const validi = files.filter((file) => {
       const errore = file.size > MAX_FILE_SIZE ? "Supera il limite di 10 MB" :
@@ -145,10 +147,10 @@ function AllegatiPerTicket({ ticketId }: TicketAttachmentsProps) {
   return (
     <Card
       className="relative"
-      onDragEnter={handleDragEnter}
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
+      onDragEnter={canUpload ? handleDragEnter : undefined}
+      onDragLeave={canUpload ? handleDragLeave : undefined}
+      onDragOver={canUpload ? handleDragOver : undefined}
+      onDrop={canUpload ? handleDrop : undefined}
     >
       {isDragging && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-primary/10 border-2 border-dashed border-primary rounded-lg backdrop-blur-sm">
@@ -164,7 +166,7 @@ function AllegatiPerTicket({ ticketId }: TicketAttachmentsProps) {
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            disabled={uploadMutation.isPending || mancanti.length > 0}
+            disabled={!canUpload || uploadMutation.isPending || mancanti.length > 0}
             onClick={() => fileInputRef.current?.click()}
           >
             {uploadMutation.isPending ? (

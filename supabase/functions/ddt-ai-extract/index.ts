@@ -13,7 +13,7 @@
  */
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { BUCKET_ANALISI_DOCUMENTI, valutaFile } from "../_shared/storageAmmesso.ts";
@@ -23,11 +23,11 @@ import { base64ToBytes, bytesToBase64 } from "../_shared/base64.ts";
 import { testoDentroIlPdf } from "../_shared/documentoTestoPrima.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 
-import { DDT_EXTRACTION_PROMPT, normalizeDdtPayload } from "../_shared/estrazioneDdt.ts";
+import { DDT_EXTRACTION_PROMPT, DDT_EXTRACTION_VERSION, normalizeDdtPayload } from "../_shared/estrazioneDdt.ts";
 import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
 import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
-import { MODELLO_LETTURA_ACCURATA } from "../_shared/sceltaModelloLettura.ts";
+import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
 
 Deno.serve(async (req) => {
   const scadenza = Date.now() + 135_000;
@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
       responseFormat: { type: "json_object" },
       companyId: company_id,
       userId,
-      idempotencyKey: `${idempotencyKey}:verificata-v1:${passo.tentativo}`,
+      idempotencyKey: `${idempotencyKey}:${DDT_EXTRACTION_VERSION}:${passo.tentativo}`,
         });
       },
     });

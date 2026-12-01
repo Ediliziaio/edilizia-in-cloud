@@ -19,6 +19,7 @@ import { useProcurementAnalysis } from "@/hooks/useProcurementAnalysis";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { FattureDaSistemare } from "@/components/fatturazione/FattureDaSistemare";
+import { MisuraAcquisti } from "@/components/acquisti/MisuraAcquisti";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 const eur0 = (v: number) =>
   new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
 
-const SCHEDE = ["panoramica", "fornitori", "commesse", "prezzi", "scadenze", "da-sistemare"] as const;
+const SCHEDE = ["panoramica", "fornitori", "commesse", "prezzi", "scadenze", "da-sistemare", "automazioni"] as const;
 type Scheda = (typeof SCHEDE)[number];
 
 const PERIODI: Array<{ id: SceltaPeriodo; label: string }> = [
@@ -717,6 +718,7 @@ export default function AnalisiAcquisti() {
             {t && t.scadutoConteggio > 0 && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[10px] font-semibold text-white">{t.scadutoConteggio}</span>}
           </TabsTrigger>
           <TabsTrigger value="da-sistemare">Da sistemare</TabsTrigger>
+          <TabsTrigger value="automazioni">{tr("Automazioni")}</TabsTrigger>
         </TabsList>
         {scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} className="ml-auto" />}
         </div>
@@ -972,6 +974,11 @@ export default function AnalisiAcquisti() {
         {/* ── Fatture da sistemare (23/11/2026) ── */}
         <TabsContent value="da-sistemare" className="mt-4">
           {scheda === "da-sistemare" && <FattureDaSistemare />}
+        </TabsContent>
+
+        {/* ── Automazioni: quanto il ciclo acquisti si chiude da sé (lotto 6, 30/11/2026) ── */}
+        <TabsContent value="automazioni" className="mt-4">
+          {scheda === "automazioni" && <MisuraAcquisti />}
         </TabsContent>
       </Tabs>
     </div>

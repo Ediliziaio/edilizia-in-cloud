@@ -68,7 +68,7 @@ const GIORNI_NON_VISTO = 60;
 
 const classeMezzo = (m: Pick<MezzoConAssegnazione, "classe" | "tipo">): MezzoClasse => m.classe ?? classeDi(m.tipo);
 
-/** Come raggruppare: per tipo (o categoria), per posto, oppure l'elenco a tabella (solo da computer). */
+/** Come raggruppare: elenco, per tipo o categoria, oppure per posto. */
 type Raggruppa = "tipo" | "dove" | "elenco";
 type FiltroRiquadro = "cantieri" | "documenti" | "fermi" | "non_visti";
 const ICONA_POSTO: Record<TipoPosto, LucideIcon> = { cantiere: HardHat, luogo: MapPin, mezzo: Truck, persona: UserRound, magazzino: Warehouse };
@@ -102,10 +102,9 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
   const [searchParams, setSearchParams] = useSearchParams();
   const vista: MezzoClasse = searchParams.get("vista") === "attrezzature" ? "attrezzatura" : "mezzo";
   const isMobile = useIsMobile();
-  // Da telefono due viste sole (le raggruppate): l'elenco a tabella è da computer.
-  const visteRaggruppa: Raggruppa[] = isMobile ? ["tipo", "dove"] : ["tipo", "dove", "elenco"];
+  const visteRaggruppa: Raggruppa[] = ["elenco", "tipo", "dove"];
   const perRichiesto = searchParams.get("per") as Raggruppa | null;
-  const per: Raggruppa = perRichiesto && visteRaggruppa.includes(perRichiesto) ? perRichiesto : "tipo";
+  const per: Raggruppa = perRichiesto && visteRaggruppa.includes(perRichiesto) ? perRichiesto : "elenco";
   const [filtroRiquadro, setFiltroRiquadro] = useState<FiltroRiquadro | null>(null);
   const alterna = (f: FiltroRiquadro) => setFiltroRiquadro((x) => (x === f ? null : f));
   const codiceNuovo = searchParams.get("nuovo");
@@ -141,7 +140,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
   };
   const cambiaPer = (v: Raggruppa) => {
     const next = new URLSearchParams(searchParams);
-    if (v === "tipo") next.delete("per");
+    if (v === "elenco") next.delete("per");
     else next.set("per", v);
     setSearchParams(next, { replace: true });
   };
@@ -930,7 +929,7 @@ function RigaMezzo({
 }
 
 /**
- * L'elenco a tabella, da tablet e computer: una riga per mezzo con dove si
+ * L'elenco a tabella: una riga per mezzo con dove si
  * trova, lo stato, la scadenza da guardare e i documenti che mancano.
  */
 function ElencoMezzi({

@@ -34,6 +34,18 @@ env:
   SUPABASE_PROJECT_ID: rsbrguhkodgnqfomrevo
 
 jobs:
+  ocr-documents:
+    name: OCR quantities, isolation and Haiku routing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run test:ocr
+
   mobile-documents:
     name: Mobile document upload, preview and permissions
     runs-on: ubuntu-latest
@@ -154,11 +166,25 @@ jobs:
           src/test/ui/contiManualiImpostazioni.test.tsx
           src/test/ui/primaNotaBanche.test.tsx
           src/test/ui/primaNotaModifica.test.tsx
+          src/test/ui/primaNotaPossibiliDuplicati.test.tsx
+          src/test/ui/primaNotaCreazioneAtomica.test.tsx
+          src/test/ui/primaNotaLogoutRichieste.test.tsx
+          src/test/logic/primaNotaManualeContratto.test.ts
           src/test/ui/primaNotaUploadFallito.test.tsx
           src/test/ui/contoPerRiga.test.tsx
           src/test/ui/contoPerRigaDalPiano.test.tsx
           src/test/ui/contabilitaStudio.test.tsx
           src/test/logic/bilancioASezioni.test.ts
+
+      - name: Manual journal atomicity, retries and concurrent sessions in isolated PostgreSQL
+        run: >-
+          docker run --rm --network none --user postgres
+          -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin
+          -e EIC_QA_CLUSTER_ROOT=/tmp
+          -v "$PWD:/workspace:ro"
+          -v "$(command -v node):/usr/local/bin/node:ro"
+          -w /workspace postgres:17-bookworm
+          node scripts/test-prima-nota-manuale-atomica-native.mjs
 
       - name: Received invoice links and split payments
         run: >-
@@ -180,6 +206,7 @@ jobs:
           src/test/logic/collegaDdtFattura.test.ts
           src/test/logic/riferimentiTestualiRicevuta.test.ts
           src/test/logic/acquistiCatena.test.ts
+          src/test/logic/acquistiOrdineNumeroIngressoSql.test.ts
           src/test/logic/catenaFatturaServer.test.ts
           src/test/logic/regolePrimaDellAi.test.ts
 
@@ -221,7 +248,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify migration diagnostics never reveal SQL or secrets
-        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images
       - name: Replay every migration with network and cron disabled
         run: python3 scripts/test-migration-history.py
 
@@ -561,16 +588,19 @@ jobs:
           src/test/logic/ocrRequestTimeout.test.ts
           src/test/logic/lettoriOdaFatturaVerificati.test.ts
           src/test/logic/letturaPdfImportazione.test.ts
+          src/test/logic/ddtQuantitaPerUnita.test.ts
           src/test/logic/smartDocumentAnalyzer.test.ts
           src/test/logic/memoriaCorrezioni*.test.ts
           src/test/security/memoriaCorrezioniSql.test.ts
           src/test/security/ddtArriviUnitaSql.test.ts
+          src/test/security/ddtTotaliPerUnitaSql.test.ts
           src/test/ui/evidenzeDocumento.test.tsx
           src/test/ui/qualitaDocumento.test.tsx
           src/test/ui/smartDocumentImportLifecycle.test.tsx
           src/test/ui/ddtAttachmentUploader.test.tsx
           src/test/ui/newDDTMultipagina.test.tsx
           src/test/ui/newDDTDialogAudit.test.tsx
+          src/test/ui/ddtQuantitaConsumer.test.tsx
           src/test/ui/memoriaCorrezioniBolla.test.tsx
 
       - name: Run invoice comparison and AI reconciliation regressions
@@ -1174,7 +1204,7 @@ jobs:
     runs-on: ubuntu-latest
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
-    needs: [typecheck, test, migration-history, chat-health, integrations]
+    needs: [typecheck, test, migration-history, chat-health, integrations, ocr-documents]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

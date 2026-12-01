@@ -48,7 +48,19 @@ export async function leggiComputoExcel(dati: ArrayBuffer): Promise<ComputoStrut
   let errore: Error | null = null;
   for (const [i, foglio] of fogli.entries()) {
     try {
-      const computo = computoDaGriglia(grigliaDelFoglio(foglio));
+      const griglia = grigliaDelFoglio(foglio);
+      const computo = computoDaGriglia(griglia);
+      const colonna = trovaIntestazione(griglia)?.colonne.descrizione;
+      const letteraColonna = (indice: number) => {
+        let n = indice + 1, nome = "";
+        while (n > 0) { n--; nome = String.fromCharCode(65 + n % 26) + nome; n = Math.floor(n / 26); }
+        return nome;
+      };
+      computo.voci = computo.voci.map(v => {
+        const riga = /^riga tabella (\d+)$/.exec(v.provenienza_documentale?.posizione ?? "")?.[1];
+        return { ...v, provenienza_documentale: { ...v.provenienza_documentale, foglio: foglio.name,
+          ...(riga && colonna !== undefined ? { cella: `${letteraColonna(colonna)}${riga}` } : {}) } };
+      });
       const altri = fogli.slice(i + 1).filter(f => trovaIntestazione(grigliaDelFoglio(f))).map(f => f.name);
       if (altri.length) computo.avvisi.push(`Ho letto il foglio «${foglio.name}»; anche ${altri.map(n => `«${n}»`).join(", ")} ${altri.length === 1 ? "sembra" : "sembrano"} un computo e non ${altri.length === 1 ? "è stato letto" : "sono stati letti"}.`);
       return computo;

@@ -322,6 +322,67 @@ in Fornitori → «Rivedi e crea». I 1.198 fornitori dello storico restano come
 Provato in produzione su Demo Azienda 2 col ruolo `authenticated`, acceso e spento, in una
 transazione annullata.
 
+**Lotto 17 — l'ordine dal numero citato, non dall'importo** (30/11/2026, migrazione
+`20290711100000`): fin qui i `DatiOrdineAcquisto` servivano solo a CONFERMARE un ordine già trovato
+per importo uguale. Chi parte dall'importo trova però solo gli ordini fatturati per intero e una
+volta sola. Ora c'è la regola `oda_numero_citato`, che non guarda l'importo: numero normalizzato +
+**fornitore** + anno + serie → collegamento (esito `automatico`, quindi proposta a interruttore
+spento: lo applica `acquisti_collegamento_registra`); lo stesso numero su un ordine di un **altro**
+fornitore è un **conflitto** dichiarato, non un abbinamento, perché i nostri numeri d'ordine sono
+unici e quindi qualcuno ha sbagliato a scrivere. Il conflitto non si scrive nella traccia (come
+tutti i conflitti resta a una persona) ma si **conta**, in `acquisti_ordini_citati_conflitti`:
+un conflitto silenzioso è un conflitto che nessuno sistema.
+- `acquisti_ordini_citati_righe(xml)` legge anche `NumItem` (la riga dell'ordine) e
+  `RiferimentoNumeroLinea` (le righe della fattura che appartengono a quell'ordine), e finiscono
+  nel percorso: «righe 1, 2 → ordine ODA-2026-0056 → riga 3 dell'ordine». È il gemello SQL di
+  `leggiRiferimentiFattura(...).ordini` e la parità è provata.
+  `acquisti_ordini_citati` (20290404309000) non è stata toccata: la usa l'aggancio per importo.
+- Il trigger scatta all'arrivo della fattura **e** quando arriva il `fornitore_id` (che spesso
+  arriva dopo: trigger del cedente, o fornitore creato dalle fatture). Senza fornitore un numero
+  d'ordine non vale niente (regola 5 del motore) e non si prova nemmeno.
+- Non tocca `purchase_order_id`: il costo si sposta solo alla conferma, da `collega_fattura_a_ordini`
+  come per l'aggancio per importo. Un ordine annullato, o un collegamento che una persona ha
+  rifiutato o annullato, non si riaggancia da solo.
+- Storico: `acquisti_ordine_dal_numero_anteprima(azienda)` (non scrive, dice anche se l'importo
+  coincideva) e `acquisti_ordine_dal_numero_lotto(azienda, limite)`, solo servizio. **Il lotto non è
+  stato eseguito**: l'anteprima dice che le 8 fatture interessate sono già agganciate al loro ordine.
+- Misura del 30/11 (19.280 fatture, 14 aziende): 997 riferimenti d'ordine leggibili in 429 fatture,
+  di cui **9 sono un nostro ordine** e **0 sono conflitti**. Di quei 9, **6 hanno un importo diverso
+  dall'ordine**: la regola per importo non li può trovare, e infatti 7 su 9 li ha agganciati una
+  persona a mano. ODA-2026-0060 è citato da **due** fatture (109,80 € e 58,56 € su un ordine da
+  122 €): fatturazione parziale, che la regola per importo esclude per definizione. Il nono è un
+  ordine **annullato**, correttamente escluso. Pochi documenti, ma sono esattamente quelli che oggi
+  costano lavoro a mano.
+
+**Lotto 18 — la continuità all'ingresso** (30/11/2026, migrazione `20290711200000`): se il provider
+o openapi salta una fattura, oggi nessuno lo sa mai — non c'è una riga vuota, non c'è un errore,
+non c'è un conto che non torni. Tre contatori, nella forma di `scadenzario_quadratura`
+({quante, importo}), in una funzione **separata** (`acquisti_quadratura_ingresso(azienda)`): quella
+dello scadenzario non è stata toccata, l'unione la fa il titolare.
+- **Buchi nella numerazione per fornitore** (`acquisti_numerazione_buchi`). L'idea «1180, 1181,
+  1183: manca la 1182» è giusta ma pericolosa, perché il fornitore numera verso **tutti** i suoi
+  clienti: noi vediamo una fattura su dieci e i salti sono la norma. Misura del 30/11: 2.946 gruppi
+  (fornitore, anno), 411 con numeri tutti numerici, e su quelli **2.814 salti** — segnalarli tutti
+  vorrebbe dire 2.814 falsi allarmi. Densi (almeno l'80% dei passi è +1, cioè il fornitore fattura
+  quasi solo a noi): **13 gruppi**, 11 senza nemmeno un salto. Quindi la regola è ristretta:
+  numero tutto numerico (chi numera per serie o per anno resta fuori di proposito), almeno 5
+  fatture nello stesso anno dallo stesso fornitore, almeno l'80% dei passi a +1, e il salto lascia
+  fuori **al massimo 3 numeri** (un salto grande è il fornitore che ha fatturato a qualcun altro).
+  Esito sui dati veri: **2 avvisi in tutto**, entrambi plausibili — Best Infissi / GIULIANO VERDI
+  2026 (mancano la 9, la 10 e la 11) e Impresa Vulcano / KLASSE SRL 2026, 289 fatture con 246
+  passi di +1 (manca la 2959). Due avvisi veri valgono più di 2.814 da ignorare.
+- **Conteggio per mese e fornitore** (`acquisti_ingresso_per_mese`): non pretende di sapere quante
+  fatture dovevano arrivare, perché nessuno qui dentro lo sa. Dà il numero da mettere accanto a
+  quello del cassetto fiscale o dell'elenco del provider, e il confronto col mese prima, che è
+  l'unico allarme che si può dare da soli («questo mese 2, il mese scorso 79»).
+- **Fatture che non si possono registrare** (`acquisti_fatture_non_registrabili`): importo a zero
+  (non si contabilizzano, non fanno scadenza, non entrano in nessun conto che non torni) e XML non
+  letto (`lettaDiRiserva`, nota «Dati incompleti (…)»: fornitore, numero e importi da controllare
+  sul file originale, che è nello storage). Misura del 30/11: **145 a importo zero in 8 aziende**
+  (84 Best Infissi, 14 Innovasol, 12 renova, 9 Bonarrigo, 8 Fumante Lab, 8 Dimora Torino, 6
+  EDILIZIA SCAVOLO, 4 Impresa Vulcano) e **535 con l'XML non letto**, tutte su EDILIZIA SCAVOLO,
+  ferme da quando sono arrivate. In tutto **680 fatture** che nessuno stava guardando.
+
 **Senza AI**: nessuno dei tre lotti chiama un modello. Nei test: 100% dei casi chiusi senza AI
 (gli esiti «scelta»/«conflitto»/«nessuno» vanno a una persona, non all'AI).
 
@@ -335,7 +396,7 @@ Priorità: A subito, B dopo, C quando serve. Impegno: S ≤ ½ giornata, M 1–2
 | IBAN della fattura | `fornitori_iban_storico` registra, `confermato` a mano | IBAN in `DatiPagamento` | `ibanDaVerificare`: mai applicato ai pagamenti finché non confermato per altro canale | nessuna | IBAN cambiato dal fornitore (frode tipica) | Fornitori, Tesoreria (C) | A | S | un IBAN nuovo non entra in un bonifico senza conferma |
 | Fattura ↔ DDT (testata) | era: numero identico, solo all'arrivo (180/1.560) | `DatiDDT` + `RiferimentoNumeroLinea`; bolle registrate | **fatto**: numero normalizzato + fornitore + anno + data ±10 gg; trigger sulla bolla | nessuna | numero ripetuto in anni diversi (vincolo con l'anno dal 15/11); bolla mai caricata | Fatture ricevute, DDT | A | — | fatto: casi PGlite verdi, anteprima senza scritture |
 | DDT nelle descrizioni | **fatto (lotto 9)** | «Rif. DDT n. … del …» nelle righe | `ddtNelleDescrizioni` (solo con la parola DDT/bolla davanti) → stesse regole | nessuna | numeri nudi (prezzi, misure) esclusi di proposito | Fatture ricevute | B | S | nuove righe `fattura_ddt` con origine «descrizione» |
-| Fattura ↔ ordine (DatiOrdineAcquisto) | non letto; solo `aggancia_fattura_a_oda` per importo | `IdDocumento`, `Data`, `NumItem`, righe; 3/570 citano nostri ordini | `abbinaOrdine`: nostro numero o conferma del fornitore, anno, fornitore essenziale; riferimenti vuoti ignorati | nessuna | ordine di un altro fornitore (conflitto); conferma d'ordine del fornitore non registrata | Fatture, ODA | B | M | percorso «ordine X» nella traccia; nessun ordine agganciato per solo importo senza proposta |
+| Fattura ↔ ordine (DatiOrdineAcquisto) | **fatto (lotto 17)**: `oda_numero_citato`, numero + fornitore + anno, senza guardare l'importo; conflitto dichiarato se l'ordine è di un altro fornitore | `IdDocumento`, `Data`, `NumItem`, righe; 3/570 citano nostri ordini | `abbinaOrdine`: nostro numero o conferma del fornitore, anno, fornitore essenziale; riferimenti vuoti ignorati | nessuna | ordine di un altro fornitore (conflitto, contato in `acquisti_ordini_citati_conflitti`); conferma d'ordine del fornitore non registrata | Fatture, ODA | B | — | fatto: percorso «righe 1, 2 → ordine X → riga 3» nella traccia; nessun ordine agganciato per solo importo senza proposta |
 | Fattura → commessa | **fatto (lotto 13)**: catena → automatico, codici → proposta, il costo segue la conferma; AI `riconcilia-fattura-ai` per il resto | catena DDT/ordine/contratto, codici, indirizzo | `costruisciCatena`: fonti forti in accordo → automatico; forte contro debole → conflitto; indirizzo da solo → proposta; per riga dove l'XML lo dice | AI solo per leggere un codice da un allegato scansionato, poi verificato | ordine e indirizzo in disaccordo; commessa chiusa; nessun elemento → «da attribuire» | Fatture, Commesse, CdG (C) | A | M | nessuna commessa forzata: le fatture senza elementi restano «da attribuire» con i dati mancanti |
 | Ripartizione su più commesse | a mano (`fattura_collega_commesse`) | righe con riferimenti diversi | allocazioni per riga; accessori in proporzione, criterio scritto | nessuna | righe senza riferimento → da attribuire | Fatture, Commesse | B | M | somma allocazioni = imponibile, criterio visibile |
 | Costi generali / da attribuire | categorie a mano | categoria fornitore, assenza di riferimenti | destinazione «da_attribuire» esplicita; costi generali per categoria del fornitore (regola dichiarata) | classificazione `fattura_classify` solo per la categoria contabile | fornitore misto (cantiere e sede) | Fatture, CdG (C) | B | S | nessun costo generale finisce su una commessa per default |
@@ -348,16 +409,19 @@ Priorità: A subito, B dopo, C quando serve. Impegno: S ≤ ½ giornata, M 1–2
 | Magazzino → cantiere | costo medio, prelievo in commessa | movimenti | destinazione «magazzino» nella catena: la fattura non va in commessa | nessuna | merce consegnata in cantiere ma ordinata per magazzino | Magazzino, Commesse | A | — | coperto in test: nessun doppio conteggio |
 | RDO → ODA | offerte lette con AI (`rdo-ai-estrai-offerta`) | offerte PDF/Excel | prima CSV/Excel strutturati, poi AI | AI per PDF non strutturati | — | RDO | C | M | — |
 | Storico | — | 1.380 righe DDT in attesa | **fatto**: anteprima + lotti | nessuna | — | — | A | — | fatto |
+| Continuità all'ingresso | **fatto (lotto 18)**: nessuno controllava cosa NON è arrivato | numeri delle fatture per fornitore/anno; note «Dati incompleti»; importi a zero | buchi solo sui fornitori con numerazione densa e salti ≤ 3 numeri; conteggio per mese contro il mese prima; fatture non registrabili elencate | nessuna | fornitori che numerano per serie o verso molti clienti (esclusi di proposito) | Fatture ricevute, Scadenzario | A | — | fatto: 2 avvisi veri su 19.280 fatture, 680 fatture ferme ora contate |
 
 ## 6. Decisioni aperte (per il titolare)
 
 1. **Tolleranze**: quantità 0% e prezzo 0,5% (con 2 cent di arrotondamento) sono i default del
    codice. Per azienda o per fornitore? Si scrivono in `company_governance_settings` come le
    soglie dei rincari?
-2. ~~`aggancia_fattura_a_oda`~~ — **deciso il 15/11** (lotto 11). Era: aggancia per importo uguale dello stesso fornitore, sempre.
-   Con la regola dell'interruttore dovrebbe diventare una proposta quando è spento; ma da lì
-   discende il costo sull'ordine (`fattura_ricevuta_porta_costo_su_ordine`), quindi si cambia
-   con un'anteprima di cosa smetterebbe di collegarsi da solo. Da confermare.
+2. ~~`aggancia_fattura_a_oda`~~ — **deciso il 15/11** (lotto 11), **anteprima fatta il 30/11** (lotto 17).
+   Era: aggancia per importo uguale dello stesso fornitore, sempre. Ora il solo importo è sempre una
+   proposta. L'anteprima che mancava è `acquisti_ordine_importo_anteprima(azienda)`: sui dati del
+   30/11 il declassamento costa **3 clic in tutto** (3 coppie fattura/ordine in Impresa Vulcano,
+   nessuna delle quali cita un numero d'ordine), più le 147 fatture agganciate prima del 15/11, che
+   restano agganciate coi loro costi. Niente da decidere: il cambio era già gratis.
 3. ~~**Bolle con lo stesso numero in anni diversi**~~ — **fatto il 15/11** (migrazione
    `20290404308000`): il vincolo comprende l'anno della bolla (446 bolle, 0 conflitti, perché il
    nuovo vincolo è più largo del vecchio); `arrivo_registra` riusa una bolla già caricata solo
@@ -379,5 +443,82 @@ public e anon, `GRANT` ad authenticated e service_role. Dopo: 0 funzioni non cla
 5. Popup di verifica nella fattura ricevuta: ordine/DDT/fattura/commessa affiancati, il perché
    (prove e percorso), collega/ripartisci/conferma/rifiuta/annulla, lavoro in massa con i
    verificati separati dalle eccezioni.
-6. Misura in pagina: % fatture chiuse senza AI, correzioni manuali (annullati/rifiutati sul
-   totale), chiamate AI evitate.
+6. ~~Misura in pagina~~ — **fatto il 30/11** (migrazione `20290712100100_acquisti_misura_automazioni`):
+   `acquisti_misura(azienda, giorni)` in una chiamata — fatture arrivate, registrate, registrate da
+   sole, % chiuse senza AI (una fattura è «chiusa senza AI» se nel registro `lavori_ai_esiti` non ha
+   nessun lavoro `con_ai`: per i flussi `fattura_*` la chiave è l'id della fattura), correzioni
+   manuali (annullati/rifiutati sui collegamenti fatti dalle regole), chiamate AI fatte ed evitate
+   per flusso, quanto resta «da attribuire» (costi senza commessa, senza magazzino e senza la
+   dichiarazione di spese generali del fornitore) e il dettaglio regola per regola, che resta quello
+   di `acquisti_misura_collegamenti`. Si guarda in **Analisi acquisti → Automazioni**
+   (`/azienda/analisi-acquisti?scheda=automazioni`), con il periodo scegliibile (7 / 30 / 90 / 365
+   giorni). Il riquadro in Impostazioni → Automazioni resta dov'è.
+
+7. **Registrazione automatica delle fatture ricevute** — **fatto il 30/11** (migrazione
+   `20290712100000_registrazione_automatica_fatture`). Il problema: registrare è sempre stato un
+   gesto a mano, e se nessuno lo fa nessuno se ne accorge — su Impresa Vulcano 41 fatture per
+   123.925,61 €, fra cui due IMBERTI LEGNAMI del 31/12/2025 per 69.300 € ferme in «letta» da undici
+   mesi. Dal 30/11 il pagamento di una fattura non registrata entra comunque nello scadenzario, ma
+   il costo no: contabilità, commessa e controllo di gestione restano indietro.
+
+   `fattura_registrazione_valuta(fattura)` dà il giudizio, senza scrivere niente. Dice **certa**
+   solo se, tutti insieme:
+   - il fornitore è in rubrica, riconosciuto dalla **P.IVA o dal codice fiscale** (mai dal nome),
+     unico, e se una persona ne aveva collegato un altro quello vince e blocca;
+   - il **conto di costo è determinato**: scelto a mano sulla fattura, o il conto predefinito del
+     fornitore, o il tipo del fornitore. Non basta la categoria indovinata dall'AI, e il ripiego su
+     `materiali` è un no;
+   - la **commessa è certa**: l'ordine d'acquisto, ma solo se l'ha scelto una persona
+     (`aggancio_oda_manuale`) o se la traccia dell'ordine è verificata — l'aggancio per solo importo
+     uguale (`oda_importo_*`) non identifica (§6.2); oppure il collegamento fattura → commessa della
+     catena già confermato (stato `collegato` o oltre); oppure **nessuna commessa** e per quel
+     fornitore è dichiarato `fornitori_conti_costo.costo_generale` («i costi di questo fornitore sono
+     spese generali»). Due commesse collegate, una commessa soltanto proposta, un `order_id_suggerito`
+     mai confermato, una fattura divisa fra più ordini: tutti no;
+   - nessuna anomalia in `anomalie_rilevate`, `verifica_manuale` diverso da `da_verificare`,
+     imponibile presente e > 0, e imponibile + IVA = totale al centesimo;
+   - non è una nota di credito, un'autofattura o una fattura di subappalto (hanno strade loro);
+   - nessuno aveva **disfatto** quella registrazione: una regola non contraddice una persona.
+
+   `fattura_registra_automatica(fattura)` chiama `contabilizza_fattura_ricevuta` — la funzione di
+   sempre, un costo registrato dal sistema è identico a uno registrato a mano — e poi scrive su
+   `company_costs` `registrata_dal_sistema` e `registrazione_motivo` («fornitore riconosciuto da
+   P.IVA 01234567890 (Imberti Legnami Srl), conto del fornitore «Materiali edili», commessa dalla
+   catena (catena_ddt_ordine) — DDT 1068 → ordine ODA-2026-0039»), più una riga in
+   `acquisti_collegamenti` con regola `registrazione_automatica`, esito `automatico`, stato
+   `collegato`. Non passa da `acquisti_collegamento_registra`: quello applicherebbe l'interruttore
+   del *collegamento* automatico, che qui non c'entra.
+
+   `fatture_registra_automatiche(azienda, limite)` è il giro a lotti (tetto 500, `lock_timeout 3s`,
+   `statement_timeout 120s`, una fattura che non va non ferma le altre); lo lancia il servizio o una
+   persona col permesso sui costi, per recuperare lo storico.
+   `fatture_registra_automatiche_giro(per_azienda)` fa il giro di tutte le aziende che l'hanno
+   accesa: SQL puro dentro il database, nessun pg_net, quindi non tocca la coda degli altri cron.
+   **Il cron non è ancora creato**: finché nessuno accende l'interruttore sarebbe un no-op, e si
+   crea con una migrazione successiva, quando il titolare dice di sì.
+
+   **L'interruttore** è `company_governance_settings.registrazione_automatica_fatture`, **spento per
+   tutte le aziende**, letto solo lato server con `azienda_registrazione_automatica(azienda)`. È un
+   interruttore a parte da `collegamento_automatico`: collegare due documenti è una cosa, far nascere
+   una riga di costo in contabilità è un'altra. La riga è la prima di Impostazioni → Automazioni.
+
+   **L'anteprima**, `fatture_registrazione_anteprima(azienda, limite)`, di sola lettura: quante
+   fatture non registrate passerebbero, per quale imponibile, e per le altre il motivo del no
+   raggruppato dal più comune, con un esempio delle venti più grosse che passerebbero. Si apre dalla
+   riga delle impostazioni («Guarda quali passerebbero») e non dipende dall'interruttore: si guarda
+   prima di accenderlo.
+
+   **La via di ritorno**, `fattura_registrazione_disfa(fattura, motivo)`: cancella il costo con le
+   sue rate, riporta la fattura a «letta», scrive il motivo nelle note interne e annulla la traccia —
+   e da lì il giro non la rifà più. Funziona identica su una registrazione fatta a mano. Rifiuta, e
+   lo dice in chiaro, se il costo è segnato pagato, ha una rata pagata, un movimento in prima nota o
+   un effetto, è stato ridotto da una nota di credito, o è di più fatture. Il pulsante «Disfa» sta
+   nel riepilogo della fattura ricevuta, accanto a «Nei costi», col motivo della registrazione sotto.
+
+   **Misura in produzione il 30/11/2026** (Impresa Vulcano, 78 fatture non registrate): 0
+   passerebbero oggi. Il motivo dominante è «nessuna commessa, e per questo fornitore non è dichiarato
+   che i costi sono spese generali» (66 fatture, 120.123 €); di queste, **38 fatture per 75.141,05 €
+   da 24 fornitori** fallirebbero *solo* per quella dichiarazione mancante. Gli altri motivi: nota di
+   credito 33, commessa soltanto proposta 12, senza imponibile 4, importi che non tornano 2, nessun
+   conto 1. Lettura: la leva è dichiarare «spese generali» (o il conto) per i fornitori ricorrenti,
+   non allentare le regole.

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { etichettaCategoria } from "@/lib/fatturazione/contoPerRiga";
 import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
@@ -22,12 +23,16 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
   const [cerca, setCerca] = useState("");
   const [fornitore, setFornitore] = useState("");
   const [categoria, setCategoria] = useState<{ attesa: string; scelta: string } | null>(null);
+  // «Costo generale»: dichiarato da una persona, i costi di questo fornitore sono spese generali e
+  // non vanno su una commessa. Serve alla registrazione automatica delle fatture ricevute: senza la
+  // dichiarazione, una fattura senza commessa resta a mano (docs/automazioni-acquisti.md, lotto 7).
+  const [generaleScelto, setGeneraleScelto] = useState<boolean | null>(null);
   const [regolaCambiata, setRegolaCambiata] = useState(false);
   const chiave = ["fornitori-conti-costo", companyId];
   const archivio = () => supabase.from("fornitori_conti_costo");
   const regole = useQuery({
     queryKey: chiave,
-    queryFn: () => tutteLePagine((da, a) => archivio().select("fornitore_id,categoria_id")
+    queryFn: () => tutteLePagine((da, a) => archivio().select("fornitore_id,categoria_id,costo_generale")
       .eq("company_id", companyId).order("fornitore_id").range(da, a)),
   });
   const fornitori = useQuery({
@@ -35,17 +40,20 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
     queryFn: () => tutteLePagine((da, a) => supabase.from("suppliers")
       .select("id,name,vat_number,fiscal_code").eq("company_id", companyId).order("name").order("id").range(da, a)),
   });
-  const corrente = regole.data?.find(r => r.fornitore_id === fornitore)?.categoria_id ?? "";
+  const rigaCorrente = regole.data?.find(r => r.fornitore_id === fornitore);
+  const corrente = rigaCorrente?.categoria_id ?? "";
+  const generaleCorrente = rigaCorrente?.costo_generale === true;
   const assegnata = categoria?.scelta ?? corrente;
+  const generale = generaleScelto ?? generaleCorrente;
   const salva = useMutation({
-    mutationFn: async ({ attesa, selezionata }: { attesa: string; selezionata: string | null }) => {
+    mutationFn: async ({ attesa, selezionata, generale: spese }: { attesa: string; selezionata: string | null; generale: boolean }) => {
       if (!attesa && selezionata) {
-        const { error } = await archivio().insert({ company_id: companyId, fornitore_id: fornitore, categoria_id: selezionata });
+        const { error } = await archivio().insert({ company_id: companyId, fornitore_id: fornitore, categoria_id: selezionata, costo_generale: spese });
         if (error?.code === "23505") return false;
         if (error) throw error;
         return true;
       }
-      const modificaRegola = selezionata ? archivio().update({ categoria_id: selezionata }) : archivio().delete();
+      const modificaRegola = selezionata ? archivio().update({ categoria_id: selezionata, costo_generale: spese }) : archivio().delete();
       const { data, error } = await modificaRegola.eq("company_id", companyId).eq("fornitore_id", fornitore)
         .eq("categoria_id", attesa).select("fornitore_id").maybeSingle();
       if (error) throw error;
@@ -54,12 +62,13 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
     onSuccess: async (applicata, { selezionata }) => {
       await qc.invalidateQueries({ queryKey: chiave });
       setCategoria(null);
+      setGeneraleScelto(null);
       setRegolaCambiata(!applicata);
       if (applicata) toast.success(selezionata ? t("Conto predefinito salvato") : t("Regola rimossa"));
     },
     onError: () => toast.error(t("Regola non salvata. Verifica i permessi e riprova.")),
   });
-  const scegli = (id: string) => { setFornitore(id); setCategoria(null); setRegolaCambiata(false); };
+  const scegli = (id: string) => { setFornitore(id); setCategoria(null); setGeneraleScelto(null); setRegolaCambiata(false); };
   const termini = terminiRicercaRicevute(cerca);
   const numeroFiscale = /\d/.test(cerca) ? normalizeVatNumber(cerca) : "";
   const numeroCorrisponde = (valore: string | null) => !!valore && !!numeroFiscale
@@ -68,6 +77,7 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
     f.id === fornitore || corrispondeRicercaRicevute(termini, [f.name, f.vat_number, f.fiscal_code])
     || numeroCorrisponde(f.vat_number) || numeroCorrisponde(f.fiscal_code));
   const stati = new Map((regole.data ?? []).map(r => [r.fornitore_id, r.categoria_id]));
+  const generali = new Set((regole.data ?? []).filter(r => r.costo_generale).map(r => r.fornitore_id));
   const attive = (fornitori.data ?? []).filter(f => stati.has(f.id));
   const carica = fornitori.isLoading || regole.isLoading;
   const errore = fornitori.isError || regole.isError;
@@ -103,14 +113,24 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
               </select>
             </div>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox id="regola-costo-generale" checked={generale} disabled={bloccato || !fornitore}
+              onCheckedChange={v => setGeneraleScelto(v === true)} />
+            <span>
+              {t("I costi di questo fornitore sono spese generali: non vanno su una commessa.")}
+              <span className="block text-xs text-muted-foreground">
+                {t("Serve alla registrazione automatica: una sua fattura senza commessa si registra da sé solo se questo è dichiarato.")}
+              </span>
+            </span>
+          </label>
           {!categorie.length && <p className="text-sm text-muted-foreground">{t("Aggiungi il conto in Categorie costi per poterlo selezionare.")}</p>}
           {regolaCambiata && <p role="alert" className="text-sm text-destructive">
             {t("La regola è cambiata o non è più modificabile. Controlla il conto attuale prima di riprovare.")}
           </p>}
           <div className="flex justify-end gap-2">
-            {corrente && <Button variant="outline" size="sm" disabled={bloccato} onClick={() => salva.mutate({ attesa: categoria?.attesa ?? corrente, selezionata: null })}>{t("Rimuovi regola")}</Button>}
-            <Button size="sm" disabled={bloccato || !fornitore || !assegnata || assegnata === corrente}
-              onClick={() => salva.mutate({ attesa: categoria?.attesa ?? corrente, selezionata: assegnata })}>{t("Salva regola")}</Button>
+            {corrente && <Button variant="outline" size="sm" disabled={bloccato} onClick={() => salva.mutate({ attesa: categoria?.attesa ?? corrente, selezionata: null, generale: false })}>{t("Rimuovi regola")}</Button>}
+            <Button size="sm" disabled={bloccato || !fornitore || !assegnata || (assegnata === corrente && generale === generaleCorrente)}
+              onClick={() => salva.mutate({ attesa: categoria?.attesa ?? corrente, selezionata: assegnata, generale })}>{t("Salva regola")}</Button>
           </div>
         </div>}
         <div className="space-y-2">
@@ -118,7 +138,10 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
           {attive.length ? <ul className="divide-y rounded-md border">
             {attive.map(f => <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <span>{f.name}</span>
-              <span className="text-muted-foreground">{etichettaCategoria(categorie.find(c => c.id === stati.get(f.id))?.name ?? "—")}</span>
+              <span className="text-muted-foreground">
+                {etichettaCategoria(categorie.find(c => c.id === stati.get(f.id))?.name ?? "—")}
+                {generali.has(f.id) && <span className="ml-2 text-xs">{t("· spese generali")}</span>}
+              </span>
               {modifica && <Button variant="ghost" size="sm" disabled={bloccato} onClick={() => scegli(f.id)}>{t("Modifica")}</Button>}
             </li>)}
           </ul> : <p className="text-sm text-muted-foreground">{t("Nessuna regola visibile per i fornitori di questa azienda.")}</p>}

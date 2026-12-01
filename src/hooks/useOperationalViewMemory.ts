@@ -14,7 +14,23 @@ import { useAuth } from "@/contexts/AuthContext";
 export function useOperationalViewMemory(
   namespace: string,
   fields: string[],
-  options: { restoreView?: boolean; nonRipristinare?: Record<string, readonly string[]> } = {},
+  options: {
+    restoreView?: boolean;
+    nonRipristinare?: Record<string, readonly string[]>;
+    /**
+     * Parametri che la pagina scrive insieme ai filtri ma che non si ricordano mai, qualunque
+     * valore abbiano (01/12/2026): il «dove sono entrato adesso», non una scelta. Nello
+     * Scadenzario è «Arretrato» col periodo da cui si è partiti: ricordarlo riaprirebbe
+     * l'elenco dentro una deviazione, con i dati di una sessione di ieri. Diverso da
+     * `nonRipristinare`, che guarda il valore.
+     *
+     * Non si salvano, ma contano ancora per decidere se l'indirizzo è già «suo»: chi arriva
+     * da un grafico del cruscotto con «?mese=2026-11» deve vedere quel mese e nient'altro,
+     * non il mese più i filtri che aveva in sessione — se no il numero del grafico e quello
+     * dell'elenco non tornano.
+     */
+    nonRicordare?: readonly string[];
+  } = {},
 ) {
   const { user, effectiveCompany } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -26,8 +42,10 @@ export function useOperationalViewMemory(
   const restoreView = options.restoreView !== false;
   const fieldNames = fields.join("|");
   const vietati = JSON.stringify(options.nonRipristinare ?? {});
+  const maiRicordati = (options.nonRicordare ?? []).join("|");
   useEffect(() => {
     if (!key) return;
+    const mai = new Set(maiRicordati ? maiRicordati.split("|") : []);
     const names = fieldNames.split("|");
     try {
       if (restored.current !== key) {
@@ -59,6 +77,7 @@ export function useOperationalViewMemory(
       }
       const selected = new URLSearchParams();
       for (const name of names) {
+        if (mai.has(name)) continue;
         const value = params.get(name);
         if (value !== null) selected.set(name, value);
       }
@@ -66,5 +85,5 @@ export function useOperationalViewMemory(
     } catch {
       /* List controls remain usable when browser storage is unavailable. */
     }
-  }, [key, fieldNames, params, setParams, restoreView, vietati]);
+  }, [key, fieldNames, params, setParams, restoreView, vietati, maiRicordati]);
 }

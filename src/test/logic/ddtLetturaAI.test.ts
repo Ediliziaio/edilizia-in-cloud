@@ -155,8 +155,8 @@ describe("La lettura AI di una bolla", () => {
 });
 
 describe("I totali della merce", () => {
-  it("somma le quantità per proporre la quantità ricevuta", () => {
-    expect(quantitaTotale(leggiDDTdaAI(BOLLA).righe)).toBe(52.5);
+  it("non somma pezzi e metri quadrati in una quantità ricevuta unica", () => {
+    expect(quantitaTotale(leggiDDTdaAI(BOLLA).righe)).toBeNull();
   });
 
   it("l'importo di riga: quello del documento, o quantità × prezzo", () => {

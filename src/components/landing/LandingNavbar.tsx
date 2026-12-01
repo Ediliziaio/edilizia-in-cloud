@@ -227,7 +227,7 @@ const risorseColumns: MenuColumn[] = [
     items: [
       { to: "/strumenti", label: "Calcolatori Gratuiti", desc: "Congruità, costo orario, margine", icon: Calculator },
       { to: "/confronto", label: "Confronto Software", desc: "vs Primus, Edilnet, TeamSystem", icon: PanelsTopLeft },
-      { to: "/blog/migliori-software-gestionali-edilizia-confronto", label: "I Migliori Gestionali 2026", desc: "8 software a confronto su funzioni e prezzi", icon: FileSearch },
+      { to: "/blog/migliori-software-gestionali-edilizia-confronto", label: "I Migliori Gestionali 2027", desc: "Criteri di scelta e prova pratica", icon: FileSearch },
       { to: "/integrazioni", label: "Integrazioni", desc: "API, SDI, banche, CRM", icon: Plug },
       { to: "/software-gestionale-edilizia", label: "Software per Città", desc: "Soluzioni per area geografica", icon: MapPin },
       { to: "/funzionalita", label: "Tutte le Funzionalità", desc: "Mappa completa della piattaforma", icon: PencilRuler },
@@ -335,7 +335,7 @@ export default function LandingNavbar() {
     }
   }, []);
 
-  const isWhiteBg = scrolled || !isHome || activeDropdown !== null;
+  const isWhiteBg = scrolled || !isHome || activeDropdown !== null || mobileOpen;
 
   const triggerClass = (key: Exclude<DropdownKey, null>) =>
     `flex items-center gap-1 text-sm font-medium transition-colors ${
@@ -858,7 +858,7 @@ export default function LandingNavbar() {
       {mobileOpen && (
         <div
           id="landing-mobile-menu"
-          className="lg:hidden fixed inset-0 top-[68px] z-40 bg-white overflow-y-auto"
+          className="lg:hidden fixed inset-0 top-[68px] z-40 bg-white overflow-y-auto overscroll-contain pb-[max(24px,env(safe-area-inset-bottom))]"
         >
           <div className="px-6 py-4 space-y-1">
             {/* Piattaforma accordion */}

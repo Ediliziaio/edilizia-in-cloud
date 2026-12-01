@@ -14,6 +14,7 @@ import {
   type AziendaIntestazione,
 } from "./documentoContabile";
 import { periodoInLettere } from "./registroPrimaNota";
+import { titoloInapplicabilita, type OpzioniTitolo, type TitoloRiga } from "./titoloInapplicabilita";
 
 export interface RigaIva {
   documentId?: string;
@@ -128,6 +129,12 @@ export function htmlRegistroIva(d: {
   dal: string;
   al: string;
   sezionale?: string;
+  /**
+   * I codici IVA dell'azienda, per la norma del titolo di inapplicabilità
+   * (artt. 23 c. 3 e 25 c. 1 DPR 633/72). Assenti = l'insieme standard.
+   */
+  codici?: OpzioniTitolo["codici"];
+  normaAllaData?: OpzioniTitolo["normaAllaData"];
 }): string {
   const righe = [...d.righe].sort(
     (a, b) =>
@@ -138,6 +145,14 @@ export function htmlRegistroIva(d: {
   const gruppi = perAliquota(righe);
   const rcDaConfermare = righe.filter((r) => !r.synthetic && r.issues?.some((x) => x.startsWith("Reverse charge: aliquota di integrazione non confermata")));
   const proiezioni = righe.filter((r) => r.synthetic).length;
+  // Il titolo di inapplicabilità (L17, 30/11/2026): la natura SDI non è un titolo
+  // di legge. La colonna c'è quando almeno una riga ne ha uno o lo deve avere.
+  const titoli = new Map<RigaIva, TitoloRiga>(
+    righe.map((r) => [r, titoloInapplicabilita(r, { codici: d.codici, normaAllaData: d.normaAllaData })]),
+  );
+  const conTitolo = righe.some((r) => !r.synthetic && titoli.get(r)!.testo);
+  const senzaTitolo = righe.filter((r) => titoli.get(r)!.obbligatorio && titoli.get(r)!.manca === "titolo");
+  const senzaNorma = righe.filter((r) => !r.synthetic && titoli.get(r)!.titolo && titoli.get(r)!.manca === "norma");
 
   return htmlDocumentoContabile<RigaIva>({
     titolo: [TITOLI[d.lato] ?? TITOLI.tutti, d.sezionale].filter(Boolean).join(" · "),
@@ -155,16 +170,20 @@ export function htmlRegistroIva(d: {
       { etichetta: "Imposta", valore: euro(t.imposta) },
     ],
     colonne: [
-      { intestazione: "Protocollo", valore: (r) => r.synthetic ? "Proiezione RC" : r.protocol || "Non assegnato", larghezza: "12%" },
-      { intestazione: "Data reg.", valore: (r) => r.registrationDate ? dataIT(r.registrationDate) : "—", compatta: true, larghezza: "9%" },
-      { intestazione: "Data doc.", valore: (r) => dataIT(r.date), compatta: true, larghezza: "9%" },
-      { intestazione: d.lato === "acquisti" ? "Detrazione" : "Periodo", valore: (r) => dataIT(r.periodDate), compatta: true, larghezza: "9%" },
-      { intestazione: "Numero", valore: (r) => r.number, compatta: true, larghezza: "11%" },
-      { intestazione: d.lato === "acquisti" ? "Fornitore" : "Cliente", valore: (r) => r.counterparty, larghezza: "27%" },
+      { intestazione: "Protocollo", valore: (r) => r.synthetic ? "Proiezione RC" : r.protocol || "Non assegnato", larghezza: conTitolo ? "10%" : "12%" },
+      { intestazione: "Data reg.", valore: (r) => r.registrationDate ? dataIT(r.registrationDate) : "—", compatta: true, larghezza: conTitolo ? "8%" : "9%" },
+      { intestazione: "Data doc.", valore: (r) => dataIT(r.date), compatta: true, larghezza: conTitolo ? "8%" : "9%" },
+      { intestazione: d.lato === "acquisti" ? "Detrazione" : "Periodo", valore: (r) => dataIT(r.periodDate), compatta: true, larghezza: conTitolo ? "8%" : "9%" },
+      { intestazione: "Numero", valore: (r) => r.number, compatta: true, larghezza: conTitolo ? "9%" : "11%" },
+      { intestazione: d.lato === "acquisti" ? "Fornitore" : "Cliente", valore: (r) => r.counterparty, larghezza: conTitolo ? "19%" : "27%" },
       ...(d.lato === "tutti" ? [{ intestazione: "Registro", valore: (r: RigaIva) => (r.side === "vendite" ? "Vendite" : "Acquisti"), larghezza: "9%" }] : []),
       { intestazione: "Imponibile", valore: (r) => euro(inEuro(r.base)), allinea: "destra" as const, compatta: true, larghezza: "12%" },
       { intestazione: "Imposta", valore: (r) => euro(inEuro(r.tax)), allinea: "destra" as const, compatta: true, larghezza: "11%" },
-      { intestazione: "Aliq./Nat.", valore: (r) => (r.rate ? `${r.rate}%` : r.nature), compatta: true, larghezza: "8%" },
+      { intestazione: "Aliq./Nat.", valore: (r) => (r.rate ? `${r.rate}%` : r.nature), compatta: true, larghezza: conTitolo ? "6%" : "8%" },
+      // In luogo dell'imposta, il titolo con la norma (artt. 23 c. 3 e 25 c. 1).
+      ...(conTitolo
+        ? [{ intestazione: "Titolo di inapplicabilità", valore: (r: RigaIva) => (r.synthetic ? "" : titoli.get(r)!.testo), larghezza: "13%" }]
+        : []),
     ],
     righe,
     totali: [
@@ -174,6 +193,19 @@ export function htmlRegistroIva(d: {
       })),
       { etichetta: `Totale imponibile (${t.documenti} documenti)`, valore: euro(t.imponibile) },
       { etichetta: "Totale imposta", valore: euro(t.imposta), forte: true },
+      // Nessuna riga senza imposta esce senza titolo in silenzio: se manca, si dice.
+      ...(senzaTitolo.length
+        ? [{
+            etichetta: `Senza imposta e senza titolo di inapplicabilità: ${senzaTitolo.length} ${senzaTitolo.length === 1 ? "riga" : "righe"} (manca la natura o il codice IVA) — imponibile`,
+            valore: euro(senzaTitolo.reduce((s, r) => s + inEuro(r.base), 0)),
+          }]
+        : []),
+      ...(senzaNorma.length
+        ? [{
+            etichetta: `Titolo senza norma di riferimento: ${senzaNorma.length} ${senzaNorma.length === 1 ? "riga" : "righe"} — completare la norma del codice IVA (${[...new Set(senzaNorma.map((r) => titoli.get(r)!.codice ?? r.nature))].join(", ")})`,
+            valore: "",
+          }]
+        : []),
       // Reverse charge senza integrazione confermata (24/11/2026): la loro IVA non è in questo registro,
       // ma la liquidazione la conta (aliquota presunta). Sul foglio va detto, sennò i due numeri non tornano.
       ...(rcDaConfermare.length
@@ -184,6 +216,8 @@ export function htmlRegistroIva(d: {
         : []),
     ],
     vuoto: "Nessun documento in questo periodo.",
+    // Con la colonna del titolo sono dieci colonne: in verticale i titoli vanno a capo parola per parola.
+    ...(conTitolo ? { orientamento: "orizzontale" as const } : {}),
     ...(proiezioni
       ? {
           // Le proiezioni del reverse charge non sono registrazioni: si dicono.
@@ -194,8 +228,10 @@ export function htmlRegistroIva(d: {
 }
 
 /** Le righe del foglio Excel: importi in euro, non in centesimi. */
-export function righeExcelIva(righe: readonly RigaIva[]) {
-  return righe.map((r) => ({
+export function righeExcelIva(righe: readonly RigaIva[], opzioni: OpzioniTitolo = {}) {
+  return righe.map((r) => {
+    const t = r.synthetic ? null : titoloInapplicabilita(r, opzioni);
+    return {
     data: dataIT(r.date),
     periodo: dataIT(r.periodDate),
     numero: r.number,
@@ -208,6 +244,9 @@ export function righeExcelIva(righe: readonly RigaIva[]) {
     imposta: inEuro(r.tax),
     aliquota: r.rate ? `${r.rate}%` : "",
     natura: r.nature,
+    titolo_inapplicabilita: t?.titolo ?? (t?.obbligatorio ? "Da indicare" : ""),
+    norma: t?.norma ?? "",
     nota: r.synthetic ? "Proiezione reverse charge, non registrazione" : "",
-  }));
+    };
+  });
 }

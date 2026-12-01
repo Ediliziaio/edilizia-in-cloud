@@ -17,8 +17,9 @@
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
 import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
@@ -132,9 +133,14 @@ Deno.serve(async (req: Request) => {
         : { type: "file", file: { filename: f.name || "documento.pdf", file_data: url } });
     }
 
-    const impronta = await buildStableAiIdempotencyKey("rapportini_doc_file", [
-      ...elenco.map((f) => (f.base64 ?? "").slice(0, 4000)), testoLibero.slice(0, 4000),
-    ]);
+    // Impronte complete: i primi caratteri possono essere identici per PDF/foto
+    // diversi. Si hashano i file separatamente per non serializzare altri24MB
+    // di base64 in una singola chiave; testo e metadati corrispondono al payload.
+    const impronteFile = await Promise.all(elenco.map(async (f) => ({
+      sha256: await sha256Hex(new TextEncoder().encode(f.base64 ?? "")),
+      mime: f.mime || "application/pdf", name: f.name || "documento.pdf",
+    })));
+    const impronta = await buildStableAiIdempotencyKey("rapportini_doc_file", [impronteFile, testoLibero]);
     const aiResult = await aiRouterComplete({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: supabaseAdmin as any,

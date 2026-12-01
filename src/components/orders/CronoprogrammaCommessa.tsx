@@ -346,7 +346,7 @@ export function CronoprogrammaCommessa({
   );
   const fasi = useMemo(
     () => fasiCronoprogramma(
-      phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il })),
+      phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il, iniziata_il: p.iniziata_il ?? null })),
       lavoroRealeFasi(crono.rapportini),
       oggi,
     ),

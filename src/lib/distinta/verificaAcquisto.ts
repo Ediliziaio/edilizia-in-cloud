@@ -59,10 +59,14 @@ export function completaVerificheAcquisto(righe: RigaDistintaCalcolata[], voci: 
     const motivi: string[] = [], campi: string[] = [];
     const richiedi = (motivo: string, ...c: string[]) => { motivi.push(motivo); campi.push(...c); };
     const descr = testo(r.descrizione);
+    if (fonti.some(v => /\b(?:in alternativa|opzione [a-z0-9]|a scelta della direzione lavori|come da voce precedente)\b/i.test(`${v.descrizione_breve} ${v.descrizione_estesa ?? ""}`))) {
+      richiedi("Alternativa o riferimento da risolvere: seleziona la soluzione e verifica il perimetro prima di acquistare.", "alternativa", "riferimento");
+    }
     if (/^(?:interruttore magnetotermico differenziale|cassonetto monoblocco isolante)/.test(descr)) {
       for (const m of r.dati_documentali?.dati_mancanti ?? []) richiedi(m, /corrente nominale/i.test(m) ? "corrente_nominale" : "abaco");
     }
     if (r.proposta_ai) richiedi("Proposta AI: quantità, rese e specifiche non ancora validate.", "quantita", "unita", "specifiche");
+    if (r.fonte === "compreso") richiedi("Componente già compreso nella fornitura: verifica se serve davvero un acquisto separato e quale quantità è documentata.", "inclusioni", "quantita");
     if (note.some(n => n.startsWith("Prodotto dal computo:"))) richiedi("Prodotto identificato dal documento: conferma modello, formato, unità commerciale e inclusioni della fornitura.", "specifiche", "modello", "unita");
     if (/^(?:Configurazione di ingressi|Prestazioni come da voce)/.test(r.specifiche ?? "")) richiedi("Quantità fisica letta dalla voce: conferma modello e compatibilità del prodotto, senza assumere i valori generici della ricetta.", "specifiche", "modello");
     if (fonti.some(v => v.avvisi_acquisto?.length)) richiedi(fonti.flatMap(v => v.avvisi_acquisto ?? []).join(" "), "quantita", "unita", "specifiche");

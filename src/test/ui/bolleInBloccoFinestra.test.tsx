@@ -34,15 +34,17 @@ import { bollaDaFile, type BollaLetta } from "@/lib/ddt/importBolle";
 beforeEach(() => {
   m.rpc.mockReset().mockResolvedValue({ data: "ddt-1", error: null });
   m.carica.mockReset().mockResolvedValue({ stato: "caricato", righe: 1, escluse: [] });
+  m.create.mockReset().mockResolvedValue({ id: "nuova", warehouse_id: "w" });
+  m.upload.mockReset().mockResolvedValue(undefined);
   m.senzaOriginale = [];
   URL.createObjectURL = vi.fn(() => "blob:foto");
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(cleanup);
-const apri = (iniziali: BollaLetta[]) =>
+const apri = (iniziali: BollaLetta[], incorporata = false) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <BolleInBloccoDialog open onOpenChange={vi.fn()} iniziali={iniziali} />
+      <BolleInBloccoDialog open onOpenChange={vi.fn()} iniziali={iniziali} incorporata={incorporata} />
     </QueryClientProvider>,
   );
 const file = new File(["x"], "bolla.jpg", { type: "image/jpeg" });
@@ -59,13 +61,81 @@ it("bolla non letta: «Compila a mano» apre la finestra con la foto, e si regis
   fireEvent.click(within(finestra).getByRole("button", { name: "Aggiungi riga" }));
   fireEvent.change(within(finestra).getByLabelText("Descrizione riga 1"), { target: { value: "Coppi" } });
   fireEvent.change(within(finestra).getByLabelText("Quantità riga 1"), { target: { value: "40" } });
-  expect(within(finestra).getByRole("checkbox", { name: "Carica in magazzino" })).toBeChecked();
-  fireEvent.click(within(finestra).getByRole("button", { name: "Registra la bolla" }));
+  expect(within(finestra).getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
+  fireEvent.click(within(finestra).getByRole("checkbox", { name: "Carica in magazzino" }));
+  fireEvent.click(within(finestra).getByRole("button", { name: "Usa questi dati" }));
+  expect(m.rpc).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Registra 1 bolla" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("ddt_documento_registra", expect.objectContaining({
     p_id: "job",
     p_dati: expect.objectContaining({ numero_ddt: "B-1", righe: [expect.objectContaining({ descrizione: "Coppi", quantita: 40 })] }),
   })));
   await waitFor(() => expect(m.carica).toHaveBeenCalledWith("ddt-1"));
+});
+
+const daControllare = (patch: Partial<BollaLetta> = {}): BollaLetta => ({
+  ...bollaDaFile(file, "controllo", { destinazione: "magazzino" }),
+  stato: "letta", numero: "R-1", data: "2026-11-12", supplierId: "s", documentoJobId: "job", warehouseId: "w",
+  righe: [{ posizione: 1, codice_articolo: null, descrizione: "Coppi", unita_misura: "pz", quantita: 40, prezzo_unitario: null, importo: null, iva_percentuale: null, order_item_id: null, origine: "ai", ai_originale: null, testo_grezzo: null, note: null }],
+  grezzo: { revisione: { completa: false, problemi: [{ campo: "lettura.pagine", messaggio: "Manca la pagina 2" }], proposte: [] } },
+  ...patch,
+});
+
+it("le anomalie non entrano nel batch: aprire e correggere non basta, Usa questi dati abilita la registrazione", async () => {
+  apri([daControllare()]);
+  expect(screen.getByText(/Manca la pagina 2/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Registra 0 bolle" })).toBeDisabled();
+  expect(screen.getByRole("checkbox", { name: "Seleziona bolla.jpg" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Controlla la bolla con la foto a fianco" }));
+  const finestra = await screen.findByRole("dialog", { name: "Controlla la bolla" });
+  fireEvent.change(within(finestra).getByLabelText("Numero bolla"), { target: { value: "R-2" } });
+  fireEvent.click(within(finestra).getAllByRole("button", { name: "Chiudi" }).at(-1)!);
+  expect(screen.getByRole("button", { name: "Registra 0 bolle" })).toBeDisabled();
+  expect(m.rpc).not.toHaveBeenCalled();
+  expect(m.carica).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Controlla la bolla con la foto a fianco" }));
+  const controlla = await screen.findByRole("dialog", { name: "Controlla la bolla" });
+  expect(within(controlla).getByText("Manca la pagina 2")).toBeInTheDocument();
+  fireEvent.click(within(controlla).getByRole("button", { name: "Usa questi dati" }));
+  expect(m.rpc).not.toHaveBeenCalled();
+  expect(screen.getByRole("checkbox", { name: "Seleziona bolla.jpg" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Registra 1 bolla" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("ddt_documento_registra", expect.objectContaining({ p_dati: expect.objectContaining({ numero_ddt: "R-2" }) })));
+  expect(m.carica).not.toHaveBeenCalled();
+});
+
+it("un DDT già creato si controlla senza editarlo e il retry riusa lo stesso id", async () => {
+  apri([daControllare({ documentoJobId: undefined, ddtCreatoId: "esistente", esito: "errore", motivoEsito: "upload interrotto" })]);
+  expect(screen.getByRole("button", { name: "Registra 0 bolle" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Controlla la bolla con la foto a fianco" }));
+  const finestra = await screen.findByRole("dialog", { name: "Controlla la bolla" });
+  expect(within(finestra).getByLabelText("Numero bolla")).toBeDisabled();
+  fireEvent.click(within(finestra).getByRole("button", { name: "Usa questi dati" }));
+  expect(m.rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Registra 1 bolla" }));
+  await waitFor(() => expect(m.upload).toHaveBeenCalledWith(expect.objectContaining({ ddtId: "esistente" })));
+  expect(m.carica).not.toHaveBeenCalled();
+  expect(m.create).not.toHaveBeenCalled();
+  expect(m.rpc).not.toHaveBeenCalledWith("ddt_documento_registra", expect.anything());
+});
+
+it("la finestra incorporata registra dopo la conferma esplicita, mantenendo il carico automatico spento", async () => {
+  apri([daControllare()], true);
+  expect(screen.getByText("Manca la pagina 2")).toBeInTheDocument();
+  expect(m.rpc).not.toHaveBeenCalled();
+  expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Registra la bolla" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("ddt_documento_registra", expect.objectContaining({ p_id: "job" })));
+  expect(m.carica).not.toHaveBeenCalled();
+});
+
+it("il batch registra solo la bolla priva di anomalie, lasciando esclusa quella da controllare", async () => {
+  const pronta = daControllare({ id: "pronta", numero: "R-2", documentoJobId: "job-pronta", grezzo: null });
+  apri([daControllare(), pronta]);
+  fireEvent.click(screen.getByRole("button", { name: "Registra 1 bolla" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(1));
+  expect(m.rpc).toHaveBeenCalledWith("ddt_documento_registra", expect.objectContaining({ p_id: "job-pronta" }));
+  expect(m.rpc).not.toHaveBeenCalledWith("ddt_documento_registra", expect.objectContaining({ p_id: "job" }));
 });
 
 it("una bolla letta senza righe apre da sola la finestra; chiusa, non si riapre", async () => {

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 const m = vi.hoisted(() => ({
   inserti: [] as Array<Record<string, unknown>>,
   tabelle: [] as string[],
+  aggiornamenti: [] as Record<string, unknown>[],
+  statoPrima: { stato: "atteso", ricezione_esplicita: true, purchase_order_id: "oda" },
   ricevi: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({
@@ -29,6 +31,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           if (tabella === "ddt_ricezione") m.inserti.push(p);
           return chain;
         },
+        update: (p: Record<string, unknown>) => { m.aggiornamenti.push(p); return chain; },
         single: async () => ({
           data:
             tabella === "ddt_ricezione"
@@ -36,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({
               : { id: "magazzino" },
           error: null as null,
         }),
-        maybeSingle: async () => ({ data: { id: "magazzino" }, error: null as null }),
+        maybeSingle: async () => ({ data: tabella === "ddt_ricezione" ? m.statoPrima : { id: "magazzino" }, error: null as null }),
         then: (resolve: (r: unknown) => void) =>
           Promise.resolve({ data: [], error: null as null }).then(resolve),
       };
@@ -48,6 +51,8 @@ import { useDDTRicezioneMutations } from "@/hooks/useDDTRicezione";
 beforeEach(() => {
   m.inserti = [];
   m.tabelle = [];
+  m.aggiornamenti = [];
+  m.statoPrima = { stato: "atteso", ricezione_esplicita: true, purchase_order_id: "oda" };
   m.ricevi
     .mockReset()
     .mockResolvedValue({ righe: 1, completo: true, senzaRighe: false });
@@ -108,7 +113,7 @@ it("il solo collegamento documentale conserva le quantità lette senza ricevere 
     stato: "ricevuto",
   });
 });
-it("il percorso esplicito di ricezione completa in magazzino continua a registrare il residuo", async () => {
+it("salvare un DDT con OdA non riceve automaticamente l'intero residuo", async () => {
   const { result } = hook();
   await act(async () => {
     await result.current.createDDT.mutateAsync({
@@ -117,8 +122,19 @@ it("il percorso esplicito di ricezione completa in magazzino continua a registra
       warehouse_id: "magazzino",
     });
   });
-  expect(m.ricevi).toHaveBeenCalledWith(
-    expect.objectContaining({ odaId: "oda", warehouseId: "magazzino" }),
-  );
-  expect(m.inserti[0]).toMatchObject({ quantita_ricevuta: 0, stato: "atteso" });
+  expect(m.ricevi).not.toHaveBeenCalled();
+  expect(m.inserti[0]).toMatchObject({ quantita_ricevuta: 2, ricezione_esplicita: true });
+});
+it("cambiare stato di una bolla nuova non registra il residuo dell'ordine", async () => {
+  const { result } = hook();
+  await act(async () => { await result.current.updateDDT.mutateAsync({ id: "ddt", updates: { stato: "ricevuto" } }); });
+  expect(m.ricevi).not.toHaveBeenCalled();
+  expect(m.aggiornamenti).toEqual([{ stato: "ricevuto" }]);
+});
+it("non attiva il vecchio trigger dell'OdA quando si cambia lo stato di una bolla storica", async () => {
+  m.statoPrima.ricezione_esplicita = false;
+  const { result } = hook();
+  await expect(result.current.updateDDT.mutateAsync({ id: "ddt", updates: { stato: "ricevuto" } })).rejects.toThrow("bolla precedente");
+  expect(m.aggiornamenti).toEqual([]);
+  expect(m.ricevi).not.toHaveBeenCalled();
 });

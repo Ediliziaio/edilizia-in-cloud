@@ -23,6 +23,7 @@ const FunzioniViveSection = lazy(() => import("@/components/landing/FunzioniVive
 const LavagnaFlussoSection = lazy(() => import("@/components/landing/LavagnaFlussoSection"));
 const ModulesSection = lazy(() => import("@/components/landing/ModulesSection"));
 const TestimonialsSection = lazy(() => import("@/components/landing/TestimonialsSection"));
+const CompanyLogoMarquee = lazy(() => import("@/components/landing/CompanyLogoMarquee"));
 const GuaranteeSection = lazy(() => import("@/components/landing/GuaranteeSection"));
 const PricingSection = lazy(() => import("@/components/landing/PricingSection"));
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
@@ -111,62 +112,12 @@ export default function Home() {
         "applicationSubCategory": "Construction Management Software",
         "operatingSystem": "Web, iOS, Android",
         "description": "Software gestionale per imprese edili con AI integrata: gestione cantieri, margini in tempo reale, fatturazione elettronica, CRM, HR.",
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "reviewCount": "127",
-          "bestRating": "5",
-          "worstRating": "1"
-        },
         "softwareVersion": "2026.1",
         "inLanguage": "it-IT",
         "sameAs": ["https://www.wikidata.org/wiki/Q140698655"],
         "publisher": {
           "@id": "https://www.ediliziaincloud.com/#organization"
         }
-      }} />
-      <JsonLd id="jsonld-offer-home" data={{
-        "@context": "https://schema.org",
-        "@type": "Product",
-        "@id": "https://www.ediliziaincloud.com/#product",
-        "name": "Edilizia in Cloud — Software Gestionale Imprese Edili",
-        "description": "Software gestionale completo per imprese edili: gestione cantieri, margini in tempo reale, fatturazione elettronica, CRM, HR e intelligenza artificiale.",
-        "image": [
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/7a5d2f3f-4a52-4b31-81c9-fc593d582ee7/id-preview-b70db1cf--c34c07f6-5aea-4505-b4c7-9b00cd75679c.lovable.app-1771279786357.png",
-          "https://www.ediliziaincloud.com/icons/icon-512.png"
-        ],
-        "brand": {
-          "@type": "Brand",
-          "name": "Edilizia in Cloud",
-          "sameAs": ["https://www.wikidata.org/wiki/Q140698655"]
-        },
-        "seller": {
-          "@type": "Organization",
-          "name": "Domus Group S.r.l.",
-          "url": "https://www.ediliziaincloud.com"
-        },
-
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "reviewCount": "127",
-          "bestRating": "5",
-          "worstRating": "1"
-        },
-        "review": [
-          {
-            "@type": "Review",
-            "reviewRating": {"@type": "Rating", "ratingValue": "5"},
-            "author": {"@type": "Person", "name": "Giuseppe T."},
-            "reviewBody": "Finalmente so il margine reale di ogni cantiere. Ho recuperato 3 mesi di lavoro perso in 6 settimane."
-          },
-          {
-            "@type": "Review",
-            "reviewRating": {"@type": "Rating", "ratingValue": "5"},
-            "author": {"@type": "Person", "name": "Massimo R."},
-            "reviewBody": "Il previsionale di cassa mi ha salvato da una crisi di liquidità. Lo consiglio a tutti gli imprenditori edili."
-          }
-        ]
       }} />
       <JsonLd id="jsonld-faq-home" data={{
         "@context": "https://schema.org",
@@ -180,6 +131,9 @@ export default function Home() {
         <LandingNavbar />
       </Suspense>
       <HeroSection />
+      <Suspense fallback={<div className="h-[104px] min-[601px]:h-[136px]" aria-hidden="true" />}>
+        <CompanyLogoMarquee />
+      </Suspense>
       <Suspense fallback={<div className="h-32" aria-hidden="true" />}>
         <StatsSection />
       </Suspense>

@@ -21,6 +21,7 @@ import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRappor
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { TabellaDocumentiCantiere } from "@/components/orders/TabellaDocumentiCantiere";
 import { documentiCantiere } from "@/lib/orders/documentiCantiere";
@@ -122,6 +123,20 @@ export default function RapportiniCommesse() {
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
   const { isScopriPlan } = useSubscriptionLimits();
+  // I filtri di questa scheda stavano già tutti nell'indirizzo (`rap_*`), quindi il tasto
+  // indietro li ritrovava; mancava il ritorno dal menu, che va all'indirizzo nudo
+  // (01/12/2026). «Rap_id» non si ricorda: è il rapportino aperto, non un filtro, e
+  // tornando all'elenco riaprirebbe la scheda di uno di tre settimane fa. «Rap_arretrato»
+  // si ricorda ma non si rimette: ci si arriva da un avviso, e chi ci entra ci resterebbe
+  // dentro — l'elenco si riaprirebbe sempre sui soli arretrati (come il Cestino).
+  useOperationalViewMemory(
+    "rapportini",
+    [
+      "rap_sezione", "rap_vista", "rap_periodo", "rap_mese", "rap_da", "rap_a",
+      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato",
+    ],
+    { nonRipristinare: { rap_arretrato: ["1"] } },
+  );
   const puoVedereGiornale = !!canViewGiornaleLavori && !isScopriPlan && (accessoGiornale.isEnabled || accessoGiornale.isPreview);
   // «Rapportini | Rendiconti | Giornale»: tre sezioni della stessa scheda, scelta nell'URL
   // (rap_sezione). I rendiconti hanno i prezzi: senza «Venduto e importi» non si offrono; il

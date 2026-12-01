@@ -106,12 +106,95 @@ describe("liquidazione IVA", () => {
     await waitFor(() => expect(s.rpc.at(-1)?.args.p_manuali).toEqual({ totali_registro: true, vp2: 1200, vp3: 0, vp4: 264, vp5: 0 }));
   });
 
+  // P0-3 dell'audit del 30/11/2026: la via manuale disapplica i controlli, e
+  // l'utente ci arrivava senza sapere che dei documenti erano stati scartati.
+  it("prima della via manuale dice quanti documenti sono stati scartati e perché", async () => {
+    s.righi = {
+      calcolabile: false, richiede_registro: true,
+      motivo: "Manca il riepilogo IVA di alcuni documenti.",
+      anteprima: {
+        vp2: 0, vp3: 0, vp4: 0, vp5: 0,
+        documenti: {
+          acquisti: 69, vendite: 3,
+          acquisti_senza_riepilogo: 69, vendite_senza_riepilogo: 3,
+          documenti_senza_importi: 72,
+          acquisti_senza_data_ricezione: 526,
+        },
+      },
+    };
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    const avvisi = await screen.findAllByRole("alert");
+    const testo = avvisi.map((a) => a.textContent).join(" ");
+    expect(testo).toContain("72 documenti del periodo non entrano in questi numeri");
+    expect(testo).toContain("72 documenti senza il riepilogo IVA per aliquota");
+    expect(testo).toContain("526 acquisti senza data di ricezione certa");
+    // E passando ai totali a mano, che i controlli automatici non si applicano.
+    fireEvent.click(await screen.findByRole("button", { name: "Inserisci i totali del registro IVA" }));
+    expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" "))
+      .toContain("i controlli automatici non si applicano");
+  });
+
+  it("un periodo in regola non mostra l'avviso dei documenti scartati", async () => {
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText("Prospetto finale di liquidazione")).toBeInTheDocument();
+    expect(screen.queryByText(/non entrano in questi numeri/)).toBeNull();
+  });
+
+  it("mostra il prospetto finale e lascia vuote le voci non compilate", async () => {
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText("Riepilogo per attività")).toBeInTheDocument();
+    expect(screen.getByText("Prospetto finale di liquidazione")).toBeInTheDocument();
+    // IVA esigibile 220 − IVA detratta 110: il saldo del periodo è a debito.
+    expect(screen.getByText("Imposta pagata su acquisti").closest("tr")).toHaveTextContent("110,00");
+    // Saldo finale 110 + interessi 1,10 = 111,10, come il VP14.
+    expect(screen.getByText("Importo da versare o a credito").closest("tr")).toHaveTextContent("111,10");
+    // «Crediti diversi» non è compilato: la riga resta vuota, non a zero.
+    expect(screen.getByText("Crediti infrannuali chiesti a rimborso").closest("tr")).not.toHaveTextContent("0,00");
+    // Il blocco in coda al foglio dello studio c'è anche quando è tutto vuoto.
+    expect(screen.getByText("Altri dati")).toBeInTheDocument();
+    expect(screen.getByText("Debito IVA Intrattenimenti").parentElement).not.toHaveTextContent("0,00");
+    expect(screen.getByText("Credito IVA annuale residuo per compensazione o detrazione")).toBeInTheDocument();
+  });
+
+  it("le voci nuove del prospetto arrivano nei manuali della conferma", async () => {
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("IVA già versata con F24"), { target: { value: "500,00" } });
+    fireEvent.change(screen.getByLabelText("Crediti infrannuali chiesti a rimborso"), { target: { value: "10000,00" } });
+    fireEvent.change(screen.getByLabelText("Credito acquisito da aziende del gruppo"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("Imposta subforniture periodo attuale"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Banca o Posta"), { target: { value: "Intesa Sanpaolo" } });
+    fireEvent.change(screen.getByLabelText("Data del versamento"), { target: { value: "2026-11-16" } });
+    await waitFor(() => expect(s.rpc.some((r) => r.fn === "liquidazione_iva_righi"
+      && (r.args.p_manuali as { iva_versata_f24?: number }).iva_versata_f24 === 500)).toBe(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Conferma liquidazione" }));
+    await waitFor(() => expect(s.rpc.find((r) => r.fn === "liquidazione_iva_conferma")?.args.p_manuali).toEqual({
+      iva_versata_f24: 500, credito_infrannuale_rimborso: 10000,
+      gruppo_credito: 300, subforniture_periodo: 50,
+      versamento_banca: "Intesa Sanpaolo", versamento_data: "2026-11-16",
+    }));
+    // Gli estremi non c'entrano col calcolo dei righi: non rifanno il conto.
+    expect(s.rpc.some((r) => r.fn === "liquidazione_iva_righi"
+      && (r.args.p_manuali as Record<string, unknown>).versamento_banca !== undefined)).toBe(false);
+  });
+
   it("dati del frontespizio sbagliati: niente file e dice perché", async () => {
+    // Un dichiarante che non è un codice fiscale valido. Fino al 30/11/2026 qui si provava
+    // il dichiarante MANCANTE, ma il tracciato lo dà facoltativo (`minOccurs="0"`) e lo
+    // studio di Edilizia Scavolo trasmette senza: una società senza dichiarante deve poter
+    // scaricare il file, e il caso ha il suo test in `lipeStudioTrimestre`.
+    s.imp = { ...imp, cf_dichiarante: "NONVALIDO00000X" };
+    s.anno = [{ id: "r1", dal: "2026-01-01", al: "2026-03-31", stato: "reviewed_commercialista", protocollo: null, dati: { calcolabile: true, trimestre: 1, righi } }];
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText(/codice fiscale di 16 caratteri della persona fisica dichiarante/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scarica XML" })).toBeDisabled();
+  });
+
+  it("una società senza dichiarante scarica il file lo stesso", async () => {
     s.imp = { ...imp, cf_dichiarante: null };
     s.anno = [{ id: "r1", dal: "2026-01-01", al: "2026-03-31", stato: "reviewed_commercialista", protocollo: null, dati: { calcolabile: true, trimestre: 1, righi } }];
     wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
-    expect(await screen.findByText(/Manca il codice fiscale di chi firma/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Scarica XML" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Scarica XML" })).toBeEnabled();
+    expect(screen.queryByText(/Manca il codice fiscale di chi firma/)).not.toBeInTheDocument();
   });
 });
 
@@ -124,6 +207,20 @@ describe("dopo la conferma", () => {
     wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /1° trimestre/ }));
     expect(await screen.findByText(/cambiati dopo la conferma/)).toBeInTheDocument();
+  });
+
+  it("ripropone le voci del prospetto scritte a mano", async () => {
+    const manuali = { iva_versata_f24: 500, crediti_diversi: 1000, versamento_banca: "Intesa Sanpaolo" };
+    s.anno = [{ ...confermata(), dati: { calcolabile: true, trimestre: 1, righi, manuali } }];
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /1° trimestre/ }));
+    // Confermata: i numeri si leggono, non si riscrivono.
+    expect((await screen.findByText("IVA già versata con F24")).closest("tr")).toHaveTextContent("500,00");
+    expect(screen.getByText("Crediti diversi").closest("tr")).toHaveTextContent("1.000,00");
+    expect(screen.getByText("Intesa Sanpaolo")).toBeInTheDocument();
+    // Saldo finale 110 − 1.000 = −890 a credito, e con gli interessi −888,90.
+    expect(screen.getByText("Saldo finale").closest("tr")).toHaveTextContent("890,00 € a credito");
+    expect(screen.getByText("Importo da versare o a credito").closest("tr")).toHaveTextContent("1.388,90 € a credito");
   });
 
   it("prima di scaricare verifica che i righi confermati siano ancora validi", async () => {

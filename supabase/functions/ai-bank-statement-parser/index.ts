@@ -23,7 +23,7 @@
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
@@ -99,7 +99,9 @@ Deno.serve(async (req: Request) => {
       ? `data:${effMime};base64,${file_base64}`
       : image_url!;
     const fingerprint = file_base64
-      ? await buildStableAiIdempotencyKey("bank_stmt_file", [file_base64.slice(0, 4000)])
+      // L'intestazione può essere identica in estratti diversi: l'identità deve
+      // comprendere anche i movimenti nelle pagine successive, non solo il prefisso.
+      ? await buildStableAiIdempotencyKey("bank_stmt_file", [file_base64])
       : image_url!;
     const idempotencyKey = await buildStableAiIdempotencyKey("bank_statement_ocr", [
       company_id,

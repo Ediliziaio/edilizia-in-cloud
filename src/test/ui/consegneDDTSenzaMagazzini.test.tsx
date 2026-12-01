@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   magazzini: [] as Array<{ id: string }>,
 }));
 vi.mock("sonner", () => ({ toast: { error: m.toastError, success: vi.fn() } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuthUser: () => ({ user: { id: "utente" } }) }));
 vi.mock("@/hooks/useWarehouses", () => ({
   useWarehouses: () => ({ warehouses: m.magazzini, isLoading: false, isFetched: true, error: null as null }),
 }));
@@ -71,6 +72,7 @@ const apri = (d = ddt()) =>
 const selezionaRiga = () => fireEvent.click(screen.getAllByRole("checkbox")[0]);
 
 beforeEach(() => {
+  localStorage.clear();
   m.rpc.mockReset();
   m.toastError.mockReset();
   m.magazzini = [];
@@ -92,6 +94,7 @@ it("senza commessa sulla bolla il cantiere si sceglie: senza commessa non si man
   selezionaRiga();
   expect(screen.getByText("commessa: da scegliere")).toBeInTheDocument();
   fireEvent.click(screen.getByText(/Ho controllato quantità/));
+  await waitFor(() => expect(screen.getByRole("button", { name: /Conferma 1 consegna/ })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: /Conferma 1 consegna/ }));
   await waitFor(() => expect(m.toastError).toHaveBeenCalled());
   expect(m.rpc).not.toHaveBeenCalled();
@@ -103,6 +106,7 @@ it("l'errore del database sul magazzino diventa l'indicazione su cosa fare", asy
   apri(ddt({ order_id: "c1" }));
   selezionaRiga();
   fireEvent.click(screen.getByText(/Ho controllato quantità/));
+  await waitFor(() => expect(screen.getByRole("button", { name: /Conferma 1 consegna/ })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: /Conferma 1 consegna/ }));
   await waitFor(() => expect(m.toastError).toHaveBeenCalled());
   expect(m.toastError.mock.calls[0][1].description).toBe(

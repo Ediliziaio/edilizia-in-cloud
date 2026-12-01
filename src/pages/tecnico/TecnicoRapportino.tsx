@@ -240,7 +240,7 @@ export default function TecnicoRapportino() {
       // Get ticket for company_id
       const { data: ticket, error: ticketErr } = await supabase
         .from("tickets")
-        .select("company_id")
+        .select("company_id, impianto_id")
         .eq("id", id!)
         .single();
       if (ticketErr) throw ticketErr;
@@ -254,6 +254,7 @@ export default function TecnicoRapportino() {
       const { error: rapErr } = await supabase.from("rapportini_intervento").insert({
         company_id: ticket.company_id,
         ticket_id: id!,
+        impianto_id: ticket.impianto_id,
         tecnico_id: authUser!.id,
         numero: (count ?? 0) + 1,
         data_intervento: new Date().toISOString(),
@@ -293,6 +294,10 @@ export default function TecnicoRapportino() {
       toast.success("Rapportino salvato!");
       queryClient.invalidateQueries({ queryKey: ["tecnico-lavori"] });
       queryClient.invalidateQueries({ queryKey: ["scorte-furgone"] });
+      queryClient.invalidateQueries({ queryKey: ["rapportini-intervento"] });
+      queryClient.invalidateQueries({ queryKey: ["materiali-manutenzione"] });
+      queryClient.invalidateQueries({ queryKey: ["ticket-materiali-usati"] });
+      queryClient.invalidateQueries({ queryKey: ["rendiconto-assistenza-rapportini"] });
       navigate("/tecnico");
     },
     onError: (err: Error) => toast.error(err.message || "Errore nel salvataggio"),

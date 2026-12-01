@@ -131,7 +131,7 @@ async function callOpenAI(
     },
   ];
 
-  const { aiRouterComplete } = await import("../_shared/aiRouter.ts");
+  const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
   const idempotencyKey = await buildStableAiIdempotencyKey("listino_extract", [
     companyId,
     userId,

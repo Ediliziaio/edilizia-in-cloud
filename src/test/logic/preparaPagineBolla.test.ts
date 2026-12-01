@@ -4,9 +4,10 @@ import {PDFDocument, PDFArray, PDFRawStream, decodePDFRawStream, degrees} from "
 import {orientamentoJpeg, preparaPagineBolla} from "@/lib/ddt/preparaPagineBolla";
 import {MAX_DOCUMENTO_BYTE, MAX_PAGINE_DDT} from "@/lib/ddt/preparaDocumento";
 const conversione = vi.hoisted(() => vi.fn<(file: File) => Promise<File>>());
-vi.mock("@/lib/files/qualitaDocumento", () => ({copiaLeggibileDocumento: conversione}));
+const conversioneWebp = vi.hoisted(() => vi.fn<(file: File) => Promise<File>>());
+vi.mock("@/lib/files/qualitaDocumento", () => ({copiaLeggibileDocumento: conversione, convertiWebpDocumento: conversioneWebp}));
 beforeEach(() => conversione.mockImplementation(async file => file));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {vi.clearAllMocks();conversioneWebp.mockReset();});
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64"));
 const jpeg = Uint8Array.from(readFileSync("scripts/fixtures/ocr/ddt-foto-inclinata.jpg"));
 function file(bytes: Uint8Array, name: string, type: string): File {
@@ -70,10 +71,19 @@ describe("Tutte le pagine di una sola bolla", () => {
     expect(heic.type).toBe("image/heic"); expect(bmp.type).toBe("image/bmp");
     expect(conversione).toHaveBeenCalledWith(heic); expect(conversione).toHaveBeenCalledWith(bmp);
   });
-  it("non omette WebP in un gruppo e lascia il WebP singolo al lettore che lo supporta", async () => {
+  it("unisce anche WebP senza omettere pagine e lascia il WebP singolo al lettore nativo", async () => {
     const webp = file(new Uint8Array([1]), "pagina.webp", "image/webp");
     expect(await preparaPagineBolla([webp])).toBe(webp);
-    await expect(preparaPagineBolla([file(png, "prima.png", "image/png"), webp])).rejects.toThrow(/pagina.webp:.*WebP.*Nessuna pagina/);
+    expect(conversioneWebp).not.toHaveBeenCalled();
+    conversioneWebp.mockResolvedValue(file(png,"pagina.png","image/png"));
+    const out=await preparaPagineBolla([file(png,"prima.png","image/png"),webp]);
+    expect((await PDFDocument.load(await leggi(out))).getPageCount()).toBe(2);
+    expect(conversioneWebp).toHaveBeenCalledWith(webp);
+    expect(await leggi(webp)).toEqual(new Uint8Array([1]));
+  });
+  it("se una foto WebP non si converte, non invia un gruppo privo di quella pagina", async () => {
+    conversioneWebp.mockRejectedValue(new Error("Foto non decodificabile"));
+    await expect(preparaPagineBolla([file(png,"prima.png","image/png"),file(new Uint8Array([1]),"pagina.webp","image/webp")])).rejects.toThrow(/pagina.webp:.*non decodificabile.*Nessuna pagina/);
   });
   it("rifiuta documenti vuoti, gruppi oltre il limite e PDF corrotti senza inviare solo una parte", async () => {
     await expect(preparaPagineBolla([])).rejects.toThrow(/almeno una/);

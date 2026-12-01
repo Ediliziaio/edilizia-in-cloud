@@ -21,7 +21,7 @@
 import { rigaDatiFiscali, TIPI_CLIENTE, tipoCliente, type TipoCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { DuplicaLavoroDialog } from "@/components/orders/DuplicaLavoroDialog";
 import { lazy, Suspense, useMemo, useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { neutralizeXlsxCell } from "@/lib/csvExport";
@@ -59,6 +59,8 @@ import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/formatters";
 import { UnifiedFiltersSheet, type UnifiedFilters, DEFAULT_FILTERS } from "./UnifiedFiltersSheet";
+import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import {
   mapClassicoStato,
   mapSerramentiStato,
@@ -208,26 +210,52 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const queryClient = useQueryClient();
   const sel = useTableSelection();
   const { moduli } = useModuliVendita();
-  const [searchParams, setSearchParams] = useSearchParams();
   const colonne = useColonneTabella("preventivi", COLONNE_PREVENTIVI);
   const [scrollTabella, setScrollTabella] = useState<HTMLDivElement | null>(null);
-  const [visualizzazione, setVisualizzazione] = useState<"elenco" | "pipeline">(
-    () => searchParams.get("visualizzazione") === "pipeline" ? "pipeline" : "elenco",
-  );
   const [clienteCorrelato, setClienteCorrelato] = useState<UnifiedRow | null>(null);
 
-  // ─── Stato locale: filtri + UI ─────────────────────────────────────────
-  const [search, setSearch] = useState(searchParams.get("q") ?? "");
-  const [statoTab, setStatoTab] = useState<UnifiedStato | "all">(
-    (searchParams.get("stato") as UnifiedStato | "all") || "all"
+  // ─── I filtri stanno nell'indirizzo, e si ricordano (01/12/2026) ────────
+  // Prima stavano in `useState` con un effetto che li rispecchiava nell'indirizzo: il tasto
+  // indietro li ritrovava, ma chi tornava all'elenco dal menu ripartiva da zero — e importi,
+  // date e stati del pannello non finivano nemmeno nell'indirizzo. Ora la fonte è una sola.
+  const filtriUrl = useFiltriUrl("preventivi", {
+    q: "", stato: "all", vista: "tutte", visualizzazione: "elenco",
+    tipi: "", stati: "", comm: "all", min: "", max: "", dal: "", al: "", sort: "recent",
+  });
+  const v = filtriUrl.valori;
+  const { testo: search, scriviTesto: setSearch } = useRicercaUrl(
+    v.q,
+    (testo) => filtriUrl.imposta("q", testo),
   );
-  const [filters, setFilters] = useState<UnifiedFilters>(() => ({
+  const statoTab = v.stato as UnifiedStato | "all";
+  const setStatoTab = (valore: UnifiedStato | "all") => filtriUrl.imposta("stato", valore);
+  const vista = vistaDaTesto(v.vista);
+  const setVista = (valore: VistaElenco) => filtriUrl.imposta("vista", valore);
+  const visualizzazione: "elenco" | "pipeline" = v.visualizzazione === "pipeline" ? "pipeline" : "elenco";
+  const setVisualizzazione = (valore: "elenco" | "pipeline") => filtriUrl.imposta("visualizzazione", valore);
+  // Un oggetto solo, e sempre lo stesso finché l'indirizzo non cambia: l'effetto che
+  // riporta alla prima pagina lo guarda per identità.
+  const filters = useMemo<UnifiedFilters>(() => ({
     ...DEFAULT_FILTERS,
-    tipi: (searchParams.get("tipi")?.split(",").filter(Boolean) as PreventivoTipo[]) ?? [],
-    commercialeId: searchParams.get("comm") ?? "all",
-    sort: (searchParams.get("sort") as UnifiedFilters["sort"]) ?? "recent",
-  }));
-  const [vista, setVista] = useState<VistaElenco>(() => vistaDaTesto(searchParams.get("vista")));
+    tipi: v.tipi.split(",").filter(Boolean) as PreventivoTipo[],
+    stati: v.stati.split(",").filter(Boolean) as UnifiedStato[],
+    commercialeId: v.comm,
+    importoMin: v.min,
+    importoMax: v.max,
+    dateFrom: v.dal,
+    dateTo: v.al,
+    sort: v.sort as UnifiedFilters["sort"],
+  }), [v.tipi, v.stati, v.comm, v.min, v.max, v.dal, v.al, v.sort]);
+  // Accetta anche la forma `set(prima => dopo)`, come il `useState` che ha sostituito.
+  const setFilters = (
+    prossimi: UnifiedFilters | ((prima: UnifiedFilters) => UnifiedFilters),
+  ) => {
+    const f = typeof prossimi === "function" ? prossimi(filters) : prossimi;
+    filtriUrl.impostaPiu({
+      tipi: f.tipi.join(","), stati: f.stati.join(","), comm: f.commercialeId,
+      min: f.importoMin, max: f.importoMax, dal: f.dateFrom, al: f.dateTo, sort: f.sort,
+    });
+  };
   const { role, user } = useAuth();
   // Elimina chi modifica i preventivi (12/11/2026), non solo l'amministratore.
   const puoEliminare = role === "super_admin" || role === "company_admin" || canEditPreventivi;
@@ -278,20 +306,6 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const [insightsOpen, setInsightsOpen] = useGraficiRicordati("preventivi-elenco");
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
-
-  // Sync URL ←→ stato filtri principali (debounced minimal: solo on commit)
-  useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    if (search) next.set("q", search); else next.delete("q");
-    if (statoTab !== "all") next.set("stato", statoTab); else next.delete("stato");
-    if (filters.tipi.length > 0) next.set("tipi", filters.tipi.join(",")); else next.delete("tipi");
-    if (filters.commercialeId !== "all") next.set("comm", filters.commercialeId); else next.delete("comm");
-    if (filters.sort !== "recent") next.set("sort", filters.sort); else next.delete("sort");
-    if (vista !== "tutte") next.set("vista", vista); else next.delete("vista");
-    if (visualizzazione === "pipeline") next.set("visualizzazione", "pipeline"); else next.delete("visualizzazione");
-    setSearchParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, statoTab, filters.tipi, filters.commercialeId, filters.sort, vista, visualizzazione]);
 
   const serramentiEnabled = useMemo(
     () => moduli.find((m) => m.modulo.slug === "serramenti")?.isEnabled ?? false,
@@ -1022,12 +1036,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   // Telefono: il numero sul bottone dei filtri.
   const filtriMobileAttivi = (statoTab !== "all" ? 1 : 0) + (vista !== "tutte" ? 1 : 0) + advancedFiltersCount;
 
-  const reset = () => {
-    setSearch("");
-    setStatoTab("all");
-    setVista("tutte");
-    setFilters(DEFAULT_FILTERS);
-  };
+  // Una scrittura sola: quattro di fila ripartirebbero dall'indirizzo letto al rendering e
+  // si cancellerebbero a vicenda. Il campo di ricerca si svuota da sé, seguendo l'indirizzo.
+  const reset = () => filtriUrl.azzera();
 
   // ─── Export Excel (cross-modulo) ─────────────────────────────────────────
   const handleExportExcel = async () => {
