@@ -117,7 +117,7 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
       {query.data?.candidati.map(c => { const key = `${c.ricezione_id}:${c.riga_id}`; const max = Math.min(Number(c.residuo_ddt), Number(c.residuo_ricezione)); return <div key={key} className="space-y-2 rounded border p-3">
         <p className="font-medium">{c.description || t("Articolo")} · DDT {c.numero_ddt || t("senza numero")}</p>
         <p>{t("Riga bolla")}: {c.descrizione_bolla || t("Descrizione non disponibile")} {c.unita_bolla || ""}</p>
-        <p>{t("Ricezione")} {c.receipt_date} · {t("Bolla")} {c.data_ricezione || t("senza data")}</p>
+        <p>{t("Ricezione")} {c.receipt_date} · {t("Riferimento")}: <span title={c.ricezione_id}>{c.ricezione_id.slice(0, 8)}</span> · {t("Bolla")} {c.data_ricezione || t("senza data")}</p>
         <p>{t("Residuo ricezione")}: {c.residuo_ricezione} {c.unit_of_measure} · {t("Residuo bolla")}: {c.residuo_ddt} {c.unit_of_measure} · {t("Già collegati")}: {c.collegata}</p>
         {typeof c.unita_da_verificare !== "boolean" ? <p role="alert">{t("Lettura non disponibile. Verifica che il servizio dati sia aggiornato e riprova.")}</p> : (c.unita_da_verificare || !c.compatibile) && <p>{c.unita_da_verificare ? t("Unità storica non verificata: serve una verifica separata.") : t("Per collegare, abbina la riga della bolla allo stesso articolo dell’ordine e verifica fornitore e unità.")}</p>}
         {c.unita_da_verificare === false && !c.compatibile && <Button asChild type="button" variant="outline" size="sm"><Link to={`/azienda/ddt/${c.ddt_id}`}>{t("Apri DDT")}</Link></Button>}

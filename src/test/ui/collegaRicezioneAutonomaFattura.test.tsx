@@ -13,6 +13,13 @@ async function scegli(){fireEvent.click(screen.getByRole('button',{name:'Collega
 beforeEach(()=>{sessionStorage.clear();state.userId='utente';state.rpc.mockReset();state.rpc.mockImplementation(async (name:string)=>name==='fattura_ricezioni_autonome_candidati'?{data:page,error:null}:{data:{},error:null});});
 afterEach(()=>cleanup());
 it('senza permessi non mostra azioni né legge dati',()=>{apri(false);expect(screen.queryByText('Collega ricezione senza DDT')).not.toBeInTheDocument();expect(state.rpc).not.toHaveBeenCalled();});
+it('distingue due ricezioni dello stesso articolo e giorno con un riferimento consultabile',async()=>{
+ const first={...page.candidati[0],ricezione_id:'a1234567-0000-4000-8000-000000000001'};
+ const second={...first,ricezione_id:'b1234567-0000-4000-8000-000000000002'};
+ state.rpc.mockResolvedValue({data:{...page,candidati:[first,second]},error:null});apri();await scegli();
+ expect(await screen.findByTitle(first.ricezione_id)).toHaveTextContent('a1234567');
+ expect(screen.getByTitle(second.ricezione_id)).toHaveTextContent('b1234567');
+});
 it('servizio mancante o incompleto lascia una schermata recuperabile senza operazioni',async()=>{
  state.rpc.mockResolvedValue({data:null,error:{code:'PGRST202'}});apri();await scegli();expect(await screen.findByText(/Lettura non disponibile/)).toBeInTheDocument();expect(screen.getByRole('button',{name:'Riprova'})).toBeInTheDocument();expect(screen.queryByRole('button',{name:'Collega'})).not.toBeInTheDocument();
 });
