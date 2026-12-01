@@ -16,6 +16,8 @@ const funzione = (name: string) => {
   return base.slice(start, base.indexOf(end, start) + end.length);
 };
 const migration = leggi("20261019082105_emissione_bozza_data_corrente.sql");
+/** Fatture di fine mese: l'emissione con una data scelta (01/12/2026). */
+const migrationData = leggi("20290728120000_documento_emetti_in_data.sql");
 
 beforeAll(async () => {
   await db.exec(`create role anon; create role authenticated; create schema auth;
@@ -50,6 +52,7 @@ beforeAll(async () => {
   }
   // La migrazione effettiva, non una copia della logica in TypeScript.
   await db.exec(migration);
+  await db.exec(migrationData);
 }, 30000);
 afterAll(() => db.close());
 beforeEach(async () => {
@@ -179,6 +182,54 @@ describe("Bozza → data di oggi e progressivo all'emissione", () => {
   it("il nuovo ingresso non espone privilegi elevati e non è invocabile da anon", async () => {
     const row = (await db.query<{prosecdef: boolean; allowed: boolean}>(`select prosecdef,
       has_function_privilege('anon',oid,'execute') allowed from pg_proc where oid='documento_emetti_oggi(uuid)'::regprocedure`)).rows[0];
+    expect(row).toEqual({prosecdef:false,allowed:false});
+  });
+});
+
+describe("Emissione con una data scelta (fatture di fine mese, 01/12/2026)", () => {
+  const emitData = (id: string, data: string | null) =>
+    db.query<{r: {numero: string; numero_progressivo: number}}>("select documento_emetti_in_data($1,$2) as r", [id, data]);
+
+  it("il 1º dicembre si emette la fattura datata 30/11, col numero di adesso", async () => {
+    const id = await draft(-1);
+    await db.exec("set role authenticated");
+    const ieri = (await db.query<{d: string}>("select (current_date-1)::text d")).rows[0].d;
+    const r = (await emitData(id, ieri)).rows[0].r;
+    expect(r.numero_progressivo).toBe(74);
+    expect((await db.query<{d: string}>("select data_emissione::text d from documenti_fiscali where id=$1",[id])).rows[0].d).toBe(ieri);
+    expect((await get(id)).stato).toBe("emessa");
+  });
+
+  it("senza data vale oggi, come l'emissione di sempre", async () => {
+    const id = await draft();
+    await db.exec("set role authenticated");
+    await emitData(id, null);
+    expect((await db.query<{d: string}>("select data_emissione::text d from documenti_fiscali where id=$1",[id])).rows[0].d).toBe(await today());
+  });
+
+  it("una data nel futuro non si emette, e la bozza resta intatta", async () => {
+    const id = await draft(); const before = await get(id);
+    const domani = (await db.query<{d: string}>("select (current_date+1)::text d")).rows[0].d;
+    await expect(emitData(id, domani)).rejects.toThrow("nel futuro");
+    expect(await get(id)).toEqual(before); expect(await counter()).toBe(73);
+  });
+
+  it("la cronologia resta un vincolo: una data precedente a una fattura già emessa con numero più basso è rifiutata", async () => {
+    // La FPR 73 è di 17 giorni fa e la FPR 5 di 3 giorni fa: una 74 datata
+    // 10 giorni fa verrebbe prima della 5, che ha numero più basso.
+    const id = await draft();
+    const dieciGiorniFa = (await db.query<{d: string}>("select (current_date-10)::text d")).rows[0].d;
+    await expect(emitData(id, dieciGiorniFa)).rejects.toThrow("non può avere una data");
+    expect(await counter()).toBe(73);
+  });
+
+  it("senza autenticazione o permesso non emette, e anon non la può chiamare", async () => {
+    const id = await draft();
+    await db.exec("set test.uid=''"); await expect(emitData(id, null)).rejects.toThrow("autenticato");
+    await db.exec(`set test.uid='${user}'; set test.billing='no'`);
+    await expect(emitData(id, null)).rejects.toThrow("permesso");
+    const row = (await db.query<{prosecdef: boolean; allowed: boolean}>(`select prosecdef,
+      has_function_privilege('anon',oid,'execute') allowed from pg_proc where oid='documento_emetti_in_data(uuid,date)'::regprocedure`)).rows[0];
     expect(row).toEqual({prosecdef:false,allowed:false});
   });
 });
