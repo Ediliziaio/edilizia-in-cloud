@@ -3,7 +3,7 @@ import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
-import { registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
+import { esitoDaRisultatoRouter, registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -53,7 +53,12 @@ Deno.serve(async (req) => {
       )
       .eq("company_id", company_id)
       .in("status", ["accettata", "convertita"])
-      .gte("created_at", cutoffDate);
+      .gte("created_at", cutoffDate)
+      // Fuori i preventivi nel cestino, come fa l'elenco dei preventivi: finché la vista
+      // tornava zero righe non si vedeva, ma senza questo filtro un preventivo accettato e
+      // poi cestinato conterebbe nei riquadri e nel prompt, e i numeri di questa pagina
+      // non tornerebbero con quelli dell'elenco.
+      .is("deleted_at", null);
 
     if (prevErr) throw new Error(`Preventivi query error: ${prevErr.message}`);
 
@@ -74,19 +79,6 @@ Deno.serve(async (req) => {
       margine_pct: q.margine_totale_percentuale as number | null,
       cliente_nome: (q.client_company || q.client_name) as string | null,
     }));
-
-    const quoteIds = preventivi.map((p) => p.quote_id);
-
-    let prodottiStats: any[] | null = null;
-    if (quoteIds.length > 0) {
-      const { data } = await supabaseAdmin
-        .from("quote_items")
-        .select("name, item_category, prezzo_acquisto, quantity, unit_price, discount_percent, article_template_id")
-        .in("quote_id", quoteIds)
-        .not("article_template_id", "is", null)
-        .limit(200);
-      prodottiStats = data;
-    }
 
     // Compute statistics
     const totalPreventivi = preventivi?.length ?? 0;
@@ -137,6 +129,21 @@ Deno.serve(async (req) => {
           preventivi: preventivi.slice(0, 30),
         },
       });
+    }
+
+    // Le righe dei preventivi servono solo al prompt: si leggono dopo il ramo qui sopra,
+    // così chi chiede i soli numeri non paga nemmeno questa query.
+    const quoteIds = preventivi.map((p) => p.quote_id);
+
+    let prodottiStats: any[] | null = null;
+    if (quoteIds.length > 0) {
+      const { data } = await supabaseAdmin
+        .from("quote_items")
+        .select("name, item_category, prezzo_acquisto, quantity, unit_price, discount_percent, article_template_id")
+        .in("quote_id", quoteIds)
+        .not("article_template_id", "is", null)
+        .limit(200);
+      prodottiStats = data;
     }
 
     // Format preventivi for Claude
@@ -216,6 +223,18 @@ Deno.serve(async (req) => {
     if (!claudeText) {
       throw new Error("AI ha restituito una risposta vuota");
     }
+
+    // Anche il ramo con l'AI va registrato, non solo quello senza: la chiave del lavoro è
+    // il periodo, sempre la stessa, e scrivendo solo l'esito «senza_ai» questo flusso
+    // sarebbe risultato per sempre chiuso senza AI in «Consumo AI del team».
+    const esito = esitoDaRisultatoRouter(aiResult);
+    await registraEsitoLavoroAi(supabaseAdmin, {
+      companyId: company_id,
+      flusso: "analisi_preventivi",
+      chiave: `${periodo_mesi}m`,
+      esito,
+      chiamateAi: esito === "con_ai" ? 1 : 0,
+    });
 
     return jsonResponse({
       analisi: claudeText as string,
