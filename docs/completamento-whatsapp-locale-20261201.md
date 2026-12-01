@@ -1,5 +1,7 @@
 # Completamento WhatsApp Locale — 1 dicembre 2026
 
+> Rapporto storico: gli sviluppi successivi sono descritti in [collaudo finale](whatsapp-locale-collaudo-finale-20261201.md).
+
 ## Risultato e stato di rilascio
 
 Implementazione locale ampliata con sotto-agenti e revisione indipendente. Nessun push, deploy, invio WhatsApp reale o attivazione remota. Il pacchetto non è ancora certificato per il rilascio: la pipeline completa deve terminare e mancano le prove sul gateway reale.
