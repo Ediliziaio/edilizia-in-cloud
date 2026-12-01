@@ -39,7 +39,8 @@ const DOVE: Record<ChiaveQuadratura, string | null> = {
   note_credito_scollegate: "/azienda/documenti/fatture-ricevute?tipo=TD04",
   fatture_non_registrate: "/azienda/documenti/fatture-ricevute?contab=non",
   rate_senza_data: null,
-  uscite_banca_non_abbinate: "/azienda/tesoreria",
+  // La coda vera di quelle uscite sta in Tesoreria, nella panoramica, accanto al saldo (01/12/2026).
+  uscite_banca_non_abbinate: "/azienda/tesoreria?tab=overview#uscite-senza-documento",
 };
 
 export function QuadraturaScadenzario({ companyId }: { companyId: string | null | undefined }) {

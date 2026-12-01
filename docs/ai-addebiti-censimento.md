@@ -458,3 +458,17 @@ I valori sono nella migrazione `20290417120100_ai_ricarico_per_compito_prezzi.sq
   - omaggio del mese di 0,03 € che salda 0,03 € di un debito di 0,0455 € (residuo 0,0155 €);
   - con la tabella piena: `preventivo_genera` 3,06×, `email_triage` 13,63×, compito nuovo 3×
     (`default`), `vision_po` 3×.
+
+## 11. Punti nuovi (01/12/2026)
+
+- **`uscita-chiedi-fattura`** — compito `uscita_chiedi_fattura`, strada `aiRouterComplete`.
+  Scrive l'email con cui si chiede al fornitore la fattura di un'uscita di banca che non ha
+  nessun documento (lotto 4 del piano Ri.Ba.: la coda delle uscite senza documento).
+  - L'azienda la decide il server, leggendo il movimento col token dell'utente: se le regole di
+    riga non gliela fanno vedere, la funzione non la vede. Il corpo della richiesta porta solo gli
+    id, mai la company.
+  - Idempotenza e cache sul **movimento** (`uscita_chiedi_fattura:<movimento>`, 7 giorni):
+    rileggere o riaprire lo stesso suggerimento non richiama il provider e non si paga due volte.
+    Riscrivere a mano è una chiamata nuova, e si paga.
+  - Nessuna riga in `ai_ricarico_compito`: prende la riga `default` (3×). Se diventa frequente,
+    si guarda `ai_ricarico_anteprima(30)` e si decide un prezzo suo.
