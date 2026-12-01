@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LINGUETTE_CON_CONTEGGIO, type LinguettaConConteggio } from "@/lib/finance/riepilogoPeriodoTipi";
 import { costiDellaCommessa, filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,8 @@ import { useScadenzario, type ScadenzarioFilters } from "@/hooks/useScadenzario"
 import { invalidaFattureImportate } from "@/components/fatturazione/GestionaleEsterno";
 import { AnnullaIncassoDialog } from "@/components/scadenzario/AnnullaIncassoDialog";
 import { NavigatoreMese, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
+import { useFiltriUrl } from "@/hooks/useFiltriUrl";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { RiepilogoPeriodo, type RiquadroPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { RibaNonRegistrate } from "@/components/scadenzario/RibaNonRegistrate";
 import { QuadraturaScadenzario } from "@/components/scadenzario/QuadraturaScadenzario";
@@ -56,7 +58,7 @@ import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { formatCurrency } from "@/lib/formatters";
-import { ALTRI_FILTRI_VUOTI, CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
+import { CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
 import { SceltaEntitaInline, type OpzioneEntita } from "@/components/scadenzario/SceltaEntitaScadenzario";
 import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumento";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
@@ -142,11 +144,37 @@ export default function Scadenzario() {
   const { effectiveCompany, role } = useAuth();
   const companyId = effectiveCompany?.id;
   const vistaCompatta = useIsMobile(1024);
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  /**
+   * I filtri stanno nell'indirizzo e si ricordano (01/12/2026). Prima vivevano in `useState`
+   * con un effetto che rispecchiava nell'indirizzo soltanto vista, periodo, anno e date:
+   * ricerca, modalità, fornitore, cantiere, importi e note si perdevano a ogni uscita dalla
+   * pagina, e nemmeno il tasto indietro le ritrovava.
+   *
+   * Il periodo: nell'indirizzo «anno» vuol dire «tutto l'anno scelto» (nello stato è la
+   * stringa vuota), e il mese corrente è il valore di partenza, quindi non si scrive.
+   * Le annullate si ricordano ma non si rimettono, come il Cestino delle fatture: chi le
+   * apre ci resterebbe dentro. «Arretrato» e il periodo da cui si è partiti stanno
+   * nell'indirizzo ma fuori dalla memoria: è una deviazione di passaggio.
+   */
+  const filtriUrl = useFiltriUrl(
+    "scadenzario",
+    {
+      vista: "tutte", periodo: presetMeseCorrente(), anno: String(new Date().getFullYear()),
+      dal: "", al: "", cerca: "", metodo: "",
+      forn: "", forn_et: "", comm: "", comm_et: "",
+      min: "", max: "", note: "0", doc: "0",
+      arretrato: "0", rp: "", ra: "", rd: "", rl: "",
+    },
+    [],
+    { vista: ["annullate"] },
+    ["arretrato", "rp", "ra", "rd", "rl"],
+  );
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   // Si apre su «Tutte» e sul mese corrente (28/11/2026): i riquadri dicono cosa è aperto, scaduto e pagato.
-  const [tab, setTab] = useState(() => { const v = params.get("vista"); return v && VISTE_ELENCO.includes(v) ? v : "tutte"; });
+  const tab = VISTE_ELENCO.includes(filtriUrl.valori.vista) ? filtriUrl.valori.vista : "tutte";
+  const setTab = (v: string) => filtriUrl.imposta("vista", v);
   // Strumenti separati dall'elenco: si aprono in un pannello e non cambiano l'impaginazione.
   const [strumento, setStrumento] = useState<"settimane" | "adempimenti" | "effetti" | null>(null);
   const [graficoAperto, setGraficoAperto] = useState(leggiGraficoAperto);
@@ -154,7 +182,11 @@ export default function Scadenzario() {
     try { localStorage.setItem(CHIAVE_GRAFICO_MESI, v ? "0" : "1"); } catch { /* solo comodità */ }
     return !v;
   });
-  const [search, setSearch] = useState("");
+  const { testo: search, scriviTesto: setSearch, fermo: ricercaFerma } = useRicercaUrl(
+    filtriUrl.valori.cerca,
+    (testo) => filtriUrl.imposta("cerca", testo),
+    350,
+  );
   const [payDialog, setPayDialog] = useState<Scadenza | null>(null);
   // 23/11/2026: la rata di una fattura fornitore si paga qui. Prima «Segna pagata» portava alla
   // pagina Costi, e da lì riepilogo, popup e modulo: un'azienda cliente non riusciva a registrare.
@@ -172,43 +204,54 @@ export default function Scadenzario() {
   // Anno selezionato (default anno corrente): scopa KPI + lista a quell'anno invece
   // di mostrare il cumulato di tutti gli anni. "all" = tutti gli anni.
   const currentYear = new Date().getFullYear();
-  const [yearFilter, setYearFilter] = useState(() => { const a = params.get("anno"); return annoValido(a) ? a : String(currentYear); });
+  const yearFilter = annoValido(filtriUrl.valori.anno) ? filtriUrl.valori.anno : String(currentYear);
 
   // Advanced filters
   // Quali colonne vede questa azienda, e in che ordine (26/11/2026).
   const colonneScadenze = useColonneTabella("scadenzario", DEF_SCADENZE);
   const chiaviColonneTabella = useMemo(() => colonneScadenze.colonne.map((c) => c.chiave), [colonneScadenze.colonne]);
-  // Da «Arretrato» si può tornare al periodo di prima con un clic; il periodo di partenza sta nell'indirizzo.
-  const [ritornoPeriodo, setRitornoPeriodo] = useState<RitornoPeriodo | null>(() => ritornoDaUrl(params));
-  const [datePreset, setDatePreset] = useState(() => {
-    if (ritornoDaUrl(params)) return "custom";
-    const p = params.get("periodo");
-    return p && (leggiMese(p) || p === "30gg" || p === "custom" || p === "anno") ? (p === "anno" ? "" : p) : presetMeseCorrente();
-  });
-  const [customFrom, setCustomFrom] = useState(() => { if (ritornoDaUrl(params)) return ""; const d = params.get("dal"); return isoValida(d) ? d : ""; });
-  const [customTo, setCustomTo] = useState(() => { const r = ritornoDaUrl(params); if (r) return r.fine; const d = params.get("al"); return isoValida(d) ? d : ""; });
-  const [filterMetodo, setFilterMetodo] = useState("");
+  // Da «Arretrato» si può tornare al periodo di prima con un clic; il periodo di partenza sta
+  // nell'indirizzo, ma non nella memoria: è una deviazione di passaggio, non una scelta.
+  const ritornoPeriodo: RitornoPeriodo | null = useMemo(() => ritornoDaUrl(params), [params]);
+  const periodoScelto = filtriUrl.valori.periodo;
+  const datePreset = leggiMese(periodoScelto) || periodoScelto === "30gg" || periodoScelto === "custom"
+    ? periodoScelto
+    : periodoScelto === "anno" ? "" : presetMeseCorrente();
+  const customFrom = isoValida(filtriUrl.valori.dal) ? filtriUrl.valori.dal : "";
+  const customTo = isoValida(filtriUrl.valori.al) ? filtriUrl.valori.al : "";
+  const filterMetodo = filtriUrl.valori.metodo;
   // Fornitore e cantiere (id + nome da mostrare): vanno al server come supplier_id / order_id.
-  const [filterFornitore, setFilterFornitore] = useState<OpzioneEntita | null>(null);
-  const [filterCommessa, setFilterCommessa] = useState<OpzioneEntita | null>(null);
-
-  const [filterAltri, setFilterAltri] = useState<AltriFiltriScadenzario>(ALTRI_FILTRI_VUOTI);
+  // Nell'indirizzo ci vanno entrambi, se no tornando all'elenco il filtro resterebbe senza nome.
+  const filterFornitore: OpzioneEntita | null = useMemo(
+    () => filtriUrl.valori.forn ? { id: filtriUrl.valori.forn, label: filtriUrl.valori.forn_et } : null,
+    [filtriUrl.valori.forn, filtriUrl.valori.forn_et],
+  );
+  const filterCommessa: OpzioneEntita | null = useMemo(
+    () => filtriUrl.valori.comm ? { id: filtriUrl.valori.comm, label: filtriUrl.valori.comm_et } : null,
+    [filtriUrl.valori.comm, filtriUrl.valori.comm_et],
+  );
+  const filterAltri: AltriFiltriScadenzario = useMemo(() => ({
+    importoMin: filtriUrl.valori.min,
+    importoMax: filtriUrl.valori.max,
+    soloNote: filtriUrl.valori.note === "1",
+    soloDocumento: filtriUrl.valori.doc === "1",
+  }), [filtriUrl.valori.min, filtriUrl.valori.max, filtriUrl.valori.note, filtriUrl.valori.doc]);
   // Mobile: linguette, periodo e tipo in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
   const nAltriFiltri = nFiltriSoloElenco({ metodo: filterMetodo, fornitore: filterFornitore, commessa: filterCommessa, ...filterAltri });
   const nFiltriMobile = nAltriFiltri + Number(tab !== "tutte") + Number(datePreset !== presetMeseCorrente());
 
+  // Una scrittura sola dell'indirizzo: dieci di fila ripartirebbero da quello letto al
+  // rendering e si cancellerebbero a vicenda. La vista resta quella scelta, come prima.
   const clearFilters = useCallback(() => {
-    setDatePreset(presetMeseCorrente());
-    setYearFilter(String(new Date().getFullYear()));
-    setRitornoPeriodo(null);
-    setCustomFrom("");
-    setCustomTo("");
-    setFilterMetodo("");
-    setFilterFornitore(null);
-    setFilterCommessa(null);
-    setFilterAltri(ALTRI_FILTRI_VUOTI);
+    filtriUrl.impostaPiu({
+      periodo: presetMeseCorrente(), anno: String(new Date().getFullYear()), dal: "", al: "",
+      metodo: "", forn: "", forn_et: "", comm: "", comm_et: "",
+      min: "", max: "", note: "0", doc: "0",
+      arretrato: "0", rp: "", ra: "", rd: "", rl: "",
+    });
     setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `impostaPiu` cambia a ogni indirizzo, e questo si passa come onClick
   }, []);
 
   // Derive direction from active tab for server-side filtering
@@ -235,32 +278,35 @@ export default function Scadenzario() {
     metodo: filterMetodo, fornitore: filterFornitore, commessa: filterCommessa, ...filterAltri,
   };
   const cambiaFiltri = (patch: Partial<ValoriFiltriScadenzario>) => {
-    if (patch.periodo !== undefined) setDatePreset(patch.periodo);
-    if (patch.dal !== undefined) setCustomFrom(patch.dal);
-    if (patch.al !== undefined) setCustomTo(patch.al);
-    if (patch.metodo !== undefined) setFilterMetodo(patch.metodo);
-    if (patch.fornitore !== undefined) setFilterFornitore(patch.fornitore);
-    if (patch.commessa !== undefined) setFilterCommessa(patch.commessa);
-    const { importoMin, importoMax, soloNote, soloDocumento } = patch;
-    if (importoMin !== undefined || importoMax !== undefined || soloNote !== undefined || soloDocumento !== undefined)
-      setFilterAltri(a => ({ ...a, ...(importoMin !== undefined && { importoMin }), ...(importoMax !== undefined && { importoMax }), ...(soloNote !== undefined && { soloNote }), ...(soloDocumento !== undefined && { soloDocumento }) }));
+    const cambi: Record<string, string> = {};
+    if (patch.periodo !== undefined) cambi.periodo = patch.periodo || "anno";
+    if (patch.dal !== undefined) cambi.dal = patch.dal;
+    if (patch.al !== undefined) cambi.al = patch.al;
+    if (patch.metodo !== undefined) cambi.metodo = patch.metodo;
+    if (patch.fornitore !== undefined) { cambi.forn = patch.fornitore?.id ?? ""; cambi.forn_et = patch.fornitore?.label ?? ""; }
+    if (patch.commessa !== undefined) { cambi.comm = patch.commessa?.id ?? ""; cambi.comm_et = patch.commessa?.label ?? ""; }
+    if (patch.importoMin !== undefined) cambi.min = patch.importoMin;
+    if (patch.importoMax !== undefined) cambi.max = patch.importoMax;
+    if (patch.soloNote !== undefined) cambi.note = patch.soloNote ? "1" : "0";
+    if (patch.soloDocumento !== undefined) cambi.doc = patch.soloDocumento ? "1" : "0";
+    filtriUrl.impostaPiu(cambi);
     setPage(1);
   };
   const vistaElenco = true;
   const viste = [{ value: "annullate", label: tr("Annullate") }];
   const cambiaPeriodo = (preset: string, anno?: string) => {
-    setDatePreset(preset); if (anno) setYearFilter(anno);
-    setCustomFrom(""); setCustomTo(""); setRitornoPeriodo(null); setPage(1);
+    filtriUrl.impostaPiu({
+      periodo: preset || "anno", ...(anno ? { anno } : {}), dal: "", al: "",
+      arretrato: "0", rp: "", ra: "", rd: "", rl: "",
+    });
+    setPage(1);
   };
 
   // La ricerca va al server con un attimo di attesa: prima filtrava solo le
   // righe gia' scaricate, quindi cercare una fattura finita in seconda pagina
-  // rispondeva "nessuna scadenza trovata" pur essendoci.
-  const [searchServer, setSearchServer] = useState("");
-  useEffect(() => {
-    const t = window.setTimeout(() => setSearchServer(search.trim()), 350);
-    return () => window.clearTimeout(t);
-  }, [search]);
+  // rispondeva "nessuna scadenza trovata" pur essendoci. L'attesa è quella di
+  // `useRicercaUrl`, che con le dita ferme scrive anche l'indirizzo.
+  const searchServer = ricercaFerma.trim();
   // I costi ripartiti su più commesse non hanno order_id = cantiere: i loro id si cercano sul server
   // prima della lista, e finché non arrivano non si mostra né si esporta un elenco incompleto.
   const costiCommessa = useQuery({
@@ -431,27 +477,15 @@ export default function Scadenzario() {
     ? { testo: tr("Vedi le {n} scadenze in «Tutte»", { n: nTutte }), onClick: () => { setTab("tutte"); setPage(1); } }
     : undefined;
 
-  // Le scelte restano nell'indirizzo (sostituendo la voce di cronologia): ricarico e link tornano alla stessa vista.
-  useEffect(() => {
-    const p = new URLSearchParams();
-    if (tab !== "tutte") p.set("vista", tab);
-    if (datePreset !== presetMeseCorrente()) p.set("periodo", datePreset || "anno");
-    if (yearFilter !== String(currentYear)) p.set("anno", yearFilter);
-    if (customFrom) p.set("dal", customFrom);
-    if (customTo) p.set("al", customTo);
-    if (inArretrato && ritornoPeriodo) {
-      p.set("arretrato", "1"); p.set("rp", ritornoPeriodo.preset || "anno"); p.set("ra", ritornoPeriodo.anno);
-      if (ritornoPeriodo.dal) p.set("rd", ritornoPeriodo.dal);
-      if (ritornoPeriodo.al) p.set("rl", ritornoPeriodo.al);
-    }
-    if (p.toString() !== params.toString()) setParams(p, { replace: true });
-  }, [tab, datePreset, yearFilter, customFrom, customTo, currentYear, params, setParams, inArretrato, ritornoPeriodo]);
-
   const oggiIso = format(new Date(), "yyyy-MM-dd");
   const tornaAlMese = () => {
     if (!ritornoPeriodo) return;
-    setDatePreset(ritornoPeriodo.preset); setYearFilter(ritornoPeriodo.anno);
-    setCustomFrom(ritornoPeriodo.dal); setCustomTo(ritornoPeriodo.al); setRitornoPeriodo(null); setTab("tutte"); setPage(1);
+    filtriUrl.impostaPiu({
+      periodo: ritornoPeriodo.preset || "anno", anno: ritornoPeriodo.anno,
+      dal: ritornoPeriodo.dal, al: ritornoPeriodo.al, vista: "tutte",
+      arretrato: "0", rp: "", ra: "", rd: "", rl: "",
+    });
+    setPage(1);
   };
   const riquadroAttivo: RiquadroPeriodo | null = inArretrato ? "arretrato"
     : tab === "tutte" ? "scade" : tab === "pagate" ? "pagato" : tab === "aperte" ? "aperto" : null;
@@ -459,13 +493,26 @@ export default function Scadenzario() {
     if (r === "arretrato") {
       const inizio = periodoRange?.from;
       if (!inizio || inArretrato) return;
-      setRitornoPeriodo({ preset: datePreset, anno: yearFilter, dal: customFrom, al: customTo, fine: giornoPrima(inizio), from: periodoRange?.from ?? null, to: periodoRange?.to ?? null });
-      setDatePreset("custom"); setCustomFrom(""); setCustomTo(giornoPrima(inizio));
-      setTab(inizio > oggiIso ? "aperte" : "scadute"); setPage(1);
+      filtriUrl.impostaPiu({
+        // Dove si torna con un clic: il periodo di partenza, nell'indirizzo e non nella memoria.
+        arretrato: "1", rp: datePreset || "anno", ra: yearFilter, rd: customFrom, rl: customTo,
+        periodo: "custom", dal: "", al: giornoPrima(inizio),
+        vista: inizio > oggiIso ? "aperte" : "scadute",
+      });
+      setPage(1);
       return;
     }
-    if (inArretrato) tornaAlMese();
-    setTab(r === "scade" ? "tutte" : r === "pagato" ? "pagate" : "aperte"); setPage(1);
+    const vista = r === "scade" ? "tutte" : r === "pagato" ? "pagate" : "aperte";
+    if (inArretrato && ritornoPeriodo) {
+      filtriUrl.impostaPiu({
+        periodo: ritornoPeriodo.preset || "anno", anno: ritornoPeriodo.anno,
+        dal: ritornoPeriodo.dal, al: ritornoPeriodo.al, vista,
+        arretrato: "0", rp: "", ra: "", rd: "", rl: "",
+      });
+    } else {
+      setTab(vista);
+    }
+    setPage(1);
   };
   const anni = Array.from({ length: 6 }, (_, i) => String(currentYear - i));
   const meseAttuale = leggiMese(datePreset);

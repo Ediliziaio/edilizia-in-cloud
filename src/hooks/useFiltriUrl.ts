@@ -54,12 +54,15 @@ export interface FiltriUrl<T extends Record<string, string>> {
  *   la sua attesa, la pagina, la linguetta) ma che vanno ricordati insieme agli altri.
  * @param nonRipristinare valori che si ricordano ma non si rimettono tornando all'elenco: il
  *   cestino, per esempio. Chi ci entra ci resta, e l'elenco si riaprirebbe sempre lì.
+ * @param nonRicordare parametri che la pagina scrive con gli altri ma che non si ricordano
+ *   mai: le deviazioni di passaggio, come l'«Arretrato» dello Scadenzario.
  */
 export function useFiltriUrl<T extends Record<string, string>>(
   ambito: string,
   predefiniti: T,
   ricordaAnche: readonly string[] = [],
   nonRipristinare?: Record<string, readonly string[]>,
+  nonRicordare?: readonly string[],
 ): FiltriUrl<T> {
   const [params] = useSearchParams();
   // Conta cosa contengono, non l'identità degli oggetti che la pagina ricrea a ogni giro.
@@ -92,7 +95,12 @@ export function useFiltriUrl<T extends Record<string, string>>(
     return [...chiavi, ...extra.filter((n) => !chiavi.includes(n as keyof T & string))];
   }, [chiavi, nomiRicordati]);
   // L'oggetto può essere ricreato a ogni disegno: il hook guarda il contenuto.
-  useOperationalViewMemory(ambito, daRicordare, { nonRipristinare });
+  const maiRicordati = (nonRicordare ?? []).join("|");
+  const fuoriMemoria = useMemo(
+    () => (maiRicordati ? maiRicordati.split("|") : []),
+    [maiRicordati],
+  );
+  useOperationalViewMemory(ambito, daRicordare, { nonRipristinare, nonRicordare: fuoriMemoria });
 
   const imposta = useCallback(
     (chiave: keyof T & string, valore: string) => setParams({ [chiave]: valore, pagina: "" }),

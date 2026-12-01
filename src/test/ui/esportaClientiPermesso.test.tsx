@@ -281,6 +281,10 @@ const NEGATO = { data: null as unknown, error: { message: "Non hai il permesso Â
 const abilitato = (el: HTMLElement) => expect((el as HTMLButtonElement).disabled).toBe(false);
 
 beforeEach(() => {
+  // Dal 01/12/2026 i Contatti ricordano i filtri per la scheda del browser: senza ripulire,
+  // la ricerca o la linguetta di una prova si rimetterebbe nella prova dopo, che invece
+  // entra dall'indirizzo nudo.
+  sessionStorage.clear();
   stato.ruolo = "company_staff";
   stato.mobile = false;
   stato.pipelineVuote = false;
