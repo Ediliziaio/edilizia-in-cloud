@@ -5,9 +5,16 @@ import { spawn,spawnSync } from 'node:child_process';
 import { mkdirSync,writeFileSync,statfsSync } from 'node:fs';
 
 export function bundleInvocation(root,args=[],env=process.env) {
+ const runtime=env.EIC_BUILD_RUNTIME??'bun';
+ if(!['bun','node'].includes(runtime))throw new Error('EIC_BUILD_RUNTIME non valido: scegli bun oppure node; nessun fallback automatico');
  const require=createRequire(resolve(root,'package.json'));
  const vite=resolve(dirname(require.resolve('vite/package.json')),'bin/vite.js');
- return {command:env.EIC_BUN_BIN||'bun',args:['--smol',vite,'build',...args]};
+ if(runtime==='node') {
+  const heapMb=Number(env.BUILD_HEAP_MB??8192);
+  if(!Number.isSafeInteger(heapMb)||heapMb<=0)throw new Error('BUILD_HEAP_MB deve essere un intero positivo per il runtime Node');
+  return {runtime,heapMb,command:process.versions.bun?'node':process.execPath,args:[`--max-old-space-size=${heapMb}`,vite,'build',...args]};
+ }
+ return {runtime,heapMb:null,command:env.EIC_BUN_BIN||'bun',args:['--smol',vite,'build',...args]};
 }
 export function resourceViolation({rssBytes,freeBytes,maxRssBytes,minFreeBytes}) {
  if(rssBytes>maxRssBytes)return 'Limite memoria del processo di build superato';
@@ -43,9 +50,10 @@ export function signalProcessTree(pid,signal,{platform=process.platform,kill=(id
 export async function runBundle({root=resolve(import.meta.dirname,'../..'),args=process.argv.slice(2),env=process.env}={}) {
  const invocation=bundleInvocation(root,args,env);
  const version=spawnSync(invocation.command,['--version'],{encoding:'utf8',timeout:5000});
- if(version.error||version.status!==0)throw new Error('La build richiede Bun (già usato dal lock e dal CI del progetto). Installa la versione indicata dal CI oppure imposta EIC_BUN_BIN. Nessun fallback Node automatico: sul grafo completo esaurisce lo heap.');
- console.log(`[build] Bun ${version.stdout.trim()} --smol; Vite completo, nessuna route esclusa`);
- // Includes the bounded Tailwind worker as well as Bun, with measured headroom.
+ if(version.error||version.status!==0)throw new Error(`Runtime build ${invocation.runtime} non disponibile. Installa la versione indicata dal CI${invocation.runtime==='bun'?' oppure imposta EIC_BUN_BIN':''}. Nessun fallback automatico.`);
+ const runtimeLabel=`${invocation.runtime==='node'?'Node':'Bun'} ${version.stdout.trim()}`;
+ console.log(`[build] ${runtimeLabel} ${invocation.args[0]}; Vite completo, nessuna route esclusa`);
+ // Includes the bounded Tailwind worker as well as the selected Vite runtime.
  const maxRssBytes=Number(env.BUILD_MAX_RSS_MB||8192)*1024*1024;
  // Keep extra headroom above the 1 GiB reserve for fast writes/swap growth.
  const minFreeBytes=Number(env.BUILD_MIN_FREE_MB||1536)*1024*1024;
@@ -56,7 +64,7 @@ export async function runBundle({root=resolve(import.meta.dirname,'../..'),args=
  if(initialViolation)throw new Error(initialViolation);
  console.log(`[build] Limite RSS albero processi: ${maxRssBytes/1024/1024} MiB; riserva disco: ${minFreeBytes/1024/1024} MiB`);
  const child=spawn(invocation.command,invocation.args,{cwd:root,env,stdio:'inherit',detached:process.platform!=='win32'});
- const metrics={platform:process.platform,arch:process.arch,rssScope:'sum-of-process-tree-rss',maxRssBytes,minFreeBytes,rssAtSafetyStopBytes:null,runtime:`Bun ${version.stdout.trim()}`,peakRssBytes:0,minimumFreeBytes:initialFreeBytes,seconds:0,exitCode:null,safetyStop:null};
+ const metrics={platform:process.platform,arch:process.arch,rssScope:'sum-of-process-tree-rss',maxRssBytes,minFreeBytes,rssAtSafetyStopBytes:null,runtime:runtimeLabel,runtimeName:invocation.runtime,heapMb:invocation.heapMb,peakRssBytes:0,minimumFreeBytes:initialFreeBytes,seconds:0,exitCode:null,safetyStop:null};
  const started=Date.now();
  const killTree=signal=>{if(child.pid)signalProcessTree(child.pid,signal);};
  let escalation;

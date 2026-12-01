@@ -337,12 +337,13 @@ jobs:
           node --input-type=module -e
           "import { chromium } from 'playwright'; const browser = await chromium.launch({headless:true}); await browser.close();"
       - name: Build application and prerender public routes
-        # On the 16 GB runner, a 12 GiB process-tree budget leaves OS headroom.
-        # Bun + Tailwind workers use the aggregate RSS guard; BUILD_HEAP_MB only
-        # controls the subsequent Node prerender heap. Pages/local keep the
-        # launcher's separate 8 GiB default; no guard or build stage is skipped.
+        # Node 24 passed this graph on Linux; Bun Linux exceeded 12 GiB RSS.
+        # Use Node explicitly with 12 GiB heap and a 14 GiB process-tree guard
+        # (including bounded Tailwind workers) on the 16 GB runner. Pages/local
+        # retain Bun and the 8 GiB RSS default. No fallback or stage is skipped.
         env:
-          BUILD_MAX_RSS_MB: '12288'
+          EIC_BUILD_RUNTIME: node
+          BUILD_MAX_RSS_MB: '14336'
           BUILD_HEAP_MB: '12288'
           EIC_BUILD_METRICS_FILE: work/build-memory/frontend-bundle.json
         run: npm run build
