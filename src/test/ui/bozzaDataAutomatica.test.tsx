@@ -10,7 +10,9 @@ describe("La data della bozza non si confonde con quella definitiva",()=>{
   it("indica la data automatica e non offre un calendario che verrebbe ignorato",()=>{
     const dispatch=vi.fn();render(<EditorDatiDocumento state={state()} dispatch={dispatch}/>);
     // Una riga sola (15/11/2026): niente calendario disattivato né numero finto da leggere.
-    expect(screen.getByText("Data e numero si assegnano all'emissione")).toHaveAttribute("title", expect.stringMatching(/non riserva numeri/));
+    const avvisoEmissione = screen.getByTestId("data-numero-emissione");
+    expect(avvisoEmissione).toHaveTextContent(/Data e numero .*all'emissione/);
+    expect(avvisoEmissione).toHaveAttribute("title", expect.stringMatching(/non riserva numeri/));
     expect(screen.queryByRole("button",{name:/emissione/})).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue("All'emissione")).not.toBeInTheDocument();
     expect(dispatch).not.toHaveBeenCalled(); // nessuna scrittura all'apertura
