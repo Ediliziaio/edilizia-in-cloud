@@ -7,6 +7,7 @@ import { completaRichiestaRicezione, leggiRichiestaRicezione, preparaRichiestaRi
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelezionaNotaRicezione, type NotaRicezione } from "@/components/fatturazione/SelezionaNotaRicezione";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 
 type RigaInput = Record<string, unknown>;
 type Quota = { quota_id: string; quantita: number; residuo: number; prezzo_unitario: number; created_at?: string; rettifiche?: Array<{ quantita: number; motivo: string; created_at: string; nota_credito_id: string | null; nota_credito_riga: string | null; nota_numero?: string | null }> };
@@ -66,6 +67,7 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
       }
       completaRichiestaRicezione(sessionStorage, chiave, id); setPendente(false); setConfermata({}); setQuantita({});
       setSuccesso(t("Collegamento registrato senza creare un nuovo carico."));
+      refreshFinancialQueries(client);
       await client.invalidateQueries({ queryKey: ["fattura-ricezioni-autonome", companyId, userId, fatturaId] });
     } catch (e) {
       const codice = typeof e === "object" && e !== null && "code" in e ? String(e.code) : "";
@@ -95,6 +97,7 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
       }
       completaRichiestaRicezione(sessionStorage, chiaveRettifica, id); setPendenteRettifica(false); setQuantitaRettifica({}); setMotivi({}); setConfermaRettifica({}); setNoteScelte({});
       setSuccesso(t("Rettifica registrata senza modificare il carico originario."));
+      refreshFinancialQueries(client);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["fattura-ricezioni-autonome", companyId, userId, fatturaId] }),
         client.invalidateQueries({ queryKey: ["fattura-ricezione-note", companyId, userId] }),
