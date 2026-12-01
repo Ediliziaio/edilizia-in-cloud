@@ -59,3 +59,23 @@ export function storicoSenzaDoppioni<T extends MessaggioStorico>(messaggi: T[], 
       Math.abs(new Date(e.received_at ?? 0).getTime() - quando) < STESSA_SPEDIZIONE_MS);
   });
 }
+
+/**
+ * Gli invii del registro (`email_delivery_log`) che il filo non racconta già.
+ *
+ * Le due strade si sovrappongono quando l'email parte da una casella collegata:
+ * quella finisce in `email_outbox` e nel filo, e il registro ne tiene comunque
+ * copia. Stesso oggetto a un quarto d'ora di distanza = stessa spedizione.
+ */
+export function inviiNonGiaNelFilo<T extends { id: string; oggetto: string | null; inviata_il: string }>(
+  invii: T[],
+  filo: MessaggioStorico[],
+): T[] {
+  const uscite = filo.filter((m) => m.canale === "email" && m.direzione === "out");
+  return invii.filter((invio) => {
+    const quando = new Date(invio.inviata_il).getTime();
+    return !uscite.some((m) =>
+      oggettoPulito(m.oggetto) === oggettoPulito(invio.oggetto) &&
+      Math.abs(new Date(m.ts).getTime() - quando) < STESSA_SPEDIZIONE_MS);
+  });
+}
