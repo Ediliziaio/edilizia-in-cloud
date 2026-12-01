@@ -1,3 +1,5 @@
+import { CompanyWhatsappQueueAttachment } from "./config-panels/CompanyWhatsappQueueAttachment";
+import { companyWaInvoke, type CompanyWaStatus } from "@/hooks/useCompanyWhatsappLocale";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {InboundWebhookPicker} from './config-panels/InboundWebhookPicker';
 import { useMemo, useState, useEffect, useRef } from "react";
@@ -102,6 +104,8 @@ const TRIGGER_CATEGORY_MAP: Record<string, string> = {
   email_aperta: "communication",
   email_cliccata: "communication",
   whatsapp_ricevuto: "communication",
+  whatsapp_meta_ricevuto: "communication",
+  whatsapp_locale_azienda_ricevuto: "communication",
   email_ricevuta: "communication",
   // Il lead Facebook iscrive un CONTATTO (meta-process-leads → entity_type
   // 'contact'): categoria "contact" così i filtri offrono i campi contatto e
@@ -758,6 +762,14 @@ function ConfigField({
     staleTime: 60 * 1000,
   });
 
+  const {data: sessioniWhatsappAzienda}=useQuery({
+    queryKey:["flow-company-openwa-sessions",companyId],
+    enabled:!!companyId&&field.type==="company_whatsapp_locale_session_select",
+    queryFn:()=>companyWaInvoke<CompanyWaStatus>("status",companyId!),
+    staleTime:30000,
+    retry:false,
+  });
+
   // Pipeline e fasi CRM reali (azione "Crea opportunità")
   const { data: crmPipelines = [] } = useQuery({
     queryKey: ["flow-pipelines", companyId],
@@ -1217,6 +1229,18 @@ function ConfigField({
           onPatch={(p) => onPatch?.(p)}
           companyId={companyId}
         />
+      )}
+
+      {field.type === "company_whatsapp_locale_media" && <CompanyWhatsappQueueAttachment companyId={companyId} sessionId={nodeConfig?.sessione_locale} value={value} onChange={onChange}/> }
+
+      {field.type === "company_whatsapp_locale_session_select" && (
+        <Select value={value || "__none__"} onValueChange={(v)=>{onChange(v==="__none__"?null:v);onPatch?.({sessione_locale:v==="__none__"?null:v,allegato_locale:null});}}>
+          <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli il numero aziendale")}/></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">{tr(field.required ? "Scegli il numero aziendale" : "Tutti i numeri aziendali")}</SelectItem>
+            {(sessioniWhatsappAzienda?.enabled?sessioniWhatsappAzienda.sessions:[]).map((session)=><SelectItem key={session.id} value={session.id}>{session.phone?`+${session.phone}`:tr("Numero da collegare")}{session.state!=="connected"?` · ${tr("scollegato")}`:""}</SelectItem>)}
+          </SelectContent>
+        </Select>
       )}
 
       {field.type === "whatsapp_locale_number_select" && (

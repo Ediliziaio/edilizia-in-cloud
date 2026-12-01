@@ -1,3 +1,4 @@
+import { CompanyWhatsappLocaleMonitor } from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
 /**
  * WhatsApp Locale — pannello superadmin.
  *
@@ -415,6 +416,7 @@ export default function WhatsappLocalePanel() {
 
   return (
     <div className="space-y-6">
+      <CompanyWhatsappLocaleMonitor />
       <SetupGuide configured={gatewayConfigured} />
       <OpenWaDashboard numbers={numbers} />
       {!settingsQuery.isLoading && !webhookMasked && (

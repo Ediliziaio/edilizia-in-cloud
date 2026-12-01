@@ -1,3 +1,4 @@
+import CompanyWhatsappLocaleAdmin from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
 import { CompanyEconomicsTab } from "@/components/admin/company/CompanyEconomicsTab";
 import { countCompanyLoginAccounts } from "@/lib/companyAdminState";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
@@ -517,6 +518,7 @@ export default function CompanyDetail() {
 
         <TabsContent value="dettagli">
           {isTabMounted("dettagli") && (
+            <>
             <CompanyDetailsTab
               company={h.company}
               form={h.form}
@@ -529,6 +531,8 @@ export default function CompanyDetail() {
               totalTeam={totalTeam}
               onLogoUpdated={() => h.refetch()}
             />
+            <CompanyWhatsappLocaleAdmin key={h.company.id} companyId={h.company.id} />
+            </>
           )}
         </TabsContent>
 

@@ -70691,5 +70691,11 @@ const dizionario: Dizionario = {
   "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "Nu am mișcările bancare {periodi}: comparația cu banca nu acoperă acea perioadă.",
   "Carica l'estratto conto": "Încarcă extrasul de cont",
   "Crea un conto e carica l'estratto conto": "Creează un cont și încarcă extrasul de cont",
+  "Scegli il numero aziendale": "Alege numărul companiei",
+  "Tutti i numeri aziendali": "Toate numerele companiei",
+  "Numero da collegare": "Număr de conectat",
+  "scollegato": "deconectat",
+  "Messaggio WhatsApp Locale": "Mesaj WhatsApp Local",
+  "Invia messaggio WhatsApp Locale": "Trimite mesaj WhatsApp Local",
 };
 export default dizionario;

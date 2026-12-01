@@ -1,0 +1,14 @@
+import { render,screen,fireEvent,waitFor,cleanup } from '@testing-library/react';
+import { afterEach,beforeEach,describe,it,expect,vi } from 'vitest';
+const api=vi.hoisted(()=>({invoke:vi.fn()}));
+vi.mock('@/hooks/useCompanyWhatsappLocale',()=>({companyWaInvoke:api.invoke}));
+import { CompanyWhatsappQueueAttachment } from '@/components/flow-builder/config-panels/CompanyWhatsappQueueAttachment';
+afterEach(cleanup);beforeEach(()=>{api.invoke.mockReset();});
+const input=()=>screen.getByLabelText('Foto o PDF per l’automazione');
+function file(type='application/pdf',size=8){const f=new File(['%PDF-1.7'],'promemoria.pdf',{type});Object.defineProperty(f,'size',{value:size});Object.defineProperty(f,'arrayBuffer',{value:async()=>new TextEncoder().encode('%PDF-1.7').buffer});return f;}
+describe('Company automation attachment picker',()=>{
+ it('requires an explicit session before selecting a file',()=>{render(<CompanyWhatsappQueueAttachment companyId="company" onChange={()=>{}} value={null}/>);expect(input()).toBeDisabled();});
+ it('uploads bytes using only the selected tenant/session and stores an opaque asset reference',async()=>{api.invoke.mockResolvedValue({id:'asset',mimeType:'application/pdf',size:8});const onChange=vi.fn();render(<CompanyWhatsappQueueAttachment companyId="company" sessionId="session" onChange={onChange} value={null}/>);fireEvent.change(input(),{target:{files:[file()]}});await waitFor(()=>expect(onChange).toHaveBeenCalledWith(expect.objectContaining({id:'asset',sessionId:'session'})));expect(api.invoke).toHaveBeenCalledWith('queue_media_upload','company',expect.objectContaining({session_id:'session',media_type:'application/pdf',media_base64:btoa('%PDF-1.7')}));expect(onChange.mock.calls[0][0]).not.toHaveProperty('media_base64');});
+ it('refuses oversized files before an API call',async()=>{render(<CompanyWhatsappQueueAttachment companyId="company" sessionId="session" onChange={()=>{}} value={null}/>);fireEvent.change(input(),{target:{files:[file('application/pdf',8_000_001)]}});expect(await screen.findByRole('alert')).toHaveTextContent('massimo 8 MB');expect(api.invoke).not.toHaveBeenCalled();});
+ it('discards an upload response when the user has switched company/session',async()=>{let complete:any;api.invoke.mockImplementation(()=>new Promise(r=>{complete=r;}));const onChange=vi.fn();const view=render(<CompanyWhatsappQueueAttachment companyId="company" sessionId="session" onChange={onChange} value={null}/>);fireEvent.change(input(),{target:{files:[file()]}});await waitFor(()=>expect(api.invoke).toHaveBeenCalled());view.rerender(<CompanyWhatsappQueueAttachment companyId="other" sessionId="different" onChange={onChange} value={null}/>);complete({id:'asset'});await waitFor(()=>expect(screen.queryByRole('status')).toBeNull());expect(onChange).not.toHaveBeenCalled();});
+});

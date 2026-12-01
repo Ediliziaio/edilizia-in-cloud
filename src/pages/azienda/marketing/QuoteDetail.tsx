@@ -1,3 +1,4 @@
+import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { cn } from "@/lib/utils";
 import { QuoteConversionSummary } from "@/components/marketing/preventivi/QuoteConversionSummary";
 import { idComputoNativo, percorsoComputoNativo } from "@/lib/computo/percorsiComputo";
@@ -359,6 +360,14 @@ export default function QuoteDetail() {
         }
         actions={
           <>
+            <CompanyWhatsappAction companyId={companyId} context={{type:"quote",id:quote.id}} recipientLabel={quote.client_name || "Cliente del preventivo"} recipientPhone={quote.client_phone} initialText={`Buongiorno, in merito al preventivo ${quote.quote_number || ""}.`} canSend={puoInviare} document={{
+              name: `Preventivo-${quote.quote_number || quote.id}.pdf`,
+              generate: async () => {
+                const { data: pdf, error } = await supabase.functions.invoke("generate-quote-pdf", { body: { quote_id: quote.id } });
+                if (error) throw error;
+                return fetchQuotePdf(pdf?.signed_url);
+              },
+            }} compact />
             <Button
               variant="ghost"
               size="sm"

@@ -337,12 +337,24 @@ jobs:
           node --input-type=module -e
           "import { chromium } from 'playwright'; const browser = await chromium.launch({headless:true}); await browser.close();"
       - name: Build application and prerender public routes
-        # La build di Vite supera gli 8 GB di heap (OOM il 23/11/2026 su cc0efb69d e prima su
-        # 281b9a352). Il runner ha 16 GB: qui 12 GB. Cloudflare Pages resta sul default di
-        # package.json (8 GB), perché il suo ambiente di build non ne ha di più.
+        # Node 24 passed this graph on Linux; Bun Linux exceeded 12 GiB RSS.
+        # Use Node explicitly with 12 GiB heap and a 14 GiB process-tree guard
+        # (including bounded Tailwind workers) on the 16 GB runner. Pages/local
+        # retain Bun and the 8 GiB RSS default. No fallback or stage is skipped.
         env:
+          EIC_BUILD_RUNTIME: node
+          BUILD_MAX_RSS_MB: '14336'
           BUILD_HEAP_MB: '12288'
+          EIC_BUILD_METRICS_FILE: work/build-memory/frontend-bundle.json
         run: npm run build
+      - name: Save bundle resource diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build-metrics-${{ github.sha }}
+          path: work/build-memory/*.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify prerendered routes
         run: npm run prerender:verify
       - name: Save build output
@@ -350,6 +362,7 @@ jobs:
         with:
           name: frontend-${{ github.sha }}
           path: dist
+          include-hidden-files: true
           retention-days: 3
 
   # ─────────────────────────────────────────────────────────────────────────
@@ -441,6 +454,14 @@ jobs:
         run: |
           node scripts/test-migration-final-contracts.mjs
           node scripts/test-outreach-migration-recovery.mjs
+
+      - name: Verify isolated company WhatsApp authorization, database and UI regressions
+        if: matrix.group == 'core'
+        run: |
+          bun run test:build-memory
+          bun run test:company-openwa
+          bunx vitest run --maxWorkers=2 src/test/ui/companyWhatsappLocale.test.tsx src/test/ui/companyWhatsappLocaleInbox.test.tsx src/test/ui/companyWhatsappLocalePage.test.tsx src/test/ui/companyWhatsappLocaleQueue.test.tsx src/test/logic/companyWhatsappLocaleNavigation.test.ts src/test/logic/companyWhatsappPermissions.test.ts src/test/ui/companyWhatsappLocalTransport.test.ts src/test/logic/companyWhatsappLocalContacts.test.ts src/test/ui/companyWhatsappDualProvider.test.tsx src/test/ui/companyWhatsappLocalAutomations.test.tsx src/test/logic/companyWhatsappWait.test.ts src/test/logic/companyWhatsappTriggers.test.ts src/test/ui/companyWhatsappLocaleRequest.test.ts src/test/ui/companyWhatsappNativeAction.test.tsx src/test/ui/companyWhatsappRecordOnly.test.tsx src/test/ui/companyWhatsappAdminMonitor.test.tsx src/test/ui/companyOpenWaAutomationCatalog.test.tsx src/test/ui/companyOpenWaQueueAttachment.test.tsx src/test/ui/moduleQuoteWhatsapp.test.tsx src/test/ui/companyWhatsappSuppressionAdmin.test.tsx src/test/logic/companyOpenWaAutomationRuntime.test.ts
+          bun run check:company-openwa-runtime
 
       - name: Run critical tests
         if: matrix.group == 'core'
@@ -1215,6 +1236,50 @@ jobs:
       - name: Clean up test container
         if: always()
         run: docker rm -f quote-cad-ci 2>/dev/null || true
+
+  deploy-frontend:
+    name: Deploy verified frontend artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # Require every validation job, including critical-tests/document-search
+    # through their strict "test" aggregate. No PR/tag or failed/skipped gate
+    # can publish; the artifact is downloaded from this run and exact commit.
+    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download verified output from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
+          path: dist
+      - name: Recheck downloaded prerendered output
+        run: |
+          test -f dist/index.html
+          test -f dist/_routes.json
+          node scripts/prerender-verify.mjs
+      - name: Install pinned upload CLI
+        run: npm install --global wrangler@4.170.0
+      - name: Publish prebuilt assets and same-commit Pages Functions
+        # Checkout retains functions/ and shared/ for Wrangler's Pages Functions
+        # bundling. It does not rerun Vite, install app deps or change bindings.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          wrangler pages deploy dist --project-name edilizia-in-cloud --branch main --commit-hash "$GITHUB_SHA"
 
   deploy-functions:
     name: Deploy edge functions

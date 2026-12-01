@@ -1246,3 +1246,19 @@ verify_jwt = false
 
 [functions.gare-pilot-ai]
 verify_jwt = true
+
+# JWT is validated by requireAuth; webhook requires HMAC over the raw body.
+[functions.company-openwa]
+verify_jwt = false
+[functions.company-openwa-webhook]
+verify_jwt = false
+[functions.company-openwa-reconcile]
+verify_jwt = false
+
+[functions.company-openwa-maintenance]
+verify_jwt = false
+
+[functions.company-openwa-dispatch]
+verify_jwt = false
+[functions.company-openwa-telemetry]
+verify_jwt = false

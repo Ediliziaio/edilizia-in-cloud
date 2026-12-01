@@ -1,3 +1,8 @@
+import { companyWhatsappInboxAccess } from "@/lib/companyWhatsappInboxAccess";
+import { CompanyWhatsappProviderFilter, type ConversationProvider } from "@/components/whatsapp-locale/CompanyWhatsappProviderFilter";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
+import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhatsappLocaleInbox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -102,14 +107,29 @@ interface Props {
 
 export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   const t = useT();
+  const [params, setParams] = useSearchParams();
+  const [showCompanyLocal,setShowCompanyLocal]=useState(()=>params.get("provider")==="openwa");
+  const localPermissions = usePermissions();
   const { profile, effectiveCompany, user } = useAuth();
   const companyId = companyIdOverride ?? effectiveCompany?.id ?? profile?.company_id ?? null;
+  const localWaState=useCompanyWhatsappLocale(companyId??undefined,companyId!=="00000000-0000-0000-0000-000000000001");
 
   const [search, setSearch] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [statoFilter, setStatoFilter] = useState<"tutte" | "non_lette" | "mie" | "chiuse">("tutte");
   const [canaleFilter, setCanaleFilter] = useState<CanaleConversazione | "tutti">("tutti");
   const [shownCount, setShownCount] = useState(30);
+  const localAccess = companyWhatsappInboxAccess(companyId, localWaState.data, localPermissions);
+  const selectProvider = (provider: ConversationProvider) => {
+    setShowCompanyLocal(provider === "openwa" && localAccess.canRead);
+    const next=new URLSearchParams(params);
+    if(provider==="other")next.delete("provider");else next.set("provider",provider);
+    setParams(next,{replace:true});
+    if (provider !== "openwa") setCanaleFilter(provider === "meta" ? "whatsapp" : "tutti");
+  };
+  const providerFilter = companyId !== "00000000-0000-0000-0000-000000000001" ? <CompanyWhatsappProviderFilter
+    value={showCompanyLocal && localAccess.canRead ? "openwa" : canaleFilter === "whatsapp" ? "meta" : "other"}
+    allowLocal={localAccess.canRead} onChange={selectProvider} /> : null;
   // Scheda contatto/cliente in Sheet sotto xl (il pannello laterale fisso esiste solo da xl in su)
   const [schedaOpen, setSchedaOpen] = useState(false);
 
@@ -130,7 +150,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   useEffect(() => {
     const cls = "chat-mobile-conv-open";
     document.body.classList.toggle(cls, !!selectedItem && window.matchMedia("(max-width: 767px)").matches);
-    return () => document.body.classList.remove(cls);
+  return () => document.body.classList.remove(cls);
   }, [selectedItem]);
 
   const schedaHref = selectedItem
@@ -228,7 +248,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   // Dagli avvisi della campanella: ?filo=<entita_tipo>:<entita_id> apre quel filo
   // come un tocco nella lista (quindi lo segna letto, e il trigger chiude anche
   // l'avviso). Il parametro si toglie subito: la freccia indietro torna alla lista.
-  const [params, setParams] = useSearchParams();
+
   const [filoDaAprire, setFiloDaAprire] = useState<string | null>(null);
   useEffect(() => {
     const filo = params.get("filo");
@@ -293,6 +313,12 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
     );
   };
 
+  if (showCompanyLocal && localAccess.canRead && companyId) return <div className="space-y-4 p-4">
+    {providerFilter}
+    <Button variant="outline" onClick={() => selectProvider("other")}>Torna alle conversazioni</Button>
+    <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={localAccess.canSend}/>
+  </div>;
+
   return (
     <div className="h-full flex overflow-hidden rounded-xl border bg-card">
       {/* ═══ Sidebar lista ═══ */}
@@ -301,6 +327,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
         selectedItem ? "hidden md:flex" : "flex",
       )}>
         <div className="p-3 border-b">
+          <div className="mb-3">{providerFilter}</div>
           {/* Mobile: il titolo ripete la linguetta sopra; restano ricerca e stato. */}
           <div className="hidden md:flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -467,6 +494,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
           </div>
         ) : (
           <>
+      {localAccess.canRead && <Button variant="outline" className="m-2" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
             {/* Nome e recapiti su tutta la larghezza, azioni sotto: prima i
                 pulsanti si mangiavano lo spazio e il nome usciva «Florin An…».
                 Telefono: una riga sola (‹, avatar, nome col telefono, «⋯» con
@@ -645,7 +673,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                     // e' l'informazione che serve davvero.
                     const locale = m.ref_tabella === "openwa_messages";
                     const meta = CANALE_META[m.canale] ?? CANALE_META.email;
-                    const etichetta = locale ? t("WA Locale") : t(meta.label);
+                    const etichetta = locale ? t("WA Locale") : m.canale === "whatsapp" ? "WhatsApp Meta" : t(meta.label);
                     const out = m.direzione === "out";
                     // Per l'email `oggetto` è l'oggetto; per il WhatsApp
                     // ufficiale è l'esito («modello · ✓✓ letto», «× non consegnato: …»).

@@ -497,6 +497,7 @@ const DragDropEmailBuilder = lazy(() => import("@/pages/azienda/marketing/DragDr
 // MP-CLEANUP: MarketingWhatsApp (legacy) non più referenziata: /azienda/marketing/whatsapp fa redirect al nuovo Hub.
 // MP04 — Hub WhatsApp multi-numero
 const WhatsAppHubPage = lazy(() => import("@/pages/azienda/whatsapp/WhatsAppHubPage"));
+const CompanyWhatsappLocalePage = lazy(() => import("@/pages/azienda/whatsapp/CompanyWhatsappLocalePage"));
 // MP-FINAL — Pagine granulari WhatsApp
 const BroadcastListPage = lazy(() => import("@/pages/azienda/whatsapp/BroadcastListPage"));
 // MP05-FIX — AiModelConfigPage azienda ELIMINATA (ownership SuperAdmin)
@@ -1025,6 +1026,7 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/whatsapp" element={<Navigate to="/azienda/whatsapp" replace />} />
         {/* MP04 — Hub WhatsApp multi-numero */}
         <Route path="whatsapp" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WhatsAppHubPage /></FeatureRoute>)} />
+        <Route path="whatsapp-locale" element={withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />)} />
         {/* MP-FINAL — Routing granulare */}
         <Route path="whatsapp/numeri/:id" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WANumberDetailPage /></FeatureRoute>)} />
         <Route path="whatsapp/broadcast" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><BroadcastListPage /></FeatureRoute>)} />

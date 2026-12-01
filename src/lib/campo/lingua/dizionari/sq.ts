@@ -70606,5 +70606,11 @@ const dizionario: Dizionario = {
   "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "Nuk kam lëvizjet bankare {periodi}: krahasimi me bankën nuk mbulon atë periudhë.",
   "Carica l'estratto conto": "Ngarko pasqyrën e llogarisë",
   "Crea un conto e carica l'estratto conto": "Krijo një llogari dhe ngarko pasqyrën e llogarisë",
+  "Scegli il numero aziendale": "Zgjidh numrin e kompanisë",
+  "Tutti i numeri aziendali": "Të gjithë numrat e kompanisë",
+  "Numero da collegare": "Numri për t’u lidhur",
+  "scollegato": "i shkëputur",
+  "Messaggio WhatsApp Locale": "Mesazh WhatsApp Lokal",
+  "Invia messaggio WhatsApp Locale": "Dërgo mesazh WhatsApp Lokal",
 };
 export default dizionario;

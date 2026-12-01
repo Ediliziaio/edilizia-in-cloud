@@ -1,3 +1,5 @@
+import { matchesCompanyWhatsappWait } from "../_shared/automationWhatsappWait.ts";
+import { enqueueCompanyOpenWa } from "../_shared/companyOpenWaQueue.ts";
 import {prenotaSuCalendario} from "../_shared/calendarioPrenotazione.ts";
 // Cambio piano in _shared/changeCompanyPlan.ts: lo stato dell'azienda segue il piano (30/10/2026).
 /**
@@ -270,6 +272,8 @@ async function handleTrigger(supabase: any, body: any) {
     email_cliccata: "email_clicked",
     form_compilato: "form_submitted",
     whatsapp_ricevuto: "whatsapp_message_received",
+    whatsapp_locale_azienda_ricevuto: "company_whatsapp_locale_message_received",
+    whatsapp_meta_ricevuto: "company_whatsapp_meta_message_received",
     // Un contatto ha scritto per email (20/09/2026): lo emettono
     // email-poll-inbox e email-inbound-reply, vedi _shared/emailRicevutaEvento.ts.
     email_ricevuta: "email_received",
@@ -341,6 +345,7 @@ async function handleTrigger(supabase: any, body: any) {
   // frontend mandano l'id catalogo italiano (es. "contatto_creato") — prima
   // non matchava mai il nome canonico risolto dal nodo.
   const canonicalEvent = TRIGGER_EVENT_MAP[trigger_event as string] ?? trigger_event;
+  if (["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(canonicalEvent)) && (enrichedPayload.optout===true||enrichedPayload.redacted===true)) return jsonResponse({enrolled:0,enrollment_ids:[],message:"Opposizione ricevuta: nessuna nuova automazione avviata"});
   const enrollmentIds: string[] = [];
 
   for (const flow of flows) {
@@ -1596,6 +1601,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     invia_email: "send_email",
     invia_whatsapp: "send_whatsapp",
     invia_whatsapp_locale: "send_whatsapp_locale",
+    invia_whatsapp_locale_azienda: "send_company_whatsapp_locale",
     invia_sms: "send_sms",
     invia_notifica_inapp: "send_notification",
     notifica_interna: "internal_notification",
@@ -1668,7 +1674,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   if (testMode) {
     return { success: true, output: { action: actionType, simulated: true, test_mode: true } };
   }
-  if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType)) {
+  if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType === "send_company_whatsapp_locale" ? "send_whatsapp_locale" : actionType)) {
     return { success: true, output: { action: actionType, skipped: true, reason: "Promemoria già passato: politica originale di salto comunicazioni" } };
   }
   if (isSolariaCompat(cfg, companyId) && ["wait_for_event", "squadd_drip"].includes(actionType)) {
@@ -1682,7 +1688,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   });
   if (migrated) return migrated;
   // These senders resolve text themselves (including HTML escaping); do not pre-expand unescaped values.
-  const ownsTextResolver=new Set(["send_email","send_sms","send_whatsapp","send_whatsapp_locale","send_ai_message","internal_notification"]);
+  const ownsTextResolver=new Set(["send_email","send_sms","send_whatsapp","send_whatsapp_locale","send_company_whatsapp_locale","send_ai_message","internal_notification"]);
   try { if(!ownsTextResolver.has(actionType)) ncfg = await resolveAutomationCustomConfig(supabase, ncfg, companyId, entityId, queueItem); }
   catch (error) { return {success:false,error:error instanceof Error ? error.message : "Variabile personalizzata non disponibile"}; }
   const checkedCfg = isSolariaCompat(cfg, companyId) && ["wait_for_event"].includes(String(cfg.action_type ?? cfg.item_id)) && solariaTimeoutValid(cfg, companyId, Number(cfg.timeout_days))
@@ -1699,7 +1705,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   // venti giorni.
   const leadArretrato = queueItem?.context_json?.payload?.arretrato === true;
   const AZIONI_CHE_CONTATTANO = new Set([
-    "send_email", "send_whatsapp", "send_whatsapp_locale", "send_sms",
+    "send_email", "send_whatsapp", "send_whatsapp_locale", "send_company_whatsapp_locale", "send_sms",
     "send_notification", "internal_notification", "send_ai_message", "call_with_ai_agent",
   ]);
   if (leadArretrato && AZIONI_CHE_CONTATTANO.has(actionType)) {
@@ -2762,6 +2768,33 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       return await executeSendWhatsApp(supabase, ncfg, entityId, companyId, queueItem);
     }
 
+    case "send_company_whatsapp_locale": {
+      if(isPlatformCtx)return {success:false,error:"Azione riservata alle aziende"};
+      if(!queueItem?.id||!queueItem?.flow_id)return {success:false,error:"Sorgente automazione non disponibile"};
+      const {data:flow,error:flowError}=await supabase.from("automation_flows").select("created_by,status,deleted_at").eq("id",queueItem.flow_id).eq("company_id",companyId).maybeSingle();
+      if(flowError||!flow?.created_by||flow.status!=="published"||flow.deleted_at)return {success:false,error:"Automazione aziendale non pubblicata o autore non disponibile"};
+      const contact=await resolveAutomationRecord(supabase,"contact",entityId,companyId,queueItem);
+      if(!contact?.id)return {success:false,error:"Contatto non disponibile nell’azienda"};
+      const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId));
+      try {
+        const job=await enqueueCompanyOpenWa(supabase,{
+          companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,mediaId:ncfg.allegato_locale?.id??null,
+          sourceKey:`automation:${queueItem.id}:${queueItem.current_node_id??"send"}`,
+          purpose:ncfg.finalita==="transactional"?"transactional":"marketing",
+          windowStart:ncfg.finestra_inizio||"08:00",windowEnd:ncfg.finestra_fine||"20:00",timezone:"Europe/Rome",
+          flowId:queueItem.flow_id,enrollmentId:queueItem.enrollment_id??null,sourceQueueId:queueItem.id,
+        });
+        const output={action:"send_company_whatsapp_locale",provider:"openwa",session_id:ncfg.sessione_locale,job_id:job.id,status:job.status};
+        if(job.status==="sent") {
+          const sent=await supabase.from("company_openwa_messages").select("created_at").eq("company_id",companyId).eq("request_id",job.id).eq("session_id",String(ncfg.sessione_locale)).eq("direction","outbound").maybeSingle();
+          if(sent.error||!sent.data?.created_at)return {success:false,error:"Conferma temporale dell’invio Locale non disponibile"};
+          return {success:true,output:{...output,sent_at:sent.data.created_at}};
+        }
+        if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:1,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
+        return {success:false,output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
+      } catch(e){return {success:false,error:(e as Error).message||"Accodamento WhatsApp Locale non riuscito"};}
+    }
+
     case "send_whatsapp_locale": {
       return await executeSendWhatsAppLocale(supabase, ncfg, entityId, companyId);
     }
@@ -2952,12 +2985,24 @@ Istruzione: ${aiPrompt}`;
     case "wait_for_event": {
       const timeoutDays = solariaWaitTimeoutDays(ncfg, companyId);
       if (!ncfg.await_event || !solariaTimeoutValid(ncfg, companyId, timeoutDays)) return { success: false, error: "Scegli l’evento e un timeout intero tra 1 e 365 giorni" };
+      const localWait=ncfg.await_event==="company_whatsapp_locale_message_received";
+      const metaWait=ncfg.await_event==="company_whatsapp_meta_message_received";
+      const previous=queueItem?.context_json?.payload??{};
+      const sessionForWait=localWait?String(ncfg.sessione_locale || (previous["risultato.provider"]==="openwa"?previous["risultato.session_id"]:"") || ""):"";
+      if(localWait) {
+        if(!UUID_RE.test(sessionForWait))return {success:false,error:"Scegli il numero WhatsApp Locale da cui attendere la risposta"};
+        const own=await supabase.from("company_openwa_sessions").select("id").eq("id",sessionForWait).eq("company_id",companyId).is("revoked_at",null).maybeSingle();
+        if(own.error||!own.data)return {success:false,error:"Numero Locale non disponibile nell’azienda"};
+      }
+      const afterSent=localWait&&previous["risultato.provider"]==="openwa"&&previous["risultato.session_id"]===sessionForWait?previous["risultato.sent_at"]:null;
+      const waitStarted=typeof afterSent==="string"&&Number.isFinite(Date.parse(afterSent))?afterSent:new Date().toISOString();
       // This action puts the enrollment in a "waiting" state
       // The actual waiting is handled by setting a delayed queue item
       // When the awaited event fires, processTriggerEvents will check for waiting enrollments
       return {
         success: true,
-        output: { action: "wait_for_event", waiting: true, await_event: ncfg.await_event, timeout_days: timeoutDays },
+        output: { action: "wait_for_event", waiting: true, await_event: ncfg.await_event, timeout_days: timeoutDays,
+          ...((localWait||metaWait)?{await_provider:localWait?"openwa":"meta",await_session_id:sessionForWait||null,wait_started_at:waitStarted}:{}) },
         isWaiting: true,
         awaitEvent: ncfg.await_event,
         timeoutDays,
@@ -3825,6 +3870,8 @@ async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNod
 
   // Handle wait_for_event: create a "waiting" queue item with timeout
   if (result.isWaiting) {
+    const companyWaitScope=["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(result.awaitEvent))
+      ? {await_provider:result.output?.await_provider,await_session_id:result.output?.await_session_id,wait_started_at:result.output?.wait_started_at}:{};
     const timeoutMs = (result.timeoutDays || 7) * 86400000;
     const timeoutAt = new Date(Date.now() + timeoutMs).toISOString();
 
@@ -3854,7 +3901,7 @@ async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNod
         entity_type: queueItem.entity_type,
         status: "waiting",
         execute_at: timeoutAt,
-        context_json: { ...nextContext, branch: "timeout", terminal_wait: true, await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
+        context_json: { ...nextContext, ...companyWaitScope, branch: "timeout", terminal_wait: true, await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
       });
     } else {
       for (const conn of waitConns) {
@@ -3867,7 +3914,7 @@ async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNod
           entity_type: queueItem.entity_type,
           status: "waiting",
           execute_at: timeoutAt,
-          context_json: { ...nextContext, branch: conn.label || "timeout", await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
+          context_json: { ...nextContext, ...companyWaitScope, branch: conn.label || "timeout", await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
         });
       }
     }
@@ -4013,7 +4060,15 @@ async function resolveWaitingEnrollments(supabase: any, evt: any) {
   for (const item of waitingItems) {
     const awaitEvent = item.context_json?.waiting_for || item.context_json?.await_event;
     if (awaitEvent !== evt.trigger_event) continue;
+    if (!matchesCompanyWhatsappWait(item.context_json??{},evt)) continue;
     if (!await canResumeAutomationEnrollment(supabase, item)) continue;
+    if (["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(awaitEvent)) && evt.payload?.optout===true) {
+      const stopped=await supabase.from("automation_queue").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",item.id).eq("company_id",item.company_id).eq("flow_id",item.flow_id).eq("status","waiting");
+      if(stopped.error)throw stopped.error;
+      const closed=await supabase.from("automation_enrollments").update({status:"canceled",updated_at:new Date().toISOString()}).eq("id",item.enrollment_id).eq("company_id",item.company_id).eq("flow_id",item.flow_id).in("status",["waiting","active"]);
+      if(closed.error)throw closed.error;
+      continue;
+    }
 
     // Event matched! Get the connections from the wait_for_event node's "event" branch
     const { data: connections, error: connectionError } = await supabase
