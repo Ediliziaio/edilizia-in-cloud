@@ -16,9 +16,9 @@ import { cn } from "@/lib/utils";
 
 type Riga = InvioEmailScheda & { fonte: "dal database" | "esempio"; cliente: string };
 
-const vuoto = {
+const vuoto: Pick<InvioEmailScheda, "stato" | "consegnata_il" | "aperta_il" | "errore" | "allegati" | "collegamento" | "collegamento_id" | "mittente"> = {
   stato: "sent", consegnata_il: null, aperta_il: null, errore: null,
-  allegati: [] as string[], collegamento: null, collegamento_id: null,
+  allegati: [], collegamento: null, collegamento_id: null,
   mittente: "no-reply@notifiche.ediliziaincloud.it",
 };
 
