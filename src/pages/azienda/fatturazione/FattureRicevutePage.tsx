@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
-import { PagamentiSegnatiDaSistemare } from "@/components/fatturazione/PagamentiSegnatiDaSistemare";
 import { useDebounce } from "@/hooks/useDebounce";
+import { PagamentiSegnatiDaSistemare } from "@/components/fatturazione/PagamentiSegnatiDaSistemare";
 import { idAttivitaValido } from "../../../../shared/aiAttivita";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +26,8 @@ import { imponibileIvaFornitori, importoFornitori, nonSiPaga, testoRatePagate } 
 import { importoNotaCredito } from "@/lib/fatturazione/notaCreditoStorno";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { COLONNE_RICEVUTE, metodiPagamento, prossimaScadenza } from "@/lib/fatturazione/colonneRicevute";
+import { FiltroScadenzeRicevute } from "@/components/fatturazione/FiltroScadenzeRicevute";
+import { corrispondeScadenze, FILTRO_SCADENZE_VUOTO, mesiDelleScadenze, scadenzeAttive, type FiltroScadenze } from "@/lib/fatturazione/filtroScadenzeRicevute";
 import { useConteggiAllegatiRicevute } from "@/components/fatturazione/AllegatiFattura";
 import { Checkbox } from "@/components/ui/checkbox";
 import { UsciteSenzaFattura } from "@/components/fatturazione/UsciteSenzaFattura";
@@ -331,11 +333,14 @@ function ChipFiltro({ attivo, onClick, conteggio, children }: {
 }
 
 /** Intestazione di colonna che si ordina al clic; la freccia dice il verso. */
+/** Le colonne per cui l'elenco si può ordinare. */
+type CampoOrdine = "data" | "fornitore" | "totale" | "scadenza";
+
 function IntestazioneOrdinabile({ children, campo, ordinamento, onOrdina, className }: {
   children: ReactNode;
-  campo: "data" | "fornitore" | "totale";
-  ordinamento: { campo: "data" | "fornitore" | "totale"; dir: "asc" | "desc" };
-  onOrdina: (campo: "data" | "fornitore" | "totale") => void;
+  campo: CampoOrdine;
+  ordinamento: { campo: CampoOrdine; dir: "asc" | "desc" };
+  onOrdina: (campo: CampoOrdine) => void;
   className?: string;
 }) {
   const attiva = ordinamento.campo === campo;
@@ -447,6 +452,8 @@ export default function FattureRicevutePage() {
     cerca: "", stato: "all", tipo: "all", categoria: "all", ordine: "all",
     metodo: "all", allegati: "all", daverificare: "0", darettificare: "0",
     contab: "all", pagamento: "all", mese: "", notecredito: "all",
+    // Le scadenze di pagamento (01/12/2026): periodo, modalità e rate non pagate.
+    scad: "all", scadmesi: "", scadda: "", scada: "", scadnp: "0",
   });
   /**
    * I filtri si cambiano anche nella forma `set(prima => dopo)`, come i `useState` che
@@ -486,8 +493,30 @@ export default function FattureRicevutePage() {
   const soloDaRettificare = filtriUrl.valori.darettificare === "1";
   const setSoloDaRettificare = (v: Aggiorna<boolean>) =>
     filtriUrl.imposta("darettificare", risolvi(v, soloDaRettificare) ? "1" : "0");
-  const metodoFilter = filtriUrl.valori.metodo;
-  const setMetodoFilter = (v: Aggiorna<string>) => cambiaFiltro("metodo", v, metodoFilter);
+  // Le scadenze di pagamento (01/12/2026): «le fatture con una RiBa che scade a novembre».
+  // Vivono nell'indirizzo come gli altri filtri; la modalità condivide la chiave `metodo`
+  // di prima, così i link già in giro continuano a funzionare.
+  const filtroScadenze = useMemo<FiltroScadenze>(() => ({
+    modo: (["all", "mesi", "intervallo", "scadute", "senza"].includes(filtriUrl.valori.scad)
+      ? filtriUrl.valori.scad : "all") as FiltroScadenze["modo"],
+    mesi: filtriUrl.valori.scadmesi ? filtriUrl.valori.scadmesi.split(",").filter(Boolean) : [],
+    da: filtriUrl.valori.scadda,
+    a: filtriUrl.valori.scada,
+    metodo: filtriUrl.valori.metodo,
+    soloNonPagate: filtriUrl.valori.scadnp === "1",
+  }), [filtriUrl.valori.scad, filtriUrl.valori.scadmesi, filtriUrl.valori.scadda, filtriUrl.valori.scada, filtriUrl.valori.metodo, filtriUrl.valori.scadnp]);
+  // Una scrittura sola dell'indirizzo per tutte le parti che cambiano insieme.
+  const cambiaScadenze = (parti: Partial<FiltroScadenze>) => {
+    const dopo = { ...filtroScadenze, ...parti };
+    filtriUrl.impostaPiu({
+      scad: dopo.modo,
+      scadmesi: dopo.mesi.join(","),
+      scadda: dopo.da,
+      scada: dopo.a,
+      metodo: dopo.metodo,
+      scadnp: dopo.soloNonPagate ? "1" : "0",
+    });
+  };
   const allegatiFilter = filtriUrl.valori.allegati as "all" | "con" | "senza";
   const setAllegatiFilter = (v: Aggiorna<"all" | "con" | "senza">) => cambiaFiltro("allegati", v, allegatiFilter);
   const definizioneColonne = useMemo(() => COLONNE_FATTURE_RICEVUTE.filter(c =>
@@ -506,7 +535,7 @@ export default function FattureRicevutePage() {
     ? "da_contabilizzare"
     : filtriUrl.valori.contab) as "all" | "da_contabilizzare";
   const setContabFilter = (v: Aggiorna<"all" | "da_contabilizzare">) => cambiaFiltro("contab", v, contabFilter);
-  const [ordinamento, setOrdinamento] = useState<{ campo: "data" | "fornitore" | "totale"; dir: "asc" | "desc" }>({
+  const [ordinamento, setOrdinamento] = useState<{ campo: CampoOrdine; dir: "asc" | "desc" }>({
     campo: "data",
     dir: "desc",
   });
@@ -855,12 +884,20 @@ export default function FattureRicevutePage() {
       daRettificare: fatture.filter((f) => verifiche[f.id] === "da_rettificare").length,
       daPagare: fatture.filter(daPagare).length,
       noteDaCollegare: fatture.filter(notaDaCollegare).length,
+      // Scadenze: due domande che si fanno ogni mattina («cosa è scaduto?», «cosa scade
+      // questo mese?»), contate sulle rate non ancora segnate pagate.
+      scadute: fatture.filter((f) => corrispondeScadenze(f.piano_pagamento,
+        { ...FILTRO_SCADENZE_VUOTO, modo: "scadute", soloNonPagate: true }, oggiIso)).length,
+      scadenzeDelMese: fatture.filter((f) => corrispondeScadenze(f.piano_pagamento,
+        { ...FILTRO_SCADENZE_VUOTO, modo: "mesi", mesi: [oggiIso.slice(0, 7)], soloNonPagate: true }, oggiIso)).length,
     }),
-    [fatture, haCollegamento, verificata, verifiche, daPagare, storni, notaDaCollegare],
+    [fatture, haCollegamento, verificata, verifiche, daPagare, storni, notaDaCollegare, oggiIso],
   );
   // Quelli dentro «Altri filtri»: si contano sul bottone, altrimenti non si vedono.
   const opzioniMetodo = useMemo(() => [...new Set(fatture.flatMap((f) => metodiPagamento(f.piano_pagamento)))].sort(), [fatture]);
-  const altriFiltriAttivi = (metodoFilter !== "all" ? 1 : 0) + (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0);
+  // I mesi in cui cade almeno una scadenza, dal più recente: le spunte del pannello «Scadenze».
+  const mesiScadenze = useMemo(() => mesiDelleScadenze(fatture.map((f) => f.piano_pagamento)), [fatture]);
+  const altriFiltriAttivi = (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0);
   const filtriAttivi =
     (noteFilter !== "all" ? 1 : 0) +
     (statoFilter !== "all" ? 1 : 0) +
@@ -872,7 +909,7 @@ export default function FattureRicevutePage() {
     (searchQuery.trim() ? 1 : 0) +
     (soloDaVerificare ? 1 : 0) +
     (soloDaRettificare ? 1 : 0) +
-    (metodoFilter !== "all" ? 1 : 0) +
+    scadenzeAttive(filtroScadenze) +
     (allegatiFilter !== "all" ? 1 : 0);
   // Una scrittura sola dell'indirizzo, non dodici di fila: dodici avrebbero fatto gara
   // fra loro e l'ultima avrebbe vinto sulle altre.
@@ -881,11 +918,12 @@ export default function FattureRicevutePage() {
     filtriUrl.azzera();
   };
 
-  const ordinaPer = (campo: "data" | "fornitore" | "totale") =>
+  const ordinaPer = (campo: CampoOrdine) =>
     setOrdinamento((o) =>
       o.campo === campo
         ? { campo, dir: o.dir === "asc" ? "desc" : "asc" }
-        : { campo, dir: campo === "fornitore" ? "asc" : "desc" },
+        // Le scadenze si guardano dalla più vicina: è la domanda che si fa («cosa devo pagare?»).
+        : { campo, dir: campo === "fornitore" || campo === "scadenza" ? "asc" : "desc" },
     );
 
   // 23/11/2026 — il campo di ricerca restava indietro di due o tre lettere
@@ -934,7 +972,11 @@ export default function FattureRicevutePage() {
     }
     if (soloDaVerificare && verifichePronte) result = result.filter((f) => f.stato !== "rifiutata" && !verificata(f) && verifiche[f.id] !== "da_rettificare");
     if (soloDaRettificare && verifichePronte) result = result.filter((f) => verifiche[f.id] === "da_rettificare");
-    if (metodoFilter !== "all") result = result.filter((f) => metodiPagamento(f.piano_pagamento).includes(metodoFilter));
+    // Periodo, modalità e «non pagate» insieme, sulla STESSA rata: «la RiBa di novembre»
+    // non è «ha una RiBa» più «ha una scadenza a novembre».
+    if (scadenzeAttive(filtroScadenze) > 0) {
+      result = result.filter((f) => corrispondeScadenze(f.piano_pagamento, filtroScadenze, oggiIso));
+    }
     if (allegatiFilter !== "all") result = result.filter((f) => ((conteggiAllegati?.get(f.id) ?? 0) > 0) === (allegatiFilter === "con"));
     if (contabFilter === "da_contabilizzare") {
       result = result.filter((f) => !f.company_cost_id && f.stato !== "rifiutata" && !storni?.perNota.has(f.id));
@@ -955,9 +997,17 @@ export default function FattureRicevutePage() {
       if (ordinamento.campo === "totale") {
         return segno * ((a.totale_documento ?? 0) - (b.totale_documento ?? 0));
       }
+      if (ordinamento.campo === "scadenza") {
+        // Senza scadenza si va in fondo, in qualunque verso: una riga vuota in cima
+        // non dice niente a chi sta guardando cosa scade.
+        const sa = prossimaScadenza(a.piano_pagamento, oggiIso);
+        const sb = prossimaScadenza(b.piano_pagamento, oggiIso);
+        if (!sa || !sb) return sa ? -1 : sb ? 1 : 0;
+        return segno * (sa < sb ? -1 : sa > sb ? 1 : 0);
+      }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
+  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, filtroScadenze, oggiIso, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
 
   // Modifiche in blocco: si selezionano le fatture che l'elenco mostra, anche dopo aver filtrato.
   const puoInBlocco = !permessiCosti.solaLettura;
@@ -1416,6 +1466,16 @@ export default function FattureRicevutePage() {
               <SelectItem value="all">{tr("Tutti gli anni")}</SelectItem>
             </SelectContent>
           </Select>
+          <FiltroScadenzeRicevute
+            filtro={filtroScadenze}
+            cambia={cambiaScadenze}
+            mesiDisponibili={mesiScadenze}
+            modalitaDisponibili={opzioniMetodo}
+            oggi={oggiIso}
+            avvisoAnno={scadenzeAttive(filtroScadenze) > 0 && annoFilter !== "all"
+              ? { anno: annoFilter, tuttiGliAnni: () => setAnnoFilter("all") }
+              : undefined}
+          />
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
@@ -1424,17 +1484,8 @@ export default function FattureRicevutePage() {
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 space-y-3">
-              {opzioniMetodo.length > 0 && (
-                <label className="block space-y-1 text-sm"><span className="font-medium">{tr("Modalità di pagamento")}</span>
-                  <Select value={metodoFilter} onValueChange={setMetodoFilter}>
-                    <SelectTrigger aria-label={tr("Modalità di pagamento")}><SelectValue placeholder={tr("Modalità")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{tr("Tutte")}</SelectItem>
-                      {opzioniMetodo.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </label>
-              )}
+              {/* La modalità di pagamento è passata nel pannello «Scadenze» (01/12/2026):
+                  da sola diceva «c'è una RiBa», non quando scade. */}
               <label className="block space-y-1 text-sm"><span className="font-medium">{tr("Allegati")}</span>
                 <Select value={allegatiFilter} onValueChange={(v) => setAllegatiFilter(v as "all" | "con" | "senza")}>
                   <SelectTrigger aria-label={tr("Allegati")}><SelectValue placeholder={tr("Allegati")} /></SelectTrigger>
@@ -1520,6 +1571,8 @@ export default function FattureRicevutePage() {
             { attivo: ordineFilter === "senza", fai: () => setOrdineFilter((v) => (v === "senza" ? "all" : "senza")), n: conteggi.senzaOrdine, testo: "Da collegare" },
             { attivo: contabFilter === "da_contabilizzare", fai: () => setContabFilter((v) => (v === "all" ? "da_contabilizzare" : "all")), n: conteggi.daContabilizzare, testo: "Da contabilizzare" },
             { attivo: pagamentoFilter === "da_pagare", fai: () => setPagamentoFilter((v) => (v === "da_pagare" ? "all" : "da_pagare")), n: conteggi.daPagare, testo: "Da pagare" },
+            { attivo: filtroScadenze.modo === "scadute" && filtroScadenze.soloNonPagate, fai: () => cambiaScadenze(filtroScadenze.modo === "scadute" ? FILTRO_SCADENZE_VUOTO : { ...FILTRO_SCADENZE_VUOTO, modo: "scadute", soloNonPagate: true }), n: conteggi.scadute, testo: "Scadute" },
+            { attivo: filtroScadenze.modo === "mesi" && filtroScadenze.mesi.length === 1 && filtroScadenze.mesi[0] === oggiIso.slice(0, 7) && filtroScadenze.soloNonPagate, fai: () => cambiaScadenze(filtroScadenze.modo === "mesi" ? FILTRO_SCADENZE_VUOTO : { ...FILTRO_SCADENZE_VUOTO, modo: "mesi", mesi: [oggiIso.slice(0, 7)], soloNonPagate: true }), n: conteggi.scadenzeDelMese, testo: "Scadono questo mese" },
             { attivo: noteFilter === "da_collegare", fai: () => setNoteFilter((v) => (v === "da_collegare" ? "all" : "da_collegare")), n: conteggi.noteDaCollegare, testo: "Note da collegare" },
             { attivo: categoriaFilter === "__nessuna__", fai: () => setCategoriaFilter((v) => (v === "__nessuna__" ? "all" : "__nessuna__")), n: kpi.daClassificare, testo: "Da classificare" },
           ]).filter((c) => (verifichePronte || !["Da verificare", "Da rettificare"].includes(c.testo)) && (c.n > 0 || c.attivo)).map((c) => (
@@ -1656,7 +1709,7 @@ export default function FattureRicevutePage() {
                 {protocolli.visibile && colonne.has("protocollo") && <TableHead key="protocollo" className="whitespace-nowrap" title={tr("Protocollo interno: 1, 2, 3… per anno")}>{tr("Prot.")}</TableHead>}
                 {protocolliCantiere.visibile && colonne.has("protocollo_cantiere") && <TableHead key="protocollo_cantiere" className="whitespace-nowrap" title={tr("Protocollo del cantiere: un progressivo per commessa, che non riparte a gennaio")}>{tr("Prot. cantiere")}</TableHead>}
                 {colonne.has("data") && <IntestazioneOrdinabile key="data" campo="data" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Emessa il")}</IntestazioneOrdinabile>}
-                {colonne.has("scadenza") && <TableHead key="scadenza" className="whitespace-nowrap">{tr("Prossima scadenza")}</TableHead>}
+                {colonne.has("scadenza") && <IntestazioneOrdinabile key="scadenza" campo="scadenza" ordinamento={ordinamento} onOrdina={ordinaPer} className="whitespace-nowrap">{tr("Prossima scadenza")}</IntestazioneOrdinabile>}
                 <IntestazioneOrdinabile key="fornitore" campo="fornitore" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Fornitore")}</IntestazioneOrdinabile>
                 {colonne.has("arrivo") && <TableHead key="arrivo" className="whitespace-nowrap">{tr("Arrivata il")}</TableHead>}
                 {colonne.has("imponibile") && <TableHead key="imponibile" className="text-right">{tr("Imponibile")}</TableHead>}
