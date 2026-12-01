@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { A, B, makeDb, USER } from "../helpers/companyOpenWaDb";
 import {
   cancelCompanyOpenWaJob,
-  companyOpenWaWindowOpen,
   dispatchCompanyOpenWaQueue,
   enqueueCompanyOpenWa,
 } from "../../../supabase/functions/_shared/companyOpenWaQueue";

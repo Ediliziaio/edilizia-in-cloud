@@ -880,7 +880,8 @@ describe("Paginated thread discovery and history", () => {
     expect(threads.threads.some((t: any) => t.chat_id === "quiet@lid")).toBe(
       true,
     );
-    let cursor: any = {}, ids = new Set<string>();
+    let cursor: any = {};
+    const ids = new Set<string>();
     for (let i = 0; i < 4; i++) {
       const response = await call("thread_messages", A, {
         session_id: SA,
