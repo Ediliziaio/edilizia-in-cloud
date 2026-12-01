@@ -293,9 +293,9 @@ export default function Funzionalita() {
       </section>
 
       {/* ── STICKY FILTERS + SEARCH ──────────────────────────────────────── */}
-      <div className="sticky top-[68px] z-30 bg-white/95 backdrop-blur border-b border-gray-200">
-        <div className="max-w-6xl mx-auto px-6 py-3 flex flex-col md:flex-row md:items-center gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto md:overflow-visible scrollbar-hide -mx-1 px-1">
+      <div className="sticky top-[68px] lg:top-[72px] z-30 bg-white/95 backdrop-blur border-b border-gray-200">
+        <div className="max-w-6xl mx-auto px-6 py-3 flex flex-col xl:flex-row xl:items-center gap-3">
+          <div role="region" aria-label="Filtra le funzionalità per area" tabIndex={0} className="min-w-0 flex-1 flex items-center gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 py-1 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-eic-orange">
             <FilterChip active={activeFilter === "tutti"} onClick={() => setActiveFilter("tutti")} icon={LayoutGrid} label="Tutti" count={TOTAL_COUNT} />
             {CATEGORIES.map((c) => (
               <FilterChip
@@ -315,7 +315,7 @@ export default function Funzionalita() {
             />
           </div>
 
-          <div className="md:ml-auto flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full px-3.5 py-2 md:min-w-[260px]">
+          <div className="w-full xl:w-[260px] shrink-0 flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full px-3.5 py-2">
             <Search className="w-4 h-4 text-[#111111]/40 shrink-0" />
             <input
               type="search"

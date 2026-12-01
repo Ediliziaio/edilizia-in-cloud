@@ -293,9 +293,9 @@ export default function Blog() {
       </section>
 
       {/* Category Filters */}
-      <section className="sticky top-16 z-30 bg-white/90 backdrop-blur-md border-b border-gray-200 shadow-sm">
+      <section className="sticky top-[68px] lg:top-[72px] z-30 bg-white/90 backdrop-blur-md border-b border-gray-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-6 py-4">
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
+          <div role="region" aria-label="Categorie del blog" tabIndex={0} className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-eic-orange">
             {["Tutti", ...categories].map((cat) => {
               const catSlug = categoryToSlug[cat];
               // "Tutti" stays on /blog; categories navigate to their dedicated SEO page
