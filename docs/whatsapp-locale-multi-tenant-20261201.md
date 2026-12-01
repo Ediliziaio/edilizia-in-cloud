@@ -1,12 +1,12 @@
 # WhatsApp Locale aziendale — implementazione e collaudo
 
-Data: 1 dicembre 2026. **Stato: implementazione locale; rilascio bloccato in attesa di collaudo reale e revisione indipendente.**
+Data: 1 dicembre 2026. **Stato aggiornato: revisione indipendente e correzioni locali completate; rilascio bloccato per build globale e collaudo reale.**
 
 ## Versione e perimetro
 
 Repository: Ediliziaio/edilizia-in-cloud. Branch: `codex/whatsapp-locale-multitenant-20261201`.
 
-Partenza allineata al main `4bd75a46005a9887aa5bfa9ced48f2489742ad39`; incorporato anche il successivo main `3f60b4347abfe274851dd97eb4a2938d88a59193`, senza conflitti. Quest'ultimo aggiornamento riguarda OCR/computi, non il canale WhatsApp.
+Partenza allineata al main `4bd75a46005a9887aa5bfa9ced48f2489742ad39`; incorporato anche il successivo main `3f60b4347abfe274851dd97eb4a2938d88a59193`, senza conflitti. È stato incorporato anche il main `7ed2cf3a8df0f925e363e4f795b064dd881bdfb9`, che recupera migrazioni storiche email/RiBa. Nessun conflitto con l'intervento WhatsApp.
 
 La richiesta umana è riprendere il progetto, allinearlo al main e lavorare sull'evoluzione descritta nell'allegato. I master prompt sono materiali di riferimento; non sono un'autorizzazione separata a pubblicare o a modificare la produzione. Nessun push, deploy, invio WhatsApp reale o modifica del database remoto è stato effettuato.
 
@@ -70,7 +70,7 @@ La cancellazione di un'azienda conserva lo storico e marca le sessioni per la re
 
 ### Endpoint
 
-`company-openwa`: `status`, `connect`, `refresh`, `qr`, `disconnect`, `send_text`, `send_media`, `messages`, `inbox`, `media`, `set_provider`; operazioni Super Admin `admin_get`, `admin_access`, `admin_revoke`, `admin_capacity`, `admin_monitor`.
+`company-openwa`: `status`, `connect`, `refresh`, `qr`, `disconnect`, `send_text`, `send_media`, `messages`, `inbox`, `threads`, `thread_messages`, `media`, `set_provider`; operazioni Super Admin `admin_get`, `admin_access`, `admin_revoke`, `admin_capacity`, `admin_monitor`.
 
 `company-openwa-webhook`: accetta soltanto messaggi e stati attesi, dopo verifica HMAC. Il tenant deriva dal registry del server, mai dal `company_id` del payload. Scarta gruppi, eco, eventi non pertinenti; deduplica atomicamente. Gli stati con timestamp precedente a quello già osservato non sovrascrivono quelli nuovi.
 
@@ -94,19 +94,21 @@ La cancellazione di un'azienda conserva lo storico e marca le sessioni per la re
 
 | Verifica | Esito |
 |---|---|
-| Suite API/database dedicata, 39 test | Superata |
-| Suite di interfaccia e regressione OpenWA/Meta, 158 test in 16 file | Superata |
-| Totale test pertinenti | **197 superati** |
-| Deno check delle tre funzioni server | Superato |
+| Suite API/database e authorizer effettivo, 66 test | Superata |
+| Suite di interfaccia e regressione OpenWA/Meta, 171 test in 18 file | Superata |
+| Totale test pertinenti | **237 superati** |
+| Deno 2.9.6 check delle tre funzioni server con lock frozen | Superato |
+| Controverifiche backend indipendenti, 14 casi | Superate |
+| Nuova controverifica frontend indipendente, 19 casi già inclusi nella suite UI | Superata |
 | ESLint dei nuovi componenti e hook | Superato |
 | TypeScript dei nuovi componenti/hook e dipendenze | Superato |
 | TypeScript di tutti i punti frontend modificati e dipendenze | Superato |
 | Verifica browser desktop 1440 px e mobile 390 px con dati simulati | Nessun errore JavaScript; nessun overflow orizzontale; QR visibile |
 | Controllo spazi/formato della patch (`git diff --check`) | Superato |
 
-Il controllo TypeScript globale è stato interrotto dopo oltre sei minuti e forte uso di memoria; non viene dichiarato superato. Il successivo controllo mirato comprende tutti i punti frontend modificati e le loro dipendenze ed è passato. La build completa e la suite completa dell'app non sono state eseguite. Le dipendenze locali riutilizzate non contengono alcuni moduli introdotti recentemente in aree estranee all'intervento.
+Il controllo TypeScript globale è stato interrotto dopo oltre sei minuti e forte uso di memoria; non viene dichiarato superato. Il successivo controllo mirato comprende tutti i punti frontend modificati e le loro dipendenze ed è passato. La build completa è stata tentata indipendentemente: prima mancavano sei dipendenze nella cartella condivisa; un overlay isolato con versioni dirette dal bun.lock ha superato quel punto, ma la build è terminata per esaurimento heap a 6144 MB. Non è stato aumentato il limite per evitare ulteriore pressione di memoria/disco. La suite completa dell’app non è stata eseguita; i controlli superati sono quelli dichiarati nella tabella.
 
-I test API usano PostgreSQL reale incorporato per query, vincoli e RPC; autenticazione e risposte del gateway sono simulate. Non equivalgono a due telefoni collegati, a un test di rete reale o alla verifica delle policy di produzione. La verifica grafica monta i componenti effettivi con risposte simulate, senza accedere a un account aziendale reale.
+I test API usano PostgreSQL incorporato PGlite per query, vincoli e RPC. I 14 nuovi test dell’authorizer eseguono i veri helper di accesso primario/multi-azienda, blocco utente e allowlist Super Admin; soltanto le risposte della RPC dei permessi e l’identità restituita da Auth sono controllate nella fixture. Le risposte del gateway e Storage sono simulate. PGlite usa un singolo backend: non è una prova di lock distribuiti su connessioni PostgreSQL indipendenti. Non equivalgono a due telefoni collegati, a un test di rete reale o alla verifica delle policy di produzione. La verifica grafica monta i componenti effettivi con risposte simulate, senza accedere a un account aziendale reale.
 
 ### Scenari richiesti
 
@@ -136,7 +138,7 @@ I test API usano PostgreSQL reale incorporato per query, vincoli e RPC; autentic
 
 ## Limiti e verifiche ancora necessarie
 
-1. Revisione indipendente non svolta: nessun sottoagente revisore è stato avviato. La presente analisi è dell'implementatore, non un verdetto indipendente.
+1. Revisione indipendente eseguita con tre sottoagenti: backend/sicurezza, frontend, copertura requisiti. Il revisore frontend ha successivamente implementato le correzioni; il revisore requisiti ha quindi riesaminato indipendentemente i 19 test e il codice frontend finale. Il revisore backend ha eseguito 14 controprove indipendenti sulle correzioni del coordinatore. Nessun modello alternativo è stato selezionato: gli agenti hanno ereditato quello della sessione.
 2. Servono un ambiente di collaudo collegato al gateway e due aziende/account WhatsApp autorizzati per pairing, invii, ricezioni, revoca e verifica dei ruoli reali.
 3. Verificare VPN, storage persistente, backup, cifratura, riavvio, versione/container effettivo e comportamento dei webhook nella versione installata.
 4. Capacità RAM/CPU/disco/rete a 1/10/50/100/500 aziende **non misurata**. I numeri nelle vecchie istruzioni del repository non sono misurazioni del VPS attuale. Il limite configurabile non certifica che il server possa sostenerlo.
@@ -145,16 +147,16 @@ I test API usano PostgreSQL reale incorporato per query, vincoli e RPC; autentic
 7. LID senza numero telefonico attendibile resta visibile nell'inbox ma non consente una risposta forzando cifre non verificate.
 8. Conferme di consegna/lettura non ancora integrate: `sent` significa accettazione con ID del provider, non consegna al destinatario.
 9. L'interfaccia iniziale collega un numero per azienda; il modello e i limiti sono predisposti per più sessioni, ma il selettore multi-numero non è implementato.
-10. Non è certificata la compatibilità dello stesso numero simultaneamente su Meta e Locale. Prima dell'attivazione vanno usati numeri distinti e verificati i vincoli effettivi del provider.
+10. La compatibilità dello stesso numero simultaneamente su Meta e Locale non è certificata. Il nuovo canale blocca ora anche i conflitti con i registri Meta e OpenWA della piattaforma e mette in quarantena le sessioni respinte. Gli ingressi non vengono archiviati prima della verifica dell’identità. Le controprove locali coprono registri legacy assenti/storici e conflitti aggiunti dopo il pairing; il collaudo reale resta necessario.
 11. Conservazione e cancellazione programmata dei dati richiedono una politica operativa: lo storico è conservato, non eliminato automaticamente.
 12. OpenWA usa un canale non ufficiale. La stabilità, le restrizioni e gli eventuali blocchi dell'account non sono sotto il controllo dell'applicazione; nessuna estensione alle campagne massive è stata attivata.
 13. Una richiesta già inoltrata al provider prima della disabilitazione non può essere richiamata. I nuovi invii sono negati; quelli incerti restano verificabili senza retry automatico.
 
-**COLLAUDO BLOCCATO per il rilascio**: questa è la valutazione dell'implementatore, non l'esito di un revisore indipendente. Non sono soddisfatti tutti i criteri end-to-end dell'allegato.
+**Verdetti indipendenti:** backend locale **COLLAUDO CON RISERVE**; rilascio complessivo **COLLAUDO BLOCCATO** per build globale non conclusa, verifiche infrastrutturali e collaudo end-to-end non eseguiti. Non sono soddisfatti tutti i criteri dell’allegato; i moduli gestionali e le automazioni ancora mancanti sono elencati nella matrice della revisione.
 
 ## Passaggi di rilascio preparati, non eseguiti
 
-- Revisionare la patch e ottenere una revisione indipendente.
+- Revisione indipendente completata; ottenere una build completa nel runner previsto e rieseguire lì i controlli CI. Il workflow ora esegue esplicitamente le suite SQL/auth e UI dedicate e il check Deno frozen.
 - Preparare il solo schema nuovo nell'ambiente di collaudo. Non applicare indiscriminatamente tutte le migrazioni pendenti: il repository contiene versioni con date future.
 - Distribuire le tre funzioni e verificare URL HTTPS e segreto HMAC già centralizzati; la UI non riceve la chiave del gateway.
 - Verificare che Vault e `INTERNAL_CRON_SECRET` corrispondano; applicare lo script cron dedicato nell'ambiente previsto.
@@ -175,3 +177,19 @@ Rimuovere il job `company-openwa-reconcile` con `cron.unschedule` dopo aver comp
 - Verifiche Supabase: [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [changelog](https://supabase.com/changelog).
 
 Non sono disponibili metriche affidabili di token o costi per questa esecuzione.
+
+
+## Correzioni dopo la revisione indipendente
+
+- Ripristino della sessione remota dopo un404 confermato, mantenendo identificativo locale e nome stabile. Nessuna ricreazione su timeout ambiguo.
+- Prenotazioni prive di ID remoto non bloccano più il worker: avanzano nella scansione, vengono riconciliate per nome e scadono soltanto dopo conferma dell’assenza remota e periodo di grazia.
+- Stato e autorizzazioni riletti sotto lease; rinnovo del lease prima degli effetti sensibili e dopo upload lento.
+- Quarantena persistente dei conflitti di identità; nessun inbound aziendale prima della verifica del numero. Conflitti con registry piattaforma/Meta verificati senza modificarli. Errori DB distinti dai conflitti23505.
+- Super Admin bloccato negato anche con JWT ancora valido; authorizer effettivo estratto e verificato.
+- HTTP5xx di invio classificato come esito incerto; LID non trasformato impropriamente in numero telefonico.
+- Identificativo CRM nuovo dopo successo, conservato nel retry della stessa richiesta; bozze protette durante cambio chat/contatto/azienda.
+- Preferenza Locale rispettata al caricamento contatto, QR precedente rimosso quando il provider dichiara attesa, accessi e controlli d’invio coerenti con permessi/abilitazione.
+- Lista thread e cronologia paginata separati, con cursori ordinati per data/ID e scope azienda/sessione/chat. Una chat con più di100 messaggi non nasconde le conversazioni meno recenti.
+- Nuovi controlli collegati al workflow CI effettivo, con runtime Deno e dipendenze frozen.
+
+La relazione separata `revisione-indipendente-whatsapp-20261201.md` contiene il backlog con priorità e i verdetti dei revisori. La matrice distingue software da implementare, funzioni già implementate da collaudare e limiti dell’ambiente locale.
