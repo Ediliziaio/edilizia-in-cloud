@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({
     data: new Map<string, readonly (readonly unknown[])[]>(),
     isSearching: false,
     isError: false,
-    error: null,
+    error: null as Error | null,
     refetch: vi.fn(),
   },
   perm: {
