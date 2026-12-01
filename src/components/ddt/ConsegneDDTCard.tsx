@@ -1,4 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
+import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import {
   useConsegneDDT,
@@ -108,6 +109,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
     setConfermo(false);
   };
   const consegne = useConsegneDDT(ddt.company_id, ddt.id);
+  const quoteRicezioni = useQuoteRicezioniDDT(ddt.company_id, ddt.id);
   const fatte = useMemo(
     () =>
       new Map(
@@ -115,14 +117,16 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
           r.id,
           (consegne.data ?? [])
             .filter((c) => c.riga_id === r.id)
-            .reduce((s, c) => s + Number(c.quantita), 0),
+            .reduce((s, c) => s + Number(c.quantita), 0) +
+            (quoteRicezioni.data ?? []).filter((q) => q.riga_id === r.id).reduce((s, q) => s + Number(q.quantita), 0),
         ]),
       ),
-    [righe.data, consegne.data],
+    [righe.data, consegne.data, quoteRicezioni.data],
   );
   const residui = new Map((righe.data ?? []).map((r) => [r.id, quantitaResiduaDDT(r.quantita, Number(fatte.get(r.id) ?? 0))]));
   const aperte = (righe.data ?? []).filter(
     (r) =>
+      !quoteRicezioni.isLoading && !quoteRicezioni.isError &&
       !(r.arrivo_registrato_il && !fatte.get(r.id)) &&
       !r.movimento_id &&
       (residui.get(r.id) ?? 0) > 0,
@@ -398,14 +402,14 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
         )}
       </CardHeader>
       <CardContent className="space-y-3">
-        {righe.isLoading || consegne.isLoading ? (
+        {righe.isLoading || consegne.isLoading || quoteRicezioni.isLoading ? (
           <p className="text-sm text-muted-foreground">{t("Caricamento consegne…")}</p>
-        ) : consegne.isError || righe.isError ? (
+        ) : consegne.isError || righe.isError || quoteRicezioni.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {t("Non riesco a controllare le consegne precedenti.")}{" "}
             <button
               className="underline"
-              onClick={() => void consegne.refetch()}
+              onClick={() => { void consegne.refetch(); void quoteRicezioni.refetch(); }}
             >
               {t("Riprova")}
             </button>

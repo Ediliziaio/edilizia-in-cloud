@@ -50,6 +50,7 @@ vi.mock("@/hooks/useConsegneDDT", () => ({
     refetch: vi.fn(),
   }),
 }));
+vi.mock("@/hooks/useQuoteRicezioniDDT", () => ({ useQuoteRicezioniDDT: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useControlloOrdiniDDT", () => ({
   useControlloOrdiniDDT: () => ({
     data: {
