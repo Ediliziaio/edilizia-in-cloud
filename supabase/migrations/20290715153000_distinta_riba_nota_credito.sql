@@ -1,3 +1,28 @@
+-- ============================================================================
+-- La nona famiglia: la nota di credito scalata dentro la distinta (01/12/2026)
+-- ----------------------------------------------------------------------------
+-- Il piano elencava otto famiglie. La nona è venuta fuori provando il banco di
+-- lavoro sul 10 settembre: nel foglio dell'ufficio c'è KLASSE ft 2263 a
+-- **−226,84 €**, una nota di credito che la banca ha scalato dentro l'addebito.
+-- Non è una rata nostra, non è una fattura che ci manca, e con le otto famiglie
+-- finiva in «data spostata» con una prova vera e insufficiente.
+--
+-- Conta più di 226 euro: su quella distinta è l'ULTIMA riga che resta. Banca
+-- 94.856,62 · nostre 95.083,46 dopo le altre correzioni, e 95.083,46 − 226,84
+-- fa esattamente l'addebito. Nelle dodici distinte del 2026 le note scalate
+-- così sono sette, per 4.496,05 €: chi le salta vede il proprio totale salire
+-- di altrettanto, ed è successo a due analisi indipendenti.
+--
+-- Qui NON si storna niente. Collegare una nota di credito a una fattura ha già
+-- il suo flusso, con i suoi controlli e la sua via di ritorno
+-- (`nota_credito_collega`, `nota_credito_proposta`, `CollegaNotaCreditoDialog`).
+-- Il classificatore dice che la nota c'è, dice quale, e manda lì; quando il
+-- collegamento è fatto la riga diventa «spiegata» da sé, perché il debito è
+-- davvero sceso.
+-- ============================================================================
+
+-- La famiglia nuova deve poter essere scritta in una traccia («accetta senza
+-- modifica» su una nota che non abbiamo registrato).
 alter table public.distinta_correzioni drop constraint if exists distinta_correzioni_famiglia_check;
 alter table public.distinta_correzioni add constraint distinta_correzioni_famiglia_check
   check (famiglia in (
@@ -24,6 +49,7 @@ begin
   if not found then
     raise exception 'Movimento bancario non trovato' using errcode = 'P0002';
   end if;
+  -- Il controllo dei permessi sta qui dentro, ed è lo stesso dell'elenco.
   p := public.distinta_proposta(p_movimento);
   if p->>'strumento' is null then
     return jsonb_build_object('strumento', null);
@@ -71,6 +97,8 @@ begin
   ), avvisi_insoluto as (
     select * from tutti_effetti where genere = 'insoluto'
   ), decisi_rate as (
+    -- L'ultima decisione presa su quella rata: una per riga, o il left join
+    -- qui sotto moltiplicherebbe le righe del confronto.
     select distinct on (c.rata_id) c.rata_id, c.famiglia, c.azione, c.fatta_il, c.fatta_da, c.nota
     from public.distinta_correzioni c
     where c.movimento_id = p_movimento and c.disfatta_il is null and c.rata_id is not null
@@ -83,6 +111,8 @@ begin
       where c.movimento_id = p_movimento and c.disfatta_il is null
         and nullif(e->>'id', '') is not null
     ) q order by id, fatta_il desc
+
+  -- ---- i quattro passaggi di abbinamento -----------------------------------
   ), c1 as (
     select n.rata_id, l.id as effetto_id, 'numero_e_importo'::text as via
     from (select rata_id, kn, cent,
@@ -93,6 +123,7 @@ begin
             from loro where kn is not null) l
       on l.kn = n.kn and l.cent = n.cent and l.rn = n.rn
   ), c2 as (
+    -- Lo scheletro di consonanti: «galmberti» e «GALIMBERTI» fanno glmbrt.
     select n.rata_id, l.id as effetto_id, 'importo_e_fornitore'::text as via
     from (select n.rata_id, n.cent, private.scheletro_fornitore(n.fornitore) as sk,
                  row_number() over (partition by private.scheletro_fornitore(n.fornitore), n.cent
@@ -108,6 +139,9 @@ begin
              and not exists (select 1 from c1 x where x.effetto_id = l.id)) l
       on l.sk = n.sk and l.cent = n.cent and l.rn = n.rn
   ), c2b as (
+    -- Un nome che comincia come l'altro: «PASERIO» dentro «PASERIO & PARTNERS
+    -- DI PASERIO SANDRA E VIGNATI GIULIA». Solo quando la scelta è unica da
+    -- entrambi i lati: con due possibili non si indovina.
     select n.rata_id, l.id as effetto_id, 'importo_e_fornitore'::text as via
     from nostre_piu n
     join loro l on l.cent = n.cent and private.nomi_simili(n.fornitore, l.fornitore)
@@ -124,6 +158,8 @@ begin
               and not exists (select 1 from c1 x where x.rata_id = n2.rata_id)
               and not exists (select 1 from c2 x where x.rata_id = n2.rata_id)) = 1
   ), c3 as (
+    -- L'importo da solo. I gruppi dello stesso importo si accoppiano in ordine:
+    -- quale sia quale non cambia niente, perché l'importo è identico.
     select n.rata_id, l.id as effetto_id, 'solo_importo'::text as via
     from (select n.rata_id, n.cent,
                  row_number() over (partition by n.cent order by n.rata_id) as rn
@@ -142,6 +178,11 @@ begin
     select * from c1 union all select * from c2 union all
     select * from c2b union all select * from c3
   ), c4a as (
+    -- Stessa fattura, importo diverso: la coppia che porta una differenza.
+    -- Entro il 20%, perché oltre non è un netto a pagare né uno sconto: la
+    -- fattura CAME da 43.871,20 € contro un effetto da 14.623,73 ha lo stesso
+    -- numero, e chiamarla «sconto del 67%» sarebbe la risposta sbagliata — è
+    -- una rata da spezzare in tre, e la trova la famiglia 1.
     select n.rata_id, l.id as effetto_id, (l.cent - n.cent) as scarto_cent,
            'numero'::text as via
     from nostre_piu n
@@ -157,6 +198,11 @@ begin
             where n2.kn = l.kn and n2.cent <> l.cent
               and not exists (select 1 from coppie x where x.rata_id = n2.rata_id)) = 1
   ), c4b as (
+    -- Stesso fornitore, importo vicino: lo sconto che l'ufficio ha concordato
+    -- a voce. HABITAT 5.850 € e la banca ne ritira 5.670: 180 € di differenza,
+    -- e il numero della fattura sui due fogli è scritto in modo diverso («61»
+    -- contro «61/EL»), quindi per numero non si incontrano. Resta una coppia
+    -- solo se da entrambi i lati la scelta è unica.
     select n.rata_id, l.id as effetto_id, (l.cent - n.cent) as scarto_cent,
            'fornitore'::text as via
     from nostre_piu n
@@ -189,7 +235,11 @@ begin
     select l.* from loro l
     where not exists (select 1 from coppie x where x.effetto_id = l.id)
       and not exists (select 1 from c4 x where x.effetto_id = l.id)
+
+  -- ---- famiglia 1: la rata non spezzata ------------------------------------
   ), spezza_multiplo as (
+    -- k volte lo stesso effetto. Il residuo ammesso è k-1 centesimi: è quello
+    -- che l'arrotondamento lascia dividendo un importo in k parti.
     select distinct on (n.rata_id)
            n.rata_id, (n.cent / l.cent)::int as pezzi, l.importo as pezzo,
            jsonb_build_array(jsonb_build_object(
@@ -202,6 +252,8 @@ begin
       and abs(n.cent - (n.cent / l.cent) * l.cent) <= (n.cent / l.cent) - 1
     order by n.rata_id, (n.cent / l.cent), l.id
   ), spezza_somma as (
+    -- La somma esatta di N effetti della stessa fattura (o, in mancanza del
+    -- numero, dello stesso fornitore).
     select n.rata_id, count(*)::int as pezzi, null::numeric as pezzo,
            jsonb_agg(jsonb_build_object(
              'id', l.id, 'numero', l.numero, 'fornitore', l.fornitore,
@@ -214,6 +266,8 @@ begin
     having count(*) >= 2 and sum(l.cent) = n.cent
   ), spezza as (
     select * from spezza_multiplo union all select * from spezza_somma
+
+  -- ---- famiglie 2 e 3: la rata c'è, ma altrove ----------------------------
   ), altrove as (
     select distinct on (l.id)
            l.id as effetto_id, r.id as rata_id, r.metodo, r.scadenza,
@@ -235,6 +289,16 @@ begin
            or (l.kf is not null
                and private.nomi_simili(coalesce(s.name, f.cedente_ragione_sociale), l.fornitore)))
     order by l.id, (private.chiave_numero_fattura(f.numero_fattura) = l.kn) desc, r.scadenza, r.id
+
+  -- ---- famiglia 1, il caso che conta: la rata da spezzare sta FUORI --------
+  -- Questo è l'83% del buco, e la prima versione non lo vedeva: cercava la
+  -- rata da spezzare solo dentro la distinta. Ma una rata non spezzata NON è
+  -- nella distinta — ha una scadenza sola, spesso vecchia, e a volte dice
+  -- perfino «bonifico». GALIMBERTI FTV/00843: 13.050 € una rata al 30/06 a
+  -- bonifico, e la banca ne ritira 4.350 (13.050 ÷ 3) in tre distinte. CAME ft
+  -- 101: 43.871,20 al 31/07, e tre Ri.Ba. da 14.623,73.
+  -- La prova è aritmetica: la nostra rata aperta di quel fornitore è k volte
+  -- l'effetto, k fra 2 e 12, col residuo dell'arrotondamento (k-1 centesimi).
   ), altrove_multiplo as (
     select distinct on (l.id)
            l.id as effetto_id, r.id as rata_id, r.metodo, r.scadenza, r.importo,
@@ -257,15 +321,22 @@ begin
     where l.cent > 0
       and not exists (select 1 from nostre_piu n where n.rata_id = r.id)
       and not exists (select 1 from altrove a where a.effetto_id = l.id)
+      -- Una sola rata di quel fornitore deve essere divisibile così: con due
+      -- candidate non si indovina quale spezzare.
       and (private.chiave_numero_fattura(f.numero_fattura) = l.kn
            or (l.kf is not null
                and private.nomi_simili(coalesce(s.name, f.cedente_ragione_sociale), l.fornitore)))
+      -- Una rata già spezzata in rate uguali non si spezza di nuovo: se di
+      -- quella fattura esiste già una rata dell'importo dell'effetto, il caso
+      -- è «data spostata», non «rata non spezzata».
       and not exists (
         select 1 from public.rate_fornitori r2
         where r2.company_id = t.company_id and r2.company_cost_id = r.company_cost_id
           and round(r2.importo * 100)::bigint = l.cent)
     order by l.id, (private.chiave_numero_fattura(f.numero_fattura) = l.kn) desc,
              (round(r.importo * 100)::bigint / l.cent), r.scadenza, r.id
+
+  -- ---- famiglia 6: l'insoluto ---------------------------------------------
   ), insoluti_banca as (
     select b.id, b.booking_date, round(abs(b.amount), 2) as importo,
            round(abs(b.amount) * 100)::bigint as cent, left(b.description, 200) as causale
@@ -285,6 +356,8 @@ begin
       and (a.kn is null or n.kn is null or a.kn = n.kn)
     where not exists (select 1 from insoluto_rata x where x.rata_id = n.rata_id)
     order by n.rata_id, a.id
+
+  -- ---- famiglia 8: la fattura che non abbiamo ------------------------------
   ), mai_vista as (
     select l.id as effetto_id
     from loro_fuori l
@@ -297,6 +370,19 @@ begin
         where f.company_id = t.company_id
           and (private.chiave_numero_fattura(f.numero_fattura) = l.kn
                or round(coalesce(f.netto_a_pagare, f.totale_documento, 0) * 100)::bigint = l.cent))
+
+  -- ---- le righe, nei tre posti --------------------------------------------
+
+  -- ---- famiglia 9: la nota di credito scalata dentro la distinta ------------
+  -- Il piano ne elencava otto, e una nona c'era nascosta nei dati: un effetto
+  -- NEGATIVO. La banca scala la nota di credito dentro l'addebito — KLASSE ft
+  -- 2263, −226,84 € nella distinta del 10/09 — e quei soldi non sono né una
+  -- rata nostra né una fattura mancante. Nelle dodici distinte sono sette note
+  -- per 4.496,05 €, e chi le saltava vedeva il totale salire di altrettanto.
+  -- Qui NON si storna niente: il collegamento di una nota di credito ha il suo
+  -- flusso (`nota_credito_collega`, `CollegaNotaCreditoDialog`), con i suoi
+  -- controlli e la sua via di ritorno. Il classificatore dice che c'è, dice
+  -- quale, e manda lì.
   ), note_credito as (
     select distinct on (l.id)
            l.id as effetto_id, f.id as nota_id, f.company_id,
@@ -337,6 +423,7 @@ begin
     join nostre_piu n on n.rata_id = x.rata_id
     join loro l on l.id = x.effetto_id
   ), righe_scarto as (
+    -- Le coppie con una differenza: famiglia 4, o 5.
     select jsonb_build_object(
              'chiave', 'sca:' || n.rata_id::text,
              'stato', case when q.automatica then 'spiegata' else 'da_decidere' end,
@@ -384,7 +471,10 @@ begin
   ), righe_nostre_fuori as (
     select jsonb_build_object(
              'chiave', 'nos:' || n.rata_id::text,
-             'stato', case when d.rata_id is not null then 'spiegata' else 'da_decidere' end,
+             'stato', case when d.rata_id is not null then 'spiegata'
+                           when sp.rata_id is not null then 'da_decidere'
+                           when ins.rata_id is not null then 'da_decidere'
+                           else 'da_decidere' end,
              'famiglia', coalesce(d.famiglia,
                            case when sp.rata_id is not null then 'rata_non_spezzata'
                                 when ins.rata_id is not null then 'insoluto'
@@ -428,6 +518,8 @@ begin
              'chiave', 'lor:' || l.id::text,
              'stato', case when de.id is not null then 'spiegata'
                            when sp.rata_id is not null then 'spiegata'
+                           -- Una nota di credito già collegata ha già fatto il
+                           -- suo lavoro: il debito è sceso di quell'importo.
                            when nc.stornato > 0 then 'spiegata'
                            else 'da_decidere' end,
              'famiglia', coalesce(de.famiglia,
@@ -435,6 +527,10 @@ begin
                                 when sp.rata_id is not null then 'rata_non_spezzata'
                                 when a.effetto_id is not null then a.famiglia
                                 when am.effetto_id is not null then 'rata_non_spezzata'
+                                -- La fattura c'è (`mai_vista` non l'ha trovata
+                                -- estranea) ma nessuna rata aperta le somiglia:
+                                -- è un effetto ripresentato su una rata già
+                                -- chiusa, non una fattura che ci manca.
                                 when mv.effetto_id is null then 'data_spostata'
                                 else 'fattura_mancante' end),
              'azione', coalesce(de.azione,
@@ -553,6 +649,8 @@ begin
     'altri_addebiti_quel_giorno', (p->>'altri_addebiti_quel_giorno')::int,
     'nostro', round(v_nostro, 2),
     'loro', round(v_loro, 2),
+    -- I due scarti si leggono insieme: quello contro la banca è il pagamento,
+    -- quello contro i documenti dice se l'ufficio e la banca si parlano.
     'scarto_banca', round((p->>'residuo')::numeric - v_nostro, 2),
     'scarto_documenti', round((p->>'residuo')::numeric - v_loro, 2),
     'documenti', v_docs,
@@ -561,5 +659,10 @@ begin
 end
 $$;
 
-notify pgrst, 'reload schema';
+revoke all on function public.distinta_confronto(uuid) from public, anon;
+grant execute on function public.distinta_confronto(uuid) to authenticated, service_role;
 
+comment on function public.distinta_confronto(uuid) is
+  'Il confronto di una distinta Ri.Ba./RID effetto per effetto: nostro, loro, scarto. Ogni riga finisce fra le abbinate, le differenze spiegate (con il nome della famiglia e la prova aritmetica) o quelle da decidere. Non scrive niente.';
+
+notify pgrst, 'reload schema';

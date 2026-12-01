@@ -32,9 +32,14 @@ interface MovimentoTx {
  * giroconto. Le spese vere diventano un costo «senza fattura» già pagato (con
  * commessa, mezzo e ricevuta allegata); il resto si chiude con la sua categoria.
  */
-export function MovimentoSenzaFattura({ tx, companyId, onFatto }: {
+export function MovimentoSenzaFattura({ tx, companyId, fornitoreId, onFatto }: {
   tx: MovimentoTx;
   companyId: string;
+  /**
+   * Il fornitore, dove si sa già chi è (dalla coda delle uscite senza documento, che lo deduce
+   * dalla causale: 01/12/2026). Il costo nasce intestato a lui invece che a nessuno.
+   */
+  fornitoreId?: string | null;
   onFatto: () => void;
 }) {
   const t = useT();
@@ -78,6 +83,7 @@ export function MovimentoSenzaFattura({ tx, companyId, onFatto }: {
         p_riferimento: riferimento.trim() || null,
         p_commessa: spesa && commessa !== NESSUNO ? commessa : null,
         p_mezzo: spesa && mezzo !== NESSUNO ? mezzo : null,
+        p_fornitore: fornitoreId ?? null,
       });
       if (error) {
         const { titolo, testo } = erroreSenzaFattura(error);
