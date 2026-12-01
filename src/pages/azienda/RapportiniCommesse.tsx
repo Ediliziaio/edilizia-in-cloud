@@ -1,3 +1,4 @@
+import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
 import { BarraApprovazioneMultipla } from "@/components/orders/BarraApprovazioneMultipla";
 import { alternaTutti, contaArretrato, GIORNI_ARRETRATO, inArretrato, selezionabile, selezioneValida } from "@/lib/orders/approvazioneMultipla";
@@ -49,7 +50,7 @@ import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { cn } from "@/lib/utils";
 import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
 import {
-  andamentoMese, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
+  andamentoMese, campiRicercaRapportino, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
   oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, statoDi, totaliRapportini,
   type RapportinoRiga, type VistaRapportini,
 } from "@/lib/orders/rapportiniMese";
@@ -201,6 +202,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const persona = params.get("rap_persona") || "";
   const stato = params.get("rap_stato") || "";
   const testo = params.get("rap_q") || "";
+  const erroriRicerca = useMemo(() => documentSearchErrors(testo), [testo]);
   const aperto = params.get("rap_id");
   const arretrato = params.get("rap_arretrato") === "1";
   const { canApprove, puoDecidereSu } = useDecisioneRapportino("");
@@ -217,18 +219,22 @@ function Pagina({ companyId }: { companyId?: string }) {
     }, { replace });
 
   const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
-  const righe = letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righe = letturaRapportini.isError ? RAPPORTINI_VUOTI : letturaRapportini.data ?? RAPPORTINI_VUOTI;
   const isLoading = letturaRapportini.isLoading;
   const isError = letturaRapportini.isError;
   const isFetching = letturaRapportini.isFetching;
   const refetch = () => letturaRapportini.refetch();
+  const cercaNeiRapportini = !!testo.trim();
+  const testiRicerca = useMemo(() => cercaNeiRapportini
+    ? new Map(righe.map(r => [r.id, prepareDocumentSearchFields(campiRicercaRapportino(r))])) : undefined,
+  [righe, cercaNeiRapportini]);
 
   const senzaGiorno = useMemo(() => {
-    const base = filtraRapportini(righe, { cantiere, persona, stato, testo });
+    const base = filtraRapportini(righe, { cantiere, persona, stato, testo }, testiRicerca);
     return arretrato ? base.filter((r) => inArretrato(r, oggi)) : base;
-  }, [righe, cantiere, persona, stato, testo, arretrato, oggi]);
+  }, [righe, cantiere, persona, stato, testo, arretrato, oggi, testiRicerca]);
   // L'arretrato si conta a prescindere dal suo stesso filtro, così il numero resta e il clic lo toglie.
-  const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo }), oggi), [righe, cantiere, persona, testo, oggi]);
+  const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo }, testiRicerca), oggi), [righe, cantiere, persona, testo, oggi, testiRicerca]);
   const filtrate = useMemo(() => filtraRapportini(senzaGiorno, { giorno }), [senzaGiorno, giorno]);
   const documenti = useMemo(() => documentiCantiere(filtrate, [], "rapportino"), [filtrate]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
@@ -460,6 +466,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                 ))}
               </div>
             </div>
+            {erroriRicerca.length > 0 && <p role="status" className="px-3 py-2 text-xs text-amber-700">{erroriRicerca.map(e => t(e)).join(" ")}</p>}
             {filtriAttivi && (
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-600">
                 {giorno && (
