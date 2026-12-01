@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "Recherche indisponible. Réessayez.",
+  "Riprova ricerca": "Relancer la recherche",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "Recherche dans le contenu indisponible : recherche dans les données de la liste.",
+  "Cerca DDT, articoli, note o riferimenti…": "Rechercher des bons de livraison, articles, notes ou références…",
+  "Verifica dei permessi di ricerca…": "Vérification des autorisations de recherche…",
+  "Cerca richiesta, articoli o note…": "Rechercher des demandes, articles ou notes…",
+  "Cerca OdA, articoli o note…": "Rechercher des bons de commande, articles ou notes…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "Vous n’avez pas l’autorisation de rechercher dans le contenu des bons de livraison.",
+  "Impossibile verificare i permessi di ricerca.": "Impossible de vérifier les autorisations de recherche.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "Impossible de rechercher dans le contenu des demandes. La recherche est incomplète.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "Impossible de rechercher dans le contenu des commandes. La recherche est incomplète.",
+  "Non hai accesso ai contenuti di questi documenti.": "Vous n’avez pas accès au contenu de ces documents.",
+  "Contenuti della ricerca non disponibili. Riprova.": "Contenu de recherche indisponible. Réessayez.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "La recherche dépasse 20 000 lignes. Sélectionnez moins de documents avec les filtres de la liste, puis réessayez.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "Autorisations indisponibles. Rechargez la page et réessayez.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "Pour les dates, le statut et les montants, utilisez les filtres de la liste.",
   "DDT già registrato: apri quello esistente.": "bon de livraison déjà enregistré : ouvrez celui qui existe déjà.",
   "DDT creato, ma allegato non caricato": "Bon de livraison créé, mais pièce jointe non chargée",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "Ouvrez le bon de livraison créé et ajoutez la pièce jointe sans en créer une autre.",

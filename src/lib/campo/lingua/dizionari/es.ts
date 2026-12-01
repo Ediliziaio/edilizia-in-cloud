@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "Búsqueda no disponible. Inténtalo de nuevo.",
+  "Riprova ricerca": "Reintentar búsqueda",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "Búsqueda en el contenido no disponible: se busca en los datos de la lista.",
+  "Cerca DDT, articoli, note o riferimenti…": "Buscar albaranes, artículos, notas o referencias…",
+  "Verifica dei permessi di ricerca…": "Comprobando permisos de búsqueda…",
+  "Cerca richiesta, articoli o note…": "Buscar solicitudes, artículos o notas…",
+  "Cerca OdA, articoli o note…": "Buscar pedidos de compra, artículos o notas…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "No tienes permiso para buscar en el contenido de los albaranes.",
+  "Impossibile verificare i permessi di ricerca.": "No se han podido comprobar los permisos de búsqueda.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "No se ha podido buscar en el contenido de las solicitudes. La búsqueda está incompleta.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "No se ha podido buscar en el contenido de los pedidos. La búsqueda está incompleta.",
+  "Non hai accesso ai contenuti di questi documenti.": "No tienes acceso al contenido de estos documentos.",
+  "Contenuti della ricerca non disponibili. Riprova.": "Contenido de búsqueda no disponible. Inténtalo de nuevo.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "La búsqueda supera las 20.000 líneas. Selecciona menos documentos con los filtros de la lista e inténtalo de nuevo.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "Permisos no disponibles. Recarga la página e inténtalo de nuevo.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "Para fechas, estado e importes, utiliza los filtros de la lista.",
   "DDT già registrato: apri quello esistente.": "Albarán de transporte ya registrado: abrir el existente.",
   "DDT creato, ma allegato non caricato": "Albarán creado, pero no se ha cargado el archivo adjunto",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "Abrir el albarán creado y añadir el archivo adjunto sin crear otro.",

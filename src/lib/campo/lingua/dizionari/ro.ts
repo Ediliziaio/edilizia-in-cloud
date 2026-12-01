@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "Căutare indisponibilă. Încearcă din nou.",
+  "Riprova ricerca": "Reîncearcă căutarea",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "Căutarea în conținut nu este disponibilă: se caută în datele listei.",
+  "Cerca DDT, articoli, note o riferimenti…": "Caută avize, articole, note sau referințe…",
+  "Verifica dei permessi di ricerca…": "Se verifică permisiunile de căutare…",
+  "Cerca richiesta, articoli o note…": "Caută cereri, articole sau note…",
+  "Cerca OdA, articoli o note…": "Caută comenzi de achiziție, articole sau note…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "Nu ai permisiunea de a căuta în conținutul avizelor.",
+  "Impossibile verificare i permessi di ricerca.": "Nu se pot verifica permisiunile de căutare.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "Nu se poate căuta în conținutul cererilor. Căutarea este incompletă.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "Nu se poate căuta în conținutul comenzilor. Căutarea este incompletă.",
+  "Non hai accesso ai contenuti di questi documenti.": "Nu ai acces la conținutul acestor documente.",
+  "Contenuti della ricerca non disponibili. Riprova.": "Conținutul căutării nu este disponibil. Încearcă din nou.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "Căutarea depășește 20.000 de rânduri. Selectează mai puține documente folosind filtrele listei, apoi încearcă din nou.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "Permisiuni indisponibile. Reîncarcă pagina și încearcă din nou.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "Pentru date, stare și sume, folosește filtrele listei.",
   "DDT già registrato: apri quello esistente.": "Aviz de însoțire a mărfii deja înregistrat: deschideți-l pe cel existent.",
   "DDT creato, ma allegato non caricato": "Aviz de însoțire a mărfii creat, dar anexa nu a fost încărcată",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "Deschideți avizul de însoțire a mărfii creat și adăugați atașamentul fără a crea altul.",

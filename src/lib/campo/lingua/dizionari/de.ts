@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "Suche nicht verfügbar. Bitte erneut versuchen.",
+  "Riprova ricerca": "Suche erneut versuchen",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "Inhaltssuche nicht verfügbar: Es wird in den Listendaten gesucht.",
+  "Cerca DDT, articoli, note o riferimenti…": "Lieferscheine, Artikel, Notizen oder Referenzen suchen…",
+  "Verifica dei permessi di ricerca…": "Suchberechtigungen werden geprüft…",
+  "Cerca richiesta, articoli o note…": "Anfragen, Artikel oder Notizen suchen…",
+  "Cerca OdA, articoli o note…": "Bestellungen, Artikel oder Notizen suchen…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "Du hast keine Berechtigung, die Inhalte der Lieferscheine zu durchsuchen.",
+  "Impossibile verificare i permessi di ricerca.": "Die Suchberechtigungen konnten nicht geprüft werden.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "Die Inhalte der Anfragen konnten nicht durchsucht werden. Die Suche ist unvollständig.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "Die Inhalte der Bestellungen konnten nicht durchsucht werden. Die Suche ist unvollständig.",
+  "Non hai accesso ai contenuti di questi documenti.": "Du hast keinen Zugriff auf die Inhalte dieser Dokumente.",
+  "Contenuti della ricerca non disponibili. Riprova.": "Suchinhalte nicht verfügbar. Bitte erneut versuchen.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "Die Suche umfasst mehr als 20.000 Zeilen. Wähle mit den Listenfiltern weniger Dokumente aus und versuche es erneut.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "Berechtigungen nicht verfügbar. Lade die Seite neu und versuche es erneut.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "Verwende für Datum, Status und Beträge die Listenfilter.",
   "DDT già registrato: apri quello esistente.": "Lieferschein bereits registriert: Öffnen Sie den vorhandenen.",
   "DDT creato, ma allegato non caricato": "Lieferschein erstellt, aber Anhang nicht hochgeladen",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "Öffnen Sie den erstellten Lieferschein und fügen Sie den Anhang hinzu, ohne einen weiteren zu erstellen.",

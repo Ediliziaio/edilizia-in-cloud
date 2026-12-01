@@ -23,6 +23,33 @@ import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
+it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in tutte le lingue", () => {
+  const frasi = [
+    "Ricerca non disponibile. Riprova.",
+    "Riprova ricerca",
+    "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.",
+    "Cerca DDT, articoli, note o riferimenti…",
+    "Verifica dei permessi di ricerca…",
+    "Cerca richiesta, articoli o note…",
+    "Cerca OdA, articoli o note…",
+    "Non hai i permessi per cercare nei contenuti dei DDT.",
+    "Impossibile verificare i permessi di ricerca.",
+    "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.",
+    "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.",
+    "Non hai accesso ai contenuti di questi documenti.",
+    "Contenuti della ricerca non disponibili. Riprova.",
+    "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.",
+    "Permessi non disponibili. Ricarica la pagina e riprova.",
+    "Per date, stato e importi usa i filtri dell’elenco."
+  ];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) {
+      expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+      expect(dizionario[frase], `${lingua}: ${frase}`).not.toBe(frase);
+    }
+  }
+});
+
 it("revisione OCR: anche le frasi dinamiche hanno traduzioni con gli stessi parametri", () => {
   const frasi = [
     "Lettura da controllare: confronta i dati con l'originale prima di confermarli.",

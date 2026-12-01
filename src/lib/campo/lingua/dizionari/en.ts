@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "Search unavailable. Please try again.",
+  "Riprova ricerca": "Retry search",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "Content search unavailable: searching the list data.",
+  "Cerca DDT, articoli, note o riferimenti…": "Search delivery notes, items, notes or references…",
+  "Verifica dei permessi di ricerca…": "Checking search permissions…",
+  "Cerca richiesta, articoli o note…": "Search requests, items or notes…",
+  "Cerca OdA, articoli o note…": "Search purchase orders, items or notes…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "You do not have permission to search delivery note contents.",
+  "Impossibile verificare i permessi di ricerca.": "Unable to check search permissions.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "Unable to search request contents. The search is incomplete.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "Unable to search order contents. The search is incomplete.",
+  "Non hai accesso ai contenuti di questi documenti.": "You do not have access to the contents of these documents.",
+  "Contenuti della ricerca non disponibili. Riprova.": "Search contents unavailable. Please try again.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "The search exceeds 20,000 lines. Select fewer documents using the list filters, then try again.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "Permissions unavailable. Reload the page and try again.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "For dates, status and amounts, use the list filters.",
   "DDT già registrato: apri quello esistente.": "Delivery note already registered: open the existing one.",
   "DDT creato, ma allegato non caricato": "Delivery note created, but attachment not uploaded",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "Open the created delivery note and add the attachment without creating another one.",

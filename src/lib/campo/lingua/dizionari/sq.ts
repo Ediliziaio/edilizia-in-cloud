@@ -2,6 +2,22 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Ricerca non disponibile. Riprova.": "Kërkimi nuk është i disponueshëm. Provo përsëri.",
+  "Riprova ricerca": "Provo përsëri kërkimin",
+  "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.": "Kërkimi në përmbajtje nuk është i disponueshëm: po kërkohet në të dhënat e listës.",
+  "Cerca DDT, articoli, note o riferimenti…": "Kërko fletëdorëzime, artikuj, shënime ose referenca…",
+  "Verifica dei permessi di ricerca…": "Po verifikohen lejet e kërkimit…",
+  "Cerca richiesta, articoli o note…": "Kërko kërkesa, artikuj ose shënime…",
+  "Cerca OdA, articoli o note…": "Kërko porosi blerjeje, artikuj ose shënime…",
+  "Non hai i permessi per cercare nei contenuti dei DDT.": "Nuk ke leje të kërkosh në përmbajtjen e fletëdorëzimeve.",
+  "Impossibile verificare i permessi di ricerca.": "Nuk mund të verifikohen lejet e kërkimit.",
+  "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.": "Nuk mund të kërkohet në përmbajtjen e kërkesave. Kërkimi nuk është i plotë.",
+  "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.": "Nuk mund të kërkohet në përmbajtjen e porosive. Kërkimi nuk është i plotë.",
+  "Non hai accesso ai contenuti di questi documenti.": "Nuk ke qasje në përmbajtjen e këtyre dokumenteve.",
+  "Contenuti della ricerca non disponibili. Riprova.": "Përmbajtja e kërkimit nuk është e disponueshme. Provo përsëri.",
+  "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.": "Kërkimi tejkalon 20.000 rreshta. Zgjidh më pak dokumente me filtrat e listës dhe provo përsëri.",
+  "Permessi non disponibili. Ricarica la pagina e riprova.": "Lejet nuk janë të disponueshme. Ringarko faqen dhe provo përsëri.",
+  "Per date, stato e importi usa i filtri dell’elenco.": "Për datat, statusin dhe shumat, përdor filtrat e listës.",
   "DDT già registrato: apri quello esistente.": "Fletëdërgesa tashmë është regjistruar: hap atë ekzistuesen.",
   "DDT creato, ma allegato non caricato": "Fletëdërgesa është krijuar, por bashkëngjitja nuk është ngarkuar",
   "Apri il DDT creato e aggiungi l'allegato senza crearne un altro.": "Hap fletëdërgesën të krijuar dhe shto bashkëngjitjen pa krijuar një tjetër.",
