@@ -34,6 +34,7 @@ export type ConfigFieldType =
   | 'calendar_select'        // calendario di prenotazione (marketing_calendars)
   | 'calendar_multi_select'  // più calendari insieme (marketing_calendars)
   | 'order_status_select'    // fase commessa dell'azienda (order_statuses)
+  | 'company_whatsapp_locale_media'
   | 'company_whatsapp_locale_session_select' // sessione isolata dell’azienda, nessuna rotazione
   | 'whatsapp_locale_number_select' // numero WhatsApp Locale della piattaforma (openwa_numbers)
   | 'whatsapp_template_select' // modello WhatsApp approvato da Meta (wa_meta_templates)
@@ -1732,7 +1733,8 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'provider', label: 'Provider', type: 'select', required: true, options: [{value:'openwa',label:'WhatsApp Locale'}], defaultValue:'openwa' },
       { id: 'sessione_locale', label: 'Sessione WhatsApp aziendale', type: 'company_whatsapp_locale_session_select', required: true, helpText: 'Scegli il numero dell’azienda. Nessuna selezione automatica o cambio mittente.' },
-      { id: 'messaggio', label: 'Testo messaggio', type: 'textarea', required: true, supportsVariables: true },
+      { id: 'messaggio', label: 'Testo o didascalia', type: 'textarea', required: true, supportsVariables: true, helpText: 'Obbligatorio se non alleghi foto o PDF.' },
+      { id: 'allegato_locale', label: 'Foto o PDF', type: 'company_whatsapp_locale_media' },
       { id: 'finalita', label: 'Finalità', type: 'select', required: true, options: [{value:'marketing',label:'Marketing (consenso registrato obbligatorio)'},{value:'transactional',label:'Comunicazione operativa richiesta'}], defaultValue:'marketing' },
       { id: 'finestra_inizio', label: 'Invia dalle (ora italiana)', type: 'text', required: true, placeholder:'08:00', defaultValue:'08:00' },
       { id: 'finestra_fine', label: 'Invia fino alle (ora italiana)', type: 'text', required: true, placeholder:'20:00', defaultValue:'20:00' },
@@ -2484,6 +2486,7 @@ export function campiObbligatoriMancanti(
     .filter((f) => f.required)
     .filter((f) => !(daModello && (f.id === "oggetto" || f.id === "corpo")))
     .filter((f) => !(daModelloWhatsApp && f.id === "messaggio"))
+    .filter((f) => !(itemId === "invia_whatsapp_locale_azienda" && !vuotoCampo((data?.allegato_locale as any)?.id) && f.id === "messaggio"))
     .filter((f) => vuotoCampo(data?.[f.id]));
 }
 

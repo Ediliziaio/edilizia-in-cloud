@@ -1568,7 +1568,14 @@ function OrderDetailInner() {
     <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
-      <div className="flex justify-end px-3 py-2"><CompanyWhatsappAction companyId={companyId} context={{type:"order",id:id!}} recipientLabel={(order.customer ? nomeClienteProfilo(order.customer) : order.client_name) || "Cliente della commessa"} recipientPhone={order.customer?.phone || order.client_phone} initialText={`Buongiorno, in merito alla commessa ${order.order_code || ""}.`} compact /></div>
+      <div className="flex justify-end px-3 py-2"><CompanyWhatsappAction companyId={companyId} context={{type:"order",id:id!}} recipientLabel={(order.customer ? nomeClienteProfilo(order.customer) : order.client_name) || "Cliente della commessa"} recipientPhone={order.customer?.phone || order.client_phone} initialText={`Buongiorno, in merito alla commessa ${order.order_code || ""}.`} document={permissions.canViewOrderAmounts ? {
+        name: `Commessa-${order.order_code || id}.pdf`,
+        generate: async () => {
+          const blob = await getPdfBlobForOrder();
+          if (!blob) throw new Error("Impossibile generare il PDF cliente della commessa.");
+          return blob;
+        },
+      } : undefined} compact /></div>
       {lavoroExtraDa && permissions.canEditOrders && permissions.canViewOrderAmounts && companyId && (
         <LavoroExtraDaPreventivo quoteId={lavoroExtraDa} orderId={id!} companyId={companyId} context={contestoVarianti}
           onChiudi={() => setParametriUrl((p) => { const n = new URLSearchParams(p); n.delete("lavoro_extra_da"); return n; }, { replace: true })} />

@@ -1,3 +1,7 @@
+import {
+  CompanyOpenWaQueueMediaError,
+  uploadCompanyOpenWaQueueMedia,
+} from "./companyOpenWaQueueMedia.ts";
 import { isCompanyOpenWaSuppressed } from "./companyOpenWaSuppression.ts";
 import {
   cancelCompanyOpenWaJob,
@@ -24,7 +28,9 @@ import type { OwaFetchResult } from "./openwaSend.ts";
 
 type Admin = any;
 export type CompanyOpenWaDeps = {
-  authenticate: (req: Request) => Promise<{ userId: string; admin: Admin; readClient?:Admin }>;
+  authenticate: (
+    req: Request,
+  ) => Promise<{ userId: string; admin: Admin; readClient?: Admin }>;
   superAdmin: (admin: Admin, userId: string) => Promise<void>;
   authorize: (
     admin: Admin,
@@ -32,7 +38,7 @@ export type CompanyOpenWaDeps = {
     companyId: string,
     permissions: string[],
   ) => Promise<void>;
-  authorizeRecord?:CompanyOpenWaDeps['authorize'];
+  authorizeRecord?: CompanyOpenWaDeps["authorize"];
   remote: (path: string, init?: RequestInit) => Promise<OwaFetchResult>;
   webhook: () => Promise<{ url: string; secret: string }>;
 };
@@ -138,8 +144,10 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       }
     };
     try {
-      const { userId, admin, readClient=admin } = await deps.authenticate(req);
-      const recordAuthorize=deps.authorizeRecord??deps.authorize;
+      const { userId, admin, readClient = admin } = await deps.authenticate(
+        req,
+      );
+      const recordAuthorize = deps.authorizeRecord ?? deps.authorize;
       if (Number(req.headers.get("content-length") ?? 0) > 12_000_000) {
         fail(413, "Richiesta troppo grande");
       }
@@ -158,7 +166,9 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       let nativeContext: { type: string; id: string } | null = null;
       let nativeAuthorized = false;
       if (
-        !["send_media", "send_context"].includes(action) && raw.length > 40_000
+        !["send_media", "send_context", "queue_media_upload"].includes(
+          action,
+        ) && raw.length > 40_000
       ) {
         fail(413, "Richiesta troppo grande");
       }
@@ -245,11 +255,42 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           recordAuthorize,
           readClient,
         );
+        if (Object.hasOwn(body, "expected_recipient_phone")) {
+          const expected = tenantPhone(body.expected_recipient_phone);
+          if (!expected) {
+            fail(
+              400,
+              "Numero del documento non valido: aggiorna la scheda prima di preparare il PDF.",
+            );
+          }
+          if (expected !== resolved.phone) {
+            fail(
+              409,
+              "Il destinatario della scheda è cambiato. Aggiorna i dati e prepara nuovamente il PDF prima dell’invio.",
+            );
+          }
+        }
         nativeContext = { type: resolved.type, id: resolved.id };
         nativeAuthorized = true;
         body.to = resolved.phone;
         body.contact_id = resolved.contactId;
         action = body.media_base64 ? "send_media" : "send_text";
+      }
+      if (action === "queue_media_upload") {
+        if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
+          fail(400, "Azienda non valida.");
+        }
+        if (!(await accessState(admin, companyId)).allowed) {
+          fail(403, "Canale sospeso o disabilitato.");
+        }
+        const media = await uploadCompanyOpenWaQueueMedia(admin, {
+          companyId,
+          sessionId: body.session_id,
+          actorId: userId,
+          base64: body.media_base64,
+          mimeType: body.media_type,
+        });
+        return reply(media);
       }
       if (action.startsWith("admin_")) {
         await deps.superAdmin(admin, userId);
@@ -365,6 +406,50 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
           fail(400, "Azienda non valida");
         }
+        if (action === "admin_list_suppressions") {
+          const phone = body.phone == null || body.phone === ""
+            ? null
+            : tenantPhone(body.phone);
+          if (body.phone && !phone) fail(400, "Numero non valido.");
+          let query = admin.from("company_openwa_suppressions").select(
+            "recipient_phone,reason,suppressed_at,version",
+          ).eq("company_id", companyId);
+          if (phone) query = query.eq("recipient_phone", phone);
+          const suppressions = await result(
+            query.order("suppressed_at", { ascending: false }).limit(50),
+          );
+          return reply({ suppressions });
+        }
+        if (action === "admin_release_suppression") {
+          const phone = tenantPhone(body.phone);
+          if (
+            !phone || !Number.isSafeInteger(body.version) || body.version < 1 ||
+            body.confirmed !== true || typeof body.reference !== "string" ||
+            body.reference.trim().length < 10 ||
+            body.reference.trim().length > 500
+          ) {
+            fail(
+              400,
+              "Conferma e riferimento della nuova richiesta di contatto sono obbligatori.",
+            );
+          }
+          const released = await result<boolean>(
+            admin.rpc("company_openwa_release_suppression", {
+              p_company: companyId,
+              p_phone: phone,
+              p_version: body.version,
+              p_actor: userId,
+              p_reference: body.reference.trim(),
+            }),
+          );
+          if (!released) {
+            fail(
+              409,
+              "Opposizione aggiornata o già rimossa: aggiorna l’elenco e verifica la nuova richiesta.",
+            );
+          }
+          return reply({ ok: true });
+        }
         if (action === "admin_get") {
           const { access } = await accessState(admin, companyId);
           const sessions = await result(
@@ -396,9 +481,11 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             !Number.isInteger(dailyLimit) || dailyLimit < 0 ||
             dailyLimit > 500 || !Number.isInteger(gap) || gap < 5 || gap > 3600
           ) fail(400, "Limiti di invio non validi");
-          const retention = body.retention_days === 0
-            ? null
-            : body.retention_days ?? prior?.retention_days ?? null;
+          const retention = Object.hasOwn(body, "retention_days")
+            ? (body.retention_days === 0 || body.retention_days === null
+              ? null
+              : body.retention_days)
+            : prior?.retention_days ?? null;
           if (
             retention !== null &&
             (!Number.isInteger(retention) || retention < 30 || retention > 3650)
@@ -426,6 +513,9 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             enabled: body.enabled,
             suspended: body.suspended,
             max_sessions: body.max_sessions,
+            retention_days: retention,
+            daily_limit: dailyLimit,
+            min_gap_seconds: gap,
           });
           // Revoke access first. A failed stop never restores send authorization.
           const sessions = await result<any[]>(
@@ -492,6 +582,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             sessionId: body.session_id,
             contactId: body.contact_id,
             text: body.text,
+            mediaId: body.media_id,
             sourceKey: `ui:${body.request_id}`,
             purpose: body.purpose,
             windowStart: body.window_start,
@@ -511,16 +602,23 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           ? ["can_edit_settings_integrations"]
           : viewPermissions;
         if (!nativeAuthorized) {
-          if(action==='status')await recordAuthorize(admin,userId,companyId,permissions);
-          else await deps.authorize(admin, userId, companyId, permissions);
+          if (action === "status") {
+            await recordAuthorize(admin, userId, companyId, permissions);
+          } else await deps.authorize(admin, userId, companyId, permissions);
         }
         const { access, allowed } = await accessState(admin, companyId);
         if (action === "status") {
-          const scope = await result<any>(admin.from("staff_permissions").select("only_assigned,only_my_warehouse").eq("company_id",companyId).eq("user_id",userId).maybeSingle());
-          const recordOnly = scope?.only_assigned === true || scope?.only_my_warehouse === true;
+          const scope = await result<any>(
+            admin.from("staff_permissions").select(
+              "only_assigned,only_my_warehouse",
+            ).eq("company_id", companyId).eq("user_id", userId).maybeSingle(),
+          );
+          const recordOnly = scope?.only_assigned === true ||
+            scope?.only_my_warehouse === true;
           if (!allowed) {
             return reply({
               enabled: false,
+              history_allowed: !!access,
               record_only: recordOnly,
               suspended: !!access?.suspended,
               preferred_provider: access?.preferred_provider ?? "meta",
@@ -535,6 +633,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           );
           return reply({
             enabled: true,
+            history_allowed: true,
             record_only: recordOnly,
             suspended: false,
             preferred_provider: access.preferred_provider,
@@ -1003,7 +1102,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (contact.optout_whatsapp) {
           fail(403, "Il contatto ha rinunciato ai messaggi WhatsApp.");
         }
-        to = tenantPhone(contact.phone);
+        if (!nativeContext) to = tenantPhone(contact.phone);
         contactId = contact.id;
       }
       if (!to) {
@@ -1012,7 +1111,9 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           "Numero destinatario non valido. Usa il prefisso internazionale.",
         );
       }
-      if (await isCompanyOpenWaSuppressed(admin,companyId,to)) fail(403,"Il destinatario ha rinunciato ai messaggi WhatsApp.");
+      if (await isCompanyOpenWaSuppressed(admin, companyId, to)) {
+        fail(403, "Il destinatario ha rinunciato ai messaggi WhatsApp.");
+      }
       // Explicit destination never overrides the selected CRM contact. Free-form
       // test sends still honor opt-out on every matching company contact.
       const contacts = await result<any[]>(
@@ -1173,9 +1274,39 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           : OWA_PATHS.sendImage(session.provider_session_id))
         : OWA_PATHS.sendText(session.provider_session_id);
       await renewLease();
-      if (await isCompanyOpenWaSuppressed(admin,companyId,to)) {
-        await result(admin.from("company_openwa_messages").update({status:"failed",error:"Opposizione ricevuta prima dell'invio"}).eq("id",message.id));
-        fail(403,"Il destinatario ha rinunciato ai messaggi WhatsApp.");
+      if (await isCompanyOpenWaSuppressed(admin, companyId, to)) {
+        await result(
+          admin.from("company_openwa_messages").update({
+            status: "failed",
+            error: "Opposizione ricevuta prima dell'invio",
+          }).eq("id", message.id),
+        );
+        fail(403, "Il destinatario ha rinunciato ai messaggi WhatsApp.");
+      }
+      if (nativeContext && Object.hasOwn(body, "expected_recipient_phone")) {
+        const current = await resolveCompanyWaContext(
+          admin,
+          companyId,
+          nativeContext,
+          userId,
+          recordAuthorize,
+          readClient,
+        );
+        if (
+          current.phone !== to ||
+          tenantPhone(body.expected_recipient_phone) !== to
+        ) {
+          await result(
+            admin.from("company_openwa_messages").update({
+              status: "failed",
+              error: "Destinatario cambiato prima dell'invio",
+            }).eq("id", message.id),
+          );
+          fail(
+            409,
+            "Il destinatario della scheda è cambiato. Prepara nuovamente il PDF prima dell’invio.",
+          );
+        }
       }
       const sent = await deps.remote(sendPath, {
         method: "POST",
@@ -1226,7 +1357,10 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           headers: { ...Object.fromEntries(e.headers), ...headers },
         });
       }
-      if (e instanceof ChannelError || e instanceof CompanyWaContextError) {
+      if (
+        e instanceof ChannelError || e instanceof CompanyWaContextError ||
+        e instanceof CompanyOpenWaQueueMediaError
+      ) {
         return reply({ error: e.message }, e.status);
       }
       return reply(

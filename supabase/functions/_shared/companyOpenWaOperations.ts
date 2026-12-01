@@ -1,3 +1,4 @@
+import { cleanupCompanyOpenWaQueueMedia } from "./companyOpenWaQueueMedia.ts";
 import { validUuid } from "./companyOpenWaPolicy.ts";
 export function receiptFromPayload(
   event: string,
@@ -55,28 +56,72 @@ export async function maintainCompanyOpenWa(
   if (claimed.error) throw new Error("Retention claim failed");
   const result = { health: health.available, purged: 0, failed: 0 };
   for (const row of claimed.data ?? []) {
-    if (!validUuid(row.id) || !validUuid(row.company_id)) {result.failed++;continue;}
-    const token=crypto.randomUUID();
-    const lock=await admin.rpc('company_openwa_retention_acquire',{p_company:row.company_id,p_token:token});
-    if(lock.error||lock.data!==true)continue;
-    try{
-      const valid=await admin.rpc('company_openwa_retention_validate',{p_id:row.id,p_company:row.company_id,p_token:token});
-      if(valid.error){result.failed++;continue;}
-      if(valid.data!==true)continue;
-      if(row.media_path){
-        if(!row.media_path.startsWith(`${row.company_id}/`)){result.failed++;continue;}
-        const renew=await admin.rpc('company_openwa_retention_renew',{p_company:row.company_id,p_token:token});
-        if(renew.error||renew.data!==true){result.failed++;continue;}
-        const removed=await admin.storage.from('company-openwa-media').remove([row.media_path]);
-        if(removed.error){result.failed++;continue;}
+    if (!validUuid(row.id) || !validUuid(row.company_id)) {
+      result.failed++;
+      continue;
+    }
+    const token = crypto.randomUUID();
+    const lock = await admin.rpc("company_openwa_retention_acquire", {
+      p_company: row.company_id,
+      p_token: token,
+    });
+    if (lock.error || lock.data !== true) continue;
+    try {
+      const valid = await admin.rpc("company_openwa_retention_validate", {
+        p_id: row.id,
+        p_company: row.company_id,
+        p_token: token,
+      });
+      if (valid.error) {
+        result.failed++;
+        continue;
       }
-      const finished=await admin.rpc('company_openwa_retention_finish',{p_id:row.id,p_company:row.company_id,p_token:token});
-      if(finished.error||finished.data!==true)result.failed++;else result.purged++;
-    }finally{await admin.rpc('company_openwa_retention_release',{p_company:row.company_id,p_token:token});}
+      if (valid.data !== true) continue;
+      if (row.media_path) {
+        if (!row.media_path.startsWith(`${row.company_id}/`)) {
+          result.failed++;
+          continue;
+        }
+        const renew = await admin.rpc("company_openwa_retention_renew", {
+          p_company: row.company_id,
+          p_token: token,
+        });
+        if (renew.error || renew.data !== true) {
+          result.failed++;
+          continue;
+        }
+        const removed = await admin.storage.from("company-openwa-media").remove(
+          [row.media_path],
+        );
+        if (removed.error) {
+          result.failed++;
+          continue;
+        }
+      }
+      const finished = await admin.rpc("company_openwa_retention_finish", {
+        p_id: row.id,
+        p_company: row.company_id,
+        p_token: token,
+      });
+      if (finished.error || finished.data !== true) result.failed++;
+      else result.purged++;
+    } finally {
+      await admin.rpc("company_openwa_retention_release", {
+        p_company: row.company_id,
+        p_token: token,
+      });
+    }
   }
   const jobs = await admin.rpc("company_openwa_redact_finished_jobs", {});
   if (jobs.error) result.failed++;
   const alerts = await admin.rpc("company_openwa_evaluate_alerts", {});
   if (alerts.error) result.failed++;
-  return { ...result, redacted_jobs: jobs.data ?? 0, alerts: alerts.data ?? 0 };
+  const queueMedia = await cleanupCompanyOpenWaQueueMedia(admin);
+  result.failed += queueMedia.failed;
+  return {
+    ...result,
+    queue_media: queueMedia,
+    redacted_jobs: jobs.data ?? 0,
+    alerts: alerts.data ?? 0,
+  };
 }

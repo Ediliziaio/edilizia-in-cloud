@@ -1,3 +1,4 @@
+import { CompanyWhatsappSuppressionAdmin } from "./CompanyWhatsappSuppressionAdmin";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -215,6 +216,7 @@ export default function CompanyWhatsappLocaleAdmin(
             </Button>
           </div>
         ))}
+        <CompanyWhatsappSuppressionAdmin key={companyId} companyId={companyId} />
         <details>
           <summary>Storico attivazioni e operazioni</summary>
           {q.data.audits.map((a) => (

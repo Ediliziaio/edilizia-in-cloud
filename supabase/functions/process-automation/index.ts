@@ -2774,7 +2774,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId));
       try {
         const job=await enqueueCompanyOpenWa(supabase,{
-          companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,
+          companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,mediaId:ncfg.allegato_locale?.id??null,
           sourceKey:`automation:${queueItem.id}:${queueItem.current_node_id??"send"}`,
           purpose:ncfg.finalita==="transactional"?"transactional":"marketing",
           windowStart:ncfg.finestra_inizio||"08:00",windowEnd:ncfg.finestra_fine||"20:00",timezone:"Europe/Rome",

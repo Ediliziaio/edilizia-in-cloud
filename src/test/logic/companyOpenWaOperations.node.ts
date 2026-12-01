@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { A, B, makeDb, USER } from "../helpers/companyOpenWaDb";
-import { resolveCompanyWaContext, authorizeCompanyWaContextRecord } from "../../../supabase/functions/_shared/companyOpenWaContext";
+import {
+  authorizeCompanyWaContextRecord,
+  resolveCompanyWaContext,
+} from "../../../supabase/functions/_shared/companyOpenWaContext";
 import { createCompanyOpenWaHandler } from "../../../supabase/functions/_shared/companyOpenWaHandler";
 import { createCompanyOpenWaWebhook } from "../../../supabase/functions/_shared/companyOpenWaWebhook";
 import {
@@ -319,51 +322,242 @@ describe("Company-native recipient resolution", () => {
   });
 });
 
-describe("Retention serialization and record-scoped reads",()=>{
- it("does not claim or purge during an active send lease",async()=>{
-  await call("send_text",{session_id:SESSION,request_id:USER,to:"393339876543",text:"Once"});
-  await ctx.db.query("UPDATE company_openwa_messages SET created_at=now()-interval '90 days'");
-  await ctx.db.query("UPDATE company_openwa_access SET retention_days=30");
-  await ctx.admin.rpc("company_openwa_acquire",{p_company:A,p_token:USER});
-  expect((await ctx.admin.rpc("company_openwa_retention_claim",{p_limit:50})).data).toEqual([]);
-  await ctx.admin.rpc("company_openwa_release",{p_company:A,p_token:USER});
-  const claims=(await ctx.admin.rpc("company_openwa_retention_claim",{p_limit:50})).data;
-  expect(claims).toHaveLength(1);
-  expect((await ctx.admin.rpc("company_openwa_retention_finish",{p_id:claims[0].id,p_company:A,p_token:USER})).data).toBe(false);
-  await ctx.admin.rpc("company_openwa_retention_acquire",{p_company:A,p_token:USER});
-  expect((await ctx.admin.rpc("company_openwa_acquire",{p_company:A,p_token:CONTACT})).data).toBe(false);
-  expect((await ctx.admin.rpc("company_openwa_retention_finish",{p_id:claims[0].id,p_company:A,p_token:USER})).data).toBe(true);
- });
- it("retains the explicit purge policy after a company is deleted",async()=>{
-  await call("send_text",{session_id:SESSION,request_id:USER,to:"393339876543",text:"Private"});
-  await ctx.db.query("UPDATE company_openwa_messages SET created_at=now()-interval '90 days'");
-  await ctx.db.query("UPDATE company_openwa_access SET retention_days=30");
-  await ctx.db.query("DELETE FROM companies WHERE id=$1",[A]);
-  expect((await maintainCompanyOpenWa(ctx.admin,remote)).purged).toBe(1);
- });
- it("uses the authenticated record reader for recipient and history authorization",async()=>{
-  await ctx.db.exec("ALTER TABLE profiles ADD COLUMN phone text;ALTER TABLE profiles ADD COLUMN marketing_contact_id uuid");
-  await ctx.db.query("INSERT INTO profiles(id,company_id,phone) VALUES($1,$2,$3)",[CONTACT,A,"393330000000"]);
-  const hidden={from:()=>({select:()=>({eq(){return this},maybeSingle:async()=>({data:null,error:null})})})};
-  await expect(resolveCompanyWaContext(ctx.admin,A,{type:"customer",id:CONTACT},USER,async()=>{},hidden)).rejects.toMatchObject({status:404});
-  await expect(authorizeCompanyWaContextRecord(ctx.admin,A,{type:"customer",id:CONTACT},USER,async()=>{},hidden)).rejects.toMatchObject({status:404});
- });
+describe("Retention serialization and record-scoped reads", () => {
+  it("does not claim or purge during an active send lease", async () => {
+    await call("send_text", {
+      session_id: SESSION,
+      request_id: USER,
+      to: "393339876543",
+      text: "Once",
+    });
+    await ctx.db.query(
+      "UPDATE company_openwa_messages SET created_at=now()-interval '90 days'",
+    );
+    await ctx.db.query("UPDATE company_openwa_access SET retention_days=30");
+    await ctx.admin.rpc("company_openwa_acquire", {
+      p_company: A,
+      p_token: USER,
+    });
+    expect(
+      (await ctx.admin.rpc("company_openwa_retention_claim", { p_limit: 50 }))
+        .data,
+    ).toEqual([]);
+    await ctx.admin.rpc("company_openwa_release", {
+      p_company: A,
+      p_token: USER,
+    });
+    const claims =
+      (await ctx.admin.rpc("company_openwa_retention_claim", { p_limit: 50 }))
+        .data;
+    expect(claims).toHaveLength(1);
+    expect(
+      (await ctx.admin.rpc("company_openwa_retention_finish", {
+        p_id: claims[0].id,
+        p_company: A,
+        p_token: USER,
+      })).data,
+    ).toBe(false);
+    await ctx.admin.rpc("company_openwa_retention_acquire", {
+      p_company: A,
+      p_token: USER,
+    });
+    expect(
+      (await ctx.admin.rpc("company_openwa_acquire", {
+        p_company: A,
+        p_token: CONTACT,
+      })).data,
+    ).toBe(false);
+    expect(
+      (await ctx.admin.rpc("company_openwa_retention_finish", {
+        p_id: claims[0].id,
+        p_company: A,
+        p_token: USER,
+      })).data,
+    ).toBe(true);
+  });
+  it("retains the explicit purge policy after a company is deleted", async () => {
+    await call("send_text", {
+      session_id: SESSION,
+      request_id: USER,
+      to: "393339876543",
+      text: "Private",
+    });
+    await ctx.db.query(
+      "UPDATE company_openwa_messages SET created_at=now()-interval '90 days'",
+    );
+    await ctx.db.query("UPDATE company_openwa_access SET retention_days=30");
+    await ctx.db.query("DELETE FROM companies WHERE id=$1", [A]);
+    expect((await maintainCompanyOpenWa(ctx.admin, remote)).purged).toBe(1);
+  });
+  it("uses the authenticated record reader for recipient and history authorization", async () => {
+    await ctx.db.exec(
+      "ALTER TABLE profiles ADD COLUMN phone text;ALTER TABLE profiles ADD COLUMN marketing_contact_id uuid",
+    );
+    await ctx.db.query(
+      "INSERT INTO profiles(id,company_id,phone) VALUES($1,$2,$3)",
+      [CONTACT, A, "393330000000"],
+    );
+    const hidden = {
+      from: () => ({
+        select: () => ({
+          eq() {
+            return this;
+          },
+          maybeSingle: async () => ({ data: null, error: null }),
+        }),
+      }),
+    };
+    await expect(
+      resolveCompanyWaContext(
+        ctx.admin,
+        A,
+        { type: "customer", id: CONTACT },
+        USER,
+        async () => {},
+        hidden,
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      authorizeCompanyWaContextRecord(
+        ctx.admin,
+        A,
+        { type: "customer", id: CONTACT },
+        USER,
+        async () => {},
+        hidden,
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
 });
 
-describe("Signed STOP through the real request handlers",()=>{
- it("persists a STOP while disabled and rejects subsequent manual sends after reenable",async()=>{
-  await ctx.db.query("UPDATE company_openwa_access SET enabled=false");
-  expect((await hook({event:"message.received",session:"remote-a",data:{id:"stop-1",from:"393339876543@c.us",body:"STOP"}})).status).toBe(200);
-  expect((await ctx.db.query("SELECT * FROM company_openwa_suppressions WHERE company_id=$1",[A])).rows).toHaveLength(1);
-  await ctx.db.query("UPDATE company_openwa_access SET enabled=true");
-  expect((await call("send_text",{session_id:SESSION,request_id:USER,to:"393339876543",text:"Blocked"})).status).toBe(403);
-  expect(remote.mock.calls.filter(([path])=>/send-(text|image|document)$/.test(path))).toHaveLength(0);
- });
- it("uses a late positive delivery receipt to settle an unknown job without another send",async()=>{
-  await call("send_text",{session_id:SESSION,request_id:USER,to:"393339876543",text:"Once"});
-  await ctx.db.query("INSERT INTO company_openwa_jobs(id,company_id,session_id,contact_id,recipient_phone,actor_id,source_key,fingerprint,purpose,body,status) VALUES($1,$2,$3,$4,'393339876543',$1,'late','fp','transactional','Once','unknown')",[USER,A,SESSION,CONTACT]);
-  await hook({event:"message.ack",session:"remote-a",data:{messageId:"msg-1",status:"delivered"}});
-  expect((await ctx.db.query<any>("SELECT status FROM company_openwa_jobs")).rows[0].status).toBe("sent");
-  expect(remote.mock.calls.filter(([p])=>p.endsWith("send-text"))).toHaveLength(1);
- });
+describe("Signed STOP through the real request handlers", () => {
+  it("persists a STOP while disabled and rejects subsequent manual sends after reenable", async () => {
+    await ctx.db.query("UPDATE company_openwa_access SET enabled=false");
+    expect(
+      (await hook({
+        event: "message.received",
+        session: "remote-a",
+        data: { id: "stop-1", from: "393339876543@c.us", body: "STOP" },
+      })).status,
+    ).toBe(200);
+    expect(
+      (await ctx.db.query(
+        "SELECT * FROM company_openwa_suppressions WHERE company_id=$1",
+        [A],
+      )).rows,
+    ).toHaveLength(1);
+    await ctx.db.query("UPDATE company_openwa_access SET enabled=true");
+    expect(
+      (await call("send_text", {
+        session_id: SESSION,
+        request_id: USER,
+        to: "393339876543",
+        text: "Blocked",
+      })).status,
+    ).toBe(403);
+    expect(
+      remote.mock.calls.filter(([path]) =>
+        /send-(text|image|document)$/.test(path)
+      ),
+    ).toHaveLength(0);
+  });
+  it("uses a late positive delivery receipt to settle an unknown job without another send", async () => {
+    await call("send_text", {
+      session_id: SESSION,
+      request_id: USER,
+      to: "393339876543",
+      text: "Once",
+    });
+    await ctx.db.query(
+      "INSERT INTO company_openwa_jobs(id,company_id,session_id,contact_id,recipient_phone,actor_id,source_key,fingerprint,purpose,body,status) VALUES($1,$2,$3,$4,'393339876543',$1,'late','fp','transactional','Once','unknown')",
+      [USER, A, SESSION, CONTACT],
+    );
+    await hook({
+      event: "message.ack",
+      session: "remote-a",
+      data: { messageId: "msg-1", status: "delivered" },
+    });
+    expect(
+      (await ctx.db.query<any>("SELECT status FROM company_openwa_jobs"))
+        .rows[0].status,
+    ).toBe("sent");
+    expect(remote.mock.calls.filter(([p]) => p.endsWith("send-text")))
+      .toHaveLength(1);
+  });
+});
+
+describe("Retention settings through the actual administrative endpoint", () => {
+  it("accepts explicit null from the UI to disable retention while omitted fields preserve policy", async () => {
+    await ctx.db.query("UPDATE company_openwa_access SET retention_days=30");
+    const base = { enabled: true, suspended: false, max_sessions: 1 };
+    expect((await call("admin_access", base)).status).toBe(200);
+    expect(
+      (await ctx.db.query<any>(
+        "SELECT retention_days FROM company_openwa_access",
+      )).rows[0].retention_days,
+    ).toBe(30);
+    expect(
+      (await call("admin_access", { ...base, retention_days: null })).status,
+    ).toBe(200);
+    expect(
+      (await ctx.db.query<any>(
+        "SELECT retention_days FROM company_openwa_access",
+      )).rows[0].retention_days,
+    ).toBeNull();
+    const audits = (await ctx.db.query<any>(
+      "SELECT details FROM company_openwa_audit WHERE action='access_changed' ORDER BY created_at DESC",
+    )).rows;
+    expect(audits[0].details.retention_days).toBeNull();
+  });
+});
+
+describe("Generated document recipient snapshot", () => {
+  it("rejects a stale generated PDF recipient before contacting the provider", async () => {
+    await ctx.db.exec(
+      "CREATE TABLE quotes(id uuid,company_id uuid,contact_id uuid,client_phone text)",
+    );
+    await ctx.db.query("INSERT INTO quotes VALUES($1,$2,NULL,'393330000002')", [
+      CONTACT,
+      A,
+    ]);
+    const response = await call("send_context", {
+      session_id: SESSION,
+      request_id: USER,
+      context: { type: "quote", id: CONTACT },
+      expected_recipient_phone: "393330000001",
+      media_type: "application/pdf",
+      media_base64: btoa("%PDF-1.7 old recipient"),
+    });
+    expect(response.status).toBe(409);
+    expect(remote).not.toHaveBeenCalled();
+    expect((await ctx.db.query("SELECT * FROM company_openwa_messages")).rows)
+      .toHaveLength(0);
+  });
+  it("keeps the authoritative customer number instead of replacing it with a differently linked CRM phone", async () => {
+    await ctx.db.exec(
+      "ALTER TABLE profiles ADD COLUMN phone text;ALTER TABLE profiles ADD COLUMN marketing_contact_id uuid",
+    );
+    await ctx.db.query(
+      "INSERT INTO marketing_contacts(id,company_id,phone) VALUES($1,$2,'393330000002')",
+      [USER, A],
+    );
+    await ctx.db.query(
+      "INSERT INTO profiles(id,company_id,phone,marketing_contact_id) VALUES($1,$2,'393330000001',$3)",
+      [CONTACT, A, USER],
+    );
+    const response = await call("send_context", {
+      session_id: SESSION,
+      request_id: USER,
+      context: { type: "customer", id: CONTACT },
+      expected_recipient_phone: "393330000001",
+      text: "Per il cliente",
+    });
+    expect(response.status).toBe(200);
+    expect(
+      JSON.parse(
+        remote.mock.calls.find(([p]) => p.endsWith("send-text"))![1]
+          .body as string,
+      ).chatId,
+    ).toBe("393330000001@c.us");
+  });
 });

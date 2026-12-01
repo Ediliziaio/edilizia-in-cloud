@@ -1,3 +1,4 @@
+import { CompanyWhatsappQueueAttachment } from "./config-panels/CompanyWhatsappQueueAttachment";
 import { companyWaInvoke, type CompanyWaStatus } from "@/hooks/useCompanyWhatsappLocale";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {InboundWebhookPicker} from './config-panels/InboundWebhookPicker';
@@ -1228,8 +1229,10 @@ function ConfigField({
         />
       )}
 
+      {field.type === "company_whatsapp_locale_media" && <CompanyWhatsappQueueAttachment companyId={companyId} sessionId={nodeConfig?.sessione_locale} value={value} onChange={onChange}/> }
+
       {field.type === "company_whatsapp_locale_session_select" && (
-        <Select value={value || "__none__"} onValueChange={(v)=>onChange(v==="__none__"?null:v)}>
+        <Select value={value || "__none__"} onValueChange={(v)=>{onChange(v==="__none__"?null:v);onPatch?.({sessione_locale:v==="__none__"?null:v,allegato_locale:null});}}>
           <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli il numero aziendale")}/></SelectTrigger>
           <SelectContent>
             <SelectItem value="__none__">{tr("Scegli il numero aziendale")}</SelectItem>

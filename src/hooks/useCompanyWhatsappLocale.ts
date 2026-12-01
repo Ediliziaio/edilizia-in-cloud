@@ -13,6 +13,8 @@ export interface CompanyWaSession {
 export interface CompanyWaStatus {
   enabled: boolean;
   suspended: boolean;
+  /** Context history remains readable after sending is disabled. */
+  history_allowed?: boolean;
   preferred_provider?: "meta" | "openwa";
   /** Restricted operators can work only through an authorized native record. */
   record_only?: boolean;

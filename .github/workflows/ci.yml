@@ -447,7 +447,7 @@ jobs:
         run: |
           bun run test:build-memory
           bun run test:company-openwa
-          bunx vitest run --maxWorkers=2 src/test/ui/companyWhatsappLocale.test.tsx src/test/ui/companyWhatsappLocaleInbox.test.tsx src/test/ui/companyWhatsappLocaleRequest.test.ts src/test/ui/companyWhatsappNativeAction.test.tsx src/test/ui/companyWhatsappRecordOnly.test.tsx src/test/ui/companyWhatsappAdminMonitor.test.tsx src/test/ui/companyOpenWaAutomationCatalog.test.tsx src/test/logic/companyOpenWaAutomationRuntime.test.ts
+          bunx vitest run --maxWorkers=2 src/test/ui/companyWhatsappLocale.test.tsx src/test/ui/companyWhatsappLocaleInbox.test.tsx src/test/ui/companyWhatsappLocaleRequest.test.ts src/test/ui/companyWhatsappNativeAction.test.tsx src/test/ui/companyWhatsappRecordOnly.test.tsx src/test/ui/companyWhatsappAdminMonitor.test.tsx src/test/ui/companyOpenWaAutomationCatalog.test.tsx src/test/ui/companyOpenWaQueueAttachment.test.tsx src/test/ui/moduleQuoteWhatsapp.test.tsx src/test/ui/companyWhatsappSuppressionAdmin.test.tsx src/test/logic/companyOpenWaAutomationRuntime.test.ts
           bun run check:company-openwa-runtime
 
       - name: Run critical tests

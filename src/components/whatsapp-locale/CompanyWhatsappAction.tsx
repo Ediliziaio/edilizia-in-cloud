@@ -42,6 +42,7 @@ interface Props {
   initialText?: string;
   canSend?: boolean;
   compact?: boolean;
+  document?: { name: string; generate: () => Promise<Blob> };
 }
 
 /** The context id is the authority. The server resolves both ownership and
@@ -59,7 +60,7 @@ export function CompanyWhatsappAction(props: Props) {
     employee: p.canEditOperai || p.canEditPersone,
     team: p.canEditSettingsOrders,
   };
-  const allowed = props.canSend !== false && !p.isLoading && !p.solaLettura &&
+  const allowed = !p.isLoading && !p.solaLettura &&
     permission[props.context.type];
   if (!props.companyId || !allowed) return null;
   return (
@@ -79,6 +80,8 @@ function CompanyWhatsappActionInner(
     recipientPhone,
     initialText = "",
     compact,
+    document,
+    canSend = true,
   }: Props & { companyId: string },
 ) {
   const status = useCompanyWhatsappLocale(companyId);
@@ -89,6 +92,7 @@ function CompanyWhatsappActionInner(
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef<string | null>(null);
+  const generatedRecipient = useRef<string | null>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -97,6 +101,7 @@ function CompanyWhatsappActionInner(
       mounted.current = false;
     };
   }, []);
+  const canSendNow = canSend && !!status.data?.enabled && !status.data?.suspended;
   const sessions = status.data?.sessions ?? [];
   const connected = sessions.filter((s) => s.state === "connected");
   const sessionId = selected || (connected.length === 1 ? connected[0].id : "");
@@ -104,8 +109,38 @@ function CompanyWhatsappActionInner(
   const changeDraft = () => {
     request.current = null;
   };
+  const prepareDocument = async () => {
+    if (!document || inFlight.current || !canSendNow) return;
+    inFlight.current = true;
+    setBusy(true);
+    setFile(null);
+    generatedRecipient.current = null;
+    changeDraft();
+    try {
+      // Capture before the asynchronous renderer: the backend compares this
+      // precondition against its fresh record destination, never as an override.
+      const expectedPhone = (recipientPhone ?? "").replace(/[^0-9]/g, "");
+      if (!/^[0-9]{7,15}$/.test(expectedPhone)) {
+        throw new Error("Verifica numero della scheda e aggiorna prima di generare PDF.");
+      }
+      const blob = await document.generate();
+      if (blob.size > 8_000_000) throw new Error("PDF troppo grande: massimo 8 MB.");
+      if (!blob.size || await blob.slice(0, 5).text() !== "%PDF-") {
+        throw new Error("Il documento generato non è un PDF valido.");
+      }
+      if (!mounted.current) return;
+      generatedRecipient.current = expectedPhone;
+      setFile(new File([blob], document.name, { type: "application/pdf" }));
+      changeDraft();
+    } catch (e) {
+      if (mounted.current) toast.error((e as Error).message);
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
   const send = async () => {
-    if (inFlight.current || !ready || (!text.trim() && !file)) return;
+    if (inFlight.current || !canSendNow || !ready || (!text.trim() && !file)) return;
     inFlight.current = true;
     setBusy(true);
     request.current ??= crypto.randomUUID();
@@ -136,6 +171,9 @@ function CompanyWhatsappActionInner(
         }
         payload.media_base64 = btoa(binary);
         payload.media_type = file.type;
+        if (generatedRecipient.current) {
+          payload.expected_recipient_phone = generatedRecipient.current;
+        }
       }
       await companyWaInvoke("send_context", companyId, payload);
       if (!mounted.current) return;
@@ -150,6 +188,7 @@ function CompanyWhatsappActionInner(
       });
       setText("");
       setFile(null);
+      generatedRecipient.current = null;
       setOpen(false);
       toast.success("Messaggio accettato da WhatsApp Locale");
     } catch (e) {
@@ -159,7 +198,7 @@ function CompanyWhatsappActionInner(
       if (mounted.current) setBusy(false);
     }
   };
-  if (!status.data?.enabled) return null;
+  if (!canSendNow && !status.data?.history_allowed) return null;
   return (
     <>
       <Button
@@ -168,7 +207,7 @@ function CompanyWhatsappActionInner(
         size={compact ? "sm" : "default"}
         onClick={() => setOpen(true)}
       >
-        <MessageCircle className="mr-2 h-4 w-4" />WhatsApp Locale
+        <MessageCircle className="mr-2 h-4 w-4" />{canSendNow ? "WhatsApp Locale" : "Storico WhatsApp Locale"}
       </Button>
       <Dialog
         open={open}
@@ -178,13 +217,12 @@ function CompanyWhatsappActionInner(
       >
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Scrivi con WhatsApp Locale</DialogTitle>
+            <DialogTitle>{canSendNow ? "Scrivi con WhatsApp Locale" : "Storico WhatsApp Locale"}</DialogTitle>
             <DialogDescription>
-              Invio dal numero aziendale collegato. Il destinatario viene
-              verificato sulla scheda salvata.
+              {canSendNow ? "Invio dal numero aziendale collegato. Il destinatario viene verificato sulla scheda salvata." : "Gli invii sono disabilitati. Puoi consultare lo storico di questa scheda."}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          {canSendNow && <div className="space-y-4">
             <p className="break-words text-sm">
               Destinatario:{" "}
               <strong>{recipientLabel || "Recapito della scheda"}</strong>
@@ -234,6 +272,22 @@ function CompanyWhatsappActionInner(
                 }}
               />
             </div>
+            {document && (
+              <div className="space-y-1">
+                <Button type="button" variant="outline" disabled={busy}
+                  onClick={() => void prepareDocument()}>
+                  Prepara PDF della scheda
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Il PDF viene preparato solo su richiesta. Controlla l’allegato prima di inviarlo.
+                </p>
+              </div>
+            )}
+            {file && <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="break-all">Allegato: {file.name}</span>
+              <Button type="button" variant="ghost" size="sm" disabled={busy}
+                onClick={() => { setFile(null); generatedRecipient.current = null; changeDraft(); }}>Rimuovi allegato</Button>
+            </div>}
             <div className="space-y-1">
               <Label
                 htmlFor={`wa-file-${context.id}`}
@@ -248,6 +302,7 @@ function CompanyWhatsappActionInner(
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 disabled={busy}
                 onChange={(e) => {
+                  generatedRecipient.current = null;
                   setFile(e.target.files?.[0] ?? null);
                   changeDraft();
                 }}
@@ -258,7 +313,7 @@ function CompanyWhatsappActionInner(
               non viene reinviato automaticamente; controlla la conversazione
               prima di creare un nuovo invio.
             </p>
-          </div>
+          </div>}
           <CompanyWhatsappContextHistory
             companyId={companyId}
             context={context}
@@ -273,13 +328,13 @@ function CompanyWhatsappActionInner(
             >
               Annulla
             </Button>
-            <Button
+            {canSendNow && <Button
               type="button"
               disabled={busy || !ready || (!text.trim() && !file)}
               onClick={() => void send()}
             >
               {busy ? "Invio in corso…" : "Invia con WhatsApp Locale"}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

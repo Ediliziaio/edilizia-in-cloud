@@ -10,6 +10,7 @@
  * scendono nella barra in basso del passo — indietro, PDF (da guardare o da
  * mandare con WhatsApp, Mail…) e «Invia per firma».
  */
+import { ModuleQuoteWhatsappAction } from "@/components/whatsapp-locale/ModuleQuoteWhatsappAction";
 import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -329,6 +330,11 @@ export function InviaFirmaCard(props: Props) {
     </Dialog>
   );
 
+  const whatsappPdf = <ModuleQuoteWhatsappAction {...props}
+    clientTipo={chiFirma} clientCompany={chiFirma === "azienda" ? ragioneSociale.trim() || null : null}
+    clientVat={chiFirma === "azienda" ? partitaIva.trim() || null : null}
+    validityDays={props.validityDays ?? 30} closed={!!esito} savedQuoteId={quote?.id} onPrepared={refresh} />;
+
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
@@ -353,6 +359,7 @@ export function InviaFirmaCard(props: Props) {
           </div>
         )}
 
+        {whatsappPdf}
         <BarraInvioMobile
           onIndietro={props.onIndietro}
           titolo={props.titolo}
@@ -401,6 +408,7 @@ export function InviaFirmaCard(props: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {whatsappPdf}
         <p className="text-xs text-muted-foreground lg:block max-lg:hidden">
           {t("Il cliente riceve il PDF e un link per firmare online.")}
         </p>

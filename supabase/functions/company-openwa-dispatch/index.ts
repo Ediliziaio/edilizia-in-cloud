@@ -1,3 +1,4 @@
+import { companyOpenWaQueuePayload } from "../_shared/companyOpenWaQueueMedia.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireInternalSecret } from "../_shared/auth.ts";
 import {
@@ -45,14 +46,7 @@ Deno.serve(async (req) => {
         const response = await handler(
           new Request("https://internal/company-openwa", {
             method: "POST",
-            body: JSON.stringify({
-              action: "send_text",
-              company_id: job.company_id,
-              session_id: job.session_id,
-              contact_id: job.contact_id,
-              text: job.body,
-              request_id: job.id,
-            }),
+            body: JSON.stringify(await companyOpenWaQueuePayload(admin, job)),
           }),
         );
         return {

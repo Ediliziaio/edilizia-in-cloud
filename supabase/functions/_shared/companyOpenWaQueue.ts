@@ -1,3 +1,4 @@
+import { readCompanyOpenWaQueueMedia } from "./companyOpenWaQueueMedia.ts";
 import { isCompanyOpenWaSuppressed } from "./companyOpenWaSuppression.ts";
 import { authorizeCompanyOpenWa } from "./companyOpenWaAuth.ts";
 import {
@@ -13,6 +14,7 @@ export interface CompanyOpenWaJobInput {
   sessionId: string;
   contactId: string;
   text: string;
+  mediaId?: string | null;
   actorId: string;
   sourceKey: string;
   purpose: "transactional" | "marketing";
@@ -65,8 +67,8 @@ export async function enqueueCompanyOpenWa(
   if (!["marketing", "transactional"].includes(input.purpose)) {
     throw new Error("Finalità del messaggio obbligatoria");
   }
-  const text = input.text?.trim();
-  if (!text || text.length > 4096) {
+  const text = input.text?.trim() ?? "";
+  if ((!text && !input.mediaId) || text.length > (input.mediaId ? 1024 : 4096)) {
     throw new Error("Testo obbligatorio, massimo4096caratteri");
   }
   if (!input.sourceKey || input.sourceKey.length > 255) {
@@ -112,8 +114,11 @@ export async function enqueueCompanyOpenWa(
       "Il destinatario ha richiesto di non ricevere messaggi WhatsApp",
     );
   }
+  const previous = input.mediaId ? await data<any>(admin.from("company_openwa_jobs").select("media_id").eq("company_id",input.companyId).eq("source_key",input.sourceKey).maybeSingle()) : null;
+  const media = input.mediaId ? await readCompanyOpenWaQueueMedia(admin,input.companyId,input.sessionId,input.mediaId,previous?.media_id===input.mediaId) : null;
   const normalized = {
     ...input,
+    mediaHash: media?.row.sha256 ?? null,
     text,
     windowStart: start,
     windowEnd: end,
@@ -142,6 +147,7 @@ export async function enqueueCompanyOpenWa(
     p_flow: input.flowId ?? null,
     p_enrollment: input.enrollmentId ?? null,
     p_queue: input.sourceQueueId ?? null,
+    ...(input.mediaId ? {p_media: input.mediaId} : {}),
   }));
 }
 export async function listCompanyOpenWaQueue(
@@ -393,6 +399,9 @@ export async function dispatchCompanyOpenWaQueue(
       if (!companyOpenWaWindowOpen(job, now())) {
         await finish("paused", "Fuori dalla finestra di invio", 300);
         continue;
+      }
+      if(job.media_id){
+        try{await readCompanyOpenWaQueueMedia(admin,job.company_id,job.session_id,job.media_id);}catch{await finish("cancelled","Allegato scaduto, modificato o non disponibile");continue;}
       }
       const attempt = await data<boolean>(
         admin.rpc("company_openwa_attempt_job", {

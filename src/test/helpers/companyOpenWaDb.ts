@@ -159,7 +159,7 @@ export async function makeDb() {
       "utf8",
     ),
   );
-  for (const migration of ['20261201172931_company_openwa_automation_queue.sql','20261201172932_company_openwa_operations.sql','20261201172933_company_openwa_suppression.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+  for (const migration of ['20261201172931_company_openwa_automation_queue.sql','20261201172932_company_openwa_operations.sql','20261201172933_company_openwa_suppression.sql','20261201180756_company_openwa_queue_media.sql','20261201180824_company_openwa_optout_release.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
   await db.query("INSERT INTO companies(id,status) VALUES($1,'active'),($2,'active')", [
     A,
     B,
