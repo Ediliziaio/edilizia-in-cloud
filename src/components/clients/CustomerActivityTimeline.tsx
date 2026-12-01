@@ -28,7 +28,8 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // ── Types ──
 import type { InvioEmailScheda } from "@/hooks/useInviiEmailScheda";
-import { esitoInvio, etichettaInvio, percorsoCollegamento } from "@/lib/email/etichettaInvio";
+import { esitoInvio, etichettaInvio } from "@/lib/email/etichettaInvio";
+import { DettaglioInvioEmail } from "@/components/comunicazioni/DettaglioInvioEmail";
 
 type FilterCategory = "all" | "email" | "messaggio" | "call" | "appointment" | "note" | "activity";
 
@@ -170,6 +171,7 @@ export function CustomerActivityTimeline({
   const tr = useT();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<FilterCategory>("all");
+  const [invioAperto, setInvioAperto] = useState<InvioEmailScheda | null>(null);
 
   // Aggrega tutti gli eventi in un unico stream
   const events: TimelineEvent[] = useMemo(() => {
@@ -311,7 +313,6 @@ export function CustomerActivityTimeline({
     invii.forEach((invio) => {
       const esito = esitoInvio(invio);
       const allegati = (invio.allegati ?? []).filter(Boolean);
-      const apre = percorsoCollegamento(invio.collegamento, invio.collegamento_id);
       list.push({
         id: `invio-${invio.id}`,
         category: "email",
@@ -326,7 +327,8 @@ export function CustomerActivityTimeline({
           esito.grave && invio.errore ? invio.errore : null,
         ].filter(Boolean).join(" — "),
         timestamp: invio.inviata_il,
-        href: apre?.percorso,
+        // Un clic apre l'email: da, a, orari, allegati e il PDF del documento.
+        onClick: () => setInvioAperto(invio),
       });
     });
 
@@ -510,6 +512,7 @@ export function CustomerActivityTimeline({
           </div>
         )}
       </div>
+      <DettaglioInvioEmail invio={invioAperto} onChiudi={() => setInvioAperto(null)} />
     </div>
   );
 }
