@@ -214,6 +214,7 @@ function loadBlogSlugs() {
     "src/data/blogPostsConfrontoDiretti.ts",
     "src/data/blogPostsPillarGestione.ts",
     "src/data/blogPostsCantierePmi.ts",
+    "src/data/blogPosts2027.ts",
   ];
   const slugs = new Set();
   for (const rel of files) {

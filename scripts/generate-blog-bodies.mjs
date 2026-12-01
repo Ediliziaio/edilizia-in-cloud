@@ -17,12 +17,20 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { blogPosts } from "../src/data/blogPosts";
+import { blogPosts2027Updates, blogPosts2027New } from "../src/data/blogPosts2027";
 import { getBlogProductPaths } from "../src/lib/seo/blogProductPaths";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_BODIES = join(ROOT, "functions", "_blog-bodies.js");
 const OUT_META = join(ROOT, "functions", "_blog-meta.js");
 const BODY_CAP = 900;
+// Le guide lunghe revisionate devono restare complete anche nel fallback.
+// Il prerender e il contenuto consegnato ai crawler mostrano lo stesso testo.
+const FULL_BODY_SLUGS = new Set([
+  "migliori-software-gestionali-edilizia-confronto",
+  ...Object.keys(blogPosts2027Updates),
+  ...blogPosts2027New.map((post) => post.slug),
+]);
 const SITE_URL = "https://www.ediliziaincloud.com";
 
 // Le stesse chiavi di CATEGORY_MAP in src/pages/BlogCategory.tsx: la pagina
@@ -54,6 +62,7 @@ const rich = (text) => esc(text).replace(
 
 function renderPost(post) {
   const parts = [];
+  const bodyText = (text) => FULL_BODY_SLUGS.has(post.slug) ? text : cap(text);
   if (post.video) {
     const id = esc(post.video.youtubeId);
     parts.push(`<section aria-label="Video dell’articolo"><h2>Guarda la guida in video</h2><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(post.video.title || post.title)}" loading="lazy" allowfullscreen></iframe><p><a href="https://www.youtube.com/watch?v=${id}">Apri il video su YouTube</a></p></section>`);
@@ -61,11 +70,11 @@ function renderPost(post) {
   for (const block of post.content) {
     switch (block.type) {
       case "intro":
-        if (block.body) parts.push(`<p>${rich(cap(block.body))}</p>`);
+        if (block.body) parts.push(`<p>${rich(bodyText(block.body))}</p>`);
         break;
       case "section":
         if (block.heading) parts.push(`<h2>${esc(block.heading)}</h2>`);
-        if (block.body) parts.push(`<p>${rich(cap(block.body))}</p>`);
+        if (block.body) parts.push(`<p>${rich(bodyText(block.body))}</p>`);
         break;
       case "list":
         if (block.heading) parts.push(`<h2>${esc(block.heading)}</h2>`);
@@ -87,7 +96,7 @@ function renderPost(post) {
         break;
       case "callout":
         if (block.heading) parts.push(`<h2>${esc(block.heading)}</h2>`);
-        if (block.body) parts.push(`<p>${rich(cap(block.body))}</p>`);
+        if (block.body) parts.push(`<p>${rich(bodyText(block.body))}</p>`);
         break;
       // quote e cta esclusi dal sintetico: rumore per i motori, zero segnale.
       default:

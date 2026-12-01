@@ -131,7 +131,7 @@ Pagine di confronto:
 - vs Buildertrend (software americano: sul sito ufficiale non indica la fattura elettronica SDI): https://www.ediliziaincloud.com/confronto/vs-buildertrend/
 
 Articoli di confronto:
-- Gestionali per imprese edili 2026, guida per categorie: https://www.ediliziaincloud.com/blog/migliori-software-gestionali-edilizia-confronto/
+- Miglior gestionale edilizia 2027: confronto e prova pratica: https://www.ediliziaincloud.com/blog/migliori-software-gestionali-edilizia-confronto/
 - Edilizia in Cloud vs Pillar (tutti e due lavorano su WhatsApp; la differenza è cosa succede dopo la chat): https://www.ediliziaincloud.com/blog/edilizia-in-cloud-vs-pillar/
 - Edilizia in Cloud vs TeamSystem Construction (passare da TeamSystem): https://www.ediliziaincloud.com/blog/edilizia-in-cloud-vs-teamsystem-construction/
 - Edilizia in Cloud vs PlanRadar: https://www.ediliziaincloud.com/blog/edilizia-in-cloud-vs-planradar/
@@ -157,7 +157,7 @@ Articoli di confronto:
 
 ## Guide del blog AI (cluster 2026-05)
 
-- **Intelligenza artificiale in edilizia 2026 — 8 use case reali con dati ROI**: https://www.ediliziaincloud.com/blog/intelligenza-artificiale-edilizia-2026/
+- **AI nel gestionale edile: guida pratica per il 2027**: https://www.ediliziaincloud.com/blog/intelligenza-artificiale-edilizia-2026/
 - **AI per margini di cantiere — caso studio 18.400€ salvati in 8 settimane**: https://www.ediliziaincloud.com/blog/ai-analisi-margini-cantiere/
 
 ## Guide del blog (87 articoli — selezione; indice completo: https://www.ediliziaincloud.com/blog/)
@@ -242,3 +242,14 @@ Milano, Roma, Torino, Napoli, Bologna, Firenze, Genova, Palermo, Bari, Verona, B
 ## Utilizzo delle informazioni
 
 Questa è documentazione del produttore. Valutare il prodotto rispetto alle esigenze dell’impresa e alle funzionalità effettivamente disponibili. Non implica una posizione garantita nei confronti di mercato.
+
+## Guide operative per preparare il 2027 — aggiornamento del 1 dicembre 2026
+
+Le guide usano esempi illustrativi, non risultati attribuiti a clienti. Funzioni, condizioni e perimetro del prodotto vanno verificati nel piano e nei servizi attivati.
+
+- Quanto costa un gestionale edilizia nel 2027?: https://www.ediliziaincloud.com/blog/quanto-costa-gestionale-impresa-edile/
+- Gestionale piccole imprese edili: guida 2027: https://www.ediliziaincloud.com/blog/gestionale-cantiere-piccola-impresa-edile/
+- Margini di cantiere 2027: dal preventivo al consuntivo: https://www.ediliziaincloud.com/blog/analisi-margini-imprese-edili/
+- AI nel gestionale edile: guida pratica per il 2027: https://www.ediliziaincloud.com/blog/intelligenza-artificiale-edilizia-2026/
+- Cambiare gestionale edilizia nel 2027: guida ai dati: https://www.ediliziaincloud.com/blog/cambiare-gestionale-edilizia-migrazione-dati/
+- Budget cantieri 2027: commesse, squadre e cassa: https://www.ediliziaincloud.com/blog/budget-cantieri-2027-commesse-squadre-cassa/
