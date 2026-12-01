@@ -56,6 +56,15 @@ describe('identificativi completi per filtrare la tabella originale', () => {
     expect(output).toHaveTextContent('last-match');
     expect(state.calls.map(call => call.args.p_offset)).toEqual([0,100,200]);
     expect(state.calls.every(call => call.args.p_limit===100)).toBe(true);
+    expect(state.calls.every(call => (call.args.p_query as {mode?:string}).mode==='ids')).toBe(true);
+  });
+  it('accetta anche la risposta completa del backend precedente senza usare le anteprime', async () => {
+    state.respond=()=>({data:{results:[{id:'legacy-document',source:'ricevute',numero:'42',data:'2026-12-01',controparte:'Fornitore',totale:100,matches:[{field:'riga',line:1,text:'cemento'}],score:100}],hasMore:false,coverage:{partial:true}},error:null});
+    const view=setup();
+    expect(await screen.findByLabelText('Identificativi completi')).toHaveTextContent(/^legacy-document$/);
+    expect(state.calls[0].args.p_query).toMatchObject({mode:'ids',raw:'cemento'});
+    const cached=view.client.getQueryCache().getAll()[0].state.data;
+    expect(cached).toEqual({ids:['legacy-document'],sourceIds:['ricevute:legacy-document']});
   });
   it('un errore di permesso nella seconda pagina non espone neanche la prima', async () => {
     state.respond = args => Number(args.p_offset) === 0 ? resultPage(rows(0,100),true) : {data:null,error:{code:'42501'}};
@@ -172,7 +181,10 @@ describe('identificativi completi per filtrare la tabella originale', () => {
       {field:'data_emissione',operator:'>=',value:'2026-11-03'},
       {field:'data_emissione',operator:'<=',value:'2026-12-02'},
     ]});
-    expect(state.calls[0].args.p_query).toEqual(client.getQueryCache().getAll().at(-1)?.queryKey[8]);
+    const {mode,...payload} = state.calls[0].args.p_query as Record<string,unknown>;
+    expect(mode).toBe('ids');
+    expect(payload).toEqual(client.getQueryCache().getAll().at(-1)?.queryKey[8]);
+    expect(client.getQueryCache().getAll().at(-1)?.queryKey[8]).not.toHaveProperty('mode');
   });
 
 });

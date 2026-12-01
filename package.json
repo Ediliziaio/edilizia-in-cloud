@@ -12,6 +12,7 @@
     "dev:search-local": "vite --config vite.search-engine.config.ts",
     "test:search-core": "vitest run src/test/logic/searchEngineQuery.test.ts src/test/logic/searchEngineCriteria.test.ts src/test/ui/invoiceSearch.test.tsx src/test/ui/invoiceSearchIds.test.tsx",
     "test:search-sql": "node scripts/test-search-engine.mjs",
+    "test:search-ids-sql": "node scripts/test-search-engine-ids.mjs",
     "test:search-browser": "node scripts/test-search-engine-browser.mjs",
     "typecheck:search": "NODE_OPTIONS=--max-old-space-size=3072 tsc -p tsconfig.search-engine.json",
     "typecheck:search-documents": "NODE_OPTIONS=--max-old-space-size=3072 tsc -p tsconfig.search-documents.json",

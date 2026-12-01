@@ -140,7 +140,7 @@ export function useInvoiceSearchIds(text: string, direction: InvoiceSearchDirect
         if (signal.aborted) throw signal.reason ?? new DOMException('Ricerca annullata', 'AbortError');
         if (offset > 10_000) throw new InvoiceSearchError('too-broad', 'La ricerca supera 10.100 documenti. Aggiungi un termine o un filtro per restringerla.');
         const { data, error } = await withAbortableClientTimeout(requestSignal => supabase.rpc('search_invoice_documents' as never, {
-          p_company_id: companyId, p_direction: direction, p_query: parsed, p_limit: 100, p_offset: offset,
+          p_company_id: companyId, p_direction: direction, p_query: { ...parsed, mode: 'ids' }, p_limit: 100, p_offset: offset,
         } as never).abortSignal(requestSignal), 'Ricerca fatture', 12_000, signal);
         if (error) {
           if (['PGRST202', '42883'].includes(error.code)) throw new InvoiceSearchError('not-installed', 'Motore di ricerca non installato in questo ambiente.');

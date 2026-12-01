@@ -18,6 +18,13 @@ vi.mock("@/hooks/usePipelineTransition", () => ({
 const state = vi.hoisted(() => ({
   surveys: [] as SopralluogoBacheca[],
   orders: [] as PurchaseOrder[],
+  searchContents: {
+    data: new Map<string, readonly (readonly unknown[])[]>(),
+    isSearching: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  },
   perm: {
     solaLettura: false,
     isAdmin: false,
@@ -74,6 +81,10 @@ vi.mock("@/hooks/useAcquistiDaOrdinare", () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+}));
+vi.mock("@/hooks/usePurchasingSearchContents", () => ({
+  usePurchaseOrderSearchContents: () => state.searchContents,
+  useSupplierRfqSearchContents: () => state.searchContents,
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/components/acquisti/DaOrdinareMateriali", () => ({
@@ -302,9 +313,10 @@ describe("acquisti: gli stessi filtri nelle due viste", () => {
     expect(screen.getByTestId("url")).toHaveTextContent("oda_pagina=2");
     fireEvent.change(
       screen.getByRole("textbox", { name: "Cerca negli acquisti" }),
-      { target: { value: "pagina-26" } },
+      { target: { value: "ODA-pagina-26" } },
     );
     expect(screen.getByTestId("url")).not.toHaveTextContent("oda_pagina=");
+    expect(screen.getByTestId("url")).toHaveTextContent("cerca=ODA-pagina-26");
     expect(screen.getAllByText("ODA-pagina-26")[0]).toBeInTheDocument();
   });
 

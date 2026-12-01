@@ -13,8 +13,8 @@
             "Total Cost": 148.5,
             "Plan Rows": 1,
             "Plan Width": 25,
-            "Actual Startup Time": 0.079,
-            "Actual Total Time": 0.082,
+            "Actual Startup Time": 0.063,
+            "Actual Total Time": 0.066,
             "Actual Rows": 1,
             "Actual Loops": 1,
             "Disabled": false,
@@ -43,8 +43,8 @@
                 "Total Cost": 49.59,
                 "Plan Rows": 1,
                 "Plan Width": 41,
-                "Actual Startup Time": 0.055,
-                "Actual Total Time": 0.057,
+                "Actual Startup Time": 0.042,
+                "Actual Total Time": 0.043,
                 "Actual Rows": 1,
                 "Actual Loops": 1,
                 "Disabled": false,
@@ -75,8 +75,8 @@
                     "Total Cost": 8.3,
                     "Plan Rows": 1,
                     "Plan Width": 0,
-                    "Actual Startup Time": 0.007,
-                    "Actual Total Time": 0.008,
+                    "Actual Startup Time": 0.006,
+                    "Actual Total Time": 0.007,
                     "Actual Rows": 1,
                     "Actual Loops": 1,
                     "Disabled": false,
@@ -270,8 +270,8 @@
                 "Total Cost": 49.59,
                 "Plan Rows": 1,
                 "Plan Width": 42,
-                "Actual Startup Time": 0.021,
-                "Actual Total Time": 0.022,
+                "Actual Startup Time": 0.02,
+                "Actual Total Time": 0.02,
                 "Actual Rows": 1,
                 "Actual Loops": 1,
                 "Disabled": false,
@@ -331,7 +331,7 @@
                         "Total Cost": 8.3,
                         "Plan Rows": 1,
                         "Plan Width": 0,
-                        "Actual Startup Time": 0.003,
+                        "Actual Startup Time": 0.002,
                         "Actual Total Time": 0.003,
                         "Actual Rows": 1,
                         "Actual Loops": 1,
@@ -497,9 +497,9 @@
             "Temp Read Blocks": 0,
             "Temp Written Blocks": 0
           },
-          "Planning Time": 1.185,
+          "Planning Time": 1.174,
           "Triggers": [],
-          "Execution Time": 0.196
+          "Execution Time": 0.145
         }
       ]
     }
@@ -518,8 +518,8 @@
             "Total Cost": 167941.06,
             "Plan Rows": 1,
             "Plan Width": 25,
-            "Actual Startup Time": 0.265,
-            "Actual Total Time": 36.03,
+            "Actual Startup Time": 0.151,
+            "Actual Total Time": 34.42,
             "Actual Rows": 1,
             "Actual Loops": 1,
             "Disabled": false,
@@ -641,8 +641,8 @@
                 "Total Cost": 14.88,
                 "Plan Rows": 1,
                 "Plan Width": 32,
-                "Actual Startup Time": 0.021,
-                "Actual Total Time": 0.023,
+                "Actual Startup Time": 0.019,
+                "Actual Total Time": 0.021,
                 "Actual Rows": 1,
                 "Actual Loops": 1,
                 "Disabled": false,
@@ -673,8 +673,8 @@
                 "Total Cost": 16.37,
                 "Plan Rows": 1,
                 "Plan Width": 0,
-                "Actual Startup Time": 0.018,
-                "Actual Total Time": 0.018,
+                "Actual Startup Time": 0.013,
+                "Actual Total Time": 0.013,
                 "Actual Rows": 1,
                 "Actual Loops": 1,
                 "Disabled": false,
@@ -706,8 +706,8 @@
                     "Total Cost": 14.88,
                     "Plan Rows": 1,
                     "Plan Width": 16,
-                    "Actual Startup Time": 0.004,
-                    "Actual Total Time": 0.006,
+                    "Actual Startup Time": 0.003,
+                    "Actual Total Time": 0.004,
                     "Actual Rows": 1,
                     "Actual Loops": 1,
                     "Disabled": false,
@@ -740,9 +740,9 @@
             "Temp Read Blocks": 0,
             "Temp Written Blocks": 0
           },
-          "Planning Time": 0.563,
+          "Planning Time": 0.497,
           "Triggers": [],
-          "Execution Time": 36.178
+          "Execution Time": 34.571
         }
       ]
     }
@@ -754,9 +754,9 @@
   "documents": 1014,
   "units": 4063,
   "latencyMs": {
-    "min": 3.6306250000002365,
-    "median": 4.439417000000049,
-    "max": 6.35550000000012
+    "min": 3.588459000000057,
+    "median": 3.8339579999997113,
+    "max": 4.971875000000182
   },
   "environment": "PGlite local synthetic RLS fixture; not production performance"
 }

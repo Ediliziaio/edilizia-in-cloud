@@ -1,3 +1,4 @@
+import {exerciseIdsMatrix} from './search-engine-ids-matrix.mjs';
 import {createHash} from 'node:crypto';
 import { searchRolloutVerificationSQL,searchTenantMarkersSQL,acknowledgeSearchTenantRecoverySQL } from './search-engine-rollout.mjs';
 /** Multi-connection PostgreSQL test. Refuses every non-loopback target. */
@@ -11,6 +12,8 @@ const target=new URL(process.env.SEARCH_NATIVE_PG_URL??'postgres://postgres@127.
 if(!['127.0.0.1','localhost','[::1]'].includes(target.hostname))throw Error('Native tests require loopback PostgreSQL, never a remote database');
 const config={host:target.hostname,port:Number(target.port||5432),user:decodeURIComponent(target.username||'postgres'),password:decodeURIComponent(target.password),database:'postgres'};
 const name='eic_search_native_test';
+const withIds=process.env.SEARCH_TEST_IDS==='1';
+let performanceMigration,idsMatrix;
 const owner=new Client(config);await owner.connect();
 const clients=[];let checks=0;
 const check=(condition,label)=>{assert.ok(condition,label);checks++;};
@@ -31,6 +34,11 @@ try{
  const migration=await readFile(new URL('../supabase/migrations/20290801090001_search_engine_invoice_documents.sql',import.meta.url),'utf8');
  check(migration.endsWith(engine.replace('-- LOCAL PROPOSAL ONLY. Not a migration; never run against production implicitly.','-- Production migration projection; source documents remain authoritative.')),'Migration body exactly matches the tested canonical engine');
  await run(a,migration);
+ if(withIds){
+  performanceMigration=await readFile(new URL('../supabase/migrations/20290801090002_search_engine_invoice_ids.sql',import.meta.url),'utf8');
+  const aclSQL="select oid::regprocedure::text function,proacl::text acl,prosecdef from pg_proc where oid in('public.search_invoice_documents(uuid,text,jsonb,integer,integer)'::regprocedure,'search_private.search_broad_documents(uuid,text,jsonb,integer,integer,jsonb)'::regprocedure)order by oid";
+  const beforeACL=(await a.query(aclSQL)).rows;await run(a,performanceMigration);assert.deepEqual((await a.query(aclSQL)).rows,beforeACL);checks++;
+ }
  check((await a.query('show server_version')).rows[0].server_version.startsWith('17.'),'Native PostgreSQL major version matches live17');
  for(const fixture of JSON.parse(await readFile(new URL('../shared/search/fixtures.json',import.meta.url),'utf8'))){assert.deepEqual((await a.query('select search_private.tokens($1) t',[fixture.text??fixture.input])).rows[0].t,fixture.tokens??fixture.expected);checks++;}
  for(const n of [1,2])await a.query(`insert into public.fatture_ricevute(id,company_id,numero_fattura,data_fattura,cedente_ragione_sociale,stato,righe)values($1,$2,$3,'2026-12-01','Demo supplier','ricevuta','[{"descrizione":"Original material"}]')`,[id(n),COMPANY_A,`N-${n}`]);
@@ -91,14 +99,17 @@ try{
  check((await a.query('select count(*)::int n from search_private.invoice_units where document_id=$1',[id(20)])).rows[0].n===0,'Imported proforma never creates an invoice document unit during insert or backfill');
  const coverage=(await a.query(searchRolloutVerificationSQL)).rows[0].verification;
  check(Number(coverage.orphan_document_units)===0&&Number(coverage.missing_documents)===0,'Production readiness agrees with the proforma exclusion and live authoritative scope');
+ if(withIds){idsMatrix=await exerciseIdsMatrix({exec:sql=>a.query(sql),query:(sql,args)=>a.query(sql,args)});checks+=idsMatrix.checks;}
  const before=(await a.query('select(select count(*)from public.fatture_ricevute)::int receipts,(select count(*)from public.invoices)::int emitted')).rows[0];
  await run(a,migration);
+ if(withIds)await run(a,performanceMigration);
  const after=(await a.query('select(select count(*)from public.fatture_ricevute)::int receipts,(select count(*)from public.invoices)::int emitted')).rows[0];
  assert.deepEqual(after,before);checks++;
  await a.query(await readFile(new URL('../supabase/search-engine/rollback.sql',import.meta.url),'utf8'));
  assert.deepEqual((await a.query('select(select count(*)from public.fatture_ricevute)::int receipts,(select count(*)from public.invoices)::int emitted')).rows[0],before);checks++;
  const report={checks,sqlSha256:createHash('sha256').update(engine).digest('hex'),migrationSha256:createHash('sha256').update(migration).digest('hex'),migrationFile:'20290801090001_search_engine_invoice_documents.sql',environment:'Native PostgreSQL17.6 loopback dedicated cluster, three real connections',concurrencyMs:performance.now()-began,areas:['token parity','fail isolation before relation discovery','source-import preservation','safe rollback on cleanup fault','explicit backfill errors','concurrent same-document updates','opposite parent moves','backfill/delete race','reinstallation','derived-only rollback']};
- await mkdir(new URL('../output/search-engine/',import.meta.url),{recursive:true});await writeFile(new URL('../output/search-engine/native-test-report.json',import.meta.url),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
+ if(withIds)Object.assign(report,{performanceMigrationFile:'20290801090002_search_engine_invoice_ids.sql',performanceMigrationSha256:createHash('sha256').update(performanceMigration).digest('hex'),idsMatrix});
+ await mkdir(new URL('../output/search-engine/',import.meta.url),{recursive:true});await writeFile(new URL(withIds?'../output/search-engine/native-ids-test-report.json':'../output/search-engine/native-test-report.json',import.meta.url),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{
  for(const c of clients){await c.query('rollback').catch(()=>{});await c.end();}
  await owner.query(`drop database if exists ${name} with(force)`);await owner.end();
