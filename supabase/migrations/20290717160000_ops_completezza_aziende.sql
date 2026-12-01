@@ -22,7 +22,15 @@
 --  2. **`euro` non somma lo scarto massimo delle distinte.** È un massimo, non
 --     una somma: sommarlo a dei totali darebbe un numero che non vuol dire
 --     niente. Lo scarto resta una voce a sé.
---  3. **I mesi che la banca non copre stanno fuori dal totale.** Non sono cose
+--  3. **Gli addebiti Ri.Ba./RID dietro cui non c'è nessuna rata hanno una voce
+--     loro, detta sempre, e fuori dal totale.** Sono il silenzio peggiore: la
+--     banca ha pagato un effetto che in piattaforma non esiste. Fuori dal
+--     totale perché, quando il movimento è `pending`, gli stessi euro sono già
+--     contati fra le uscite senza documento, e un totale che li conta due
+--     volte non è «da spiegare», è gonfiato. Aggiunta il 01/12/2026 dopo
+--     l'addebito del 07/09 su Vulcano (14.623,73 €) che non compariva da
+--     nessuna parte (vedi `20290717170000`).
+--  4. **I mesi che la banca non copre stanno fuori dal totale.** Non sono cose
 --     da sistemare: sono la cecità del controllo. Un mese non si somma a una
 --     fattura, e `aperti`/`euro` restano numeri di documenti; i mesi scoperti
 --     hanno un campo loro, e una riga che viene detta sempre (un controllo che
@@ -77,10 +85,12 @@ DECLARE
   v_soglie jsonb;
   v_copertura jsonb;
   v_scarti record;
+  v_buio record;
   v_voci jsonb;
   v_aperti integer;
   v_euro numeric;
   v_mesi integer;
+  v_senza_rate integer;
   v_ieri record;
 BEGIN
   IF NOT public.ai_is_service_role() THEN
@@ -116,7 +126,30 @@ BEGIN
        AND abs(coalesce(d.scarto, 0))     > coalesce((v_soglie->>'scarto_euro')::numeric, 500)
        AND abs(coalesce(d.scarto_pct, 0)) > coalesce((v_soglie->>'scarto_pct')::numeric, 1);
 
+    -- Gli addebiti Ri.Ba./RID per cui non risulta NIENTE: la banca ha ritirato
+    -- e dietro non c'è nessuna rata. Non è «una distinta che non quadra», è un
+    -- pagamento di cui non si sa niente, e si conta anche quando il movimento
+    -- è già segnato riconciliato — è così che i 14.623,73 € del 07/09 erano
+    -- invisibili da entrambe le parti.
+    -- Si porta anche il PIÙ GROSSO e lo spacchetto Ri.Ba./RID: su Vulcano i
+    -- diciotto addebiti al buio fanno 23.337,45 € in tutto, e il totale da solo
+    -- seppellirebbe la Ri.Ba. da 14.623,73 € che è il problema vero. Diciassette
+    -- sono RID piccoli (leasing, utenze che nessuno registra), uno è una
+    -- distinta Ri.Ba. che non risulta da nessuna parte: non sono la stessa cosa.
+    SELECT count(*)::int AS quante,
+           coalesce(sum(coalesce(d.importo_banca, 0)), 0) AS euro,
+           coalesce(max(coalesce(d.importo_banca, 0)), 0) AS massimo,
+           count(*) FILTER (WHERE d.strumento = 'riba')::int AS riba,
+           count(*) FILTER (WHERE d.strumento = 'rid')::int AS rid
+      INTO v_buio
+      FROM public.riba_quadratura_distinte(r.id) d
+     WHERE d.riga = 'distinta' AND coalesce(d.riba_nostre, 0) = 0;
+
     v_voci := jsonb_build_object(
+      'addebiti_senza_rate', jsonb_build_object(
+        'quante', coalesce(v_buio.quante, 0), 'importo', coalesce(v_buio.euro, 0),
+        'massimo', coalesce(v_buio.massimo, 0),
+        'riba', coalesce(v_buio.riba, 0), 'rid', coalesce(v_buio.rid, 0)),
       'uscite_banca_senza_documento', v_q->'uscite_banca_non_abbinate',
       'distinte_non_abbinate',        v_q->'distinte_non_riconciliate',
       'rid_non_abbinati',             v_q->'rid_non_abbinati',
@@ -131,6 +164,7 @@ BEGIN
     );
 
     v_mesi := coalesce((v_copertura->>'mesi_scoperti')::int, 0);
+    v_senza_rate := coalesce(v_buio.quante, 0);
 
     -- `aperti` ed `euro` contano documenti: i mesi scoperti restano fuori (un
     -- mese non si somma a una fattura) e lo scarto massimo nemmeno, perché è
@@ -139,7 +173,7 @@ BEGIN
            coalesce(sum(coalesce((v->>'importo')::numeric, 0)), 0)
       INTO v_aperti, v_euro
       FROM jsonb_each(v_voci) AS e(k, v)
-     WHERE e.k <> 'mesi_senza_copertura';
+     WHERE e.k NOT IN ('mesi_senza_copertura', 'addebiti_senza_rate');
 
     IF p_registra THEN
       INSERT INTO public.ops_completezza_storico AS s
@@ -151,9 +185,9 @@ BEGIN
             voci = excluded.voci, misurato_il = excluded.misurato_il;
     END IF;
 
-    -- Niente aperto e banca che copre tutto: la riga nello storico c'è (serve a
-    -- domani), nel rapporto no.
-    CONTINUE WHEN v_aperti = 0 AND v_mesi = 0;
+    -- Niente aperto, banca che copre tutto e nessun addebito al buio: la riga
+    -- nello storico c'è (serve a domani), nel rapporto no.
+    CONTINUE WHEN v_aperti = 0 AND v_mesi = 0 AND v_senza_rate = 0;
 
     -- L'ultima misura PRIMA di oggi: di norma ieri, ma se il controllo non ha
     -- girato per un giorno si confronta con quella che c'è, dicendo quando.
@@ -169,6 +203,7 @@ BEGIN
       'aperti', v_aperti,
       'euro', v_euro,
       'mesi_scoperti', v_mesi,
+      'addebiti_senza_rate', v_senza_rate,
       'voci', v_voci,
       'copertura', v_copertura,
       'avvisi_spenti', NOT coalesce((v_soglie->>'attiva')::boolean, true),
@@ -191,6 +226,6 @@ REVOKE ALL ON FUNCTION public.ops_completezza_aziende(boolean) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.ops_completezza_aziende(boolean) TO service_role;
 
 COMMENT ON FUNCTION public.ops_completezza_aziende(boolean) IS
-  'L''indice di completezza per azienda e le sue sette parti (uscite di banca senza documento, Ri.Ba. e RID senza distinta, distinte con scarto oltre la soglia dell''azienda, fatture ricevute senza costo, rate senza scadenza, note di credito scollegate, mesi senza copertura bancaria), con la misura precedente per l''andamento. `aperti` ed `euro` contano documenti; i mesi senza copertura stanno in un campo a sé, perché sono la cecità del controllo e non cose da sistemare. Misura tutte le aziende con attività e le registra in ops_completezza_storico; restituisce solo quelle con qualcosa aperto. Con p_registra=false non scrive niente (anteprima).';
+  'L''indice di completezza per azienda e le sue sette parti (addebiti Ri.Ba./RID dietro cui non c''è nessuna rata, uscite di banca senza documento, Ri.Ba. e RID senza distinta, distinte con scarto oltre la soglia dell''azienda, fatture ricevute senza costo, rate senza scadenza, note di credito scollegate, mesi senza copertura bancaria), con la misura precedente per l''andamento. `aperti` ed `euro` contano documenti; i mesi senza copertura e gli addebiti senza rate stanno in campi a sé, perché sono la cecità del controllo e non cose da sistemare. Misura tutte le aziende con attività e le registra in ops_completezza_storico; restituisce solo quelle con qualcosa aperto. Con p_registra=false non scrive niente (anteprima).';
 
 NOTIFY pgrst, 'reload schema';

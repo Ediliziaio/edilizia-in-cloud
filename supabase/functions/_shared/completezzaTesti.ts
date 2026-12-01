@@ -17,6 +17,11 @@
  * buco che cresce è un guasto. Sono due cose diverse e si dicono con parole
  * diverse.
  *
+ * Due voci si dicono SEMPRE, qualunque sia la cosa peggiore, perché non sono
+ * arretrato ma silenzio: i mesi che la banca non copre e gli addebiti Ri.Ba./RID
+ * dietro cui non risulta nessuna rata. Un silenzio che non si nomina diventa
+ * «tutto a posto».
+ *
  * Logica pura (niente Deno, niente rete): la usano il rapporto del mattino e i
  * test.
  */
@@ -35,6 +40,10 @@ export interface VoceCompletezza {
   importo?: number | null;
   /** Solo per le distinte fuori soglia: è un massimo, non una somma. */
   scarto_massimo?: number | null;
+  /** Solo per gli addebiti senza rate: il più grosso, e quanti per strumento. */
+  massimo?: number | null;
+  riba?: number | null;
+  rid?: number | null;
   /** Solo per i mesi senza copertura. */
   periodi?: PeriodoScoperto[] | null;
 }
@@ -184,15 +193,52 @@ export function andamento(a: AziendaCompletezza, oggiIso?: string | null): strin
   const dAperti = delta(n(a.aperti), n(ieri.aperti));
   const dEuro = delta(n(a.euro), n(ieri.euro));
   const dMesi = delta(n(a.mesi_scoperti), n(ieri.mesi_scoperti));
+  const dBuio = delta(senzaRate(a), n(ieri.voci?.["addebiti_senza_rate"]?.quante));
 
   const pezzi: string[] = [];
   if (dAperti !== 0) pezzi.push(`${conSegno(dAperti)} ${Math.abs(dAperti) === 1 ? "cosa" : "cose"}`);
   if (dEuro !== 0) pezzi.push(euroConSegno(dEuro));
+  if (dBuio !== 0) pezzi.push(`${conSegno(dBuio)} ${Math.abs(dBuio) === 1 ? "addebito" : "addebiti"} senza rate`);
   if (dMesi !== 0) pezzi.push(`${conSegno(dMesi)} ${Math.abs(dMesi) === 1 ? "mese scoperto" : "mesi scoperti"}`);
 
   if (pezzi.length === 0) return `fermo ${quando}: è arretrato da smaltire, non un guasto`;
-  const peggiora = dAperti > 0 || dEuro > 0 || dMesi > 0;
+  const peggiora = dAperti > 0 || dEuro > 0 || dMesi > 0 || dBuio > 0;
   return `${pezzi.join(" e ")} ${quando}${peggiora ? " — sta crescendo" : ""}`;
+}
+
+/** Quanti addebiti Ri.Ba./RID hanno il vuoto dietro. */
+export function senzaRate(a: MisuraCompletezza): number {
+  return n(a.voci?.["addebiti_senza_rate"]?.quante);
+}
+
+/**
+ * Gli addebiti Ri.Ba./RID dietro cui non risulta NIENTE: la banca ha ritirato
+ * e in piattaforma non c'è nessuna rata. Si dice SEMPRE, come i mesi scoperti,
+ * e per la stessa ragione: non è arretrato da smaltire, è un pagamento di cui
+ * non si sa niente, e finché nessuno lo nomina l'indice sembra a posto.
+ *
+ * Si dice anche il PIÙ GROSSO, e quante sono Ri.Ba. e quante RID. Su Impresa
+ * Vulcano sono diciotto per 23.337,45 €: diciassette RID piccoli — leasing e
+ * utenze che nessuno registra — e una distinta Ri.Ba. da 14.623,73 € (la terza
+ * Ri.Ba. della fattura 101 di CAME) che per un punto nella causale non
+ * compariva da nessuna parte. Il totale da solo l'avrebbe seppellita.
+ */
+export function addebitiSenzaRateTesto(a: MisuraCompletezza): string | null {
+  const voce = a.voci?.["addebiti_senza_rate"];
+  const quante = n(voce?.quante);
+  if (quante === 0) return null;
+  const riba = n(voce?.riba);
+  const rid = n(voce?.rid);
+  // Ri.Ba. e RID sono due problemi diversi: una distinta che non risulta e un
+  // addebito automatico che nessuno ha registrato. Si dice quanti di ognuno.
+  const quali = riba > 0 && rid > 0 ? ` (${riba} Ri.Ba. e ${rid} RID)` : "";
+  if (quante === 1) {
+    const che = riba > 0 ? "Ri.Ba." : rid > 0 ? "RID" : "";
+    return `1 addebito${che ? ` ${che}` : ""} da ${euro(voce?.importo)} e dietro non risulta nessuna rata`;
+  }
+  const massimo = n(voce?.massimo);
+  return `${quante} addebiti${quali} per ${euro(voce?.importo)} e dietro non risulta nessuna rata` +
+    (massimo > 0 ? `, il più grosso ${euro(massimo)}` : "");
 }
 
 /**
@@ -234,7 +280,12 @@ export function peggioramento(a: AziendaCompletezza): { euro: number; cose: numb
   const ieri = a.ieri;
   return {
     euro: ieri ? delta(n(a.euro), n(ieri.euro)) : 0,
-    cose: ieri ? delta(n(a.aperti), n(ieri.aperti)) : 0,
+    // Un addebito al buio in più conta come un peggioramento anche a documenti
+    // fermi: è un pagamento nuovo di cui non si sa niente.
+    cose: ieri
+      ? delta(n(a.aperti), n(ieri.aperti)) +
+        delta(senzaRate(a), n(ieri.voci?.["addebiti_senza_rate"]?.quante))
+      : 0,
     totale: n(a.euro),
   };
 }
@@ -259,6 +310,8 @@ export function rigaCompletezza(a: AziendaCompletezza): Record<string, unknown> 
   riga["la cosa peggiore"] = peggiore ? peggiore.testo : "nessun documento aperto";
   riga["andamento"] = andamento(a);
   riga["in tutto"] = totaleTesto(a);
+  const buio = addebitiSenzaRateTesto(a);
+  if (buio) riga["nessuna rata dietro"] = buio;
   const cieco = mesiScopertiTesto(a);
   if (cieco) riga["la banca non copre"] = cieco;
   if (a.avvisi_spenti) riga["nota"] = "gli avvisi della quadratura sono spenti per questa azienda";
