@@ -1,0 +1,213 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { Loader2, MessageCircle, Smartphone, Workflow } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
+import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
+import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhatsappLocaleInbox";
+import { CompanyWhatsappLocaleQueue } from "@/components/whatsapp-locale/CompanyWhatsappLocaleQueue";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+export default function CompanyWhatsappLocalePage() {
+  const { effectiveCompany } = useAuth();
+  if (!effectiveCompany?.id) {
+    return (
+      <p role="status">Seleziona un’azienda per aprire WhatsApp Locale.</p>
+    );
+  }
+  return (
+    <CompanyWhatsappLocaleWorkspace
+      key={effectiveCompany.id}
+      companyId={effectiveCompany.id}
+      companyName={effectiveCompany.name}
+    />
+  );
+}
+function CompanyWhatsappLocaleWorkspace(
+  { companyId, companyName }: { companyId: string; companyName?: string },
+) {
+  const p = usePermissions();
+  const [params, setParams] = useSearchParams();
+  const state = useCompanyWhatsappLocale(companyId, !p.isLoading);
+  const restricted = state.data?.record_only === true;
+  const inboxAllowed = !restricted && p.canViewCompanyWhatsappInbox;
+  const queueAllowed = !restricted && !p.solaLettura &&
+    p.canManageCompanyWhatsappQueue;
+  const numbersAllowed = p.canViewSettingsIntegrations ||
+    p.canEditSettingsIntegrations;
+  const tabs = [
+    ...(inboxAllowed
+      ? [{ id: "conversazioni", label: "Conversazioni", icon: MessageCircle }]
+      : []),
+    ...(queueAllowed
+      ? [{ id: "invii", label: "Invii e automazioni", icon: Workflow }]
+      : []),
+    ...(numbersAllowed
+      ? [{ id: "numeri", label: "Numero e collegamento", icon: Smartphone }]
+      : []),
+  ];
+  const tab = tabs.some((t) => t.id === params.get("tab"))
+    ? params.get("tab")!
+    : tabs[0]?.id;
+  const available = !!state.data?.enabled;
+  const history = !!state.data?.history_allowed;
+  const usable = available || history;
+  const canSend = available && !p.solaLettura && p.canSendCompanyWhatsapp;
+  const label = state.isError
+    ? "Da verificare"
+    : state.data?.suspended
+    ? "Sospeso"
+    : available
+    ? (state.data.sessions.some((s) => s.state === "connected")
+      ? "Connesso"
+      : "Da collegare")
+    : "Non abilitato";
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-bold tracking-tight">
+              WhatsApp Locale
+            </h1>
+            {!p.isLoading && !state.isLoading &&
+              (state.data || state.isError) && (
+              <Badge variant="secondary">{label}</Badge>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {companyName ? `${companyName} · ` : ""}Conversazioni, invii
+            programmati e collegamento del numero aziendale tramite QR.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/azienda/whatsapp">WhatsApp Business API</Link>
+        </Button>
+      </header>
+      {tabs.length > 0 && (
+        <Tabs
+          value={tab ?? "numeri"}
+          onValueChange={(value) =>
+            setParams({ tab: value }, { replace: true })}
+        >
+          <TabsList className="h-auto max-w-full flex-wrap justify-start">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <TabsTrigger key={id} value={id} className="gap-1.5">
+                <Icon className="h-4 w-4" />
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
+      {p.isLoading || state.isLoading
+        ? (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 py-16"
+          >
+            <Loader2 className="h-5 w-5 animate-spin" />Caricamento WhatsApp
+            Locale…
+          </div>
+        )
+        : !tab && !restricted
+        ? (
+          <p role="status">
+            Non hai i permessi per accedere alle sezioni di questa pagina.
+          </p>
+        )
+        : state.isError
+        ? (
+          <div role="alert" className="space-y-3 rounded-lg border p-5">
+            <h2 className="font-semibold">
+              WhatsApp Locale non è al momento disponibile
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Non è stato possibile verificare lo stato del servizio per questa
+              azienda. Riprova o contatta l’amministratore della piattaforma.
+            </p>
+            <Button
+              variant="outline"
+              disabled={state.isFetching}
+              onClick={() => void state.refetch()}
+            >
+              Riprova
+            </Button>
+          </div>
+        )
+        : !usable
+        ? (
+          <div className="space-y-2 rounded-lg border bg-muted/30 p-5">
+            <h2 className="font-semibold">
+              WhatsApp Locale non abilitato per questa azienda
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              L’amministratore della piattaforma può abilitare il collegamento
+              del numero aziendale. Quando sarà disponibile, potrai collegarlo
+              da questa pagina tramite QR.
+            </p>
+          </div>
+        )
+        : restricted
+        ? (
+          <div className="rounded-lg border p-5 text-sm">
+            Il tuo profilo può usare WhatsApp Locale dalle schede dei clienti e
+            dei documenti a cui hai accesso.
+          </div>
+        )
+        : !tab
+        ? (
+          <p role="status">
+            Non hai i permessi per accedere alle sezioni di questa pagina.
+          </p>
+        )
+        : tab === "conversazioni"
+        ? (
+          <CompanyWhatsappLocaleInbox
+            key={companyId}
+            companyId={companyId}
+            canSend={canSend}
+          />
+        )
+        : tab === "invii"
+        ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+              <p className="max-w-2xl text-sm text-muted-foreground">
+                Crea un flusso con l’azione «WhatsApp Locale aziendale», scegli
+                la sessione e programma testo, foto o PDF. Gli invii
+                compariranno qui.
+              </p>
+              {(p.canViewAutomazioni || p.canViewMarketingAutomations) && (
+                <Button asChild variant="outline">
+                  <Link to="/azienda/automazioni">Apri Automazioni</Link>
+                </Button>
+              )}
+            </div>
+            <CompanyWhatsappLocaleQueue
+              key={companyId}
+              companyId={companyId}
+              canCancel={queueAllowed}
+            />
+          </div>
+        )
+        : available
+        ? (
+          <CompanyWhatsappLocalePanel
+            key={companyId}
+            companyId={companyId}
+            canManage={!p.solaLettura && p.canEditSettingsIntegrations}
+          />
+        )
+        : (
+          <p className="rounded-lg border p-5 text-sm">
+            {state.data?.suspended
+              ? "Il servizio è sospeso. Contatta l’amministratore della piattaforma per riattivarlo."
+              : "Il collegamento è disabilitato. Lo storico resta disponibile agli utenti autorizzati."}
+          </p>
+        )}
+    </div>
+  );
+}

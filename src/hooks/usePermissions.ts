@@ -123,6 +123,10 @@ export interface Permissions {
   canViewMarketingAiAgent: boolean;
   canViewMarketingEmail: boolean;
   canViewMarketingWhatsapp: boolean;
+  /** Global company WhatsApp operations: raw permission checks, not marketing navigation aggregates. */
+  canViewCompanyWhatsappInbox: boolean;
+  canSendCompanyWhatsapp: boolean;
+  canManageCompanyWhatsappQueue: boolean;
   canViewMarketingReports: boolean;
   canViewInterventi: boolean;
   canViewManutenzione: boolean;
@@ -327,6 +331,7 @@ const ALL_PERMISSIONS: Permissions = {
   canViewMarketingAppointments: true, canViewMarketingAutomations: true,
   canViewMarketingAiAgent: true, canViewMarketingEmail: true,
   canViewMarketingWhatsapp: true, canViewMarketingReports: true,
+  canViewCompanyWhatsappInbox: true, canSendCompanyWhatsapp: true, canManageCompanyWhatsappQueue: true,
   canViewInterventi: true, canViewManutenzione: true,
   canViewSicurezzaCantiere: true, canViewSubappaltatori: true, canViewSubappaltatoriAmministrazione: true,
   canViewGiornaleLavori: true,
@@ -382,6 +387,7 @@ const NO_PERMISSIONS: Permissions = {
   canViewMarketingAppointments: false, canViewMarketingAutomations: false,
   canViewMarketingAiAgent: false, canViewMarketingEmail: false,
   canViewMarketingWhatsapp: false, canViewMarketingReports: false,
+  canViewCompanyWhatsappInbox: false, canSendCompanyWhatsapp: false, canManageCompanyWhatsappQueue: false,
   canViewInterventi: false, canViewManutenzione: false,
   canViewSicurezzaCantiere: false, canViewSubappaltatori: false, canViewSubappaltatoriAmministrazione: false,
   canViewGiornaleLavori: false,
@@ -463,6 +469,7 @@ const COMMERCIALISTA_PERMISSIONS: Permissions = {
   canViewMarketingAppointments: false, canViewMarketingAutomations: false,
   canViewMarketingAiAgent: false, canViewMarketingEmail: false,
   canViewMarketingWhatsapp: false, canViewMarketingReports: false,
+  canViewCompanyWhatsappInbox: false, canSendCompanyWhatsapp: false, canManageCompanyWhatsappQueue: false,
   canViewSmsMarketing: false,
   canViewSalesOs: false,
   // Firma elettronica / reputazione: non pertinenti al commercialista esterno
@@ -507,6 +514,7 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
   const r = (row ?? {}) as Record<string, unknown>;
   const g = (key: string): boolean => r[key] === true;
   const solaLettura = r["sola_lettura"] === true;
+  const companyWhatsappScope = !g("only_assigned") && !g("only_my_warehouse");
 
   const mapped: Permissions = {
     canViewDashboard:  g("can_view_dashboard"),
@@ -608,6 +616,11 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canViewMarketingAiAgent:       g("can_view_marketing_ai_agent"),
     canViewMarketingEmail:         g("can_view_marketing_email"),
     canViewMarketingWhatsapp:      g("can_view_marketing_whatsapp"),
+    // Match companyOpenWaHandler/Auth exactly; navigation aggregates include
+    // unrelated granular rights and cannot authorize company-wide WhatsApp.
+    canViewCompanyWhatsappInbox: companyWhatsappScope && (g("can_view_marketing_contacts") || g("can_view_marketing") || (!solaLettura && g("can_edit_marketing"))),
+    canSendCompanyWhatsapp: companyWhatsappScope && !solaLettura && (g("can_edit_marketing_contacts") || g("can_edit_marketing") || g("can_edit_settings_integrations")),
+    canManageCompanyWhatsappQueue: companyWhatsappScope && !solaLettura && (g("can_edit_marketing_automations") || g("can_edit_automazioni") || g("can_edit_marketing")),
     canViewMarketingReports:       g("can_view_marketing_reports"),
     canViewInterventi:        g("can_view_interventi"),
     canViewManutenzione:      g("can_view_manutenzione"),
@@ -665,6 +678,7 @@ export function senzaScritture(permessi: Permissions): Permissions {
   for (const key of Object.keys(copia)) {
     if (/^can(Edit|Manage|Approve|Delete|Create)[A-Z]/.test(key)) copia[key] = false;
   }
+  copia.canSendCompanyWhatsapp = false;
   return copia as unknown as Permissions;
 }
 
