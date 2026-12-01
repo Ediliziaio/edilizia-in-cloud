@@ -949,7 +949,10 @@ function PrimaNotaInner() {
       <NewEntryDialog
         open={newOpen}
         onOpenChange={setNewOpen}
-        onConfirm={(p) => create.mutate(p, { onSuccess: () => setNewOpen(false) })}
+        onConfirm={(_p, richiesta) => {
+          if (!richiesta) throw new Error("Richiesta di registrazione mancante");
+          return create.mutateAsync(richiesta);
+        }}
         isPending={create.isPending}
       />
       <NewEntryDialog

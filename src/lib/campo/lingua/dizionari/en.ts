@@ -70284,5 +70284,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "Go back and check",
   "Apri Prima nota in un’altra scheda": "Open the Cash book in another tab",
   "Controllo le registrazioni già presenti…": "Checking existing entries…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "Cannot retain the request in this tab. Enable session storage again before recording.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "This request is retained in this tab to prevent duplicate entries. Do not create another one until its outcome has been checked.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "The request has been pending for over 24 hours: check the same submission before continuing.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "The response does not confirm the outcome. Retry the same request: a second payment will not be created.",
+  "Riprova la stessa richiesta": "Retry the same request",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Entry recovered. Check synchronisation with Fatture in Cloud before repeating any operations in the external system.",
+  "Registrazione già presente": "Entry already exists",
+  "Incasso registrato e fattura aggiornata": "Receipt recorded and invoice updated",
+  "Registrazione creata": "Entry created",
 };
 export default dizionario;

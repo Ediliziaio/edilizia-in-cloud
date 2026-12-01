@@ -70334,5 +70334,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "Kthehu për të kontrolluar",
   "Apri Prima nota in un’altra scheda": "Hap Regjistrin e arkës në një skedë tjetër",
   "Controllo le registrazioni già presenti…": "Po kontrolloj regjistrimet ekzistuese…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "Nuk mund ta ruaj kërkesën në këtë skedë. Riaktivizo hapësirën e ruajtjes së sesionit përpara se të regjistrosh.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "Kjo kërkesë ruhet në këtë skedë për të shmangur regjistrimet e dyfishta. Mos krijo një tjetër derisa të verifikohet rezultati.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "Kërkesa është në pritje prej më shumë se 24 orësh: kontrollo të njëjtin dërgim përpara se të vazhdosh.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "Përgjigjja nuk e konfirmon rezultatin. Provo përsëri të njëjtën kërkesë: nuk do të krijohet një pagesë e dytë.",
+  "Riprova la stessa richiesta": "Provo përsëri të njëjtën kërkesë",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Regjistrimi u rikuperua. Kontrollo sinkronizimin me Fatture in Cloud përpara se të përsëritësh veprime në sistemin e jashtëm.",
+  "Registrazione già presente": "Regjistrimi ekziston tashmë",
+  "Incasso registrato e fattura aggiornata": "Arkëtimi u regjistrua dhe fatura u përditësua",
+  "Registrazione creata": "Regjistrimi u krijua",
 };
 export default dizionario;

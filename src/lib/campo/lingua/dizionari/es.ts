@@ -70284,5 +70284,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "Volver a comprobar",
   "Apri Prima nota in un’altra scheda": "Abrir el Libro de caja en otra pestaña",
   "Controllo le registrazioni già presenti…": "Comprobando los registros existentes…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "No puedo conservar la solicitud en esta pestaña. Vuelve a habilitar el almacenamiento de sesión antes de registrar.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "Esta solicitud se conserva en esta pestaña para evitar registros duplicados. No crees otra hasta que se haya comprobado el resultado.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "La solicitud lleva pendiente más de 24 horas: comprueba el mismo envío antes de continuar.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "La respuesta no confirma el resultado. Reintenta la misma solicitud: no se creará un segundo pago.",
+  "Riprova la stessa richiesta": "Reintentar la misma solicitud",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Registro recuperado. Comprueba la sincronización con Fatture in Cloud antes de repetir operaciones en el sistema externo.",
+  "Registrazione già presente": "El registro ya existe",
+  "Incasso registrato e fattura aggiornata": "Cobro registrado y factura actualizada",
+  "Registrazione creata": "Registro creado",
 };
 export default dizionario;

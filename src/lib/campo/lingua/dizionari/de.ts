@@ -70284,5 +70284,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "Zurück zur Prüfung",
   "Apri Prima nota in un’altra scheda": "Kassenbuch in einem anderen Tab öffnen",
   "Controllo le registrazioni già presenti…": "Vorhandene Buchungen werden geprüft…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "Die Anfrage kann in diesem Tab nicht gespeichert werden. Aktiviere den Sitzungsspeicher wieder, bevor du die Buchung erfasst.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "Diese Anfrage bleibt in diesem Tab gespeichert, um doppelte Buchungen zu vermeiden. Erstelle keine weitere, bevor das Ergebnis geprüft wurde.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "Die Anfrage ist seit über 24 Stunden offen: Prüfe dieselbe Übermittlung, bevor du fortfährst.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "Die Antwort bestätigt das Ergebnis nicht. Wiederhole dieselbe Anfrage: Es wird keine zweite Zahlung angelegt.",
+  "Riprova la stessa richiesta": "Dieselbe Anfrage erneut senden",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Buchung wiederhergestellt. Prüfe den Abgleich mit Fatture in Cloud, bevor du Vorgänge im externen System wiederholst.",
+  "Registrazione già presente": "Buchung bereits vorhanden",
+  "Incasso registrato e fattura aggiornata": "Zahlungseingang erfasst und Rechnung aktualisiert",
+  "Registrazione creata": "Buchung angelegt",
 };
 export default dizionario;

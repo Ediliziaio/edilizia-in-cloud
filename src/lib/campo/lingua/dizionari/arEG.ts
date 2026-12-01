@@ -70284,5 +70284,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "ارجع راجع",
   "Apri Prima nota in un’altra scheda": "افتح اليومية في علامة تبويب تانية",
   "Controllo le registrazioni già presenti…": "بنراجع التسجيلات الموجودة…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "مش قادر أحتفظ بالطلب في علامة التبويب دي. فعّل تخزين الجلسة تاني قبل ما تسجّل.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "الطلب ده بيفضل محفوظ في علامة التبويب دي علشان ما يتسجلش مرتين. ما تعملش طلب تاني قبل ما تتأكد من النتيجة.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "الطلب معلّق بقاله أكتر من 24 ساعة: راجع نفس الإرسال قبل ما تكمل.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "الرد مش بيأكد النتيجة. جرّب نفس الطلب تاني: مش هيتعمل دفع تاني.",
+  "Riprova la stessa richiesta": "جرّب نفس الطلب تاني",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "تم استرجاع التسجيل. راجع المزامنة مع Fatture in Cloud قبل ما تكرر أي عمليات في النظام الخارجي.",
+  "Registrazione già presente": "التسجيل موجود بالفعل",
+  "Incasso registrato e fattura aggiornata": "تم تسجيل التحصيل وتحديث الفاتورة",
+  "Registrazione creata": "تم إنشاء التسجيل",
 };
 export default dizionario;

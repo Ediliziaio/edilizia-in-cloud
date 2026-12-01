@@ -70419,5 +70419,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "Revino la verificare",
   "Apri Prima nota in un’altra scheda": "Deschide Registrul de casă într-o altă filă",
   "Controllo le registrazioni già presenti…": "Verific înregistrările existente…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "Nu pot păstra cererea în această filă. Reactivează stocarea sesiunii înainte de a înregistra.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "Această cerere rămâne păstrată în această filă pentru a evita înregistrările duble. Nu crea alta până când rezultatul nu este verificat.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "Cererea este în așteptare de peste 24 de ore: verifică aceeași trimitere înainte de a continua.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "Răspunsul nu confirmă rezultatul. Reîncearcă aceeași cerere: nu va fi creată o a doua plată.",
+  "Riprova la stessa richiesta": "Reîncearcă aceeași cerere",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Înregistrare recuperată. Verifică sincronizarea cu Fatture in Cloud înainte de a repeta operațiuni în aplicația externă.",
+  "Registrazione già presente": "Înregistrarea există deja",
+  "Incasso registrato e fattura aggiornata": "Încasare înregistrată și factură actualizată",
+  "Registrazione creata": "Înregistrare creată",
 };
 export default dizionario;

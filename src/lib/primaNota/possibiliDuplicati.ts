@@ -1,40 +1,98 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { DatiRegistrazione } from "@/hooks/usePrimaNota";
 
-type Riga = Database["public"]["Tables"]["prima_nota_entries"]["Row"];
-export type PossibileDuplicato = Pick<Riga, "id" | "description" | "amount" | "entry_date" | "is_auto" | "auto_source" | "bank_transaction_id">;
-interface Ricerca {
-  companyId: string;
+export interface PossibileDuplicato {
+  id: string;
+  description: string;
   amount: number;
-  date: string;
-  direction: "entrata" | "uscita";
-  bankAccountId: string | null;
-  contoLiquiditaId: string | null;
-  accountLabel: string;
+  entry_date: string;
+  is_auto: boolean;
+  auto_source: string | null;
+  bank_transaction_id: string | null;
+  updated_at: string;
+  versione_hash: string;
 }
-const LIMITE = 50;
+export interface RichiestaRegistrazioneManuale {
+  companyId: string;
+  id: string;
+  dati: DatiRegistrazione;
+  impronta: string | null;
+  conferma: boolean;
+}
+export interface VerificaRegistrazioneManuale {
+  esito: "anteprima" | "da_verificare";
+  candidati: PossibileDuplicato[];
+  impronta: string;
+  replayed: false;
+}
+export interface RegistrazioneManualeCreata {
+  esito: "creata" | "gia_registrata";
+  id: string;
+  invoice_id: string | null;
+  replayed: boolean;
+}
+export type EsitoRegistrazioneManuale = VerificaRegistrazioneManuale | RegistrazioneManualeCreata;
 
-/** Avviso preventivo, non prova di identità né lock contro scritture concorrenti. */
-export async function cercaPossibiliDuplicati(p: Ricerca): Promise<PossibileDuplicato[]> {
-  if (!p.companyId || !Number.isFinite(p.amount) || p.amount <= 0 || !p.date) throw new Error("Ricerca incompleta");
-  let query = supabase.from("prima_nota_entries")
-    .select("id, description, amount, entry_date, is_auto, auto_source, bank_transaction_id")
-    .eq("company_id", p.companyId).eq("direction", p.direction)
-    .eq("amount", Math.round(p.amount * 100) / 100).eq("entry_date", p.date)
-    .is("reversal_of", null);
-  if (p.bankAccountId) query = query.eq("bank_account_id", p.bankAccountId);
-  else if (p.contoLiquiditaId) query = query.eq("conto_liquidita_id", p.contoLiquiditaId);
-  else query = query.eq("account_label", p.accountLabel);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(LIMITE + 1);
-  if (error) throw error;
-  if (!data || data.length > LIMITE) throw new Error("Impossibile completare il controllo delle registrazioni");
-  if (!data.length) return [];
-  // Lo storno può avere altra data/importo/verso: cercarlo fuori dal filtro del candidato.
-  const { data: storni, error: erroreStorni } = await supabase.from("prima_nota_entries")
-    .select("reversal_of").eq("company_id", p.companyId)
-    .in("reversal_of", data.map(r => r.id)).limit(LIMITE + 1);
-  if (erroreStorni) throw erroreStorni;
-  if (!storni || storni.length > LIMITE) throw new Error("Impossibile verificare gli storni");
-  const stornate = new Set(storni.map(r => r.reversal_of));
-  return data.filter(r => !stornate.has(r.id));
+export class ErroreRegistrazioneManuale extends Error {
+  constructor(message: string, public readonly definitivo = false, public readonly code?: string) {
+    super(message);
+    this.name = "ErroreRegistrazioneManuale";
+  }
+}
+const oggetto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const testo = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+const nullable = (v: unknown): v is string | null => v === null || typeof v === "string";
+
+/** Una risposta incompleta dopo un invio non certifica un mancato salvataggio. */
+export function leggiEsitoRegistrazioneManuale(value: unknown): EsitoRegistrazioneManuale {
+  if (oggetto(value)) {
+    if ((value.esito === "creata" || value.esito === "gia_registrata") && testo(value.id) &&
+      nullable(value.invoice_id) && typeof value.replayed === "boolean") {
+      return { esito: value.esito, id: value.id, invoice_id: value.invoice_id, replayed: value.replayed };
+    }
+    if ((value.esito === "anteprima" || value.esito === "da_verificare") && testo(value.impronta) &&
+      value.replayed === false && Array.isArray(value.candidati) && value.candidati.length <= 50) {
+      const candidati = value.candidati.map((r: unknown): PossibileDuplicato => {
+        if (!oggetto(r) || !testo(r.id) || typeof r.description !== "string" ||
+          typeof r.amount !== "number" || !Number.isFinite(r.amount) || !testo(r.entry_date) ||
+          typeof r.is_auto !== "boolean" || !nullable(r.auto_source) || !nullable(r.bank_transaction_id) ||
+          !testo(r.updated_at) || !testo(r.versione_hash)) throw new ErroreRegistrazioneManuale("Risposta di verifica non valida");
+        return { id: r.id, description: r.description, amount: r.amount, entry_date: r.entry_date,
+          is_auto: r.is_auto, auto_source: r.auto_source, bank_transaction_id: r.bank_transaction_id,
+          updated_at: r.updated_at, versione_hash: r.versione_hash };
+      });
+      if (new Set(candidati.map(r => r.id)).size !== candidati.length) throw new ErroreRegistrazioneManuale("Candidati duplicati nella risposta");
+      return { esito: value.esito, candidati, impronta: value.impronta, replayed: false };
+    }
+  }
+  throw new ErroreRegistrazioneManuale("Risposta del server non riconosciuta");
+}
+interface ArgomentiRpc {
+  p_company: string; p_request: string; p_dati: DatiRegistrazione;
+  p_impronta: string | null; p_conferma: boolean; p_anteprima: boolean;
+}
+// Contratto puntuale in attesa dei tipi generati. Il JSON ricevuto viene comunque validato.
+const db = supabase as unknown as { rpc: (nome: "prima_nota_registra_manuale", args: ArgomentiRpc) => PromiseLike<{ data: unknown; error: unknown }> };
+
+export async function inviaRegistrazioneManuale(richiesta: RichiestaRegistrazioneManuale, anteprima = false): Promise<EsitoRegistrazioneManuale> {
+  let risposta: { data: unknown; error: unknown };
+  try {
+    risposta = await db.rpc("prima_nota_registra_manuale", {
+      p_company: richiesta.companyId, p_request: richiesta.id, p_dati: richiesta.dati,
+      p_impronta: richiesta.impronta, p_conferma: richiesta.conferma, p_anteprima: anteprima,
+    });
+  } catch (error) {
+    throw new ErroreRegistrazioneManuale(error instanceof Error ? error.message : "Risposta non disponibile");
+  }
+  if (risposta.error) {
+    const error = risposta.error;
+    const code = oggetto(error) && typeof error.code === "string" ? error.code : undefined;
+    // Il rifiuto SQL di questa chiamata non prova il fallimento di un invio precedente con risposta persa.
+    const definitivo = !!code && (/^(22|23|42|P0|PT)[A-Z0-9]{3}$/.test(code) || code === "PGRST202");
+    throw new ErroreRegistrazioneManuale(oggetto(error) && typeof error.message === "string" ? error.message : "Registrazione non disponibile", definitivo, code);
+  }
+  const esito = leggiEsitoRegistrazioneManuale(risposta.data);
+  if (anteprima && esito.esito !== "anteprima") throw new ErroreRegistrazioneManuale("Anteprima del server non valida");
+  if (!anteprima && esito.esito === "anteprima") throw new ErroreRegistrazioneManuale("Ricevuta del server non valida");
+  return esito;
 }

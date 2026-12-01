@@ -70284,5 +70284,14 @@ const dizionario: Dizionario = {
   "Torna a verificare": "Revenir vérifier",
   "Apri Prima nota in un’altra scheda": "Ouvrir le Journal dans un autre onglet",
   "Controllo le registrazioni già presenti…": "Vérification des écritures existantes…",
+  "Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.": "Impossible de conserver la demande dans cet onglet. Réactivez le stockage de session avant d’enregistrer.",
+  "Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.": "Cette demande est conservée dans cet onglet pour éviter les écritures en double. N’en créez pas d’autre tant que son résultat n’a pas été vérifié.",
+  "La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.": "La demande est en attente depuis plus de 24 heures : vérifiez ce même envoi avant de continuer.",
+  "La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.": "La réponse ne confirme pas le résultat. Réessayez la même demande : aucun second paiement ne sera créé.",
+  "Riprova la stessa richiesta": "Réessayer la même demande",
+  "Registrazione recuperata. Verifica l’allineamento con Fatture in Cloud prima di ripetere operazioni sul gestionale esterno.": "Écriture récupérée. Vérifiez la synchronisation avec Fatture in Cloud avant de répéter des opérations dans le logiciel externe.",
+  "Registrazione già presente": "Écriture déjà présente",
+  "Incasso registrato e fattura aggiornata": "Encaissement enregistré et facture mise à jour",
+  "Registrazione creata": "Écriture créée",
 };
 export default dizionario;

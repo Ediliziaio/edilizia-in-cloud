@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NewEntryDialog from "@/components/prima-nota/NewEntryDialog";
 const mocks = vi.hoisted(() => ({ upload: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: mocks.error } }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" }, user: { id: "test-upload" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  rpc: async (name: string) => ({ data: name === "prima_nota_registra_manuale" ? { esito: "anteprima", candidati: [] as unknown[], impronta: "snapshot", replayed: false } : [] as unknown[], error: null as null }),
   storage: { from: () => ({ upload: mocks.upload }) },
   from: () => {
     const result: { data: unknown[]; error: null } = { data: [], error: null };
@@ -31,5 +32,5 @@ it("conserva modulo e allegato dopo un errore e consente di riprovare senza salv
   expect(screen.getByText("prova.pdf")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Registra" }));
   await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ description: "Prova allegato", amount: 12, attachment_name: "prova.pdf", attachment_url: expect.stringMatching(/^prima-nota-attachments\/demo\/.+\.pdf$/) }));
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ description: "Prova allegato", amount: 12, attachment_name: "prova.pdf", attachment_url: expect.stringMatching(/^prima-nota-attachments\/demo\/.+\.pdf$/) }), expect.objectContaining({ companyId: "demo" }));
 });

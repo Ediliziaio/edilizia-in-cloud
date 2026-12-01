@@ -23,7 +23,9 @@ import { QuoteMovimento } from "./QuoteMovimento";
 import { useRegistraDivisa } from "@/hooks/useRegistraDivisa";
 import { problemaQuote, type Quota } from "@/lib/primaNota/quoteMovimento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { cercaPossibiliDuplicati, type PossibileDuplicato } from "@/lib/primaNota/possibiliDuplicati";
+import { inviaRegistrazioneManuale, leggiEsitoRegistrazioneManuale, ErroreRegistrazioneManuale,
+  type PossibileDuplicato, type RichiestaRegistrazioneManuale, type EsitoRegistrazioneManuale, type VerificaRegistrazioneManuale } from "@/lib/primaNota/possibiliDuplicati";
+import { conservaRichiesta, leggiRichiestaInSospeso, pulisciAltriAttori, rimuoviRichiesta } from "@/lib/primaNota/richiestaManualeInSospeso";
 
 const CATEGORIES = [
   { value: "incasso", label: "Incasso cliente" },
@@ -38,6 +40,14 @@ const CATEGORIES = [
 
 interface SupplierOption { id: string; name: string }
 interface SessioneControllo { firma: string; attachmentFile: File | null }
+interface RecuperoManuale {
+  richiesta: RichiestaRegistrazioneManuale;
+  stato: "invio" | "incerta" | "verifica";
+  giaIncerta: boolean;
+  scadeIl: number;
+  scaduta?: boolean;
+  verifica?: VerificaRegistrazioneManuale;
+}
 /** Fattura emessa con qualcosa ancora da incassare. */
 interface FatturaAperta {
   id: string;
@@ -70,7 +80,7 @@ const VERSO = {
 interface Props {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onConfirm: (params: DatiRegistrazione) => void;
+  onConfirm: (params: DatiRegistrazione, richiesta?: RichiestaRegistrazioneManuale) => void | Promise<EsitoRegistrazioneManuale>;
   isPending: boolean;
   /** La registrazione da modificare: il modulo si apre già compilato. Assente = nuova registrazione. */
   mostraAllegato?: boolean;
@@ -93,7 +103,7 @@ export interface MovimentoBancaDaDividere {
 
 export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPending, mostraAllegato = false, entry = null, movimentoBanca = null }: Props) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const rataCollegata = !!entry?.installment_id && !entry.invoice_id && !entry.bank_transaction_id;
   const conti = useContiPrimaNota(companyId, open);
@@ -133,9 +143,41 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const [diviso, setDiviso] = useState(false);
   const [quote, setQuote] = useState<Quota[]>([]);
   const registraDivisa = useRegistraDivisa(companyId);
-  const [controllo, setControllo] = useState<{ sessione: SessioneControllo; righe: PossibileDuplicato[]; accettate: boolean; errore?: boolean } | null>(null);
+  const [controllo, setControllo] = useState<{ sessione: SessioneControllo; righe: PossibileDuplicato[]; impronta?: string; accettate: boolean; errore?: boolean } | null>(null);
   const [controlloInCorso, setControlloInCorso] = useState<SessioneControllo | null>(null);
   const [inviato, setInviato] = useState(false);
+  const attore = user?.id ?? "";
+  const scope = JSON.stringify([attore, companyId]);
+  const [recuperi, setRecuperi] = useState<Record<string, RecuperoManuale>>({});
+  const [deposito, setDeposito] = useState<{ scope: string; errore: boolean } | null>(null);
+  const recupero = recuperi[scope];
+  const preparata = useRef<{ sessione: SessioneControllo; id: string; allegato?: { url: string; nome: string } } | null>(null);
+  const scopeAttivo = useRef(scope);
+  const attoreAttivo = useRef(attore);
+  const inviiInCorso = useRef(new Set<string>());
+  useLayoutEffect(() => { scopeAttivo.current = scope; attoreAttivo.current = attore; }, [scope, attore]);
+  useEffect(() => {
+    let attivo = true;
+    // La pulizia dell'account precedente è sincrona; l'idratazione del deposito esterno
+    // viene applicata solo se il componente conserva ancora lo stesso contesto.
+    let errore = false;
+    let record: ReturnType<typeof leggiRichiestaInSospeso> = null;
+    try {
+      pulisciAltriAttori(attore || null);
+      if (attore && companyId) record = leggiRichiestaInSospeso(attore, companyId);
+    } catch { errore = true; }
+    queueMicrotask(() => {
+      if (!attivo) return;
+      setRecuperi(current => {
+        const next = Object.fromEntries(Object.entries(current).filter(([key]) => JSON.parse(key)[0] === attore));
+        if (record && !next[scope]) next[scope] = { richiesta: record.richiesta, stato: "incerta", giaIncerta: true,
+          scadeIl: record.scadeIl, scaduta: record.scadeIl < Date.now() };
+        return next;
+      });
+      setDeposito({ scope, errore });
+    });
+    return () => { attivo = false; };
+  }, [scope, attore, companyId, open]);
   const consegnato = useRef(false);
   const attesaSalvataggio = useRef(false);
   const sessioneAttiva = useRef<SessioneControllo | null>(null);
@@ -289,7 +331,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
       setDettagliAperti(Boolean(mostraAllegato || entry.notes || entry.reference_number || entry.attachment_url));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, entry?.id, mostraAllegato, movimentoBanca?.id]);
+  }, [open, entry?.id, mostraAllegato, movimentoBanca?.id, companyId, attore]);
 
   const showSupplier = category === "fornitore" && !diviso;
   const showOrder = category === "incasso" && !diviso;
@@ -322,104 +364,117 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
 
   const controlloVisibile = controllo?.sessione === sessione ? controllo : null;
   const verificaInCorso = controlloInCorso === sessione;
-  const inCorso = isPending || isUploading || registraDivisa.isPending || verificaInCorso || inviato;
-  const handleConfirm = async () => {
-    if (!isValid || inCorso || sessioneOccupata.current === sessione || sessioneAttiva.current !== sessione || consegnato.current) return;
-    if (!companyId) {
-      toast.error(t("Azienda non disponibile: riapri la registrazione prima di caricare l’allegato."));
+  const depositoNonDisponibile = !entry && !diviso && (deposito?.scope !== scope || deposito.errore || !attore);
+  const inCorso = isPending || isUploading || registraDivisa.isPending || verificaInCorso || inviato || (!entry && !!recupero);
+  const dimenticaRecupero = (scopeRichiesta: string, id: string) => setRecuperi(current => {
+    if (current[scopeRichiesta]?.richiesta.id !== id) return current;
+    const next = { ...current }; delete next[scopeRichiesta]; return next;
+  });
+  const datiModulo = (): DatiRegistrazione => ({
+    direction, category, description: description.trim(), amount: Number(amount), entry_date: entryDate,
+    payment_method: method.trim() || undefined, reference_number: reference || undefined,
+    account_label: contoScelto?.account_label ?? (entry && /^(banca|conto):/.test(accountLabel) ? entry.account_label ?? "banca" : accountLabel),
+    bank_account_id: contoScelto?.bank_account_id ?? (entry && accountLabel === `banca:${entry.bank_account_id}` ? entry.bank_account_id : null),
+    conto_liquidita_id: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? (entry && accountLabel === `conto:${entry.conto_liquidita_id}` ? entry.conto_liquidita_id : null),
+    supplier_id: supplierId || null, order_id: orderId || null, invoice_id: invoiceId || null,
+    notes: entry ? notes : notes || undefined,
+  });
+  const inviaTentativo = async (richiesta: RichiestaRegistrazioneManuale, giaIncerta = false) => {
+    // Prima di inviare denaro/registrazioni, il replay deve essere recuperabile anche dopo reload.
+    if (inviiInCorso.current.has(scope)) return;
+    let conservata;
+    try { conservata = conservaRichiesta(attore, richiesta); }
+    catch {
+      setDeposito({ scope, errore: true });
+      consegnato.current = false; setInviato(false);
       return;
     }
+    const snapshot = conservata.richiesta;
+    inviiInCorso.current.add(scope);
+    let completata = false;
+    setRecuperi(current => ({ ...current, [scope]: { richiesta: snapshot, stato: "invio", giaIncerta, scadeIl: conservata.scadeIl } }));
+    try {
+      const esito = leggiEsitoRegistrazioneManuale(await onConfirm(snapshot.dati, snapshot));
+      if (esito.esito === "anteprima") throw new ErroreRegistrazioneManuale("Ricevuta finale non valida");
+      try { rimuoviRichiesta(attore, snapshot.companyId, snapshot.id); } catch { /* Il replay del residuo deposito resta innocuo. */ }
+      if (attoreAttivo.current !== attore) return;
+      if (esito.esito === "da_verificare") {
+        setRecuperi(current => ({ ...current, [scope]: { richiesta: { ...snapshot, impronta: esito.impronta, conferma: false },
+          stato: "verifica", giaIncerta: false, scadeIl: conservata.scadeIl, verifica: esito } }));
+      } else {
+        completata = true;
+        dimenticaRecupero(scope, snapshot.id);
+        if (scopeAttivo.current === scope && sessioneAttiva.current === sessione) cambiaApertura(false);
+      }
+    } catch (error) {
+      if (attoreAttivo.current !== attore) return;
+      if (!giaIncerta && error instanceof ErroreRegistrazioneManuale && error.definitivo) {
+        try { rimuoviRichiesta(attore, snapshot.companyId, snapshot.id); } catch { setDeposito({ scope, errore: true }); }
+        dimenticaRecupero(scope, snapshot.id);
+      } else {
+        setRecuperi(current => ({ ...current, [scope]: { richiesta: snapshot, stato: "incerta", giaIncerta: true, scadeIl: conservata.scadeIl } }));
+      }
+    } finally {
+      inviiInCorso.current.delete(scope);
+      if (!completata) { consegnato.current = false; setInviato(false); }
+    }
+  };
+  const handleConfirm = async () => {
+    if (!isValid || inCorso || depositoNonDisponibile || sessioneOccupata.current === sessione || sessioneAttiva.current !== sessione || consegnato.current) return;
+    if (!companyId) { toast.error(t("Azienda non disponibile: riapri la registrazione prima di caricare l’allegato.")); return; }
     sessioneOccupata.current = sessione;
     try {
+      let richiesta: RichiestaRegistrazioneManuale | null = null;
       if (!entry && !diviso) {
+        if (preparata.current?.sessione !== sessione) preparata.current = { sessione, id: crypto.randomUUID() };
+        richiesta = { companyId, id: preparata.current.id, dati: datiModulo(), impronta: null, conferma: false };
         setControlloInCorso(sessione);
-        let righe: PossibileDuplicato[];
-        try {
-          righe = await cercaPossibiliDuplicati({ companyId, amount: Number(amount), date: entryDate, direction,
-            bankAccountId: contoScelto?.bank_account_id ?? null,
-            contoLiquiditaId: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null,
-            accountLabel: contoScelto?.account_label ?? accountLabel });
-        } catch {
+        let verifica: EsitoRegistrazioneManuale;
+        try { verifica = await inviaRegistrazioneManuale(richiesta, true); }
+        catch {
           if (sessioneAttiva.current === sessione) setControllo({ sessione, righe: [], accettate: false, errore: true });
           return;
-        } finally {
-          setControlloInCorso(current => current === sessione ? null : current);
+        } finally { setControlloInCorso(current => current === sessione ? null : current); }
+        if (sessioneAttiva.current !== sessione || verifica.esito !== "anteprima") return;
+        const giaAccettati = controlloVisibile?.accettate && controlloVisibile.impronta === verifica.impronta;
+        if (verifica.candidati.length && !giaAccettati) {
+          setControllo({ sessione, righe: verifica.candidati, impronta: verifica.impronta, accettate: false }); return;
         }
-        if (sessioneAttiva.current !== sessione) return;
-        const stessiCandidati = controlloVisibile?.accettate &&
-          JSON.stringify([...righe].sort((a, b) => a.id.localeCompare(b.id))) ===
-          JSON.stringify([...controlloVisibile.righe].sort((a, b) => a.id.localeCompare(b.id)));
-        if (righe.length && !stessiCandidati) {
-          setControllo({ sessione, righe, accettate: false });
-          return;
-        }
+        richiesta = { ...richiesta, impronta: verifica.impronta, conferma: !!giaAccettati };
         setControllo(null);
       }
-    // Upload attachment if present
-    let attachmentUrl: string | undefined;
-    let attachmentName: string | undefined;
-
-    if (attachmentFile && companyId) {
-      setUploadSessione(sessione);
-      try {
-        const ext = attachmentFile.name.split(".").pop();
-        const path = `${companyId}/${Date.now()}.${ext}`;
-        const { error: uploadErr } = await supabase.storage
-          .from("prima-nota-attachments")
-          .upload(path, attachmentFile);
-        if (uploadErr) throw uploadErr;
-        if (sessioneAttiva.current !== sessione) return;
-        attachmentUrl = `prima-nota-attachments/${path}`;
-        attachmentName = attachmentFile.name;
-      } catch (error) {
-        logger.warn("Upload allegato fallito", error);
-        toast.error(t("Allegato non caricato: la registrazione non è stata salvata. Riprova o rimuovi il file."));
-        return;
-      } finally {
-        setUploadSessione(current => current === sessione ? null : current);
+      let attachmentUrl = !entry && !diviso && preparata.current?.sessione === sessione ? preparata.current.allegato?.url : undefined;
+      let attachmentName = !entry && !diviso && preparata.current?.sessione === sessione ? preparata.current.allegato?.nome : undefined;
+      if (attachmentFile && companyId && !attachmentUrl) {
+        setUploadSessione(sessione);
+        try {
+          const ext = attachmentFile.name.split(".").pop();
+          const path = `${companyId}/${Date.now()}.${ext}`;
+          const { error } = await supabase.storage.from("prima-nota-attachments").upload(path, attachmentFile);
+          if (error) throw error;
+          if (sessioneAttiva.current !== sessione) return;
+          attachmentUrl = `prima-nota-attachments/${path}`; attachmentName = attachmentFile.name;
+          if (preparata.current?.sessione === sessione) preparata.current.allegato = { url: attachmentUrl, nome: attachmentName };
+        } catch (error) {
+          logger.warn("Upload allegato fallito", error);
+          toast.error(t("Allegato non caricato: la registrazione non è stata salvata. Riprova o rimuovi il file.")); return;
+        } finally { setUploadSessione(current => current === sessione ? null : current); }
       }
-    }
-
-    if (sessioneAttiva.current !== sessione) return;
-    const contoBanca = contoScelto?.bank_account_id ?? null;
-    const contoLiquidita = contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null;
-    if (diviso) {
-      registraDivisa.mutate({
-        testata: {
-          direction, data: entryDate, importo: Number(amount), descrizione: description.trim(),
-          metodo: method.trim() || undefined, riferimento: reference || undefined,
-          account_label: contoScelto?.account_label ?? accountLabel, bank_account_id: contoBanca, conto_liquidita_id: contoLiquidita,
+      if (sessioneAttiva.current !== sessione) return;
+      if (diviso) {
+        registraDivisa.mutate({ testata: {
+          direction, data: entryDate, importo: Number(amount), descrizione: description.trim(), metodo: method.trim() || undefined,
+          riferimento: reference || undefined, account_label: contoScelto?.account_label ?? accountLabel,
+          bank_account_id: contoScelto?.bank_account_id ?? null,
+          conto_liquidita_id: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null,
           note: notes || undefined, attachment_url: attachmentUrl, attachment_name: attachmentName,
-        },
-        quote,
-        transazione: movimentoBanca?.id,
-      }, { onSuccess: () => { if (sessioneAttiva.current === sessione) cambiaApertura(false); } });
-      return;
-    }
-    consegnato.current = true;
-    setInviato(true);
-    onConfirm({
-      direction,
-      category,
-      description: description.trim(),
-      amount: Number(amount),
-      entry_date: entryDate,
-      payment_method: method.trim() || undefined,
-      reference_number: reference || undefined,
-      account_label: contoScelto?.account_label ?? (entry && /^(banca|conto):/.test(accountLabel) ? entry.account_label ?? "banca" : accountLabel),
-      bank_account_id: contoScelto?.bank_account_id ?? (entry && accountLabel === `banca:${entry.bank_account_id}` ? entry.bank_account_id : null),
-      conto_liquidita_id: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? (entry && accountLabel === `conto:${entry.conto_liquidita_id}` ? entry.conto_liquidita_id : null),
-      supplier_id: supplierId || null,
-      order_id: orderId || null,
-      invoice_id: invoiceId || null,
-      // In modifica, senza un file nuovo l'allegato resta quello di prima.
-      ...(attachmentUrl ? { attachment_url: attachmentUrl, attachment_name: attachmentName } : {}),
-      // In modifica le note si mandano anche vuote: è così che si cancellano.
-      notes: entry ? notes : notes || undefined,
-    });
-    } finally {
-      if (sessioneOccupata.current === sessione) sessioneOccupata.current = null;
-    }
+        }, quote, transazione: movimentoBanca?.id }, { onSuccess: () => { if (sessioneAttiva.current === sessione) cambiaApertura(false); } }); return;
+      }
+      const dati = { ...datiModulo(), ...(attachmentUrl ? { attachment_url: attachmentUrl, attachment_name: attachmentName } : {}) };
+      consegnato.current = true; setInviato(true);
+      if (richiesta) await inviaTentativo({ ...richiesta, dati });
+      else onConfirm(dati);
+    } finally { if (sessioneOccupata.current === sessione) sessioneOccupata.current = null; }
   };
 
   return (
@@ -442,7 +497,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
                 : t("Un movimento di cassa o banca scritto a mano.")}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 max-sm:space-y-3">
+        <fieldset disabled={!entry && !!recupero} className="space-y-4 max-sm:space-y-3">
           {/* La categoria decide il verso e quali campi servono: viene prima. */}
           <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
             <div className={cn("space-y-2", diviso && "invisible")} aria-hidden={diviso}>
@@ -716,8 +771,22 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
               </div>
             </div>
           </details>
-        </div>
+        </fieldset>
 
+        {depositoNonDisponibile && <p role="alert" className="text-sm text-destructive">{t("Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.")}</p>}
+        {!!recupero && !entry && <section role="alert" className="space-y-2 rounded-md border p-3 text-sm">
+          <p>{t("Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.")}</p>
+          <p>{recupero.richiesta.dati.description}{" · "}{euro(recupero.richiesta.dati.amount)}{" · "}{dataIt(recupero.richiesta.dati.entry_date)}</p>
+          {recupero.scaduta && <p>{t("La richiesta è in sospeso da oltre 24 ore: verifica lo stesso invio prima di proseguire.")}</p>}
+          {recupero.stato === "incerta" && <p>{t("La risposta non conferma l’esito. Riprova la stessa richiesta: non verrà creato un secondo pagamento.")}</p>}
+          {recupero.stato === "verifica" && <>
+            <p className="font-medium">{t("Possibile registrazione già presente")}</p>
+            <ul>{recupero.verifica?.candidati.map(r => <li key={r.id}>{r.description}{" · "}{euro(r.amount)}{" · "}{dataIt(r.entry_date)}{" · "}{r.is_auto ? t("Automatica") : t("Manuale")}</li>)}</ul>
+            {!recupero.richiesta.conferma && <Button type="button" variant="outline" onClick={() => setRecuperi(current => ({ ...current, [scope]: { ...recupero, richiesta: { ...recupero.richiesta, conferma: true } } }))}>{t("È un’operazione diversa")}</Button>}
+            <Button type="button" variant="ghost" onClick={() => dimenticaRecupero(scope, recupero.richiesta.id)}>{t("Torna a verificare")}</Button>
+          </>}
+          <Button type="button" disabled={recupero.stato === "invio" || (recupero.stato === "verifica" && !recupero.richiesta.conferma)} onClick={() => void inviaTentativo(recupero.richiesta, recupero.giaIncerta)}>{t("Riprova la stessa richiesta")}</Button>
+        </section>}
         {controlloVisibile?.errore && <p role="alert" className="text-sm text-destructive">
           {t("Controllo delle registrazioni non riuscito. Riprova prima di salvare.")}
         </p>}
@@ -745,7 +814,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         <DialogFooter>
           <Button variant="outline" onClick={() => cambiaApertura(false)} className="max-sm:hidden">{t("Annulla")}</Button>
           <Button
-            disabled={inCorso || !isValid}
+            disabled={inCorso || !isValid || depositoNonDisponibile}
             onClick={handleConfirm}
           >
             {inCorso ? t("Salvataggio...") : entry ? t("Salva modifiche") : diviso && quote.length > 1 ? t("Registra {n} quote", { n: quote.length }) : t("Registra")}
