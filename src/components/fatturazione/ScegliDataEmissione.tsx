@@ -29,6 +29,21 @@ export function giorniPerInviare(dataIso: string, oggi = oggiIso()): number {
   return GIORNI_INVIO_SDI - differenceInCalendarDays(parseISO(oggi), parseISO(dataIso));
 }
 
+/** Traduce: `t` di useT(). */
+type Traduttore = (testo: string, valori?: Readonly<Record<string, string | number>>) => string;
+
+/**
+ * I giorni che restano, in parole. Oltre il termine lo dice e basta: la
+ * fattura si manda lo stesso, col suo numero e la sua data, e quel che segue
+ * non lo decide il gestionale.
+ */
+export function testoGiorniSdi(restano: number, t: Traduttore): string {
+  if (restano < 0) return t("I 12 giorni per mandarla allo SDI sono passati da {n}: si può inviare lo stesso.", { n: restano === -1 ? t("un giorno") : t("{n} giorni", { n: -restano }) });
+  if (restano === 0) return t("Oggi è l'ultimo dei 12 giorni per mandarla allo SDI.");
+  if (restano === 1) return t("Resta un giorno per mandarla allo SDI: l'invio è un passaggio a parte.");
+  return t("Restano {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.", { n: restano });
+}
+
 interface Props {
   /** «yyyy-MM-dd». */
   valore: string;
@@ -66,11 +81,7 @@ export function ScegliDataEmissione({ valore, onChange, disabled }: Props) {
         </Popover>
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-        {restano < 0
-          ? t("Sono passati {n} giorni dai 12 per mandarla allo SDI: l'invio risulta tardivo.", { n: -restano })
-          : restano === 0
-            ? t("Oggi è l'ultimo dei 12 giorni per mandarla allo SDI.")
-            : t("Hai {n} giorni per mandarla allo SDI: l'invio è un passaggio a parte.", { n: restano })}
+        {testoGiorniSdi(restano, t)}
       </p>
     </div>
   );

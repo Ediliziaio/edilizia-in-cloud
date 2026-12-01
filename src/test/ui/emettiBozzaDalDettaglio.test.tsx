@@ -106,3 +106,36 @@ describe("DocumentoDetail: l'azione «Emetti» sul dettaglio", () => {
     expect(sorgenteDettaglio).toContain("isEmitting={emittiMutation.isPending}");
   });
 });
+
+/**
+ * Emessa ma non ancora partita: quanti giorni restano dei 12 dalla data del
+ * documento (01/12/2026). Oltre il termine si manda lo stesso, e il riquadro
+ * non aggiunge altro.
+ */
+describe("Giorni per mandarla allo SDI", () => {
+  const giorniFa = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const daInviare = (data: string) =>
+    doc({ tipo: "fattura", stato: "emessa", numero: "FPR 74/26", data_emissione: data, sdi_stato: null });
+
+  it("una fattura di ieri: restano 11 giorni", () => {
+    render(conQuery(<FatturaElettronicaPannello doc={daInviare(giorniFa(1))} azienda={null} tipoLabel="Fattura" onEsportaXml={noop} />));
+    expect(screen.getByTestId("giorni-per-sdi")).toHaveTextContent("Restano 11 giorni per mandarla allo SDI");
+  });
+
+  it("il dodicesimo giorno lo dice", () => {
+    render(conQuery(<FatturaElettronicaPannello doc={daInviare(giorniFa(12))} azienda={null} tipoLabel="Fattura" onEsportaXml={noop} />));
+    expect(screen.getByTestId("giorni-per-sdi")).toHaveTextContent("Oggi è l'ultimo dei 12 giorni");
+  });
+
+  it("oltre il termine: si può inviare lo stesso, e nient'altro", () => {
+    render(conQuery(<FatturaElettronicaPannello doc={daInviare(giorniFa(15))} azienda={null} tipoLabel="Fattura" onEsportaXml={noop} />));
+    const riga = screen.getByTestId("giorni-per-sdi");
+    expect(riga).toHaveTextContent("sono passati da 3 giorni: si può inviare lo stesso");
+    expect(riga.textContent).not.toMatch(/sanzion|multa|tardiv/i);
+  });
+
+  it("una bozza non ha ancora nessun conto alla rovescia", () => {
+    render(conQuery(<FatturaElettronicaPannello doc={doc({ tipo: "fattura", stato: "bozza", numero: "Bozza TEST0001", data_emissione: giorniFa(1) })} azienda={null} tipoLabel="Fattura" onEsportaXml={noop} />));
+    expect(screen.queryByTestId("giorni-per-sdi")).not.toBeInTheDocument();
+  });
+});
