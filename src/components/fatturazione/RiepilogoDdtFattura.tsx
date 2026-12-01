@@ -133,7 +133,6 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
     {ddt.length > 0 && <div className="space-y-1 text-muted-foreground">
       <p>{t("{trovati} di {n} DDT collegati", { trovati, n: ddt.length })}</p>
       {puoModificare && ddt.some(d => d.ddt_id && d.esito !== "non_disponibile") && <>
-        <p>{t("Spunta le righe arrivate davvero per confermarle.")}</p>
         <div className="flex flex-wrap gap-x-3 gap-y-1">{ddt.filter(d => d.ddt_id && d.esito !== "non_disponibile").map(d =>
           <Link key={d.id ?? d.ddt_id} className="text-primary underline underline-offset-2" to={percorsoBolla(d.ddt_id!, "consegna")}>
             {t("Apri DDT")} {d.numero}

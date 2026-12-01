@@ -7,6 +7,7 @@ import { completaRichiestaRicezione, leggiRichiestaRicezione, preparaRichiestaRi
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelezionaNotaRicezione, type NotaRicezione } from "@/components/fatturazione/SelezionaNotaRicezione";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 
 type RigaInput = Record<string, unknown>;
 type Quota = { quota_id: string; quantita: number; residuo: number; prezzo_unitario: number; created_at?: string; rettifiche?: Array<{ quantita: number; motivo: string; created_at: string; nota_credito_id: string | null; nota_credito_riga: string | null; nota_numero?: string | null }> };
@@ -66,6 +67,7 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
       }
       completaRichiestaRicezione(sessionStorage, chiave, id); setPendente(false); setConfermata({}); setQuantita({});
       setSuccesso(t("Collegamento registrato senza creare un nuovo carico."));
+      refreshFinancialQueries(client);
       await client.invalidateQueries({ queryKey: ["fattura-ricezioni-autonome", companyId, userId, fatturaId] });
     } catch (e) {
       const codice = typeof e === "object" && e !== null && "code" in e ? String(e.code) : "";
@@ -95,6 +97,7 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
       }
       completaRichiestaRicezione(sessionStorage, chiaveRettifica, id); setPendenteRettifica(false); setQuantitaRettifica({}); setMotivi({}); setConfermaRettifica({}); setNoteScelte({});
       setSuccesso(t("Rettifica registrata senza modificare il carico originario."));
+      refreshFinancialQueries(client);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["fattura-ricezioni-autonome", companyId, userId, fatturaId] }),
         client.invalidateQueries({ queryKey: ["fattura-ricezione-note", companyId, userId] }),
@@ -140,7 +143,7 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
         {query.data.candidati.length === 0 && <p>{t("Nessuna ricezione disponibile in questa pagina.")}</p>}
         {query.data.candidati.map(c => <div key={c.ricezione_id} className="space-y-2 rounded border p-3">
           <p className="font-medium">{c.description || t("Articolo")} {c.sku ? `· ${c.sku}` : ""} · {c.oda_number || t("Ordine")}</p>
-          <p>{t("Ricezione")}: {c.receipt_date || "—"} · {t("Residuo ricezione")}: {Number(c.residuo_ricezione)} {c.unit_of_measure || ""}</p>
+          <p>{t("Ricezione")}: {c.receipt_date || "—"} · {t("Riferimento")}: <span title={c.ricezione_id}>{c.ricezione_id.slice(0, 8)}</span> · {t("Residuo ricezione")}: {Number(c.residuo_ricezione)} {c.unit_of_measure || ""}</p>
           {(c.quote ?? []).map(q => <details key={q.quota_id} className="rounded border p-2"><summary className="cursor-pointer font-medium">{t("Collegato alla fattura")}: {Number(q.residuo)} {c.unit_of_measure || ""}</summary>
             <div className="mt-2 space-y-2"><p>{t("Quantità originaria")}: {Number(q.quantita)} {c.unit_of_measure || ""} · {t("Prezzo netto unitario")}: {Number(q.prezzo_unitario).toLocaleString("it-IT", { maximumFractionDigits: 4 })} €</p>
               {(q.rettifiche ?? []).map((r, i) => <p key={`${r.created_at}:${i}`} className="text-muted-foreground">{t("Rettifica")}: {Number(r.quantita)} {c.unit_of_measure || ""} · {r.motivo} {r.created_at ? `· ${r.created_at.slice(0, 10)}` : ""}{r.nota_credito_id ? ` · ${t("Nota di credito")} · ${t("Riga")} ${r.nota_credito_riga || "—"}` : ""}</p>)}

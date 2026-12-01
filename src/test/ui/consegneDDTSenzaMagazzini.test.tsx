@@ -19,6 +19,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 vi.mock("@/hooks/useConsegneDDT", () => ({
   useConsegneDDT: () => ({ data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock("@/hooks/useQuoteRicezioniDDT", () => ({ useQuoteRicezioniDDT: () => ({ data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useDDTRicezione", () => ({
   useDDTRighe: () => ({
     data: [

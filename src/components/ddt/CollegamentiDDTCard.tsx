@@ -34,6 +34,7 @@ import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { PrezziDaFatturaCard } from "@/components/ddt/PrezziDaFatturaCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
+import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
 import { useControlloOrdiniDDT } from "@/hooks/useControlloOrdiniDDT";
 import { useDDTRighe, type DDTRicezione, type DDTRicezioneWithJoins } from "@/hooks/useDDTRicezione";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -78,6 +79,7 @@ export function CollegamentiDDTCard({
     (permessi.canManagePurchasing || permessi.canEditOrders || permessi.canEditWarehouse);
   const qc = useQueryClient();
   const consegne = useConsegneDDT(ddt.company_id, ddt.id);
+  const quoteRicezioni = useQuoteRicezioniDDT(ddt.company_id, ddt.id);
   const righe = useDDTRighe(ddt.id);
   const controllo = useControlloOrdiniDDT(ddt);
 
@@ -128,11 +130,11 @@ export function CollegamentiDDTCard({
     stato: ddt.stato,
     consegne: consegne.data?.length ?? 0,
     ricezioni,
-    arrivoRegistrato: (righe.data ?? []).some((r) => !!r.arrivo_registrato_il || !!r.movimento_id),
+    arrivoRegistrato: (righe.data ?? []).some((r) => !!r.arrivo_registrato_il || !!r.movimento_id) || (quoteRicezioni.data ?? []).some((q) => q.quantita > 0),
     caricataAMagazzino: !!ddt.caricata_a_magazzino_at,
   };
   // Finché non si sa se ci sono consegne, non si propone di cambiare niente.
-  const datiPronti = !consegne.isLoading && !righe.isLoading && !consegne.isError && !righe.isError;
+  const datiPronti = !consegne.isLoading && !righe.isLoading && !quoteRicezioni.isLoading && !consegne.isError && !righe.isError && !quoteRicezioni.isError;
   const blocco = {
     ordine: bloccoCollegamento("ordine", stato),
     fornitore: bloccoCollegamento("fornitore", stato),
@@ -141,6 +143,7 @@ export function CollegamentiDDTCard({
   };
   const giaConsegnata = new Map<string, number>();
   for (const c of consegne.data ?? []) giaConsegnata.set(c.riga_id, (giaConsegnata.get(c.riga_id) ?? 0) + Number(c.quantita));
+  for (const q of quoteRicezioni.data ?? []) giaConsegnata.set(q.riga_id, (giaConsegnata.get(q.riga_id) ?? 0) + Number(q.quantita));
   // Righe ancora da consegnare: lì si sceglie la commessa di ciascuna.
   const righeAperte = (righe.data ?? []).filter(
     (r) => !r.movimento_id && !(r.arrivo_registrato_il && !giaConsegnata.get(r.id)) && Number(r.quantita) > (giaConsegnata.get(r.id) ?? 0),
@@ -317,6 +320,8 @@ export function CollegamentiDDTCard({
                   t("Non entra in giacenza.")
                 ) : !datiPronti ? null : carico.tipo === "caricata" ? (
                   t("Caricata in magazzino il {valore}", { valore: format(new Date(carico.il), "dd/MM/yyyy", { locale: dateFnsCampo() }) })
+                ) : righeAperte === 0 && (quoteRicezioni.data ?? []).some((q) => q.quantita > 0) ? (
+                  t("Ricevuto")
                 ) : carico.tipo === "da_caricare" ? (
                   <>
                     {carico.righe === 1 ? `${t("1 riga da caricare:")} ` : `${t("{righe} righe da caricare:", { righe: String(carico.righe ?? "") })} `}
