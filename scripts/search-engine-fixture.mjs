@@ -64,7 +64,7 @@ export async function createSearchDatabase({demoFixture}={}) {
   await db.exec(fixtureSchema);
   await db.exec(await readFile(new URL('../supabase/search-engine/engine.sql',import.meta.url),'utf8'));
   if(demoFixture) {
-   if(demoFixture===true) demoFixture=await(await import('./load-search-demo.mjs')).loadSearchDemo(); 
+   if(demoFixture===true) demoFixture=await(await import('./load-search-demo.mjs')).loadSearchDemo();
    const mapping={ricevute:'fatture_ricevute',emesse:'documenti_fiscali',importate:'invoices',righe_importate:'invoice_lines',oda:'purchase_orders',righe_oda:'purchase_order_items',ddt:'ddt_ricezione',righe_ddt:'ddt_righe',link_ddt:'fattura_ddt',link_oda:'fattura_ricevuta_ordini',allegati:'fattura_allegati',analisi:'document_analysis_results',rate_fornitori:'rate_fornitori',saldi_ricevute:'fixture_receipt_balances',emesse_operative:'fixture_emitted_balances'};
    for(const [key,table] of Object.entries(mapping)) {
     const columns=(await db.query('select column_name from information_schema.columns where table_schema=$1 and table_name=$2 order by ordinal_position',['public',table])).rows.map(r=>r.column_name);

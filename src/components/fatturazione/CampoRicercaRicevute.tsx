@@ -22,4 +22,3 @@ export function CampoRicercaRicevute({ valore, onCambia }: { valore: string; onC
     </div>
   );
 }
-

@@ -1,0 +1,69 @@
+{
+  "recordedAt": "2026-12-01T18:54:26.533633+00:00",
+  "scope": "Acquisti e offerte; simulazioni locali sintetiche, nessuna misura rete live o database remoto",
+  "environment": {
+    "platform": "Darwin",
+    "architecture": "arm64",
+    "logicalCpus": 8,
+    "loadAverageAtRecord": [
+      5.28369140625,
+      5.78662109375,
+      5.5771484375
+    ],
+    "notes": "Vitest jsdom; altri controlli e applicazione locale possono essere concorrenti; tempi indicativi non SLO."
+  },
+  "reproduce": "npx vitest run src/test/ui/purchasingDocumentSearch.test.tsx --reporter=dot",
+  "transport": {
+    "mode": "mock autorizzato nel test, struttura filtri azienda/genitori e paginazione reale del reader",
+    "simulatedRoundTripMs": 5,
+    "pageSize": 500,
+    "parentBatchSize": 100,
+    "maxConcurrentParentBatchesPerReader": 3,
+    "note": "Pagine di ogni batch sequenziali. RDO legge righe e inviti in parallelo; le quote soltanto dopo gli inviti."
+  },
+  "purchaseOrderRead": {
+    "parents": 267,
+    "rows": 5340,
+    "requests": 13,
+    "baselineRequests": 13,
+    "baselineMs": 87.3,
+    "maxConcurrent": 3,
+    "elapsedMs": 33.7
+  },
+  "rfqRead": {
+    "parents": 129,
+    "items": 2580,
+    "invites": 387,
+    "quotes": 7740,
+    "requests": 28,
+    "elapsedMs": 229
+  },
+  "preparedSearchCpu": {
+    "documents": 267,
+    "rows": 5340,
+    "queries": 7,
+    "preparationMs": 79,
+    "beforeMs": 296,
+    "afterMs": 3
+  },
+  "comparison": {
+    "readerReductionPercent": 61.4,
+    "repeatedQueryCpuReductionPercent": 99.0,
+    "readerBaseline": "Identico reader invocato su batch100 uno dopo altro, stesso dataset e13 richieste; confronto output esatto.",
+    "cpuBaseline": "Stesso compiler.matches sui campi originali per7 query; confronto esatto con matchesPrepared."
+  },
+  "verification": {
+    "purchasingSuite": "15/15 pass",
+    "lastThreeSuiteRun": "62/62 pass",
+    "typecheckSearchDocuments": "pass finale dopo gating memo ricercaAttiva",
+    "invariants": [
+      "stessi risultati e ordine deterministico",
+      "tutte le pagine prima di pubblicare dati",
+      "abort altri batch su errore",
+      "cap globale20000 righe invariato",
+      "nessuna cache persistente dei contenuti",
+      "permessi e identità azienda/utente nella chiave",
+      "nessuna fusione tra righe/prodotti"
+    ]
+  }
+}

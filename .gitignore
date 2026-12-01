@@ -74,3 +74,4 @@ tsconfig.tmp-*.json
 /dev/search-engine/demo2*.json
 /dev/search-engine/.pgdata/
 /output/search-engine/*.png
+/output/search-engine/rollout-*.json

@@ -1,0 +1,13 @@
+{
+  "checks": 63,
+  "environment": "Local PGlite synthetic fixtures; source schema and policies independently audited, no remote mutation",
+  "areas": [
+    "attachments/OCR",
+    "versioning",
+    "relations",
+    "RLS",
+    "financial authorization",
+    "dates/Europe-Rome",
+    "ranking/pagination"
+  ]
+}
