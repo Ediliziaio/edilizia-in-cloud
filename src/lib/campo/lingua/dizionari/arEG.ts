@@ -70275,5 +70275,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "جارٍ تحميل الأصول الخاضعة للمراقبة…",
   "Pro-rata definitivo dell'anno (%)": "نسبة الخصم النهائية للسنة (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "من الإقرار السنوي للضريبة. تقترح النسبة المؤقتة للسنة التالية وتحسب التسوية.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "ما قدرناش نراجع التسجيلات. حاول تاني قبل ما تحفظ.",
+  "Possibile registrazione già presente": "ممكن يكون التسجيل موجود بالفعل",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "راجع التسجيلات دي قبل ما تضيف واحد تاني. نفس المبلغ ونفس التاريخ مش دليل إن دي نفس العملية.",
+  "Collegata alla banca": "مرتبطة بالبنك",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "إنت وضحت إن دي عملية مختلفة. اضغط على «سجّل» علشان نراجع تاني ونكمل.",
+  "È un’operazione diversa": "دي عملية مختلفة",
+  "Torna a verificare": "ارجع راجع",
+  "Apri Prima nota in un’altra scheda": "افتح اليومية في علامة تبويب تانية",
+  "Controllo le registrazioni già presenti…": "بنراجع التسجيلات الموجودة…",
 };
 export default dizionario;

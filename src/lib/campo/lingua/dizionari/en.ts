@@ -70275,5 +70275,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "Loading monitored assets…",
   "Pro-rata definitivo dell'anno (%)": "Final pro-rata for the year (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "From the annual VAT return. Suggests next year's provisional rate and works out the adjustment.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "Could not check existing entries. Try again before saving.",
+  "Possibile registrazione già presente": "An entry may already exist",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Check these entries before adding another one. The same amount and date do not prove that it is the same transaction.",
+  "Collegata alla banca": "Linked to the bank",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "You indicated that this is a different transaction. Press Record to check again and continue.",
+  "È un’operazione diversa": "This is a different transaction",
+  "Torna a verificare": "Go back and check",
+  "Apri Prima nota in un’altra scheda": "Open the Cash book in another tab",
+  "Controllo le registrazioni già presenti…": "Checking existing entries…",
 };
 export default dizionario;

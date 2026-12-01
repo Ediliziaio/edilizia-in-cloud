@@ -70275,5 +70275,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "Cargando bienes bajo vigilancia…",
   "Pro-rata definitivo dell'anno (%)": "Prorrata definitiva del año (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "De la declaración anual del IVA. Propone la provisional del año siguiente y calcula la regularización.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "No se pudieron comprobar los registros. Vuelve a intentarlo antes de guardar.",
+  "Possibile registrazione già presente": "Es posible que ya exista un registro",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Revisa estos registros antes de añadir otro. El mismo importe y la misma fecha no demuestran que sea la misma operación.",
+  "Collegata alla banca": "Vinculada al banco",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "Has indicado que es una operación distinta. Pulsa Registrar para comprobarlo de nuevo y continuar.",
+  "È un’operazione diversa": "Es una operación distinta",
+  "Torna a verificare": "Volver a comprobar",
+  "Apri Prima nota in un’altra scheda": "Abrir el Libro de caja en otra pestaña",
+  "Controllo le registrazioni già presenti…": "Comprobando los registros existentes…",
 };
 export default dizionario;

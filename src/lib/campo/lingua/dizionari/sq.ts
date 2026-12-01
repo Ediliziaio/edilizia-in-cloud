@@ -70325,5 +70325,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "Po ngarkohen mjetet nën mbikëqyrje…",
   "Pro-rata definitivo dell'anno (%)": "Pro-rata përfundimtare e vitit (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Nga deklarata vjetore e TVSH-së. Propozon atë provizore të vitit pasardhës dhe nxjerr rregullimin.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "Kontrolli i regjistrimeve dështoi. Provo përsëri përpara se të ruash.",
+  "Possibile registrazione già presente": "Mund të ekzistojë tashmë një regjistrim",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Kontrollo këto regjistrime përpara se të shtosh një tjetër. Shuma dhe data e njëjtë nuk vërtetojnë se bëhet fjalë për të njëjtin veprim.",
+  "Collegata alla banca": "E lidhur me bankën",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "Ke treguar se është një veprim tjetër. Shtyp Regjistro për të kontrolluar përsëri dhe për të vazhduar.",
+  "È un’operazione diversa": "Është një veprim tjetër",
+  "Torna a verificare": "Kthehu për të kontrolluar",
+  "Apri Prima nota in un’altra scheda": "Hap Regjistrin e arkës në një skedë tjetër",
+  "Controllo le registrazioni già presenti…": "Po kontrolloj regjistrimet ekzistuese…",
 };
 export default dizionario;

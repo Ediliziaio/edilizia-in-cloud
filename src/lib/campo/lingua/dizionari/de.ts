@@ -70275,5 +70275,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "Überwachte Wirtschaftsgüter werden geladen…",
   "Pro-rata definitivo dell'anno (%)": "Endgültiger Pro-rata-Satz des Jahres (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Aus der jährlichen Umsatzsteuererklärung. Schlägt den vorläufigen Satz des Folgejahres vor und berechnet den Ausgleich.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "Die Prüfung vorhandener Buchungen ist fehlgeschlagen. Versuche es vor dem Speichern erneut.",
+  "Possibile registrazione già presente": "Möglicherweise ist bereits eine Buchung vorhanden",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Prüfe diese Buchungen, bevor du eine weitere hinzufügst. Derselbe Betrag und dasselbe Datum beweisen nicht, dass es sich um denselben Vorgang handelt.",
+  "Collegata alla banca": "Mit der Bank verknüpft",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "Du hast angegeben, dass dies ein anderer Vorgang ist. Klicke auf Erfassen, um erneut zu prüfen und fortzufahren.",
+  "È un’operazione diversa": "Dies ist ein anderer Vorgang",
+  "Torna a verificare": "Zurück zur Prüfung",
+  "Apri Prima nota in un’altra scheda": "Kassenbuch in einem anderen Tab öffnen",
+  "Controllo le registrazioni già presenti…": "Vorhandene Buchungen werden geprüft…",
 };
 export default dizionario;

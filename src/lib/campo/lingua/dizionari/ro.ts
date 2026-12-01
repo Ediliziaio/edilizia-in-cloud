@@ -70410,5 +70410,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "Se încarcă bunurile sub supraveghere…",
   "Pro-rata definitivo dell'anno (%)": "Pro-rata definitivă a anului (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Din declarația anuală de TVA. Propune pro-rata provizorie a anului următor și calculează regularizarea.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "Verificarea înregistrărilor nu a reușit. Încearcă din nou înainte de a salva.",
+  "Possibile registrazione già presente": "Este posibil să existe deja o înregistrare",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Verifică aceste înregistrări înainte de a adăuga alta. Aceeași sumă și aceeași dată nu dovedesc că este aceeași operațiune.",
+  "Collegata alla banca": "Asociată băncii",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "Ai indicat că este o operațiune diferită. Apasă Înregistrează pentru a verifica din nou și a continua.",
+  "È un’operazione diversa": "Este o operațiune diferită",
+  "Torna a verificare": "Revino la verificare",
+  "Apri Prima nota in un’altra scheda": "Deschide Registrul de casă într-o altă filă",
+  "Controllo le registrazioni già presenti…": "Verific înregistrările existente…",
 };
 export default dizionario;

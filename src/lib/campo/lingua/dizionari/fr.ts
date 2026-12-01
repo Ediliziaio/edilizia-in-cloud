@@ -70275,5 +70275,14 @@ const dizionario: Dizionario = {
   "Caricamento beni sorvegliati…": "Chargement des biens sous surveillance…",
   "Pro-rata definitivo dell'anno (%)": "Prorata définitif de l'année (%)",
   "Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.": "Issu de la déclaration de TVA annuelle. Propose le prorata provisoire de l'année suivante et calcule la régularisation.",
+  "Controllo delle registrazioni non riuscito. Riprova prima di salvare.": "La vérification des écritures a échoué. Réessayez avant d’enregistrer.",
+  "Possibile registrazione già presente": "Une écriture existe peut-être déjà",
+  "Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.": "Vérifiez ces écritures avant d’en ajouter une autre. Un montant et une date identiques ne prouvent pas qu’il s’agit de la même opération.",
+  "Collegata alla banca": "Liée à la banque",
+  "Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.": "Vous avez indiqué qu’il s’agit d’une autre opération. Appuyez sur Enregistrer pour vérifier à nouveau et continuer.",
+  "È un’operazione diversa": "Il s’agit d’une autre opération",
+  "Torna a verificare": "Revenir vérifier",
+  "Apri Prima nota in un’altra scheda": "Ouvrir le Journal dans un autre onglet",
+  "Controllo le registrazioni già presenti…": "Vérification des écritures existantes…",
 };
 export default dizionario;
