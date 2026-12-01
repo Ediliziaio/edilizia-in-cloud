@@ -90,7 +90,7 @@ def ddt_test():
     assert a.returncode==b.returncode==0,(a.stderr,b.stderr)
     first,second=ddt_confirm(x,1,3,uid()),ddt_confirm(x,1,3,uid())
     a,b=parallel(lambda:actor_call(first,1),lambda:actor_call(second))
-    assert sum(r.returncode != 0 for r in (a,b))==1 and '40001' in a.stderr+b.stderr,(a.stderr,b.stderr)
+    assert sum(r.returncode != 0 for r in (a,b))==1 and 'PT409' in a.stderr+b.stderr,(a.stderr,b.stderr)
     state=must('select count(*)||\',\'||coalesce(sum(quantita),0)||\',\'||count(distinct movimento_id) from ddt_consegne where ddt_id='+lit(x['ddt']))
     assert state=='2,2,2',state
     print('PASS DDT reale: retry condiviso e residuo obsoleto; 2 consegne, 2 m, 2 movimenti')

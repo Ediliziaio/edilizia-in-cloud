@@ -277,7 +277,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
     if (error) {
       // Questi SQLSTATE sono risposte certe del database: la transazione è
       // stata annullata. Per timeout/rete l'esito resta incerto e si conserva.
-      if (chiaveOperazione && ['40001', 'P0001', '42501', '23503', '23505', '23514', '22023'].includes(error.code ?? '')) {
+      if (chiaveOperazione && ['PT409', '40001', 'P0001', '42501', '23503', '23505', '23514', '22023'].includes(error.code ?? '')) {
         rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
         setPendente(null);
       }
