@@ -2,7 +2,7 @@
 
 Dieci funzioni, cinque trigger; nessuna tabella, policy RLS, permesso globale o dato storico modificato. La migrazione base è `supabase/migrations/20290728100000_prima_nota_manuale_atomica.sql`. La fase stretta è `supabase/migrations/20290728101000_prima_nota_manuale_attiva_guardia.sql`: va applicata e pubblicata soltanto dopo aver verificato il nuovo frontend online.
 
-Collaudo finale del 1 dicembre 2026: **59 scenari PostgreSQL 17** superati su dati sintetici con due connessioni realmente concorrenti, più **147 test frontend/contratto/autenticazione/lingue** in 12 file e **527 test di regressione finanziaria** in altri 49 file. Il test iniziale riproduce due INSERT manuali identici non protetti; il nuovo percorso richiede verifica e consenso per una seconda operazione distinta e non duplica il replay della stessa richiesta. Il report della corsa si stampa in JSON; non contiene né richiede dati di produzione.
+Collaudo finale del 1 dicembre 2026: **60 scenari PostgreSQL 17** superati su dati sintetici con due connessioni realmente concorrenti, più **147 test frontend/contratto/autenticazione/lingue** in 12 file e **527 test di regressione finanziaria** in altri 49 file. Il test iniziale riproduce due INSERT manuali identici non protetti; il nuovo percorso richiede verifica e consenso per una seconda operazione distinta e non duplica il replay della stessa richiesta. Il report della corsa si stampa in JSON; non contiene né richiede dati di produzione.
 
 ## Contratto
 
@@ -76,3 +76,11 @@ Il deposito del browser conserva in sessionStorage soltanto il DTO necessario al
 La prima fase è stata pubblicata su main nel commit `a428c04bb25d1185ccde561c7a181acbec598a83`; tutti i 18 controlli sono passati, compreso Cloudflare. Prima della seconda fase è stato verificato nel sito pubblico il caricamento del nuovo modulo RPC dalle rotte aziendali. Il lavoro è stato quindi riallineato al main concorrente `7d509b1d51f4fa259e62f80b331feac6ce6c3c7f` senza modificarne i file. La migrazione di attivazione è stata applicata e il catalogo live verificato: helper TRUE, dieci funzioni e cinque trigger conformi, ACL invariate e hash della chiusura bancaria precedente invariato. Il registro Supabase è allineato a entrambe le versioni di migrazione.
 
 La verifica live non crea registrazioni contabili, incassi o movimenti di magazzino di prova. Il controllo aggregato su 1.969 movimenti bancari collegati in quattro aziende non rileva il vecchio pattern di duplicazione né eccedenze multiple o associazioni tra aziende differenti. Si tratta di un controllo sui pattern specificati, non di una certificazione dell’intera contabilità. I flussi legacy con origine strutturale valida restano gestiti dalle proprie regole native.
+
+## Compatibilità dei permessi predefiniti della piattaforma
+
+La ricostruzione completa nel container Supabase usa il ruolo `supabase_admin`, che nello schema `public` assegna EXECUTE anche a `postgres` non proprietario. La prima installazione revoca già PUBLIC/anon/authenticated/service_role prima dei grant espliciti, ma quel grant infrastrutturale ulteriore faceva fallire correttamente il controllo stretto della fase2. Il problema è stato riprodotto su PostgreSQL e il relativo caso è ora nella suite nativa.
+
+La migrazione separata `20290728100500_prima_nota_manuale_privilegi_piattaforma.sql`, ordinata tra base e attivazione, rimuove soltanto quel grant dalla sola RPC pubblica quando il proprietario/caller è `supabase_admin` e corpo, grantor e ACL corrispondono esattamente al caso previsto. Se le ACL sono già pulite è un no-op; owner, corpi, permessi applicativi e dati restano invariati. In produzione il proprietario è già `postgres`, perciò non esegue REVOKE. Qualsiasi grant aggiuntivo, opzione di delega, owner diverso o corpo inatteso ferma la migrazione. Non cambia le default privileges globali né i nove helper privati.
+
+Le migrazioni base e attivazione già applicate non sono state riscritte. Ulteriori dieci prove isolate hanno verificato default reali della piattaforma, idempotenza, no-op con `pg_proc.xmin` invariato e rifiuto atomico delle varianti inattese.

@@ -98,6 +98,34 @@ try{
   assert.equal(await count(),1);
  });
  const activation=existsSync('supabase/migrations/20290728101000_prima_nota_manuale_attiva_guardia.sql')?'supabase/migrations/20290728101000_prima_nota_manuale_attiva_guardia.sql':'docs/sql-proposte/prima-nota-manuale-attiva-guardia.sql';
+ const platform='supabase/migrations/20290728100500_prima_nota_manuale_privilegi_piattaforma.sql';
+ await check('default_privileges_piattaforma_normalizzati_senza_ampliare_permessi',async()=>{
+  const sig='public.prima_nota_registra_manuale(uuid,uuid,jsonb,text,boolean,boolean)';
+  await db.exec("create role supabase_admin superuser nologin;create role postgres nologin");
+  await db.exec(`alter function ${sig} owner to supabase_admin;set role supabase_admin`);
+  await db.exec(`grant execute on function ${sig} to postgres`);
+  await rejected(()=>db.exec(source(activation)),/Owner\/ACL cambiati per public.prima_nota_registra_manuale/);
+  await db.exec('rollback');
+  assert.equal((await a.query('select private.prima_nota_manuale_legacy_protetta() active')).rows[0].active,false);
+  await db.exec(source(platform));
+  assert.equal((await rows(`select has_function_privilege('postgres','${sig}','EXECUTE') access`))[0].access,false);
+  const normalized=await rows(`select md5(pg_get_functiondef('${sig}'::regprocedure)) hash,pg_get_userbyid(proowner) owner,proacl::text acl from pg_proc where oid='${sig}'::regprocedure`);
+  assert.equal(normalized[0].owner,'supabase_admin');assert.equal(normalized[0].hash,'91516ddd82bd88d2cc2ef685464a146a');
+  await db.exec(source(platform));
+  assert.deepEqual(await rows(`select md5(pg_get_functiondef('${sig}'::regprocedure)) hash,pg_get_userbyid(proowner) owner,proacl::text acl from pg_proc where oid='${sig}'::regprocedure`),normalized);
+  await db.exec(`grant execute on function ${sig} to anon`);
+  await rejected(()=>db.exec(source(platform)),/ACL|privileg|inattes|sconosciut/i);await db.exec('rollback');
+  assert.equal((await rows(`select has_function_privilege('anon','${sig}','EXECUTE') access`))[0].access,true,'Un grant inatteso va segnalato, non corretto alla cieca');
+  await db.exec(`revoke execute on function ${sig} from anon`);
+  await db.exec(`grant execute on function ${sig} to postgres with grant option`);
+  await rejected(()=>db.exec(source(platform)),/ACL|privileg|inattes|sconosciut/i);await db.exec('rollback');
+  await db.exec(`revoke grant option for execute on function ${sig} from postgres`);await db.exec(source(platform));
+  await db.exec(`reset role;alter function ${sig} owner to qa`);
+  await db.exec(source(platform));
+  const restored=await rows(`select md5(pg_get_functiondef('${sig}'::regprocedure)) hash,pg_get_userbyid(proowner) owner,proacl::text acl from pg_proc where oid='${sig}'::regprocedure`);
+  const original=contract.functions.find(x=>x.signature==='prima_nota_registra_manuale(uuid,uuid,jsonb,text,boolean,boolean)');
+  assert.deepEqual(restored,[{hash:original.hash,owner:original.owner,acl:original.acl}]);
+ });
  await db.exec(source(activation));
  assert.equal((await a.query('select private.prima_nota_manuale_legacy_protetta() active')).rows[0].active,true);
  await check('anteprima_non_scrive_e_creazione_replay_stesso_UUID',async()=>{
