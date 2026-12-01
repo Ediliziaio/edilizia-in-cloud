@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   companyWaInvoke,
@@ -9,13 +9,31 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 export default function CompanyWhatsappLocaleInbox(
-  { companyId }: { companyId: string },
+  { companyId, canSend = false }: { companyId: string; canSend?: boolean },
 ) {
   const state = useCompanyWhatsappLocale(companyId);
-  const q = useQuery({
-    queryKey: ["company-openwa-inbox", companyId],
-    queryFn: () =>
-      companyWaInvoke<{ messages: CompanyWaMessage[] }>("inbox", companyId),
+  type Cursor = { before: string; before_id: string };
+  type Page<T> = { next_cursor: Cursor | null } & T;
+  type Thread = Pick<
+    CompanyWaMessage,
+    | "id"
+    | "session_id"
+    | "chat_id"
+    | "contact_id"
+    | "body"
+    | "direction"
+    | "status"
+    | "created_at"
+  >;
+  const q = useInfiniteQuery({
+    queryKey: ["company-openwa-threads", companyId],
+    initialPageParam: null as Cursor | null,
+    queryFn: ({ pageParam }) =>
+      companyWaInvoke<Page<{ threads: Thread[] }>>("threads", companyId, {
+        ...pageParam,
+        limit: 50,
+      }),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     refetchInterval: 10000,
     retry: false,
   });
@@ -24,21 +42,53 @@ export default function CompanyWhatsappLocaleInbox(
     [busy, setBusy] = useState(false),
     [file, setFile] = useState<File | null>(null);
   const requestId = useRef<string | null>(null);
-  const messages = q.data?.messages ?? [];
+  const activeChat = useRef("");
+  const draftVersion = useRef(0);
+  const sending = useRef(false);
   const chats = [
-    ...new Set(messages.map((m) => `${m.session_id}|${m.chat_id}`)),
+    ...new Set(
+      q.data?.pages.flatMap((page) => page.threads).map((thread) =>
+        `${thread.session_id}|${thread.chat_id}`
+      ) ?? [],
+    ),
   ];
-  const selected = messages.filter((m) =>
-    `${m.session_id}|${m.chat_id}` === chat
-  );
-  const sessionId = selected[0]?.session_id;
+  const [sessionId, chatId] = chat.split("|");
+  const history = useInfiniteQuery({
+    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId],
+    enabled: !!chat,
+    initialPageParam: null as Cursor | null,
+    queryFn: ({ pageParam }) =>
+      companyWaInvoke<Page<{ messages: CompanyWaMessage[] }>>(
+        "thread_messages",
+        companyId,
+        { session_id: sessionId, chat_id: chatId, ...pageParam, limit: 50 },
+      ),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    refetchInterval: 10000,
+    retry: false,
+  });
+  const selected = [
+    ...new Map(
+      history.data?.pages.flatMap((page) => page.messages).map(
+        (message) => [message.id, message],
+      ) ?? [],
+    ).values(),
+  ];
   const connected = state.data?.enabled &&
     state.data.sessions.some((s) =>
       s.id === sessionId && s.state === "connected"
     );
-  const canReply = connected && /^\d+@c\.us$/.test(selected[0]?.chat_id ?? "");
+  const canReply = canSend && connected &&
+    /^\d+@c\.us$/.test(chatId ?? "");
   const send = async () => {
+    if (!canReply || sending.current || (!text.trim() && !file)) return;
+    sending.current = true;
     requestId.current ??= crypto.randomUUID();
+    const request = {
+      id: requestId.current,
+      chat,
+      version: draftVersion.current,
+    };
     setBusy(true);
     try {
       let media_base64: string | undefined;
@@ -55,26 +105,34 @@ export default function CompanyWhatsappLocaleInbox(
       }
       await companyWaInvoke(file ? "send_media" : "send_text", companyId, {
         session_id: sessionId,
-        to: selected[0]?.chat_id,
+        to: chatId,
         text,
-        request_id: requestId.current,
+        request_id: request.id,
         media_base64,
         media_type: file?.type,
       });
-      setText("");
-      setFile(null);
-      requestId.current = null;
-      await q.refetch();
+      // The response belongs to this submitted draft, not to whichever chat
+      // or draft the user opened while the request was in flight.
+      if (
+        activeChat.current === request.chat &&
+        draftVersion.current === request.version
+      ) {
+        setText("");
+        setFile(null);
+        requestId.current = null;
+      }
+      await Promise.all([q.refetch(), history.refetch()]);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
   return (
     <section className="space-y-3" aria-label="Conversazioni WhatsApp Locale">
       <h2 className="text-lg font-semibold">WhatsApp Locale aziendale</h2>
-      {q.isError && (
+      {(q.isError || history.isError) && (
         <p role="alert">
           Conversazioni non disponibili o permessi insufficienti.
         </p>
@@ -87,6 +145,8 @@ export default function CompanyWhatsappLocaleInbox(
               variant={chat === c ? "default" : "outline"}
               className="w-full justify-start"
               onClick={() => {
+                activeChat.current = c;
+                draftVersion.current++;
                 setChat(c);
                 setText("");
                 setFile(null);
@@ -96,10 +156,31 @@ export default function CompanyWhatsappLocaleInbox(
               {c.split("|")[1]}
             </Button>
           ))}
+          {q.hasNextPage && (
+            <Button
+              variant="outline"
+              disabled={q.isFetchingNextPage}
+              onClick={() => void q.fetchNextPage()}
+            >
+              Carica altre conversazioni
+            </Button>
+          )}
           {!chats.length && !q.isLoading && <p>Nessun messaggio.</p>}
         </div>
         <div className="space-y-3">
           <div className="max-h-[50vh] overflow-auto space-y-2">
+            {history.hasNextPage && (
+              <Button
+                variant="outline"
+                disabled={history.isFetchingNextPage}
+                onClick={() => void history.fetchNextPage()}
+              >
+                Carica messaggi precedenti
+              </Button>
+            )}
+            {chat && history.isLoading && (
+              <p role="status">Caricamento messaggi…</p>
+            )}
             {selected.slice().reverse().map((m) => (
               <div
                 key={m.id}
@@ -133,12 +214,13 @@ export default function CompanyWhatsappLocaleInbox(
               </div>
             ))}
           </div>
-          {chat && (
+          {chat && canSend && (
             <>
               <Textarea
                 aria-label="Risposta WhatsApp Locale"
                 value={text}
                 onChange={(e) => {
+                  draftVersion.current++;
                   setText(e.target.value);
                   requestId.current = null;
                 }}
@@ -151,6 +233,7 @@ export default function CompanyWhatsappLocaleInbox(
                   type="file"
                   accept="image/jpeg,image/png,image/webp,application/pdf"
                   onChange={(e) => {
+                    draftVersion.current++;
                     setFile(e.target.files?.[0] ?? null);
                     requestId.current = null;
                   }}
@@ -169,6 +252,12 @@ export default function CompanyWhatsappLocaleInbox(
                 </p>
               )}
             </>
+          )}
+          {chat && !canSend && (
+            <p className="text-sm text-muted-foreground">
+              Stai consultando i messaggi. Per inviare serve il permesso di
+              modifica del CRM o delle integrazioni.
+            </p>
           )}
         </div>
       </div>

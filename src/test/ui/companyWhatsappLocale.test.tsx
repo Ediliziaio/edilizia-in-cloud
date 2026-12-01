@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,15 +7,29 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+type TestStatus = {
+  enabled: boolean;
+  suspended?: boolean;
+  preferred_provider?: "meta" | "openwa";
+  sessions: {
+    id: string;
+    state: string;
+    phone?: string;
+    last_connected_at?: string;
+  }[];
+};
 const api = vi.hoisted(() => ({
   status: {
     enabled: true,
     suspended: false,
     preferred_provider: "meta",
     sessions: [],
-  } as any,
+  } as TestStatus,
   refetch: vi.fn(async () => {}),
-  invoke: vi.fn(async () => ({})),
+  invoke: vi.fn(async (
+    _action: string,
+    ..._args: unknown[]
+  ): Promise<Record<string, unknown>> => ({})),
 }));
 vi.mock(
   "@/hooks/useCompanyWhatsappLocale",
@@ -34,7 +49,10 @@ vi.mock(
   }),
 );
 import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 beforeEach(() => {
   api.status = {
     enabled: true,
@@ -122,6 +140,41 @@ describe("Company WhatsApp UI", () => {
     render(<CompanyWhatsappLocalePanel key="b" companyId="b" canManage />);
     expect(screen.queryByAltText("QR Code per collegare WhatsApp dell’azienda"))
       .toBeNull();
+    expect(screen.queryByText(/Attendo il QR/)).toBeNull();
+  });
+});
+
+describe("Company WhatsApp QR lifecycle regression", () => {
+  it("clears a no-longer-ready QR and closes pairing only after a connected response", async () => {
+    vi.useFakeTimers();
+    api.status.sessions = [{ id: "s", state: "connecting" }];
+    let qrReads = 0, refreshes = 0;
+    api.invoke.mockImplementation(async (action: string) => {
+      if (action === "refresh") {
+        return { state: ++refreshes >= 3 ? "connected" : "connecting" };
+      }
+      if (action === "qr") {
+        return ++qrReads === 1 ? { qr: "pairing-data" } : { waiting: true };
+      }
+      return {};
+    });
+    render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Ricollega / rigenera QR" }),
+      );
+    });
+    expect(screen.getByAltText("QR Code per collegare WhatsApp dell’azienda"))
+      .toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.queryByAltText("QR Code per collegare WhatsApp dell’azienda"))
+      .toBeNull();
+    expect(screen.getByText(/Attendo il QR/)).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     expect(screen.queryByText(/Attendo il QR/)).toBeNull();
   });
 });

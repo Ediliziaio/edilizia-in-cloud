@@ -19,7 +19,12 @@ export function tenantSessionName(sessionId: string): string {
 }
 export function tenantPhone(input: unknown): string | null {
   if (typeof input !== "string") return null;
-  const n = input.replace(/@(?:c\.us|s\.whatsapp\.net)$/, "").replace(
+  input = input.trim();
+  // LID/group identifiers must never be converted into a guessed phone number.
+  if (input.includes("@") && !/^\d+@(?:c\.us|s\.whatsapp\.net)$/i.test(input)) {
+    return null;
+  }
+  const n = input.replace(/@(?:c\.us|s\.whatsapp\.net)$/i, "").replace(
     /[^0-9]/g,
     "",
   );

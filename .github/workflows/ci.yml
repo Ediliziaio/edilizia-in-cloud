@@ -442,6 +442,13 @@ jobs:
           node scripts/test-migration-final-contracts.mjs
           node scripts/test-outreach-migration-recovery.mjs
 
+      - name: Verify isolated company WhatsApp authorization, database and UI regressions
+        if: matrix.group == 'core'
+        run: |
+          bun run test:company-openwa
+          bunx vitest run --maxWorkers=2 src/test/ui/companyWhatsappLocale.test.tsx src/test/ui/companyWhatsappLocaleInbox.test.tsx src/test/ui/companyWhatsappLocaleRequest.test.ts
+          bun run check:company-openwa-runtime
+
       - name: Run critical tests
         if: matrix.group == 'core'
         run: bun run test:critical

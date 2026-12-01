@@ -65,7 +65,8 @@
     "test:pdf-runtime": "cd scripts/fixtures/edge-runtime && npx --yes deno@2.9.6 run --frozen --lock=deno.lock --allow-env=NODE_ENV smoke-pdf.ts",
     "lint:ci": "node scripts/eslint-ratchet.mjs",
     "test:stabilizzazione-ui": "vitest run src/test/ui/openwaInboxSelezione.test.tsx src/test/ui/nuovaScadenzaAccessibile.test.tsx src/test/ui/fattureModificheConcorrenti.test.tsx src/test/ui/silvioFabPannello.test.tsx src/test/logic/prerenderIndexShell.test.ts --maxWorkers=2",
-    "test:company-openwa": "vitest run --config vitest.company-openwa.config.ts"
+    "test:company-openwa": "vitest run --config vitest.company-openwa.config.ts",
+    "check:company-openwa-runtime": "cd scripts/fixtures/company-openwa-runtime && npx --yes deno@2.9.6 check --frozen --lock=deno.lock ../../../supabase/functions/company-openwa/index.ts ../../../supabase/functions/company-openwa-webhook/index.ts ../../../supabase/functions/company-openwa-reconcile/index.ts"
   },
   "dependencies": {
     "@capacitor/android": "8.5.1",

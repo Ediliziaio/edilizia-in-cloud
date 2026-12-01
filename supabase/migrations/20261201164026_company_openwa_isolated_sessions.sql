@@ -36,6 +36,7 @@ CREATE TABLE public.company_openwa_sessions (
   created_at timestamptz NOT NULL DEFAULT now(),
   revoked_at timestamptz,
   revocation_pending boolean NOT NULL DEFAULT false,
+  identity_verified boolean NOT NULL DEFAULT false,
   UNIQUE (id, company_id)
 );
 CREATE UNIQUE INDEX company_openwa_phone_uidx ON public.company_openwa_sessions (regexp_replace(phone, '[^0-9]', '', 'g'))
@@ -146,7 +147,8 @@ RETURNS boolean LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF p_state NOT IN ('connecting','connected','disconnected','banned','error') THEN RETURN false; END IF;
   UPDATE public.company_openwa_sessions SET
-    state=p_state,phone=coalesce(p_phone,phone),profile_name=coalesce(p_profile,profile_name),
+    state=CASE WHEN p_state='connected' AND p_phone IS NULL AND NOT identity_verified THEN 'connecting' ELSE p_state END,phone=coalesce(p_phone,phone),profile_name=coalesce(p_profile,profile_name),
+    identity_verified=(p_state='connected' AND (p_phone IS NOT NULL OR identity_verified)),
     last_connected_at=CASE WHEN p_state='connected' AND state<>'connected' THEN p_event_at ELSE last_connected_at END,
     last_seen_at=now(),last_provider_event_at=p_event_at
   WHERE id=p_session AND revoked_at IS NULL AND NOT revocation_pending
@@ -166,3 +168,70 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION public.company_openwa_contacts(uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.company_openwa_contacts(uuid,text) TO service_role;
+
+CREATE INDEX company_openwa_threads_idx ON public.company_openwa_messages(company_id,session_id,chat_id,created_at DESC,id DESC);
+CREATE FUNCTION public.company_openwa_threads(p_company uuid,p_before timestamptz,p_before_id uuid,p_limit integer)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path=public,pg_temp AS $$
+ SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
+  SELECT * FROM (
+   SELECT DISTINCT ON (m.session_id,m.chat_id) m.id,m.session_id,m.chat_id,m.body,m.direction,m.status,m.contact_id,m.created_at
+   FROM public.company_openwa_messages m WHERE m.company_id=p_company
+   ORDER BY m.session_id,m.chat_id,m.created_at DESC,m.id DESC
+  ) latest WHERE p_before IS NULL OR (latest.created_at,latest.id)<(p_before,p_before_id)
+  ORDER BY latest.created_at DESC,latest.id DESC LIMIT greatest(1,least(p_limit,100))
+ ) x;
+$$;
+CREATE FUNCTION public.company_openwa_history(p_company uuid,p_session uuid,p_chat text,p_contact uuid,p_before timestamptz,p_before_id uuid,p_limit integer)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path=public,pg_temp AS $$
+ SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
+  SELECT m.id,m.session_id,m.chat_id,m.body,m.direction,m.status,m.contact_id,m.media_path,m.media_type,m.created_at
+  FROM public.company_openwa_messages m WHERE m.company_id=p_company
+   AND ((p_contact IS NOT NULL AND m.contact_id=p_contact) OR (p_contact IS NULL AND m.session_id=p_session AND m.chat_id=p_chat))
+   AND (p_before IS NULL OR (m.created_at,m.id)<(p_before,p_before_id))
+  ORDER BY m.created_at DESC,m.id DESC LIMIT greatest(1,least(p_limit,100))
+ ) x;
+$$;
+REVOKE ALL ON FUNCTION public.company_openwa_threads(uuid,timestamptz,uuid,integer),public.company_openwa_history(uuid,uuid,text,uuid,timestamptz,uuid,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.company_openwa_threads(uuid,timestamptz,uuid,integer),public.company_openwa_history(uuid,uuid,text,uuid,timestamptz,uuid,integer) TO service_role;
+
+CREATE FUNCTION public.company_openwa_renew(p_company uuid,p_token uuid)
+RETURNS boolean LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+ UPDATE public.company_openwa_access SET lease_until=now()+interval '90 seconds'
+ WHERE company_id=p_company AND lease_token=p_token AND lease_until>now();
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION public.company_openwa_renew(uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.company_openwa_renew(uuid,uuid) TO service_role;
+
+-- Do not infer same-number coexistence across existing provider registries.
+-- Dynamic lookups preserve migration ordering (the platform OpenWA registry is
+-- introduced later in historical migrations). They never mutate legacy rows.
+CREATE FUNCTION public.company_openwa_identity_conflict(p_phone text)
+RETURNS boolean LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+DECLARE hit boolean;
+BEGIN
+ IF p_phone IS NULL THEN RETURN false; END IF;
+ IF to_regclass('public.openwa_numbers') IS NOT NULL THEN
+  EXECUTE 'SELECT EXISTS(SELECT 1 FROM public.openwa_numbers WHERE deleted_at IS NULL AND regexp_replace(numero,''[^0-9]'','''',''g'')=$1)' INTO hit USING p_phone;
+  IF hit THEN RETURN true; END IF;
+ END IF;
+ IF to_regclass('public.ai_whatsapp_numbers') IS NOT NULL THEN
+  EXECUTE 'SELECT EXISTS(SELECT 1 FROM public.ai_whatsapp_numbers WHERE stato IS DISTINCT FROM ''removed'' AND regexp_replace(numero,''[^0-9]'','''',''g'')=$1)' INTO hit USING p_phone;
+  IF hit THEN RETURN true; END IF;
+ END IF;
+ RETURN false;
+END $$;
+REVOKE ALL ON FUNCTION public.company_openwa_identity_conflict(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.company_openwa_identity_conflict(text) TO service_role;
+CREATE FUNCTION public.company_openwa_check_identity() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+BEGIN
+ IF NEW.identity_verified AND public.company_openwa_identity_conflict(regexp_replace(NEW.phone,'[^0-9]','','g')) THEN
+  RAISE EXCEPTION 'Phone identity belongs to another provider registry' USING ERRCODE='23505';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER company_openwa_identity_guard BEFORE INSERT OR UPDATE OF phone,identity_verified
+ON public.company_openwa_sessions FOR EACH ROW EXECUTE FUNCTION public.company_openwa_check_identity();
+REVOKE ALL ON FUNCTION public.company_openwa_check_identity() FROM PUBLIC,anon,authenticated;

@@ -1,5 +1,5 @@
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
-import { useState, useMemo, useEffect, useRef, forwardRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
 import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
 import { CustomFieldValueEditor } from "@/components/shared/CustomFieldValueEditor";
@@ -174,6 +174,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const companyWa = useCompanyWhatsappLocale(effectiveCompany?.id, !isPlatformContext);
   const messageChannel=selectedMessageChannel ?? (companyWa.data?.preferred_provider==='openwa' ? "whatsapp_locale" : "whatsapp");
   const companyWaRequest = useRef<{key:string;id:string}|null>(null);
+  const companyWaInFlight = useRef(false);
+  const companyWaScope = useRef({ companyId: effectiveCompany?.id, contactId: id });
+  useLayoutEffect(() => {
+    companyWaScope.current = { companyId: effectiveCompany?.id, contactId: id };
+  }, [effectiveCompany?.id, id]);
+  const canSendCompanyLocal = !permissions.isLoading && (permissions.canEditMarketing || permissions.canEditMarketingContacts || permissions.canEditSettingsIntegrations);
   const [waLocaleSending, setWaLocaleSending] = useState(false);
   // Auto-grow della textarea composer: cresce col contenuto fino a max-height,
   // poi scrolla. shadcn Textarea è statica, quindi lo facciamo a mano.
@@ -465,7 +471,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const sendWaLocale = async () => {
     const text = messageText.trim();
     const to = (contact?.phone ?? "").replace(/\D/g, "");
-    if (!text || to.length < 6 || waLocaleSending) return;
+    if (!text || to.length < 6 || waLocaleSending || companyWaInFlight.current || (!isPlatformContext && !canSendCompanyLocal)) return;
+    companyWaInFlight.current = true;
     setWaLocaleSending(true);
     try {
       const localSession=companyWa.data?.sessions.find(s=>s.state==='connected');
@@ -476,7 +483,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         : {data:await companyWaInvoke('send_text',effectiveCompany!.id,{contact_id:id,to,text,session_id:localSession?.id,request_id:companyWaRequest.current.id}),error:null};
       if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
-      setMessageText("");
+      companyWaRequest.current = null;
+      if (companyWaScope.current.companyId === effectiveCompany?.id && companyWaScope.current.contactId === id) {
+        setMessageText(current => current === messageText ? "" : current);
+      }
       toast.success(tr("Messaggio WhatsApp Locale inviato"));
       queryClient.invalidateQueries({ queryKey: ["contact_messages", id] });
       queryClient.invalidateQueries({ queryKey: ["marketing_contact_activities", id] });
@@ -486,6 +496,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tr("Errore invio WhatsApp Locale"));
     } finally {
+      companyWaInFlight.current = false;
       setWaLocaleSending(false);
     }
   };
@@ -746,7 +757,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const [canaleSceltoPer, setCanaleSceltoPer] = useState<string | null>(null);
   if (contact && canaleSceltoPer !== contact.id) {
     setCanaleSceltoPer(contact.id);
-    setMessageChannel(!contact.phone && contact.email ? "email" : "whatsapp");
+    setMessageChannel(!contact.phone && contact.email ? "email" : null);
   }
 
   if (isLoading) {
@@ -1746,6 +1757,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Textarea
                   ref={composerRef}
                   placeholder={tr("Scrivi il messaggio WhatsApp…")}
+                  disabled={!isPlatformContext && !canSendCompanyLocal}
+                  aria-label={tr("Messaggio WhatsApp Locale")}
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value.slice(0, 4096))}
                   onInput={(e) => autoGrow(e.currentTarget)}
@@ -1756,7 +1769,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Button
                   size="icon"
                   className="h-9 w-9 shrink-0 self-end bg-teal-600 hover:bg-teal-700"
-                  disabled={!messageText.trim() || waLocaleSending}
+                  aria-label={tr("Invia messaggio WhatsApp Locale")}
+                  disabled={!messageText.trim() || waLocaleSending || (!isPlatformContext && !canSendCompanyLocal)}
                   onClick={sendWaLocale}
                 >
                   {waLocaleSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

@@ -56,6 +56,10 @@ class Query implements PromiseLike<any> {
     this.conditions.push(`${ident(k)} IS NULL`);
     return this;
   }
+  gt(k: string, v: any) {
+    this.conditions.push(`${ident(k)}>${this.bind(v)}`);
+    return this;
+  }
   gte(k: string, v: any) {
     this.conditions.push(`${ident(k)}>=${this.bind(v)}`);
     return this;
@@ -140,6 +144,10 @@ export async function makeDb() {
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
     CREATE TABLE public.companies(id uuid PRIMARY KEY,status text);
+    CREATE TABLE public.profiles(id uuid PRIMARY KEY,company_id uuid,is_blocked boolean DEFAULT false);
+    CREATE TABLE public.user_roles(user_id uuid,role text);
+    CREATE TABLE public.multi_company_access(user_id uuid,company_id uuid,status text,expires_at timestamptz);
+    CREATE TABLE public.active_impersonations(id uuid,admin_user_id uuid,target_company_id uuid,expires_at timestamptz);
     CREATE TABLE public.marketing_contacts(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id),phone text,optout_whatsapp boolean DEFAULT false);
     CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean);
     CREATE TABLE storage.objects(id uuid,bucket_id text); ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;

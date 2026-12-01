@@ -33,8 +33,8 @@ async function seed(company = A, id = SA, provider = "remote-a") {
     [company],
   );
   await ctx.db.query(
-    "INSERT INTO company_openwa_sessions(id,company_id,provider_session_id,state) VALUES($1,$2,$3,'connected')",
-    [id, company, provider],
+    "INSERT INTO company_openwa_sessions(id,company_id,provider_session_id,state,identity_verified,phone) VALUES($1,$2,$3,'connected',true,$4)",
+    [id, company, provider, id === SB ? "393338765432" : "393331234567"],
   );
 }
 async function signature(raw: string) {
@@ -724,5 +724,269 @@ describe("Recovery and company lifecycle", () => {
       (await ctx.db.query<any>("SELECT state FROM company_openwa_sessions"))
         .rows[0].state,
     ).toBe("disconnected");
+  });
+});
+
+describe("Independent-review recovery regressions", () => {
+  it("recreates a confirmed missing provider session, keeping local identity and history", async () => {
+    await seed();
+    remote.mockImplementation(async (path: string, init: any) =>
+      path === "/api/sessions" && init?.method === "POST"
+        ? ok({ id: "recovered" })
+        : path.endsWith("/remote-a")
+        ? { ok: false, status: 404, json: null, text: "missing" }
+        : path.endsWith("/webhooks") && !init
+        ? ok([])
+        : ok({})
+    );
+    expect((await call("connect", A, { session_id: SA })).status).toBe(200);
+    expect(
+      (await ctx.db.query<any>(
+        "SELECT id,provider_session_id FROM company_openwa_sessions",
+      )).rows[0],
+    ).toEqual({ id: SA, provider_session_id: "recovered" });
+  });
+  it("does not recreate on an ambiguous provider timeout", async () => {
+    await seed();
+    remote.mockResolvedValue({
+      ok: false,
+      status: 0,
+      json: null,
+      text: "timeout",
+    });
+    expect((await call("connect", A, { session_id: SA })).status).toBe(503);
+    expect(remote.mock.calls.some(([, i]) => i?.method === "POST")).toBe(false);
+  });
+  it("advances unbound reservations so a later pending revocation is processed", async () => {
+    await seed();
+    await ctx.db.query(
+      "UPDATE company_openwa_sessions SET revocation_pending=true,next_check_at=now()+interval '1 second'",
+    );
+    for (let i = 0; i < 10; i++) {
+      await ctx.db.query(
+        "INSERT INTO company_openwa_sessions(company_id,created_at,next_check_at) VALUES($1,now()-interval '20 minutes',now()-interval '1 minute')",
+        [A],
+      );
+    }
+    remote.mockResolvedValue(ok([]));
+    expect((await reconcileCompanyOpenWa(ctx.admin, remote)).revoked).toBe(10);
+    await ctx.db.query(
+      "UPDATE company_openwa_sessions SET next_check_at=now() WHERE id=$1",
+      [SA],
+    );
+    expect((await reconcileCompanyOpenWa(ctx.admin, remote)).revoked).toBe(1);
+  });
+  it("adopts an orphan remote session before revoking it instead of leaking credentials", async () => {
+    await ctx.db.query(
+      "INSERT INTO company_openwa_access(company_id,enabled) VALUES($1,false)",
+      [A],
+    );
+    await ctx.db.query(
+      "INSERT INTO company_openwa_sessions(id,company_id,revocation_pending) VALUES($1,$2,true)",
+      [SA, A],
+    );
+    remote.mockImplementation(async (path: string) =>
+      path === "/api/sessions"
+        ? ok([{ name: `eic-t-${SA}`, id: "orphan" }])
+        : ok({})
+    );
+    expect((await reconcileCompanyOpenWa(ctx.admin, remote)).revoked).toBe(1);
+    expect(
+      remote.mock.calls.some(([p, i]) =>
+        p.endsWith("/orphan") && i?.method === "DELETE"
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("Identity quarantine and incomplete provider states", () => {
+  it("never stores messages from a conflicting phone identity", async () => {
+    await seed();
+    await seed(B, SB, "remote-b");
+    await hook({
+      event: "session.status",
+      session: "remote-a",
+      data: { status: "ready", phone: "393339876543" },
+    });
+    expect(
+      (await hook({
+        event: "session.status",
+        session: "remote-b",
+        data: { status: "ready", phone: "393339876543" },
+      })).status,
+    ).toBe(409);
+    await hook({
+      event: "message.received",
+      session: "remote-b",
+      data: { id: "private-b", from: "393330000000@c.us", body: "Private" },
+    });
+    expect((await ctx.db.query("SELECT * FROM company_openwa_messages")).rows)
+      .toHaveLength(0);
+    expect(
+      (await ctx.db.query<any>(
+        "SELECT revocation_pending FROM company_openwa_sessions WHERE id=$1",
+        [SB],
+      )).rows[0].revocation_pending,
+    ).toBe(true);
+  });
+  it("waits for verified identity before storing inbound content", async () => {
+    await seed();
+    await ctx.db.query(
+      "UPDATE company_openwa_sessions SET identity_verified=false",
+    );
+    expect(
+      (await hook({
+        event: "message.received",
+        session: "remote-a",
+        data: { id: "unverified", from: "393330000000@c.us", body: "Private" },
+      })).status,
+    ).toBe(503);
+  });
+  it("returns retryable503 on a database outage without falsely quarantining the session", async () => {
+    await seed();
+    const original = ctx.admin.rpc;
+    ctx.admin.rpc = async (name: string, args: any) =>
+      name === "company_openwa_status_event"
+        ? { data: null, error: { code: "08006" } }
+        : original(name, args);
+    expect(
+      (await hook({
+        event: "session.status",
+        session: "remote-a",
+        data: { status: "ready" },
+      })).status,
+    ).toBe(503);
+    expect(
+      (await ctx.db.query<any>(
+        "SELECT revocation_pending FROM company_openwa_sessions",
+      )).rows[0].revocation_pending,
+    ).toBe(false);
+  });
+});
+
+describe("Paginated thread discovery and history", () => {
+  it("keeps quiet conversations discoverable after more than100 messages in another chat", async () => {
+    await seed();
+    await ctx.db.query(
+      "INSERT INTO company_openwa_messages(company_id,session_id,chat_id,direction,status,body,created_at) VALUES($1,$2,'quiet@lid','inbound','received','Older conversation',now()-interval '1 day')",
+      [A, SA],
+    );
+    await ctx.db.query(
+      "INSERT INTO company_openwa_messages(company_id,session_id,chat_id,direction,status,body) SELECT $1,$2,'393330000000@c.us','inbound','received','Message '||g FROM generate_series(1,151) g",
+      [A, SA],
+    );
+    const threads = await (await call("threads")).json();
+    expect(threads.threads).toHaveLength(2);
+    expect(threads.threads.some((t: any) => t.chat_id === "quiet@lid")).toBe(
+      true,
+    );
+    let cursor: any = {}, ids = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      const response = await call("thread_messages", A, {
+        session_id: SA,
+        chat_id: "393330000000@c.us",
+        limit: 50,
+        ...cursor,
+      });
+      expect(response.status).toBe(200);
+      const data = await response.json();
+      for (const m of data.messages) {
+        expect(ids.has(m.id)).toBe(false);
+        ids.add(m.id);
+      }
+      if (!data.next_cursor) break;
+      cursor = data.next_cursor;
+    }
+    expect(ids.size).toBe(151);
+  });
+  it("rejects pagination into another company session and malformed cursors", async () => {
+    await seed();
+    await seed(B, SB, "remote-b");
+    expect(
+      (await call("thread_messages", A, {
+        session_id: SB,
+        chat_id: "393330000000@c.us",
+      })).status,
+    ).toBe(404);
+    expect(
+      (await call("threads", A, { before: "not-a-date", before_id: USER }))
+        .status,
+    ).toBe(400);
+  });
+  it("stops before provider send when a slow upload outlives the owned lease", async () => {
+    await seed();
+    const storage = ctx.admin.storage.from;
+    ctx.admin.storage.from = () => ({
+      ...storage(),
+      upload: async () => {
+        await ctx.db.query(
+          "UPDATE company_openwa_access SET lease_until=now()-interval '1 second'",
+        );
+        return { error: null };
+      },
+    });
+    expect(
+      (await call("send_media", A, {
+        session_id: SA,
+        to: "+393339876543",
+        request_id: USER,
+        media_type: "application/pdf",
+        media_base64: btoa("%PDF"),
+      })).status,
+    ).toBe(409);
+    expect(remote.mock.calls.some(([p]) => p.endsWith("send-document"))).toBe(
+      false,
+    );
+  });
+});
+
+describe("Existing platform and Meta number registries", () => {
+  it("quarantines a company session if its phone is already present in the platform registry", async () => {
+    await seed();
+    await ctx.db.exec(
+      "CREATE TABLE public.openwa_numbers(numero text,deleted_at timestamptz)",
+    );
+    await ctx.db.query(
+      "INSERT INTO openwa_numbers VALUES('+39 333 123 4567',NULL)",
+    );
+    expect((await call("refresh", A, { session_id: SA })).status).toBe(409);
+    expect(
+      (await ctx.db.query<any>(
+        "SELECT revocation_pending FROM company_openwa_sessions",
+      )).rows[0].revocation_pending,
+    ).toBe(true);
+  });
+  it("does not ingest messages after a conflicting Meta registry entry is added later", async () => {
+    await seed();
+    await ctx.db.exec(
+      "CREATE TABLE public.ai_whatsapp_numbers(numero text,stato text)",
+    );
+    await ctx.db.query(
+      "INSERT INTO ai_whatsapp_numbers VALUES('+393331234567','active')",
+    );
+    await hook({
+      event: "message.received",
+      session: "remote-a",
+      data: { id: "shared-meta", from: "393330000000@c.us", body: "Private" },
+    });
+    expect((await ctx.db.query("SELECT * FROM company_openwa_messages")).rows)
+      .toHaveLength(0);
+  });
+});
+
+describe("Unresolved identities cannot be guessed as phone numbers", () => {
+  it("rejects a LID destination instead of stripping it into an unrelated E164 number", async () => {
+    await seed();
+    expect(
+      (await call("send_text", A, {
+        session_id: SA,
+        to: "194360188621035@lid",
+        text: "Ciao",
+        request_id: USER,
+      })).status,
+    ).toBe(400);
+    expect(remote.mock.calls.some(([p]) => p.endsWith("send-text"))).toBe(
+      false,
+    );
   });
 });

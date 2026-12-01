@@ -111,6 +111,18 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       return reply({ error: "Metodo non consentito" }, 405);
     }
     let lease: { admin: Admin; companyId: string; token: string } | null = null;
+    const renewLease = async () => {
+      if (!lease) fail(409, "Operazione scaduta. Riprova.");
+      const renewed = await result<boolean>(
+        lease.admin.rpc("company_openwa_renew", {
+          p_company: lease.companyId,
+          p_token: lease.token,
+        }),
+      );
+      if (!renewed) {
+        fail(409, "Operazione scaduta: verifica lo stato prima di riprovare.");
+      }
+    };
     try {
       const { userId, admin } = await deps.authenticate(req);
       if (Number(req.headers.get("content-length") ?? 0) > 12_000_000) {
@@ -265,7 +277,8 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           ? ["can_edit_settings_integrations"]
           : ["send_text", "send_media"].includes(action)
           ? sendPermissions
-          : action === "messages" || action === "media" || action === "inbox"
+          : ["messages", "media", "inbox", "threads", "thread_messages"]
+              .includes(action)
           ? conversationPermissions
           : ["connect", "disconnect", "refresh", "qr"].includes(action)
           ? ["can_edit_settings_integrations"]
@@ -296,6 +309,62 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         }
         // Historical messages remain available with conversation permission after
         // disabling the integration; all session operations and sends are denied.
+        if (["threads", "thread_messages"].includes(action)) {
+          const limit = body.limit ?? 50;
+          if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+            fail(400, "Dimensione pagina non valida.");
+          }
+          const before = body.before ?? null, beforeId = body.before_id ?? null;
+          if (
+            (before !== null || beforeId !== null) &&
+            (!(typeof before === "string" &&
+              Number.isFinite(Date.parse(before))) || !validUuid(beforeId))
+          ) fail(400, "Cursore non valido.");
+          if (action === "thread_messages") {
+            if (
+              !validUuid(body.session_id) || typeof body.chat_id !== "string" ||
+              body.chat_id.length > 255
+            ) fail(400, "Conversazione non valida.");
+            const own = await result(
+              admin.from("company_openwa_sessions").select("id").eq(
+                "id",
+                body.session_id,
+              ).eq("company_id", companyId).maybeSingle(),
+            );
+            if (!own) fail(404, "Conversazione non trovata.");
+          }
+          const entries = await result<any[]>(
+            admin.rpc(
+              action === "threads"
+                ? "company_openwa_threads"
+                : "company_openwa_history",
+              action === "threads"
+                ? {
+                  p_company: companyId,
+                  p_before: before,
+                  p_before_id: beforeId,
+                  p_limit: limit,
+                }
+                : {
+                  p_company: companyId,
+                  p_session: body.session_id,
+                  p_chat: body.chat_id,
+                  p_contact: null,
+                  p_before: before,
+                  p_before_id: beforeId,
+                  p_limit: limit,
+                },
+            ),
+          );
+          const last = entries?.at(-1);
+          const next_cursor = entries.length === limit && last
+            ? { before: last.created_at, before_id: last.id }
+            : null;
+          return reply({
+            [action === "threads" ? "threads" : "messages"]: entries,
+            next_cursor,
+          });
+        }
         if (action === "inbox") {
           const messages = await result(
             admin.from("company_openwa_messages").select(
@@ -462,8 +531,34 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       }
       if (action === "connect") {
         const hook = await deps.webhook(); // requires a readable, non-empty secret
+        // A provider restart may discard the old id. Only a confirmed 404
+        // permits recreation; timeouts/auth failures must never create a duplicate.
+        if (session.provider_session_id) {
+          const known = await deps.remote(
+            OWA_PATHS.status(session.provider_session_id),
+          );
+          if (known.status === 404) {
+            await result(
+              admin.from("company_openwa_sessions").update({
+                provider_session_id: null,
+                state: "connecting",
+                identity_verified: false,
+                phone: null,
+                profile_name: null,
+                last_error: null,
+              }).eq("id", session.id).is("revoked_at", null),
+            );
+            session.provider_session_id = null;
+          } else if (!known.ok) {
+            fail(
+              503,
+              "Servizio WhatsApp temporaneamente non disponibile. Riprova.",
+            );
+          }
+        }
         if (!session.provider_session_id) {
           const name = tenantSessionName(session.id);
+          await renewLease();
           let created = await deps.remote(OWA_PATHS.createSession(), {
             method: "POST",
             body: JSON.stringify({ name }),
@@ -490,6 +585,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             admin.from("company_openwa_sessions").update({
               provider_session_id: remoteId,
               state: "connecting",
+              identity_verified: false,
               last_error: null,
             }).eq("id", session.id),
           );
@@ -521,6 +617,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (!(await accessState(admin, companyId)).allowed) {
           fail(403, "Canale sospeso o disabilitato.");
         }
+        await renewLease();
         const started = await deps.remote(
           OWA_PATHS.startSession(session.provider_session_id),
           { method: "POST" },
@@ -554,17 +651,25 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         deps,
         OWA_PATHS.status(session.provider_session_id),
       );
-      const state = companyOpenWaState(statoGrezzoDaPayload(current.json));
+      let state = companyOpenWaState(statoGrezzoDaPayload(current.json));
       const phone = tenantPhone(
         current.json?.phone ?? current.json?.me?.phone ??
           current.json?.data?.phone,
       );
+      if (state === "connected" && !phone && !session.identity_verified) {
+        state = "connecting";
+      }
+      await renewLease();
       const patch: any = { last_seen_at: new Date().toISOString() };
       if (state) {
         patch.state = state;
         patch.last_provider_event_at = new Date().toISOString();
       }
       if (phone) patch.phone = phone;
+      if (state) {
+        patch.identity_verified = state === "connected" &&
+          !!(phone || session.identity_verified);
+      }
       const profileName = current.json?.pushName ??
         current.json?.data?.pushName;
       if (typeof profileName === "string") {
@@ -578,9 +683,21 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       const synced = await admin.from("company_openwa_sessions").update(patch)
         .eq("id", session.id);
       if (synced.error) {
+        if (synced.error.code !== "23505") {
+          fail(503, "Stato non aggiornabile. Riprova.");
+        }
+        await result(
+          admin.from("company_openwa_sessions").update({
+            state: "error",
+            identity_verified: false,
+            revocation_pending: true,
+            last_error:
+              "Numero già collegato ad altra azienda: revoca in corso",
+          }).eq("id", session.id).is("revoked_at", null),
+        );
         fail(
           409,
-          "Questo numero risulta già collegato a un’altra azienda. Scollegalo prima.",
+          "Questo numero risulta già collegato a un’altra azienda. Revoca in corso.",
         );
       }
       if (action === "refresh") {
@@ -589,6 +706,9 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           state: state ?? session.state,
           phone: phone ?? session.phone,
         });
+      }
+      if (state === "connected" && !patch.identity_verified) {
+        fail(409, "Identità del numero WhatsApp non ancora verificata.");
       }
       if (state !== "connected") {
         fail(409, "WhatsApp non è connesso. Ricollega il telefono.");
@@ -765,6 +885,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           ? OWA_PATHS.sendDocument(session.provider_session_id)
           : OWA_PATHS.sendImage(session.provider_session_id))
         : OWA_PATHS.sendText(session.provider_session_id);
+      await renewLease();
       const sent = await deps.remote(sendPath, {
         method: "POST",
         body: JSON.stringify(
@@ -783,7 +904,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       const providerId = sent.json?.id ?? sent.json?.messageId ?? null;
       const status = sent.ok && providerId
         ? "sent"
-        : sent.status === 0 || sent.ok
+        : sent.status === 0 || sent.status >= 500 || sent.ok
         ? "unknown"
         : "failed";
       await result(

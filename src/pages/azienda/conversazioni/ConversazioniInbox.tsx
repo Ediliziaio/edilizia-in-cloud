@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhatsappLocaleInbox";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -105,6 +106,8 @@ interface Props {
 export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   const t = useT();
   const [showCompanyLocal,setShowCompanyLocal]=useState(false);
+  const localPermissions = usePermissions();
+  const canSendCompanyLocal = !localPermissions.isLoading && (localPermissions.canEditMarketing || localPermissions.canEditMarketingContacts || localPermissions.canEditSettingsIntegrations);
   const { profile, effectiveCompany, user } = useAuth();
   const companyId = companyIdOverride ?? effectiveCompany?.id ?? profile?.company_id ?? null;
   const localWaState=useCompanyWhatsappLocale(companyId??undefined,companyId!=="00000000-0000-0000-0000-000000000001");
@@ -297,7 +300,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
     );
   };
 
-    if(showCompanyLocal && companyId && companyId !== "00000000-0000-0000-0000-000000000001") return <div className="space-y-4 p-4"><Button variant="outline" onClick={()=>setShowCompanyLocal(false)}>Torna alle conversazioni</Button><CompanyWhatsappLocaleInbox key={companyId} companyId={companyId}/></div>;
+    if(showCompanyLocal && companyId && companyId !== "00000000-0000-0000-0000-000000000001") return <div className="space-y-4 p-4"><Button variant="outline" onClick={()=>setShowCompanyLocal(false)}>Torna alle conversazioni</Button><CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={canSendCompanyLocal}/></div>;
 
   return (
     <div className="h-full flex overflow-hidden rounded-xl border bg-card">
@@ -474,7 +477,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
           </div>
         ) : (
           <>
-      {effectiveCompany?.id && effectiveCompany.id !== "00000000-0000-0000-0000-000000000001" && <Button variant="outline" className="m-2" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
+      {localWaState.data?.enabled && companyId !== "00000000-0000-0000-0000-000000000001" && <Button variant="outline" className="m-2" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
             {/* Nome e recapiti su tutta la larghezza, azioni sotto: prima i
                 pulsanti si mangiavano lo spazio e il nome usciva «Florin An…».
                 Telefono: una riga sola (‹, avatar, nome col telefono, «⋯» con

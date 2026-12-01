@@ -98,15 +98,49 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
             ? profileName.slice(0, 200)
             : null,
         });
-        if (error) { // A duplicate phone must never become an operational session.
-          await admin.from("company_openwa_sessions").update({
-            state: "error",
-            last_error: "Numero già collegato ad altra azienda",
-          }).eq("id", session.id).is("revoked_at", null);
+        if (error) {
+          if (error.code !== "23505") {
+            return reply({ error: "Status update unavailable, retry" }, 503);
+          }
+          const quarantine = await admin.from("company_openwa_sessions").update(
+            {
+              state: "error",
+              identity_verified: false,
+              revocation_pending: true,
+              last_error:
+                "Numero già collegato ad altra azienda: revoca in corso",
+            },
+          ).eq("id", session.id).is("revoked_at", null);
+          if (quarantine.error) {
+            return reply({ error: "Quarantine unavailable, retry" }, 503);
+          }
           return reply({ error: "Session identity conflict" }, 409);
         }
         return reply({ ok: true });
       }
+      if (!session.identity_verified) {
+        return reply({ error: "Session identity not verified, retry" }, 503);
+      }
+      const conflict = await admin.rpc("company_openwa_identity_conflict", {
+        p_phone: tenantPhone(session.phone),
+      });
+      if (conflict.error) {
+        return reply({ error: "Identity check unavailable, retry" }, 503);
+      }
+      if (conflict.data) {
+        const quarantine = await admin.from("company_openwa_sessions").update({
+          state: "error",
+          identity_verified: false,
+          revocation_pending: true,
+          last_error:
+            "Numero già utilizzato in un’altra integrazione: revoca in corso",
+        }).eq("id", session.id).is("revoked_at", null);
+        if (quarantine.error) {
+          return reply({ error: "Quarantine unavailable, retry" }, 503);
+        }
+        return reply({ ok: true, ignored: "identity-conflict" });
+      }
+
       if (msg.fromMe === true || msg.from_me === true) {
         return reply({ ok: true, ignored: "echo" });
       }

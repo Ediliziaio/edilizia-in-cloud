@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+// Exercise the actual CRM submit closure in isolation; a full contact screen
+// also imports unrelated calendars, invoice and enrichment modules.
+const source = readFileSync(
+  "src/pages/azienda/marketing/MarketingContactDetail.tsx",
+  "utf8",
+);
+const start = source.indexOf("  const sendWaLocale = async () => {");
+const end = source.indexOf("\n  };", start) + 5;
+const body = source.slice(start, end).replace(
+  "effectiveCompany!.id",
+  "effectiveCompany.id",
+);
+async function exercise(
+  { failFirst = false, allowed = true }: {
+    failFirst?: boolean;
+    allowed?: boolean;
+  } = {},
+) {
+  const script = `let messageText='Ciao',waLocaleSending=false,failed=false;
+ const contact={phone:'+393331111111'},companyWa={data:{sessions:[{id:'s',state:'connected'}]}},effectiveCompany={id:'a'},id='contact',companyWaRequest={current:null},companyWaInFlight={current:false},companyWaScope={current:{companyId:'a',contactId:'contact'}},isPlatformContext=false,canSendCompanyLocal=${allowed},requests=[];
+ const setWaLocaleSending=v=>waLocaleSending=v,setMessageText=v=>messageText=typeof v==='function'?v(messageText):v,toast={success:()=>{},error:()=>{}},tr=x=>x,queryClient={invalidateQueries:()=>{}};
+ const companyWaInvoke=async(a,c,p)=>{requests.push(p.request_id);if(${failFirst}&&!failed){failed=true;throw new Error('timeout');}return {ok:true};};
+ ${body}
+ await sendWaLocale();messageText='Ciao';await sendWaLocale();return requests;`;
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+  return new AsyncFunction(script)();
+}
+describe("CRM WhatsApp Locale request identity", () => {
+  it("uses a fresh request id for an intentional identical next message after success", async () => {
+    const ids = await exercise();
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+  it("keeps the same request id when an unchanged request is retried after a timeout", async () => {
+    const ids = await exercise({ failFirst: true });
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+  it("does not send for a viewer without an edit permission", async () => {
+    expect(await exercise({ allowed: false })).toHaveLength(0);
+  });
+  it("guards both conversation entry points with the company feature state", () => {
+    const inbox = readFileSync(
+      "src/pages/azienda/conversazioni/ConversazioniInbox.tsx",
+      "utf8",
+    );
+    expect(inbox.match(/localWaState\.data\?\.enabled/g)).toHaveLength(2);
+  });
+});
+
+describe("CRM WhatsApp Locale default and scope", () => {
+  it("retains the configured Locale default for a telephone contact and email for an email-only contact", () => {
+    const reset = source.match(
+      /setMessageChannel\(!contact\.phone && contact\.email \? "email" : (?:"whatsapp"|null)\);/,
+    )?.[0];
+    const derived = source.match(
+      /const messageChannel=selectedMessageChannel \?\? .*;/,
+    )?.[0];
+    expect(reset).toBeTruthy();
+    expect(derived).toBeTruthy();
+    const evaluate = new Function(
+      "contact",
+      "preferred",
+      `let selectedMessageChannel='sms';const setMessageChannel=v=>selectedMessageChannel=v;const companyWa={data:{preferred_provider:preferred}};${reset}${derived}return messageChannel;`,
+    );
+    expect(
+      evaluate({ phone: "+393331111111", email: "a@example.test" }, "openwa"),
+    ).toBe("whatsapp_locale");
+    expect(evaluate({ phone: "+393331111111" }, "meta")).toBe("whatsapp");
+    expect(evaluate({ phone: null, email: "a@example.test" }, "openwa")).toBe(
+      "email",
+    );
+  });
+  it("does not clear an identical draft after navigation to a different contact during an in-flight send", async () => {
+    const script = `let messageText='Ciao',waLocaleSending=false;
+    const contact={phone:'+393331111111'},companyWa={data:{sessions:[{id:'s',state:'connected'}]}},effectiveCompany={id:'a'},id='contact-a',companyWaRequest={current:null},companyWaInFlight={current:false},companyWaScope={current:{companyId:'a',contactId:'contact-a'}},isPlatformContext=false,canSendCompanyLocal=true;
+    const setWaLocaleSending=v=>waLocaleSending=v,setMessageText=v=>messageText=typeof v==='function'?v(messageText):v,toast={success:()=>{},error:()=>{}},tr=x=>x,queryClient={invalidateQueries:()=>{}};
+    let finish;const companyWaInvoke=()=>new Promise(r=>finish=()=>r({ok:true}));
+    ${body}
+    const pending=sendWaLocale();companyWaScope.current={companyId:'a',contactId:'contact-b'};messageText='Ciao';finish();await pending;return messageText;`;
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    expect(await new AsyncFunction(script)()).toBe("Ciao");
+  });
+});

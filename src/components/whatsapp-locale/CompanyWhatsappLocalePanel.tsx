@@ -51,6 +51,7 @@ export default function CompanyWhatsappLocalePanel(
         );
         if (cancelled) return;
         await refetch();
+        if (cancelled) return;
         if (s.state === "connected") {
           setPairing(false);
           setQr("");
@@ -65,6 +66,9 @@ export default function CompanyWhatsappLocalePanel(
             ? r.qr
             : await QRCode.toDataURL(r.qr, { width: 256, margin: 2 });
           if (!cancelled) setQr(src);
+        } else if (!cancelled) {
+          // A QR that is no longer available must not remain scannable on screen.
+          setQr("");
         }
       } catch {
         if (!cancelled) setQr("");
