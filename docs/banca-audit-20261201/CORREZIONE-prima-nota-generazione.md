@@ -57,3 +57,15 @@ Questo gruppo impedisce la futura doppia generazione nei due rami identificati; 
 ## Applicazione verificata
 
 Migrazione `banca_prima_nota_chiusura_unica`, versione registrata `20290727100000`. Il catalogo online dopo l’applicazione restituisce il fingerprint corretto `00e5ea1a885364bef9013ede253b617e`, owner postgres e ACL invariata `{postgres=X/postgres}`. Nessun aggiornamento dello storico è incluso nella migrazione.
+
+## Nuova registrazione manuale e possibili duplicati
+
+Prima di caricare l’allegato o confermare una nuova registrazione libera, il modulo cerca anche le voci automatiche già presenti nella stessa azienda, sullo stesso conto, con data, importo e verso corrispondenti. Esclude gli storni e le righe già stornate. La ricerca è limitata a 50 candidati: se non può completarla, interrompe il salvataggio e permette di riprovare.
+
+I candidati richiedono una decisione esplicita: l’utente può controllare l’operazione oppure indicare che si tratta di un pagamento diverso. Il modulo ripete la ricerca prima di proseguire e invalida la decisione se cambiano i dati, l’azienda, l’allegato o le registrazioni mostrate. Un importo e una data uguali non vengono trattati come prova di identità.
+
+La sessione del modulo protegge dai clic ripetuti durante la verifica e impedisce di salvare dati precedenti dopo un cambio del modulo o la chiusura del dialogo durante un caricamento. La modifica di una registrazione esistente e i controlli specifici delle registrazioni divise restano separati dalla ricerca dei candidati.
+
+È una protezione preventiva dell’interfaccia, non un vincolo di unicità sui movimenti bancari e non una garanzia di idempotenza fra client distinti o chiamate API dirette. Non riusa identificativi di autorizzazione al pagamento e non esegue scritture durante la verifica. Non introduce servizi o chiamate AI.
+
+Verifiche della protezione manuale: **18 scenari dedicati**, inseriti anche nella CI; il gruppo di regressione esteso comprende **9 file e 85 test PASS** (interfaccia, conti, allegati, storni e contratti di sicurezza/riepilogo). ESLint sui tre file modificati: PASS. TypeScript mirato con le opzioni del progetto: zero diagnostici su 1.463 file coinvolti. Questi risultati non equivalgono a un collaudo di tutti i flussi finanziari del gestionale.

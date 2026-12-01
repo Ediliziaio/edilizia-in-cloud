@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { AllegatoPrimaNota } from "./AllegatoPrimaNota";
@@ -23,6 +23,7 @@ import { QuoteMovimento } from "./QuoteMovimento";
 import { useRegistraDivisa } from "@/hooks/useRegistraDivisa";
 import { problemaQuote, type Quota } from "@/lib/primaNota/quoteMovimento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { cercaPossibiliDuplicati, type PossibileDuplicato } from "@/lib/primaNota/possibiliDuplicati";
 
 const CATEGORIES = [
   { value: "incasso", label: "Incasso cliente" },
@@ -36,6 +37,7 @@ const CATEGORIES = [
 ];
 
 interface SupplierOption { id: string; name: string }
+interface SessioneControllo { firma: string; attachmentFile: File | null }
 /** Fattura emessa con qualcosa ancora da incassare. */
 interface FatturaAperta {
   id: string;
@@ -123,13 +125,43 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const [fatture, setFatture] = useState<FatturaAperta[]>([]);
   const [fatturaOpen, setFatturaOpen] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadSessione, setUploadSessione] = useState<SessioneControllo | null>(null);
+  const isUploading = uploadSessione !== null;
   // Riferimento, note e allegato stanno piegati: si aprono da soli se la registrazione ne ha già.
   const [dettagliAperti, setDettagliAperti] = useState(false);
   // Movimento diviso (23/11/2026): un bonifico su più fatture, commesse o voci. Solo nuove registrazioni.
   const [diviso, setDiviso] = useState(false);
   const [quote, setQuote] = useState<Quota[]>([]);
   const registraDivisa = useRegistraDivisa(companyId);
+  const [controllo, setControllo] = useState<{ sessione: SessioneControllo; righe: PossibileDuplicato[]; accettate: boolean; errore?: boolean } | null>(null);
+  const [controlloInCorso, setControlloInCorso] = useState<SessioneControllo | null>(null);
+  const [inviato, setInviato] = useState(false);
+  const consegnato = useRef(false);
+  const attesaSalvataggio = useRef(false);
+  const sessioneAttiva = useRef<SessioneControllo | null>(null);
+  const sessioneOccupata = useRef<SessioneControllo | null>(null);
+  const firma = JSON.stringify([open, companyId, entry?.id, movimentoBanca?.id, diviso, direction, category,
+    description, amount, entryDate, method, reference, accountLabel, contoPiano,
+    contoScelto?.bank_account_id, contoScelto?.conto_liquidita_id, contoScelto?.account_label,
+    supplierId, orderId, invoiceId, notes, quote, attachmentFile?.name, attachmentFile?.size, attachmentFile?.lastModified]);
+  const sessione = useMemo(() => ({ firma, attachmentFile }), [firma, attachmentFile]);
+  useLayoutEffect(() => {
+    sessioneAttiva.current = open ? sessione : null;
+    return () => { if (sessioneAttiva.current === sessione) sessioneAttiva.current = null; };
+  }, [sessione, open]);
+  useEffect(() => {
+    if (isPending || registraDivisa.isPending) attesaSalvataggio.current = true;
+    if (!open || (attesaSalvataggio.current && !isPending && !registraDivisa.isPending)) {
+      consegnato.current = false;
+      attesaSalvataggio.current = false;
+      setInviato(false);
+      setControllo(null);
+    }
+  }, [open, isPending, registraDivisa.isPending]);
+  const cambiaApertura = (value: boolean) => {
+    if (!value) sessioneAttiva.current = null;
+    onOpenChange(value);
+  };
   // Le fatture di un verso non valgono nell'altro: cambiando verso le quote si svuotano.
   const cambiaVerso = (v: "entrata" | "uscita") => { if (v !== direction) setQuote([]); setDirection(v); };
 
@@ -288,19 +320,47 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const isValid = !blocco;
   const verso = VERSO[direction];
 
-  const inCorso = isPending || isUploading || registraDivisa.isPending;
+  const controlloVisibile = controllo?.sessione === sessione ? controllo : null;
+  const verificaInCorso = controlloInCorso === sessione;
+  const inCorso = isPending || isUploading || registraDivisa.isPending || verificaInCorso || inviato;
   const handleConfirm = async () => {
-    if (!isValid || inCorso) return;
-    if (attachmentFile && !companyId) {
+    if (!isValid || inCorso || sessioneOccupata.current === sessione || sessioneAttiva.current !== sessione || consegnato.current) return;
+    if (!companyId) {
       toast.error(t("Azienda non disponibile: riapri la registrazione prima di caricare l’allegato."));
       return;
     }
+    sessioneOccupata.current = sessione;
+    try {
+      if (!entry && !diviso) {
+        setControlloInCorso(sessione);
+        let righe: PossibileDuplicato[];
+        try {
+          righe = await cercaPossibiliDuplicati({ companyId, amount: Number(amount), date: entryDate, direction,
+            bankAccountId: contoScelto?.bank_account_id ?? null,
+            contoLiquiditaId: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null,
+            accountLabel: contoScelto?.account_label ?? accountLabel });
+        } catch {
+          if (sessioneAttiva.current === sessione) setControllo({ sessione, righe: [], accettate: false, errore: true });
+          return;
+        } finally {
+          setControlloInCorso(current => current === sessione ? null : current);
+        }
+        if (sessioneAttiva.current !== sessione) return;
+        const stessiCandidati = controlloVisibile?.accettate &&
+          JSON.stringify([...righe].sort((a, b) => a.id.localeCompare(b.id))) ===
+          JSON.stringify([...controlloVisibile.righe].sort((a, b) => a.id.localeCompare(b.id)));
+        if (righe.length && !stessiCandidati) {
+          setControllo({ sessione, righe, accettate: false });
+          return;
+        }
+        setControllo(null);
+      }
     // Upload attachment if present
     let attachmentUrl: string | undefined;
     let attachmentName: string | undefined;
 
     if (attachmentFile && companyId) {
-      setIsUploading(true);
+      setUploadSessione(sessione);
       try {
         const ext = attachmentFile.name.split(".").pop();
         const path = `${companyId}/${Date.now()}.${ext}`;
@@ -308,6 +368,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
           .from("prima-nota-attachments")
           .upload(path, attachmentFile);
         if (uploadErr) throw uploadErr;
+        if (sessioneAttiva.current !== sessione) return;
         attachmentUrl = `prima-nota-attachments/${path}`;
         attachmentName = attachmentFile.name;
       } catch (error) {
@@ -315,10 +376,11 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         toast.error(t("Allegato non caricato: la registrazione non è stata salvata. Riprova o rimuovi il file."));
         return;
       } finally {
-        setIsUploading(false);
+        setUploadSessione(current => current === sessione ? null : current);
       }
     }
 
+    if (sessioneAttiva.current !== sessione) return;
     const contoBanca = contoScelto?.bank_account_id ?? null;
     const contoLiquidita = contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null;
     if (diviso) {
@@ -331,9 +393,11 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         },
         quote,
         transazione: movimentoBanca?.id,
-      }, { onSuccess: () => onOpenChange(false) });
+      }, { onSuccess: () => { if (sessioneAttiva.current === sessione) cambiaApertura(false); } });
       return;
     }
+    consegnato.current = true;
+    setInviato(true);
     onConfirm({
       direction,
       category,
@@ -353,10 +417,13 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
       // In modifica le note si mandano anche vuote: è così che si cancellano.
       notes: entry ? notes : notes || undefined,
     });
+    } finally {
+      if (sessioneOccupata.current === sessione) sessioneOccupata.current = null;
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={cambiaApertura}>
       {/* Un filo più largo di prima (lg): la descrizione e le voci delle tendine si leggono intere. */}
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -651,6 +718,24 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
           </details>
         </div>
 
+        {controlloVisibile?.errore && <p role="alert" className="text-sm text-destructive">
+          {t("Controllo delle registrazioni non riuscito. Riprova prima di salvare.")}
+        </p>}
+        {!!controlloVisibile?.righe.length && <section role="alert" className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p className="font-medium">{t("Possibile registrazione già presente")}</p>
+          <p>{t("Controlla queste registrazioni prima di aggiungerne un’altra. Importo e data uguali non dimostrano che sia la stessa operazione.")}</p>
+          <ul className="space-y-1">{controlloVisibile.righe.map(r => <li key={r.id}>
+            <span className="font-medium">{r.description}</span>{" · "}{euro(r.amount)}{" · "}{dataIt(r.entry_date)}{" · "}
+            {r.is_auto ? t("Automatica") : t("Manuale")}{r.bank_transaction_id ? ` · ${t("Collegata alla banca")}` : ""}
+          </li>)}</ul>
+          {controlloVisibile.accettate ? <p>{t("Hai indicato che è un’operazione diversa. Premi Registra per ricontrollare e proseguire.")}</p> :
+            <Button variant="outline" type="button" onClick={() => setControllo({ ...controlloVisibile, accettate: true })}>{t("È un’operazione diversa")}</Button>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" type="button" onClick={() => { setControllo(null); cambiaApertura(false); }}>{t("Torna a verificare")}</Button>
+            <a href="/azienda/prima-nota" target="_blank" rel="noopener noreferrer" className="underline">{t("Apri Prima nota in un’altra scheda")}</a>
+          </div>
+        </section>}
+        {verificaInCorso && <p role="status" className="text-sm text-muted-foreground">{t("Controllo le registrazioni già presenti…")}</p>}
         {/* Perché il pulsante è spento, sopra il pulsante stesso e su una riga sua. */}
         {blocco && (
           <p role={blocco.errore ? "alert" : undefined} className={cn("text-xs", blocco.errore ? "text-destructive" : "text-muted-foreground")}>
@@ -658,7 +743,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="max-sm:hidden">{t("Annulla")}</Button>
+          <Button variant="outline" onClick={() => cambiaApertura(false)} className="max-sm:hidden">{t("Annulla")}</Button>
           <Button
             disabled={inCorso || !isValid}
             onClick={handleConfirm}

@@ -166,6 +166,7 @@ jobs:
           src/test/ui/contiManualiImpostazioni.test.tsx
           src/test/ui/primaNotaBanche.test.tsx
           src/test/ui/primaNotaModifica.test.tsx
+          src/test/ui/primaNotaPossibiliDuplicati.test.tsx
           src/test/ui/primaNotaUploadFallito.test.tsx
           src/test/ui/contoPerRiga.test.tsx
           src/test/ui/contoPerRigaDalPiano.test.tsx
