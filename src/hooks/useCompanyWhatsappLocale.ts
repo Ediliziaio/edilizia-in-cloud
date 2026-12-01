@@ -14,6 +14,8 @@ export interface CompanyWaStatus {
   enabled: boolean;
   suspended: boolean;
   preferred_provider?: "meta" | "openwa";
+  /** Restricted operators can work only through an authorized native record. */
+  record_only?: boolean;
   sessions: CompanyWaSession[];
 }
 export interface CompanyWaMessage {

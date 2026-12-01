@@ -300,7 +300,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
     );
   };
 
-    if(showCompanyLocal && companyId && companyId !== "00000000-0000-0000-0000-000000000001") return <div className="space-y-4 p-4"><Button variant="outline" onClick={()=>setShowCompanyLocal(false)}>Torna alle conversazioni</Button><CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={canSendCompanyLocal}/></div>;
+    if(showCompanyLocal && localWaState.data?.enabled && !localWaState.data.record_only && companyId && companyId !== "00000000-0000-0000-0000-000000000001") return <div className="space-y-4 p-4"><Button variant="outline" onClick={()=>setShowCompanyLocal(false)}>Torna alle conversazioni</Button><CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={canSendCompanyLocal}/></div>;
 
   return (
     <div className="h-full flex overflow-hidden rounded-xl border bg-card">
@@ -310,7 +310,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
         selectedItem ? "hidden md:flex" : "flex",
       )}>
         <div className="p-3 border-b">
-          {localWaState.data?.enabled && <Button variant="outline" className="mb-2 w-full" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
+          {localWaState.data?.enabled && !localWaState.data.record_only && <Button variant="outline" className="mb-2 w-full" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
           {/* Mobile: il titolo ripete la linguetta sopra; restano ricerca e stato. */}
           <div className="hidden md:flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -477,7 +477,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
           </div>
         ) : (
           <>
-      {localWaState.data?.enabled && companyId !== "00000000-0000-0000-0000-000000000001" && <Button variant="outline" className="m-2" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
+      {localWaState.data?.enabled && !localWaState.data.record_only && companyId !== "00000000-0000-0000-0000-000000000001" && <Button variant="outline" className="m-2" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
             {/* Nome e recapiti su tutta la larghezza, azioni sotto: prima i
                 pulsanti si mangiavano lo spazio e il nome usciva «Florin An…».
                 Telefono: una riga sola (‹, avatar, nome col telefono, «⋯» con

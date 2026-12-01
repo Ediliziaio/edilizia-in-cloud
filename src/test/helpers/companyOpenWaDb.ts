@@ -143,8 +143,9 @@ export async function makeDb() {
   const db = new PGlite();
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
-    CREATE TABLE public.companies(id uuid PRIMARY KEY,status text);
+    CREATE TABLE public.companies(id uuid PRIMARY KEY,status text,name text);
     CREATE TABLE public.profiles(id uuid PRIMARY KEY,company_id uuid,is_blocked boolean DEFAULT false);
+    CREATE TABLE public.staff_permissions(company_id uuid,user_id uuid,only_assigned boolean DEFAULT false,only_my_warehouse boolean DEFAULT false,sola_lettura boolean DEFAULT false);
     CREATE TABLE public.user_roles(user_id uuid,role text);
     CREATE TABLE public.multi_company_access(user_id uuid,company_id uuid,status text,expires_at timestamptz);
     CREATE TABLE public.active_impersonations(id uuid,admin_user_id uuid,target_company_id uuid,expires_at timestamptz);
@@ -158,7 +159,8 @@ export async function makeDb() {
       "utf8",
     ),
   );
-  await db.query("INSERT INTO companies VALUES($1,'active'),($2,'active')", [
+  for (const migration of ['20261201172931_company_openwa_automation_queue.sql','20261201172932_company_openwa_operations.sql','20261201172933_company_openwa_suppression.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+  await db.query("INSERT INTO companies(id,status) VALUES($1,'active'),($2,'active')", [
     A,
     B,
   ]);
@@ -190,6 +192,7 @@ export async function makeDb() {
           files.set(path, bytes);
           return { error: null };
         },
+        remove:async(paths:string[])=>{for(const path of paths)files.delete(path);return {error:null};},
         createSignedUrl: async (path: string) => ({
           data: { signedUrl: `https://storage.example/${path}?signed=1` },
           error: null,

@@ -1,3 +1,4 @@
+import { companyWaInvoke, type CompanyWaStatus } from "@/hooks/useCompanyWhatsappLocale";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {InboundWebhookPicker} from './config-panels/InboundWebhookPicker';
 import { useMemo, useState, useEffect, useRef } from "react";
@@ -758,6 +759,14 @@ function ConfigField({
     staleTime: 60 * 1000,
   });
 
+  const {data: sessioniWhatsappAzienda}=useQuery({
+    queryKey:["flow-company-openwa-sessions",companyId],
+    enabled:!!companyId&&field.type==="company_whatsapp_locale_session_select",
+    queryFn:()=>companyWaInvoke<CompanyWaStatus>("status",companyId!),
+    staleTime:30000,
+    retry:false,
+  });
+
   // Pipeline e fasi CRM reali (azione "Crea opportunità")
   const { data: crmPipelines = [] } = useQuery({
     queryKey: ["flow-pipelines", companyId],
@@ -1217,6 +1226,16 @@ function ConfigField({
           onPatch={(p) => onPatch?.(p)}
           companyId={companyId}
         />
+      )}
+
+      {field.type === "company_whatsapp_locale_session_select" && (
+        <Select value={value || "__none__"} onValueChange={(v)=>onChange(v==="__none__"?null:v)}>
+          <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli il numero aziendale")}/></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">{tr("Scegli il numero aziendale")}</SelectItem>
+            {(sessioniWhatsappAzienda?.enabled?sessioniWhatsappAzienda.sessions:[]).map((session)=><SelectItem key={session.id} value={session.id}>{session.phone?`+${session.phone}`:tr("Numero da collegare")}{session.state!=="connected"?` · ${tr("scollegato")}`:""}</SelectItem>)}
+          </SelectContent>
+        </Select>
       )}
 
       {field.type === "whatsapp_locale_number_select" && (

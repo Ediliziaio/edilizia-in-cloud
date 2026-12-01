@@ -1,3 +1,4 @@
+import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -1114,6 +1115,8 @@ export function AppointmentDialog({
             {isEditing ? tr("Modifica i dettagli dell'appuntamento") : tr("Compila i campi per creare un nuovo appuntamento")}
           </DialogDescription>
         </DialogHeader>
+
+        {currentAppointment?.id && <div className="px-4 pt-3"><CompanyWhatsappAction companyId={companyId} context={{type:"appointment",id:currentAppointment.id}} recipientLabel="Contatto dell’appuntamento salvato" canSend={!solaLettura} compact /></div>}
 
         <fieldset disabled={saving || solaLettura} className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           <div className="space-y-1">

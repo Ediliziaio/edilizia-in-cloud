@@ -78,6 +78,7 @@ export function WorkflowRightPanel({
       onDragStart={onDragStart}
       onSelectItem={onSelectItem}
       isAdmin={isAdmin}
+      companyId={companyId}
     />
   );
 }
@@ -100,6 +101,7 @@ function CatalogPanel({
   onDragStart,
   onSelectItem,
   isAdmin = false,
+  companyId,
 }: {
   catalogTab: CatalogTab;
   catalogContext: CatalogContext;
@@ -108,6 +110,7 @@ function CatalogPanel({
   onDragStart: (item: CatalogItem) => void;
   onSelectItem?: (item: CatalogItem) => void;
   isAdmin?: boolean;
+  companyId?: string;
 }) {
   const tr = useT();
   const [search, setSearch] = useState("");
@@ -188,6 +191,7 @@ function CatalogPanel({
             includeConditions={true}
             onlyConditions={effectiveTab === "condition"}
             isAdmin={isAdmin}
+            companyId={companyId}
           />
         )}
       </ScrollArea>

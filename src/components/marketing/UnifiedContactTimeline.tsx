@@ -1,4 +1,4 @@
-import { companyWaInvoke, type CompanyWaMessage } from "@/hooks/useCompanyWhatsappLocale";
+import { companyWaInvoke, useCompanyWhatsappLocale, type CompanyWaMessage } from "@/hooks/useCompanyWhatsappLocale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -125,6 +125,9 @@ export function UnifiedContactTimeline({
   contactEmail?: string | null;
 }) {
   const t = useT();
+  const platformLocal=companyId==='00000000-0000-0000-0000-000000000001';
+  const localStatus=useCompanyWhatsappLocale(companyId,!platformLocal);
+  const genericLocalAllowed=platformLocal || (!!localStatus.data&&!localStatus.data.record_only);
   const [filter, setFilter] = useState<FilterCategory>("all");
 
   const queryOpts = { enabled: !!contactId, refetchInterval: 30000, refetchIntervalInBackground: false };
@@ -194,7 +197,7 @@ export function UnifiedContactTimeline({
   // La RLS su openwa_messages e' super-admin-only: per una scheda contatto
   // aziendale la query fallisce o torna vuota → si degrada a [] in silenzio,
   // il canale semplicemente non esiste li'.
-  const { data: waLocale = [] } = useQuery({
+  const { data: waLocaleRaw = [] } = useQuery({
     queryKey: ["unified_wa_locale", contactId, companyId],
     queryFn: async () => {
       if(companyId !== "00000000-0000-0000-0000-000000000001") {
@@ -212,7 +215,11 @@ export function UnifiedContactTimeline({
       return (data ?? []) as Array<{ id: string; body: string | null; direction: string; status: string; media_url: string | null; created_at: string }>;
     },
     ...queryOpts,
+    enabled:!!contactId&&genericLocalAllowed,
   });
+  // Disabled queries can retain a previous cache value: hide that value too
+  // when the server narrows this operator to authorized record contexts.
+  const waLocale=genericLocalAllowed?waLocaleRaw:[];
 
   // Email IN ARRIVO (risposte del contatto) → email_inbox, agganciata per
   // indirizzo mittente OPPURE via matched_contact_id (reply GHL-style: l'edge

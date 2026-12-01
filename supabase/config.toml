@@ -1254,3 +1254,11 @@ verify_jwt = false
 verify_jwt = false
 [functions.company-openwa-reconcile]
 verify_jwt = false
+
+[functions.company-openwa-maintenance]
+verify_jwt = false
+
+[functions.company-openwa-dispatch]
+verify_jwt = false
+[functions.company-openwa-telemetry]
+verify_jwt = false

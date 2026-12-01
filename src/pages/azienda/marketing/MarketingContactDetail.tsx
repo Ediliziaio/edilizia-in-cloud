@@ -172,14 +172,14 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   // e in più il canale WhatsApp Locale (pool numeri non-ufficiali, solo piattaforma).
   const isPlatformContext = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
   const companyWa = useCompanyWhatsappLocale(effectiveCompany?.id, !isPlatformContext);
-  const messageChannel=selectedMessageChannel ?? (companyWa.data?.preferred_provider==='openwa' ? "whatsapp_locale" : "whatsapp");
+  const messageChannel=selectedMessageChannel ?? (companyWa.data?.preferred_provider==='openwa' && !companyWa.data?.record_only ? "whatsapp_locale" : "whatsapp");
   const companyWaRequest = useRef<{key:string;id:string}|null>(null);
   const companyWaInFlight = useRef(false);
   const companyWaScope = useRef({ companyId: effectiveCompany?.id, contactId: id });
   useLayoutEffect(() => {
     companyWaScope.current = { companyId: effectiveCompany?.id, contactId: id };
   }, [effectiveCompany?.id, id]);
-  const canSendCompanyLocal = !permissions.isLoading && (permissions.canEditMarketing || permissions.canEditMarketingContacts || permissions.canEditSettingsIntegrations);
+  const canSendCompanyLocal = !companyWa.data?.record_only && !permissions.isLoading && (permissions.canEditMarketing || permissions.canEditMarketingContacts || permissions.canEditSettingsIntegrations);
   const [waLocaleSending, setWaLocaleSending] = useState(false);
   // Auto-grow della textarea composer: cresce col contenuto fino a max-height,
   // poi scrolla. shadcn Textarea è statica, quindi lo facciamo a mano.
@@ -471,7 +471,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const sendWaLocale = async () => {
     const text = messageText.trim();
     const to = (contact?.phone ?? "").replace(/\D/g, "");
-    if (!text || to.length < 6 || waLocaleSending || companyWaInFlight.current || (!isPlatformContext && !canSendCompanyLocal)) return;
+    if (!text || to.length < 6 || waLocaleSending || companyWaInFlight.current || (!isPlatformContext && (!canSendCompanyLocal || companyWa.data?.record_only))) return;
     companyWaInFlight.current = true;
     setWaLocaleSending(true);
     try {
@@ -1605,7 +1605,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             {([
               contact.email && { key: "email" as const, icon: Mail, label: "Email", active: "bg-violet-100 text-violet-700 ring-1 ring-violet-300" },
               contact.phone && { key: "whatsapp" as const, icon: MessageSquare, label: "WhatsApp", active: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" },
-              contact.phone && (isPlatformContext || companyWa.data?.enabled) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WA Locale", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp Locale della piattaforma" : "WhatsApp Locale della tua azienda" },
+              contact.phone && (isPlatformContext || (companyWa.data?.enabled && !companyWa.data.record_only)) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WA Locale", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp Locale della piattaforma" : "WhatsApp Locale della tua azienda" },
               contact.phone && { key: "sms" as const, icon: Smartphone, label: "SMS", active: "bg-sky-100 text-sky-700 ring-1 ring-sky-300" },
             ].filter(Boolean) as Array<{ key: typeof messageChannel; icon: typeof Mail; label: string; active: string; title?: string }>).map((ch) => {
               const Icon = ch.icon;
@@ -1754,6 +1754,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               />
             ) : messageChannel === "whatsapp_locale" ? (
               <>
+                {!isPlatformContext && companyWa.data?.record_only && <p className="text-xs text-muted-foreground" role="status">WhatsApp Locale è disponibile soltanto dalle schede autorizzate. Scegli esplicitamente un altro canale per questo invio.</p>}
                 <Textarea
                   ref={composerRef}
                   placeholder={tr("Scrivi il messaggio WhatsApp…")}

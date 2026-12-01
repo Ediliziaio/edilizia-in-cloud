@@ -34,6 +34,7 @@ export type ConfigFieldType =
   | 'calendar_select'        // calendario di prenotazione (marketing_calendars)
   | 'calendar_multi_select'  // più calendari insieme (marketing_calendars)
   | 'order_status_select'    // fase commessa dell'azienda (order_statuses)
+  | 'company_whatsapp_locale_session_select' // sessione isolata dell’azienda, nessuna rotazione
   | 'whatsapp_locale_number_select' // numero WhatsApp Locale della piattaforma (openwa_numbers)
   | 'whatsapp_template_select' // modello WhatsApp approvato da Meta (wa_meta_templates)
   | 'flow_node_select'       // passo dell'automazione scelta in flow_id (automation_nodes)
@@ -1720,6 +1721,21 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       { id: 'messaggio', label: 'Testo messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: "Ciao {{contatto.first_name}}, ..." },
       { id: 'numero_mittente', label: 'Numero che scrive', type: 'whatsapp_locale_number_select', required: false, helpText: 'Vuoto = sceglie il sistema tra i numeri liberi, con i limiti anti-blocco. Scelto = parte sempre da quel numero, e le risposte arrivano lì.' },
       { id: 'fasce_orarie', label: 'Fasce orarie', type: 'text', required: false, placeholder: '8-12, 14-20', helpText: "Fuori fascia il messaggio aspetta la prossima apertura. Vale sempre anche la finestra generale dei numeri (Impostazioni → WhatsApp Locale)." },
+    ],
+  },
+  {
+    id: 'invia_whatsapp_locale_azienda',
+    label: 'Invia WhatsApp Locale aziendale',
+    description: 'Accoda un messaggio dal numero aziendale scelto. Rispetta consenso, opt-out, fasce e disponibilità; nessun fallback su Meta o numeri piattaforma.',
+    icon: 'MessageSquare',
+    categoria: 'comunicazione',
+    configSchema: [
+      { id: 'provider', label: 'Provider', type: 'select', required: true, options: [{value:'openwa',label:'WhatsApp Locale'}], defaultValue:'openwa' },
+      { id: 'sessione_locale', label: 'Sessione WhatsApp aziendale', type: 'company_whatsapp_locale_session_select', required: true, helpText: 'Scegli il numero dell’azienda. Nessuna selezione automatica o cambio mittente.' },
+      { id: 'messaggio', label: 'Testo messaggio', type: 'textarea', required: true, supportsVariables: true },
+      { id: 'finalita', label: 'Finalità', type: 'select', required: true, options: [{value:'marketing',label:'Marketing (consenso registrato obbligatorio)'},{value:'transactional',label:'Comunicazione operativa richiesta'}], defaultValue:'marketing' },
+      { id: 'finestra_inizio', label: 'Invia dalle (ora italiana)', type: 'text', required: true, placeholder:'08:00', defaultValue:'08:00' },
+      { id: 'finestra_fine', label: 'Invia fino alle (ora italiana)', type: 'text', required: true, placeholder:'20:00', defaultValue:'20:00' },
     ],
   },
   {

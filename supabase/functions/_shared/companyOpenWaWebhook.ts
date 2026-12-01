@@ -1,3 +1,5 @@
+import { recordCompanyOpenWaStop } from "./companyOpenWaSuppression.ts";
+import { receiptFromPayload } from "./companyOpenWaOperations.ts";
 import {
   channelAllowed,
   companyOpenWaState,
@@ -53,7 +55,15 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
       if (typeof sessionId !== "string" || !sessionId) {
         return reply({ error: "Missing session" }, 400);
       }
-      if (event !== "message.received" && event !== "session.status") {
+      if (
+        ![
+          "message.received",
+          "session.status",
+          "message.ack",
+          "message.receipt",
+          "message.failed",
+        ].includes(event)
+      ) {
         return reply({ ok: true, ignored: "event" });
       }
       const { data: session, error: sessionError } = await admin.from(
@@ -63,6 +73,35 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
       // Creation callbacks may race the local save. Ask the provider to retry.
       if (!session) {
         return reply({ error: "Session not registered, retry" }, 503);
+      }
+      if (
+        ["message.ack", "message.receipt", "message.failed"].includes(event)
+      ) {
+        const receipt = receiptFromPayload(
+          event,
+          msg,
+          new Date().toISOString(),
+        );
+        if (!receipt) {
+          return reply({ ok: true, ignored: "unsupported-receipt" });
+        }
+        const eventKey = payload.idempotencyKey ??
+          `${receipt.id}:${receipt.status}:${receipt.at}`;
+        const saved = await admin.rpc("company_openwa_record_receipt", {
+          p_company: session.company_id,
+          p_session: session.id,
+          p_provider: receipt.id,
+          p_event: String(eventKey).slice(0, 512),
+          p_state: receipt.status,
+          p_at: receipt.at,
+        });
+        if (saved.error) {
+          return reply(
+            { error: "Receipt persistence unavailable, retry" },
+            503,
+          );
+        }
+        return reply({ ok: true });
       }
       if (session.revoked_at || session.revocation_pending) {
         return reply({ ok: true, ignored: "revoked" });
@@ -77,7 +116,7 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
             .maybeSingle(),
         ]);
       if (ae || ce) throw new Error("Access lookup failed");
-      if (!channelAllowed(access, company)) {
+      if (event === "session.status" && !channelAllowed(access, company)) {
         return reply({ ok: true, ignored: "disabled" });
       }
       if (event === "session.status") {
@@ -178,6 +217,8 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
           ),
         ),
       ].map((b) => b.toString(16).padStart(2, "0")).join("");
+      await recordCompanyOpenWaStop(admin,{companyId:session.company_id,sessionId:session.id,phone,text,providerMsgId:providerId});
+      if (!channelAllowed(access,company)) return reply({ok:true,ignored:"disabled"});
       const { data: duplicate, error: de } = await admin.from(
         "company_openwa_messages",
       ).select("id").eq("session_id", session.id).eq(

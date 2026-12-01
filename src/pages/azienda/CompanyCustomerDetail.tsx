@@ -1,3 +1,4 @@
+import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { useMemo, lazy, Suspense } from "react";
 import { PlanimetrieAssociate } from "@/components/planimetrie/PlanimetrieAssociate";
 import { Navigate, useParams, useNavigate } from "react-router-dom";
@@ -399,6 +400,7 @@ export default function CompanyCustomerDetail() {
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end"><CompanyWhatsappAction companyId={effectiveCompany?.id} context={{type:"customer",id:customer.id}} recipientLabel={fullName} recipientPhone={customer.phone} compact /></div>
       {/* ───── Hero header stile MarketingContactDetail ───── */}
       <div className="rounded-2xl border bg-card p-3 md:p-4 shadow-sm">
         <TestataScheda

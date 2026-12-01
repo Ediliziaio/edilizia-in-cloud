@@ -1,3 +1,5 @@
+import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -91,6 +93,7 @@ export function EmployeeDialog({
   roleType = 'operaio',
 }: EmployeeDialogProps) {
   const t = useT();
+  const { effectiveCompany } = useAuth();
   const effectiveRoleType = employee?.role_type || roleType;
   const isStaffInterno = effectiveRoleType === 'staff_interno';
   const form = useForm<z.input<typeof employeeSchema>, unknown, EmployeeFormData>({
@@ -184,6 +187,7 @@ export function EmployeeDialog({
               : (isStaffInterno ? t("Inserisci i dati del nuovo staff") : t("Inserisci i dati del nuovo operaio"))}
           </DialogDescription>
         </DialogHeader>
+        {employee?.id && employee.is_active && !isStaffInterno && <CompanyWhatsappAction companyId={effectiveCompany?.id} context={{type:"employee",id:employee.id}} recipientLabel={[employee.first_name,employee.last_name].filter(Boolean).join(" ")} recipientPhone={employee.phone_whatsapp || employee.phone} compact />}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">

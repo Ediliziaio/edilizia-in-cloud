@@ -136,3 +136,17 @@ describe("Actual company authorization helper; permission RPC responses controll
       .toMatchObject({ status: 403 });
   });
 });
+
+describe("Scoped staff safeguards",()=>{
+ it.each(["only_assigned","only_my_warehouse"])("blocks company-wide access for %s but permits record authorization",async(flag)=>{
+  allow();
+  await ctx.db.query(`INSERT INTO staff_permissions(company_id,user_id,${flag}) VALUES($1,$2,true)`,[A,USER]);
+  await expect(authorize()).rejects.toMatchObject({status:403});
+  await expect(authorizeCompanyOpenWa(admin,USER,A,["can_view_marketing_contacts"],{allowRowScoped:true})).resolves.toBeUndefined();
+ });
+ it("blocks editing for read-only staff even when permission RPC permits it",async()=>{
+  permissions.add(`${A}:can_edit_customers`);
+  await ctx.db.query("INSERT INTO staff_permissions(company_id,user_id,sola_lettura) VALUES($1,$2,true)",[A,USER]);
+  await expect(authorizeCompanyOpenWa(admin,USER,A,["can_edit_customers"],{allowRowScoped:true})).rejects.toMatchObject({status:403});
+ });
+});

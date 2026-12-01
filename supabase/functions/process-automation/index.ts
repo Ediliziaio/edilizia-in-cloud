@@ -1,3 +1,4 @@
+import { enqueueCompanyOpenWa } from "../_shared/companyOpenWaQueue.ts";
 import {prenotaSuCalendario} from "../_shared/calendarioPrenotazione.ts";
 // Cambio piano in _shared/changeCompanyPlan.ts: lo stato dell'azienda segue il piano (30/10/2026).
 /**
@@ -1596,6 +1597,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     invia_email: "send_email",
     invia_whatsapp: "send_whatsapp",
     invia_whatsapp_locale: "send_whatsapp_locale",
+    invia_whatsapp_locale_azienda: "send_company_whatsapp_locale",
     invia_sms: "send_sms",
     invia_notifica_inapp: "send_notification",
     notifica_interna: "internal_notification",
@@ -1668,7 +1670,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   if (testMode) {
     return { success: true, output: { action: actionType, simulated: true, test_mode: true } };
   }
-  if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType)) {
+  if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType === "send_company_whatsapp_locale" ? "send_whatsapp_locale" : actionType)) {
     return { success: true, output: { action: actionType, skipped: true, reason: "Promemoria già passato: politica originale di salto comunicazioni" } };
   }
   if (isSolariaCompat(cfg, companyId) && ["wait_for_event", "squadd_drip"].includes(actionType)) {
@@ -1682,7 +1684,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   });
   if (migrated) return migrated;
   // These senders resolve text themselves (including HTML escaping); do not pre-expand unescaped values.
-  const ownsTextResolver=new Set(["send_email","send_sms","send_whatsapp","send_whatsapp_locale","send_ai_message","internal_notification"]);
+  const ownsTextResolver=new Set(["send_email","send_sms","send_whatsapp","send_whatsapp_locale","send_company_whatsapp_locale","send_ai_message","internal_notification"]);
   try { if(!ownsTextResolver.has(actionType)) ncfg = await resolveAutomationCustomConfig(supabase, ncfg, companyId, entityId, queueItem); }
   catch (error) { return {success:false,error:error instanceof Error ? error.message : "Variabile personalizzata non disponibile"}; }
   const checkedCfg = isSolariaCompat(cfg, companyId) && ["wait_for_event"].includes(String(cfg.action_type ?? cfg.item_id)) && solariaTimeoutValid(cfg, companyId, Number(cfg.timeout_days))
@@ -1699,7 +1701,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   // venti giorni.
   const leadArretrato = queueItem?.context_json?.payload?.arretrato === true;
   const AZIONI_CHE_CONTATTANO = new Set([
-    "send_email", "send_whatsapp", "send_whatsapp_locale", "send_sms",
+    "send_email", "send_whatsapp", "send_whatsapp_locale", "send_company_whatsapp_locale", "send_sms",
     "send_notification", "internal_notification", "send_ai_message", "call_with_ai_agent",
   ]);
   if (leadArretrato && AZIONI_CHE_CONTATTANO.has(actionType)) {
@@ -2760,6 +2762,29 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
 
     case "send_whatsapp": {
       return await executeSendWhatsApp(supabase, ncfg, entityId, companyId, queueItem);
+    }
+
+    case "send_company_whatsapp_locale": {
+      if(isPlatformCtx)return {success:false,error:"Azione riservata alle aziende"};
+      if(!queueItem?.id||!queueItem?.flow_id)return {success:false,error:"Sorgente automazione non disponibile"};
+      const {data:flow,error:flowError}=await supabase.from("automation_flows").select("created_by,status,deleted_at").eq("id",queueItem.flow_id).eq("company_id",companyId).maybeSingle();
+      if(flowError||!flow?.created_by||flow.status!=="published"||flow.deleted_at)return {success:false,error:"Automazione aziendale non pubblicata o autore non disponibile"};
+      const contact=await resolveAutomationRecord(supabase,"contact",entityId,companyId,queueItem);
+      if(!contact?.id)return {success:false,error:"Contatto non disponibile nell’azienda"};
+      const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId));
+      try {
+        const job=await enqueueCompanyOpenWa(supabase,{
+          companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,
+          sourceKey:`automation:${queueItem.id}:${queueItem.current_node_id??"send"}`,
+          purpose:ncfg.finalita==="transactional"?"transactional":"marketing",
+          windowStart:ncfg.finestra_inizio||"08:00",windowEnd:ncfg.finestra_fine||"20:00",timezone:"Europe/Rome",
+          flowId:queueItem.flow_id,enrollmentId:queueItem.enrollment_id??null,sourceQueueId:queueItem.id,
+        });
+        const output={action:"send_company_whatsapp_locale",provider:"openwa",session_id:ncfg.sessione_locale,job_id:job.id,status:job.status};
+        if(job.status==="sent")return {success:true,output};
+        if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:1,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
+        return {success:false,output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
+      } catch(e){return {success:false,error:(e as Error).message||"Accodamento WhatsApp Locale non riuscito"};}
     }
 
     case "send_whatsapp_locale": {

@@ -1,3 +1,4 @@
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import {
@@ -11,10 +12,11 @@ import { createCompanyOpenWaHandler } from "../_shared/companyOpenWaHandler.ts";
 const handler = createCompanyOpenWaHandler({
   authenticate: async (req) => {
     const a = await requireAuth(req, getCorsHeaders(req));
-    return { userId: a.userId, admin: a.supabaseAdmin };
+    return {userId:a.userId,admin:a.supabaseAdmin,readClient:createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{global:{headers:{Authorization:req.headers.get('Authorization')!}},auth:{persistSession:false}})};
   },
   superAdmin: requireCompanyOpenWaSuperAdmin,
   authorize: authorizeCompanyOpenWa,
+  authorizeRecord:(a,u,c,p)=>authorizeCompanyOpenWa(a,u,c,p,{allowRowScoped:true}),
   remote: async (path, init) => {
     const cfg = await getOwaConfig();
     if (!cfg.baseUrl.startsWith("https://")) {

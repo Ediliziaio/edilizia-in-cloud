@@ -1,0 +1,63 @@
+import { createRequire } from 'node:module';
+import { resolve,dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawn,spawnSync } from 'node:child_process';
+import { mkdirSync,writeFileSync,statfsSync } from 'node:fs';
+
+export function bundleInvocation(root,args=[],env=process.env) {
+ const require=createRequire(resolve(root,'package.json'));
+ const vite=resolve(dirname(require.resolve('vite/package.json')),'bin/vite.js');
+ return {command:env.EIC_BUN_BIN||'bun',args:['--smol',vite,'build',...args]};
+}
+export function resourceViolation({rssBytes,freeBytes,maxRssBytes,minFreeBytes}) {
+ if(rssBytes>maxRssBytes)return 'Limite memoria del processo di build superato';
+ if(freeBytes<minFreeBytes)return 'Riserva disco della build esaurita';
+ return null;
+}
+export function processTreeRss(snapshot,rootPid) {
+ const rows=snapshot.trim().split('\n').map(line=>line.trim().split(/\s+/).map(Number)).filter(row=>row.length===3&&row.every(Number.isFinite));
+ const descendants=new Set([rootPid]);
+ for(let changed=true;changed;){changed=false;for(const [pid,ppid] of rows)if(descendants.has(ppid)&&!descendants.has(pid)){descendants.add(pid);changed=true;}}
+ return rows.reduce((total,[pid,,rss])=>total+(descendants.has(pid)?rss*1024:0),0);
+}
+export async function runBundle({root=resolve(import.meta.dirname,'../..'),args=process.argv.slice(2),env=process.env}={}) {
+ const invocation=bundleInvocation(root,args,env);
+ const version=spawnSync(invocation.command,['--version'],{encoding:'utf8',timeout:5000});
+ if(version.error||version.status!==0)throw new Error('La build richiede Bun (già usato dal lock e dal CI del progetto). Installa la versione indicata dal CI oppure imposta EIC_BUN_BIN. Nessun fallback Node automatico: sul grafo completo esaurisce lo heap.');
+ console.log(`[build] Bun ${version.stdout.trim()} --smol; Vite completo, nessuna route esclusa`);
+ const maxRssBytes=Number(env.BUILD_MAX_RSS_MB||7168)*1024*1024;
+ // Keep extra headroom above the 1 GiB reserve for fast writes/swap growth.
+ const minFreeBytes=Number(env.BUILD_MIN_FREE_MB||1536)*1024*1024;
+ if(!Number.isFinite(maxRssBytes)||maxRssBytes<=0||!Number.isFinite(minFreeBytes)||minFreeBytes<=0)throw new Error('Limiti risorse della build non validi');
+ const initialDisk=statfsSync(root);
+ const initialFreeBytes=Number(initialDisk.bavail)*Number(initialDisk.bsize);
+ const initialViolation=resourceViolation({rssBytes:0,freeBytes:initialFreeBytes,maxRssBytes,minFreeBytes});
+ if(initialViolation)throw new Error(initialViolation);
+ const child=spawn(invocation.command,invocation.args,{cwd:root,env,stdio:'inherit',detached:process.platform!=='win32'});
+ const metrics={runtime:`Bun ${version.stdout.trim()}`,peakRssBytes:0,minimumFreeBytes:initialFreeBytes,seconds:0,exitCode:null,safetyStop:null};
+ const started=Date.now();
+ const killTree=signal=>{try {if(process.platform!=='win32'&&child.pid)process.kill(-child.pid,signal);else child.kill(signal);}catch(error){if(error.code!=='ESRCH')throw error;}};
+ let escalation;
+ const stop=signal=>{killTree(signal);if(!escalation)escalation=setTimeout(()=>killTree('SIGKILL'),1500);};
+ const sigint=()=>stop('SIGINT'),sigterm=()=>stop('SIGTERM');
+ process.once('SIGINT',sigint);process.once('SIGTERM',sigterm);
+ const monitor=setInterval(()=>{
+  const disk=statfsSync(root);const freeBytes=Number(disk.bavail)*Number(disk.bsize);
+  metrics.minimumFreeBytes=metrics.minimumFreeBytes===null?freeBytes:Math.min(metrics.minimumFreeBytes,freeBytes);
+  let rssBytes=0;
+  if(process.platform!=='win32'&&child.pid){const memory=spawnSync('ps',['-axo','pid=,ppid=,rss='],{encoding:'utf8',timeout:1000});if(memory.status===0)rssBytes=processTreeRss(memory.stdout,child.pid);}
+  if(Number.isFinite(rssBytes))metrics.peakRssBytes=Math.max(metrics.peakRssBytes,rssBytes);
+  const violation=resourceViolation({rssBytes,freeBytes,maxRssBytes,minFreeBytes});
+  if(violation&&!metrics.safetyStop){metrics.safetyStop=violation;console.error(`[build] ${violation}: arresto controllato`);stop('SIGTERM');}
+ },500);
+ try {
+  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>resolve(code??(signal?1:0)));});
+  metrics.seconds=Number(((Date.now()-started)/1000).toFixed(2));metrics.exitCode=code;
+  if(metrics.safetyStop||code!==0)throw new Error(`Build non completata (codice ${code}${metrics.safetyStop?`: ${metrics.safetyStop}`:''})`);
+  return metrics;
+ } finally {
+  clearInterval(monitor);clearTimeout(escalation);killTree('SIGKILL');process.removeListener('SIGINT',sigint);process.removeListener('SIGTERM',sigterm);
+  const file=env.EIC_BUILD_METRICS_FILE||resolve(root,'work/build-memory/last-build.json');mkdirSync(dirname(file),{recursive:true});writeFileSync(file,JSON.stringify(metrics,null,2)+'\n');
+ }
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){runBundle().catch(error=>{console.error(error.message);process.exitCode=1;});}

@@ -22,10 +22,7 @@ export async function requireCompanyOpenWaSuperAdmin(admin: any, user: string) {
   await requireRole(admin, user, ["super_admin"], {});
 }
 export async function authorizeCompanyOpenWa(
-  admin: any,
-  user: string,
-  company: string,
-  permissions: string[],
+  admin:any,user:string,company:string,permissions:string[],options:{allowRowScoped?:boolean}={},
 ) {
   await activeProfile(admin, user);
   const { data: roles, error } = await admin.from("user_roles").select("role")
@@ -40,7 +37,11 @@ export async function authorizeCompanyOpenWa(
   } catch {
     denied();
   }
+  const scoped=await admin.from('staff_permissions').select('*').eq('company_id',company).eq('user_id',user).maybeSingle();
+  if(scoped.error)denied();
+  if((scoped.data?.only_assigned===true||scoped.data?.only_my_warehouse===true)&&!options.allowRowScoped)denied();
   for (const permission of permissions) {
+    if(scoped.data?.sola_lettura===true&&/^can_(edit|manage|approve|delete)_/.test(permission))continue;
     const { data, error } = await admin.rpc("has_permission_for_company", {
       _user_id: user,
       _permission: permission,

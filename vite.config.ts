@@ -1,3 +1,4 @@
+import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
 import { localWarehousePlugin } from "./dev/magazzino-local/plugin.mts";
 import { pipelineCommesseDev } from "./dev/pipeline-commesse/plugin.mts";
 import { defineConfig } from "vite";
@@ -17,6 +18,7 @@ import { localCadPlugin } from "./dev/preventivatore-ai/cadPlugin.mts";
 import { cadPreviewPlugin } from "./dev/planimetria-editor/cadPreviewPlugin.mts";
 import { renderFotorealisticoPlugin } from "./dev/planimetria-editor/renderFotorealisticoPlugin.mts";
 import { dizionarioDaSorgente } from "./scripts/dizionarioInJson.mjs";
+import { isolatedTailwind } from "./scripts/build-memory/isolatedTailwind.mjs";
 
 /**
  * I dizionari delle lingue (10 lingue, 50 MB di TypeScript) nella build si pubblicano come JSON e si
@@ -93,6 +95,8 @@ export default defineConfig(({ command, mode }) => ({
     __EIC_BUILD__: JSON.stringify(DATA_BUILD),
   },
   plugins: [
+    isolatedTailwind(__dirname),
+    clonedPublic(),
     dizionariComeJson(),
     localWarehousePlugin(),
     react(),
@@ -480,6 +484,9 @@ export default defineConfig(({ command, mode }) => ({
   // Solo console.log / console.debug / console.info / console.trace vengono
   // strippate — quelle sono i candidati "rumore" dell'audit. Errori restano.
   esbuild: {
+    // Final production sourcemaps are disabled: avoid retaining intermediate
+    // transform maps for all 13k modules; keep development debugging unchanged.
+    ...(command === "build" ? { sourcemap: false } : {}),
     pure: process.env.NODE_ENV === "production"
       ? ["console.log", "console.debug", "console.info", "console.trace"]
       : [],

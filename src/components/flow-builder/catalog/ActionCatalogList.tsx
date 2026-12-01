@@ -1,3 +1,4 @@
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
@@ -47,10 +48,13 @@ interface ActionCatalogListProps {
   includeConditions?: boolean;
   onlyConditions?: boolean;
   isAdmin?: boolean;
+  companyId?: string;
 }
 
-export function ActionCatalogList({ search, onSelect, onDragStart, includeConditions = true, onlyConditions = false, isAdmin = false }: ActionCatalogListProps) {
+export function ActionCatalogList({ search, onSelect, onDragStart, includeConditions = true, onlyConditions = false, isAdmin = false, companyId }: ActionCatalogListProps) {
   const t = useT();
+  const companyWa=useCompanyWhatsappLocale(companyId,!isAdmin);
+  const companyLocalEnabled=!isAdmin&&companyWa.data?.enabled===true;
   const CATEGORY_ORDER = useMemo(() => {
     const preferred = isAdmin ? ADMIN_CATEGORY_ORDER : COMPANY_CATEGORY_ORDER;
     return [...preferred, ...Object.keys(ACTIONS_BY_CATEGORY).filter(cat => !preferred.includes(cat) && cat !== "logica" && cat !== "piattaforma")];
@@ -70,6 +74,7 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
       const actions = ACTIONS_BY_CATEGORY[cat];
       if (!actions) continue;
       const items = actions
+        .filter(a=>a.id!=="invia_whatsapp_locale_azienda"||companyLocalEnabled)
         .filter(a => !q || a.label.toLowerCase().includes(q) || a.description.toLowerCase().includes(q))
         .map(a => ({
           id: a.id, label: a.label, description: a.description, icon: a.icon,
@@ -101,7 +106,7 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
     }
 
     return result;
-  }, [search, includeConditions, onlyConditions, CATEGORY_ORDER]);
+  }, [search, includeConditions, onlyConditions, CATEGORY_ORDER,companyLocalEnabled]);
 
   const recentItems = useMemo(() => {
     if (search || onlyConditions) return [];
@@ -109,13 +114,13 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
       .map(id => ACTION_CATALOG.find(a => a.id === id))
       // Separazione: nel builder azienda i "recenti" non possono riproporre
       // un'azione di piattaforma salvata in localStorage.
-      .filter(a => Boolean(a) && (isAdmin || a!.categoria !== "piattaforma"))
+      .filter(a => Boolean(a) && (isAdmin || a!.categoria !== "piattaforma") && (a!.id!=="invia_whatsapp_locale_azienda"||companyLocalEnabled))
       .map(a => ({
         id: a!.id, label: a!.label, description: a!.description, icon: a!.icon,
         category: a!.categoria, categoryLabel: CATEGORY_LABELS[a!.categoria] ?? a!.categoria,
         kind: actionKind(a!.id), configSchema: a!.configSchema, outputVariables: a!.outputVariables,
       }));
-  }, [recents, search, onlyConditions, isAdmin]);
+  }, [recents, search, onlyConditions, isAdmin,companyLocalEnabled]);
 
   const toggle = (cat: string) => {
     setExpanded(prev => {

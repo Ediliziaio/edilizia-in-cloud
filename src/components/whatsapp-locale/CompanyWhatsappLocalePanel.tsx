@@ -256,8 +256,9 @@ export default function CompanyWhatsappLocalePanel(
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          Disponibile per messaggi manuali nel CRM. Automazioni massive e cambio
-          automatico del provider non sono attivi.
+          Gli invii manuali usano il numero scelto. Gli invii automatici autorizzati
+          rispettano consenso, finestre e limiti dell’azienda con sessione esplicita,
+          senza passare a un altro provider.
         </p>
       </CardContent>
     </Card>

@@ -1,3 +1,15 @@
+import { isCompanyOpenWaSuppressed } from "./companyOpenWaSuppression.ts";
+import {
+  cancelCompanyOpenWaJob,
+  enqueueCompanyOpenWa,
+  listCompanyOpenWaQueue,
+} from "./companyOpenWaQueue.ts";
+import {
+  authorizeCompanyWaContextRecord,
+  COMPANY_WA_CONTEXT_PERMISSIONS,
+  CompanyWaContextError,
+  resolveCompanyWaContext,
+} from "./companyOpenWaContext.ts";
 import {
   channelAllowed,
   COMPANY_OPENWA_PLATFORM,
@@ -12,7 +24,7 @@ import type { OwaFetchResult } from "./openwaSend.ts";
 
 type Admin = any;
 export type CompanyOpenWaDeps = {
-  authenticate: (req: Request) => Promise<{ userId: string; admin: Admin }>;
+  authenticate: (req: Request) => Promise<{ userId: string; admin: Admin; readClient?:Admin }>;
   superAdmin: (admin: Admin, userId: string) => Promise<void>;
   authorize: (
     admin: Admin,
@@ -20,6 +32,7 @@ export type CompanyOpenWaDeps = {
     companyId: string,
     permissions: string[],
   ) => Promise<void>;
+  authorizeRecord?:CompanyOpenWaDeps['authorize'];
   remote: (path: string, init?: RequestInit) => Promise<OwaFetchResult>;
   webhook: () => Promise<{ url: string; secret: string }>;
 };
@@ -44,6 +57,7 @@ const viewPermissions = [
   "can_view_marketing_contacts",
   "can_view_marketing",
   "can_edit_marketing",
+  ...new Set(Object.values(COMPANY_WA_CONTEXT_PERMISSIONS).flat()),
 ];
 const conversationPermissions = [
   "can_view_marketing_contacts",
@@ -124,7 +138,8 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       }
     };
     try {
-      const { userId, admin } = await deps.authenticate(req);
+      const { userId, admin, readClient=admin } = await deps.authenticate(req);
+      const recordAuthorize=deps.authorizeRecord??deps.authorize;
       if (Number(req.headers.get("content-length") ?? 0) > 12_000_000) {
         fail(413, "Richiesta troppo grande");
       }
@@ -139,11 +154,103 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         fail(400, "Richiesta non valida");
       }
-      const action = String(body.action ?? "");
-      if (action !== "send_media" && raw.length > 40_000) {
+      let action = String(body.action ?? "");
+      let nativeContext: { type: string; id: string } | null = null;
+      let nativeAuthorized = false;
+      if (
+        !["send_media", "send_context"].includes(action) && raw.length > 40_000
+      ) {
         fail(413, "Richiesta troppo grande");
       }
       const companyId = body.company_id;
+      if (action === "context_messages") {
+        if (!validUuid(companyId)) fail(400, "Azienda non valida.");
+        await authorizeCompanyWaContextRecord(
+          admin,
+          companyId,
+          body.context,
+          userId,
+          recordAuthorize,
+          readClient,
+        );
+        const limit = body.limit ?? 50,
+          before = body.before ?? null,
+          beforeId = body.before_id ?? null;
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+          fail(400, "Pagina non valida.");
+        }
+        if (
+          (before !== null || beforeId !== null) &&
+          (!(typeof before === "string" &&
+            Number.isFinite(Date.parse(before))) || !validUuid(beforeId))
+        ) fail(400, "Cursore non valido.");
+        const messages = await result<any[]>(
+          admin.rpc("company_openwa_context_history", {
+            p_company: companyId,
+            p_type: body.context.type,
+            p_id: body.context.id,
+            p_before: before,
+            p_before_id: beforeId,
+            p_limit: limit,
+          }),
+        );
+        const last = messages.at(-1);
+        return reply({
+          messages,
+          next_cursor: messages.length === limit && last
+            ? { before: last.created_at, before_id: last.id }
+            : null,
+        });
+      }
+      if (action === "media") {
+        if (!validUuid(companyId) || !validUuid(body.message_id)) {
+          fail(400, "Richiesta non valida.");
+        }
+        await recordAuthorize(admin, userId, companyId, [
+          ...conversationPermissions,
+          ...Object.values(COMPANY_WA_CONTEXT_PERMISSIONS).flat(),
+        ]);
+        const message = await result<any>(
+          admin.from("company_openwa_messages").select(
+            "context_type,context_id",
+          ).eq("id", body.message_id).eq("company_id", companyId).maybeSingle(),
+        );
+        if (!message) fail(404, "Messaggio non trovato.");
+        if (message.context_type && message.context_id) {
+          await authorizeCompanyWaContextRecord(
+            admin,
+            companyId,
+            { type: message.context_type, id: message.context_id },
+            userId,
+            recordAuthorize,
+            readClient,
+          );
+        } else {await deps.authorize(
+            admin,
+            userId,
+            companyId,
+            conversationPermissions,
+          );}
+        nativeAuthorized = true;
+      }
+      if (action === "send_context") {
+        if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
+          fail(400, "Azienda non valida.");
+        }
+        const resolved = await resolveCompanyWaContext(
+          admin,
+          companyId,
+          body.context,
+          userId,
+          recordAuthorize,
+          readClient,
+        );
+        nativeContext = { type: resolved.type, id: resolved.id };
+        nativeAuthorized = true;
+        body.to = resolved.phone;
+        body.contact_id = resolved.contactId;
+        action = body.media_base64 ? "send_media" : "send_text";
+      }
       if (action.startsWith("admin_")) {
         await deps.superAdmin(admin, userId);
         if (action === "admin_monitor") {
@@ -169,7 +276,75 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               ).limit(100),
             ),
           ]);
-          return reply({ access, sessions, capacity, audits });
+          const filter = body.filter_company_id ?? null,
+            stateFilter = body.status ?? null,
+            from = body.from ?? null,
+            to = body.to ?? null;
+          if (filter !== null && !validUuid(filter)) {
+            fail(400, "Filtro azienda non valido.");
+          }
+          for (const d of [from, to]) {
+            if (
+              d !== null &&
+              (typeof d !== "string" || !Number.isFinite(Date.parse(d)))
+            ) fail(400, "Periodo non valido.");
+          }
+          if (
+            stateFilter !== null &&
+            ![
+              "creating",
+              "connecting",
+              "connected",
+              "disconnected",
+              "banned",
+              "error",
+              "revoked",
+            ].includes(stateFilter)
+          ) fail(400, "Stato non valido.");
+          const detail = await result<any>(
+            admin.rpc("company_openwa_monitor", {
+              p_company: filter,
+              p_state: stateFilter,
+              p_from: from,
+              p_to: to,
+            }),
+          );
+          const alerts = await result<any[]>(
+            admin.from("company_openwa_alerts").select(
+              "alert_key,company_id,kind,message,observed_at",
+            ).eq("active", true).order("observed_at", { ascending: false })
+              .limit(50),
+          );
+          const health = detail.service ?? {};
+          const freshProbe = health.checked_at &&
+            Date.now() - Date.parse(health.checked_at) < 300000;
+          const freshTelemetry = health.telemetry_at &&
+            Date.now() - Date.parse(health.telemetry_at) < 300000;
+
+          return reply({
+            access,
+            alerts: alerts.filter((a) =>
+              !filter || !a.company_id || a.company_id === filter
+            ),
+            sessions: (sessions as any[]).filter((s) =>
+              (!filter || s.company_id === filter) &&
+              (!stateFilter || s.state === stateFilter)
+            ),
+            capacity,
+            audits,
+            ...detail,
+            service: {
+              ...health,
+              available: freshProbe ? health.available : null,
+              vpn: {
+                state: freshTelemetry
+                  ? (health.vpn_state ?? "unknown")
+                  : "unknown",
+                checked_at: health.telemetry_at,
+              },
+              resources: freshTelemetry ? (health.resources ?? null) : null,
+            },
+          });
         }
         if (action === "admin_capacity") {
           if (
@@ -221,8 +396,21 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             !Number.isInteger(dailyLimit) || dailyLimit < 0 ||
             dailyLimit > 500 || !Number.isInteger(gap) || gap < 5 || gap > 3600
           ) fail(400, "Limiti di invio non validi");
+          const retention = body.retention_days === 0
+            ? null
+            : body.retention_days ?? prior?.retention_days ?? null;
+          if (
+            retention !== null &&
+            (!Number.isInteger(retention) || retention < 30 || retention > 3650)
+          ) {
+            fail(
+              400,
+              "Conservazione non valida: da30 a3650giorni, oppure0per disattivarla.",
+            );
+          }
           await result(
             admin.from("company_openwa_access").upsert({
+              retention_days: retention,
               company_id: companyId,
               preferred_provider: prior?.preferred_provider ?? "meta",
               daily_limit: dailyLimit,
@@ -273,6 +461,45 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (!validUuid(companyId) || companyId === COMPANY_OPENWA_PLATFORM) {
           fail(400, "Azienda non valida");
         }
+        if (["enqueue", "list_queue", "cancel_queue"].includes(action)) {
+          await deps.authorize(admin, userId, companyId, [
+            "can_edit_marketing_automations",
+            "can_edit_automazioni",
+            "can_edit_marketing",
+          ]);
+          if (action === "list_queue") {
+            return reply({
+              jobs: await listCompanyOpenWaQueue(admin, companyId, 50),
+            });
+          }
+          if (action === "cancel_queue") {
+            if (!validUuid(body.job_id)) fail(400, "Invio non valido.");
+            return reply({
+              ok: await cancelCompanyOpenWaJob(
+                admin,
+                companyId,
+                body.job_id,
+                userId,
+              ),
+            });
+          }
+          if (!validUuid(body.request_id)) {
+            fail(400, "Identificativo invio mancante.");
+          }
+          const job = await enqueueCompanyOpenWa(admin, {
+            companyId,
+            actorId: userId,
+            sessionId: body.session_id,
+            contactId: body.contact_id,
+            text: body.text,
+            sourceKey: `ui:${body.request_id}`,
+            purpose: body.purpose,
+            windowStart: body.window_start,
+            windowEnd: body.window_end,
+            timezone: body.timezone,
+          });
+          return reply({ ok: true, job }, 202);
+        }
         const permissions = action === "set_provider"
           ? ["can_edit_settings_integrations"]
           : ["send_text", "send_media"].includes(action)
@@ -283,12 +510,18 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           : ["connect", "disconnect", "refresh", "qr"].includes(action)
           ? ["can_edit_settings_integrations"]
           : viewPermissions;
-        await deps.authorize(admin, userId, companyId, permissions);
+        if (!nativeAuthorized) {
+          if(action==='status')await recordAuthorize(admin,userId,companyId,permissions);
+          else await deps.authorize(admin, userId, companyId, permissions);
+        }
         const { access, allowed } = await accessState(admin, companyId);
         if (action === "status") {
+          const scope = await result<any>(admin.from("staff_permissions").select("only_assigned,only_my_warehouse").eq("company_id",companyId).eq("user_id",userId).maybeSingle());
+          const recordOnly = scope?.only_assigned === true || scope?.only_my_warehouse === true;
           if (!allowed) {
             return reply({
               enabled: false,
+              record_only: recordOnly,
               suspended: !!access?.suspended,
               preferred_provider: access?.preferred_provider ?? "meta",
               sessions: [],
@@ -302,6 +535,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           );
           return reply({
             enabled: true,
+            record_only: recordOnly,
             suspended: false,
             preferred_provider: access.preferred_provider,
             sessions,
@@ -600,7 +834,35 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         const items = Array.isArray(hooks.json)
           ? hooks.json
           : hooks.json?.data ?? [];
-        if (!items.some((h: any) => h.url === hook.url && h.active !== false)) {
+        const existingHook = items.find((h: any) =>
+          h.url === hook.url && h.active !== false
+        );
+        if (
+          existingHook?.id &&
+          !["message.ack", "message.receipt", "message.failed"].every((e) =>
+            existingHook.events?.includes(e)
+          )
+        ) {
+          await remoteOk(
+            deps,
+            `${OWA_PATHS.createWebhook(session.provider_session_id)}/${
+              encodeURIComponent(existingHook.id)
+            }`,
+            {
+              method: "PATCH",
+              body: JSON.stringify({
+                events: [
+                  "message.received",
+                  "session.status",
+                  "message.ack",
+                  "message.receipt",
+                  "message.failed",
+                ],
+              }),
+            },
+          );
+        }
+        if (!existingHook) {
           await remoteOk(
             deps,
             OWA_PATHS.createWebhook(session.provider_session_id),
@@ -609,7 +871,13 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               body: JSON.stringify({
                 url: hook.url,
                 secret: hook.secret,
-                events: ["message.received", "session.status"],
+                events: [
+                  "message.received",
+                  "session.status",
+                  "message.ack",
+                  "message.receipt",
+                  "message.failed",
+                ],
               }),
             },
           );
@@ -744,6 +1012,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           "Numero destinatario non valido. Usa il prefisso internazionale.",
         );
       }
+      if (await isCompanyOpenWaSuppressed(admin,companyId,to)) fail(403,"Il destinatario ha rinunciato ai messaggi WhatsApp.");
       // Explicit destination never overrides the selected CRM contact. Free-form
       // test sends still honor opt-out on every matching company contact.
       const contacts = await result<any[]>(
@@ -766,6 +1035,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             new TextEncoder().encode(
               JSON.stringify({
                 session: session.id,
+                ...(nativeContext ? { context: nativeContext } : {}),
                 to,
                 text,
                 media: body.media_base64 ?? null,
@@ -775,6 +1045,21 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           ),
         ),
       ].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const tombstone = await result<any>(
+        admin.from("company_openwa_send_tombstones").select(
+          "request_fingerprint,status",
+        ).eq("company_id", companyId).eq("request_id", body.request_id)
+          .maybeSingle(),
+      );
+      if (tombstone) {
+        if (tombstone.request_fingerprint !== fingerprint) {
+          fail(409, "Identificativo invio già utilizzato.");
+        }
+        if (!["sent", "delivered", "read"].includes(tombstone.status)) {
+          fail(409, "Invio archiviato con esito non confermato.");
+        }
+        return reply({ ok: true, duplicate: true, retained: false });
+      }
       const previous = await result<any>(
         admin.from("company_openwa_messages").select(
           "id,status,request_fingerprint",
@@ -785,7 +1070,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (previous.request_fingerprint !== fingerprint) {
           fail(409, "Identificativo invio già usato per un messaggio diverso.");
         }
-        if (previous.status !== "sent") {
+        if (!["sent", "delivered", "read"].includes(previous.status)) {
           fail(
             409,
             "Invio già registrato con esito non confermato. Verifica prima di inviare di nuovo.",
@@ -869,6 +1154,8 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           request_id: body.request_id,
           request_fingerprint: fingerprint,
           contact_id: contactId,
+          context_type: nativeContext?.type ?? null,
+          context_id: nativeContext?.id ?? null,
           chat_id: chatId,
           direction: "outbound",
           body: text || null,
@@ -886,6 +1173,10 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           : OWA_PATHS.sendImage(session.provider_session_id))
         : OWA_PATHS.sendText(session.provider_session_id);
       await renewLease();
+      if (await isCompanyOpenWaSuppressed(admin,companyId,to)) {
+        await result(admin.from("company_openwa_messages").update({status:"failed",error:"Opposizione ricevuta prima dell'invio"}).eq("id",message.id));
+        fail(403,"Il destinatario ha rinunciato ai messaggi WhatsApp.");
+      }
       const sent = await deps.remote(sendPath, {
         method: "POST",
         body: JSON.stringify(
@@ -914,6 +1205,11 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           error: status === "sent" ? null : "Invio non confermato dal provider",
         }).eq("id", message.id),
       );
+      if (typeof providerId === "string") {
+        await result(
+          admin.rpc("company_openwa_apply_receipts", { p_message: message.id }),
+        );
+      }
       if (status !== "sent") {
         fail(
           502,
@@ -930,7 +1226,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           headers: { ...Object.fromEntries(e.headers), ...headers },
         });
       }
-      if (e instanceof ChannelError) {
+      if (e instanceof ChannelError || e instanceof CompanyWaContextError) {
         return reply({ error: e.message }, e.status);
       }
       return reply(
