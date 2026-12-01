@@ -189,7 +189,7 @@ serveConMetricheRapida("ops-canarino", async (req) => {
       const [mk, out, st, app] = await Promise.allSettled([
         rapportoClientiMarketing(supabase, urlMarketing),
         raccogliRiepilogoOutreach(supabase, avvio),
-        statoPiattaforma(supabase),
+        statoPiattaforma(supabase, { anteprima }),
         appuntamentiDiOggi(supabase, avvio),
       ]);
       const mkOk = mk.status === "fulfilled" ? mk.value : null;

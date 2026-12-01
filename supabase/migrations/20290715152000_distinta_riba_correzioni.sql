@@ -1,3 +1,35 @@
+-- ============================================================================
+-- La correzione: un clic, una traccia, e si disfa (01/12/2026)
+-- ----------------------------------------------------------------------------
+-- `distinta_confronto` dice a quale famiglia appartiene una differenza e cosa
+-- propone. Qui la proposta diventa un fatto, e resta scritto chi, quando e da
+-- quale documento. Sei famiglie su otto aspettano questo clic: il sistema
+-- propone, una persona decide, e quello che la persona scrive vince.
+--
+-- Le cinque azioni, e cosa toccano:
+--   spezza_rata      una rata diventa N rate con gli importi e le date che la
+--                    persona ha davanti. Gli importi devono fare, al centesimo,
+--                    la rata di partenza: una rata spezzata che cambia il totale
+--                    sarebbe un debito cambiato di nascosto.
+--   correggi_metodo  la rata passa a Ri.Ba. (o a RID): la banca l'ha ritirata,
+--                    e il nostro «bonifico» era sbagliato.
+--   sposta_scadenza  la scadenza va dove la banca ha presentato l'effetto.
+--   scrivi_netto     l'importo della rata diventa quello che la banca ha
+--                    addebitato: è il netto a pagare (ritenuta, bollo) o
+--                    l'arrotondamento. Le sole due famiglie che si chiudono
+--                    da sé, perché la prova è esatta.
+--   riapri_insoluto  le rate tornate indietro tornano aperte, e il debito
+--                    verso il fornitore con loro.
+--   accetta_senza_modifica  la differenza ha un nome e nessun dato da cambiare
+--                    («non è partita», «la fattura non ce l'abbiamo»): si
+--                    scrive il perché e la riga esce da «da decidere». Non è
+--                    uno scarto che sparisce: è una decisione firmata.
+--
+-- SI DISFA. `prima` conserva com'erano le rate; `distinta_correzione_disfa` le
+-- rimette come stavano e rifiuta se nel frattempo qualcuno ha pagato: una rata
+-- già chiusa non si riapre da qui, si passa dalla riconciliazione.
+-- ============================================================================
+
 create or replace function public.distinta_correggi(
   p_movimento uuid,
   p_famiglia text,
@@ -29,6 +61,12 @@ declare
   v_scadenza date;
   v_importo numeric;
   v_id uuid;
+  v_accordo jsonb := 'null'::jsonb;
+  v_forn uuid;
+  v_forn_nome text;
+  v_forn_gg integer;
+  v_forn_met text;
+  v_data_fattura date;
 begin
   select * into t from public.bank_transactions where id = p_movimento;
   if not found then
@@ -49,6 +87,8 @@ begin
   v_effetti := case when jsonb_typeof(coalesce(p_dati->'effetti', 'null'::jsonb)) = 'array'
                     then p_dati->'effetti' else '[]'::jsonb end;
 
+  -- Gli effetti citati devono venire da un documento di QUESTO addebito:
+  -- altrimenti la traccia direbbe il falso su dove è nata la correzione.
   if jsonb_array_length(v_effetti) > 0 and exists (
     select 1 from jsonb_array_elements(v_effetti) e
     where nullif(e->>'id', '') is not null
@@ -89,6 +129,8 @@ begin
     end if;
     select array_agg(x::date order by ord) into v_scadenze
       from jsonb_array_elements_text(coalesce(p_dati->'scadenze', '[]'::jsonb)) with ordinality as q(x, ord);
+    -- Le date le mette la persona: dedurle sarebbe inventare una scadenza, che
+    -- su questo progetto è già costato 147.424,82 € di rate senza data.
     if coalesce(array_length(v_scadenze, 1), 0) <> v_i then
       raise exception 'Servono tante scadenze quante sono le rate (% importi, % scadenze).',
         v_i, coalesce(array_length(v_scadenze, 1), 0) using errcode = '22023';
@@ -102,10 +144,19 @@ begin
       raise exception 'Una rata da zero (o negativa) non è una rata.' using errcode = '22023';
     end if;
 
+    -- Spesso la rata da spezzare dice anche «bonifico» mentre la banca l'ha
+    -- ritirata come Ri.Ba. (GALIMBERTI FTV/00843): un clic sistema entrambe le
+    -- cose, perché sono lo stesso sbaglio visto da due lati.
+    v_metodo := nullif(p_dati->>'metodo', '');
+    if v_metodo is not null and v_metodo not in ('riba', 'rid') then
+      raise exception 'Da una distinta il metodo si corregge in Ri.Ba. o RID, non in %.', v_metodo
+        using errcode = '22023';
+    end if;
     select coalesce(max(numero), 0) into v_numero
       from public.rate_fornitori where company_cost_id = r.company_cost_id;
     update public.rate_fornitori
-       set importo = v_importi[1], scadenza = v_scadenze[1], metodo = coalesce(metodo, 'riba'),
+       set importo = v_importi[1], scadenza = v_scadenze[1],
+           metodo = coalesce(v_metodo, metodo, 'riba'),
            nota = left(btrim(coalesce(nota || ' · ', '') ||
                   format('Spezzata in %s dalla distinta del %s', v_i,
                          to_char(t.booking_date, 'DD/MM/YYYY'))), 500)
@@ -116,7 +167,7 @@ begin
          metodo, iban, stato, origine, nota)
       values
         (r.company_id, r.company_cost_id, r.fattura_ricevuta_id, v_numero + v_k - 1,
-         v_scadenze[v_k], v_importi[v_k], coalesce(r.metodo, 'riba'), r.iban, 'da_pagare',
+         v_scadenze[v_k], v_importi[v_k], coalesce(v_metodo, r.metodo, 'riba'), r.iban, 'da_pagare',
          r.origine,
          format('Nata spezzando la rata %s dalla distinta del %s', r.numero,
                 to_char(t.booking_date, 'DD/MM/YYYY')))
@@ -124,8 +175,43 @@ begin
       v_nuove := v_nuove || v_nuova;
     end loop;
     v_dopo := jsonb_build_object('rate_nuove', to_jsonb(v_nuove),
-                                 'importi', to_jsonb(v_importi), 'scadenze', to_jsonb(v_scadenze));
+                                 'importi', to_jsonb(v_importi), 'scadenze', to_jsonb(v_scadenze),
+                                 'metodo', v_metodo);
     v_importo := r.importo;
+
+    -- L'ACCORDO NASCE QUI. La prima volta che una distinta rivela «questa
+    -- fattura la paga in tre», il fornitore ha un patto che nessuna causale
+    -- dirà mai. Su Impresa Vulcano gli accordi sono zero su 504 fornitori, ed
+    -- è la ragione per cui il sistema non può indovinare CAME in tre.
+    -- Qui si PROPONE, non si scrive: la conferma è `accordi_fornitori_conferma`,
+    -- un clic di una persona. E si propone solo quello che quei campi sanno
+    -- tenere — i giorni e il metodo: il NUMERO di rate non ha una colonna, e
+    -- inventargliene una che nessuno legge sarebbe peggio di non averla.
+    select s.id, s.name, s.termini_giorni, s.payment_method
+      into v_forn, v_forn_nome, v_forn_gg, v_forn_met
+      from public.company_costs c
+      join public.suppliers s on s.id = c.supplier_id and s.company_id = t.company_id
+     where c.id = r.company_cost_id and c.company_id = t.company_id;
+    if v_forn is not null then
+      select f.data_fattura into v_data_fattura
+        from public.fatture_ricevute f
+       where f.id = r.fattura_ricevuta_id and f.company_id = t.company_id;
+      v_accordo := jsonb_build_object(
+        'fornitore_id', v_forn,
+        'fornitore', v_forn_nome,
+        'rate', v_i,
+        -- I giorni della PRIMA rata dalla data della fattura: è il solo numero
+        -- che si può dedurre senza indovinare.
+        'giorni', case when v_data_fattura is not null
+                       then greatest(0, (v_scadenze[1] - v_data_fattura)) end,
+        'metodo', coalesce(v_metodo, r.metodo, 'riba'),
+        'giorni_adesso', v_forn_gg,
+        'metodo_adesso', v_forn_met,
+        -- Da proporre solo se non c'è già un accordo scritto: quello che una
+        -- persona ha scritto vince, e non si sovrascrive al giro dopo.
+        'da_scrivere', (v_forn_gg is null or v_forn_met is null
+                        or v_forn_met not in ('riba', 'rid')));
+    end if;
 
   elsif p_azione = 'correggi_metodo' then
     v_metodo := coalesce(nullif(p_dati->>'metodo', ''), 'riba');
@@ -154,6 +240,8 @@ begin
     if v_importo is null or v_importo <= 0 then
       raise exception 'Serve l''importo che la banca ha addebitato.' using errcode = '22023';
     end if;
+    -- Un «netto» che si allontana più del 20% dalla rata non è una ritenuta né
+    -- un arrotondamento: è un'altra fattura, e qui non si scrive.
     if abs(v_importo - r.importo) > round(r.importo * 0.2, 2) then
       raise exception 'Fra la rata (% €) e l''importo della banca (% €) c''è troppa differenza perché sia un netto a pagare.',
         private.euro_it(r.importo), private.euro_it(v_importo) using errcode = '22023';
@@ -189,13 +277,14 @@ begin
      fornitore_id, fattura_ricevuta_id, effetti, prima, dopo, importo, nota, fatta_da)
   values
     (t.company_id, p_movimento, v_doc, p_famiglia, p_azione, v_rata,
-     nullif(p_dati->>'fornitore_id', '')::uuid,
+     coalesce(nullif(p_dati->>'fornitore_id', '')::uuid, v_forn),
      case when v_rata is not null then r.fattura_ricevuta_id end,
      v_effetti, v_prima, v_dopo, v_importo, v_nota, auth.uid())
   returning id into v_id;
 
   return jsonb_build_object('correzione_id', v_id, 'azione', p_azione,
-                            'famiglia', p_famiglia, 'rate_nuove', v_dopo->'rate_nuove');
+                            'famiglia', p_famiglia, 'rate_nuove', v_dopo->'rate_nuove',
+                            'accordo', v_accordo);
 end
 $$;
 
@@ -204,6 +293,10 @@ grant execute on function public.distinta_correggi(uuid, text, text, jsonb) to a
 
 comment on function public.distinta_correggi(uuid, text, text, jsonb) is
   'Applica una correzione proposta dal classificatore di una distinta Ri.Ba. (spezza una rata, corregge il metodo o la scadenza, scrive il netto, riapre un insoluto, o accetta la differenza col perché scritto) e ne conserva la traccia, con quello che serve per disfarla.';
+
+-- ----------------------------------------------------------------------------
+-- La via di ritorno
+-- ----------------------------------------------------------------------------
 
 create or replace function public.distinta_correzione_disfa(p_correzione uuid)
 returns jsonb
@@ -236,6 +329,8 @@ begin
     if v_stato is null then
       raise exception 'La rata di questa correzione non esiste più.' using errcode = 'P0002';
     end if;
+    -- Una rata pagata nel frattempo non si rimette come era: il pagamento
+    -- vale più della correzione, e si disfà dalla riconciliazione.
     if v_stato in ('pagata', 'stornata') then
       raise exception 'La rata è stata % dopo questa correzione: disfà prima il pagamento.', v_stato
         using errcode = '22023';
@@ -292,6 +387,16 @@ grant execute on function public.distinta_correzione_disfa(uuid) to authenticate
 comment on function public.distinta_correzione_disfa(uuid) is
   'Rimette le rate come stavano prima di una correzione di distinta e segna la correzione disfatta. Rifiuta se nel frattempo la rata è stata pagata o stornata.';
 
+-- ----------------------------------------------------------------------------
+-- Chiudere la distinta
+-- ----------------------------------------------------------------------------
+-- Il comando che c'era già (`distinta_abbina`) pretende la somma al centesimo,
+-- e continua a pretenderla. Qui si aggiunge quello che manca prima: niente di
+-- aperto da decidere, e le due famiglie con la prova esatta scritte in
+-- automatico (la ritenuta, l'arrotondamento sotto l'euro). Dopo, la somma
+-- torna davvero — non perché l'abbiamo pareggiata, ma perché le rate adesso
+-- dicono quello che la banca ha addebitato.
+
 create or replace function public.distinta_chiudi(p_movimento uuid)
 returns jsonb
 language plpgsql
@@ -313,6 +418,7 @@ begin
       v_confronto->>'da_decidere' using errcode = '22023';
   end if;
 
+  -- Le correzioni che si scrivono da sé, una per una e con la loro traccia.
   for v_riga in select x from jsonb_array_elements(v_confronto->'righe') x loop
     if coalesce((v_riga->>'automatica')::boolean, false)
        and v_riga->>'azione' = 'scrivi_netto'
@@ -328,6 +434,7 @@ begin
     end if;
   end loop;
 
+  -- La proposta si rilegge dopo le correzioni: gli importi sono cambiati.
   select array_agg((r->>'rata_id')::uuid) into v_rate
   from jsonb_array_elements(public.distinta_proposta(p_movimento)->'rate') r
   where r->>'via' is not null;
