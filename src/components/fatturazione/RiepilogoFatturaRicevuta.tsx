@@ -28,6 +28,7 @@ import { useContabilizzaPerPagare } from "@/hooks/useContabilizzaPerPagare";
 import { fatturaVerificata, quoteDelCosto, quotaMagazzinoDelCosto } from "@/lib/fatturazione/ripartizioneFattura";
 import { usePermissions } from "@/hooks/usePermissions";
 import { CollegamentiFattura } from "@/components/fatturazione/CollegamentiFattura";
+import { CollegaRicezioneAutonomaFattura } from "@/components/fatturazione/CollegaRicezioneAutonomaFattura";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { NoteInterneFattura } from "@/components/fatturazione/NoteInterneFattura";
 import { DisfaRegistrazione } from "@/components/fatturazione/DisfaRegistrazione";
@@ -550,6 +551,7 @@ function ContenutoRiepilogo({
           </div>
         ) : (
           <div className="space-y-5">
+            {companyId && fatturaId && permessi.canManagePurchasing && permessi.canEditWarehouse && !permessi.solaLettura && <CollegaRicezioneAutonomaFattura key={`${companyId}:${fatturaId}`} companyId={companyId} fatturaId={fatturaId} righe={f.righe} abilitato={!!permessi.canManagePurchasing && !!permessi.canEditWarehouse && !permessi.solaLettura} />}
             {/* Fornitore: senza dati non resta un riquadro vuoto. */}
             {(f.ai_riassunto || f.categoria_ai) ? (
             <section className="rounded-lg border p-3 text-sm space-y-1">

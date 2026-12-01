@@ -1,6 +1,22 @@
+-- Le comunicazioni della scheda, ciascuna a chi le può vedere (01/12/2026).
+--
+-- «Tutto dipende dall'autorizzazione che uno ha»: chi non ha Fatturazione non deve
+-- vedere, nella scheda del cliente, che gli abbiamo mandato la fattura; chi ha
+-- Preventivi vede i preventivi mandati da chiunque, non solo i suoi; il titolare
+-- vede tutto. Finora `scheda_email_inviate` controllava solo che si potesse aprire
+-- la scheda, e poi mostrava ogni invio.
+--
+-- La classificazione vive nel database, non nel codice: `email_aree_invio` dice, per
+-- ogni modello di email, a quale area appartiene e quale permesso serve per vederla.
+-- Il criterio è un LIKE e vince il più lungo, così `quote_signature` passa da
+-- 'quote\_%' e un modello nuovo di quell'area non resta scoperto. Permesso nullo =
+-- la vede chiunque possa aprire la scheda (gli appuntamenti sono di tutti).
+
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
+-- Anche questi sono invii che non riguardano il destinatario come cliente: sono
+-- quelli che la piattaforma manda all'azienda (abbonamento, inviti, blocchi).
 create or replace function public.email_template_interno(p_tipo text)
 returns boolean
 language sql
@@ -60,6 +76,8 @@ insert into public.email_aree_invio (criterio, area, permesso, motivo) values
 on conflict (criterio) do update
   set area = excluded.area, permesso = excluded.permesso, motivo = excluded.motivo;
 
+-- L'area di un invio: vince il criterio più lungo (il più specifico). Senza modello
+-- è un invio di una sequenza outreach, e sta col marketing.
 create or replace function public.email_area_invio(p_tipo text)
 returns table (area text, permesso text)
 language sql
@@ -82,6 +100,8 @@ $$;
 revoke all on function public.email_area_invio(text) from public, anon;
 grant execute on function public.email_area_invio(text) to authenticated, service_role;
 
+-- Gli invii alla scheda, filtrati per quello che chi guarda può vedere.
+-- Il risultato guadagna la colonna `area`: cambia la firma, quindi si ricrea.
 drop function if exists public.scheda_email_inviate(text, uuid, integer);
 
 create or replace function public.scheda_email_inviate(
@@ -154,8 +174,10 @@ begin
     return;
   end if;
 
+  -- I permessi d'area che chi guarda ha davvero: il titolare e il super admin
+  -- vedono tutte le aree, come chiede chi risponde al cliente al telefono.
   if v_super or (v_titolare and v_azienda = v_mia) then
-    v_miei := null;
+    v_miei := null;  -- nessun filtro
   else
     select coalesce(array_agg(distinct a.permesso), '{}'::text[])
       into v_miei
@@ -196,4 +218,3 @@ comment on function public.scheda_email_inviate(text, uuid, integer) is
 
 revoke all on function public.scheda_email_inviate(text, uuid, integer) from public, anon;
 grant execute on function public.scheda_email_inviate(text, uuid, integer) to authenticated, service_role;
-

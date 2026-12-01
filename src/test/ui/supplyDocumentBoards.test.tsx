@@ -30,6 +30,7 @@ vi.mock("@/hooks/usePipelineTransition", () => ({
 
 const state = vi.hoisted(() => ({
   company: "",
+  ddtAccessState: "ready" as "ready" | "loading" | "error" | "denied",
   jobs: [] as DocumentoPersistente[],
   transition: vi.fn(),
   rfqs: [] as SupplierRfq[],
@@ -54,6 +55,10 @@ vi.mock("@/hooks/usePermissions", () => ({
     canViewCosts: state.costs,
   }),
 }));
+vi.mock("@/hooks/usePurchasingSearchContents", () => ({
+  useSupplierRfqSearchContents: () => ({ data: new Map(), isError: false, isSearching: false }),
+  PurchasingSearchError: class extends Error {},
+}));
 vi.mock("@/hooks/useSupplierRfqs", () => ({
   useSupplierRfqs: () => ({
     rfqs: state.rfqs,
@@ -72,7 +77,8 @@ vi.mock("@/hooks/useOperationalSuppliers", () => ({
   }),
 }));
 vi.mock("@/hooks/useDDTRicezione", () => ({
-  useDDTRicezioneList: () => ({
+  useDDTRicezioneList: (filters?: {searchContents?: boolean}) => ({
+    searchAccessState: filters?.searchContents ? state.ddtAccessState : "ready",
     data: state.ddt,
     isLoading: false,
     isError: state.error,
@@ -206,6 +212,7 @@ beforeEach(() => { Element.prototype.scrollIntoView = vi.fn();
   state.error = false;
   state.jobs = [];
   state.company = "";
+  state.ddtAccessState = "ready";
   state.transition.mockClear();
   state.create.mockClear();
   state.csv.mockClear();
@@ -334,6 +341,51 @@ describe("Richieste d’offerta", () => {
   });
 });
 describe("DDT", () => {
+  it("mostra la verifica dei permessi di ricerca senza un falso elenco vuoto", () => {
+    state.ddtAccessState = "loading";
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=collante");
+    expect(screen.getByText("Verifica dei permessi di ricerca…")).toBeInTheDocument();
+    expect(screen.queryByText("Nessun DDT trovato")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nessun DDT" )).not.toBeInTheDocument();
+  });
+  it.each(["error", "denied"] as const)("distingue accesso %s da nessun risultato e cancella la ricerca", async statoAccesso => {
+    state.ddtAccessState = statoAccesso;
+    state.ddt = [ddt("accesso", "ricevuto", {righe_quantita:[{descrizione:"Collante"}]})];
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=collante");
+    expect(screen.getByText(statoAccesso === "denied"
+      ? "Non hai i permessi per cercare nei contenuti dei DDT." : "Impossibile verificare i permessi di ricerca.")).toBeInTheDocument();
+    expect(screen.queryByRole("link",{name:/DDT-accesso/})).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("button", {name:"Altre azioni"}),{key:"ArrowDown"});
+    expect(await screen.findByRole("menuitem", {name:"CSV"})).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(screen.getByRole("menuitem", {name:"CSV"}),{key:"Escape"});
+    fireEvent.click(screen.getByRole("button",{name:"Cancella ricerca"}));
+    expect(screen.getByRole("link",{name:/DDT-accesso/})).toBeInTheDocument();
+  });
+
+  it("non espone né esporta le bolle rimaste in cache se la rilettura fallisce", async () => {
+    state.ddt = [ddt("cache", "ricevuto", { righe_quantita: [{descrizione:"Collante"}] })];
+    state.error = true;
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=collante");
+    expect(screen.queryByRole("link", {name:/DDT-cache/})).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("button", {name:"Altre azioni"}), {key:"ArrowDown"});
+    expect(await screen.findByRole("menuitem", {name:"CSV"})).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", {name:"Excel"})).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", {name:"PDF"})).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("cerca una frase nel contenuto delle righe, mantiene la bolla originale e segnala sintassi errata", () => {
+    state.ddt = [
+      ddt("contenuto", "ricevuto", { righe_quantita: [{ descrizione: "Collante bianco impermeabile", codice_articolo: "K-001" }] }),
+      ddt("altra", "ricevuto", { righe_quantita: [{ descrizione: "Tubo in rame" }] }),
+    ];
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=%22collante%20bianco%22");
+    expect(screen.getByRole("link", { name: /DDT-contenuto/ })).toHaveAttribute("href", "/azienda/ddt/contenuto");
+    expect(screen.queryByRole("link", { name: /DDT-altra/ })).not.toBeInTheDocument();
+    changeFormControl(screen.getByRole("textbox", { name: "Cerca DDT" }), { target: { value: "prezzo<20" } });
+    expect(screen.getByText("Per date, stato e importi usa i filtri dell’elenco.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /DDT-contenuto/ })).not.toBeInTheDocument();
+  });
+
   it("normalizza lo stato attesa e raccoglie i danni una sola volta tra le non conformità", () => {
     state.ddt = [
       ddt("a", "attesa"),

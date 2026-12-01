@@ -1,8 +1,10 @@
+import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
+import { InvoiceSearchError, useInvoiceSearchIds } from "@/hooks/useInvoiceSearch";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
-import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { corrispondeTestoPronto, terminiRicercaRicevute, testoRicercaRicevute, type TestoRicerca } from "@/lib/fatturazione/ricercaRicevute";
 import { leggiXmlRicevuta, scaricaOriginaleRicevuta } from "@/lib/fatturazione/originaleRicevuta";
 import { useState, useMemo, useCallback, useDeferredValue, type ComponentProps, type ReactNode } from "react";
@@ -61,7 +63,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -90,7 +91,6 @@ import {
 import {
   Download,
   Upload,
-  Search,
   Eye,
   FileText,
   CheckCircle2,
@@ -469,6 +469,8 @@ export default function FattureRicevutePage() {
     (testo) => filtriUrl.imposta("cerca", testo),
   );
 
+  const ricercaCompleta = import.meta.env.VITE_SEARCH_ENGINE_V3 !== "0" && !!searchQuery.trim();
+
   const statoFilter = filtriUrl.valori.stato;
   const setStatoFilter = (v: Aggiorna<string>) => cambiaFiltro("stato", v, statoFilter);
   const tipoFilter = filtriUrl.valori.tipo;
@@ -528,6 +530,11 @@ export default function FattureRicevutePage() {
   // La fattura aperta nel riepilogo leggibile (righe, totali, collegamenti).
   const [riepilogoId, setRiepilogoId] = useState<string | null>(() => idAttivitaValido(fatturaDaAprire) ? fatturaDaAprire : null);
   const [fatturaVista, setFatturaVista] = useState<(FatturaRicevutaVista & { origine: FatturaRicevuta }) | null>(null);
+  const ricercaIndice = useInvoiceSearchIds(searchQuery, "ricevute", ricercaCompleta, annoFilter === "all" ? "" : `anno:${annoFilter}`);
+  const indiceNonInstallato = ricercaIndice.error instanceof InvoiceSearchError && ricercaIndice.error.kind === "not-installed";
+  const usaIndice = ricercaCompleta && !indiceNonInstallato;
+  const ricercaInCorso = usaIndice && !ricercaIndice.errors.length && !ricercaIndice.isError && (ricercaIndice.waiting || ricercaIndice.isPending || ricercaIndice.isFetching);
+
   const [esportando, setEsportando] = useState<string | null>(null);
   const [collegaFattura, setCollegaFattura] = useState<FatturaRicevuta | null>(null);
   // L'import vive tutto nel popup: file, anteprima riga per riga, spunte, esito.
@@ -943,8 +950,14 @@ export default function FattureRicevutePage() {
     if (noteFilter === "da_collegare") {
       result = result.filter(notaDaCollegare);
     }
-    const termini = terminiRicercaRicevute(ricercaDifferita);
-    if (termini.length) result = result.filter((f) => corrispondeTestoPronto(termini, testiRicerca.get(f.id)));
+    if (usaIndice) {
+      // The search selects original invoice IDs; rendering, sorting and every
+      // existing list filter remain exactly the ordinary invoice table.
+      result = ricercaInCorso || ricercaIndice.isError || ricercaIndice.errors.length ? [] : result.filter(f => ricercaIndice.ids?.has(f.id));
+    } else {
+      const termini = terminiRicercaRicevute(ricercaDifferita);
+      if (termini.length) result = result.filter((f) => corrispondeTestoPronto(termini, testiRicerca.get(f.id)));
+    }
     const segno = ordinamento.dir === "asc" ? 1 : -1;
     return [...result].sort((a, b) => {
       if (ordinamento.campo === "fornitore") {
@@ -955,7 +968,7 @@ export default function FattureRicevutePage() {
       }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
+  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
 
   // Modifiche in blocco: si selezionano le fatture che l'elenco mostra, anche dopo aver filtrato.
   const puoInBlocco = !permessiCosti.solaLettura;
@@ -1281,14 +1294,14 @@ export default function FattureRicevutePage() {
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs text-muted-foreground">{tr("Esporta")}</DropdownMenuLabel>
               <DropdownMenuItem
-                disabled={esportando !== null || righeEsporta.length === 0 || erroreFatture || erroreRiferimenti || ricercaRiferimentiInCorso}
+                disabled={ricercaInCorso || (usaIndice && ricercaIndice.isError) || esportando !== null || righeEsporta.length === 0 || erroreFatture || erroreRiferimenti || ricercaRiferimentiInCorso}
                 title={tr("Esporta le fatture che vedi nella lista")}
                 onClick={() => void handleEsportaElenco()}
               >
                 <FileSpreadsheet className="h-4 w-4 mr-2" /> {tr("Elenco in Excel ({n})", { n: righeEsporta.length })}
               </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={esportando !== null || righeEsporta.length === 0 || erroreFatture || erroreRiferimenti || ricercaRiferimentiInCorso}
+                disabled={ricercaInCorso || (usaIndice && ricercaIndice.isError) || esportando !== null || righeEsporta.length === 0 || erroreFatture || erroreRiferimenti || ricercaRiferimentiInCorso}
                 onClick={() => void handleEsportaXml()}
               >
                 <Archive className="h-4 w-4 mr-2" /> {tr("XML originali (zip)")}
@@ -1559,17 +1572,20 @@ export default function FattureRicevutePage() {
         <span>{tr("Pagato e residuo non disponibili.")}</span>
         <Button variant="outline" size="sm" onClick={() => void rileggiSaldi()}>{tr("Riprova pagamenti")}</Button>
       </div>}
-      {/* Table */}
+      {usaIndice && ricercaIndice.errors.length > 0 && <p role="alert" className="text-sm text-destructive">{ricercaIndice.errors.map(message => tr(message)).join(" ")}</p>}
+      {usaIndice && ricercaIndice.isError && <p role="alert" className="text-sm text-destructive">{ricercaIndice.error instanceof InvoiceSearchError && ricercaIndice.error.kind === "too-broad" ? tr(ricercaIndice.error.message) : tr("Ricerca non disponibile. Riprova.")} <Button variant="link" size="sm" onClick={() => void ricercaIndice.refetch()}>{tr("Riprova ricerca")}</Button></p>}
+      {indiceNonInstallato && <p role="status" className="text-xs text-muted-foreground">{tr("Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.")}</p>}
+      {/* Only the original invoice list is rendered, including during search. */}
       {erroreFatture ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-4 text-sm">
           <span>{tr("Non riesco a caricare le fatture ricevute.")}</span>
           <Button variant="outline" size="sm" onClick={() => void rileggiFatture()}>{tr("Riprova fatture")}</Button>
         </div>
-      ) : isLoading || (ricercaRiferimentiInCorso && !filtered.length) ? (
+      ) : isLoading || ricercaInCorso || (ricercaRiferimentiInCorso && !filtered.length) ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : usaIndice && (ricercaIndice.isError || ricercaIndice.errors.length > 0) ? null : filtered.length === 0 ? (
         // Mobile: una riga di testo, senza icona grande né spiegazione.
         <div className="flex flex-col items-center justify-center py-12 text-muted-foreground max-sm:py-4">
           <Inbox className="h-12 w-12 mb-4 max-sm:hidden" />
@@ -2212,22 +2228,6 @@ export default function FattureRicevutePage() {
  * ridisegna il campo, non la pagina con tutte le sue righe. La pagina riceve il
  * testo quando si smette di digitare (useTestoCheSegue).
  */
-function CampoRicercaRicevute({ valore, onCambia }: { valore: string; onCambia: (testo: string) => void }) {
-  const t = useT();
-  const [testo, scrivi] = useTestoCheSegue(valore, onCambia);
-  return (
-    // Sul tablet la ricerca è un po' più stretta (224px): così «Colonne» resta sulla riga dei filtri.
-    <div className={cn(RICERCA_BARRA, "max-sm:w-full sm:max-lg:w-56")}>
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        placeholder={t("Cerca fornitore, fattura, note o riferimenti…")}
-        className="h-8 pl-8 text-xs"
-        value={testo}
-        onChange={(e) => scrivi(e.target.value)}
-      />
-    </div>
-  );
-}
 
 function CercaConFiltriVeloce(props: ComponentProps<typeof CercaConFiltri>) {
   const [testo, scrivi] = useTestoCheSegue(props.valore, props.onCambia);

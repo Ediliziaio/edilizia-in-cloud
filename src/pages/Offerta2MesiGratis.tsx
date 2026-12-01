@@ -664,7 +664,7 @@ export default function Offerta2MesiGratis() {
       <LandingNavbar />
       <main>
         <HeroOfferta />
-        <Suspense fallback={<div className="h-[192px] min-[601px]:h-[216px]" aria-hidden="true" />}>
+        <Suspense fallback={<div className="h-[104px] min-[601px]:h-[136px]" aria-hidden="true" />}>
           <CompanyLogoMarquee />
         </Suspense>
         <Suspense fallback={<Fallback />}>

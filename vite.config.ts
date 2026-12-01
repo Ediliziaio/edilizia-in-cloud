@@ -469,6 +469,15 @@ export default defineConfig(({ command, mode }) => ({
     exclude: [
       "@tiptap/extension-color",
       "@tiptap/extension-font-family",
+      // 2026-12-01 (pagine che non caricano in locale): il worker di pdf.js è
+      // importato come asset (`pdfjs-dist/build/pdf.worker.min.mjs?url`). Quando
+      // Vite ri-ottimizza le dipendenze a caldo — dopo un import nuovo o una
+      // cache ripulita — ci inciampa con «optimized info should be defined» e
+      // l'intera ri-ottimizzazione fallisce: da lì ogni modulo risponde 504
+      // (Outdated Optimize Dep) e la pagina resta sullo scheletro, ricaricandosi
+      // da sola senza mai arrivare in fondo. Fuori dal pre-bundle il worker è
+      // servito com'è e il problema non si presenta.
+      "pdfjs-dist",
     ],
   },
   // 2026-05-27 (code quality audit): drop console/debugger nei build di

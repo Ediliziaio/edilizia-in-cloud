@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
 import { messaggioSalvataggio } from "@/lib/fatturazione/salvataggioFattura";
-import { confermaConsegneFattura } from "@/lib/ddt/consegneFattura";
-import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const db = supabase as unknown as {
@@ -101,23 +99,6 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
     },
     onError: e => toast.error(t("Costo non diviso"), { description: messaggioSalvataggio(e) }),
   });
-  // Le consegne in cantiere di tutte le bolle della fattura, con un clic (23/11/2026).
-  const consegne = useMutation({
-    mutationFn: (ids: string[]) => confermaConsegneFattura(ids),
-    onSuccess: (e) => {
-      if (e.confermate > 0)
-        toast.success(e.confermate === 1 ? t("Consegna confermata per 1 bolla") : t("Consegne confermate per {confermate} bolle", { confermate: String(e.confermate ?? "") }),
-          { description: t(e.righe === 1 ? "{n} riga fra i materiali e i servizi delle commesse." : "{n} righe fra i materiali e i servizi delle commesse.", { n: e.righe }) });
-      else if (!e.saltate.length) toast.info(t("Le consegne di queste bolle erano già confermate"));
-      if (e.saltate.length)
-        toast.warning(t(e.saltate.length === 1 ? "{n} bolla da confermare dalla pagina della bolla" : "{n} bolle da confermare dalla pagina della bolla", { n: e.saltate.length }),
-          { description: e.saltate.slice(0, 4).map((x) => `${x.numero ? `DDT ${x.numero}` : t("Bolla")}: ${x.motivo}`).join(" · "), duration: 12_000 });
-      refreshMaterialQueries(qc);
-      void qc.invalidateQueries({ queryKey: ["fattura-ddt-riepilogo", companyId, fatturaId] });
-      void qc.invalidateQueries({ queryKey: ["commessa-fatture-fornitori"] });
-    },
-    onError: (e: Error) => toast.error(t("Consegne non confermate"), { description: e.message }),
-  });
   const bottoneBolle = (sostituisce: boolean) => puoModificare && (
     <Button variant="link" size="sm" className="h-auto p-0 text-xs" disabled={comeLeBolle.isPending}
       onClick={() => { if (!sostituisce || window.confirm(t("Le quote scelte a mano vengono sostituite da quelle delle bolle. Continuare?"))) comeLeBolle.mutate(); }}>
@@ -132,7 +113,6 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
   const senzaDestinazione = ddt.filter(d => d.esito === "senza_destinazione");
   const daVerificare = ddt.filter(d => ["non_disponibile", "fornitore_da_verificare", "piu_destinazioni"].includes(d.esito));
   const trovati = ddt.filter(d => d.ddt_id && d.esito !== "non_disponibile").length;
-  const idsCollegati = [...new Set(ddt.filter(d => d.ddt_id && d.esito !== "non_disponibile").map(d => d.ddt_id!))];
   const destinazioni = [...new Map(ddt.flatMap(d => d.destinazioni).map(d => [`${d.tipo}:${d.id}`, d])).values()];
   const nomi = (righe: RiepilogoDdt["ddt"]) => righe.map(d => `${d.numero}${d.data ? ` (${d.data.split("-").reverse().join("/")})` : ""}`).join(", ");
   const prezzi = p.prezzi;
@@ -150,11 +130,16 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
     prezzi?.riga && t("riga {n} della fattura", { n: prezzi.riga }),
   ].filter(Boolean).join(" · ");
   return <div className="basis-full space-y-1.5 pt-1 text-xs [overflow-wrap:anywhere]" aria-label={t("Verifica DDT e commesse")}>
-    {ddt.length > 0 && <p className="flex flex-wrap items-baseline gap-x-2 text-muted-foreground">{t("{trovati} di {n} DDT collegati", { trovati, n: ddt.length })}
-      {puoModificare && idsCollegati.length > 0 && <Button variant="link" size="sm" className="h-auto p-0 text-xs" disabled={consegne.isPending}
-        onClick={() => { if (window.confirm(idsCollegati.length === 1 ? t("Confermare le consegne in cantiere della bolla collegata? Materiali e servizi entrano nelle commesse delle bolle.") : t("Confermare le consegne in cantiere delle {n} bolle collegate? Materiali e servizi entrano nelle commesse delle bolle.", { n: idsCollegati.length }))) consegne.mutate(idsCollegati); }}>
-        {consegne.isPending ? t("Confermo…") : t("Conferma le consegne")}
-      </Button>}</p>}
+    {ddt.length > 0 && <div className="space-y-1 text-muted-foreground">
+      <p>{t("{trovati} di {n} DDT collegati", { trovati, n: ddt.length })}</p>
+      {puoModificare && ddt.some(d => d.ddt_id && d.esito !== "non_disponibile") && <>
+        <p>{t("Spunta le righe arrivate davvero per confermarle.")}</p>
+        <div className="flex flex-wrap gap-x-3 gap-y-1">{ddt.filter(d => d.ddt_id && d.esito !== "non_disponibile").map(d =>
+          <Link key={d.id ?? d.ddt_id} className="text-primary underline underline-offset-2" to={percorsoBolla(d.ddt_id!, "consegna")}>
+            {t("Apri DDT")} {d.numero}
+          </Link>)}</div>
+      </>}
+    </div>}
     {mancantiSenzaAvvisoPrezzi.length > 0 && (mancantiSenzaAvvisoPrezzi.length > 3
       ? <details role="alert" className="text-amber-800 dark:text-amber-300">
           <summary className="cursor-pointer">{t("{n} DDT da collegare", { n: mancantiSenzaAvvisoPrezzi.length })}</summary>

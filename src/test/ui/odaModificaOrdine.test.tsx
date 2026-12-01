@@ -4,13 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
 vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
-const m = vi.hoisted(() => ({conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
+const m = vi.hoisted(() => ({conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, canWarehouse:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
 vi.mock("@/lib/documentiOperativi/pdf", () => ({generaPdfOperativo:m.pdf}));
 vi.mock("@/components/orders/generali/vendita/scarica", () => ({scaricaBlob:m.download}));
 vi.mock("@/components/ui/confirm-dialog", () => ({useConfirm: () => m.conferma}));
 vi.mock("sonner", () => ({toast:{error:m.error,success:vi.fn()}}));
-vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany:{id:"vulcano",name:"Impresa Vulcano"}})}));
-vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditOrders:m.canEdit})}));
+vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({user:{id:"utente"},effectiveCompany:{id:"vulcano",name:"Impresa Vulcano"}})}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditOrders:m.canEdit,canEditWarehouse:m.canWarehouse})}));
+vi.mock("@/components/warehouse/CollegaRicezioneDdt", () => ({CollegaRicezioneDdt: (p: {abilitato:boolean; odaId:string}) => p.abilitato ? <button>Collega DDT {p.odaId}</button> : null}));
 vi.mock("@/hooks/useListinoFornitore", () => ({useVociListinoFornitore: () => ({voci:m.vociListino})}));
 vi.mock("@tanstack/react-query", () => ({useQuery: () => ({data:[] as unknown[]}),useQueryClient: () => ({invalidateQueries:vi.fn()})}));
 vi.mock("@/hooks/usePurchaseOrders", () => ({
@@ -32,7 +33,7 @@ vi.mock("@/components/orders/OdaDocumentoCard", () => ({OdaDocumentoCard: (): nu
 vi.mock("@/components/documentiOperativi/DocumentoInvioDialog", () => ({DocumentoInvioDialog: (): null => null}));
 import PurchaseOrderDetail from "@/pages/azienda/PurchaseOrderDetail";
 afterEach(cleanup);
-beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
+beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
 const apri = () => render(<MemoryRouter><PurchaseOrderDetail /></MemoryRouter>);
 it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare dal dettaglio senza tornare in bozza", (status) => {
  m.status = status;
@@ -47,6 +48,15 @@ it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare d
 });
 it.each(["ricevuto","annullato"])("l’ordine %s resta chiuso", (status) => {
  m.status=status;apri();expect(screen.queryByRole("button",{name:"Modifica ordine"})).not.toBeInTheDocument();
+});
+it("un ordine ricevuto permette il collegamento DDT senza nuova ricezione", () => {
+ m.status="ricevuto";m.ricevuti=2880;apri();
+ expect(screen.getByRole("button",{name:"Collega DDT oda-vulcano"})).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Arrivata merce"})).not.toBeInTheDocument();
+});
+it("non offre il collegamento DDT a chi non può modificare il magazzino", () => {
+ m.status="ricevuto";m.canWarehouse=false;apri();
+ expect(screen.queryByRole("button",{name:"Collega DDT oda-vulcano"})).not.toBeInTheDocument();
 });
 it("chi non ha il permesso di modifica non può attivare l’editor", () => {
  m.canEdit=false;apri();expect(screen.queryByRole("button",{name:"Modifica ordine"})).not.toBeInTheDocument();

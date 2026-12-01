@@ -241,6 +241,7 @@ const AiEdilizia = lazy(() => import("@/app/ai-edilizia/page"));
 const PartnerPayoutPreview = lazy(() => import("@/pages/partner/PartnerPayoutPreview"));
 const ListinoAnteprima = lazy(() => import("@/pages/dev/ListinoAnteprima"));
 const PreventivoSerramentiAnteprima = lazy(() => import("@/pages/dev/PreventivoSerramentiAnteprima"));
+const ComunicazioniSchedaAnteprima = lazy(() => import("@/pages/dev/ComunicazioniSchedaAnteprima"));
 const DisegnoSerramentiAnteprima = lazy(() => import("@/pages/dev/DisegnoSerramentiAnteprima"));
 const DisegnoPersianeAnteprima = lazy(() => import("@/pages/dev/DisegnoPersianeAnteprima"));
 const DisegnoFamigliaAnteprima = lazy(() => import("@/pages/dev/DisegnoFamigliaAnteprima"));
@@ -819,6 +820,10 @@ const Gestionale = () => (
               <Route
                 path="/dev/listino"
                 element={import.meta.env.DEV ? <ListinoAnteprima /> : <NotFound />}
+              />
+              <Route
+                path="/dev/comunicazioni-scheda"
+                element={import.meta.env.DEV ? <ComunicazioniSchedaAnteprima /> : <NotFound />}
               />
               <Route
                 path="/dev/preventivo-serramenti"

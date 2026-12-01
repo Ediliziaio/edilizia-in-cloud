@@ -1,0 +1,65 @@
+{
+  "checks": 160,
+  "sqlSha256": "93e0aa43356f49bb108d814f871c01828aeb3828cbcd077bd7beadfee7ecf915",
+  "migrationSha256": "dffb9445e5da4c40aa67ae98a29796037cb76f1e012b4e81cf3d8ed74e32f70f",
+  "migrationFile": "20290801090001_search_engine_invoice_documents.sql",
+  "environment": "Native PostgreSQL17.6 loopback dedicated cluster, three real connections",
+  "concurrencyMs": 941.6269159999999,
+  "areas": [
+    "token parity",
+    "fail isolation before relation discovery",
+    "source-import preservation",
+    "safe rollback on cleanup fault",
+    "explicit backfill errors",
+    "concurrent same-document updates",
+    "opposite parent moves",
+    "backfill/delete race",
+    "reinstallation",
+    "derived-only rollback"
+  ],
+  "performanceMigrationFile": "20290801090002_search_engine_invoice_ids.sql",
+  "performanceMigrationSha256": "76109f59184b1a50ba3620d4681cf6bdc9958b1d69ff0426bbe39e999f627070",
+  "idsMatrix": {
+    "checks": 115,
+    "queries": 22,
+    "seededReceipts": 139,
+    "repeatedSameConnection": [
+      {
+        "run": 1,
+        "clientLoopbackMs": 8.793,
+        "count": 92,
+        "hasMore": false
+      },
+      {
+        "run": 2,
+        "clientLoopbackMs": 8.989,
+        "count": 92,
+        "hasMore": false
+      },
+      {
+        "run": 3,
+        "clientLoopbackMs": 8.693,
+        "count": 92,
+        "hasMore": false
+      },
+      {
+        "run": 4,
+        "clientLoopbackMs": 8.715,
+        "count": 92,
+        "hasMore": false
+      },
+      {
+        "run": 5,
+        "clientLoopbackMs": 8.584,
+        "count": 92,
+        "hasMore": false
+      },
+      {
+        "run": 6,
+        "clientLoopbackMs": 8.774,
+        "count": 92,
+        "hasMore": false
+      }
+    ]
+  }
+}

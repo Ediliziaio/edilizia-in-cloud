@@ -74,3 +74,9 @@ tsconfig.tmp-*.json
 /work/company-openwa-local-data/
 /work/company-openwa-local-runtime/
 /work/local-openwa-gateway/
+
+# Copie locali dei documenti dimostrativi e database di collaudo: mai pubblicare.
+/dev/search-engine/demo2*.json
+/dev/search-engine/.pgdata/
+/output/search-engine/*.png
+/output/search-engine/rollout-*.json

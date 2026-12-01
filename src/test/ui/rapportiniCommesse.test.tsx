@@ -380,3 +380,16 @@ describe("la pillola del giornale", () => {
     expect(screen.queryByRole("button", { name: "Giornale" })).not.toBeInTheDocument();
   });
 });
+
+
+it("cerca una frase in note e materiali, mantiene il rapporto e non confonde sintassi errata con ricerca valida", () => {
+  stato.righe = [riga({ id: "ricerca", note: "Sigillatura del giunto elastico", materiali_usati: [{nome: "Collante impermeabile"}] }), riga({id:"altra",descrizione_lavori:"Getto di calcestruzzo"})];
+  apri("?tab=rapportini&rap_vista=elenco&rap_q=%22giunto%20elastico%22");
+  expect(screen.getByText("Posa guaina")).toBeInTheDocument();
+  expect(screen.queryByText("Getto di calcestruzzo")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", {name:"Cerca nei rapportini"}), {target:{value:'impermeabile'}});
+  expect(screen.getByText("Posa guaina")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", {name:"Cerca nei rapportini"}), {target:{value:'stato:approvato'}});
+  expect(screen.getByText("Per date, stato e importi usa i filtri dell’elenco.")).toBeInTheDocument();
+  expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
+});

@@ -1,3 +1,5 @@
+import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
+import { campiRicercaBolla } from "@/lib/ddt/ricercaBolle";
 import { quantitaOmogenea } from "@/lib/ddt/quantitaPerUnita";
 import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { createPortal } from "react-dom";
@@ -420,11 +422,17 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   });
 
   const {
-    data: ddtList = [],
-    isLoading,
-    isError,
+    data: datiDdt,
+    isLoading: caricaDdt,
+    isError: erroreDdt,
     refetch,
-  } = useDDTRicezioneList();
+    searchAccessState = "ready",
+  } = useDDTRicezioneList({ searchContents: !!search.trim() });
+  const verificaPermessi = !!search.trim() && searchAccessState === "loading";
+  const errorePermessi = !!search.trim() && (searchAccessState === "error" || searchAccessState === "denied");
+  const isLoading = caricaDdt || verificaPermessi;
+  const isError = erroreDdt || errorePermessi;
+  const ddtList = useMemo(() => isError || verificaPermessi ? [] : datiDdt ?? [], [datiDdt, isError, verificaPermessi]);
   // 11/11/2026: «Nuovo DDT» non dipende più dagli ordini. La bolla senza ordine
   // si registra già (NewDDTDialog, origine «senza ordine»): chi non usa gli
   // ordini al fornitore, come Bonarrigo con 0 ordini, aveva il pulsante spento.
@@ -500,22 +508,14 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     }));
   };
 
+  const ricercaDocumento = useMemo(() => compileDocumentSearch(search), [search]);
+  const cercaNeiDocumenti = !!search.trim();
+  const testiRicerca = useMemo(() => cercaNeiDocumenti
+    ? new Map(ddtList.map(d => [d.id, prepareDocumentSearchFields(campiRicercaBolla(d))])) : null,
+  [ddtList, cercaNeiDocumenti]);
   const baseFiltered = useMemo(() => {
     let list = ddtList;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter((d) => {
-        const po = d.purchase_orders;
-        return (
-          d.numero_ddt.toLowerCase().includes(q) ||
-          po?.oda_number?.toLowerCase().includes(q) ||
-          fornitoreNomeDi(d)?.toLowerCase().includes(q) ||
-          commessaCodiceDi(d)?.toLowerCase().includes(q) ||
-          (d.corriere ?? "").toLowerCase().includes(q) ||
-          (d.autista_nome ?? "").toLowerCase().includes(q)
-        );
-      });
-    }
+    if (search.trim()) list = list.filter((d) => ricercaDocumento.matchesPrepared(testiRicerca?.get(d.id) ?? []));
 
     if (filterOrder === "none") list = list.filter((d) => !commessaIdDi(d));
     else if (filterOrder !== "all")
@@ -534,7 +534,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       );
       return sort.direction === "asc" ? result : -result;
     });
-  }, [ddtList, search, filterOrder, filterSupplier, filterPeriodo, dateFrom, dateTo, sort]);
+  }, [ddtList, search, ricercaDocumento, testiRicerca, filterOrder, filterSupplier, filterPeriodo, dateFrom, dateTo, sort]);
   const filtered = baseFiltered.filter(
     (d) =>
       !invioSelezionato &&
@@ -556,13 +556,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     )
       return false;
     if (!inOperationalPeriod(j.created_at, filterPeriodo, undefined, {da:dateFrom,a:dateTo})) return false;
-    const q = search.trim().toLowerCase();
-    return (
-      !q ||
-      `${j.files.map((f) => f.name).join(" ")} ${STATO_DOCUMENTO[j.status]} ${j.source}`
-        .toLowerCase()
-        .includes(q)
-    );
+    return ricercaDocumento.matches([
+      ...j.files.map((f) => f.name), STATO_DOCUMENTO[j.status], j.source,
+    ]);
   });
   const pendingDaVerificare = pendingBase.filter(j => ["review", "da_leggere", "error"].includes(j.status));
   const pending = tab === "ricevuto" || focus === "verifica"
@@ -919,9 +915,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           </Button>
         </>}
         altre={[
-          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "CSV", icona: FileText, onSelect: exportCSV },
-          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX },
-          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF },
+          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "CSV", icona: FileText, onSelect: exportCSV, disabled: isError || isLoading || !filtered.length },
+          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: isError || isLoading || !filtered.length },
+          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: isError || isLoading || !filtered.length },
         ]}
         nuovo={{ etichetta: t("Nuovo DDT"), onClick: () => { if (canCreate) setNewOpen(true); }, disabled: !canCreate }}
       />
@@ -937,12 +933,13 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         })}
       </OperationalSummary>
 
+      {ricercaDocumento.errors.length > 0 && <p role="status" className="text-xs text-amber-700">{ricercaDocumento.errors.map(e => t(e)).join(" ")}</p>}
       <section aria-label={t("Filtri DDT")} className="rounded-xl border bg-white p-2.5 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
         <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:overflow-visible"><div className={RICERCA_BARRA}>
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca DDT")}
-              placeholder={t("Cerca DDT, OdA, commessa o corriere…")}
+              placeholder={t("Cerca DDT, articoli, note o riferimenti…")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-9 text-xs max-sm:h-9 max-sm:text-sm"
@@ -1088,13 +1085,15 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {/* ─── List ─────────────────────────────────────────────── */}
       {isError ? (
         <div role="alert" className="rounded-xl border p-6 text-sm">
-          {t("Impossibile caricare i DDT.")}{" "}
-          <Button variant="outline" size="sm" onClick={() => void refetch()}>
-            {t("Riprova")}
-          </Button>
+          {t(errorePermessi
+            ? searchAccessState === "denied" ? "Non hai i permessi per cercare nei contenuti dei DDT." : "Impossibile verificare i permessi di ricerca."
+            : "Impossibile caricare i DDT.")}{" "}
+          {errorePermessi ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>{t("Cancella ricerca")}</Button>
+            : <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova")}</Button>}
         </div>
       ) : isLoading ? (
         <div className="space-y-2">
+          {verificaPermessi && <p role="status" className="text-sm text-muted-foreground">{t("Verifica dei permessi di ricerca…")}</p>}
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="rounded-lg border bg-white p-3">
               <div className="flex items-center gap-3">

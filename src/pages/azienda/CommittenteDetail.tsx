@@ -1000,6 +1000,8 @@ export default function CommittenteDetail() {
               emailConversations={comunicazioni.emailConversazioni as unknown as Parameters<typeof CustomerActivityTimeline>[0]["emailConversations"]}
               diaryMessages={comunicazioni.note}
               messaggi={comunicazioni.messaggi}
+              invii={comunicazioni.invii}
+              chiamate={comunicazioni.chiamate}
               customerCreatedAt={c.created_at}
               perCommittente
               nascondiImporti={!vedeImporti}

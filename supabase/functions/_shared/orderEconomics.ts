@@ -132,7 +132,7 @@ export function assessOrderEconomicsQuality(input: {
     const count = actual.warehouseMovementsWithoutCost;
     issues.push({
       code: "warehouse_movements_without_cost",
-      label: `${count} ${count === 1 ? "prelievo di magazzino senza costo" : "prelievi di magazzino senza costo"}`,
+      label: `${count} ${count === 1 ? "prelievo di magazzino con costo mancante o provvisorio" : "prelievi di magazzino con costo mancante o provvisorio"}`,
       count,
     });
   }

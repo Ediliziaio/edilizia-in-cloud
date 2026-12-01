@@ -143,7 +143,9 @@ describe("la scheda cliente", () => {
     mostra();
     expect(await screen.findByText("Cosa fare adesso")).toBeInTheDocument();
     expect(screen.getByText("€ 10.000 scaduti")).toBeInTheDocument();
-    expect(screen.getByText(/Preventivo OFF-2026-004/)).toBeInTheDocument();
+    // Dal 01/12/2026 il preventivo compare due volte: fra le cose da fare e nel filo,
+    // dove ora entrano anche i preventivi. Qui conta che ci sia, non quante volte.
+    expect(screen.getAllByText(/Preventivo OFF-2026-004/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Assistenza aperta da/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sollecito per email/ })).toBeInTheDocument();
   });

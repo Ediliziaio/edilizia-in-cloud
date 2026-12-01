@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.search-engine.json",
+  "include": [
+    "src/lib/search/documentTextSearch.ts",
+    "src/pages/azienda/DDTRicezioneList.tsx",
+    "src/pages/azienda/PurchaseOrdersList.tsx",
+    "src/pages/azienda/SupplierRfqsList.tsx",
+    "src/pages/azienda/RapportiniCommesse.tsx",
+    "src/vite-env.d.ts",
+    "src/types/pdfmake.d.ts",
+    "src/lib/campo/lingua/dizionari.d.ts"
+  ]
+}

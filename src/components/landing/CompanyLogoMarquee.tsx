@@ -1,4 +1,3 @@
-import { Pause, Play } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { companyLogos, type CompanyLogo } from "@/data/companyLogos";
@@ -18,7 +17,6 @@ function LogoSequence({ logos, duplicate = false }: { logos: readonly CompanyLog
 
 export default function CompanyLogoMarquee() {
   const { ref, isVisible } = useScrollAnimation({ triggerOnce: false, threshold: 0, rootMargin: "80px 0px" });
-  const [paused, setPaused] = useState(false);
   const [hovering, setHovering] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
@@ -31,18 +29,12 @@ export default function CompanyLogoMarquee() {
     return () => document.removeEventListener("visibilitychange", updateVisibility);
   }, []);
 
-  const running = isVisible && !paused && !hovering && !focused && !tabHidden;
+  const running = isVisible && !hovering && !focused && !tabHidden;
 
   return (
     <section id="aziende" className="eic-company-band" aria-labelledby={headingId}>
       <div ref={ref} className="eic-company-band-container">
-        <div className="eic-proof-logo-header">
-          <h2 id={headingId}>Le aziende</h2>
-          <button type="button" className="eic-proof-pause" onClick={() => setPaused((value) => !value)} aria-pressed={paused} aria-label={paused ? "Riprendi lo scorrimento dei loghi" : "Metti in pausa lo scorrimento dei loghi"}>
-            {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}{paused ? "Riprendi" : "Pausa scorrimento"}
-          </button>
-          <p className="eic-proof-reduced-hint">Scorri per vedere le aziende</p>
-        </div>
+        <h2 id={headingId} className="eic-company-band-heading">Le aziende</h2>
         <div className="eic-proof-logo-area" data-running={running} onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovering(true); }} onPointerLeave={() => setHovering(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
           <div className="eic-proof-logo-lane" role="region" aria-label="Loghi delle aziende" tabIndex={0}>
             <div className="eic-proof-logo-track">

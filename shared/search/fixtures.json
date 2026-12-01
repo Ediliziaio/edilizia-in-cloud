@@ -1,0 +1,141 @@
+[
+  {
+    "input": "Tubi ZINCATI 20 X 20",
+    "tokens": [
+      "tubo",
+      "zincato",
+      "20x20"
+    ]
+  },
+  {
+    "input": "20×20 20*20 20 per 20",
+    "tokens": [
+      "20x20",
+      "20x20",
+      "20x20"
+    ]
+  },
+  {
+    "input": "120x140 cm",
+    "tokens": [
+      "1200x1400mm"
+    ]
+  },
+  {
+    "input": "1400x1200 mm",
+    "tokens": [
+      "1400x1200mm"
+    ]
+  },
+  {
+    "input": "12,5 mm 125 mm",
+    "tokens": [
+      "12.5mm",
+      "125mm"
+    ]
+  },
+  {
+    "input": "2,5 mm² 6 kW 6 kWh",
+    "tokens": [
+      "2.5mm2",
+      "6kw",
+      "6kwh"
+    ]
+  },
+  {
+    "input": "25 kg 250 kg 1000 g",
+    "tokens": [
+      "25000g",
+      "250000g",
+      "1000g"
+    ]
+  },
+  {
+    "input": "1000 litri 1 m³",
+    "tokens": [
+      "1000l",
+      "1000l"
+    ]
+  },
+  {
+    "input": "AB-123 AB/123 AB123 000123 123 M8 M80 DN50 DN500",
+    "tokens": [
+      "ab-123",
+      "ab/123",
+      "ab123",
+      "000123",
+      "123",
+      "m8",
+      "m80",
+      "dn50",
+      "dn500"
+    ]
+  },
+  {
+    "input": "Società Àlpina ​PVC",
+    "tokens": [
+      "societa",
+      "alpina",
+      "pvc"
+    ]
+  },
+  {
+    "input": "Ø100 Ø 8",
+    "tokens": [
+      "ø100",
+      "ø8"
+    ]
+  },
+  {
+    "input": "Pratiche edilizie 1.500,00",
+    "tokens": [
+      "pratiche",
+      "edilizie",
+      "1500"
+    ]
+  },
+  {
+    "input": "عَلِي a᪰lfa",
+    "tokens": [
+      "علي",
+      "alfa"
+    ]
+  },
+  {
+    "input": "12.5A 12,5A 20x20A",
+    "tokens": [
+      "12.5a",
+      "12,5a",
+      "20x20a"
+    ]
+  },
+  {
+    "input": "12.5x20 cm",
+    "tokens": [
+      "125x200mm"
+    ]
+  },
+  {
+    "input": "Raccordo 3/4\"",
+    "tokens": [
+      "raccordo",
+      "3/4in"
+    ]
+  },
+  {
+    "input": "Raccordo 3/4″",
+    "tokens": [
+      "raccordo",
+      "3/4in"
+    ]
+  },
+  {
+    "input": "Ø100 mm Ø10 cm Ø12,5 mm Ø100A",
+    "tokens": [
+      "ø100mm",
+      "ø100mm",
+      "ø12.5mm",
+      "ø100a"
+    ]
+  }
+]

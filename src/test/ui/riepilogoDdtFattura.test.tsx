@@ -42,13 +42,14 @@ describe('Avvisi DDT della fattura',()=>{
     expect(stato.chiamate).not.toContain('fattura_ddt_applica_bolle');
     conferma.mockRestore();
   });
-  it('«Conferma le consegne» conferma le bolle collegate, dopo la domanda (23/11/2026)',async()=>{
-    const domanda=vi.spyOn(window,'confirm').mockReturnValue(true);
-    consegne.conferma.mockReset().mockResolvedValue({confermate:2,righe:5,saltate:[]});
+  it('porta alle singole bolle per verificare le righe senza registrare la ricezione dalla fattura',async()=>{
+    consegne.conferma.mockReset();
     monta({ddt:[bolla(1),bolla(2),bolla(3,'mancante')]});
-    fireEvent.click(await screen.findByRole('button',{name:'Conferma le consegne'}));
-    await vi.waitFor(()=>expect(consegne.conferma).toHaveBeenCalledWith(['d1','d2']));
-    domanda.mockRestore();
+    expect(await screen.findByText('Spunta le righe arrivate davvero per confermarle.')).toBeVisible();
+    expect(screen.getByRole('link',{name:'Apri DDT DDT-1'})).toHaveAttribute('href','/azienda/ddt/d1');
+    expect(screen.getByRole('link',{name:'Apri DDT DDT-2'})).toHaveAttribute('href','/azienda/ddt/d2');
+    expect(screen.queryByRole('button',{name:'Conferma le consegne'})).not.toBeInTheDocument();
+    expect(consegne.conferma).not.toHaveBeenCalled();
   });
   it('non presenta il magazzino come un cantiere mancante né una ripartizione ambigua come completata',async()=>{
     monta({ddt:[{...bolla(1),destinazioni:[{tipo:'magazzino',id:'m',codice:'Magazzino',valida:true}]}],motivo:'Più commesse: mancano le quote delle righe.'});

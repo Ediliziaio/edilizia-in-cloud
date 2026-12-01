@@ -23,18 +23,22 @@ describe("Recensioni e loghi della landing", () => {
     for (const logo of companyLogos) expect(screen.getByRole("img", { name: logo.name })).toBeInTheDocument();
   });
 
-  it("ferma lo scorrimento finché l'utente non sceglie Riprendi", () => {
+  it("non mostra pulsanti sui loghi e rispetta il focus e la visibilità della scheda", () => {
     const { container } = render(<CompanyLogoMarquee />);
     const area = container.querySelector(".eic-proof-logo-area")!;
     expect(area).toHaveAttribute("data-running", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Metti in pausa lo scorrimento dei loghi" }));
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    const lane = screen.getByRole("region", { name: "Loghi delle aziende" });
+    fireEvent.focus(lane);
     expect(area).toHaveAttribute("data-running", "false");
-    expect(screen.getByRole("button", { name: "Riprendi lo scorrimento dei loghi" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Riprendi lo scorrimento dei loghi" }));
+    fireEvent.blur(lane, { relatedTarget: null });
     expect(area).toHaveAttribute("data-running", "true");
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
     fireEvent(document, new window.Event("visibilitychange"));
     expect(area).toHaveAttribute("data-running", "false");
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    fireEvent(document, new window.Event("visibilitychange"));
+    expect(area).toHaveAttribute("data-running", "true");
   });
 
   it("permette di aprire e richiudere una recensione lunga senza cambiare il testo", () => {

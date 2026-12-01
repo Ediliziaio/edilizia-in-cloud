@@ -195,8 +195,13 @@ export default function CompanyCustomerDetail() {
   const erroreScheda = schedaError instanceof Error ? schedaError.message : null;
   const azioni = useMemo(() => azioniSuggerite({ rate, preventivi, tickets }, oggiRoma()), [rate, preventivi, tickets]);
 
-  const { emailConversazioni: emailConversationsForTimeline, messaggi: conversazioniMessaggi, note: diaryMessagesForTimeline } =
-    useComunicazioniScheda(id, effectiveCompany?.id, customer?.email);
+  const {
+    emailConversazioni: emailConversationsForTimeline,
+    messaggi: conversazioniMessaggi,
+    note: diaryMessagesForTimeline,
+    invii: inviiEmailScheda,
+    chiamate: chiamateScheda,
+  } = useComunicazioniScheda(id, effectiveCompany?.id, customer?.email, customer?.marketing_contact_id);
   const { data: linkedContact } = useContattoCollegato(customer?.marketing_contact_id);
 
   // Il tipo fiscale vero (Privato, Azienda, PA, Estero) e, per un ente, i suoi uffici:
@@ -661,6 +666,9 @@ export default function CompanyCustomerDetail() {
               emailConversations={emailConversationsForTimeline as unknown as Parameters<typeof CustomerActivityTimeline>[0]["emailConversations"]}
               diaryMessages={diaryMessagesForTimeline}
               messaggi={conversazioniMessaggi}
+              invii={inviiEmailScheda}
+              preventivi={preventivi}
+              chiamate={chiamateScheda}
               customerCreatedAt={customer.created_at}
             />
           </div>

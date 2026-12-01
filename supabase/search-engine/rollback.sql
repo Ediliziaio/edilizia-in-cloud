@@ -1,0 +1,37 @@
+-- LOCAL rollback for engine.sql. Does not edit invoices, rows, payments or XML.
+-- Stop local search traffic first. Run in one transaction as database owner.
+begin;
+drop trigger if exists search_invoice_changed on public.fatture_ricevute;
+drop trigger if exists search_invoice_changed on public.documenti_fiscali;
+drop trigger if exists search_invoice_changed on public.invoices;
+drop trigger if exists search_invoice_line_changed on public.invoice_lines;
+drop trigger if exists search_extra_insert on public.fattura_allegati;
+drop trigger if exists search_extra_update on public.fattura_allegati;
+drop trigger if exists search_extra_delete on public.fattura_allegati;
+drop trigger if exists search_extra_insert on public.document_analysis_results;
+drop trigger if exists search_extra_update on public.document_analysis_results;
+drop trigger if exists search_extra_delete on public.document_analysis_results;
+drop trigger if exists search_extra_insert on public.fattura_ddt;
+drop trigger if exists search_extra_update on public.fattura_ddt;
+drop trigger if exists search_extra_delete on public.fattura_ddt;
+drop trigger if exists search_extra_insert on public.fattura_ricevuta_ordini;
+drop trigger if exists search_extra_update on public.fattura_ricevuta_ordini;
+drop trigger if exists search_extra_delete on public.fattura_ricevuta_ordini;
+drop trigger if exists search_extra_insert on public.ddt_ricezione;
+drop trigger if exists search_extra_update on public.ddt_ricezione;
+drop trigger if exists search_extra_delete on public.ddt_ricezione;
+drop trigger if exists search_extra_insert on public.ddt_righe;
+drop trigger if exists search_extra_update on public.ddt_righe;
+drop trigger if exists search_extra_delete on public.ddt_righe;
+drop trigger if exists search_extra_insert on public.purchase_orders;
+drop trigger if exists search_extra_update on public.purchase_orders;
+drop trigger if exists search_extra_delete on public.purchase_orders;
+drop trigger if exists search_extra_insert on public.purchase_order_items;
+drop trigger if exists search_extra_update on public.purchase_order_items;
+drop trigger if exists search_extra_delete on public.purchase_order_items;
+drop trigger if exists search_extra_insert on public.documenti_fiscali;
+drop trigger if exists search_extra_update on public.documenti_fiscali;
+drop trigger if exists search_extra_delete on public.documenti_fiscali;
+drop function if exists public.search_invoice_documents(uuid,text,jsonb,integer,integer);
+drop schema if exists search_private cascade;
+commit;

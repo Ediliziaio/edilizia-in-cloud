@@ -1163,3 +1163,24 @@ html .react-flow .react-flow__edges svg {
     line-height: 1.3;
   }
 }
+
+/* La barra di scorrimento che si vede sempre (01/12/2026).
+ *
+ * Nella scheda cliente la colonna dell'anagrafica scorre dentro di sé: su macOS, però,
+ * Chrome disegna una barra «a scomparsa» che compare solo mentre si trascina, e chi
+ * guarda non capisce che sotto c'è altro. `scrollbar-width: thin` non basta: quando c'è,
+ * Chrome ignora le regole `::-webkit-scrollbar`, che sono le uniche a dare una barra
+ * vera, larga e sempre presente. Per questo qui non si usa.
+ */
+.barra-sempre-visibile::-webkit-scrollbar { -webkit-appearance: none; width: 10px; height: 10px; }
+.barra-sempre-visibile::-webkit-scrollbar-track { background: transparent; }
+.barra-sempre-visibile::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+.barra-sempre-visibile::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+  background-clip: content-box;
+}

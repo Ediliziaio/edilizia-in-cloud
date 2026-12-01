@@ -215,6 +215,7 @@ function PrezziDaFatturaForm({
       setConfermo(false);
       toast.success(
         t("Prezzi confrontati con la fattura, nessun nuovo arrivo registrato"),
+        { description: t("Se la fattura copre solo una parte, il prezzo del residuo resta da verificare.") },
       );
       refreshMaterialQueries(qc);
       void qc.invalidateQueries({ queryKey: ["fattura-ddt-riepilogo", ddt.company_id, fattura] });
