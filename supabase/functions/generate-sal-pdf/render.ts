@@ -1,4 +1,5 @@
 import {nettoSal} from "../_shared/salNetto.ts";
+import { dicituraAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { accentoHtml, piedeSocietarioCss, vesteHtml } from "../_shared/vesteHtml.ts";
 import { cssDocumento, pagina, testata } from "../_shared/stileDocumenti.ts";
 function escHtml(s: string | null | undefined): string {
@@ -102,13 +103,15 @@ function fmtPct(n: number): string {
 }
 
 /** Il blocco del contratto sotto la quota nuova: dal lordo al netto da liquidare. */
-export function buildContrattoHtml(c: ContrattoSal, daFatturare: number): string {
+export function buildContrattoHtml(c: ContrattoSal, daFatturare: number, dataSal: string | null = null): string {
   const n=(v:unknown)=>Number(v);
   if(![c.lordo,c.ritenuta,c.recupero_anticipazione,c.netto].every(v=>Number.isFinite(n(v))))throw new Error("Importi del SAL di contratto non validi");
   if(Math.abs(n(c.lordo)-daFatturare)>0.01)throw new Error("Lordo del SAL di contratto diverso dalla quota nuova: verificare lo storico");
   if(Math.abs(n(c.lordo)-n(c.ritenuta)-n(c.recupero_anticipazione)-n(c.netto))>0.01)throw new Error("Netto del SAL di contratto non coerente");
   const riga=(etichetta:string,valore:number,classe="")=>`<tr${classe ? ` class="${classe}"` : ""}><td>${etichetta}</td><td class="num">${fmtEur(valore)}</td></tr>`;
-  const iva=c.split_payment ? "Fattura in scissione dei pagamenti (art. 17-ter DPR 633/72): l'IVA è versata dal committente." : c.reverse_charge ? "Fattura in inversione contabile (art. 17, c. 6, DPR 633/72): senza IVA." : "";
+  // La norma alla data del SAL: dal 1° gennaio 2027 è il Testo unico IVA (D.Lgs. 10/2026).
+  const quando=dataSal || new Date();
+  const iva=c.split_payment ? dicituraAllaData("split_payment",quando,(n)=>`Fattura in scissione dei pagamenti (${n}): l'IVA è versata dal committente.`,"Fattura in scissione dei pagamenti: l'IVA è versata dal committente.") : c.reverse_charge ? dicituraAllaData("rc_settore_edile_generico",quando,(n)=>`Fattura in inversione contabile (${n}): senza IVA.`,"Fattura in inversione contabile: senza IVA.") : "";
   return `
   <table class="doc-tabella" style="margin:0 0 14pt;">
     <tbody>
@@ -290,7 +293,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
   const economic=nettoSal(totaleSal,previous);
   const soloPeriodo = extra.formato === "periodo" || extra.formato === "sintetico";
   const formatoTitolo = extra.formato === "sintetico" ? "Sintetico" : "Solo periodo";
-  const contrattoHtml=contratto ? buildContrattoHtml(contratto,economic.daFatturare) : "";
+  const contrattoHtml=contratto ? buildContrattoHtml(contratto,economic.daFatturare,sal.data_emissione ?? null) : "";
   const datiContratto=contratto ? [contratto.riferimento_contratto && (/^\s*contratto\b/i.test(contratto.riferimento_contratto) ? contratto.riferimento_contratto : `Contratto ${contratto.riferimento_contratto}`), contratto.cig && `CIG ${contratto.cig}`, contratto.cup && `CUP ${contratto.cup}`].filter(Boolean).join(" · ") : "";
   const periodo=contratto?.periodo_al ? `Lavori ${contratto.periodo_dal ? `dal ${fmtDate(contratto.periodo_dal)} ` : ""}al ${fmtDate(contratto.periodo_al)}` : "";
   const percMedia = totaleContrattuale > 0 ? (totaleSal / totaleContrattuale) * 100 : 0;

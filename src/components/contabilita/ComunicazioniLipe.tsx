@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,17 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
   const pronto = mancanti.length === 0 && !scartata && !incoerente && fineMese(q * 3) < oggi;
   const conDati = moduli.some(moduloLipeConDati);
   const intermediario = !diretta ? (impostazioni.cf_intermediario ?? null) : null;
+  // Codice fiscale del produttore del software: uno per la piattaforma (vedi lipeXml.ts).
+  const prodSoftware = useQuery({
+    queryKey: ["platform_settings", "lipe_identificativo_software"],
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("platform_settings").select("value")
+        .eq("key", "lipe_identificativo_software").maybeSingle();
+      if (error) throw error;
+      return data?.value?.trim() || null;
+    },
+  });
   const comunicazione: ComunicazioneLipe = {
     anno, partitaIva, moduli,
     codiceFiscale: impostazioni.cf_contribuente ?? "",
@@ -68,6 +79,7 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
     cfIntermediario: intermediario,
     impegnoPresentazione: intermediario ? impegno : undefined,
     dataImpegno: intermediario ? dataImpegno || null : null,
+    identificativoProdSoftware: prodSoftware.data ?? null,
   };
   const errori = pronto && conDati ? controlliLipe(comunicazione) : [];
   const scadenza = scadenzaLipe(anno, q);

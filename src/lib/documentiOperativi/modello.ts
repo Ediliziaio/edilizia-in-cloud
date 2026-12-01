@@ -1,4 +1,5 @@
 import type { Company } from "@/types/auth";
+import { dicituraAllaData, type FattispecieIva } from "../../../shared/fiscale/riferimentiNormativiIva";
 import type { SceltaClausola } from "../../../supabase/functions/_shared/modelliPdfOperativi";
 import { unitaChilometro } from "../campo/viaggiRapportino";
 export type { SceltaClausola };
@@ -111,14 +112,17 @@ export const titoloDocumento = (d: Pick<DocumentoOperativo, "tipo" | "rendiconto
   d.rendicontoTrasporti ? "Rendiconto trasporti" : d.rendicontoGiornaliero ? "Rendiconto giornaliero" : TITOLI[d.tipo];
 export const importiIvaEsclusa = (d: DocumentoOperativo) => d.tipo === "economia" || !!d.rendicontoTrasporti;
 export type ClausolaInversione = "a" | "a-ter";
-export const CLAUSOLE_INVERSIONE: { value: ClausolaInversione; label: string; norma: string }[] = [
-  { value: "a", label: "Subappalto edile (lett. a)", norma: "art. 17 c. 6 lett. a DPR 633/72" },
-  { value: "a-ter", label: "Pulizia, demolizione, impianti, completamento (lett. a-ter)", norma: "art. 17 c. 6 lett. a-ter DPR 633/72" },
+export const CLAUSOLE_INVERSIONE: { value: ClausolaInversione; label: string; fattispecie: FattispecieIva }[] = [
+  { value: "a", label: "Subappalto edile (lett. a)", fattispecie: "rc_subappalto_edile" },
+  { value: "a-ter", label: "Pulizia, demolizione, impianti, completamento (lett. a-ter)", fattispecie: "rc_completamento_edifici" },
 ];
-/** La frase stampata su PDF: una sola, per PDF e anteprime. */
-export function testoInversioneContabile(d: Pick<DocumentoOperativo, "clausolaInversione">): string {
-  const norma = CLAUSOLE_INVERSIONE.find((c) => c.value === d.clausolaInversione)?.norma ?? "art. 17 c. 6 DPR 633/72";
-  return `Inversione contabile, ${norma}: fattura senza IVA.`;
+/**
+ * La frase stampata su PDF: una sola, per PDF e anteprime. La norma è quella in vigore
+ * alla data del documento (DPR 633/72 fino al 2026, Testo unico IVA dal 2027).
+ */
+export function testoInversioneContabile(d: Pick<DocumentoOperativo, "clausolaInversione" | "data">): string {
+  const f = CLAUSOLE_INVERSIONE.find((c) => c.value === d.clausolaInversione)?.fattispecie ?? "rc_settore_edile_generico";
+  return dicituraAllaData(f, d.data || new Date(), (n) => `Inversione contabile, ${n}: fattura senza IVA.`, "Inversione contabile: fattura senza IVA.");
 }
 export type AziendaDocumento = Pick<Company, "id" | "name"> & Partial<Company> & {
   /** I dati societari, per il piè di pagina: li carica `generaPdfOperativo`. */

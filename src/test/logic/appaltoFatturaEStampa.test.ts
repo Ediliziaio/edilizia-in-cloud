@@ -131,13 +131,16 @@ describe("prefillFatturaDaRendiconto", () => {
   });
 
   it("reverse charge: nessuna IVA, natura N6.3 e la dicitura di legge", () => {
-    const f = prefillFatturaDaRendiconto({ ...base, regimeIva: "reverse_charge" });
+    const f = prefillFatturaDaRendiconto({ ...base, regimeIva: "reverse_charge", dataFattura: "2026-12-01" });
     expect(f.iva_totale).toBe(0);
     expect(f.righe?.every((r) => r.aliquota_iva === "0")).toBe(true);
     expect(f.righe?.every((r) => r.natura_iva === "N6_3")).toBe(true);
     expect(f.riepilogo_iva?.[0].natura).toBe("N6_3");
     expect(f.totale_documento).toBe(1500);
-    expect((f.causale as string[]).some((c) => c.includes("17 comma 6 lettera a"))).toBe(true);
+    expect((f.causale as string[]).some((c) => c.includes("art. 17, c. 6, lett. a), DPR 633/1972"))).toBe(true);
+    // Dal 2027 la stessa fattura cita il Testo unico IVA (L10).
+    const f27 = prefillFatturaDaRendiconto({ ...base, regimeIva: "reverse_charge", dataFattura: "2027-01-04" });
+    expect((f27.causale as string[]).some((c) => c.includes("art. 64, c. 6, lett. a), D.Lgs. 10/2026"))).toBe(true);
   });
 
   // 01/11/2026: la «ritenuta» del contratto d'appalto è una garanzia. Prima finiva nell'XML come ritenuta

@@ -3,6 +3,7 @@
 
 import { controlliFatturaSdi, naturaCassa, ivaRivalsa, type ContestoControlliPa } from "../../../supabase/functions/_shared/controlliFatturaSdi";
 import { NATURE_IVA } from "@/types/fatturazione";
+import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva";
 import { arrotondaCentesimi } from "@/lib/numberUtils";
 import { datiClienteMancanti, ePrivato, nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import type {
@@ -407,7 +408,8 @@ export function validateDocumento(
     if (giorni > 12) {
       errors.push({
         field: "data_emissione",
-        message: `La data è di ${giorni} giorni fa: la fattura immediata va trasmessa entro 12 giorni dall'operazione (art. 21 c. 4 DPR 633/72). Se la emetti oggi, usa la data di oggi.`,
+        // La norma di oggi: è oggi che la fattura parte (dal 2027 art. 72 c. 4 D.Lgs. 10/2026).
+        message: `La data è di ${giorni} giorni fa: la fattura immediata va trasmessa entro 12 giorni dall'operazione${(() => { const n = normaAllaData("termine_emissione_fattura", oggiIso, "breve"); return n ? ` (${n})` : ""; })()}. Se la emetti oggi, usa la data di oggi.`,
         severity: "warning",
       });
     }
