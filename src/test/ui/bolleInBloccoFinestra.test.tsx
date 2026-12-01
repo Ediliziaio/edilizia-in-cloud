@@ -61,7 +61,8 @@ it("bolla non letta: «Compila a mano» apre la finestra con la foto, e si regis
   fireEvent.click(within(finestra).getByRole("button", { name: "Aggiungi riga" }));
   fireEvent.change(within(finestra).getByLabelText("Descrizione riga 1"), { target: { value: "Coppi" } });
   fireEvent.change(within(finestra).getByLabelText("Quantità riga 1"), { target: { value: "40" } });
-  expect(within(finestra).getByRole("checkbox", { name: "Carica in magazzino" })).toBeChecked();
+  expect(within(finestra).getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
+  fireEvent.click(within(finestra).getByRole("checkbox", { name: "Carica in magazzino" }));
   fireEvent.click(within(finestra).getByRole("button", { name: "Usa questi dati" }));
   expect(m.rpc).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole("button", { name: "Registra 1 bolla" }));
@@ -100,7 +101,7 @@ it("le anomalie non entrano nel batch: aprire e correggere non basta, Usa questi
   expect(screen.getByRole("checkbox", { name: "Seleziona bolla.jpg" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Registra 1 bolla" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("ddt_documento_registra", expect.objectContaining({ p_dati: expect.objectContaining({ numero_ddt: "R-2" }) })));
-  await waitFor(() => expect(m.carica).toHaveBeenCalledWith("ddt-1"));
+  expect(m.carica).not.toHaveBeenCalled();
 });
 
 it("un DDT già creato si controlla senza editarlo e il retry riusa lo stesso id", async () => {
@@ -113,7 +114,7 @@ it("un DDT già creato si controlla senza editarlo e il retry riusa lo stesso id
   expect(m.rpc).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Registra 1 bolla" }));
   await waitFor(() => expect(m.upload).toHaveBeenCalledWith(expect.objectContaining({ ddtId: "esistente" })));
-  await waitFor(() => expect(m.carica).toHaveBeenCalledWith("esistente"));
+  expect(m.carica).not.toHaveBeenCalled();
   expect(m.create).not.toHaveBeenCalled();
   expect(m.rpc).not.toHaveBeenCalledWith("ddt_documento_registra", expect.anything());
 });

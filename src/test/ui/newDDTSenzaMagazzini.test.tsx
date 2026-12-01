@@ -102,7 +102,7 @@ it("senza magazzini la bolla «in magazzino» si registra lo stesso, col carico 
   fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0]).toMatchObject({ destinazione: "magazzino", magazzinoFacoltativo: true });
-  await waitFor(() => expect(m.carica).toHaveBeenCalledWith("d"));
+  expect(m.carica).not.toHaveBeenCalled();
 });
 
 it("l'amministratore crea il magazzino dalla bolla, già predefinito", async () => {

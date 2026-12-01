@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ pages: 1, render: vi.fn(), destroy: vi.fn() }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "mock-pdf-worker" }));
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: { workerSrc: "worker" },
   getDocument: () => ({

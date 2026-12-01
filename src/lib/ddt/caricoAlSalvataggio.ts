@@ -4,7 +4,7 @@
  * Prima registrare la bolla non caricava niente: la giacenza cresceva solo con
  * «Conferma consegne» nella pagina della bolla, e delle 238 bolle con destinazione
  * magazzino nessuna l'aveva mai fatto. Ora, se la persona può muovere il magazzino,
- * al salvataggio c'è la spunta «Carica in magazzino», già messa: dopo il salvataggio
+ * al salvataggio c'è la spunta «Carica in magazzino», inizialmente disattivata: dopo il salvataggio
  * si chiama la stessa `ddt_conferma_consegna` della pagina della bolla, con le righe
  * che possono entrare senza domande. Le altre restano da confermare lì, e si dice
  * quali e perché.
@@ -65,6 +65,7 @@ export interface RigaOrdine {
 export interface RigaCarico {
   riga_id: string;
   quantita: number;
+  residuo_atteso: number;
   destinazione: "magazzino";
   warehouse_id: string;
   tipo: "ingresso";
@@ -92,43 +93,65 @@ export function preparaCarico(p: {
 }): { invio: RigaCarico[]; escluse: RigaEsclusa[] } {
   const invio: RigaCarico[] = [];
   const escluse: RigaEsclusa[] = [];
+  const quantitaPrevistePerOrdine = new Map<string, number>();
   const escludi = (r: RigaSalvata, motivo: string) =>
     escluse.push({ riga_id: r.id, descrizione: r.descrizione, motivo });
   for (const r of p.righe) {
     // Già entrata (dall'arrivo dell'ordine o da una conferma): niente da dire.
     if (r.arrivo_registrato_il || r.movimento_id || p.giaConsegnate.has(r.id)) continue;
+    // È un filtro prudenziale, non una classificazione certa della natura della riga.
+    if (/\b(pulizia|trasporto|trasporti|manodopera|servizi[oa]|prestazion[ei]|noleggi[oa]|locazione|posa\s+in\s+opera)\b/i.test(r.descrizione)) {
+      escludi(r, "servizio o noleggio da verificare"); continue;
+    }
     const q = Number(r.quantita);
     if (r.quantita == null || !Number.isFinite(q) || q <= 0) { escludi(r, "manca la quantità"); continue; }
     const unita = unitaDdt(r.unita_misura);
     if (!unita) { escludi(r, "manca l'unità di misura"); continue; }
     if (r.purchase_order_item_id) {
       const po = p.righeOrdine?.get(r.purchase_order_item_id);
+      if (!po) { escludi(r, "riga ordine non disponibile"); continue; }
+      if (!po.unit_of_measure) { escludi(r, "unità dell'ordine da verificare"); continue; }
+      if (po.quantity == null || !Number.isFinite(Number(po.quantity)) || !Number.isFinite(Number(po.quantity_received ?? 0)) || Number(po.quantity) <= 0 || Number(po.quantity_received ?? 0) < 0) {
+        escludi(r, "quantità dell'ordine da verificare"); continue;
+      }
       if (po && po.unit_of_measure && unitaDdt(po.unit_of_measure) !== unita) {
         escludi(r, "unità diversa dall'ordine"); continue;
       }
-      if (po && po.quantity != null && Number(po.quantity_received ?? 0) + q > Number(po.quantity)) {
+      if (Number(po.quantity_received ?? 0) + (quantitaPrevistePerOrdine.get(po.id) ?? 0) + q > Number(po.quantity)) {
         escludi(r, "supera la quantità ordinata"); continue;
       }
     } else if (p.odaSullaBolla && r.abbinamento !== "manuale") {
       escludi(r, "da abbinare all'ordine"); continue;
     }
     const articolo = articoloCerto(r, p.articoli) as ArticoloStock | null;
+    if (!articolo) { escludi(r, "articolo da riconoscere"); continue; }
+    // Se il documento riporta un codice, un nome uguale non basta a confermare
+    // l'identità: potrebbe riferirsi a un articolo diverso dello stesso tipo.
+    const normalizzaCodice = (v: string | null | undefined) => (v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    const codice = normalizzaCodice(r.codice_articolo);
+    if (codice && codice !== normalizzaCodice(articolo.internal_code) && codice !== normalizzaCodice(articolo.barcode)) {
+      escludi(r, "codice articolo da verificare"); continue;
+    }
     if (articolo?.tracking_mode === "serialized") { escludi(r, "articolo con numeri di serie"); continue; }
+    if (!articolo.unita_misura) { escludi(r, "unità dell'articolo da verificare"); continue; }
     if (articolo && articolo.unita_misura && unitaDdt(articolo.unita_misura) !== unita) {
       escludi(r, `unità diversa dall'articolo «${articolo.name}» in magazzino`); continue;
     }
     invio.push({
       riga_id: r.id,
       quantita: q,
+      // Qui entrano solo righe senza alcuna consegna precedente: la quantità
+      // del documento coincide con il residuo visto prima della conferma.
+      residuo_atteso: q,
       destinazione: "magazzino",
       warehouse_id: p.warehouseId,
       tipo: "ingresso",
-      // Come «Conferma consegne»: se non c'è l'articolo lo crea la funzione.
-      crea_articolo: !articolo,
-      stock_item_id: articolo?.id ?? null,
-      conferma_unita: !!articolo && !articolo.unita_misura,
+      crea_articolo: false,
+      stock_item_id: articolo.id,
+      conferma_unita: false,
       accetta_eccedenza: false,
     });
+    if (r.purchase_order_item_id) quantitaPrevistePerOrdine.set(r.purchase_order_item_id, (quantitaPrevistePerOrdine.get(r.purchase_order_item_id) ?? 0) + q);
   }
   return { invio, escluse };
 }

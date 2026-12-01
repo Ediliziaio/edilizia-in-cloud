@@ -396,12 +396,12 @@ describe("Altre simulazioni per aziende con impostazioni diverse",()=>{
   expect(screen.queryByText(/Le commesse filtrate sono sopra/)).toBeNull();
   expect(screen.getByRole("button",{name:/#MEDIA · Cliente Margine/})).toBeTruthy();
  });
- it("un prelievo senza costo non viene classificato come sano",async()=>{
+ it("un prelievo con costo mancante o provvisorio non viene classificato come sano",async()=>{
   stato.tabelle.v_ordine_marginalita=[riga("PARZIALE",{consuntivo:100,margine:900,margine_perc:90,movimenti_magazzino_senza_costo:2})];
   apri();await waitFor(()=>expect(codici()).toHaveLength(1));
   expect(within(tabella()).getByText("Dati incompleti")).toBeTruthy();
   expect(within(tabella()).queryByText("Sano")).toBeNull();
-  expect(screen.getAllByText(/2 prelievi di magazzino senza costo/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/2 prelievi di magazzino con costo mancante o provvisorio/).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole("button",{name:"Dettaglio margine PARZIALE"}));
   const dialog=await screen.findByRole("dialog");
   expect(within(dialog).getByText("Costi di magazzino da completare")).toBeTruthy();
