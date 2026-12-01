@@ -54,6 +54,10 @@ Il controllo Supabase del primo push segnalava sette versioni già registrate on
 
 Durante i controlli un'altra sessione ha registrato anche `20290729100000_comunicazioni_scheda_email`: recuperato il file con lo stesso criterio, senza rieseguirlo. Il main successivo della landing (`14d5c9114`) è stato integrato senza conflitti. Il successivo errore di confezionamento funzioni risultava un timeout di 10 secondi nel download di `@supabase/auth-js` da esm.sh, durante la funzione `send-error-ticket`, non un errore del codice OCR.
 
+Recuperato anche il successivo file già applicato `20290729110000_comunicazioni_scheda_permessi`, relativo ai permessi delle comunicazioni email: MD5 `afca0c41b07273fa8d6903390d69f5cc`, identico agli statement remoti ignorando i newline finali. Anche questo riallineamento aggiunge soltanto il file storico, senza eseguire SQL in produzione.
+
+L'ulteriore verifica ha rilevato la migrazione concorrente già applicata `20290717170000_riba_ritiro_qualunque_riferimento`. Recuperato anche questo file storico: MD5 `a866ddb595ba90e128a851b5795171fd`, senza rieseguirlo. I dieci file recuperati documentano operazioni preesistenti di altre sessioni; non sono nuove operazioni bancarie del collaudo OCR.
+
 ## Verifiche del rilascio
 
 - Suite allargata computo/fabbisogno/lingue/UI/SQL: 940 passati e uno escluso condizionalmente perché richiede `COMPUTO_SOURCE_JSON`, non configurato. La prova specifica della pagina OCR aggiunge sette casi nuovi, verificati insieme alle quattro regressioni di routing.
@@ -65,5 +69,7 @@ Durante i controlli un'altra sessione ha registrato anche `20290729100000_comuni
 - `deno check` della vera funzione con lock congelato passato. Avviso relativo a canvas non installato nel controllo statico, senza esecuzione di OCR locale.
 - Lint del frontend modificato senza errori; lint esplicito del server senza errori, con avvisi preesistenti di tipi `any` e codice non usato, documentati nel log.
 - La build completa e i controlli globali vanno verificati sullo SHA effettivamente pubblicato: non usare le build dei cicli precedenti come prova del rilascio attuale.
+
+La CI completa del codice applicativo finale `3f60b4347abfe274851dd97eb4a2938d88a59193` è riuscita (run `46697445322`), inclusi TypeScript globale, lint, tutte le suite, ricostruzione offline del database e deploy Edge Functions. Cloudflare Pages ha confermato il relativo deploy riuscito. L'ultimo riallineamento storico dei permessi email non modifica i sorgenti applicativi.
 
 Ricevute e confronti locali: `/Users/andriciuc/outputs/computi-prova-ai-20261201/live`. Il collaudo UI locale precedente e i limiti dei sette documenti sono descritti in `computi-pubblici-evoluzione-20261201.md`.
