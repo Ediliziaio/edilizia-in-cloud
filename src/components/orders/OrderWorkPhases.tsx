@@ -429,7 +429,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const calendario = useCalendarioCantiere();
   const tempiFasi = useMemo(
     () => new Map(fasiCronoprogramma(
-      phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il ?? null })),
+      phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il ?? null, iniziata_il: p.iniziata_il ?? null })),
       lavoroRealeFasi(rapportini ?? []),
       oggi,
     ).map((f) => [f.id, f])),
@@ -1452,6 +1452,10 @@ interface PhaseCardProps {
     status?: PhaseStatus;
     start_date?: string | null;
     end_date?: string | null;
+    /** Il giorno in cui la fase è finita davvero, correggibile a mano. */
+    completata_il?: string | null;
+    /** Il giorno in cui la fase è partita davvero, correggibile a mano. */
+    iniziata_il?: string | null;
     percentuale?: number;
     importo_venduto?: number | null;
   }) => void;
@@ -2028,6 +2032,54 @@ function PhaseCard({
                     aria-label={tr("Data fine prevista")}
                   />
                 </label>
+                {/* Partita e finita davvero: segnata oggi ma fatta venerdì, i giorni si correggono qui.
+                    Senza, l'inizio lo deduce il primo rapportino e la fine il giorno della chiusura. */}
+                <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:basis-full max-sm:w-auto sm:ml-1 sm:border-l sm:pl-3">
+                  {tr("Date reali")}
+                </span>
+                <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
+                  <span>{tr("iniziata il")}</span>
+                  <Input
+                    type="date"
+                    disabled={!canEditOrders}
+                    max={oggi}
+                    key={`${phase.id}-begun-${phase.iniziata_il ?? ""}`}
+                    defaultValue={phase.iniziata_il ?? ""}
+                    onChange={(e) => {
+                      const value = e.target.value || null;
+                      if (value && (value > oggi || (phase.completata_il && value > phase.completata_il))) {
+                        toast.error(tr("L'inizio reale non può essere nel futuro né dopo la fine reale."));
+                        e.target.value = phase.iniziata_il ?? "";
+                        return;
+                      }
+                      onUpdatePhase({ iniziata_il: value });
+                    }}
+                    className="h-8 w-auto text-xs max-sm:h-9 max-sm:w-full max-sm:min-w-0 max-sm:px-2"
+                    aria-label={tr("Giorno in cui {fase} è iniziata davvero", { fase: phase.name })}
+                    title={tr("Vuoto: lo deduce il primo rapportino sulla fase.")}
+                  />
+                </label>
+                {phase.status === "completata" && <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
+                  <span>{tr("finita il")}</span>
+                  <Input
+                    type="date"
+                    disabled={!canEditOrders}
+                    max={oggi}
+                    key={`${phase.id}-done-${phase.completata_il ?? ""}`}
+                    defaultValue={phase.completata_il ?? ""}
+                    onChange={(e) => {
+                      const value = e.target.value || null;
+                      if (value && (value > oggi || (phase.iniziata_il && value < phase.iniziata_il) || (phase.start_date && value < phase.start_date))) {
+                        toast.error(tr("La fine reale non può essere nel futuro né precedere l'inizio della fase."));
+                        e.target.value = phase.completata_il ?? "";
+                        return;
+                      }
+                      onUpdatePhase({ completata_il: value });
+                    }}
+                    className="h-8 w-auto text-xs max-sm:h-9 max-sm:w-full max-sm:min-w-0 max-sm:px-2"
+                    aria-label={tr("Giorno in cui {fase} è finita davvero", { fase: phase.name })}
+                  />
+                </label>}
                 {/* Di lato alle date: previsti contro reali, fine vera e ritardo */}
                 {tempi && <TempiFase fase={tempi} oggi={oggi} className="max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3" />}
                 {squadreFase.length > 0 && (

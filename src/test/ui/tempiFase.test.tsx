@@ -19,6 +19,30 @@ const fase = (extra: Partial<FaseInput>, reale?: { primo: string; ultimo: string
 
 afterEach(cleanup);
 
+describe("inizio reale scritto a mano (01/12/2026)", () => {
+  it("quando c'è vince sul primo rapportino, e i giorni reali si contano da lì", () => {
+    // Partita lunedì 01/06, ma il primo rapportino è di mercoledì 03/06.
+    const f = fase(
+      { status: "completata", start_date: "2026-06-02", end_date: "2026-06-08", completata_il: "2026-06-08", iniziata_il: "2026-06-01" },
+      { primo: "2026-06-03", ultimo: "2026-06-08" },
+    );
+    expect(f.realeInizio).toBe("2026-06-01");
+    expect(f.inizioRegistrato).toBe(true);
+    expect(testoTempi(f, oggi)?.lungo).toBe("Previsti 7 giorni → reali 8 · finita l'08/06, in tempo");
+  });
+
+  it("senza, resta il primo rapportino", () => {
+    const f = fase({ status: "in_corso", percentuale: 40 }, { primo: "2026-08-01", ultimo: "2026-08-04" });
+    expect(f.realeInizio).toBe("2026-08-01");
+    expect(f.inizioRegistrato).toBe(false);
+  });
+
+  it("una fase senza rapportini ha comunque un inizio reale, se l'ufficio lo scrive", () => {
+    const f = fase({ status: "in_corso", percentuale: 10, iniziata_il: "2026-10-01" });
+    expect(f.realeInizio).toBe("2026-10-01");
+  });
+});
+
 describe("tempi della fase in parole", () => {
   it("chiusa tardi: previsti contro reali, il giorno in cui è finita, il ritardo", () => {
     const f = fase({ status: "completata", start_date: "2026-06-02", end_date: "2026-06-08", completata_il: "2026-06-14" }, { primo: "2026-06-03", ultimo: "2026-06-13" });

@@ -646,7 +646,12 @@ export function useEmittiDocumento() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (id: string) => {
+    // La data del documento si sceglie all'emissione: chi il 1º dicembre
+    // emette le fatture di novembre le data 30/11 e poi ha 12 giorni per
+    // mandarle allo SDI. Senza data vale oggi, come prima.
+    mutationFn: async (arg: string | { id: string; data?: string | null }) => {
+      const id = typeof arg === "string" ? arg : arg.id;
+      const dataScelta = typeof arg === "string" ? null : (arg.data ?? null);
       if (!companyId) throw new Error("Nessuna azienda selezionata");
 
       const { data: doc, error: fetchErr } = await supabase
@@ -677,7 +682,9 @@ export function useEmittiDocumento() {
       // Una sola transazione server: data italiana di oggi per le bozze senza
       // numero, poi assegnazione del progressivo. Le emesse non si ridatano e
       // i recuperi già numerati mantengono i controlli cronologici esistenti.
-      const { error: rpcErr } = await supabase.rpc("documento_emetti_oggi" as never, { p_documento_id: id } as never);
+      const { error: rpcErr } = dataScelta
+        ? await supabase.rpc("documento_emetti_in_data" as never, { p_documento_id: id, p_data: dataScelta } as never)
+        : await supabase.rpc("documento_emetti_oggi" as never, { p_documento_id: id } as never);
       if (rpcErr) throw new Error(rpcErr.message);
 
       const { data: updated, error } = await supabase

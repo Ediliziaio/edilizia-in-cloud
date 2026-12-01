@@ -537,7 +537,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
         lastSaved={lastSaved}
         bozzaProvvisoria={bozzaVuotaDaRimuovere}
         onSalva={modificabile ? () => { void salvaManualmente(); } : undefined}
-        onEmetti={async () => {
+        onEmetti={async (dataScelta) => {
           if (!state.id || emittiMutation.isPending) return;
           // Il salvataggio automatico aspetta 2 secondi. Chi correggeva un
           // prezzo e premeva subito «Emetti» emetteva la versione PRECEDENTE:
@@ -549,7 +549,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
             toast.error(t("Modifiche non salvate: il documento non è stato emesso"), { description: (err as Error).message });
             return;
           }
-          emittiMutation.mutate(state.id, {
+          emittiMutation.mutate({ id: state.id, data: dataScelta ?? null }, {
             // Risincronizza lo state locale col documento emesso: l'editor
             // si inizializza una sola volta, senza questo restava "Bozza"
             // (e modificabile) fino a un reload manuale.

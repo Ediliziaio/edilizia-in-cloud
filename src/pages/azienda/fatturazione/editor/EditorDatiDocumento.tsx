@@ -59,11 +59,11 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
         // Bozza senza numero: data e numero li dà l'emissione, qui non c'è niente da scegliere.
         <p
           className="flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1.5 text-[11px] text-muted-foreground"
-          title={t("Data di oggi e prossimo numero vengono assegnati quando emetti. Preparare una bozza non riserva numeri.")}
+          title={t("Il numero viene assegnato quando emetti, e lì scegli anche la data (per esempio il 30/11 per le fatture di fine mese). Preparare una bozza non riserva numeri.")}
           data-testid="data-numero-emissione"
         >
           <CalendarIcon className="h-3 w-3 shrink-0" />
-          {t("Data e numero si assegnano all'emissione")}
+          {t("Data e numero si scelgono all'emissione")}
         </p>
       ) : (
         <>
