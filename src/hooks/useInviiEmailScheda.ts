@@ -30,6 +30,8 @@ export interface InvioEmailScheda {
   /** Che cosa apre la riga: 'documento' | 'fattura_importata' | 'preventivo' | 'commessa'. */
   collegamento: string | null;
   collegamento_id: string | null;
+  /** Da quale casella è uscita (no-reply delle notifiche, indirizzo dell'azienda…). */
+  mittente: string | null;
 }
 
 export function useInviiEmailScheda(

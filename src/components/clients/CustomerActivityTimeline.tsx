@@ -320,6 +320,8 @@ export function CustomerActivityTimeline({
         title: `${tr(etichettaInvio(invio.tipo_invio))}${invio.oggetto ? ` · ${invio.oggetto}` : ""}`,
         description: [
           tr(esito.testo),
+          // Da quale casella è uscita: con più mittenti in azienda cambia la lettura.
+          invio.mittente ? tr("da {mittente}", { mittente: invio.mittente }) : null,
           allegati.length ? `📎 ${allegati.join(", ")}` : null,
           esito.grave && invio.errore ? invio.errore : null,
         ].filter(Boolean).join(" — "),
