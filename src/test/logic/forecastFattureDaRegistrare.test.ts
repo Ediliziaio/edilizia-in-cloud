@@ -51,6 +51,45 @@ describe("previsionale: fatture arrivate ma non ancora registrate (01/11/2026)",
     expect(u.some((m) => !m.id.startsWith("fattura-ricevuta:"))).toBe(false);
   });
 
+  it("una fattura interamente pagata non fa ricomparire nel piano il suo ordine", () => {
+    const s = emptyForecastSources();
+    s.purchases = [{ id: "oda1", total: 10000, status: "ricevuto", oda_number: "ODA-1", order_id: null, issue_date: "2026-10-01", expected_delivery_date: null, payment_terms_base: null, payment_terms_giorni: null } as never];
+    s.receivedInvoices = [fattura({ purchase_order_id: "oda1", pagata_il: "2026-10-31" })];
+    expect(uscite(s)).toEqual([]);
+  });
+
+  it("se la fattura pagata è parziale segnala il residuo non riconciliato", () => {
+    const s = emptyForecastSources();
+    s.purchases = [{ id: "oda1", total: 10000, status: "parziale", oda_number: "ODA-1", order_id: null, issue_date: "2026-10-01", expected_delivery_date: null, payment_terms_base: null, payment_terms_giorni: null } as never];
+    s.receivedInvoices = [fattura({ purchase_order_id: "oda1", pagata_il: "2026-10-31", totale_documento: 6000 })];
+    const piano = buildForecastLedger(s, today);
+    expect(piano.movements.filter(m => m.direction === "out")).toEqual([]);
+    expect(piano.warnings.some(w => w.includes("ODA-1") && w.includes("residuo"))).toBe(true);
+  });
+
+  it("se una fattura collegata è inferiore all'ordine avvisa che il residuo non è ancora riconciliato", () => {
+    const s = emptyForecastSources();
+    s.purchases = [{ id: "oda1", total: 10000, status: "parziale", oda_number: "ODA-1", order_id: null, issue_date: "2026-10-01", expected_delivery_date: null, payment_terms_base: null, payment_terms_giorni: null } as never];
+    s.receivedInvoices = [fattura({ purchase_order_id: "oda1", totale_documento: 6000, netto_a_pagare: 6000, piano_pagamento: [{ scadenza: "2026-11-30", importo: 6000 }] })];
+    const piano = buildForecastLedger(s, today);
+    expect(piano.warnings.some(w => w.includes("ODA-1") && w.includes("residuo"))).toBe(true);
+    expect(piano.movements.find(m => m.id === "fattura-ricevuta:f1:1")?.cents).toBe(600000);
+  });
+
+  it("avvisa quando un costo collegato esclude l'ordine ma il residuo non è verificabile", () => {
+    const s = emptyForecastSources();
+    s.purchases = [{ id: "oda1", total: 10000, status: "parziale", oda_number: "ODA-1", order_id: null, issue_date: "2026-10-01", expected_delivery_date: null, payment_terms_base: null, payment_terms_giorni: null } as never];
+    s.costs = [{ id: "c1", name: "ODA-1", amount: 3000, vat_rate: 0, due_date: "2026-11-30", is_paid: false, purchase_order_id: "oda1" } as never];
+    expect(buildForecastLedger(s, today).warnings.some(w => w.includes("ODA-1") && w.includes("residuo"))).toBe(true);
+  });
+
+  it("avvisa quando l'importo della fattura collegata non è disponibile", () => {
+    const s = emptyForecastSources();
+    s.purchases = [{ id: "oda1", total: 10000, status: "parziale", oda_number: "ODA-1", order_id: null, issue_date: "2026-10-01", expected_delivery_date: null, payment_terms_base: null, payment_terms_giorni: null } as never];
+    s.receivedInvoices = [fattura({ purchase_order_id: "oda1", totale_documento: null })];
+    expect(buildForecastLedger(s, today).warnings.some(w => w.includes("ODA-1") && w.includes("residuo"))).toBe(true);
+  });
+
   it("parcella con ritenuta d'acconto: si paga il netto e nasce l'F24 1040 il 16 del mese dopo", () => {
     const s = emptyForecastSources();
     s.receivedInvoices = [fattura({ id: "p", piano_pagamento: [{ scadenza: "2026-11-20", importo: 1020 }], netto_a_pagare: 1020, totale_documento: 1220, ritenuta_importo: 200 })];

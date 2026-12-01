@@ -40,6 +40,7 @@ export function riferimentoDellaBolla<T extends { numero_ddt: string; data_ddt: 
 /** Una riga per il messaggio dopo il collegamento: il prezzo è arrivato sulla bolla, o perché no. */
 export function messaggioPrezzoBolla(e: EsitoPrezzoBolla | null | undefined): string | null {
   if (!e) return null;
+  if (e.stato === "verifica_non_disponibile") return "DDT collegato, ma verifica dei prezzi non riuscita. Controlla la valorizzazione prima di proseguire.";
   if ((e.righe_prezzate ?? 0) > 0)
     return e.righe_prezzate === 1 ? "Prezzo della bolla aggiornato dalla fattura." : `${e.righe_prezzate} prezzi della bolla aggiornati dalla fattura.`;
   if (e.stato === "confermata" || e.stato === "aggiornata") return "I prezzi della bolla erano già quelli della fattura.";
@@ -174,6 +175,6 @@ export async function salvaCollegamentoDdt({
   const { data: prezzo, error: errPrezzo } = await db.rpc("ddt_prezzi_dal_collegamento", { p_fattura: fatturaId, p_ddt: ddtId });
   return {
     ...(salvata as { id: string }),
-    prezzo: errPrezzo ? null : ((prezzo ?? null) as EsitoPrezzoBolla | null),
+    prezzo: errPrezzo ? { stato: "verifica_non_disponibile" } : ((prezzo ?? null) as EsitoPrezzoBolla | null),
   };
 }

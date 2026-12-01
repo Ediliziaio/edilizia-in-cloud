@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   quantita: 10,
 }));
 vi.mock("sonner", () => ({ toast: { error: m.toastError, success: vi.fn() } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuthUser: () => ({ user: { id: "utente" } }) }));
 vi.mock("@/hooks/useWarehouses", () => ({
   useWarehouses: () => ({ warehouses: m.magazzini, isLoading: false, isFetched: true, error: null as null }),
 }));
@@ -73,6 +74,7 @@ const apri = (d = ddt()) =>
 const selezionaRiga = () => fireEvent.click(screen.getAllByRole("checkbox")[0]);
 
 beforeEach(() => {
+  localStorage.clear();
   m.rpc.mockReset();
   m.toastError.mockReset();
   m.magazzini = [];
@@ -137,6 +139,7 @@ it("salva una quantità decimale con virgola senza trasformarla in un intero", a
   fireEvent.click(screen.getByRole("button", { name: "Crea nuovi articoli per le selezionate" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Quantità consegnata Cemento" }), { target: { value: "2,5" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /Ho controllato quantità/ }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Conferma 1 consegna" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Conferma 1 consegna" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("ddt_conferma_consegna", expect.objectContaining({ p_righe: [expect.objectContaining({ quantita: 2.5, destinazione: "cantiere", crea_articolo: true })] })));
 });
@@ -155,4 +158,47 @@ it("propone il residuo decimale della bolla senza cifre spurie", () => {
   apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
   selezionaRiga();
   expect(screen.getByRole("textbox", { name: "Quantità consegnata Cemento" })).toHaveValue("0.2");
+});
+
+it('recupera dopo ricarica una risposta persa con lo stesso identificativo e consente poi una nuova consegna intenzionale', async () => {
+  m.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Connessione interrotta' } });
+  const prima = apri(ddt({ destinazione: 'cantiere', order_id: 'c1' }));
+  selezionaRiga();
+  fireEvent.click(screen.getByRole('button', { name: 'Crea nuovi articoli per le selezionate' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Quantità consegnata Cemento' }), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ho controllato quantità/ }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Conferma 1 consegna' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Conferma 1 consegna' }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(1));
+  const primo = m.rpc.mock.calls[0][1];
+  await screen.findByRole('button', { name: 'Verifica conferma precedente' });
+  prima.unmount();
+  m.rpc.mockResolvedValueOnce({ data: { gia_registrata: true, righe: 1 }, error: null });
+  apri(ddt({ destinazione: 'cantiere', order_id: 'c1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Verifica conferma precedente' }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(2));
+  expect(m.rpc.mock.calls[1][1]).toEqual(primo);
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Verifica conferma precedente' })).not.toBeInTheDocument());
+  m.rpc.mockResolvedValueOnce({ data: { gia_registrata: false }, error: null });
+  selezionaRiga();
+  fireEvent.click(screen.getByRole('button', { name: 'Crea nuovi articoli per le selezionate' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Quantità consegnata Cemento' }), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ho controllato quantità/ }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Conferma 1 consegna' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Conferma 1 consegna' }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(3));
+  expect(m.rpc.mock.calls[2][1].p_id).not.toBe(primo.p_id);
+});
+
+it.each(['PT409', '40001'])('una proposta obsoleta con %s libera il tentativo e ricarica i dati', async (code) => {
+  m.rpc.mockResolvedValueOnce({ data: null, error: { code, message: 'La consegna è cambiata' } });
+  apri(ddt({ destinazione: 'cantiere', order_id: 'c1' }));
+  selezionaRiga();
+  fireEvent.click(screen.getByRole('button', { name: 'Crea nuovi articoli per le selezionate' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Ho controllato quantità/ }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Conferma 1 consegna' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Conferma 1 consegna' }));
+  await waitFor(() => expect(m.toastError).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'Verifica conferma precedente' })).not.toBeInTheDocument();
+  expect(localStorage.length).toBe(0);
 });

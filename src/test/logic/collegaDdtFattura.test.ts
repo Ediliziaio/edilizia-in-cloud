@@ -4,12 +4,13 @@ const fake = vi.hoisted(() => ({
   chiamate: [] as Array<{ tabella: string; azione: string; valore: unknown }>,
   scritture: [] as Array<{ tabella: string; campi: unknown }>,
   rpc: [] as Array<{ nome: string; argomenti: unknown }>,
+  erroreRpc: null as unknown,
 }));
 vi.mock("@/lib/ddt/documentiPersistenti", () => ({
   documentiDb: {
     rpc: async (nome: string, argomenti: unknown) => {
       fake.rpc.push({ nome, argomenti });
-      return { data: { stato: "aggiornata", righe_prezzate: 1 }, error: null as unknown };
+      return { data: { stato: "aggiornata", righe_prezzate: 1 }, error: fake.erroreRpc };
     },
     from: (tabella: string) => {
       const c: Record<string, unknown> = {};
@@ -43,6 +44,7 @@ beforeEach(() => {
   fake.chiamate = [];
   fake.scritture = [];
   fake.rpc = [];
+  fake.erroreRpc = null;
 });
 function prepara(
   esistenti: unknown[] = [],
@@ -65,6 +67,13 @@ function prepara(
   );
 }
 describe("collegamento della bolla reale alla fattura", () => {
+  it("avvisa se il collegamento è salvato ma la verifica prezzi fallisce", async () => {
+    prepara();
+    fake.erroreRpc = { message: "servizio non disponibile" };
+    const esito = await salvaCollegamentoDdt(args);
+    expect(fake.scritture).toHaveLength(1);
+    expect(messaggioPrezzoBolla(esito.prezzo)).toMatch(/verifica dei prezzi non riuscita/);
+  });
   it("salva l’ID del DDT e non soltanto numero e data", async () => {
     prepara();
     await salvaCollegamentoDdt(args);

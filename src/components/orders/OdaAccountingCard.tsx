@@ -121,7 +121,9 @@ export function OdaAccountingCard({
       }
       return {
         costi,
-        fatture: [...new Map([...quote, ...((fattureRes.data ?? []) as Fattura[])]
+        // Se un documento storico compare in entrambi i collegamenti, la
+        // ripartizione esplicita prevale sul totale dell'intera fattura.
+        fatture: [...new Map([...((fattureRes.data ?? []) as Fattura[]), ...quote]
           .filter(f => !['annullata', 'scartata', 'rifiutata'].includes(f.stato ?? ''))
           .map(f => [f.id, f])).values()],
         rate,
@@ -225,11 +227,11 @@ export function OdaAccountingCard({
           </div>
         )}
 
-        {arrivo && arrivo.consegnato > 0 && (
+        {arrivo && (arrivo.consegnato > 0 || arrivo.righeSenzaPrezzo > 0) && (
           <div className="flex items-start justify-between gap-3">
             <span className="text-slate-500">{t("Ricevuto ai prezzi dell’ODA")}</span>
             <span className="text-right">
-              <span className="font-semibold text-slate-900">{formatCurrency(arrivo.consegnato)}</span>
+              <span className="font-semibold text-slate-900">{arrivo.consegnato > 0 ? formatCurrency(arrivo.consegnato) : t("Da valorizzare")}</span>
               <span className="block text-[11px] text-slate-500">
                 {t("IVA compresa · le differenze di prezzo non indicano merce mancante")}
                 {arrivo.righeSenzaPrezzo > 0 ? t(" · {n} righe senza prezzo", { n: arrivo.righeSenzaPrezzo }) : ""}
@@ -260,7 +262,7 @@ export function OdaAccountingCard({
           </p>
         )}
 
-        {costi.length === 0 && fatture.length === 0 && (
+        {costi.length === 0 && fatture.length === 0 && !!righe?.length && quantita.unita.every(q => q.ricevute === 0) && (
           <p className="flex items-start gap-1.5 text-[11px] text-slate-400 pt-1">
             <FileText className="h-3 w-3 shrink-0 mt-0.5" />
             {t("Finché non arrivano merce e fattura, questo ordine è un impegno: non pesa ancora sui costi né sulla cassa.")}

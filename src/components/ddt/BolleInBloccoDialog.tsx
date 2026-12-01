@@ -189,7 +189,7 @@ function BolleAperte({
   const [finestraPer, setFinestraPer] = useState<string | null>(null);
   const giaAperte = useRef(new Set<string>());
   const puoMagazzino = !permissions.solaLettura && Boolean(permissions.canEditWarehouse);
-  const [caricaMagazzino, setCaricaMagazzino] = useState(!incorporata);
+  const [caricaMagazzino, setCaricaMagazzino] = useState(false);
 
   const {
     data: rubrica = [],
@@ -571,7 +571,7 @@ function BolleAperte({
                 numero_ddt: b.numero.trim(),
                 data_ricezione: b.data,
                 quantita_ricevuta: quantitaRicevutaLegacy(b.righe),
-                stato: "ricevuto",
+                stato: "atteso",
                 note: b.note,
                 warehouse_id: b.warehouseId ?? warehouseId ?? null,
                 corriere: b.corriere,
@@ -588,6 +588,11 @@ function BolleAperte({
             file: b.file,
             silenzioso: true,
           });
+        if ("righeIncomplete" in creata && creata.righeIncomplete) {
+          cambia(b.id, { esito: "errore", motivoEsito: "DDT incompleto: apri la testata salvata e aggiungi le righe prima di registrare la merce." });
+          setSelezionate((ids) => new Set([...ids].filter((id) => id !== b.id)));
+          return;
+        }
         // Resi, noleggi e destinazioni miste non entrano da soli: si confermano dalla bolla.
         if (
           caricoVisibile &&
@@ -1152,7 +1157,7 @@ function BolleAperte({
                       </Button>
                     </div>
 
-                    {b.esito === "salvata" && b.ddtCreatoId && (
+                    {b.ddtCreatoId && (
                       <a
                         className="inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-2"
                         href={`/azienda/ddt/${b.ddtCreatoId}`}
@@ -1409,7 +1414,7 @@ function BolleAperte({
                           </label>
                         )}
                         {b.esito === "errore" && (
-                          <p className="text-xs text-destructive">{t("Non salvata: {motivoEsito}", { motivoEsito: String(b.motivoEsito ?? "") })}</p>
+                          <p className="text-xs text-destructive">{b.ddtCreatoId ? b.motivoEsito : t("Non salvata: {motivoEsito}", { motivoEsito: String(b.motivoEsito ?? "") })}</p>
                         )}
                       </>
                     )}

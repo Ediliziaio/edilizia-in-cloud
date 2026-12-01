@@ -30,28 +30,14 @@ describe("consegne della fattura in un clic (23/11/2026)", () => {
     expect(eServizio("214 INTEGRAZIONE VIAGGIO")).toBe(true);
     expect(eServizio("Cls C 28-35 S4 XC1XC2")).toBe(false);
   });
-  it("una bolla che non va non ferma le altre", async () => {
-    const bolle: Record<string, unknown> = {
-      b1: { id: "b1", numero_ddt: "1", destinazione: "cantiere", order_id: "o", purchase_order_id: null },
-      b2: { id: "b2", numero_ddt: "2", destinazione: "cantiere", order_id: "o", purchase_order_id: "po" },
-      b3: { id: "b3", numero_ddt: "3", destinazione: "cantiere", order_id: "o", purchase_order_id: null },
-    };
-    const rpc = vi.fn(async (_n: string, a: { p_ddt: string }) => ({ data: null, error: a.p_ddt === "b3" ? { message: "unità da confermare" } : null }));
-    const db = {
-      rpc,
-      from: (t: string) => {
-        let id = "";
-        const q: Record<string, unknown> = {};
-        Object.assign(q, {
-          select: () => q, order: () => Promise.resolve({ data: [riga(`r-${id}`, "Cls", 4)], error: null }),
-          eq: (_k: string, v: string) => { id = v; return t === "ddt_consegne" ? Promise.resolve({ data: [], error: null }) : q; },
-          single: () => Promise.resolve({ data: bolle[id], error: null }),
-        });
-        return q;
-      },
-    };
-    const esito = await confermaConsegneFattura(["b1", "b2", "b3"], db as never);
-    expect(esito.confermate).toBe(1);
-    expect(esito.saltate.map((s) => s.numero)).toEqual(["2", "3"]);
+  it("non registra ricezioni dalla fattura e chiede di verificare le singole bolle", async () => {
+    const db = { from: vi.fn(), rpc: vi.fn() };
+    const esito = await confermaConsegneFattura(["b1", "b2", "b1"], db);
+    expect(esito).toEqual({ confermate: 0, righe: 0, saltate: [
+      { numero: "b1", motivo: "apri il DDT e verifica le righe prima di confermare la ricezione" },
+      { numero: "b2", motivo: "apri il DDT e verifica le righe prima di confermare la ricezione" },
+    ] });
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.from).not.toHaveBeenCalled();
   });
 });
