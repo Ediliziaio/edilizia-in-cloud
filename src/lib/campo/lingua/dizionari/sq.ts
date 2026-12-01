@@ -70585,5 +70585,10 @@ const dizionario: Dizionario = {
   "Quantità originaria": "Sasia fillestare",
   "Questa ricezione è collegata a un DDT: puoi rettificare i collegamenti esistenti.": "Ky pranim lidhet me një fletë shoqërimi: mund të korrigjosh lidhjet ekzistuese.",
   "Unità storica non verificata: serve una verifica separata.": "Njësia historike nuk është verifikuar: nevojitet kontroll i veçantë.",
+  "Il confronto con la banca non copre tutto l'anno": "Krahasimi me bankën nuk mbulon të gjithë vitin",
+  "Nessun conto bancario collegato: il confronto con la banca non c'è.": "Asnjë llogari bankare e lidhur: krahasimi me bankën nuk ekziston.",
+  "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "Nuk kam lëvizjet bankare {periodi}: krahasimi me bankën nuk mbulon atë periudhë.",
+  "Carica l'estratto conto": "Ngarko pasqyrën e llogarisë",
+  "Crea un conto e carica l'estratto conto": "Krijo një llogari dhe ngarko pasqyrën e llogarisë",
 };
 export default dizionario;

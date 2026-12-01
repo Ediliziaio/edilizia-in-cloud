@@ -11,12 +11,15 @@
  * 24.616. Se n'è accorto il titolare tre mesi dopo, guardando l'estratto conto.
  *
  * Se tutto è a zero il riquadro non c'è: niente rumore per chi ha i conti in
- * ordine.
+ * ordine. Con una sola eccezione, dal 01/12/2026: i mesi che la banca NON copre
+ * si dicono comunque. Da gennaio al 18 agosto su Vulcano il confronto non
+ * guardava niente e taceva, e il silenzio sembrava «tutto a posto»: un
+ * controllo che non può guardare deve dirlo, e offrire l'estratto conto.
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronRight, Landmark } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, EyeOff, Landmark, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
@@ -25,6 +28,12 @@ import {
   scartoGrave, vociDaMostrare,
   type ChiaveQuadratura, type Quadratura, type RigaDistinta,
 } from "@/lib/finance/quadraturaScadenzario";
+import {
+  coperturaDaDire, periodiScoperti, puoCaricareSubito, senzaContoCollegato,
+  type CoperturaBanca,
+} from "@/lib/finance/coperturaBanca";
+import { useManualTreasury } from "@/hooks/useManualTreasury";
+import { BankStatementImportDialog } from "@/components/tesoreria/BankStatementImportDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Le due funzioni sono del 30/11/2026 e in `types.ts` non ci sono: su questo
@@ -46,6 +55,8 @@ const DOVE: Record<ChiaveQuadratura, string | null> = {
 export function QuadraturaScadenzario({ companyId }: { companyId: string | null | undefined }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
+  const [importaAperto, setImportaAperto] = useState(false);
+  const { accounts } = useManualTreasury();
   const quadratura = useQuery<Quadratura>({
     queryKey: ["scadenzario", "quadratura", companyId],
     enabled: !!companyId,
@@ -54,6 +65,18 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
       const { data, error } = await db.rpc("scadenzario_quadratura", { p_company_id: companyId });
       if (error) throw new Error(error.message);
       return data as Quadratura;
+    },
+  });
+  // I mesi che la banca non copre: si chiedono sempre, perché è l'unica voce
+  // che va detta anche quando tutto il resto è a zero.
+  const copertura = useQuery<CoperturaBanca>({
+    queryKey: ["scadenzario", "banca-copertura", companyId],
+    enabled: !!companyId,
+    staleTime: 300_000,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("banca_copertura", { p_company_id: companyId });
+      if (error) throw new Error(error.message);
+      return (data ?? {}) as CoperturaBanca;
     },
   });
   const distinte = useQuery<RigaDistinta[]>({
@@ -78,14 +101,26 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
   };
 
   const voci = vociDaMostrare(quadratura.data);
-  if (quadratura.isLoading || quadratura.isError || !quadratura.data || voci.length === 0) return null;
+  const periodi = periodiScoperti(copertura.data);
+  const scoperto = coperturaDaDire(copertura.data);
+  const senzaConto = senzaContoCollegato(copertura.data);
+  const conto = accounts[0];
+  const siPuoCaricare = puoCaricareSubito(copertura.data?.conti_manuali) && !!conto;
+
+  // Il riquadro c'è se c'è qualcosa da dire: un numero fuori posto, oppure un
+  // periodo che la banca non copre. I mesi scoperti si dicono anche quando i
+  // contatori non si leggono: è la stessa lezione, un passo più avanti.
+  if (quadratura.isLoading) return null;
+  if (voci.length === 0 && !scoperto) return null;
 
   return (
     <section aria-label={t("Quadratura dello scadenzario")}
       className="rounded-xl border border-amber-300 bg-amber-50/60 px-3 py-2 dark:border-amber-500/40 dark:bg-amber-500/10">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-amber-900 dark:text-amber-200">
         <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
-        <span className="font-semibold">{t("Lo scadenzario non è completo")}</span>
+        <span className="font-semibold">
+          {voci.length === 0 ? t("Il confronto con la banca non copre tutto l'anno") : t("Lo scadenzario non è completo")}
+        </span>
         {voci.map(({ chiave, voce }) => {
           const testo = `${voce.quante} ${ETICHETTE[chiave]}`;
           const cifra = chiave === "distinte_con_scarto"
@@ -103,6 +138,40 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
           {t("Confronto con la banca")}
         </Button>
       </div>
+
+      {/* I mesi che la banca non copre. Non è un numero fuori posto: è il
+          confronto che su quel periodo non ha guardato niente, e finché non si
+          dice sembra che lì tutto torni. Il pulsante porta all'import
+          dell'estratto conto, che esiste già. */}
+      {scoperto && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-amber-300/60 pt-1.5 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-200">
+        <EyeOff aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+        <span>
+          {senzaConto
+            ? t("Nessun conto bancario collegato: il confronto con la banca non c'è.")
+            : t("Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.", {
+                periodi: periodi
+                  .map((p) => t("dal {dal} al {al}", { dal: formatDateIt(p.dal ?? ""), al: formatDateIt(p.al ?? "") }))
+                  .join(", "),
+              })}
+        </span>
+        {siPuoCaricare
+          ? <Button type="button" size="sm" variant="outline"
+              className="h-7 gap-1 px-2 text-xs"
+              onClick={() => setImportaAperto(true)}>
+              <UploadCloud aria-hidden="true" className="h-3.5 w-3.5" />
+              {t("Carica l'estratto conto")}
+            </Button>
+          : <Link to="/azienda/tesoreria" className="underline underline-offset-2">
+              {t("Crea un conto e carica l'estratto conto")}
+            </Link>}
+      </div>}
+
+      {conto && <BankStatementImportDialog
+        account={conto}
+        open={importaAperto}
+        onOpenChange={setImportaAperto}
+        onImported={() => { void copertura.refetch(); void quadratura.refetch(); void distinte.refetch(); }}
+      />}
 
       {aperto && <div className="mt-2 overflow-x-auto rounded-lg border bg-card">
         {distinte.isLoading ? <p className="p-3 text-xs">{t("Caricamento…")}</p>

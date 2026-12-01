@@ -70535,5 +70535,10 @@ const dizionario: Dizionario = {
   "Quantità originaria": "Quantité initiale",
   "Questa ricezione è collegata a un DDT: puoi rettificare i collegamenti esistenti.": "Cette réception est liée à un bon de livraison : vous pouvez corriger les liaisons existantes.",
   "Unità storica non verificata: serve una verifica separata.": "Unité historique non vérifiée : une vérification séparée est nécessaire.",
+  "Il confronto con la banca non copre tutto l'anno": "La comparaison avec la banque ne couvre pas toute l'année",
+  "Nessun conto bancario collegato: il confronto con la banca non c'è.": "Aucun compte bancaire connecté : la comparaison avec la banque n'existe pas.",
+  "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "Je n'ai pas les mouvements bancaires {periodi} : la comparaison avec la banque ne couvre pas cette période.",
+  "Carica l'estratto conto": "Importer le relevé bancaire",
+  "Crea un conto e carica l'estratto conto": "Créez un compte et importez le relevé bancaire",
 };
 export default dizionario;

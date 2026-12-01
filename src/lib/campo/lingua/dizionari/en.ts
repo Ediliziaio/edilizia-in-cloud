@@ -70535,5 +70535,10 @@ const dizionario: Dizionario = {
   "Quantità originaria": "Original quantity",
   "Questa ricezione è collegata a un DDT: puoi rettificare i collegamenti esistenti.": "This receipt is linked to a delivery note: you can correct existing links.",
   "Unità storica non verificata: serve una verifica separata.": "Historical unit not verified: a separate review is required.",
+  "Il confronto con la banca non copre tutto l'anno": "The bank comparison does not cover the whole year",
+  "Nessun conto bancario collegato: il confronto con la banca non c'è.": "No bank account is connected: there is no comparison with the bank.",
+  "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "I do not have the bank movements {periodi}: the comparison with the bank does not cover that period.",
+  "Carica l'estratto conto": "Upload the bank statement",
+  "Crea un conto e carica l'estratto conto": "Create an account and upload the bank statement",
 };
 export default dizionario;

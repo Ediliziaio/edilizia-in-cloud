@@ -9,6 +9,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { righeAllarmeAperto, type RigaAllarme } from "../_shared/allarmeAITesti.ts";
 import { type AziendaCheNonQuadra, righeMattino } from "../_shared/quadraturaAllarmeTesti.ts";
+import { type AziendaCompletezza, righeCompletezza } from "../_shared/completezzaTesti.ts";
 
 // Etichette in italiano per le sezioni del rapporto, nell'ordine di gravita'.
 const SEZIONI: Array<{ key: string; titolo: string }> = [
@@ -16,6 +17,7 @@ const SEZIONI: Array<{ key: string; titolo: string }> = [
   { key: "snapshot_vecchio", titolo: "Il controllo stesso: raccolta dati ferma" },
   { key: "backup_mancanti", titolo: "Aziende senza un backup da più di 8 giorni" },
   { key: "quadratura_aziende", titolo: "Scadenzario che non torna con la banca (Ri.Ba.)" },
+  { key: "completezza_aziende", titolo: "Completezza degli acquisti: cosa manca, e se sta crescendo" },
   { key: "dunning_fermo", titolo: "Aziende in mancato pagamento SENZA solleciti" },
   { key: "cron_silenti", titolo: "Cron giornalieri che non girano da 26 ore" },
   { key: "http_errori_24h", titolo: "Errori HTTP dei cron (ultime 24h)" },
@@ -136,7 +138,14 @@ export interface StatoPiattaforma {
   generatoAlle: string;
 }
 
-export async function statoPiattaforma(supabase: SupabaseClient): Promise<StatoPiattaforma> {
+export async function statoPiattaforma(
+  supabase: SupabaseClient,
+  // `anteprima`: si compone il rapporto senza lasciare traccia. Serve alla
+  // misura della completezza, che di norma REGISTRA quello che misura (è la
+  // memoria da cui nasce l'andamento): un'anteprima che scrive la riga di oggi
+  // falserebbe il confronto del rapporto vero.
+  opzioni: { anteprima?: boolean } = {},
+): Promise<StatoPiattaforma> {
   // I vitali li raccoglie il cron SQL delle 03:52 UTC (ops-canarino-snapshot,
   // prima dei rapporti delle 06:00 di Roma, dal 25/09/2026):
   // via PostgREST la RPC sfora gli 8s di statement_timeout per colpa dello
@@ -190,6 +199,31 @@ export async function statoPiattaforma(supabase: SupabaseClient): Promise<StatoP
   } catch (errQuadratura) {
     (vitali as Record<string, unknown>)["quadratura_aziende"] = [
       { problema: "impossibile controllare la quadratura dello scadenzario", dettaglio: (errQuadratura as Error).message },
+    ];
+  }
+
+  // L'indice di completezza degli acquisti (01/12/2026): per ogni azienda, le
+  // sette cose che dicono se manca qualcosa — uscite di banca senza documento,
+  // Ri.Ba. e RID senza distinta, addebiti che non quadrano, fatture ricevute
+  // senza costo, rate senza scadenza, note di credito scollegate, mesi che la
+  // banca non copre — e l'ANDAMENTO rispetto alla misura precedente.
+  //
+  // Su Impresa Vulcano un buco da 151.036,59 € è cresciuto per otto mesi: i
+  // contatori c'erano tutti e nessuno li guardava. Qui è una riga per azienda,
+  // le aziende che peggiorano in cima, e un buco che cresce si distingue da un
+  // arretrato fermo. La funzione registra anche la misura di oggi: senza
+  // memoria non c'è andamento, e senza andamento quel buco ricresce.
+  try {
+    const { data: completezza, error: errCompletezza } = await supabase.rpc("ops_completezza_aziende", {
+      p_registra: !opzioni.anteprima,
+    });
+    if (errCompletezza) throw new Error(errCompletezza.message);
+    if (Array.isArray(completezza) && completezza.length > 0) {
+      (vitali as Record<string, unknown>)["completezza_aziende"] = righeCompletezza(completezza as AziendaCompletezza[]);
+    }
+  } catch (errCompletezza) {
+    (vitali as Record<string, unknown>)["completezza_aziende"] = [
+      { problema: "impossibile misurare la completezza degli acquisti", dettaglio: (errCompletezza as Error).message },
     ];
   }
 

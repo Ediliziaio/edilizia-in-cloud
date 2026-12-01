@@ -70535,5 +70535,10 @@ const dizionario: Dizionario = {
   "Quantità originaria": "الكمية الأصلية",
   "Questa ricezione è collegata a un DDT: puoi rettificare i collegamenti esistenti.": "الاستلام ده مربوط بإذن تسليم: تقدر تصحح الروابط الموجودة.",
   "Unità storica non verificata: serve una verifica separata.": "الوحدة التاريخية غير متحققة: محتاجة مراجعة منفصلة.",
+  "Il confronto con la banca non copre tutto l'anno": "المقارنة مع البنك لا تغطي السنة بأكملها",
+  "Nessun conto bancario collegato: il confronto con la banca non c'è.": "لا يوجد حساب بنكي مرتبط: لا توجد مقارنة مع البنك.",
+  "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "لا تتوفر لدي حركات البنك {periodi}: المقارنة مع البنك لا تغطي تلك الفترة.",
+  "Carica l'estratto conto": "تحميل كشف الحساب",
+  "Crea un conto e carica l'estratto conto": "أنشئ حسابًا وحمّل كشف الحساب",
 };
 export default dizionario;

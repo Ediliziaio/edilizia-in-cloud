@@ -70670,5 +70670,10 @@ const dizionario: Dizionario = {
   "Quantità originaria": "Cantitate inițială",
   "Questa ricezione è collegata a un DDT: puoi rettificare i collegamenti esistenti.": "Această recepție este legată de un aviz: poți rectifica legăturile existente.",
   "Unità storica non verificata: serve una verifica separata.": "Unitatea istorică nu este verificată: este necesară o verificare separată.",
+  "Il confronto con la banca non copre tutto l'anno": "Comparația cu banca nu acoperă tot anul",
+  "Nessun conto bancario collegato: il confronto con la banca non c'è.": "Niciun cont bancar conectat: comparația cu banca nu există.",
+  "Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.": "Nu am mișcările bancare {periodi}: comparația cu banca nu acoperă acea perioadă.",
+  "Carica l'estratto conto": "Încarcă extrasul de cont",
+  "Crea un conto e carica l'estratto conto": "Creează un cont și încarcă extrasul de cont",
 };
 export default dizionario;
