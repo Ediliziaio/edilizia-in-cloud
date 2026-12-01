@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { RigaInvioEmail } from "@/components/comunicazioni/RigaInvioEmail";
 import type { InvioEmailScheda } from "@/hooks/useInviiEmailScheda";
@@ -20,6 +20,7 @@ const invio = (p: Partial<InvioEmailScheda> = {}): InvioEmailScheda => ({
   area: "Preventivi",
   collegamento: null,
   collegamento_id: null,
+  mittente: "no-reply@notifiche.ediliziaincloud.it",
   ...p,
 });
 
@@ -63,6 +64,16 @@ describe("La riga di un'email partita dal gestionale", () => {
     expect(screen.getByText("Respinta")).toBeInTheDocument();
     expect(screen.getByText("casella inesistente")).toBeInTheDocument();
     expect(container.querySelector(".border-red-200")).not.toBeNull();
+  });
+
+  it("dice da quale casella è uscita, e nel dettaglio quando è stata aperta", () => {
+    mostra(invio({ consegnata_il: "2026-12-01T11:05:00Z", aperta_il: "2026-12-01T13:00:00Z" }));
+    expect(screen.getByText("da no-reply@notifiche.ediliziaincloud.it")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dettagli" }));
+    expect(screen.getByText("Consegnata")).toBeInTheDocument();
+    expect(screen.getAllByText(/1 dicembre 2026 alle/).length).toBeGreaterThanOrEqual(2);
+    // Il corpo del messaggio nel registro non c'è: lo dice invece di lasciarlo cercare.
+    expect(screen.getByText(/non è nel registro degli invii/)).toBeInTheDocument();
   });
 
   it("senza collegamento non inventa un link", () => {

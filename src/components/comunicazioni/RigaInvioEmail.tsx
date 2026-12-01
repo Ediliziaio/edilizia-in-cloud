@@ -8,6 +8,7 @@
  * c'è solo il nome del file — quindi l'allegato porta al documento, che è anche il
  * posto dove riscaricarlo.
  */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -26,6 +27,7 @@ export function RigaInvioEmail({
   mostraGiorno?: boolean;
   className?: string;
 }) {
+  const [aperto, setAperto] = useState(false);
   const esito = esitoInvio(invio);
   const allegati = (invio.allegati ?? []).filter(Boolean);
   const apre = percorsoCollegamento(invio.collegamento, invio.collegamento_id);
@@ -85,6 +87,8 @@ export function RigaInvioEmail({
       )}
 
       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-slate-500">
+        {invio.mittente && <span className="truncate">da {invio.mittente}</span>}
+        {invio.mittente && invio.destinatario && <span>·</span>}
         {invio.destinatario && <span className="truncate">a {invio.destinatario}</span>}
         <span>·</span>
         <span>{format(quando, mostraGiorno ? "d MMM yyyy, HH:mm" : "HH:mm", { locale: it })}</span>
@@ -94,7 +98,42 @@ export function RigaInvioEmail({
             <span className="text-red-600">{invio.errore}</span>
           </>
         )}
+        <button
+          type="button"
+          onClick={() => setAperto((v) => !v)}
+          className="ml-auto shrink-0 font-medium text-slate-600 hover:underline"
+        >
+          {aperto ? "Chiudi" : "Dettagli"}
+        </button>
       </div>
+
+      {/* Il testo del messaggio nel registro degli invii non c'è: ci sono gli orari veri
+          della consegna e dell'apertura, il modello usato e il destinatario. Dirlo è meglio
+          che lasciare chi guarda a cercare un corpo che non esiste. */}
+      {aperto && (
+        <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 border-t border-slate-200 pt-1 text-[10px] text-slate-600">
+          {invio.mittente && (<><dt className="text-slate-400">Da</dt><dd className="break-all">{invio.mittente}</dd></>)}
+          {invio.destinatario && (<><dt className="text-slate-400">A</dt><dd className="break-all">{invio.destinatario}</dd></>)}
+          <dt className="text-slate-400">Partita</dt>
+          <dd>{format(quando, "d MMMM yyyy 'alle' HH:mm", { locale: it })}</dd>
+          {invio.consegnata_il && (
+            <><dt className="text-slate-400">Consegnata</dt>
+            <dd>{format(new Date(invio.consegnata_il), "d MMMM yyyy 'alle' HH:mm", { locale: it })}</dd></>
+          )}
+          {invio.aperta_il && (
+            <><dt className="text-slate-400">Aperta</dt>
+            <dd>{format(new Date(invio.aperta_il), "d MMMM yyyy 'alle' HH:mm", { locale: it })}</dd></>
+          )}
+          {invio.errore && (<><dt className="text-slate-400">Errore</dt><dd className="text-red-600">{invio.errore}</dd></>)}
+          {allegati.length > 0 && (<><dt className="text-slate-400">Allegati</dt><dd className="break-all">{allegati.join(", ")}</dd></>)}
+          <dt className="text-slate-400">Testo</dt>
+          <dd className="text-slate-500">
+            {apre
+              ? `non è nel registro degli invii: si legge aprendo ${apre.testo.replace("Apri ", "")}`
+              : "non è nel registro degli invii"}
+          </dd>
+        </dl>
+      )}
     </div>
   );
 }
