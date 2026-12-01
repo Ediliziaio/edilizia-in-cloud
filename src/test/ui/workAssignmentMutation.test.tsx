@@ -57,6 +57,18 @@ describe("Chiusura di una fase dall'ufficio (06/10/2026)", () => {
     expect(q.update.mock.calls[1][0]).toMatchObject({ status: "completata", percentuale: 100 });
   });
 
+  it("segnata oggi ma finita venerdì: il giorno corretto a mano vince sull'automatico (01/12/2026)", async () => {
+    mocks.fasi = { phases: [{ id: "chiusa", status: "completata" }], unassigned: [] as unknown[], all: [] as unknown[] };
+    const q = aggiorna();
+    const { result } = renderHook(() => useOrderWorkPhases("order"));
+    await result.current.updatePhase.mutateAsync({ id: "chiusa", completata_il: "2026-11-27" });
+    const scritto = q.update.mock.calls[0][0] as { completata_il: string; completata_da?: string };
+    // Mezzogiorno locale: riletto nel fuso di chi guarda resta il 27, non il 26 o il 28.
+    expect(new Date(scritto.completata_il).toLocaleDateString("it-IT")).toBe("27/11/2026");
+    // Correggere la data non cambia chi l'ha chiusa.
+    expect(scritto).not.toHaveProperty("completata_da");
+  });
+
   it("riaprire una fase chiusa toglie il giorno di chiusura", async () => {
     mocks.fasi = { phases: [{ id: "chiusa", status: "completata" }], unassigned: [] as unknown[], all: [] as unknown[] };
     const q = aggiorna();

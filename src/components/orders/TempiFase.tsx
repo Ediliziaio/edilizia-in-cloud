@@ -100,7 +100,9 @@ const COLORE: Record<Tono, string> = {
 /** Da dove vengono le date reali, per il titolo della frase. */
 function fonti(f: FaseCrono, tr: Traduttore): string | undefined {
   const parti = [
-    f.realeInizio ? tr("Inizio reale: primo rapportino sulla fase ({data}).", { data: format(parseISO(f.realeInizio), "dd/MM") }) : null,
+    f.realeInizio
+      ? tr(f.inizioRegistrato ? "Inizio reale: giorno scritto a mano ({data})." : "Inizio reale: primo rapportino sulla fase ({data}).", { data: format(parseISO(f.realeInizio), "dd/MM") })
+      : null,
     f.realeFine
       ? tr(f.chiusuraRegistrata ? "Fine reale: giorno in cui la fase è stata chiusa ({data})." : "Fine reale: ultimo rapportino sulla fase ({data}).", { data: format(parseISO(f.realeFine), "dd/MM") })
       : null,
