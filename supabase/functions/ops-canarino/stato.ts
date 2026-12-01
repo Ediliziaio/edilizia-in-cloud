@@ -224,6 +224,9 @@ export async function statoPiattaforma(
   } catch (errCompletezza) {
     (vitali as Record<string, unknown>)["completezza_aziende"] = [
       { problema: "impossibile misurare la completezza degli acquisti", dettaglio: (errCompletezza as Error).message },
+    ];
+  }
+
   // La contabilità generale che non sta in piedi (30/11/2026). Impresa Vulcano
   // aveva l'interruttore acceso, 1.977 movimenti di prima nota e zero
   // scritture: il giro ogni 15 minuti filtra le aziende per «ha il piano dei
