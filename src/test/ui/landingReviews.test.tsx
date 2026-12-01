@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CompanyLogoMarquee from "@/components/landing/CompanyLogoMarquee";
 import TestimonialsSection from "@/components/landing/TestimonialsSection";
 import { landingReviews } from "@/data/landingReviews";
 import { companyLogos } from "@/data/companyLogos";
@@ -10,7 +11,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("Recensioni e loghi della landing", () => {
   it("rende i 30 testi integrali con pseudonimi dichiarati e tiene separati i loghi", () => {
-    render(<TestimonialsSection />);
+    render(<><CompanyLogoMarquee /><TestimonialsSection /></>);
     expect(screen.getByText(/I nomi sono pseudonimi/)).toBeVisible();
     const reviews = screen.getByRole("region", { name: "Le 30 recensioni di Edilizia in Cloud" });
     expect(reviews.querySelectorAll("figure")).toHaveLength(30);
@@ -18,11 +19,12 @@ describe("Recensioni e loghi della landing", () => {
     expect(within(reviews).queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByText(/5 stelle|Casi Studio Reali|80.000 €|360.000 €/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(30);
+    expect(screen.getAllByRole("region", { name: "Loghi delle aziende" })).toHaveLength(1);
     for (const logo of companyLogos) expect(screen.getByRole("img", { name: logo.name })).toBeInTheDocument();
   });
 
   it("ferma lo scorrimento finché l'utente non sceglie Riprendi", () => {
-    const { container } = render(<TestimonialsSection />);
+    const { container } = render(<CompanyLogoMarquee />);
     const area = container.querySelector(".eic-proof-logo-area")!;
     expect(area).toHaveAttribute("data-running", "true");
     fireEvent.click(screen.getByRole("button", { name: "Metti in pausa lo scorrimento dei loghi" }));
