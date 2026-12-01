@@ -69391,6 +69391,7 @@ const dizionario: Dizionario = {
   "Il pagamento del {data} non risulterà più versato: la fattura torna da pagare per quella quota, e tornano indietro anche le rate e le scadenze che si erano chiuse. Resta nello storico della contabilità.": "Pagesa e {data} nuk do të figurojë më si e kryer: fatura kthehet për pagesë për atë pjesë, dhe rikthehen edhe këstet e afatet që ishin mbyllur. Mbetet në historikun e kontabilitetit.",
   "Lo toglio…": "Po e heq…",
   "Togli il pagamento": "Hiq pagesën",
+  "Risulta pagata, ma nessun pagamento è registrato.": "Shfaqet si e paguar, por nuk është regjistruar asnjë pagesë.",
   "Il conto non è stato salvato": "Llogaria nuk u ruajt",
   "Il tuo accesso non permette di cambiare la scheda dell'azienda: chiedi a chi gestisce le impostazioni di aggiungerlo in Impostazioni → Fatturazione.": "Qasja jote nuk lejon ndryshimin e skedës së kompanisë: kërko nga ai që menaxhon cilësimet ta shtojë te Cilësimet → Faturimi.",
   "Conto salvato fra quelli dell'azienda": "Llogaria u ruajt mes atyre të kompanisë",

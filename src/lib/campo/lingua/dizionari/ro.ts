@@ -69391,6 +69391,7 @@ const dizionario: Dizionario = {
   "Il pagamento del {data} non risulterà più versato: la fattura torna da pagare per quella quota, e tornano indietro anche le rate e le scadenze che si erano chiuse. Resta nello storico della contabilità.": "Plata din {data} nu va mai figura ca efectuată: factura revine la neplătită pentru acea parte, iar ratele și scadențele închise se redeschid. Rămâne în istoricul contabilității.",
   "Lo toglio…": "O elimin…",
   "Togli il pagamento": "Elimină plata",
+  "Risulta pagata, ma nessun pagamento è registrato.": "Apare ca plătită, dar nicio plată nu este înregistrată.",
   "Il conto non è stato salvato": "Contul nu a fost salvat",
   "Il tuo accesso non permette di cambiare la scheda dell'azienda: chiedi a chi gestisce le impostazioni di aggiungerlo in Impostazioni → Fatturazione.": "Accesul tău nu permite modificarea fișei firmei: cere-i celui care se ocupă de setări să îl adauge în Setări → Facturare.",
   "Conto salvato fra quelli dell'azienda": "Cont salvat printre cele ale firmei",

@@ -69345,6 +69345,7 @@ const dizionario: Dizionario = {
   "Errore in Programmazione": "Error en Planificación",
   "Caricamento programmazione…": "Cargando planificación…",
   "Togli il pagamento": "Quitar el pago",
+  "Risulta pagata, ma nessun pagamento è registrato.": "Aparece como pagada, pero no hay ningún pago registrado.",
   "Spostarla comunque nel cestino, scollegando i documenti?": "¿Moverlo igualmente a la papelera, desconectando los documentos?",
   "I documenti non vengono eliminati: perdono solo il collegamento a questa commessa e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.": "Los documentos no se eliminan: solo pierden el vínculo con este encargo y siguen en sus listas, donde podrás asignarlos a otro encargo. Lo que forma parte del encargo —cuotas, artículos, SAL, partes de trabajo, horas y comisiones— lo sigue a la papelera y solo vuelve al restaurarlo. La desconexión, en cambio, no se puede anular.",
   "Si scollegano": "Se desconectan",

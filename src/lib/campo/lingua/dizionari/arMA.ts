@@ -69345,6 +69345,7 @@ const dizionario: Dizionario = {
   "Errore in Programmazione": "غلطة فالبرمجة",
   "Caricamento programmazione…": "كنشارجيو البرمجة…",
   "Togli il pagamento": "حيّد الخلاص",
+  "Risulta pagata, ma nessun pagamento è registrato.": "كاتبان مخلصة، ولكن ما كاين حتى خلاص مسجل.",
   "Spostarla comunque nel cestino, scollegando i documenti?": "نلوحوها فالبوبيلا على أي حال، ونفكو الوثائق؟",
   "I documenti non vengono eliminati: perdono solo il collegamento a questa commessa e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.": "الوثائق ما كيتمسحوش: غير كيتفك الربط ديالهم مع هاد الكوميسا وكيبقاو فاللوائح ديالهم، فين تقدر تعطيهم لكوميسا أخرى. داكشي اللي هو جزء من الكوميسا — التريتات، الأرتيكلات، SAL، الرابورتينوات، السوايع والعمولات — كيمشي معاها للبوبيلا وكيرجع غير إلا رجعتيها. ولكن فك الربط ما كيتلغاش.",
   "Si scollegano": "كيتفك الربط ديالهم",

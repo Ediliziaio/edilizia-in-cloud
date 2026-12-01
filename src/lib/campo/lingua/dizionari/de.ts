@@ -69345,6 +69345,7 @@ const dizionario: Dizionario = {
   "Errore in Programmazione": "Fehler in Planung",
   "Caricamento programmazione…": "Planung wird geladen…",
   "Togli il pagamento": "Zahlung entfernen",
+  "Risulta pagata, ma nessun pagamento è registrato.": "Sie gilt als bezahlt, aber es ist keine Zahlung erfasst.",
   "Spostarla comunque nel cestino, scollegando i documenti?": "Ihn trotzdem in den Papierkorb verschieben und die Dokumente trennen?",
   "I documenti non vengono eliminati: perdono solo il collegamento a questa commessa e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.": "Die Dokumente werden nicht gelöscht: sie verlieren nur die Verknüpfung mit diesem Auftrag und bleiben in ihren Listen, wo du sie einem anderen Auftrag zuordnen kannst. Was zum Auftrag gehört — Raten, Artikel, SAL, Tagesberichte, Stunden und Provisionen — geht mit ihm in den Papierkorb und kommt nur zurück, wenn du ihn wiederherstellst. Das Trennen lässt sich dagegen nicht rückgängig machen.",
   "Si scollegano": "Werden getrennt",

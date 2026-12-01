@@ -69345,6 +69345,7 @@ const dizionario: Dizionario = {
   "Errore in Programmazione": "خطأ في البرمجة",
   "Caricamento programmazione…": "بنحمّل البرمجة…",
   "Togli il pagamento": "شيل الدفعة",
+  "Risulta pagata, ma nessun pagamento è registrato.": "بتظهر مدفوعة، لكن مفيش أي دفعة مسجلة.",
   "Spostarla comunque nel cestino, scollegando i documenti?": "ننقلها لسلة المحذوفات برضه، ونفك ربط المستندات؟",
   "I documenti non vengono eliminati: perdono solo il collegamento a questa commessa e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.": "المستندات مش بتتشال: بس بتفقد ارتباطها بالشغلانة دي وبتفضل في قوايمها، وهناك تقدر تحوّلها لشغلانة تانية. اللي هو جزء من الشغلانة — الأقساط والأصناف و SAL والتقارير والساعات والعمولات — بيمشي معاها لسلة المحذوفات وبيرجع بس لما ترجّعها. أما فك الربط فمش بيتلغى.",
   "Si scollegano": "بيتفك ربطها",

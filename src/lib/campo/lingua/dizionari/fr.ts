@@ -69345,6 +69345,7 @@ const dizionario: Dizionario = {
   "Errore in Programmazione": "Erreur dans Planification",
   "Caricamento programmazione…": "Chargement de la planification…",
   "Togli il pagamento": "Retirer le paiement",
+  "Risulta pagata, ma nessun pagamento è registrato.": "Elle apparaît comme payée, mais aucun paiement n'est enregistré.",
   "Spostarla comunque nel cestino, scollegando i documenti?": "La déplacer quand même dans la corbeille, en déconnectant les documents ?",
   "I documenti non vengono eliminati: perdono solo il collegamento a questa commessa e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.": "Les documents ne sont pas supprimés : ils perdent seulement le lien avec cette affaire et restent dans leurs listes, où tu pourras les affecter à une autre affaire. Ce qui fait partie de l’affaire — mensualités, articles, SAL, rapports, heures et commissions — la suit dans la corbeille et ne revient qu’en la restaurant. La déconnexion, en revanche, ne s’annule pas.",
   "Si scollegano": "Ils se déconnectent",

@@ -69345,6 +69345,7 @@ const dizionario: Dizionario = {
   "Errore in Programmazione": "Error in Scheduling",
   "Caricamento programmazione…": "Loading schedule…",
   "Togli il pagamento": "Remove the payment",
+  "Risulta pagata, ma nessun pagamento è registrato.": "It shows as paid, but no payment is recorded.",
   "Spostarla comunque nel cestino, scollegando i documenti?": "Move it to the bin anyway, disconnecting the documents?",
   "I documenti non vengono eliminati: perdono solo il collegamento a questa commessa e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.": "The documents are not deleted: they only lose the link to this job and stay in their lists, where you can assign them to another job. What is part of the job — instalments, items, SAL, daily reports, hours and commissions — follows it into the bin and comes back only by restoring it. Disconnecting, on the other hand, can't be undone.",
   "Si scollegano": "They get disconnected",
