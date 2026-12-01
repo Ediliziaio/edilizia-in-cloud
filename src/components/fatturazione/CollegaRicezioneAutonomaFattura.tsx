@@ -140,7 +140,7 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
         {query.data.candidati.length === 0 && <p>{t("Nessuna ricezione disponibile in questa pagina.")}</p>}
         {query.data.candidati.map(c => <div key={c.ricezione_id} className="space-y-2 rounded border p-3">
           <p className="font-medium">{c.description || t("Articolo")} {c.sku ? `· ${c.sku}` : ""} · {c.oda_number || t("Ordine")}</p>
-          <p>{t("Ricezione")}: {c.receipt_date || "—"} · {t("Residuo ricezione")}: {Number(c.residuo_ricezione)} {c.unit_of_measure || ""}</p>
+          <p>{t("Ricezione")}: {c.receipt_date || "—"} · {t("Riferimento")}: <span title={c.ricezione_id}>{c.ricezione_id.slice(0, 8)}</span> · {t("Residuo ricezione")}: {Number(c.residuo_ricezione)} {c.unit_of_measure || ""}</p>
           {(c.quote ?? []).map(q => <details key={q.quota_id} className="rounded border p-2"><summary className="cursor-pointer font-medium">{t("Collegato alla fattura")}: {Number(q.residuo)} {c.unit_of_measure || ""}</summary>
             <div className="mt-2 space-y-2"><p>{t("Quantità originaria")}: {Number(q.quantita)} {c.unit_of_measure || ""} · {t("Prezzo netto unitario")}: {Number(q.prezzo_unitario).toLocaleString("it-IT", { maximumFractionDigits: 4 })} €</p>
               {(q.rettifiche ?? []).map((r, i) => <p key={`${r.created_at}:${i}`} className="text-muted-foreground">{t("Rettifica")}: {Number(r.quantita)} {c.unit_of_measure || ""} · {r.motivo} {r.created_at ? `· ${r.created_at.slice(0, 10)}` : ""}{r.nota_credito_id ? ` · ${t("Nota di credito")} · ${t("Riga")} ${r.nota_credito_riga || "—"}` : ""}</p>)}
