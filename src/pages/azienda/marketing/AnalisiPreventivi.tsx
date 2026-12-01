@@ -154,7 +154,9 @@ export default function AnalisiPreventivi() {
     const mesiKpi = parseInt(periodoMesi, 10) || 12;
     supabase.functions
       .invoke("ai-analisi-preventivi", {
-        body: { company_id: companyId, periodo_mesi: mesiKpi },
+        // Solo i numeri dei riquadri: senza questo si pagava un'analisi AI a ogni
+        // apertura della pagina e a ogni cambio di periodo, e nessuno la leggeva.
+        body: { company_id: companyId, periodo_mesi: mesiKpi, solo_dati: true },
       })
       .then(({ data, error }) => {
         if (error) {
