@@ -46,6 +46,10 @@ La migrazione è stata generata con la CLI e ordinata dopo le dipendenze del rep
 
 Il rollback SQL in `docs/sql-proposte/computo-importazione-atomica.rollback.sql` rimuove soltanto queste due funzioni, con controllo di hash/owner/ACL e solo se non sono già state usate. Dopo l'uso conservare ricevute e funzioni; ripristinare il frontend precedente senza riabilitare l'importazione non atomica. Le estrazioni del collaudo non hanno usato questa nuova RPC.
 
+### Riallineamento storico trovato durante il rilascio
+
+Il controllo Supabase del primo push segnalava sette versioni già registrate online e senza file nel repository: `20290715150000`, `20290715151000`, `20290715152000`, `20290716110000`, `20290716110100`, `20290717150000`, `20290717160000`. Riguardano distinte Ri.Ba., classificazione/chiusura delle uscite senza documento e completezza dello storico bancario. I file sono stati recuperati dagli statement del registro remoto: tutti e sette corrispondono tramite MD5 del testo, ignorando solo i newline finali. Non sono stati rieseguiti né modificati dati bancari o contabili per questo riallineamento. La nuova migrazione computi risultava già correttamente allineata.
+
 ## Verifiche del rilascio
 
 - Suite allargata computo/fabbisogno/lingue/UI/SQL: 940 passati e uno escluso condizionalmente perché richiede `COMPUTO_SOURCE_JSON`, non configurato. La prova specifica della pagina OCR aggiunge sette casi nuovi, verificati insieme alle quattro regressioni di routing.
