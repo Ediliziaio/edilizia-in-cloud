@@ -4,8 +4,8 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import BlogPost from "@/pages/BlogPost";
 
-vi.mock("@/components/landing/LandingNavbar", () => ({ default: () => null }));
-vi.mock("@/components/landing/LandingFooter", () => ({ default: () => null }));
+vi.mock("@/components/landing/LandingNavbar", () => ({ default: (): null => null }));
+vi.mock("@/components/landing/LandingFooter", () => ({ default: (): null => null }));
 
 it("il modello del budget si scarica senza passare dal router delle pagine", () => {
   vi.stubGlobal("IntersectionObserver", class {
