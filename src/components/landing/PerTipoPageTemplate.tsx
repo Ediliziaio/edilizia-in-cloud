@@ -12,7 +12,7 @@ import LandingFooter from "@/components/landing/LandingFooter";
 import StickyBottomBar from "@/components/landing/StickyBottomBar";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import {
-  CheckCircle2, ArrowRight, Star, TrendingUp, Clock, Shield,
+  CheckCircle2, ArrowRight, Star, Quote, TrendingUp, Clock, Shield,
   ChevronDown, ChevronUp, XCircle, Zap,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -354,7 +354,7 @@ export default function PerTipoPageTemplate({ config }: { config: PerTipoConfig 
           </div>
           <div className={`flex flex-wrap items-center justify-center lg:justify-start gap-6 mt-8 transition-all duration-700 delay-400 ${heroAnim.isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"}`}>
             {[
-              { Icon: Star, label: "4.9/5 stelle · oltre 150 aziende" },
+              { Icon: Quote, label: "Recensioni delle imprese" },
               { Icon: Clock, label: "Avvio assistito" },
               { Icon: Shield, label: "GDPR" },
             ].map(({ Icon, label }, i) => (
