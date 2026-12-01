@@ -1,3 +1,9 @@
+# Modelli editoriali: file scaricabili, distinti dalle pagine degli articoli.
+/downloads/2027/*
+  Content-Type: text/csv; charset=utf-8
+  Content-Disposition: attachment
+  X-Robots-Tag: noindex, follow
+
 # Soglia «app da aggiornare» dell'area operaio (25/11/2026).
 # Mai dalla cache: una soglia salvata non arriverebbe proprio ai telefoni che hanno
 # bisogno dell'avviso. Aperta a tutte le origini perché la legge anche l'app installata,
