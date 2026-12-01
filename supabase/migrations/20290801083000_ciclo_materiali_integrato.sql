@@ -249,7 +249,7 @@ begin
    if jsonb_typeof(x->'residuo_atteso') is distinct from 'number'
       or (x->>'residuo_atteso')::numeric < 0
       or abs((x->>'residuo_atteso')::numeric - greatest(0, r.quantita - gia_precedente)) > 0.000001 then
-    raise exception 'La consegna è cambiata: aggiorna le quantità e verifica prima di confermare' using errcode='40001';
+    raise exception 'La consegna è cambiata: aggiorna le quantità e verifica prima di confermare' using errcode='PT409';
    end if;
   end if;
   if gia+q>r.quantita then raise exception 'La quantità supera quella ancora da confermare sulla bolla'; end if;

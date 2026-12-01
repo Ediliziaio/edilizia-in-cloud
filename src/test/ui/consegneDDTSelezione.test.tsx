@@ -190,8 +190,8 @@ it('recupera dopo ricarica una risposta persa con lo stesso identificativo e con
   expect(m.rpc.mock.calls[2][1].p_id).not.toBe(primo.p_id);
 });
 
-it('una proposta respinta dal database come obsoleta libera il tentativo e ricarica i dati', async () => {
-  m.rpc.mockResolvedValueOnce({ data: null, error: { code: '40001', message: 'La consegna è cambiata' } });
+it.each(['PT409', '40001'])('una proposta obsoleta con %s libera il tentativo e ricarica i dati', async (code) => {
+  m.rpc.mockResolvedValueOnce({ data: null, error: { code, message: 'La consegna è cambiata' } });
   apri(ddt({ destinazione: 'cantiere', order_id: 'c1' }));
   selezionaRiga();
   fireEvent.click(screen.getByRole('button', { name: 'Crea nuovi articoli per le selezionate' }));
