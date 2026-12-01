@@ -56,6 +56,8 @@ Durante i controlli un'altra sessione ha registrato anche `20290729100000_comuni
 
 Recuperato anche il successivo file già applicato `20290729110000_comunicazioni_scheda_permessi`, relativo ai permessi delle comunicazioni email: MD5 `afca0c41b07273fa8d6903390d69f5cc`, identico agli statement remoti ignorando i newline finali. Anche questo riallineamento aggiunge soltanto il file storico, senza eseguire SQL in produzione.
 
+L'ulteriore verifica ha rilevato la migrazione concorrente già applicata `20290717170000_riba_ritiro_qualunque_riferimento`. Recuperato anche questo file storico: MD5 `a866ddb595ba90e128a851b5795171fd`, senza rieseguirlo. I dieci file recuperati documentano operazioni preesistenti di altre sessioni; non sono nuove operazioni bancarie del collaudo OCR.
+
 ## Verifiche del rilascio
 
 - Suite allargata computo/fabbisogno/lingue/UI/SQL: 940 passati e uno escluso condizionalmente perché richiede `COMPUTO_SOURCE_JSON`, non configurato. La prova specifica della pagina OCR aggiunge sette casi nuovi, verificati insieme alle quattro regressioni di routing.
