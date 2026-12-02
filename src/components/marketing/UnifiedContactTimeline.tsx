@@ -301,12 +301,12 @@ export function UnifiedContactTimeline({
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("quotes")
-        .select("id, quote_number, status, total_amount, created_at, sent_at")
+        .select("id, quote_number, status, total, created_at, sent_at")
         .eq("contact_id", contactId)
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) return [];
-      return (data ?? []) as Array<{ id: string; quote_number: string | null; status: string | null; total_amount: number | null; created_at: string | null; sent_at: string | null }>;
+      return (data ?? []) as Array<{ id: string; quote_number: string | null; status: string | null; total: number | null; created_at: string | null; sent_at: string | null }>;
     },
     ...queryOpts,
   });
@@ -612,7 +612,7 @@ export function UnifiedContactTimeline({
         icon: <FileSignature className="h-3 w-3" />,
         color: "bg-indigo-100 text-indigo-600",
         title: t("Preventivo {numero}", { numero: prev.quote_number ?? "—" }),
-        description: [prev.status, prev.total_amount != null ? `${prev.total_amount} €` : null]
+        description: [prev.status, prev.total != null ? `${prev.total} €` : null]
           .filter(Boolean).join(" · ") || undefined,
         timestamp: quando,
       });
