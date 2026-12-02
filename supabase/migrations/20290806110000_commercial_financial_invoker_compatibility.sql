@@ -1,7 +1,8 @@
 BEGIN;
 -- Created with Supabase CLI, then sequenced after the verified canonical history.
--- Repair only restricted invoker implementations; legacy raw implementations,
--- public dispatch wrappers, role grants and the financial activation guard stay intact.
+-- Repair restricted invoker implementations and the exact older canonical
+-- platform aggregate. Already guarded deployed raw bodies, public dispatch,
+-- role grants and the financial activation guard stay intact.
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 CREATE TEMP TABLE eic_commercial_financial_targets(signature text PRIMARY KEY, body_md5 text NOT NULL, raw_md5 text NOT NULL) ON COMMIT DROP;
@@ -41,19 +42,69 @@ INSERT INTO pg_temp.eic_commercial_financial_targets VALUES
 ('public.silvio_detect_frodi_anomalie(uuid)','8a12cbc0fd791201797f0cf6ac8eb908','8a12cbc0fd791201797f0cf6ac8eb908'),
 ('public.silvio_universal_search(uuid,text,integer)','04d6b9dfa2a97d412c9055e4b771e370','04d6b9dfa2a97d412c9055e4b771e370'),
 ('public.warehouse_register_uscita_v2(uuid,jsonb,jsonb,uuid,jsonb,text)','32bb9e8e751d567bc6529a484ceae257','32bb9e8e751d567bc6529a484ceae257');
--- Two reviewed source histories differ only in an employee display-name fallback.
--- Accept paired exact bodies; never accept the older pre-authorization intermediate.
-DO $reviewed_campo_history$
-DECLARE entry_oid oid:=to_regprocedure('public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)');
+-- Guard-only alignment of the exact historical SQL aggregate to the already
+-- deployed platform-only implementation. Never accept an independently mixed
+-- clone/raw baseline. Public dispatcher, ACLs and audit originals stay intact.
+DO $aggregate_platform_guard$
+DECLARE entry record;inv record;raw record;impl record;definition text;wrapper_hash text;
+ protected_body text := $protected_body$
 BEGIN
- IF EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='private'::regnamespace
-  AND proname='commercial_rls_rpc_'||entry_oid AND md5(prosrc)='947bec147f1a4fea7aea9c17e96ede41' AND NOT prosecdef)
- AND EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='private'::regnamespace
-  AND proname='commercial_raw_rpc_'||entry_oid AND md5(prosrc)='947bec147f1a4fea7aea9c17e96ede41' AND prosecdef) THEN
-  UPDATE pg_temp.eic_commercial_financial_targets SET body_md5='947bec147f1a4fea7aea9c17e96ede41',raw_md5='947bec147f1a4fea7aea9c17e96ede41'
-  WHERE signature='public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)';
- END IF;
-END $reviewed_campo_history$;
+  -- [audit sicurezza 2026-08-27] solo staff piattaforma (era esposta a chiunque: totale ordini di TUTTE le aziende)
+  IF NOT public.is_platform_staff(auth.uid()) THEN
+    RAISE EXCEPTION 'accesso negato: solo staff di piattaforma' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY
+    SELECT COUNT(*)::bigint, COALESCE(SUM(o.total_amount), 0)::numeric
+    FROM public.orders o;
+END;
+$protected_body$;
+BEGIN
+ SELECT * INTO entry FROM pg_proc WHERE oid=to_regprocedure('public.get_total_orders_value()');
+ IF NOT FOUND OR entry.prosecdef OR strpos(entry.prosrc,'private.commercial_rpc_restricted(')=0 THEN RAISE EXCEPTION 'EIC_FINANCIAL_TOTAL_ENTRYPOINT';END IF;
+ wrapper_hash:=md5(entry.prosrc);
+ SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
+ SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
+ IF inv.oid IS NULL OR raw.oid IS NULL OR inv.prosecdef OR NOT raw.prosecdef OR entry.pronargs<>0
+ OR pg_get_function_result(inv.oid)<>'TABLE(total_count bigint, total_value numeric)'
+ OR pg_get_function_result(raw.oid)<>'TABLE(total_count bigint, total_value numeric)'
+ OR md5(protected_body)<>'74b3c241fa3017438d0bd710f5589b2c' THEN RAISE EXCEPTION 'EIC_FINANCIAL_TOTAL_BOUNDARY';END IF;
+ IF md5(inv.prosrc)='74b3c241fa3017438d0bd710f5589b2c' AND md5(raw.prosrc)='74b3c241fa3017438d0bd710f5589b2c'
+ AND inv.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql') AND raw.prolang=inv.prolang THEN RETURN;END IF;
+ IF md5(inv.prosrc)<>'845917e3ba98100c1acb9455eff8d094' OR md5(raw.prosrc)<>'845917e3ba98100c1acb9455eff8d094'
+ OR inv.prolang<>(SELECT oid FROM pg_language WHERE lanname='sql') OR raw.prolang<>inv.prolang THEN RAISE EXCEPTION 'EIC_FINANCIAL_TOTAL_UNREVIEWED_PAIR';END IF;
+ FOR impl IN SELECT * FROM pg_proc WHERE oid IN(inv.oid,raw.oid) LOOP
+  definition:=pg_get_functiondef(impl.oid);
+  IF cardinality(string_to_array(definition,impl.prosrc))<>2 OR cardinality(string_to_array(definition,'LANGUAGE sql'))<>2 THEN RAISE EXCEPTION 'EIC_FINANCIAL_TOTAL_DEFINITION';END IF;
+  definition:=replace(replace(definition,impl.prosrc,protected_body),'LANGUAGE sql','LANGUAGE plpgsql');
+  EXECUTE definition;
+  IF EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=impl.oid AND (p.prosrc<>protected_body OR p.prosecdef IS DISTINCT FROM impl.prosecdef OR p.proacl IS DISTINCT FROM impl.proacl OR p.proconfig IS DISTINCT FROM impl.proconfig OR p.prorettype<>impl.prorettype OR p.proretset<>impl.proretset OR p.provolatile<>impl.provolatile OR p.proisstrict<>impl.proisstrict OR p.proowner<>impl.proowner)) THEN RAISE EXCEPTION 'EIC_FINANCIAL_TOTAL_PRESERVATION';END IF;
+ END LOOP;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=entry.oid)<>wrapper_hash THEN RAISE EXCEPTION 'EIC_FINANCIAL_TOTAL_WRAPPER_CHANGED';END IF;
+END $aggregate_platform_guard$;
+
+-- Reviewed canonical source variants. Exact paired hashes select a baseline;
+-- other bodies remain unapproved. No original implementation is rewritten here.
+CREATE TEMP TABLE eic_commercial_financial_alternates(signature text PRIMARY KEY,body_md5 text NOT NULL,raw_md5 text NOT NULL,post_md5 text NOT NULL) ON COMMIT DROP;
+INSERT INTO pg_temp.eic_commercial_financial_alternates VALUES
+('public.cruscotto_trend_12m(uuid)','cbc91c80c21c2964ff2d8393c797b027','cbc91c80c21c2964ff2d8393c797b027','8989c2ab858af7462f379f179fa8a3b6'),
+('public.data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)','a42ceeb924570e7c530e4929a54fa562','a42ceeb924570e7c530e4929a54fa562','fddee678248b22fabc1dd5c8bce000ad'),
+('public.silvio_universal_search(uuid,text,integer)','6de5e0b3f2ed46755b1c1b89e5c94643','6de5e0b3f2ed46755b1c1b89e5c94643','95a7ccee825bd6311f1d764472d23770'),
+('public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)','947bec147f1a4fea7aea9c17e96ede41','947bec147f1a4fea7aea9c17e96ede41','947bec147f1a4fea7aea9c17e96ede41'),
+('public.commessa_avvia(uuid)','67f8ed225329b2fb153c54eac74fb0a4','67f8ed225329b2fb153c54eac74fb0a4','3c1b168cbba45081b1a70fcbb0d55f82'),
+('public.commessa_generale_crea(uuid,text,text,uuid,numeric,text)','12c62bc2932d30f8f6279959e7908cad','12c62bc2932d30f8f6279959e7908cad','12c62bc2932d30f8f6279959e7908cad'),
+('public.converti_modulo_commessa_atomic(text,uuid,boolean,boolean,text,uuid[])','d1f72c5df52bdd6c8c7a175e252f9241','d1f72c5df52bdd6c8c7a175e252f9241','d1f72c5df52bdd6c8c7a175e252f9241'),
+('public.crea_commessa_preventivo_atomic(uuid,jsonb,jsonb,jsonb,jsonb,integer)','cc125fbd3d88f099d236f84cc6001817','cc125fbd3d88f099d236f84cc6001817','cc125fbd3d88f099d236f84cc6001817'),
+('public.generale_applicativo_crea(uuid,uuid,jsonb)','2bc0094a17392394fabc8efe22977a71','2bc0094a17392394fabc8efe22977a71','2bc0094a17392394fabc8efe22977a71');
+DO $reviewed_source_histories$
+BEGIN
+ UPDATE pg_temp.eic_commercial_financial_targets t SET body_md5=v.body_md5,raw_md5=v.raw_md5
+ FROM pg_temp.eic_commercial_financial_alternates v
+ JOIN pg_proc entry ON entry.oid=to_regprocedure(v.signature)
+ JOIN pg_proc inv ON inv.pronamespace='private'::regnamespace AND inv.proname='commercial_rls_rpc_'||entry.oid AND inv.proargtypes=entry.proargtypes
+ JOIN pg_proc raw ON raw.pronamespace='private'::regnamespace AND raw.proname='commercial_raw_rpc_'||entry.oid AND raw.proargtypes=entry.proargtypes
+ WHERE t.signature=v.signature AND NOT inv.prosecdef AND raw.prosecdef
+ AND md5(inv.prosrc)=v.body_md5 AND md5(raw.prosrc)=v.raw_md5;
+END $reviewed_source_histories$;
 DO $preflight$
 DECLARE t record; entry record; inv record; raw record;
 BEGIN
@@ -105,27 +156,28 @@ REVOKE ALL ON private.commessa_importi_lettori_scoperti FROM PUBLIC,anon,authent
 -- RLS invoker clones only. Legacy raw definers, public wrappers and audit
 -- definitions remain byte-for-byte unchanged. No production OID is embedded.
 DO $arcore_readers$
-DECLARE r record; step jsonb; public_oid oid; clone_oid oid; raw_oid oid;
+DECLARE r record; target record; step jsonb; public_oid oid; clone_oid oid; raw_oid oid;
  original text; revised text; definition text; arguments text; occurrences integer;
  wrapper_hash text; raw_hash text;
 BEGIN
  FOR r IN SELECT * FROM (VALUES
-  ('acquisti_materiali_da_ordinare(uuid)', '6253da8b7b6597d11915eeef86665fea', '6253da8b7b6597d11915eeef86665fea', '0d8d9e96fa1585fbe68187206d194194', '[{"old": "join public.orders o on o.id = v.order_id", "new": "join public.orders_visibili o on o.id = v.order_id", "count": 1}]'::jsonb),
-  ('cg_lavori_in_corso(uuid,integer)', 'e3c29f24b0774b9b4e1f0612693d385b', '9e14fb81d7cbf4297db2aff7ab7c8f23', '9105d650d3804be4696d3d826dac69c3', '[{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('cliente_rate_commesse(uuid)', '4ef0428bd2c7d7e050b679e6ee375ad8', '4ef0428bd2c7d7e050b679e6ee375ad8', 'c05a43fbf120a0c44747b8eeb32d4a44', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}]'::jsonb),
-  ('commessa_generale_riepilogo(uuid)', '06a0cccaf1abe5af5f7f66b14ba3343e', '06a0cccaf1abe5af5f7f66b14ba3343e', '956e301a15fdc7f1914d2fd2cd098b24', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}, {"old": "from public.orders gg where", "new": "from public.orders_visibili gg where", "count": 2}]'::jsonb),
-  ('commesse_da_completare(uuid,uuid,integer)', '3b50ca5aabd9f9721cd70034523c2002', '3b50ca5aabd9f9721cd70034523c2002', '8d4ea0cc9ab4faa7982545483e6b8336', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('cruscotto_indicatori(uuid)', '3b61a9418061bd2f8fddc15b320a5b89', '3b1b32ceb75fb7bee1aa376a468059db', 'a8adf0e1ffa73117d6c5ba8751c094ca', '[{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('cruscotto_trend_12m(uuid)', 'f187cd4025c99996ed22533b5f834305', 'f187cd4025c99996ed22533b5f834305', '798bc08fcc4ccfc91c4b42fb58f2012f', '[{"old": "from public.orders o, bounds b", "new": "from public.orders_visibili o, bounds b", "count": 1}]'::jsonb),
-  ('data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)', 'cea0f92c7ff36ce29e28fb0760e3ea25', 'cea0f92c7ff36ce29e28fb0760e3ea25', 'eaed9bd447c27f9c352907c89316441b', '[{"old": "FROM public.orders o WHERE o.id = p_order_id", "new": "FROM public.orders_visibili o WHERE o.id = p_order_id", "count": 2}]'::jsonb),
-  ('generale_unita_elenco(uuid)', 'a1e56f13059a49d93f03bee74c6d945d', 'a1e56f13059a49d93f03bee74c6d945d', '65aad6f2bd283efdd507822a2528dedc', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('get_company_order_stats()', '9b54a0451c1d030a9bbc69c9cab2ca74', '9b54a0451c1d030a9bbc69c9cab2ca74', '1f120855d76efe2660526937a9c99ec0', '[{"old": "FROM public.orders o\n", "new": "FROM public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('get_cruscotto_stats(uuid,date,date)', '532c03ba54317e4f2e0c561ab197ad98', '532c03ba54317e4f2e0c561ab197ad98', '46bbe1554de5042fa89fae2d3fe2af71', '[{"old": "FROM orders\n", "new": "FROM public.orders_visibili\n", "count": 8}, {"old": "FROM orders o\n", "new": "FROM public.orders_visibili o\n", "count": 1}, {"old": "JOIN orders o ON", "new": "JOIN public.orders_visibili o ON", "count": 1}]'::jsonb),
-  ('get_total_orders_value()', '74b3c241fa3017438d0bd710f5589b2c', '74b3c241fa3017438d0bd710f5589b2c', '84b34365f38af40d3ce24ffa9b5ef607', '[{"old": "FROM public.orders o;", "new": "FROM public.orders_visibili o;", "count": 1}]'::jsonb),
-  ('silvio_detect_frodi_anomalie(uuid)', '8a12cbc0fd791201797f0cf6ac8eb908', '8a12cbc0fd791201797f0cf6ac8eb908', 'ebbc803009a38a54c03eecf3940a80c7', '[{"old": "FROM public.orders\n", "new": "FROM public.orders_visibili\n", "count": 2}]'::jsonb),
-  ('silvio_universal_search(uuid,text,integer)', '04d6b9dfa2a97d412c9055e4b771e370', '04d6b9dfa2a97d412c9055e4b771e370', '8dfbe56ece3214dca30dcbee49a066a1', '[{"old": "FROM public.orders\n", "new": "FROM public.orders_visibili\n", "count": 1}]'::jsonb)
- ) AS approved(signature,expected_clone_md5,expected_raw_md5,replacement_md5,steps) LOOP
-  public_oid:=to_regprocedure('public.'||r.signature);
+  ('acquisti_materiali_da_ordinare(uuid)', '[{"expected_clone_md5": "6253da8b7b6597d11915eeef86665fea", "expected_raw_md5": "6253da8b7b6597d11915eeef86665fea", "replacement_md5": "0d8d9e96fa1585fbe68187206d194194", "steps": [{"old": "join public.orders o on o.id = v.order_id", "new": "join public.orders_visibili o on o.id = v.order_id", "count": 1}]}]'::jsonb),
+  ('cg_lavori_in_corso(uuid,integer)', '[{"expected_clone_md5": "e3c29f24b0774b9b4e1f0612693d385b", "expected_raw_md5": "9e14fb81d7cbf4297db2aff7ab7c8f23", "replacement_md5": "9105d650d3804be4696d3d826dac69c3", "steps": [{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]}]'::jsonb),
+  ('cliente_rate_commesse(uuid)', '[{"expected_clone_md5": "4ef0428bd2c7d7e050b679e6ee375ad8", "expected_raw_md5": "4ef0428bd2c7d7e050b679e6ee375ad8", "replacement_md5": "c05a43fbf120a0c44747b8eeb32d4a44", "steps": [{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}]}]'::jsonb),
+  ('commessa_generale_riepilogo(uuid)', '[{"expected_clone_md5": "06a0cccaf1abe5af5f7f66b14ba3343e", "expected_raw_md5": "06a0cccaf1abe5af5f7f66b14ba3343e", "replacement_md5": "956e301a15fdc7f1914d2fd2cd098b24", "steps": [{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}, {"old": "from public.orders gg where", "new": "from public.orders_visibili gg where", "count": 2}]}]'::jsonb),
+  ('commesse_da_completare(uuid,uuid,integer)', '[{"expected_clone_md5": "3b50ca5aabd9f9721cd70034523c2002", "expected_raw_md5": "3b50ca5aabd9f9721cd70034523c2002", "replacement_md5": "8d4ea0cc9ab4faa7982545483e6b8336", "steps": [{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]}]'::jsonb),
+  ('cruscotto_indicatori(uuid)', '[{"expected_clone_md5": "3b61a9418061bd2f8fddc15b320a5b89", "expected_raw_md5": "3b1b32ceb75fb7bee1aa376a468059db", "replacement_md5": "a8adf0e1ffa73117d6c5ba8751c094ca", "steps": [{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]}]'::jsonb),
+  ('cruscotto_trend_12m(uuid)', '[{"expected_clone_md5": "f187cd4025c99996ed22533b5f834305", "expected_raw_md5": "f187cd4025c99996ed22533b5f834305", "replacement_md5": "798bc08fcc4ccfc91c4b42fb58f2012f", "steps": [{"old": "from public.orders o, bounds b", "new": "from public.orders_visibili o, bounds b", "count": 1}]}, {"expected_clone_md5": "cbc91c80c21c2964ff2d8393c797b027", "expected_raw_md5": "cbc91c80c21c2964ff2d8393c797b027", "replacement_md5": "8989c2ab858af7462f379f179fa8a3b6", "steps": [{"old": "from public.orders o, bounds b", "new": "from public.orders_visibili o, bounds b", "count": 1}]}]'::jsonb),
+  ('data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)', '[{"expected_clone_md5": "cea0f92c7ff36ce29e28fb0760e3ea25", "expected_raw_md5": "cea0f92c7ff36ce29e28fb0760e3ea25", "replacement_md5": "eaed9bd447c27f9c352907c89316441b", "steps": [{"old": "FROM public.orders o WHERE o.id = p_order_id", "new": "FROM public.orders_visibili o WHERE o.id = p_order_id", "count": 2}]}, {"expected_clone_md5": "a42ceeb924570e7c530e4929a54fa562", "expected_raw_md5": "a42ceeb924570e7c530e4929a54fa562", "replacement_md5": "fddee678248b22fabc1dd5c8bce000ad", "steps": [{"old": "FROM public.orders o WHERE o.id = p_order_id", "new": "FROM public.orders_visibili o WHERE o.id = p_order_id", "count": 2}]}]'::jsonb),
+  ('generale_unita_elenco(uuid)', '[{"expected_clone_md5": "a1e56f13059a49d93f03bee74c6d945d", "expected_raw_md5": "a1e56f13059a49d93f03bee74c6d945d", "replacement_md5": "65aad6f2bd283efdd507822a2528dedc", "steps": [{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]}]'::jsonb),
+  ('get_company_order_stats()', '[{"expected_clone_md5": "9b54a0451c1d030a9bbc69c9cab2ca74", "expected_raw_md5": "9b54a0451c1d030a9bbc69c9cab2ca74", "replacement_md5": "1f120855d76efe2660526937a9c99ec0", "steps": [{"old": "FROM public.orders o\n", "new": "FROM public.orders_visibili o\n", "count": 1}]}]'::jsonb),
+  ('get_cruscotto_stats(uuid,date,date)', '[{"expected_clone_md5": "532c03ba54317e4f2e0c561ab197ad98", "expected_raw_md5": "532c03ba54317e4f2e0c561ab197ad98", "replacement_md5": "46bbe1554de5042fa89fae2d3fe2af71", "steps": [{"old": "FROM orders\n", "new": "FROM public.orders_visibili\n", "count": 8}, {"old": "FROM orders o\n", "new": "FROM public.orders_visibili o\n", "count": 1}, {"old": "JOIN orders o ON", "new": "JOIN public.orders_visibili o ON", "count": 1}]}]'::jsonb),
+  ('get_total_orders_value()', '[{"expected_clone_md5": "74b3c241fa3017438d0bd710f5589b2c", "expected_raw_md5": "74b3c241fa3017438d0bd710f5589b2c", "replacement_md5": "84b34365f38af40d3ce24ffa9b5ef607", "steps": [{"old": "FROM public.orders o;", "new": "FROM public.orders_visibili o;", "count": 1}]}, {"expected_clone_md5": "845917e3ba98100c1acb9455eff8d094", "expected_raw_md5": "845917e3ba98100c1acb9455eff8d094", "replacement_md5": "7538170aeb6d854f852404c9578244ca", "steps": [{"old": "FROM public.orders;", "new": "FROM public.orders_visibili;", "count": 1}]}]'::jsonb),
+  ('silvio_detect_frodi_anomalie(uuid)', '[{"expected_clone_md5": "8a12cbc0fd791201797f0cf6ac8eb908", "expected_raw_md5": "8a12cbc0fd791201797f0cf6ac8eb908", "replacement_md5": "ebbc803009a38a54c03eecf3940a80c7", "steps": [{"old": "FROM public.orders\n", "new": "FROM public.orders_visibili\n", "count": 2}]}]'::jsonb),
+  ('silvio_universal_search(uuid,text,integer)', '[{"expected_clone_md5": "04d6b9dfa2a97d412c9055e4b771e370", "expected_raw_md5": "04d6b9dfa2a97d412c9055e4b771e370", "replacement_md5": "8dfbe56ece3214dca30dcbee49a066a1", "steps": [{"old": "FROM public.orders\n", "new": "FROM public.orders_visibili\n", "count": 1}]}, {"expected_clone_md5": "6de5e0b3f2ed46755b1c1b89e5c94643", "expected_raw_md5": "6de5e0b3f2ed46755b1c1b89e5c94643", "replacement_md5": "95a7ccee825bd6311f1d764472d23770", "steps": [{"old": "FROM public.orders\n", "new": "FROM public.orders_visibili\n", "count": 1}]}]'::jsonb)
+ ) AS approved(signature,variants) LOOP
+  target:=r;
+  public_oid:=to_regprocedure('public.'||target.signature);
   IF public_oid IS NULL THEN RAISE EXCEPTION 'Missing approved reader %',r.signature;END IF;
   SELECT oidvectortypes(p.proargtypes),md5(p.prosrc) INTO arguments,wrapper_hash FROM pg_proc p WHERE p.oid=public_oid;
   clone_oid:=to_regprocedure(format('private.commercial_rls_rpc_%s(%s)',public_oid,arguments));
@@ -134,7 +186,10 @@ BEGIN
   IF (SELECT p.prosecdef FROM pg_proc p WHERE p.oid=clone_oid) THEN RAISE EXCEPTION 'Reader clone must remain invoker: %',r.signature;END IF;
   SELECT p.prosrc INTO original FROM pg_proc p WHERE p.oid=clone_oid;
   SELECT md5(p.prosrc) INTO raw_hash FROM pg_proc p WHERE p.oid=raw_oid;
-  IF md5(original)<>r.expected_clone_md5 OR raw_hash<>r.expected_raw_md5 THEN RAISE EXCEPTION 'Unreviewed reader body drift: %',r.signature;END IF;
+  SELECT target.signature AS signature,v.* INTO r
+   FROM jsonb_to_recordset(target.variants) AS v(expected_clone_md5 text,expected_raw_md5 text,replacement_md5 text,steps jsonb)
+   WHERE v.expected_clone_md5=md5(original) AND v.expected_raw_md5=raw_hash;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unreviewed reader body drift: %',target.signature;END IF;
   revised:=original;
   FOR step IN SELECT value FROM jsonb_array_elements(r.steps) LOOP
    occurrences:=(length(revised)-length(replace(revised,step->>'old','')))/length(step->>'old');
@@ -256,6 +311,17 @@ BEGIN
   SELECT p.oid,p.prosrc INTO clone_oid,before FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
    WHERE n.nspname='private' AND p.proname='commercial_rls_rpc_'||public_oid::text AND NOT p.prosecdef
    AND p.proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=public_oid);
+  -- Only this routine has a second reviewed repair source. Match the exact
+  -- raw/invoker pair and preserve comments/blank lines of each accepted body.
+  IF r.signature='commessa_avvia(uuid)' THEN
+   IF md5(before)='67f8ed225329b2fb153c54eac74fb0a4' THEN
+    r.expected_md5:='67f8ed225329b2fb153c54eac74fb0a4';r.new_md5:='3c1b168cbba45081b1a70fcbb0d55f82';
+   END IF;
+   IF NOT EXISTS(SELECT 1 FROM pg_proc raw WHERE raw.pronamespace='private'::regnamespace
+    AND raw.proname='commercial_raw_rpc_'||public_oid::text AND raw.prosecdef
+    AND raw.proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=public_oid)
+    AND md5(raw.prosrc)=r.expected_md5) THEN RAISE EXCEPTION 'Reviewed mutator raw pair changed: %',r.signature;END IF;
+  END IF;
   IF clone_oid IS NULL OR md5(before) IS DISTINCT FROM r.expected_md5 THEN RAISE EXCEPTION 'Reviewed mutator source changed: %',r.signature;END IF;
   after:=before;
   FOR pair IN SELECT value FROM jsonb_array_elements(r.pairs) LOOP
@@ -272,7 +338,7 @@ END $mutators$;
 -- Only source-reviewed implementations are registered. Exact hashes bind
 -- these decisions to this implementation and invalidate them on any change.
 DO $verified_implementations$
-DECLARE r record; entry_oid oid; inv record;
+DECLARE r record; entry_oid oid; inv record; approved_post_md5 text;
 BEGIN
  FOR r IN SELECT * FROM (VALUES
 ('calculate_order_salesperson_commission(uuid,uuid,text,numeric)','d13cabc1d0f5a5e32677d8cf93f1e6ff','Explicit exact-source adapter; see reviewed replacements'),
@@ -315,8 +381,13 @@ BEGIN
   SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace
    AND proname='commercial_rls_rpc_'||entry_oid
    AND proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=entry_oid);
-  IF r.signature='campo_acquisto_verifica(uuid,text,numeric,uuid,text)' AND md5(inv.prosrc)='947bec147f1a4fea7aea9c17e96ede41' THEN r.body_md5:='947bec147f1a4fea7aea9c17e96ede41';END IF;
-  IF NOT FOUND OR inv.prosecdef OR md5(inv.prosrc)<>r.body_md5 THEN
+  SELECT alternate.post_md5 INTO approved_post_md5
+  FROM pg_temp.eic_commercial_financial_alternates alternate
+  JOIN pg_temp.eic_commercial_financial_targets target USING(signature)
+  WHERE alternate.signature='public.'||r.signature
+   AND alternate.body_md5=target.body_md5 AND alternate.raw_md5=target.raw_md5;
+  IF FOUND THEN r.body_md5:=approved_post_md5;END IF;
+  IF inv.oid IS NULL OR inv.prosecdef OR md5(inv.prosrc)<>r.body_md5 THEN
    RAISE EXCEPTION 'EIC_FINANCIAL_VERIFIED_SOURCE_DRIFT %',r.signature;
   END IF;
   INSERT INTO private.commessa_importi_lettori_verificati(funzione,motivo,body_md5)

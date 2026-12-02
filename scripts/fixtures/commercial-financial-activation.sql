@@ -9,12 +9,12 @@ SET LOCAL session_replication_role=replica;
 INSERT INTO public.companies(id,name,email,status,payment_method) VALUES
  ('ac100000-0000-4000-a000-000000000001','Arcore compatibility laboratory','arcore-ci@example.test','active','comped'),
  ('ac100000-0000-4000-a000-000000000002','Foreign laboratory','foreign-ci@example.test','active','comped');
-INSERT INTO auth.users(id) SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(10,14)n;
+INSERT INTO auth.users(id) SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(10,15)n;
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email)
  SELECT id,CASE WHEN id='ac100000-0000-4000-a000-000000000014' THEN 'ac100000-0000-4000-a000-000000000002'::uuid ELSE 'ac100000-0000-4000-a000-000000000001'::uuid END,'Synthetic','Actor',id||'@example.test' FROM auth.users WHERE id::text LIKE 'ac100000-%';
-INSERT INTO public.user_roles(user_id,role) SELECT id,CASE WHEN id='ac100000-0000-4000-a000-000000000010' THEN 'company_admin'::public.app_role WHEN id='ac100000-0000-4000-a000-000000000013' THEN 'salesperson'::public.app_role ELSE 'company_staff'::public.app_role END FROM public.profiles WHERE id::text LIKE 'ac100000-%';
+INSERT INTO public.user_roles(user_id,role) SELECT id,CASE WHEN id='ac100000-0000-4000-a000-000000000015' THEN 'super_admin'::public.app_role WHEN id='ac100000-0000-4000-a000-000000000010' THEN 'company_admin'::public.app_role WHEN id='ac100000-0000-4000-a000-000000000013' THEN 'salesperson'::public.app_role ELSE 'company_staff'::public.app_role END FROM public.profiles WHERE id::text LIKE 'ac100000-%';
 INSERT INTO public.staff_permissions(user_id,company_id,permessi_dettagliati,can_view_orders,can_edit_orders,can_delete_orders,can_view_order_amounts,can_view_order_payment_status,can_view_costs,can_view_margins,can_manage_purchasing,can_view_marketing,can_view_marketing_opportunities,can_edit_marketing_opportunities,can_view_marketing_appointments)
- SELECT id,company_id,true,true,true,true,id='ac100000-0000-4000-a000-000000000012',true,false,false,false,true,true,true,true FROM public.profiles WHERE id::text LIKE 'ac100000-%' AND id<>'ac100000-0000-4000-a000-000000000010';
+ SELECT id,company_id,true,true,true,true,id='ac100000-0000-4000-a000-000000000012',true,false,false,false,true,true,true,true FROM public.profiles WHERE id::text LIKE 'ac100000-%' AND id NOT IN('ac100000-0000-4000-a000-000000000010','ac100000-0000-4000-a000-000000000015');
 INSERT INTO public.company_feature_overrides(company_id,feature_key,is_enabled) VALUES('ac100000-0000-4000-a000-000000000001','crm_advanced_access',true),('ac100000-0000-4000-a000-000000000001','crm_private_calendars',true),('ac100000-0000-4000-a000-000000000001','crm_self_booking',false),('ac100000-0000-4000-a000-000000000001','crm_public_calendars',false);
 INSERT INTO private.commercial_access_serialization(company_id) VALUES('ac100000-0000-4000-a000-000000000001'),('ac100000-0000-4000-a000-000000000002');
 INSERT INTO public.marketing_pipelines(id,company_id,name,position) SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'ac100000-0000-4000-a000-000000000001','Existing '||n,n FROM generate_series(21,23)n;
@@ -37,6 +37,7 @@ DO $activation$
 DECLARE created jsonb;
 BEGIN
  -- This is the actual UI RPC, not an INSERT into the protected policy table.
+ BEGIN PERFORM public.get_total_orders_value();RAISE EXCEPTION 'EIC_ARCORE_COMPANY_ADMIN_PLATFORM_TOTAL_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  created:=public.commercial_create_pipeline('ac100000-0000-4000-a000-000000000001','Arcore laboratory','[{"name":"New","auto_status":"open"}]','{"mode":"admin","grants":[],"protect_values":true}');
  IF created->>'id' IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_PIPELINE_NOT_CREATED';END IF;
  PERFORM set_config('eic.fixture.arcore',created->>'id',true);
@@ -65,6 +66,18 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.order_installments WHERE order_id='ac100000-0000-4000-a000-000000000040' AND is_paid) THEN RAISE EXCEPTION 'EIC_ARCORE_PAID_CHILD_SEED_MISSING';END IF;
  IF EXISTS(SELECT 1 FROM public.public_booking_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_DRAFT_PUBLICLY_LISTED';END IF;
 END $catalog$;
+-- The global aggregate remains available to actual platform staff only.
+DO $platform_total$
+DECLARE expected_count bigint;expected_value numeric;actual record;
+BEGIN
+ SELECT count(*),coalesce(sum(total_amount),0) INTO expected_count,expected_value FROM public.orders;
+ PERFORM set_config('request.jwt.claim.sub','ac100000-0000-4000-a000-000000000015',true);
+ PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"ac100000-0000-4000-a000-000000000015"}',true);
+ SET LOCAL ROLE authenticated;
+ SELECT * INTO actual FROM public.get_total_orders_value();
+ IF actual.total_count IS DISTINCT FROM expected_count OR actual.total_value IS DISTINCT FROM expected_value THEN RAISE EXCEPTION 'EIC_ARCORE_PLATFORM_TOTAL_PERMISSION_LOST';END IF;
+ RESET ROLE;
+END $platform_total$;
 -- Independent operational, finance-authorized, salesperson and foreign actors.
 DO $roles$
 DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;
@@ -76,6 +89,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
   SET LOCAL ROLE authenticated;
+  BEGIN PERFORM public.get_total_orders_value();RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_PLATFORM_TOTAL_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
    IF public.commercial_can_access('ac100000-0000-4000-a000-000000000001','calendar','ac100000-0000-4000-a000-000000000031','view') OR EXISTS(SELECT 1 FROM public.marketing_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_PRIVATE_DRAFT_LEAK';END IF;
   IF actor='ac100000-0000-4000-a000-000000000014' THEN
    IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='ac100000-0000-4000-a000-000000000040') THEN RAISE EXCEPTION 'EIC_ARCORE_FOREIGN_ORDER_LEAK';END IF;

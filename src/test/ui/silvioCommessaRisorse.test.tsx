@@ -5,7 +5,7 @@ import { changeFormControl } from "@/test/helpers/changeFormControl";
  * l'offerta di una ditta si collega alla sua richiesta e diventa l'ordine in bozza.
  * Lettori e database finti, dati inventati.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -71,6 +71,14 @@ const contesto: ContestoRisorse = {
   fornitori: [{ id: FORNITORE, nome: "Termoidraulica Prova", lead_time_days: 7 }],
   storicoAcquisti: [],
 };
+
+// Le scadenze delle proposte sono confrontate anche con Date: lo stesso oggi
+// del contesto rende stabile il caso «ordinare entro», mantenendo veri i timer UI.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${contesto.oggi}T12:00:00Z`));
+});
+afterEach(() => { vi.useRealTimers(); });
 
 function dbFinto() {
   const salvati: Record<string, unknown>[] = [];

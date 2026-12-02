@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FatturaElettronicaPannello } from "@/components/fatturazione/FatturaElettronicaPannello";
@@ -27,7 +27,16 @@ const conQuery = (ui: ReactNode) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
 );
 
-afterEach(cleanup);
+// Il pannello conta giorni di calendario locali, mentre le date della fixture
+// usano ISO UTC: a mezzogiorno coincidono anche nei runner UTC ed Europe/Rome.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("FatturaElettronicaPannello: «Emetti» per una bozza", () => {
   it("una bozza col gancio onEmetti mostra «Emetti» e chiede conferma prima di assegnare il numero", async () => {
@@ -119,6 +128,12 @@ describe("Giorni per mandarla allo SDI", () => {
 
   it("una fattura di ieri: restano 11 giorni", () => {
     render(conQuery(<FatturaElettronicaPannello doc={daInviare(giorniFa(1))} azienda={null} tipoLabel="Fattura" onEsportaXml={noop} />));
+    expect(screen.getByTestId("giorni-per-sdi")).toHaveTextContent("Restano 11 giorni per mandarla allo SDI");
+  });
+
+  it("dopo mezzanotte conta la data locale del documento, non il giorno UTC", () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 0, 30));
+    render(conQuery(<FatturaElettronicaPannello doc={daInviare("2026-12-02")} azienda={null} tipoLabel="Fattura" onEsportaXml={noop} />));
     expect(screen.getByTestId("giorni-per-sdi")).toHaveTextContent("Restano 11 giorni per mandarla allo SDI");
   });
 
