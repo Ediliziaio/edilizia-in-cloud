@@ -20,7 +20,7 @@ async function equivalent(cases:{value:unknown;bucket:string|null;key:string}[])
  expect(result[0]).toEqual({compared:cases.length,different:0,candidate_different:0,predicate_different:0});
 }
 it('preserves exact outputs, duplicates, URL decoding, bucket inheritance, excluded keys and depth limits',async()=>{
- const values=[null,false,123,'raw.pdf',{path:'one.pdf',bucket:'quote-pdfs'},{path:123,bucket:'quote-pdfs'},{path:false,bucket:'quote-pdfs'},{path:null as null,bucket:'quote-pdfs'},
+ const values:unknown[]=[null,false,123,'raw.pdf',{path:'one.pdf',bucket:'quote-pdfs'},{path:123,bucket:'quote-pdfs'},{path:false,bucket:'quote-pdfs'},{path:null as null,bucket:'quote-pdfs'},
  {image_storage_paths:['one.jpg',123,false,null,['two.jpg'],{src:'three.jpg'}]},
  {url:'https://synthetic.invalid/storage/v1/object/sign/quote-pdfs/a%20b.pdf?token=synthetic',other_url:'https://synthetic.invalid/not-storage.pdf'},
  {raw_text:{path:'excluded.pdf'},notes:['ignore.pdf'],structured_fields:{url:'ignored.pdf'},input_json:{storage_bucket:'surveys',path:'survey.pdf',nested:{thumbnail_url:'thumb.jpg'}}},
