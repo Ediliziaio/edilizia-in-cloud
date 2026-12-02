@@ -71431,6 +71431,7 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF și Word",
   "Chiudi PDF": "Închide PDF",
   "Vedi cosa manca": "Vezi ce lipsește",
+  "PDF approvato": "PDF aprobat",
   "Cerca una voce…": "Caută o poziție…",
   "Nessuna voce con «{testo}».": "Nicio poziție cu «{testo}».",
   "Aggiungi in {sezione}": "Adaugă în {sezione}",
@@ -71633,6 +71634,5 @@ const dizionario: Dizionario = {
   "Totale (IVA compresa)": "Total (TVA inclus)",
   "Impossibile aprire il PDF. Riprova.": "Nu se poate deschide PDF-ul. Mai încearcă.",
   "Impossibile salvare il documento. Riprova.": "Nu se poate salva documentul. Mai încearcă.",
-  "PDF approvato": "PDF aprobat",
 };
 export default dizionario;

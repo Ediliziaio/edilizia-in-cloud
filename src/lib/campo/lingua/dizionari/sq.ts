@@ -71346,6 +71346,7 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF dhe Word",
   "Chiudi PDF": "Mbyll PDF",
   "Vedi cosa manca": "Shiko çfarë mungon",
+  "PDF approvato": "PDF i miratuar",
   "Cerca una voce…": "Kërko një zë…",
   "Nessuna voce con «{testo}».": "Asnjë zë me «{testo}».",
   "Aggiungi in {sezione}": "Shto te {sezione}",
@@ -71613,6 +71614,5 @@ const dizionario: Dizionario = {
   "Anteprima della tavola non disponibile.": "Pamja paraprake e vizatimit nuk është e disponueshme.",
   "Tavola originale di {titolo}, pagina {pagina}": "Vizatimi origjinal i {titolo}, faqja {pagina}",
   "Seleziona un piano per registrare le vie d’esodo.": "Zgjidh një kat për të regjistruar rrugët e evakuimit.",
-  "PDF approvato": "PDF i miratuar",
 };
 export default dizionario;
