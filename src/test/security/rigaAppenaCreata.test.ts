@@ -36,8 +36,8 @@ function ultimaDefinizione(qualificato: string): { file: string; corpo: string }
     const testo = readFileSync(join(CARTELLA, file), "utf8");
     const trovato = inizio.exec(testo);
     if (!trovato) continue;
-    const fine = testo.indexOf("$function$;", trovato.index);
-    return { file, corpo: testo.slice(trovato.index, fine === -1 ? undefined : fine) };
+    const fine = Math.min(...["$function$;", "$fn$;"].map((t) => { const i = testo.indexOf(t, trovato.index); return i === -1 ? Number.POSITIVE_INFINITY : i; }));
+    return { file, corpo: testo.slice(trovato.index, Number.isFinite(fine) ? fine : undefined) };
   }
   throw new Error(`nessuna migrazione definisce ${qualificato}`);
 }
@@ -80,6 +80,44 @@ describe("la riga appena creata non è «inesistente, quindi vietata»", () => {
     const { corpo } = ultimaDefinizione("private.commercial_actor_scope_allowed");
     // Il controllo deve essere «esiste E non è mia», non «non esiste come mia».
     expect(corpo).toContain("EXISTS(SELECT 1 FROM public.marketing_opportunities WHERE id=p_opportunity_id)");
+  });
+
+  it("il registro dei file non rivendica la grafica di piattaforma", () => {
+    // 02/12/2026: lo snapshot del modello cita `pdf-stock/…` e `module-art/…`, che più
+    // aziende usano di proposito. La prima che le citava se le intestava e le toglieva
+    // alle altre: «Storage reference company mismatch» alla creazione del preventivo.
+    const { corpo } = ultimaDefinizione("private.commercial_storage_register");
+    expect(corpo).toContain("commercial_storage_grafica_condivisa");
+    // E la quarantena non deve più vietare a un'azienda la propria grafica: si vieta solo
+    // il riferimento di un'ALTRA azienda.
+    expect(corpo).not.toMatch(/source_type='__quarantine'\)\)\s*OR\s*EXISTS/i);
+  });
+
+  it("il file appena caricato non è «non citato, quindi vietato»", () => {
+    // Il caricamento avviene prima della riga in order_attachments: la RETURNING
+    // dell'INSERT in storage.objects passava da una regola che pretendeva l'allegato.
+    const { sql } = ultimoFileCon("ALTER POLICY office_attachment_file_read");
+    expect(sql).toContain("office_attachment_file_in_arrivo");
+    const { corpo } = ultimaDefinizione("private.office_attachment_file_in_arrivo");
+    // Solo la finestra prima dell'allegato, e solo a chi potrebbe comunque crearlo.
+    expect(corpo).toContain("not exists (select 1 from public.order_attachments a");
+    expect(corpo).toContain("can_edit_orders");
+  });
+
+  it("le viste nate da proprietario non tornano invoker", () => {
+    // Lo specchio dell'incidente del 10/11: `security_invoker` su una vista che filtra da
+    // sé e legge tabelle senza GRANT per chi chiama non fa trapelare niente, la rende
+    // illeggibile a tutti. Il 02/12 erano cinque, rapportini e prenotazioni comprese.
+    const { sql } = ultimoFileCon("RESET (security_invoker)");
+    for (const vista of [
+      "campo_rapportini_visibili",
+      "public_appointment_slots",
+      "public_booking_calendars",
+      "public_calendar_busy_slots",
+      "public_calendar_owner_prefs",
+    ]) {
+      expect(sql, `${vista} deve restare da proprietario`).toContain(vista);
+    }
   });
 
   it("il guardiano vive nel database, e ogni regola classificata ha il suo motivo", () => {
