@@ -43,7 +43,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           },
           maybeSingle: async () => {
             fake.leggi(aziendaRichiesta, idRichiesto);
-            return { data: aziendaRichiesta === "az" ? fake.anagrafiche.get(idRichiesto) ?? null : null, error: null };
+            return { data: aziendaRichiesta === "az" ? fake.anagrafiche.get(idRichiesto) ?? null : null, error: null as null };
           },
         };
         return query;
@@ -53,7 +53,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         const query = {
           eq: () => query,
           select: () => query,
-          maybeSingle: async () => ({ data: fake.aggiornamentoConRiga ? { id: "ana-1" } : null, error: null }),
+          maybeSingle: async () => ({ data: fake.aggiornamentoConRiga ? { id: "ana-1" } : null, error: null as null }),
         };
         return query;
       },
@@ -235,7 +235,7 @@ describe("cambio di cliente e metodo nell'editor", () => {
   beforeEach(() => {
     if (!HTMLElement.prototype.scrollIntoView) {
       Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
-        value: () => undefined, writable: true, configurable: true,
+        value: (): void => undefined, writable: true, configurable: true,
       });
     }
   });
