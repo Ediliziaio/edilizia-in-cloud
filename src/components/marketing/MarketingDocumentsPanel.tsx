@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -112,6 +113,7 @@ export function MarketingDocumentsPanel({ contactId, opportunityId, companyId, l
       const fileExt = file.name.split(".").pop();
       const filePath = `${companyId}/${contactId}/${crypto.randomUUID()}.${fileExt}`;
 
+      await stageCommercialUpload({companyId,bucket:"marketing-attachments",path:filePath,sourceType:opportunityId?"opportunity":"contact",sourceId:opportunityId??contactId});
       const { error: uploadError } = await supabase.storage
         .from("marketing-attachments")
         .upload(filePath, file);

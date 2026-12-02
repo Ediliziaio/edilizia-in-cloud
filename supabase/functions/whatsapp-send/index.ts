@@ -1,3 +1,4 @@
+import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isTrustedInternalSender, metaSendOutcome } from "./safety.ts";
 import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
@@ -16,6 +17,10 @@ type SendType = "text" | "interactive" | "template" | "document";
 type TemplateLanguageInput = string | { code?: string } | undefined;
 
 interface SendBody {
+  commercialQueueId?: string;
+  commercialRenderFence?:unknown;
+  commercialOpportunityId?: string;
+  commercialCalendarId?: string;
   idempotency_key?: string;
   reply_to_id?: string;
   company_id?: string;
@@ -153,6 +158,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     // Chi arriva col proprio accesso (dall'app) e non da una funzione interna:
     // più sotto si controlla che l'azienda sia la sua.
     let clienteUtente: SupabaseClient | null = null;
+    let actualActorId:string|null=null;
 
     if (!isAuthenticated && authHeader.startsWith("Bearer ")) {
       const token = authHeader.replace("Bearer ", "");
@@ -164,6 +170,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       const { data: { user }, error: authErr } = await supabaseUser.auth.getUser(token);
       isAuthenticated = !authErr && !!user;
       if (isAuthenticated) clienteUtente = supabaseUser;
+      if (isAuthenticated) actualActorId=user!.id;
     }
 
     if (!isAuthenticated) {
@@ -224,6 +231,8 @@ serveConMetriche("whatsapp-send", async (req) => {
       serviceKey,
     );
 
+    const commercialInput={companyId,channel:'whatsapp' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:body.reply_to_id,contactId:body.contact_id,to,actorId:actualActorId,internal:!clienteUtente};
+    const commercial=await assertCommercialMessageSend(adminClient,commercialInput);
     // Gate "carta obbligatoria": blocca l'invio se l'azienda non ha un metodo di pagamento valido.
     // Non per la piattaforma (25/09/2026): i suoi numeri li paga EiC su Meta,
     // non ha una carta da registrare e, come per l'add-on, ne è esente. Prima
@@ -301,7 +310,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     };
     let ticketCitato: string | null = null;
     if (body.reply_to_id != null) {
-      if (clienteUtente || type !== "text" || !body.wa_number_id ||
+      if (type !== "text" || !body.wa_number_id ||
         typeof body.reply_to_id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.reply_to_id)) {
         return new Response(JSON.stringify({ error: "Riferimento al messaggio non valido" }), { status: 400, headers: jsonHeaders });
       }
@@ -421,15 +430,16 @@ serveConMetriche("whatsapp-send", async (req) => {
       return new Response(JSON.stringify({ error: "invalid_idempotency_key" }), { status: 400, headers: jsonHeaders });
     }
     operationDb = adminClient;
-    operation = await claimWhatsAppOperation(adminClient, companyId, "send", body.idempotency_key ?? crypto.randomUUID(),
+    operation = await claimWhatsAppOperation(adminClient, companyId, "send", commercialWhatsAppOperationKey(body.commercialQueueId,body.idempotency_key) ?? crypto.randomUUID(),
       canonicalJson({ payload, number: body.wa_number_id ?? null, phoneNumberId }),
-      { to, type, wa_number_id: body.wa_number_id ?? null, content_text: logContent, from_phone: fromPhoneForLog });
+      { ...(commercial.scope?{}:{to,content_text:logContent}), type, wa_number_id: body.wa_number_id ?? null, from_phone: fromPhoneForLog });
     if (operation.replay) return new Response(JSON.stringify(operation.replay), { status: 200, headers: jsonHeaders });
+    await assertCommercialMessageSend(adminClient,commercialInput);
     const credito = await addebitaMessaggioWhatsApp(
       adminClient,
       companyId,
-      `Messaggio WhatsApp (${type}) verso ${to}`,
-      { to, type, wa_number_id: body.wa_number_id ?? null },
+      commercial.scope?`Messaggio WhatsApp (${type})`:`Messaggio WhatsApp (${type}) verso ${to}`,
+      { ...(commercial.scope?{}:{to}), type, wa_number_id: body.wa_number_id ?? null },
       operation,
     );
     if (!credito.consentito) {
@@ -444,6 +454,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       );
     }
 
+    await assertCommercialMessageSend(adminClient,commercialInput);
     providerAttempted = true;
     const metaRes = await fetch(
       `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
@@ -461,13 +472,13 @@ serveConMetriche("whatsapp-send", async (req) => {
     const metaResult = await metaRes.json();
     const outcome = metaSendOutcome(metaRes.status, metaResult);
     if (outcome.kind === "rejected") {
-      console.error("[whatsapp-send] Meta API error:", metaResult);
+      console.error("[whatsapp-send] Meta API error:",commercial.scope?{code:metaResult.error?.code}:metaResult);
       // Il messaggio non è partito: il credito torna indietro.
-      await finishWhatsAppOperation(adminClient, operation, "rejected", { success: false, meta_error: metaResult.error ?? null });
+      await finishWhatsAppOperation(adminClient, operation, "rejected", { success: false, meta_error: commercial.scope?{code:metaResult.error?.code}:metaResult.error ?? null });
       return new Response(
         JSON.stringify({
-          error: metaResult.error?.message || "Errore invio WhatsApp",
-          meta_error: metaResult.error,
+          error: commercial.scope?"Errore invio WhatsApp":metaResult.error?.message || "Errore invio WhatsApp",
+          meta_error: commercial.scope?{code:metaResult.error?.code}:metaResult.error,
         }),
         { status: 502, headers: jsonHeaders },
       );
@@ -485,11 +496,11 @@ serveConMetriche("whatsapp-send", async (req) => {
     const metaMessageId = outcome.messageId;
     await finishWhatsAppOperation(adminClient, operation, "completed", { success: true, meta_message_id: metaMessageId }, metaMessageId);
 
-    if (logMessage) {
+    if (logMessage || commercial.scope || commercialInput.opportunityId || commercialInput.calendarId) {
       // Il contatto indicato da chi invia vale solo se è di questa azienda;
       // altrimenti lo trova il database dal numero
       // (trg_whatsapp_messages_collega_contatto).
-      let contattoId: string | null = null;
+      let contattoId: string | null = commercial.contactId;
       if (body.contact_id) {
         const { data: contatto } = await adminClient
           .from("marketing_contacts")
@@ -503,6 +514,9 @@ serveConMetriche("whatsapp-send", async (req) => {
         .from("whatsapp_messages")
         .insert({
           company_id: companyId,
+          ...commercialMessageColumns(commercial.scope),...commercialManualMessageColumns(commercialInput),
+          commercial_source_queue_id:body.commercialQueueId??null,
+          commercial_reply_to_id:body.reply_to_id??null,
           wa_number_id: body.wa_number_id ?? null,
           wa_message_id: metaMessageId,
           direction: "outbound",
@@ -526,6 +540,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       { status: 200, headers: jsonHeaders },
     );
   } catch (err: unknown) {
+    if(err instanceof CommercialMessageDenied){if(operation&&operationDb&&!operation.replay&&!providerAttempted)await finishWhatsAppOperation(operationDb,operation,"rejected",{success:false,code:'commercial_revoked'});return new Response(JSON.stringify({error:err.message}),{status:403,headers:jsonHeaders});}
     if (operation && operationDb && !operation.replay) {
       try { await finishWhatsAppOperation(operationDb, operation, "unknown", { success: false, code: "delivery_unknown" }); }
       catch { /* Persisted running state blocks a second provider attempt. */ }

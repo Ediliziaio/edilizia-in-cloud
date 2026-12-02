@@ -8,6 +8,7 @@ export type Purpose =
   | "notifiche";
 
 export interface WANumber {
+  numero?: string | null;
   id: string;
   company_id: string;
   purpose: Purpose;

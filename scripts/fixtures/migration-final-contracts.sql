@@ -15,7 +15,8 @@ end
 $catalogo$;
 
 do $contratti$
-declare requisito record; f record; trovate integer; n_richiami integer;
+declare requisito record; f record; versione record; copia record; guardia record;
+  trovate integer; n_richiami integer; nome_copia text; corpo text; corpi text[];
 begin
   for requisito in
     select * from (values
@@ -35,15 +36,59 @@ begin
   loop
     trovate := 0;
     for f in
-      select p.prosrc from pg_catalog.pg_proc p
+      select p.* from pg_catalog.pg_proc p
         join pg_catalog.pg_namespace n on n.oid=p.pronamespace
        where n.nspname=requisito.schema_nome and p.proname=requisito.funzione_nome
     loop
       trovate := trovate + 1;
-      if f.prosrc !~* requisito.forma_corretta
-         or (requisito.forma_errata is not null and f.prosrc ~* requisito.forma_errata) then
-        raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
+      corpi := ARRAY[f.prosrc];
+      if to_regclass('private.commercial_rpc_versions') is not null then
+        select * into versione from private.commercial_rpc_versions
+          where signature=f.oid::regprocedure::text;
+        if found then
+          -- A registered entrypoint now contains dispatch logic. Validate both
+          -- actual implementations, plus the identity and access of the bridge.
+          if versione.implementation <> 'conditional_invoker' or f.prosecdef
+             or position('private.commercial_rpc_restricted(' in f.prosrc)=0
+             or position('private.commercial_rls_rpc_'||f.oid||'(' in f.prosrc)=0
+             or position('public.commercial_guard_rpc_'||f.oid||'(' in f.prosrc)=0 then
+            raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
+          end if;
+          select p.* into guardia from pg_catalog.pg_proc p
+            join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='public' and p.proname='commercial_guard_rpc_'||f.oid
+              and p.proargtypes=f.proargtypes;
+          if not found or not guardia.prosecdef
+             or position('private.commercial_rpc_assert_legacy(' in guardia.prosrc)=0
+             or position('private.commercial_raw_rpc_'||f.oid||'(' in guardia.prosrc)=0
+             or guardia.prorettype<>f.prorettype or guardia.proretset<>f.proretset
+             or guardia.proargmodes is distinct from f.proargmodes
+             or exists(select 1 from aclexplode(coalesce(guardia.proacl,acldefault('f',guardia.proowner))) a
+               where a.grantee=0 and a.privilege_type='EXECUTE') then
+            raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
+          end if;
+          corpi := ARRAY[]::text[];
+          foreach nome_copia in array ARRAY['commercial_raw_rpc_'||f.oid,'commercial_rls_rpc_'||f.oid] loop
+            select p.* into copia from pg_catalog.pg_proc p
+              join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='private' and p.proname=nome_copia and p.proargtypes=f.proargtypes;
+            if not found or copia.prosecdef is distinct from (nome_copia='commercial_raw_rpc_'||f.oid)
+               or copia.prorettype<>f.prorettype or copia.proretset<>f.proretset
+               or copia.proargmodes is distinct from f.proargmodes
+               or exists(select 1 from aclexplode(coalesce(copia.proacl,acldefault('f',copia.proowner))) a
+                 where a.grantee=0 and a.privilege_type='EXECUTE') then
+              raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
+            end if;
+            corpi := array_append(corpi,copia.prosrc);
+          end loop;
+        end if;
       end if;
+      foreach corpo in array corpi loop
+        if corpo !~* requisito.forma_corretta
+           or (requisito.forma_errata is not null and corpo ~* requisito.forma_errata) then
+          raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
+        end if;
+      end loop;
     end loop;
     if trovate = 0 then
       raise exception 'EIC_FINAL_FUNCTION_MISSING %.%', requisito.schema_nome, requisito.funzione_nome;

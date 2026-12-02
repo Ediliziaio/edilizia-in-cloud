@@ -1,0 +1,11 @@
+alter table marketing_contacts add telefono_normalized text,add opt_out boolean,add optout_whatsapp boolean,add optout_sms boolean,add opt_out_at timestamptz;
+create table commercial_resource_policies(company_id uuid,resource_type text,resource_id uuid);
+create table automation_queue(id uuid primary key,company_id uuid,entity_type text,entity_id text,scope jsonb,allowed boolean default true);
+create function public.commercial_automation_queue_guard(uuid,uuid) returns jsonb language sql stable as $$select jsonb_build_object('allowed',q.allowed,'scope',q.scope) from public.automation_queue q where q.id=$2 and company_id=$1$$;
+create function private.commercial_actor_row_allowed(uuid,uuid,jsonb,text) returns boolean language sql stable as $$select $1='30000000-0000-4000-a000-000000000001'::uuid$$;
+create function private.commercial_system_writer()returns boolean language sql stable as $$select current_setting('role')in('service_role','none')$$;
+create table whatsapp_messages(id uuid primary key default gen_random_uuid(),company_id uuid,contact_id uuid,wa_message_id text,direction text,from_phone text,to_phone text,commercial_pipeline_id uuid,commercial_calendar_id uuid,commercial_opportunity_id uuid);
+create table sms_logs(id uuid primary key default gen_random_uuid(),company_id uuid,contact_id uuid,telnyx_message_id text,direction text,from_number text,to_number text,commercial_pipeline_id uuid,commercial_calendar_id uuid,commercial_opportunity_id uuid);
+create table sms_messages(id uuid primary key default gen_random_uuid(),company_id uuid,telnyx_id text,direction text,from_number text,to_number text);
+grant all on all tables in schema public to service_role;
+create function private.commercial_uuid(text) returns uuid language sql immutable as $$select nullif($1,'')::uuid$$;

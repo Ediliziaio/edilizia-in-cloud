@@ -30,6 +30,15 @@ const registro: string[] = [];
 /** Quello che risponde il database finto: dati e, se c'è, l'errore. */
 type Risposta = { data: unknown; error: { message: string; code?: string } | null };
 const rpc = vi.fn(async (_nome: string, _args: unknown): Promise<Risposta> => ({ data: { ok: true }, error: null }));
+let negaLettureCommerciali = false;
+// Keep the real feature resolver/workspace; this legacy company has advanced access disabled.
+const lettureCommerciali = vi.fn(async (nome: string, _args: unknown): Promise<Risposta> => {
+  if (nome === "resolve_company_features") return { data: [{ feature_key: "crm_advanced_access", is_enabled: false, access_level: "disabled", source: "default" }], error: null };
+  if (nome === "commercial_email_uncertain" || nome === "commercial_sms_uncertain") return negaLettureCommerciali
+    ? { data: null, error: { code: "42501", message: "Access denied" } }
+    : { data: [], error: null };
+  throw new Error(`Unexpected read RPC: ${nome}`);
+});
 /** L'utente ha la riga in staff_permissions? (i 26 venditori importati di Ener no) */
 let rigaPermessi = true;
 /** Cosa restituisce il database al salvataggio dei permessi: [] = non ha confermato. */
@@ -50,6 +59,7 @@ function builder(tabella: string) {
     if (tabella === "user_roles") return { data: [{ role: "company_staff" }, { role: "call_center" }], error: null };
     if (tabella === "companies") return { data: { titolare_user_id: null }, error: null };
     if (tabella === "staff_permissions") return { data: rigaPermessi ? { user_id: ELENA, company_id: ENER } : null, error: null };
+    if (tabella === "platform_feature_flags") return { data: [], error: null };
     return { data: null, error: null };
   };
   const b: Record<string, unknown> = {};
@@ -71,7 +81,11 @@ function builder(tabella: string) {
 }
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (t: string) => builder(t), rpc: (nome: string, args: unknown) => rpc(nome, args) },
+  supabase: { from: (t: string) => builder(t), rpc: (nome: string, args: unknown) => {
+    const read = ["resolve_company_features", "commercial_email_uncertain", "commercial_sms_uncertain"].includes(nome);
+    const result = read ? lettureCommerciali(nome, args) : rpc(nome, args);
+    return Object.assign(result, { abortSignal: () => result });
+  } },
 }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ isLoading: false, user: { id: FLORIN }, isImpersonating: true, effectiveCompany: { id: ENER } }),
@@ -101,6 +115,8 @@ beforeEach(() => {
   registro.length = 0;
   toasts.length = 0;
   rpc.mockClear();
+  lettureCommerciali.mockClear();
+  negaLettureCommerciali = false;
 });
 afterEach(cleanup);
 
@@ -238,6 +254,20 @@ describe("Scheda utente — il cambio lo fa il database", () => {
     });
     // Nessuna scrittura diretta: né sui ruoli né sul registro (lo scrive la funzione).
     expect(registro.filter((r) => !r.startsWith("SELECT"))).toEqual([]);
+    expect(lettureCommerciali).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER });
+    expect(await screen.findByText("Nessun SMS da verificare")).toBeInTheDocument();
+  }, 60_000);
+
+  it("il diniego delle letture commerciali resta visibile senza impedire il cambio ruolo", async () => {
+    negaLettureCommerciali = true;
+    pagina();
+    expect((await screen.findAllByRole("alert")).some(alert => alert.textContent?.includes("Impossibile verificare le autorizzazioni"))).toBe(true);
+    await scegli(/Amministratore/);
+    fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+    await waitFor(() => expect(toasts.some(t => t.title === "Ruolo aggiornato")).toBe(true));
+    expect(rpc).toHaveBeenCalledWith("cambia_ruolo_utente", expect.objectContaining({ p_user_id: ELENA, p_company_id: ENER }));
+    expect(rpc.mock.calls.some(([name]) => name.startsWith("commercial_reconcile_"))).toBe(false);
+    expect(screen.queryByText("Nessun SMS da verificare")).not.toBeInTheDocument();
   }, 60_000);
 
   it("se il database rifiuta, si legge il suo motivo, non un generico «Non hai i permessi»", async () => {

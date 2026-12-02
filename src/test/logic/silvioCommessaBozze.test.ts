@@ -6,7 +6,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const staging = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: staging.rpc } }));
 
 import { DbFinto } from "@/test/helpers/dbFinto";
 import type { Frammento } from "../../../shared/silvio-commessa/piano.ts";
@@ -26,6 +27,12 @@ let db: DbFinto;
 const client = () => db.client as unknown as ClientBozze;
 
 beforeEach(() => {
+  staging.rpc.mockReset();
+  // The real staging helper receives an explicit server authorization.
+  staging.rpc.mockImplementation(async (name: string) => {
+    if (name !== "commercial_storage_stage") throw new Error(`Unexpected RPC: ${name}`);
+    return { data: "stage-demo", error: null };
+  });
   db = new DbFinto();
   // La tabella finta fa da database: id, stato e scadenza li darebbe Postgres.
   let n = 0;
@@ -148,7 +155,7 @@ describe("creaCommessa, completaCommessa, allegaFonti", () => {
   });
 
   it("la RPC crea; i file passano a order-attachments e si registrano; quello che manca lo dice", async () => {
-    const r = await creaCommessa({ id: "b-1", fonti }, client());
+    const r = await creaCommessa({ id: "b-1", company_id: AZ, fonti }, client());
     expect(db.chiamateRpc[0]).toEqual({ nome: "commessa_crea_con_silvio", args: { p_bozza_id: "b-1" } });
     expect(r).toMatchObject({ order_id: "ord-9", allegati: 1, allegatiNonRiusciti: [{ nome: "sparito.jpg", motivo: "file non trovato tra quelli caricati" }] });
 
@@ -158,6 +165,9 @@ describe("creaCommessa, completaCommessa, allegaFonti", () => {
     expect(allegato.path).toMatch(/^orders\/ord-9\/\d+-\d+-contratto\.pdf$/);
     expect(allegato).toMatchObject({ nome: "contratto.pdf", mime: "application/pdf", dimensione: 3 });
     expect(db.file.has(`order-attachments/${allegato.path}`)).toBe(true);
+    expect(staging.rpc).toHaveBeenCalledExactlyOnceWith("commercial_storage_stage", {
+      p_company_id: AZ, p_bucket: "order-attachments", p_path: allegato.path, p_source_type: "order", p_source_id: "ord-9",
+    });
   });
 
   it("completare chiama la RPC del completamento sulla stessa bozza", async () => {
@@ -172,9 +182,24 @@ describe("creaCommessa, completaCommessa, allegaFonti", () => {
     c.rpc = async (nome, args) => nome === "commessa_bozza_allega"
       ? { data: null, error: { message: "Percorso dell'allegato non valido.", code: "22023" } }
       : rpc(nome, args);
-    const r = await allegaFonti({ id: "b-1", fonti: [fonti[0]] }, "ord-9", c);
+    const r = await allegaFonti({ id: "b-1", company_id: AZ, fonti: [fonti[0]] }, "ord-9", c);
     expect(r).toEqual({ allegati: 0, nonRiusciti: [{ nome: "contratto.pdf", motivo: "Percorso dell'allegato non valido." }] });
     expect([...db.file.keys()].filter((k) => k.startsWith("order-attachments/"))).toEqual([]);
+  });
+
+  it("senza azienda non autorizza né copia la fonte", async () => {
+    await expect(allegaFonti({ id: "b-1", fonti: [fonti[0]] }, "ord-9", client())).rejects.toThrow("Modifica non consentita");
+    expect(staging.rpc).not.toHaveBeenCalled();
+    expect(db.chiamateRpc).toEqual([]);
+    expect([...db.file.keys()].filter(k => k.startsWith("order-attachments/"))).toEqual([]);
+  });
+
+  it("uno staging negato non copia né registra la fonte", async () => {
+    staging.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Staging negato" } });
+    await expect(allegaFonti({ id: "b-1", company_id: AZ, fonti: [fonti[0]] }, "ord-9", client())).rejects.toMatchObject({ code: "42501" });
+    expect(staging.rpc).toHaveBeenCalledOnce();
+    expect(db.chiamateRpc).toEqual([]);
+    expect([...db.file.keys()].filter(k => k.startsWith("order-attachments/"))).toEqual([]);
   });
 
   it("un rifiuto della RPC arriva col messaggio del database (conflitti, cliente, permessi)", async () => {

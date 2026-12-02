@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useState, useMemo, useRef, useEffect, type ReactNode } from "react";
 import { Plus, Trash2, Pencil, Package, Warehouse, CheckCircle, Clock, Copy, Link2, Tag, Truck, Wallet, Paperclip, Upload, FileText, X, ChevronRight, ExternalLink, AlertTriangle, ChevronUp, ChevronDown, MoreHorizontal,
 } from "lucide-react";
@@ -456,6 +457,7 @@ export function OrderItemsList({
       const ts = Date.now();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const path = `${companyId}/${orderItemId}/ODA-${ts}-${safeName}`;
+      await stageCommercialUpload({companyId,bucket:"order-attachments",path,sourceType:"order_item",sourceId:orderItemId});
       const { error: upErr } = await supabase.storage
         .from("order-attachments")
         .upload(path, file, { contentType: file.type, upsert: false });

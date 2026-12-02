@@ -1,3 +1,4 @@
+import { commercialValueVisible } from '@/lib/commercial/access';
 import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -108,7 +109,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   const isPlatformCrm = useIsPlatformCrm();
   const permissions = usePermissions();
   const { isFeatureEnabled } = useFeatureFlags();
-  const canEditOpportunity = canEdit && permissions.canEditMarketingOpportunities;
+  const baseEditOpportunity = canEdit && permissions.canEditMarketingOpportunities;
+  const canEditOpportunity = baseEditOpportunity && opportunity?.commercial_access?.edit !== false;
+  const canAssignOpportunity = baseEditOpportunity && opportunity?.commercial_access?.assign !== false;
+  const canMoveOpportunity = baseEditOpportunity && opportunity?.commercial_access?.move !== false;
+  const canDeleteOpportunity = baseEditOpportunity && opportunity?.commercial_access?.delete !== false;
+  const canSeeValue = opportunity ? commercialValueVisible(opportunity) : false;
   // Chi può correggere una nota: le proprie, o tutte se vede tutti i clienti.
   const chiModificaNote = {
     userId: user?.id,
@@ -378,7 +384,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       setStageId(opportunity.stage_id || "");
       setPipelineId(opportunity.pipeline_id || "");
       setStatus(opportunity.status || "open");
-      setValue(String(opportunity.value || 0));
+      setValue(commercialValueVisible(opportunity) ? String(opportunity.value ?? 0) : "");
       setSource(opportunity.source || "");
       setAssignedTo(opportunity.assigned_to || "");
       setFollowerId(opportunity.follower_id || "");
@@ -462,6 +468,10 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   const isSaving = updateOpp.isPending || updateContact.isPending || upsertContactFields.isPending || upsertOppFields.isPending;
 
   const handleSave = async () => {
+    if (!canEditOpportunity && (canAssignOpportunity||canMoveOpportunity)) {
+      const changes={...(canAssignOpportunity?{assigned_to:assignedTo||null,follower_id:followerId||null,call_center_id:callCenterId||null}:{}),...(canMoveOpportunity?{stage_id:stageId,pipeline_id:pipelineId||opportunity.pipeline_id}:{})};
+      updateOpp.mutate({id:opportunity.id,...changes},{onSuccess:()=>onOpenChange(false)});return;
+    }
     if (!canEditOpportunity) {
       toast.error(tr("Non hai i permessi per modificare opportunità"));
       return;
@@ -565,15 +575,13 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     // 1. Update opportunity (toast + close on success)
     updateOpp.mutate({
       id: opportunity.id,
-      name: name.trim(), stage_id: stageId, status,
+      name: name.trim(), ...(canMoveOpportunity?{stage_id:stageId}:{}), status,
       // Spostamento in un'altra pipeline: senza questo la fase cambierebbe ma
       // l'opportunità resterebbe agganciata alla pipeline vecchia.
-      ...(pipelineId && pipelineId !== opportunity.pipeline_id ? { pipeline_id: pipelineId } : {}),
-      value: numericValue,
+      ...(canMoveOpportunity && pipelineId && pipelineId !== opportunity.pipeline_id ? { pipeline_id: pipelineId } : {}),
+      ...(canSeeValue ? { value: numericValue } : {}),
       source: source || null,
-      assigned_to: assignedTo || null,
-      follower_id: followerId || null,
-      call_center_id: callCenterId || null,
+      ...(canAssignOpportunity ? { assigned_to: assignedTo || null, follower_id: followerId || null, call_center_id: callCenterId || null } : {}),
       company_name: companyName || null,
       ...(status === "lost" ? { lost_reason_category: motivoCategoria, lost_reason: motivoDettaglio } : {}),
       tags: normalizeTagList(oppTags),
@@ -629,7 +637,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   };
 
   const handleDelete = () => {
-    if (!canEditOpportunity) {
+    if (!canDeleteOpportunity) {
       toast.error(tr("Non hai i permessi per eliminare opportunità"));
       return;
     }
@@ -717,7 +725,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     pipeline: (pipelines as Array<{ id: string; name: string }>).find((p) => p.id === pipelineId)?.name ?? "",
     fase: stages.find((st) => st.id === stageId)?.name ?? "",
     stato: STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status,
-    valore: value,
+    valore: canSeeValue ? value : null,
     venditore: nomiStaff.get(assignedTo) ?? "",
     follower: nomiStaff.get(followerId) ?? "",
     callCenter: nomiStaff.get(callCenterId) ?? "",
@@ -1166,7 +1174,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         {/* Mobile no: la sequenza (pipeline) si cambia dal computer. */}
                         <div className="space-y-1 max-sm:hidden">
                           <Label className="text-xs text-muted-foreground">{tr("Sequenza")}</Label>
-                          {canEditOpportunity && pipelines.length > 1 ? (
+                          {canMoveOpportunity && pipelines.length > 1 ? (
                             <Select
                               value={pipelineId}
                               onValueChange={(nuovaPipeline) => {
@@ -1196,7 +1204,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Fase")}</Label>
-                          <Select value={stageId} onValueChange={(newStageId) => {
+                          <Select disabled={!canMoveOpportunity} value={stageId} onValueChange={(newStageId) => {
                             setStageId(newStageId);
                             // Auto-update status based on stage's auto_status
                             const targetStage = fasiDisponibili.find((s) => s.id === newStageId);
@@ -1231,7 +1239,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground"><span className="max-sm:hidden">{tr("Valore dell'opportunità (€)")}</span><span className="sm:hidden">{tr("Valore €")}</span></Label>
-                          <Input value={value} onChange={(e) => setValue(e.target.value)} type="number" inputMode="decimal" className="h-10 sm:h-8 text-sm" />
+                          {canSeeValue ? <Input value={value} disabled={!canEditOpportunity} onChange={(e) => setValue(e.target.value)} type="number" inputMode="decimal" className="h-10 sm:h-8 text-sm" /> : <p className="text-sm">{tr("Valore riservato")}</p>}
                         </div>
                       </div>
 
@@ -1262,7 +1270,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Venditore")}</Label>
-                          <Select value={salespeople.some((s: any) => s.id === assignedTo) ? assignedTo : "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
+                          <Select disabled={!canAssignOpportunity} value={salespeople.some((s: any) => s.id === assignedTo) ? assignedTo : "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Non assegnato")} /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">{tr("Non assegnato")}</SelectItem>
@@ -1273,7 +1281,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         {/* Mobile no: follower e call center si assegnano dal computer. */}
                         <div className="space-y-1 max-sm:hidden">
                           <Label className="text-xs text-muted-foreground">{tr("Follower")}</Label>
-                          <Select value={staff.some((s: any) => s.id === followerId) ? followerId : "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
+                          <Select disabled={!canAssignOpportunity} value={staff.some((s: any) => s.id === followerId) ? followerId : "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">{tr("Nessuno")}</SelectItem>
@@ -1283,7 +1291,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                         <div className="space-y-1 max-sm:hidden">
                           <Label className="text-xs text-muted-foreground">{tr("Call Center")}</Label>
-                          <Select value={callCenterUsers.some((s: any) => s.id === callCenterId) ? callCenterId : "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
+                          <Select disabled={!canAssignOpportunity} value={callCenterUsers.some((s: any) => s.id === callCenterId) ? callCenterId : "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">{tr("Nessuno")}</SelectItem>
@@ -1695,12 +1703,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
             </span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 ml-auto max-sm:ml-0 max-sm:flex-1">
-            <Button variant="ghost" size="icon" onClick={handleDelete} disabled={deleteOpp.isPending || !canEditOpportunity} className="h-10 w-10 sm:h-9 sm:w-9 text-destructive hover:text-destructive shrink-0" aria-label={tr("Elimina opportunità")}>
+            <Button variant="ghost" size="icon" onClick={handleDelete} disabled={deleteOpp.isPending || !canDeleteOpportunity} className="h-10 w-10 sm:h-9 sm:w-9 text-destructive hover:text-destructive shrink-0" aria-label={tr("Elimina opportunità")}>
               <Trash2 className="h-4 w-4" />
             </Button>
             {/* Mobile no: c'è la freccia in alto. */}
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-10 sm:h-9 px-3 sm:px-4 max-sm:hidden">{tr("Annulla")}</Button>
-            <Button size="sm" onClick={handleSave} disabled={isSaving || !canEditOpportunity} className="h-10 sm:h-9 px-4 max-sm:flex-1">
+            <Button size="sm" onClick={handleSave} disabled={isSaving || !(canEditOpportunity||canAssignOpportunity||canMoveOpportunity)} className="h-10 sm:h-9 px-4 max-sm:flex-1">
               {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {tr("Aggiorna")}
             </Button>
@@ -1816,9 +1824,11 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
 
     {opportunity.contact_id && (
       <QuickContactSendDialog
+        key={opportunity.id}
         open={quickSend.open}
         onOpenChange={(v) => setQuickSend((s) => ({ ...s, open: v }))}
         contactId={opportunity.contact_id}
+        commercialOpportunityId={opportunity.id}
         name={fullName}
         phone={contactPhone}
         email={contactEmail}

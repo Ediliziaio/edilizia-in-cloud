@@ -1,4 +1,6 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import {runCommercialSmsOperation,commercialSmsBodyHash,CommercialSmsProviderRejected} from "../_shared/commercialSmsDelivery.ts";
+import {assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decrypt, encrypt, getEncryptionKey } from "../_shared/encryption.ts";
 import { getCompanyBillingConfig } from "../_shared/billingConfig.ts";
 
@@ -353,6 +355,10 @@ serveConMetriche("telnyx-proxy", async (req) => {
         }
 
         if (!fromNumber) throw new Error("Nessun numero mittente disponibile");
+        if(!companyId)return json({error:"Azienda richiesta"},400);
+        fromNumber=String(fromNumber).trim();
+        const senderOwned=async()=>{const r=await adminClient.from("ai_agent_phone_numbers").select("phone_number").eq("company_id",companyId).eq("provider","telnyx").eq("phone_number",fromNumber).maybeSingle();return !r.error&&!!r.data;};
+        if(!await senderOwned())return json({error:"Numero mittente non disponibile per questa azienda"},403);
 
         const smsBody: Record<string, unknown> = {
           from: fromNumber,
@@ -364,24 +370,34 @@ serveConMetriche("telnyx-proxy", async (req) => {
           smsBody.messaging_profile_id = telnyxSettings.messaging_profile_id;
         }
 
-        const res = await telnyxFetch("/messages", "POST", apiKey, smsBody);
+        if(!companyId) return json({error:"Azienda richiesta"},400);
+        const commercialInput={companyId,channel:'sms' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:payload.reply_to_id,contactId:payload.contact_id,to:payload.to,actorId:userId,internal:isServiceCall};
+        const commercial=await assertCommercialMessageSend(adminClient,commercialInput);
+        const beforeSend=async()=>{if(!await senderOwned())throw new CommercialMessageDenied();return await assertCommercialMessageSend(adminClient,commercialInput);};
+        const delivery=body.commercialQueueId&&isServiceCall
+          ? await runCommercialSmsOperation(adminClient,{companyId,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,to:payload.to,bodyHash:await commercialSmsBodyHash(smsBody),providerBody:smsBody},beforeSend,(restricted)=>telnyxFetch("/messages","POST",apiKey,smsBody,restricted?15000:undefined))
+          : await (async()=>{await beforeSend();const response=await telnyxFetch("/messages","POST",apiKey,smsBody);return {kind:"sent" as const,providerId:response?.data?.id??null,response,duplicate:false,restricted:false};})();
+        if(delivery.kind!=="sent")return json({error:delivery.error,operation_id:delivery.operationId,commercial_delivery_unknown:delivery.kind==="held",requires_review:delivery.kind==="held"},delivery.kind==="held"?409:502);
 
-        // Log in sms_logs
-        if (companyId) {
+        // A replay of a durable provider receipt must not create another CRM log.
+        if (companyId&&!delivery.duplicate&&!delivery.restricted) {
           await adminClient.from("sms_logs").insert({
             company_id: companyId,
-            contact_id: payload.contact_id || null,
+            contact_id: commercial.contactId,
+            ...commercialMessageColumns(commercial.scope),...commercialManualMessageColumns(commercialInput),
+            commercial_source_queue_id:body.commercialQueueId??null,
+            commercial_reply_to_id:payload.reply_to_id??null,
             direction: "outbound",
             from_number: fromNumber,
             to_number: payload.to,
             body: payload.body,
             status: "queued",
-            telnyx_message_id: res?.data?.id || null,
+            telnyx_message_id: delivery.providerId || null,
             automation_id: payload.automation_id || null,
           });
         }
 
-        result = { success: true, message_id: res?.data?.id };
+        result = { success: true, message_id: delivery.providerId, already_sent:delivery.duplicate };
         break;
       }
 
@@ -398,6 +414,7 @@ serveConMetriche("telnyx-proxy", async (req) => {
 
     return json(result);
   } catch (err: unknown) {
+    if(err instanceof CommercialMessageDenied)return json({error:err.message},403);
     const message = err instanceof Error ? err.message : "Errore interno";
     console.error("telnyx-proxy error:", message);
     return json({ error: message }, 500);
@@ -406,7 +423,7 @@ serveConMetriche("telnyx-proxy", async (req) => {
 
 // --- Helpers ---
 
-async function telnyxFetch(path: string, method: string, apiKey: string, body?: unknown) {
+async function telnyxFetch(path: string, method: string, apiKey: string, body?: unknown, timeoutMs?:number) {
   const opts: RequestInit = {
     method,
     headers: {
@@ -416,11 +433,16 @@ async function telnyxFetch(path: string, method: string, apiKey: string, body?: 
   };
   if (body && method !== "GET") opts.body = JSON.stringify(body);
 
-  const res = await fetch(`${TELNYX_BASE}${path}`, opts);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Telnyx API error ${res.status}: ${text}`);
-  }
-  if (res.status === 204) return null;
-  return res.json();
+  const controller=timeoutMs?new AbortController():null;
+  const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):undefined;
+  if(controller)opts.signal=controller.signal;
+  try{
+    const res = await fetch(`${TELNYX_BASE}${path}`, opts);
+    if (!res.ok) {
+      const text = await res.text();
+      throw (res.status>=400&&res.status<500&&![408,409,425].includes(res.status) ? new CommercialSmsProviderRejected(`Telnyx API error ${res.status}: ${text}`) : new Error(`Telnyx API error ${res.status}: ${text}`));
+    }
+    if (res.status === 204) return null;
+    return await res.json();
+  }finally{if(timer!==undefined)clearTimeout(timer);}
 }

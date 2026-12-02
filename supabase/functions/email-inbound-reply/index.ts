@@ -95,11 +95,14 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const { data: route } = await admin
+  const scopedRoute=await admin.rpc("commercial_resolve_reply_route",{p_id:routeId});
+  if(scopedRoute.error) return json({ok:false,error:"route_authorization_unavailable"},503);
+  const { data: legacyRoute } = await admin
     .from("email_reply_routes")
     .select("id, company_id, contact_id, replies_count")
     .eq("id", routeId)
     .maybeSingle();
+  const route=scopedRoute.data??legacyRoute;
   if (!route) {
     console.warn("[email-inbound-reply] route sconosciuta:", routeId);
     return json({ ok: true, skipped: "unknown_route" });
@@ -124,6 +127,9 @@ Deno.serve(async (req) => {
   // ── 1. Scrivi la risposta nel gestionale (inbox + timeline contatto) ──────
   const { error: insErr } = await admin.from("email_inbox").insert({
     company_id: route.company_id,
+    commercial_pipeline_id:route.scope?.pipeline_id??null,
+    commercial_calendar_id:route.scope?.calendar_id??null,
+    commercial_opportunity_id:route.scope?.opportunity_id??null,
     message_id: messageId,
     from_email: from.email || contact?.email || "sconosciuto@inbound",
     from_name: from.name ?? contactName,
@@ -171,7 +177,11 @@ Deno.serve(async (req) => {
     html,
     ricevutaIl: new Date().toISOString(),
     casella: routeAddress,
+    commercialScope:route.scope??null,
   });
+
+  // Reserved replies stay in authorized Conversations; no company-wide forwarding.
+  if(route.scope) return json({ok:true});
 
   // ── 2. Copia di cortesia alla casella dell'azienda ────────────────────────
   // Nessun addebito crediti: è un servizio della piattaforma, il costo

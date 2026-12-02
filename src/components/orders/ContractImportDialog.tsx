@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useContractWorkflowProfile } from "@/hooks/useContractWorkflowProfile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 /**
@@ -197,6 +198,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
     // commesse esistenti. Alla creazione collegaOriginaleAi lo copia nei documenti della commessa.
     const bucket = orderId ? BUCKET : BUCKET_ORIGINALI_AI;
     // Lo stesso contenuto riusa il riferimento privato senza sovrascriverlo.
+    await stageCommercialUpload({companyId,bucket,path,sourceType:orderId?"order":"personal_upload",sourceId:orderId??undefined});
     const {error} = await supabase.storage.from(bucket).upload(path,originale,{upsert:false});
     if (error && !/already exists|duplicate/i.test(error.message)) throw new Error(`Upload: ${error.message}`);
     // Commessa già creata: l'originale entra subito nei suoi documenti (non visibile al cliente). Serve anche per

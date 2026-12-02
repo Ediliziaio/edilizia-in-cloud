@@ -1,3 +1,4 @@
+import { CommercialPortalConcealment } from "@/lib/commercial/visibility";
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
@@ -144,7 +145,7 @@ const SelectContent = React.forwardRef<
     viewportRef.current?.querySelector<HTMLElement>('[role="option"]:not([data-nascosta]):not([data-disabled])') ?? null;
 
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal><CommercialPortalConcealment>
       <SelectPrimitive.Content
         ref={ref}
         className={cn(
@@ -222,7 +223,7 @@ const SelectContent = React.forwardRef<
         {nessuna && <p className="px-3 py-2 text-sm text-muted-foreground">{tr("Nessuna corrispondenza.")}</p>}
         <SelectScrollDownButton />
       </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
+    </CommercialPortalConcealment></SelectPrimitive.Portal>
   );
 });
 SelectContent.displayName = SelectPrimitive.Content.displayName;

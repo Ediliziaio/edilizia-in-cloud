@@ -1,3 +1,4 @@
+import { proxyCommercialStorageReads } from "./commercialStorage.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 /**
@@ -72,10 +73,19 @@ export async function requireAuth(
   }
 
   const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+    global:{headers:{"x-commercial-actor":userId}},
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  return { userId, supabaseAdmin };
+  const storage = proxyCommercialStorageReads(supabaseAdmin.storage, supabaseAnon.storage);
+  const scopedAdmin = new Proxy(supabaseAdmin, {
+    get(target, key, receiver) {
+      if (key === "storage") return storage;
+      const value = Reflect.get(target, key, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return { userId, supabaseAdmin: scopedAdmin };
 }
 
 /**

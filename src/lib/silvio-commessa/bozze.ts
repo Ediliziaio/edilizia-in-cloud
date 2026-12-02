@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * La bozza della commessa che Silvio prepara (31/10/2026, fase 1, lotto 1.4, e fase 2,
  * lotto 2.2). Tabella `commessa_bozze` e RPC della migrazione 20281112100000. Vedi
@@ -357,6 +358,8 @@ export async function allegaFonti(
     }
     const destinazione = percorsoDocumento(orderId, f.nome);
     const contenuto = await giu.data.arrayBuffer();
+    if(!bozza.company_id)throw new Error("Modifica non consentita");
+    await stageCommercialUpload({companyId:bozza.company_id,bucket:BUCKET_ALLEGATI_COMMESSA,path:destinazione,sourceType:"order",sourceId:orderId});
     const su = await db.storage.from(BUCKET_ALLEGATI_COMMESSA)
       .upload(destinazione, contenuto, { contentType: f.mime ?? undefined, upsert: false });
     if (su.error) {

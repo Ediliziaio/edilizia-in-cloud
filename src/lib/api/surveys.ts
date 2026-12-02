@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * src/lib/api/surveys.ts — API client modulo Sopralluoghi
  *
@@ -590,6 +591,7 @@ export async function uploadMedia(surveyId: string, file: File, opts: UploadMedi
   const filename = `${crypto.randomUUID()}.${ext}`;
   const storagePath = `${companyId}/${surveyId}/${subfolder}/${filename}`;
 
+  await stageCommercialUpload({companyId,bucket:"surveys",path:storagePath,sourceType:"survey",sourceId:surveyId});
   const { error: uploadErr } = await supabase.storage
     .from("surveys")
     .upload(storagePath, file, { contentType: file.type, upsert: false });

@@ -1,3 +1,5 @@
+import { enrichCommercialOpportunities } from "@/lib/commercial/api";
+import { useCommercialCapabilities } from '@/hooks/useCommercialAccess';
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -116,10 +118,8 @@ function MarketingOpportunitiesContent() {
     : "/azienda/impostazioni/sequenze";
   const canViewPipelineSettings = permissions.canViewSettingsCustomization
     && (!isAdminContext || role === "super_admin");
-  const canEditOpportunities = permissions.canEditMarketingOpportunities;
   // «Esporta Clienti»: l'export porta con sé nome, email e telefono dei
   // contatti. Gli amministratori ce l'hanno sempre; il database lo ricontrolla.
-  const canExportClients = permissions.canExportClients;
   const { data: pipelines = [], isLoading: loadingPipelines, error: pipelinesError, refetch: refetchPipelines } = usePipelines();
 
   const { params: urlFilters, setParam: setURLParam, setParams: setURLParams } = useURLFilters({
@@ -143,6 +143,10 @@ function MarketingOpportunitiesContent() {
     () => resolveOpportunityPipelineId(urlFilters.selectedPipelineId, pipelines),
     [pipelines, urlFilters.selectedPipelineId]
   );
+  const commercialAccess = useCommercialCapabilities(companyId, 'pipeline', selectedPipelineId ? [selectedPipelineId] : []);
+  const canEditOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
+  const canCreateOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
+  const canExportClients = permissions.canExportClients && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
   const setSelectedPipelineId = useCallback((v: string | null) => {
     setURLParam("selectedPipelineId", v || "");
   }, [setURLParam]);
@@ -363,7 +367,7 @@ function MarketingOpportunitiesContent() {
   const apriImportazione = useCallback(() => setImportOpen(true), []);
   // La pipeline scelta arriva un giro dopo le pipeline: prima di allora non si decide.
   const pipelinePronta = !loadingPipelines && (pipelines.length === 0 || !!selectedPipeline);
-  useImportaDaUrl(!permissions.isLoading && !!companyId && pipelinePronta, canEditOpportunities && stages.length > 0, apriImportazione);
+  useImportaDaUrl(!permissions.isLoading && !!companyId && pipelinePronta, canCreateOpportunities && stages.length > 0, apriImportazione);
   // Filtro azionabile della strip: "Da fare" (prossime azioni scadute) o
   // "In stallo" (ferme oltre la soglia della fase). Un click sul KPI.
   const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(null);
@@ -513,7 +517,8 @@ function MarketingOpportunitiesContent() {
       from += pageSize;
     }
 
-    return applyOpportunityFiltersAndSort(allRows);
+    const authorized=await enrichCommercialOpportunities(allRows,companyId);
+    return applyOpportunityFiltersAndSort(authorized.filter(row=>row.commercial_access?.export!==false));
   }, [companyId, selectedPipelineId, permissions.onlyAssigned, currentUserId, applyOpportunityFiltersAndSort]);
 
   const handleExportOpportunities = useCallback(async (scelta: SceltaDialog) => {
@@ -820,10 +825,10 @@ function MarketingOpportunitiesContent() {
             </TooltipTrigger>
             <TooltipContent>{layout === "mini" ? t("Vista estesa") : t("Vista compatta")}</TooltipContent>
           </Tooltip>
-          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "hidden md:inline-flex max-xl:w-8 max-xl:px-0")} onClick={() => setImportOpen(true)} disabled={stages.length === 0 || !canEditOpportunities} aria-label={t("Importa")}>
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "hidden md:inline-flex max-xl:w-8 max-xl:px-0")} onClick={() => setImportOpen(true)} disabled={stages.length === 0 || !canCreateOpportunities} aria-label={t("Importa")}>
             <Upload /> <span className="max-xl:hidden">{t("Importa")}</span>
           </Button>
-          <Button size="sm" className={cn(BOTTONE_NUOVO, "shrink-0 max-md:h-11 max-md:gap-1.5 max-md:text-sm")} onClick={() => setDialogOpen(true)} disabled={stages.length === 0 || !canEditOpportunities} aria-label={isMobile ? t("Nuova opportunità") : t("Aggiungi opportunità")}>
+          <Button size="sm" className={cn(BOTTONE_NUOVO, "shrink-0 max-md:h-11 max-md:gap-1.5 max-md:text-sm")} onClick={() => setDialogOpen(true)} disabled={stages.length === 0 || !canCreateOpportunities} aria-label={isMobile ? t("Nuova opportunità") : t("Aggiungi opportunità")}>
             <Plus className="size-4 md:size-3.5" aria-hidden="true" />
             <span className="md:hidden">{t("Nuova")}</span>
             <span className="hidden md:inline xl:hidden">{t("Aggiungi")}</span>
@@ -837,7 +842,7 @@ function MarketingOpportunitiesContent() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem className="md:hidden" onClick={() => setImportOpen(true)} disabled={stages.length === 0 || !canEditOpportunities}>
+              <DropdownMenuItem className="md:hidden" onClick={() => setImportOpen(true)} disabled={stages.length === 0 || !canCreateOpportunities}>
                 <Upload className="mr-2 h-4 w-4" /> {t("Importa CSV")}
               </DropdownMenuItem>
               <DropdownMenuItem className="md:hidden" onClick={() => setViewMode(viewMode === "kanban" ? "list" : "kanban")}>
@@ -1182,7 +1187,7 @@ function MarketingOpportunitiesContent() {
               onSelect={handleSelect}
               onSelectMany={handleSelectMany}
               onSelectStage={selezionaFase}
-              canEdit={canEditOpportunities}
+              canEdit={permissions.canEditMarketingOpportunities}
             />
             </div>
           ) : (
@@ -1198,8 +1203,8 @@ function MarketingOpportunitiesContent() {
                 selectedIds={selectedIds}
                 onSelect={handleSelect}
                 onSelectStage={selezionaFase}
-                canEdit={canEditOpportunities}
-                onQuickAdd={(stageId) => { setQuickAddStageId(stageId); setDialogOpen(true); }}
+                canEdit={permissions.canEditMarketingOpportunities}
+                onQuickAdd={canCreateOpportunities?(stageId) => { setQuickAddStageId(stageId); setDialogOpen(true); }:undefined}
               />
             </div>
           )}
@@ -1215,7 +1220,7 @@ function MarketingOpportunitiesContent() {
             open
             onOpenChange={(o) => { if (!o) setApriOppId(null); }}
             stages={stages}
-            canEdit={canEditOpportunities}
+            canEdit={permissions.canEditMarketingOpportunities}
           />
         )}
         </>
@@ -1223,7 +1228,7 @@ function MarketingOpportunitiesContent() {
 
       <OpportunityFiltersSheet open={filtersOpen} onOpenChange={setFiltersOpen} filters={filters} onApply={(f) => { setFilters(f); setActiveListId(null); }} staff={staff} availableTags={availableTags} />
 
-      <BulkEditSheet open={bulkEditOpen} onOpenChange={setBulkEditOpen} selectedIds={[...selectedIds]} stages={stages} onDone={clearSelection} canEdit={canEditOpportunities} />
+      <BulkEditSheet open={bulkEditOpen} onOpenChange={setBulkEditOpen} selectedIds={[...selectedIds]} stages={stages} onDone={clearSelection} canEdit={permissions.canEditMarketingOpportunities} />
 
       <CardCustomizeSheet
         open={cardCustomizeOpen}

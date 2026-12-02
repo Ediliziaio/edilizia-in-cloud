@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * QuoteFromCaptureDialog — modale unificato 3 tab per generazione preventivo
  * da foto / audio / testo. Dopo l'estrazione AI mostra <CaptureReviewPanel>
@@ -430,6 +431,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
         for (const [idx, img] of images.entries()) {
           setProgressMsg(t("Caricamento foto {n}/{totale}…", { n: idx + 1, totale: images.length }));
           const path = `captures/${companyId}/${Date.now()}-${idx}-${safeStorageName(img.name)}`;
+          await stageCommercialUpload({companyId,bucket:"documenti-smart",path,sourceType:"personal_upload"});
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const { error } = await (supabase as any).storage
             .from("documenti-smart")
@@ -448,6 +450,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
       if (audioBlob) {
         setProgressMsg(t("Caricamento audio…"));
         const path = `captures/${companyId}/${Date.now()}-audio.${audioMimeExt}`;
+        await stageCommercialUpload({companyId,bucket:"documenti-smart",path,sourceType:"personal_upload"});
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase as any).storage
           .from("documenti-smart")

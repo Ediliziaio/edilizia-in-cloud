@@ -1,3 +1,4 @@
+import { enrichCommercialOpportunities } from '@/lib/commercial/api';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -84,6 +85,7 @@ export function filtroSoloMiei(userId: string): string {
 }
 
 export async function enrichPage(data: any[], companyId: string) {
+  data = await enrichCommercialOpportunities(data, companyId);
   // Profili di venditore e call center (nome, iniziali, foto per l'avatar).
   const assignedIds = [...new Set(
     data.flatMap((o) => [o.assigned_to, o.call_center_id]).filter(Boolean),

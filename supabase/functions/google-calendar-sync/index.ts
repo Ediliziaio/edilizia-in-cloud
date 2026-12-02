@@ -1,3 +1,6 @@
+import {migrateCalendarDestination,calendarDestinationChanged,appointmentCalendarTimezone,explicitBookingProvider} from '../_shared/calendarDestinationMigration.ts';
+import { assertCommercialProviderWrite, type CommercialProviderProof } from "../_shared/commercialProviderGuard.ts";
+import {getValidAccessToken} from "../_shared/googleCalendarToken.ts";
 import {bookingCalendarDestination} from '../_shared/bookingCalendarDestination.ts';
 // Tocco del 09/11/2026: controllo degli eventi mancanti a blocchi (_shared/googleAppointmentReconcile.ts).
 import { costruisciEventoPosa, leggiDateDaEventoGoogle, stesseDate } from "../_shared/posaEvento.ts";
@@ -6,7 +9,7 @@ import { applyContactCustomFields, loadContactCustomFieldResolver } from "../_sh
 import { dataOraItaliana } from "../_shared/oraItaliana.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
-import { getEncryptionKey, encrypt, decrypt } from "../_shared/encryption.ts";
+
 import { getCorsHeaders, jsonResponse as json } from "../_shared/headers.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
@@ -38,121 +41,6 @@ async function verifyCompanyAccess(userId: string, companyId: string): Promise<b
 // encrypt/decrypt/getEncryptionKey imported from _shared/encryption.ts
 
 // Get a valid access token, refreshing if expired
-async function getValidAccessToken(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  conn: any
-): Promise<string | null> {
-  const encKey = getEncryptionKey();
-
-  if (!conn.access_token_encrypted) return null;
-
-  // Check if token still valid (with 2 min buffer)
-  const expiresAt = conn.token_expires_at ? new Date(conn.token_expires_at) : null;
-  if (expiresAt && expiresAt > new Date(Date.now() + 120_000)) {
-    // 2026-05-27 (BUG CRITICO): mancava `await` → ritornava Promise<string>
-    // anziché stringa. La Promise srotolata dal caller diventava il valore,
-    // MA poi finiva in `Authorization: Bearer [object Promise]` → 401 da
-    // Google API. Niente sync funzionava da settimane.
-    return await decrypt(conn.access_token_encrypted, encKey);
-  }
-
-  // Need refresh
-  if (!conn.refresh_token_encrypted) return null;
-
-  const clientId = await getPlatformSetting("google_calendar_client_id", "GOOGLE_CALENDAR_CLIENT_ID");
-  const clientSecret = await getPlatformSetting("google_calendar_client_secret", "GOOGLE_CALENDAR_CLIENT_SECRET");
-  // 2026-05-27 (BUG CRITICO #2): stesso problema sul refresh — mancava await.
-  // URLSearchParams.refresh_token=[object Promise] → Google API 400
-  // "invalid_grant" → connessione marcata "token_expired" anche se il vero
-  // refresh_token era valido. Re-connect inutile, si rimarcava expired.
-  const refreshToken = await decrypt(conn.refresh_token_encrypted, encKey);
-
-  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-
-  if (!tokenRes.ok) {
-    const errorBody = await tokenRes.text().catch(() => "unknown");
-    // 2026-09-08: non tutti i rifiuti di Google sono definitivi. `invalid_grant`
-    // (consenso revocato, refresh token morto) chiude davvero la connessione;
-    // un 5xx o un "internal_failure" e' un intoppo loro di qualche minuto.
-    // Prima si marcava `token_expired` in ogni caso, e siccome OGNI query di
-    // questa funzione filtra `status = connected`, nessun cron riprovava mai
-    // piu': due connessioni in produzione erano ferme da giugno e da agosto per
-    // un singolo errore temporaneo.
-    const permanente = /invalid_grant|invalid_client|unauthorized_client|invalid_request/i.test(errorBody);
-    await admin
-      .from("google_calendar_connections")
-      .update({
-        status: permanente ? "token_expired" : conn.status,
-        last_error: `Refresh token failed: ${errorBody.substring(0, 200)}`,
-      })
-      .eq("id", conn.id);
-    if (permanente) await avvisaConnessioneScaduta(admin, conn);
-    return null;
-  }
-
-  const tokens = await tokenRes.json();
-  const newAccessToken = tokens.access_token;
-  // 2026-05-27 (BUG CRITICO #3): encrypt è async, anche qui mancava await.
-  // Risultato: nel DB veniva scritto "[object Promise]" come access_token_encrypted,
-  // distruggendo la persistenza del nuovo token e forzando refresh ad ogni call.
-  const newAccessTokenEncrypted = await encrypt(newAccessToken, encKey);
-  await admin
-    .from("google_calendar_connections")
-    .update({
-      access_token_encrypted: newAccessTokenEncrypted,
-      token_expires_at: tokens.expires_in
-        ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
-        : conn.token_expires_at,
-      status: "connected",
-      last_error: null,
-    })
-    .eq("id", conn.id);
-
-  return newAccessToken;
-}
-
-// Il calendario che smette di sincronizzare non si vede: gli appuntamenti
-// semplicemente non arrivano piu'. L'unico segnale era una riga rossa dentro le
-// impostazioni, che nessuno apre. Ora il titolare della connessione riceve un
-// avviso in campanella, una volta a settimana finche' non ricollega.
-async function avvisaConnessioneScaduta(
-  admin: ReturnType<typeof getSupabaseAdmin>,
-  conn: { id: string; user_id: string; company_id: string; google_account_email?: string | null },
-) {
-  try {
-    const { data: recenti } = await admin
-      .from("notifications")
-      .select("id")
-      .eq("entity_type", "google_calendar_connection")
-      .eq("entity_id", conn.id)
-      .gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString())
-      .limit(1);
-    if (recenti && recenti.length > 0) return;
-    await admin.from("notifications").insert({
-      company_id: conn.company_id,
-      user_id: conn.user_id,
-      type: "calendar_alert",
-      title: "Google Calendar si e' scollegato",
-      body: `${conn.google_account_email || "Il tuo account Google"} non autorizza piu' Edilizia in Cloud: gli appuntamenti non finiscono piu' sul tuo calendario. Ricollegalo da Impostazioni → Mio profilo → Calendari.`,
-      entity_type: "google_calendar_connection",
-      entity_id: conn.id,
-      action_url: "/azienda/impostazioni/mio-profilo",
-    });
-  } catch (e) {
-    console.error("[google-calendar-sync] avviso connessione scaduta:", e instanceof Error ? e.message : String(e));
-  }
-}
-
 type DirezioneSync = "both" | "to_google" | "from_google";
 type PreferenzeUtente = { sync_enabled?: boolean | null; sync_direction?: string | null };
 
@@ -461,7 +349,8 @@ async function risolviBersaglio(
 }
 
 // ---- PUSH EVENT ----
-async function pushEvent(userId: string, companyId: string, appointmentId: string, giro?: LettureGiro): Promise<Response> {
+async function pushEvent(userId: string, companyId: string, appointmentId: string, giro?: LettureGiro, proof?:CommercialProviderProof): Promise<Response> {
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
   const admin = getSupabaseAdmin();
 
   // Fetch appointment PRIMA della connessione: serve per risolvere owner_id
@@ -490,21 +379,22 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
   // Un appuntamento ha UN evento, a prescindere da quale account lo ha creato.
   const { data: existing, error: existingError } = await admin
     .from("google_calendar_event_map")
-    .select("id")
+    .select("*")
     .eq("appointment_id", appointmentId)
     .eq("company_id", companyId)
     .maybeSingle();
   if (existingError) throw new Error("Collegamento Google non verificabile: nessun nuovo evento creato");
   // Già sull'agenda (il sync automatico e il clic dell'utente arrivano quasi insieme): non è un errore.
-  if (existing) return json({ alreadySynced: true, mappingId: existing.id });
+  if(existing){if((existing.connection_id&&existing.connection_id!==conn.id)||calendarDestinationChanged({userId:existing.user_id,calendarId:existing.google_calendar_id},{userId:effectiveUserId,calendarId:calendarioDestinazione}))return updateEvent(userId,companyId,appointmentId,proof);return json({alreadySynced:true,mappingId:existing.id});}
 
   const meetRequested = shouldUseGoogleMeet(apt);
   const scheda = await schedaPerEvento(admin, apt);
-  const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda });
+  const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda, timezone:await appointmentCalendarTimezone(admin,apt,companyId) });
 
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
   const res = await insertGoogleAppointmentEvent(
     buildGoogleEventUrl(calendarioDestinazione, undefined, meetRequested),
-    accessToken, googleEvent, companyId, appointmentId,
+    accessToken, googleEvent, companyId, appointmentId,fetch,(apt.commercial_pipeline_id||apt.commercial_calendar_id)?String(apt.booking_version??1):undefined,
   );
 
   if (!res.ok) {
@@ -527,6 +417,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
   await saveGoogleAppointmentMapping(admin, {
     company_id: companyId,
     user_id: effectiveUserId,
+    connection_id:conn.id,
     appointment_id: appointmentId,
     google_event_id: created.id,
     google_calendar_id: calendarioDestinazione,
@@ -553,7 +444,8 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
 }
 
 // ---- UPDATE EVENT ----
-async function updateEvent(userId: string, companyId: string, appointmentId: string): Promise<Response> {
+async function updateEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
   const admin = getSupabaseAdmin();
   // L'evento sta sul calendario dell'account che lo ha creato: lo dice la
   // mappa, non chi sta cliccando adesso ne' il responsabile del calendario
@@ -565,20 +457,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
     .eq("company_id", companyId)
     .maybeSingle();
   if (mappingError) throw new Error("Collegamento Google non verificabile");
-  if (!mapping) return pushEvent(userId, companyId, appointmentId);
-  const effectiveUserId: string = mapping.user_id ?? userId;
-
-  const conn = await getConnection(admin, effectiveUserId, companyId);
-  if (!conn) return json({ error: "Not connected" }, 404);
-
-  const prefUpd = await preferenzeSync(admin, effectiveUserId, companyId);
-  if (!prefUpd.attiva || prefUpd.direzione === "from_google") {
-    return json({ skipped: true, motivo: prefUpd.attiva ? "solo Google → EiC" : "sincronizzazione in pausa" });
-  }
-
-  const accessToken = await getValidAccessToken(admin, conn);
-  if (!accessToken) return json({ error: "Token expired" }, 401);
-
+  if (!mapping) return pushEvent(userId, companyId, appointmentId,undefined,proof);
   const { data: apt, error: appointmentError } = await admin
     .from("appointments")
     .select("*")
@@ -588,10 +467,23 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   if (appointmentError && appointmentError.code !== "PGRST116") throw new Error("Lettura appuntamento non riuscita");
   if (!apt) return json({ error: "Appointment not found" }, 404);
 
+  const configured=await explicitBookingProvider(admin,apt,companyId);
+  if(configured&&configured!=='google')return deleteEvent(userId,companyId,appointmentId,undefined,undefined,proof);
+  const destination=await risolviBersaglio(admin,apt,userId,companyId);if(!destination.ok)return json({error:destination.errore},destination.status);
+  const {conn,userId:effectiveUserId,calendarId}=destination.bersaglio;
+  if((mapping.connection_id&&mapping.connection_id!==conn.id)||calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.google_calendar_id},{userId:effectiveUserId,calendarId})){
+    return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,undefined,undefined,proof),create:async()=>{
+      if(apt.meeting_provider==='google_meet'){const clear=await admin.from('appointments').update({meeting_url:null,meeting_status:'pending'}).eq('id',appointmentId).eq('company_id',companyId);if(clear.error)throw new Error('Collegamento video precedente non rimosso');}
+      return pushEvent(userId,companyId,appointmentId,undefined,proof);
+    }});
+  }
+  const prefUpd=await preferenzeSync(admin,effectiveUserId,companyId);if(!prefUpd.attiva||prefUpd.direzione==='from_google')return json({skipped:true,motivo:'Sincronizzazione in pausa'});
+  const accessToken=await getValidAccessToken(admin,conn);if(!accessToken)return json({error:'Token expired'},401);
   const meetRequested = shouldUseGoogleMeet(apt);
   const scheda = await schedaPerEvento(admin, apt);
-  const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda });
+  const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda, timezone:await appointmentCalendarTimezone(admin,apt,companyId) });
 
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
   const res = await fetch(
     buildGoogleEventUrl(mapping.google_calendar_id!, mapping.google_event_id, meetRequested),
     {
@@ -655,7 +547,9 @@ async function deleteEvent(
   appointmentId: string,
   hintEventId?: string,
   hintCalendarId?: string,
+  proof?:CommercialProviderProof,
 ): Promise<Response> {
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
   const admin = getSupabaseAdmin();
   // Prova prima il mapping, poi i parametri esplicit "hint" (trigger DB).
   const { data: mapping, error: mappingError } = await admin
@@ -667,8 +561,8 @@ async function deleteEvent(
   if (mappingError) throw new Error("Collegamento Google non verificabile: cancellazione sospesa");
   // Il token giusto e' quello dell'account che ha l'evento.
   const effectiveUserId: string = mapping?.user_id ?? userId;
-  const conn = await getConnection(admin, effectiveUserId, companyId);
-  if (!conn) return json({ error: "Not connected" }, 404);
+  const conn = mapping?.connection_id?await getConnectionById(admin,mapping.connection_id):await getConnection(admin,effectiveUserId,companyId);
+  if (!conn || conn.company_id!==companyId) return json({ error: "Not connected" }, 404);
 
   const accessToken = await getValidAccessToken(admin, conn);
   if (!accessToken) return json({ error: "Token expired" }, 401);
@@ -680,6 +574,7 @@ async function deleteEvent(
     return json({ success: true, message: "No mapping or hint found" });
   }
 
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
   await deleteGoogleAppointmentEvent(googleCalendarId, googleEventId, accessToken);
 
   // Cleanup busy_slot orfano locale per quel google_event_id
@@ -1484,7 +1379,7 @@ async function schedaPerEvento(admin: any, apt: any): Promise<string> {
   }
 }
 
-function buildGoogleEvent(apt: any, options: { createMeet?: boolean; scheda?: string } = {}) {
+function buildGoogleEvent(apt: any, options: { createMeet?: boolean; scheda?: string;timezone?:string } = {}) {
   const hasTime = !!apt.appointment_time;
   const dateStr = apt.appointment_date;
 
@@ -1497,8 +1392,8 @@ function buildGoogleEvent(apt: any, options: { createMeet?: boolean; scheda?: st
     const endTime = apt.appointment_end_time
       ? `${dateStr}T${normalizeTime(apt.appointment_end_time)}`
       : addHour(startDateTime);
-    start = { dateTime: startDateTime, timeZone: "Europe/Rome" };
-    end = { dateTime: endTime, timeZone: "Europe/Rome" };
+    start = { dateTime: startDateTime, timeZone: options.timezone??"Europe/Rome" };
+    end = { dateTime: endTime, timeZone: options.timezone??"Europe/Rome" };
   } else {
     start = { date: dateStr };
     // Google end is exclusive, including all-day events (same date is invalid).
@@ -1868,9 +1763,10 @@ serveConMetricheRapida("google-calendar-sync", async (req) => {
             ?? (a as { created_by?: string | null } | null)?.created_by ?? null;
         }
         if (!uid) return json({ error: "utente non determinabile" }, 400);
-        if (interno.action === "push-event") return pushEvent(uid, interno.companyId, interno.appointmentId);
-        if (interno.action === "update-event") return updateEvent(uid, interno.companyId, interno.appointmentId);
-        return deleteEvent(uid, interno.companyId, interno.appointmentId, interno.googleEventId, interno.googleCalendarId);
+        const proof={effectId:interno.commercialEffectId,effectLease:interno.commercialEffectLease,action:interno.action};
+        if (interno.action === "push-event") return pushEvent(uid, interno.companyId, interno.appointmentId,undefined,proof);
+        if (interno.action === "update-event") return updateEvent(uid, interno.companyId, interno.appointmentId,proof);
+        return deleteEvent(uid, interno.companyId, interno.appointmentId, interno.googleEventId, interno.googleCalendarId,proof);
       }
       return json({ error: `Unknown internal action: ${interno.action}` }, 400);
     }

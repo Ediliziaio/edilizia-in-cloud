@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import {resolveCommercialInboundMessage,commercialMessageColumns} from '../_shared/commercialMessaging.ts';
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders as baseCorsHeaders } from "../_shared/headers.ts";
 import { sanitizePhoneForQuery } from "../_shared/webhookSecurity.ts";
 import { saldoVoce } from "../_shared/voiceCredits.ts";
@@ -182,9 +183,11 @@ Deno.serve(async (req) => {
           }
         }
 
+        const commercial=companyId?await resolveCommercialInboundMessage(supabase,{companyId,channel:'sms',from:fromNumber,to:String(toNumber)}):null;
+        if(companyId&&['stop','basta','unsubscribe','cancellami','rimuovi','stop!'].includes(String(body??'').trim().toLowerCase())){const stopped=await supabase.rpc('commercial_message_optout',{p_company_id:companyId,p_phone:fromNumber,p_channel:'sms'});if(stopped.error)throw new Error('Opt-out non registrato');}
         // Try to find contact by phone (substring match safe: digitsOnly)
         let contactId: string | null = null;
-        if (companyId) {
+        if (companyId && !commercial?.quarantined && !commercial?.scope) {
           const safeFrom = sanitizePhoneForQuery(fromNumber);
           if (safeFrom) {
             const suffix = safeFrom.replace(/\+/g, "").slice(-9);
@@ -199,11 +202,14 @@ Deno.serve(async (req) => {
           }
         }
 
+        if(commercial?.contactId)contactId=commercial.contactId;
+        const commercialFields=commercial?{...commercialMessageColumns(commercial.scope),commercial_unresolved:commercial.quarantined,commercial_reply_to_id:commercial.replyToId}:{};
         // Save inbound SMS in sms_logs (campagne) e sms_messages (transazionali)
         if (companyId) {
           await supabase.from("sms_logs").insert({
             company_id: companyId,
             contact_id: contactId,
+            ...commercialFields,
             direction: "inbound",
             from_number: fromNumber,
             to_number: String(toNumber),
@@ -214,6 +220,7 @@ Deno.serve(async (req) => {
 
           await supabase.from("sms_messages").insert({
             company_id: companyId,
+            ...commercialFields,
             direction: "inbound",
             status: "received",
             from_number: fromNumber,
@@ -551,7 +558,7 @@ interface ResolvedAgent {
 }
 
 async function resolveAgent(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   phoneRec: { agent_id: string; internal_agent_id: string | null; company_id: string; routing_mode: string },
   routingMode: string
 ): Promise<ResolvedAgent | null> {

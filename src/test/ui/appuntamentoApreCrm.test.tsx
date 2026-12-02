@@ -15,13 +15,15 @@ const ENER = "629d91e0-9d56-4736-a030-1e3833cba2ea";
 const TARTANI = "27b5f497-ac1b-4f18-b346-a0dd2332c2ea";
 const OPP_APPUNTAMENTO = "613fd90b-a5fa-4a82-95bf-ffce89880800";
 const OPP_PIU_RECENTE = "opp-aggiornata-dopo";
+const PIPELINE = "pipeline-ener";
 
-const oppAppuntamento = { id: OPP_APPUNTAMENTO, contact_id: TARTANI, name: "Tartani - Fotovoltaico", status: "won", value: 12000, probability: 100, next_action: null as string | null };
-const oppPiuRecente = { id: OPP_PIU_RECENTE, contact_id: TARTANI, name: "Tartani - Pompa di calore", status: "open", value: 8000, probability: 40, next_action: null as string | null };
+const oppAppuntamento = { id: OPP_APPUNTAMENTO, pipeline_id: PIPELINE, contact_id: TARTANI, name: "Tartani - Fotovoltaico", status: "won", value: 12000, probability: 100, next_action: null as string | null };
+const oppPiuRecente = { id: OPP_PIU_RECENTE, pipeline_id: PIPELINE, contact_id: TARTANI, name: "Tartani - Pompa di calore", status: "open", value: 8000, probability: 40, next_action: null as string | null };
 
 const permessi = { canViewMarketingContacts: true, canViewMarketingOpportunities: true };
 
 const writing = vi.hoisted(() => ({ promise: null as Promise<unknown> | null, update: vi.fn(), close: vi.fn(), missing: false, google: false, googleUpdate: vi.fn(), googlePush: vi.fn(), googleDelete: vi.fn(), googleMapping: vi.fn() }));
+const access = vi.hoisted(() => ({ mode: "legacy" as "legacy" | "denied" | "enabled", rpc: vi.fn() }));
 
 type Risposta = { data: unknown; error: { message: string } | null };
 
@@ -59,7 +61,7 @@ function builder(tabella: string) {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (t: string) => builder(t),
-    rpc: async (): Promise<Risposta> => ({ data: null, error: null }),
+    rpc: access.rpc,
     functions: { invoke: async (): Promise<Risposta> => ({ data: null, error: null }) },
   },
 }));
@@ -128,7 +130,7 @@ const appuntamento: MarketingAppointmentData = {
 
 function apri(contestoScheda?: "contatto" | "opportunita", dati = appuntamento, propostaMappa?: PropostaAppuntamentoMappa) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={["/azienda/marketing/calendario"]}>
       <QueryClientProvider client={client}>
         <MarketingAppointmentDialog
@@ -144,9 +146,20 @@ function apri(contestoScheda?: "contatto" | "opportunita", dati = appuntamento, 
       </QueryClientProvider>
     </MemoryRouter>,
   );
+  return { ...view, client };
 }
 
 beforeEach(() => {
+  access.mode = "legacy";
+  // The actual enrichment guard permits legacy rows only after a missing RPC
+  // and a server-confirmed disabled advanced-access feature.
+  access.rpc.mockReset().mockImplementation(async (name: string) => {
+    if (name === "commercial_capabilities") return { data: null, error: access.mode === "denied"
+      ? { code: "42501", message: "Access denied" }
+      : { code: "PGRST202", message: "Function not found" } };
+    if (name === "resolve_company_features") return { data: [{ feature_key: "crm_advanced_access", is_enabled: access.mode === "enabled" }], error: null };
+    throw new Error(`Unexpected RPC: ${name}`);
+  });
   writing.promise = null; writing.missing = false; writing.update.mockClear(); writing.close.mockClear();
   writing.google = false; writing.googleUpdate.mockReset(); writing.googlePush.mockReset(); writing.googleDelete.mockReset(); writing.googleMapping.mockReset();
   permessi.canViewMarketingContacts = true;
@@ -248,10 +261,25 @@ describe("appuntamento: aprire contatto e opportunità collegati", () => {
     expect(opp.getAttribute("href")).toBe(`/azienda/marketing/opportunita?apri=${OPP_APPUNTAMENTO}`);
     expect(screen.getByText("Tartani - Fotovoltaico")).toBeTruthy();
     expect(screen.queryByText("Tartani - Pompa di calore")).toBeNull();
+    expect(access.rpc).toHaveBeenCalledWith("commercial_capabilities", { p_company_id: ENER, p_resource_type: "pipeline", p_resource_ids: [PIPELINE] });
+    expect(access.rpc).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER });
 
     const contatto = screen.getByRole("link", { name: /Apri contatto/ });
     expect(contatto.getAttribute("href")).toBe(`/azienda/marketing/contatti/${TARTANI}`);
   }, TIMEOUT);
+
+  it.each(["denied", "enabled"] as const)("non rivela le opportunità quando l'accesso commerciale è %s", async mode => {
+    access.mode = mode;
+    const { client } = apri();
+    await screen.findByRole("link", { name: /Apri contatto/ });
+    await waitFor(() => expect(client.getQueryState(["mkt-apt-opportunity", ENER, OPP_APPUNTAMENTO])?.status).toBe("error"));
+    await waitFor(() => expect(client.getQueryState(["mkt-apt-contact-opportunities", ENER, TARTANI])?.status).toBe("error"));
+    expect(screen.queryByRole("link", { name: /Apri opportunità/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Tartani - Fotovoltaico")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tartani - Pompa di calore")).not.toBeInTheDocument();
+    if (mode === "denied") expect(access.rpc.mock.calls.some(([name]) => name === "resolve_company_features")).toBe(false);
+    expect(writing.update).not.toHaveBeenCalled();
+  });
 
   it("dentro la scheda dell'opportunità non propone di riaprirla", async () => {
     apri("opportunita");

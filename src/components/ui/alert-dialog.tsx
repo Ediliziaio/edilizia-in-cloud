@@ -1,3 +1,4 @@
+import { CommercialPortalConcealment } from "@/lib/commercial/visibility";
 import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
@@ -8,7 +9,7 @@ const AlertDialog = AlertDialogPrimitive.Root;
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 
-const AlertDialogPortal = AlertDialogPrimitive.Portal;
+const AlertDialogPortal = ({children,...props}:React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Portal>) => <AlertDialogPrimitive.Portal {...props}><CommercialPortalConcealment>{children}</CommercialPortalConcealment></AlertDialogPrimitive.Portal>;
 
 const AlertDialogOverlay = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Overlay>,

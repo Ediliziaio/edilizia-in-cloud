@@ -520,10 +520,10 @@ function SalesFocusPanel({
   const criticalStalled = (stalled ?? []).filter((opp) => opp.days_stalled >= opp.stalled_threshold * 2);
   const nextLead = leads?.[0];
   const hasUsefulLeadScore = leadHasUsefulScore(nextLead);
-  const weightedForecast = (forecast ?? []).reduce((sum, item) => sum + item.weighted_revenue, 0);
+  const weightedForecast = !forecast||forecast.some(item=>item.weighted_revenue==null)?null:forecast.reduce((sum,item)=>sum+item.weighted_revenue,0);
   const staleCount = stalled?.length ?? 0;
-  const actualRevenue = quoteRevenue?.actual_revenue ?? 0;
-  const activeQuotesValue = quoteRevenue?.active_quotes_value ?? 0;
+  const actualRevenue = quoteRevenue?.actual_revenue ?? null;
+  const activeQuotesValue = quoteRevenue?.active_quotes_value ?? null;
   const activeQuotesCount = quoteRevenue?.active_quotes_count ?? 0;
 
   const commandActions = buildSalesOSCommandActions({
@@ -719,8 +719,8 @@ function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; p
         : s.stage_name,
     stage_id: s.stage_id,
     pipeline_id: s.pipeline_id,
-    "Valore totale": Math.round(s.total_value),
-    "Valore pesato": Math.round(s.weighted_value),
+    "Valore totale": s.total_value==null?null:Math.round(s.total_value),
+    "Valore pesato": s.weighted_value==null?null:Math.round(s.weighted_value),
     "N° opp": s.opportunity_count,
     "Prob %": s.avg_probability,
   }));
@@ -763,8 +763,8 @@ function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; p
         </BarChart>
       </ResponsiveContainer>
       <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
-        <StatGrafico etichetta={t("Valore pipeline")} valore={fmt(stages.reduce((a, s) => a + s.total_value, 0))} nota={t("trattative aperte")} />
-        <StatGrafico etichetta={t("Valore pesato")} valore={fmt(stages.reduce((a, s) => a + s.weighted_value, 0))} nota={t("per la probabilità")} />
+        <StatGrafico etichetta={t("Valore pipeline")} valore={fmt(stages.some(s=>s.total_value==null)?null:stages.reduce((a,s)=>a+s.total_value,0))} nota={t("trattative aperte")} />
+        <StatGrafico etichetta={t("Valore pesato")} valore={fmt(stages.some(s=>s.weighted_value==null)?null:stages.reduce((a,s)=>a+s.weighted_value,0))} nota={t("per la probabilità")} />
         <StatGrafico etichetta={t("Opportunità")} valore={String(stages.reduce((a, s) => a + s.opportunity_count, 0))} nota={t("in {n} fasi", { n: stages.length })} />
       </div>
     </div>
@@ -792,7 +792,7 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
       if (pipelineId) q = q.eq("pipeline_id", pipelineId);
       const { data, error } = await q;
       if (error) throw error;
-      return { n: (data ?? []).length, valore: (data ?? []).reduce((t, r) => t + Number(r.value ?? 0), 0) };
+      return { n: (data ?? []).length, valore: (data??[]).some(r=>r.value===null)?null:(data ?? []).reduce((t,r)=>t+Number(r.value??0),0) };
     },
   });
 
@@ -818,8 +818,8 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
       month: "short",
       year: "2-digit",
     }),
-    "Atteso": Math.round(f.expected_revenue),
-    "Pesato": Math.round(f.weighted_revenue),
+    "Atteso": f.expected_revenue==null?null:Math.round(f.expected_revenue),
+    "Pesato": f.weighted_revenue==null?null:Math.round(f.weighted_revenue),
     "N° opp": f.opportunity_count,
   }));
 

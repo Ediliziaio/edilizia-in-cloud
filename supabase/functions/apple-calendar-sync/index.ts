@@ -1,3 +1,5 @@
+import {migrateCalendarDestination,calendarDestinationChanged,appointmentCalendarTimezone,explicitBookingProvider} from '../_shared/calendarDestinationMigration.ts';
+import { assertCommercialProviderWrite, type CommercialProviderProof } from "../_shared/commercialProviderGuard.ts";
 import {bookingCalendarDestination} from '../_shared/bookingCalendarDestination.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getEncryptionKey, decrypt } from "../_shared/encryption.ts";
@@ -58,7 +60,7 @@ function addHour(dateStr: string, timeStr: string): string {
   return `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
-function buildICalendar(apt: any): string {
+function buildICalendar(apt: any,timezone="Europe/Rome"): string {
   const uid = `apt-${apt.id}@ediliziacloud`;
   const hasTime = !!apt.appointment_time;
   const dateStr = apt.appointment_date;
@@ -71,8 +73,8 @@ function buildICalendar(apt: any): string {
   let dtend: string;
 
   if (hasTime && timeStr) {
-    dtstart = `DTSTART;TZID=Europe/Rome:${formatICalDate(dateStr, timeStr)}00`;
-    dtend = `DTEND;TZID=Europe/Rome:${formatICalDate(dateStr, endTimeStr)}00`;
+    dtstart = `DTSTART;TZID=${timezone}:${formatICalDate(dateStr, timeStr)}00`;
+    dtend = `DTEND;TZID=${timezone}:${formatICalDate(dateStr, endTimeStr)}00`;
   } else {
     dtstart = `DTSTART;VALUE=DATE:${formatICalDate(dateStr, null)}`;
     dtend = `DTEND;VALUE=DATE:${formatICalDate(dateStr, null)}`;
@@ -222,7 +224,8 @@ async function resolveEffectiveUserId(
 }
 
 // ---- PUSH EVENT ----
-async function pushEvent(userId: string, companyId: string, appointmentId: string): Promise<Response> {
+async function pushEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
   const admin = getSupabaseAdmin();
 
   // L'appuntamento si legge PRIMA della connessione: serve a sapere di CHI e'
@@ -243,17 +246,18 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
   // Un appuntamento ha UN evento, a prescindere da chi lo ha creato.
   const { data: existing, error: existingError } = await admin
     .from("apple_calendar_event_map")
-    .select("id")
+    .select("*")
     .eq("appointment_id", appointmentId)
     .eq("company_id", companyId)
     .maybeSingle();
   if (existingError) throw new Error("Collegamento Apple non verificabile");
-  if (existing) return json({ alreadySynced: true, mappingId: existing.id });
+  if(existing){if((existing.connection_id&&existing.connection_id!==creds.conn.id)||calendarDestinationChanged({userId:existing.user_id,calendarId:existing.caldav_calendar_url},{userId:effectiveUserId,calendarId:calendarUrl}))return updateEvent(userId,companyId,appointmentId,proof);return json({alreadySynced:true,mappingId:existing.id});}
 
   const uid = `apt-${apt.id}@ediliziacloud`;
-  const icsData = buildICalendar(apt);
+  const icsData = buildICalendar(apt,await appointmentCalendarTimezone(admin,apt,companyId));
   const eventUrl = calendarUrl.replace(/\/$/, "") + `/${uid}.ics`;
 
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
   const res = await caldavRequest(
     eventUrl,
     "PUT",
@@ -276,6 +280,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
     // owner effettivo, non chi ha cliccato: altrimenti update/delete
     // successivi non ritroverebbero la mappatura.
     user_id: effectiveUserId,
+    connection_id:creds.conn.id,
     appointment_id: appointmentId,
     caldav_event_url: eventUrl,
     caldav_uid: uid,
@@ -291,7 +296,8 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
 }
 
 // ---- UPDATE EVENT ----
-async function updateEvent(userId: string, companyId: string, appointmentId: string): Promise<Response> {
+async function updateEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
   const admin = getSupabaseAdmin();
 
   // L'evento sta sull'account che lo ha creato: lo dice la mappa, non chi
@@ -303,11 +309,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
     .eq("company_id", companyId)
     .maybeSingle();
   if (mappingError) throw new Error("Collegamento Apple non verificabile");
-  if (!mapping) return pushEvent(userId, companyId, appointmentId);
-  const effectiveUserId: string = mapping?.user_id ?? userId;
-  const creds = await getConnectionWithCredentials(admin, effectiveUserId, companyId);
-  if (!creds) return json({ error: "Apple Calendar non connesso" }, 404);
-
+  if (!mapping) return pushEvent(userId, companyId, appointmentId,proof);
   const { data: apt, error: appointmentError } = await admin
     .from("appointments")
     .select("*")
@@ -317,8 +319,13 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   if (appointmentError) throw new Error("Lettura appuntamento Apple non riuscita");
   if (!apt) return json({ error: "Appuntamento non trovato" }, 404);
 
-  const icsData = buildICalendar(apt);
+  const configured=await explicitBookingProvider(admin,apt,companyId);if(configured&&configured!=='apple')return deleteEvent(userId,companyId,appointmentId,proof);
+  const destination=await risolviBersaglio(admin,apt,userId,companyId);if(!destination.ok)return json({error:destination.errore},destination.status);
+  const {creds,userId:effectiveUserId,calendarUrl}=destination;
+  if((mapping.connection_id&&mapping.connection_id!==creds.conn.id)||calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.caldav_calendar_url},{userId:effectiveUserId,calendarId:calendarUrl}))return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,proof),create:()=>pushEvent(userId,companyId,appointmentId,proof)});
+  const icsData = buildICalendar(apt,await appointmentCalendarTimezone(admin,apt,companyId));
 
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
   const res = await caldavRequest(
     mapping.caldav_event_url,
     "PUT",
@@ -351,7 +358,8 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
 }
 
 // ---- DELETE EVENT ----
-async function deleteEvent(userId: string, companyId: string, appointmentId: string): Promise<Response> {
+async function deleteEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
   const admin = getSupabaseAdmin();
 
   // L'evento sta sull'account che lo ha creato: lo dice la mappa, non chi
@@ -364,10 +372,11 @@ async function deleteEvent(userId: string, companyId: string, appointmentId: str
     .maybeSingle();
   if (mappingError) throw new Error("Collegamento Apple non verificabile");
   const effectiveUserId: string = mapping?.user_id ?? userId;
-  const creds = await getConnectionWithCredentials(admin, effectiveUserId, companyId);
+  const creds = mapping?.connection_id?await getCredentialsByConnectionId(admin,mapping.connection_id,companyId):await getConnectionWithCredentials(admin,effectiveUserId,companyId);
   if (!creds) return json({ error: "Apple Calendar non connesso" }, 404);
   if (!mapping) return json({ success: true, message: "Nessuna mappatura trovata" });
 
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
   const res = await caldavRequest(
       mapping.caldav_event_url,
       "DELETE",
@@ -634,9 +643,10 @@ serveConMetriche("apple-calendar-sync", async (req: Request) => {
         uid = riga?.assigned_to ?? riga?.created_by ?? null;
       }
       if (!uid) return json({ error: "utente non determinabile" }, 400);
-      if (interno.action === "push-event") return pushEvent(uid, interno.companyId, interno.appointmentId);
-      if (interno.action === "update-event") return updateEvent(uid, interno.companyId, interno.appointmentId);
-      return deleteEvent(uid, interno.companyId, interno.appointmentId);
+      const proof={effectId:interno.commercialEffectId,effectLease:interno.commercialEffectLease,action:interno.action};
+      if (interno.action === "push-event") return pushEvent(uid, interno.companyId, interno.appointmentId,proof);
+      if (interno.action === "update-event") return updateEvent(uid, interno.companyId, interno.appointmentId,proof);
+      return deleteEvent(uid, interno.companyId, interno.appointmentId,proof);
     }
 
     const authHeader = req.headers.get("Authorization");

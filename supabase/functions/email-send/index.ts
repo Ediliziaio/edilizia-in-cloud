@@ -1,3 +1,6 @@
+import {assertCommercialStorageActor} from '../_shared/commercialStorage.ts';
+import { CommercialEmailRejected, commercialEmailDeliveryUnknown } from '../_shared/commercialEmailDelivery.ts';
+import {assertCommercialEmailContext,commercialEmailCopyColumns,CommercialEmailDenied} from '../_shared/commercialEmailContext.ts';
 /**
  * email-send — invio email via OAuth Gmail / Outlook
  *
@@ -125,7 +128,7 @@ async function sendViaGmail(accessToken: string, rfc822: string, threadIdHint?: 
   });
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`gmail_send_${res.status}: ${err.substring(0, 300)}`);
+    throw (res.status<500&&res.status!==408 ? new CommercialEmailRejected(`gmail_send_${res.status}: ${err.substring(0,300)}`) : new Error(`gmail_send_${res.status}: ${err.substring(0,300)}`));
   }
   return await res.json() as { id: string; threadId: string };
 }
@@ -188,7 +191,7 @@ async function sendViaOutlook(
   });
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`outlook_send_${res.status}: ${err.substring(0, 300)}`);
+    throw (res.status<500&&res.status!==408 ? new CommercialEmailRejected(`outlook_send_${res.status}: ${err.substring(0,300)}`) : new Error(`outlook_send_${res.status}: ${err.substring(0,300)}`));
   }
   return { id: `outlook-sent-${Date.now()}` };
 }
@@ -198,6 +201,13 @@ async function sendViaOutlook(
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface OutboxRow {
+  commercial_queue_dedup?:boolean;
+  commercial_delivery_unknown?:boolean;
+  from_name?:string|null;
+  commercial_source_queue_id?:string|null;
+  commercial_pipeline_id?:string|null;
+  commercial_calendar_id?:string|null;
+  commercial_opportunity_id?:string|null;
   id: string;
   user_id: string;
   company_id: string;
@@ -218,10 +228,16 @@ interface OutboxRow {
 async function downloadAttachments(
   supabase: SupabaseClient,
   raw: OutboxRow["attachments"],
+  context:{companyId:string;outboxId:string;actorId?:string},
+  legacyOwner:string,
 ): Promise<SmtpAttachment[]> {
   if (!raw || raw.length === 0) return [];
   const result: SmtpAttachment[] = [];
   for (const a of raw) {
+    const source=await assertCommercialEmailContext(supabase,context);
+    if(source.scope||source.advanced)throw new CommercialEmailDenied(); // Until attachments carry an authoritative same-channel parent proof.
+    const actualActor=source.actorId??legacyOwner;if(!actualActor)throw new CommercialEmailDenied();
+    await assertCommercialStorageActor(supabase,{actorId:actualActor,bucket:a.bucket??"email-attachments",path:a.storage_path});
     const { data, error } = await supabase.storage
       .from(a.bucket ?? "email-attachments")
       .download(a.storage_path);
@@ -285,6 +301,7 @@ async function insertSentCopy(
 
   const payload = {
     company_id: outbox.company_id,
+    ...commercialEmailCopyColumns(outbox),
     user_id: outbox.user_id,
     oauth_connection_id: outbox.oauth_connection_id,
     thread_id: outbox.thread_id,
@@ -361,7 +378,10 @@ serveConMetriche("email-send", async (req) => {
   if (loadErr || !outboxRow) {
     return jsonResponse({ ok: false, error: "Outbox row not found or access denied" }, 404);
   }
-  const outbox = outboxRow as OutboxRow;
+  let outbox = outboxRow as OutboxRow;
+  const commercialInput={companyId:outbox.company_id,outboxId:outbox.id,actorId:isInternal?undefined:userId};
+  let commercialAdvanced=false;
+  try{commercialAdvanced=(await assertCommercialEmailContext(supabase,commercialInput)).advanced;}catch{return jsonResponse({ok:false,error:'Fonte email non autorizzata o revocata'},403);}
 
   if (outbox.status === "sent") {
     return jsonResponse({ ok: true, already_sent: true });
@@ -373,20 +393,20 @@ serveConMetriche("email-send", async (req) => {
     return jsonResponse({ ok: false, error: "oauth_connection_id missing" }, 400);
   }
 
-  // 2) Mark sending
-  await supabase
-    .from("email_outbox")
-    .update({ status: "sending", attempts: outbox.attempts + 1 })
-    .eq("id", outbox.id);
-
+  // Atomic claim returns the locked, fresh draft; concurrent senders cannot reuse a stale body/source snapshot.
+  const claimed=await supabase.rpc('commercial_email_claim',{p_company_id:outbox.company_id,p_outbox_id:outbox.id,p_actor_id:isInternal?null:userId});
+  if(claimed.error||!claimed.data?.outbox)return jsonResponse({ok:false,error:'Email già in invio o fonte non autorizzata'},409);
+  if(claimed.data.already_sent)return jsonResponse({ok:true,already_sent:true});
+  outbox=claimed.data.outbox as OutboxRow;
+  let providerAttemptStarted=false;
   try {
     // 3) Carica info connessione (provider type)
     const { data: connRow } = await supabase
         .from("email_oauth_connections")
-        .select("provider, email_address, user_id")
+        .select("provider, email_address, user_id,company_id")
         .eq("id", outbox.oauth_connection_id)
         .maybeSingle();
-    if (!connRow || connRow.user_id !== outbox.user_id) {
+    if (!connRow || connRow.user_id !== outbox.user_id || connRow.company_id!==outbox.company_id) {
       throw new Error("email_connection_not_found_or_not_owned");
     }
     const providerType = (connRow?.provider as "gmail" | "outlook" | "imap" | undefined) ?? null;
@@ -403,7 +423,7 @@ serveConMetriche("email-send", async (req) => {
       const { data: parent } = await supabase
         .from("email_inbox")
         .select("message_id, references_ids, provider_thread_id")
-        .eq("id", outbox.in_reply_to_id)
+        .eq("id", outbox.in_reply_to_id).eq('company_id',outbox.company_id)
         .maybeSingle();
       if (parent?.message_id) {
         inReplyToHeader = parent.message_id;
@@ -413,7 +433,8 @@ serveConMetriche("email-send", async (req) => {
     }
 
     // Pre-download attachments (riusato in tutti i branch provider)
-    const smtpAttachments = await downloadAttachments(supabase, outbox.attachments);
+    await assertCommercialEmailContext(supabase,commercialInput);
+    const smtpAttachments = await downloadAttachments(supabase, outbox.attachments,commercialInput,outbox.user_id);
 
     // «From: info@ediliziaincloud.com» senza nome è un altro tratto da script:
     // un client di posta scrive «Florin Andriciuc <info@…>». Il nome è quello
@@ -422,7 +443,7 @@ serveConMetriche("email-send", async (req) => {
     // Il nome scelto da chi ha costruito l'automazione («da nome» del nodo
     // email) vince su quello del profilo (19/09/2026).
     const nomeScelto = typeof (outbox as { from_name?: unknown }).from_name === "string"
-      ? String((outbox as { from_name: string }).from_name).trim()
+      ? String(outbox.from_name??'').trim()
       : "";
     if (nomeScelto) fromName = nomeScelto;
     if (!fromName) try {
@@ -442,6 +463,7 @@ serveConMetriche("email-send", async (req) => {
     // 5) Branch IMAP/SMTP custom: nessun OAuth, usa password decrypted
     if (providerType === "imap") {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await assertCommercialEmailContext(supabase,commercialInput);
       const { data: creds } = await (supabase as any).rpc("email_imap_get_credentials", {
         p_connection_id: outbox.oauth_connection_id,
       });
@@ -449,6 +471,8 @@ serveConMetriche("email-send", async (req) => {
         throw new Error("imap_credentials_not_found");
       }
       const c = creds[0];
+      await assertCommercialEmailContext(supabase,commercialInput);
+      providerAttemptStarted=true;
       const sent = await smtpSend(
         {
           host: c.smtp_host,
@@ -471,7 +495,7 @@ serveConMetriche("email-send", async (req) => {
           attachments: smtpAttachments,
         },
       );
-      await supabase
+      const {error:sentMarkError}=await supabase
         .from("email_outbox")
         .update({
           status: "sent",
@@ -479,6 +503,7 @@ serveConMetriche("email-send", async (req) => {
           provider_message_id: sent.messageId,
         })
         .eq("id", outbox.id);
+      if(sentMarkError)throw new Error("provider_accepted_but_local_mark_failed");
       await insertSentCopy(supabase, outbox, c.email_address, sent.messageId,
         { inReplyTo: inReplyToHeader, references: referencesHeader, providerThreadId })
         .catch((e) => console.warn("[email-send] sent copy failed:", e));
@@ -498,6 +523,7 @@ serveConMetriche("email-send", async (req) => {
           messageId: sent.messageId,
           attachments: smtpAttachments,
         });
+        await assertCommercialEmailContext(supabase,commercialInput);
         const appendRes = await imapAppend(
           { host: c.imap_host, port: c.imap_port, secure: c.imap_secure, username: c.imap_username || c.email_address, password: c.password },
           rfc822,
@@ -516,6 +542,7 @@ serveConMetriche("email-send", async (req) => {
 
     // 6) Branch OAuth (Gmail/Outlook)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await assertCommercialEmailContext(supabase,commercialInput);
     const { data: tokensData } = await (supabase as any).rpc("email_oauth_get_decrypted_tokens", {
       p_connection_id: outbox.oauth_connection_id,
     });
@@ -523,6 +550,7 @@ serveConMetriche("email-send", async (req) => {
       throw new Error("tokens_not_found_for_connection");
     }
     const tokens = tokensData[0] as DecryptedTokens;
+    await assertCommercialEmailContext(supabase,commercialInput);
     const accessToken = await refreshTokenIfNeeded(supabase, tokens, outbox.user_id);
 
     let providerMessageId = "";
@@ -542,11 +570,15 @@ serveConMetriche("email-send", async (req) => {
         messageId: `<${crypto.randomUUID()}@edilizia-in-cloud>`,
         attachments: smtpAttachments,
       });
+      await assertCommercialEmailContext(supabase,commercialInput);
+      providerAttemptStarted=true;
       const sent = await sendViaGmail(accessToken, rfc, providerThreadId);
       providerMessageId = sent.id;
       // Chi risponde cita il Message-ID, non l'id di Gmail: serve per riconoscere le risposte.
       rfcMessageId = await messageIdGmail(accessToken, sent.id);
     } else if (tokens.provider === "outlook") {
+      await assertCommercialEmailContext(supabase,commercialInput);
+      providerAttemptStarted=true;
       const sent = await sendViaOutlook(accessToken, {
         subject: outbox.subject,
         bodyHtml: outbox.body_html,
@@ -563,7 +595,7 @@ serveConMetriche("email-send", async (req) => {
     }
 
     // 7) Mark sent
-    await supabase
+    const {error:sentMarkError}=await supabase
       .from("email_outbox")
       .update({
         status: "sent",
@@ -573,6 +605,7 @@ serveConMetriche("email-send", async (req) => {
       })
       .eq("id", outbox.id);
 
+    if(sentMarkError)throw new Error("provider_accepted_but_local_mark_failed");
     // 8) Copia locale in Inviati: il polling inbound non legge la cartella Sent.
     await insertSentCopy(supabase, outbox, tokens.email_address, providerMessageId,
       { inReplyTo: inReplyToHeader, references: referencesHeader, providerThreadId })
@@ -586,11 +619,14 @@ serveConMetriche("email-send", async (req) => {
     });
   } catch (e) {
     const errMsg = e instanceof Error ? e.message : String(e);
+    const deliveryUnknown=commercialEmailDeliveryUnknown(Boolean(commercialAdvanced||outbox.commercial_queue_dedup||outbox.commercial_pipeline_id||outbox.commercial_calendar_id),providerAttemptStarted,e);
+    if(deliveryUnknown){const marked=await supabase.rpc('commercial_mark_email_unknown',{p_company_id:outbox.company_id,p_outbox_id:outbox.id});if(marked.error)console.error('[email-send] uncertain delivery could not be recorded');else if(marked.data?.status==='sent')return jsonResponse({ok:true,already_sent:true,outbox_id:outbox.id});}
     await supabase
       .from("email_outbox")
       .update({
-        status: "failed",
-        last_error: errMsg.slice(0, 1000),
+        status: deliveryUnknown?"sending":"failed",
+        ...(deliveryUnknown?{commercial_delivery_unknown:true}:{}),
+        last_error: (deliveryUnknown?"DELIVERY_UNKNOWN: riconciliazione amministratore necessaria. ":"")+errMsg.slice(0, 850),
       })
       .eq("id", outbox.id);
 
@@ -612,7 +648,7 @@ serveConMetriche("email-send", async (req) => {
         (err: unknown) => console.warn("[email-send] mark_sync fallito:", err),
       );
     }
-    return jsonResponse({ ok: false, error: errMsg }, 500);
+    return jsonResponse({ok:false,commercial_delivery_unknown:deliveryUnknown,error:e instanceof CommercialEmailDenied?'Fonte email revocata':errMsg},e instanceof CommercialEmailDenied?403:500);
   }
 });
 

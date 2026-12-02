@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Caricamento dei documenti di commessa: tanti file insieme, ognuno con la sua
@@ -180,6 +181,8 @@ export function CaricaDocumentiDialog({
         const { file, percorso } = caricamento;
         aggiorna(v.chiave, { progresso: 0 });
         try {
+          if(!effectiveCompany?.id)throw new Error("Modifica non consentita");
+          await stageCommercialUpload({companyId:effectiveCompany.id,bucket:ATTACHMENTS_BUCKET,path:percorso,sourceType:"order",sourceId:orderId});
           await caricaAllegatoConProgresso(ATTACHMENTS_BUCKET, percorso, file, (progresso) => aggiorna(v.chiave, { progresso }));
         } catch (errore) {
           if (!caricamento.invioIncerto || !oggettoGiaCaricato(errore)) {

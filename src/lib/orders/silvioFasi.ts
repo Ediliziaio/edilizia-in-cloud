@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Silvio nel popup delle fasi (05/11/2026): cosa gli si fa vedere della commessa e la chiamata
  * a `silvio-commessa` (modo «fasi»). Le proposte che tornano si controllano qui, contro lo
@@ -28,6 +29,7 @@ export async function caricaAllegatoFasi(orderId: string, file: File): Promise<A
   const userId = utente?.user?.id;
   if (e1 || !companyId || !userId) throw new Error("Non riesco a caricare il file: ricarica la pagina.");
   const path = `${companyId}/${userId}/commessa-${Date.now()}-${nomePerLoStorage(file.name)}`;
+  await stageCommercialUpload({companyId,bucket:"silvio-uploads",path,sourceType:"order",sourceId:orderId});
   const { error } = await supabase.storage.from("silvio-uploads").upload(path, file, { contentType: file.type || undefined, upsert: false });
   if (error) throw new Error(erroreLeggibile(error, "File non caricato: riprova."));
   return { path, nome: file.name };

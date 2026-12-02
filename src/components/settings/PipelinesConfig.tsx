@@ -1,3 +1,8 @@
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { commercialRpc } from "@/lib/commercial/api";
+import { CommercialPolicyForm } from "@/components/commercial/CommercialResourcePolicyEditor";
+import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
+import type { CommercialPolicy } from "@/lib/commercial/access";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -176,6 +181,10 @@ export function PipelinesConfig() {
   const permissions = usePermissions();
   const puoModificare = !permissions.isLoading && permissions.canEditSettingsCustomization;
   const companyId = effectiveCompany?.id;
+  const advanced = useFeatureFlags().isFeatureEnabled("crm_advanced_access")&&permissions.isAdmin;
+  const staff = useCompanyStaffUsers(companyId);
+  const [createPolicy,setCreatePolicy] = useState<CommercialPolicy>({mode:"company",grants:[],protect_values:false});
+  const {data: accessTeams=[]} = useQuery({queryKey:["commercial-teams",companyId],enabled:!!companyId&&advanced,queryFn:async()=>{const {data,error}=await supabase.from("teams").select("id,name").eq("company_id",companyId!);if(error)throw error;return data??[];}});
   const queryClient = useQueryClient();
 
   const [selectedPipelineId, setSelectedPipelineId] = useState<string | null>(null);
@@ -305,6 +314,8 @@ export function PipelinesConfig() {
         throw new Error(tr("Esiste già una pipeline con questo nome."));
       }
 
+      if(advanced){await commercialRpc("commercial_create_pipeline",{p_company_id:companyId,p_name:cleanName,p_stages:cleanStages.map(({name,auto_status})=>({name,auto_status})),p_config:createPolicy});return;}
+
       const { data: pipeline, error: pipelineError } = await supabase
         .from("marketing_pipelines")
         .insert({ company_id: companyId, name: cleanName, position: pipelines.length })
@@ -329,6 +340,7 @@ export function PipelinesConfig() {
       setCreateOpen(false);
       setNewName("");
       setCreateStages([]);
+      setCreatePolicy({mode:"company",grants:[],protect_values:false});
       toast.success(tr("Pipeline creata con le fasi"));
     },
     onError: (e: unknown) => toast.error(tr(getErrorMessage(e))),
@@ -707,6 +719,7 @@ export function PipelinesConfig() {
               </div>
             </div>
           </fieldset>
+          {advanced&&<CommercialPolicyForm value={createPolicy} onChange={setCreatePolicy} disabled={busy} users={(staff.data??[]).map(u=>({id:u.id,name:[u.first_name,u.last_name].filter(Boolean).join(" ")||u.email||u.id}))} teams={accessTeams}/>}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => chiudiCreate(false)} className="max-md:h-11">{tr("Annulla")}</Button>
             <Button

@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 // Il rendiconto accettato dal committente (09/11/2026): o lo segna l'ufficio, dicendo chi, quando e come,
 // o firma il committente col link della firma elettronica e il rendiconto si approva da solo.
 import { useEffect, useState, type ReactElement } from "react";
@@ -128,6 +129,7 @@ export function SegnaAccettatoDialog({ sal, onChiudi }: { sal: SalAccettazione; 
       let percorso: string | null = null;
       if (file) {
         percorso = `${sal.company_id}/rendiconti/${sal.id}/accettazione-${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+        await stageCommercialUpload({companyId:sal.company_id,bucket:BUCKET,path:percorso,sourceType:"sal",sourceId:sal.id});
         const { error: errFile } = await supabase.storage.from(BUCKET).upload(percorso, file, { contentType: file.type || undefined });
         if (errFile) throw new Error(t("Non riesco a salvare la copia firmata. Riprova tra poco."));
       }
@@ -192,6 +194,7 @@ export function MandaFirmaDialog({ sal, committenteId, onChiudi }: { sal: SalAcc
       const blob = await stampa(sal.id, { soloFile: true });
       if (!blob) throw new Error(t("Non riesco a preparare il PDF del rendiconto."));
       const percorso = `${sal.company_id}/rendiconti/${sal.id}/${Date.now()}.pdf`;
+      await stageCommercialUpload({companyId:sal.company_id,bucket:BUCKET,path:percorso,sourceType:"sal",sourceId:sal.id});
       const { error: errFile } = await supabase.storage.from(BUCKET).upload(percorso, blob, { contentType: "application/pdf" });
       if (errFile) throw new Error(t("Non riesco a salvare il PDF del rendiconto. Riprova tra poco."));
       const { error: errSal } = await db.from("appalto_sal").update({ pdf_path: percorso }).eq("id", sal.id);

@@ -1,3 +1,6 @@
+import {commercialDatabaseMode} from "./commercialScopedDatabase.ts";
+import {assertCommercialRenderFence} from "./commercialAutomation.ts";
+import { commercialQueueGuard } from "./commercialAutomation.ts";
 import { readCompanyOpenWaQueueMedia } from "./companyOpenWaQueueMedia.ts";
 import { isCompanyOpenWaSuppressed } from "./companyOpenWaSuppression.ts";
 import { authorizeCompanyOpenWa } from "./companyOpenWaAuth.ts";
@@ -24,6 +27,7 @@ export interface CompanyOpenWaJobInput {
   flowId?: string | null;
   enrollmentId?: string | null;
   sourceQueueId?: string | null;
+  commercialRenderFence?:unknown;
 }
 export interface CompanyOpenWaJob extends Record<string, any> {
   id: string;
@@ -89,6 +93,10 @@ export async function enqueueCompanyOpenWa(
   }
   if (input.enrollmentId && !input.flowId) {
     throw new Error("Flusso obbligatorio per iscrizione");
+  }
+  if(input.sourceQueueId&&input.commercialRenderFence!==undefined&&(await commercialDatabaseMode(admin)).restricted){
+    await assertCommercialRenderFence(admin,input.companyId,input.sourceQueueId,input.commercialRenderFence);
+    return data(admin.rpc("commercial_automation_openwa_enqueue",{p_company_id:input.companyId,p_queue_id:input.sourceQueueId,p_input:{session_id:input.sessionId,contact_id:input.contactId,text,media_id:input.mediaId??null,source_key:input.sourceKey,purpose:input.purpose,window_start:start,window_end:end,timezone,commercial_render_fence:input.commercialRenderFence}}));
   }
   await authorizeCompanyOpenWa(
     admin,
@@ -341,12 +349,12 @@ export async function dispatchCompanyOpenWaQueue(
       }
       if (job.flow_id) {
         const flow = await data<any>(
-          admin.from("automation_flows").select("status,deleted_at,created_by")
+          admin.from("automation_flows").select("status,deleted_at")
             .eq("id", job.flow_id).eq("company_id", job.company_id)
             .maybeSingle(),
         );
-        if (!flow || flow.deleted_at || flow.created_by !== job.actor_id) {
-          await finish("cancelled", "Flusso rimosso o autore modificato");
+        if (!flow || flow.deleted_at) {
+          await finish("cancelled", "Flusso rimosso o non disponibile");
           continue;
         }
         if (flow.status !== "published") {
@@ -375,6 +383,8 @@ export async function dispatchCompanyOpenWaQueue(
         }
       }
       if (job.source_queue_id) {
+        const commercial=await commercialQueueGuard(admin,job.company_id,job.source_queue_id);
+        if(!commercial.allowed){await finish("cancelled","Accesso commerciale revocato");continue;}
         const source = await data<any>(
           admin.from("automation_queue").select("status,flow_id").eq(
             "id",
@@ -413,6 +423,9 @@ export async function dispatchCompanyOpenWaQueue(
         await finish("failed", "Tentativi esauriti o presa in carico scaduta");
         continue;
       }
+      const contextFence=await admin.rpc("commercial_openwa_context_allowed",{p_company_id:job.company_id,p_id:job.id,p_kind:"job"});
+      if(contextFence.error)throw new Error("Verifica della fonte del messaggio non disponibile");
+      if(contextFence.data!==true){await finish("cancelled","Fonte commerciale cambiata o revocata");continue;}
       attempted = true;
       const response = await deps.send(job);
       if (

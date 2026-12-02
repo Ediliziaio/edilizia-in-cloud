@@ -70,7 +70,11 @@ export async function authorizeAutomationTrigger(
   if (flowError || contactError || !flow || !contact) return deny();
   // Never let a browser supply business event data, aliases, arretrato or test flags.
   return {
-    ...body,
+    action: "trigger",
+    company_id: body.company_id,
+    entity_id: body.entity_id,
+    entity_type: "contact",
+    trigger_event: body.trigger_event,
     manual_flow_id: flow.id,
     payload: {
       first_name: contact.first_name,

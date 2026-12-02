@@ -1,3 +1,6 @@
+import {createCommercialScopedDatabase,commercialDatabaseMode} from "../../../supabase/functions/_shared/commercialScopedDatabase";
+import {commercialRenderFence,assertCommercialRenderFence} from "../../../supabase/functions/_shared/commercialAutomation";
+import {executeCommercialPlatformEmail} from "../../../supabase/functions/_shared/commercialPlatformEmail";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import vm from "node:vm";
@@ -22,7 +25,11 @@ const has = (q: Call, method: string) => q.steps.some(s=>s[0]===method);
 const eq = (q: Call, key: string) => q.steps.find(s=>s[0]==="eq" && s[1]===key)?.[2];
 function db(resolve?: (q: Call) => any) {
   const calls: Call[] = [];
-  return { calls, from(table: string) {
+  return { calls, async rpc(name:string,args:any){
+    if(name!=="commercial_automation_record")throw Error(name);
+    const tables:Record<string,string>={contact:"marketing_contacts",opportunity:"marketing_opportunities",appointment:"appointments",quote:"quotes",order:"orders",invoice:"invoices",task:"tasks"};
+    const table=tables[args.p_type];return resolve?.({table,steps:[["select","*"],["eq","id",args.p_id],["eq","company_id",args.p_company_id],["is","deleted_at",null]]})??{data:table==="marketing_contacts"?contact:[]};
+  }, from(table: string) {
     const q: Call = { table, steps: [] };
     const chain: any = new Proxy({}, { get(_, method) {
       if (method === "then") return (ok: any, bad: any) => { calls.push(q); return Promise.resolve(resolve?.(q) ?? { data: table === "marketing_contacts" ? contact : table === "companies" ? { name: "Impresa Test", email: "info@example.invalid", phone: "123" } : [] }).then(ok,bad); };
@@ -112,6 +119,8 @@ describe("automation email variable contract", () => {
 function sender(overrides: Record<string,any> = {}) {
   const sent: any[] = []; const charged: any[] = []; const branded: any[] = [];
   const fn = load("executeSendEmail", {
+    commercialDatabaseMode:async()=>({restricted:false}),
+    commercialActionAllowed:async()=>true,commercialRenderFence:async()=>({legacy_fixture:true}),assertCommercialRenderFence:async()=>{},
     resolveContactText: resolveText, caricaContestoCommessa: async():Promise<null>=>null,
     loadProviderSettings: async()=>({provider:"resend",apiKey:"mock",fromDefault:"noreply@example.invalid"}),
     getSuppressedEmailMap: async()=>new Map(), normalizeEmailAddress:(s:string)=>s.toLowerCase(),
@@ -124,7 +133,7 @@ function sender(overrides: Record<string,any> = {}) {
     logEmailDelivery:async()=>{},mittenteRifiutatoDalProvider:()=>false,invioEmailDaRimandare:()=>false,
     soloIndirizzo:(s:string)=>s,fetch:async()=>new Response("{}"),...overrides,
   });
-  return {fn,sent,charged,branded};
+  return {fn:(...args:any[])=>{args[4]={id:relatedId,...args[4]};return fn(...args)},sent,charged,branded};
 }
 const emailConfig = {email_subject:"Ciao {{contatto.first_name}}",email_body:"<p>Ciao {{contatto.first_name}}</p>", stream:"transactional"};
 describe("email delivery preparation, only simulated providers",()=>{
@@ -218,4 +227,23 @@ describe("preview endpoint: company scope and no implicit sending",()=>{
   it("explicit test mode can only target the authenticated user",async()=>{
     const h=previewHarness();expect((await h.fn(request("test"))).status).toBe(200);expect(h.sends[0]).toMatchObject({companyId:company,to:"me@example.invalid"});
   });
+});
+
+describe('buffered automation email authorization fence',()=>{
+ it('blocks a subject/body rendered before permissions changed, although action edit is still allowed',async()=>{
+  let revision=0,attempted=0;const captured={revision:0};
+  const s=sender({commercialRenderFence:async()=>captured,assertCommercialRenderFence:async(_db:any,_c:any,_q:any,proof:any)=>{if(proof.revision!==revision)throw new Error('render fence changed');},brandEmailBody:async(_db:any,_id:any,html:string)=>{revision=1;return{html,text:'buffered'};},sendViaProviderWithFailover:async(_stream:any,_settings:any,_message:any,options:any)=>{await options.beforeAttempt();attempted++;return{ok:true,status:200};}});
+  expect((await s.fn(db(),emailConfig,contactId,company,{})).success).toBe(false);expect(attempted).toBe(0);
+ });
+ it('rechecks the same captured proof before retrying with a different sender',async()=>{
+  let revision=0,attempted=0;const captured={revision:0};
+  const s=sender({commercialRenderFence:async()=>captured,assertCommercialRenderFence:async(_db:any,_c:any,_q:any,proof:any)=>{if(proof.revision!==revision)throw new Error('render fence changed');},resolveSender:async()=>({from:'custom@example.invalid'}),mittenteRifiutatoDalProvider:()=>true,mittenteDiRiserva:()=> 'fallback@example.invalid',sendViaProviderWithFailover:async(_stream:any,_settings:any,_message:any,options:any)=>{await options.beforeAttempt();attempted++;revision=1;return{ok:false,status:403,body:{error:'sender denied'}};}});
+  expect((await s.fn(db(),emailConfig,contactId,company,{})).success).toBe(false);expect(attempted).toBe(1);
+ });
+});
+it('sends a private platform email through the real worker and queue adapter, then replays its durable receipt',async()=>{
+ const companyId='10000000-0000-4000-a000-000000000001';const fence={queue_id:relatedId,actor_id:contactId,revision:0,scope:null as null,definition_hash:'d',permissions_hash:'financial'};let state:any=null,snapshot:any=null,providerCalls=0;const native=db();const rpcCalls:string[]=[];
+ const raw={...native,rpc:async(name:string,args:any)=>{rpcCalls.push(name);if(name==='commercial_automation_database_mode')return{data:{restricted:true,tables:['marketing_contacts','email_outbox'],flow_id:'flow',scope:null as null},error:null as null};if(name==='commercial_automation_render_fence')return{data:fence,error:null as null};if(name==='commercial_automation_record')return native.rpc(name,args);if(name==='commercial_automation_database')return{data:{data:[],error:null as null},error:null as null};if(name==='commercial_automation_email_preflight')return{data:true,error:null as null};if(name==='commercial_automation_email_outbox'){if(!state){state={id:'stable-outbox',status:'queued',commercial_delivery_unknown:false};snapshot=args.p_input.platform_message;}return{data:{...state},error:null as null};}if(name==='commercial_automation_email_claim'){state.status='sending';return{data:{...state,claimed:true,attempt_id:'actual-lease',platform_message:snapshot},error:null as null};}if(name==='commercial_automation_email_finish'){state.status=args.p_outcome;return{data:{...state},error:null as null};}throw new Error(name);}};
+ const scoped=await createCommercialScopedDatabase(raw,{companyId,queueId:relatedId});const s=sender({commercialDatabaseMode,commercialRenderFence,assertCommercialRenderFence,executeCommercialPlatformEmail,sendViaProviderWithFailover:async(_stream:any,_settings:any,message:any,options:any)=>{await options.beforeAttempt();providerCalls++;expect(options.idempotencyKey).toBe('commercial-automation-email:stable-outbox');expect(message.html).toContain('Private 900');return{ok:true,status:200,providerMessageId:'provider-accepted'};}});
+ const queue={id:relatedId,entity_type:'contact',context_json:{payload:{}}};const cfg={email_subject:'Private 900',email_body:'<p>Private 900</p>',stream:'transactional'};expect((await s.fn(scoped,cfg,contactId,companyId,queue)).success).toBe(true);expect((await s.fn(scoped,cfg,contactId,companyId,queue)).output.alreadySent).toBe(true);expect(providerCalls).toBe(1);expect(rpcCalls).toContain('commercial_automation_email_preflight');expect(rpcCalls.filter(name=>name==='commercial_automation_email_finish')).toHaveLength(1);
 });

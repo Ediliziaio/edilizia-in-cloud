@@ -179,6 +179,7 @@ export async function openLocalDatabase(dataDir:string){
     await tx.query('INSERT INTO company_openwa_local_migrations(name,sha256) VALUES($1,$2)',[name,hash]);
    }
    await tx.exec(`
+    ALTER TABLE company_openwa_messages ADD COLUMN IF NOT EXISTS commercial_actor_id uuid;
     INSERT INTO companies(id,status,name) VALUES
     ('3f52a5ed-0b4f-4f8f-8b92-a13f3361e474','active','Solaria Edilizia'),
     ('d2000000-0000-4000-a000-000000000002','active','Demo Azienda 2') ON CONFLICT(id) DO NOTHING;
@@ -194,6 +195,32 @@ export async function openLocalDatabase(dataDir:string){
   from:(table:string)=>new LocalQuery(db,table),
   rpc:async(name:string,args:Row={}):Promise<LocalDatabaseReply>=>{
    try{
+    if(['commercial_service_visible_ids','commercial_openwa_context_allowed','commercial_automation_queue_guard'].includes(name)){
+     // This transport-only developer database has no commercial ACL engine.
+     // Never treat it as an authorization fallback for an advanced company.
+     const configured=await db.query<{present:boolean}>("SELECT to_regclass('public.commercial_resource_policies') IS NOT NULL AS present");
+     if(configured.rows[0].present)throw new Error('Advanced commercial resources require the full CRM backend');
+     const company=String(args.p_company_id??'');
+     if(name==='commercial_service_visible_ids'){
+      if(args.p_table!=='company_openwa_messages'||!Array.isArray(args.p_ids)||!args.p_actor_id)throw new Error('Local visibility source unavailable');
+      const rows=await db.query<{id:string}>('SELECT id FROM company_openwa_messages WHERE company_id=$1 AND id=ANY($2::uuid[])',[company,args.p_ids]);
+      return {data:rows.rows.map(r=>r.id),error:null};
+     }
+     if(name==='commercial_openwa_context_allowed'){
+      const table=args.p_kind==='job'?'company_openwa_jobs':args.p_kind==='message'?'company_openwa_messages':null;
+      if(!table)throw new Error('Local source kind unavailable');
+      const row=await db.query<Row>('SELECT to_jsonb(x) AS doc FROM '+identifier(table)+' x WHERE company_id=$1 AND id=$2',[company,args.p_id]);
+      const doc=row.rows[0]?.doc as Row|undefined;
+      const privateSource=doc&&(doc.commercial_pipeline_id||doc.commercial_calendar_id||doc.commercial_opportunity_id);
+      if(doc?.flow_id){
+       const flow=await db.query<{created_by:string}>('SELECT created_by FROM automation_flows WHERE company_id=$1 AND id=$2',[company,doc.flow_id]);
+       if(!flow.rows[0]||flow.rows[0].created_by!==doc.actor_id)return {data:false,error:null};
+      }
+      return {data:!!doc&&!privateSource,error:null};
+     }
+     const row=await db.query<{context_json:Row}>('SELECT context_json FROM automation_queue WHERE company_id=$1 AND id=$2',[company,args.p_queue_id]);
+     return {data:{allowed:row.rows.length===1&&!row.rows[0].context_json?._commercial_scope,scope:null},error:null};
+    }
     if(!/^company_openwa_[a-z0-9_]+$/.test(name))throw new Error('Only local company_openwa RPCs are allowed');
     const entries=Object.entries(args);
     // Query the actual return contract, including all table/composite RPCs.

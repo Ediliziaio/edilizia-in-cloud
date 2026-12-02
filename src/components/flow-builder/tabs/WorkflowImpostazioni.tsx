@@ -1,3 +1,4 @@
+import { CommercialAutomationScopeEditor } from "@/components/commercial/CommercialAutomationScope";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +27,7 @@ export function WorkflowImpostazioni({ flowId }: Props) {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("automation_flows")
-        .select("company_id, allow_reentry, allow_multiple_opportunities, stop_on_reply, stop_on_won_pipeline_id, timezone, time_window_active, time_window_from, time_window_to, time_window_sabato, time_window_domenica, sender_name, sender_email")
+        .select("company_id, allow_reentry, allow_multiple_opportunities, stop_on_reply, stop_on_won_pipeline_id, timezone, time_window_active, time_window_from, time_window_to, time_window_sabato, time_window_domenica, sender_name, sender_email, config_json")
         .eq("id", flowId!)
         .single();
       if (error) throw error;
@@ -101,6 +102,9 @@ export function WorkflowImpostazioni({ flowId }: Props) {
           </Button>
         )}
       </div>
+
+      {settings?.company_id&&<CommercialAutomationScopeEditor companyId={settings.company_id} value={get("config_json",{}).commercial_scope??{pipeline_ids:[],calendar_ids:[],include_public:false}} onChange={commercial_scope=>handleChange("config_json",{...get("config_json",{}),commercial_scope})}/>}
+      {salva.isError&&<p role="alert" className="text-sm text-destructive">{t("Salvataggio non riuscito. Verifica le autorizzazioni e riprova.")}</p>}
 
       {/* Contact section */}
       <section className="space-y-4">

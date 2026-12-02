@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -123,7 +124,9 @@ export async function salvaComputoCloud(companyId: string, id: string, scope: st
     const blob = await leggiAllegatoLocale(scope, meta.id);
     if (!blob || blob.size !== meta.dimensione || blob.type !== meta.mime) throw new Error(`File locale mancante o non coerente: ${meta.nome}.`);
     if ((totale += blob.size) > 50 * 1024 * 1024) throw new Error("Gli allegati superano il limite complessivo di 50 MB.");
-    const { error } = await db.storage.from(BUCKET).upload(percorsoAllegatoComputo(companyId, id, meta.id), blob, { contentType: meta.mime, upsert: false });
+    const path = percorsoAllegatoComputo(companyId, id, meta.id);
+    await stageCommercialUpload({companyId,bucket:BUCKET,path,sourceType:revision===0?"personal_upload":"computo_preventivo_drafts",sourceId:revision===0?undefined:id});
+    const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: meta.mime, upsert: false });
     if (error && String(error.statusCode) !== "409") throw new Error(`Non riesco a caricare l'allegato ${meta.nome}. La versione salvata non è stata sostituita.`);
     caricati.add(meta.id);
   }

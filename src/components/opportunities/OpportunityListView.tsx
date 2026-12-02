@@ -1,3 +1,4 @@
+import { commercialValueVisible } from '@/lib/commercial/access';
 import { useState, useMemo, useRef, useEffect, memo } from "react";
 import { format } from "date-fns";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -102,12 +103,13 @@ export const OpportunityListView = memo(function OpportunityListView({
   }, [pipelineScelta, stages]);
 
   const apriSpostamento = (opp: any) => {
+    if(opp.commercial_access?.move===false)return;
     setMoveOpp(opp);
     setMovePipelineId(null);
   };
 
   const handleQuickMove = (targetStageId: string) => {
-    if (!moveOpp || !canEdit) return;
+    if (!moveOpp || !canEdit || moveOpp.commercial_access?.move===false) return;
     const cambiaPipeline = !!pipelineScelta && !!pipelineCorrente && pipelineScelta.id !== pipelineCorrente.id;
     if (moveOpp.stage_id === targetStageId && !cambiaPipeline) {
       setMoveOpp(null);
@@ -285,7 +287,7 @@ export const OpportunityListView = memo(function OpportunityListView({
                     giorniFermo == null ? null : giorniFermo === 0 ? "oggi" : giorniFermo === 1 ? "ieri" : `${giorniFermo} gg fa`,
                   ].filter(Boolean).join(" · ") || undefined}
                   // formatCount: punto delle migliaia anche a 4 cifre («6.800», non «6800»).
-                  valore={`€ ${formatCount(Math.round(Number(opp.value || 0)))}`}
+                  valore={commercialValueVisible(opp) ? `€ ${formatCount(Math.round(Number(opp.value || 0)))}` : t("Valore riservato")}
                   stato={opp.status !== "open" ? <span className={coloreStato}>{t(statusInfo.label)}</span> : undefined}
                 />
               );
@@ -550,7 +552,7 @@ export const OpportunityListView = memo(function OpportunityListView({
                     </div>
                     {/* Valore */}
                     <div className="w-[130px] shrink-0 px-3 py-2.5 text-right font-medium text-sm whitespace-nowrap">
-                      € {Number(opp.value || 0).toLocaleString(intlCampo(), { minimumFractionDigits: 2 })}
+                      {commercialValueVisible(opp) ? `€ ${Number(opp.value || 0).toLocaleString(intlCampo(), { minimumFractionDigits: 2 })}` : t("Valore riservato")}
                     </div>
                     {/* Stato */}
                     <div className="w-[90px] shrink-0 px-3 py-2.5">

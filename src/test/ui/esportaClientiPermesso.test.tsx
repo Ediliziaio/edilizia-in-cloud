@@ -110,6 +110,8 @@ vi.mock("@/integrations/supabase/client", () => {
         return { data: righe, error: null, count: tabella === "marketing_contacts" ? stato.contattiTotali ?? righe.length : tabella === "marketing_contact_lists" ? stato.listeTotali : righe.length };
       }),
       rpc: (nome: string, args: Record<string, unknown>) => {
+        if(nome==="commercial_capabilities")return costruttore(()=>({data:{revision:1,resources:(args.p_resource_ids as string[]).map(id=>({id,actions:Object.fromEntries(["view","view_opportunities","create","edit","delete","assign","move","export","view_values","view_stats","manage_automations","configure"].map(action=>[action,true]))}))},error:null}));
+        if(nome==="commercial_opportunity_values")return costruttore(()=>({data:(args.p_opportunity_ids as string[]).map(id=>({id,value:4200,allowed:true})),error:null}));
         if (nome === "registra_esportazione_crm") {
           stato.sequenza.push("registro");
           stato.registro.push(args);
@@ -421,7 +423,7 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
     stato.ruolo = "company_admin";
     stato.mobile = true;
     const client = monta(<MarketingContacts />, "/azienda/marketing/contatti");
-    await screen.findByRole("heading", { name: "Contatti" });
+    await screen.findByRole("heading", { name: "Lead / Potenziali Clienti" });
     await waitFor(() => expect(client.getQueryData(queryKeys.contactLists.count("azienda-1"))).toBe(0));
     await waitFor(() => expect(screen.getByRole("tab", { name: /Liste/ }).closest('[dir="ltr"]')?.classList.contains("hidden")).toBe(true));
     stato.listeTotali = 1;
@@ -434,7 +436,7 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
 describe("Contatti: «Esporta» segue «Esporta Clienti»", () => {
   /** La pagina è pronta quando i permessi sono letti: «Importa» si accende. */
   const pronta = async () => {
-    await screen.findByRole("heading", { name: "Contatti" });
+    await screen.findByRole("heading", { name: "Lead / Potenziali Clienti" });
     await waitFor(() => abilitato(screen.getByRole("button", { name: /Importa/ })));
   };
 

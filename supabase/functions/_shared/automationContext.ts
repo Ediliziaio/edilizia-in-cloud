@@ -133,6 +133,11 @@ export async function resolveAutomationRecord(db: any, target: string, entityId:
     if (["contact", "opportunity"].includes(type)) query = query.is("deleted_at", null);
     const { data, error } = await query.maybeSingle();
     if (error) throw error;
+    if (["contact","opportunity","appointment","quote","order","task","invoice"].includes(type) && data) {
+      const checked=await db.rpc("commercial_automation_record",{p_company_id:companyId,p_queue_id:queue?.id??null,p_type:type,p_id:data.id});
+      if(checked.error)throw new Error("Ambito del record commerciale non verificabile");
+      return checked.data;
+    }
     return type === "employee" ? completaDipendente(db, data, companyId) : data;
   }
   if (source === target) return byId(target, entityId);
@@ -174,9 +179,10 @@ export async function resolveAutomationRecord(db: any, target: string, entityId:
   if (source === "contact" && ["opportunity", "appointment", "task"].includes(target)) {
     let query = db.from(table).select("*").eq("company_id", companyId).eq("contact_id", entityId);
     if (target === "opportunity") query = query.is("deleted_at", null);
-    const { data, error } = await query.order(target === "opportunity" ? "updated_at" : "created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await query.order(target === "opportunity" ? "updated_at" : "created_at", { ascending: false }).limit(30);
     if (error) throw error;
-    return data;
+    for(const row of data??[]){const result=await byId(target,row.id);if(result)return result;}
+    return null;
   }
   return null;
 }

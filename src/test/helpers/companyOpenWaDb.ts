@@ -165,6 +165,24 @@ export async function makeDb() {
     ),
   );
   for (const migration of ['20261201172931_company_openwa_automation_queue.sql','20261201172932_company_openwa_operations.sql','20261201172933_company_openwa_suppression.sql','20261201180756_company_openwa_queue_media.sql','20261201180824_company_openwa_optout_release.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+  // These are legacy OpenWA transport fixtures, with no advanced resources.
+  // Commercial source/RLS behavior uses the real migrations in the separate
+  // commercialMessaging/Workflow/FullStack SQL suites, not these affirmative stubs.
+  await db.exec(`
+    ALTER TABLE company_openwa_messages ADD COLUMN commercial_actor_id uuid;
+    CREATE FUNCTION commercial_service_visible_ids(p_actor_id uuid,p_company_id uuid,p_table text,p_ids uuid[]) RETURNS uuid[] LANGUAGE sql AS $$SELECT p_ids$$;
+    CREATE FUNCTION commercial_automation_queue_guard(p_company_id uuid,p_queue_id uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"allowed":true,"scope":null}'::jsonb$$;
+    CREATE FUNCTION commercial_openwa_context_allowed(p_company_id uuid,p_id uuid,p_kind text DEFAULT 'job') RETURNS boolean LANGUAGE plpgsql AS $$
+    DECLARE job jsonb; creator uuid; BEGIN
+      IF p_kind<>'job' THEN RETURN true;END IF;
+      SELECT to_jsonb(j) INTO job FROM company_openwa_jobs j WHERE j.company_id=p_company_id AND j.id=p_id;
+      IF job IS NULL THEN RETURN false;END IF;
+      IF job->>'flow_id' IS NOT NULL AND to_regclass('public.automation_flows') IS NOT NULL THEN
+        EXECUTE 'SELECT created_by FROM automation_flows WHERE company_id=$1 AND id=$2' INTO creator USING p_company_id,(job->>'flow_id')::uuid;
+        RETURN creator IS NOT NULL AND creator::text=job->>'actor_id';
+      END IF;RETURN true;
+    END$$;
+  `);
   await db.query("INSERT INTO companies(id,status) VALUES($1,'active'),($2,'active')", [
     A,
     B,

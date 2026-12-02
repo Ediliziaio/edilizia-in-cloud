@@ -1,3 +1,4 @@
+import { CommercialChannelReport } from "@/components/commercial/CommercialChannelReport";
 import { useCallback, useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -778,6 +779,7 @@ export default function MarketingDashboard() {
         </section>
       )}
 
+      {companyId&&<CommercialChannelReport companyId={companyId}/>}
       {/* Sede analytics (se presenti sedi) */}
       {grafici && <SedeFilterBarMarketing />}
 

@@ -3,6 +3,7 @@
  * Authenticated users retain the existing company-scoped Storage checks.
  */
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
+import { assertCommercialStorageActor } from "../_shared/commercialStorage.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { chiamataInternaValida } from "../_shared/chiamataInterna.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -58,6 +59,11 @@ Deno.serve(async (req: Request) => {
       return errorResponse("Limite di lettura non valido", 400, corsHeaders);
     }
     const maxChars = Math.min(280_000, Math.floor(payload.max_chars ?? 50_000));
+    if (interna) {
+      if (!userId) return errorResponse("Utente richiesto per leggere il documento", 403, corsHeaders);
+      await requireCompanyAccess(supabaseAdmin, userId, companyId, corsHeaders);
+      await assertCommercialStorageActor(supabaseAdmin, { actorId: userId, bucket, path });
+    }
     const { data: file, error } = await supabaseAdmin.storage.from(bucket).download(path);
     if (error || !file) return errorResponse("Download PDF non riuscito", 404, corsHeaders);
     const buffer = await file.arrayBuffer();
@@ -86,6 +92,10 @@ Deno.serve(async (req: Request) => {
         return { text: result.content ?? "", finishReason: result.rawResponse?.choices?.[0]?.finish_reason };
       },
     });
+    // OCR may take a minute: a revocation during extraction must prevent the
+    // already buffered private text from being returned to its former reader.
+    if(!userId) return errorResponse("Utente richiesto per leggere il documento",403,corsHeaders);
+    await assertCommercialStorageActor(supabaseAdmin,{actorId:userId,bucket,path});
     return jsonResponse({
       text: read.text, pages_count: read.coverage.pages_total,
       truncated: read.coverage.text_truncated, coverage: read.coverage,

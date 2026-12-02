@@ -1,3 +1,4 @@
+import { commercialVisibleRows } from "./commercialVisibility.ts";
 import {
   CompanyOpenWaQueueMediaError,
   uploadCompanyOpenWaQueueMedia,
@@ -204,9 +205,10 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             p_limit: limit,
           }),
         );
-        const last = messages.at(-1);
+        const visibleMessages=await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",messages);
+        const last = visibleMessages.at(-1);
         return reply({
-          messages,
+          messages:visibleMessages,
           next_cursor: messages.length === limit && last
             ? { before: last.created_at, before_id: last.id }
             : null,
@@ -225,7 +227,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             "context_type,context_id",
           ).eq("id", body.message_id).eq("company_id", companyId).maybeSingle(),
         );
-        if (!message) fail(404, "Messaggio non trovato.");
+        if (!message || !(await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",[{id:body.message_id}])).length) fail(404, "Messaggio non trovato.");
         if (message.context_type && message.context_id) {
           await authorizeCompanyWaContextRecord(
             admin,
@@ -689,12 +691,13 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
                 },
             ),
           );
-          const last = entries?.at(-1);
+          const visibleEntries=await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",entries);
+          const last = visibleEntries?.at(-1);
           const next_cursor = entries.length === limit && last
             ? { before: last.created_at, before_id: last.id }
             : null;
           return reply({
-            [action === "threads" ? "threads" : "messages"]: entries,
+            [action === "threads" ? "threads" : "messages"]: visibleEntries,
             next_cursor,
           });
         }
@@ -706,7 +709,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               ascending: false,
             }).limit(100),
           );
-          return reply({ messages });
+          return reply({ messages:await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",messages) });
         }
         if (action === "messages") {
           if (!validUuid(body.contact_id)) fail(400, "Contatto non valido");
@@ -723,7 +726,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             ).eq("company_id", companyId).eq("contact_id", body.contact_id)
               .order("created_at", { ascending: false }).limit(200),
           );
-          return reply({ messages });
+          return reply({ messages:await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",messages) });
         }
         if (action === "media") {
           if (!validUuid(body.message_id)) fail(400, "Messaggio non valido");
@@ -733,7 +736,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               body.message_id,
             ).eq("company_id", companyId).maybeSingle(),
           );
-          if (!message?.media_path?.startsWith(`${companyId}/`)) {
+          if (!message?.media_path?.startsWith(`${companyId}/`) || !(await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",[{id:body.message_id}])).length) {
             fail(404, "Allegato non trovato");
           }
           const signed = await result<any>(
@@ -1253,6 +1256,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           request_id: body.request_id,
           request_fingerprint: fingerprint,
           contact_id: contactId,
+          commercial_actor_id:userId,
           context_type: nativeContext?.type ?? null,
           context_id: nativeContext?.id ?? null,
           chat_id: chatId,
@@ -1306,6 +1310,9 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           );
         }
       }
+      const contextFence=await admin.rpc("commercial_openwa_context_allowed",{p_company_id:companyId,p_id:message.id,p_kind:"message"});
+      if(contextFence.error)fail(503,"Verifica della fonte del messaggio non disponibile.");
+      if(contextFence.data!==true)fail(403,"Fonte commerciale cambiata o revocata.");
       const sent = await deps.remote(sendPath, {
         method: "POST",
         body: JSON.stringify(
