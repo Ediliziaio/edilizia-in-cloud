@@ -9,6 +9,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { ESIGIBILITA_IVA, METODI_PAGAMENTO_SDI } from "@/types/fatturazione";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { SceltaContoIncasso } from "@/components/fatturazione/SceltaContoIncasso";
+import { IbanAddebitoCliente } from "@/components/fatturazione/IbanAddebitoCliente";
+import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "./useEditorState";
 import { splitPredefinito } from "@/lib/fatturazione/fatturaPa";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -34,6 +36,8 @@ export function EditorFatturazioneElettronicaSection({ state, dispatch, disabled
     return () => window.removeEventListener(APRI_FATTURAZIONE_ELETTRONICA, apri);
   }, []);
   const isBonifico = state.metodo_pagamento_codice === "MP05";
+  // Con RiBa, RID o SDD l'IBAN dell'XML è quello del cliente addebitato, non un nostro conto.
+  const addebito = eAddebitoSulCliente(state.metodo_pagamento_codice);
 
   function setField(field: string, value: unknown) {
     dispatch({ type: "SET_FIELD", field, value });
@@ -201,6 +205,17 @@ export function EditorFatturazioneElettronicaSection({ state, dispatch, disabled
                   iban={state.iban_pagamento}
                   nomeBanca={state.nome_banca}
                   intestatario={state.intestatario_conto}
+                  onCambia={(fields) => dispatch({ type: "SET_PAGAMENTO", fields })}
+                  disabled={disabled}
+                />
+              )}
+              {addebito && (
+                <IbanAddebitoCliente
+                  metodo={state.metodo_pagamento_codice ?? ""}
+                  anagraficaId={state.anagrafica_id}
+                  iban={state.iban_pagamento}
+                  bic={state.bic_pagamento}
+                  azienda={azienda}
                   onCambia={(fields) => dispatch({ type: "SET_PAGAMENTO", fields })}
                   disabled={disabled}
                 />
