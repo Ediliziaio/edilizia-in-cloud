@@ -1,6 +1,6 @@
 # Collaudo approfondito del recupero fatture — 2 dicembre 2026
 
-**Esito: collaudo del recupero e delle integrazioni serali concluso. Le migrazioni ancora protette non hanno un via libera al rilascio.**
+**Fotografia precedente al rilascio.** Il [verbale delle verifiche di rilascio](rilascio-fatture-2026-12-02.md) aggiorna lo stato delle migrazioni e corregge il precedente impedimento attribuito ai permessi Storage. I numeri e i limiti sotto descrivono i checkpoint indicati.
 
 La fotografia serale del codice è `9340ac6cfc054f3e0cf5ecd35f7c7344466cd969`, che include main `39f588aaf03d078baa9aa4d88ba285891451e8da`. La verifica remota precedente era `3ae415a6f`; è stata integrata anche l’ottimizzazione successiva dei costi delle commesse. Dopo la fotografia applicativa `a4654107e` sono cambiate soltanto quattro annotazioni/valori tipizzati nei mock di due test. Il codice locale è conservato in commit e le bozze precedenti non sono state sovrascritte.
 
@@ -88,7 +88,7 @@ I servizi fiscali esterni sono simulati; nessun invio al provider reale. Il gate
 
 La prova browser IBAN ha inizialmente rilevato un mancato riempimento del campo: non era un timeout da ignorare. È stata identificata la validazione limitata a IT, corretta e ritestata con gli stessi conti esteri. I primi screenshot di ricognizione attendevano solo il layout; la prova conclusiva attende l’editor, controlla il database e registra il commit esatto.
 
-Le due bozze restano bloccate: mancano applicazione completa delle migrazioni, copertura di tutti i lettori/scrittori storici e riconciliazione verificata delle copie del medesimo documento. Le policy Storage richiedono privilegi che il ruolo di migrazione corrente non possiede. L’eccedenza dopo NC e l’incasso storico condiviso senza attribuzioni non sono riconciliati automaticamente: la verifica esplicita resta attiva.
+Le due bozze restano bloccate: mancano applicazione completa delle migrazioni, copertura di tutti i lettori/scrittori storici e riconciliazione verificata delle copie del medesimo documento. Il preflight Storage iniziale controllava soltanto la proprietà della tabella e non riconosceva la delega Supautils configurata sul server; il collaudo di rilascio ha corretto e verificato questo controllo con il ruolo effettivo. L’eccedenza dopo NC e l’incasso storico condiviso senza attribuzioni non sono riconciliati automaticamente: la verifica esplicita resta attiva.
 
 Il ruolo delle coordinate XML è stato verificato sulla [specifica ufficiale FatturaPA](https://www.fatturapa.gov.it/export/documenti/Specifiche_tecniche_del_formato_FatturaPA_V1.3.1.pdf#page=28): il conto del beneficiario non deve essere reinterpretato come conto addebitato. I documenti importati conservano l’originale; le coordinate ambigue delle RiBa native storiche non vengono attribuite automaticamente.
 
