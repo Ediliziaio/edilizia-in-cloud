@@ -13,9 +13,9 @@ beforeEach(async()=>{
  await db.exec(`alter table public.documenti_fiscali add column updated_at timestamptz default now();
   alter table public.fattura_ordine add column id uuid default gen_random_uuid();
   create table public.lp_certificati_pagamento(id uuid primary key default gen_random_uuid(),company_id uuid,order_id uuid,documento_fiscale_id uuid);`);
- await db.exec(await readFile('supabase/migrations/20290801130000_fattura_quote_commessa_separate.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801136000_rate_piano_da_verificare.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801137000_rate_piani_azienda_da_verificare.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801171000_fattura_quote_commessa_separate.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801171500_rate_piano_da_verificare.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801171600_rate_piani_azienda_da_verificare.sql','utf8'));
 },30000);
 afterEach(async()=>{await db?.close()});
 async function elenco(){return (await db.query<{order_id:string,da_verificare:boolean}>('select * from public.rate_piani_azienda_da_verificare($1) order by order_id',[company])).rows}

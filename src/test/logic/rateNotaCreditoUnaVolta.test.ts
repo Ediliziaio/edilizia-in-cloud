@@ -18,7 +18,7 @@ afterEach(async () => { await db?.close(); });
 const residual = async () => Number((await db.query<{ totale: string }>(
   'select coalesce(sum(residuo),0) as totale from public.rate_da_incassare($1) where order_id=$2', [company, order],
 )).rows[0].totale);
-const fix = async () => db.exec(await readFile('supabase/migrations/20290801135000_rate_nota_credito_una_volta.sql', 'utf8'));
+const fix = async () => db.exec(await readFile('supabase/migrations/20290801171400_rate_nota_credito_una_volta.sql', 'utf8'));
 const nota = async (id: string, amount: number, stato='emessa') => db.query(
   `insert into public.documenti_fiscali(id,company_id,tipo,stato,documento_correlato_id,totale_documento,totale_da_pagare)
    values($1,$2,'nota_credito',$3,$4,$5,$5)`, [id, company, stato, invoice, amount],

@@ -13,7 +13,7 @@ beforeEach(async () => {
  returns table(stato text,importo numeric) language sql stable as $$
  select 'intera'::text,null::numeric from public.documenti_fiscali f
  where f.company_id=c and f.id=d and f.ordine_id=o $$;`);
-  await db.exec(await readFile('supabase/migrations/20290801136000_rate_piano_da_verificare.sql','utf8'));
+  await db.exec(await readFile('supabase/migrations/20290801171500_rate_piano_da_verificare.sql','utf8'));
 },30000);
 afterEach(async () => { await db?.close(); });
 const check = async () => (await db.query<{incerto: boolean}>('select public.rate_piano_da_verificare($1,$2) incerto',[company,order])).rows[0].incerto;

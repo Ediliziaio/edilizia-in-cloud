@@ -6,7 +6,7 @@ let db: PGlite;
 beforeAll(async () => {
   db = new PGlite();
   await db.exec('create schema private; create role anon; create role authenticated;');
-  await db.exec(await readFile('supabase/migrations/20290801130500_fattura_riparto_monotono.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20290801171100_fattura_riparto_monotono.sql', 'utf8'));
 });
 afterAll(async () => { await db.close(); });
 

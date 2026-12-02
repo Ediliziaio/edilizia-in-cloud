@@ -13,9 +13,9 @@ beforeEach(async () => {
     create function public.utente_e_cliente_esterno() returns boolean language sql as $$select false$$;`);
   await db.query('insert into public.orders(id,company_id,total_amount) values($1,$2,1000)', [otherOrder, company]);
   await db.query('update public.order_installments set documento_fiscale_id=$1 where id=$2', [invoice, rateIds[0]]);
-  await db.exec(await readFile('supabase/migrations/20290801130000_fattura_quote_commessa_separate.sql', 'utf8'));
-  await db.exec(await readFile('supabase/migrations/20290801136000_rate_piano_da_verificare.sql', 'utf8'));
-  await db.exec(await readFile('supabase/migrations/20290801137000_rate_piani_azienda_da_verificare.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20290801171000_fattura_quote_commessa_separate.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20290801171500_rate_piano_da_verificare.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20290801171600_rate_piani_azienda_da_verificare.sql', 'utf8'));
 }, 30000);
 afterEach(async () => { await db?.close(); });
 const flags = async () => {

@@ -40,10 +40,10 @@ async function setup(){
  const importiFinanziari=migrazionePrecedente.match(/create or replace function public\.commesse_importi_finanziari\([\s\S]+?\nend \$\$;/i)?.[0];
  if (!importiFinanziari) throw new Error('RPC di partenza non trovata');
  await db.exec(importiFinanziari);
- await db.exec(await readFile('supabase/migrations/20290801125900_fattura_rpc_implementazioni.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801130000_fattura_quote_commessa_separate.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801130500_fattura_riparto_monotono.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801131000_fattura_quote_proiezioni_tesoreria.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801170000_fattura_rpc_implementazioni.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801171000_fattura_quote_commessa_separate.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801171100_fattura_riparto_monotono.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290801171200_fattura_quote_proiezioni_tesoreria.sql','utf8'));
 }
 afterEach(async()=>{if(db) await db.close()});
 async function save(rows:unknown){
