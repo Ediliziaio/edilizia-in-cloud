@@ -1,7 +1,4 @@
--- BOZZA NON APPLICABILE: blocco intenzionale in attesa di verifica indipendente.
-do $$ begin raise exception 'Migrazione incompleta: revisione necessaria'; end $$;
-
--- Ordinata dopo 20290801140000; il nome iniziale è stato generato da supabase migration new.
+-- Registro immutabile degli incassi, delle attribuzioni e degli storni.
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 
@@ -45,11 +42,11 @@ create table private.fattura_ledger_quote (
 );
 alter table private.fattura_ledger_eventi enable row level security;
 alter table private.fattura_ledger_quote enable row level security;
-revoke all on private.fattura_ledger_eventi,private.fattura_ledger_quote from public,anon,authenticated;
+revoke all on private.fattura_ledger_eventi,private.fattura_ledger_quote from public,anon,authenticated,service_role;
 
 create or replace function private.fattura_ledger_immutabile() returns trigger
 language plpgsql set search_path='' as $$ begin raise exception 'Il registro è immutabile' using errcode='23514'; end $$;
-revoke all on function private.fattura_ledger_immutabile() from public,anon,authenticated;
+revoke all on function private.fattura_ledger_immutabile() from public,anon,authenticated,service_role;
 create trigger fattura_ledger_immutabile before update or delete on private.fattura_ledger_eventi for each row execute function private.fattura_ledger_immutabile();
 create trigger fattura_ledger_immutabile before update or delete on private.fattura_ledger_quote for each row execute function private.fattura_ledger_immutabile();
 
@@ -108,7 +105,7 @@ begin
   else
    select d.totale_documento*100-coalesce(sum(q.importo)*100,0) into limite from public.documenti_fiscali d
     left join private.fattura_commessa_quote q on q.fattura_id=d.id and q.company_id=p_company where d.id=p_fattura group by d.totale_documento;
-   if not exists(select 1 from private.fattura_commessa_ripartizioni r where r.fattura_id=p_fattura and r.company_id=p_company) then raise exception 'Attribuzione incerta' using errcode='23514'; end if;
+   if not exists(select 1 from private.fattura_commessa_ripartizioni r where r.fattura_id=p_fattura and r.company_id=p_company) and not exists(select 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id) and not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)) then raise exception 'Attribuzione incerta' using errcode='23514'; end if;
   end if;
   select coalesce(sum(q.importo_centesimi),0) into corrente from private.fattura_ledger_quote q join private.fattura_ledger_eventi e on e.id=q.evento_id
    where e.company_id=p_company and e.fattura_id=p_fattura and q.ordine_id is not distinct from ordine;
@@ -127,7 +124,7 @@ begin
  select risultato,(v->>'ordine_id')::uuid,(v->>'rata_id')::uuid,(v->>'centesimi')::numeric from jsonb_array_elements(righe) v;
  return risultato;
 end $$;
-revoke all on function private.fattura_ledger_registra(uuid,uuid,text,numeric,jsonb) from public,anon,authenticated;
+revoke all on function private.fattura_ledger_registra(uuid,uuid,text,numeric,jsonb) from public,anon,authenticated,service_role;
 
 create or replace function private.fattura_ledger_storna(p_company uuid,p_fattura uuid,p_sorgente text,p_evento uuid)
 returns uuid language plpgsql security definer set search_path='' as $$
@@ -149,92 +146,16 @@ begin
  select risultato,q.ordine_id,q.rata_id,-q.importo_centesimi from private.fattura_ledger_quote q where q.evento_id=p_evento;
  return risultato;
 end $$;
-revoke all on function private.fattura_ledger_storna(uuid,uuid,text,uuid) from public,anon,authenticated;
-
-create or replace function private.fattura_ledger_registra(p_company uuid,p_fattura uuid,p_sorgente text,p_importo numeric,p_quote jsonb)
-returns uuid language plpgsql security definer set search_path='' as $$
-declare x jsonb; ordine uuid; rata uuid; somma numeric:=0; limite numeric; corrente numeric; righe jsonb:='[]'; vecchio private.fattura_ledger_eventi%rowtype; risultato uuid; n int;
-begin
- perform 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.deleted_at is null for update;
- if not found then raise exception 'Fattura non disponibile' using errcode='23514'; end if;
- if p_sorgente is null or length(p_sorgente) not between 1 and 200 or p_importo is null or p_importo::text in ('NaN','Infinity','-Infinity') or p_importo<>trunc(p_importo) or p_importo<=0 or p_importo>99999999999999999999
-   or jsonb_typeof(p_quote) is distinct from 'array' or jsonb_array_length(p_quote) not between 1 and 201 then raise exception 'Evento non valido' using errcode='22023'; end if;
- for x in select value from jsonb_array_elements(p_quote) order by value->>'ordine_id' nulls last,value->>'rata_id' nulls last loop
-  if jsonb_typeof(x) is distinct from 'object' or jsonb_typeof(x->'centesimi') is distinct from 'number'
-   or (x->>'centesimi') !~ '^[0-9]{1,20}$' or (x->>'centesimi')::numeric<=0
-   or (x->>'ordine_id' is not null and (x->>'ordine_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
-   or (x->>'rata_id' is not null and (x->>'rata_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') then raise exception 'Quota non valida' using errcode='22023'; end if;
-  ordine:=(x->>'ordine_id')::uuid; rata:=(x->>'rata_id')::uuid;
-  somma:=somma+(x->>'centesimi')::numeric;
-  righe:=righe||jsonb_build_array(jsonb_build_object('ordine_id',ordine,'rata_id',rata,'centesimi',(x->>'centesimi')::numeric));
- end loop;
- if somma<>p_importo then raise exception 'La somma delle quote deve coincidere con il movimento' using errcode='23514'; end if;
- select jsonb_agg(value order by value->>'ordine_id' nulls last,value->>'rata_id' nulls last) into righe from jsonb_array_elements(righe);
- select count(*) into n from (select value->>'ordine_id',value->>'rata_id' from jsonb_array_elements(righe) group by 1,2 having count(*)>1) z;
- if n>0 then raise exception 'Quota duplicata' using errcode='23505'; end if;
- select * into vecchio from private.fattura_ledger_eventi e where e.company_id=p_company and e.sorgente=p_sorgente;
- if found then
-  if vecchio.fattura_id=p_fattura and vecchio.tipo='incasso' and vecchio.importo_centesimi=p_importo and vecchio.quote_canoniche=righe then return vecchio.id; end if;
-  raise exception 'Sorgente già usata con dati diversi' using errcode='23505';
- end if;
-
- -- Il movimento deve esistere nella stessa transazione e identificarne la sorgente.
- if p_sorgente !~ '^movimento:[0-9a-fA-F-]{36}$' or not exists (
-  select 1 from public.movimenti_cassa_native m where 'movimento:'||m.id::text=p_sorgente
-   and m.company_id=p_company and m.documento_id=p_fattura and m.tipo='incasso'
-   and m.importo*100=p_importo) then raise exception 'Sorgente non verificabile' using errcode='23514'; end if;
- -- Per più commesse note e differenze fiscali richiedono un riparto esplicito;
- -- il documento non ripartito, con origine univoca, conserva il credito effettivo.
- if not exists(select 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.totale_documento>0 and (
-   (d.totale_da_pagare=d.totale_documento and public.documento_stornato_totale(d.id)=0)
-   or (not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)
-       and ((d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id))
-         or (d.ordine_id is not null and (select stato from private.fattura_quota_stato(p_company,d.id,d.ordine_id))='intera')))
-  ))
-  or coalesce((select sum(m.importo*100) from public.movimenti_cassa_native m where m.documento_id=p_fattura and m.tipo='incasso'),0)
-     <> coalesce((select sum(e.importo_centesimi) from private.fattura_ledger_eventi e where e.fattura_id=p_fattura and e.company_id=p_company),0)+p_importo
-  or (select d.importo_pagato is null or d.importo_pagato*100 <> coalesce((select sum(m.importo*100) from public.movimenti_cassa_native m where m.company_id=p_company and m.documento_id=d.id and m.tipo='incasso'),0)
-      from public.documenti_fiscali d where d.id=p_fattura) then
-   raise exception 'Documento non idoneo o storico da riconciliare' using errcode='23514'; end if;
- for x in select value from jsonb_array_elements(righe) loop
-  ordine:=(x->>'ordine_id')::uuid; rata:=(x->>'rata_id')::uuid;
-  if ordine is not null then
-   select case when t.stato='intera' then d.totale_documento*100 when t.stato='quota' then t.importo*100 end into limite
-   from public.documenti_fiscali d cross join lateral private.fattura_quota_stato(p_company,p_fattura,ordine) t
-   where d.id=p_fattura and exists(select 1 from public.orders o where o.id=ordine and o.company_id=p_company and o.deleted_at is null);
-   if limite is null then raise exception 'Commessa non attribuita' using errcode='23514'; end if;
-  else
-   select d.totale_documento*100-coalesce(sum(q.importo)*100,0) into limite from public.documenti_fiscali d
-    left join private.fattura_commessa_quote q on q.fattura_id=d.id and q.company_id=p_company where d.id=p_fattura group by d.totale_documento;
-   if not exists(select 1 from private.fattura_commessa_ripartizioni r where r.fattura_id=p_fattura and r.company_id=p_company) then raise exception 'Attribuzione incerta' using errcode='23514'; end if;
-  end if;
-  select coalesce(sum(q.importo_centesimi),0) into corrente from private.fattura_ledger_quote q join private.fattura_ledger_eventi e on e.id=q.evento_id
-   where e.company_id=p_company and e.fattura_id=p_fattura and q.ordine_id is not distinct from ordine;
-  if corrente+(select sum((v->>'centesimi')::numeric) from jsonb_array_elements(righe) v where (v->>'ordine_id')::uuid is not distinct from ordine)>limite then
-   raise exception 'Capacità della commessa superata' using errcode='23514'; end if;
-  if rata is not null then
-   select i.amount*100 into limite from public.order_installments i where i.id=rata and i.order_id=ordine and i.documento_fiscale_id=p_fattura;
-   if limite is null then raise exception 'Rata non disponibile' using errcode='23514'; end if;
-   select coalesce(sum(q.importo_centesimi),0) into corrente from private.fattura_ledger_quote q join private.fattura_ledger_eventi e on e.id=q.evento_id where e.fattura_id=p_fattura and q.rata_id=rata;
-   if corrente+(x->>'centesimi')::numeric>limite then raise exception 'Capacità della rata superata' using errcode='23514'; end if;
-  end if;
- end loop;
- insert into private.fattura_ledger_eventi(company_id,fattura_id,sorgente,tipo,importo_centesimi,quote_canoniche)
- values(p_company,p_fattura,p_sorgente,'incasso',p_importo,righe) returning id into risultato;
- insert into private.fattura_ledger_quote(evento_id,ordine_id,rata_id,importo_centesimi)
- select risultato,(v->>'ordine_id')::uuid,(v->>'rata_id')::uuid,(v->>'centesimi')::numeric from jsonb_array_elements(righe) v;
- return risultato;
-end $$;
-revoke all on function private.fattura_ledger_registra(uuid,uuid,text,numeric,jsonb) from public,anon,authenticated;
+revoke all on function private.fattura_ledger_storna(uuid,uuid,text,uuid) from public,anon,authenticated,service_role;
 
 
 create table private.fattura_incasso_comandi(company_id uuid not null,chiave uuid not null,utente_id uuid not null,documento_id uuid not null,payload jsonb not null,movimento_id uuid not null,event_id uuid not null,primary key(company_id,chiave));
-revoke all on private.fattura_incasso_comandi from public,anon,authenticated;
+revoke all on private.fattura_incasso_comandi from public,anon,authenticated,service_role;
 alter table private.fattura_incasso_comandi enable row level security;
 -- Una richiesta dichiarata non registrata viene sigillata: un invio ritardato non può crearla dopo il recupero.
 create table private.fattura_incasso_chiavi_annullate(company_id uuid not null,chiave uuid not null,utente_id uuid not null,documento_id uuid not null,primary key(company_id,chiave));
 alter table private.fattura_incasso_chiavi_annullate enable row level security;
-revoke all on private.fattura_incasso_chiavi_annullate from public,anon,authenticated;
+revoke all on private.fattura_incasso_chiavi_annullate from public,anon,authenticated,service_role;
 create or replace function private.fattura_incasso_idempotente_interno(p_company uuid,p_doc uuid,p_key uuid,p_amount numeric,p_metodo text,p_data date,p_ref text,p_note text,p_quote jsonb)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare x private.fattura_incasso_comandi%rowtype;payload jsonb;righe jsonb;mov uuid;evento uuid; elem jsonb;
@@ -264,21 +185,22 @@ begin
  end if;
  -- La vecchia RPC effettua i controlli ed esegue scadenze, prima nota, movimento.
  perform private.fattura_incasso_ambito_legacy(p_company,array[p_doc]);
+ perform private.fattura_incasso_recupera_storico(p_company,p_doc);
  mov:=private.registra_incasso_base_interna(p_company,p_doc,p_amount,p_metodo,p_data,p_ref,p_note);
  evento:=private.fattura_ledger_registra(p_company,p_doc,'movimento:'||mov::text,p_amount*100,righe);
  insert into private.fattura_incasso_comandi values(p_company,p_key,auth.uid(),p_doc,payload,mov,evento);
  return mov;
 end $$;
-revoke all on function private.fattura_incasso_idempotente_interno(uuid,uuid,uuid,numeric,text,date,text,text,jsonb) from public,anon,authenticated;
+revoke all on function private.fattura_incasso_idempotente_interno(uuid,uuid,uuid,numeric,text,date,text,text,jsonb) from public,anon,authenticated,service_role;
 
 create table private.fattura_incasso_scadenze(id uuid primary key default gen_random_uuid(), company_id uuid not null,doc uuid not null,scadenza uuid not null,pn uuid not null,importo numeric not null check(importo>0),data date not null, importo_scadenza numeric not null, scadenza_il date not null, unique(scadenza,pn));
 create table private.fattura_incasso_scadenze_storni(quota uuid primary key references private.fattura_incasso_scadenze(id));
 create table private.fattura_incasso_copertura(company_id uuid not null,doc uuid not null,pn uuid primary key,totale numeric not null check(totale>0),senza_scadenza numeric not null check(senza_scadenza>=0 and senza_scadenza<=totale));
 alter table private.fattura_incasso_copertura enable row level security;
-revoke all on private.fattura_incasso_copertura from public,anon,authenticated;
+revoke all on private.fattura_incasso_copertura from public,anon,authenticated,service_role;
 create table private.fattura_incasso_movimenti(company_id uuid not null,doc uuid not null,pn uuid primary key,movimento uuid not null unique);
 alter table private.fattura_incasso_movimenti enable row level security;
-revoke all on private.fattura_incasso_movimenti from public,anon,authenticated;
+revoke all on private.fattura_incasso_movimenti from public,anon,authenticated,service_role;
 create function private.fattura_incasso_cattura_movimento() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if new.movimento_id is not null and exists(select 1 from private.fattura_incasso_copertura q where q.pn=new.id and q.doc=new.documento_fiscale_id and q.company_id=new.company_id) then
@@ -288,11 +210,149 @@ begin
  end if;
  return new;
 end$$;
-revoke all on function private.fattura_incasso_cattura_movimento() from public,anon,authenticated;
+revoke all on function private.fattura_incasso_cattura_movimento() from public,anon,authenticated,service_role;
 create trigger fattura_incasso_cattura after update of movimento_id on public.prima_nota_entries for each row execute function private.fattura_incasso_cattura_movimento();
 alter table private.fattura_incasso_scadenze enable row level security;
 alter table private.fattura_incasso_scadenze_storni enable row level security;
-revoke all on private.fattura_incasso_scadenze,private.fattura_incasso_scadenze_storni from public,anon,authenticated;
+revoke all on private.fattura_incasso_scadenze,private.fattura_incasso_scadenze_storni from public,anon,authenticated,service_role;
+-- Ricostruisce solo importi storici con una destinazione unica e una fonte
+-- contabile verificabile. Nessuna attribuzione si basa sull'ordine delle rate.
+create function private.fattura_incasso_recupera_storico(p_company uuid,p_doc uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare d public.documenti_fiscali; manca uuid[]; m record; s record; evento uuid; assegnato numeric; n_scadenze integer;
+begin
+ select * into d from public.documenti_fiscali where id=p_doc and company_id=p_company and deleted_at is null for update;
+ if not found then raise exception 'Fattura non disponibile' using errcode='23514';end if;
+ select array_agg(mv.id order by mv.id) into manca
+ from public.movimenti_cassa_native mv
+ where mv.company_id=p_company and mv.documento_id=p_doc and mv.tipo='incasso'
+   and not exists(select 1 from private.fattura_ledger_eventi e
+     where e.company_id=p_company and e.sorgente='movimento:'||mv.id::text);
+ if manca is null then return;end if;
+
+ if d.tipo='nota_credito' or d.totale_documento is null or d.totale_documento<=0
+    or d.importo_pagato is distinct from (select sum(mv.importo) from public.movimenti_cassa_native mv
+        where mv.company_id=p_company and mv.documento_id=p_doc and mv.tipo='incasso')
+    or exists(select 1 from private.fattura_commessa_ripartizioni r where r.company_id=p_company and r.fattura_id=p_doc)
+    or (d.ordine_id is null and exists(select 1 from public.fattura_ordine r where r.company_id=p_company and r.fattura_id=p_doc))
+    or (d.ordine_id is not null and (select stato from private.fattura_quota_stato(p_company,p_doc,d.ordine_id)) is distinct from 'intera') then
+  raise exception 'Documento non idoneo o storico da riconciliare' using errcode='23514';
+ end if;
+
+ perform 1 from public.movimenti_cassa_native where id=any(manca) order by id for update nowait;
+ perform 1 from public.scadenze where company_id=p_company and notes like '%[DOC:'||p_doc::text||']%'
+   and status<>'annullata' order by id for update nowait;
+ get diagnostics n_scadenze=row_count;
+ perform 1 from public.prima_nota_entries where movimento_id=any(manca) order by id for update nowait;
+
+ -- L'eventuale parte già registrata nel ledger resta ferma. Un pagamento
+ -- residuo su una scadenza deve puntare alla prima nota storica che lo copre.
+ for s in
+  select z.*,coalesce(z.paid_amount,0)-coalesce((
+     select sum(q.importo) from private.fattura_incasso_scadenze q
+     where q.company_id=p_company and q.doc=p_doc and q.scadenza=z.id
+       and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id)
+    ),0) as saldo_storico
+  from public.scadenze z where z.company_id=p_company and z.notes like '%[DOC:'||p_doc::text||']%' and z.status<>'annullata'
+ loop
+  if s.saldo_storico::text in ('NaN','Infinity','-Infinity') or s.saldo_storico<0 then
+   raise exception 'Storico scadenze non riconciliato' using errcode='23514';
+  end if;
+  if s.saldo_storico=0 then continue;end if;
+  if s.due_date is null or s.amount is null or s.amount<coalesce(s.paid_amount,0)
+     or not exists(select 1 from public.prima_nota_entries p where p.id=s.prima_nota_entry_id and p.company_id=p_company
+       and p.documento_fiscale_id=p_doc and (p.movimento_id=any(manca) or exists(
+        select 1 from private.fattura_incasso_scadenze q where q.company_id=p_company and q.doc=p_doc
+          and q.scadenza=s.id and q.pn=p.id
+          and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id)))) then
+   raise exception 'Storico scadenze non riconciliato' using errcode='23514';
+  end if;
+  if n_scadenze=1 and not exists(select 1 from public.scadenze z where z.company_id=p_company
+      and z.notes like '%[DOC:'||p_doc::text||']%' and z.status='annullata' and coalesce(z.paid_amount,0)>0) then
+   -- Una sola scadenza documentale copre l'intero saldo: la prima nota
+   -- puntata dalla scadenza ne certifica l'origine anche dopo più acconti.
+   insert into private.fattura_incasso_scadenze(company_id,doc,scadenza,pn,importo,data,importo_scadenza,scadenza_il)
+   select p_company,p_doc,s.id,p.id,p.amount,p.entry_date,s.amount,s.due_date
+   from public.prima_nota_entries p where p.movimento_id=any(manca) and not exists(
+     select 1 from private.fattura_incasso_scadenze q where q.scadenza=s.id and q.pn=p.id);
+   if coalesce(s.paid_amount,0) is distinct from (select sum(q.importo) from private.fattura_incasso_scadenze q
+     where q.company_id=p_company and q.doc=p_doc and q.scadenza=s.id
+       and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id)) then
+    raise exception 'Storico scadenze non riconciliato' using errcode='23514';
+   end if;
+  else
+   if not exists(select 1 from public.prima_nota_entries p where p.id=s.prima_nota_entry_id and p.movimento_id=any(manca)) then
+    raise exception 'Storico scadenze non riconciliato' using errcode='23514';
+   end if;
+   insert into private.fattura_incasso_scadenze(company_id,doc,scadenza,pn,importo,data,importo_scadenza,scadenza_il)
+   select p_company,p_doc,s.id,p.id,s.saldo_storico,p.entry_date,s.amount,s.due_date
+   from public.prima_nota_entries p where p.id=s.prima_nota_entry_id;
+  end if;
+ end loop;
+
+ for m in
+  select mv.id,mv.importo,mv.data_movimento,mv.created_at,p.id as pn,p.company_id as pn_company,p.documento_fiscale_id as pn_doc,
+         p.amount,p.direction,p.entry_date,p.order_id
+  from public.movimenti_cassa_native mv left join public.prima_nota_entries p on p.movimento_id=mv.id
+  where mv.id=any(manca) order by mv.id
+ loop
+  if m.pn is null or m.pn_company is distinct from p_company or m.pn_doc is distinct from p_doc
+    or m.direction is distinct from 'entrata' or m.entry_date is distinct from m.data_movimento
+    or m.amount is distinct from m.importo or m.importo is null or m.importo::text in ('NaN','Infinity','-Infinity')
+    or m.importo<=0 or m.importo<>round(m.importo,2)
+    or (m.order_id is not null and m.order_id is distinct from d.ordine_id)
+    or (select count(*) from public.prima_nota_entries p where p.movimento_id=m.id)<>1
+    or exists(select 1 from public.prima_nota_entries rev where rev.reversal_of=m.pn and not exists(
+      select 1 from public.unita_movimenti um join public.prima_nota_entries pn on pn.id=um.prima_nota_id
+      where um.company_id=p_company and um.prima_nota_id=m.pn and um.stornato_at is not null
+        and um.storno_prima_nota_id=rev.id and um.id=pn.unita_movimento_id and rev.company_id=p_company
+        and rev.auto_source='unita_storno' and rev.direction='uscita' and rev.amount=m.amount)) then
+   raise exception 'Fonte storica di incasso non verificabile' using errcode='23514';
+  end if;
+  -- Con la prima nota priva di commessa, un'attribuzione positiva richiede
+  -- un legame o uno storico fiscale anteriore e nessuna modifica successiva.
+  if m.order_id is null and (
+   exists(select 1 from public.fattura_ordine fo where fo.company_id=p_company and fo.fattura_id=p_doc
+     and fo.ordine_id=d.ordine_id and (fo.created_at>=coalesce(m.created_at,'-infinity'::timestamptz)
+       or (fo.created_at at time zone 'Europe/Rome')::date>m.data_movimento))
+   or exists(select 1 from public.documenti_fiscali_storico a where a.company_id=p_company and a.documento_id=p_doc
+     and a.operazione='update' and a.esito='applicata' and a.campi @> array['ordine_id']
+     and (a.avvenuto_il>=coalesce(m.created_at,'-infinity'::timestamptz)
+       or (a.avvenuto_il at time zone 'Europe/Rome')::date>m.data_movimento))
+   or (d.ordine_id is not null and not exists(
+     select 1 from public.fattura_ordine fo where fo.company_id=p_company and fo.fattura_id=p_doc
+       and fo.ordine_id=d.ordine_id and fo.created_at<m.created_at
+       and (fo.created_at at time zone 'Europe/Rome')::date<=m.data_movimento
+     union all
+     select 1 from public.documenti_fiscali_storico a where a.company_id=p_company and a.documento_id=p_doc
+       and a.operazione='update' and a.esito='applicata' and a.campi @> array['ordine_id']
+       and a.differenze->'ordine_id'->>'dopo'=d.ordine_id::text and a.avvenuto_il<m.created_at
+       and (a.avvenuto_il at time zone 'Europe/Rome')::date<=m.data_movimento
+   ))) then
+   raise exception 'Commessa storica da verificare: collegamento non dimostrato al momento dell’incasso' using errcode='23514';
+  end if;
+  select coalesce(sum(q.importo),0) into assegnato from private.fattura_incasso_scadenze q
+  where q.company_id=p_company and q.doc=p_doc and q.pn=m.pn
+    and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id);
+  if assegnato is distinct from (case when n_scadenze>0 then m.importo else 0 end) then
+   raise exception 'Storico scadenze non riconciliato' using errcode='23514';
+  end if;
+  if not exists(select 1 from private.fattura_incasso_copertura x where x.pn=m.pn and x.company_id=p_company and x.doc=p_doc
+      and x.totale=m.importo and x.senza_scadenza=m.importo-assegnato) then
+   insert into private.fattura_incasso_copertura values(p_company,p_doc,m.pn,m.importo,m.importo-assegnato);
+  end if;
+  if not exists(select 1 from private.fattura_incasso_movimenti x where x.pn=m.pn and x.company_id=p_company and x.doc=p_doc and x.movimento=m.id) then
+   insert into private.fattura_incasso_movimenti values(p_company,p_doc,m.pn,m.id);
+  end if;
+  insert into private.fattura_ledger_eventi(company_id,fattura_id,sorgente,tipo,importo_centesimi,quote_canoniche)
+  values(p_company,p_doc,'movimento:'||m.id::text,'incasso',m.importo*100,
+    jsonb_build_array(jsonb_build_object('ordine_id',d.ordine_id,'rata_id',null,'centesimi',m.importo*100))) returning id into evento;
+  insert into private.fattura_ledger_quote(evento_id,ordine_id,rata_id,importo_centesimi)
+  values(evento,d.ordine_id,null,m.importo*100);
+ end loop;
+end$$;
+revoke all on function private.fattura_incasso_recupera_storico(uuid,uuid) from public,anon,authenticated,service_role;
+
 do $patch$
 declare d text;
 begin
@@ -366,8 +426,8 @@ begin
   if not found then raise exception 'Scadenza non disponibile';end if;
  end loop;
 end$$;
-revoke all on function public.scadenze_documento_incassa(uuid,uuid,numeric,date,uuid) from public,anon,authenticated;
-revoke all on function public.scadenze_documento_storna(uuid,uuid,numeric,uuid,uuid) from public,anon,authenticated;
+revoke all on function public.scadenze_documento_incassa(uuid,uuid,numeric,date,uuid) from public,anon,authenticated,service_role;
+revoke all on function public.scadenze_documento_storna(uuid,uuid,numeric,uuid,uuid) from public,anon,authenticated,service_role;
 -- Conserva il corpo nativo privilegiato senza spostare il dispatcher commerciale.
 -- Le firme senza richiesta vengono chiuse al termine della migrazione.
 do $nuclei_originali$
@@ -477,14 +537,6 @@ begin
  if (length(d)-length(replace(d,source,'')))/length(source) <> 2 then raise exception 'Trigger scadenze diverso dal previsto';end if;
  execute replace(d,source,replacement);
 end $triggerpatch$;
-do $ledgerpatch$
-declare d text; needle text := $n$   if not exists(select 1 from private.fattura_commessa_ripartizioni r where r.fattura_id=p_fattura and r.company_id=p_company) then raise exception 'Attribuzione incerta' using errcode='23514'; end if;$n$;
-replacement text := $r$   if not exists(select 1 from private.fattura_commessa_ripartizioni r where r.fattura_id=p_fattura and r.company_id=p_company) and not exists(select 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id) and not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)) then raise exception 'Attribuzione incerta' using errcode='23514'; end if;$r$;
-begin
- d:=pg_get_functiondef('private.fattura_ledger_registra(uuid,uuid,text,numeric,jsonb)'::regprocedure);
- if position(needle in d)=0 then raise exception 'Ledger diverso dal previsto';end if;
- execute replace(d,needle,replacement);
-end $ledgerpatch$;
 create function private.fattura_verifica_commesse_accesso(p_company uuid,p_doc uuid) returns void language plpgsql stable security definer set search_path='' as $$
 begin
  if auth.uid() is not null and public.user_can_access_company(p_company) is not true then
@@ -509,6 +561,7 @@ begin
  if auth.uid() is not null and (public.get_my_company_id() is distinct from p_company_id or not public.puo_incassare_fatture(p_company_id)) then raise exception 'Accesso negato' using errcode='42501';end if;
  perform private.fattura_verifica_commesse_accesso(p_company_id,p_documento_id);
  perform private.fattura_incasso_ambito_legacy(p_company_id,array[p_documento_id,o]);
+ perform private.fattura_incasso_recupera_storico(p_company_id,p_documento_id);
  if o is null then
   if not exists(select 1 from public.documenti_fiscali d where d.id=p_documento_id and d.company_id=p_company_id and d.deleted_at is null and d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company_id and f.fattura_id=d.id) and not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company_id and q.fattura_id=d.id)) then raise exception 'Seleziona le quote di incasso per commessa' using errcode='23514';end if;
   mov:=private.registra_incasso_base_interna(p_company_id,p_documento_id,p_importo,p_metodo,p_data_movimento,p_riferimento,p_note);
@@ -533,7 +586,7 @@ begin
  if exists(select 1 from jsonb_array_elements(p_quote) q where q->>'ordine_id' is not null and (not private.office_visible_order((q->>'ordine_id')::uuid) or not (coalesce((private.office_order_rights((q->>'ordine_id')::uuid)->>'amounts')::boolean,false) or coalesce(public.puo_gestire_documento_fiscale(p_company,'fattura'),false)))) then raise exception 'Commessa non disponibile' using errcode='42501';end if;
  return private.fattura_incasso_idempotente_interno(p_company,p_doc,p_key,p_amount,p_metodo,p_data,p_ref,p_note,p_quote);
 end$$;
-revoke all on function public.registra_incasso_quote_commesse(uuid,uuid,uuid,numeric,text,date,text,text,jsonb) from public,anon;
+revoke all on function public.registra_incasso_quote_commesse(uuid,uuid,uuid,numeric,text,date,text,text,jsonb) from public,anon,service_role;
 grant execute on function public.registra_incasso_quote_commesse(uuid,uuid,uuid,numeric,text,date,text,text,jsonb) to authenticated;
 -- Incassi senza scelta di quote: il chiamante fornisce sempre una chiave ripetibile.
 create function public.registra_incasso_singolo_idempotente(p_company uuid,p_doc uuid,p_key uuid,p_amount numeric,p_metodo text,p_data date,p_ref text,p_note text) returns uuid language plpgsql security definer set search_path='' as $$
@@ -553,7 +606,7 @@ begin
  end if;
  return private.fattura_incasso_idempotente_interno(p_company,p_doc,p_key,p_amount,p_metodo,p_data,p_ref,p_note,jsonb_build_array(jsonb_build_object('ordine_id',o,'centesimi',trunc(p_amount*100))));
 end$$;
-revoke all on function public.registra_incasso_singolo_idempotente(uuid,uuid,uuid,numeric,text,date,text,text) from public,anon;
+revoke all on function public.registra_incasso_singolo_idempotente(uuid,uuid,uuid,numeric,text,date,text,text) from public,anon,service_role;
 grant execute on function public.registra_incasso_singolo_idempotente(uuid,uuid,uuid,numeric,text,date,text,text) to authenticated;
 create function public.recupera_incasso_pendente(p_company uuid,p_doc uuid,p_key uuid) returns text language plpgsql security definer set search_path='' as $$
 declare x private.fattura_incasso_comandi%rowtype;
@@ -572,7 +625,7 @@ begin
  insert into private.fattura_incasso_chiavi_annullate values(p_company,p_key,auth.uid(),p_doc) on conflict do nothing;
  return 'non_registrato';
 end$$;
-revoke all on function public.recupera_incasso_pendente(uuid,uuid,uuid) from public,anon;
+revoke all on function public.recupera_incasso_pendente(uuid,uuid,uuid) from public,anon,service_role;
 grant execute on function public.recupera_incasso_pendente(uuid,uuid,uuid) to authenticated;
 -- I percorsi storici con una chiave esplicita la propagano all’incasso.
 do $callerpatch$
@@ -595,6 +648,9 @@ create function private.storna_incasso_ledger(p_company_id uuid,p_movimento_id u
 declare doc uuid;ev uuid;gia_stornato boolean:=false;
 begin
  if auth.uid() is not null and (public.get_my_company_id() is distinct from p_company_id or not public.puo_incassare_fatture(p_company_id)) then raise exception 'Accesso negato' using errcode='42501';end if;
+ -- Leggere il movimento dopo aver serializzato gli storni: un retry concorrente
+ -- deve trovare lo storno già registrato anche se il primo ha rimosso il movimento.
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_company_id::text,2810));
  select m.documento_id into doc from public.movimenti_cassa_native m where m.company_id=p_company_id and m.id=p_movimento_id and m.tipo='incasso';
  if doc is null then
   select e.fattura_id,e.id into doc,ev from private.fattura_ledger_eventi e
@@ -605,12 +661,15 @@ begin
  else
   select id into ev from private.fattura_ledger_eventi where company_id=p_company_id and fattura_id=doc and sorgente='movimento:'||p_movimento_id::text and tipo='incasso';
  end if;
- if ev is null then raise exception 'Incasso storico privo di attribuzione certa';end if;
  perform private.fattura_verifica_commesse_accesso(p_company_id,doc);
  if auth.uid() is not null and exists(select 1 from private.fattura_ledger_quote q where q.evento_id=ev and q.ordine_id is not null and (not private.office_visible_order(q.ordine_id) or not (coalesce((private.office_order_rights(q.ordine_id)->>'amounts')::boolean,false) or coalesce(public.puo_gestire_documento_fiscale(p_company_id,'fattura'),false)))) then raise exception 'Commessa non disponibile' using errcode='42501';end if;
  perform private.fattura_incasso_ambito_legacy(p_company_id,array[doc,p_movimento_id]);
  if gia_stornato then return;end if;
- perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_company_id::text,2810));
+ if ev is null then
+  perform 1 from public.documenti_fiscali where id=doc and company_id=p_company_id for update nowait;
+  perform private.fattura_incasso_recupera_storico(p_company_id,doc);
+  select id into strict ev from private.fattura_ledger_eventi where company_id=p_company_id and fattura_id=doc and sorgente='movimento:'||p_movimento_id::text and tipo='incasso';
+ end if;
  if exists(select 1 from public.effetti_pagamento e join public.prima_nota_entries pn on pn.id=e.prima_nota_entry_id
             where e.company_id=p_company_id and e.stato='pagato' and pn.company_id=p_company_id and pn.movimento_id=p_movimento_id) then
   raise exception 'Storna questo incasso dall''elenco degli effetti' using errcode='23514';
@@ -636,18 +695,16 @@ begin
       nome,pg_get_function_arguments(ramo.funzione),case when ramo.ristretta then 'INVOKER' else 'DEFINER' end,'',corpo);
   end loop;
 end $delega_storno$;
-create function public.fattura_incassi_quota_commessa(p_company uuid,p_doc uuid,p_order uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+create function private.fattura_incassi_quota_dati(p_company uuid,p_doc uuid,p_order uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare tot numeric;reale numeric;
 begin
- if auth.uid() is null or public.user_can_access_company(p_company) is not true or not private.office_visible_order(p_order) or not (coalesce((private.office_order_rights(p_order)->>'amounts')::boolean,false) or coalesce(public.puo_gestire_documento_fiscale(p_company,'fattura'),false)) then raise exception 'Accesso negato' using errcode='42501';end if;
  if not exists(select 1 from public.orders where id=p_order and company_id=p_company and deleted_at is null) or not exists(select 1 from private.fattura_quota_stato(p_company,p_doc,p_order) where stato in ('intera','quota')) then raise exception 'Documento non disponibile';end if;
  select coalesce(sum(e.importo_centesimi),0) into tot from private.fattura_ledger_eventi e where e.company_id=p_company and e.fattura_id=p_doc;
  select coalesce(sum(m.importo*100),0) into reale from public.movimenti_cassa_native m where m.company_id=p_company and m.documento_id=p_doc and m.tipo='incasso';
  if tot is distinct from reale or not exists(select 1 from public.documenti_fiscali d where d.id=p_doc and d.company_id=p_company and d.deleted_at is null and d.importo_pagato is not null and d.importo_pagato*100=reale) or exists(select 1 from public.movimenti_cassa_native m where m.company_id=p_company and m.documento_id=p_doc and m.tipo='incasso' and not exists(select 1 from private.fattura_ledger_eventi e where e.company_id=p_company and e.fattura_id=p_doc and e.sorgente='movimento:'||m.id::text and e.tipo='incasso' and e.importo_centesimi=m.importo*100)) then return jsonb_build_object('da_verificare',true,'importo',null);end if;
  return jsonb_build_object('da_verificare',false,'importo',coalesce((select sum(q.importo_centesimi)/100 from private.fattura_ledger_quote q join private.fattura_ledger_eventi e on e.id=q.evento_id where e.company_id=p_company and e.fattura_id=p_doc and q.ordine_id=p_order),0));
 end$$;
-revoke all on function public.fattura_incassi_quota_commessa(uuid,uuid,uuid) from public,anon;
-grant execute on function public.fattura_incassi_quota_commessa(uuid,uuid,uuid) to authenticated;
+revoke all on function private.fattura_incassi_quota_dati(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 create function public.quote_incasso_commesse_disponibili(p_company uuid,p_doc uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare d public.documenti_fiscali; n integer;somma numeric; result jsonb;
 begin
@@ -669,19 +726,8 @@ begin
  if jsonb_array_length(coalesce(result,'[]'::jsonb))<>n then return jsonb_build_object('richiede_quote',true,'da_verificare',true,'quote','[]'::jsonb);end if;
  return jsonb_build_object('richiede_quote',true,'da_verificare',false,'quote',result);
 end$$;
-revoke all on function public.quote_incasso_commesse_disponibili(uuid,uuid) from public,anon;
+revoke all on function public.quote_incasso_commesse_disponibili(uuid,uuid) from public,anon,service_role;
 grant execute on function public.quote_incasso_commesse_disponibili(uuid,uuid) to authenticated;
-alter function public.fattura_incassi_quota_commessa(uuid,uuid,uuid) set schema private;
-alter function private.fattura_incassi_quota_commessa(uuid,uuid,uuid) rename to fattura_incassi_quota_dati;
-revoke all on function private.fattura_incassi_quota_dati(uuid,uuid,uuid) from public,anon,authenticated;
-do $privato$
-declare d text; guardia text := $g$ if auth.uid() is null or public.user_can_access_company(p_company) is not true or not private.office_visible_order(p_order) or not (coalesce((private.office_order_rights(p_order)->>'amounts')::boolean,false) or coalesce(public.puo_gestire_documento_fiscale(p_company,'fattura'),false)) then raise exception 'Accesso negato' using errcode='42501';end if;
-$g$;
-begin
- d:=pg_get_functiondef('private.fattura_incassi_quota_dati(uuid,uuid,uuid)'::regprocedure);
- if position(guardia in d)=0 then raise exception 'Guardia lettura diversa';end if;
- execute replace(d,guardia,'');
-end $privato$;
 create function public.fattura_incassi_quota_commessa(p_company uuid,p_doc uuid,p_order uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if auth.uid() is null or public.user_can_access_company(p_company) is not true or not private.office_visible_order(p_order) or not (coalesce((private.office_order_rights(p_order)->>'amounts')::boolean,false) or coalesce(public.puo_gestire_documento_fiscale(p_company,'fattura'),false)) then raise exception 'Accesso negato' using errcode='42501';end if;
@@ -690,7 +736,7 @@ begin
  end if;
  return private.fattura_incassi_quota_dati(p_company,p_doc,p_order);
 end$$;
-revoke all on function public.fattura_incassi_quota_commessa(uuid,uuid,uuid) from public,anon;
+revoke all on function public.fattura_incassi_quota_commessa(uuid,uuid,uuid) from public,anon,service_role;
 grant execute on function public.fattura_incassi_quota_commessa(uuid,uuid,uuid) to authenticated;
 create function private.fattura_incasso_da_ledger(p_company uuid,p_doc uuid,p_order uuid,p_credito numeric,p_pagato numeric,p_bucket bigint,p_riparto numeric) returns numeric language plpgsql stable security definer set search_path='' as $$
 declare j jsonb;
@@ -701,31 +747,87 @@ begin
  if coalesce((j->>'da_verificare')::boolean,true) then raise exception 'Incasso su più commesse: attribuzione da verificare';end if;
  return (j->>'importo')::numeric;
 end$$;
-revoke all on function private.fattura_incasso_da_ledger(uuid,uuid,uuid,numeric,numeric,bigint,numeric) from public,anon,authenticated;
+revoke all on function private.fattura_incasso_da_ledger(uuid,uuid,uuid,numeric,numeric,bigint,numeric) from public,anon,authenticated,service_role;
+-- Le letture puntuali verificano solo i documenti o le commesse richieste.
+-- Le proiezioni aziendali continuano a segnalare ogni dato ambiguo.
 do $leggi$
-declare d text; needle text := $n$private.fattura_incasso_verificabile(d.credito,least(d.credito,greatest(0,coalesce(d.importo_pagato,0))),l.bucket_positivi,$n$;
+declare d text; ramo record;
+  riparto text := $n$private.fattura_incasso_verificabile(d.credito,least(d.credito,greatest(0,coalesce(d.importo_pagato,0))),l.bucket_positivi,$n$;
+  firma text := 'FUNCTION private.fattura_crediti_per_commessa(p_company uuid, p_ordine uuid)';
+  ordine_da_verificare text := '(p_ordine is null or o.id=p_ordine)';
+  filtro_fattura text := $n$(p_ordine is null or d.ordine_id=p_ordine
+        or exists(select 1 from public.fattura_ordine f where f.company_id=d.company_id and f.fattura_id=d.id and f.ordine_id=p_ordine)
+        or exists(select 1 from private.fattura_commessa_quote q where q.company_id=d.company_id and q.fattura_id=d.id and q.ordine_id=p_ordine))$n$;
+  filtro_importata text := '(p_ordine is null or i.order_id=p_ordine)';
+  sorgente_finanza text := 'from public.commessa_documenti_credito(p_company_id) c';
+  sorgente_piano text := 'from private.fattura_crediti_per_commessa(p_company,null) c join documento d on d.id=c.documento_id';
 begin
  d:=pg_get_functiondef('private.fattura_crediti_per_commessa(uuid,uuid)'::regprocedure);
- if position(needle in d)=0 then raise exception 'Lettura crediti diversa dal previsto';end if;
- execute replace(d,needle,'private.fattura_incasso_da_ledger(p_company,d.id,l.ordine_id,d.credito,least(d.credito,greatest(0,coalesce(d.importo_pagato,0))),l.bucket_positivi,');
+ if position(riparto in d)=0 or position(firma in d)=0 or position(ordine_da_verificare in d)=0
+  or position(filtro_fattura in d)=0 or position(filtro_importata in d)=0 then
+  raise exception 'Lettura crediti diversa dal previsto';
+ end if;
+ d:=replace(d,firma,'FUNCTION private.fattura_crediti_per_commessa_scope(p_company uuid, p_ordini uuid[], p_documento uuid)');
+ d:=replace(d,ordine_da_verificare,'(p_ordini is null or o.id=any(p_ordini)) and (p_documento is null or d.id=p_documento)');
+ d:=replace(d,filtro_fattura,$s$(p_documento is null or d.id=p_documento) and (p_ordini is null or d.ordine_id=any(p_ordini)
+        or exists(select 1 from public.fattura_ordine f where f.company_id=d.company_id and f.fattura_id=d.id and f.ordine_id=any(p_ordini))
+        or exists(select 1 from private.fattura_commessa_quote q where q.company_id=d.company_id and q.fattura_id=d.id and q.ordine_id=any(p_ordini)))$s$);
+ d:=replace(d,filtro_importata,'p_documento is null and (p_ordini is null or i.order_id=any(p_ordini))');
+ d:=replace(d,riparto,'private.fattura_incasso_da_ledger(p_company,d.id,l.ordine_id,d.credito,least(d.credito,greatest(0,coalesce(d.importo_pagato,0))),l.bucket_positivi,');
+ execute d;
+ for ramo in select * from private.fattura_rpc_implementazioni('public.commesse_importi_finanziari(uuid,uuid[])'::regprocedure) loop
+  d:=pg_get_functiondef(ramo.funzione);
+  if position(sorgente_finanza in d)=0 then raise exception 'Proiezione importi finanziari diversa dal previsto: %',ramo.funzione;end if;
+  execute replace(d,sorgente_finanza,'from private.fattura_crediti_per_commessa_scope(p_company_id,coalesce(p_ids,''{}''::uuid[]),null) c');
+ end loop;
+ d:=pg_get_functiondef('private.fattura_quote_finanziarie(uuid,uuid)'::regprocedure);
+ if position(sorgente_piano in d)=0 then raise exception 'Proiezione del piano non riconosciuta';end if;
+ execute replace(d,sorgente_piano,'from private.fattura_crediti_per_commessa_scope(p_company,null,p_fattura) c join documento d on d.id=c.documento_id');
 end $leggi$;
-
+revoke all on function private.fattura_crediti_per_commessa_scope(uuid,uuid[],uuid) from public,anon,authenticated,service_role;
+create or replace function private.fattura_crediti_per_commessa(p_company uuid,p_ordine uuid)
+returns table(order_id uuid,documento_id uuid,invoice_id uuid,numero text,da_pagare_originale numeric,
+  credito_lordo numeric,pagato_lordo numeric,pagato_il date,scadenza date)
+language sql stable security definer set search_path='' as $$
+ select * from private.fattura_crediti_per_commessa_scope(p_company,
+   case when p_ordine is not null then array[p_ordine] end,null);
+$$;
 -- Anche l'incasso dell'unità immobiliare può creare un movimento direttamente.
 -- La stessa sorgente rende idempotenti il ramo ricorsivo e quello ordinario.
 do $unita$
 declare d text;
   a text := $a$    update public.prima_nota_entries set documento_fiscale_id=d.id,movimento_id=nuovo,is_auto=true where id=pn.id;$a$;
   b text := $b$  update public.prima_nota_entries set movimento_id=nuovo where id=pn.id;$b$;
+  c text := $c$  update public.prima_nota_entries set documento_fiscale_id=d.id,is_auto=true where id=pn.id;$c$;
   azione text := $c$
   perform private.fattura_ledger_registra(d.company_id,d.id,'movimento:'||nuovo::text,pn.amount*100,
     jsonb_build_array(jsonb_build_object('ordine_id',pn.order_id,'centesimi',trunc(pn.amount*100))));$c$;
 begin
   d:=pg_get_functiondef('public.generale_unita_incasso_collega_documento(uuid)'::regprocedure);
-  if position(a in d)=0 or position(b in d)=0 then raise exception 'Percorso incasso unità diverso dal previsto';end if;
+  if position(a in d)=0 or position(b in d)=0 or position(c in d)=0 then raise exception 'Percorso incasso unità diverso dal previsto';end if;
   d:=replace(d,a,a||azione);
   d:=replace(d,b,b||azione);
+  d:=replace(d,c,$c$  perform private.fattura_incasso_recupera_storico(d.company_id,d.id);
+$c$||c);
   execute d;
 end $unita$;
+
+-- L'unità conserva la prima nota originale e registra l'uscita di storno.
+-- La ricostruzione deve avvenire mentre il movimento è ancora agganciato.
+do $unita_storno$
+declare funzione regprocedure; d text;
+  sorgente text := '    update public.prima_nota_entries set movimento_id=null where id=pn.id;';
+begin
+ for funzione in
+   select ramo.funzione from private.fattura_rpc_implementazioni('public.generale_unita_movimento_elimina(uuid)'::regprocedure) ramo
+   union all select 'public.generale_unita_storno_da_prima_nota()'::regprocedure
+ loop
+  d:=pg_get_functiondef(funzione);
+  if position(sorgente in d)=0 then raise exception 'Storno unità diverso dal previsto: %',funzione;end if;
+  execute replace(d,sorgente,
+    '    perform private.fattura_incasso_recupera_storico(pn.company_id,pn.documento_fiscale_id);'||chr(10)||sorgente);
+ end loop;
+end $unita_storno$;
 
 -- Riconciliazione bancaria con quote esplicite e richiesta idempotente.
 create function private.fattura_importata_verifica_commesse(p_company uuid,p_invoice uuid) returns void language plpgsql stable security definer set search_path='' as $$
@@ -780,10 +882,10 @@ revoke all on function private.banca_uscita_verifica_commesse(uuid,text,uuid) fr
 grant execute on function private.banca_uscita_verifica_commesse(uuid,text,uuid) to authenticated,service_role;
 create table private.operazioni_quote_annullate(company_id uuid not null,tipo text not null,chiave uuid not null,utente uuid not null,sorgente uuid not null,primary key(company_id,tipo,chiave));
 alter table private.operazioni_quote_annullate enable row level security;
-revoke all on private.operazioni_quote_annullate from public,anon,authenticated;
+revoke all on private.operazioni_quote_annullate from public,anon,authenticated,service_role;
 create table private.fattura_banca_comandi(company_id uuid not null,chiave uuid not null,utente uuid not null,transazione uuid not null,payload jsonb not null,esito jsonb not null,riconciliazioni uuid[] not null,primary key(company_id,chiave));
 alter table private.fattura_banca_comandi enable row level security;
-revoke all on private.fattura_banca_comandi from public,anon,authenticated;
+revoke all on private.fattura_banca_comandi from public,anon,authenticated,service_role;
 do $patch$
 declare d text; ramo record;
  sel text := $s$    SELECT x.tipo, x.id, x.importo
@@ -872,7 +974,7 @@ begin
  insert into private.fattura_banca_comandi values(c,p_richiesta,auth.uid(),p_transazione,payload,esito,create_ids);
  return esito;
 end$$;
-revoke all on function public.riconcilia_banca_quote_commesse(uuid,jsonb,text,uuid) from public,anon;
+revoke all on function public.riconcilia_banca_quote_commesse(uuid,jsonb,text,uuid) from public,anon,service_role;
 grant execute on function public.riconcilia_banca_quote_commesse(uuid,jsonb,text,uuid) to authenticated;
 
 -- Incassi di effetti con quote esplicite e annullamento atomico.
@@ -1118,14 +1220,14 @@ begin
  select id into strict pn from public.prima_nota_entries where company_id=c and movimento_id=mov;
  return private.effetto_chiusura_concludi(p_effetto,'pagato',p_data,p_richiesta,pn,payload);
 end$$;
-revoke all on function public.chiudi_effetto_quote_commesse(uuid,date,uuid,jsonb) from public,anon;
+revoke all on function public.chiudi_effetto_quote_commesse(uuid,date,uuid,jsonb) from public,anon,service_role;
 grant execute on function public.chiudi_effetto_quote_commesse(uuid,date,uuid,jsonb) to authenticated;
 create table private.fattura_effetto_storni (
  company_id uuid not null, chiave uuid not null, utente uuid not null, effetto uuid not null,
  movimento uuid not null, prima_nota uuid not null, primary key(company_id,chiave), unique(company_id,effetto)
 );
 alter table private.fattura_effetto_storni enable row level security;
-revoke all on private.fattura_effetto_storni from public,anon,authenticated;
+revoke all on private.fattura_effetto_storni from public,anon,authenticated,service_role;
 create function public.storna_effetto_incasso(p_effetto uuid,p_richiesta uuid)
 returns void language plpgsql security definer set search_path='' as $$
 declare c uuid;e public.effetti_pagamento;v private.fattura_effetto_storni%rowtype;mov uuid;pn uuid;
@@ -1153,7 +1255,7 @@ begin
  perform public.storna_incasso_atomico(c,mov);
  insert into private.fattura_effetto_storni values(c,p_richiesta,auth.uid(),e.id,mov,pn);
 end$$;
-revoke all on function public.storna_effetto_incasso(uuid,uuid) from public,anon;
+revoke all on function public.storna_effetto_incasso(uuid,uuid) from public,anon,service_role;
 grant execute on function public.storna_effetto_incasso(uuid,uuid) to authenticated;
 
 -- Una riconciliazione può coprire più rate: il singolo scadenza_id non basta.
@@ -1183,7 +1285,7 @@ begin
  select c.senza_scadenza into v_senza from private.fattura_incasso_movimenti m join private.fattura_incasso_copertura c on c.pn=m.pn and c.company_id=p_company and c.doc=v_doc where m.company_id=p_company and m.doc=v_doc and m.movimento=rec.movimento_id;
  return jsonb_build_object('verificabile',true,'rate',coalesce(righe,'[]'::jsonb),'senza_scadenza',v_senza);
 end$$;
-revoke all on function public.banca_rate_incasso(uuid,uuid) from public,anon;
+revoke all on function public.banca_rate_incasso(uuid,uuid) from public,anon,service_role;
 grant execute on function public.banca_rate_incasso(uuid,uuid) to authenticated;
 
 -- Bonifico parlante: quote esplicite, contabile fiscale e collegamento bancario atomici.
@@ -1304,11 +1406,11 @@ BEGIN
   end if;
   return v_mov;
 end $function$;
-revoke all on function private.fiscale_parlante_quote_interno(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean,jsonb) from public,anon,authenticated;
-revoke all on function private.banca_parlante_quote_interno(uuid,uuid,jsonb,numeric,numeric,numeric) from public,anon,authenticated;
+revoke all on function private.fiscale_parlante_quote_interno(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean,jsonb) from public,anon,authenticated,service_role;
+revoke all on function private.banca_parlante_quote_interno(uuid,uuid,jsonb,numeric,numeric,numeric) from public,anon,authenticated,service_role;
 create table private.fattura_parlante_comandi(company_id uuid not null,chiave uuid not null,utente uuid not null,transazione uuid not null,documento uuid not null,quote jsonb not null,movimento uuid not null,riconciliazione uuid not null,primary key(company_id,chiave));
 alter table private.fattura_parlante_comandi enable row level security;
-revoke all on private.fattura_parlante_comandi from public,anon,authenticated;
+revoke all on private.fattura_parlante_comandi from public,anon,authenticated,service_role;
 create function public.riconcilia_bonifico_parlante_quote(p_transazione uuid,p_documento uuid,p_richiesta uuid,p_quote jsonb,p_lordo numeric,p_ritenuta numeric,p_commissioni numeric,p_confermato boolean) returns uuid language plpgsql security definer set search_path='' as $$
 declare c uuid; v private.fattura_parlante_comandi%rowtype;mov uuid;rec uuid;
 begin
@@ -1335,7 +1437,7 @@ begin
  insert into private.fattura_parlante_comandi values(c,p_richiesta,auth.uid(),p_transazione,p_documento,jsonb_build_object('quote',p_quote,'lordo',p_lordo,'ritenuta',p_ritenuta,'commissioni',p_commissioni),mov,rec);
  return mov;
 end$$;
-revoke all on function public.riconcilia_bonifico_parlante_quote(uuid,uuid,uuid,jsonb,numeric,numeric,numeric,boolean) from public,anon;
+revoke all on function public.riconcilia_bonifico_parlante_quote(uuid,uuid,uuid,jsonb,numeric,numeric,numeric,boolean) from public,anon,service_role;
 grant execute on function public.riconcilia_bonifico_parlante_quote(uuid,uuid,uuid,jsonb,numeric,numeric,numeric,boolean) to authenticated;
 create function public.recupera_operazione_quote_pendente(p_tipo text,p_sorgente uuid,p_documento uuid,p_chiave uuid) returns text language plpgsql security definer set search_path='' as $$
 declare c uuid; v_banca private.fattura_banca_comandi%rowtype; v_parlante private.fattura_parlante_comandi%rowtype; e public.effetti_pagamento%rowtype; prefix text;
@@ -1380,7 +1482,7 @@ begin
  insert into private.operazioni_quote_annullate values(c,p_tipo,p_chiave,auth.uid(),p_sorgente) on conflict do nothing;
  return 'non_registrato';
 end$$;
-revoke all on function public.recupera_operazione_quote_pendente(text,uuid,uuid,uuid) from public,anon;
+revoke all on function public.recupera_operazione_quote_pendente(text,uuid,uuid,uuid) from public,anon,service_role;
 grant execute on function public.recupera_operazione_quote_pendente(text,uuid,uuid,uuid) to authenticated;
 
 
@@ -1416,7 +1518,7 @@ create table private.prima_nota_divisa_comandi (
   check ((payload is null) = (esito is null))
 );
 alter table private.prima_nota_divisa_comandi enable row level security;
-revoke all on private.prima_nota_divisa_comandi from public, anon, authenticated;
+revoke all on private.prima_nota_divisa_comandi from public, anon, authenticated, service_role;
 grant select, insert on private.prima_nota_divisa_comandi to authenticated;
 create policy prima_nota_divisa_comandi_utente on private.prima_nota_divisa_comandi
   for all to authenticated using (utente = (select auth.uid()))
