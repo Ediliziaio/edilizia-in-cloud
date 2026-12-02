@@ -43,7 +43,7 @@ source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadat
 anchor="        stage = 'post_replay_guards'"
 if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
-hook="""        stage = 'post_replay_arcore_real_activation'
+hook=r"""        stage = 'post_replay_arcore_real_activation'
         try:
             sql('\\set VERBOSITY verbose\n'+Path(ARCORE_ACTIVATION_FIXTURE).read_text())
         except subprocess.CalledProcessError as exc:
