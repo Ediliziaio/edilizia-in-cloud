@@ -71431,5 +71431,6 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF și Word",
   "Chiudi PDF": "Închide PDF",
   "Vedi cosa manca": "Vezi ce lipsește",
+  "PDF approvato": "PDF aprobat",
 };
 export default dizionario;

@@ -71296,5 +71296,6 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF et Word",
   "Chiudi PDF": "Fermer le PDF",
   "Vedi cosa manca": "Voir les éléments manquants",
+  "PDF approvato": "PDF approuvé",
 };
 export default dizionario;
