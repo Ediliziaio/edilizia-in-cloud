@@ -1,6 +1,7 @@
 import type { ParametriDisegnoPos } from "../../../supabase/functions/_shared/posPdfBrowser";
 import type { MessaggioPdfWorker } from "./posPdf.worker";
-import { ErroreAnnullato } from "./posPdfErrori";
+import { LAYOUT_POS_VERSIONE } from "../../../supabase/functions/_shared/posRenderer";
+import { ErroreAnnullato, ErroreCompatibilitaPos, messaggioCompatibilitaPdfPos } from "./posPdfErrori";
 
 /**
  * Disegna il PDF del POS nel browser, in un Worker (la pagina resta viva). Dove il Worker non c'è (ambienti di prova,
@@ -18,6 +19,7 @@ const TEMPO_MASSIMO_MS = 150_000;
 
 export async function disegnaPdfPosNelBrowser(p: ParametriDisegnoPos, o: OpzioniDisegno = {}): Promise<Uint8Array> {
   if (o.segnale?.aborted) throw new ErroreAnnullato();
+  if (p.layoutServer !== undefined && p.layoutServer !== LAYOUT_POS_VERSIONE) throw new ErroreCompatibilitaPos();
   if (typeof Worker === "undefined") {
     const bytes = await (await import("./posPdfMotore")).disegnaConPdfmake(p);
     if (o.segnale?.aborted) throw new ErroreAnnullato();
@@ -40,7 +42,7 @@ export async function disegnaPdfPosNelBrowser(p: ParametriDisegnoPos, o: Opzioni
         clearTimeout(attesa);
         attesa = setTimeout(() => finisci(new Error("Il disegno del PDF sta richiedendo troppo tempo: riprova")), o.tempoMassimoMs ?? TEMPO_MASSIMO_MS);
       } else if (ev.data.tipo === "fatto") finisci(ev.data.bytes);
-      else finisci(new Error(ev.data.messaggio));
+      else finisci(messaggioCompatibilitaPdfPos(ev.data.messaggio) ? new ErroreCompatibilitaPos(ev.data.messaggio) : new Error(ev.data.messaggio));
     };
     worker.onerror = (ev) => finisci(new Error(ev.message || "Il PDF non è stato disegnato"));
     worker.postMessage(p);

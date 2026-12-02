@@ -251,8 +251,17 @@ export const testoRicercaSchedePos = (v: string) =>
   v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 export function suggerisciSchedePos(testo: string) {
-  const normalizzato = " " + testoRicercaSchedePos(testo) + " ";
-  if (/\b(?:sola fornitura|fornitura senza posa|esclusa la posa|posa esclusa)\b/.test(normalizzato)) {
+  const ricerca = testoRicercaSchedePos(testo);
+  const normalizzato = " " + ricerca + " ";
+  // These are candidate cards, not a semantic certification. A reference to a
+  // trade inside an administrative service does not make that trade our activity.
+  const prestazioneNonOperativa = /^(?:(?:servizio|prestazione|attivita) di )?(?:progettazione|direzione (?:dei )?lavori|direzione tecnica|coordinamento (?:della |per la )?sicurezza|consulenza|consulenze|collaudo (?:tecnico |statico )?amministrativo|pratica edilizia|pratiche edilizie|redazione (?:del |della )?(?:pos|psc|pratica|relazione)|onorari|onorario|compenso professionale|prestazioni professionali|spese tecniche|spese amministrative|diritti (?:di |per )?|oneri (?:di sicurezza|amministrativi|urbanizzazione))\b/.test(ricerca);
+  if (prestazioneNonOperativa) return [];
+  const operazioni = ricerca.replace(/\bsenza (?:il |lo |la |l )?(?:montaggio|smontaggio|installazione|posa|manovra)(?: e (?:il |lo |la |l )?(?:montaggio|smontaggio|installazione|posa|manovra))*/g, "").replace(/\b(?:montaggio|smontaggio|installazione|posa|manovra) (?:esclus[oaie]|non compres[oaie])\b/g, "");
+  const posaEsplicita = /\b(?:fornitura e posa|fornitura in opera|posa in opera|nolo a caldo|noleggio a caldo|con operatore)\b/.test(operazioni) ||
+    /\b(?:compres[oaie]|inclus[oaie]|con|e) (?:il |lo |la |l )?(?:montaggio|smontaggio|installazione|posa|manovra)\b/.test(operazioni);
+  const solaRisorsa = /^(?:(?:solo|sola) )?(?:fornitura|acquisto|noleggio|nolo|locazione|trasporto)\b/.test(ricerca) && !posaEsplicita;
+  if (solaRisorsa || /\b(?:sola fornitura|fornitura senza posa|esclusa la posa|posa esclusa)\b/.test(normalizzato)) {
     return /\b(?:scarico|consegna in cantiere)\b/.test(normalizzato)
       ? SCHEDE_STANDARD_POS.filter(s => s.id === "allestimento")
       : [];

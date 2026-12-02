@@ -1,3 +1,4 @@
+import { versioneFontiIntegraliPos } from "./posFontiIntegrali.ts";
 import { fontiEmergenzeDaRiesaminare, normalizzaFontiEmergenzePsc, type FontiEmergenzePsc } from "./posEmergenzePsc.ts";
 import { dataValidaDpi } from "./consegneDpi.ts";
 import { CAMPI_EMERGENZE_POS, dpiPrevistiPos, normalizzaPianoEmergenze, normalizzaRapportoRumore, normalizzaRiscontriDpi, type PianoEmergenzePos, type RapportoRumorePos, type RiscontroDpiPos } from "./posEvidenzeOperative.ts";
@@ -199,6 +200,7 @@ export interface PosContenuto {
   versione_prodotti?: 1;
   versione_tecnica?: 1;
   versione_fonti_tecniche?:1;
+  versione_fonti_integrali?: 1;
   versione_mezzi?:1;
   versione_documenti_mezzi?:1;
   versione_modello: typeof POS_VERSIONE_MODELLO;
@@ -410,6 +412,7 @@ export function normalizzaPos(v: unknown): PosContenuto {
   const psc = isObj(v.procedure_psc) ? v.procedure_psc : {};
   return {
     versione_modello: POS_VERSIONE_MODELLO,
+    ...(versioneFontiIntegraliPos(v) === 1 ? { versione_fonti_integrali: 1 as const } : {}),
     ...(v.versione_evidenze_operative === 1 ? { versione_evidenze_operative: 1 as const } : {}),
     ...(v.versione_requisiti_addetti===1?{versione_requisiti_addetti:1 as const}:{}),
     ...(v.versione_psc===1 ? {versione_psc:1 as const} : {}),

@@ -68,12 +68,18 @@ describe("la riga appena creata non è «inesistente, quindi vietata»", () => {
   });
 
   it("commercial_resource_exists vieta solo la risorsa di un'altra azienda", () => {
-    const { corpo } = ultimaDefinizione("private.commercial_resource_exists");
-    // Prima il controllo vero (stessa azienda), poi: se la risorsa non si vede da nessuna
-    // parte non è «mancante», è in corso di inserimento.
-    expect(corpo).toContain("WHERE id=$1 AND company_id=$2");
-    expect(corpo).toMatch(/altrove/);
-    expect(corpo).toContain("RETURN NOT altrove");
+    // Due correzioni dello stesso giorno si sono annullate a vicenda: 20290801150100 ha
+    // aggiunto la tolleranza, 20290801180000 ha riscritto la funzione con query statiche
+    // (per i 9,5 s sulle opportunità di BeMade) riportando il «non la vedo → vietata», e le
+    // automazioni si sono rotte di nuovo. 20290802120000 tiene insieme le due. Qui si
+    // controlla l'INTENZIONE, non la forma, così regge anche alla prossima riscrittura.
+    const { corpo, file } = ultimaDefinizione("private.commercial_resource_exists");
+    const piatto = corpo.replace(/\s+/g, " ");
+    // 1. la risorsa dell'azienda che chiede resta ammessa;
+    expect(piatto, `${file}: manca il controllo sull'azienda`).toMatch(/company_id\s*=\s*p_company/);
+    // 2. e quella che non si vede DA NESSUNA PARTE non è «mancante, quindi vietata»: è la
+    //    riga in corso di inserimento, che una funzione STABLE non può vedere.
+    expect(piatto, `${file}: manca la tolleranza per la riga appena creata`).toMatch(/RETURN NOT\s*\(?\s*EXISTS|RETURN NOT altrove/);
   });
 
   it("commercial_actor_scope_allowed vieta solo l'opportunità di un'altra azienda", () => {

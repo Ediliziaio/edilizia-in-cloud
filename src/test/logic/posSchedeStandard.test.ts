@@ -168,7 +168,7 @@ describe("accesso alle fonti della commessa", () => {
       ["computo_uploads", "company_id", "az-1"], ["computo_uploads", "order_id", "ord-1"], ["computo_uploads", "stato", "contrattuale"],
       ["computo_voci_estratte", "company_id", "az-1"], ["computo_voci_estratte", "computo_upload_id", "cm-1"],
     ]);
-    expect(fonte?.voci[0]).toEqual(computo.voci[0]);
+    expect(fonte?.voci[0]).toEqual({ ...computo.voci[0], descrizione_integrale: computo.voci[0].titolo });
     const negato = await computoPerAiPos({ rpc: async () => ({ data: false }) }, "az-1", "ord-1", "op-1");
     expect(negato.fonte).toBeNull();
   });

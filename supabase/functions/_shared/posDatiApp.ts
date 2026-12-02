@@ -28,6 +28,31 @@ type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const nomeDi = (nome: unknown, cognome: unknown) => [s(nome), s(cognome)].filter(Boolean).join(" ");
 
+/** Explicit pages and stable primary-key ordering: the API limit is not a complete source. */
+async function tutteLeRighe(query: () => Db): Promise<{ data: Row[]; error: { message: string } | null }> {
+  const data: Row[] = [];
+  const pagina = 500;
+  for (let da = 0; ; da += pagina) {
+    const result = await query().order("id").range(da, da + pagina - 1);
+    if (result.error) return { data: [], error: result.error };
+    if (!Array.isArray(result.data)) return { data: [], error: { message: "Risposta della fonte incompleta" } };
+    data.push(...result.data);
+    if (result.data.length < pagina) return { data, error: null };
+  }
+}
+
+/** Bound IN filters too: large sites must not create overlong API URLs. */
+async function righePerIds(ids: string[], query: (gruppo: string[]) => Db): Promise<{ data: Row[]; error: { message: string } | null }> {
+  const data: Row[] = [];
+  const unici = [...new Set(ids)];
+  for (let i = 0; i < unici.length; i += 100) {
+    const result = await tutteLeRighe(() => query(unici.slice(i, i + 100)));
+    if (result.error) return { data: [], error: result.error };
+    data.push(...result.data);
+  }
+  return { data, error: null };
+}
+
 export { MANSIONI_PREDEFINITE } from "./posModello.ts";
 
 /** «Via Mazzini 14, 22100 Como (CO)» → via, località, provincia. */
@@ -76,22 +101,22 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
       .select("ragione_sociale, partita_iva, indirizzo_via, indirizzo_numero_civico, indirizzo_cap, indirizzo_comune, indirizzo_provincia, telefono, email, pec")
       .eq("company_id", companyId).maybeSingle(),
     db.from("companies").select("name").eq("id", companyId).maybeSingle(),
-    db.from("sicurezza_figure").select("*").eq("company_id", companyId).eq("attivo", true).order("created_at"),
-    db.from("order_employees").select("employee_id").eq("order_id", orderId),
-    db.from("order_campo_assignments").select("user_id, role_type, is_capocantiere, data_inizio, data_fine_prevista").eq("order_id", orderId).eq("company_id", companyId),
-    db.from("mezzi").select("id, nome, tipo, targa, su_mezzo_id").eq("company_id", companyId).eq("assegnato_order_id", orderId).is("deleted_at", null),
-    db.from("subappaltatori_sicurezza").select("id, ragione_sociale, tipo_lavori, durc_scadenza").eq("company_id", companyId).eq("order_id", orderId),
+    tutteLeRighe(() => db.from("sicurezza_figure").select("*").eq("company_id", companyId).eq("attivo", true).order("created_at")),
+    tutteLeRighe(() => db.from("order_employees").select("employee_id").eq("order_id", orderId)),
+    tutteLeRighe(() => db.from("order_campo_assignments").select("user_id, role_type, is_capocantiere, data_inizio, data_fine_prevista").eq("order_id", orderId).eq("company_id", companyId)),
+    tutteLeRighe(() => db.from("mezzi").select("id, nome, tipo, targa, su_mezzo_id").eq("company_id", companyId).eq("assegnato_order_id", orderId).is("deleted_at", null)),
+    tutteLeRighe(() => db.from("subappaltatori_sicurezza").select("id, ragione_sociale, tipo_lavori, durc_scadenza").eq("company_id", companyId).eq("order_id", orderId)),
     // Ponteggi, transenne e altre attrezzature a quantità montati sul cantiere (dal 05/10/2026).
-    db.from("mezzi_allocazioni")
+    tutteLeRighe(() => db.from("mezzi_allocazioni")
       .select("quantita, dal, al, mezzo:mezzi!mezzi_allocazioni_mezzo_id_fkey(nome, tipo, unita_misura, deleted_at)")
-      .eq("company_id", companyId).eq("order_id", orderId),
+      .eq("company_id", companyId).eq("order_id", orderId)),
     // Le fasi di lavoro della commessa: dicono cosa si fa davvero in cantiere.
-    db.from("order_work_phases").select("id, name, position").eq("company_id", companyId).eq("order_id", orderId).order("position"),
-    db.from("sicurezza_incarichi").select("*").eq("company_id",companyId).eq("order_id",orderId).order("dal",{ascending:false}),
-    db.from("contratti_subappalto").select("subappaltatore_id,stato").eq("company_id",companyId).eq("order_id",orderId),
-    db.from("subappaltatori_assegnazioni").select("subappaltatore_id,dal,al").eq("company_id",companyId).eq("order_id",orderId),
-    db.from("cantiere_allocations").select("id,employee_id,start_date,end_date,status")
-      .eq("company_id", companyId).eq("cantiere_id", orderId).eq("resource_type", "employee"),
+    tutteLeRighe(() => db.from("order_work_phases").select("id, name, position").eq("company_id", companyId).eq("order_id", orderId).order("position")),
+    tutteLeRighe(() => db.from("sicurezza_incarichi").select("*").eq("company_id",companyId).eq("order_id",orderId).order("dal",{ascending:false})),
+    tutteLeRighe(() => db.from("contratti_subappalto").select("subappaltatore_id,stato").eq("company_id",companyId).eq("order_id",orderId)),
+    tutteLeRighe(() => db.from("subappaltatori_assegnazioni").select("subappaltatore_id,dal,al").eq("company_id",companyId).eq("order_id",orderId)),
+    tutteLeRighe(() => db.from("cantiere_allocations").select("id,employee_id,start_date,end_date,status")
+      .eq("company_id", companyId).eq("cantiere_id", orderId).eq("resource_type", "employee")),
   ]);
 
   for(const [fonte,res] of Object.entries({anagrafica:anag,azienda:company,figure:figureRes,operai:oeRes,assegnazioni:campoRes,mezzi:mezziRes,imprese:subRes,attrezzature:montatiRes,fasi:fasiRes,incarichi:incarichiRes,contratti:contrattiRes,assegnazioni_esterne:assegnazioniEsterneRes,periodi_operai:periodiRes})) {
@@ -106,7 +131,7 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
     ...((contrattiRes.data??[]) as Row[]).filter(c=>c.stato!=='annullato').map(c=>s(c.subappaltatore_id)),
     ...((assegnazioniEsterneRes.data??[]) as Row[]).filter(a=>s(a.dal)<=riferimento&&(!a.al||s(a.al)>=riferimento)).map(a=>s(a.subappaltatore_id)),
   ].filter(id=>id&&!idsDiretti.has(id)))];
-  const altreImprese=altriSubIds.length?await db.from('subappaltatori_sicurezza').select('id,ragione_sociale,tipo_lavori,durc_scadenza').eq('company_id',companyId).in('id',altriSubIds):{data:[]};
+  const altreImprese=await righePerIds(altriSubIds, ids => db.from('subappaltatori_sicurezza').select('id,ragione_sociale,tipo_lavori,durc_scadenza').eq('company_id',companyId).in('id',ids));
   if(altreImprese.error) throw new Error(`Imprese collegate non disponibili: ${altreImprese.error.message}`);
   const pos = posVuoto();
 
@@ -216,15 +241,9 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
   const userIds = [...new Set([...campo.map((r) => s(r.user_id)), s(order.capomastro_user_id)].filter(Boolean))];
 
   const [empRes, empByUser, hrByUser] = await Promise.all([
-    employeeIds.length
-      ? db.from("employees").select("id, first_name, last_name, qualifica, livello_inquadramento, user_id, role_type, formazione_sicurezza_completed, formazione_sicurezza_data, formazione_sicurezza_scadenza").eq("company_id",companyId).in("id", employeeIds)
-      : Promise.resolve({ data: [] }),
-    userIds.length
-      ? db.from("employees").select("id, first_name, last_name, qualifica, livello_inquadramento, user_id, role_type, formazione_sicurezza_completed, formazione_sicurezza_data, formazione_sicurezza_scadenza").eq("company_id",companyId).in("user_id",userIds)
-      : Promise.resolve({data:[]}),
-    userIds.length
-      ? db.from("hr_profili").select("id, user_id, employee_id, nome, cognome, mansione").eq("company_id", companyId).in("user_id", userIds)
-      : Promise.resolve({ data: [] }),
+    righePerIds(employeeIds, ids => db.from("employees").select("id, first_name, last_name, qualifica, livello_inquadramento, user_id, role_type, formazione_sicurezza_completed, formazione_sicurezza_data, formazione_sicurezza_scadenza").eq("company_id",companyId).in("id", ids)),
+    righePerIds(userIds, ids => db.from("employees").select("id, first_name, last_name, qualifica, livello_inquadramento, user_id, role_type, formazione_sicurezza_completed, formazione_sicurezza_data, formazione_sicurezza_scadenza").eq("company_id",companyId).in("user_id", ids)),
+    righePerIds(userIds, ids => db.from("hr_profili").select("id, user_id, employee_id, nome, cognome, mansione").eq("company_id", companyId).in("user_id", ids)),
   ]);
   for(const res of [empRes,empByUser,hrByUser]) if(res?.error) throw new Error(`Anagrafica lavoratori non disponibile: ${res.error.message}`);
   const employees = [...new Map([...((empRes.data ?? []) as Row[]),...((empByUser.data ?? []) as Row[])].map(e=>[s(e.id),e])).values()];
@@ -232,9 +251,7 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
   const hrUtenti = (hrByUser.data ?? []) as Row[];
 
   // Profili del personale anche per chi arriva da order_employees (per gli attestati).
-  const hrEmpRes = idsDaControllare.length
-    ? await db.from("hr_profili").select("id, user_id, employee_id, nome, cognome, mansione").eq("company_id", companyId).in("employee_id", idsDaControllare)
-    : {data:[]};
+  const hrEmpRes = await righePerIds(idsDaControllare, ids => db.from("hr_profili").select("id, user_id, employee_id, nome, cognome, mansione").eq("company_id", companyId).in("employee_id", ids));
   if(hrEmpRes.error) throw new Error(`Profili HR non disponibili: ${hrEmpRes.error.message}`);
   const hrByEmp = (hrEmpRes.data??[]) as Row[];
 
@@ -289,9 +306,7 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
 
   // Formazione: attestati di sicurezza dal Personale
   const hrIds = elenco.map((p) => p.hrId).filter((x): x is string => !!x);
-  const attestatiRes = hrIds.length
-    ? await db.from("hr_documenti").select("id, hr_profilo_id, titolo, ente, data_scadenza").eq("company_id", companyId).eq("categoria", "corso_sicurezza").in("hr_profilo_id", hrIds)
-    : { data: [] };
+  const attestatiRes = await righePerIds(hrIds, ids => db.from("hr_documenti").select("id, hr_profilo_id, titolo, ente, data_scadenza").eq("company_id", companyId).eq("categoria", "corso_sicurezza").in("hr_profilo_id", ids));
   if(attestatiRes.error) throw new Error(`Attestati non disponibili: ${attestatiRes.error.message}`);
   const attestati = (attestatiRes.data ?? []) as Row[];
   if(elenco.length) avvisi.push("Formazione da verificare sui documenti: titoli e flag storici non attestano validità, contenuto o pertinenza. Conferma le voci nell’editor dopo il controllo.");
@@ -317,26 +332,32 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
   // Un corso non equivale a una nomina: nessun addetto viene designato per parole nel titolo.
   if(!pos.emergenze.addetti.length&&attestati.length) avvisi.push("Verifica le designazioni degli addetti alle emergenze nella commessa. Gli attestati non costituiscono una nomina.");
 
-  // Turni di lavoro: l'orario più comune di chi lavora sulla commessa.
+  // Tutti gli orari assegnati: il più frequente non rappresenta automaticamente l’intero cantiere.
   if (!pos.opera.turni_lavoro && hrIds.length) {
-    const { data: orari, error: orariError } = await db.from("hr_profili").select("orario_inizio, orario_fine, pausa_pranzo_minuti, giorni_lavorativi").eq("company_id",companyId).in("id", hrIds);
+    const { data: orari, error: orariError } = await righePerIds(hrIds, ids => db.from("hr_profili").select("orario_inizio, orario_fine, pausa_pranzo_minuti, giorni_lavorativi").eq("company_id",companyId).in("id", ids));
     if(orariError) throw new Error(`Orari non disponibili: ${orariError.message}`);
     const conti = new Map<string, { n: number; testo: string }>();
+    let orariMancanti = elenco.filter(p => !p.hrId).length + Math.max(0, new Set(hrIds).size - (orari ?? []).length);
     for (const o of (orari ?? []) as Row[]) {
       const inizio = s(o.orario_inizio).slice(0, 5);
       const fine = s(o.orario_fine).slice(0, 5);
-      if (!inizio || !fine) continue;
+      if (!inizio || !fine) { orariMancanti++; continue; }
       const giorni = Array.isArray(o.giorni_lavorativi) ? (o.giorni_lavorativi as string[]) : [];
       const settimana = giorni.join(",") === "Lun,Mar,Mer,Gio,Ven" ? "dal lunedì al venerdì"
         : giorni.join(",") === "Lun,Mar,Mer,Gio,Ven,Sab" ? "dal lunedì al sabato"
         : giorni.length ? giorni.join(", ") : "";
       const pausa = Number(o.pausa_pranzo_minuti) > 0 ? ` con pausa di ${Number(o.pausa_pranzo_minuti)} minuti` : "";
-      const testo = `Turno unico diurno dalle ${inizio} alle ${fine}${pausa}${settimana ? `, ${settimana}` : ""}.`;
+      const testo = `Orario anagrafico dalle ${inizio} alle ${fine}${pausa}${settimana ? `, ${settimana}` : ""}.`;
       const k = testo;
       conti.set(k, { n: (conti.get(k)?.n ?? 0) + 1, testo });
     }
-    const piuComune = [...conti.values()].sort((x, y) => y.n - x.n)[0];
-    if (piuComune) pos.opera.turni_lavoro = piuComune.testo;
+    const turni = [...conti.values()].sort((x, y) => x.testo.localeCompare(y.testo, "it"));
+    if (turni.length === 1 && !orariMancanti) pos.opera.turni_lavoro = turni[0].testo.replace("Orario anagrafico", "Orario anagrafico da confermare per questo cantiere:");
+    else if (turni.length) {
+      pos.opera.turni_lavoro = "Orari anagrafici da confermare per questo cantiere:\n" +
+        turni.map(t => `${t.testo.replace(/\.$/, "")} (${t.n} ${t.n === 1 ? "lavoratore" : "lavoratori"}).`).join("\n");
+    }
+    if (turni.length > 1 || orariMancanti) avvisi.push("Sono presenti orari differenti o incompleti: conferma i turni effettivi del cantiere senza escludere lavoratori.");
   }
 
   // ── Contesto per le schede delle lavorazioni ─────────────────────────────
