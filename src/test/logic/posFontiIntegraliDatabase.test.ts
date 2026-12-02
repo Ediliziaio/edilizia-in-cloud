@@ -49,7 +49,8 @@ it("rifiuta marker invalidi senza convertire stringhe o valori nulli", async () 
     await expect(aggiorna("legacy", { ...legacy, versione_fonti_integrali })).rejects.toMatchObject({ code: "22023" });
 });
 it("protegge anche gli accorpamenti e i marker di descrizione indisponibile", async () => {
-  for (const fonte of [{ accorpamento: null }, { computo: { voci: [{ descrizione_oltre_limite: true }] } }, { computo: { voci: [{ caratteri_descrizione: 20_001 }] } }])
+  const fonti: Record<string, unknown>[] = [{ accorpamento: null }, { computo: { voci: [{ descrizione_oltre_limite: true }] } }, { computo: { voci: [{ caratteri_descrizione: 20_001 }] } }];
+  for (const fonte of fonti)
     await expect(aggiorna("legacy", { ...legacy, lavorazioni: [{ fonti_scheda: fonte }] })).rejects.toMatchObject({ code: "40001" });
 });
 it("non perde il controllo cambiando document_type di un POS protetto", async () => {
@@ -58,11 +59,12 @@ it("non perde il controllo cambiando document_type di un POS protetto", async ()
 it("modelli JSON ammettono solo il nuovo marker1, preservando allowlist e controlli esistenti", async () => {
   await expect(aggiorna("modello-preesistente", legacy, "pos_modelli_aziendali")).rejects.toMatchObject({ code: "40001" });
   await expect(aggiorna("modello-preesistente", { ...legacy, versione_fonti_integrali: 1 }, "pos_modelli_aziendali")).resolves.toBeTruthy();
-  for (const bad of [{ ...legacy, segreto: "non ammesso" }, { ...legacy, versione_tecnica: 2 }, { ...legacy, lavorazioni: [] }])
+  const cattivi: Record<string, unknown>[] = [{ ...legacy, segreto: "non ammesso" }, { ...legacy, versione_tecnica: 2 }, { ...legacy, lavorazioni: [] }];
+  for (const bad of cattivi)
     await expect(q("insert into public.pos_modelli_aziendali values('bad','a',$1)",[JSON.stringify(bad)])).rejects.toBeTruthy();
 });
 it("non cambia RLS, permessi sulle righe o SECURITY INVOKER", async () => {
-  expect((await q("select prosecdef from pg_proc where proname in ('pos_ha_fonti_integrali','pos_fonti_integrali_guardia')")).rows.every(r => r.prosecdef === false)).toBe(true);
+  expect((await q("select prosecdef from pg_proc where proname in ('pos_ha_fonti_integrali','pos_fonti_integrali_guardia')")).rows.every((r: { prosecdef: boolean }) => r.prosecdef === false)).toBe(true);
   expect((await q("select count(*)::int as n from pg_policies where policyname='tenant'")).rows[0]).toEqual({ n: 2 });
   await db.exec("set role authenticated;set test.company='a';");
   await expect(aggiorna("legacy", { ...legacy, versione_fonti_integrali: 1 })).resolves.toBeTruthy();
