@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Con {metodo} qui puoi registrare il conto del cliente. L'IBAN nel tracciato FatturaPA è quello del beneficiario.": "Bei {metodo} kannst du hier das Konto des Kunden erfassen. Die IBAN in der FatturaPA-Datei gehört dem Zahlungsempfänger.",
+  "IBAN di addebito non valido.": "Ungültige IBAN für die Lastschrift.",
+  "Usa l'IBAN del cliente dall'anagrafica": "IBAN aus den Kundendaten verwenden",
+  "PDF approvato": "Freigegebenes PDF",
   "SMS con consegna da verificare": "SMS mit zu prüfendem Zustellstatus",
   "Verifica l’esito presso il fornitore SMS prima di confermare. Questa operazione non invia SMS.": "Prüfen Sie das Ergebnis beim SMS-Anbieter, bevor Sie bestätigen. Diese Aktion versendet keine SMS.",
   "Nessun SMS da verificare": "Keine SMS zu prüfen",

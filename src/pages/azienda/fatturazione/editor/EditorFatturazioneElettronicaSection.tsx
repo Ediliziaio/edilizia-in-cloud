@@ -209,18 +209,22 @@ export function EditorFatturazioneElettronicaSection({ state, dispatch, disabled
                   disabled={disabled}
                 />
               )}
-              {addebito && (
-                <IbanAddebitoCliente
-                  metodo={state.metodo_pagamento_codice ?? ""}
-                  anagraficaId={state.anagrafica_id}
-                  iban={state.iban_pagamento}
-                  bic={state.bic_pagamento}
-                  azienda={azienda}
-                  onCambia={(fields) => dispatch({ type: "SET_PAGAMENTO", fields })}
-                  disabled={disabled}
-                />
-              )}
             </div>
+
+            {addebito && (
+              <IbanAddebitoCliente
+                metodo={state.metodo_pagamento_codice ?? ""}
+                anagraficaId={state.anagrafica_id}
+                iban={state.cliente_snapshot?.coordinate_addebito?.iban}
+                bic={state.cliente_snapshot?.coordinate_addebito?.bic}
+                azienda={azienda}
+                precompila={state._precompilaCoordinateAddebito}
+                onCambia={(coordinate, automatico) => dispatch({
+                  type: "SET_COORDINATE_ADDEBITO", clienteId: state.anagrafica_id, coordinate, automatico,
+                })}
+                disabled={disabled || !state.cliente_snapshot}
+              />
+            )}
 
             {/* ─── Allega PDF al documento elettronico (default true = default DB) ─── */}
             <div className="flex items-center justify-between pt-2 border-t">

@@ -12,6 +12,7 @@
 
 import { naturaCassa, ivaRivalsa } from "./controlliFatturaSdi.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
+import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "./addebitoCliente.ts";
 import { riferimentiPaDelDocumento, xmlRiferimentiPa } from "./riferimentiPaFattura.ts";
 import { normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 
@@ -574,20 +575,20 @@ ${riepilogo.map((r: Dati) => {
       return IBAN.test(iban) ? `<IBAN>${iban}</IBAN>` : "";
     };
     const istitutoXml = (v: unknown) => (v ? `<IstitutoFinanziario>${x(v, 80)}</IstitutoFinanziario>` : "");
-    const dettagli = scadenze.length > 0
-      ? scadenze.map((sc: Dati) => `<DettaglioPagamento>
-        <ModalitaPagamento>${modalita(sc.metodo_pagamento || doc.metodo_pagamento_codice)}</ModalitaPagamento>
+    const metodoDocumento = modalita(doc.metodo_pagamento_codice);
+    const contoDocumento = coordinateBeneficiarioAttendibili(metodoDocumento, doc.iban_pagamento, azienda);
+    const dettagli = (scadenze.length ? scadenze : [{ importo: doc.totale_da_pagare }])
+      .map((sc: Dati) => {
+        const metodo = modalita(sc.metodo_pagamento || metodoDocumento);
+        const ereditaConto = contoDocumento && eAddebitoSulCliente(metodo) === eAddebitoSulCliente(metodoDocumento);
+        return `<DettaglioPagamento>
+        <ModalitaPagamento>${metodo}</ModalitaPagamento>
         ${sc.data_scadenza ? `<DataScadenzaPagamento>${fmtDate(sc.data_scadenza)}</DataScadenzaPagamento>` : ""}
         <ImportoPagamento>${fmtNum(sc.importo)}</ImportoPagamento>
-        ${istitutoXml(sc.istituto_finanziario || doc.nome_banca)}
-        ${ibanXml(sc.iban || doc.iban_pagamento)}
-      </DettaglioPagamento>`).join("\n      ")
-      : `<DettaglioPagamento>
-        <ModalitaPagamento>${modalita(doc.metodo_pagamento_codice)}</ModalitaPagamento>
-        <ImportoPagamento>${fmtNum(doc.totale_da_pagare)}</ImportoPagamento>
-        ${istitutoXml(doc.nome_banca)}
-        ${ibanXml(doc.iban_pagamento)}
+        ${istitutoXml(sc.istituto_finanziario || (ereditaConto && !sc.iban ? doc.nome_banca : null))}
+        ${ibanXml(sc.iban || (ereditaConto ? doc.iban_pagamento : null))}
       </DettaglioPagamento>`;
+      }).join("\n      ");
     xml += `
     <DatiPagamento>
       <CondizioniPagamento>${scadenze.length > 1 ? "TP01" : "TP02"}</CondizioniPagamento>

@@ -5,7 +5,9 @@ import type {
   RigaDocumento,
   ClienteSnapshot,
   ScadenzaPagamento,
+  CoordinateAddebitoCliente,
 } from "@/types/fatturazione";
+import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
 import { useUpdateDocumento } from "@/hooks/useDocumentiFiscali";
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
@@ -20,6 +22,7 @@ import {
 
 export type EditorState = Partial<DocumentoFiscale> & {
   _initialized?: boolean;
+  _precompilaCoordinateAddebito?: boolean;
 };
 
 export type Action =
@@ -33,6 +36,12 @@ export type Action =
   | { type: "DUPLICATE_RIGA"; index: number }
   | { type: "REORDER_RIGHE"; righe: RigaDocumento[] }
   | { type: "SET_PAGAMENTO"; fields: Record<string, unknown> }
+  | {
+    type: "SET_METODO_PAGAMENTO";
+    metodo: ScadenzaPagamento["metodo_pagamento"];
+    conto?: Pick<EditorState, "iban_pagamento" | "bic_pagamento" | "nome_banca" | "intestatario_conto">;
+  }
+  | { type: "SET_COORDINATE_ADDEBITO"; clienteId?: string; coordinate: CoordinateAddebitoCliente; automatico?: boolean }
   | { type: "ADD_SCADENZA"; scadenza: ScadenzaPagamento }
   | { type: "UPDATE_SCADENZA"; index: number; scadenza: Partial<ScadenzaPagamento> }
   | { type: "REMOVE_SCADENZA"; index: number }
@@ -253,6 +262,15 @@ function eAltroCliente(state: EditorState, anagraficaId: string | undefined): bo
   return !!state.anagrafica_id && state.anagrafica_id !== anagraficaId;
 }
 
+/** Una coordinata bancaria resta legata agli identificativi fiscali già scelti. */
+function eCambiataIdentitaFiscale(prima: ClienteSnapshot | undefined, dopo: ClienteSnapshot): boolean {
+  const codice = (v?: string) => String(v ?? "").replace(/\s/g, "").toUpperCase();
+  return (["partita_iva", "codice_fiscale"] as const).some((chiave) => {
+    const precedente = codice(prima?.[chiave]);
+    return !!precedente && precedente !== codice(dopo[chiave]);
+  });
+}
+
 /**
  * Toglie i riferimenti del cliente precedente. `null` e non `undefined`: il
  * salvataggio deve scriverli vuoti, non saltarli. L'esigibilità torna «da
@@ -318,9 +336,15 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
       const base = altro ? senzaRiferimentiCliente(state) : state;
       // Lo stesso cliente corretto a mano tiene l'ufficio scelto sulla fattura.
       const ufficio = !altro ? state.cliente_snapshot?.ufficio_pa : undefined;
-      const snap = normalizzaCliente(action.snapshot);
+      const { coordinate_addebito: _coordinate, ...datiCliente } = normalizzaCliente(action.snapshot);
+      const cambiaIdentita = eCambiataIdentitaFiscale(state.cliente_snapshot, datiCliente);
+      const coordinate = nuovo || cambiaIdentita ? undefined : state.cliente_snapshot?.coordinate_addebito;
+      const snap = coordinate ? { ...datiCliente, coordinate_addebito: coordinate } : datiCliente;
       return recalculate({
         ...(nuovo ? conRiferimentiAnagrafica(base, action.anagrafica_id || undefined, snap) : base),
+        ...(nuovo || cambiaIdentita
+          ? { _precompilaCoordinateAddebito: nuovo && eAddebitoSulCliente(state.metodo_pagamento_codice) }
+          : {}),
         // Cliente nuovo (non ancora in anagrafica): nessun id, mai una stringa vuota.
         anagrafica_id: action.anagrafica_id || undefined,
         // Per un privato la ragione sociale è «Nome Cognome»: sempre allineata.
@@ -353,6 +377,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
         ...senzaRiferimentiCliente(state),
         anagrafica_id: undefined,
         cliente_snapshot: undefined as unknown as ClienteSnapshot,
+        _precompilaCoordinateAddebito: false,
       });
 
     case "ADD_RIGA": {
@@ -391,6 +416,37 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
       // recalculate: alcuni campi di pagamento influenzano i totali
       // (es. esigibilità/split payment) — prima i totali restavano stantii.
       return recalculate({ ...state, ...action.fields });
+
+    case "SET_METODO_PAGAMENTO": {
+      const precedente = state.metodo_pagamento_codice ?? "MP05";
+      if (precedente === action.metodo) return state;
+      const addebito = eAddebitoSulCliente(action.metodo);
+      return recalculate({
+        ...state,
+        ...action.conto,
+        metodo_pagamento_codice: action.metodo,
+        _precompilaCoordinateAddebito: addebito && (state._precompilaCoordinateAddebito || !eAddebitoSulCliente(precedente)),
+        scadenze_pagamento: state.scadenze_pagamento?.map((rata) =>
+          !rata.metodo_pagamento || rata.metodo_pagamento === precedente
+            ? { ...rata, metodo_pagamento: action.metodo }
+            : rata),
+      });
+    }
+
+    case "SET_COORDINATE_ADDEBITO": {
+      const snap = state.cliente_snapshot;
+      if (!snap || (action.clienteId ?? null) !== (state.anagrafica_id ?? null)
+        || !eAddebitoSulCliente(state.metodo_pagamento_codice)
+        || (action.automatico && !state._precompilaCoordinateAddebito)) return state;
+      return {
+        ...state,
+        _precompilaCoordinateAddebito: false,
+        cliente_snapshot: {
+          ...snap,
+          coordinate_addebito: { ...snap.coordinate_addebito, ...action.coordinate },
+        },
+      };
+    }
 
     case "ADD_SCADENZA": {
       const scadenze = [...(state.scadenze_pagamento ?? []), action.scadenza];
