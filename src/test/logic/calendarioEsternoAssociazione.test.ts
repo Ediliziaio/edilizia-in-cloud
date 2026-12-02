@@ -18,8 +18,10 @@ describe("Aggancio del calendario a Google", () => {
   it("il push usa l'account dell'aggancio, e la mappa decide chi aggiorna o cancella", () => {
     expect(sync).toContain("async function risolviBersaglio(");
     expect(sync).toContain('c?.external_provider === "google" && c.external_connection_id && c.external_calendar_id');
-    // update/delete: la mappa dice quale account ha l'evento, senza filtrare per chi clicca
-    expect(sync).toContain("const effectiveUserId: string = mapping.user_id ?? userId;");
+    // Update: a changed destination deletes the old mapping before creating
+    // at the newly configured account; deletion still uses the stored owner.
+    expect(sync).toContain("return migrateCalendarDestination(");
+    expect(sync).toContain("calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.google_calendar_id}");
     expect(sync).toContain("const effectiveUserId: string = mapping?.user_id ?? userId;");
     expect(sync).not.toContain("resolveCalendarioDestinazione");
   });

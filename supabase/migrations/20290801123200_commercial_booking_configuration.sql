@@ -397,7 +397,7 @@ BEGIN
  IF a.id IS NULL OR a.booking_version<>e.booking_version OR NOT private.commercial_feature_enabled(e.company_id,'crm_self_booking') THEN RETURN NULL; END IF;
  IF c.created_by IS NULL OR NOT private.commercial_actor_scope_allowed(c.created_by,c.company_id,c.booking_pipeline_id,c.id,a.opportunity_id,'view') THEN RETURN NULL; END IF;
  IF a.status IN('annullato','cancellato','cancelled','disdetto') AND coalesce(e.payload->>'action','') NOT IN('delete-event','annullato') THEN RETURN NULL; END IF;
- IF e.kind<>'calendar_sync' AND NOT a.booking_pending_assignment AND NOT EXISTS(SELECT 1 FROM private.commercial_booking_effects sync WHERE sync.appointment_id=e.appointment_id AND sync.booking_version=e.booking_version AND sync.kind='calendar_sync' AND sync.status='done') THEN RAISE EXCEPTION 'Calendar synchronization pending' USING ERRCODE='40001'; END IF;
+ IF e.kind<>'calendar_sync' AND NOT a.booking_pending_assignment AND NOT EXISTS(SELECT 1 FROM private.commercial_booking_effects sync WHERE sync.appointment_id=e.appointment_id AND sync.booking_version=e.booking_version AND sync.kind='calendar_sync' AND sync.status='done') THEN RAISE EXCEPTION 'Calendar synchronization pending' USING ERRCODE='PT409'; END IF;
  IF e.kind LIKE 'reminder_%' AND a.booking_pending_assignment THEN RETURN NULL;END IF;
  IF e.kind LIKE 'reminder_%' AND ((a.appointment_date+a.appointment_time) AT TIME ZONE c.timezone)<=now() THEN RETURN NULL; END IF;
  RETURN jsonb_build_object('appointment',to_jsonb(a),'calendar',to_jsonb(c),'token_ciphertext',r.token_ciphertext,'effect',to_jsonb(e));

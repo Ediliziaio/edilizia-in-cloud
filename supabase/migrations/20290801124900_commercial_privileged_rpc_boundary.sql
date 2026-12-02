@@ -39,7 +39,7 @@ DO $$DECLARE v record;BEGIN
  END LOOP;
 END $$;
 DO $$
-DECLARE f record;arg record;definition text;raw_definition text;names text;reader boolean;raw_name text;guard_name text;rls_name text;arguments text;result text;calls text;outputs text;company_expression text;entities_expression text;input_index int;invoke_guard text;invoke_rls text;wrapper text;volatility text;strictness text;role_name text;table_names text;next_names text;iteration int;trusted_internal boolean;internal_prefix text;
+DECLARE f record;arg record;definition text;raw_definition text;names text;reader boolean;raw_name text;guard_name text;rls_name text;arguments text;result text;calls text;outputs text;company_expression text;entities_expression text;input_index int;invoke_guard text;invoke_rls text;wrapper text;volatility text;strictness text;role_name text;table_names text;next_names text;iteration int;trusted_internal boolean;internal_prefix text;safe_identifiers boolean;added int;
 BEGIN
  SELECT string_agg(c.relname,'|' ORDER BY c.relname) INTO names FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND((c.relkind IN('r','p') AND private.commercial_database_table(c.relname)) OR(c.relkind='v' AND EXISTS(SELECT 1 FROM pg_options_to_table(c.reloptions) o WHERE o.option_name='security_invoker' AND o.option_value IN('true','on'))));
  table_names:=names;
@@ -48,12 +48,54 @@ BEGIN
  -- Invoker intermediates also propagate dependencies: a definer caller still
  -- supplies owner privileges through an invoker callee. Include legacy private
  -- helpers; the commercial helpers already have their own source/actor guards.
- FOR iteration IN 1..16 LOOP
-  SELECT table_names||coalesce('|'||string_agg(DISTINCT p.proname,'|' ORDER BY p.proname),'') INTO next_names FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN('public','private') AND p.prokind='f' AND p.prolang IN(SELECT oid FROM pg_language WHERE lanname IN('sql','plpgsql')) AND p.prorettype NOT IN('trigger'::regtype,'event_trigger'::regtype) AND p.proname!~'^commercial_' AND pg_get_functiondef(p.oid)~*('\m('||names||')\M');
-  IF next_names=names THEN EXIT;END IF;names:=next_names;
-  IF iteration=16 THEN RAISE EXCEPTION 'Privileged RPC dependency closure requires review';END IF;
- END LOOP;
- FOR f IN SELECT p.*,p.oid::regprocedure::text AS signature,l.lanname,pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE n.nspname='public' AND p.prokind='f' AND p.prosecdef AND p.prorettype NOT IN('trigger'::regtype,'event_trigger'::regtype) AND l.lanname IN('sql','plpgsql') AND p.proname!~'^commercial_' AND has_function_privilege('authenticated',p.oid,'EXECUTE') AND pg_get_functiondef(p.oid)~* ('\m('||names||')\M') ORDER BY p.oid LOOP
+ -- Cache original definitions before any entrypoint is replaced. Token joins
+ -- preserve the conservative whole-definition match, including headers, quoted
+ -- SQL and comments, without repeatedly compiling a catalogue-sized alternation.
+ CREATE TEMP TABLE pg_temp.commercial_rpc_catalog_snapshot ON COMMIT DROP AS
+ SELECT p.oid,p.proname,pg_get_functiondef(p.oid) AS definition
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+ WHERE n.nspname IN('public','private') AND p.prokind='f'
+ AND p.prolang IN(SELECT oid FROM pg_language WHERE lanname IN('sql','plpgsql'))
+ AND p.prorettype NOT IN('trigger'::regtype,'event_trigger'::regtype)
+ AND p.proname!~'^commercial_';
+ CREATE UNIQUE INDEX ON pg_temp.commercial_rpc_catalog_snapshot(oid);
+ SELECT NOT EXISTS(SELECT 1 FROM pg_temp.commercial_rpc_catalog_snapshot WHERE proname!~'^[A-Za-z0-9_]+$')
+ AND NOT EXISTS(SELECT 1 FROM unnest(string_to_array(table_names,'|')) n WHERE n!~'^[A-Za-z0-9_]+$') INTO safe_identifiers;
+ CREATE TEMP TABLE pg_temp.commercial_rpc_dependency_names(name text PRIMARY KEY,depth integer NOT NULL) ON COMMIT DROP;
+ IF safe_identifiers THEN
+  CREATE TEMP TABLE pg_temp.commercial_rpc_definition_tokens ON COMMIT DROP AS
+  SELECT DISTINCT c.oid,lower(t.token[1]) AS token FROM pg_temp.commercial_rpc_catalog_snapshot c
+  CROSS JOIN LATERAL regexp_matches(c.definition,'([[:alnum:]_]+)','g') t(token);
+  CREATE INDEX ON pg_temp.commercial_rpc_definition_tokens(token,oid);
+  INSERT INTO pg_temp.commercial_rpc_dependency_names SELECT DISTINCT n,0 FROM unnest(string_to_array(table_names,'|')) n;
+  FOR iteration IN 1..16 LOOP
+   INSERT INTO pg_temp.commercial_rpc_dependency_names(name,depth)
+   SELECT DISTINCT c.proname,iteration FROM pg_temp.commercial_rpc_catalog_snapshot c
+   JOIN pg_temp.commercial_rpc_definition_tokens t ON t.oid=c.oid
+   JOIN pg_temp.commercial_rpc_dependency_names frontier ON lower(frontier.name)=t.token AND frontier.depth=iteration-1
+   ON CONFLICT(name) DO NOTHING;
+   GET DIAGNOSTICS added=ROW_COUNT;
+   IF added=0 THEN EXIT;END IF;
+   IF iteration=16 THEN RAISE EXCEPTION 'Privileged RPC dependency closure requires review';END IF;
+  END LOOP;
+ ELSE
+  -- Preserve the exact historic regex semantics for unusual quoted identifiers.
+  -- This rare fallback still computes pg_get_functiondef only once per routine.
+  FOR iteration IN 1..16 LOOP
+   SELECT table_names||coalesce('|'||string_agg(DISTINCT c.proname,'|' ORDER BY c.proname),'') INTO next_names
+   FROM pg_temp.commercial_rpc_catalog_snapshot c WHERE c.definition~*('\m('||names||')\M');
+   IF next_names=names THEN EXIT;END IF;names:=next_names;
+   IF iteration=16 THEN RAISE EXCEPTION 'Privileged RPC dependency closure requires review';END IF;
+  END LOOP;
+  INSERT INTO pg_temp.commercial_rpc_dependency_names SELECT DISTINCT c.proname,0
+  FROM pg_temp.commercial_rpc_catalog_snapshot c WHERE c.definition~*('\m('||names||')\M');
+ END IF;
+ FOR f IN SELECT p.*,p.oid::regprocedure::text AS signature,l.lanname,c.definition
+ FROM pg_temp.commercial_rpc_catalog_snapshot c JOIN pg_proc p ON p.oid=c.oid
+ JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang
+ WHERE n.nspname='public' AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+ AND EXISTS(SELECT 1 FROM pg_temp.commercial_rpc_dependency_names d WHERE d.name=p.proname)
+ AND(safe_identifiers OR c.definition~*('\m('||names||')\M')) ORDER BY p.oid LOOP
   -- Permission predicates used inside existing RLS are not data readers. Their
   -- result remains intersected with the new restrictive source policies.
   IF f.proname IN('contatti_seguiti_da_me','membri_mie_squadre','pipeline_nascoste','generate_quote_number','prossimo_numero_commessa','calendario_impegni_riservati','appuntamento_pubblico_da_token','odv_view_by_token','odv_reject_with_token','submit_public_reputation_review') THEN CONTINUE;END IF;

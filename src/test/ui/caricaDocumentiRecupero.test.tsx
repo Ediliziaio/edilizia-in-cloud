@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CaricaDocumentiDialog } from "@/components/orders/CaricaDocumentiDialog";
 
-const m = vi.hoisted(() => ({ riduci: vi.fn(), upload: vi.fn(), insert: vi.fn(), remove: vi.fn(), success: vi.fn(), error: vi.fn(), liberi: vi.fn() }));
+const m = vi.hoisted(() => ({ riduci: vi.fn(), rpc: vi.fn(), upload: vi.fn(), insert: vi.fn(), remove: vi.fn(), success: vi.fn(), error: vi.fn(), liberi: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente-demo" }, profile: {}, effectiveCompany: { id: "demo" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({}) }));
 vi.mock("@/lib/commesse/caricaAllegatoConProgresso", async importOriginal => ({
@@ -14,12 +14,17 @@ vi.mock("@/hooks/useSpazioArchiviazione", () => ({ useSpazioArchiviazione: () =>
 vi.mock("@/lib/commesse/riduciFoto", () => ({ riduciFile: m.riduci, fotoDaRidurre: () => false }));
 vi.mock("@/lib/commesse/riduciPdf", () => ({ pdfDaValutare: () => false }));
 vi.mock("@/lib/commesse/miniatura", () => ({ caricaMiniatura: async (): Promise<null> => null }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => ({ upload: m.upload, remove: m.remove }) }, from: () => ({ insert: m.insert }) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc, storage: { from: () => ({ upload: m.upload, remove: m.remove }) }, from: () => ({ insert: m.insert }) } }));
 vi.mock("sonner", () => ({ toast: { success: m.success, error: m.error } }));
 vi.mock("@/utils/logger", () => ({ logger: { error: vi.fn() } }));
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  // Keep the real staging guard in the upload flow; the server authorizes this order.
+  m.rpc.mockImplementation(async (name: string) => {
+    if (name !== "commercial_storage_stage") throw new Error(`Unexpected RPC: ${name}`);
+    return { data: "stage-demo", error: null };
+  });
   m.riduci.mockImplementation(async file => ({ file, ridotta: false, byteOriginali: file.size }));
   m.upload.mockResolvedValue({ error: null });
   m.insert.mockResolvedValue({ error: null });
@@ -82,6 +87,12 @@ it("trascina un POS e mostra i byte inviati prima di confermare il salvataggio",
   expect(screen.getByText("POS-Cantiere.pdf")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", {name: "Carica 1 file"}));
   await waitFor(() => expect(screen.getByRole("progressbar", {name: "Caricamento POS-Cantiere.pdf"})).toHaveAttribute("aria-valuenow", "45"));
+  expect(m.rpc).toHaveBeenCalledWith("commercial_storage_stage", {
+    p_company_id: "demo", p_bucket: "order-attachments", p_path: m.upload.mock.calls[0][0],
+    p_source_type: "order", p_source_id: "commessa-demo",
+  });
+  expect(m.rpc.mock.invocationCallOrder[0]).toBeLessThan(m.upload.mock.invocationCallOrder[0]);
+  expect(m.insert).not.toHaveBeenCalled();
   expect(screen.queryByText("Caricamento completato")).not.toBeInTheDocument();
   fineInvio();
   await screen.findByText("Caricamento completato");
@@ -101,6 +112,7 @@ it("dopo un timeout durante il salvataggio riprova con gli stessi file e ID", as
   fireEvent.click(retry);
   await screen.findByText("Caricamento completato");
   expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(m.rpc).toHaveBeenCalledTimes(1);
   expect(m.insert.mock.calls[1][0]).toEqual(m.insert.mock.calls[0][0]);
 });
 
@@ -114,6 +126,25 @@ it("riprende lo stesso oggetto quando lo storage lo ha ricevuto prima del timeou
   await screen.findByText("Caricamento completato");
   const [percorso] = m.upload.mock.calls[0];
   expect(m.upload.mock.calls[1][0]).toBe(percorso);
+  expect(m.rpc).toHaveBeenCalledTimes(2);
+  expect(m.rpc.mock.calls[1]).toEqual(m.rpc.mock.calls[0]);
   expect(m.insert.mock.calls[0][0]).toEqual(expect.objectContaining({file_url: percorso, cantiere_tipo: "pos"}));
   expect(m.remove).not.toHaveBeenCalled();
+});
+
+it("un rifiuto dello staging impedisce l'invio e consente di riprovare", async () => {
+  m.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Access denied" } });
+  const close = apri([pdf("riservato.pdf")]);
+  fireEvent.click(screen.getByRole("button", { name: "Carica 1 file" }));
+  const retry = await screen.findByRole("button", { name: "Riprova 1 file" });
+  expect(screen.getByText("Non hai il permesso di caricare documenti su questa commessa")).toBeInTheDocument();
+  expect(m.upload).not.toHaveBeenCalled();
+  expect(m.insert).not.toHaveBeenCalled();
+  expect(m.remove).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(retry);
+  await screen.findByText("Caricamento completato");
+  expect(m.rpc).toHaveBeenCalledTimes(2);
+  expect(m.upload).toHaveBeenCalledTimes(1);
+  expect(m.rpc.mock.invocationCallOrder[1]).toBeLessThan(m.upload.mock.invocationCallOrder[0]);
 });

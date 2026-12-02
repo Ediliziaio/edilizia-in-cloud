@@ -21,6 +21,9 @@ const snapshot = () => ({ id: "order-a", company_id: "company-a", preventivo_con
 beforeEach(() => {
   db = new DbMinimo(); tables = []; failures = new Set();
   db.tabelle.profiles=[{id:"user",is_blocked:false}];
+  // The server explicitly authorizes this actor in an unconfigured legacy company.
+  // Keep the real commercial service guard in the routing path.
+  db.rpcs.commercial_service_surface_allowed = args => args.p_company_id === "company-a" && args.p_actor_id === "user";
   db.rpcs.silvio_tool_propose_action = () => ({ proposal_id: "pending-proposal" });
   // Incassato e da incassare con la regola della scheda commessa li calcola il database.
   db.rpcs.commessa_incassi = () => ({ incassato: 3000, da_incassare: 8000, scaduto: 0 });
@@ -185,6 +188,16 @@ describe("report Silvio = fonte e regole del dettaglio commessa", () => {
     const result = await executeToolWithRouting("report_commessa", { commessa_codice: "TEST-01", escludi_costo: "materiali" }, { ...ctx, channel });
     expect(result.success, JSON.stringify(result.error)).toBe(true);
     expect(result.data).toMatchObject({ simulazione: { costo_escluso: 2000, costi_simulati: 4000, margine_simulato: 7000 } });
+    expect(db.rpcChiamate).toContainEqual({ nome: "commercial_service_surface_allowed", args: { p_company_id: "company-a", p_actor_id: "user" } });
+  });
+  it.each(["internal_chat", "whatsapp", "mobile"] as const)("commercial service denial prevents report reads through %s", async channel => {
+    db.rpcs.commercial_service_surface_allowed = () => false;
+    const result = await executeToolWithRouting("report_commessa", { commessa_codice: "TEST-01" }, { ...ctx, channel });
+    expect(result.success).toBe(false);
+    expect(result.error).toMatchObject({ code: "commercial_scope_required" });
+    expect(tables).not.toContain("orders");
+    expect(tables).not.toContain("v_ordine_marginalita");
+    expect(db.scritture).toEqual([]);
   });
   it.each(["worker", "subcontractor", "company_staff"])("scenario cannot bypass financial permissions for %s", async primaryRole => {
     const result = await executeToolWithRouting("report_commessa", { commessa_codice: "TEST-01", escludi_costo: "materiali" }, { ...ctx, primaryRole });
@@ -200,6 +213,18 @@ describe("report Silvio = fonte e regole del dettaglio commessa", () => {
 });
 
 describe("operational mutations need a real confirmation", () => {
+  it.each([
+    ["fissa_appuntamento", false], ["fissa_appuntamento", true],
+    ["registra_rapportino", false], ["registra_rapportino", true],
+  ] as const)("commercial denial blocks %s before proposing or executing (preApproved=%s)", async (tool, preApproved) => {
+    db.rpcs.commercial_service_surface_allowed = () => false;
+    const result = await executeToolWithRouting(tool, { titolo: "Test", data: "2026-10-07", commessa_codice: "TEST-01", ore: 8 }, { ...ctx, preApproved });
+    expect(result.success).toBe(false);
+    expect(result.error).toMatchObject({ code: "commercial_scope_required" });
+    expect(result.proposalId).toBeUndefined();
+    expect(db.rpcChiamate.map(call => call.nome)).not.toContain("silvio_tool_propose_action");
+    expect(db.scritture).toEqual([]);
+  });
   it.each(["fissa_appuntamento", "registra_rapportino"])("%s creates a proposal without executing", async tool => {
     const result = await executeToolWithRouting(tool, { titolo: "Test", data: "2026-10-07", commessa_codice: "TEST-01", ore: 8 }, ctx);
     expect(result.success, JSON.stringify(result.error)).toBe(true);
