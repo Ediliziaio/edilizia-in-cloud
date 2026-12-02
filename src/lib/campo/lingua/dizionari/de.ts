@@ -71212,5 +71212,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "Das Ergebnis der vorherigen aufgeteilten Buchung muss noch geprüft werden.",
   "Verifica il movimento precedente": "Vorherige Buchung prüfen",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protokoll prüfen: Die Dokumentquelle ist nicht eindeutig.",
+  "numero non disponibile": "Nummer nicht verfügbar",
 };
 export default dizionario;

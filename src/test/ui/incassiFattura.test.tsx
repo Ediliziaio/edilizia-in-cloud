@@ -1,7 +1,8 @@
 /**
  * Incassi dalla fattura (30/10/2026), con Supabase finto: lo storico, «Annulla»
  * su un incasso (storna_incasso_atomico, con conferma) e «Abbina al bonifico»
- * (riconcilia_bonifico_fattura, nuovo incasso o legame con uno già registrato).
+ * (riconcilia_bonifico_fattura su una sola commessa o un legame già registrato,
+ * riconcilia_banca_quote_commesse per un nuovo incasso condiviso).
  * Mai scritture dirette sulle tabelle.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import type { IncassoFattura } from "@/lib/fatturazione/abbinaBanca";
 const rpc = vi.fn();
 const from = vi.fn();
 const invoke = vi.fn();
+const riconciliaQuote = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (...a: unknown[]) => rpc(...a),
@@ -44,6 +46,7 @@ const riga = (x: Partial<IncassoFattura> & { id: string }): IncassoFattura => ({
 
 let incassi: unknown[] = [];
 let banca: unknown = { banca_collegata: true, movimenti: [] };
+let disponibilitaQuote: unknown = { richiede_quote: false };
 
 function monta(doc = fattura(), pagabile = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -59,11 +62,15 @@ function monta(doc = fattura(), pagabile = true) {
 beforeEach(() => {
   rpc.mockReset();
   from.mockReset();
+  riconciliaQuote.mockReset().mockResolvedValue({ data: { righe: 1, abbinato: 600, resto: 0, esterne: [] }, error: null });
   incassi = [riga({ id: "m1" })];
   banca = { banca_collegata: true, movimenti: [] };
+  disponibilitaQuote = { richiede_quote: false };
   rpc.mockImplementation(async (fn: string) => {
     if (fn === "incassi_fattura") return { data: incassi, error: null };
     if (fn === "movimenti_banca_per_fattura") return { data: banca, error: null };
+    if (fn === "quote_incasso_commesse_disponibili") return { data: disponibilitaQuote, error: null };
+    if (fn === "riconcilia_banca_quote_commesse") return riconciliaQuote();
     return { data: null, error: null };
   });
 });
@@ -136,8 +143,11 @@ describe("«Abbina al bonifico»", () => {
     expect(voci[0].textContent).toContain("SALDO FATT 37/2026");
     expect(voci[0].textContent).toContain("Importo uguale al residuo");
     fireEvent.click(voci[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Abbina" }));
+    const abbina = screen.getByRole("button", { name: "Abbina" });
+    await waitFor(() => expect(abbina).toBeEnabled());
+    fireEvent.click(abbina);
     await waitFor(() => expect(chiamate("riconcilia_bonifico_fattura")).toHaveLength(1));
+    expect(rpc).toHaveBeenCalledWith("quote_incasso_commesse_disponibili", { p_company: "azienda-1", p_doc: "doc-37" });
     expect(rpc).toHaveBeenCalledWith("riconcilia_bonifico_fattura", {
       p_transaction_id: "tx-b",
       p_documento_id: "doc-37",
@@ -145,6 +155,55 @@ describe("«Abbina al bonifico»", () => {
       p_match_score: 100,
       p_movimento_id: null,
     });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("abbina un bonifico a due commesse con quote esatte e conserva la chiave al retry", async () => {
+    disponibilitaQuote = {
+      richiede_quote: true,
+      da_verificare: false,
+      quote: [
+        { ordine_id: "commessa-a", nome: "Commessa Alfa", totale: 500, incassato: 250 },
+        { ordine_id: "commessa-b", nome: "Commessa Beta", totale: 500, incassato: 150 },
+      ],
+    };
+    banca = {
+      banca_collegata: true, movimenti: [
+        { id: "tx-quote", data: "2026-10-20", importo: 600, descrizione: "SALDO FATT 37/2026", controparte: null, riferimento: null, conto: null },
+      ],
+    };
+    riconciliaQuote.mockResolvedValueOnce({ data: null, error: { message: "Risposta dell’abbinamento persa" } });
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: /Abbina al bonifico/ }));
+    fireEvent.click(within(await screen.findByRole("list", { name: "Movimenti della banca" })).getByRole("button"));
+    const alfa = await screen.findByRole("textbox", { name: "Commessa Alfa" });
+    const beta = screen.getByRole("textbox", { name: "Commessa Beta" });
+    const abbina = screen.getByRole("button", { name: "Abbina" });
+
+    fireEvent.change(alfa, { target: { value: "249,99" } });
+    fireEvent.change(beta, { target: { value: "350" } });
+    expect(abbina).toBeDisabled();
+    expect(chiamate("riconcilia_banca_quote_commesse")).toHaveLength(0);
+    fireEvent.change(alfa, { target: { value: "250" } });
+    expect(abbina).toBeEnabled();
+    fireEvent.click(abbina);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Abbinamento non riuscito", {
+      description: "Risposta dell’abbinamento persa",
+    }));
+    const primaRichiesta = chiamate("riconcilia_banca_quote_commesse")[0][1];
+    expect(primaRichiesta).toEqual({
+      p_transazione: "tx-quote",
+      p_righe: [{ tipo: "documento", id: "doc-37", importo: 600,
+        quote: [{ ordine_id: "commessa-a", centesimi: 25_000 }, { ordine_id: "commessa-b", centesimi: 35_000 }] }],
+      p_nota: null,
+      p_richiesta: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i),
+    });
+    await waitFor(() => expect(abbina).toBeEnabled());
+    fireEvent.click(abbina);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Abbina al movimento della banca" })).toBeNull());
+    expect(chiamate("riconcilia_banca_quote_commesse").map(([, args]) => args)).toEqual([primaRichiesta, primaRichiesta]);
+    expect(chiamate("riconcilia_bonifico_fattura")).toHaveLength(0);
     expect(from).not.toHaveBeenCalled();
   });
 

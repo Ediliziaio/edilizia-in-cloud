@@ -187,7 +187,7 @@ begin
  select revisione into a from private.fattura_collisioni_candidati where archivio=p_archivio_a and id=p_id_a and company_id=p_company;
  select revisione into b from private.fattura_collisioni_candidati where archivio=p_archivio_b and id=p_id_b and company_id=p_company;
  if a is null or b is null then raise exception 'Documenti non disponibili';end if;
- if a is distinct from p_versione_a or b is distinct from p_versione_b then raise exception 'Documenti cambiati: ricarica prima di confermare' using errcode='40001';end if;
+ if a is distinct from p_versione_a or b is distinct from p_versione_b then raise exception 'Documenti cambiati: ricarica prima di confermare' using errcode='PT409';end if;
  insert into private.fattura_collisioni_decisioni(company_id,archivio_a,id_a,archivio_b,id_b,versione_a,versione_b,decisione,actor)
  values(p_company,p_archivio_a,p_id_a,p_archivio_b,p_id_b,a,b,'distinti',auth.uid())
  on conflict on constraint fattura_collisioni_decisione_versioni_key do nothing;
@@ -397,7 +397,7 @@ begin
  if not exists(select 1 from private.fattura_collisioni_segnalazioni v where v.company_id=p_company and (v.archivio_a,v.id_a,v.archivio_b,v.id_b)=(p_archivio_a,p_id_a,p_archivio_b,p_id_b)) then raise exception 'Segnalazione cambiata: ricarica';end if;
  select revisione into a from private.fattura_collisioni_candidati where archivio=p_archivio_a and id=p_id_a and company_id=p_company;
  select revisione into b from private.fattura_collisioni_candidati where archivio=p_archivio_b and id=p_id_b and company_id=p_company;
- if a is null or b is null or a is distinct from p_versione_a or b is distinct from p_versione_b then raise exception 'Documenti cambiati: ricarica prima di proporre' using errcode='40001';end if;
+ if a is null or b is null or a is distinct from p_versione_a or b is distinct from p_versione_b then raise exception 'Documenti cambiati: ricarica prima di proporre' using errcode='PT409';end if;
  if exists(select 1 from private.fattura_collisioni_decisioni d where d.company_id=p_company and (d.archivio_a,d.id_a,d.archivio_b,d.id_b,d.versione_a,d.versione_b)=(p_archivio_a,p_id_a,p_archivio_b,p_id_b,a,b) and d.decisione='distinti') then raise exception 'Documenti già confermati distinti: ricarica';end if;
  insert into private.fattura_collisioni_proposte_stesso(company_id,archivio_a,id_a,versione_a,archivio_b,id_b,versione_b,archivio_canonico,id_canonico,motivazione,actor)
  values(p_company,p_archivio_a,p_id_a,a,p_archivio_b,p_id_b,b,p_archivio_canonico,p_id_canonico,btrim(p_motivazione),auth.uid()) on conflict do nothing;

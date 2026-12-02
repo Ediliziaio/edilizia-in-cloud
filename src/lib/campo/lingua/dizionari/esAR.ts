@@ -3,6 +3,7 @@ import es from "./es";
 
 /** Spagnolo argentino (voseo): lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  ...es,
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",
   "L’importazione precedente ha conservato i dati, ma non il file XML. Verifica il documento originale prima di associarlo: i soli dati della fattura non ne dimostrano la provenienza.": "La importación anterior conservó los datos, pero no el archivo XML. Verifica el documento original antes de asociarlo: los datos de la factura no prueban su origen.",
@@ -41,7 +42,6 @@ const dizionario: Dizionario = {
   "Verifica le commissioni bancarie prima di registrare questo pagamento.": "Comprobá las comisiones bancarias antes de registrar este pago.",
   "L'effetto sarà annullato e la fattura tornerà da incassare.": "El efecto se anulará y la factura volverá a estar pendiente de cobro.",
   "Dal programma: {fase}": "Del programa: {fase}",
-  ...es,
   "{azione}: senza rete, la mando appena torna": "{azione}: sin señal, lo mando cuando vuelva",
   "Non sono riuscito a registrare la timbratura. Riprova.": "No pude registrar el fichaje. Probá de nuevo.",
   "Ora sei: {posto} (senza rete, lo mando appena torna)": "Ahora estás en: {posto} (sin señal, lo mando cuando vuelva)",
@@ -13367,5 +13367,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "El resultado del movimiento dividido anterior todavía debe verificarse.",
   "Verifica il movimento precedente": "Verificá el movimiento anterior",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protocolo por verificar: la fuente del documento es ambigua.",
+  "numero non disponibile": "número no disponible",
 };
 export default dizionario;

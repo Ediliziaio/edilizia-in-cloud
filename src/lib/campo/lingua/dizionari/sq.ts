@@ -71262,5 +71262,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "Rezultati i transaksionit të mëparshëm të ndarë ende duhet verifikuar.",
   "Verifica il movimento precedente": "Verifiko transaksionin e mëparshëm",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protokolli duhet verifikuar: burimi i dokumentit nuk është i qartë.",
+  "numero non disponibile": "numri nuk është i disponueshëm",
 };
 export default dizionario;

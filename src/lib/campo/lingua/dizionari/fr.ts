@@ -71212,5 +71212,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "Le résultat du mouvement ventilé précédent reste à vérifier.",
   "Verifica il movimento precedente": "Vérifier le mouvement précédent",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protocole à vérifier : la source du document est ambiguë.",
+  "numero non disponibile": "numéro indisponible",
 };
 export default dizionario;

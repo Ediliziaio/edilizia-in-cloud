@@ -71212,5 +71212,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "The outcome of the previous split transaction still needs to be verified.",
   "Verifica il movimento precedente": "Check the previous transaction",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protocol needs verification: the document source is ambiguous.",
+  "numero non disponibile": "number unavailable",
 };
 export default dizionario;

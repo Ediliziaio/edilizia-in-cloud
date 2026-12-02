@@ -71212,5 +71212,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "باقي خاص التحقق من نتيجة الحركة المقسمة السابقة.",
   "Verifica il movimento precedente": "راجع الحركة السابقة",
   "Protocollo da verificare: la fonte del documento non è univoca.": "رقم التسجيل خاصو مراجعة: مصدر الوثيقة ماشي واضح.",
+  "numero non disponibile": "الرقم ما متوفرش",
 };
 export default dizionario;

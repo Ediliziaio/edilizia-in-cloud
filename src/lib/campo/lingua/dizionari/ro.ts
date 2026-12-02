@@ -71347,5 +71347,6 @@ const dizionario: Dizionario = {
   "L’esito del movimento diviso precedente è ancora da verificare.": "Rezultatul operațiunii anterioare împărțite trebuie încă verificat.",
   "Verifica il movimento precedente": "Verifică operațiunea anterioară",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protocol de verificat: sursa documentului nu este unică.",
+  "numero non disponibile": "număr indisponibil",
 };
 export default dizionario;
