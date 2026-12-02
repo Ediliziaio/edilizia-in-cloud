@@ -35,6 +35,7 @@
     "preview": "vite preview",
     "test": "vitest run && npm run test:company-openwa",
     "test:ocr": "node scripts/test-ocr.mjs",
+    "test:pos": "node scripts/test-pos.mjs",
     "test:watch": "vitest",
     "test:fotovoltaico": "vitest run src/test/logic/fotovoltaicoPdfTemplate.test.ts src/test/logic/fv*.test.ts src/test/ui/fv*.test.tsx src/test/wizard-audit/fvBolletteSql.test.ts src/test/ui/fotovoltaicoWizardGuscio.test.tsx src/test/ui/fullFvEditor.test.tsx src/test/logic/modelliPreventivoModuliEdili.test.ts --maxWorkers=2 && node scripts/test-fv-rilievi-storage.mjs && node scripts/test-fv-bollette-lavori.mjs && npm run test:pdf-runtime",
     "test:preventivatore-ai": "vitest run --config vitest.preventivatore.config.ts",

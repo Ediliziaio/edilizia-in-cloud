@@ -27,11 +27,13 @@ const tipoBadgeColor: Record<DocumentoTipo, string> = {
   sal: 'bg-cyan-100 text-cyan-700',
   ddt: 'bg-indigo-100 text-indigo-700',
   variante: 'bg-pink-100 text-pink-700',
+  pos: 'bg-slate-100 text-slate-700',
 };
 
 export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps) {
   const t = useT();
   const { templates, isLoading, error, refetch, deleteTemplate } = useDocumentoTemplates();
+  const modelliGenerici = templates.filter(template => template.tipo_doc !== 'pos');
   const [selected, setSelected] = useState<DocumentoTemplate | null>(null);
   const confirm = useConfirm();
   if (error) return <div role="alert" className="rounded-xl border border-red-200 p-4 text-red-700">{t("Impossibile caricare i modelli. Verifica azienda e permessi.")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div>;
@@ -45,7 +47,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
     );
   }
 
-  if (templates.length === 0) {
+  if (modelliGenerici.length === 0) {
     return (
       <div className="text-center py-12 space-y-3">
         <FileText className="h-12 w-12 text-slate-300 mx-auto" />
@@ -56,7 +58,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
   }
 
   return (
-    <>{layout === "table" ? <Card className="overflow-hidden rounded-xl border-slate-200"><Table aria-label={t("Template moduli")} className="min-w-[1000px] text-xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-100 [&_th]:px-3"><TableHeader className="bg-slate-50"><TableRow><TableHead>{t("Template")}</TableHead><TableHead>{t("Descrizione")}</TableHead><TableHead>{t("Tipo")}</TableHead><TableHead>{t("Formato")}</TableHead><TableHead>{t("Campi")}</TableHead><TableHead>{t("Creato il")}</TableHead><TableHead className="text-right">{t("Azioni")}</TableHead></TableRow></TableHeader><TableBody>{templates.map(template => <TableRow key={template.id}><TableCell className="max-w-[240px] truncate font-medium" title={template.nome}>{template.nome}</TableCell><TableCell className="max-w-[260px] truncate text-muted-foreground" title={template.descrizione || undefined}>{template.descrizione || "—"}</TableCell><TableCell><Badge className={`text-xs ${tipoBadgeColor[template.tipo_doc]}`}>{template.tipo_doc}</Badge></TableCell><TableCell className="uppercase">{template.file_type}</TableCell><TableCell>{template.campi?.length ?? 0}</TableCell><TableCell className="whitespace-nowrap">{format(new Date(template.created_at), 'dd MMM yyyy', {locale:dateFnsCampo()})}</TableCell><TableCell>            <div className="flex justify-end gap-1">
+    <>{layout === "table" ? <Card className="overflow-hidden rounded-xl border-slate-200"><Table aria-label={t("Template moduli")} className="min-w-[1000px] text-xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-100 [&_th]:px-3"><TableHeader className="bg-slate-50"><TableRow><TableHead>{t("Template")}</TableHead><TableHead>{t("Descrizione")}</TableHead><TableHead>{t("Tipo")}</TableHead><TableHead>{t("Formato")}</TableHead><TableHead>{t("Campi")}</TableHead><TableHead>{t("Creato il")}</TableHead><TableHead className="text-right">{t("Azioni")}</TableHead></TableRow></TableHeader><TableBody>{modelliGenerici.map(template => <TableRow key={template.id}><TableCell className="max-w-[240px] truncate font-medium" title={template.nome}>{template.nome}</TableCell><TableCell className="max-w-[260px] truncate text-muted-foreground" title={template.descrizione || undefined}>{template.descrizione || "—"}</TableCell><TableCell><Badge className={`text-xs ${tipoBadgeColor[template.tipo_doc]}`}>{template.tipo_doc}</Badge></TableCell><TableCell className="uppercase">{template.file_type}</TableCell><TableCell>{template.campi?.length ?? 0}</TableCell><TableCell className="whitespace-nowrap">{format(new Date(template.created_at), 'dd MMM yyyy', {locale:dateFnsCampo()})}</TableCell><TableCell>            <div className="flex justify-end gap-1">
               <Button
                 variant="outline"
                 size="sm"
@@ -98,7 +100,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
               </Button>
             </div>
 </TableCell></TableRow>)}</TableBody></Table></Card> : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {templates.map((template) => (
+      {modelliGenerici.map((template) => (
         <Card key={template.id} className="hover:shadow-md transition-shadow">
           <CardContent className="p-4 space-y-3">
             <div className="flex items-start gap-3">

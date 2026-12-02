@@ -21,7 +21,8 @@ export type DocumentoTipo =
   | 'preventivo'
   | 'sal'
   | 'ddt'
-  | 'variante';
+  | 'variante'
+  | 'pos';
 
 export type FieldTipo =
   | 'testo'
@@ -63,6 +64,8 @@ export interface DocumentoTemplateField {
   valore_default: string | null;
   ordinamento: number;
   posizioni_pdf?: PosizioneCampoPdf[];
+  /** Optional POS source variable, never a signature or approval. */
+  fonte_pos?: string | null;
   created_at: string;
 }
 

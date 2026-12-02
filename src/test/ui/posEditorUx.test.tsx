@@ -56,6 +56,62 @@ describe("sezioni che si aprono e si chiudono", () => {
     // una sezione sconosciuta è aperta: nessuna sparisce per un id sbagliato
     expect(result.current.aperta("altra")).toBe(true);
   });
+
+  it("da tutte aperte apre soltanto la destinazione conosciuta e permette di espandere nuovamente tutto", () => {
+    const ids = ["opera", "impresa", "formazione"];
+    const { result } = renderHook(() => useSezioniApertePos(ids, () => true));
+    const visibili = () => ids.map(result.current.aperta);
+    expect(visibili()).toEqual([true, true, true]);
+    act(() => result.current.apriSolo("impresa"));
+    expect(visibili()).toEqual([false, true, false]);
+    act(() => result.current.espandiTutto());
+    expect(visibili()).toEqual([true, true, true]);
+    act(() => result.current.apriSolo("formazione"));
+    const prima = visibili();
+    act(() => result.current.alterna("destinazione-sconosciuta"));
+    expect(result.current.aperta("destinazione-sconosciuta")).toBe(false);
+    act(() => result.current.apriSolo("destinazione-sconosciuta"));
+    expect(result.current.aperta("destinazione-sconosciuta")).toBe(true);
+    expect(visibili()).toEqual(prima);
+  });
+
+  it("non modifica automaticamente l’apertura quando cambiano i contatori o il criterio iniziale", () => {
+    const ids = ["opera", "formazione"];
+    const { result, rerender } = renderHook(({ mancanti }: { mancanti: Record<string, number> }) => useSezioniApertePos(ids, id => mancanti[id] > 0), { initialProps: { mancanti: { opera: 2, formazione: 1 } } });
+    act(() => result.current.apriSolo("formazione"));
+    rerender({ mancanti: { opera: 3, formazione: 0 } });
+    expect(ids.map(result.current.aperta)).toEqual([false, true]);
+    act(() => result.current.espandiTutto());
+    rerender({ mancanti: { opera: 0, formazione: 0 } });
+    expect(ids.map(result.current.aperta)).toEqual([true, true]);
+  });
+
+  it("apertura esclusiva e ritorno al documento completo conservano i dati e lo stato dei figli", () => {
+    function Nota({ nome }: { nome: string }) {
+      const [testo, setTesto] = useState("");
+      return <label>{nome}<input value={testo} onChange={event => setTesto(event.target.value)} /></label>;
+    }
+    function Prova() {
+      const ap = useSezioniApertePos(["opera", "formazione"], () => true);
+      return <AperturaSezioniContext.Provider value={ap}>
+        <button type="button" onClick={() => ap.apriSolo("formazione")}>Vai solo alla formazione</button>
+        <button type="button" onClick={ap.espandiTutto}>Mostra documento completo</button>
+        <Sezione id="opera" numero={1} titolo="Opera e cantiere" riferimento="3.2.1" mancanti={0}><Nota nome="Nota opera" /></Sezione>
+        <Sezione id="formazione" numero={2} titolo="Formazione" riferimento="3.2.1" mancanti={1}><Nota nome="Nota formazione" /></Sezione>
+      </AperturaSezioniContext.Provider>;
+    }
+    render(<Prova />);
+    const nota = screen.getByLabelText("Nota opera");
+    fireEvent.change(nota, { target: { value: "Ingresso da via Verdi, secondo cancello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Vai solo alla formazione" }));
+    expect(nota).not.toBeVisible(); expect(nota).toHaveValue("Ingresso da via Verdi, secondo cancello");
+    fireEvent.change(screen.getByLabelText("Nota formazione"), { target: { value: "Corso da completare entro venerdì" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mostra documento completo" }));
+    expect(screen.getByLabelText("Nota opera")).toBe(nota);
+    expect(nota).toBeVisible(); expect(nota).toHaveValue("Ingresso da via Verdi, secondo cancello");
+    expect(screen.getByLabelText("Nota formazione")).toHaveValue("Corso da completare entro venerdì");
+  });
+
 });
 
 describe("menu e barra delle sezioni", () => {
@@ -73,10 +129,10 @@ describe("menu e barra delle sezioni", () => {
     expect(onEspandi).toHaveBeenCalledTimes(1);
   });
 
-  it("la barra mostra avanzamento e voci mancanti, apre l'elenco delle sezioni e porta alla voce scelta", async () => {
+  it("il menu compatto conserva le voci mancanti e la navigazione senza barre di avanzamento", async () => {
     const onVai = vi.fn(), onMostra = vi.fn();
-    render(<BarraSezioniPos sezioni={SEZIONI} onVai={onVai} onComprimiComplete={vi.fn()} onEspandiTutto={vi.fn()} percento={40} mancantiTotali={12} onMostraMancanti={onMostra} />);
-    expect(screen.getByRole("progressbar", { name: "Completezza 40%" })).toBeTruthy();
+    render(<BarraSezioniPos sezioni={SEZIONI} onVai={onVai} onComprimiComplete={vi.fn()} onEspandiTutto={vi.fn()} mancantiTotali={12} onMostraMancanti={onMostra} />);
+    expect(screen.queryByRole("progressbar")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "12 voci da completare: vedi quali" }));
     expect(onMostra).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /Sezioni/ }));
@@ -86,7 +142,7 @@ describe("menu e barra delle sezioni", () => {
   });
 
   it("senza voci mancanti dice «Completo» invece del contatore", () => {
-    render(<BarraSezioniPos sezioni={SEZIONI} onVai={vi.fn()} onComprimiComplete={vi.fn()} onEspandiTutto={vi.fn()} percento={100} mancantiTotali={0} onMostraMancanti={vi.fn()} />);
+    render(<BarraSezioniPos sezioni={SEZIONI} onVai={vi.fn()} onComprimiComplete={vi.fn()} onEspandiTutto={vi.fn()} mancantiTotali={0} onMostraMancanti={vi.fn()} />);
     expect(screen.getByText("Completo")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /voci da completare/ })).toBeNull();
   });

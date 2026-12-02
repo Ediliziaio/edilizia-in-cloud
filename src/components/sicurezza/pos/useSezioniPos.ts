@@ -39,15 +39,20 @@ export function useStickyNelDocumento(radice: RefObject<HTMLElement | null>): vo
 }
 
 /**
- * Quali sezioni dell'editor sono aperte. Alla prima apertura restano aperte solo quelle con voci da completare: chi riprende un
- * POS quasi finito vede subito cosa manca. Da lì decide chi usa l'editor: una sezione non si chiude da sola mentre ci si scrive.
+ * Quali sezioni dell'editor sono aperte: il chiamante decide il criterio iniziale una sola volta.
+ * Da lì decide chi usa l'editor: una sezione non si chiude da sola mentre ci si scrive o cambiano i contatori.
  */
 export function useSezioniApertePos(ids: readonly string[], inizialmenteAperta: (id: string) => boolean) {
   const [stato, setStato] = useState<Record<string, boolean>>(() => Object.fromEntries(ids.map((id) => [id, inizialmenteAperta(id)])));
   const aperta = useCallback((id: string) => stato[id] ?? true, [stato]);
   const alterna = useCallback((id: string) => setStato((s) => ({ ...s, [id]: !(s[id] ?? true) })), []);
   const apri = useCallback((id: string) => setStato((s) => (s[id] === false ? { ...s, [id]: true } : s)), []);
+  const apriSolo = useCallback((id: string) => {
+    // Unknown links should open their target conservatively, never collapse the document.
+    if (!ids.includes(id)) { apri(id); return; }
+    setStato((s) => ({ ...s, ...Object.fromEntries(ids.map((sezione) => [sezione, sezione === id])) }));
+  }, [ids, apri]);
   const comprimiComplete = useCallback((mancanti: (id: string) => number) => setStato(Object.fromEntries(ids.map((id) => [id, mancanti(id) > 0]))), [ids]);
   const espandiTutto = useCallback(() => setStato(Object.fromEntries(ids.map((id) => [id, true]))), [ids]);
-  return useMemo(() => ({ aperta, alterna, apri, comprimiComplete, espandiTutto }), [aperta, alterna, apri, comprimiComplete, espandiTutto]);
+  return useMemo(() => ({ aperta, alterna, apri, apriSolo, comprimiComplete, espandiTutto }), [aperta, alterna, apri, apriSolo, comprimiComplete, espandiTutto]);
 }
