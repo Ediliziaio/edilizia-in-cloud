@@ -45,11 +45,14 @@ if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
 hook="""        stage = 'post_replay_arcore_real_activation'
         try:
-            sql(Path(ARCORE_ACTIVATION_FIXTURE).read_text())
+            sql('\\set VERBOSITY verbose\n'+Path(ARCORE_ACTIVATION_FIXTURE).read_text())
         except subprocess.CalledProcessError as exc:
             import re as _re
             code = _re.search(r'EIC_ARCORE_[A-Z0-9_]+', exc.stderr or '')
-            print(json.dumps({'ok':False,'stage':stage,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,**arcore_diagnostics(exc.stderr or '')}),flush=True)
+            # This fixture uses only invented data; report the bounded primary
+            # error, never DETAIL, CONTEXT, SQL bodies or legacy migration errors.
+            primary = next((line.split('ERROR:',1)[1].strip()[:400] for line in (exc.stderr or '').splitlines() if 'ERROR:' in line), 'unavailable')
+            print(json.dumps({'ok':False,'stage':stage,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,'synthetic_primary_error':primary,**arcore_diagnostics(exc.stderr or '')}),flush=True)
             raise RuntimeError('Full-history Arcore activation contract failed; SQL context withheld') from None
         print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
 """
