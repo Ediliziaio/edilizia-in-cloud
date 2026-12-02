@@ -1,5 +1,19 @@
 -- Additive Storage fence. Existing bucket privacy and permissive policies remain intact.
 -- Object metadata and owner_id are never authorization grants.
+-- Acquire exactly the locks that later CREATE POLICY statements require before
+-- any census/backfill work. A long reader then fails the caller's lock_timeout
+-- immediately, rather than blocking a late SHARE-to-ACCESS-EXCLUSIVE upgrade.
+DO $policy_locks$
+DECLARE target record;
+BEGIN
+ FOR target IN SELECT n.nspname,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE c.relkind IN('r','p') AND((n.nspname='storage' AND c.relname='objects')
+   OR(n.nspname='public' AND(c.relname='whatsapp_quote_artifacts'
+    OR(c.relrowsecurity AND c.relname=ANY(ARRAY['quotes','marketing_documents','survey_media','surveys','order_attachments','order_item_attachments','signature_requests','computo_uploads','document_analysis_results','preventivo_da_foto_runs','computo_preventivo_drafts','fv_progetti','sr_progetti','rst_progetti','bgn_progetti','tet_progetti','clm_progetti','ele_progetti','idr_progetti','pav_progetti','pis_progetti'])))))
+  ORDER BY n.nspname,c.relname LOOP
+  EXECUTE format('LOCK TABLE %I.%I IN ACCESS EXCLUSIVE MODE',target.nspname,target.relname);
+ END LOOP;
+END $policy_locks$;
 CREATE TABLE private.commercial_storage_links(
  bucket_id text NOT NULL,object_path text NOT NULL,company_id uuid NOT NULL REFERENCES public.companies(id),
  source_type text NOT NULL,source_id uuid NOT NULL,origin_table text NOT NULL,origin_id uuid NOT NULL,
@@ -15,17 +29,33 @@ CREATE POLICY service_only ON private.commercial_storage_links TO service_role U
 -- Keep only reviewable identity metadata, never file paths or row/error contents.
 CREATE TABLE private.commercial_storage_backfill_issues(
  origin_table text NOT NULL,origin_id uuid NOT NULL,company_id uuid NOT NULL REFERENCES public.companies(id),
- reason text NOT NULL CHECK(reason IN('module_parent_mismatch','module_parent_unavailable','input_parent_mismatch','input_parent_unavailable')),
+ reason text NOT NULL CHECK(reason IN('module_parent_mismatch','module_parent_unavailable','input_parent_mismatch','input_parent_unavailable','reference_company_mismatch','path_company_mismatch')),
  first_seen_at timestamptz NOT NULL DEFAULT now(),last_seen_at timestamptz NOT NULL DEFAULT now(),attempts integer NOT NULL DEFAULT 1,
- PRIMARY KEY(origin_table,origin_id)
+ requires_review boolean NOT NULL DEFAULT false,PRIMARY KEY(origin_table,origin_id,company_id)
 );
 CREATE INDEX commercial_storage_backfill_issues_company ON private.commercial_storage_backfill_issues(company_id,origin_table);
 ALTER TABLE private.commercial_storage_backfill_issues ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.commercial_storage_backfill_issues FROM PUBLIC,anon,authenticated;
 GRANT ALL ON private.commercial_storage_backfill_issues TO service_role;
 CREATE POLICY service_only ON private.commercial_storage_backfill_issues TO service_role USING(true) WITH CHECK(true);
+-- A complete historical reference census is identity metadata, never a grant.
+-- Claims remain sticky until a separately reviewed resolution proves ownership.
+CREATE TABLE private.commercial_storage_claims(
+ bucket_id text NOT NULL,object_path text NOT NULL,origin_table text NOT NULL,origin_id uuid NOT NULL,
+ company_id uuid NOT NULL REFERENCES public.companies(id),created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(bucket_id,object_path,origin_table,origin_id,company_id)
+);
+CREATE INDEX commercial_storage_claims_path ON private.commercial_storage_claims(bucket_id,object_path,company_id);
+ALTER TABLE private.commercial_storage_claims ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.commercial_storage_claims FROM PUBLIC,anon,authenticated;
+GRANT ALL ON private.commercial_storage_claims TO service_role;
+CREATE POLICY service_only ON private.commercial_storage_claims TO service_role USING(true) WITH CHECK(true);
 CREATE FUNCTION private.commercial_storage_uuid(p_value text) RETURNS uuid LANGUAGE sql IMMUTABLE SET search_path='' AS $$ SELECT CASE WHEN p_value~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN p_value::uuid END $$;
 CREATE FUNCTION private.commercial_storage_bucket(p_bucket text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path='' AS $$ SELECT p_bucket=ANY(ARRAY['quote-pdfs','quote-materials','marketing-attachments','surveys','order-attachments','order-variation-documents','computi','documenti-smart','silvio-uploads','email-attachments','campo-rapportini','firme-tecnici','sr-progetti','fv-progetti']) $$;
+CREATE FUNCTION private.commercial_storage_path_company(p_bucket text,p_path text) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT id FROM public.companies WHERE id=private.commercial_storage_uuid(split_part(p_path,'/',CASE
+ WHEN p_bucket='documenti-smart' AND split_part(p_path,'/',1)='captures' OR p_bucket='quote-pdfs' AND split_part(p_path,'/',1)='bagno' THEN 2 ELSE 1 END))
+$$;
 CREATE FUNCTION private.commercial_storage_advanced(p_company uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT EXISTS(SELECT 1 FROM public.commercial_resource_policies WHERE company_id=p_company) OR EXISTS(SELECT 1 FROM public.marketing_calendars WHERE company_id=p_company AND booking_settings IS NOT NULL AND booking_settings<>'null'::jsonb)
 $$;
@@ -133,14 +163,17 @@ DECLARE item jsonb;decision jsonb;company uuid;known boolean:=false;link private
 BEGIN
  IF p_actor IS NULL OR p_path IS NULL OR p_path='' OR p_path~'(^|/)\.\.(/|$)' OR p_path LIKE '%\\%' OR p_action IS NULL OR p_action NOT IN('view','create','edit','delete') THEN RETURN false;END IF;
  IF NOT private.commercial_storage_bucket(p_bucket) THEN RETURN true;END IF;
+ prefix:=private.commercial_storage_path_company(p_bucket,p_path);
+ IF prefix IS NOT NULL AND NOT private.commercial_member(p_actor,prefix) THEN RETURN false;END IF;
  FOR item IN SELECT value FROM jsonb_array_elements(private.commercial_storage_path_sources(p_bucket,p_path)) LOOP
   known:=true;decision:=private.commercial_storage_source(p_actor,item->>'source_type',(item->>'source_id')::uuid,p_action,private.commercial_storage_uuid(item->>'company_id'));
   IF decision->>'allowed'<>'true' THEN RETURN false;END IF;
+  IF prefix IS NOT NULL AND prefix IS DISTINCT FROM private.commercial_storage_uuid(decision->>'company_id') THEN RETURN false;END IF;
   IF company IS NOT NULL AND company IS DISTINCT FROM private.commercial_storage_uuid(decision->>'company_id') THEN RETURN false;END IF;company:=private.commercial_storage_uuid(decision->>'company_id');
  END LOOP;
  SELECT EXISTS(SELECT 1 FROM private.commercial_storage_links WHERE bucket_id=p_bucket AND object_path=p_path AND source_type NOT IN('personal_upload','company_catalog') AND origin_table<>'__stage') INTO personal_has_parent;
  FOR link IN SELECT * FROM private.commercial_storage_links WHERE bucket_id=p_bucket AND object_path=p_path LOOP
-  known:=true;IF company IS NOT NULL AND company<>link.company_id THEN RETURN false;END IF;company:=link.company_id;
+  known:=true;IF prefix IS NOT NULL AND prefix IS DISTINCT FROM link.company_id THEN RETURN false;END IF;IF company IS NOT NULL AND company<>link.company_id THEN RETURN false;END IF;company:=link.company_id;
   IF link.staged_until IS NOT NULL AND link.finalized_at IS NULL THEN
    IF link.staged_until<=now() OR p_actor IS DISTINCT FROM link.created_by THEN RETURN false;END IF;
   END IF;
@@ -155,7 +188,7 @@ BEGIN
  IF known THEN RETURN private.commercial_member(p_actor,company);END IF;
  -- A company prefix is an identity check only, never a private-resource grant.
  prefix:=private.commercial_storage_uuid(split_part(p_path,'/',CASE WHEN p_bucket='documenti-smart' AND split_part(p_path,'/',1)='captures' THEN 2 ELSE 1 END));
- IF EXISTS(SELECT 1 FROM public.companies WHERE id=prefix) THEN RETURN private.commercial_member(p_actor,prefix) AND NOT private.commercial_storage_advanced(prefix);END IF;
+ IF EXISTS(SELECT 1 FROM public.companies c WHERE c.id=prefix) THEN RETURN private.commercial_member(p_actor,prefix) AND NOT private.commercial_storage_advanced(prefix);END IF;
  -- User-only historical paths cannot establish which MCA company owns the file.
  -- Preserve legacy access only when none of this actor's companies is advanced.
  SELECT EXISTS(SELECT 1 FROM public.companies c WHERE private.commercial_member(p_actor,c.id) AND private.commercial_storage_advanced(c.id)) INTO actor_has_advanced;
@@ -176,6 +209,7 @@ CREATE FUNCTION public.commercial_storage_stage(p_company_id uuid,p_bucket text,
 DECLARE decision jsonb;item jsonb;id uuid:=gen_random_uuid();existing private.commercial_storage_links;
 BEGIN
  IF NOT private.commercial_storage_bucket(p_bucket) OR p_path IS NULL OR p_path='' OR length(p_path)>1500 OR p_path~'(^|/)\.\.(/|$)' OR p_path LIKE '%\\%' OR p_path LIKE '/%' OR p_path LIKE '%//%' THEN RAISE EXCEPTION 'Invalid storage target' USING ERRCODE='42501';END IF;
+ IF private.commercial_storage_path_company(p_bucket,p_path) IS NOT NULL AND private.commercial_storage_path_company(p_bucket,p_path) IS DISTINCT FROM p_company_id THEN RAISE EXCEPTION 'Storage path company mismatch' USING ERRCODE='42501';END IF;
  decision:=private.commercial_storage_source(auth.uid(),p_source_type,p_source_id,'create',p_company_id);IF decision->>'allowed'<>'true' OR private.commercial_storage_uuid(decision->>'company_id') IS DISTINCT FROM p_company_id THEN RAISE EXCEPTION 'Storage source denied' USING ERRCODE='42501';END IF;
  IF p_source_type='personal_upload' AND p_source_id IS DISTINCT FROM auth.uid() THEN RAISE EXCEPTION 'Personal source denied' USING ERRCODE='42501';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('commercial-storage:'||p_bucket||':'||p_path,0));
@@ -223,21 +257,36 @@ BEGIN
  IF path IS NULL OR path='' OR path~'(^|/)\.\.(/|$)' THEN RETURN NULL;END IF;RETURN jsonb_build_object('bucket',bucket,'path',path);
 END $$;
 CREATE FUNCTION private.commercial_storage_references(p_value jsonb,p_default_bucket text,p_key text DEFAULT '',p_depth int DEFAULT 0) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $$
-DECLARE result jsonb:='[]';k text;v jsonb;ref jsonb;bucket text;
+DECLARE result jsonb:='[]';k text;v jsonb;ref jsonb;bucket text;key_relevant boolean;
 BEGIN
  IF p_depth>16 OR p_value IS NULL THEN RETURN result;END IF;
  IF jsonb_typeof(p_value)='object' THEN
   bucket:=coalesce(p_value->>'bucket',p_value->>'storage_bucket',p_default_bucket);
   IF p_value->>'path' IS NOT NULL AND private.commercial_storage_bucket(bucket) THEN ref:=private.commercial_storage_reference(p_value->>'path',bucket);IF ref IS NOT NULL THEN result:=result||jsonb_build_array(ref);END IF;END IF;
-  FOR k,v IN SELECT key,value FROM jsonb_each(p_value) LOOP
-   IF k IN('raw_text','raw_extracted_json','structured_fields','related_entities','extraction_error','description','notes','internal_notes') THEN CONTINUE;END IF;
+  FOR k,v IN SELECT key,value FROM jsonb_each(p_value)
+   WHERE key NOT IN('raw_text','raw_extracted_json','structured_fields','related_entities','extraction_error','description','notes','internal_notes')
+   AND(jsonb_typeof(value) IN('object','array') OR(jsonb_typeof(value)='string' AND(key~'(^|_)(path|url|paths|urls)$' OR key IN('src','file_url','documento_path','signed_pdf_path','pdf_report_url','accettato_allegato_path','thumbnail_url','foto','storagePath')))) LOOP
    result:=result||private.commercial_storage_references(v,bucket,k,p_depth+1);
   END LOOP;
- ELSIF jsonb_typeof(p_value)='array' THEN FOR v IN SELECT value FROM jsonb_array_elements(p_value) LOOP result:=result||private.commercial_storage_references(v,p_default_bucket,p_key,p_depth+1);END LOOP;
+ ELSIF jsonb_typeof(p_value)='array' THEN
+  key_relevant:=p_key~'(^|_)(path|url|paths|urls)$' OR p_key IN('src','file_url','documento_path','signed_pdf_path','pdf_report_url','accettato_allegato_path','thumbnail_url','foto','storagePath');
+  FOR v IN SELECT value FROM jsonb_array_elements(p_value)
+   WHERE jsonb_typeof(value) IN('object','array') OR(key_relevant AND jsonb_typeof(value)='string') LOOP
+   result:=result||private.commercial_storage_references(v,p_default_bucket,p_key,p_depth+1);
+  END LOOP;
  ELSIF jsonb_typeof(p_value)='string' AND(p_key~'(^|_)(path|url|paths|urls)$' OR p_key IN('src','file_url','documento_path','signed_pdf_path','pdf_report_url','accettato_allegato_path','thumbnail_url','foto','storagePath')) THEN
   ref:=private.commercial_storage_reference(p_value#>>'{}',p_default_bucket);IF ref IS NOT NULL THEN result:=jsonb_build_array(ref);END IF;
  END IF;RETURN result;
 END $$;
+-- Every default-bucket-free reference needs a literal known bucket or the
+-- literal Storage URL marker after JSONB normalization. This broad serialized
+-- predicate can have false positives; it must never exclude a real reference.
+CREATE FUNCTION private.commercial_storage_qualified_pattern() RETURNS text LANGUAGE sql IMMUTABLE SET search_path='' AS $$
+ SELECT $storage_candidate$quote-pdfs|quote-materials|marketing-attachments|surveys|order-attachments|order-variation-documents|computi|documenti-smart|silvio-uploads|email-attachments|campo-rapportini|firme-tecnici|sr-progetti|fv-progetti|/storage/v1/object/$storage_candidate$
+$$;
+CREATE FUNCTION private.commercial_storage_qualified_candidate(p_value jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path='' AS $$
+ SELECT coalesce((p_value::text) OPERATOR(pg_catalog.~) private.commercial_storage_qualified_pattern(),false)
+$$;
 CREATE FUNCTION private.commercial_storage_company(p_table text,p_row jsonb,p_depth int DEFAULT 0,p_seen text[] DEFAULT '{}') RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE company uuid;fk record;r jsonb;token text;
 BEGIN
@@ -263,7 +312,7 @@ BEGIN
  END IF;RETURN refs;
 END $$;
 CREATE FUNCTION private.commercial_storage_register(p_table text,p_row jsonb,p_validate_actor boolean DEFAULT true,p_parent_action text DEFAULT 'edit') RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE refs jsonb;ref jsonb;company uuid;id uuid;bucket text;path text;count_refs int:=0;input jsonb;tab text;field text;decision jsonb;actor uuid:=auth.uid();
+DECLARE refs jsonb;ref jsonb;company uuid;id uuid;bucket text;path text;count_refs int:=0;input jsonb;tab text;field text;decision jsonb;actor uuid:=auth.uid();integrity_error text;prefix uuid;
 BEGIN
  IF private.commercial_storage_source_table(p_table) IS NULL THEN RETURN 0;END IF;
  company:=private.commercial_storage_company(p_table,p_row);id:=coalesce(private.commercial_storage_uuid(p_row->>'id'),CASE WHEN p_table IN('fv_template_pdf','sr_template_pdf') THEN company END);
@@ -274,31 +323,53 @@ BEGIN
  IF p_table='preventivo_da_foto_runs' AND NOT EXISTS(SELECT 1 FROM public.quotes q WHERE q.ai_pdf_run_id=private.commercial_storage_uuid(p_row->>'id') AND q.company_id=company) THEN RETURN 0;END IF;
  IF p_table='computo_uploads' AND coalesce(p_row->>'quote_id',p_row->>'order_id',p_row->>'variante_di',p_row->>'ripartizione_origine_id') IS NULL THEN RETURN 0;END IF;
  refs:=private.commercial_storage_row_references(p_table,p_row);
- -- Existing FK quote->computo / AI capture run binds their INPUT files as well.
+ -- Collect every understood reference before validation/insertion. A bad first
+ -- parent must not hide a second input/module path from quarantine review.
  IF p_table='quotes' THEN
   FOREACH field IN ARRAY ARRAY['computo_upload_id','ai_pdf_run_id'] LOOP
    IF p_row->>field IS NULL THEN CONTINUE;END IF;tab:=CASE field WHEN 'computo_upload_id' THEN 'computo_uploads' ELSE 'preventivo_da_foto_runs' END;
    IF to_regclass('public.'||tab) IS NULL THEN CONTINUE;END IF;
    EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tab) INTO input USING private.commercial_storage_uuid(p_row->>field);
-   IF input IS NULL OR private.commercial_storage_company(tab,input) IS DISTINCT FROM company THEN RAISE EXCEPTION 'Storage input parent mismatch' USING ERRCODE='42501';END IF;
-   refs:=refs||private.commercial_storage_references(input,private.commercial_storage_default_bucket(tab));
+   IF input IS NULL OR private.commercial_storage_company(tab,input) IS DISTINCT FROM company THEN integrity_error:=coalesce(integrity_error,'Storage input parent mismatch');END IF;
+   IF input IS NOT NULL THEN refs:=refs||private.commercial_storage_references(input,private.commercial_storage_default_bucket(tab));END IF;
   END LOOP;
  END IF;
  IF p_table='quotes' AND p_row->>'source'~'^modulo:(fv|sr|rst|bagni|tetti|clm|ele|idr|pav|pis|computo):[0-9a-f-]{36}$' THEN
   field:=split_part(p_row->>'source',':',2);tab:=CASE field WHEN 'fv' THEN 'fv_progetti' WHEN 'sr' THEN 'sr_progetti' WHEN 'rst' THEN 'rst_progetti' WHEN 'bagni' THEN 'bgn_progetti' WHEN 'tetti' THEN 'tet_progetti' WHEN 'computo' THEN 'computo_preventivo_drafts' ELSE field||'_progetti' END;
-  IF to_regclass('public.'||tab) IS NULL THEN RAISE EXCEPTION 'Storage module parent unavailable' USING ERRCODE='42501';END IF;
-  EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tab) INTO input USING private.commercial_storage_uuid(split_part(p_row->>'source',':',3));
-  IF input IS NULL OR private.commercial_storage_company(tab,input) IS DISTINCT FROM company THEN RAISE EXCEPTION 'Storage module parent mismatch' USING ERRCODE='42501';END IF;
-  refs:=refs||private.commercial_storage_row_references(tab,input);
+  IF to_regclass('public.'||tab) IS NULL THEN integrity_error:=coalesce(integrity_error,'Storage module parent unavailable');
+  ELSE
+   EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE id=$1',tab) INTO input USING private.commercial_storage_uuid(split_part(p_row->>'source',':',3));
+   IF input IS NULL OR private.commercial_storage_company(tab,input) IS DISTINCT FROM company THEN integrity_error:=coalesce(integrity_error,'Storage module parent mismatch');END IF;
+   IF input IS NOT NULL THEN refs:=refs||private.commercial_storage_row_references(tab,input);END IF;
+  END IF;
  END IF;
- FOR ref IN SELECT DISTINCT value FROM jsonb_array_elements(refs) LOOP
+ IF integrity_error IS NOT NULL THEN
+  IF NOT p_validate_actor THEN RAISE EXCEPTION USING MESSAGE=integrity_error,ERRCODE='42501',DETAIL=jsonb_build_object('references',refs)::text;END IF;
+  RAISE EXCEPTION USING MESSAGE=integrity_error,ERRCODE='42501';
+ END IF;
+ -- A recognized company prefix is a deny-only identity check, never a grant.
+ -- Some UUID-leading formats contain an order/item/user ID instead: only an
+ -- actual companies row establishes this particular mismatch condition.
+ FOR ref IN SELECT value FROM(SELECT DISTINCT value FROM jsonb_array_elements(refs)) entries ORDER BY value->>'bucket',value->>'path' LOOP
   bucket:=ref->>'bucket';path:=ref->>'path';
   PERFORM pg_advisory_xact_lock(hashtextextended('commercial-storage:'||bucket||':'||path,0));
   IF p_validate_actor AND NOT private.commercial_system_writer() THEN
    IF NOT private.commercial_storage_decision(actor,bucket,path,'view') AND EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id=bucket AND name=path) THEN RAISE EXCEPTION 'Existing storage object is not accessible' USING ERRCODE='42501';END IF;
    decision:=private.commercial_storage_source(actor,p_table,id,p_parent_action,company);IF decision->>'allowed'<>'true' THEN RAISE EXCEPTION 'Storage reference parent denied' USING ERRCODE='42501';END IF;
   END IF;
-  IF EXISTS(SELECT 1 FROM private.commercial_storage_links WHERE bucket_id=bucket AND object_path=path AND company_id<>company) THEN RAISE EXCEPTION 'Storage reference company mismatch' USING ERRCODE='42501';END IF;
+  prefix:=private.commercial_storage_path_company(bucket,path);
+  IF prefix IS DISTINCT FROM company AND EXISTS(SELECT 1 FROM public.companies c WHERE c.id=prefix) THEN
+   IF NOT p_validate_actor THEN RAISE EXCEPTION 'Storage path company mismatch' USING ERRCODE='42501',DETAIL=jsonb_build_object('references',refs)::text;END IF;
+   RAISE EXCEPTION 'Storage path company mismatch' USING ERRCODE='42501';
+  END IF;
+  IF EXISTS(SELECT 1 FROM private.commercial_storage_links WHERE bucket_id=bucket AND object_path=path AND(company_id<>company OR source_type='__quarantine')) OR EXISTS(SELECT 1 FROM private.commercial_storage_claims WHERE bucket_id=bucket AND object_path=path AND company_id<>company) THEN
+   IF NOT p_validate_actor THEN RAISE EXCEPTION 'Storage reference company mismatch' USING ERRCODE='42501',DETAIL=jsonb_build_object('references',refs)::text;END IF;
+   RAISE EXCEPTION 'Storage reference company mismatch' USING ERRCODE='42501';
+  END IF;
+ END LOOP;
+ -- The complete preflight succeeded; only now may any reference become a link.
+ FOR ref IN SELECT value FROM(SELECT DISTINCT value FROM jsonb_array_elements(refs)) entries ORDER BY value->>'bucket',value->>'path' LOOP
+  bucket:=ref->>'bucket';path:=ref->>'path';
   INSERT INTO private.commercial_storage_links(bucket_id,object_path,company_id,source_type,source_id,origin_table,origin_id,created_by,finalized_at) VALUES(bucket,path,company,p_table,id,p_table,id,actor,now()) ON CONFLICT DO NOTHING;
   -- Staging provenance remains sticky. Finalization removes only temporary access
   -- rules; every source (including an earlier private source) still participates.
@@ -308,7 +379,7 @@ BEGIN
 END $$;
 CREATE FUNCTION private.commercial_storage_metadata_changed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ BEGIN PERFORM private.commercial_storage_register(TG_TABLE_NAME,to_jsonb(NEW),true,CASE WHEN TG_OP='INSERT' THEN 'create' ELSE 'edit' END);RETURN NULL;END $$;
 CREATE FUNCTION public.commercial_storage_backfill(p_table text,p_after_id uuid DEFAULT NULL,p_limit int DEFAULT 500) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE r jsonb;key text;processed int:=0;linked int:=0;deferred int:=0;last_id uuid;company uuid;failure_message text;failure_reason text;lim int:=greatest(1,least(coalesce(p_limit,500),2000));
+DECLARE r jsonb;key text;processed int:=0;linked int:=0;deferred int:=0;last_id uuid;company uuid;failure_message text;failure_reason text;failure_detail text;details jsonb;refs jsonb;ref jsonb;affected jsonb;item jsonb;prior record;sentinel uuid;prefix uuid;lim int:=greatest(1,least(coalesce(p_limit,500),2000));
 BEGIN
  IF private.commercial_storage_source_table(p_table) IS NULL OR private.commercial_storage_default_bucket(p_table) IS NULL OR to_regclass('public.'||p_table) IS NULL THEN RAISE EXCEPTION 'Unsupported storage backfill source';END IF;
  key:=CASE WHEN EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=p_table AND column_name='id') THEN 'id' ELSE 'company_id' END;
@@ -316,24 +387,96 @@ BEGIN
   processed:=processed+1;last_id:=private.commercial_storage_uuid(r->>key);
   BEGIN
    linked:=linked+private.commercial_storage_register(p_table,r,false);
-   DELETE FROM private.commercial_storage_backfill_issues WHERE origin_table=p_table AND origin_id=last_id;
+   DELETE FROM private.commercial_storage_backfill_issues WHERE origin_table=p_table AND origin_id=last_id AND company_id=private.commercial_storage_company(p_table,r) AND NOT requires_review;
   EXCEPTION WHEN SQLSTATE '42501' THEN
-   GET STACKED DIAGNOSTICS failure_message=MESSAGE_TEXT;
-   failure_reason:=CASE failure_message WHEN 'Storage module parent mismatch' THEN 'module_parent_mismatch' WHEN 'Storage module parent unavailable' THEN 'module_parent_unavailable' WHEN 'Storage input parent mismatch' THEN 'input_parent_mismatch' WHEN 'Storage input parent unavailable' THEN 'input_parent_unavailable' END;
+   GET STACKED DIAGNOSTICS failure_message=MESSAGE_TEXT,failure_detail=PG_EXCEPTION_DETAIL;
+   failure_reason:=CASE failure_message WHEN 'Storage module parent mismatch' THEN 'module_parent_mismatch' WHEN 'Storage module parent unavailable' THEN 'module_parent_unavailable' WHEN 'Storage input parent mismatch' THEN 'input_parent_mismatch' WHEN 'Storage input parent unavailable' THEN 'input_parent_unavailable' WHEN 'Storage reference company mismatch' THEN 'reference_company_mismatch' WHEN 'Storage path company mismatch' THEN 'path_company_mismatch' END;
    -- Permission failures and every other unexpected error must abort the batch.
    IF failure_reason IS NULL THEN RAISE;END IF;
    company:=private.commercial_storage_company(p_table,r);
    IF company IS NULL OR last_id IS NULL THEN RAISE;END IF;
-   INSERT INTO private.commercial_storage_backfill_issues(origin_table,origin_id,company_id,reason)
-   VALUES(p_table,last_id,company,failure_reason)
-   ON CONFLICT(origin_table,origin_id) DO UPDATE SET company_id=excluded.company_id,reason=excluded.reason,last_seen_at=now(),attempts=private.commercial_storage_backfill_issues.attempts+1;
+   refs:=private.commercial_storage_row_references(p_table,r);
+   IF coalesce(failure_detail,'')<>'' THEN
+    -- DETAIL is generated only by the backfill register call, never returned
+    -- from an authenticated metadata trigger. Do not copy it into issue rows.
+    BEGIN details:=failure_detail::jsonb;
+    EXCEPTION WHEN invalid_text_representation THEN RAISE EXCEPTION 'Storage quarantine detail invalid' USING ERRCODE='22023';END;
+    IF jsonb_typeof(details)<>'object' OR jsonb_typeof(details->'references') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Storage quarantine detail invalid' USING ERRCODE='22023';END IF;
+    refs:=refs||(details->'references');
+   ELSIF failure_reason IN('reference_company_mismatch','path_company_mismatch') THEN
+    RAISE EXCEPTION 'Storage quarantine detail unavailable' USING ERRCODE='22023';
+   END IF;
+   affected:=jsonb_build_array(jsonb_build_object('table',p_table,'id',last_id,'company',company,'reason',failure_reason,'review',jsonb_array_length(refs)>0));
+   -- This runs OUTSIDE the failed row subtransaction. Reacquire all path locks
+   -- deterministically and deny every understood path, not only the first one.
+   FOR ref IN SELECT value FROM(SELECT DISTINCT value FROM jsonb_array_elements(refs)) entries ORDER BY value->>'bucket',value->>'path' LOOP
+    IF jsonb_typeof(ref)<>'object' OR jsonb_typeof(ref->'bucket') IS DISTINCT FROM 'string' OR jsonb_typeof(ref->'path') IS DISTINCT FROM 'string'
+       OR NOT private.commercial_storage_bucket(ref->>'bucket') OR coalesce(ref->>'path','')='' OR (ref-ARRAY['bucket','path'])<>'{}'::jsonb THEN
+     RAISE EXCEPTION 'Storage quarantine reference invalid' USING ERRCODE='22023';
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('commercial-storage:'||(ref->>'bucket')||':'||(ref->>'path'),0));
+    FOR prior IN SELECT DISTINCT l.origin_table,l.origin_id,l.company_id FROM(
+      SELECT origin_table,origin_id,company_id FROM private.commercial_storage_links WHERE bucket_id=ref->>'bucket' AND object_path=ref->>'path' AND source_type<>'__quarantine'
+      UNION SELECT origin_table,origin_id,company_id FROM private.commercial_storage_claims WHERE bucket_id=ref->>'bucket' AND object_path=ref->>'path'
+     ) l WHERE NOT(l.origin_table=p_table AND l.origin_id=last_id AND l.company_id=company) LOOP
+     affected:=affected||jsonb_build_array(jsonb_build_object('table',prior.origin_table,'id',prior.origin_id,'company',prior.company_id,'reason','reference_company_mismatch','review',true));
+    END LOOP;
+    SELECT l.source_id INTO sentinel FROM private.commercial_storage_links l WHERE l.bucket_id=ref->>'bucket' AND l.object_path=ref->>'path' AND l.source_type='__quarantine' LIMIT 1;
+    IF NOT FOUND THEN
+     sentinel:=gen_random_uuid();
+     INSERT INTO private.commercial_storage_links(bucket_id,object_path,company_id,source_type,source_id,origin_table,origin_id,finalized_at)
+     VALUES(ref->>'bucket',ref->>'path',company,'__quarantine',sentinel,'__quarantine',sentinel,now());
+    END IF;
+    prefix:=private.commercial_storage_path_company(ref->>'bucket',ref->>'path');
+    IF prefix IS DISTINCT FROM company AND EXISTS(SELECT 1 FROM public.companies c WHERE c.id=prefix) THEN
+     affected:=affected||jsonb_build_array(jsonb_build_object('table','__quarantine','id',sentinel,'company',prefix,'reason','path_company_mismatch','review',true));
+    END IF;
+   END LOOP;
+   FOR item IN SELECT DISTINCT value FROM jsonb_array_elements(affected) LOOP
+    INSERT INTO private.commercial_storage_backfill_issues(origin_table,origin_id,company_id,reason,requires_review)
+    VALUES(item->>'table',(item->>'id')::uuid,(item->>'company')::uuid,item->>'reason',(item->>'review')::boolean)
+    ON CONFLICT(origin_table,origin_id,company_id) DO UPDATE SET reason=excluded.reason,last_seen_at=now(),attempts=private.commercial_storage_backfill_issues.attempts+1,
+     requires_review=private.commercial_storage_backfill_issues.requires_review OR excluded.requires_review;
+   END LOOP;
    deferred:=deferred+1;
   END;
  END LOOP;RETURN jsonb_build_object('processed',processed,'linked',linked,'deferred',deferred,'last_id',last_id,'done',processed<lim);
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_storage_backfill(text,uuid,int) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_storage_backfill(text,uuid,int) TO service_role;
-DO $$DECLARE t text;BEGIN
+DO $$DECLARE t text;r jsonb;ref jsonb;refs jsonb;company uuid;id uuid;column_list text;qualified_pattern text:=private.commercial_storage_qualified_pattern();BEGIN
+ -- Fence concurrent source writers before the census snapshot is acquired.
+ FOR t IN SELECT unnest(ARRAY['quotes','signature_requests','appalto_sal','contratti_subappalto','ordini_variazione','quote_pdf_materials','marketing_documents','survey_media','surveys','order_attachments','order_item_attachments','purchase_orders','computo_uploads','document_analysis_results','preventivo_da_foto_runs','fv_template_pdf','sr_template_pdf','fv_progetti','sr_progetti','sr_preventivi','rst_progetti','bgn_progetti','tet_progetti','clm_progetti','ele_progetti','idr_progetti','pav_progetti','pis_progetti','computo_preventivo_drafts','email_outbox','email_inbox','rapportini','rapportini_lavoro','order_work_reports','orders','invoices','tasks','appointments','marketing_contacts','marketing_opportunities','order_items','documento_sessioni']) ORDER BY 1 LOOP
+  IF to_regclass('public.'||t) IS NOT NULL THEN EXECUTE format('LOCK TABLE public.%I IN SHARE ROW EXCLUSIVE MODE',t);END IF;
+ END LOOP;
+ -- Complete every source census before the first bounded registration batch.
+ FOREACH t IN ARRAY ARRAY['quotes','signature_requests','appalto_sal','contratti_subappalto','ordini_variazione','quote_pdf_materials','marketing_documents','survey_media','surveys','order_attachments','order_item_attachments','purchase_orders','computo_uploads','document_analysis_results','preventivo_da_foto_runs','fv_template_pdf','sr_template_pdf','fv_progetti','sr_progetti','sr_preventivi','rst_progetti','bgn_progetti','tet_progetti','clm_progetti','ele_progetti','idr_progetti','pav_progetti','pis_progetti','computo_preventivo_drafts','email_outbox','email_inbox','rapportini','rapportini_lavoro','order_work_reports','orders','invoices','tasks','appointments','marketing_contacts','marketing_opportunities','order_items','documento_sessioni'] LOOP
+  IF to_regclass('public.'||t) IS NULL THEN CONTINUE;END IF;
+  -- Preserve every possible reference/container and resolver identity field,
+  -- but do not serialize unrelated email bodies/line descriptions into JSON.
+  SELECT string_agg(format('%I',a.attname),',' ORDER BY a.attnum) INTO column_list
+  FROM pg_attribute a JOIN pg_type ty ON ty.oid=a.atttypid
+  WHERE a.attrelid=to_regclass('public.'||t) AND a.attnum>0 AND NOT a.attisdropped
+  AND(a.attname IN('id','company_id','bucket','storage_bucket')
+   OR EXISTS(SELECT 1 FROM pg_constraint k WHERE k.conrelid=a.attrelid AND k.contype='f' AND a.attnum=ANY(k.conkey))
+   OR(a.attname NOT IN('raw_text','raw_extracted_json','structured_fields','related_entities','extraction_error','description','notes','internal_notes')
+    AND(a.attname~'(^|_)(path|url|paths|urls)$' OR a.attname IN('src','file_url','documento_path','signed_pdf_path','pdf_report_url','accettato_allegato_path','thumbnail_url','foto','storagePath')
+     OR EXISTS(WITH RECURSIVE bases AS(
+      SELECT ty.oid,ty.typbasetype,ty.typcategory,ty.typtype
+      UNION ALL SELECT bt.oid,bt.typbasetype,bt.typcategory,bt.typtype FROM pg_type bt JOIN bases b ON bt.oid=b.typbasetype WHERE b.typtype='d'
+     ) SELECT 1 FROM bases bt WHERE bt.oid IN('json'::regtype,'jsonb'::regtype) OR bt.typcategory IN('A','C')
+       OR EXISTS(SELECT 1 FROM pg_cast c WHERE c.castsource=bt.oid AND c.casttarget IN('json'::regtype,'jsonb'::regtype))))));
+  IF column_list IS NULL THEN CONTINUE;END IF;
+  FOR r IN EXECUTE format('SELECT to_jsonb(x) FROM(SELECT %s FROM public.%I) x%s',column_list,t,CASE WHEN private.commercial_storage_default_bucket(t) IS NULL THEN format(' WHERE to_jsonb(x)::text OPERATOR(pg_catalog.~) %L',qualified_pattern) ELSE '' END) LOOP
+   refs:=private.commercial_storage_row_references(t,r);IF refs='[]'::jsonb THEN CONTINUE;END IF;
+   company:=private.commercial_storage_company(t,r);id:=coalesce(private.commercial_storage_uuid(r->>'id'),CASE WHEN t IN('fv_template_pdf','sr_template_pdf') THEN company END);
+   IF company IS NULL OR id IS NULL THEN CONTINUE;END IF;
+   FOR ref IN SELECT DISTINCT value FROM jsonb_array_elements(refs) LOOP
+    INSERT INTO private.commercial_storage_claims(bucket_id,object_path,origin_table,origin_id,company_id)
+    VALUES(ref->>'bucket',ref->>'path',t,id,company) ON CONFLICT DO NOTHING;
+   END LOOP;
+  END LOOP;
+ END LOOP;
  FOREACH t IN ARRAY ARRAY['quotes','signature_requests','appalto_sal','contratti_subappalto','ordini_variazione','quote_pdf_materials','marketing_documents','survey_media','surveys','order_attachments','order_item_attachments','purchase_orders','computo_uploads','document_analysis_results','preventivo_da_foto_runs','fv_template_pdf','sr_template_pdf','fv_progetti','sr_progetti','sr_preventivi','rst_progetti','bgn_progetti','tet_progetti','clm_progetti','ele_progetti','idr_progetti','pav_progetti','pis_progetti','computo_preventivo_drafts','email_outbox','email_inbox','rapportini','rapportini_lavoro','order_work_reports'] LOOP
   IF to_regclass('public.'||t) IS NULL THEN CONTINUE;END IF;
   EXECUTE format('CREATE TRIGGER commercial_storage_metadata AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.commercial_storage_metadata_changed()',t);

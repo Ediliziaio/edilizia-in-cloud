@@ -46,14 +46,13 @@ it('makes deferred attempts visible and advances the backfill cursor through bot
  expect(await v('SELECT min(attempts)::int FROM private.commercial_storage_backfill_issues')).toBe(2);
  expect(await v("SELECT commercial_storage_backfill('quotes',$1,3)",[result.last_id])).toMatchObject({processed:0,deferred:0,done:true});
 });
-it('clears only successfully reprocessed issues after synthetic parents become valid',async()=>{
+it('clears only repairable issues and retains quarantined paths for manual review',async()=>{
  await q("INSERT INTO computo_preventivo_drafts(id,company_id,payload)VALUES($1,$2,'{}')",[DRAFT,C]);
- expect(await v("SELECT commercial_storage_backfill('quotes')")).toMatchObject({deferred:2});
- expect(await q('SELECT origin_id FROM private.commercial_storage_backfill_issues ORDER BY origin_id')).toEqual([{origin_id:INPUT},{origin_id:UNAVAILABLE}]);
  await q('UPDATE computo_uploads SET company_id=$1 WHERE id=$2',[C,UPLOAD]);
  await db.exec('CREATE TABLE public.rst_progetti(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id))');await q('INSERT INTO rst_progetti VALUES($1,$2)',[PROJECT,C]);
- expect(await v("SELECT commercial_storage_backfill('quotes')")).toMatchObject({deferred:0});expect(await v('SELECT count(*)::int FROM private.commercial_storage_backfill_issues')).toBe(0);
- await actor(ADMIN);expect(await v('SELECT commercial_storage_readiness($1)',[C])).toMatchObject({ready:true,deferred_metadata_rows:0});
+ expect(await v("SELECT commercial_storage_backfill('quotes')")).toMatchObject({deferred:2});
+ expect(await q('SELECT origin_id,requires_review FROM private.commercial_storage_backfill_issues ORDER BY origin_id')).toEqual([{origin_id:BAD,requires_review:true},{origin_id:UNAVAILABLE,requires_review:true}]);
+ await actor(ADMIN);expect(await v('SELECT commercial_storage_readiness($1)',[C])).toMatchObject({ready:false,deferred_metadata_rows:2});
 });
 it('keeps new inconsistent metadata writes strict and does not create issue records for them',async()=>{
  await db.exec('SAVEPOINT new_write');await expect(q("INSERT INTO quotes(id,company_id,source,pdf_storage_path)VALUES($1,$2,$3,'new-invalid.pdf')",[id(30),C,`modulo:computo:${id(31)}`])).rejects.toMatchObject({code:'42501'});await db.exec('ROLLBACK TO SAVEPOINT new_write');
@@ -76,7 +75,7 @@ for(const [code,message] of [['22023','Synthetic unexpected SQL failure'],['2202
 
 it('rolls back every link from a deferred row before recording its issue',async()=>{
  await q('DELETE FROM private.commercial_storage_links WHERE origin_id=$1',[GOOD]);
- await db.exec(`CREATE FUNCTION private.fixture_late_storage_failure() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'Storage input parent unavailable' USING ERRCODE='42501';END$$;CREATE TRIGGER fixture_late_storage_failure AFTER INSERT ON private.commercial_storage_links FOR EACH ROW EXECUTE FUNCTION private.fixture_late_storage_failure()`);
+ await db.exec(`CREATE FUNCTION private.fixture_late_storage_failure() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'Storage input parent unavailable' USING ERRCODE='42501';END$$;CREATE TRIGGER fixture_late_storage_failure AFTER INSERT ON private.commercial_storage_links FOR EACH ROW WHEN(NEW.source_type<>'__quarantine') EXECUTE FUNCTION private.fixture_late_storage_failure()`);
  expect(await v("SELECT commercial_storage_backfill('quotes')")).toMatchObject({processed:4,linked:0,deferred:4});
  expect(await v('SELECT count(*)::int FROM private.commercial_storage_links WHERE origin_id=$1',[GOOD])).toBe(0);
  expect(await q('SELECT reason FROM private.commercial_storage_backfill_issues WHERE origin_id=$1',[GOOD])).toEqual([{reason:'input_parent_unavailable'}]);
