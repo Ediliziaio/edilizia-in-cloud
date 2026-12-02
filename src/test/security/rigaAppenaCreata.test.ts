@@ -120,6 +120,20 @@ describe("la riga appena creata non è «inesistente, quindi vietata»", () => {
     }
   });
 
+  it("la pagina pubblica di prenotazione non passa dalle viste invoker", () => {
+    // `impegni_interni_persona` e `outlook_calendar_busy_slots` restano invoker, perché le
+    // leggono anche gli utenti interni: da visitatore la prima dava 42501
+    // (`aziende_con_permesso`) e la seconda zero righe in silenzio, cioè uno slot occupato
+    // mostrato libero. La vista pubblica legge due copie da proprietario in `private`.
+    const { sql } = ultimoFileCon("CREATE OR REPLACE VIEW public.public_calendar_busy_slots");
+    expect(sql).toContain("private.impegni_titolari_pubblici");
+    expect(sql).toContain("private.outlook_impegni_titolari_pubblici");
+    expect(sql).not.toMatch(/FROM\s+(public\.)?impegni_interni_persona/i);
+    expect(sql).not.toMatch(/FROM\s+(public\.)?outlook_calendar_busy_slots/i);
+    // Le copie restano irraggiungibili da fuori: ci si arriva solo dalla vista pubblica.
+    expect(sql).toContain("REVOKE ALL ON private.impegni_titolari_pubblici FROM PUBLIC, anon, authenticated");
+  });
+
   it("il guardiano vive nel database, e ogni regola classificata ha il suo motivo", () => {
     const { sql } = ultimoFileCon("v_regole_che_pretendono_la_riga");
     expect(sql).toContain("regole_riga_appena_creata_consentite");
