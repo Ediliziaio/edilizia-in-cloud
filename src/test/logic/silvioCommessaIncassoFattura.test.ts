@@ -27,6 +27,7 @@ describe("incasso Silvio di una rata collegata a fattura", () => {
     }, ctx);
 
     expect(risultato).toMatchObject({ error: expect.stringMatching(/dalla fattura/), link: `/azienda/documenti/${documento}/dettaglio` });
+    expect(risultato).toMatchObject({ error: expect.stringContaining(`(/azienda/documenti/${documento}/dettaglio)`) });
     expect(db.scritture).toEqual([]);
     expect(db.tabelle.order_installments[0].is_paid).toBe(false);
     expect(db.tabelle.prima_nota_entries ?? []).toEqual([]);

@@ -4172,9 +4172,10 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       // Qui importo e metodo possono differire dal residuo/metodo fiscale:
       // serve il flusso della fattura, senza una seconda PN o compensazioni.
       if (rata?.documento_fiscale_id) {
+        const link = `/azienda/documenti/${rata.documento_fiscale_id}/dettaglio`;
         return {
-          error: "La rata è collegata a una fattura: registra l’incasso dalla fattura, scegliendo importo, metodo e quote per commessa.",
-          link: `/azienda/documenti/${rata.documento_fiscale_id}/dettaglio`,
+          error: `La rata è collegata a una fattura: registra l’incasso dalla fattura, scegliendo importo, metodo e quote per commessa. [Apri la fattura](${link}).`,
+          link,
         };
       }
 
