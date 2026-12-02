@@ -171,6 +171,28 @@ export async function makeDb() {
   await db.exec(`
     ALTER TABLE company_openwa_messages ADD COLUMN commercial_actor_id uuid;
     CREATE FUNCTION commercial_service_visible_ids(p_actor_id uuid,p_company_id uuid,p_table text,p_ids uuid[]) RETURNS uuid[] LANGUAGE sql AS $$SELECT p_ids$$;
+    CREATE FUNCTION commercial_openwa_threads(p_company uuid,p_actor uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$SELECT company_openwa_threads(p_company,p_before,p_before_id,p_limit)$$;
+    CREATE FUNCTION commercial_openwa_history(p_company uuid,p_actor uuid,p_session uuid,p_chat text,p_contact uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$SELECT company_openwa_history(p_company,p_session,p_chat,p_contact,p_before,p_before_id,p_limit)$$;
+    CREATE FUNCTION commercial_openwa_visible_messages(p_company uuid,p_actor uuid,p_contact uuid,p_context_type text,p_context_id uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$
+     SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
+      SELECT id,session_id,chat_id,body,direction,status,contact_id,media_path,media_type,created_at FROM company_openwa_messages
+      WHERE company_id=p_company AND (p_contact IS NULL OR contact_id=p_contact)
+      AND ((p_context_type IS NULL AND p_context_id IS NULL) OR (context_type=p_context_type AND context_id=p_context_id))
+      AND (p_before IS NULL OR (created_at,id)<(p_before,p_before_id))
+      ORDER BY created_at DESC,id DESC LIMIT greatest(1,least(p_limit,200))
+     ) x
+    $$;
+    CREATE FUNCTION commercial_openwa_visible_jobs(p_company uuid,p_actor uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$
+     SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
+      SELECT id,session_id,contact_id,provider,purpose,status,attempts,max_attempts,available_at,error,created_at,finished_at,flow_id FROM company_openwa_jobs
+      WHERE company_id=p_company AND p_actor IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT greatest(1,least(p_limit,100))
+     ) x
+    $$;
+    CREATE FUNCTION commercial_openwa_cancel_job(p_company uuid,p_actor uuid,p_job uuid) RETURNS boolean LANGUAGE sql AS $$
+     WITH changed AS(UPDATE company_openwa_jobs SET status='cancelled',finished_at=clock_timestamp(),updated_at=clock_timestamp(),error='Annullato da utente autorizzato'
+      WHERE company_id=p_company AND id=p_job AND p_actor IS NOT NULL AND status IN('queued','paused') RETURNING id)
+     SELECT EXISTS(SELECT 1 FROM changed)
+    $$;
     CREATE FUNCTION commercial_automation_queue_guard(p_company_id uuid,p_queue_id uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"allowed":true,"scope":null}'::jsonb$$;
     CREATE FUNCTION commercial_openwa_context_allowed(p_company_id uuid,p_id uuid,p_kind text DEFAULT 'job') RETURNS boolean LANGUAGE plpgsql AS $$
     DECLARE job jsonb; creator uuid; BEGIN

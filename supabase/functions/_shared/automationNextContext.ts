@@ -27,5 +27,12 @@ export function automationNextContext(context: Record<string, any> = {}, output:
     payload["azienda.id"] = output["nuovo_account.id"];
     if (output["nuovo_account.email_admin"]) payload["azienda.email"] = output["nuovo_account.email_admin"];
   }
-  return { ...context, payload, prev_result: output };
+  // Keep the last actual provider receipt across delays/conditions. Trigger
+  // payload fields cannot create this reference; registration rechecks its
+  // persisted message, source queue and enrollment inside PostgreSQL.
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const receipt = ["meta", "openwa"].includes(String(output.provider)) && uuid.test(String(output.message_row_id))
+    && (uuid.test(String(output.session_id)) || (output.provider === "meta" && /^[0-9]{5,32}$/.test(String(output.sender_graph_id)))) && typeof output.sent_at === "string" && Number.isFinite(Date.parse(output.sent_at))
+    ? { whatsapp_last_send: { provider: output.provider, message_id: output.message_row_id, session_id: output.session_id ?? null, sender_graph_id: output.sender_graph_id ?? null, sent_at: output.sent_at } } : {};
+  return { ...context, ...receipt, payload, prev_result: output };
 }
