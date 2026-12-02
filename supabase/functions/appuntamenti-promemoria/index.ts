@@ -74,6 +74,7 @@ serveConMetricheRapida("appuntamenti-promemoria", async (req) => {
       .from("appointments")
       .select("id, calendar_id, company_id, contact_id, appointment_date, appointment_time, title, booking_email, manage_token, meeting_url, created_at, conferma_inviata_at, riprogrammato_at, reminder_24h_at, reminder_1h_at, reminder_5m_at, status")
       .eq("status", "confermato")
+      .not("is_completed", "is", true)
       .not("calendar_id", "is", null)
       .or("booking_email.not.is.null,contact_id.not.is.null")
       .gte("appointment_date", oggi)

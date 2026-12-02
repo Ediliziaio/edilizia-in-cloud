@@ -46,6 +46,7 @@ beforeAll(async()=>{
  await db.exec(`CREATE TABLE messaging_whatsapp_config(company_id uuid PRIMARY KEY,phone_number_id text,is_connected boolean DEFAULT false);CREATE TABLE ai_whatsapp_numbers(id uuid PRIMARY KEY,company_id uuid,phone_number_id text,stato text DEFAULT 'active',webhook_verified boolean DEFAULT true,deleted_at timestamptz);ALTER TABLE company_openwa_sessions ADD identity_verified boolean DEFAULT true;`);
  await db.exec(readFileSync('supabase/migrations/20290801171000_commercial_automation_regression_fixes.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20290801174000_commercial_provider_terminal_wait.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290801181000_commercial_generic_wait_delivery.sql','utf8'));
 });
 beforeEach(async()=>{
  await owner();await db.exec('TRUNCATE ai_whatsapp_numbers,company_openwa_sessions,messaging_whatsapp_config CASCADE');
@@ -351,4 +352,28 @@ it.each([true,false])('paused enrollments and draft flows do not starve live wai
 it.each(['anon','authenticated'])('wait candidate selection is private from %s',async role=>{
  await owner();await db.exec('SET ROLE '+role);
  await expect(q('SELECT * FROM commercial_automation_wait_candidates(false,100)')).rejects.toThrow('permission denied');
+});
+
+it('pages every matching generic wait after excluding unrelated and paused rows, without changing frozen work',async()=>{
+ const paused=id(3900),legacy=id(3901);
+ await q("INSERT INTO automation_enrollments(id,company_id,flow_id,entity_id,entity_type,status)VALUES($1,$2,$3,$4,'contact','paused')",[paused,C,FLOW,CONTACT]);
+ for(const [enrollment,event,count]of [[paused,'contact_updated',110],[ENROLL,'other_event',110],[ENROLL,'contact_updated',125]] as const) {
+  await q("INSERT INTO automation_queue(company_id,flow_id,enrollment_id,current_node_id,entity_id,entity_type,status,context_json)SELECT $1,$2,$3,$4,$5,'contact','waiting',jsonb_build_object('waiting_for',$6::text) FROM generate_series(1,$7::int)",[C,FLOW,enrollment,WAIT,CONTACT,event,count]);
+ }
+ await q("INSERT INTO automation_queue(id,company_id,flow_id,enrollment_id,current_node_id,entity_id,entity_type,status,context_json)VALUES($1,$2,$3,$4,$5,$6,'contact','waiting','{\"waiting_for\":\"\",\"await_event\":\"contact_updated\"}')",[legacy,C,FLOW,ENROLL,WAIT,CONTACT]);
+ const collected:string[]=[];let after:string|null=null;
+ for(;;){
+  const rows=await q('SELECT * FROM commercial_automation_event_wait_candidates($1,$2,$3,$4,100)',[C,CONTACT,'contact_updated',after]);
+  collected.push(...rows.map((r:any)=>r.id));if(rows.length<100)break;after=rows.at(-1).id;
+ }
+ expect(collected).toHaveLength(126);expect(new Set(collected).size).toBe(126);expect(collected).toContain(legacy);
+ expect(await v("SELECT count(*)::int FROM automation_queue WHERE enrollment_id=$1 AND status='waiting'",[paused])).toBe(110);
+ expect((await q('SELECT * FROM commercial_automation_event_wait_candidates($1,$2,$3,NULL,100)',[id(99999),CONTACT,'contact_updated']))).toEqual([]);
+ expect((await q('SELECT * FROM commercial_automation_event_wait_candidates($1,$2,$3,NULL,100)',[C,'unrelated-text-identity','contact_updated']))).toEqual([]);
+ expect((await q('SELECT * FROM commercial_automation_event_wait_candidates($1,$2,$3,NULL,100)',[C,CONTACT,'different_event']))).toEqual([]);
+});
+
+it.each(['anon','authenticated'])('generic event wait selection is private from %s',async role=>{
+ await owner();await db.exec('SET ROLE '+role);
+ await expect(q('SELECT * FROM commercial_automation_event_wait_candidates($1,$2,$3,NULL,100)',[C,CONTACT,'contact_updated'])).rejects.toThrow('permission denied');
 });

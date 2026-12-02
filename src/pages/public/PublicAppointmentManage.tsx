@@ -24,6 +24,7 @@ interface Appuntamento {
   appointment_time: string;
   appointment_start_at?: string;
   status: string;
+  is_completed?: boolean;
   title: string;
   calendar_id?: string;
   timezone?: string;
@@ -40,6 +41,11 @@ interface Appuntamento {
 const GIORNI_AVANTI = 60;
 
 export default function PublicAppointmentManage() {
+  const { token } = useParams<{ token: string }>();
+  return <AppointmentManageForm key={token} />;
+}
+
+function AppointmentManageForm() {
   const { token } = useParams<{ token: string }>();
   const [modo, setModo] = useState<"vista" | "sposta" | "disdici">("vista");
   const [giorno, setGiorno] = useState<Date | undefined>();
@@ -147,6 +153,10 @@ export default function PublicAppointmentManage() {
         <Button asChild className="mt-4"><a href={`/prenota/${app.booking_slug}`}>Prenota un nuovo appuntamento</a></Button>
       </Schermo>
     );
+  }
+
+  if (app.is_completed === true || ["completato", "completed"].includes(app.status)) {
+    return <Schermo><CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" /><h1 className="mt-3 text-lg font-semibold">Appuntamento completato</h1></Schermo>;
   }
 
   return (

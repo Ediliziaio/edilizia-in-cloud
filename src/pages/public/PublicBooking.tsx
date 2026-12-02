@@ -2,7 +2,7 @@ import { bookingAttribution, bookingRequestKey, forgetBookingRequestKey, authori
 import { useRef } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -67,6 +67,13 @@ function withPublicBookingTimeout<T>(promise: PromiseLike<T>, label: string): Pr
 const EMPTY_SLOT_TIMES:Record<string,string>={};
 
 export default function PublicBooking() {
+  const { pathname, search } = useLocation();
+  // A new public link starts a distinct booking, including personalized query
+  // parameters. An old request can finish without changing the new form.
+  return <PublicBookingForm key={`${pathname}${search}`} />;
+}
+
+function PublicBookingForm() {
   const { slug, sede } = useParams<{ slug: string; sede?: string }>();
   const [selectedSite,setSelectedSite]=useState(sede??"");
   const [customFields,setCustomFields]=useState<Record<string,string>>({});
@@ -88,13 +95,11 @@ export default function PublicBooking() {
     phone: searchParams.get("phone") || "",
     notes: "",
   });
-  // Link personale dei messaggi automatici (?c=<id contatto>): la prenotazione
-  // si lega a quel contatto, ed email e telefono li prende il server dalla sua
-  // scheda — il lead non deve riscriverli.
+  // The legacy endpoint supports personal links. Advanced booking requires
+  // explicit details: a public contact UUID alone is not a trusted capability.
   const contattoDalLink = (searchParams.get("c") || "").trim();
   const emailValue = form.email.trim();
   const phoneValue = form.phone.trim();
-  const hasContactMethod = !!emailValue || !!phoneValue || !!contattoDalLink;
   const emailIsValid = !emailValue || EMAIL_PATTERN.test(emailValue);
 
   // Fetch calendar by slug
@@ -133,9 +138,8 @@ export default function PublicBooking() {
   const settings=calendar?.booking_settings;
   const effectiveSlug=calendar?.booking_slug??slug;
   const advanced=metadata?.advanced===true;
+  const hasContactMethod = !!emailValue || !!phoneValue || (!advanced && !!contattoDalLink);
   const bookingTimezone=calendar?.timezone??"Europe/Rome";
-  const [routeKey,setRouteKey]=useState(`${slug}:${sede}`);
-  if(routeKey!==`${slug}:${sede}`){setRouteKey(`${slug}:${sede}`);setSelectedSite(sede??"");}
   const [bookingContext,setBookingContext]=useState("");
   const contextKey=`${calendar?.id??""}:${settings?.privacy.version??""}`;
   if(bookingContext!==contextKey){setBookingContext(contextKey);setSelectedDate(undefined);setSelectedSlot(null);setCustomFields({});setPrivacyAccepted(false);setTrackingAccepted(false);}

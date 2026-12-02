@@ -12,6 +12,10 @@ beforeAll(async()=>{
  }else{db=new PGlite();await db.waitReady;}
  for(const f of base){let source=readFileSync(f,'utf8');if(nativeFactory)source=source.replace(/create role (anon|authenticated);|create role service_role bypassrls;/g,'');await db.exec(source);}
  await db.exec(readFileSync(migration,'utf8'));
+ await db.exec('ALTER TABLE appointments ADD COLUMN IF NOT EXISTS is_completed boolean DEFAULT false');
+ const legacy=readFileSync('supabase/migrations/20280919050000_appuntamento_pubblico_solo_col_token.sql','utf8');
+ await db.exec(legacy.slice(legacy.indexOf('create or replace function'),legacy.indexOf('revoke all on function')));
+ await db.exec(readFileSync('supabase/migrations/20290801180000_commercial_booking_completed_lifecycle.sql','utf8'));
  await db.exec("GRANT USAGE ON SCHEMA auth TO authenticated,service_role;ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;GRANT SELECT,UPDATE ON appointments TO authenticated;GRANT SELECT ON user_roles TO authenticated;CREATE POLICY regression_company ON appointments TO authenticated USING(public.has_permission_for_company(auth.uid(),'can_edit',company_id))WITH CHECK(public.has_permission_for_company(auth.uid(),'can_edit',company_id));");
 },60000);
 afterAll(async()=>db?.close());
@@ -35,3 +39,22 @@ it('classifies only real outbox edits and leaves provider receipts out of the ve
 it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('keeps staff rescheduling and token management in the same appointment/request lock order',async()=>{await seed();const a=await create(),left=await nativeFactory!(),right=await nativeFactory!();try{await left.query('BEGIN');await right.query('BEGIN');await left.query('SELECT id FROM appointments WHERE id=$1 FOR UPDATE',[a.id]);const managed=right.query("SELECT commercial_manage_booking($1,'reschedule',$2,'11:00') result",['b'.repeat(64),day(56)]);await new Promise(resolve=>setTimeout(resolve,30));await left.query('UPDATE appointments SET appointment_date=$2 WHERE id=$1',[a.id,day(55)]);await left.query('COMMIT');expect((await managed).rows[0].result.ok).toBe(true);await right.query('COMMIT');expect((await q('SELECT appointment_date::text date FROM appointments WHERE id=$1',[a.id]))[0].date).toBe(day(56));}finally{await left.end();await right.end();}});
 it('preserves private calendars without public names under repeatable read',async()=>{await seed();await db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ');try{await q("INSERT INTO marketing_calendars(id,company_id,name)VALUES($1,$2,'Private calendar')",[id(80),c]);expect((await q('SELECT booking_slug,booking_settings FROM marketing_calendars WHERE id=$1',[id(80)]))[0]).toEqual({booking_slug:null,booking_settings:null});}finally{await db.exec('ROLLBACK');}});
 it('allows complete public-name removal under repeatable read without granting another claim',async()=>{await seed({site_slug:'removable-group'});await db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ');try{await q("UPDATE marketing_calendars SET booking_slug=NULL,booking_settings=jsonb_set(booking_settings-'site_slug','{published}','false')WHERE id=$1",[cal]);expect((await q("SELECT booking_slug,booking_settings->>'site_slug' group_slug FROM marketing_calendars WHERE id=$1",[cal]))[0]).toEqual({booking_slug:null,group_slug:null});}finally{await db.exec('ROLLBACK');}});
+
+it.each(['cancel','reschedule'])('rejects token %s for a booking marked completed by the native CRM checkbox',async action=>{
+ await seed();const a=await create();await q('UPDATE appointments SET is_completed=true WHERE id=$1',[a.id]);
+ await expect(q('SELECT commercial_manage_booking($1,$2,$3,\'10:00\')',['b'.repeat(64),action,day(8)])).rejects.toThrow(/già completato/);
+ expect((await q('SELECT appointment_date::text booked_date,status FROM appointments WHERE id=$1',[a.id]))[0]).toEqual({booked_date:day(7),status:'confermato'});
+});
+
+it('exposes native completion in the token DTO and suppresses queued and newly generated reminders',async()=>{
+ await seed();const a=await create();await q('UPDATE appointments SET is_completed=true WHERE id=$1',[a.id]);
+ const view=(await q('SELECT commercial_booking_from_token($1) result',['b'.repeat(64)]))[0].result;expect(view.is_completed).toBe(true);
+ await q("UPDATE appointments SET manage_token='legacy-completed-fixture' WHERE id=$1",[a.id]);
+ expect((await q("SELECT status FROM appuntamento_pubblico_da_token('legacy-completed-fixture')"))[0].status).toBe('completato');
+ await q("UPDATE private.commercial_booking_effects SET status='done' WHERE appointment_id=$1 AND kind='calendar_sync'",[a.id]);
+ await q("UPDATE private.commercial_booking_effects SET available_at=now() WHERE appointment_id=$1 AND kind LIKE 'reminder_%'",[a.id]);
+ const lease=id(200),jobs=await q('SELECT * FROM commercial_booking_effect_claim($1,25)',[lease]);const reminders=jobs.filter((j:any)=>j.kind.startsWith('reminder_'));expect(reminders.length).toBeGreaterThan(0);
+ for(const job of reminders)expect((await q('SELECT commercial_booking_effect_validate($1,$2) result',[job.id,lease]))[0].result).toBeNull();
+ await q("DELETE FROM private.commercial_booking_effects WHERE appointment_id=$1 AND kind LIKE 'reminder_%'",[a.id]);
+ await q('SELECT private.commercial_booking_reminders($1)',[a.id]);expect((await q("SELECT count(*)::int n FROM private.commercial_booking_effects WHERE appointment_id=$1 AND kind LIKE 'reminder_%'",[a.id]))[0].n).toBe(0);
+});

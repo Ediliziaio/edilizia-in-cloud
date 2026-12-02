@@ -77,6 +77,10 @@ type Call = { table: string; steps: any[][] };
 function db(resolver: (q: Call) => any = () => ({ data: [], error: null })) {
   const calls: Call[] = [];
   return { calls, async rpc(table: string, args: Record<string, unknown>) {
+    if(table==="commercial_automation_event_wait_candidates") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_queue",steps:[["select","*"],["eq","entity_id",args.p_entity],["eq","company_id",args.p_company],["eq","status","waiting"],["limit",args.p_limit]]});
+    }
     if(table==="commercial_automation_wait_candidates") {
       calls.push({table,steps:[["rpc",args]]});
       return resolver({table:"automation_queue",steps:[["select","*"],["eq","status","waiting"],...(args.p_timeout?[["lte","execute_at",new Date().toISOString()]]:[]),["limit",args.p_limit]]});
@@ -258,7 +262,7 @@ describe("automation runtime regressions (isolated)", () => {
       const allowed = status === "active" || status === "waiting";
       expect(claims).toBe(allowed ? 1 : 0);
       expect(mock.calls.filter(q => has(q, "insert"))).toHaveLength(allowed ? 1 : 0);
-      if (name === "resolveWaitingEnrollments") expect(eq(mock.calls[0], "company_id")).toBe("company");
+      if (name === "resolveWaitingEnrollments") expect(mock.calls[0].steps[0][1].p_company).toBe("company");
       if (allowed) {
         const update = mock.calls.find(q => q.table === "automation_enrollments" && has(q, "update"))!;
         expect(update.steps).toContainEqual(["in", "status", ["active", "waiting"]]);
@@ -1124,8 +1128,8 @@ describe.each([
   ])("%s uses the real matching helper before any claim or successor", async (_scenario, eventPatch, payloadPatch, matches) => {
     const { mock, run } = waiting(eventPatch as Record<string, unknown>, payloadPatch as Record<string, unknown>);
     await run();
-    expect(eq(mock.calls[0], "company_id")).toBe("company");
-    expect(eq(mock.calls[0], "entity_id")).toBe(id);
+    expect(mock.calls[0].steps[0][1].p_company).toBe("company");
+    expect(mock.calls[0].steps[0][1].p_entity).toBe(id);
     expect(mock.calls.filter(q => q.table === "automation_queue" && has(q,"insert"))).toHaveLength(matches ? 1 : 0);
     expect(mock.calls.some(q => q.table === "automation_queue" && q.steps.some(s => s[0] === "update" && s[1].status === "processing"))).toBe(matches);
     if (!matches) expect(mock.calls.some(q => has(q,"update"))).toBe(false);
@@ -1252,4 +1256,19 @@ it.each([true,false])('worker uses eligibility-before-limit selection for timeou
  if(timeout)await load('processWaitingTimeouts')(mock);
  else await load('processTriggerEvents',{processWaitingTimeouts:async()=>{}})(mock);
  expect(mock.calls.find(q=>q.table==='commercial_automation_wait_candidates')?.steps[0][1]).toEqual({p_timeout:timeout,p_limit:timeout?50:100});
+});
+
+it.each([1,125])('delivers an event to all %s live generic waits behind unrelated paused waits',async count=>{
+ const rowId=(n:number)=>`94000000-0000-4000-a000-${String(n).padStart(12,'0')}`;
+ const live=Array.from({length:count},(_,n)=>({id:rowId(1000+n),flow_id:'flow',enrollment_id:rowId(2000+n),company_id:'company',entity_id:id,current_node_id:'wait',context_json:{waiting_for:'contact_updated',wait_node_id:'wait'}}));
+ const unrelated=Array.from({length:60},(_,n)=>({...live[0],id:rowId(n+1),context_json:{waiting_for:'other_event',wait_node_id:'wait'}}));
+ const resolved:string[]=[];
+ const mock=db(q=>q.table==='automation_queue'?{data:[...unrelated,...live].slice(0,50)}:q.table==='automation_enrollments'?{data:[{id:'resumed'}]}:{data:[]});
+ const originalRpc=mock.rpc.bind(mock);
+ mock.rpc=async(name:string,args:Record<string,unknown>)=>name==='commercial_automation_event_wait_candidates'?{data:live.filter(row=>!args.p_after||row.id>String(args.p_after)).slice(0,Number(args.p_limit)),error:null}:originalRpc(name,args);
+ await load('resolveWaitingEnrollments',{
+  canResumeAutomationEnrollment:async()=>true,prendiInCarico:async(_db:unknown,_table:string,queueId:string)=>{resolved.push(queueId);return{presa:true};},
+  markQueueItem:async()=>{},completeEnrollmentIfIdle:async()=>{},
+ })(mock,{entity_id:id,company_id:'company',trigger_event:'contact_updated'});
+ expect(resolved).toEqual(live.map(row=>row.id));
 });

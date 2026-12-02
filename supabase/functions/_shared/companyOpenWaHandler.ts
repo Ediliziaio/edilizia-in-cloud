@@ -2,6 +2,7 @@ import { commercialVisibleRows } from "./commercialVisibility.ts";
 import {
   CompanyOpenWaQueueMediaError,
   uploadCompanyOpenWaQueueMedia,
+  validateQueueMedia,
 } from "./companyOpenWaQueueMedia.ts";
 import { isCompanyOpenWaSuppressed } from "./companyOpenWaSuppression.ts";
 import {
@@ -1231,6 +1232,9 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         if (bytes.length > 8_000_000) {
           fail(413, "Allegato troppo grande: massimo 8 MB.");
         }
+        // Manual sends must enforce the same byte-level contract as queued
+        // attachments before persisting a file or invoking the provider.
+        validateQueueMedia(bytes, mediaType);
         mediaPath = `${companyId}/${session.id}/outbound-${body.request_id}.${
           allowed[mediaType]
         }`;
@@ -1329,7 +1333,10 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             : { chatId, text },
         ),
       });
-      const providerId = sent.json?.id ?? sent.json?.messageId ?? null;
+      const rawProviderId = sent.json?.id ?? sent.json?.messageId;
+      const providerId = typeof rawProviderId === "string" && rawProviderId.trim()
+        ? rawProviderId
+        : null;
       const status = sent.ok && providerId
         ? "sent"
         : sent.status === 0 || sent.status >= 500 || sent.ok

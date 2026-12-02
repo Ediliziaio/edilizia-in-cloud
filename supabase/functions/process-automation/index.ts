@@ -4160,17 +4160,18 @@ async function canResumeAutomationEnrollment(supabase: any, item: any): Promise<
 }
 
 async function resolveWaitingEnrollments(supabase: any, evt: any) {
-  // Find waiting queue items for this entity and event
-  const { data: waitingItems, error: waitingError } = await supabase
-    .from("automation_queue")
-    .select("*")
-    .eq("entity_id", evt.entity_id)
-    .eq("company_id", evt.company_id)
-    .eq("status", "waiting")
-    .limit(50);
-  if (waitingError) throw waitingError;
-
-  if (!waitingItems || waitingItems.length === 0) return;
+  // Select matching runnable waits before the batch limit. Drain with a
+  // stable keyset: closing the first page changes its rows, and marking the
+  // source event processed must not discard matching waits beyond that page.
+  let after: string | null = null;
+  for (;;) {
+    const { data: waitingItems, error: waitingError }: { data: any[] | null; error: unknown } = await supabase.rpc("commercial_automation_event_wait_candidates", {
+      p_company: evt.company_id, p_entity: evt.entity_id, p_event: evt.trigger_event,
+      p_after: after, p_limit: 100,
+    });
+    if (waitingError) throw waitingError;
+    if (!waitingItems?.length) return;
+    after = waitingItems[waitingItems.length - 1].id;
 
   for (const item of waitingItems) {
     const awaitEvent = item.context_json?.waiting_for || item.context_json?.await_event;
@@ -4267,6 +4268,8 @@ async function resolveWaitingEnrollments(supabase: any, evt: any) {
     } catch (error) {
       await failWaitingTransition(supabase, item, error);
     }
+  }
+    if (waitingItems.length < 100) return;
   }
 }
 
