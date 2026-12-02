@@ -225,6 +225,8 @@ jobs:
           src/test/logic/hrMonthClosurePrivacy.test.tsx
           src/test/logic/hrTimbratureMensiliQuery.test.tsx
           src/test/logic/hrTimbratureMensiliDatabase.test.ts
+          src/test/logic/hrLingueInterfaccia.test.ts
+          src/test/ui/orderLaborEconomics.test.tsx
 
       - name: Provisional journal revisions, VAT protocols and bank alignment
         run: >-

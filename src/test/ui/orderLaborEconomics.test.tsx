@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderDitteEconomics, OrderLaborEconomics } from "@/components/orders/OrderLaborEconomics";
 
 vi.mock("@/components/personale/DailyHoursPanel", () => ({ DailyHoursPanel: (): null => null }));
+vi.mock("@/components/personale/HrOreFatturabili", () => ({
+  HrOreFatturabili: ({ orderId }: { orderId: string }) => <section data-testid="confronto-ore-fatturabili" data-order-id={orderId} />,
+}));
 const mocks = vi.hoisted(() => ({ read: vi.fn(), retryEmployees: vi.fn(), retryTeams: vi.fn(), cedolini: vi.fn(), admin: { isAdmin: false } }));
 vi.mock("@/hooks/useCostoDaCedolini", () => ({ useCostoDaCedolini: mocks.cedolini }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.admin }));
@@ -17,6 +20,10 @@ const view = () => render(<MemoryRouter><OrderLaborEconomics orderId="order" /><
 afterEach(cleanup);
 beforeEach(() => { vi.clearAllMocks(); mocks.admin.isAdmin = false; mocks.cedolini.mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() }); mocks.read.mockReturnValue(state()); });
 describe("Manodopera in Fatture e costi", () => {
+  it("collega il confronto HR alla stessa commessa, mantenendo isolato il relativo pannello", () => {
+    view();
+    expect(screen.getByTestId("confronto-ore-fatturabili")).toHaveAttribute("data-order-id", "order");
+  });
   it("separa dipendenti dalle ditte e tariffa attuale dalla media storica", () => {
     view(); expect(screen.getByText("Dipendenti e operai interni")).toBeInTheDocument(); expect(screen.queryByText("Ditte esterne e subappalti")).toBeNull();
     const person = within(screen.getByRole("table", { name: "Costi dei dipendenti" }));

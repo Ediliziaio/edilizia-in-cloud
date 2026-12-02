@@ -4,7 +4,7 @@ Il rilascio completa registro ore, presenze mensili, controllo delle anagrafiche
 
 ## Integrazione e verifica
 
-Copia isolata dall’ultimo main `0da643570b9dc63954f77cb2fb012128d22bec0f`: 38 commit successivi alla base del lavoro HR originale. Integrazione a tre versioni senza conflitti; worktree originale e lavoro delle altre sessioni preservati. La procedura CI include ora 66 suite HR e dipendenze operative nel job già utilizzato per personale e tesoreria.
+Copia isolata dall’ultimo main `0da643570b9dc63954f77cb2fb012128d22bec0f`: 38 commit successivi alla base del lavoro HR originale. Integrazione a tre versioni senza conflitti; worktree originale e lavoro delle altre sessioni preservati. La procedura CI include ora 68 suite HR e dipendenze operative nel job già utilizzato per personale e tesoreria.
 
 | Verifica | Esito |
 | --- | --- |
@@ -53,3 +53,11 @@ La pubblicazione segue la pipeline verificata su main: compilazione dell’artef
 In caso di necessità, ripubblicare l’ultimo frontend verificato e le precedenti funzioni server; le colonne facoltative e i nuovi helper inutilizzati possono restare senza alterare dati. Per un eventuale ripristino dello schema usare le definizioni salvate e verificare le scritture intervenute nel frattempo: non eliminare le tabelle tecniche se hanno già acquisito dati. Non eseguire un rollback indiscriminato della cronologia o delle modifiche delle altre attività.
 
 Evidenze e stato finale della pubblicazione: `/Users/andriciuc/outputs/hr-pubblicazione-20261202/`. I report delle precedenti fasi descrivono lo stato locale al momento di ciascuna verifica e non costituiscono dichiarazioni sul successivo deploy.
+
+## Correzioni dopo il primo controllo remoto
+
+La prima verifica remota del commit `ce6eebc9e` ha fermato la pubblicazione dell’interfaccia. Le verifiche di compilazione, tipi, database e personale sono passate; la suite OCR e quella generale hanno rilevato nuove frasi HR senza traduzione. La verifica cantieri ha inoltre rilevato che il test unitario dei costi della commessa non isolava il nuovo pannello HR e lo avviava senza il contesto di autenticazione.
+
+Sono state aggiunte 413 frasi in ciascuno degli otto dizionari, per 3.304 voci. Le varianti argentina e peruviana ereditano lo spagnolo. Una nuova verifica controlla disponibilità dei testi e conservazione dei segnaposto nelle dieci varianti; nessuna soglia del cricchetto è stata alzata. Verifiche locali della correzione: 66 test di lingua passati, suite OCR completa con 63 file e 946 test passati, 18 test dei due pannelli economici passati. Il test esistente dei costi mantiene tutte le asserzioni e aggiunge il controllo del collegamento del pannello alla stessa commessa; il nuovo pannello conserva i propri test dedicati.
+
+Queste correzioni riguardano traduzioni e collaudo: non richiedono ulteriori modifiche allo schema o ai dati. Il nuovo commit ripete l’intera pipeline prima della pubblicazione frontend.
