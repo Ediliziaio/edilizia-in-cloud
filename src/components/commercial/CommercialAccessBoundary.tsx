@@ -49,8 +49,12 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
   };
   const onRevoke=(event:Event)=>{if((event as CustomEvent<{companyId?:string}>).detail?.companyId===companyId)purge();};
   const onFocus=()=>{if(document.visibilityState==='hidden'||!isCurrent())return;setChecking(true);void verify().then(()=>{if(isCurrent())setChecking(false);},()=>{purge();if(isCurrent())setChecking(false);});};
+  // Un canale realtime che cade non e' una revoca: un blip di rete chiudeva tutta l'area
+  // /azienda e svuotava la cache. La si conferma riverificando; se la verifica non riesce
+  // si chiude la vista, esattamente come per ogni altro errore di verifica.
+  const onChannelLost=()=>{if(!isCurrent())return;void verify().then(()=>{},()=>{purge();});};
   window.addEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.addEventListener('focus',onFocus);
-  const channel=supabase.channel(`commercial-revocation:${companyId}:${user.id}:${crypto.randomUUID()}`).on('postgres_changes',{event:'*',schema:'public',table:'commercial_access_revisions',filter:`company_id=eq.${companyId}`},purge).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')purge();});
+  const channel=supabase.channel(`commercial-revocation:${companyId}:${user.id}:${crypto.randomUUID()}`).on('postgres_changes',{event:'*',schema:'public',table:'commercial_access_revisions',filter:`company_id=eq.${companyId}`},purge).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')onChannelLost();});
   return()=>{closed=true;window.removeEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.removeEventListener('focus',onFocus);void supabase.removeChannel(channel);};
  },[companyId,user?.id,schema.data?.supported,cache,advanced,identityKey]);
  const status=<section role={schema.isError?'alert':'status'} className="space-y-3 rounded border p-5"><p>{t(schema.isError?'Impossibile verificare le autorizzazioni. Riprova.':'Verifica autorizzazioni…')}</p>{schema.isError&&<Button type="button" onClick={()=>void schema.refetch().then(result=>{if(!result.isError){setBlocked(false);setChecking(false);}})}>{t('Riprova')}</Button>}</section>;
