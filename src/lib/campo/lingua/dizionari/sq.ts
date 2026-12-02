@@ -5,7 +5,6 @@ const dizionario: Dizionario = {
   "Con {metodo} qui puoi registrare il conto del cliente. L'IBAN nel tracciato FatturaPA è quello del beneficiario.": "Me {metodo} mund të regjistrosh këtu llogarinë e klientit. IBAN-i në skedarin FatturaPA është i përfituesit.",
   "IBAN di addebito non valido.": "IBAN i pavlefshëm për debitimin.",
   "Usa l'IBAN del cliente dall'anagrafica": "Përdor IBAN-in nga të dhënat e klientit",
-  "PDF approvato": "PDF i miratuar",
   "SMS con consegna da verificare": "SMS me dorëzim për t’u verifikuar",
   "Verifica l’esito presso il fornitore SMS prima di confermare. Questa operazione non invia SMS.": "Verifiko rezultatin te ofruesi i SMS-ve para konfirmimit. Ky veprim nuk dërgon SMS.",
   "Nessun SMS da verificare": "Nuk ka SMS për t’u verifikuar",

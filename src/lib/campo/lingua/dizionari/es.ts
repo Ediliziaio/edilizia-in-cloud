@@ -5,7 +5,6 @@ const dizionario: Dizionario = {
   "Con {metodo} qui puoi registrare il conto del cliente. L'IBAN nel tracciato FatturaPA è quello del beneficiario.": "Con {metodo} puedes registrar aquí la cuenta del cliente. El IBAN del archivo FatturaPA corresponde al beneficiario.",
   "IBAN di addebito non valido.": "IBAN de adeudo no válido.",
   "Usa l'IBAN del cliente dall'anagrafica": "Usar el IBAN del cliente de su ficha",
-  "PDF approvato": "PDF aprobado",
   "SMS con consegna da verificare": "SMS cuya entrega debe verificarse",
   "Verifica l’esito presso il fornitore SMS prima di confermare. Questa operazione non invia SMS.": "Comprueba el resultado con el proveedor de SMS antes de confirmar. Esta operación no envía SMS.",
   "Nessun SMS da verificare": "No hay SMS que verificar",

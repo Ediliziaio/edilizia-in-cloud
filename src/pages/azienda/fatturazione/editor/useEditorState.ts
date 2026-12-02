@@ -265,10 +265,18 @@ function eAltroCliente(state: EditorState, anagraficaId: string | undefined): bo
 /** Una coordinata bancaria resta legata agli identificativi fiscali già scelti. */
 function eCambiataIdentitaFiscale(prima: ClienteSnapshot | undefined, dopo: ClienteSnapshot): boolean {
   const codice = (v?: string) => String(v ?? "").replace(/\s/g, "").toUpperCase();
-  return (["partita_iva", "codice_fiscale"] as const).some((chiave) => {
+  const identificativi = ["partita_iva", "codice_fiscale"] as const;
+  if (identificativi.some((chiave) => {
     const precedente = codice(prima?.[chiave]);
     return !!precedente && precedente !== codice(dopo[chiave]);
-  });
+  })) return true;
+  if (!prima || identificativi.some((chiave) => !!codice(prima[chiave]))) return false;
+  // Senza identificativi fiscali, il nominativo è l'unico legame con il conto.
+  const primaNormalizzata = normalizzaCliente(prima);
+  const dopoNormalizzata = normalizzaCliente(dopo);
+  const nome = (v?: string) => String(v ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+  return (["ragione_sociale", "nome", "cognome"] as const)
+    .some((chiave) => nome(primaNormalizzata[chiave]) !== nome(dopoNormalizzata[chiave]));
 }
 
 /**

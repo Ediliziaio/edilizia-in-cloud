@@ -5,7 +5,6 @@ const dizionario: Dizionario = {
   "Con {metodo} qui puoi registrare il conto del cliente. L'IBAN nel tracciato FatturaPA è quello del beneficiario.": "مع {metodo} يمكنك تسجيل حساب العميل هنا. رقم IBAN في ملف FatturaPA يخص المستفيد.",
   "IBAN di addebito non valido.": "رقم IBAN للخصم غير صالح.",
   "Usa l'IBAN del cliente dall'anagrafica": "استخدم رقم IBAN المسجل في بيانات العميل",
-  "PDF approvato": "ملف PDF معتمد",
   "SMS con consegna da verificare": "رسائل SMS محتاجة تأكيد التسليم",
   "Verifica l’esito presso il fornitore SMS prima di confermare. Questa operazione non invia SMS.": "راجع النتيجة عند مزود رسائل SMS قبل التأكيد. العملية دي مش بتبعت أي رسالة SMS.",
   "Nessun SMS da verificare": "مفيش رسائل SMS محتاجة مراجعة",

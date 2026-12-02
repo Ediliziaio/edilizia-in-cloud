@@ -268,6 +268,44 @@ describe("cambio di cliente e metodo nell'editor", () => {
     },
   );
 
+  it.each(["B2C", "Estero"] as const)(
+    "toglie il conto del precedente cliente %s senza identificativi quando cambia il nominativo",
+    (tipo_cliente) => {
+      const cliente: ClienteSnapshot = {
+        ...snapshot("Alfa"), tipo_cliente, partita_iva: undefined, codice_fiscale: undefined,
+        coordinate_addebito: { iban: IBAN_CLIENTE, bic: BIC_CLIENTE },
+      };
+      const stato = { ...iniziale, cliente_snapshot: cliente, metodo_pagamento_codice: "MP12" } as EditorState;
+      const manuale = editorReducer(stato, { type: "SET_CLIENTE", anagrafica_id: "", snapshot: cliente });
+      expect(manuale.cliente_snapshot?.coordinate_addebito).toEqual(cliente.coordinate_addebito);
+      const b = editorReducer(manuale, {
+        type: "SET_CLIENTE", anagrafica_id: "", snapshot: { ...cliente, ragione_sociale: "Cliente Beta" },
+      });
+      expect(buildSavePayload(b).cliente_snapshot).not.toHaveProperty("coordinate_addebito");
+      expect(documentoHtml(b, azienda)).not.toContain(ibanLeggibile(IBAN_CLIENTE));
+      expect(b.totale_da_pagare).toBe(manuale.totale_da_pagare);
+      expect(b.scadenze_pagamento).toEqual(manuale.scadenze_pagamento);
+      const recapito = editorReducer(manuale, {
+        type: "SET_CLIENTE", anagrafica_id: "", snapshot: { ...cliente, indirizzo_via: "Via Beta 2" },
+      });
+      expect(recapito.cliente_snapshot?.coordinate_addebito).toEqual(cliente.coordinate_addebito);
+    },
+  );
+
+  it("conserva il conto del privato quando il nominativo viene soltanto normalizzato", () => {
+    const cliente: ClienteSnapshot = {
+      ragione_sociale: "", tipo_cliente: "B2C", nome: "Alba", cognome: "Rossi",
+      coordinate_addebito: { iban: IBAN_CLIENTE, bic: BIC_CLIENTE },
+    };
+    const stato = { ...iniziale, cliente_snapshot: cliente, metodo_pagamento_codice: "MP12" } as EditorState;
+    const stesso = editorReducer(stato, {
+      type: "SET_CLIENTE", anagrafica_id: "", snapshot: { ...cliente, nome: " ALBA ", indirizzo_via: "Via Beta 2" },
+    });
+    expect(stesso.cliente_snapshot?.ragione_sociale).toBe("ALBA Rossi");
+    expect(stesso.cliente_snapshot?.coordinate_addebito).toEqual(cliente.coordinate_addebito);
+    expect(buildSavePayload(stesso).cliente_snapshot).toHaveProperty("coordinate_addebito", cliente.coordinate_addebito);
+  });
+
   it("apre una RiBa storica senza riscrivere il suo IBAN ambiguo e non lo esporta", async () => {
     fake.anagrafiche.set("ana-1", { iban_cliente: IBAN_CLIENTE, bic_cliente: BIC_CLIENTE });
     const leggi = montaEditor({ metodo_pagamento_codice: "MP12", iban_pagamento: IBAN_CLIENTE });

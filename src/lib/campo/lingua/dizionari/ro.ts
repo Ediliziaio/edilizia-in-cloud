@@ -5,7 +5,6 @@ const dizionario: Dizionario = {
   "Con {metodo} qui puoi registrare il conto del cliente. L'IBAN nel tracciato FatturaPA è quello del beneficiario.": "Cu {metodo} poți înregistra aici contul clientului. IBAN-ul din fișierul FatturaPA este cel al beneficiarului.",
   "IBAN di addebito non valido.": "IBAN de debitare nevalid.",
   "Usa l'IBAN del cliente dall'anagrafica": "Folosește IBAN-ul din fișa clientului",
-  "PDF approvato": "PDF aprobat",
   "SMS con consegna da verificare": "SMS-uri cu livrare de verificat",
   "Verifica l’esito presso il fornitore SMS prima di confermare. Questa operazione non invia SMS.": "Verifică rezultatul la furnizorul de SMS înainte de confirmare. Această operațiune nu trimite SMS-uri.",
   "Nessun SMS da verificare": "Nu există SMS-uri de verificat",
