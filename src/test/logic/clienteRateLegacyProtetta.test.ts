@@ -19,9 +19,9 @@ beforeEach(async()=>{
  returns table(stato text,importo numeric) language sql stable as $$
  select 'intera'::text,null::numeric from public.documenti_fiscali f
  where f.company_id=c and f.id=d and f.ordine_id=o $$;`);
- await db.exec((await readFile('supabase/migrations/20290801171500_rate_piano_da_verificare.sql','utf8')).split('-- Segnala solo')[0]);
- await db.exec(await readFile('supabase/migrations/20290801171700_cliente_rate_piani_da_verificare.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801171800_cliente_rate_legacy_protetta.sql','utf8'));
+ await db.exec((await readFile('supabase/migrations/20290803091500_rate_piano_da_verificare.sql','utf8')).split('-- Segnala solo')[0]);
+ await db.exec(await readFile('supabase/migrations/20290803091700_cliente_rate_piani_da_verificare.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290803091800_cliente_rate_legacy_protetta.sql','utf8'));
  await db.exec("grant usage on schema public, private to authenticated, anon, service_role");
 },30000);
 afterEach(async()=>{await db?.close()});
@@ -62,7 +62,7 @@ it('non espone dati di aziende non autorizzate o commesse eliminate e richiede u
  await expect(db.query('select * from public.cliente_rate_commesse(null)')).rejects.toThrow('Accesso richiesto');
 });
 it('riesegue la migrazione senza duplicare il controllo del piano',async()=>{
- await db.exec(await readFile('supabase/migrations/20290801171800_cliente_rate_legacy_protetta.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290803091800_cliente_rate_legacy_protetta.sql','utf8'));
  await db.exec('set role authenticated');
  expect((await db.query('select * from public.cliente_rate_commesse(null)')).rows.length).toBeGreaterThan(0);
 });

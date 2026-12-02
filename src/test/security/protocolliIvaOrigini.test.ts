@@ -31,8 +31,8 @@ beforeAll(async () => {
     create table fatture_ricevute(id uuid,company_id uuid,stato text);
     create table contabilita_esercizi(company_id uuid,anno int,chiuso_il timestamptz,stampato_fino_al date);`);
   await pg.exec(await readFile("supabase/migrations/20290421181000_iva_sezionali_protocolli.sql", "utf8"));
-  await pg.exec(await readFile("supabase/migrations/20290801170000_fattura_rpc_implementazioni.sql", "utf8"));
-  const sql = await readFile("supabase/migrations/20290801172100_fattura_collisioni_da_verificare.sql", "utf8");
+  await pg.exec(await readFile("supabase/migrations/20290803090000_fattura_rpc_implementazioni.sql", "utf8"));
+  const sql = await readFile("supabase/migrations/20290803092100_fattura_collisioni_da_verificare.sql", "utf8");
   const helpers = sql.slice(sql.indexOf("create schema if not exists fatture_verifica_accesso;"), sql.indexOf("create function public.fattura_iva_documenti_protetti("));
   await pg.exec(helpers);
   await pg.exec(sql.slice(sql.indexOf("-- Modifica le implementazioni effettive conservando dispatcher, ACL e RLS."), sql.indexOf("-- Registro e controllo annuale leggono sotto la RLS.")));

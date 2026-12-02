@@ -18,8 +18,8 @@ beforeEach(async()=>{
  returns table(stato text,importo numeric) language sql stable as $$
  select 'intera'::text,null::numeric from public.documenti_fiscali f
  where f.company_id=c and f.id=d and f.ordine_id=o $$;`);
- await db.exec((await readFile('supabase/migrations/20290801171500_rate_piano_da_verificare.sql','utf8')).split('-- Segnala solo')[0]);
- await db.exec(await readFile('supabase/migrations/20290801171700_cliente_rate_piani_da_verificare.sql','utf8'));
+ await db.exec((await readFile('supabase/migrations/20290803091500_rate_piano_da_verificare.sql','utf8')).split('-- Segnala solo')[0]);
+ await db.exec(await readFile('supabase/migrations/20290803091700_cliente_rate_piani_da_verificare.sql','utf8'));
 },30000);
 afterEach(async()=>{await db?.close()});
 const piani=async()=>(await db.query<{order_id:string,company_id:string,da_verificare:boolean}>('select * from public.cliente_rate_piani_da_verificare(null)')).rows;

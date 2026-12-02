@@ -23,9 +23,9 @@ async function setup(){
  insert into orders(id,company_id) values('${a}','${c}'),('${b}','${c}');
  insert into documenti_fiscali(id,company_id,ordine_id,totale_documento,totale_da_pagare) values('${d}','${c}','${a}',1220,1000);
  select set_config('test.uid','90000000-0000-4000-a000-000000000001',false);select set_config('test.company','${c}',false);`);
- await db.exec(await readFile('supabase/migrations/20290801170000_fattura_rpc_implementazioni.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801171000_fattura_quote_commessa_separate.sql','utf8'));
- await db.exec(await readFile('supabase/migrations/20290801171300_fattura_quote_guardie_rate.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290803090000_fattura_rpc_implementazioni.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290803091000_fattura_quote_commessa_separate.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290803091300_fattura_quote_guardie_rate.sql','utf8'));
 }
 afterEach(async()=>{if(db)await db.close()});
 async function read(){return (await db.query<{x:any}>('select public.fattura_quote_leggi($1,$2) x',[c,d])).rows[0].x}

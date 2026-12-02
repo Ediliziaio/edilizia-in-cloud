@@ -36,7 +36,7 @@ export async function quoteDatabase(dataDir?:string){
  create function commessa_iva(p_order_id uuid) returns jsonb language sql set search_path=public as $$with o as(select id,company_id from orders where id=p_order_id)
  select jsonb_build_object('vecchie',count(*)) from invoices i join o on o.id=i.order_id where not exists(select 1 from documenti_fiscali df where df.company_id=o.company_id and df.numero = i.invoice_number and df.deleted_at is null)$$;
  `);
- await db.exec(await readFile('supabase/migrations/20290801170000_fattura_rpc_implementazioni.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20290803090000_fattura_rpc_implementazioni.sql','utf8'));
  for(const name of ['allinea_rata_da_fattura','allinea_fattura_da_rata','scollega_rata_fattura','incassa_fattura_da_rata','rate_incassi','rate_da_incassare'])await db.exec(await readFile(`src/test/fixtures/rate-fattura/public_${name}.sql`,'utf8'));
  await db.exec(`create trigger trg_allinea_fattura_da_rata after update of is_paid,documento_fiscale_id on order_installments for each row execute function allinea_fattura_da_rata();create trigger trg_sync_rata_da_fattura after update of stato,importo_pagato on documenti_fiscali for each row execute function allinea_rata_da_fattura();`);
  await db.exec(await readFile('supabase/migrations/20290418170002_fattura_unica_piu_rate_quote.sql','utf8'));
