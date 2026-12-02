@@ -18,7 +18,7 @@ export interface CampoAssignedOrder {
   work_start_time?: string | null;
   work_end_time?: string | null;
 }
-export type CampoAssignmentSource = "direct" | "employee" | "contract" | "subcontractor_team";
+export type CampoAssignmentSource = "direct" | "employee" | "contract" | "subcontractor_team" | "incarico";
 export interface CampoResolvedAssignment {
   id: string;
   order_id: string;
@@ -35,6 +35,23 @@ interface AssignmentRow {
 const ORDER_SELECT = "id, deleted_at, company_id, order_code, description, status, indirizzo_lavori, percentuale_avanzamento, work_start_date, work_end_date, work_start_time, work_end_time, work_address, work_lat, work_lng";
 const ASSIGNMENT_SELECT = `id, order_id, order:orders!inner(${ORDER_SELECT})`;
 
+/** Una sola RPC per tutte le nuove assegnazioni: il server verifica account,
+ * tenant, date, squadra e revoca e restituisce esclusivamente dati operativi.
+ * Solo l'assenza del nuovo endpoint ammette il percorso legacy; timeout,
+ * permessi e risposte malformate restano errori visibili, non elenchi vuoti. */
+async function loadIncarichiContinuativi(userId: string, companyId: string): Promise<AssignmentRow[]> {
+  const api = supabase as unknown as { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }> };
+  const { data, error } = await api.rpc("programmazione_miei_cantieri", {});
+  if (error) {
+    if (error.code === "PGRST202" || (error.code === "42883" && /function[^\n]*programmazione_miei_cantieri[^\n]*does not exist/i.test(error.message ?? ""))) return [];
+    throw error;
+  }
+  if (!Array.isArray(data)) throw new Error("Elenco incarichi non valido: ricarica la pagina.");
+  return data.filter((value): value is CampoAssignedOrder & { user_id: string; is_capocantiere?: boolean } =>
+    !!value && typeof value === "object" && typeof value.id === "string" && value.company_id === companyId && value.user_id === userId)
+    .map(order => ({ id: `incarico:${order.id}`, order_id: order.id, is_capocantiere: order.is_capocantiere === true, order }));
+}
+
 /** Sources are additive. RLS remains the authority for reads/writes: these
  * rows never bypass server checks. Dates remain organizational until the
  * server-side revocation model is implemented and verified. */
@@ -47,14 +64,16 @@ export async function loadCampoAssignments(
     .select(`is_capocantiere, ${ASSIGNMENT_SELECT}`)
     .eq("user_id", userId).eq("company_id", companyId).eq("order.company_id", companyId);
   if (options.orderId) directQuery = directQuery.eq("order_id", options.orderId);
-  const [direct, employees, subs] = await Promise.all([
+  const [direct, employees, subs, incarichi] = await Promise.all([
     directQuery,
     supabase.from("employees").select("id").eq("user_id", userId).eq("company_id", companyId),
     supabase.from("subappaltatori").select("id").eq("user_id", userId).eq("company_id", companyId),
+    loadIncarichiContinuativi(userId, companyId),
   ]);
   for (const result of [direct, employees, subs]) if (result.error) throw result.error;
   const sources: Array<{ kind: CampoAssignmentSource; rows: AssignmentRow[] }> = [
     { kind: "direct", rows: (direct.data ?? []) as unknown as AssignmentRow[] },
+    { kind: "incarico", rows: incarichi },
   ];
   await Promise.all([
     (async () => {
@@ -110,7 +129,7 @@ export async function loadCampoAssignments(
       const existing: CampoResolvedAssignment = resolved.get(order.id) ?? {
         id: order.id, order_id: order.id, order, is_capocantiere: false, sources: [],
       };
-      existing.is_capocantiere ||= source.kind === "direct" && row.is_capocantiere === true;
+      existing.is_capocantiere ||= (source.kind === "direct" || source.kind === "incarico") && row.is_capocantiere === true;
       if (!existing.sources.some(s => s.kind === source.kind && s.id === row.id)) {
         existing.sources.push({ kind: source.kind, id: row.id });
       }
