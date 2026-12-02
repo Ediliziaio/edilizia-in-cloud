@@ -21,10 +21,10 @@ const fake = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: fake.anagrafica, error: null }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: fake.anagrafica, error: null as Error | null }) }) }),
       update: (campi: Record<string, unknown>) => {
         fake.update(campi);
-        return { eq: async () => ({ error: null }) };
+        return { eq: async () => ({ error: null as Error | null }) };
       },
     }),
   },

@@ -36,7 +36,7 @@ export function useSalvaIbanAnagrafica() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ anagraficaId, iban, bic }: { anagraficaId: string; iban: string; bic?: string | null }) => {
-      const campi: Record<string, string> = { iban_cliente: iban };
+      const campi: { iban_cliente: string; bic_cliente?: string } = { iban_cliente: iban };
       if (bic != null) campi.bic_cliente = bic;
       const { error } = await supabase.from("anagrafiche_native").update(campi).eq("id", anagraficaId);
       if (error) throw error;
