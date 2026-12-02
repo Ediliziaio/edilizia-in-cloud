@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { resolve } from 'node:path';
@@ -57,4 +57,69 @@ it('rejects a missing registry signature instead of trusting an uncensused wrapp
 
 it('rejects a missing invoker implementation rather than accepting only the raw copy',async()=>{
  await rejectsMutation(async()=>{const row=(await q("SELECT to_regprocedure('public.salva_piano_mezzo_operativo()')::oid id"))[0];await db.exec(`DROP FUNCTION private.commercial_rls_rpc_${row.id}()`);});
+});
+
+describe('native catalog scan and diagnostic generated-name prefixes',()=>{
+ let catalog:PGlite;
+ const scanner=readFileSync('supabase/migrations/20290704500000_guardia_anche_le_funzioni_chiamate.sql','utf8')
+  .match(/create or replace function private\.riferimenti_rotti\(\)[\s\S]*?\$\$;/i)?.[0];
+ const nativeGuard=readFileSync('supabase/migrations/20290801170000_commessa_importi_per_colonna.sql','utf8')
+  .match(/create or replace function private\.commessa_importi_guardia\(\)[\s\S]*?\$g\$;/i)?.[0];
+ beforeAll(async()=>{
+  if(!scanner||!nativeGuard)throw new Error('Native catalog scanner or source guard not found');
+  catalog=new PGlite();
+  await catalog.exec(`CREATE SCHEMA private;
+   CREATE VIEW private.commessa_importi_lettori_scoperti AS SELECT NULL::text funzione WHERE false;
+   CREATE FUNCTION private.ordine_riga_reale(uuid) RETURNS integer LANGUAGE sql AS $$SELECT NULL::integer$$;
+   CREATE FUNCTION private.costo_orario_listino_manodopera(uuid,date) RETURNS numeric LANGUAGE sql AS $$SELECT NULL::numeric$$;
+   CREATE FUNCTION private.office_rapportino_economia_raw() RETURNS numeric LANGUAGE sql AS $$SELECT private.costo_orario_listino_manodopera(NULL,current_date)+private.costo_orario_listino_manodopera(NULL,current_date)$$;`);
+  for(const [name,marker] of [
+   ['salva_piano_mezzo_operativo','v.computo_upload_id = c.id'],
+   ['email_scadenza_conferma','company_id, tipo, description'],
+   ['fish_assistance_ticket',"(CASE WHEN p_urgent THEN 'urgente' ELSE 'normale' END)::public.ticket_priority"],
+   ['silvio_tool_optimize_route_nearest_neighbor','FROM unnest(v_remaining) AS u'],
+  ])await catalog.exec(`CREATE FUNCTION public.${name}() RETURNS integer LANGUAGE sql AS $$ -- ${marker}\n SELECT 1 $$`);
+  await catalog.exec(scanner);
+  await catalog.exec(nativeGuard);
+ },30_000);
+ afterAll(async()=>catalog?.close());
+
+ it('reproduces the native scanner false positive but accepts the exact wildcard HINT without changing schema',async()=>{
+  expect((await catalog.query('SELECT * FROM private.riferimenti_rotti()')).rows).toEqual([
+   {schema_funzione:'private',funzione:'commessa_importi_guardia',riferimento:'private.commercial_rls_rpc_'},
+  ]);
+  const definition=(await catalog.query<{definition:string}>("SELECT pg_get_functiondef('private.commessa_importi_guardia()'::regprocedure) definition")).rows[0].definition;
+  await catalog.exec(contract);await catalog.exec(contract);
+  expect((await catalog.query<{definition:string}>("SELECT pg_get_functiondef('private.commessa_importi_guardia()'::regprocedure) definition")).rows[0].definition).toBe(definition);
+ });
+
+ async function rejectsReference(sql:string,reference:string){
+  await catalog.exec('BEGIN');
+  try{
+   await catalog.exec(sql);
+   await expect(catalog.exec(contract)).rejects.toThrow(`private.commessa_importi_guardia → ${reference}`);
+  }finally{await catalog.exec('ROLLBACK');}
+ }
+ const withStatement=(sql:string)=>nativeGuard!.replace('begin\n','begin\n  '+sql+';\n');
+ it('keeps a real call to the exact prefix missing, even alongside the known wildcard HINT',async()=>{
+  await rejectsReference(withStatement('perform private.commercial_rls_rpc_()'),'private.commercial_rls_rpc_');
+ });
+ it('keeps a nonexistent concrete generated function missing',async()=>{
+  await rejectsReference(withStatement('perform private.commercial_rls_rpc_987654321()'),'private.commercial_rls_rpc_987654321');
+ });
+ it('rejects a nonexistent name calculated by SQL concatenation instead of excusing its prefix',async()=>{
+  await rejectsReference(withStatement("execute 'select private.commercial_rls_rpc_' || '987654321()'"),'private.commercial_rls_rpc_');
+ });
+ it('does not let the clean overload hide a calculated missing name in another overload',async()=>{
+  await rejectsReference("CREATE FUNCTION private.commessa_importi_guardia(integer) RETURNS void LANGUAGE plpgsql AS $$BEGIN EXECUTE 'select private.commercial_rls_rpc_' || '987654321()'; END$$",'private.commercial_rls_rpc_');
+ });
+ it('does not exempt a diagnostic reference without the wildcard',async()=>{
+  await rejectsReference(nativeGuard!.replace('private.commercial_rls_rpc_*','private.commercial_rls_rpc_'),'private.commercial_rls_rpc_');
+ });
+ it('removes only the wildcard reference, never a concrete missing name in that same HINT',async()=>{
+  await rejectsReference(nativeGuard!.replace('private.commercial_rls_rpc_*','private.commercial_rls_rpc_* e private.commercial_rls_rpc_()'),'private.commercial_rls_rpc_');
+ });
+ it('preserves checks for unrelated static dependencies in the same guard',async()=>{
+  await rejectsReference(withStatement('perform public.qa_catalog_reference_missing()'),'public.qa_catalog_reference_missing');
+ });
 });

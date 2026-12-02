@@ -33721,6 +33721,10 @@ const dizionario: Dizionario = {
   "BADGE & ACCESSI": "BADGE & ACCESS",
   "Badge ID": "Badge ID",
   "PIN Timbratura": "Clock-in PIN",
+  "Il Badge ID è già assegnato a {nome}: scegline uno diverso o lascialo vuoto.": "Badge ID already assigned to {nome}: choose a different one or leave it empty.",
+  "Già assegnato a {nome}: ogni persona deve avere un badge diverso.": "Already assigned to {nome}: each person needs a different badge.",
+  "Numero del badge o del tesserino, uno per persona. Non è l'accesso all'app.": "Badge or card number, one per person. It is not the app login.",
+  "Codice che la persona digita per timbrare. Non è la password di accesso.": "Code the person types to clock in. It is not the login password.",
   "Crea Profilo": "Create profile",
   "Salva prima il profilo per gestire ruolo e obiettivi.": "Save the profile first to manage role and objectives.",
   "Salva prima il profilo per gestire i documenti.": "Save the profile first to manage documents.",
@@ -71388,5 +71392,6 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF and Word",
   "Chiudi PDF": "Close PDF",
   "Vedi cosa manca": "See what is missing",
+  "PDF approvato": "Approved PDF",
 };
 export default dizionario;

@@ -33721,6 +33721,10 @@ const dizionario: Dizionario = {
   "BADGE & ACCESSI": "البادج والدخول",
   "Badge ID": "رقم البادج",
   "PIN Timbratura": "PIN ديال البوانتاج",
+  "Il Badge ID è già assegnato a {nome}: scegline uno diverso o lascialo vuoto.": "رقم البادج معطي من قبل لـ {nome}: ختار واحد آخر ولا خليه خاوي.",
+  "Già assegnato a {nome}: ogni persona deve avere un badge diverso.": "معطي من قبل لـ {nome}: كل واحد خاصو بادج مختلف.",
+  "Numero del badge o del tesserino, uno per persona. Non è l'accesso all'app.": "رقم البادج ولا البطاقة، واحد لكل واحد. ماشي هو دخول التطبيق.",
+  "Codice che la persona digita per timbrare. Non è la password di accesso.": "الكود اللي كيكتب الشخص باش يسجل الحضور. ماشي هي كلمة السر د الدخول.",
   "Crea Profilo": "خلق البروفيل",
   "Salva prima il profilo per gestire ruolo e obiettivi.": "سجل البروفيل الأول باش تسيّر الدور والأهداف.",
   "Salva prima il profilo per gestire i documenti.": "سجل البروفيل الأول باش تسيّر الوثائق.",
@@ -71388,5 +71392,6 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF وWord",
   "Chiudi PDF": "سدّ PDF",
   "Vedi cosa manca": "شوف شنو ناقص",
+  "PDF approvato": "PDF مصادق عليه",
 };
 export default dizionario;
