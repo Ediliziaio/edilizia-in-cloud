@@ -241,6 +241,60 @@ jobs:
       - name: Independent equipment deadlines and renewal regression
         run: bunx vitest run src/test/logic/mezzi.test.ts src/test/logic/mezziGruppi.test.ts src/test/security/mezziScadenze.test.ts src/test/security/mezziCostiConfermati.test.ts --maxWorkers=2
 
+  commercial-access:
+    name: Commercial privacy and booking / PostgreSQL17
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          # Isolated fixture credential, never a hosted database.
+          POSTGRES_PASSWORD: isolated-fixture-only
+          POSTGRES_DB: postgres
+        ports:
+          - 6545:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: '1.4.4'
+      - name: Install Bun from npm if GitHub download fails
+        if: steps.bun.outcome == 'failure'
+        run: npm install --global bun@1.4.4
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Install isolated pinned PostgreSQL test dependencies
+        run: node scripts/commercial-native/setup.mjs
+      - name: Verify resource access, booking, conversations and delivery
+        env:
+          COMMERCIAL_NATIVE_PG: '1'
+        run: bunx vitest run src/test/logic/commercial*.test.ts src/test/ui/commercial*.test.tsx --maxWorkers=1 --reporter=json --outputFile=work/commercial-access/commercial-ci.json
+      - name: Verify multi-session booking races
+        run: node scripts/commercial-native/booking-race.mjs
+      - name: Save synthetic verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: commercial-verification-${{ github.sha }}
+          path: |
+            work/commercial-access/commercial-ci.json
+            work/commercial-access/booking-native-race-result.json
+            work/commercial-access/performance-native.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   migration-history:
     name: Complete offline database reconstruction
     runs-on: ubuntu-latest
@@ -1246,7 +1300,7 @@ jobs:
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
-    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
+    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -1286,7 +1340,7 @@ jobs:
     runs-on: ubuntu-latest
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
-    needs: [typecheck, test, migration-history, chat-health, integrations, ocr-documents]
+    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

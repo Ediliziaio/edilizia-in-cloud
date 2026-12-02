@@ -1,3 +1,4 @@
+import {handleCommercialMetaInbound} from './commercialInbound.ts';
 // MP01 — Router webhook WhatsApp multi-numero.
 // Entry: payload JSON Meta già parsato.
 // 1. Gestisce delivery statuses aggiornando messaging_messages /
@@ -101,7 +102,7 @@ export async function routeIncoming(
       // ── Lookup numero destinatario ─────────────────────────────────────
       const { data: waNumber, error: waErr } = await supabase
         .from("ai_whatsapp_numbers")
-        .select("id, company_id, purpose, agent_id, stato, display_name, operational_settings")
+        .select("id, company_id, purpose, agent_id, stato, display_name, operational_settings, numero")
         .eq("phone_number_id", phoneNumberId)
         .is("deleted_at", null)
         .maybeSingle();
@@ -150,6 +151,7 @@ export async function routeIncoming(
         };
 
         try {
+          if(await handleCommercialMetaInbound(supabase,ctx))continue;
           await dispatchByPurpose(supabase, ctx);
         } catch (err) {
           if (err instanceof WhatsAppReservationError) throw err;

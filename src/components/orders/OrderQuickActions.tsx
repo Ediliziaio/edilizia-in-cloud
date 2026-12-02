@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { emailDaMostrare } from "@/lib/orders/nuovaCommessaProposte";
 /**
  * OrderQuickActions — barra azioni rapide della commessa (OrderDetail).
@@ -107,7 +108,7 @@ type QuickAction = {
 };
 
 export function OrderQuickActions({
-  orderId, orderCode, customer, workAddress, workCity, workProvince, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, askSilvio, sollecitoRef,
+  orderId, orderCode, companyId, customer, workAddress, workCity, workProvince, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, askSilvio, sollecitoRef,
   onCreateTask, onApplyPlaybook, applyingPlaybook = false, playbookLabel,
   onCreateInvoice, invoiceDisabled = false, invoiceHint, inline = false,
   onModifica, onOpenRegistro, onScaricaPdf, scaricaPdfBusy = false, onDuplica, onElimina, onAffidaDitte,
@@ -185,6 +186,7 @@ export function OrderQuickActions({
       const res = pdfDaInviare;
       const safe = res.filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
       const storagePath = `${user.id}/ordini/${crypto.randomUUID()}-${safe}`;
+      await stageCommercialUpload({companyId,bucket:"email-attachments",path:storagePath,sourceType:"order",sourceId:orderId});
       const { error } = await supabase.storage
         .from("email-attachments")
         .upload(storagePath, res.blob, { contentType: "application/pdf", upsert: false });

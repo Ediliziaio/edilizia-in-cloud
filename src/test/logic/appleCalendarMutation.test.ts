@@ -1,3 +1,4 @@
+import {calendarDestinationChanged,migrateCalendarDestination} from '../../../supabase/functions/_shared/calendarDestinationMigration';
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -10,7 +11,7 @@ function fixture(name: "pushEvent" | "updateEvent" | "deleteEvent", options: { s
   let declaration: ts.FunctionDeclaration | undefined;
   const visit = (node: ts.Node): void => { if (ts.isFunctionDeclaration(node) && node.name?.text === name) declaration = node; ts.forEachChild(node, visit); }; visit(source);
   if (!declaration) throw new Error("Funzione Apple non trovata");
-  const mapping = { id: "map-a", appointment_id: "apt-a", company_id: options.mappingCompany ?? "company-a", user_id: "owner-b", caldav_event_url: "https://p42-caldav.icloud.com/calendar/event.ics" };
+  const mapping = {caldav_calendar_url:'https://p42-caldav.icloud.com/calendar/', id: "map-a", appointment_id: "apt-a", company_id: options.mappingCompany ?? "company-a", user_id: "owner-b", caldav_event_url: "https://p42-caldav.icloud.com/calendar/event.ics" };
   let deleted = false;
   const writes: string[] = [];
   const db = { from: (table: string) => {
@@ -40,6 +41,7 @@ function fixture(name: "pushEvent" | "updateEvent" | "deleteEvent", options: { s
   const push = vi.fn(async () => Response.json({ success: true }));
   const creds = { appleId: "synthetic@icloud.test", appPassword: "synthetic-password", conn: { user_id: "owner-b" } };
   const context = vm.createContext({
+    assertCommercialProviderWrite:async()=>{},appointmentCalendarTimezone:async()=>'Europe/Rome',explicitBookingProvider:async()=>'apple',calendarDestinationChanged,migrateCalendarDestination,
     console, getSupabaseAdmin: () => db, getConnectionWithCredentials: async () => creds,
     risolviBersaglio: async () => ({ ok: true, creds, userId: "owner-b", calendarUrl: "https://p42-caldav.icloud.com/calendar/" }),
     buildICalendar: () => "synthetic ICS", caldavRequest: network, pushEvent: push,
@@ -65,7 +67,7 @@ describe("Apple: errori e isolamento aziendale nelle funzioni reali", () => {
   });
   it("un aggiornamento senza mappa passa alla creazione idempotente", async () => {
     const f = fixture("updateEvent", { missingMap: true }); expect((await f.run()).status).toBe(200);
-    expect(f.push).toHaveBeenCalledWith("user-a", "company-a", "apt-a");
+    expect(f.push).toHaveBeenCalledWith("user-a", "company-a", "apt-a",undefined);
   });
   it("non annuncia successo se l'inserimento della mappa fallisce", async () => {
     const f = fixture("pushEvent", { missingMap: true, insertError: true }); await expect(f.run()).rejects.toThrow("collegamento locale");

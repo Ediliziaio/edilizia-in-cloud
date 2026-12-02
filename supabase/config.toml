@@ -1262,3 +1262,6 @@ verify_jwt = false
 verify_jwt = false
 [functions.company-openwa-telemetry]
 verify_jwt = false
+
+[functions.commercial-booking-dispatch]
+verify_jwt = false

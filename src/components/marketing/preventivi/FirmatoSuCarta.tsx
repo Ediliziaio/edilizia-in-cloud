@@ -1,3 +1,4 @@
+import { stageCommercialUpload,type CommercialStorageSourceType } from "@/lib/commercial/storage";
 /**
  * Il preventivo firmato su carta diventa il contratto (29/10/2026).
  *
@@ -70,6 +71,9 @@ export function FirmatoSuCartaDialog({ open, onOpenChange, quote, modulo, onFirm
       const { error: verifica } = await firma({ p_path: null, p_nome: null, p_mime: null, p_solo_verifica: true });
       if (verifica) throw verifica;
       const path = percorsoContrattoCarta(quote.company_id, modulo ? `${modulo}-${quote.id}` : quote.id, file.name);
+      const moduleSources:Record<string,CommercialStorageSourceType>={fv:"fv_progetti",sr:"sr_progetti",rst:"rst_progetti",bagni:"bgn_progetti",bgn:"bgn_progetti",tetti:"tet_progetti",tet:"tet_progetti",clm:"clm_progetti",ele:"ele_progetti",idr:"idr_progetti",pav:"pav_progetti",pis:"pis_progetti"};
+      const sourceType=modulo?moduleSources[modulo]:"quote";if(!sourceType)throw new Error("Modifica non consentita");
+      await stageCommercialUpload({companyId:quote.company_id,bucket:"quote-pdfs",path,sourceType,sourceId:quote.id});
       const { error: caricamento } = await supabase.storage.from("quote-pdfs")
         .upload(path, file, { contentType: file.type || undefined, upsert: false });
       if (caricamento) throw caricamento;

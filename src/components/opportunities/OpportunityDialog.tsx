@@ -1,3 +1,4 @@
+import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
 import { useState, useEffect, useId, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -70,7 +71,9 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
   const companyId = effectiveCompany?.id;
   const isPlatformCrm = useIsPlatformCrm();
   const permissions = usePermissions();
-  const canEditOpportunities = permissions.canEditMarketingOpportunities;
+  const commercialAccess=useCommercialCapabilities(companyId,"pipeline",[pipelineId]);
+  const canEditOpportunities = permissions.canEditMarketingOpportunities&&commercialAccess.can(pipelineId,"create");
+  const canSeeValue=commercialAccess.can(pipelineId,"view_values");
   const canEditContacts = permissions.canEditMarketingContacts;
   const createOpportunity = useCreateOpportunity();
   const navigate = useNavigate();
@@ -387,7 +390,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       toast.error(t("Inserisci il nome dell'opportunità"));
       return;
     }
-    const numericValue = value.trim() ? Number(value) : 0;
+    const numericValue = canSeeValue&&value.trim() ? Number(value) : 0;
     if (!Number.isFinite(numericValue) || numericValue < 0) {
       toast.error(t("Il valore economico deve essere un numero positivo"));
       return;
@@ -674,7 +677,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${fieldId}-value`} className="text-xs font-medium">{t("Valore dell'opportunità")}</Label>
-                    <div className="relative">
+                    {canSeeValue?<div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">EUR</span>
                       <Input id={`${fieldId}-value`}
                         value={value}
@@ -683,7 +686,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                         className="h-9 text-sm pl-10"
                         type="number"
                       />
-                    </div>
+                    </div>:<p className="text-sm">{t("Valore riservato")}</p>}
                   </div>
                 </div>
 

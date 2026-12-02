@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import {StatoPipelineIniziale} from "@/components/orders/StatoPipelineIniziale";
 import {usePipelineLocali,richiestaPipelineLocale,type PipelineLocale} from "@/lib/orders/pipelineLocali";
@@ -1628,6 +1629,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           try {
             const { file } = await riduciFile(pf.file);
             const filePath = percorsoDocumento(order.id, file.name);
+            await stageCommercialUpload({companyId:effectiveCompany!.id,bucket:"order-attachments",path:filePath,sourceType:"order",sourceId:order.id});
             const { error: uploadError } = await supabase.storage
               .from("order-attachments")
               .upload(filePath, file, { contentType: file.type || undefined });

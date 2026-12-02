@@ -1,8 +1,9 @@
+import {QueryClient,dehydrate} from '@tanstack/react-query';
 import {beforeEach,describe,it,expect,vi}from'vitest';
 import type{PersistedClient}from'@tanstack/react-query-persist-client';
 const db=vi.hoisted(()=>new Map<string,unknown>());
 vi.mock('idb-keyval',()=>({get:vi.fn(async(k:string)=>db.get(k)),set:vi.fn(async(k:string,v:unknown)=>{db.set(k,v)}),del:vi.fn(async(k:string)=>{db.delete(k)})}));
-import {bindQueryCacheIdentity,createIdbPersister,removeIdentityQueryCache}from'@/lib/queryPersister';
+import {bindQueryCacheIdentity,createIdbPersister,removeIdentityQueryCache,shouldPersistQuery}from'@/lib/queryPersister';
 const snapshot={timestamp:1,buster:'local',clientState:{mutations:[],queries:[]}} as PersistedClient;
 beforeEach(()=>{db.clear();bindQueryCacheIdentity(null)});
 describe('cache isolata per identità',()=>{
@@ -23,5 +24,12 @@ describe('cache isolata per identità',()=>{
  });
  it('il logout rimuove la cache di quell’identità e il vecchio snapshot globale',async()=>{
   db.set('rq-cache-v1',snapshot);db.set('rq-cache-v2:old',{owner:'old',client:snapshot});await removeIdentityQueryCache('old');expect(db.size).toBe(0);
+ });
+});
+
+describe('old descendant document snapshots cannot bypass a later resource revocation',()=>{
+ it('filters quotes, orders, surveys and document descendants from same-user stale IndexedDB snapshots',async()=>{
+  bindQueryCacheIdentity('user');const client=new QueryClient();const privateKeys=[['quote-lines','q'],['orders','detail','o'],['scheda-commessa','o'],['survey-media','s'],['oes-sections','o'],['documents','d'],['material-detail','m'],['file-preview','f'],['order','o'],['order_detail','o'],['appalto-sal','o'],['sal-document','s'],['computo-commessa','o'],['company-dashboard'],['dashboard-kpi'],['clienti'],['customers'],['cantieri'],['giornale-lavori'],['scadenze'],['campo-assignments'],['campo-mia-giornata']];for(const key of privateKeys)client.setQueryData(key,{title:'Private ancestor document',amount:4200});client.setQueryData(['warehouse-stock'],{count:3});const stale:PersistedClient={timestamp:1,buster:'old-build',clientState:dehydrate(client)};
+  const persister=createIdbPersister(()=>'user');await persister.persistClient(stale);const restored=await persister.restoreClient();expect(restored?.clientState.queries.map(query=>query.queryKey)).toEqual([['warehouse-stock']]);for(const key of privateKeys)expect(shouldPersistQuery(key)).toBe(false);
  });
 });

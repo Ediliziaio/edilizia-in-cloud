@@ -80,3 +80,6 @@ tsconfig.tmp-*.json
 /dev/search-engine/.pgdata/
 /output/search-engine/*.png
 /output/search-engine/rollout-*.json
+
+# Reproducible, isolated commercial PostgreSQL test dependencies.
+!scripts/commercial-native/package-lock.json

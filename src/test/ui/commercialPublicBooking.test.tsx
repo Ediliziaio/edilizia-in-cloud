@@ -1,0 +1,26 @@
+import {it,expect,vi,afterEach} from 'vitest';
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {MemoryRouter,Routes,Route} from 'react-router-dom';
+import {DEFAULT_BOOKING_SETTINGS} from '@/lib/commercial/booking';
+const mock=vi.hoisted(()=>({invoke:vi.fn(),from:vi.fn(()=>{throw Error('Advanced page must not query legacy resources');})}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:mock.invoke},from:mock.from}}));
+vi.mock('@/components/ui/calendar',()=>({Calendar:({onSelect}:{onSelect:(date:Date)=>void})=><button onClick={()=>onSelect(new Date(Date.now()+86400000))}>Giorno disponibile</button>}));
+import PublicBooking from '@/pages/public/PublicBooking';
+afterEach(()=>{cleanup();mock.invoke.mockReset();mock.from.mockClear();});
+it('selects a site, books its effective slug and sends explicit consent, nonce and stable idempotency',async()=>{
+ let attempts=0;
+ mock.invoke.mockImplementation(async(name:string,{body}:{body:Record<string,unknown>})=>{
+  if(body.action==='metadata')return {data:{advanced:true,booking_nonce:'signed-nonce',calendar:body.sede_slug?{id:'c',name:'Showroom Milano',booking_slug:'milano-effective',duration_minutes:30,timezone:'Europe/Rome',booking_settings:{...DEFAULT_BOOKING_SETTINGS,published:true,attribution_enabled:true,privacy:{required:true,text:'Ho letto la privacy',version:'2'},form_fields:[{key:'product',label:'Prodotto',type:'text',required:true}]}}:null,sites:[{id:'s1',nome:'Milano',slug:'milano',booking_slug:'milano-effective'},{id:'s2',nome:'Roma',slug:'roma',booking_slug:'roma-effective'}]},error:null};
+  if(name==='public-booking-slots')return {data:{slots:['10:00']},error:null};
+  if(name==='public-booking-crea'){attempts++;return attempts===1?{data:null,error:{message:'Retry'}}:{data:{ok:true,status:'pending_assignment',manage_url:'https://example.test/gestisci/token'},error:null};}
+  throw Error('Unexpected request');
+ });
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/company?utm_source=ads']}><Routes><Route path="/prenota/:slug" element={<PublicBooking/>}/></Routes></MemoryRouter></QueryClientProvider>);
+ fireEvent.click(await screen.findByRole('button',{name:/Milano/}));fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.change(screen.getByLabelText(/Nome \*/),{target:{value:'Ada'}});fireEvent.change(screen.getByLabelText(/Email/),{target:{value:'ada@example.test'}});fireEvent.change(screen.getByLabelText(/Prodotto/),{target:{value:'Finestre'}});
+ const submit=screen.getByRole('button',{name:'Conferma prenotazione'});expect(submit).toBeDisabled();fireEvent.click(screen.getByRole('checkbox',{name:/Ho letto la privacy/}));expect(submit).toBeEnabled();fireEvent.click(submit);
+ await waitFor(()=>expect(mock.invoke.mock.calls.filter(([name])=>name==='public-booking-crea')).toHaveLength(1));await waitFor(()=>expect(submit).toBeEnabled());fireEvent.click(submit);
+ await screen.findByText('Prenotazione ricevuta');const requests=mock.invoke.mock.calls.filter(([name])=>name==='public-booking-crea').map(([,args])=>args.body);expect(requests[0]).toMatchObject({slug:'milano-effective',booking_nonce:'signed-nonce',website:'',privacy_accepted:true,privacy_version:'2',custom_fields:{product:'Finestre'},attribution:{}});expect(requests[0].request_key).toBe(requests[1].request_key);expect(mock.from).not.toHaveBeenCalled();
+});

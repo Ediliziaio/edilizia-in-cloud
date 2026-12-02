@@ -24,6 +24,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: async () => ({ data: { user: { id: "user1" } } }) },
     from: m.from,
+    rpc: vi.fn(async()=>({data:"authorized-stage",error:null})),
     storage: { from: () => ({ upload: m.upload, createSignedUrl: m.signed }) },
   },
 }));

@@ -19,6 +19,10 @@ import {
 export type EmailStream = "marketing" | "transactional";
 
 export interface UnifiedEmailArgs {
+  /** Persisted booking effect lease, resolved server-side immediately before sending. */
+  commercialEffectId?: string;
+  commercialEffectLease?: string;
+  commercialQueueId?: string;
   /** NULL means platform-level email (no per-company billing / logging company_id). */
   companyId: string | null;
   stream: EmailStream;
@@ -146,6 +150,17 @@ export function metadatiRegistro(
  */
 export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedEmailResult> {
   const admin = adminClientOrBuild(args.adminClient);
+  if(args.commercialEffectId){
+    const checked=await admin.rpc("commercial_booking_effect_validate",{p_id:args.commercialEffectId,p_token:args.commercialEffectLease});
+    if(checked.error||!checked.data?.appointment) return {ok:false,status:403,body:{error:"Prenotazione o permessi modificati: invio sospeso"}};
+    const a=checked.data.appointment;
+    args={...args,metadata:{...args.metadata,appointment_id:a.id,_commercial_scope:{pipeline_id:a.commercial_pipeline_id??null,calendar_id:a.calendar_id??null,opportunity_id:a.opportunity_id??null}}};
+  }
+  if(args.commercialQueueId){
+    const checked=await admin.rpc("commercial_automation_queue_guard",{p_company_id:args.companyId,p_queue_id:args.commercialQueueId});
+    if(checked.error||checked.data?.allowed!==true) return {ok:false,status:403,body:{error:"Accesso commerciale revocato: invio sospeso"}};
+    args={...args,metadata:{...args.metadata,_commercial_scope:checked.data.scope}};
+  }
   // Ogni riga di registro di questo invio, riuscito o no, porta i nomi degli allegati.
   const metaRegistro = metadatiRegistro(args);
   const normalized = normalizeRecipientList(args.to);

@@ -1,3 +1,4 @@
+import {commercialConversionContext,applyCommercialConversion} from "../_shared/commercialConversion.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.ts";
 import { aziendeConPixelAttivo, eventoTroppoVecchio, MAX_TENTATIVI_CAPI } from "../_shared/capiCodaLogica.ts";
@@ -139,6 +140,8 @@ Deno.serve(async (req) => {
       );
     }
 
+    const recovered=await adminClient.rpc("commercial_conversion_recover");
+    if(recovered.error)throw new Error("Conversion recovery unavailable");
     let query = adminClient
       .from("meta_crm_conversion_events")
       .select("id, company_id, entity_type, entity_id, event_kind, event_name, event_id, attempt_count, created_at")
@@ -182,17 +185,22 @@ async function processQueueEvent(
   serviceRoleKey: string,
   event: QueueEvent,
 ) {
-  await adminClient
+  const claim=await adminClient
     .from("meta_crm_conversion_events")
     .update({
       status: "processing",
       attempt_count: Number(event.attempt_count ?? 0) + 1,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", event.id);
+    .eq("id", event.id).in("status",["pending","failed"]).select("id").maybeSingle();
+  if(claim.error) return {id:event.id,status:"failed",error:"Conversion claim unavailable"};
+  if(!claim.data) return {id:event.id,status:"skipped",reason:"already_claimed"};
 
   try {
-    const context = await loadConversionContext(adminClient, event);
+    const fence=await commercialConversionContext(adminClient,event);
+    if(!fence.allowed){await markQueueEvent(adminClient,event.id,"skipped",{payload:{reason:"commercial_consent_or_scope"}});return {id:event.id,status:"skipped",reason:"commercial_consent_or_scope"};}
+    if(fence.scoped&&typeof fence.event_id==="string")event={...event,event_id:fence.event_id};
+    const context = applyCommercialConversion(await loadConversionContext(adminClient, event),fence);
     if (!context.contact || !isMetaAttributed(context.contact, context.entity)) {
       await markQueueEvent(adminClient, event.id, "skipped", {
         payload: { reason: "not_meta_attributed" },
@@ -210,7 +218,10 @@ async function processQueueEvent(
       return { id: event.id, status: "skipped", reason: "troppo_vecchio" };
     }
 
-    const payload = buildCapiPayload(event, context);
+    const currentFence=await commercialConversionContext(adminClient,event);
+    if(!currentFence.allowed)throw new Error("Conversion consent or access revoked");
+    if(currentFence.scoped&&typeof currentFence.event_id==="string")event={...event,event_id:currentFence.event_id};
+    const payload=buildCapiPayload(event,applyCommercialConversion(context,currentFence));
     const capiResponse = await fetch(`${supabaseUrl}/functions/v1/meta-capi-send-event`, {
       method: "POST",
       headers: {
@@ -218,6 +229,7 @@ async function processQueueEvent(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal:AbortSignal.timeout(15000),
     });
     const responsePayload = await readResponsePayload(capiResponse);
 

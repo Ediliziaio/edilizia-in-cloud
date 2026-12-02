@@ -1,3 +1,4 @@
+import {commercialManageRequest} from '../_shared/commercialBookingHandler.ts';
 /**
  * public-booking-gestisci — il cliente sposta o disdice il suo appuntamento
  * dal link personale ricevuto via email (/appuntamento/<token>).
@@ -36,6 +37,9 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
+    const bookingDb=createClient(SUPABASE_URL,SERVICE_ROLE);
+    const advanced=await commercialManageRequest(req,body,{db:bookingDb,secret:SERVICE_ROLE});
+    if(advanced){for(const [k,v] of Object.entries(cors))advanced.headers.set(k,v);return advanced;}
     const token = String(body?.token ?? "").trim();
     const azione = String(body?.action ?? "").trim();
     if (!token || !/^[a-f0-9]{16,64}$/.test(token)) return json({ error: "Link non valido." }, 400);

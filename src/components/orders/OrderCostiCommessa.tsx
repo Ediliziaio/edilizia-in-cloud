@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Fatture e costi → «Altri costi».
  *
@@ -153,8 +154,9 @@ async function apriRicevuta(path: string, messaggioErrore = "Non riesco ad aprir
   window.open(data.signedUrl, "_blank", "noopener,noreferrer");
 }
 
-async function caricaRicevuta(orderId: string, file: File): Promise<string> {
+async function caricaRicevuta(orderId: string, file: File, companyId: string): Promise<string> {
   const path = percorsoRicevuta(orderId, file.name, crypto.randomUUID());
+  await stageCommercialUpload({companyId,bucket:BUCKET,path,sourceType:"order",sourceId:orderId});
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (error) throw new Error(`Ricevuta non caricata: ${error.message}`);
   return path;
@@ -196,7 +198,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
     mutationFn: async ({ costId, file }: { costId: string; file: File }) => {
       const errore = controllaRicevuta(file);
       if (errore) throw new Error(errore);
-      const path = await caricaRicevuta(orderId, file);
+      const path = await caricaRicevuta(orderId, file, companyId!);
       const { error } = await db.from("company_costs").update({ allegato_path: path, allegato_nome: file.name }).eq("id", costId);
       if (error) { await supabase.storage.from(BUCKET).remove([path]); throw error; }
     },
@@ -432,9 +434,10 @@ function useFornitoriCommessa(orderId: string, companyId: string) {
 }
 
 /** La ricevuta letta dall'AI (ai-fattura-ricevuta-ocr senza creare la fattura): il modulo si compila da sé. */
-async function leggiRicevutaConAI(file: File, companyId: string, userId: string): Promise<RicevutaLetta> {
+async function leggiRicevutaConAI(file: File, companyId: string, userId: string, orderId:string): Promise<RicevutaLetta> {
   const ext = (file.name.split(".").pop() ?? "pdf").toLowerCase().replace(/[^a-z0-9]/g, "") || "pdf";
   const path = `${userId}/costo_commessa_${crypto.randomUUID()}.${ext}`;
+  await stageCommercialUpload({companyId,bucket:"silvio-uploads",path,sourceType:"order",sourceId:orderId});
   const { error: upErr } = await supabase.storage.from("silvio-uploads").upload(path, file, { contentType: file.type, upsert: false });
   if (upErr) throw new Error(`File non caricato: ${upErr.message}`);
   const resp = await supabase.functions.invoke("ai-fattura-ricevuta-ocr", {
@@ -487,7 +490,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
     if (!user?.id) return;
     setLettura("in_corso");
     try {
-      const letto = await leggiRicevutaConAI(f, companyId, user.id);
+      const letto = await leggiRicevutaConAI(f, companyId, user.id,orderId);
       const campi = formDaRicevuta(letto);
       // Il fornitore: lo stesso dell'anagrafica, per partita IVA.
       const piva = pivaPulita(letto.cedente?.piva);
@@ -511,7 +514,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
       const daSalvare: FormCostoCommessa = { ...form, importo: lordo != null ? importoIt(lordo) : form.importo };
       const riga = rigaCostoCommessa(daSalvare, { companyId, orderId });
       if (file) { const errore = controllaRicevuta(file); if (errore) throw new Error(errore); }
-      const path = file ? await caricaRicevuta(orderId, file) : null;
+      const path = file ? await caricaRicevuta(orderId, file, companyId!) : null;
       if (costo) {
         const { error } = await db.from("company_costs").update({
           ...campiModificaCosto(daSalvare, { companyId, orderId }),

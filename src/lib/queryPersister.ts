@@ -1,3 +1,4 @@
+import { isCommercialQuery } from "@/lib/commercial/access";
 /**
  * 2026-05-27 (PWA/offline audit): persister React Query su IndexedDB.
  *
@@ -89,7 +90,7 @@ export function createIdbPersister(resolveOwner:()=>string|null=storedQueryCache
       if(!owner || owner!==cacheIdentity)return undefined;
       const restored=await withTimeout(get<{owner:string;client:PersistedClient}>(`${KEY}:${owner}`),3000);
       if(owner!==resolveOwner() || owner!==cacheIdentity || generation!==identityGeneration || restored?.owner!==owner)return undefined;
-      return restored.client;
+      return {...restored.client,clientState:{...restored.client.clientState,queries:restored.client.clientState.queries.filter(query=>!isCommercialQuery(query.queryKey))}};
     },
     removeClient: async () => {
       await removeIdentityQueryCache(resolveOwner());
@@ -177,7 +178,7 @@ const PERSIST_WHITELIST = new Set<string>([
 
 export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
   const root = Array.isArray(queryKey) && typeof queryKey[0] === "string" ? queryKey[0] : null;
-  if (!root) return false;
+  if (!root || isCommercialQuery(queryKey)) return false;
   return PERSIST_WHITELIST.has(root);
 }
 

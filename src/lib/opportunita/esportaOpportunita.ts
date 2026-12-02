@@ -109,7 +109,7 @@ const data = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateStri
 /** Un dettaglio fatto solo di punteggiatura («.», «-») non è un dettaglio. */
 const testoVero = (v: string | null | undefined) => (v && /[\p{L}\p{N}]/u.test(v) ? v.trim() : "");
 
-export function rigaOpportunita(o: OpportunitaDaEsportare, ctx: ContestoEsportazione): Record<string, string> {
+export function rigaOpportunita(o: OpportunitaDaEsportare & {value_visible?:boolean}, ctx: ContestoEsportazione): Record<string, string> {
   const c = o.marketing_contacts || {};
   // Ponderato come la dashboard: la probabilità pesa solo le aperte; vinte piene, perse zero.
   const valore = Number(o.value || 0);
@@ -134,9 +134,9 @@ export function rigaOpportunita(o: OpportunitaDaEsportare, ctx: ContestoEsportaz
     lost_detail: persa && o.lost_reason_category ? testoVero(o.lost_reason || o.loss_reason) : "",
     competitor: persa ? testoVero(o.competitor_won) : "",
     loss_notes: persa ? testoVero(o.loss_notes) : "",
-    value: String(o.value || 0),
+    value: o.value_visible===false ? "" : String(o.value ?? ""),
     probability: String(o.probability ?? ""),
-    weighted_value: String(Math.round(ponderato * 100) / 100),
+    weighted_value: o.value_visible===false ? "" : String(Math.round(ponderato * 100) / 100),
     assigned_to: (o.assigned_to && ctx.venditori[o.assigned_to]) || "",
     source: o.source || "",
     tags: (o.tags || []).join(", "),

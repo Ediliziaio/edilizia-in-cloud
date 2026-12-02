@@ -32,12 +32,27 @@ beforeEach(() => {
   db.tabelle.companies = [{ id: company, name: "Demo test" }];
   db.tabelle.company_feature_overrides = [{ company_id: company, feature_key: "modulo_bagni_attivo", is_enabled: true, access_level: "enabled", expires_at: null }];
   db.rpcs.silvio_context_actor_roles = () => ["company_admin"];
+  // Legacy renderer unit fixture: resource authorization is affirmative here;
+  // actual source RLS is exercised by commercialStorageSql native tests.
+  db.rpcs.commercial_document_service_decision = () => ({allowed:true});
   db.rpcs.whatsapp_record_bathroom_artifact = a => ({ id: "00000000-0000-4000-8000-000000000003",
     company_id: a.p_company, project_id: a.p_project, module: "bagni", model_id: a.p_model, project_revision: a.p_revision,
     fingerprint: a.p_fingerprint, pdf_sha256: a.p_sha256, storage_path: a.p_path, byte_length: a.p_bytes, renderer_version: "documento-edile-bgn-v1" });
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("Exact bathroom PDF generation boundary", () => {
+  it("denies the actual private project before rendering, upload or signing",async()=>{
+    db.rpcs.commercial_document_service_decision=()=>({allowed:false});
+    const render=vi.fn(async()=>pdf());
+    await expect(generateBathroomModelPdf(db,"actor",body(),render)).rejects.toThrow(/Documento/);
+    expect(render).not.toHaveBeenCalled();expect(upload).not.toHaveBeenCalled();expect(sign).not.toHaveBeenCalled();
+  });
+  it("rechecks project authorization after rendering before uploading",async()=>{
+    await expect(generateBathroomModelPdf(db,"actor",body(),async()=>{
+      db.rpcs.commercial_document_service_decision=()=>({allowed:false});return pdf();
+    })).rejects.toThrow(/Documento/);
+    expect(upload).not.toHaveBeenCalled();expect(sign).not.toHaveBeenCalled();
+  });
   it("accepts the frozen exact project, not a company default", () => expect(validateBathroomRenderInput(fixture())).toMatchObject({ modelId: "vasca-doccia", projectId: project }));
   it("rejects missing snapshots, different intervention and foreign lines", () => {
     const missing = fixture(); missing.progetto.modello_snapshot = null as never;

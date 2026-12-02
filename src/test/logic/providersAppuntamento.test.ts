@@ -63,3 +63,4 @@ describe("Provider degli appuntamenti pubblici",()=>{
     finally {warning.mockRestore();vi.unstubAllGlobals();}
   });
 });
+it('never routes a reassigned booking to its stale former member; resolves only current pool membership',async()=>{const f=fixture({member:true,google:true});f.rows.marketing_calendars[0].team_calendar_ids=['member','new-member'];f.rows.marketing_calendars[1].owner_id='excluded-old';f.rows.marketing_calendars.push({id:'new-member',company_id:companyId,owner_id:'collega',is_active:true,external_provider:'google',external_connection_id:'new-conn',external_calendar_id:'new-external'});expect(await providersAppuntamento(f.db,args)).toEqual(['google']);expect(f.requests.some(r=>r.table==='marketing_calendars'&&r.filters.id==='new-member'&&r.filters.owner_id==='collega')).toBe(true);});

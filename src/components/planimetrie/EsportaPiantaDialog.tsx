@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { SceltaSoluzioneArredi } from "./SceltaSoluzioneArredi";
 import { ElencoControlli } from "./ControlloPrimaDellUso";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
@@ -374,6 +375,7 @@ export function EsportaPiantaDialog({
       const a = fascicoloPdf ? await preparaFascicolo(cartiglio) : tavoleComparabili ? await preparaPdf(cartiglio) : await allegatoPreventivo(vista, cartiglio, { stile });
       const percorso = `${effectiveCompany.id}/planimetrie/${planimetriaId}-v${versione}-${Date.now()}.pdf`;
       const corpo = new Uint8Array(a.dati).buffer as ArrayBuffer;
+      await stageCommercialUpload({companyId:effectiveCompany.id,bucket:"quote-materials",path:percorso,sourceType:"quote",sourceId:preventivoId});
       const { error: errFile } = await supabase.storage.from("quote-materials").upload(percorso, new Blob([corpo], { type: "application/pdf" }), { contentType: "application/pdf" });
       if (errFile) throw new Error(tr("Il file della pianta non si è caricato: controlla di poter modificare i preventivi."));
       const { data: utente } = await supabase.auth.getUser();

@@ -2,8 +2,8 @@ import "fake-indexeddb/auto";
 import { Blob as NodeBlob, File as NodeFile } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-const api = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), upload: vi.fn(), download: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: api.from, rpc: api.rpc, storage: { from: () => ({ upload: api.upload, download: api.download }) } } }));
+const api = vi.hoisted(() => ({ getUser:vi.fn(), from: vi.fn(), rpc: vi.fn(), upload: vi.fn(), download: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth:{getUser:api.getUser}, from: api.from, rpc: api.rpc, storage: { from: () => ({ upload: api.upload, download: api.download }) } } }));
 import { computoCloudAttivo, confermaProgettoComputo, ConflittoComputoCloud, improntaComputo, leggiComputoCloud, percorsoAllegatoComputo, preparaAllegatiCloud, salvaComputoCloud } from "@/lib/computo/cloudComputo";
 import { bozzaVuota, voceVuota, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { nuovaPlanimetria } from "../../../shared/planimetrie/modello";
@@ -12,7 +12,7 @@ import { DEMO_COMPANY_2_ID as company } from "@/lib/constants/demoCompany";
 const id = "e2f3c53c-14b2-4e29-b68f-5dafcbb4acbd";
 beforeAll(() => { vi.stubGlobal("Blob", NodeBlob); vi.stubGlobal("crypto", webcrypto); });
 afterAll(() => vi.unstubAllGlobals());
-beforeEach(() => { vi.clearAllMocks(); api.upload.mockResolvedValue({ error: null }); });
+beforeEach(() => { vi.clearAllMocks(); api.getUser.mockResolvedValue({data:{user:{id:"actual-actor"}},error:null});api.rpc.mockResolvedValue({data:"stage-id",error:null}); api.upload.mockResolvedValue({ error: null }); });
 function table(result: unknown) {
   const chain = { insert: vi.fn(), update: vi.fn(), select: vi.fn(), eq: vi.fn(), single: vi.fn(), maybeSingle: vi.fn() };
   for (const key of ["insert", "update", "select", "eq"] as const) chain[key].mockReturnValue(chain);
@@ -72,6 +72,19 @@ describe("computo nel gestionale per ogni azienda", () => {
     table({ data: { id, revision: 1 }, error: null }); api.upload.mockResolvedValue({ error: { statusCode: "409" } });
     await salvaComputoCloud(company, id, scope, { ...bozzaVuota(), allegati: [{ ...meta, includi: false }] }, 0);
     expect(api.upload).toHaveBeenCalledWith(percorsoAllegatoComputo(company, id, meta.id), expect.anything(), { contentType: "application/pdf", upsert: false });
+  });
+  it.each([0,2])("autorizza la fonte vera prima del caricamento nella revisione %s", async revision => {
+    const draftId=crypto.randomUUID(),scope=crypto.randomUUID();
+    const meta=await caricaAllegatoLocale(scope,new NodeFile(["private"],"private.pdf",{type:"application/pdf"}) as unknown as File,"planimetria");
+    table({data:{id:draftId,revision:revision+1},error:null});
+    await salvaComputoCloud(company,draftId,scope,{...bozzaVuota(),allegati:[meta]},revision);
+    expect(api.rpc).toHaveBeenCalledWith("commercial_storage_stage",expect.objectContaining({p_source_type:revision===0?"personal_upload":"computo_preventivo_drafts",p_source_id:revision===0?"actual-actor":draftId,p_path:percorsoAllegatoComputo(company,draftId,meta.id)}));
+    expect(api.rpc.mock.invocationCallOrder[0]).toBeLessThan(api.upload.mock.invocationCallOrder[0]);
+  });
+  it("non carica allegati né aggiorna una bozza dopo revoca della fonte",async()=>{
+    const draftId=crypto.randomUUID(),scope=crypto.randomUUID();const meta=await caricaAllegatoLocale(scope,new NodeFile(["private"],"private.pdf",{type:"application/pdf"}) as unknown as File,"planimetria");
+    const t=table({data:{id:draftId,revision:2},error:null});api.rpc.mockResolvedValue({data:null,error:{code:"42501"}});
+    await expect(salvaComputoCloud(company,draftId,scope,{...bozzaVuota(),allegati:[meta]},1)).rejects.toMatchObject({code:"42501"});expect(api.upload).not.toHaveBeenCalled();expect(t.update).not.toHaveBeenCalled();
   });
   it("non conferma i dati se un file manca", async () => {
     const scope = crypto.randomUUID(); const meta = await caricaAllegatoLocale(scope, new NodeFile(["test"], "foto.jpg", { type: "image/jpeg" }) as unknown as File, "foto");

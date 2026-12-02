@@ -1,3 +1,4 @@
+import { CommercialAccessWorkspace } from "@/components/commercial/CommercialAccessWorkspace";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -647,6 +648,7 @@ export default function SettingsUserDetail() {
               readOnly={!puoGestirePersone}
               onDirtyChange={setPermessiDirty}
             />
+            <CommercialAccessWorkspace subjectId={userData.id}/>
             </div>
           )}
           {schedaVisibile === "sessions" && <UserSessionsTab userId={userId!} puoChiudere={puoGestirePersone} />}

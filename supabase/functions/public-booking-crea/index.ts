@@ -1,3 +1,4 @@
+import {commercialBookingRequest} from '../_shared/commercialBookingHandler.ts';
 /**
  * public-booking-crea — prenotazione dalla pagina pubblica /prenota/:slug.
  *
@@ -47,6 +48,9 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
+    const bookingDb=createClient(SUPABASE_URL,SERVICE_ROLE);
+    const advanced=await commercialBookingRequest(req,body,{db:bookingDb,secret:SERVICE_ROLE},'create');
+    if(advanced){for(const [k,v] of Object.entries(cors))advanced.headers.set(k,v);return advanced;}
     const slug = String(body?.slug ?? "").trim().toLowerCase();
     const data = String(body?.date ?? "").trim();          // yyyy-MM-dd
     const ora = String(body?.time ?? "").trim().slice(0, 5); // HH:mm

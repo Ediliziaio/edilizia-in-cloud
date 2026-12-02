@@ -912,7 +912,7 @@ export default function MarketingCalendar() {
   };
 
   const apriSchedaMappa = async (id: string, proposta?: PropostaAppuntamentoMappa) => {
-    const { data, error } = await supabase.from("appointments").select(CAMPI_SCHEDA)
+    const { data, error } = await supabase.from("appointments").select("*")
       .eq("company_id", companyId!).eq("id", id).maybeSingle();
     if (error || !data) { toast.error(tr("Impossibile aprire la scheda dell’appuntamento")); return; }
     openEditDialog(data, proposta);

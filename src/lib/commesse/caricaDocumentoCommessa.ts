@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Carica un file tra i documenti della commessa: storage (bucket degli
  * allegati, prefisso orders/<commessa>/) e una riga in order_attachments,
@@ -29,6 +30,7 @@ export async function caricaDocumentoCommessa(p: {
   const folderId = cartellaSuggerita(p.file.name, cartelle ?? []);
 
   const percorso = percorsoDocumento(p.orderId, p.file.name);
+  await stageCommercialUpload({companyId:p.companyId,bucket:ATTACHMENTS_BUCKET,path:percorso,sourceType:"order",sourceId:p.orderId});
   const { error: e1 } = await supabase.storage.from(ATTACHMENTS_BUCKET).upload(percorso, p.file, { contentType: tipo });
   if (e1) throw e1;
   const { data, error: e2 } = await supabase.from("order_attachments").insert({

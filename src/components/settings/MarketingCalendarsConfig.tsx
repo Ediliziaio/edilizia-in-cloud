@@ -1,3 +1,7 @@
+import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { CommercialBookingWizard } from "@/components/commercial/CommercialBookingWizard";
+import { DEFAULT_BOOKING_SETTINGS } from "@/lib/commercial/booking";
 import { useState } from "react";
 import { registraCanaleCalendario } from "@/hooks/useCalendariLavori";
 import CompanyCalendarsOverview from "@/components/integrations/CompanyCalendarsOverview";
@@ -179,6 +183,10 @@ export default function MarketingCalendarsConfig() {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
+  const flags=useFeatureFlags();
+  const advancedBooking=flags.isFeatureEnabled("crm_public_calendars")&&flags.isFeatureEnabled("crm_self_booking");
+  const [wizardCreate,setWizardCreate]=useState(false);
+  const [wizardCalendarId,setWizardCalendarId]=useState<string|null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCalendar, setEditingCalendar] = useState<MarketingCalendar | null>(null);
   const [sharingCalendar, setSharingCalendar] = useState<MarketingCalendar | null>(null);
@@ -317,6 +325,9 @@ export default function MarketingCalendarsConfig() {
     enabled: !!effectiveCompanyId,
   });
 
+  const calendarAccess=useCommercialCapabilities(effectiveCompanyId,"calendar",calendars.map(c=>c.id));
+  const canConfigureCalendar=(id:string)=>canManageCalendars&&calendarAccess.can(id,"configure");
+
   // Quali calendari hanno almeno una fascia oraria attiva: serve per avvisare
   // che un link pubblico senza orari non mostrera' nessuno slot.
   const { data: calendariConOrari = new Set<string>() } = useQuery({
@@ -402,6 +413,7 @@ export default function MarketingCalendarsConfig() {
       const { data: creato, error } = await supabase.from("marketing_calendars").insert({
         company_id: effectiveCompanyId,
         created_by: user.id,
+        ...(wizardCreate?{booking_settings:{...DEFAULT_BOOKING_SETTINGS,published:false}}:{}),
         name,
         description: data.description || null,
         color: data.color || null,
@@ -489,6 +501,8 @@ export default function MarketingCalendarsConfig() {
       }
       invalidaCalendari();
       setDialogOpen(false);
+      if(wizardCreate&&esito.id)setWizardCalendarId(esito.id);
+      setWizardCreate(false);
     },
     onError: (e: Error) => toast.error(e.message || t("Impossibile creare il calendario")),
   });
@@ -496,7 +510,7 @@ export default function MarketingCalendarsConfig() {
   const updateCalendar = useMutation({
     mutationFn: async ({ id, ...data }: CalendarFormData & { id: string }) => {
       if (!effectiveCompanyId) throw new Error(t("Azienda non disponibile."));
-      if (!canManageCalendars) throw new Error(t("Non hai i permessi per modificare calendari."));
+      if (!canConfigureCalendar(id)) throw new Error(t("Non hai i permessi per modificare calendari."));
       const { name, duration, maxDailyKm, bookingSlug, calendarType, meetingProvider } = validateCalendarPayload(data);
       await assertNoDuplicateCalendarName(name, id);
       if (await isBookingSlugTaken(bookingSlug, id)) {
@@ -563,7 +577,7 @@ export default function MarketingCalendarsConfig() {
   const toggleActive = useMutation({
     mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
       if (!effectiveCompanyId) throw new Error(t("Azienda non disponibile."));
-      if (!canManageCalendars) throw new Error(t("Non hai i permessi per modificare calendari."));
+      if (!canConfigureCalendar(id)) throw new Error(t("Non hai i permessi per modificare calendari."));
       const { error } = await supabase.from("marketing_calendars").update({ is_active }).eq("id", id).eq("company_id", effectiveCompanyId!);
       if (error) throw error;
     },
@@ -576,7 +590,7 @@ export default function MarketingCalendarsConfig() {
   const ensureBookingSlug = useMutation({
     mutationFn: async (calendar: MarketingCalendar) => {
       if (!effectiveCompanyId) throw new Error(t("Azienda non disponibile."));
-      if (!canManageCalendars) throw new Error(t("Non hai i permessi per modificare calendari."));
+      if (!canConfigureCalendar(calendar.id)) throw new Error(t("Non hai i permessi per modificare calendari."));
       const bookingSlug = await getAvailableBookingSlug(calendar.booking_slug || calendar.name, calendar.id);
       const { error } = await supabase
         .from("marketing_calendars")
@@ -597,7 +611,7 @@ export default function MarketingCalendarsConfig() {
   const deleteCalendar = useMutation({
     mutationFn: async (id: string) => {
       if (!effectiveCompanyId) throw new Error(t("Azienda non disponibile."));
-      if (!canManageCalendars) throw new Error(t("Non hai i permessi per eliminare calendari."));
+      if (!canManageCalendars||!calendarAccess.can(id,"delete")) throw new Error(t("Non hai i permessi per eliminare calendari."));
       const { count, error: countError } = await supabase
         .from("appointments")
         .select("id", { count: "exact", head: true })
@@ -644,7 +658,7 @@ export default function MarketingCalendarsConfig() {
   const saveAvailability = useMutation({
     mutationFn: async (rows: { day_of_week: number; start_time: string; end_time: string; is_enabled: boolean }[]) => {
       if (!calendarioOrariId || !effectiveCompanyId) throw new Error(t("Dati mancanti"));
-      if (!canManageCalendars) throw new Error(t("Non hai i permessi per modificare gli orari."));
+      if (!canConfigureCalendar(calendarioOrariId)) throw new Error(t("Non hai i permessi per modificare gli orari."));
       validateAvailabilityRows(rows);
       // Delete existing weekly rows, then insert new
       const { error: deleteError } = await supabase.from("marketing_calendar_availability")
@@ -824,7 +838,8 @@ export default function MarketingCalendarsConfig() {
                 </SelectContent>
               </Select>
             </div>
-            <Button onClick={() => { setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="gap-2 max-md:h-11 max-md:w-full">
+            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="min-h-11">{t("Configura showroom")}</Button>}
+            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="gap-2 max-md:h-11 max-md:w-full">
               <Plus className="h-4 w-4" /> {t("Nuovo calendario")}
             </Button>
           </div>
@@ -849,7 +864,7 @@ export default function MarketingCalendarsConfig() {
                 <CalendarDays className="h-12 w-12 text-muted-foreground mb-4" />
                 <h2 className="text-lg font-medium mb-1">{t("Nessun calendario")}</h2>
                 <p className="text-muted-foreground mb-4">{t("Crea il tuo primo calendario per iniziare")}</p>
-                <Button onClick={() => { setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="gap-2 max-md:h-11">
+                <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="gap-2 max-md:h-11">
                   <Plus className="h-4 w-4" /> {t("Nuovo calendario")}
                 </Button>
               </CardContent>
@@ -948,7 +963,7 @@ export default function MarketingCalendarsConfig() {
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">{appointmentCountsByCalendar[cal.id] || 0}</TableCell>
                       <TableCell className="max-sm:px-2">
-                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canManageCalendars || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
+                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
                       </TableCell>
                       <TableCell className="hidden min-[1700px]:table-cell text-muted-foreground text-sm">
                         {/* 2026-05-27: guard contro updated_at null/invalid che
@@ -963,13 +978,14 @@ export default function MarketingCalendarsConfig() {
                       </TableCell>
                       <TableCell className="text-right max-sm:px-2">
                         <div className="flex items-center justify-end gap-1">
+                          {advancedBooking&&<Button variant="ghost" size="icon" disabled={!canConfigureCalendar(cal.id)} onClick={()=>setWizardCalendarId(cal.id)} aria-label={t("Configura prenotazioni showroom")} className="min-h-11 min-w-11"><CalendarDays className="h-4 w-4"/></Button>}
                           <Button variant="ghost" size="icon" onClick={() => setSharingCalendar(cal)} title={t("Condividi il link di prenotazione")} aria-label={t("Condividi il link di «{name}»", { name: String(cal.name ?? "") })} className="max-md:h-11 max-md:w-11">
                             <Share2 className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" disabled={!canManageCalendars} onClick={() => { setEditingCalendar(cal); setDialogOpen(true); }} aria-label={t("Modifica «{name}»", { name: String(cal.name ?? "") })} className="max-md:h-11 max-md:w-11">
+                          <Button variant="ghost" size="icon" disabled={!canConfigureCalendar(cal.id)} onClick={() => { setEditingCalendar(cal); setDialogOpen(true); }} aria-label={t("Modifica «{name}»", { name: String(cal.name ?? "") })} className="max-md:h-11 max-md:w-11">
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" disabled={!canManageCalendars} onClick={() => setDeleteId(cal.id)} aria-label={t("Elimina «{name}»", { name: String(cal.name ?? "") })} className="text-destructive hover:text-destructive max-md:h-11 max-md:w-11">
+                          <Button variant="ghost" size="icon" disabled={!canManageCalendars||!calendarAccess.can(cal.id,"delete")} onClick={() => setDeleteId(cal.id)} aria-label={t("Elimina «{name}»", { name: String(cal.name ?? "") })} className="text-destructive hover:text-destructive max-md:h-11 max-md:w-11">
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -1234,6 +1250,7 @@ export default function MarketingCalendarsConfig() {
       </Tabs>
 
       {/* Dialogs */}
+      {wizardCalendarId&&effectiveCompanyId&&advancedBooking&&<CommercialBookingWizard key={wizardCalendarId} companyId={effectiveCompanyId} calendarId={wizardCalendarId} onClose={()=>setWizardCalendarId(null)} onEditCalendar={()=>{const cal=calendars.find(c=>c.id===wizardCalendarId);if(cal){setEditingCalendar(cal);setDialogOpen(true);}setWizardCalendarId(null);}} onAvailability={()=>{setSelectedCalendarId(wizardCalendarId);setWizardCalendarId(null);handleTabChange("availability");}} onShare={()=>{const cal=calendars.find(c=>c.id===wizardCalendarId);if(cal)setSharingCalendar(cal);}}/>}
       <CalendarDialog
         open={dialogOpen}
         onOpenChange={(v) => { setDialogOpen(v); if (!v) setEditingCalendar(null); }}

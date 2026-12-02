@@ -97,6 +97,10 @@ export interface SmsAutomationLog {
 // ─── Form data ────────────────────────────────────────────────
 
 export interface SmsComposeFormData {
+  commercialOpportunityId?: string;
+  commercialCalendarId?: string;
+  contact_id?: string;
+  reply_to_id?: string;
   to_number: string;
   body: string;
   trigger_entity?: SmsTriggerEntity;

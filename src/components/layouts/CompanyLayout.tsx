@@ -1,3 +1,4 @@
+import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
@@ -156,7 +157,9 @@ function AssistenteAzienda({ mostraPulsante }: { mostraPulsante: boolean }) {
   const [pulsanteCaricato, setPulsanteCaricato] = useState(false);
   const [richiestaChat, setRichiestaChat] = useState<{ draft?: string } | null>(null);
   useEffect(() => {
-    if (mostraPulsante) setPulsanteCaricato(true);
+    if (!mostraPulsante) return;
+    const timer=window.setTimeout(()=>setPulsanteCaricato(true),0);
+    return ()=>window.clearTimeout(timer);
   }, [mostraPulsante]);
   useEffect(() => {
     const apri = (evento: Event) => {
@@ -1438,34 +1441,10 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   );
 });
 
-export function CompanyLayout() {
-  const {
-    user,
-    effectiveCompany,
-    isImpersonating,
-    multiCompanyAccesses,
-    selectedMultiCompanyId,
-    switchMultiCompany,
-    role,
-    userRoles,
-  } = useAuth();
-  const permissions = usePermissions();
-  const t = useT();
-  const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
-  const isMobile = useIsMobile();
-  const showSupport = permissions.canViewTickets && isModuleEnabled("tickets");
-  useCustomCSS();
-  const navigate = useNavigate();
-  // null indica che l'utente non ha ancora aperto il pannello. Dopo il primo
-  // utilizzo restano montati per conservare i dati locali e il focus dei dialog.
-  const [supportOpen, setSupportOpen] = useState<boolean | null>(null);
-  const [channelDialogOpen, setChannelDialogOpen] = useState<boolean | null>(null);
-  const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
-  const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
-  const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
-  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
-  const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
-  const location = useLocation();
+/** Tenant resolution must run before the protected frame mounts. */
+function useCompanyLayoutTenantSetup(){
+  const {effectiveCompany,isImpersonating,multiCompanyAccesses,selectedMultiCompanyId,switchMultiCompany,role,userRoles}=useAuth();
+  const location=useLocation();const navigate=useNavigate();
   const commercialistaParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   // Modalità commercialista FORZATA se role='accountant', anche se l'utente
   // è entrato dal company switcher senza i query param. Garantisce sidebar
@@ -1588,6 +1567,58 @@ export function CompanyLayout() {
     }
   }, [isCommercialistaMode, location.pathname, location.search, navigate]);
 
+  // Preventivatore Verticalizzato — FASE 1.4
+  // Gate onboarding vertical: se l'azienda corrente non ha ancora completato la
+  // scelta del settore (onboarding_vertical_completed=false) forziamo il redirect
+  // a /azienda/onboarding/vertical. Escludiamo:
+  // - impersonation super_admin: il super_admin non deve subire onboarding del tenant;
+  // - chi non è amministratore: il settore lo sceglie il titolare. Il 14/09 una
+  //   call center di BeMade è stata mandata qui al primo accesso e l'ha scelto;
+  // - la pagina di onboarding stessa (evita loop).
+  const onboardingVerticalDone =
+    (effectiveCompany as unknown as { onboarding_vertical_completed?: boolean } | null)
+      ?.onboarding_vertical_completed;
+  useEffect(() => {
+    if (isImpersonating) return;
+    if (!effectiveCompany) return;
+    if (!puoScegliereSettore(role, userRoles)) return;
+    if (onboardingVerticalDone !== false) return;
+    if (location.pathname === "/azienda/onboarding/vertical") return;
+    navigate("/azienda/onboarding/vertical", { replace: true });
+  }, [isImpersonating, effectiveCompany, role, userRoles, onboardingVerticalDone, location.pathname, navigate]);
+
+  return {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega};
+}
+
+export function CompanyLayout(){
+  const tenant=useCompanyLayoutTenantSetup();
+  return <CommercialAccessBoundary><CompanyLayoutFrame tenant={tenant}/></CommercialAccessBoundary>;
+}
+
+function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutTenantSetup>}) {
+  const {
+    user,
+    effectiveCompany,
+  } = useAuth();
+  const permissions = usePermissions();
+  const t = useT();
+  const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
+  const isMobile = useIsMobile();
+  const showSupport = permissions.canViewTickets && isModuleEnabled("tickets");
+  useCustomCSS();
+  const navigate = useNavigate();
+  // null indica che l'utente non ha ancora aperto il pannello. Dopo il primo
+  // utilizzo restano montati per conservare i dati locali e il focus dei dialog.
+  const [supportOpen, setSupportOpen] = useState<boolean | null>(null);
+  const [channelDialogOpen, setChannelDialogOpen] = useState<boolean | null>(null);
+  const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
+  const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
+  const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
+  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
+  const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
+  const location = useLocation();
+  const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
+
   // True only when the current path goes deeper than the matched nav item (sub-page)
   const isSubPage = !!pageUrl && location.pathname !== pageUrl;
 
@@ -1616,26 +1647,6 @@ export function CompanyLayout() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
-
-  // Preventivatore Verticalizzato — FASE 1.4
-  // Gate onboarding vertical: se l'azienda corrente non ha ancora completato la
-  // scelta del settore (onboarding_vertical_completed=false) forziamo il redirect
-  // a /azienda/onboarding/vertical. Escludiamo:
-  // - impersonation super_admin: il super_admin non deve subire onboarding del tenant;
-  // - chi non è amministratore: il settore lo sceglie il titolare. Il 14/09 una
-  //   call center di BeMade è stata mandata qui al primo accesso e l'ha scelto;
-  // - la pagina di onboarding stessa (evita loop).
-  const onboardingVerticalDone =
-    (effectiveCompany as unknown as { onboarding_vertical_completed?: boolean } | null)
-      ?.onboarding_vertical_completed;
-  useEffect(() => {
-    if (isImpersonating) return;
-    if (!effectiveCompany) return;
-    if (!puoScegliereSettore(role, userRoles)) return;
-    if (onboardingVerticalDone !== false) return;
-    if (location.pathname === "/azienda/onboarding/vertical") return;
-    navigate("/azienda/onboarding/vertical", { replace: true });
-  }, [isImpersonating, effectiveCompany, role, userRoles, onboardingVerticalDone, location.pathname, navigate]);
 
   const [npsOpen, setNpsOpen] = useState(false);
 

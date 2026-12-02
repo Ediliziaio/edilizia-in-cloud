@@ -1,3 +1,4 @@
+import {sameCommercialEmailChannel} from '../_shared/commercialEmailContext.ts';
 /**
  * email-thread-resolver — assegna thread_id alle email_inbox senza thread.
  *
@@ -29,6 +30,10 @@ const CORS = {
 };
 
 interface InboxRow {
+  commercial_pipeline_id?:string|null;
+  commercial_calendar_id?:string|null;
+  commercial_opportunity_id?:string|null;
+  commercial_unresolved?:boolean;
   id: string;
   user_id: string;
   company_id: string;
@@ -92,7 +97,7 @@ Deno.serve(async (req) => {
   // 1) Carica candidati: email_inbox senza thread_id
   let query = supabase
     .from("email_inbox")
-    .select("id, user_id, company_id, message_id, in_reply_to, from_email, to_email, subject, received_at, is_read, is_starred, attachments, raw_text")
+    .select("id, user_id, company_id, message_id, in_reply_to, from_email, to_email, subject, received_at, is_read, is_starred, attachments, raw_text,commercial_pipeline_id,commercial_calendar_id,commercial_opportunity_id,commercial_unresolved")
     .is("thread_id", null)
     .not("user_id", "is", null)
     .order("received_at", { ascending: true })
@@ -113,6 +118,7 @@ Deno.serve(async (req) => {
 
   for (const row of (candidates ?? []) as InboxRow[]) {
     try {
+      if(row.commercial_unresolved)continue;
       const subjectNorm = normalizeSubject(row.subject);
       const participants = uniqEmails([row.from_email, row.to_email]);
       const hasAttach = Array.isArray(row.attachments) && (row.attachments as unknown[]).length > 0;
@@ -122,12 +128,12 @@ Deno.serve(async (req) => {
       if (row.in_reply_to) {
         const { data: refParent } = await supabase
           .from("email_inbox")
-          .select("thread_id")
+          .select("thread_id,commercial_pipeline_id,commercial_calendar_id,commercial_opportunity_id,commercial_unresolved")
           .eq("user_id", row.user_id)
           .eq("message_id", row.in_reply_to)
           .not("thread_id", "is", null)
           .maybeSingle();
-        if (refParent?.thread_id) threadId = refParent.thread_id as string;
+        if (refParent?.thread_id&&sameCommercialEmailChannel(row,refParent)) threadId = refParent.thread_id as string;
       }
 
       // b) Match per subject_normalized recente (30gg)
@@ -135,7 +141,7 @@ Deno.serve(async (req) => {
         const cutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
         const { data: existing } = await supabase
           .from("email_threads")
-          .select("id, participants")
+          .select("id, participants,commercial_pipeline_id,commercial_calendar_id,commercial_opportunity_id,commercial_unresolved")
           .eq("user_id", row.user_id)
           .eq("subject_normalized", subjectNorm)
           .gte("last_received_at", cutoff)
@@ -145,7 +151,7 @@ Deno.serve(async (req) => {
         // Match se almeno un participante in comune
         if (existing && existing.length > 0) {
           const overlap = existing.find((t) =>
-            (t.participants as string[]).some((p) => participants.includes(p))
+            sameCommercialEmailChannel(row,t)&&(t.participants as string[]).some((p) => participants.includes(p))
           );
           if (overlap) threadId = overlap.id as string;
         }
@@ -161,6 +167,7 @@ Deno.serve(async (req) => {
           .insert({
             user_id: row.user_id,
             company_id: row.company_id,
+            commercial_pipeline_id:row.commercial_pipeline_id??null,commercial_calendar_id:row.commercial_calendar_id??null,commercial_opportunity_id:row.commercial_opportunity_id??null,
             subject_normalized: subjectNorm,
             participants,
             message_count: 1,
@@ -181,7 +188,7 @@ Deno.serve(async (req) => {
         created++;
       } else {
         // Update counters thread esistente
-        await supabase.rpc("email_thread_increment", {
+        await Promise.resolve(supabase.rpc("email_thread_increment", {
           p_thread_id: threadId,
           p_unread_delta: row.is_read ? 0 : 1,
           p_starred: row.is_starred,
@@ -189,7 +196,7 @@ Deno.serve(async (req) => {
           p_received_at: row.received_at,
           p_new_participants: participants,
           p_preview: row.raw_text ? row.raw_text.slice(0, 200) : null,
-        }).then((r) => {
+        })).then((r) => {
           if (r.error) errors.push(`Increment thread ${threadId}: ${r.error.message}`);
         }).catch((e) => {
           errors.push(`Increment thread ${threadId}: ${e instanceof Error ? e.message : String(e)}`);

@@ -1,3 +1,5 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { companyWaInvoke } from "@/hooks/useCompanyWhatsappLocale";
 /**
  * QuickContactSendDialog — popup rapido per inviare SMS / WhatsApp / Email a un
  * contatto, senza navigare via dalla pagina corrente (es. dialog opportunità).
@@ -46,6 +48,8 @@ interface QuickContactSendDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contactId?: string | null;
+  commercialOpportunityId?: string | null;
+  commercialCalendarId?: string | null;
   name?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -101,7 +105,7 @@ function parseEmails(raw: string): string[] {
 
 export function QuickContactSendDialog({
   open, onOpenChange, contactId, name, phone, email, context, defaultChannel = "sms", onSent,
-  prefill, initialAttachments, orderId, azioniExtra,
+  prefill, initialAttachments, orderId, azioniExtra, commercialOpportunityId, commercialCalendarId,
 }: QuickContactSendDialogProps) {
   const tr = useT();
   const { user, effectiveCompany } = useAuth();
@@ -123,6 +127,7 @@ export function QuickContactSendDialog({
   const isPlatformContext = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
   const [waLocaleText, setWaLocaleText] = useState("");
   const [waLocaleSending, setWaLocaleSending] = useState(false);
+  const waLocaleRequest=useRef<{source:string;text:string;id:string}|null>(null);
   const [waSending, setWaSending] = useState(false);
   const [waSeedText, setWaSeedText] = useState("");
   const [waSeedAt, setWaSeedAt] = useState(0);
@@ -146,7 +151,7 @@ export function QuickContactSendDialog({
   const [pannello, setPannello] = useState<"ai" | "allegati" | "template" | null>(null);
   const [avvisoAllegato, setAvvisoAllegato] = useState(false);
   const [bozzaTornata, setBozzaTornata] = useState(false);
-  const destinatario = contactId || email || cleanPhone || "contatto";
+  const destinatario = commercialOpportunityId?`opportunity:${commercialOpportunityId}`:commercialCalendarId?`calendar:${commercialCalendarId}`:contactId || email || cleanPhone || "contatto";
 
   useEffect(() => {
     if (open) {
@@ -216,7 +221,7 @@ export function QuickContactSendDialog({
     if (!smsText.trim()) return;
     try {
       const testo = smsText.trim();
-      await sendSmsAsync({ to_number: phone ?? cleanPhone, body: testo, trigger_ref: contactId ?? null });
+      await sendSmsAsync({ to_number: phone ?? cleanPhone, body: testo, trigger_ref: contactId ?? null, commercialOpportunityId:commercialOpportunityId??undefined,commercialCalendarId:commercialCalendarId??undefined,...((commercialOpportunityId||commercialCalendarId)&&contactId?{contact_id:contactId}:{}) });
       dopoInvio({ channel: "sms", body: testo }); onSent?.(); onOpenChange(false);
     } catch { /* toast nel hook */ }
   };
@@ -303,6 +308,8 @@ export function QuickContactSendDialog({
       const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
       const storagePath = `${user.id}/quick/${crypto.randomUUID()}-${safe}`;
       setAttachments((a) => [...a, { name: file.name, size: file.size, mime: file.type || "application/octet-stream", storage_path: storagePath, uploading: true }]);
+      try{if(!effectiveCompany?.id)throw new Error("Modifica non consentita");
+      await stageCommercialUpload({companyId:effectiveCompany.id,bucket:"email-attachments",path:storagePath,sourceType:commercialOpportunityId?"opportunity":orderId?"order":"personal_upload",sourceId:commercialOpportunityId??orderId??undefined});}catch{setAttachments(a=>a.filter(x=>x.storage_path!==storagePath));toast.error(tr("Upload fallito: {name}",{name:file.name}));continue;}
       const { error } = await supabase.storage.from("email-attachments").upload(storagePath, file, { contentType: file.type || "application/octet-stream", upsert: false });
       if (error) {
         setAttachments((a) => a.filter((x) => x.storage_path !== storagePath));
@@ -344,6 +351,8 @@ export function QuickContactSendDialog({
           subject, body_text: finalText, body_html: finalHtml,
           attachments: attachments.filter((a) => !a.uploading).map((a) => ({ filename: a.name, size: a.size, mime: a.mime, storage_path: a.storage_path, ...(a.bucket ? { bucket: a.bucket } : {}) })),
           status: "queued",
+          ...(commercialOpportunityId?{commercial_opportunity_id:commercialOpportunityId}:{}),
+          ...(commercialCalendarId?{commercial_calendar_id:commercialCalendarId}:{}),
         })
         .select("id").single();
       if (insErr) throw insErr;
@@ -469,7 +478,7 @@ export function QuickContactSendDialog({
                   if (!effectiveCompany?.id) { toast.error(tr("Azienda non disponibile")); return false; }
                   setWaSending(true);
                   try {
-                    const payload: Record<string, unknown> = { idempotency_key: idempotencyKey, company_id: effectiveCompany.id, to: cleanPhone, wa_number_id: waNumberId, ...(contactId ? { contact_id: contactId } : {}) };
+                    const payload: Record<string, unknown> = { idempotency_key: idempotencyKey, company_id: effectiveCompany.id, to: cleanPhone, wa_number_id: waNumberId, ...(contactId ? { contact_id: contactId } : {}),...(commercialOpportunityId?{commercialOpportunityId}:{}),...(commercialCalendarId?{commercialCalendarId}:{}) };
                     if (template) payload.template = { name: template.name, language: template.language, variables: template.variables };
                     else payload.text = { body: content };
                     const { data, error } = await supabase.functions.invoke("whatsapp-send", { body: payload });
@@ -519,12 +528,13 @@ export function QuickContactSendDialog({
                         if (waLocaleSending) return;
                         setWaLocaleSending(true);
                         try {
-                          const { error } = await supabase.functions.invoke("openwa-gateway", {
+                          if(commercialOpportunityId){if(!waLocaleRequest.current||waLocaleRequest.current.source!==commercialOpportunityId||waLocaleRequest.current.text!==waLocaleText.trim())waLocaleRequest.current={source:commercialOpportunityId,text:waLocaleText.trim(),id:crypto.randomUUID()};await companyWaInvoke("send_context",effectiveCompany!.id,{context:{type:"opportunity",id:commercialOpportunityId},request_id:waLocaleRequest.current.id,text:waLocaleText.trim()});}
+                          else{const { error } = await supabase.functions.invoke("openwa-gateway", {
                             body: { action: "send_text", contact_id: contactId ?? null, to: cleanPhone, text: waLocaleText.trim() },
                           });
-                          if (error) throw new Error(await extractInvokeError(error));
+                          if (error) throw new Error(await extractInvokeError(error));}
                           toast.success(tr("Messaggio WhatsApp Locale inviato"));
-                          setWaLocaleText("");
+                          waLocaleRequest.current=null;setWaLocaleText("");
                           onSent?.();
                           onOpenChange(false);
                         } catch (e) {

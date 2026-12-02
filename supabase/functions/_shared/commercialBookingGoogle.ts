@@ -1,0 +1,28 @@
+import {getValidAccessToken} from './googleCalendarToken.ts';
+import {calendarMidnight} from './calendarTime.ts';
+type Db=any;
+/** Server-only free/busy proof: no event titles and no client-supplied principals. */
+export async function verifyCommercialBookingBusy(db:Db,cal:any,date:string,send:typeof fetch=fetch){
+ const settings=cal.booking_settings;if(!settings||(settings.external_busy_policy??'strict')!=='strict')return;
+ const sources:Array<{connection_id:string;calendar_id:string;user_id?:string}>=[];
+ for(const source of settings.control_calendars??[])sources.push(source);
+ const ownerIds=new Set<string>();if(cal.owner_id)ownerIds.add(cal.owner_id);
+ if(cal.team_calendar_ids?.length){const members=await db.from('marketing_calendars').select('id,owner_id,company_id').in('id',cal.team_calendar_ids).eq('company_id',cal.company_id);if(members.error)throw new Error('Operatori non verificabili');for(const m of members.data??[])if(m.owner_id)ownerIds.add(m.owner_id);}
+ let connections:any[]=[];
+ if(ownerIds.size){const q=await db.from('google_calendar_connections').select('*').eq('company_id',cal.company_id).in('user_id',[...ownerIds]);if(q.error)throw new Error('Connessioni non verificabili');connections=q.data??[];}
+ // Read calendars include personal conflict calendars; destination is separately configured.
+ if(connections.length){const q=await db.from('google_calendar_settings').select('connection_id,primary_calendar_id,conflict_calendar_ids').eq('company_id',cal.company_id).in('connection_id',connections.map(x=>x.id));if(q.error)throw new Error('Calendari controllo non verificabili');for(const x of q.data??[])for(const id of [x.primary_calendar_id,...(x.conflict_calendar_ids??[])])if(id)sources.push({connection_id:x.connection_id,calendar_id:id,user_id:connections.find(c=>c.id===x.connection_id)?.user_id});}
+ if(cal.external_provider==='google'&&cal.external_connection_id&&cal.external_calendar_id)sources.push({connection_id:cal.external_connection_id,calendar_id:cal.external_calendar_id});
+ const groups=new Map<string,Set<string>>();for(const x of sources){if(!groups.has(x.connection_id))groups.set(x.connection_id,new Set());groups.get(x.connection_id)!.add(x.calendar_id);}
+ if(sources.length>200)throw new Error('Troppi calendari da verificare');
+ const tomorrow=new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);const zone=cal.timezone??'Europe/Rome';
+ const timeMin=calendarMidnight(date,zone),timeMax=calendarMidnight(tomorrow,zone);if(!timeMin||!timeMax)throw new Error('Data non valida');
+ const busy:Array<{start:string;end:string;user_id?:string}>=[];
+ for(const [connectionId,set] of groups){let conn=connections.find(x=>x.id===connectionId);if(!conn){const q=await db.from('google_calendar_connections').select('*').eq('id',connectionId).eq('company_id',cal.company_id).maybeSingle();if(q.error)throw new Error('Connessione non verificabile');conn=q.data;}if(!conn||conn.status!=='connected')throw new Error('Google Calendar non disponibile');
+  const token=await getValidAccessToken(db,conn);if(!token)throw new Error('Ricollega Google Calendar');const ids=[...set];
+  for(let n=0;n<ids.length;n+=50){const batch=ids.slice(n,n+50);const response=await send('https://www.googleapis.com/calendar/v3/freeBusy',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({timeMin,timeMax,timeZone:zone,items:batch.map(id=>({id}))}),signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error('Disponibilità Google non verificabile');const data=await response.json();
+   for(const id of batch){const c=data?.calendars?.[id];if(!c||c.errors?.length||!Array.isArray(c.busy))throw new Error('Disponibilità Google incompleta');for(const interval of c.busy){if(!Number.isFinite(Date.parse(interval.start))||!Number.isFinite(Date.parse(interval.end))||Date.parse(interval.end)<=Date.parse(interval.start))throw new Error('Intervallo Google non valido');const mapped=sources.filter(x=>x.connection_id===connectionId&&x.calendar_id===id);if(mapped.some(x=>!x.user_id))busy.push({start:interval.start,end:interval.end});else for(const source of mapped)busy.push({start:interval.start,end:interval.end,user_id:source.user_id});}}
+  }
+ }
+ const proof=await db.rpc('commercial_record_booking_busy',{p_calendar:cal.id,p_date:date,p_config_version:cal.updated_at,p_busy:busy});if(proof.error)throw new Error('Configurazione cambiata: ricarica le disponibilità');
+}

@@ -452,6 +452,7 @@ export async function sendViaProviderWithFailover(
   primarySettings: ProviderSettings,
   req: EmailSendRequest,
   opts?: {
+    beforeAttempt?:()=>Promise<void>;
     domain?: string;
     stream?: "marketing" | "transactional";
     disableNativeTracking?: boolean;
@@ -461,6 +462,7 @@ export async function sendViaProviderWithFailover(
 ): Promise<EmailSendResult> {
   // Un provider di riserva non può sapere se il primo ha già accettato l'email.
   if (opts?.idempotencyKey) {
+    await opts?.beforeAttempt?.();
     return sendViaProvider(primarySettings.provider, primarySettings.apiKey, req, { ...opts, stream });
   }
   const failoverRaw = await getPlatformSetting(`email_${stream}_failover_providers`);
@@ -490,6 +492,7 @@ export async function sendViaProviderWithFailover(
       domain: isPrimary ? opts?.domain : candidate.domain ?? opts?.domain,
     };
 
+    await opts?.beforeAttempt?.();
     try {
       const result = await sendViaProvider(candidate.provider, candidate.apiKey, candidateReq, candidateOpts);
       const withProvider = { ...result, providerUsed: candidate.provider };

@@ -154,8 +154,8 @@ export function useWeightedPipeline(companyId: string | null, pipelineId?: strin
       return (data ?? []).map((row: any) => ({
         ...row,
         opportunity_count: Number(row.opportunity_count),
-        total_value: Number(row.total_value),
-        weighted_value: Number(row.weighted_value),
+        total_value: numeroONull(row.total_value),
+        weighted_value: numeroONull(row.weighted_value),
         avg_probability: Number(row.avg_probability),
       }));
     },
@@ -179,8 +179,8 @@ export function useSalesForecast(companyId: string | null, monthsAhead = 3, pipe
       if (error) throw error;
       return (data ?? []).map((row: any) => ({
         ...row,
-        expected_revenue: Number(row.expected_revenue),
-        weighted_revenue: Number(row.weighted_revenue),
+        expected_revenue: numeroONull(row.expected_revenue),
+        weighted_revenue: numeroONull(row.weighted_revenue),
         opportunity_count: Number(row.opportunity_count),
       }));
     },
@@ -202,7 +202,7 @@ export function useStalledOpportunities(companyId: string | null, pipelineId?: s
         ...row,
         days_stalled: Number(row.days_stalled),
         stalled_threshold: Number(row.stalled_threshold),
-        value: Number(row.value),
+        value: numeroONull(row.value),
       }));
     },
     staleTime: 1000 * 60 * 5,
@@ -285,7 +285,7 @@ export function useConversionBySource(
           lost_opportunities: Number(row.perse ?? 0),
           win_rate: Number(row.tasso_chiusura ?? 0),
           conversion_rate: numeroONull(row.conversione),
-          total_won_value: Number(row.valore_vinto ?? 0),
+          total_won_value: numeroONull(row.valore_vinto),
           avg_deal_size: numeroONull(row.ticket_medio),
         }))
         .sort((a, b) => b.total_won_value - a.total_won_value || b.total_opportunities - a.total_opportunities);
@@ -398,13 +398,13 @@ export function useQuoteRevenue(
 
       const r = (Array.isArray(riepilogo.data) ? riepilogo.data[0] : riepilogo.data) ?? {};
       const firmati = Number(r.firmati ?? 0);
-      const firmatiValore = Number(r.firmati_valore ?? 0);
+      const firmatiValore = numeroONull(r.firmati_valore);
       return {
         actual_revenue: firmatiValore,
         signed_quotes_count: firmati,
-        active_quotes_value: Number(r.in_attesa_valore ?? 0),
+        active_quotes_value: numeroONull(r.in_attesa_valore),
         active_quotes_count: Number(r.in_attesa ?? 0),
-        avg_signed_ticket: firmati > 0 ? firmatiValore / firmati : 0,
+        avg_signed_ticket: firmatiValore===null?null:firmati > 0 ? firmatiValore / firmati : 0,
         opportunities_with_quote: conPreventivo.count ?? 0,
         acceptance_rate: numeroONull(r.tasso_accettazione),
       };

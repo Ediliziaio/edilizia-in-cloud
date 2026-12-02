@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Computo metrico della commessa: il caricamento (PDF PriMus / XPWE / Excel),
  * lo stato di lettura, le voci con le righe di misura e i dati da lavoro pubblico.
@@ -102,6 +103,7 @@ export function useCaricaComputo(orderId: string, companyId: string, userId: str
       if (fileType === "image") throw new Error("Per il computo di commessa carica il PDF di PriMus, l'XPWE o l'Excel: una foto non basta per le misure.");
       if (file.size > 50 * 1024 * 1024) throw new Error("File troppo grande: massimo 50 MB.");
       const storagePath = `${companyId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+      await stageCommercialUpload({companyId,bucket:"computi",path:storagePath,sourceType:"order",sourceId:orderId});
       const { error: errUpload } = await supabase.storage.from("computi").upload(storagePath, file);
       if (errUpload) throw new Error(`Caricamento non riuscito: ${errUpload.message}`);
       const { data: riga, error } = await supabase.from("computo_uploads").insert({
@@ -292,6 +294,7 @@ export async function salvaComputoImportato(orderId: string, companyId: string, 
       const f = file[i], tipo = tipoArchivio(f.file.name);
       if (tipo) {
         const p = `${companyId}/${ricevuta.request}/${i}-${f.file.name.replace(/[^\w.-]+/g, "_")}`;
+        await stageCommercialUpload({companyId,bucket:"computi",path:p,sourceType:"order",sourceId:orderId});
         const { error } = await supabase.storage.from("computi").upload(p, f.file, { contentType: tipo });
         // Un retry può ritrovare il proprio oggetto dopo una risposta di upload persa.
         if (!error || ("statusCode" in error && String(error.statusCode) === "409")) ricevuta.percorsi[i] = p;

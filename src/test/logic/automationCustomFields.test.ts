@@ -321,8 +321,8 @@ describe("manual trigger authorization, no network or writes", () => {
     );
     expect(result.manual_flow_id).toBe(FLOW);
     expect(result.payload.email).toBe("real@example.invalid");
-    expect(result.payload.arretrato).toBeUndefined();
-    expect(result.payload.legacy_events).toBeUndefined();
+    expect((result.payload as Record<string,unknown>).arretrato).toBeUndefined();
+    expect((result.payload as Record<string,unknown>).legacy_events).toBeUndefined();
     expect(reads[0].steps).toContainEqual(["eq", "status", "published"]);
     expect(reads[1].steps).toContainEqual(["eq", "company_id", A]);
   });

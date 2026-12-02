@@ -1,3 +1,4 @@
+import {assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns} from './commercialMessaging.ts';
 /**
  * L'SMS singolo (scheda cliente, invio rapido dai contatti) via Telnyx.
  *
@@ -44,7 +45,15 @@ export async function inviaSmsSingolo(admin: any, p: {
   trigger_type?: unknown;
   trigger_entity?: unknown;
   trigger_ref?: unknown;
+  commercialQueueId?:string;
+  commercialRenderFence?:unknown;
+  commercialOpportunityId?:string;
+  commercialCalendarId?:string;
+  replyToId?:string;
+  contactId?:string;
 }): Promise<EsitoSmsSingolo> {
+  const commercialInput={companyId:p.companyId,channel:'sms' as const,queueId:p.commercialQueueId,renderFence:p.commercialRenderFence,opportunityId:p.commercialOpportunityId,calendarId:p.commercialCalendarId,replyToId:p.replyToId,contactId:p.contactId,to:p.to,actorId:p.userId,internal:!p.userId};
+  const commercial=await assertCommercialMessageSend(admin,commercialInput);
   const { data: prezzoRiga } = await admin.from("sms_pricing_config").select("prezzo_per_sms").limit(1).maybeSingle();
   const costo = Number(prezzoRiga?.prezzo_per_sms ?? 0.06);
 
@@ -70,13 +79,14 @@ export async function inviaSmsSingolo(admin: any, p: {
   const profiloInvio = numero?.messaging_profile_id && !String(numero.messaging_profile_id).startsWith("mock_") ? numero.messaging_profile_id : profilo;
 
   const { data: riga, error: errRiga } = await admin.from("sms_messages").insert({
-    company_id: p.companyId, direction: "outbound", status: "queued", to_number: p.to, from_number: mittente, body: p.body,
+    company_id: p.companyId,...commercialMessageColumns(commercial.scope),...commercialManualMessageColumns(commercialInput),commercial_source_queue_id:p.commercialQueueId??null,commercial_reply_to_id:p.replyToId??null, direction: "outbound", status: "queued", to_number: p.to, from_number: mittente, body: p.body,
     created_by: p.userId ?? null, ...valoriTracciamento(p.trigger_type, p.trigger_entity, p.trigger_ref),
   }).select("id").single();
   if (errRiga || !riga) return { ok: false, status: 500, error: "Errore salvataggio messaggio" };
 
   let res: Response;
   try {
+    await assertCommercialMessageSend(admin,commercialInput);
     res = await fetch("https://api.telnyx.com/v2/messages", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -99,7 +109,7 @@ export async function inviaSmsSingolo(admin: any, p: {
   // Addebito atomico: se nel frattempo il saldo è sceso l'SMS è già partito, si segnala e basta.
   const { data: addebito } = await admin.rpc("addebita_sms_wallet", {
     p_company_id: p.companyId, p_importo: costo, p_tipo: "addebito_sms",
-    p_descrizione: `SMS a ${p.to}`, p_riferimento_id: riga.id,
+    p_descrizione: commercial.scope?"SMS":`SMS a ${p.to}`, p_riferimento_id: riga.id,
   });
   const esito = Array.isArray(addebito) ? addebito[0] : addebito;
   if (esito && esito.ok === false) console.warn("SMS inviato ma non addebitato:", esito.motivo);

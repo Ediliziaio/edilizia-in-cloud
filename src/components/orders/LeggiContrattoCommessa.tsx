@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * «Leggi il contratto con l'AI» su una commessa già creata (14/11/2026, fase 6 del piano anomalie).
  *
@@ -183,6 +184,7 @@ export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, eti
         try {
           const { file: ridotto } = await riduciFile(file);
           const percorso = percorsoDocumento(orderId, ridotto.name);
+          await stageCommercialUpload({companyId,bucket:"order-attachments",path:percorso,sourceType:"order",sourceId:orderId});
           const { error: eUp } = await supabase.storage.from("order-attachments").upload(percorso, ridotto, { contentType: ridotto.type || undefined });
           if (eUp) throw eUp;
           const miniatura = await caricaMiniatura("order-attachments", percorso, ridotto);

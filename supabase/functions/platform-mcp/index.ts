@@ -1,3 +1,4 @@
+import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
 // ═══════════════════════════════════════════════════════════════════════════
 // platform-mcp — Server MCP nativo di Edilizia in Cloud
@@ -993,6 +994,9 @@ Deno.serve(async (req) => {
       try {
         const invalid = argumentError(rawArgs, toolToMcp(tool).inputSchema);
         if (invalid) throw new ToolError(invalid);
+        // Covers hand-written tools as well as Silvio adapters, BEFORE any
+        // cached response can be returned under changed resource permissions.
+        if(ctx.company_id) await assertCommercialServiceSurface(admin,ctx.company_id,ctx.created_by);
         const requestId = typeof args.request_id === "string" ? args.request_id : crypto.randomUUID();
         const fingerprint = await sha256Hex(canonicalJson({ tool: tool.name, args }));
         const { data: reservation, error: reserveError } = await admin.rpc("mcp_reserve_tool_call", {

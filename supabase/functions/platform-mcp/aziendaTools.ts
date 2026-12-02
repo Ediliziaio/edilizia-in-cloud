@@ -1,3 +1,4 @@
+import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // Strumenti dell'assistente per il lavoro vero di un'azienda (25/11/2026).
 //
 // «Un'azienda potrebbe caricare una planimetria su Claude che finisce in
@@ -78,6 +79,7 @@ async function preventivoDa(admin: SupabaseClient, companyId: string, raw: unkno
 }
 
 async function eseguiSilvio(admin: SupabaseClient, ctx: KeyCtx, companyId: string, nome: string, args: Record<string, unknown>) {
+  await assertCommercialServiceSurface(admin,companyId,ctx.created_by);
   const strumento = STRUMENTI_SILVIO[nome];
   if (!strumento) throw new ToolError(`Strumento ${nome} non disponibile`);
   const esito = await strumento.executor(args, {

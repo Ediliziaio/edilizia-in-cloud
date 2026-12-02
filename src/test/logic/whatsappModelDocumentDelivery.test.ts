@@ -34,6 +34,8 @@ beforeEach(() => {
   db.tabelle.company_feature_overrides = [{ company_id: company, feature_key: "modulo_bagni_attivo", is_enabled: true, access_level: "enabled", expires_at: null }];
   db.tabelle.whatsapp_messages = [{ id: "inbound", company_id: company, wa_number_id: "number", from_phone: "390000", direction: "inbound" }];
   db.rpcs.silvio_context_actor_roles = () => ["company_admin"];
+  // Delivery fixture authorizes the frozen source; native SQL tests cover real ACL.
+  db.rpcs.commercial_document_service_decision = () => ({allowed:true});
   db.rpcs.whatsapp_record_bathroom_artifact = a => {
     const artifact = { id: artifactId, company_id: a.p_company, project_id: a.p_project, module: "bagni", model_id: a.p_model,
       project_revision: a.p_revision, fingerprint: a.p_fingerprint, pdf_sha256: a.p_sha256, storage_path: a.p_path,

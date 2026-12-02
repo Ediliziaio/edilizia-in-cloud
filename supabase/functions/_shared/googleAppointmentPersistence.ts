@@ -10,8 +10,8 @@ async function hash(parts: string[]): Promise<string> {
 }
 
 /** Stable across retries/accounts writing the same appointment on the same calendar. */
-export async function googleAppointmentEventId(companyId: string, appointmentId: string): Promise<string> {
-  return `eic${await hash(["appointment", companyId, appointmentId])}`;
+export async function googleAppointmentEventId(companyId: string, appointmentId: string,revision?:string): Promise<string> {
+  return `eic${await hash(revision?["appointment",companyId,appointmentId,revision]:["appointment", companyId, appointmentId])}`;
 }
 
 /** A custom UUID (v8): retries of a Google import always address the same CRM row. */
@@ -23,9 +23,9 @@ export async function googleImportedAppointmentId(scope: Scope, eventId: string)
 
 export async function insertGoogleAppointmentEvent(
   url: string, accessToken: string, event: Record<string, any>,
-  companyId: string, appointmentId: string, fetcher: typeof fetch = fetch,
+  companyId: string, appointmentId: string, fetcher: typeof fetch = fetch,revision?:string,
 ): Promise<Response> {
-  const id = await googleAppointmentEventId(companyId, appointmentId);
+  const id = await googleAppointmentEventId(companyId, appointmentId,revision);
   const body = { ...event, id, extendedProperties: { ...event.extendedProperties,
     private: { ...event.extendedProperties?.private, crm_company_id: companyId, crm_appointment_id: appointmentId } } };
   const response = await fetcher(url, { method: "POST", headers: {

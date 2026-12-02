@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 // src/components/orders/RapportiniUfficio.tsx
 import { VociRapportinoUfficio } from "@/components/orders/VociRapportinoUfficio";
 import { ArrivoRapportino } from "@/components/orders/ArrivoRapportino";
@@ -255,6 +256,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
         const blob = (await compressImage(file).catch((): null => null)) ?? file;
         // La stessa cartella delle foto del cantiere: il database accetta solo queste.
         const path = `${companyId}/${orderId}/${crypto.randomUUID()}.jpg`;
+        await stageCommercialUpload({companyId:companyId!,bucket:"campo-rapportini",path,sourceType:"order",sourceId:orderId});
         const { error } = await supabase.storage.from("campo-rapportini").upload(path, blob, { contentType: "image/jpeg", upsert: false });
         if (error) throw error;
         nuove.push(supabase.storage.from("campo-rapportini").getPublicUrl(path).data.publicUrl);

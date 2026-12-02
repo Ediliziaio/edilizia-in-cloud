@@ -1,3 +1,4 @@
+import { commercialRpc } from "@/lib/commercial/api";
 import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -37,6 +38,7 @@ export interface AppointmentData {
   title: string;
   description: string | null;
   cancelled_reason?: string | null;
+  booking_pending_assignment?: boolean;
   appointment_date: string;
   appointment_time: string | null;
   appointment_end_time?: string | null;
@@ -931,6 +933,11 @@ export function AppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
+      if(currentAppointment?.id&&currentAppointment.booking_pending_assignment){
+        if(!assignedTo||assignedTo==="none")throw new Error(tr("Scegli un commerciale per confermare la richiesta"));
+        await commercialRpc("commercial_assign_booking",{p_appointment:currentAppointment.id,p_user:assignedTo});
+        void queryClient.invalidateQueries({queryKey:["marketing-appointments"]});void queryClient.invalidateQueries({queryKey:["appointments"]});onSaved();onOpenChange(false);return;
+      }
       const effectiveOrderId = referenceType === "maintenance" ? "" : orderId;
       const referenceLabel = getReferenceLabel(referenceType, effectiveOrderId, selectedTicket, selectedMaintenancePlan)
         || (referenceType === "ticket" ? savedTicketLabel ?? "" : "");
@@ -1469,7 +1476,7 @@ export function AppointmentDialog({
             {tr("Annulla")}
           </Button>
           <Button size="sm" onClick={handleSave} disabled={saving || solaLettura} title={bloccoTitle}>
-            {saving ? tr("Salvataggio...") : isEditing ? tr("Salva modifiche") : tr("Crea appuntamento")}
+            {saving ? tr("Salvataggio...") : currentAppointment?.booking_pending_assignment?tr("Conferma"):isEditing ? tr("Salva modifiche") : tr("Crea appuntamento")}
           </Button>
         </DialogFooter>
       </DialogContent>

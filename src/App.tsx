@@ -774,6 +774,7 @@ const Gestionale = () => (
               <Route path="/oauth/consent" element={<OAuthConsent />} />
               <Route path="/carica-file" element={<CaricaFile />} />
               <Route path="/prenota/:slug" element={<PublicBooking />} />
+              <Route path="/prenota/:slug/:sede" element={<PublicBooking />} />
               <Route path="/appuntamento/:token" element={<PublicAppointmentManage />} />
               {/* Widget chatbot pubblico embeddable (usato da public/embed.js dentro iframe) */}
               <Route path="/widget" element={<PublicChatWidgetPage />} />

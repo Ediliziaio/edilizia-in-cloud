@@ -446,7 +446,7 @@ export function OpportunityKanbanView({
   const handleDragStart = useCallback((event: DragStartEvent) => {
     if (!canEdit) return;
     const opp = event.active.data.current?.opp;
-    if (opp) setActiveItem(opp);
+    if (opp&&opp.commercial_access?.move!==false) setActiveItem(opp);
   }, [canEdit]);
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
@@ -456,7 +456,7 @@ export function OpportunityKanbanView({
     if (!over) return;
 
     const activeOpp = active.data.current?.opp;
-    if (!activeOpp) return;
+    if (!activeOpp||activeOpp.commercial_access?.move===false) return;
 
     // Lasciata sulla striscia di un'altra pipeline: ci va per intero, partendo
     // dalla sua prima fase. Cambiare la sola fase la lascerebbe agganciata alla
