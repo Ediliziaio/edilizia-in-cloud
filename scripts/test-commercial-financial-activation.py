@@ -52,7 +52,14 @@ hook=r"""        stage = 'post_replay_arcore_real_activation'
             # This fixture uses only invented data; report the bounded primary
             # error, never DETAIL, CONTEXT, SQL bodies or legacy migration errors.
             primary = next((line.split('ERROR:',1)[1].strip()[:400] for line in (exc.stderr or '').splitlines() if 'ERROR:' in line), 'unavailable')
-            print(json.dumps({'ok':False,'stage':stage,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,'synthetic_primary_error':primary,**arcore_diagnostics(exc.stderr or '')}),flush=True)
+            routines=list(dict.fromkeys(_re.findall(r'(?m)^(?:CONTEXT:\s*)?(?:PL/pgSQL|SQL) function (?:(?:public|private|auth)\.)?"?([a-z_][a-z_0-9]*)"?(?:\(|\s+(?:statement|line))',exc.stderr or '')))
+            rpc_sources=[]
+            for routine in routines:
+                match=_re.fullmatch(r'commercial_(?:rls|raw|guard)_rpc_([0-9]+)',routine)
+                if match:
+                    result=sql("\\pset format unaligned\n\\pset tuples_only on\nSELECT oid::regprocedure::text FROM pg_proc WHERE oid="+match[1]+";")
+                    rpc_sources.append({'routine':routine,'entrypoint':result.stdout.strip()})
+            print(json.dumps({'ok':False,'stage':stage,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,'synthetic_primary_error':primary,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**arcore_diagnostics(exc.stderr or '')}),flush=True)
             raise RuntimeError('Full-history Arcore activation contract failed; SQL context withheld') from None
         print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
 """
