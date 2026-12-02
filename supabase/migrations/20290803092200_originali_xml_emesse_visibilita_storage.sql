@@ -1,3 +1,5 @@
+begin;
+
 -- Uno stesso originale può contenere più fatture. Storage applica questa
 -- condizione in aggiunta alle policy esistenti sulla lettura dell'oggetto.
 do $preflight$
@@ -106,3 +108,5 @@ create policy originale_xml_emessa_visibile on storage.objects
  using (case when bucket_id='fatture-xml'
               and name ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/emesse-importate/'
              then private.originale_xml_emessa_visibile(name) else true end);
+
+commit;
