@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { posVuoto, type ContestoPos } from "../../../supabase/functions/_shared/posModello";
+import { lavorazioneVuota, posVuoto, type ContestoPos } from "../../../supabase/functions/_shared/posModello";
 import type { ReactNode } from "react";
 const s=vi.hoisted(()=>({company:'azienda-a',conflitto:false,tipoDocumento:'pos' as string|null,filtri:[] as Array<[string,unknown]>,clock:1}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=>s.company}));
@@ -50,4 +50,27 @@ it("dà subito il risultato di creazione e conserva il contesto solo per il POS 
   expect(qc.getQueryData(chiaveDatiAppPos("azienda-a", "nuova-bozza"))).toEqual({ contesto: dati });
   expect(qc.getQueryData(chiaveDatiAppPos("azienda-b", "nuova-bozza"))).toBeUndefined();
   expect(invalida).toHaveBeenCalledWith({ queryKey: ["pos", "elenco", "azienda-a"] });
+});
+
+
+it("il nuovo editor salva la capacità persistente e conserva le rimozioni deliberate senza mutare l’input", async () => {
+  const c = contesto(); const h = renderHook(() => useSalvaPos("pos-1"), { wrapper: c.wrapper });
+  const p = posVuoto();
+  p.lavorazioni = [{ ...lavorazioneVuota("l1"), titolo: "TEST fonte integrale", fonti_scheda: { computo: { id: "c1", titolo: "Computo", voci: [{ id: "v1", titolo: "Sintesi", descrizione_integrale: "TEST testo completo da conservare", codice: "T", capitolo: "Nord" }] } } }];
+  const prima = JSON.stringify(p);
+  let salvato!: PosRiga;
+  await act(async () => { salvato = await h.result.current.mutateAsync({ contenuto: p, attesa_updated_at: c.originale.updated_at }); });
+  expect(salvato.contenuto.versione_fonti_integrali).toBe(1);
+  expect(salvato.contenuto.lavorazioni[0].fonti_scheda?.computo?.voci[0].descrizione_integrale).toBe("TEST testo completo da conservare");
+  expect(JSON.stringify(p)).toBe(prima);
+  await act(async () => { salvato = await h.result.current.mutateAsync({ contenuto: { ...salvato.contenuto, lavorazioni: [] }, attesa_updated_at: salvato.updated_at }); });
+  expect(salvato.contenuto.versione_fonti_integrali).toBe(1); expect(salvato.contenuto.lavorazioni).toEqual([]);
+});
+
+
+it("non trasforma una versione sconosciuta in marker1 durante il salvataggio", async () => {
+  const c = contesto(); const h = renderHook(() => useSalvaPos("pos-1"), { wrapper: c.wrapper });
+  const p = { ...posVuoto(), versione_fonti_integrali: 2 };
+  await act(async () => { await expect(h.result.current.mutateAsync({ contenuto: p as never, attesa_updated_at: c.originale.updated_at })).rejects.toThrow(/Versione delle fonti integrali/); });
+  expect(s.filtri).toEqual([]);
 });

@@ -3,10 +3,14 @@ import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewP
 import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import type { DatiStampaPos } from "../../../../supabase/functions/_shared/posHtml";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { EsportaWordPos } from "./EsportaWordPos";
+import { ModelliDocumentoPos } from "./ModelliDocumentoPos";
 
-type Props = Pick<DatiStampaPos, "contenuto" | "revisione" | "revisioni" | "codiceCommessa">;
+type Props = Pick<DatiStampaPos, "contenuto" | "revisione" | "revisioni" | "codiceCommessa"> & {
+  companyId?: string; posId?: string; puoScrivere?: boolean;
+};
 
-export function AnteprimaBozzaPos({ contenuto, revisione, revisioni, codiceCommessa }: Props) {
+export function AnteprimaBozzaPos({ contenuto, revisione, revisioni, codiceCommessa, companyId, posId, puoScrivere = false }: Props) {
   const t = useT();
   const lavoro = useRef<AbortController | null>(null);
   const dati = useMemo<DatiStampaPos>(() => ({
@@ -37,7 +41,9 @@ export function AnteprimaBozzaPos({ contenuto, revisione, revisioni, codiceComme
     }
   }
 
-  return <PdfBlobLivePreviewPanel renderBlobUrl={genera} depsKey={chiave} debounceMs={750}
+  return <><div className="flex flex-wrap gap-2"><EsportaWordPos dati={dati} />
+    {companyId && posId && <ModelliDocumentoPos companyId={companyId} posId={posId} dati={dati} puoScrivere={puoScrivere} />}</div>
+    <PdfBlobLivePreviewPanel renderBlobUrl={genera} depsKey={chiave} debounceMs={750}
     headerLabel={t("PDF bozza")} accentClass="text-primary" downloadFileName={`POS-${codiceCommessa || "cantiere"}-bozza.pdf`}
-    showDownloadOnMobile />;
+    showDownloadOnMobile /></>;
 }

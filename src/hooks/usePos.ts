@@ -1,10 +1,12 @@
+import { versioneFontiIntegraliPos } from "../../supabase/functions/_shared/posFontiIntegrali";
 /**
  * POS sul modello ufficiale: lettura e salvataggio dei documenti, figure della
  * sicurezza dell'impresa, allegati, e le azioni che passano dal server
  * (crea, dati dell'app, lavorazioni proposte dall'AI, approvazione).
  */
 import { disegnaPdfPosNelBrowser } from "@/lib/sicurezza/disegnaPdfPos";
-import { anteprimaPdfConBrowser, emettiPdfConBrowser, ErroreAnnullato, ErroreDisegnoPos, type DipendenzePdfPos, type FasePdf, type OpzioniPdfPos } from "@/lib/sicurezza/posPdfBrowser";
+import { anteprimaPdfConBrowser, emettiPdfConBrowser, ErroreAnnullato, ErroreCompatibilitaPos, ErroreDisegnoPos, type DipendenzePdfPos, type FasePdf, type OpzioniPdfPos } from "@/lib/sicurezza/posPdfBrowser";
+import { LAYOUT_POS_VERSIONE } from "../../supabase/functions/_shared/posRenderer";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readAllPages } from "@/lib/personale/readAllPages";
@@ -138,7 +140,7 @@ export class ErrorePos extends Error {
 }
 
 /** Che cosa sa fare questo editor: il server lo legge a ogni richiesta e rifiuta di approvare ciò che l'editor non può riesaminare. */
-const CAPACITA_CLIENT = { versione_client: 2, versione_evidenze_operative_client: 1, versione_psc_client: 1, versione_prodotti_client: 1, versione_tecnica_client: 1, versione_fonti_tecniche_client: 1, versione_mezzi_client: 1, versione_documenti_mezzi_client: 1, versione_requisiti_addetti_client: 1 };
+const CAPACITA_CLIENT = { versione_client: 2, versione_fonti_integrali_client: 1, versione_evidenze_operative_client: 1, versione_psc_client: 1, versione_prodotti_client: 1, versione_tecnica_client: 1, versione_fonti_tecniche_client: 1, versione_mezzi_client: 1, versione_documenti_mezzi_client: 1, versione_requisiti_addetti_client: 1 };
 const URL_GENERA_POS = () => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/genera-pos`;
 
 async function tokenPos(): Promise<string> {
@@ -214,13 +216,12 @@ async function caricaPdfServerPos(meta: Record<string, unknown>, pdf: Uint8Array
 
 const dipendenzePdfPos: DipendenzePdfPos = { chiama: chiamaServerPos, carica: caricaPdfServerPos, disegna: (p, segnale) => disegnaPdfPosNelBrowser(p, { segnale }) };
 
-/**
- * Quando ripiegare sulle azioni di sempre (il PDF lo disegna il server): se il browser non è riuscito a disegnare, o se
- * il server in linea è ancora quello di prima e non conosce le azioni nuove (frontend e funzioni si pubblicano in momenti
- * diversi). Un conflitto, un permesso negato o un carattere senza glifo NON ripiegano: il server direbbe lo stesso.
- */
-const ripiegaSulServer = (e: unknown) =>
-  e instanceof ErroreDisegnoPos || (e instanceof ErrorePos && e.status === 400 && /Azione non riconosciuta/i.test(e.message));
+/** Only a technical drawing failure after a current-layout handshake can use server rendering. */
+const ripiegaSulServer = (e: unknown) => {
+  if (e instanceof ErrorePos && e.status === 400 && /Azione non riconosciuta/i.test(e.message))
+    throw new ErroreCompatibilitaPos();
+  return e instanceof ErroreDisegnoPos && e.layoutVerificato === LAYOUT_POS_VERSIONE;
+};
 
 /**
  * Approva il POS, o emette una copia del contenuto archiviato (`snapshotId`), con il PDF disegnato dal browser.
@@ -316,7 +317,9 @@ export function useSalvaPos(id: string) {
       const riga: TablesUpdate<"pos_documents"> = { updated_at: new Date().toISOString() };
       if (campi.contenuto) {
         const c = campi.contenuto;
-        riga.contenuto = c as unknown as Json;
+        versioneFontiIntegraliPos(c); // Refuse unknown formats before declaring support.
+        // The current editor understands intentional removals as well as additions of integral sources.
+        riga.contenuto = { ...c, versione_fonti_integrali: 1 } as unknown as Json;
         // Colonne riassuntive per la lista e per chi le legge ancora.
         riga.tipo_lavori = c.opera.descrizione_attivita || "Da specificare";
         riga.indirizzo_cantiere = [c.opera.cantiere.via, c.opera.cantiere.localita, c.opera.cantiere.provincia].filter(Boolean).join(", ") || "Da specificare";
@@ -532,7 +535,7 @@ export function useArchiviaModelloPos() {
 }
 
 
-/** L'anteprima: il PDF lo disegna il browser; dove non può (o il server è quello di prima), lo disegna il server come sempre. */
+/** L'anteprima usa il server soltanto per guasti tecnici con layout corrente già verificato. */
 export async function pdfAnteprimaPos(companyId:string,posId:string,opz:OpzioniPdfPos={}): Promise<Blob> {
   try {
     return await anteprimaPdfConBrowser(dipendenzePdfPos,{companyId,posId},opz);

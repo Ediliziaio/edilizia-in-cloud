@@ -9,7 +9,7 @@ import { useFasiFascicolo } from "@/hooks/useFascicoloCantiere";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CAMPI_TESTO_LAVORAZIONE, modelloSuggeritoPos, testiMancantiDaProposta } from "@/lib/sicurezza/testiLavorazionePos";
 import { FONTI_SCHEDE_POS, SCHEDE_STANDARD_POS, nuovaDaSchedaStandard, testoRicercaSchedePos } from "../../../../supabase/functions/_shared/posSchedeStandard";
-import type { FontePscSchedaPos, FontiSchedaPos } from "../../../../supabase/functions/_shared/posFontiScheda";
+import { testoIntegraleVoceComputoPos, type FontePscSchedaPos, type FontiSchedaPos } from "../../../../supabase/functions/_shared/posFontiScheda";
 import { daCompletare, type Lavorazione } from "../../../../supabase/functions/_shared/posModello";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -156,6 +156,7 @@ export function RiferimentiSchedaPos({ fonti, superato = false, usaPrescrizione,
           <li key={f.url}><a className="text-primary underline underline-offset-2" href={f.url} target="_blank" rel="noreferrer">{f.titolo}</a></li>
         ))}</ul>
       </div>}
+      {fonti.accorpamento && <p className="mt-2 whitespace-pre-wrap rounded border p-2 text-xs">{t("Contesto dichiarato per l’accorpamento")}: {fonti.accorpamento.fase} · {fonti.accorpamento.zona} · {fonti.accorpamento.modalita}</p>}
       {fonti.computo && <div className="mt-2 space-y-1">
         <p className="font-medium">{t("Computo · {titolo}", { titolo: String(fonti.computo.titolo ?? "") })}</p>
         <ul className="space-y-1">
@@ -163,6 +164,7 @@ export function RiferimentiSchedaPos({ fonti, superato = false, usaPrescrizione,
             {v.codice && <strong className="mr-1">{v.codice}</strong>}{v.titolo}
             {v.quantita != null && <> · {formatta.format(v.quantita)} {v.unita}</>}
             {v.capitolo && <span className="text-muted-foreground"> · {v.capitolo}</span>}
+            <details className="mt-1 text-xs"><summary className="cursor-pointer">{t("Descrizione della fonte")}</summary><p className="whitespace-pre-wrap pt-1">{testoIntegraleVoceComputoPos(v) ?? t("Descrizione incompleta o oltre il limite: rileggi la voce prima di inserirla nel POS.")}</p></details>
           </li>)}
         </ul>
       </div>}

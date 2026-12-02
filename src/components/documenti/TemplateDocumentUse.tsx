@@ -15,6 +15,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  * a business document as a side effect of testing a template. */
 export function TemplateDocumentUse({ template }: { template: DocumentoTemplate }) {
   const t = useT();
+  if (template.tipo_doc === "pos") return <p role="status" className="rounded-lg border p-4 text-sm">{t("I modelli POS si compilano dall’anteprima del POS, per mantenere bozza, fonti e controlli.")}</p>;
+  return <TemplateGenerico key={`${template.company_id}:${template.id}:${template.file_url}`} template={template} />;
+}
+
+function TemplateGenerico({ template }: { template: DocumentoTemplate }) {
+  const t = useT();
   const { fields, isLoading, error: fieldsError, refetch: refetchFields } = useTemplateFields(template.id);
   const file = useDocumentoTemplateFile(template);
   const [values, setValues] = useState<Record<string, string>>({});
