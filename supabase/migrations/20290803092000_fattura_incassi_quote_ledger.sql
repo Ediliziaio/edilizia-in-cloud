@@ -82,13 +82,14 @@ begin
   select 1 from public.movimenti_cassa_native m where 'movimento:'||m.id::text=p_sorgente
    and m.company_id=p_company and m.documento_id=p_fattura and m.tipo='incasso'
    and m.importo*100=p_importo) then raise exception 'Sorgente non verificabile' using errcode='23514'; end if;
- -- Per più commesse note e differenze fiscali richiedono un riparto esplicito;
- -- il documento non ripartito, con origine univoca, conserva il credito effettivo.
+ -- Per più commesse note e differenze fiscali richiedono un riparto esplicito.
+ -- Il collegamento certificato a una sola commessa conserva il credito effettivo.
  if not exists(select 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.totale_documento>0 and (
    (d.totale_da_pagare=d.totale_documento and public.documento_stornato_totale(d.id)=0)
-   or (not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)
-       and ((d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id))
-         or (d.ordine_id is not null and (select stato from private.fattura_quota_stato(p_company,d.id,d.ordine_id))='intera')))
+   or private.fattura_commessa_unica_certa(d.id)
+   or (d.ordine_id is null
+       and not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)
+       and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id))
   ))
   or coalesce((select sum(m.importo*100) from public.movimenti_cassa_native m where m.documento_id=p_fattura and m.tipo='incasso'),0)
      <> coalesce((select sum(e.importo_centesimi) from private.fattura_ledger_eventi e where e.fattura_id=p_fattura and e.company_id=p_company),0)+p_importo
@@ -554,7 +555,7 @@ begin
 end$$;
 revoke all on function private.fattura_verifica_commesse_accesso(uuid,uuid) from public,anon;
 grant execute on function private.fattura_verifica_commesse_accesso(uuid,uuid) to authenticated,service_role;
-create function private.registra_incasso_atomico(p_company_id uuid,p_documento_id uuid,p_importo numeric,p_metodo text,p_data_movimento date,p_riferimento text default null,p_note text default null) returns uuid language plpgsql security definer set search_path='' as $$
+create function private.registra_incasso_atomico(p_company_id uuid,p_documento_id uuid,p_importo numeric,p_metodo text,p_data_movimento date,p_riferimento text default null,p_note text default null,p_rata uuid default null) returns uuid language plpgsql security definer set search_path='' as $$
 declare o uuid;stato text;mov uuid;
 begin
  select d.ordine_id into o from public.documenti_fiscali d where d.id=p_documento_id and d.company_id=p_company_id and d.deleted_at is null;
@@ -562,22 +563,30 @@ begin
  perform private.fattura_verifica_commesse_accesso(p_company_id,p_documento_id);
  perform private.fattura_incasso_ambito_legacy(p_company_id,array[p_documento_id,o]);
  perform private.fattura_incasso_recupera_storico(p_company_id,p_documento_id);
+ if p_rata is not null and (o is null or not exists(select 1 from public.order_installments i
+    where i.id=p_rata and i.order_id=o and i.documento_fiscale_id=p_documento_id and i.is_paid)) then
+  raise exception 'Rata di origine dell’incasso non verificabile' using errcode='23514';
+ end if;
  if o is null then
   if not exists(select 1 from public.documenti_fiscali d where d.id=p_documento_id and d.company_id=p_company_id and d.deleted_at is null and d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company_id and f.fattura_id=d.id) and not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company_id and q.fattura_id=d.id)) then raise exception 'Seleziona le quote di incasso per commessa' using errcode='23514';end if;
   mov:=private.registra_incasso_base_interna(p_company_id,p_documento_id,p_importo,p_metodo,p_data_movimento,p_riferimento,p_note);
   perform private.fattura_ledger_registra(p_company_id,p_documento_id,'movimento:'||mov::text,p_importo*100,jsonb_build_array(jsonb_build_object('ordine_id',null,'centesimi',trunc(p_importo*100))));
   return mov;
  end if;
- if exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company_id and q.fattura_id=p_documento_id) then raise exception 'Seleziona le quote di incasso per commessa' using errcode='23514';end if;
  if auth.uid() is not null and (not private.office_visible_order(o) or not (coalesce((private.office_order_rights(o)->>'amounts')::boolean,false) or coalesce(public.puo_gestire_documento_fiscale(p_company_id,'fattura'),false))) then raise exception 'Commessa non disponibile' using errcode='42501';end if;
  select s.stato into stato from private.fattura_quota_stato(p_company_id,p_documento_id,o) s;
- if stato is distinct from 'intera' then raise exception 'Seleziona le quote di incasso per commessa' using errcode='23514';end if;
+ -- Il collegamento di una rata consolida già una quota intera. Il chiamante
+ -- interno può riusarla solo se la destinazione rimane univoca.
+ if stato is distinct from 'intera' and not (stato is not distinct from 'quota'
+    and private.fattura_commessa_unica_certa(p_documento_id)) then
+  raise exception 'Seleziona le quote di incasso per commessa' using errcode='23514';
+ end if;
  mov:=private.registra_incasso_base_interna(p_company_id,p_documento_id,p_importo,p_metodo,p_data_movimento,p_riferimento,p_note);
- perform private.fattura_ledger_registra(p_company_id,p_documento_id,'movimento:'||mov::text,p_importo*100,jsonb_build_array(jsonb_build_object('ordine_id',o,'centesimi',trunc(p_importo*100))));
+ perform private.fattura_ledger_registra(p_company_id,p_documento_id,'movimento:'||mov::text,p_importo*100,jsonb_build_array(jsonb_build_object('ordine_id',o,'rata_id',p_rata,'centesimi',trunc(p_importo*100))));
  return mov;
 end$$;
-revoke all on function private.registra_incasso_atomico(uuid,uuid,numeric,text,date,text,text) from public,anon;
-grant execute on function private.registra_incasso_atomico(uuid,uuid,numeric,text,date,text,text) to authenticated,service_role;
+revoke all on function private.registra_incasso_atomico(uuid,uuid,numeric,text,date,text,text,uuid) from public,anon;
+grant execute on function private.registra_incasso_atomico(uuid,uuid,numeric,text,date,text,text,uuid) to authenticated,service_role;
 create function public.registra_incasso_quote_commesse(p_company uuid,p_doc uuid,p_key uuid,p_amount numeric,p_metodo text,p_data date,p_ref text,p_note text,p_quote jsonb) returns uuid language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null or public.user_can_access_company(p_company) is not true or public.puo_incassare_fatture(p_company) is not true then raise exception 'Accesso negato' using errcode='42501';end if;
@@ -1711,6 +1720,8 @@ end $divisa_f24$;
 -- La vecchia RPC ad accesso diretto non ha un'identità ripetibile e non può scrivere.
 do $incasso_sorgenti$
 declare v_funzione regprocedure; v_def text;
+  residuo_rata text := 'coalesce(d.totale_da_pagare, 0) - coalesce(d.importo_pagato, 0)';
+  nota_rata text := $n$'[RATA:' || r.id::text || ']'$n$;
 begin
   for v_funzione in
     select 'private.prima_nota_divisa_scrivi(uuid,jsonb,jsonb)'::regprocedure
@@ -1725,9 +1736,32 @@ begin
     if position('public.registra_incasso_atomico(' in v_def)=0 then
       raise exception 'Percorso incasso diverso dal previsto: %',v_funzione;
     end if;
+    if v_funzione in (select ramo.funzione from private.fattura_rpc_implementazioni('public.incassa_fattura_da_rata(uuid)'::regprocedure) ramo) then
+      if position(residuo_rata in v_def)=0 or position(nota_rata in v_def)=0 then
+        raise exception 'Origine o residuo rata diversi dal previsto: %',v_funzione;
+      end if;
+      v_def:=replace(v_def,residuo_rata,residuo_rata||' - public.documento_stornato_totale(d.id)');
+      v_def:=replace(v_def,nota_rata,nota_rata||', r.id');
+    end if;
     execute replace(v_def,'public.registra_incasso_atomico(','private.registra_incasso_atomico(');
   end loop;
 end $incasso_sorgenti$;
+-- Lo storno dalla rata cerca la quota strutturata dell'incasso effettivo.
+do $rata_storno$
+declare d text;
+  etichetta text := $n$m.note LIKE '%' || v_tag || '%'$n$;
+  dichiarazione text := $n$  v_tag text := '[RATA:' || NEW.id::text || ']';$n$||chr(10);
+  origine text := $q$exists(select 1 from private.fattura_ledger_eventi e
+     join private.fattura_ledger_quote q on q.evento_id=e.id
+     where e.company_id=d.company_id and e.fattura_id=d.id and e.tipo='incasso'
+       and e.sorgente='movimento:'||m.id::text and q.ordine_id=NEW.order_id and q.rata_id=NEW.id)$q$;
+begin
+  d:=pg_get_functiondef('public.allinea_fattura_da_rata()'::regprocedure);
+  if (length(d)-length(replace(d,etichetta,'')))/length(etichetta)<>2 or position(dichiarazione in d)=0 then
+    raise exception 'Origine dello storno dalla rata diversa dal previsto';
+  end if;
+  execute replace(replace(d,etichetta,origine),dichiarazione,'');
+end $rata_storno$;
 create or replace function public.registra_incasso_atomico(p_company_id uuid,p_documento_id uuid,p_importo numeric,p_metodo text,p_data_movimento date,
   p_riferimento text default null,p_note text default null)
 returns uuid language plpgsql security invoker set search_path='' as $$

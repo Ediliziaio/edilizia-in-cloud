@@ -90,4 +90,36 @@ begin
  raise notice 'Verificati storico compatibile, retry, storno e rifiuto dello storico ambiguo';
 end $test$;
 
+do $verifica$
+declare
+ c constant uuid:='d2000000-0000-4000-a000-000000000002';
+ u constant uuid:='80000000-0000-4000-a000-000000000001';
+ o constant uuid:='a2000000-0000-4000-a000-000000000001';
+ f uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); m uuid;
+begin
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+ insert into public.documenti_fiscali(id,company_id,ordine_id,tipo,stato,numero,numero_progressivo,totale_documento,totale_da_pagare,importo_pagato,data_emissione,data_scadenza)
+ values(f,c,o,'fattura','emessa','QA RATA INGRESSO',2863091,100,100,0,current_date-2,current_date+30);
+ insert into public.order_installments(id,order_id,position,label,type,amount,documento_fiscale_id,is_paid)
+ values(r,o,1,'Deposito QA','deposit',100,f,false);
+ set local role authenticated;
+ update public.order_installments set is_paid=true,paid_date=current_date where id=r;
+ if not found then raise exception 'Rata non aggiornata';end if;
+ reset role;
+ select id into strict m from public.movimenti_cassa_native where company_id=c and documento_id=f and importo=100 and note like '%[RATA:'||r::text||']%';
+ if not exists(select from private.fattura_ledger_eventi e join private.fattura_ledger_quote q on q.evento_id=e.id
+   where e.fattura_id=f and e.sorgente='movimento:'||m::text and e.importo_centesimi=10000 and q.rata_id=r) then
+  raise exception 'Incasso da rata non registrato nel ledger';
+ end if;
+ set local role authenticated;
+ update public.order_installments set is_paid=false,paid_date=null where id=r;
+ if not found then raise exception 'Rata non riaperta';end if;
+ reset role;
+ if exists(select from public.movimenti_cassa_native where id=m)
+    or (select sum(importo_centesimi) from private.fattura_ledger_eventi where fattura_id=f)<>0
+    or (select importo_pagato from public.documenti_fiscali where id=f) is distinct from 0 then
+   raise exception 'Storno da rata non quadrato';
+ end if;
+ raise notice 'PASS ingresso storico order_installments: registrazione e riapertura veri, saldo e ledger quadrati';
+end $verifica$;
 rollback;
