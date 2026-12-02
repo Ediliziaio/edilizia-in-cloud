@@ -58,16 +58,20 @@ revoke all on function public.importa_xml_emessa_un_corpo(uuid,jsonb,jsonb) from
 create or replace function public.importa_xml_emessa_originale_completo(
  p_actor uuid, p_company uuid, p_riferimento text, p_fatture uuid[], p_righe uuid[]
 ) returns boolean language plpgsql security invoker
-set search_path='' set "request.jwt.claims"='' set "request.jwt.claim.sub"='' as $$
+set search_path='' as $$
+declare previous text:=current_setting('request.jwt.claims',true);
+ old_sub text:=current_setting('request.jwt.claim.sub',true);completo boolean;
 begin
  if p_actor is null or p_company is null or cardinality(p_fatture) not between 1 and 100
     or p_fatture is null or p_righe is null or p_riferimento is null
     or p_riferimento not like 'fatture-xml/'||p_company::text||'/%'
     or p_riferimento ~ '(^|/)[.]{1,2}(/|$)|//|/$|[?#%]' or position(chr(92) in p_riferimento)>0 then return false;end if;
- -- I SET della funzione ripristinano l'identità precedente anche su eccezione.
- perform set_config('request.jwt.claims',jsonb_build_object('sub',p_actor,'role','authenticated')::text,true);
- perform set_config('request.jwt.claim.sub',p_actor::text,true);
- return (
+ -- Il ruolo di migrazione non può inserire queste GUC nella clausola SET di
+ -- CREATE FUNCTION. Conserviamo e ripristiniamo l'identità anche su errore.
+ begin
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',p_actor,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',p_actor::text,true);
+  completo := (
   with riferimenti as (
    select p_riferimento as completo, substr(p_riferimento,length('fatture-xml/')+1) as oggetto
   ), corpi as materialized (
@@ -98,7 +102,15 @@ begin
    and not exists (
     select 1 from righe l where public.commercial_ancestor_access(null::uuid,to_jsonb(l),'view') is not true
    )
- );
+  );
+ exception when others then
+  perform set_config('request.jwt.claims',coalesce(previous,''),true);
+  perform set_config('request.jwt.claim.sub',coalesce(old_sub,''),true);
+  raise;
+ end;
+ perform set_config('request.jwt.claims',coalesce(previous,''),true);
+ perform set_config('request.jwt.claim.sub',coalesce(old_sub,''),true);
+ return completo;
 end$$;
 revoke all on function public.importa_xml_emessa_originale_completo(uuid,uuid,text,uuid[],uuid[]) from public,anon,authenticated,service_role;
 grant execute on function public.importa_xml_emessa_originale_completo(uuid,uuid,text,uuid[],uuid[]) to service_role;

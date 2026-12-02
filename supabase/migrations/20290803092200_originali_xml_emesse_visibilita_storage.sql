@@ -5,8 +5,17 @@ begin
  if not exists (
   select 1 from pg_catalog.pg_class c where c.oid='storage.objects'::regclass
     and pg_catalog.pg_has_role(current_user,c.relowner,'USAGE')
+ ) and not exists (
+  -- Supabase delega la gestione delle policy senza cedere la proprietà delle
+  -- tabelle Storage. Una GUC personalizzata impostata dalla sessione non è
+  -- una delega: accettiamo soltanto il parametro registrato dal server,
+  -- modificabile tramite configurazione, per questo ruolo e questa tabella.
+  select 1 from pg_catalog.pg_settings s
+  where s.name='supautils.policy_grants' and s.context='sighup'
+    and pg_catalog.jsonb_typeof(s.setting::jsonb -> current_user)='array'
+    and (s.setting::jsonb -> current_user) ? 'storage.objects'
  ) then
-  raise exception 'La migrazione richiede i privilegi del proprietario di storage.objects' using errcode='42501';
+  raise exception 'La migrazione richiede i privilegi del proprietario di storage.objects o la delega Supautils per le sue policy' using errcode='42501';
  end if;
  if exists (
   select 1 from unnest(array['public.invoices'::regclass,'public.invoice_lines'::regclass,
