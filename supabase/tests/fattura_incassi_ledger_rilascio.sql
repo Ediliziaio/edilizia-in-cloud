@@ -11,6 +11,7 @@ declare
  fattura uuid:=gen_random_uuid();
  incerta uuid:=gen_random_uuid();
  collegata_dopo uuid:=gen_random_uuid();
+ legame_non_certificato uuid:=gen_random_uuid();
  ordine_a uuid:=gen_random_uuid();
  ordine_b uuid:=gen_random_uuid();
  storico uuid;
@@ -31,13 +32,18 @@ begin
  (fattura,azienda,'fattura','emessa','QA LEDGER STORICO',2864090,100,100,0,current_date-10,current_date+20),
  (incerta,azienda,'fattura','emessa','QA LEDGER INCERTO',2864091,100,100,0,current_date-10,current_date+20),
  (collegata_dopo,azienda,'fattura','emessa','QA LEDGER COLLEGATA DOPO',2864092,100,100,0,current_date-10,current_date+20);
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ insert into public.documenti_fiscali(id,company_id,ordine_id,tipo,stato,numero,numero_progressivo,totale_documento,totale_da_pagare,importo_pagato,data_emissione,data_scadenza)
+ values(legame_non_certificato,azienda,ordine_a,'fattura','emessa','QA LEDGER LINK RETRODATATO',2864093,100,100,0,current_date-10,current_date+20);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',attore,'role','authenticated')::text,true);
  storico:=private.registra_incasso_base_interna(azienda,fattura,30,'bonifico',current_date-2,null,null);
  perform private.registra_incasso_base_interna(azienda,fattura,10,'bonifico',current_date-1,null,null);
  perform private.registra_incasso_base_interna(azienda,incerta,30,'bonifico',current_date-1,null,null);
  perform private.registra_incasso_base_interna(azienda,collegata_dopo,30,'bonifico',current_date-1,null,null);
- delete from private.fattura_incasso_movimenti where doc in (fattura,incerta,collegata_dopo);
- delete from private.fattura_incasso_scadenze where doc in (fattura,incerta,collegata_dopo);
- delete from private.fattura_incasso_copertura where doc in (fattura,incerta,collegata_dopo);
+ perform private.registra_incasso_base_interna(azienda,legame_non_certificato,30,'bonifico',current_date-1,null,null);
+ delete from private.fattura_incasso_movimenti where doc in (fattura,incerta,collegata_dopo,legame_non_certificato);
+ delete from private.fattura_incasso_scadenze where doc in (fattura,incerta,collegata_dopo,legame_non_certificato);
+ delete from private.fattura_incasso_copertura where doc in (fattura,incerta,collegata_dopo,legame_non_certificato);
  insert into public.fattura_ordine(company_id,fattura_id,ordine_id)
  values(azienda,incerta,ordine_a),(azienda,incerta,ordine_b);
  insert into public.fattura_ordine(company_id,fattura_id,ordine_id,created_at)
@@ -45,6 +51,8 @@ begin
  update public.documenti_fiscali set ordine_id=ordine_a where id=collegata_dopo;
 
  set local role authenticated;
+ insert into public.fattura_ordine(company_id,fattura_id,ordine_id,created_at)
+ values(azienda,legame_non_certificato,ordine_a,now()-interval '10 days');
  incasso:=public.registra_incasso_singolo_idempotente(azienda,fattura,richiesta,20,'bonifico',current_date,null,null);
  if incasso is distinct from public.registra_incasso_singolo_idempotente(azienda,fattura,richiesta,20,'bonifico',current_date,null,null) then
   raise exception 'Il retry ha restituito un altro incasso';
@@ -61,6 +69,12 @@ begin
  exception when check_violation then
   if sqlerrm<>'Commessa storica da verificare: collegamento non dimostrato al momento dell’incasso' then raise;end if;
  end;
+ begin
+  perform public.registra_incasso_singolo_idempotente(azienda,legame_non_certificato,gen_random_uuid(),20,'bonifico',current_date,null,null);
+  raise exception 'Il timestamp retrodatato di una junction è stato accettato come prova';
+ exception when check_violation then
+  if sqlerrm<>'Commessa storica da verificare: collegamento non dimostrato al momento dell’incasso' then raise;end if;
+ end;
  reset role;
 
  select sum(s.paid_amount) into piano from public.scadenze s
@@ -68,8 +82,9 @@ begin
  if piano is distinct from 30 or (select importo_pagato from public.documenti_fiscali where id=fattura) is distinct from 30
   or (select count(*) from private.fattura_ledger_eventi where fattura_id=fattura)<>4
   or (select sum(importo_centesimi) from private.fattura_ledger_eventi where fattura_id=fattura)<>3000
-  or exists(select from private.fattura_ledger_eventi where fattura_id in (incerta,collegata_dopo))
-  or (select importo_pagato from public.documenti_fiscali where id=collegata_dopo) is distinct from 30 then
+  or exists(select from private.fattura_ledger_eventi where fattura_id in (incerta,collegata_dopo,legame_non_certificato))
+  or (select importo_pagato from public.documenti_fiscali where id=collegata_dopo) is distinct from 30
+  or (select importo_pagato from public.documenti_fiscali where id=legame_non_certificato) is distinct from 30 then
   raise exception 'Ledger, scadenze o saldo incoerenti dopo lo storno storico';
  end if;
  raise notice 'Verificati storico compatibile, retry, storno e rifiuto dello storico ambiguo';

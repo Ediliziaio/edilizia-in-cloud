@@ -310,7 +310,7 @@ begin
    raise exception 'Fonte storica di incasso non verificabile' using errcode='23514';
   end if;
   -- Con la prima nota priva di commessa, un'attribuzione positiva richiede
-  -- un legame o uno storico fiscale anteriore e nessuna modifica successiva.
+  -- una traccia prodotta dal server prima del movimento, senza modifiche successive.
   if m.order_id is null and (
    exists(select 1 from public.fattura_ordine fo where fo.company_id=p_company and fo.fattura_id=p_doc
      and fo.ordine_id=d.ordine_id and (fo.created_at>=coalesce(m.created_at,'-infinity'::timestamptz)
@@ -320,9 +320,9 @@ begin
      and (a.avvenuto_il>=coalesce(m.created_at,'-infinity'::timestamptz)
        or (a.avvenuto_il at time zone 'Europe/Rome')::date>m.data_movimento))
    or (d.ordine_id is not null and not exists(
-     select 1 from public.fattura_ordine fo where fo.company_id=p_company and fo.fattura_id=p_doc
-       and fo.ordine_id=d.ordine_id and fo.created_at<m.created_at
-       and (fo.created_at at time zone 'Europe/Rome')::date<=m.data_movimento
+     select 1 from public.user_action_log a where a.company_id=p_company and a.tabella='documenti_fiscali'
+       and a.record_id=p_doc::text and a.azione='insert' and a.order_id=d.ordine_id
+       and a.created_at<m.created_at and (a.created_at at time zone 'Europe/Rome')::date<=m.data_movimento
      union all
      select 1 from public.documenti_fiscali_storico a where a.company_id=p_company and a.documento_id=p_doc
        and a.operazione='update' and a.esito='applicata' and a.campi @> array['ordine_id']
