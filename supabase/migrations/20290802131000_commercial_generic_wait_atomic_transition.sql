@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- A wait is claimed, branched and finalized in one transaction. A lost HTTP
 -- response can be replayed; a killed transaction leaves the original wait.
 CREATE FUNCTION public.commercial_automation_resolve_wait(p_company uuid,p_wait uuid,p_event uuid DEFAULT NULL,p_timeout boolean DEFAULT false)

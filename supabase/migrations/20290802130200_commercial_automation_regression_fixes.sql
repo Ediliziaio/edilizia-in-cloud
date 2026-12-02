@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Correct text identities without rewriting the existing authorization bodies.
 DO $fix$
 DECLARE signature regprocedure; body text; patched text;

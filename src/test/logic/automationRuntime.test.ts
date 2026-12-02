@@ -1287,7 +1287,7 @@ it('delegates persisted trigger enrollment and first nodes to its lease-bound at
 it('delegates a matching revoked generic wait for terminal cancellation without client writes',async()=>{
  const item={id:'wait',company_id:'company',flow_id:'flow',enrollment_id:'enrollment',entity_id:id,context_json:{waiting_for:'contact_updated',wait_node_id:'parent'}};
  const mock=db(q=>q.table==='automation_queue'?{data:[item]}:q.table==='commercial_automation_resolve_wait'?{data:{resolved:true,branch:'revoked',queued:0}}:{data:[]});
- await load('resolveWaitingEnrollments',{commercialQueueGuard:async()=>({allowed:false,scope:null as null}),resolveCommercialEventScope:async()=>({pipeline_id:chosen,calendar_id:null,opportunity_id:null}),canResumeAutomationEnrollment:async()=>true})(mock,{id:'event',company_id:'company',entity_id:id,trigger_event:'contact_updated'});
+ await load('resolveWaitingEnrollments',{commercialQueueGuard:async()=>({allowed:false,scope:null as null}),resolveCommercialEventScope:async()=>({pipeline_id:chosen,calendar_id:null as null,opportunity_id:null as null}),canResumeAutomationEnrollment:async()=>true})(mock,{id:'event',company_id:'company',entity_id:id,trigger_event:'contact_updated'});
  expect(mock.calls.find(q=>q.table==='commercial_automation_resolve_wait')?.steps[0][1]).toMatchObject({p_company:'company',p_wait:'wait',p_event:'event',p_timeout:false});expect(mock.calls.some(q=>has(q,'insert')||has(q,'update'))).toBe(false);
 });
 

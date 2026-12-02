@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- The native CRM can complete a booking using is_completed without changing
 -- status. A public token must not reopen that appointment or send reminders.
 -- Preserve the existing functions' grants, fencing and transaction boundaries.

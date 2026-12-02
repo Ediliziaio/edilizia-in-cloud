@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Generic event waits must not disappear behind unrelated or frozen rows, or
 -- beyond the first batch of one already-consumed event. The worker drains this
 -- stable keyset and retains its per-row source/ACL checks and atomic claims.

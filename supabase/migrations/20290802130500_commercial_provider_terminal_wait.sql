@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Provider-specific waits retain the existing terminal-wait contract even
 -- without outgoing connections. The durable sentinel closes the enrollment
 -- on its event or timeout; registration must not silently discard the wait.

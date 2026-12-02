@@ -4,7 +4,7 @@ import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 const mock=vi.hoisted(()=>({invoke:vi.fn(),close:vi.fn()}));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'actual-actor'}})}));
-vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (text:string)=>text,dateFnsCampo:()=>undefined}));
+vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (text:string)=>text,dateFnsCampo:():undefined=>undefined}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:mock.invoke},from:(table:string)=>{
  const data=table==='marketing_contacts'?[{id:'contact-a',first_name:'Ada',last_name:'Test',email:'ada@example.invalid'},{id:'contact-b',first_name:'Bea',last_name:'Test',email:'bea@example.invalid'}]:{config_json:{trigger_event:'contact_created'}};
  const q:any={select:()=>q,eq:()=>q,is:()=>q,order:()=>q,limit:()=>q,or:()=>q,maybeSingle:async()=>({data,error:null as null}),then:(resolve:any)=>Promise.resolve({data,error:null as null}).then(resolve)};return q;

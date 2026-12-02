@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Preserve failed triggers for retry without letting a full poison batch hide
 -- every newer event. Original created_at and payload remain causal evidence.
 ALTER TABLE public.automation_trigger_events

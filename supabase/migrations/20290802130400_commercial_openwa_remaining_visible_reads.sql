@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- All remaining message read paths apply actor visibility before pagination.
 -- Context-record authorization remains in the HTTP handler using the user's
 -- read client; the actor parameter is supplied only by the authenticated server.

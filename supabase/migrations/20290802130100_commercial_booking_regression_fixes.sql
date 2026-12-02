@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Additive fixes. Existing historical migrations and business rows are unchanged.
 -- Serialize both public URL namespaces, including concurrent cross-tenant writes.
 CREATE FUNCTION private.commercial_booking_namespace_guard() RETURNS trigger

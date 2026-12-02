@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Authorized direct/manual requests become durable source events. Their
 -- caller identity is supplied by the authenticated server, never the payload.
 CREATE TABLE private.commercial_direct_trigger_requests(

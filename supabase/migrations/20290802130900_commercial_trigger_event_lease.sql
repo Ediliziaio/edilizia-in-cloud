@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- A private durable claim distinguishes in-flight events from final outcomes.
 -- Keep processed=true during a lease so old deployed workers cannot claim it.
 -- Reclaim only rows backed by an expired lease, never historical processed rows.

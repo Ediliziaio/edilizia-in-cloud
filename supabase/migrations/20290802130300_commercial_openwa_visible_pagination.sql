@@ -1,3 +1,7 @@
+-- Bounded, transaction-local rollout: fail cleanly rather than wait on live traffic.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 -- Select the last visible message in each conversation, and page visible rows.
 -- Post-filtering a raw DISTINCT/LIMIT page loses accessible older messages and
 -- can terminate pagination when the latest page contains only private rows.
