@@ -4101,12 +4101,8 @@ async function processTriggerEvents(supabase: any) {
     const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: wait.company_id, p_wait_id: wait.id, p_timeout: false });
     if (error) throw error;
   }
-  const { data: events } = await supabase
-    .from("automation_trigger_events")
-    .select("*")
-    .eq("processed", false)
-    .order("created_at", { ascending: true })
-    .limit(100);
+  const { data: events, error: eventReadError } = await supabase.rpc("commercial_automation_trigger_candidates", { p_limit: 100 });
+  if (eventReadError) throw eventReadError;
 
   if (!events || events.length === 0) return;
 
@@ -4136,14 +4132,10 @@ async function processTriggerEvents(supabase: any) {
     } catch (err: any) {
       if(err instanceof CommercialScopeDenied) continue; // Persisted event remains quarantined, never enrolled or retried forever.
       console.error(`Trigger event ${evt.id} error:`, err);
-      // Rimesso in coda: verrà ritentato al giro dopo.
-      await supabase.from("automation_trigger_events").update({ processed: false }).eq("id", evt.id);
-      // RISCHIO NOTO: automation_trigger_events non ha un contatore di tentativi,
-      // quindi un evento che fallisce SEMPRE (es. payload corrotto) verrà
-      // ritentato all'infinito e, essendo il più vecchio (order created_at ASC,
-      // limit 100), resta in testa alla batch. Se diventa un problema, aggiungere
-      // una colonna attempt_count con cap ~5 e marcarlo processed oltre soglia.
-      // Per ora si preferisce il retry alla perdita silenziosa dell'automazione.
+      // Keep the event and its original causal timestamp, but back off so a
+      // complete batch of permanent failures cannot starve healthy triggers.
+      const { error: retryError } = await supabase.rpc("commercial_automation_trigger_retry", { p_company: evt.company_id, p_event: evt.id });
+      if (retryError) throw retryError;
     }
   }
 

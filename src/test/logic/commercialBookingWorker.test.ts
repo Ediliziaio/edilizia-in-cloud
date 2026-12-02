@@ -23,3 +23,13 @@ it('retains a genuinely uncertain provider delivery as unknown',async()=>{
  const db={rpc:async(name:string,args:Record<string,unknown>)=>name==='commercial_booking_effect_claim'?{data:[{id:'effect',kind:'customer_confirmation',payload:{}}]}:name==='commercial_booking_effect_validate'?{data:{appointment:{id:'appointment',company_id:'company',booking_email:'synthetic@example.invalid'},calendar:{timezone:'Europe/Rome'},token_ciphertext:'synthetic'}}:{data:(finishes.push(args),true)}};
  expect(await dispatchCommercialBookingEffects(db)).toMatchObject({unknown:1,pending:0});expect(spies.send).toHaveBeenCalledOnce();expect(finishes[0].p_outcome).toBe('unknown');
 });
+it('retries a temporary recipient lookup failure before any provider call instead of permanently holding it as unknown',async()=>{
+ let ready=false;const finishes:Record<string,unknown>[]=[];
+ const db={auth:{admin:{getUserById:vi.fn(async()=>ready?{data:{user:{email:'owner@example.invalid'}},error:null}:{data:null,error:{message:'Temporary auth lookup unavailable'}})}},rpc:async(name:string,args:Record<string,unknown>)=>{
+  if(name==='commercial_booking_effect_claim')return {data:[{id:'owner-effect',kind:'owner_notification',payload:{}}]};
+  if(name==='commercial_booking_effect_validate')return {data:{appointment:{id:'appointment',company_id:'company'},calendar:{created_by:'owner',timezone:'Europe/Rome'},token_ciphertext:'synthetic'}};
+  if(name==='commercial_booking_effect_finish'){finishes.push(args);return {data:true};}throw Error('Unexpected RPC');
+ }};
+ expect(await dispatchCommercialBookingEffects(db)).toMatchObject({pending:1,unknown:0,done:0});expect(finishes[0].p_outcome).toBe('pending');expect(spies.send).not.toHaveBeenCalled();
+ ready=true;expect(await dispatchCommercialBookingEffects(db)).toMatchObject({pending:0,unknown:0,done:1});expect(spies.send).toHaveBeenCalledOnce();expect(finishes[1].p_outcome).toBe('done');
+});

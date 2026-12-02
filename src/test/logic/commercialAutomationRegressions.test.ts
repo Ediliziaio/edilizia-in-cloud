@@ -47,6 +47,7 @@ beforeAll(async()=>{
  await db.exec(readFileSync('supabase/migrations/20290801171000_commercial_automation_regression_fixes.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20290801174000_commercial_provider_terminal_wait.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20290801181000_commercial_generic_wait_delivery.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20290802130800_commercial_trigger_retry_fairness.sql','utf8'));
 });
 beforeEach(async()=>{
  await owner();await db.exec('TRUNCATE ai_whatsapp_numbers,company_openwa_sessions,messaging_whatsapp_config CASCADE');
@@ -77,6 +78,29 @@ async function message(provider='openwa',session=SESSION,received=true,privateSc
  }
  return mid;
 }
+
+it('preserves poisoned triggers while letting newer events pass during bounded retry backoff',async()=>{
+ await db.exec('RESET ROLE');
+ await q("INSERT INTO automation_trigger_events(id,company_id,entity_id,entity_type,trigger_event,payload,processed,created_at)SELECT ('20000000-0000-4000-a000-'||lpad((6000+n)::text,12,'0'))::uuid,$1,$2,'contact','contact_created','{\"original\":true}',false,now()-interval '2 days'+make_interval(secs=>n) FROM generate_series(0,100)n",[C,CONTACT]);
+ await db.exec('SET ROLE service_role');
+ const first=await q('SELECT * FROM commercial_automation_trigger_candidates(100)');expect(first).toHaveLength(100);
+ const before=first[0];
+ for(const event of first){await q('UPDATE automation_trigger_events SET processed=true WHERE id=$1',[event.id]);expect(await v('SELECT commercial_automation_trigger_retry($1,$2)',[C,event.id])).toBe(true);}
+ const next=await q('SELECT * FROM commercial_automation_trigger_candidates(100)');expect(next.map((e:any)=>e.id)).toEqual([id(6100)]);
+ const retried=(await q('SELECT *,extract(epoch FROM(next_attempt_at-clock_timestamp()))seconds FROM automation_trigger_events WHERE id=$1',[before.id]))[0];
+ expect(retried.retry_attempts).toBe(1);expect(Number(retried.seconds)).toBeGreaterThan(110);expect(Number(retried.seconds)).toBeLessThanOrEqual(120);
+ expect(retried.payload).toEqual(before.payload);expect(new Date(retried.created_at).getTime()).toBe(new Date(before.created_at).getTime());
+ expect(await v('SELECT commercial_automation_trigger_retry($1,$2)',[id(999),before.id])).toBe(false);
+ await q('UPDATE automation_trigger_events SET next_attempt_at=now()-interval \'1 second\' WHERE id=$1',[before.id]);
+ expect((await q('SELECT id FROM commercial_automation_trigger_candidates(100)')).map((e:any)=>e.id)).toContain(before.id);
+ await q('UPDATE automation_trigger_events SET processed=true,retry_attempts=100 WHERE id=$1',[before.id]);await v('SELECT commercial_automation_trigger_retry($1,$2)',[C,before.id]);
+ expect(Number(await v('SELECT extract(epoch FROM(next_attempt_at-clock_timestamp())) FROM automation_trigger_events WHERE id=$1',[before.id]))).toBeLessThanOrEqual(3600);
+});
+it.each(['anon','authenticated'])('does not expose trigger retry scheduling to %s',async role=>{
+ await owner();await db.exec('SET ROLE '+role);
+ await expect(q('SELECT * FROM commercial_automation_trigger_candidates(100)')).rejects.toThrow('permission denied');
+ await expect(v('SELECT commercial_automation_trigger_retry($1,$2)',[C,EVENT])).rejects.toThrow('permission denied');
+});
 async function begin(provider='openwa',sent=true){
  if(provider==='meta'){await actor(ADMIN);await q("UPDATE automation_nodes SET config_json=jsonb_set(config_json,'{await_event}','\"company_whatsapp_meta_message_received\"') WHERE id=$1",[WAIT]);await owner();}
  if(sent && !await v('select count(*)::int from '+(provider==='openwa'?'company_openwa_messages':'whatsapp_messages')+' where id=$1',[SENT]))await message(provider,SESSION,false,true,'-30 seconds');

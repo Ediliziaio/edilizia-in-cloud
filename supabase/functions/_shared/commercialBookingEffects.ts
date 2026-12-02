@@ -7,7 +7,7 @@ import {opzioniMittenteCalendario} from './mittenteCalendario.ts';
 export async function dispatchCommercialBookingEffects(db:any,limit=10){
  const lease=crypto.randomUUID();const claimed=await db.rpc('commercial_booking_effect_claim',{p_token:lease,p_limit:limit});if(claimed.error)throw new Error('Outbox non disponibile');
  const counts={done:0,paused:0,pending:0,unknown:0,cancelled:0};
- for(const job of claimed.data??[]){let outcome:keyof typeof counts='pending';let reason:string|undefined;
+ for(const job of claimed.data??[]){let outcome:keyof typeof counts='pending';let reason:string|undefined;let emailAttempted=false;
   try{
    const check=await db.rpc('commercial_booking_effect_validate',{p_id:job.id,p_token:lease});
    if(check.error){
@@ -29,11 +29,14 @@ export async function dispatchCommercialBookingEffects(db:any,limit=10){
      const title=cancelled?'Appuntamento annullato':pending?'Richiesta di appuntamento ricevuta':job.kind.startsWith('reminder_')?'Promemoria appuntamento':job.payload?.action==='spostato'?'Appuntamento riprogrammato':'Appuntamento confermato';
      const html=`<p>${esc(title)}: ${esc(c.booking_settings?.branding?.title??c.name)}</p><p>${esc(when)}</p>${a.meeting_url&&!pending?`<p><a href="${esc(a.meeting_url)}">Collegamento appuntamento</a></p>`:''}<p><a href="${esc(link)}">Gestisci appuntamento</a></p>`;
      const sender=await opzioniMittenteCalendario(db,c,null,job.kind!=='owner_notification');
+     // Preparation failures cannot have delivered an email. Once the send
+     // engine is invoked, an exception must retain the uncertain outcome.
+     emailAttempted=true;
      const result=await sendEmailUnified({companyId:a.company_id,stream:'transactional',to,subject:title,html,templateName:'commercial_booking_'+job.kind,adminClient:db,idempotencyKey:'commercial-booking:'+job.id,commercialEffectId:job.id,commercialEffectLease:lease,...sender} as any);
      if(!result.ok){outcome=(result.status??500)>=500?'unknown':'paused';reason='Delivery not confirmed';}else outcome='done';
     }
    }
-  }}catch{outcome=job.kind==='calendar_sync'?'pending':'unknown';reason='Effect not completed';}
+  }}catch{outcome=job.kind==='calendar_sync'||!emailAttempted?'pending':'unknown';reason='Effect not completed';}
   const finish=await db.rpc('commercial_booking_effect_finish',{p_id:job.id,p_token:lease,p_outcome:outcome,p_error:reason??null});if(finish.error||finish.data!==true)throw new Error('Lease outbox scaduta');counts[outcome]++;
  }
  return counts;

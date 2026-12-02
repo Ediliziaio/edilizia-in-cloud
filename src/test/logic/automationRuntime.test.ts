@@ -77,6 +77,14 @@ type Call = { table: string; steps: any[][] };
 function db(resolver: (q: Call) => any = () => ({ data: [], error: null })) {
   const calls: Call[] = [];
   return { calls, async rpc(table: string, args: Record<string, unknown>) {
+    if(table==="commercial_automation_trigger_candidates") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_trigger_events",steps:[["select","*"],["eq","processed",false],["order","created_at",{ascending:true}],["limit",args.p_limit]]});
+    }
+    if(table==="commercial_automation_trigger_retry") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_trigger_events",steps:[["update",{processed:false}],["eq","id",args.p_event],["eq","company_id",args.p_company]]});
+    }
     if(table==="commercial_automation_event_wait_candidates") {
       calls.push({table,steps:[["rpc",args]]});
       return resolver({table:"automation_queue",steps:[["select","*"],["eq","entity_id",args.p_entity],["eq","company_id",args.p_company],["eq","status","waiting"],["limit",args.p_limit]]});
@@ -622,6 +630,23 @@ describe("automation runtime regressions (isolated)", () => {
     }, scheduler);
     await expect(verify(new Request("https://invalid.example", { headers: { Authorization: "Bearer user-token" } }))).rejects.toThrow("Internal authorization required");
   });
+});
+
+it('lets a valid trigger progress after a full batch of permanently failing older events',async()=>{
+ const events=Array.from({length:101},(_,i)=>({id:String(i),company_id:'company',entity_id:'contact',entity_type:'contact',trigger_event:'contact_created',payload:{},processed:false,retry_at:0}));
+ let handled=0;
+ const mock=db(q=>{
+  if(q.table!=='automation_trigger_events')return {data:[],error:null as null};
+  if(has(q,'update')){const event=events.find(e=>e.id===eq(q,'id'))!;event.processed=false;return {data:[event],error:null as null};}
+  return {data:events.filter(e=>!e.processed&&e.retry_at<=Date.now()).slice(0,100),error:null as null};
+ });
+ const originalRpc=mock.rpc.bind(mock);mock.rpc=async(name:string,args:Record<string,unknown>)=>{
+  if(name==='commercial_automation_trigger_retry'){const event=events.find(e=>e.id===args.p_event)!;event.processed=false;event.retry_at=Date.now()+120000;return {data:true,error:null as null};}
+  return originalRpc(name,args);
+ };
+ const run=load('processTriggerEvents',{CommercialScopeDenied:class extends Error{},processWaitingTimeouts:async()=>{},resolveWaitingEnrollments:async()=>{},prendiInCarico:async(_db:unknown,_table:string,eventId:string)=>{const event=events.find(e=>e.id===eventId)!;if(event.processed)return {presa:false};event.processed=true;return {presa:true};},handleTrigger:async(_db:unknown,event:{source_event_id:string})=>{if(event.source_event_id!=='100')throw Error('Persistent malformed trigger');handled++;}});
+ await run(mock);await run(mock);
+ expect(handled).toBe(1);expect(events[100].processed).toBe(true);expect(events.slice(0,100).every(e=>!e.processed&&e.retry_at>Date.now())).toBe(true);
 });
 
 describe("automation audit regressions", () => {
