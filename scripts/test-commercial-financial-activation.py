@@ -21,7 +21,7 @@ def arcore_diagnostics(stderr):
    if phrase in line:return {'financial_error_class':phrase}
  return {}
 source=CANONICAL.read_text()
-diagnostic_anchor='            metadata.update(extension_metadata())'
+diagnostic_anchor='\n            metadata.update(extension_metadata())'
 if source.count(diagnostic_anchor)!=1:raise SystemExit('Canonical diagnostic hook changed')
 source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))')
 anchor="        stage = 'post_replay_guards'"
