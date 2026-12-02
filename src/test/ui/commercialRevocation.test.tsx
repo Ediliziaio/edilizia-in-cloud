@@ -3,13 +3,13 @@ import {it,expect,vi,afterEach} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-const mock=vi.hoisted(()=>({revision:vi.fn(),rpc:vi.fn(),advanced:true,disk:vi.fn(async()=>{}),userId:'user',companyId:'company',status:undefined as undefined|((status:string)=>void)}));
+const mock=vi.hoisted(()=>({revision:vi.fn(),rpc:vi.fn(),advanced:true,disk:vi.fn(async()=>true),userId:'user',companyId:'company',status:undefined as undefined|((status:string)=>void)}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:mock.companyId},user:{id:mock.userId}})}));
 vi.mock('@/hooks/useFeatureFlags',()=>({useFeatureFlags:()=>({isFeatureEnabled:()=>mock.advanced})}));
 vi.mock('@/lib/queryPersister',()=>({removeIdentityQueryCache:mock.disk}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({maybeSingle:mock.revision})})}),rpc:mock.rpc,channel:()=>{const channel={on:()=>channel,subscribe:(fn:(status:string)=>void)=>{mock.status=fn;return channel;}};return channel;},removeChannel:vi.fn()}}));
 import {CommercialAccessBoundary} from '@/components/commercial/CommercialAccessBoundary';
-afterEach(()=>{cleanup();try{window.localStorage.clear();}catch{/* jsdom senza storage */}mock.revision.mockReset();mock.status=undefined;mock.userId='user';mock.companyId='company';mock.disk.mockClear();mock.rpc.mockReset();mock.advanced=true;});
+afterEach(()=>{cleanup();try{window.localStorage.clear();}catch{/* jsdom senza storage */}mock.revision.mockReset();mock.status=undefined;mock.userId='user';mock.companyId='company';mock.disk.mockReset().mockResolvedValue(true);mock.rpc.mockReset();mock.advanced=true;});
 function Child(){const [selected,setSelected]=useState(false);const [draft,setDraft]=useState('');return <><input aria-label="Bozza" value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>setSelected(true)}>{selected?'Scheda privata aperta':'Nessuna selezione'}</button></>;}
 it('conceals pending focus checks, preserves unchanged drafts and discards state on changed permissions or network failure',async()=>{
  mock.revision.mockResolvedValue({data:{revision:1},error:null});const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
