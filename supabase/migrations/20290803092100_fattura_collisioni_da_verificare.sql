@@ -1,7 +1,8 @@
--- BOZZA NON APPLICABILE: il registro e le guardie sono incompleti.
--- Non rimuovere il blocco: mancano collaudo del backfill su volumi reali,
--- copertura di tutte le letture reali e riconciliazione di documenti uguali.
-do $$begin raise exception 'Migrazione incompleta: registro collisioni da verificare';end$$;
+-- La migrazione è atomica. Se una scrittura lunga impedisce l'installazione
+-- dei trigger e il backfill coerente, il rilascio si interrompe senza modifiche.
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
+lock table public.invoices, public.documenti_fiscali in share row exclusive mode;
 
 -- Il bucket raggruppa possibili corrispondenze, non è un vincolo fiscale.
 create table private.fattura_collisioni_bucket(company_id uuid not null, numero text not null, primary key(company_id,numero));
@@ -49,6 +50,12 @@ begin
   old_id:=old.id;
   old_company:=old.company_id;
  end if;
+ -- Le generazioni contabili serializzano per azienda, senza serializzare
+ -- fra loro le ordinarie scritture sulle fatture.
+ for bucket in select distinct v.company_id from (values(old_company),(c)) v(company_id)
+  where v.company_id is not null order by v.company_id loop
+  perform pg_advisory_xact_lock_shared(hashtextextended('fattura-contabilita:'||bucket.company_id,0));
+ end loop;
  perform private.fattura_collisioni_blocca_fonti(old_company,old_id,c,new.id);
  if (case when tg_table_name='invoices'
   then exists(select 1 from public.documenti_fiscali d where d.company_id=c and d.id=new.id)
@@ -96,6 +103,7 @@ create trigger fattura_collisioni_nativo after insert or update on public.docume
 create function private.fattura_collisioni_cancella_candidato() returns trigger language plpgsql security definer set search_path='' as $$
 declare c uuid;n text;
 begin
+ perform pg_advisory_xact_lock_shared(hashtextextended('fattura-contabilita:'||old.company_id,0));
  perform private.fattura_collisioni_blocca_fonti(old.company_id,old.id);
  perform private.fattura_protocollo_memorizza_se_assegnato(old.company_id,old.id);
  select company_id,numero into c,n from private.fattura_collisioni_candidati where archivio=tg_table_name and id=old.id;
@@ -109,24 +117,26 @@ revoke all on function private.fattura_collisioni_cancella_candidato() from publ
 create trigger fattura_collisioni_delete_invoice after delete on public.invoices for each row execute function private.fattura_collisioni_cancella_candidato();
 create trigger fattura_collisioni_delete_nativo after delete on public.documenti_fiscali for each row execute function private.fattura_collisioni_cancella_candidato();
 create view private.fattura_collisioni_segnalazioni as
-with x as not materialized (select *, case when tipo in ('credit_note','nota_credito','TD04','TD08') then 'credito'
- when tipo in ('invoice','fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','debit_note','TD01','TD02','TD03','TD05','TD06','TD07','TD09','TD24','TD25') then 'vendita' else null end categoria
- from private.fattura_collisioni_candidati)
+with x as not materialized (
+ select *, case when tipo in ('credit_note','nota_credito','TD04','TD08') then 'credito'
+  when tipo in ('invoice','fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','debit_note','TD01','TD02','TD03','TD05','TD06','TD07','TD09','TD24','TD25') then 'vendita' end categoria
+ from private.fattura_collisioni_candidati
+ where not cestino
+  and coalesce(stato,'') not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','rifiutata','in_invio','errore')
+  and upper(btrim(coalesce(sdi_stato,'')))<>'NS'
+)
 select a.archivio archivio_a,a.id id_a,b.archivio archivio_b,b.id id_b,a.company_id,a.numero,
  'da_verificare'::text stato
-from x a join x b on a.company_id=b.company_id
+from x a join x b on a.company_id=b.company_id and a.numero=b.numero
  and (a.archivio,a.id)<(b.archivio,b.id)
- and ((a.numero=b.numero and a.numero<>''
-   and (a.anno is null or b.anno is null or a.anno=b.anno)
-   and (a.categoria is null or b.categoria is null or a.categoria=b.categoria)
-   and (a.serie is null or b.serie is null or a.serie=b.serie))
-  -- Alcune migrazioni storiche hanno rinumerato soltanto la copia nativa.
-  -- Lo stesso UUID richiede verifica anche con numero mancante o discordante.
-  or (a.archivio<>b.archivio and a.id=b.id))
- where not a.cestino and not b.cestino
- and coalesce(a.stato,'') not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','rifiutata','in_invio','errore')
- and coalesce(b.stato,'') not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','rifiutata','in_invio','errore')
- and upper(btrim(coalesce(a.sdi_stato,'')))<>'NS' and upper(btrim(coalesce(b.sdi_stato,'')))<>'NS';
+where a.numero<>'' and a.id<>b.id
+ and (a.anno is null or b.anno is null or a.anno=b.anno)
+ and (a.categoria is null or b.categoria is null or a.categoria=b.categoria)
+ and (a.serie is null or b.serie is null or a.serie=b.serie)
+union all
+-- Lo stesso UUID tra fonti diverse può avere un numero assente o riscritto.
+select a.archivio,a.id,b.archivio,b.id,a.company_id,a.numero,'da_verificare'::text
+from x a join x b on a.company_id=b.company_id and a.id=b.id and a.archivio<b.archivio;
 
 -- Le letture possono proseguire durante il backfill. Le scritture sulle
 -- sorgenti attendono anche se si esegue il popolamento dopo l'installazione
@@ -144,9 +154,16 @@ begin
  select 'documenti_fiscali',d.id,d.company_id,upper(btrim(d.numero)),coalesce(d.anno,extract(year from d.data_emissione)::integer),d.tipo,nullif(btrim(d.serie),''),d.stato,d.sdi_stato,d.deleted_at is not null
  from public.documenti_fiscali d where d.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','nota_credito','invoice','credit_note','debit_note','TD01','TD02','TD03','TD04','TD05','TD06','TD07','TD08','TD09','TD24','TD25','autofattura','integrazione_servizi_estero','integrazione_beni_ue','integrazione_beni_extra_ue','reverse_charge_interno','TD16','TD17','TD18','TD19','TD20','TD21','TD26','TD27','TD28') on conflict(archivio,id) do nothing;
  insert into private.fattura_collisioni_bucket select distinct company_id,numero from private.fattura_collisioni_candidati where numero<>'' on conflict(company_id,numero) do nothing;
+ if (select count(*) from private.fattura_collisioni_candidati where archivio='invoices') <> (select count(*) from public.invoices)
+  or exists(select 1 from private.fattura_collisioni_candidati c
+   where c.archivio='documenti_fiscali' and not exists(select 1 from public.documenti_fiscali d where d.id=c.id and d.company_id=c.company_id))
+  or exists(select 1 from private.fattura_collisioni_candidati c
+   where c.numero<>'' and not exists(select 1 from private.fattura_collisioni_bucket b where (b.company_id,b.numero)=(c.company_id,c.numero))) then
+  raise exception 'Backfill del registro collisioni incompleto' using errcode='55000';
+ end if;
 end$$;
 
--- Decisioni append-only nel prototipo; il ruolo client non ha accesso diretto.
+-- Lo storico delle conferme è append-only e riferito alle versioni verificate.
 create table private.fattura_collisioni_decisioni(id bigint generated always as identity primary key, company_id uuid not null, archivio_a text not null,id_a uuid not null,archivio_b text not null,id_b uuid not null,versione_a bigint not null,versione_b bigint not null,decisione text not null check(decisione='distinti'),actor uuid not null,deciso_at timestamptz not null default clock_timestamp(),
  constraint fattura_collisioni_decisione_versioni_key unique(company_id,archivio_a,id_a,archivio_b,id_b,versione_a,versione_b));
 revoke all on private.fattura_collisioni_bucket,private.fattura_collisioni_candidati,private.fattura_collisioni_segnalazioni,private.fattura_collisioni_decisioni from public,anon,authenticated;
@@ -263,13 +280,15 @@ end$$;
 revoke all on function public.fattura_registro_vendite_snapshot(uuid) from public,anon,authenticated;
 grant execute on function public.fattura_registro_vendite_snapshot(uuid) to authenticated;
 
--- Guardie interne per una futura lettura atomica della singola commessa.
+-- Guardie interne per la lettura atomica della singola commessa.
 -- Non esporre candidati, importi o identità di altre commesse al chiamante.
 create or replace function private.fattura_collisioni_riguarda_commessa(p_company uuid,p_order uuid,p_archivio text,p_id uuid)
 returns boolean language sql stable security definer set search_path='' as $$
  select case
   when p_archivio='invoices' then exists(select 1 from public.invoices i
-   where i.id=p_id and i.company_id=p_company and i.order_id=p_order)
+   where i.id=p_id and i.company_id=p_company and (i.order_id=p_order
+    or exists(select from public.invoices f where f.company_id=p_company and f.id=i.credited_invoice_id
+     and f.order_id=p_order and f.deleted_at is null)))
   when p_archivio='documenti_fiscali' then exists(select 1 from public.documenti_fiscali d
    where d.id=p_id and d.company_id=p_company and (d.ordine_id=p_order
     or exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id and f.ordine_id=p_order)
@@ -297,9 +316,7 @@ begin
 end$$;
 revoke all on function private.fattura_collisioni_verifica_commessa(uuid,uuid) from public,anon,authenticated;
 
--- Lettura atomica della scheda commessa. Non deduce che documenti di fonti
--- diverse siano lo stesso documento; il controllo e le righe condividono lo
--- snapshot dello statement. La migrazione resta bloccata fino ai collaudi.
+-- La scheda commessa verifica le fonti e legge le righe nello stesso snapshot.
 create function private.fattura_verifica_fonti_commessa(p_company uuid,p_order uuid)
 returns void language plpgsql stable security definer set search_path='' as $$
 begin
@@ -406,8 +423,7 @@ revoke all on function public.fattura_collisioni_proponi_stesso(uuid,text,uuid,t
 grant execute on function public.fattura_collisioni_proponi_stesso(uuid,text,uuid,text,uuid,bigint,bigint,text,uuid,text) to authenticated;
 
 -- Una nativa non emessa non può nascondere la fattura importata emessa.
--- La vista pubblica conserva la deduplica storica per i lettori ancora da
--- proteggere. Il registro IVA protetto usa le due fonti sotto la sua guardia.
+-- La definizione storica è la base per le proiezioni separate più sotto.
 -- Il riepilogo dalle righe serve solo se manca quello importato e il lettore
 -- richiede la colonna. La sottoquery scalare conserva aggregazione e RLS.
 do $$
@@ -644,9 +660,8 @@ end$$;
 revoke all on function public.fattura_fonte_vendita_protetta(uuid,uuid,text) from public,anon;
 grant execute on function public.fattura_fonte_vendita_protetta(uuid,uuid,text) to authenticated;
 
--- Le RPC dei tre rapporti CG verificano le collisioni dopo i controlli di
--- accesso originali. Le fonti restano leggibili solo dai proprietari delle
--- RPC che le aggregano. Gli altri lettori mantengono le viste pubbliche.
+-- Le RPC protette leggono queste proiezioni dopo le verifiche di accesso e
+-- collisione. Le viste pubbliche ricevono la guardia per documento più sotto.
 do $$
 declare
  percorso text := current_setting('search_path');
@@ -1249,3 +1264,261 @@ begin atomic
 end;
 revoke all on function private.fattura_registro_verifica_completezza(uuid,date,date,boolean) from public,anon,authenticated,service_role;
 grant execute on function private.fattura_registro_verifica_completezza(uuid,date,date,boolean) to authenticated;
+
+-- Le viste pubbliche sono ingressi anche via REST. Mantengono le proiezioni
+-- e la RLS originali, con entrambe le fonti e una verifica sulle righe lette.
+create view private.fattura_collisioni_pendenti as
+ select s.* from private.fattura_collisioni_segnalazioni s
+ join private.fattura_collisioni_candidati a on (a.archivio,a.id)=(s.archivio_a,s.id_a)
+ join private.fattura_collisioni_candidati b on (b.archivio,b.id)=(s.archivio_b,s.id_b)
+ where not exists(select 1 from private.fattura_collisioni_decisioni d
+  where d.company_id=s.company_id and (d.archivio_a,d.id_a,d.archivio_b,d.id_b)=(s.archivio_a,s.id_a,s.archivio_b,s.id_b)
+  and (d.versione_a,d.versione_b)=(a.revisione,b.revisione) and d.decisione='distinti');
+revoke all on private.fattura_collisioni_pendenti from public,anon,authenticated,service_role;
+
+create function fatture_verifica_accesso.collisione_riga(p_company uuid,p_archivio text,p_id uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+begin
+ if exists(select from private.fattura_collisioni_pendenti s
+  where s.company_id=p_company and (s.archivio_a,s.id_a)=(p_archivio,p_id)
+  union all
+  select from private.fattura_collisioni_pendenti s
+  where s.company_id=p_company and (s.archivio_b,s.id_b)=(p_archivio,p_id)
+ ) then
+  raise exception 'Documenti potenzialmente sovrapposti: riepilogo da verificare' using errcode='P0001';
+ end if;
+ return true;
+end$$;
+revoke all on function fatture_verifica_accesso.collisione_riga(uuid,text,uuid) from public,anon,authenticated,service_role;
+grant execute on function fatture_verifica_accesso.collisione_riga(uuid,text,uuid) to authenticated,service_role;
+
+-- Il bridge può essere chiamato anche via SQL. Il controllo INVOKER sulla
+-- riga impedisce di usare UUID arbitrari per sondare fatture nascoste.
+create function private.fattura_collisioni_riga_leggibile(p_company uuid,p_archivio text,p_id uuid)
+returns boolean language sql stable security invoker set search_path=''
+begin atomic
+ select case
+  when p_archivio='invoices' and exists(select from public.invoices i where (i.company_id,i.id)=(p_company,p_id))
+   then fatture_verifica_accesso.collisione_riga(p_company,p_archivio,p_id)
+  when p_archivio='documenti_fiscali' and exists(select from public.documenti_fiscali d where (d.company_id,d.id)=(p_company,p_id))
+   then fatture_verifica_accesso.collisione_riga(p_company,p_archivio,p_id)
+  else true end;
+end;
+revoke all on function private.fattura_collisioni_riga_leggibile(uuid,text,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.fattura_collisioni_riga_leggibile(uuid,text,uuid) to authenticated,service_role;
+
+do $$
+declare
+ voce record;
+ ddl text;
+ percorso text := current_setting('search_path');
+begin
+ for voce in select * from (values
+  ('public.fatture_vendite_iva'::regclass,'private.cg_fatture_vendite_iva_fonti'::regclass,
+    $q$case origine when 'nativa' then 'documenti_fiscali' when 'importata' then 'invoices' end$q$),
+  ('public.v_cg_fatture_emesse'::regclass,'private.cg_fatture_emesse_fonti'::regclass,'origine')
+ ) x(vista,fonte,archivio) loop
+  perform set_config('search_path','',true);
+  ddl:=rtrim(pg_get_viewdef(voce.fonte,true),E'; \n\t');
+  execute format('create or replace view %s with (security_invoker=true,security_barrier=true) as
+   select f.* from (%s) f where private.fattura_collisioni_riga_leggibile(f.company_id,%s,f.id)',voce.vista,ddl,voce.archivio);
+  perform set_config('search_path',percorso,true);
+ end loop;
+end$$;
+
+-- Il batch contabile usa UUID senza archivio nelle scritture storiche. Una
+-- doppia identità attiva richiede riconciliazione anche dopo una decisione Distinti.
+create function private.fattura_collisioni_prepara_contabilita(p_company uuid,p_anno integer,p_anteprima boolean,p_generazione boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare dal date; al date;
+begin
+ if p_company is null or not (
+    coalesce(auth.role(),'')='service_role' and coalesce(current_setting('role',true),'')='service_role'
+    or auth.uid() is not null and case when p_anteprima then public.contabilita_puo_leggere(p_company) is true
+     else public.contabilita_puo_scrivere(p_company) is true end
+ ) then raise exception 'Accesso negato' using errcode='42501';end if;
+ if p_anno is null or p_anno not between 2000 and 2100 then
+  raise exception 'Esercizio non valido' using errcode='22023';
+ end if;
+ if not p_anteprima then
+  -- Dopo l'attesa occorre lo snapshot aggiornato di READ COMMITTED.
+  if current_setting('transaction_isolation')<>'read committed' then
+   raise exception 'Per generare le scritture avvia una nuova transazione' using errcode='25001';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('fattura-contabilita:'||p_company,0));
+  if auth.uid() is not null and public.contabilita_puo_scrivere(p_company) is not true
+     and not (coalesce(auth.role(),'')='service_role' and coalesce(current_setting('role',true),'')='service_role') then
+   raise exception 'Accesso negato' using errcode='42501';
+  end if;
+ end if;
+ if p_generazione then
+  dal:=make_date(p_anno,1,1);al:=make_date(p_anno,12,31);
+  perform private.fattura_collisioni_verifica_periodo(p_company,dal,al);
+  if exists(select from private.fattura_collisioni_segnalazioni s where s.company_id=p_company
+   and s.archivio_a<>s.archivio_b and s.id_a=s.id_b
+   and (exists(select from public.invoices i where (i.company_id,i.id)=(p_company,s.id_a) and i.issue_date between dal and al)
+    or exists(select from public.documenti_fiscali d where (d.company_id,d.id)=(p_company,s.id_a) and d.data_emissione between dal and al))) then
+   raise exception 'Identità della fattura da riconciliare prima di generare le scritture' using errcode='P0001';
+  end if;
+ else
+  perform private.fattura_collisioni_verifica_finanza(p_company);
+ end if;
+end$$;
+revoke all on function private.fattura_collisioni_prepara_contabilita(uuid,integer,boolean,boolean) from public,anon,authenticated,service_role;
+grant execute on function private.fattura_collisioni_prepara_contabilita(uuid,integer,boolean,boolean) to authenticated,service_role;
+
+-- La guardia resta fuori dai blocchi che raccolgono gli errori delle singole
+-- registrazioni. L'attesa delle scritture conserva il dispatch e le ACL.
+do $$
+declare
+ voce record;
+ ramo record;
+ ddl text;
+ lettura_sorgenti text := 'SELECT * INTO r FROM public.fatture_vendite_iva WHERE id = e.id AND company_id = p_company;';
+ lettura_emessa text := $q$SELECT * INTO r FROM public.fatture_vendite_iva
+  WHERE id=e.id AND company_id=p_company AND deleted_at IS NULL AND data_emissione=e.data
+    AND tipo IN ('fattura', 'fattura_pa', 'fattura_riepilogativa', 'fattura_accompagnatoria', 'parcella', 'nota_credito', 'nota_debito')
+    AND coalesce(stato, '') NOT IN ('bozza', 'annullata', 'stornata', 'draft', 'cancelled', 'canceled', 'void', 'deleted', 'rifiutata', 'scartata');$q$;
+begin
+ for voce in select * from (values
+  ('public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure,
+   '  SELECT coalesce(jsonb_object_agg(chiave, id)',
+   '  PERFORM private.fattura_collisioni_prepara_contabilita(p_company,p_anno,false,true);',true),
+  ('public.contabilita_rimanenze(uuid,integer,boolean,numeric,numeric)'::regprocedure,
+   '  -- Proposte: lavori in corso',
+   '  PERFORM private.fattura_collisioni_prepara_contabilita(p_company,p_anno,p_anteprima,false);',false)
+ ) x(firma,ancora,guardia,generazione) loop
+  for ramo in select * from private.fattura_rpc_implementazioni(voce.firma) loop
+   ddl:=pg_get_functiondef(ramo.funzione);
+   if length(ddl)-length(replace(ddl,voce.ancora,''))<>length(voce.ancora)
+    or position('USING ERRCODE = ''42501''' in ddl) not between 1 and position(voce.ancora in ddl)-1 then
+    raise exception 'Definizione scrittura contabile inattesa: %',ramo.funzione using errcode='55000';
+   end if;
+   if voce.generazione then
+    if length(ddl)-length(replace(ddl,lettura_sorgenti,''))<>length(lettura_sorgenti)
+     or position('SELECT ''emessa'', v.id, v.data_emissione, 1 FROM public.fatture_vendite_iva v' in ddl)=0 then
+     raise exception 'Fonte per scritture contabili inattesa: %',ramo.funzione using errcode='55000';
+    end if;
+    ddl:=replace(ddl,lettura_sorgenti,lettura_emessa);
+   end if;
+   execute replace(ddl,voce.ancora,voce.guardia||E'\n'||voce.ancora);
+  end loop;
+ end loop;
+end$$;
+
+-- Gli aggregati storici verificano l'ambito anche quando la RLS restituisce
+-- zero righe. Le viste protette continuano a rispettare le policy del ramo.
+do $$
+declare
+ voce record;
+ ramo record;
+ ddl text;
+ guardia text;
+ periodo text;
+ autorizzazione text := 'perform public._cg_assert_lettura(p_company_id);';
+begin
+ for voce in select * from (values
+  ('public.cg_ricavi_provenienza(uuid,integer,integer,integer)'::regprocedure,
+   '  select count(*), coalesce(sum(importo_imponibile), 0)', 'mese'),
+  ('public.cg_get_bep(uuid,integer)'::regprocedure,
+   '  SELECT COALESCE(sum(importo_imponibile), 0) INTO v_ricavi', 'anno'),
+  ('public.cg_get_ce_mensile(uuid,integer)'::regprocedure,
+   '  SELECT (public.cg_get_bep(', 'anno'),
+  ('public.cg_get_indici_avanzati(uuid,integer)'::regprocedure,
+   '  -- Anno in corso: fino al mese corrente, come lo Stato patrimoniale.', 'anno'),
+  ('public.cg_get_health_check(uuid,integer)'::regprocedure,
+   '  v_mesi_attesi := CASE', 'anno'),
+  ('public.cg_lavori_in_corso(uuid,integer)'::regprocedure,
+   '  select count(*), coalesce(sum(maturato), 0)', null)
+ ) x(firma,ancora,ambito) loop
+  for ramo in select * from private.fattura_rpc_implementazioni(voce.firma) loop
+   ddl:=pg_get_functiondef(ramo.funzione);
+   if length(ddl)-length(replace(ddl,voce.ancora,''))<>length(voce.ancora)
+    or position(autorizzazione in lower(ddl)) not between 1 and position(voce.ancora in ddl)-1
+    or position('v_company_id is distinct from public.get_my_company_id()' in lower(ddl)) not between 1 and position(voce.ancora in ddl)-1 then
+    raise exception 'Definizione lettura finanziaria inattesa: %',ramo.funzione using errcode='55000';
+   end if;
+   guardia:=case when ramo.ristretta then $q$perform private.fattura_collisioni_verifica_lettura(v_company_id,'ce'%s);$q$
+    when voce.ambito is null then 'perform private.fattura_collisioni_verifica_finanza(v_company_id);'
+    else 'perform private.fattura_collisioni_verifica_periodo(v_company_id%s);' end;
+   if voce.ambito='mese' then
+    periodo:=',make_date(p_anno,p_mese_da,1),(make_date(p_anno,p_mese_a,1)+interval ''1 month - 1 day'')::date';
+    guardia:=format('if p_anno between 1 and 9999 and p_mese_da between 1 and 12 and p_mese_a between p_mese_da and 12 then %s end if;',format(guardia,periodo));
+   elsif voce.ambito='anno' then
+    periodo:=',make_date(p_anno,1,1),make_date(p_anno,12,31)';
+    guardia:=format('if p_anno between 1 and 9999 then %s end if;',format(guardia,periodo));
+   elsif ramo.ristretta then
+    guardia:=format(guardia,'');
+   end if;
+   execute replace(ddl,voce.ancora,'  '||guardia||E'\n'||voce.ancora);
+   execute format('alter function %s stable',ramo.funzione);
+  end loop;
+ end loop;
+end$$;
+
+-- I prospetti per commessa e per commessa generale selezionano direttamente
+-- le fonti. Applicano la stessa verifica sulle righe del proprio ambito.
+do $$
+declare
+ voce record;
+ ddl text;
+ aggiornato text;
+ vecchio_iva text := $q$     and not exists (select 1 from public.documenti_fiscali df where df.company_id = o.company_id
+                      and (df.numero = i.invoice_number OR (df.id=i.id AND df.data_emissione=i.issue_date
+ AND round(df.totale_documento,2)=round(i.total,2) AND round(df.imponibile_totale,2)=round(i.subtotal,2))) and df.deleted_at is null)$q$;
+ vecchio_generale text := '     and not exists (select 1 from app a where a.order_id = i.order_id and a.giorno = i.issue_date and abs(a.totale - coalesce(i.total, 0)) < 0.01)';
+ vecchio_piano text := $q$       and not exists (select 1 from public.invoices i4
+                        where i4.order_id = d.ordine_id and i4.deleted_at is null
+                          and i4.issue_date = d.data_emissione
+                          and abs(coalesce(i4.total, 0) - coalesce(d.totale_documento, 0)) < 0.01
+                          and i4.document_type in ('invoice', 'fattura', 'fattura_accompagnatoria', 'parcella')
+                          and i4.status not in ('cancelled', 'canceled', 'annullata', 'credited'))$q$;
+ nativa text := $q$and upper(btrim(coalesce(d.sdi_stato,'')))<>'NS'
+       and fatture_verifica_accesso.collisione_riga(d.company_id,'documenti_fiscali',d.id)$q$;
+ importata text := $q$and fatture_verifica_accesso.collisione_riga(i.company_id,'invoices',i.id)$q$;
+begin
+ for voce in select * from (values
+  ('public.generale_fatture_nette(uuid,uuid[])'::regprocedure,vecchio_generale,$q$coalesce(d.stato, '') not in ('bozza', 'annullata', 'rifiutata')$q$,importata),
+  ('public.generale_fatture_righe(uuid,uuid[])'::regprocedure,vecchio_generale,$q$coalesce(d.stato, '') not in ('bozza', 'annullata', 'rifiutata')$q$,importata),
+  ('public.generale_piano_righe_reali(uuid,boolean,boolean)'::regprocedure,vecchio_piano,$q$i.status not in ('cancelled', 'canceled', 'annullata', 'credited')$q$,nativa)
+ ) x(firma,filtro,ancora,guardia) loop
+  ddl:=pg_get_functiondef(voce.firma);
+  if length(ddl)-length(replace(ddl,voce.filtro,''))<>length(voce.filtro)
+   or length(ddl)-length(replace(ddl,voce.ancora,''))<>length(voce.ancora)
+   or has_function_privilege('authenticated',voce.firma,'execute') or has_function_privilege('anon',voce.firma,'execute') then
+   raise exception 'Definizione lettura commessa generale inattesa: %',voce.firma using errcode='55000';
+  end if;
+  aggiornato:=case when voce.filtro=vecchio_piano then importata else nativa end;
+  execute replace(replace(ddl,voce.ancora,voce.ancora||E'\n       '||aggiornato),voce.filtro,'       '||voce.guardia);
+ end loop;
+ ddl:=pg_get_functiondef('public.commessa_iva(uuid)'::regprocedure);
+ if length(ddl)-length(replace(ddl,vecchio_iva,''))<>length(vecchio_iva)
+  or length(ddl)-length(replace(ddl,$q$and df.stato not in ('bozza', 'annullata')$q$,''))<>length($q$and df.stato not in ('bozza', 'annullata')$q$) then
+  raise exception 'Definizione IVA commessa inattesa' using errcode='55000';
+ end if;
+ execute replace(replace(ddl,vecchio_iva,$q$     and i.company_id=o.company_id
+     and private.fattura_collisioni_riga_leggibile(i.company_id,'invoices',i.id)$q$),
+  $q$and df.stato not in ('bozza', 'annullata')$q$, $q$and df.stato not in ('bozza', 'annullata')
+     and upper(btrim(coalesce(df.sdi_stato,'')))<>'NS'
+     and private.fattura_collisioni_riga_leggibile(df.company_id,'documenti_fiscali',df.id)$q$);
+end$$;
+
+-- Lo scadenzario, i totali per commessa e la tesoreria riusano questa
+-- proiezione delle quote. Le verifiche avvengono sulle fonti già autorizzate.
+do $$
+declare
+ ddl text := pg_get_functiondef('private.fattura_crediti_per_commessa(uuid,uuid)'::regprocedure);
+ nativa text := E'  ), links_base as (';
+ filtro_nativa text := $q$  ), native_verificate as materialized (
+    select d.* from native d
+    where fatture_verifica_accesso.collisione_riga(d.company_id,'documenti_fiscali',d.id)
+  ), links_base as ($q$;
+ importata text := 'from importate_visibili i';
+begin
+ if length(ddl)-length(replace(ddl,nativa,''))<>length(nativa)
+  or length(ddl)-length(replace(ddl,importata,''))<>length(importata) then
+  raise exception 'Definizione proiezione credito per commessa inattesa' using errcode='55000';
+ end if;
+ ddl:=replace(ddl,'from native d','from native_verificate d');
+ execute replace(replace(ddl,nativa,filtro_nativa),importata,importata||E'\n      where fatture_verifica_accesso.collisione_riga(i.company_id,''invoices'',i.id)');
+end$$;
