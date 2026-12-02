@@ -18,6 +18,7 @@ import { funzioneMancante, programmazioneAssente, segnaProgrammazioneAssente } f
 import { readSiteForecast, siteForecastAvailable, SITE_WEATHER_DAYS } from "@/lib/calendar/siteWeather";
 import { useMezzi } from "@/hooks/useMezzi";
 import { etichettaGiornata, statoNoto } from "@/lib/manodopera/giornata";
+import { salvaGiornate, verificaGiornate, type OpzioniSalvaGiornate } from "@/lib/programmazione/salvataggi";
 import {
   abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, completaConProposta, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -641,6 +642,15 @@ export function useDatiGiornata(giorno: string) {
 }
 
 const CHIAVE_BOZZA = (companyId: string, giorno: string) => `programmazione:${companyId}:${giorno}`;
+const CHIAVE_IN_ATTESA = (companyId: string, giorno: string) => `${CHIAVE_BOZZA(companyId, giorno)}:in-attesa`;
+type BozzaInAttesa = { versione: number; firma: string };
+function leggiInAttesa(companyId: string | null, giorno: string): BozzaInAttesa | null {
+  if (!companyId) return null;
+  try {
+    const r = JSON.parse(localStorage.getItem(CHIAVE_IN_ATTESA(companyId, giorno)) ?? "null") as BozzaInAttesa | null;
+    return r && Number.isSafeInteger(r.versione) && r.versione >= 0 && typeof r.firma === "string" ? r : null;
+  } catch { return null; }
+}
 
 /** Scrive la bozza di un giorno (per «Ripeti nei prossimi giorni»). */
 export function salvaBozza(companyId: string, g: Giornata) {
@@ -689,6 +699,9 @@ export function useBozzaGiornata(giorno: string) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const daSalvare = useRef<Giornata | null>(null);
   const catena = useRef<Promise<unknown>>(Promise.resolve());
+  const erroriSalvataggio = useRef(new Map<string, unknown>());
+  const [erroriVisibili, setErroriVisibili] = useState<Map<string, unknown>>(() => new Map());
+  const ultimaRichiestaMultipla = useRef<{ firma: string; richiesta: string; versioni?: Record<string, number> } | null>(null);
 
   const proposta = useMemo(
     () => (caricamento ? null : proponiGiornata({ giorno, commesse: dati.commesse, persone: dati.persone, squadre: dati.squadre, mezzi: dati.mezzi, uscite: dati.uscite, capi: dati.capi })),
@@ -696,8 +709,12 @@ export function useBozzaGiornata(giorno: string) {
   );
   // Finché non si tocca niente: quella nel database, altrimenti la bozza del browser, altrimenti la proposta.
   const bozza = useMemo(() => leggiBozza(companyId, giorno), [companyId, giorno]);
+  const recupero = leggiInAttesa(companyId, giorno);
+  const recuperabile = !!recupero;
   const dalServer: Giornata | null = server?.esiste ? { giorno, interventi: server.interventi, parziale: server.completa === false } : null;
-  const salvata = dalServer ?? bozza;
+  // Se un altro giorno fallisce, un salvataggio riuscito altrove non deve
+  // cancellarne l'errore o nascondere la copia di sicurezza tornando indietro.
+  const salvata = (recupero || erroriVisibili.has(chiave)) && bozza ? bozza : dalServer ?? bozza;
   // Una giornata preparata solo in parte (da «fisso fino a fine lavori») si completa con la proposta.
   const iniziale = proposta ? (salvata ? (salvata.parziale ? completaConProposta(salvata, proposta) : salvata) : proposta) : null;
   const mia = stato?.chiave === chiave ? stato : null;
@@ -709,38 +726,60 @@ export function useBozzaGiornata(giorno: string) {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const g = daSalvare.current;
     daSalvare.current = null;
-    if (!g || !companyId) return catena.current;
+    if (!g || !companyId) return catena.current.then(() => { if (erroriSalvataggio.current.has(chiave)) throw erroriSalvataggio.current.get(chiave); });
     const chiaveQ = chiaveServer(companyId, g.giorno);
-    catena.current = catena.current.then(async () => {
+    const chiaveTentativo = `${companyId}:${g.giorno}`;
+    const richiesta = catena.current.then(async () => {
       setSalvataggio("in_corso");
       const prima = qc.getQueryData<GiornataServer | null>(chiaveQ);
+      const pendente = leggiInAttesa(companyId, g.giorno);
+      const versioneAttesa = pendente?.versione ?? prima?.versione ?? 0;
       const { data, error } = await dbLibero.rpc("programmazione_salva", {
-        p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: prima?.versione ?? 0, p_completa: !g.parziale,
+        p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: versioneAttesa, p_completa: !g.parziale,
       });
       if (error) {
-        setSalvataggio(conflittoDiVersione(error) ? "conflitto" : "errore");
         throw error;
       }
+      erroriSalvataggio.current.delete(chiaveTentativo);
+      setErroriVisibili(x => { const out = new Map(x); out.delete(chiaveTentativo); return out; });
+      try {
+        const adesso = leggiInAttesa(companyId, g.giorno);
+        if (adesso?.firma === JSON.stringify(g)) localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, g.giorno));
+        else if (adesso && adesso.versione === versioneAttesa) localStorage.setItem(CHIAVE_IN_ATTESA(companyId, g.giorno), JSON.stringify({ ...adesso, versione: data as number }));
+      } catch { /* La copia di sicurezza rimane; il database è stato confermato. */ }
       qc.setQueryData<GiornataServer | null>(chiaveQ, (x) => x ? { ...x, esiste: true, completa: !g.parziale, versione: data as number, interventi: g.interventi, modificata_dopo: x.stato === "pubblicata" } : x);
       setSalvataggio("salvato");
       void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
-    }).catch((): undefined => undefined);
-    return catena.current;
-  }, [companyId, qc]);
+      void qc.invalidateQueries({ queryKey: ["programmazione", "preparata", companyId, g.giorno] });
+    }).catch((error: unknown) => {
+      erroriSalvataggio.current.set(chiaveTentativo, error);
+      setErroriVisibili(x => new Map(x).set(chiaveTentativo, error));
+      setSalvataggio(conflittoDiVersione(error) ? "conflitto" : "errore");
+      throw error;
+    });
+    // I salvataggi in coda possono ripartire, ma chi aspetta questo tentativo
+    // (in particolare Pubblica) riceve l'errore e non pubblica dati precedenti.
+    catena.current = richiesta.catch((): undefined => undefined);
+    return richiesta;
+  }, [companyId, qc, chiave]);
 
   const persisti = useCallback((g: Giornata) => {
     if (!companyId) return;
-    try { localStorage.setItem(CHIAVE_BOZZA(companyId, giorno), JSON.stringify(g)); } catch { /* spazio pieno: resta in memoria */ }
+    try {
+      const firma = JSON.stringify(g);
+      localStorage.setItem(CHIAVE_BOZZA(companyId, g.giorno), firma);
+      if (nelDatabase) localStorage.setItem(CHIAVE_IN_ATTESA(companyId, g.giorno), JSON.stringify({ firma, versione: leggiInAttesa(companyId, g.giorno)?.versione ?? qc.getQueryData<GiornataServer | null>(chiaveServer(companyId, g.giorno))?.versione ?? 0 }));
+    } catch { /* spazio pieno: resta in memoria */ }
     if (nelDatabase) {
       daSalvare.current = g;
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => { void salvaOra(); }, 700);
+      timer.current = setTimeout(() => { void salvaOra().catch((): void => undefined); }, 700);
     }
-  }, [companyId, giorno, nelDatabase, salvaOra]);
+  }, [companyId, nelDatabase, salvaOra, qc]);
 
   // Uscendo dalla pagina (o cambiando giorno) l'ultima modifica non deve
   // restare nel timer dei 700 ms: si manda subito.
-  useEffect(() => () => { if (daSalvare.current) void salvaOra(); }, [salvaOra]);
+  useEffect(() => () => { if (daSalvare.current) void salvaOra().catch((): void => undefined); }, [salvaOra]);
 
   const cambia = useCallback((f: (g: Giornata) => Giornata) => {
     setStato((s) => {
@@ -775,17 +814,21 @@ export function useBozzaGiornata(giorno: string) {
   const ricominciaDallaProposta = useCallback(() => {
     if (!companyId || !proposta) return;
     localStorage.removeItem(CHIAVE_BOZZA(companyId, giorno));
+    localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, giorno));
     setStato((s) => ({ chiave, g: proposta, daBozza: false, passato: s?.chiave === chiave ? [...s.passato, s.g] : giornata ? [giornata] : [], futuro: [] }));
-    if (nelDatabase) { daSalvare.current = proposta; void salvaOra(); }
+    if (nelDatabase) { daSalvare.current = proposta; void salvaOra().catch((): void => undefined); }
   }, [chiave, companyId, giorno, proposta, nelDatabase, salvaOra, giornata]);
 
   /** Riprende la giornata dal database (dopo un conflitto). */
   const ricarica = useCallback(async () => {
     daSalvare.current = null;
     setStato(null);
+    erroriSalvataggio.current.delete(chiave);
+    setErroriVisibili(x => { const out = new Map(x); out.delete(chiave); return out; });
+    if (companyId) localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, giorno));
     setSalvataggio("salvato");
     await qc.invalidateQueries({ queryKey: chiaveServer(companyId, giorno) });
-  }, [qc, companyId, giorno]);
+  }, [qc, companyId, giorno, chiave]);
 
   /** Pubblica: prima salva quello che manca, poi accessi e notifiche. */
   const pubblica = useCallback(async (): Promise<{ accessi: number; avvisati: number; tolti: number; senza_app: number; persone: number } | null> => {
@@ -794,7 +837,7 @@ export function useBozzaGiornata(giorno: string) {
     try {
       // Una giornata «parziale» a schermo è la proposta completata: se non la si
       // salva, agli operai arriva solo il pezzo memorizzato.
-      if ((!server?.esiste || server.completa === false) && !daSalvare.current && !mia) daSalvare.current = giornata;
+      if ((!server?.esiste || server.completa === false || recuperabile) && !daSalvare.current && !mia) daSalvare.current = giornata;
       await salvaOra();
       const chiaveQ = chiaveServer(companyId, giorno);
       const versione = qc.getQueryData<GiornataServer | null>(chiaveQ)?.versione ?? 0;
@@ -806,7 +849,7 @@ export function useBozzaGiornata(giorno: string) {
     } finally {
       setPubblicando(false);
     }
-  }, [companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, salvaOra, qc, giorno]);
+  }, [companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, recuperabile, salvaOra, qc, giorno]);
 
   /** Un altro giorno già preparato (per «Copia il giorno prima»): dal database o dal browser. */
   const leggiGiorno = useCallback(async (altro: string): Promise<Giornata | null> => {
@@ -818,23 +861,43 @@ export function useBozzaGiornata(giorno: string) {
     return leggiBozza(companyId, altro);
   }, [companyId, nelDatabase]);
 
-  /** «Ripeti nei prossimi giorni»: scrive gli altri giorni (sostituendoli). */
-  const salvaAltriGiorni = useCallback(async (giornate: Giornata[]) => {
+  const verificaBozzePendenti = useCallback(async (giornate: Giornata[]) => {
     if (!companyId) return;
-    for (const g of giornate) {
-      salvaBozza(companyId, g);
-      if (nelDatabase) {
-        const { error } = await dbLibero.rpc("programmazione_salva", { p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: null, p_completa: !g.parziale });
-        if (error) throw error;
-        void qc.invalidateQueries({ queryKey: chiaveServer(companyId, g.giorno) });
-      }
+    if (giornate.some(g => g.giorno === giorno) && leggiInAttesa(companyId, giorno)) {
+      if (!daSalvare.current) daSalvare.current = leggiBozza(companyId, giorno);
+      await salvaOra();
     }
+    if (giornate.some(g => leggiInAttesa(companyId, g.giorno)))
+      throw new Error("Una giornata contiene modifiche locali non sincronizzate. Aprila e risolvi il salvataggio prima della modifica multipla.");
+  }, [companyId, giorno, salvaOra]);
+  const verificaAltriGiorni = useCallback(async (giornate: Giornata[]) => {
+    if (!companyId || !nelDatabase) throw new Error("Il controllo delle disponibilità richiede il servizio di programmazione aggiornato.");
+    await verificaBozzePendenti(giornate);
+    return verificaGiornate(dbLibero, companyId, giornate);
+  }, [companyId, nelDatabase, verificaBozzePendenti]);
+
+  /** Tutti i giorni o nessuno: mai sostituire senza la versione osservata. */
+  const salvaAltriGiorni = useCallback(async (giornate: Giornata[], opzioni: OpzioniSalvaGiornate = {}) => {
+    if (!companyId || !nelDatabase) throw new Error("La copia sicura di più giornate richiede il servizio di programmazione aggiornato.");
+    await verificaBozzePendenti(giornate);
+    const firma = JSON.stringify({ companyId, giornate, versioni: opzioni.versioni });
+    if (ultimaRichiestaMultipla.current?.firma !== firma) ultimaRichiestaMultipla.current = { firma, richiesta: crypto.randomUUID() };
+    const richiesta = ultimaRichiestaMultipla.current;
+    if (!richiesta.versioni) richiesta.versioni = opzioni.versioni ?? (await verificaGiornate(dbLibero, companyId, giornate)).versioni;
+    const esito = await salvaGiornate(dbLibero, companyId, giornate, { versioni: richiesta.versioni, richiesta: opzioni.richiesta ?? richiesta.richiesta });
+    // Copie di sicurezza locali aggiornate soltanto dopo la conferma atomica.
+    for (const g of giornate) { salvaBozza(companyId, g); try { localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, g.giorno)); } catch { /* storage non disponibile */ } void qc.invalidateQueries({ queryKey: chiaveServer(companyId, g.giorno) }); }
+    ultimaRichiestaMultipla.current = null;
     void qc.invalidateQueries({ queryKey: ["programmazione", "preparata"] });
-  }, [companyId, nelDatabase, qc]);
+    void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+    return esito;
+  }, [companyId, nelDatabase, qc, verificaBozzePendenti]);
 
   const puoAnnullare = (mia?.passato.length ?? 0) > 0;
   const puoRifare = (mia?.futuro.length ?? 0) > 0;
-  return { ...dati, giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  const erroreDelGiorno = erroriVisibili.get(chiave);
+  const statoDelGiorno = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore") : recupero && salvataggio !== "in_corso" ? "errore" : salvataggio;
+  return { ...dati, giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**
@@ -888,14 +951,16 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
       queryKey: ["programmazione", "preparata", companyId, g, nelDatabase],
       enabled: !!companyId,
       staleTime: 15_000,
-      queryFn: async (): Promise<Giornata | null> => {
+      queryFn: async (): Promise<(Giornata & { versione?: number }) | null> => {
         if (nelDatabase && !programmazioneAssente()) {
           const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: g });
-          if (!error && (data as GiornataServer)?.esiste) return { giorno: g, interventi: (data as GiornataServer).interventi, parziale: (data as GiornataServer).completa === false };
+          if (error) throw error;
+          if ((data as GiornataServer)?.esiste) return { giorno: g, interventi: (data as GiornataServer).interventi, parziale: (data as GiornataServer).completa === false, versione: (data as GiornataServer).versione };
+          return null;
         }
         return leggiBozza(companyId, g);
       },
     })),
   });
-  return giorni.map((g, k) => ({ giorno: g, giornata: r[k]?.data ?? null, caricamento: !!r[k]?.isLoading }));
+  return giorni.map((g, k) => ({ giorno: g, giornata: r[k]?.data ?? null, caricamento: !!r[k]?.isLoading, errore: r[k]?.error ?? null, versione: r[k]?.data?.versione ?? 0 }));
 }

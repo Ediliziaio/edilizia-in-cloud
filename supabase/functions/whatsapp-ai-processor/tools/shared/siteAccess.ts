@@ -42,6 +42,28 @@ export async function assignedSiteIds(ctx: ToolCtx, day = new Intl.DateTimeForma
     if (error) throw new Error("site_assignments_unavailable");
     for (const row of data ?? []) ids.add(row.order_id);
   }
+  if (ctx.user_id || ctx.employee_id) {
+    // Il processor è service_role: la RPC dell'app basata su auth.uid() non
+    // rappresenterebbe il mittente WhatsApp. Questa lettura privata al worker
+    // usa esclusivamente l'identità già verificata, mai argomenti del modello.
+    const { data, error } = await ctx.supabase.rpc("programmazione_cantieri_operatore", {
+      p_company_id: ctx.company_id, p_user_id: ctx.user_id,
+      p_employee_id: ctx.employee_id, p_giorno: day,
+    });
+    if (error) {
+      // Compatibilità con il rollout locale non ancora applicato: le fonti
+      // native restano valide, senza inventare nuovi accessi. Gli altri errori
+      // fermano la scelta; una fonte non letta non prova che sia vuota.
+      const endpointMancante = error.code === "PGRST202" || (error.code === "42883" && /function\s+(?:public\.)?programmazione_cantieri_operatore\s*\([^\n)]*\)\s+does not exist/i.test(error.message ?? ""));
+      if (!endpointMancante) throw new Error("site_assignments_unavailable");
+    } else {
+      if (!Array.isArray(data)) throw new Error("site_assignments_unavailable");
+      for (const row of data as Array<{ order_id?: unknown }>) {
+        if (typeof row.order_id !== "string") throw new Error("site_assignments_unavailable");
+        ids.add(row.order_id);
+      }
+    }
+  }
   return ids;
 }
 
