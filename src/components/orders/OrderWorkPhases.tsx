@@ -59,6 +59,8 @@ import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 import { posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
 import { useVociPrevisteFasi } from "@/hooks/useVociPrevisteFasi";
 import { EconomiaFaseRiga, costoSforato } from "./EconomiaFaseRiga";
+import { HrOreFase } from "@/components/personale/HrOreFase";
+import type { PianoOreFase } from "@/lib/personale/hrConfrontoOre";
 import { RiepilogoEconomicoFasi } from "./RiepilogoEconomicoFasi";
 import { AlertScostamentoSal } from "./AlertScostamentoSal";
 import { useCronoprogramma } from "@/hooks/useCronoprogramma";
@@ -669,6 +671,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 externalTeams={externalTeams}
                 materials={materialsByPhase.get(phase.id) ?? []}
                 economia={economia.perFase.get(phase.id)}
+                orePiano={previsioneSalvata.fasi.get(phase.id)}
+                orePianoIncompleto={previsionale.carica || !!previsionale.errore}
                 costoVoci={Math.round((costoVociFase.get(phase.id) ?? 0) * 100) / 100}
                 tempi={tempiFasi.get(phase.id)}
                 oggi={oggi}
@@ -883,6 +887,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             ambiti={bersagli} albero={albero} apertura={organizza.subappalto} onOccupato={setOccupato} />
         )}
         {sezione === "previsionale" && fase && <div className="space-y-4">
+          <HrOreFase name={fase.name} assignments={fase.assignments} plan={previsioneSalvata.fasi.get(fase.id)} incompletePlan={previsionale.carica || !!previsionale.errore} />
           {previsioneSalvata.fasi.has(fase.id) && <div className="rounded-lg border bg-background px-4 py-3 text-sm" aria-label={tr("Costo previsto della fase")}>
             {tr("Costo previsto fase")} <strong className="ml-2 tabular-nums">{formatCurrency(economia.perFase.get(fase.id)?.costoPrevisto ?? 0)}</strong>
           </div>}
@@ -1220,6 +1225,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         </section>}
         <Dialog open={turniOrdine === orderId} onOpenChange={open => setTurniOrdine(open ? orderId : null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{canEditOrders ? tr("Pianifica turni di lavoro") : tr("Turni di lavoro")}</DialogTitle><DialogDescription>{tr("Organizza i giorni di presenza. Le ore lavorate arrivano dai rapportini.")}</DialogDescription></DialogHeader>{turniOrdine === orderId && <InternalTeamShifts key={orderId} orderId={orderId} teams={externalTeams} phases={phaseOptions} canPlan={canEditOrders} />}</DialogContent></Dialog>
 
+        {showWork && !isLoading && !isError && unassigned.some(a => a.source === "employee") && <HrOreFase general name={tr("Ore generali della commessa")} assignments={unassigned} />}
         {/* Economia delle lavorazioni (06/10/2026): venduto, costo previsto e
             consuntivo fase per fase, al posto del riepilogo della sola
             manodopera. Solo in Lavorazioni e quando c'è qualcosa da sommare. */}
@@ -1420,6 +1426,8 @@ function GuidaCantiere({ puoFasi, puoSquadre, onFasi, onSquadra }: {
 
 interface PhaseCardProps {
   phase: WorkPhase;
+  orePiano?: PianoOreFase;
+  orePianoIncompleto?: boolean;
   /** Sposta la fase su (-1) o giù (+1) nell'elenco della commessa. */
   onSposta?: (verso: -1 | 1) => void;
   primaFase?: boolean;
@@ -1548,6 +1556,8 @@ function NumeriFase({ economia, vedeVenduto, vedeCosti, vedeMargini, oreSenzaCos
 
 function PhaseCard({
   phase,
+  orePiano,
+  orePianoIncompleto = false,
   onSposta,
   primaFase,
   ultimaFase,
@@ -2115,6 +2125,7 @@ function PhaseCard({
               />
 
               </>}{vedi("economia") && (!isMobile || apertaSubito) && <>
+              <HrOreFase name={phase.name} assignments={phase.assignments} plan={orePiano} incompletePlan={orePianoIncompleto} />
               {/* ── Economia: venduto, costo previsto, consuntivo, margine ── */}
               {economia && (
                 <EconomiaFaseRiga

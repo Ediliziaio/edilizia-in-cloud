@@ -32,6 +32,7 @@ vi.mock("@/hooks/useEffectiveCompanyId", () => ({
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
     canViewPersone: true,
+    canEditPersone: !state.readOnly,
     solaLettura: state.readOnly,
     isLoading: false,
   }),

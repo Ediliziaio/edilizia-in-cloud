@@ -28,6 +28,7 @@ import { refreshRapportinoQueries } from "@/lib/orders/refreshRapportinoQueries"
 import { messaggioErrore } from "@/lib/orders/sottofasi";
 import { giornoLocale } from "@/lib/orders/cronoprogramma";
 import { compressImage } from "@/lib/campo/compressImage";
+import { riferimentoFile } from "@/lib/storage/fileRiservati";
 import { applicaParti, commessaDeiTrasporti, fasiDelGiorno, senzaViaggiVuoti, voceViaggioNuova, type TipoRapportinoUfficio,
   METEO, caricoRapportini, erroriGiorni, giornoDaLetto, giorniDaPeriodo, giornoVuoto,
   type GiornoUfficio, type PersonaPresenza, type RapportinoLetto,
@@ -35,6 +36,12 @@ import { applicaParti, commessaDeiTrasporti, fasiDelGiorno, senzaViaggiVuoti, vo
 import { OfficeSelect } from "./OfficeSelect";
 import { Blocco } from "./BloccoTitolato";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const TIPI_DOCUMENTO_ORIGINE: Record<string, string> = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xlsm: "application/vnd.ms-excel.sheet.macroEnabled.12", csv: "text/csv", txt: "text/plain",
+};
 
 /** Un file in base64, senza il prefisso «data:…;base64,». */
 const inBase64 = (b: Blob) => new Promise<string>((ok, ko) => {
@@ -238,11 +245,44 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const [periodo, setPeriodo] = useState<{ dal: string; al: string; feriali: boolean } | null>(null);
   const [lettura, setLettura] = useState<{ stato: "legge" } | { stato: "letto"; n: number; avvisi: string[] } | null>(null);
   // Il primo giorno ancora vuoto si sostituisce, invece di restare lì in cima.
-  const soloVuoto = giorni.length === 1 && !giorni[0].descrizione.trim() && !Object.keys(giorni[0].presenze ?? {}).length;
+  const soloVuoto = giorni.length === 1 && !giorni[0].descrizione.trim() && !Object.keys(giorni[0].presenze ?? {}).length && !giorni[0].ore_aggregate?.length;
   const nomiFasi = useMemo(() => new Map(phases.map((p) => [p.id, p.name])), [phases]);
   const giorniDaSalvare = useMemo(() => giorni.map((g) => applicaParti(g, parti)), [giorni, parti]);
   const errori = erroriGiorni(giorniDaSalvare, oggi, campiModulo, nomiFasi);
   const cambia = (chiave: string, patch: Partial<GiornoUfficio>) => setGiorni((gs) => gs.map((g) => (g.chiave === chiave ? { ...g, ...patch } : g)));
+
+  async function caricaDocumentiOrigine(files: File[]) {
+    const riferimenti: string[] = [];
+    let falliti = 0;
+    if (!companyId) return { riferimenti, falliti: files.length };
+    const storage = supabase.storage.from("campo-rapportini");
+    for (const file of files.slice(0, 5)) {
+      const estensione = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const contentType = TIPI_DOCUMENTO_ORIGINE[estensione];
+      if (!contentType || file.size > 15 * 1024 * 1024) { falliti++; continue; }
+      const path = `${companyId}/${orderId}/originale-${crypto.randomUUID()}.${estensione}`;
+      const { error } = await storage.upload(path, file, { contentType, upsert: false });
+      if (error) falliti++;
+      else riferimenti.push(riferimentoFile("campo-rapportini", path));
+    }
+    return { riferimenti, falliti };
+  }
+
+  async function allegaOriginali(g: GiornoUfficio, files: FileList | null) {
+    if (!files?.length) return;
+    setCaricando(g.chiave);
+    try {
+      const { riferimenti, falliti } = await caricaDocumentiOrigine(Array.from(files));
+      setGiorni(current => current.map(day => day.chiave === g.chiave
+        ? { ...day, documenti_origine: [...(day.documenti_origine ?? []), ...riferimenti].slice(0, 5) }
+        : day));
+      if (falliti) toast.error(tr("Alcuni documenti originali non sono stati caricati."));
+    } catch {
+      toast.error(tr("Impossibile caricare il documento originale."));
+    } finally {
+      setCaricando(null);
+    }
+  }
 
   const caricaFoto = async (g: GiornoUfficio, files: FileList | null) => {
     if (!files?.length || !companyId) return;
@@ -306,6 +346,15 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
       const letti = ((data as { rapportini?: RapportinoLetto[] })?.rapportini ?? []);
       const avvisi = ((data as { avvisi?: string[] })?.avvisi ?? []);
       const nuovi = letti.map((r, i) => giornoDaLetto(r, `ai-${Date.now()}-${i}`));
+      const conOrigineDaCollegare = nuovi.filter(g => g.ore_aggregate?.length || Object.keys(g.persone_a_mano ?? {}).length);
+      // Con un solo documento la provenienza è univoca. Con più documenti la conferma la fa l'ufficio.
+      if (conOrigineDaCollegare.length && files.length === 1) {
+        const { riferimenti, falliti } = await caricaDocumentiOrigine(Array.from(files));
+        for (const giorno of conOrigineDaCollegare) giorno.documenti_origine = riferimenti;
+        if (falliti) avvisi.push(tr("Carica il documento originale delle ore senza nominativi prima di salvare."));
+      } else if (conOrigineDaCollegare.length) {
+        avvisi.push(tr("Allega il documento originale a ogni rapporto con ore senza nominativi."));
+      }
       if (nuovi.length) setGiorni((gs) => (soloVuoto ? nuovi : [...gs, ...nuovi]).slice(0, 31));
       setLettura({ stato: "letto", n: nuovi.length, avvisi });
     } catch (e) {
@@ -534,6 +583,40 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                   </Button>
                 </>}
               />
+              <div className="space-y-2 pt-2">
+                {(g.ore_aggregate ?? []).map(gruppo => (
+                  <div key={gruppo.id} className="flex flex-wrap items-end gap-2 rounded-md border p-2 text-sm">
+                    <label className="grid gap-1">{tr("Numero persone senza nominativo")}
+                      <Input type="number" min={1} max={60} value={gruppo.persone} onChange={e => cambia(g.chiave, {
+                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, persone: e.target.value } : item),
+                      })} />
+                    </label>
+                    <label className="grid gap-1">{tr("Ore per persona")}
+                      <Input inputMode="decimal" value={gruppo.ore} onChange={e => cambia(g.chiave, {
+                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, ore: e.target.value } : item),
+                      })} />
+                    </label>
+                    <span className="pb-2">{tr("{ore} h da attribuire", { ore: (Number(gruppo.persone) * Number(gruppo.ore.replace(",", ".")) || 0).toLocaleString(intlCampo()) })}</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { ore_aggregate: g.ore_aggregate?.filter(item => item.id !== gruppo.id) })}>{tr("Rimuovi gruppo")}</Button>
+                  </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" onClick={() => cambia(g.chiave, {
+                  ore_aggregate: [...(g.ore_aggregate ?? []), { id: crypto.randomUUID(), persone: "", ore: "" }],
+                })}>{tr("Aggiungi ore senza nominativi")}</Button>
+                {!!g.ore_aggregate?.length && <div>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-sm">
+                    <FileUp className="h-4 w-4" />{caricando === g.chiave ? tr("Carico…") : tr("Allega documento originale")}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.csv,.txt" multiple className="sr-only"
+                      disabled={caricando === g.chiave} onChange={e => { void allegaOriginali(g,e.target.files); e.target.value = ""; }} />
+                  </label>
+                  {(g.documenti_origine ?? []).map((documento, indice) => (
+                    <div className="flex items-center gap-2 text-sm" key={documento}>
+                      {tr("Documento originale {n}", { n: indice + 1 })}
+                      <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { documenti_origine: g.documenti_origine?.filter(item => item !== documento) })}>{tr("Rimuovi")}</Button>
+                    </div>
+                  ))}
+                </div>}
+              </div>
               {Object.keys(g.persone_a_mano ?? {}).length > 0 && (
                 <p className="mt-1 text-[11px] text-muted-foreground">{tr("Di chi è scritto a mano si contano le ore, non il costo: non è in anagrafica.")}</p>
               )}

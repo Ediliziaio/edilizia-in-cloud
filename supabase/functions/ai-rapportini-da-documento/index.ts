@@ -39,6 +39,7 @@ Ti do i cataloghi della commessa con un codice corto. Usa SOLO quei codici:
 
 REGOLE:
 - "data": "YYYY-MM-DD". Se l'anno manca, usa quello più vicino alla data di oggi senza andare nel futuro.
+- Se il documento indica solo un gruppo senza nominativi (es. 3 operai per 8 ore ciascuno), usa "aggregati" con numero di persone e ore per persona. Lascia "persone" vuoto per quel gruppo. Usa questo campo solo se la quantità e le ore per persona sono dichiarate, e non duplicare persone già elencate.
 - "ore": numero di ore di quella persona quel giorno (punto decimale; "7,30" scritto come orario di lavoro di 7 ore e mezza = 7.5). Se il documento dà entrata e uscita, calcola le ore togliendo la pausa se è scritta.
 - "descrizione": cosa si è fatto quel giorno, in italiano, breve e concreto.
 - "meteo": solo uno tra soleggiato, nuvoloso, pioggia, neve, vento; altrimenti null.
@@ -52,6 +53,7 @@ OUTPUT JSON ESATTO (niente markdown):
       "descrizione": "string",
       "fasi": ["F1"],
       "persone": [{ "persona": "P1" | null, "nome_letto": "string", "ore": number }],
+      "aggregati": [{ "persone": number, "ore_per_persona": number }],
       "mezzi": [{ "mezzo": "M1", "ore": number | null }],
       "materiali": [{ "articolo": "A1" | null, "nome_letto": "string", "quantita": number }],
       "meteo": "soleggiato" | "nuvoloso" | "pioggia" | "neve" | "vento" | null,

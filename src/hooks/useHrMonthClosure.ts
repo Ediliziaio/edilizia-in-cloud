@@ -38,8 +38,10 @@ export function useHrMonthClosure(month: string) {
     onSuccess:(_,input)=>toast.success(input.state==="chiuso"?"Mese HR chiuso: modifiche bloccate":"Mese HR riaperto: motivo registrato nello storico"),
     onError:(error)=>toast.error(error instanceof Error?error.message:"Transizione non riuscita"),
     onSettled:()=>{
-      for(const key of ["hr-month-closure","hr-month-history","hr-giornate","hr-richieste"])void qc.invalidateQueries({queryKey:[key]});
+      for(const key of ["hr-month-closure","hr-month-history","hr-giornate","hr-richieste","daily-hours","campo-mie-ore"])void qc.invalidateQueries({queryKey:[key]});
     },
   });
-  return {query,history,canEdit,change};
+  const canReadHistory = !!companyId && !p.isLoading && p.isAdmin;
+  return {query,history: {...history, data: canReadHistory ? history.data : undefined,
+    isError: canReadHistory && history.isError, error: canReadHistory ? history.error : null},canEdit,change};
 }

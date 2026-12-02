@@ -14,9 +14,17 @@ import { cn } from "@/lib/utils";
 import { CHIP } from "@/lib/campo/stileCampo";
 import { oreBrevi } from "@/lib/campo/numeriItaliani";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button } from "@/components/ui/button";
+import { scaricaProspettoMensile } from "@/lib/personale/hrMensileExport";
 
-export interface GiornoOre { giorno: string; approvate: number; da_approvare: number; respinte: number; cantieri: string[] }
-export interface MieOre { mese: string; totale_approvate: number; totale_da_approvare: number; giorni: GiornoOre[] }
+export interface GiornoOre {
+  giorno: string; approvate: number; da_approvare: number; respinte: number; cantieri: string[];
+  attivita?: string[]; anomalie?: string[]; correzioni?: string[];
+}
+export interface MieOre {
+  mese: string; totale_approvate: number; totale_da_approvare: number; giorni: GiornoOre[];
+  stato_periodo?: "aperto" | "chiuso"; revisione?: number | null;
+}
 
 export function useMieOre(mese: Date) {
   const { user } = useAuth();
@@ -33,6 +41,7 @@ export function useMieOre(mese: Date) {
       const d = (data ?? {}) as Partial<MieOre>;
       return {
         mese: d.mese ?? chiave, totale_approvate: Number(d.totale_approvate ?? 0), totale_da_approvare: Number(d.totale_da_approvare ?? 0),
+        stato_periodo: d.stato_periodo, revisione: d.revisione,
         giorni: (d.giorni ?? []).map(g => ({ ...g, approvate: Number(g.approvate), da_approvare: Number(g.da_approvare), respinte: Number(g.respinte) })),
       };
     },
@@ -42,11 +51,34 @@ export function useMieOre(mese: Date) {
 export function OreApprovateMese({ mese }: { mese: Date }) {
   const t = useT();
   const q = useMieOre(mese);
+  const periodo = format(mese, "yyyy-MM");
+  const scarica = () => {
+    if (!q.data?.giorni.length || q.data.mese !== periodo) return;
+    scaricaProspettoMensile("dipendente", {
+      mese: periodo,
+      stato: q.data.stato_periodo === "chiuso" ? "Chiuso" : q.data.stato_periodo === "aperto" ? "Aperto" : "Indisponibile",
+      revisione: q.data.revisione ?? null,
+    }, q.data.giorni.map(g => ({
+      giorno: g.giorno,
+      cantieri: g.cantieri.join(", "),
+      approvate: String(g.approvate).replace(".", ","),
+      attesa: String(g.da_approvare).replace(".", ","),
+      respinte: String(g.respinte).replace(".", ","),
+      attivita: g.attivita?.join(" · ") ?? "",
+      anomalie: g.anomalie?.join(" · ") ?? "",
+      correzioni: g.correzioni?.join(" · ") ?? "",
+    })), [
+      { key: "giorno", label: "Data" }, { key: "cantieri", label: "Cantieri" },
+      { key: "approvate", label: "Ore approvate" }, { key: "attesa", label: "Ore da approvare" },
+      { key: "respinte", label: "Ore respinte" },
+      { key: "attivita", label: "Attività" }, { key: "anomalie", label: "Anomalie" },
+      { key: "correzioni", label: "Richieste di correzione" },
+    ]);
+  };
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">{t("Le mie ore del mese")}</CardTitle>
-        <p className="text-xs text-muted-foreground">{t("Quelle che vede l'ufficio: le approvate vanno in busta paga.")}</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {q.isError ? (
@@ -70,16 +102,24 @@ export function OreApprovateMese({ mese }: { mese: Date }) {
             ) : (
               <ul className="divide-y rounded-xl border">
                 {q.data!.giorni.map(g => (
-                  <li key={g.giorno} className="flex items-center gap-2 px-3 py-2 text-sm">
-                    <span className="w-20 shrink-0 capitalize">{format(parseISO(g.giorno), "EEE d", { locale: dateFnsCampo() })}</span>
-                    <span dir="auto" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{g.cantieri.join(", ")}</span>
-                    {g.approvate > 0 && <span className={cn(CHIP, "bg-emerald-100 text-emerald-800")}>{oreBrevi(g.approvate)} {t("approvate")}</span>}
-                    {g.da_approvare > 0 && <span className={cn(CHIP, "bg-amber-100 text-amber-900")}>{oreBrevi(g.da_approvare)} {t("da approvare")}</span>}
-                    {g.respinte > 0 && <span className={cn(CHIP, "bg-red-100 text-red-800")}>{oreBrevi(g.respinte)} {t("respinte")}</span>}
+                  <li key={g.giorno} className="space-y-1 px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-20 shrink-0 capitalize">{format(parseISO(g.giorno), "EEE d", { locale: dateFnsCampo() })}</span>
+                      <span dir="auto" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{g.cantieri.join(", ")}</span>
+                      {g.approvate > 0 && <span className={cn(CHIP, "bg-emerald-100 text-emerald-800")}>{oreBrevi(g.approvate)} {t("approvate")}</span>}
+                      {g.da_approvare > 0 && <span className={cn(CHIP, "bg-amber-100 text-amber-900")}>{oreBrevi(g.da_approvare)} {t("da approvare")}</span>}
+                      {g.respinte > 0 && <span className={cn(CHIP, "bg-red-100 text-red-800")}>{oreBrevi(g.respinte)} {t("respinte")}</span>}
+                    </div>
+                    {!!g.attivita?.length && <p className="text-xs text-muted-foreground">{g.attivita.join(" · ")}</p>}
+                    {!!g.anomalie?.length && <p className="text-xs text-amber-800">{g.anomalie.join(" · ")}</p>}
+                    {!!g.correzioni?.length && <p className="text-xs text-muted-foreground">{g.correzioni.join(" · ")}</p>}
                   </li>
                 ))}
               </ul>
             )}
+            {!!q.data!.giorni.length && <Button variant="outline" size="sm" disabled={q.data!.mese !== periodo} onClick={scarica}>
+              {t("Scarica le mie ore CSV")}
+            </Button>}
           </>
         )}
       </CardContent>

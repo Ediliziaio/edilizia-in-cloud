@@ -31,6 +31,9 @@ export interface VoceUfficio {
   tariffa_id?: string; codice?: string | null; fonte?: string; proposta?: number | null; avviso?: string | null;
 }
 
+export interface OreAggregateUfficio { id: string; persone: string; ore: string }
+export const HR_DOCUMENTI_RAPPORTINO = "__hr_documenti_rapportino_v1";
+
 export interface GiornoUfficio {
   chiave: string;
   data: string;
@@ -50,6 +53,8 @@ export interface GiornoUfficio {
    * tutti; il costo no, perché non c'è un'anagrafica da cui prenderlo.
    */
   persone_a_mano?: Record<string, string>;
+  ore_aggregate?: OreAggregateUfficio[];
+  documenti_origine?: string[];
   /** Mezzo → ore d'uso scritte (vuoto = usato, ore non dette). */
   mezzi?: Record<string, string>;
   arrivo?: ArrivoRapportino[];
@@ -152,6 +157,20 @@ export function erroriGiorni(giorni: ReadonlyArray<GiornoUfficio>, oggi: string,
     if (Object.keys(g.presenze ?? {}).some((k) => k in (g.persone_a_mano ?? {}) && !g.persone_a_mano![k].trim())) {
       errori.push(`Scrivi il nome di chi ha lavorato${n}.`);
     }
+    let presenze = Object.keys(g.presenze ?? {}).length;
+    for (const gruppo of g.ore_aggregate ?? []) {
+      const persone = Number(gruppo.persone);
+      const ore = oreLette(gruppo.ore);
+      presenze += persone;
+      if (!Number.isInteger(persone) || persone < 1 || persone > 60 || ore == null || ore <= 0 || ore > 24) {
+        errori.push(`Indica il numero delle persone e le ore per persona (da 0,01 a 24)${n}.`);
+        break;
+      }
+    }
+    if (presenze > 60) errori.push(`Il rapportino contiene più di 60 presenze${n}.`);
+    if (g.ore_aggregate?.length && !(g.documenti_origine?.length || g.foto?.length)) {
+      errori.push(`Allega il documento originale per le ore senza nominativi${n}.`);
+    }
     for (const [, ore] of Object.entries(g.mezzi ?? {})) {
       const n2 = oreLette(ore);
       if (ore.trim() && (n2 == null || n2 < 0 || n2 > 24)) { errori.push(`Ore dei mezzi da 0 a 24${n}.`); break; }
@@ -197,6 +216,7 @@ export function caricoRapportini(
     const valori = [
       ...componiValori(cataloghi.campi ?? [], g.campi ?? {}, [], fasiDelGiorno(g, cataloghi.nomiFasi ?? new Map())),
       ...(g.arrivo ? campoArrivo(g.arrivo) : []),
+      ...(g.documenti_origine?.length ? [{ chiave: HR_DOCUMENTI_RAPPORTINO, riferimenti: g.documenti_origine }] : []),
     ];
     return {
       data_lavoro: g.data,
@@ -204,7 +224,7 @@ export function caricoRapportini(
       descrizione: g.descrizione.trim(),
       note: g.note.trim() || null,
       fasi_lavorate: fasiLavorateDelRapportino(dichiarate, sottofasiDi, finite, lavorate),
-      presenze: Object.entries(g.presenze ?? {}).flatMap(([chiave, ore]) => {
+      presenze: [...Object.entries(g.presenze ?? {}).flatMap(([chiave, ore]) => {
         const p = cataloghi.persone?.find((x) => x.chiave === chiave);
         // Chi non è a registro: resta solo il nome scritto a mano (29/11/2026).
         const aMano = g.persone_a_mano?.[chiave]?.trim();
@@ -214,7 +234,10 @@ export function caricoRapportini(
           ...(p?.subappaltatore_id ? { subappaltatore_id: p.subappaltatore_id } : {}),
           nome: p?.nome ?? aMano!, ore: oreLette(ore) ?? 0,
         }];
-      }),
+      }), ...(g.ore_aggregate ?? []).flatMap(gruppo => Array.from(
+        { length: Math.min(60, Math.max(0, Number(gruppo.persone) || 0)) },
+        () => ({ nome: "Ore da attribuire", ore: oreLette(gruppo.ore) ?? 0, aggregato_id: gruppo.id }),
+      ))],
       mezzi_usati: Object.entries(g.mezzi ?? {}).map(([id, ore]) => ({
         mezzo_id: id, nome: cataloghi.mezzi?.find((m) => m.id === id)?.nome ?? "", ...(oreLette(ore) != null ? { ore: oreLette(ore) } : {}),
       })),
@@ -261,7 +284,8 @@ export function giorniDaPeriodo(
       ...base, chiave: `p-${d}`, data: d, sottofasi: {},
       presenze: { ...(base.presenze ?? {}) }, mezzi: { ...(base.mezzi ?? {}) }, percentuali: { ...(base.percentuali ?? {}) },
       persone_a_mano: { ...(base.persone_a_mano ?? {}) },
-      fasi: [...base.fasi], foto: [], materiali: {}, campi: {}, arrivo: undefined,
+      fasi: [...base.fasi], foto: [], documenti_origine: [], ore_aggregate: [],
+      materiali: {}, campi: {}, arrivo: undefined,
       voci: base.voci?.filter((v) => !v.viaggio && !voceTrasporto(v.descrizione, v.unita)),
     });
   }
@@ -274,6 +298,7 @@ export interface RapportinoLetto {
   descrizione: string;
   fasi: string[];
   persone: Array<{ employee_id: string | null; nome: string; ore: number }>;
+  aggregati?: Array<{ persone: number; ore_per_persona: number }>;
   mezzi: Array<{ mezzo_id: string; ore: number | null }>;
   materiali: Array<{ order_item_id: string | null; nome: string; quantita: number }>;
   meteo: string | null;
@@ -284,22 +309,28 @@ const virgola = (n: number) => String(n).replace(".", ",");
 
 /**
  * Dal rapportino letto al giorno del popup, da controllare. Chi il documento
- * nomina ma l'azienda non ha tra i dipendenti, e i materiali che non sono
- * articoli della commessa, finiscono nelle note: l'ufficio decide.
+ * nomina ma l'azienda non ha tra i dipendenti conserva nome e ore senza un ID.
+ * I materiali che non sono articoli della commessa restano nelle note.
  */
 export function giornoDaLetto(r: RapportinoLetto, chiave: string): GiornoUfficio {
-  const sconosciuti = r.persone.filter((p) => !p.employee_id).map((p) => `${p.nome} ${virgola(p.ore)} h`);
+  const sconosciuti = r.persone.filter(p => !p.employee_id);
+  const aMano = sconosciuti.map((p, index) => ({ ...p, id: `n:${chiave}-${index}` }));
   const altriMateriali = r.materiali.filter((m) => !m.order_item_id).map((m) => `${m.nome} ${virgola(m.quantita)}`);
   const note = [
     r.note,
-    sconosciuti.length ? `Persone da verificare: ${sconosciuti.join(", ")}` : null,
+    sconosciuti.length ? `Persone da verificare: ${sconosciuti.map(p => `${p.nome} ${virgola(p.ore)} h`).join(", ")}` : null,
     altriMateriali.length ? `Materiali non in commessa: ${altriMateriali.join(", ")}` : null,
   ].filter(Boolean).join(" · ");
   return {
     chiave, data: r.data, autore: "", descrizione: r.descrizione, note, fasi: [...r.fasi], sottofasi: {}, percentuali: {},
-    presenze: Object.fromEntries(r.persone.filter((p) => p.employee_id).map((p) => [`e:${p.employee_id}`, virgola(p.ore)])),
+    presenze: Object.fromEntries([
+      ...r.persone.filter(p => p.employee_id).map(p => [`e:${p.employee_id}`, virgola(p.ore)]),
+      ...aMano.map(p => [p.id, virgola(p.ore)]),
+    ]),
+    ...(aMano.length ? { persone_a_mano: Object.fromEntries(aMano.map(p => [p.id,p.nome])) } : {}),
     mezzi: Object.fromEntries(r.mezzi.map((m) => [m.mezzo_id, m.ore == null ? "" : virgola(m.ore)])),
     materiali: Object.fromEntries(r.materiali.filter((m) => m.order_item_id).map((m) => [m.order_item_id!, virgola(m.quantita)])),
     foto: [], meteo: r.meteo ?? "",
+    ...(r.aggregati?.length ? { ore_aggregate: r.aggregati.map((a, index) => ({ id: `${chiave}-${index}`, persone: String(a.persone), ore: virgola(a.ore_per_persona) })) } : {}),
   };
 }

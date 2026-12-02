@@ -1,22 +1,11 @@
-import { UniformSelect } from "@/components/ui/uniform-select";
-import { useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  CalendarDays,
-  Clock,
-  Search,
-  Users,
-} from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Clock3, ListFilter, Search, TriangleAlert, X } from "lucide-react";
 import { useGiornate, type GiornataWithProfilo } from "@/hooks/useGiornate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { UniformSelect } from "@/components/ui/uniform-select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   filtraPresenze,
   giornataDaVerificare,
@@ -29,392 +18,289 @@ import {
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-const nomeData = (day: string) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString(intlCampo(), {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-const selectClass = "h-9 min-w-0 rounded-md border bg-white px-3 text-sm";
-const EMPTY_ROWS: GiornataWithProfilo[] = [];
-export function PresenzeHrCalendar({
-  mese,
-  oggi,
-}: {
-  mese: string;
-  oggi: string;
-}) {
+type Giornata = GiornataWithProfilo & { source?: string | null };
+const EMPTY_ROWS: Giornata[] = [];
+const PAGE_SIZE = 15;
+const FONTI: Record<string, string> = {
+  manual: "Registrazione manuale",
+  campo: "App Campo",
+  whatsapp: "WhatsApp",
+  api: "API",
+  hr_richiesta: "Richiesta HR",
+};
+const nome = (row: Giornata) => `${row.profilo_nome} ${row.profilo_cognome}`.trim();
+const dataBreve = (giorno: string) => new Date(`${giorno}T12:00:00`)
+  .toLocaleDateString(intlCampo(), { weekday: "short", day: "numeric", month: "short" });
+const dataEstesa = (giorno: string) => new Date(`${giorno}T12:00:00`)
+  .toLocaleDateString(intlCampo(), { weekday: "long", day: "numeric", month: "long" });
+const fonte = (row: Giornata) => row.source ? (FONTI[row.source] ?? "Altra fonte") : "Fonte non indicata";
+const ore = (value: number | null | undefined) => value == null ? "—" : orePresenze(value);
+const percorsoTimbrature = (giorno: string, profilo?: string) =>
+  `/azienda/personale?${new URLSearchParams({ tab: "timbrature", hr_giorno: giorno, ...(profilo ? { hr_profilo: profilo } : {}) })}`;
+
+export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string }) {
   const t = useT();
   const [ricerca, setRicerca] = useState("");
   const [reparto, setReparto] = useState("");
   const [stato, setStato] = useState("");
+  const [giorno, setGiorno] = useState("");
   const [anomalie, setAnomalie] = useState(false);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const giorni = useMemo(() => giorniMese(mese), [mese]);
-  const dateTo = giorni.filter((day): day is string => day !== null).at(-1)!;
-  const query = useGiornate(`${mese}-01`, dateTo);
+  const [filtriAperti, setFiltriAperti] = useState(false);
+  const [pagina, setPagina] = useState(0);
+  const [selezionata, setSelezionata] = useState<string | null>(null);
+  const apertura = useRef<HTMLButtonElement | null>(null);
+  const ricercaRef = useRef<HTMLInputElement | null>(null);
+  const giorni = useMemo(() => giorniMese(mese).filter((day): day is string => day !== null), [mese]);
+  const query = useGiornate(giorni[0], giorni.at(-1)!);
   const rows = query.data ?? EMPTY_ROWS;
-  const reparti = [
-    ...new Set(rows.map((g) => g.profilo_reparto?.trim() || "Non indicato")),
-  ].sort();
-  const filtered = useMemo(
-    () => filtraPresenze(rows, ricerca, reparto, stato, anomalie, oggi),
-    [rows, ricerca, reparto, stato, anomalie, oggi],
-  );
+  const reparti = useMemo(() => [...new Set(rows.map(g => g.profilo_reparto?.trim() || "Non indicato"))]
+    .sort((a, b) => a.localeCompare(b, "it")), [rows]);
+  const stati = useMemo(() => [...new Set([...Object.keys(STATI_PRESENZA), ...rows.map(g => g.stato)])], [rows]);
+  const filtered = useMemo(() => filtraPresenze(rows, ricerca, reparto, stato, anomalie, oggi)
+    .filter(g => !giorno || g.data === giorno)
+    .sort((a, b) => b.data.localeCompare(a.data)
+      || a.profilo_cognome.localeCompare(b.profilo_cognome, "it")
+      || a.profilo_nome.localeCompare(b.profilo_nome, "it") || a.id.localeCompare(b.id)),
+  [rows, ricerca, reparto, stato, anomalie, oggi, giorno]);
   const summary = riepilogoPresenze(filtered, oggi);
-  const personeCount = new Set(filtered.map((g) => g.profilo_id)).size;
-  const byDay = useMemo(() => {
-    const map = new Map<string, GiornataWithProfilo[]>();
-    for (const row of filtered) {
-      const list = map.get(row.data) ?? [];
-      list.push(row);
-      map.set(row.data, list);
-    }
-    return map;
-  }, [filtered]);
-  const detail = [...(selectedDay ? (byDay.get(selectedDay) ?? []) : [])].sort(
-    (a, b) =>
-      `${a.profilo_cognome} ${a.profilo_nome}`.localeCompare(
-        `${b.profilo_cognome} ${b.profilo_nome}`,
-        "it",
-      ),
-  );
-  const hasFilters = Boolean(ricerca || reparto || stato || anomalie);
-  const reset = () => {
+  const persone = new Set(filtered.map(g => g.profilo_id)).size;
+  const pagine = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const corrente = Math.min(pagina, pagine - 1);
+  const offset = corrente * PAGE_SIZE;
+  const page = filtered.slice(offset, offset + PAGE_SIZE);
+  const dettaglio = selezionata && rows.find(row => row.id === selezionata);
+  const hasFilters = Boolean(ricerca.trim() || reparto || stato || giorno || anomalie);
+  const campiAttivi = [reparto, stato, giorno, anomalie].filter(Boolean).length;
+
+  function cambiaFiltro(update: (value: string) => void, value: string) {
+    update(value);
+    setPagina(0);
+  }
+
+  function reset() {
     setRicerca("");
     setReparto("");
     setStato("");
+    setGiorno("");
     setAnomalie(false);
-  };
+    setFiltriAperti(false);
+    setPagina(0);
+    ricercaRef.current?.focus();
+  }
 
   return (
-    <section aria-label={t("Calendario presenze HR")} className="space-y-4">
-      <div className="grid gap-2 rounded-xl border bg-white p-3 sm:grid-cols-2 xl:grid-cols-[minmax(200px,1fr)_180px_180px_auto]">
-        <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"
-          />
-          <Input
-            aria-label={t("Cerca persona o mansione")}
-            placeholder={t("Cerca persona o mansione…")}
-            value={ricerca}
-            onChange={(e) => setRicerca(e.target.value)}
-            className="h-9 pl-9"
-          />
+    <section aria-label={t("Calendario presenze HR")} className="min-w-0 rounded-xl border bg-white">
+      <header className="grid gap-1 px-3 pb-2 pt-1.5 sm:px-4 lg:flex lg:items-center lg:gap-4 lg:py-2">
+        <div className="flex items-center justify-between gap-2 lg:contents">
+          <h3 className="text-sm font-semibold tracking-tight lg:shrink-0">{t("Giornate consolidate")}</h3>
+          <Link className="inline-flex min-h-11 shrink-0 items-center rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-8 lg:order-last"
+            to={percorsoTimbrature(giorno || (oggi.startsWith(mese) ? oggi : giorni[0]))}>
+            {t("Apri timbrature")}
+          </Link>
         </div>
-        <UniformSelect
-          aria-label={t("Reparto presenze")}
-          value={reparto}
-          onChange={(e) => setReparto(e.target.value)}
-          className={selectClass}
-        >
-          <option value="">{t("Tutti i reparti")}</option>
-          {reparti.map((r) => (
-            <option key={r} value={r}>
-              {r === "Non indicato" ? t("Non indicato") : r}
-            </option>
-          ))}
-        </UniformSelect>
-        <UniformSelect
-          aria-label={t("Stato presenza")}
-          value={stato}
-          onChange={(e) => setStato(e.target.value)}
-          className={selectClass}
-        >
-          <option value="">{t("Tutti gli stati")}</option>
-          {Object.entries(STATI_PRESENZA).map(([key, info]) => (
-            <option key={key} value={key}>
-              {t(info.label)}
-            </option>
-          ))}
-        </UniformSelect>
-        <Button
-          variant={anomalie ? "secondary" : "outline"}
-          size="sm"
-          aria-pressed={anomalie}
-          onClick={() => setAnomalie(!anomalie)}
-          className={cn(
-            "h-9 gap-2",
-            anomalie && "bg-orange-50 text-orange-800",
-          )}
-        >
-          <AlertTriangle className="h-4 w-4" />
-          {t("Solo anomalie")}
-        </Button>
-      </div>
-      {query.isError ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-white p-5"
-        >
-          <p className="font-medium">{t("Impossibile caricare le presenze")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("I dati non sono disponibili: questo non indica che il mese sia vuoto.")}
-          </p>
-          <Button
-            onClick={() => {
-              void query.refetch();
-            }}
-            variant="outline"
-            className="mt-3"
-          >
-            {t("Riprova")}
+        <div className="flex min-w-0 items-center gap-2 lg:flex-1">
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input ref={ricercaRef} type="search" aria-label={t("Cerca persona o mansione")} placeholder={t("Cerca persona o mansione…")}
+              value={ricerca} onChange={event => cambiaFiltro(setRicerca, event.target.value)} className="h-11 pl-9 lg:h-9" />
+          </div>
+          <Button size="sm" variant="outline" aria-expanded={filtriAperti} aria-controls="presenze-filtri"
+            className={cn("h-11 shrink-0 gap-1.5 px-2.5 lg:h-9", campiAttivi > 0 && "border-blue-200 bg-blue-50 text-blue-900")}
+            onClick={() => setFiltriAperti(v => !v)}>
+            <ListFilter aria-hidden="true" className="h-4 w-4" />
+            {campiAttivi ? t("Filtri ({n})", { n: campiAttivi }) : t("Filtri")}
           </Button>
         </div>
-      ) : query.isLoading ? (
-        <div
-          role="status"
-          className="rounded-xl border bg-white p-12 text-center text-sm text-muted-foreground"
-        >
-          {t("Caricamento delle presenze…")}
+      </header>
+
+      <div id="presenze-filtri" hidden={!filtriAperti}
+        className={cn("gap-2 border-t border-slate-100 px-3 py-2 sm:px-4", filtriAperti && "grid sm:grid-cols-3 2xl:grid-cols-[1fr_1fr_1fr_auto]")}>
+        <UniformSelect aria-label={t("Giorno delle presenze")} value={giorno}
+          onChange={event => cambiaFiltro(setGiorno, event.target.value)} className="h-11 w-full bg-white lg:h-9">
+          <option value="">{t("Tutti i giorni")}</option>
+          {giorni.map(g => <option key={g} value={g}>{dataEstesa(g)}</option>)}
+        </UniformSelect>
+        <UniformSelect aria-label={t("Reparto presenze")} value={reparto}
+          onChange={event => cambiaFiltro(setReparto, event.target.value)} className="h-11 w-full bg-white lg:h-9">
+          <option value="">{t("Tutti i reparti")}</option>
+          {reparti.map(r => <option key={r} value={r}>{r === "Non indicato" ? t("Non indicato") : r}</option>)}
+        </UniformSelect>
+        <UniformSelect aria-label={t("Causale presenza")} value={stato}
+          onChange={event => cambiaFiltro(setStato, event.target.value)} className="h-11 w-full bg-white lg:h-9">
+          <option value="">{t("Tutte le causali")}</option>
+          {stati.map(s => <option key={s} value={s}>{t(statoPresenzaHr(s).label)}</option>)}
+        </UniformSelect>
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-3 2xl:col-span-1">
+          <Button size="sm" variant="outline" aria-pressed={anomalie}
+            onClick={() => { setAnomalie(v => !v); setPagina(0); }}
+            className={cn("h-11 gap-1.5 lg:h-9", anomalie && "border-amber-300 bg-amber-50 text-amber-900")}>
+            <TriangleAlert aria-hidden="true" className="h-4 w-4" />{t("Solo anomalie")}
+          </Button>
+          {hasFilters && (
+            <Button size="sm" variant="ghost" className="h-11 gap-1 lg:h-9" onClick={reset}>
+              <X aria-hidden="true" className="h-4 w-4" />{t("Azzera filtri")}
+            </Button>
+          )}
         </div>
+      </div>
+
+      {query.isError ? (
+        <div role="alert" className="p-4">
+          <p className="text-sm font-medium">{t("Impossibile caricare le presenze")}</p>
+          <Button onClick={() => { void query.refetch(); }} variant="outline" className="mt-2 min-h-11">{t("Riprova")}</Button>
+        </div>
+      ) : query.isLoading ? (
+        <p role="status" className="p-5 text-sm text-muted-foreground">{t("Caricamento delle presenze…")}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {(
-              [
-                [
-                  Users,
-                  "Giornate lavorate",
-                  String(summary.lavorate),
-                  "Somma delle giornate per persona",
-                ],
-                [
-                  Clock,
-                  "Ore registrate",
-                  orePresenze(summary.ore),
-                  "Dalle presenze HR, non dai rapportini",
-                ],
-                [
-                  CalendarDays,
-                  "Giornate di assenza",
-                  String(summary.assenze),
-                  "Incluse ferie, permessi e malattia",
-                ],
-                [
-                  AlertTriangle,
-                  "Da verificare",
-                  String(summary.anomalie),
-                  "Giornate con anomalie segnalate",
-                ],
-              ] as const
-            ).map(([Icon, label, value, hint]) => (
-              <div key={label} className="rounded-xl border bg-white p-4">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Icon
-                    className={cn(
-                      "h-4 w-4",
-                      label === "Da verificare"
-                        ? "text-orange-500"
-                        : "text-blue-600",
-                    )}
-                  />
-                  {t(label)}
-                </div>
-                <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">
-                  {value}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{t(hint)}</p>
+          <dl aria-label={t("Riepilogo delle giornate visibili")}
+            className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-y border-slate-100 bg-slate-50/60 px-3 py-1.5 text-xs sm:px-4">
+            {([
+              [t("Giornate"), filtered.length],
+              [t("Ore HR"), orePresenze(summary.ore)],
+              [t("Da verificare"), summary.anomalie],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="flex items-baseline gap-1.5">
+                <dt className="text-slate-600">{label}</dt>
+                <dd className="font-semibold tabular-nums text-slate-900">{value}</dd>
               </div>
             ))}
-          </div>
-          <div
-            className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground"
-            aria-live="polite"
-          >
-            <span>
-              {hasFilters ? t("Risultati filtrati") : t("Tutto il personale")} ·{" "}
-              {t(filtered.length === 1 ? "{n} giornata registrata" : "{n} giornate registrate", { n: filtered.length })}{" "}
-              · {t(personeCount === 1 ? "{n} persona" : "{n} persone", { n: personeCount })}
-            </span>
-            {hasFilters && (
-              <Button variant="ghost" size="sm" className="h-7" onClick={reset}>
-                {t("Azzera filtri")}
-              </Button>
-            )}
-          </div>
-          {rows.length === 0 && (
-            <p className="rounded-lg border border-dashed bg-white p-3 text-sm text-muted-foreground">
-              {t("Nessuna presenza HR registrata in questo mese. Le ore dei rapportini sono nella vista “Ore per cantiere”.")}
+          </dl>
+          {filtered.length === 0 ? (
+            <p role="status" className="p-4 text-sm text-muted-foreground">
+              {rows.length ? t("Nessuna presenza corrisponde ai filtri selezionati.") : t("Nessuna presenza HR registrata in questo mese.")}
             </p>
-          )}
-          {rows.length > 0 && filtered.length === 0 && (
-            <p
-              role="status"
-              className="rounded-lg border border-dashed bg-white p-3 text-sm"
-            >
-              {t("Nessuna presenza corrisponde ai filtri selezionati.")}
-            </p>
-          )}
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <div className="min-w-[620px]">
-              <div className="grid grid-cols-7 border-b bg-slate-50">
-                {["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"].map(
-                  (d, i) => (
-                    <div
-                      key={d}
-                      className={cn(
-                        "py-2 text-center text-xs font-medium",
-                        i > 4 ? "text-slate-400" : "text-slate-600",
-                      )}
-                    >
-                      {t(d)}
-                    </div>
-                  ),
-                )}
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full table-fixed text-left text-sm lg:table-auto">
+                  <caption className="sr-only">{t("Giornate HR per persona e data")}</caption>
+                  <thead className="border-b bg-slate-50 text-xs font-medium text-slate-600">
+                    <tr>
+                      <th scope="col" className="hidden px-4 py-2 lg:table-cell">{t("Giorno")}</th>
+                      <th scope="col" className="px-3 py-2 sm:px-4">{t("Persona")}</th>
+                      <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Causale")}</th>
+                      <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Fonte")}</th>
+                      <th scope="col" className="w-16 whitespace-nowrap px-2 py-2 text-right sm:w-24">{t("Ore HR")}</th>
+                      <th scope="col" className="w-14 px-1 py-2 text-right sm:pr-3"><span className="sr-only">{t("Dettaglio")}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {page.map(row => {
+                      const info = statoPresenzaHr(row.stato);
+                      const verifica = giornataDaVerificare(row, oggi);
+                      return (
+                        <tr key={row.id} className="hover:bg-slate-50">
+                          <td className="hidden whitespace-nowrap px-4 py-2 font-medium lg:table-cell">{dataBreve(row.data)}</td>
+                          <th scope="row" className="break-words px-3 py-2 font-medium sm:px-4">
+                            <span className="block">{nome(row) || t("Profilo senza nome")}</span>
+                            {row.profilo_reparto && <span className="block text-xs font-normal text-muted-foreground">{row.profilo_reparto}</span>}
+                            <span className="mt-1 flex flex-wrap items-center gap-1 text-xs font-normal lg:hidden">
+                              <span className="text-slate-600">{dataBreve(row.data)}</span>
+                              <span className={cn("rounded px-1.5 py-0.5", info.className)}>{t(info.label)}</span>
+                            </span>
+                          </th>
+                          <td className="hidden px-3 py-2 lg:table-cell">
+                            <span className={cn("inline-block rounded px-2 py-1 text-xs", info.className)}>{t(info.label)}</span>
+                          </td>
+                          <td className="hidden px-3 py-2 text-xs text-slate-600 lg:table-cell">{t(fonte(row))}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums">{ore(row.ore_lavorate)}</td>
+                          <td className="px-1 text-right sm:pr-3">
+                            <Button size="icon" variant="ghost" className="h-11 w-11 lg:h-9 lg:w-9"
+                              aria-label={t(verifica ? "Verifica {nome}, {giorno}" : "Apri {nome}, {giorno}", {
+                                nome: nome(row) || t("profilo senza nome"), giorno: dataEstesa(row.data),
+                              })}
+                              onClick={event => { apertura.current = event.currentTarget; setSelezionata(row.id); }}>
+                              {verifica ? <TriangleAlert aria-hidden="true" className="h-4 w-4 text-amber-700" />
+                                : <ChevronRight aria-hidden="true" className="h-4 w-4" />}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <div className="grid grid-cols-7">
-                {giorni.map((day, i) => {
-                  if (!day)
-                    return (
-                      <div
-                        key={`empty-${i}`}
-                        aria-hidden="true"
-                        className="min-h-[112px] border-b border-r bg-slate-50/50"
-                      />
-                    );
-                  const dayRows = byDay.get(day) ?? [];
-                  const counts = new Map<string, number>();
-                  for (const g of dayRows)
-                    counts.set(g.stato, (counts.get(g.stato) ?? 0) + 1);
-                  const entries = [...counts].sort((a, b) => b[1] - a[1]);
-                  const daySummary = riepilogoPresenze(dayRows, oggi);
-                  return (
-                    <button
-                      type="button"
-                      key={day}
-                      onClick={() => setSelectedDay(day)}
-                      aria-label={`${nomeData(day)}: ${dayRows.length} ${dayRows.length === 1 ? "presenza" : "presenze"}, ${orePresenze(daySummary.ore)}${daySummary.anomalie ? `, ${daySummary.anomalie} anomalie` : ""}`}
-                      className={cn(
-                        "flex min-h-[112px] min-w-0 flex-col border-b border-r p-2 text-left transition-colors hover:bg-blue-50/50 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-                        i % 7 > 4 && "bg-slate-50/50",
-                        day === oggi && "bg-blue-50/60",
-                      )}
-                    >
-                      <span className="mb-1 flex w-full items-center justify-between">
-                        <span
-                          className={cn(
-                            "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
-                            day === oggi && "bg-blue-600 text-white",
-                          )}
-                        >
-                          {Number(day.slice(-2))}
-                        </span>
-                        {daySummary.anomalie > 0 && (
-                          <AlertTriangle
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 text-orange-500"
-                          />
-                        )}
-                      </span>
-                      <span className="w-full space-y-1">
-                        {entries.slice(0, 2).map(([key, count]) => (
-                          <span
-                            key={key}
-                            className={cn(
-                              "block truncate rounded px-1.5 py-0.5 text-[11px]",
-                              statoPresenzaHr(key).className,
-                            )}
-                          >
-                            {count} · {t(statoPresenzaHr(key).label)}
-                          </span>
-                        ))}
-                        {entries.length > 2 && (
-                          <span className="block text-[10px] text-muted-foreground">{t("+{n} stati", { n: entries.length - 2 })}</span>
-                        )}
-                      </span>
-                      {dayRows.length > 0 && (
-                        <span className="mt-auto pt-1 text-[11px] font-medium text-slate-600">
-                          {orePresenze(daySummary.ore)}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-          <p className="px-1 text-xs text-muted-foreground">
-            {t("Seleziona un giorno per vedere nomi, orari e dettagli. I riepiloghi seguono i filtri; nessun dato mancante viene considerato un’assenza.")}
-          </p>
+              <footer className="flex flex-wrap items-center justify-between gap-x-3 border-t px-3 py-2 sm:px-4">
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {t(persone === 1 ? "{n} persona" : "{n} persone", { n: persone })} ·{" "}
+                  {t("{inizio}–{fine} di {n} giornate registrate", { inizio: offset + 1, fine: offset + page.length, n: filtered.length })}
+                </p>
+                {pagine > 1 && <div className="flex items-center gap-1">
+                  <Button size="icon" variant="ghost" className="h-11 w-11"
+                    aria-label={t("Pagina precedente delle presenze")} disabled={corrente === 0} onClick={() => setPagina(corrente - 1)}>
+                    <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                  </Button>
+                  <span className="text-xs tabular-nums" aria-label={t("Pagina {pagina} di {pagine}", { pagina: corrente + 1, pagine })}>
+                    {corrente + 1}/{pagine}
+                  </span>
+                  <Button size="icon" variant="ghost" className="h-11 w-11"
+                    aria-label={t("Pagina successiva delle presenze")} disabled={corrente === pagine - 1} onClick={() => setPagina(corrente + 1)}>
+                    <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                  </Button>
+                </div>}
+              </footer>
+            </>
+          )}
         </>
       )}
-      <Sheet
-        open={selectedDay !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedDay(null);
-        }}
-      >
-        <SheetContent className="flex w-full flex-col sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>
-              {selectedDay ? nomeData(selectedDay) : t("Presenze del giorno")}
-            </SheetTitle>
-            <SheetDescription>
-              {t(detail.length === 1 ? "{n} presenza" : "{n} presenze", { n: detail.length })}
-              {hasFilters ? ` · ${t("con i filtri selezionati")}` : ""}. {t("Dettagli dal registro HR.")}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1">
-            {detail.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {hasFilters
-                  ? t("Nessuna presenza registrata per questa giornata con questi filtri.")
-                  : t("Nessuna presenza registrata per questa giornata.")}
-              </p>
-            ) : (
-              detail.map((g) => (
-                <article key={g.id} className="space-y-3 rounded-xl border p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium">
-                        {g.profilo_nome} {g.profilo_cognome}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {g.profilo_reparto || t("Reparto non indicato")}
-                        {g.profilo_mansione ? ` · ${g.profilo_mansione}` : ""}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        "rounded px-2 py-1 text-xs",
-                        statoPresenzaHr(g.stato).className,
-                      )}
-                    >
-                      {t(statoPresenzaHr(g.stato).label)}
-                    </span>
-                  </div>
-                  <dl className="grid grid-cols-3 gap-2 text-sm">
-                    <div>
-                      <dt className="text-xs text-muted-foreground">{t("Entrata")}</dt>
-                      <dd>{g.prima_entrata?.slice(0, 5) || "—"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">{t("Uscita")}</dt>
-                      <dd>{g.ultima_uscita?.slice(0, 5) || "—"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">{t("Ore")}</dt>
-                      <dd>{orePresenze(g.ore_lavorate || 0)}</dd>
-                    </div>
-                  </dl>
-                  {giornataDaVerificare(g, oggi) && (
-                    <p className="rounded-md bg-orange-50 p-2 text-xs text-orange-800">
-                      {g.anomalia_motivo || (g.prima_entrata && !g.ultima_uscita ? t("Entrata senza uscita: verifica la giornata") : t("Anomalia da verificare"))}
-                    </p>
-                  )}
-                  {g.note && (
-                    <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                      {g.note}
-                    </p>
-                  )}
-                </article>
-              ))
-            )}
-          </div>
-        </SheetContent>
+
+      <Sheet open={!!dettaglio} onOpenChange={open => { if (!open) setSelezionata(null); }}>
+        {dettaglio && <SheetContent className="sm:max-w-lg" closeButtonClassName="flex h-11 w-11 items-center justify-center"
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            (apertura.current?.isConnected ? apertura.current : ricercaRef.current)?.focus();
+          }}>
+          <DettaglioGiornata row={dettaglio} oggi={oggi} />
+        </SheetContent>}
       </Sheet>
     </section>
+  );
+}
+
+function DettaglioGiornata({ row, oggi }: { row: Giornata; oggi: string }) {
+  const t = useT();
+  const info = statoPresenzaHr(row.stato);
+  const orari = [
+    [t("Prima entrata"), row.prima_entrata?.slice(0, 5) || "—"],
+    [t("Ultima uscita"), row.ultima_uscita?.slice(0, 5) || "—"],
+    [t("Ore registrate"), ore(row.ore_lavorate)],
+    [t("Ore previste"), ore(row.ore_previste)],
+    [t("Straordinario"), ore(row.ore_straordinario)],
+  ];
+  return (
+    <>
+      <SheetHeader className="pr-10 text-left">
+        <SheetTitle>{nome(row) || t("Profilo senza nome")}</SheetTitle>
+        <SheetDescription className="capitalize">{dataEstesa(row.data)}</SheetDescription>
+      </SheetHeader>
+      <dl className="mt-5 grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm">
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("Causale")}</dt>
+          <dd className={cn("mt-1 inline-block rounded px-2 py-0.5 text-xs font-medium", info.className)}>{t(info.label)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("Fonte della giornata")}</dt>
+          <dd className="mt-1 font-medium">{t(fonte(row))}</dd>
+        </div>
+        {orari.map(([label, value]) => <div key={label}>
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="font-medium tabular-nums">{value}</dd>
+        </div>)}
+      </dl>
+      {giornataDaVerificare(row, oggi) && (
+        <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          {row.anomalia_motivo || (row.prima_entrata && !row.ultima_uscita
+            ? t("Entrata senza uscita: verifica la giornata") : t("Anomalia da verificare"))}
+        </p>
+      )}
+      {row.note && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">{row.note}</p>}
+      <Button asChild variant="outline" className="mt-4 min-h-11 gap-2">
+        <Link to={percorsoTimbrature(row.data, row.profilo_id)}>
+          <Clock3 aria-hidden="true" className="h-4 w-4" />{t("Apri timbrature del giorno")}
+        </Link>
+      </Button>
+    </>
   );
 }

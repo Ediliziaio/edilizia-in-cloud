@@ -1,22 +1,46 @@
-import { afterEach, it, expect, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { HrMonthlyReview } from "@/components/personale/HrMonthlyReview";
-vi.mock("@/components/personale/HrMonthClosure",()=>({HrMonthClosure:():null=>null}));
-const state=vi.hoisted(()=>({error:false,calls:vi.fn()}));
-vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-10-07"}));
-vi.mock("@/hooks/useGiornate",()=>({useGiornate:()=>{state.calls();return {data:[{profilo_id:"p",data:"2026-10-05",anomalia:false}],isError:state.error,isLoading:false};}}));
-vi.mock("@/hooks/useRichieste",()=>({useRichieste:()=>({data:[{stato:"in_attesa"}],isLoading:false,isError:false})}));
-vi.mock("@/hooks/useOrganigramma",()=>({useAllHrProfili:()=>({data:[{id:"p",nome:"Test",cognome:"Persona",attivo:true,data_assunzione:"2026-10-05",giorni_lavorativi:["Lun","Mar","Mer"]}],isLoading:false,isError:false})}));
-vi.mock("@/hooks/useHrFestivita",()=>({useHrFestivita:()=>({data:[] as unknown[],isLoading:false,isError:false})}));
-afterEach(()=>{cleanup();state.error=false;vi.clearAllMocks();});
-it("loads the monthly check only when opened and never calls missing records absences",()=>{
- render(<HrMonthlyReview mese="2026-10"/>);expect(state.calls).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole("button",{name:"Verifica il mese"}));
- expect(state.calls).toHaveBeenCalled();expect(screen.getByText("Giornate senza registrazione")).toBeTruthy();
- expect(screen.getByText(/non è un’assenza/)).toBeTruthy();expect(screen.getByText(/non chiude il mese automaticamente/)).toBeTruthy();
- expect(screen.getByText("2")).toBeTruthy();
+
+const state = vi.hoisted(() => ({
+  query: { data: null, isPending: false, isError: false } as {
+    data: { stato: string } | null; isPending: boolean; isError: boolean;
+  },
+  month: vi.fn(),
+}));
+
+vi.mock("@/hooks/useHrMonthClosure", () => ({
+  useHrMonthClosure: (month: string) => {
+    state.month(month);
+    return { query: state.query };
+  },
+}));
+
+afterEach(() => {
+  cleanup();
+  state.query = { data: null, isPending: false, isError: false };
+  vi.clearAllMocks();
 });
-it("does not expose apparently complete metrics after a read failure",()=>{
- state.error=true;render(<HrMonthlyReview mese="2026-10"/>);fireEvent.click(screen.getByRole("button",{name:"Verifica il mese"}));
- expect(screen.getByRole("alert").textContent).toContain("incompleto");expect(screen.queryByText("Giornate registrate")).toBeNull();
+
+it("shows native closure metadata and opens the monthly workspace without offering a second closure", () => {
+  state.query.data = { stato: "chiuso" };
+  const open = vi.fn();
+  render(<HrMonthlyReview mese="2026-09" onApri={open} />);
+  expect(state.month).toHaveBeenCalledWith("2026-09");
+  expect(screen.getByText("Mese HR chiuso")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Chiudi|Riapri/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Apri prospetto" }));
+  expect(open).toHaveBeenCalledOnce();
+});
+
+it("distinguishes loading, failed status, and a successfully read open month", () => {
+  const view = render(<HrMonthlyReview mese="2026-09" onApri={vi.fn()} />);
+  expect(screen.getByText("Mese HR aperto")).toBeInTheDocument();
+  state.query.isPending = true;
+  view.rerender(<HrMonthlyReview mese="2026-09" onApri={vi.fn()} />);
+  expect(screen.getByText("Lettura dello stato…")).toBeInTheDocument();
+  state.query = { data: null, isPending: false, isError: true };
+  view.rerender(<HrMonthlyReview mese="2026-09" onApri={vi.fn()} />);
+  expect(screen.queryByText("Mese HR aperto")).toBeNull();
+  expect(screen.getByText("Stato non disponibile")).toBeInTheDocument();
 });

@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   query: vi.fn(),
 }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewPersone: true }) }));
 vi.mock("@/hooks/useGiornate", () => ({
   useGiornate: (from: string, to: string) => {
     state.query(from, to);
@@ -29,6 +30,9 @@ vi.mock("@/hooks/useGiornate", () => ({
   },
 }));
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-10-26" }));
+vi.mock("@/hooks/useHrMonthClosure", () => ({
+  useHrMonthClosure: () => ({ query: { data: null as null, isPending: false, isError: false } }),
+}));
 vi.mock("@/components/personale/DailyHoursPanel", () => ({
   DailyHoursPanel: ({ month }: { month: string }) => (
     <section aria-label="Registro ore mock">Registro ore {month}</section>
@@ -78,6 +82,7 @@ beforeEach(() => {
       ore_lavorate: 0,
       anomalia: true,
       anomalia_motivo: "Controllare giustificativo",
+      source: "hr_richiesta",
     }),
   ];
   state.loading = false;
@@ -97,7 +102,11 @@ describe("pagina presenze: una vista alla volta", () => {
     ).toBeNull();
     expect(state.query).toHaveBeenCalledWith("2026-10-01", "2026-10-31");
     expect(screen.queryByText("?")).toBeNull();
-    expect(screen.getByText("1 · Non lavorativo")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Giornate HR per persona e data" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: /Luca Rossi/ })).toHaveTextContent("Non lavorativo");
+    expect(screen.getByRole("link", { name: "Apri timbrature" })).toHaveAttribute(
+      "href", "/azienda/personale?tab=timbrature&hr_giorno=2026-10-26",
+    );
   });
   it("switches views with the same month and preserves existing URL parameters", () => {
     mount("/azienda/personale?tab=presenze&mese=2026-12&keep=yes");
@@ -130,7 +139,7 @@ describe("pagina presenze: una vista alla volta", () => {
     );
     expect(screen.getByLabelText("Mese delle presenze")).toHaveValue("2026-10");
     expect(
-      screen.getByRole("button", { name: "Calendario HR" }),
+      screen.getByRole("button", { name: "Giornate HR" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
   it("combines search and department filters and resets the results", () => {
@@ -138,6 +147,7 @@ describe("pagina presenze: una vista alla volta", () => {
     changeFormControl(screen.getByLabelText("Cerca persona o mansione"), {
       target: { value: "anna" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
     changeFormControl(screen.getByLabelText("Reparto presenze"), {
       target: { value: "Cantiere" },
     });
@@ -145,16 +155,39 @@ describe("pagina presenze: una vista alla volta", () => {
       screen.getByText("Nessuna presenza corrisponde ai filtri selezionati."),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
-    expect(screen.getByText(/3 giornate registrate/)).toBeInTheDocument();
+    expect(screen.getByText(/1–3 di 3 giornate registrate/)).toBeInTheDocument();
+  });
+  it("paginates by person and day and resets to page one when the date is filtered", () => {
+    state.rows = Array.from({ length: 32 }, (_, index) => giornata(String(index), {
+      profilo_nome: `Persona ${index}`,
+      data: index === 31 ? "2026-10-05" : "2026-10-06",
+    }));
+    mount();
+    expect(screen.getAllByRole("row")).toHaveLength(16);
+    expect(screen.getByText(/1–15 di 32 giornate registrate/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pagina successiva delle presenze" }));
+    expect(screen.getByText(/16–30 di 32 giornate registrate/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
+    changeFormControl(screen.getByLabelText("Giorno delle presenze"), { target: { value: "2026-10-05" } });
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByRole("rowheader", { name: /Persona 31/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Apri timbrature" })).toHaveAttribute(
+      "href", "/azienda/personale?tab=timbrature&hr_giorno=2026-10-05",
+    );
   });
   it("shows anomaly details and full names in a read-only drawer", () => {
     mount();
+    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
     fireEvent.click(screen.getByRole("button", { name: "Solo anomalie" }));
     fireEvent.click(
-      screen.getByRole("button", { name: /martedì 6 ottobre: 1 presenza/ }),
+      screen.getByRole("button", { name: "Verifica Carla Rossi, martedì 6 ottobre" }),
     );
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Carla Rossi")).toBeInTheDocument();
+    expect(within(dialog).getByText("Richiesta HR")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Apri timbrature del giorno" })).toHaveAttribute(
+      "href", "/azienda/personale?tab=timbrature&hr_giorno=2026-10-06&hr_profilo=3",
+    );
     expect(
       within(dialog).getByText("Controllare giustificativo"),
     ).toBeInTheDocument();
@@ -169,7 +202,7 @@ describe("pagina presenze: una vista alla volta", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Impossibile caricare le presenze",
     );
-    expect(screen.queryByText("Giornate lavorate")).toBeNull();
+    expect(screen.queryByLabelText("Riepilogo delle giornate visibili")).toBeNull();
     expect(screen.queryByText(/Nessuna presenza HR registrata/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
     expect(state.refetch).toHaveBeenCalledOnce();
@@ -178,7 +211,7 @@ describe("pagina presenze: una vista alla volta", () => {
     state.loading = true;
     const view = mount();
     expect(screen.getByText("Caricamento delle presenze…")).toBeInTheDocument();
-    expect(screen.queryByText("Giornate lavorate")).toBeNull();
+    expect(screen.queryByLabelText("Riepilogo delle giornate visibili")).toBeNull();
     view.unmount();
     state.loading = false;
     state.rows = [];
@@ -249,6 +282,7 @@ describe("registro ore compatto", () => {
         busy={false}
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
     changeFormControl(screen.getByLabelText("Stato delle ore"), {
       target: { value: "pending" },
     });
@@ -284,9 +318,8 @@ describe("registro ore compatto", () => {
         busy={false}
       />,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Annulla registrazione" }),
-    );
+    fireEvent.keyDown(screen.getByRole("button", { name: /Azioni per le ore di Persona 01/ }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Annulla registrazione" }));
     expect(onCancel).toHaveBeenCalledWith("r1");
     expect(
       screen.getAllByRole("link", { name: "Apri rapportini" })[0],

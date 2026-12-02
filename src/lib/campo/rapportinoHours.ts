@@ -5,6 +5,7 @@ export type RapportinoPresenza = {
   subappaltatore_id?: string;
   nome?: string;
   ore?: number | "";
+  squadra_nome?: string;
 };
 
 type MembroRapportino = {
@@ -12,6 +13,7 @@ type MembroRapportino = {
   employee_id?: string | null;
   subappaltatore_id?: string | null;
   nome: string;
+  squadra?: string | null;
 };
 
 export function stessaPresenza(salvata: RapportinoPresenza, membro: Pick<MembroRapportino, "employee_id" | "subappaltatore_id">) {
@@ -26,6 +28,7 @@ export function presenzeRapportino(squadra: MembroRapportino[], selezionate: Rec
     ...(membro.employee_id ? { employee_id: membro.employee_id } : {}),
     ...(membro.subappaltatore_id ? { subappaltatore_id: membro.subappaltatore_id } : {}),
     nome: membro.nome,
+    ...(membro.employee_id && membro.squadra?.trim() ? { squadra_nome: membro.squadra } : {}),
     ore: selezionate[membro.key],
   }));
 }

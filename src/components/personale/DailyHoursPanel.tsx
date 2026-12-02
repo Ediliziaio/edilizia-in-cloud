@@ -1,16 +1,20 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState, type SetStateAction } from "react";
+import { useRef, useState, type SetStateAction } from "react";
+import { ArrowUpRight, ChevronDown, Plus, UsersRound } from "lucide-react";
 import {
   useDailyHours,
   type DailyHoursController,
 } from "@/hooks/useDailyHours";
-import { dailyHoursError } from "@/lib/orders/dailyHours";
+import { dailyHoursDraftError, dailyHoursNumber, type DailyHoursLine, type DailyHoursType, type DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import { oggiRoma } from "@/hooks/useOperai";
 import { formatCurrency } from "@/lib/formatters";
+import { riepilogoOreCantiere } from "@/lib/personale/hrMensileRiepilogo";
+import { HrRegistroDocumenti } from "./HrRegistroDocumenti";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -20,18 +24,24 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { DailyHoursLedger } from "./DailyHoursLedger";
+import { HrRegistroAssignmentDialog, HrRegistroBatchDialog, HrRegistroTipologieOre } from "./HrRegistroModuli";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
+
+interface InitialEntry { day: string; employeeId: string; orderId?: string }
 
 export function DailyHoursPanel({
   orderId,
   month,
   onMonthChange,
   embedded = false,
+  initialEntry,
 }: {
   orderId?: string;
   month?: string;
   onMonthChange?: (month: string) => void;
   embedded?: boolean;
+  initialEntry?: InitialEntry;
 }) {
   const t = useT();
   const periodo = month
@@ -58,10 +68,11 @@ export function DailyHoursPanel({
       : controller;
   return (
     <DailyHoursView
-      key={`${controller.companyId}-${orderId ?? "all"}`}
+      key={`${controller.companyId}-${orderId ?? "all"}-${initialEntry?.day ?? ""}-${initialEntry?.employeeId ?? ""}-${initialEntry?.orderId ?? ""}`}
       controller={visibleController}
       orderId={orderId}
       embedded={embedded}
+      initialEntry={initialEntry}
     />
   );
 }
@@ -69,36 +80,49 @@ export function DailyHoursView({
   controller: c,
   orderId,
   embedded = false,
+  initialEntry,
 }: {
   controller: DailyHoursController;
   orderId?: string;
   embedded?: boolean;
+  initialEntry?: InitialEntry;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const [day, setDay] = useState(oggiRoma());
-  const [employee, setEmployee] = useState("");
-  const [job, setJob] = useState(orderId ?? "");
+  const [open, setOpen] = useState(() => c.canEdit && !!initialEntry);
+  const [day, setDay] = useState(initialEntry?.day ?? oggiRoma());
+  const [employee, setEmployee] = useState(initialEntry?.employeeId ?? "");
+  const [job, setJob] = useState(orderId ?? initialEntry?.orderId ?? "");
   const [hours, setHours] = useState("");
+  const [overtime, setOvertime] = useState("");
+  const [activity, setActivity] = useState("");
+  const [hourType, setHourType] = useState<DailyHoursType>();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [cancelId, setCancelId] = useState<string | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [corrections, setCorrections] = useState<DailyHoursLine[]>([]);
+  const [assignment, setAssignment] = useState<DailyHoursUnassigned | null>(null);
+  const saving = useRef(false);
   const lines = c.data?.lines ?? [];
-  const pending = lines.filter((r) => r.pending);
+  const unassigned = c.data?.unassigned ?? [];
+  const ore = riepilogoOreCantiere(lines, unassigned);
+  const oreSenzaAttribuzione = riepilogoOreCantiere([], unassigned);
+  const unassignedHours = oreSenzaAttribuzione.approvate + oreSenzaAttribuzione.inAttesa;
   const registered = lines.filter((r) => !r.pending);
-  const incomplete = registered.some((r) => r.cost == null);
-  const missingCount =
-    pending.length + registered.filter((r) => r.cost == null).length;
+  const incomplete = unassigned.some((r) => !r.pending) || registered.some((r) => r.cost == null);
+  const hasKnownCost = registered.some((r) => r.cost != null);
   const total = registered.reduce((s, r) => s + (r.cost ?? 0), 0);
   async function save() {
-    const invalid = dailyHoursError(day, hours, employee, job, oggiRoma());
+    if (saving.current) return;
+    const invalid = dailyHoursDraftError({ day, orderId: job, employeeId: employee, ordinary: hours, overtime, activity, note }, oggiRoma());
     if (invalid) {
       setError(invalid);
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError("");
     try {
@@ -107,7 +131,10 @@ export function DailyHoursView({
         orderId: job,
         employeeId: employee,
         day,
-        hours: Number(hours.replace(",", ".")),
+        hours: dailyHoursNumber(hours),
+        ...(overtime ? { overtime: dailyHoursNumber(overtime) } : {}),
+        ...(activity ? { activity } : {}),
+        ...(hourType ? { hourType } : {}),
         note,
       });
       c.setMonth(day.slice(0, 7));
@@ -118,6 +145,9 @@ export function DailyHoursView({
       );
       setRequestId(crypto.randomUUID());
       setHours("");
+      setOvertime("");
+      setActivity("");
+      setHourType(undefined);
       setNote("");
       setOpen(false);
     } catch (e) {
@@ -125,6 +155,7 @@ export function DailyHoursView({
         e instanceof Error ? e.message : t("Registrazione non riuscita. Riprova."),
       );
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -147,49 +178,24 @@ export function DailyHoursView({
   }
   return (
     <section
-      className="space-y-4 rounded-xl border bg-white p-4"
+      className={cn("min-w-0 space-y-2", !embedded && "rounded-lg border border-slate-200 bg-white p-3")}
       aria-label={t("Registro giornaliero ore")}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">{t("Ore giornaliere per cantiere")}</h3>
-          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
-            {t("Ore effettive da ufficio e rapportini, con stato di approvazione e costi.")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {embedded && (
-            <Button variant="outline" className="max-md:hidden" onClick={c.retry} disabled={c.loading}>
-              {t("Aggiorna")}
-            </Button>
-          )}
-          {c.canEdit && (
-            <Button
-              onClick={() => {
-                setError("");
-                setOpen(true);
-              }}
-              disabled={c.loading || !!c.error}
-            >
-              {t("Registra ore")}
-            </Button>
-          )}
-        </div>
-      </div>
+      {!embedded && <h3 className="text-sm font-semibold text-slate-900">{t("Registro ore per cantiere")}</h3>}
       {message && (
         <p
           role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm"
+          className="py-1 text-sm text-emerald-800"
         >
           {message}
         </p>
       )}
       {!embedded && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor="daily-month">{t("Mese")}</Label>
           <Input
             id="daily-month"
-            className="w-44"
+            className="h-11 w-44"
             type="month"
             value={c.month}
             onChange={(e) => {
@@ -197,7 +203,7 @@ export function DailyHoursView({
                 c.setMonth(e.target.value);
             }}
           />
-          <Button variant="ghost" className="max-md:hidden" onClick={c.retry}>
+          <Button variant="ghost" className="min-h-11" onClick={c.retry}>
             {t("Aggiorna")}
           </Button>
         </div>
@@ -205,7 +211,7 @@ export function DailyHoursView({
       {c.error ? (
         <p role="alert" className="text-sm text-destructive">
           {c.error}{" "}
-          <Button variant="outline" onClick={c.retry}>
+          <Button variant="outline" className="min-h-11" onClick={c.retry}>
             {t("Riprova")}
           </Button>
         </p>
@@ -213,48 +219,95 @@ export function DailyHoursView({
         <p role="status">{t("Caricamento registro…")}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 max-sm:gap-2 lg:grid-cols-4">
-            {[
-              [
-                t("Ore confermate"),
-                `${registered.reduce((s, r) => s + r.hours, 0).toLocaleString(intlCampo())} h`,
-              ],
-              [
-                t("Ore in attesa"),
-                `${pending.reduce((s, r) => s + r.hours, 0).toLocaleString(intlCampo())} h`,
-              ],
-              ...(c.showCosts
-                ? [
-                    [
-                      incomplete
-                        ? t("Costo confermato incompleto")
-                        : t("Costo confermato"),
-                      incomplete ? t("Da completare") : formatCurrency(total),
-                    ],
-                    [
-                      t("Da valorizzare"),
-                      t(missingCount === 1 ? "{n} registrazione" : "{n} registrazioni", { n: missingCount }),
-                    ],
-                  ]
-                : []),
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-lg bg-slate-50 p-3 max-sm:px-2.5 max-sm:py-2">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 font-semibold">{value}</p>
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-b border-slate-200 pb-2">
+            <dl className={cn("grid grow grid-cols-2 gap-x-3 gap-y-1 sm:flex sm:flex-wrap sm:gap-x-5", c.showCosts && "grid-cols-3")}>
+              <div className="min-w-0">
+                <dt className="text-xs font-medium text-slate-600">{t("Ore approvate")}</dt>
+                <dd className="text-base font-semibold tabular-nums leading-tight text-slate-900">
+                  {ore.approvate.toLocaleString(intlCampo())} h
+                </dd>
               </div>
-            ))}
+              <div className="min-w-0">
+                <dt className="text-xs font-medium text-slate-600">{t("Ore in attesa")}</dt>
+                <dd className={cn("text-base font-semibold tabular-nums leading-tight", ore.inAttesa > 0 ? "text-amber-800" : "text-slate-900")}>
+                  {ore.inAttesa.toLocaleString(intlCampo())} h
+                </dd>
+              </div>
+              {c.showCosts && <div className="min-w-0">
+                <dt className="text-xs font-medium text-slate-600">{t("Costo confermato")}</dt>
+                <dd className={cn("text-base font-semibold tabular-nums leading-tight", incomplete ? "text-amber-800" : "text-slate-900")}>
+                  <span>{incomplete ? t("Da completare") : formatCurrency(total)}</span>
+                  {incomplete && hasKnownCost && <span className="mt-0.5 block text-[11px] font-normal text-slate-600">
+                    {t("Importo noto: {costo}", { costo: formatCurrency(total) })}
+                  </span>}
+                </dd>
+              </div>}
+            </dl>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {ore.inAttesa > 0 && <a className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-amber-900 underline decoration-amber-400 underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:min-h-9"
+                aria-label={t("Rivedi i rapportini in attesa")}
+                href={`/azienda/ordini?tab=rapportini&rap_stato=inviato&rap_periodo=mese&rap_mese=${c.month}`}>
+                {t("Rapportini in attesa")}<ArrowUpRight aria-hidden="true" className="size-3.5" />
+              </a>}
+              {c.canEdit && <div className="inline-flex rounded-md" role="group" aria-label={t("Registrazione ore")}>
+                <Button className="min-h-11 gap-1.5 rounded-r-none px-3 focus-visible:z-10 md:h-9 md:min-h-9"
+                  onClick={() => { setError(""); setOpen(true); }}>
+                  <Plus aria-hidden="true" className="size-4" />{t("Registra ore")}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" className="size-11 rounded-l-none border-l border-white/30 focus-visible:z-10 md:size-9"
+                      aria-label={t("Altre modalità di registrazione")}>
+                      <ChevronDown aria-hidden="true" className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setBatchOpen(true)}>
+                      <UsersRound aria-hidden="true" className="size-4" />{t("Inserimento rapido")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>}
+            </div>
           </div>
-          {!!pending.length && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm max-sm:px-2.5 max-sm:py-2 max-sm:text-[13px]">
-              {t("Le ore in attesa non sono ancora nei costi effettivi.")}
-              {/* Telefono: la frase che conta; il come resta da tablet in su (collaudo 23/11/2026). */}
-              <span className="max-sm:hidden"> {t("Per quelle senza tariffa, completa la scheda dipendente e approva il rapportino dalla commessa.")}</span>
+          {unassigned.length > 0 && <details id="ore-senza-attribuzione" open={!lines.length}
+            className="group border-b border-slate-200">
+            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:min-h-8 [&::-webkit-details-marker]:hidden">
+              <ChevronDown aria-hidden="true" className="size-4 text-slate-600 transition-transform group-open:rotate-180" />
+              <span className="font-semibold text-slate-900">{t("Ore da attribuire")}</span>
+              <span className="text-xs tabular-nums text-slate-700">
+                {t(orderId ? "{ore} h" : "{ore} h nel mese", { ore: unassignedHours.toLocaleString(intlCampo()) })}
+              </span>
+            </summary>
+            <p className="border-t border-slate-200 py-2 pl-5 text-xs tabular-nums text-slate-700">
+              {t("{approvate} h approvate · {inAttesa} h in attesa", {
+                approvate: oreSenzaAttribuzione.approvate.toLocaleString(intlCampo()),
+                inAttesa: oreSenzaAttribuzione.inAttesa.toLocaleString(intlCampo()),
+              })}
             </p>
-          )}
+            <ul className="divide-y divide-slate-200 border-t border-slate-200 pl-5">
+              {unassigned.map(group => <li key={group.key} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <div className="min-w-0">
+                  <p className="break-words font-medium text-slate-800">{group.name || t("{n} persone da identificare", { n: group.count })} · {group.hours.toLocaleString(intlCampo())} h</p>
+                  <p className="break-words text-xs text-slate-600">{group.day} · {c.data?.orders.find(job => job.id === group.orderId)?.name} {group.activity && `· ${group.activity}`}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-11">
+                  <a className="inline-flex min-h-11 items-center text-xs font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    href={`/azienda/ordini?tab=rapportini&rap_periodo=mese&rap_mese=${group.day.slice(0, 7)}&rap_id=${group.reportId}`}>
+                    {group.sourceDocument ? t("Rapportino con allegati") : t("Apri rapportino")}
+                  </a>
+                  <HrRegistroDocumenti documents={group.documents} />
+                  {c.canEdit && group.groupId && <Button size="sm" variant="outline" onClick={() => setAssignment(group)}>{t("Attribuisci ore")}</Button>}
+                </div>
+              </li>)}
+            </ul>
+          </details>}
           <DailyHoursLedger
             key={c.month}
             controller={c}
             busy={busy}
+            onCorrect={setCorrections}
             onCancel={(reportId) => {
               setError("");
               setCancelId(reportId);
@@ -272,10 +325,10 @@ export function DailyHoursView({
           <DialogHeader>
             <DialogTitle>{t("Registra ore giornaliere")}</DialogTitle>
             <DialogDescription>
-              {t("Confermi ore effettivamente lavorate. La previsione e i prezzi del preventivo restano invariati.")}
+              {t("Registra le ore di una persona su una commessa per il giorno selezionato.")}
             </DialogDescription>
           </DialogHeader>
-          <fieldset disabled={busy} className="space-y-4">
+          <fieldset disabled={busy} className="space-y-3 [&_input]:min-h-11 [&_[role=combobox]]:min-h-11">
             <div>
               <Label htmlFor="daily-day">{t("Data")}</Label>
               <Input
@@ -345,6 +398,30 @@ export function DailyHoursView({
               </p>
             </div>
             <div>
+              <Label htmlFor="daily-overtime">{t("Ore straordinarie")}</Label>
+              <Input id="daily-overtime" inputMode="decimal" value={overtime} onChange={(e) => {
+                setOvertime(e.target.value);
+                setRequestId(crypto.randomUUID());
+              }} />
+              <p className="mt-1 text-xs text-muted-foreground">{t("Le ore straordinarie si aggiungono alle ore lavorate indicate sopra.")}</p>
+            </div>
+            <div>
+              <Label htmlFor="daily-activity">{t("Attività")}</Label>
+              <Input id="daily-activity" value={activity} maxLength={500} onChange={(e) => {
+                setActivity(e.target.value);
+                setRequestId(crypto.randomUUID());
+              }} />
+            </div>
+            <div>
+              <Label htmlFor="daily-hour-type">{t("Tipologia ore")}</Label>
+              <UniformSelect id="daily-hour-type" className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                value={hourType ?? ""} onChange={e => {
+                  setHourType((e.target.value || undefined) as DailyHoursType | undefined);
+                  setRequestId(crypto.randomUUID());
+                }}><HrRegistroTipologieOre /></UniformSelect>
+              <p className="mt-1 text-xs text-muted-foreground">{t("La tipologia descrive le ore indicate. Il costo segue la tariffa valida alla data.")}</p>
+            </div>
+            <div>
               <Label htmlFor="daily-note">{t("Note (facoltative)")}</Label>
               <Textarea
                 id="daily-note"
@@ -357,7 +434,7 @@ export function DailyHoursView({
               />
             </div>
             <p className="rounded-lg bg-slate-50 p-3 text-sm">
-              {t("Con tariffa disponibile aggiorno il costo della commessa. Senza tariffa salvo le ore in attesa, senza inventare un costo a zero.")}
+              {t("La tariffa valida alla data aggiorna il costo della commessa. Se la tariffa manca, le ore restano in attesa di valorizzazione.")}
             </p>
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -365,7 +442,7 @@ export function DailyHoursView({
               </p>
             )}
           </fieldset>
-          <DialogFooter>
+          <DialogFooter className="[&_button]:min-h-11">
             <Button
               variant="outline"
               disabled={busy}
@@ -393,7 +470,7 @@ export function DailyHoursView({
             </DialogDescription>
           </DialogHeader>
           {error && <p role="alert">{error}</p>}
-          <DialogFooter>
+          <DialogFooter className="[&_button]:min-h-11">
             <Button
               variant="outline"
               disabled={busy}
@@ -407,6 +484,9 @@ export function DailyHoursView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {batchOpen && <HrRegistroBatchDialog controller={c} orderId={orderId} onClose={() => setBatchOpen(false)} />}
+      {corrections.length > 0 && <HrRegistroBatchDialog controller={c} corrections={corrections} onClose={() => setCorrections([])} />}
+      {assignment && <HrRegistroAssignmentDialog controller={c} group={assignment} onClose={() => setAssignment(null)} />}
     </section>
   );
 }

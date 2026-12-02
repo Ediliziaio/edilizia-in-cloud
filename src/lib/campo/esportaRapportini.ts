@@ -1,11 +1,14 @@
 /** L'Excel dei rapportini di una commessa: una riga per rapportino, una colonna per ogni campo proprio. */
 import { neutralizeCsvFormula } from "@/lib/csvExport";
 import { chiaveValore, leggiValori, valoreInTesto } from "../../../supabase/functions/_shared/moduliCantiere";
+import { orePersoneRapportino } from "@/lib/campo/orePersone";
 
 export interface RigaRapportino {
   data_lavoro: string;
   stato?: string | null;
   ore_lavorate?: number | null;
+  ore_straordinario?: number | null;
+  presenze?: unknown;
   descrizione_lavori?: string | null;
   autore?: { first_name?: string | null; last_name?: string | null } | null;
   campi_extra?: unknown;
@@ -32,7 +35,7 @@ export function righeEsportazione(rapportini: RigaRapportino[]): { colonne: stri
       dataIt(r.data_lavoro),
       testo([r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ")),
       STATI[r.stato ?? ""] ?? "",
-      Number(r.ore_lavorate) || 0,
+      r.stato === "rifiutato" ? 0 : orePersoneRapportino(r),
       testo(r.descrizione_lavori),
       ...idCampi.map((id): Cella => {
         const v = valori.get(id);

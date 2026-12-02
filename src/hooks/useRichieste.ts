@@ -156,12 +156,12 @@ export async function assertNoOverlappingRequest({
   }
 }
 
-export function useRichieste(filters?: { stato?: RichiestaStato; meseAnno?: string }) {
+export function useRichieste(filters?: { stato?: RichiestaStato; meseAnno?: string }, options?: { enabled?: boolean }) {
   const companyId = useEffectiveCompanyId();
 
   return useQuery({
     queryKey: ["hr-richieste", companyId, filters],
-    enabled: !!companyId,
+    enabled: !!companyId && options?.enabled !== false,
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => {
       let q = supabase

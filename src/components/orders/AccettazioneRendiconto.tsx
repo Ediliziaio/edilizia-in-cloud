@@ -63,6 +63,7 @@ export function useRichiesteFirmaRendiconti(ids: readonly string[]): Map<string,
 const invalida = (qc: ReturnType<typeof useQueryClient>): void => {
   void qc.invalidateQueries({ queryKey: ["appalto-sal"] });
   void qc.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
+      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore"] });
   void qc.invalidateQueries({ queryKey: ["firme-rendiconti"] });
 };
 
