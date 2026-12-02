@@ -1507,7 +1507,7 @@ end$$;
 -- proiezione delle quote. Le verifiche avvengono sulle fonti già autorizzate.
 do $$
 declare
- ddl text := pg_get_functiondef('private.fattura_crediti_per_commessa(uuid,uuid)'::regprocedure);
+ ddl text := pg_get_functiondef('private.fattura_crediti_per_commessa_scope(uuid,uuid[],uuid)'::regprocedure);
  nativa text := E'  ), links_base as (';
  filtro_nativa text := $q$  ), native_verificate as materialized (
     select d.* from native d

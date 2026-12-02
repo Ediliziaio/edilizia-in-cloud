@@ -18,17 +18,24 @@ declare
  totale numeric;
  scritture bigint;
  proposte bigint;
+ generazione jsonb;
 begin
  if inet_server_addr() is not null and not (inet_server_addr() <<= inet '127.0.0.0/8' or inet_server_addr()=inet '::1') then
   raise exception 'Eseguire questa prova sul database locale';
  end if;
  select p.id into strict attore from public.profiles p join public.user_roles u on u.user_id=p.id
  where p.company_id=azienda and u.role='company_admin' and not coalesce(p.is_blocked,false) limit 1;
- select id into strict commessa from public.orders where company_id=azienda and deleted_at is null limit 1;
- select p.id into strict cliente from public.profiles p join public.user_roles u on u.user_id=p.id
- where p.company_id=azienda and u.role='customer'
-  and not exists(select from public.orders o where o.id=commessa and o.customer_id=p.id) limit 1;
+ commessa:=gen_random_uuid();
+ cliente:=gen_random_uuid();
+ set local session_replication_role=replica;
+ insert into auth.users(id,email) values(cliente,'qa-collisioni-'||cliente||'@example.invalid');
+ insert into public.profiles(id,company_id,first_name,last_name,email)
+ values(cliente,azienda,'Cliente','QA','qa-collisioni-'||cliente||'@example.invalid');
+ insert into public.user_roles(user_id,role) values(cliente,'customer');
+ set local session_replication_role=origin;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',attore,'role','authenticated')::text,true);
+ insert into public.orders(id,company_id,description,order_type,valorizzazione)
+ values(commessa,azienda,'QA collisioni','appaltatore_lavoro','a_misura');
  insert into public.company_feature_overrides(company_id,feature_key,is_enabled) values(azienda,'controllo_gestione_v1',true)
  on conflict(company_id,feature_key) do update set is_enabled=excluded.is_enabled;
  insert into public.invoices(id,company_id,invoice_number,issue_date,external_provider,external_id,status,document_type,total,subtotal,tax_amount,paid_amount,client_company_name,order_id)
@@ -53,6 +60,7 @@ begin
   format('select public.cg_lavori_in_corso(%L,%s)',azienda,anno),
   format('select public.commessa_iva(%L)',commessa),
   format('select public.fattura_documenti_commessa_protetti(%L,%L)',azienda,commessa),
+  format('select * from public.commesse_importi_finanziari(%L,array[%L]::uuid[])',azienda,commessa),
   format('select public.contabilita_genera_da_documenti(%L,%s,null)',azienda,anno),
   format('select public.contabilita_rimanenze(%L,%s,false,100,0)',azienda,anno)
  ] loop
@@ -117,7 +125,15 @@ begin
  select count(*) into righe from jsonb_array_elements(public.fattura_registro_vendite_snapshot(azienda)) v
  where (v->'dati'->>'id')::uuid in (importata,nativa);
  if righe<>2 then raise exception 'Dopo Distinti lo snapshot ha restituito % documenti',righe;end if;
+ perform public.contabilita_piano_standard(azienda);
+ generazione:=public.contabilita_genera_da_documenti(azienda,anno,null);
+ if (generazione->>'fatture_emesse')::integer is distinct from 2 or generazione->'errori' is distinct from '[]'::jsonb then
+  raise exception 'La generazione dopo Distinti non ha registrato entrambe le fatture: %',generazione;
+ end if;
  reset role;
+ if (select count(*) from public.contabilita_scritture where company_id=azienda and origine='fattura_emessa' and origine_id in (nativa,importata))<>2 then
+  raise exception 'Mancano le due scritture delle fatture distinte';
+ end if;
 
  update public.invoices set invoice_number=' qa collisioni ' where id=importata;
  set local role authenticated;
