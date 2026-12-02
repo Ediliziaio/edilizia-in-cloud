@@ -252,7 +252,7 @@ describe("ogni modulo a computo, anche uno futuro, usa il listino prodotti", () 
     expect([...cartelle].sort()).toEqual(MODULI.map((m) => m.slug).sort());
   });
 
-  it.each(cartelle)("%s: il selettore ha il listino prodotti e porta foto e descrizione nella riga", (cartella) => {
+  it.each(cartelle)("%s: il selettore ha il listino prodotti e porta foto e descrizione nella riga", async (cartella) => {
     const picker = leggi(cartella, "AddVocePicker.tsx");
     const verticale = MODULI.find((m) => m.slug === cartella)!.verticale;
     expect(picker).toContain("<ScegliVociListino");
@@ -265,7 +265,15 @@ describe("ogni modulo a computo, anche uno futuro, usa il listino prodotti", () 
     expect(comune).toContain("descrizione_estesa: p.descrizione,");
     const tipi = leggi(cartella, "types.ts");
     expect(tipi).toContain("descrizione_estesa: picked.descrizione_estesa ?? null,");
-    expect(tipi).toContain("quantita: picked.quantita ?? 1,");
+    const { pickedToComputoVoce } = await import(`../../components/${cartella}/ComputoEditor/types.ts`);
+    // Missing and explicitly unknown quantities differ; zero remains an explicit quantity.
+    for (const [quantity, expected] of [[undefined, 1], [null, null], [0, 0], [2.5, 2.5]]) {
+      const row = pickedToComputoVoce({ descrizione: "Synthetic product", unita_misura: "mq", quantita: quantity,
+        prezzo_unitario: 10, costo_materiali: 5, costo_manodopera: 2, famiglia_id: "synthetic-product",
+        immagine_url: FOTO, descrizione_estesa: "Frozen product description" },
+        { progetto_id: "synthetic-project", company_id: "c1", capitolo_nome: "Opere edili", ordine: 0 });
+      expect(row).toMatchObject({ quantita: expected, famiglia_id: "synthetic-product", immagine_url: FOTO, descrizione_estesa: "Frozen product description" });
+    }
     expect(leggi(cartella, "CapitoloSection.tsx")).toContain("immagine_url: voci[idx].immagine_url,");
     expect(leggi(cartella, "VoceRow.tsx")).toContain("<MiniaturaProdotto src={voce.immagine_url}");
   });
