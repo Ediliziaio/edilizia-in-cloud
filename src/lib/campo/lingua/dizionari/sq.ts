@@ -71346,5 +71346,6 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF dhe Word",
   "Chiudi PDF": "Mbyll PDF",
   "Vedi cosa manca": "Shiko çfarë mungon",
+  "PDF approvato": "PDF i miratuar",
 };
 export default dizionario;

@@ -71296,5 +71296,6 @@ const dizionario: Dizionario = {
   "PDF e Word": "PDF وWord",
   "Chiudi PDF": "اقفل PDF",
   "Vedi cosa manca": "شوف البيانات الناقصة",
+  "PDF approvato": "PDF معتمد",
 };
 export default dizionario;

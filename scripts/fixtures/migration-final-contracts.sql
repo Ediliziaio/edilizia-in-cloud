@@ -2,12 +2,36 @@
 -- I WARNING intermedi della storia non autorizzano uno stato finale guasto.
 do $catalogo$
 declare v_rotti text;
+  -- The historical scanner also reads diagnostic literals. Only this known
+  -- wildcard HINT is a family of generated names, not an object dependency.
+  v_hint_prefisso constant text := $hint$(\mhint\s*=\s*'(?:[^']|'')*)private\.commercial_rls_rpc_\*((?:[^']|'')*')$hint$;
 begin
   if to_regprocedure('private.riferimenti_rotti()') is null then
     raise exception 'EIC_FINAL_FUNCTION_MISSING private.riferimenti_rotti';
   end if;
-  select string_agg(format('%s.%s → %s', schema_funzione, funzione, riferimento), '; ')
-    into v_rotti from private.riferimenti_rotti();
+  select string_agg(format('%s.%s → %s', r.schema_funzione, r.funzione, r.riferimento), '; ')
+    into v_rotti from private.riferimenti_rotti() r
+   where not (
+     r.schema_funzione='private' and r.funzione='commessa_importi_guardia'
+     and r.riferimento='private.commercial_rls_rpc_'
+     and exists (
+       select 1 from pg_catalog.pg_proc p
+         join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+         join pg_catalog.pg_language l on l.oid=p.prolang
+        where n.nspname=r.schema_funzione and p.proname=r.funzione and l.lanname='plpgsql'
+          and p.prosrc ~* v_hint_prefisso
+     )
+     -- Check every overload: a genuine static call or constructed SQL name
+     -- outside the literal HINT must remain an error, even with that HINT.
+     and not exists (
+       select 1 from pg_catalog.pg_proc p
+         join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+         join pg_catalog.pg_language l on l.oid=p.prolang
+        where n.nspname=r.schema_funzione and p.proname=r.funzione and l.lanname='plpgsql'
+          and regexp_replace(p.prosrc,v_hint_prefisso,'\1\2','gi')
+            ~ '(^|[^a-z0-9_.])private\.commercial_rls_rpc_'
+     )
+   );
   if v_rotti is not null then
     raise exception 'Funzioni che nominano cose inesistenti: %', v_rotti;
   end if;
