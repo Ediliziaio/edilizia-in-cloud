@@ -210,6 +210,62 @@ Per vedere chi tiene ferma la coda: `execution_time_ms` per funzione in
 `google-calendar-sync`, `outreach-dispatch`) e un tetto di 150 secondi a tutte
 le altre. Lì c'è anche l'elenco di chi resta da convertire.
 
+## La riga appena creata non esiste ancora
+
+Il client scrive con `insert(...).select(...)`, cioè **INSERT … RETURNING**, e la RETURNING
+passa dalle **regole di SELECT** (il `WITH CHECK` di una regola `FOR ALL` vale anche
+sull'INSERT puro). Se la regola passa l'`id` della riga a una funzione `STABLE SECURITY
+DEFINER` che **rilegge la riga per id**, quella rilettura torna vuota — la riga inserita
+dallo stesso comando non è nello snapshot della funzione — e la creazione viene rifiutata
+con `42501` **per tutti**, titolari e super admin compresi.
+
+Il difetto è successo tre volte in un giorno (02/12/2026):
+- le **opportunità** (`20290801124000`), «Non hai i permessi per questa operazione»;
+- gli **undici preventivatori** e le bozze di computo (`20290801150000`), «Preventivo non
+  creato — Creazione progetto serramenti fallita» su renova solution srl;
+- le **automazioni** (`20290801150100`), rifiutate anche senza RETURNING, perché
+  `commercial_decision` comincia con `commercial_resource_exists`, che rilegge la risorsa.
+
+Lo stesso INSERT **senza** RETURNING passa: per questo le prove SQL scritte a mano non lo
+vedono, e nessun controllo se n'era accorto.
+
+**Come si prova una regola nuova.** Mai con una `select` sulla riga: con un insert vero, in
+una transazione annullata, impersonando un utente dell'azienda — e con la RETURNING.
+
+```sql
+begin;
+set local request.jwt.claims = '{"sub":"<utente>","role":"authenticated"}';
+set local role authenticated;
+insert into <tabella>(company_id, …) values ('<azienda>', …) returning id;  -- deve passare
+rollback;
+```
+
+**Come si scrive il controllo.** Quell'`id` serve a impedire che si passi l'id di una riga
+di un'ALTRA azienda, non a pretendere che la riga sia già visibile. Quindi: riga mia → via
+libera; riga che **esiste e** appartiene a un'altra azienda → vietata; riga che non si vede
+da nessuna parte (in corso di inserimento, o id inesistente, che non dà accesso a niente) →
+si prosegue coi controlli veri. Alla radice di `private.commercial_resource_exists` e di
+`private.commercial_actor_scope_allowed` è scritto così; dove la funzione deve restare
+severa (`private.commercial_storage_source`, che vale anche per gli oggetti su storage, dove
+un id inventato NON deve passare) la scappatoia sta nella regola, con
+`private.commercial_source_riga_non_nello_snapshot`.
+
+**I due guardiani.**
+- `v_regole_che_pretendono_la_riga` **deve restare vuota**: elenca ogni regola di SELECT (o
+  `FOR ALL`) che passa l'`id` della propria riga a una funzione e non è classificata. Una
+  riga lì è una regola nuova da provare col blocco qui sopra e poi correggere, oppure da
+  classificare in `regole_riga_appena_creata_consentite` **col motivo scritto** (14 righe al
+  02/12/2026).
+- `src/test/security/rigaAppenaCreata.test.ts` (in `test:critical`) tiene ferme le tre
+  correzioni sull'ultima definizione nelle migrazioni: una `CREATE OR REPLACE` successiva
+  che riporta il corpo vecchio rimette il difetto in silenzio.
+
+**Cugino dello stesso difetto:** il corpo di una funzione plpgsql non viene controllato alla
+creazione. `log_meta_campaign_action`, il trigger che registra le campagne Meta, cercava
+`full_name` su `profiles` — colonna mai esistita — e faceva fallire con `42703` ogni
+creazione di campagna, da quando è stato scritto (`20290801150200`). Trovato provando la
+creazione tabella per tabella, non leggendo il codice.
+
 ## Funzioni esposte ad anon
 
 Una funzione `SECURITY DEFINER` eseguibile dal ruolo `anon` è chiamabile da
