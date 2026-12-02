@@ -1,3 +1,5 @@
+begin;
+
 -- La migrazione è atomica. Se una scrittura lunga impedisce l'installazione
 -- dei trigger e il backfill coerente, il rilascio si interrompe senza modifiche.
 set local lock_timeout = '5s';
@@ -1522,3 +1524,5 @@ begin
  ddl:=replace(ddl,'from native d','from native_verificate d');
  execute replace(replace(ddl,nativa,filtro_nativa),importata,importata||E'\n      where fatture_verifica_accesso.collisione_riga(i.company_id,''invoices'',i.id)');
 end$$;
+
+commit;
