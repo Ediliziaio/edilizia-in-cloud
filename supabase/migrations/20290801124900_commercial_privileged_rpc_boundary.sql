@@ -114,6 +114,21 @@ BEGIN
    ELSIF arg.type_oid='uuid[]'::regtype THEN entities_expression:=entities_expression||'||coalesce($'||input_index||',ARRAY[]::uuid[])';END IF;
   END LOOP;
   IF company_expression='NULL::uuid' AND f.proname='arrivo_da_spuntare' THEN company_expression:='public.get_my_company_id()';END IF;
+  -- This exact HR entrypoint has no UUID input but resolves its company with
+  -- the same validated per-tab resolver. Preserve the tenant's native HR path
+  -- without choosing it because a different company happens to be configured.
+  IF company_expression='NULL::uuid' AND f.proname='hr_registro_squadre'
+   AND f.pronargs=0 AND f.prorettype='jsonb'::regtype THEN
+   company_expression:='public.get_effective_company_id()';
+  END IF;
+  -- The company-wide form has a NULL order ID; non-NULL entity IDs still
+  -- participate in the ordinary membership/resource checks above.
+  IF company_expression='NULL::uuid' AND f.oid IN(
+   to_regprocedure('public.hr_registro_leggi_ore(uuid,date,date)'),
+   to_regprocedure('public.ufficio_leggi_ore(uuid,date,date,boolean)'))
+   AND f.prorettype='jsonb'::regtype THEN
+   company_expression:='public.get_effective_company_id()';
+  END IF;
   volatility:=CASE f.provolatile WHEN 'v' THEN 'VOLATILE' ELSE 'STABLE' END;strictness:=CASE WHEN f.proisstrict THEN 'STRICT' ELSE '' END;
   raw_definition:=replace(f.definition,format('FUNCTION public.%I(',f.proname),format('FUNCTION private.%I(',raw_name));IF raw_definition=f.definition THEN RAISE EXCEPTION 'RPC signature transformation failed: %',f.signature;END IF;EXECUTE raw_definition;
   IF NOT EXISTS(SELECT 1 FROM unnest(coalesce(f.proconfig,ARRAY[]::text[])) option WHERE option LIKE 'search_path=%') THEN EXECUTE format('ALTER FUNCTION private.%I(%s) SET search_path=public,pg_temp',raw_name,pg_get_function_identity_arguments(f.oid));END IF;

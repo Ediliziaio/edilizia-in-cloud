@@ -366,6 +366,7 @@ jobs:
           name: commercial-verification-${{ github.sha }}
           path: |
             work/commercial-access/commercial-ci.json
+            work/commercial-access/hr-crm-compatibility-ci.json
             work/commercial-access/booking-native-race-result.json
             work/commercial-access/performance-native.json
           if-no-files-found: ignore
