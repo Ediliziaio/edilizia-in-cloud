@@ -41,6 +41,19 @@ INSERT INTO pg_temp.eic_commercial_financial_targets VALUES
 ('public.silvio_detect_frodi_anomalie(uuid)','8a12cbc0fd791201797f0cf6ac8eb908','8a12cbc0fd791201797f0cf6ac8eb908'),
 ('public.silvio_universal_search(uuid,text,integer)','04d6b9dfa2a97d412c9055e4b771e370','04d6b9dfa2a97d412c9055e4b771e370'),
 ('public.warehouse_register_uscita_v2(uuid,jsonb,jsonb,uuid,jsonb,text)','32bb9e8e751d567bc6529a484ceae257','32bb9e8e751d567bc6529a484ceae257');
+-- Two reviewed source histories differ only in an employee display-name fallback.
+-- Accept paired exact bodies; never accept the older pre-authorization intermediate.
+DO $reviewed_campo_history$
+DECLARE entry_oid oid:=to_regprocedure('public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)');
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='private'::regnamespace
+  AND proname='commercial_rls_rpc_'||entry_oid AND md5(prosrc)='947bec147f1a4fea7aea9c17e96ede41' AND NOT prosecdef)
+ AND EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='private'::regnamespace
+  AND proname='commercial_raw_rpc_'||entry_oid AND md5(prosrc)='947bec147f1a4fea7aea9c17e96ede41' AND prosecdef) THEN
+  UPDATE pg_temp.eic_commercial_financial_targets SET body_md5='947bec147f1a4fea7aea9c17e96ede41',raw_md5='947bec147f1a4fea7aea9c17e96ede41'
+  WHERE signature='public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)';
+ END IF;
+END $reviewed_campo_history$;
 DO $preflight$
 DECLARE t record; entry record; inv record; raw record;
 BEGIN
@@ -302,6 +315,7 @@ BEGIN
   SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace
    AND proname='commercial_rls_rpc_'||entry_oid
    AND proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=entry_oid);
+  IF r.signature='campo_acquisto_verifica(uuid,text,numeric,uuid,text)' AND md5(inv.prosrc)='947bec147f1a4fea7aea9c17e96ede41' THEN r.body_md5:='947bec147f1a4fea7aea9c17e96ede41';END IF;
   IF NOT FOUND OR inv.prosecdef OR md5(inv.prosrc)<>r.body_md5 THEN
    RAISE EXCEPTION 'EIC_FINANCIAL_VERIFIED_SOURCE_DRIFT %',r.signature;
   END IF;
