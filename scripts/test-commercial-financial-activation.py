@@ -20,10 +20,26 @@ def arcore_diagnostics(stderr):
   for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','cannot change return type','permission denied','does not exist'):
    if phrase in line:return {'financial_error_class':phrase}
  return {}
+def arcore_catalog_diagnostics(sql):
+ # Only hashes, controlled signatures and role flags from the disposable replay.
+ migration=ROOT/'supabase/migrations/20290806110000_commercial_financial_invoker_compatibility.sql'
+ expected=re.findall(r"\('public\.([^']+)','([0-9a-f]{32})','([0-9a-f]{32})'\)",migration.read_text())
+ if len(expected)!=35:return {'catalog_diagnostics':'unexpected_target_count'}
+ values=','.join("('%s','%s','%s')"%(sig,clone,raw) for sig,clone,raw in expected)
+ query="""WITH expected(signature,clone_hash,raw_hash) AS (VALUES %s)
+ SELECT coalesce(json_agg(json_build_object('signature',e.signature,'clone_md5',md5(c.prosrc),'raw_md5',md5(r.prosrc),'invoker',NOT c.prosecdef,'authenticated',has_function_privilege('authenticated',c.oid,'EXECUTE'),'anon',has_function_privilege('anon',c.oid,'EXECUTE'))),'[]')
+ FROM expected e JOIN pg_proc p ON p.oid=to_regprocedure('public.'||e.signature)
+ LEFT JOIN pg_proc c ON c.pronamespace='private'::regnamespace AND c.proname='commercial_rls_rpc_'||p.oid AND c.proargtypes=p.proargtypes
+ LEFT JOIN pg_proc r ON r.pronamespace='private'::regnamespace AND r.proname='commercial_raw_rpc_'||p.oid AND r.proargtypes=p.proargtypes
+ WHERE md5(c.prosrc) IS DISTINCT FROM e.clone_hash OR md5(r.prosrc) IS DISTINCT FROM e.raw_hash OR c.prosecdef OR NOT has_function_privilege('authenticated',c.oid,'EXECUTE') OR has_function_privilege('anon',c.oid,'EXECUTE');"""%values
+ try:
+  result=sql('\\pset format unaligned\n\\pset tuples_only on\n'+query)
+  return {'replay_catalog_drift':json.loads(result.stdout)}
+ except (ValueError,subprocess.CalledProcessError):return {'catalog_diagnostics':'unavailable'}
 source=CANONICAL.read_text()
 diagnostic_anchor='\n            metadata.update(extension_metadata())'
 if source.count(diagnostic_anchor)!=1:raise SystemExit('Canonical diagnostic hook changed')
-source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))')
+source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))\n            if applied and applied[-1]=="20290806110000_commercial_financial_invoker_compatibility.sql": metadata.update(arcore_catalog_diagnostics(sql))')
 anchor="        stage = 'post_replay_guards'"
 if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
@@ -40,4 +56,4 @@ hook="""        stage = 'post_replay_arcore_real_activation'
 # Original __file__ preserves canonical ROOT and official platform extraction.
 sys.path.insert(0,str(ROOT/'scripts'));os.chdir(ROOT)
 print(json.dumps({'runner':'canonical full-history + Arcore contract','canonical_sha256':hashlib.sha256(source.encode()).hexdigest(),'fixture_sha256':hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),'production':False}),flush=True)
-exec(compile(source.replace(anchor,hook+anchor),str(CANONICAL),'exec'),{'__file__':str(CANONICAL),'__name__':'__main__','ARCORE_ACTIVATION_FIXTURE':str(FIXTURE),'arcore_diagnostics':arcore_diagnostics})
+exec(compile(source.replace(anchor,hook+anchor),str(CANONICAL),'exec'),{'__file__':str(CANONICAL),'__name__':'__main__','ARCORE_ACTIVATION_FIXTURE':str(FIXTURE),'arcore_diagnostics':arcore_diagnostics,'arcore_catalog_diagnostics':arcore_catalog_diagnostics})

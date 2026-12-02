@@ -71527,5 +71527,10 @@ const dizionario: Dizionario = {
   "Chiudi PDF": "Închide PDF",
   "Vedi cosa manca": "Vezi ce lipsește",
   "PDF approvato": "PDF aprobat",
+  "La bozza resta inattiva e non pubblica, con tutti i giorni chiusi. Configura gli orari prima di attivarla.": "Ciorna rămâne inactivă și nepublicată, cu toate zilele închise. Configurează programul înainte de a o activa.",
+  "Salva come bozza": "Salvează ca ciornă",
+  "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Calendar inactiv, nepublicat și fără zile disponibile pentru rezervări.",
+  "Bozza calendario salvata": "Ciorna calendarului a fost salvată",
+  "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "Calendarul este inactiv și nepublicat. Configurează programul înainte de a-l activa.",
 };
 export default dizionario;

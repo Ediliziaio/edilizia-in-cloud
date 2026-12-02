@@ -71392,5 +71392,10 @@ const dizionario: Dizionario = {
   "Chiudi PDF": "سدّ PDF",
   "Vedi cosa manca": "شوف شنو ناقص",
   "PDF approvato": "PDF مصادق عليه",
+  "La bozza resta inattiva e non pubblica, con tutti i giorni chiusi. Configura gli orari prima di attivarla.": "المسودة غاتبقى غير مفعلة وما منشوراش، وجميع الأيام مسدودين. حدّد الأوقات قبل ما تفعّلها.",
+  "Salva come bozza": "حفظ كمسودة",
+  "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "تقويم غير مفعّل وما منشورش، وما فيه حتى نهار متاح للحجز.",
+  "Bozza calendario salvata": "تحفظات مسودة التقويم",
+  "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "التقويم غير مفعّل وما منشورش. حدّد الأوقات قبل ما تفعّلو.",
 };
 export default dizionario;

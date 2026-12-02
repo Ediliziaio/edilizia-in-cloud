@@ -71392,5 +71392,10 @@ const dizionario: Dizionario = {
   "Chiudi PDF": "Close PDF",
   "Vedi cosa manca": "See what is missing",
   "PDF approvato": "Approved PDF",
+  "La bozza resta inattiva e non pubblica, con tutti i giorni chiusi. Configura gli orari prima di attivarla.": "The draft stays inactive and unpublished, with all days closed. Set the hours before activating it.",
+  "Salva come bozza": "Save as draft",
+  "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Inactive, unpublished calendar with no days available for bookings.",
+  "Bozza calendario salvata": "Calendar draft saved",
+  "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "The calendar is inactive and unpublished. Set the hours before activating it.",
 };
 export default dizionario;

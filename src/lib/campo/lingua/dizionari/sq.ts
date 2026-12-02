@@ -71442,5 +71442,10 @@ const dizionario: Dizionario = {
   "Chiudi PDF": "Mbyll PDF",
   "Vedi cosa manca": "Shiko çfarë mungon",
   "PDF approvato": "PDF i miratuar",
+  "La bozza resta inattiva e non pubblica, con tutti i giorni chiusi. Configura gli orari prima di attivarla.": "Drafti mbetet joaktiv dhe i papublikuar, me të gjitha ditët të mbyllura. Konfiguro oraret para se ta aktivizosh.",
+  "Salva come bozza": "Ruaj si draft",
+  "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Kalendar joaktiv, i papublikuar dhe pa ditë të disponueshme për rezervime.",
+  "Bozza calendario salvata": "Drafti i kalendarit u ruajt",
+  "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "Kalendari është joaktiv dhe i papublikuar. Konfiguro oraret para se ta aktivizosh.",
 };
 export default dizionario;
