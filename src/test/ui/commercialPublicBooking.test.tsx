@@ -5,6 +5,7 @@ import {MemoryRouter,Routes,Route,useNavigate} from 'react-router-dom';
 import {DEFAULT_BOOKING_SETTINGS} from '@/lib/commercial/booking';
 const mock=vi.hoisted(()=>({invoke:vi.fn(),from:vi.fn(()=>{throw Error('Advanced page must not query legacy resources');})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:mock.invoke},from:mock.from}}));
+// Select the primary slot label: its visitor-time conversion may repeat another slot's hour.
 vi.mock('@/components/ui/calendar',()=>({Calendar:({onSelect}:{onSelect:(date:Date)=>void})=><button onClick={()=>onSelect(new Date(Date.now()+86400000))}>Giorno disponibile</button>}));
 import PublicBooking from '@/pages/public/PublicBooking';
 function BookingNavigation({to}:{to:string}){const navigate=useNavigate();return <><button onClick={()=>navigate(to)}>Altro link</button><PublicBooking/></>;}
@@ -13,7 +14,7 @@ it('requires explicit contact details for an advanced personal link instead of s
  mock.invoke.mockImplementation(async(_name:string,{body}:{body:Record<string,unknown>})=>({data:body.action==='metadata'?{advanced:true,booking_nonce:'nonce',calendar:{id:'advanced',name:'Advanced',booking_slug:'advanced',duration_minutes:30,timezone:'Europe/Rome',booking_settings:{...DEFAULT_BOOKING_SETTINGS,published:true,privacy:{required:false,text:'Privacy',version:'1'}}},sites:[]}:{slots:['10:00']},error:null}));
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/advanced?c=untrusted&name=Visitatore']}><Routes><Route path="/prenota/:slug" element={<PublicBooking/>}/></Routes></MemoryRouter></QueryClientProvider>);
- fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/^10:00/}));
  expect(screen.getByRole('button',{name:'Conferma prenotazione'})).toBeDisabled();
  expect(screen.getByText(/Lascia almeno email o telefono/)).toBeInTheDocument();
  fireEvent.change(screen.getByLabelText(/Email/),{target:{value:'visitor@example.invalid'}});
@@ -29,7 +30,7 @@ it('selects a site, books its effective slug and sends explicit consent, nonce a
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/company?utm_source=ads']}><Routes><Route path="/prenota/:slug" element={<PublicBooking/>}/></Routes></MemoryRouter></QueryClientProvider>);
- fireEvent.click(await screen.findByRole('button',{name:/Milano/}));fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.click(await screen.findByRole('button',{name:/Milano/}));fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/^10:00/}));
  fireEvent.change(screen.getByLabelText(/Nome \*/),{target:{value:'Ada'}});fireEvent.change(screen.getByLabelText(/Email/),{target:{value:'ada@example.test'}});fireEvent.change(screen.getByLabelText(/Prodotto/),{target:{value:'Finestre'}});
  const submit=screen.getByRole('button',{name:'Conferma prenotazione'});expect(submit).toBeDisabled();fireEvent.click(screen.getByRole('checkbox',{name:/Ho letto la privacy/}));expect(submit).toBeEnabled();fireEvent.click(submit);
  await waitFor(()=>expect(mock.invoke.mock.calls.filter(([name])=>name==='public-booking-crea')).toHaveLength(1));await waitFor(()=>expect(submit).toBeEnabled());fireEvent.click(submit);
@@ -48,12 +49,12 @@ it.each([
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/first?name=Vecchio&email=old@example.invalid']}><Routes><Route path="/prenota/:slug" element={<BookingNavigation to={to}/>}/></Routes></MemoryRouter></QueryClientProvider>);
- fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/^10:00/}));
  fireEvent.click(screen.getByRole('button',{name:'Conferma prenotazione'}));await screen.findByText('Prenotazione confermata');
  fireEvent.click(screen.getByRole('button',{name:'Altro link'}));
  await screen.findByRole('heading',{name:'Calendar '+expectedSlug});
  expect(screen.queryByText('Prenotazione confermata')).not.toBeInTheDocument();expect(screen.queryByRole('link',{name:'Gestisci appuntamento'})).not.toBeInTheDocument();
- fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/^10:00/}));
  expect(screen.getByLabelText(/Nome \*/)).toHaveValue('Nuovo');expect(screen.getByLabelText(/Email/)).toHaveValue('new@example.invalid');
 });
 it('clears only a cancelled operation key and confirms only a subsequent new request',async()=>{
@@ -66,7 +67,7 @@ it('clears only a cancelled operation key and confirms only a subsequent new req
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/inactive-effective']}><Routes><Route path="/prenota/:slug" element={<PublicBooking/>}/></Routes></MemoryRouter></QueryClientProvider>);
- fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/^10:00/}));
  fireEvent.change(screen.getByLabelText(/Nome \*/),{target:{value:'Synthetic'}});fireEvent.change(screen.getByLabelText(/Email/),{target:{value:'synthetic@example.invalid'}});fireEvent.click(screen.getByRole('checkbox',{name:/Ho letto la privacy/}));
  const submit=screen.getByRole('button',{name:'Conferma prenotazione'});fireEvent.click(submit);
  await waitFor(()=>expect(attempts).toBe(1));await waitFor(()=>expect(submit).toBeEnabled());
@@ -87,7 +88,7 @@ it('keeps the submitted date, time and contact details locked until the booking 
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/pending']}><Routes><Route path="/prenota/:slug" element={<PublicBooking/>}/></Routes></MemoryRouter></QueryClientProvider>);
- fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/^10:00/}));
  fireEvent.change(screen.getByLabelText(/Nome \*/),{target:{value:'Synthetic'}});fireEvent.change(screen.getByLabelText(/Email/),{target:{value:'synthetic@example.invalid'}});
  fireEvent.click(screen.getByRole('button',{name:'Conferma prenotazione'}));
  await waitFor(()=>expect(mock.invoke.mock.calls.filter(([name])=>name==='public-booking-crea')).toHaveLength(1));
