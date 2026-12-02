@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock("../../../supabase/functions/_shared/silvioAuthorizedTools.ts",()=>({scopedToolContext:async(ctx:unknown)=>ctx,executeAuthorizedRead:vi.fn()}));
 import{SILVIO_PERMISSION_CONTRACTS}from"../../../supabase/functions/_shared/silvioPermissionContracts";
 vi.mock("../../../supabase/functions/_shared/silvioActorRole.ts",()=>({toolActorRoleIsCurrent:async()=>true}));
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeRagSources, registerBrainToolSources } from '../../../supabase/functions/_shared/ragSources';
 import { validateCitations } from '../../../supabase/functions/_shared/citationValidator';
 import { memoryBatch, parseExtractedMemory } from '../../../supabase/functions/_shared/silvioMemoryValidation';
@@ -126,7 +126,7 @@ describe('estrazione memoria validata', () => {
 describe('stesso controllo permessi dopo conferma', () => {
   const name = '__hardening_test__';
   afterEach(() => { delete SILVIO_TOOLS[name];delete SILVIO_PERMISSION_CONTRACTS[name]; });
-  function fixture(options: { permissions?: unknown; permissionError?: unknown; proposal?: unknown; output?: unknown; risk?: 'safe' | 'red' } = {}) {
+  function fixture(options: { permissions?: unknown; permissionError?: unknown; proposal?: unknown; output?: unknown; risk?: 'safe' | 'red'; commercialAllowed?: boolean } = {}) {
     SILVIO_PERMISSION_CONTRACTS[name]={all:['can_view_orders','can_edit_orders'],write:true};
     const executor = vi.fn().mockResolvedValue(options.output ?? { ok: true });
     SILVIO_TOOLS[name] = { schema: { type: 'function', function: { name, description: 'test', parameters: { type: 'object', properties: {} } } },
@@ -140,7 +140,14 @@ describe('stesso controllo permessi dopo conferma', () => {
           ? { data: options.permissions === null ? null : options.permissions ?? {can_view_orders:true,can_edit_orders:true}, error: options.permissionError ?? null }
           : { data: options.proposal, error: null } };
       return query;
-    }, rpc: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    }, rpc: vi.fn(async (rpcName: string, args: Record<string, unknown>) => {
+      // The real service guard authorizes only this verified legacy company/actor pair.
+      if (rpcName === 'commercial_service_surface_allowed') return {
+        data: options.commercialAllowed !== false && args.p_company_id === 'company' && args.p_actor_id === 'user', error: null,
+      };
+      if (rpcName === 'silvio_commesse_visibili' || rpcName === 'silvio_match_decision_rule') return { data: [], error: null };
+      throw new Error(`Unexpected RPC: ${rpcName}`);
+    }) };
     const ctx = { supabase: db, companyId: 'company', userId: 'user', primaryRole: 'company_staff', preApproved: true } as ToolContext;
     return { ctx, executor, audit };
   }
@@ -163,9 +170,29 @@ describe('stesso controllo permessi dopo conferma', () => {
     expect(result.success).toBe(true);
     expect(result.proposalId).toBeUndefined();
     expect(executor).toHaveBeenCalledOnce();
+    expect(ctx.supabase.rpc).toHaveBeenCalledWith('commercial_service_surface_allowed', { p_company_id: 'company', p_actor_id: 'user' });
+  });
+  it('un diniego commerciale blocca anche una conferma rossa valida senza eseguire', async () => {
+    const { ctx, executor, audit } = fixture({ commercialAllowed: false, risk: 'red', proposal: {
+      id: 'proposal', action_type: name, company_id: 'company', user_id: 'user', resolved_by: 'user', status: 'confirmed',
+    } });
+    const result = await executeToolWithRouting(name, {}, ctx, 'proposal');
+    expect(result.error?.code).toBe('commercial_scope_required');
+    expect(executor).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+    expect(ctx.supabase.rpc).toHaveBeenCalledExactlyOnceWith('commercial_service_surface_allowed', { p_company_id: 'company', p_actor_id: 'user' });
   });
   it('una proposta di altra azienda non autorizza la scrittura', async () => {
-    const { ctx, executor } = fixture({ risk: 'red', proposal: { status: 'confirmed', company_id: 'other' } });
+    const { ctx, executor } = fixture({ risk: 'red', proposal: {
+      id: 'proposal', action_type: name, status: 'confirmed', company_id: 'other', user_id: 'user', resolved_by: 'user',
+    } });
+    expect((await executeToolWithRouting(name, {}, ctx, 'proposal')).error?.code).toBe('invalid_confirmation');
+    expect(executor).not.toHaveBeenCalled();
+  });
+  it.each(['user_id', 'resolved_by'])('una conferma con %s di un altro attore non autorizza la scrittura', async field => {
+    const { ctx, executor } = fixture({ risk: 'red', proposal: {
+      id: 'proposal', action_type: name, status: 'confirmed', company_id: 'company', user_id: 'user', resolved_by: 'user', [field]: 'other-user',
+    } });
     expect((await executeToolWithRouting(name, {}, ctx, 'proposal')).error?.code).toBe('invalid_confirmation');
     expect(executor).not.toHaveBeenCalled();
   });

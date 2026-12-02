@@ -245,6 +245,10 @@ jobs:
     name: Commercial privacy and booking / PostgreSQL17
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # Match the hosted project's verified OLTP configuration. Every fixture
+      # connection inherits this via node-postgres; no hosted setting is changed.
+      PGOPTIONS: '-c jit=off'
     services:
       postgres:
         image: postgres:17-alpine
