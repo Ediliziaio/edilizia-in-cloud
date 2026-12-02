@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrProfilo } from "@/types/hr";
 import { toast } from "sonner";
+import { messaggioErroreProfilo } from "@/lib/hr/erroreProfilo";
 
 export function useCreateHrProfilo() {
   const companyId = useEffectiveCompanyId();
@@ -84,7 +85,7 @@ export function useCreateHrProfilo() {
       toast.success("Profilo HR creato con successo");
     },
     onError: (err: any) => {
-      toast.error("Errore creazione profilo: " + err.message);
+      toast.error("Errore creazione profilo: " + messaggioErroreProfilo(err));
     },
   });
 }
