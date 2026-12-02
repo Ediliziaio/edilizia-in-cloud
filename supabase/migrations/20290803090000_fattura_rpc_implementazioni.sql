@@ -52,9 +52,9 @@ begin
   raise exception 'Confine RPC inatteso: %',p_funzione using errcode='55000';
  end if;
  firma:=oidvectortypes(originale.proargtypes);
- guard_oid:=to_regprocedure(format('public.commercial_guard_rpc_%s(%s)',suffisso,firma));
- raw_oid:=to_regprocedure(format('private.commercial_raw_rpc_%s(%s)',suffisso,firma));
- rls_oid:=to_regprocedure(format('private.commercial_rls_rpc_%s(%s)',suffisso,firma));
+ guard_oid:=to_regprocedure(format('%I.%I(%s)','public','commercial_guard_rpc_'||suffisso,firma));
+ raw_oid:=to_regprocedure(format('%I.%I(%s)','private','commercial_raw_rpc_'||suffisso,firma));
+ rls_oid:=to_regprocedure(format('%I.%I(%s)','private','commercial_rls_rpc_'||suffisso,firma));
  if guard_oid is null or raw_oid is null or rls_oid is null then
   raise exception 'Implementazione RPC mancante: %',p_funzione using errcode='55000';
  end if;
