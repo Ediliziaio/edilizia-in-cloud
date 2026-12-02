@@ -937,11 +937,13 @@ function DocumentoScrittura({ companyId, scrittura }: { companyId: string; scrit
       if (daMovimento) {
         const { data, error } = await supabase.from("prima_nota_entries").select("documento_fiscale_id, invoice_id").eq("company_id", companyId).eq("id", id!).maybeSingle();
         if (error) throw error;
-        return data?.documento_fiscale_id ?? data?.invoice_id ?? null;
+        if (data?.documento_fiscale_id && data.invoice_id) throw new Error("Documento sorgente da verificare");
+        if (data?.documento_fiscale_id) return { id: data.documento_fiscale_id, origine: "nativa" as const };
+        return data?.invoice_id ? { id: data.invoice_id, origine: "importata" as const } : null;
       }
       const { data, error } = await supabase.from("invoice_payments").select("invoice_id").eq("company_id", companyId).eq("id", id!).maybeSingle();
       if (error) throw error;
-      return data?.invoice_id ?? null;
+      return data?.invoice_id ? { id: data.invoice_id, origine: "importata" as const } : null;
     },
   });
   if (id && indiretto && documento.isLoading) return <span role="status">{t("Caricamento…")}</span>;
@@ -953,9 +955,10 @@ function DocumentoScrittura({ companyId, scrittura }: { companyId: string; scrit
   }
   const acquisto = origine === "fattura_ricevuta" || origine === "pagamento";
   const vendita = origine === "fattura_emessa" || origine === "ritenuta_subita" || origine === "incasso_fattura";
-  const documentoId = indiretto ? documento.data : acquisto || vendita ? id : null;
-  return documentoId
-    ? <FiscalSourceViewer id={documentoId} type={acquisto ? "acquisti" : "vendite"} label={numero || t("Apri documento")} />
+  const riferimento: { id: string | null; origine?: "nativa" | "importata" } | null =
+    indiretto ? documento.data : acquisto || vendita ? { id } : null;
+  return riferimento?.id
+    ? <FiscalSourceViewer id={riferimento.id} origin={riferimento.origine} type={acquisto ? "acquisti" : "vendite"} label={numero || t("Apri documento")} />
     : <span>{numero || t("Nessun documento collegato")}</span>;
 }
 

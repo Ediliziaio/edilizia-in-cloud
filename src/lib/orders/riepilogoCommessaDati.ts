@@ -6,7 +6,8 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito } from "@/lib/fatturazione/registroVendite";
+import { importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
+import { importoDocumentoValido, incassoQuotaCommessa } from "@/lib/fatturazione/incassoQuotaCommessa";
 type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => PromiseLike<{ data: unknown; error: unknown }>; storage?: any };
 type Riga = Record<string, any>;
 
@@ -48,7 +49,7 @@ export interface FatturaRiepilogo {
   tipo: "fattura" | "nota_credito" | "proforma";
   data: string | null;
   scadenza: string | null;
-  totale: number;
+  totale: number | null;
   pagato: number | null;
   pagataIl: string | null;
   stato: string;
@@ -143,7 +144,7 @@ export function fattureProtettePerRiepilogo(data: any) {
   if (!data || !Array.isArray(data.native) || !Array.isArray(data.importate) || !Array.isArray(data.attribuzioni) || !Array.isArray(data.incassi)) throw new Error("Fatture non disponibili");
   if (data.ambito != null && !["native", "completo"].includes(data.ambito)) throw new Error("Fatture non disponibili");
   const soloNative = data.ambito === "native";
-  const numeroValido = (v: unknown) => v != null && !(typeof v === "string" && v.trim() === "") && Number.isFinite(Number(v));
+  const numeroValido = (v: unknown) => importoDocumentoValido(v) != null;
   const dataValidaSePresente = (v: unknown) => v == null || (typeof v === "string" && /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(v) && !Number.isNaN(Date.parse(v)));
   const quote = new Map<string, Riga>();
   for (const q of data.attribuzioni) {
@@ -167,35 +168,48 @@ export function fattureProtettePerRiepilogo(data: any) {
     if (["annullata", "annullato", "cancelled", "canceled", "void", "deleted"].includes(d.stato) ||
       (d.stato === "rifiutata" && !isDocumentoScartatoSdi(d.sdi_stato))) { annullate++; continue; }
     if (d.tipo === "ddt") continue;
-    const totale = q?.stato === "quota" ? Number(q.importo) : Number(d.totale_documento);
-    if (!numeroValido(d.totale_documento) || !Number.isFinite(totale) || (origine === "importata" && !numeroValido(d.importo_pagato)) || (q?.stato === "quota" && Number(d.stornato) > 0 && totale < Math.abs(Number(d.totale_documento)) - 0.005)) throw new Error("Importi da verificare");
+    const lordo = importoDocumentoValido(d.totale_documento);
+    const pagatoDocumento = importoDocumentoValido(d.importo_pagato);
+    const totale = q?.stato === "quota" ? Number(q.importo) : lordo;
+    if ((d.totale_documento != null && lordo == null) || (d.importo_pagato != null && pagatoDocumento == null) ||
+      (q?.stato === "quota" && Number(d.stornato) > 0 && (lordo == null || Number(q.importo) < Math.abs(lordo) - 0.005))) throw new Error("Importi da verificare");
     // I due archivi possono conservare lo stesso UUID: le proiezioni del
     // registro incassi appartengono soltanto ai documenti nativi.
     const credito = origine === "nativa" ? incassi.get(d.id) : undefined;
     const isNota = isNotaCredito(d.tipo);
     const conIncassi = isDocumentoEmesso(d.stato) && d.stato !== "stornata";
-    if (!soloNative && origine === "nativa" && conIncassi && !isNota && d.tipo !== "proforma" && !credito) throw new Error("Incassi da verificare");
-    fatture.push({ numero: String(d.numero), tipo: isNota ? "nota_credito" : d.tipo === "proforma" ? "proforma" : "fattura", data: d.data_emissione ?? null, scadenza: d.data_scadenza ?? null, totale, pagato: soloNative ? null : credito ? Number(credito.incassato_quota) : num(d.importo_pagato), pagataIl: soloNative ? null : d.pagato_at ?? null, stato: String(d.stato ?? ""), sdi_stato: d.sdi_stato });
+    const scartata = isDocumentoScartatoSdi(d.sdi_stato);
+    if (!soloNative && origine === "nativa" && conIncassi && !isNota && d.tipo !== "proforma" && !credito && !scartata) throw new Error("Incassi da verificare");
+    const pagato = soloNative ? null : credito ? Number(credito.incassato_quota) : scartata
+      ? incassoQuotaCommessa({
+        totale_da_pagare: importoDocumentoValido(d.totale_da_pagare), totale_documento: lordo,
+        importo_associato: q?.stato === "quota" ? totale : null, importo_pagato: pagatoDocumento, sdi_stato: d.sdi_stato,
+      }).incassato : pagatoDocumento;
+    fatture.push({ numero: String(d.numero), tipo: isNota ? "nota_credito" : d.tipo === "proforma" ? "proforma" : "fattura", data: d.data_emissione ?? null, scadenza: d.data_scadenza ?? null, totale, pagato, pagataIl: soloNative ? null : d.pagato_at ?? null, stato: String(d.stato ?? ""), sdi_stato: d.sdi_stato });
   }
   return { fatture: fatture.sort((a, b) => String(a.data).localeCompare(String(b.data))), annullate, soloNative };
 }
 
 /** Emesso e incassato: la nota di credito sottrae, la proforma non è un documento fiscale. */
 export function totaliFatture(fatture: FatturaRiepilogo[]) {
-  const t = { emesso: 0, incassato: 0, residuo: 0 };
+  let emesso: number | null = 0, incassato: number | null = 0, residuo: number | null = 0;
+  const aggiungi = (totale: number | null, importo: number | null) =>
+    totale == null || importo == null ? null : totale + importo;
+  const finale = (totale: number | null) => totale == null ? null : tondo(totale);
   for (const f of fatture) {
-    if (f.tipo === "proforma" || !isDocumentoEmesso(f.stato)) continue;
-    const pagato = importoConSegno(f.tipo, f.pagato);
+    if (f.tipo === "proforma") continue;
+    const pagato = f.pagato == null ? null : importoConSegno(f.tipo, f.pagato);
     if (isDocumentoScartatoSdi(f.sdi_stato)) {
-      if (f.tipo !== "nota_credito" && f.stato !== "stornata") t.incassato += pagato;
+      if (f.tipo !== "nota_credito" && f.stato !== "stornata" && statoConIncassiRilevabili(f.stato, f.sdi_stato)) incassato = aggiungi(incassato, pagato);
       continue;
     }
-    const emesso = importoConSegno(f.tipo, f.totale);
-    t.emesso += emesso;
-    t.incassato += pagato;
-    t.residuo += emesso - pagato;
+    if (!isDocumentoEmesso(f.stato)) continue;
+    const lordo = f.totale == null ? null : importoConSegno(f.tipo, f.totale);
+    emesso = aggiungi(emesso, lordo);
+    incassato = aggiungi(incassato, pagato);
+    residuo = aggiungi(residuo, lordo == null || pagato == null ? null : lordo - pagato);
   }
-  return { emesso: tondo(t.emesso), incassato: tondo(t.incassato), residuo: tondo(t.residuo) };
+  return { emesso: finale(emesso), incassato: finale(incassato), residuo: finale(residuo) };
 }
 
 /**

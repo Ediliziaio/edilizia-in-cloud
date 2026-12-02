@@ -71259,5 +71259,8 @@ const dizionario: Dizionario = {
   "Verifica le quote della fattura prima di registrare l'incasso.": "Kontrollo pjesët e faturës para se të regjistrosh arkëtimin.",
   "Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.": "Shfaqen vetëm dokumentet nga sistemi i menaxhimit. Qasja jote nuk përfshin totalet e faturave të projektit.",
   "La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.": "Ndarja e transfertave bankare midis projekteve duhet verifikuar. Totalet bankare nuk janë të disponueshme.",
+  "L’esito del movimento diviso precedente è ancora da verificare.": "Rezultati i transaksionit të mëparshëm të ndarë ende duhet verifikuar.",
+  "Verifica il movimento precedente": "Verifiko transaksionin e mëparshëm",
+  "Protocollo da verificare: la fonte del documento non è univoca.": "Protokolli duhet verifikuar: burimi i dokumentit nuk është i qartë.",
 };
 export default dizionario;

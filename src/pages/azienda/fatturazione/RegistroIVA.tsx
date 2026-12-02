@@ -35,7 +35,7 @@ import { LiquidazioneIVA } from "@/components/contabilita/LiquidazioneIVA";
 import { RicezioneAcquisti } from "@/components/fatturazione/RicezioneAcquisti";
 import { DetraibilitaAcquisti } from "@/components/fatturazione/DetraibilitaAcquisti";
 import { fiscalDate, fiscalVatGroups } from "@/lib/fatturazione/fiscalInsights";
-import { chiaveProtocolloIva, useRegistriIva } from "@/hooks/useRegistriIva";
+import { protocolloPerRiga, useRegistriIva } from "@/hooks/useRegistriIva";
 import { AssegnaProtocolliIva, GestioneSezionaliIva } from "@/components/fatturazione/ProtocolliIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useIvaCodici } from "@/hooks/useIvaCodici";
@@ -111,11 +111,11 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
   });
   const rows = useMemo(
     () => fiscalRows(sales.data || [], purchases.data || []).map(r => {
-      const protocollo = r.synthetic ? undefined : registri.perDocumento.get(chiaveProtocolloIva(r.side, r.documentId));
+      const protocollo = r.synthetic ? undefined : protocolloPerRiga(registri.perDocumento, r);
       const s = protocollo ? registri.perSezionale.get(protocollo.sezionale_id) : undefined;
-      return { ...r, protocol: protocollo ? `${s?.codice ?? ""} ${protocollo.numero}/${protocollo.anno}`.trim() : "", section: s ? `${s.codice} · ${s.nome}` : "", sectionId: s?.id ?? "", registrationDate: protocollo?.data_registrazione ?? "" };
+      return { ...r, protocol: r.protocolAmbiguous ? tr("Da verificare") : protocollo ? `${s?.codice ?? ""} ${protocollo.numero}/${protocollo.anno}`.trim() : "", section: s ? `${s.codice} · ${s.nome}` : "", sectionId: s?.id ?? "", registrationDate: protocollo?.data_registrazione ?? "" };
     }),
-    [sales.data, purchases.data, registri.perDocumento, registri.perSezionale],
+    [sales.data, purchases.data, registri.perDocumento, registri.perSezionale, tr],
   );
   const issues = fiscalDocumentIssues(rows);
   const aliquote = [...new Set(rows.filter((r) => !r.synthetic).map((r) => etichettaAliquota(r)))].sort();

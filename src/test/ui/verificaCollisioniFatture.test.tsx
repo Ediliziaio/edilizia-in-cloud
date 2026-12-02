@@ -11,7 +11,9 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: async (nome:
   if (nome === "fattura_collisioni_proponi_stesso") return { data: null, error: stato.negato ? new Error("Accesso negato") : null };
   return { data: [{ numero: "42", numero_a: stato.rinumerata ? "DEMO-FT/2026/054" : "42", numero_b: stato.rinumerata ? "FT/2026/054" : "42", archivio_a: "documenti_fiscali", id_a: "a", anno_a: 2026, tipo_a: "fattura", serie_a: null, versione_a: 2, archivio_b: "invoices", id_b: "b", anno_b: 2026, tipo_b: "TD01", serie_b: null, versione_b: 3 }], error: null };
 } } }));
-function apri() { return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><VerificaCollisioniFatture /></MemoryRouter></QueryClientProvider>); }
+function apri(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(<QueryClientProvider client={client}><MemoryRouter><VerificaCollisioniFatture /></MemoryRouter></QueryClientProvider>);
+}
 beforeEach(() => { stato.chiamate = []; stato.negato = false; stato.rinumerata = false; });
 describe("Verifica documenti potenzialmente sovrapposti", () => {
  it("mostra il numero di ciascuna fonte quando la copia storica è stata rinumerata", async () => {
@@ -27,6 +29,23 @@ describe("Verifica documenti potenzialmente sovrapposti", () => {
   expect((screen.getByRole("button", { name: "Conferma documenti distinti" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(a); fireEvent.click(b); fireEvent.click(screen.getByRole("checkbox")); fireEvent.click(screen.getByRole("button", { name: "Conferma documenti distinti" }));
   await waitFor(() => expect(stato.chiamate).toContainEqual({ nome: "fattura_collisioni_conferma_distinti", args: expect.objectContaining({ p_company: "company-a", p_versione_a: 2, p_versione_b: 3 }) }));
+ });
+ it("invalida riepiloghi e fonte protetta dell’azienda dopo una conferma", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const cruscotto = ["dashboard-billing-kpi", "company-a", "native-importate-v3-vat"];
+  const classifica = ["top-clienti-fatturato", "company-a", 5, "native-importate-v3-vat"];
+  const fonte = ["fiscal-original", "company-a", "vendite", "nativa", "a", "2026-01-03"];
+  const altraAzienda = ["dashboard-billing-kpi", "company-b", "native-importate-v3-vat"];
+  for (const key of [cruscotto, classifica, fonte, altraAzienda]) client.setQueryData(key, {});
+  apri(client);
+  fireEvent.click(await screen.findByRole("link", { name: "Apri documento A" }));
+  fireEvent.click(screen.getByRole("link", { name: "Apri documento B" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Conferma documenti distinti" }));
+  await waitFor(() => {
+    for (const key of [cruscotto, classifica, fonte]) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+  expect(client.getQueryState(altraAzienda)?.isInvalidated).toBe(false);
  });
  it("mostra il rifiuto del server senza dichiarare risolta la segnalazione", async () => {
   stato.negato = true; apri(); fireEvent.click(await screen.findByRole("link", { name: "Apri documento A" })); fireEvent.click(screen.getByRole("link", { name: "Apri documento B" })); fireEvent.click(screen.getByRole("checkbox")); fireEvent.click(screen.getByRole("button", { name: "Conferma documenti distinti" })); expect(await screen.findByRole("alert")).toHaveTextContent("Conferma non riuscita");

@@ -54,6 +54,14 @@ describe('Unica fattura tra gestionale e storico importato',()=>{
     expect(statoIncassoDocumento(scartata)).toBe('Scartata dallo SDI');
     expect(riepilogoFattureCommessa(docs)).toEqual({ fatturato: 100, incassato: 27, residuo: 115 });
   });
+  it('conserva gli incassi noti senza completare i totali con importi mancanti', () => {
+    const scartata = doc({ stato: 'rifiutata', sdi_stato: ' ns ', importo_pagato: 20 });
+    const importata = doc({ origine: 'importata', stato: 'emessa', totale_documento: null, totale_da_pagare: null, importo_pagato: 7 });
+    expect(statoIncassoDocumento(importata)).toBe('Da verificare');
+    expect(riepilogoFattureCommessa([scartata, importata])).toEqual({ fatturato: null, incassato: 27, residuo: null });
+    expect(riepilogoFattureCommessa([scartata, { ...importata, totale_documento: 100, totale_da_pagare: 100, importo_pagato: null }]))
+      .toEqual({ fatturato: 100, incassato: null, residuo: null });
+  });
 });
 
 it('caso reale DEMO-2025-048: 12 righe sono 6 documenti migrati con lo stesso UUID, 3 annullati',()=>{

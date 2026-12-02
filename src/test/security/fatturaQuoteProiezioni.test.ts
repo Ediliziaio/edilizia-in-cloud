@@ -31,7 +31,6 @@ async function setup(){
  create table public.company_costs(id uuid,company_id uuid,order_id uuid,allocations jsonb);
  create table public.order_installments(id uuid,order_id uuid,documento_fiscale_id uuid);
  create view public.documenti_fiscali_elenco_operativo as select id,company_id,ordine_id from public.documenti_fiscali;
- create function public.documento_stornato_totale(doc uuid) returns numeric language sql as $$select coalesce(nullif(current_setting('test.storno',true),'')::numeric,(select sum(abs(coalesce(totale_da_pagare,totale_documento))) from public.documenti_fiscali where documento_correlato_id=doc and tipo='nota_credito' and deleted_at is null),0)$$;
  create function public.nc_collegate_importo(uuid) returns numeric language sql as $$select 0::numeric$$;
  insert into public.orders(id,company_id) values('${a}','${company}'),('${b}','${company}');
  insert into public.documenti_fiscali(id,company_id,ordine_id,numero,totale_documento,totale_da_pagare,importo_pagato) values('${doc}','${company}','${a}','QA',122,100,40);
@@ -72,13 +71,15 @@ describe('Proiezioni crediti e tesoreria con quote della fattura',()=>{
   const r=await db.query<{pagato_lordo:string}>('select pagato_lordo from public.commessa_documenti_credito($1) where documento_id=$2',[company,doc]);
   expect(r.rows).toEqual([{pagato_lordo:'40.00'}]);
  });
- it('esclude dallo scaduto e dal fatturato lo scarto SDI con un incasso già attribuito',async()=>{
+ it.each(['parziale','rifiutata'])('esclude dallo scaduto e dal fatturato lo scarto SDI con stato %s e incasso attribuito',async(stato)=>{
   await setup();
-  await db.query("update public.documenti_fiscali set stato='parziale',sdi_stato=' ns ',data_scadenza=current_date-1 where id=$1",[doc]);
+  await db.query("update public.documenti_fiscali set stato=$2,sdi_stato=' ns ',data_scadenza=current_date-1 where id=$1",[doc,stato]);
   await db.query(`insert into public.documenti_fiscali(company_id,ordine_id,numero,totale_documento,totale_da_pagare,importo_pagato,data_scadenza,id)
     values($1,$2,'QA valida',120,120,0,current_date-2,gen_random_uuid())`,[company,a]);
   const c=await db.query<{credito_lordo:string,pagato_lordo:string}>('select credito_lordo,pagato_lordo from public.commessa_documenti_credito($1) where documento_id=$2',[company,doc]);
   expect(c.rows).toEqual([{credito_lordo:'40.00',pagato_lordo:'40.00'}]);
+  const q=await db.query('select credito_quota,incassato_quota from public.fattura_quote_incassi_commessa($1,$2) where fattura_id=$3',[company,a,doc]);
+  expect(q.rows).toEqual([{credito_quota:'40.00',incassato_quota:'40.00'}]);
   const r=await db.query<{crediti_misura:unknown}>('select crediti_misura from public.commesse_importi_finanziari($1,array[$2]::uuid[])',[company,a]);
   expect(r.rows[0].crediti_misura).toMatchObject({fatturato:120,incassato:40,residuo:120,scaduto:120,documenti:[
    {numero:'QA valida',totale:120,incassato:0,residuo:120},{numero:'QA',totale:0,incassato:40,residuo:0},
@@ -155,10 +156,12 @@ describe('Proiezioni crediti e tesoreria con quote della fattura',()=>{
   const r=await db.query<{x:unknown}>("select private.tes_commesse_riga($1,'documento',$2,100) x",[company,doc]);
   expect(r.rows[0].x).toEqual({da_completare:true});
  });
- it('non ripartisce uno storno globale su fattura condivisa senza quote della nota',async()=>{
-  await setup();await save([{ordine_id:a,importo:61},{ordine_id:b,importo:61}]);
-  await db.exec("select set_config('test.storno','50',false)");
-  await expect(db.query('select * from public.commessa_documenti_credito($1)',[company])).rejects.toThrow('Storno non riconciliato');
+ it('esclude la nota scartata anche senza ripartizione sulla fattura condivisa',async()=>{
+  await setup();await db.query('update public.documenti_fiscali set importo_pagato=0 where id=$1',[doc]);
+  await save([{ordine_id:a,importo:61},{ordine_id:b,importo:61}]);
+  await db.query("insert into public.documenti_fiscali(id,company_id,tipo,documento_correlato_id,totale_documento,totale_da_pagare,sdi_stato) values($1,$2,'nota_credito',$3,50,50,' ns ')",['20000000-0000-4000-a000-000000000003',company,doc]);
+  const r=await db.query<{credito_lordo:string}>('select credito_lordo from public.commessa_documenti_credito($1) where documento_id=$2 order by order_id',[company,doc]);
+  expect(r.rows).toEqual([{credito_lordo:'50.00'},{credito_lordo:'50.00'}]);
  });
  it('attribuisce la nota di credito solo alla commessa indicata',async()=>{
   await setup();await db.query('update public.documenti_fiscali set totale_documento=100,totale_da_pagare=100,importo_pagato=0 where id=$1',[doc]);

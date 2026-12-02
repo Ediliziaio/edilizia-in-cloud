@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { invalidaStatisticheFatturazione } from "@/lib/fatturazione/invalidaStatistiche";
 
 type Candidato = { numero: string; numero_a?: string; numero_b?: string; archivio_a: string; id_a: string; anno_a: number | null; tipo_a: string | null; serie_a: string | null; versione_a: number; archivio_b: string; id_b: string; anno_b: number | null; tipo_b: string | null; serie_b: string | null; versione_b: number };
 const urlDocumento = (archivio: string, id: string) => archivio === "documenti_fiscali" ? `/azienda/documenti/${encodeURIComponent(id)}/dettaglio` : archivio === "invoices" ? `/azienda/documenti/importata/${encodeURIComponent(id)}` : null;
@@ -17,13 +18,21 @@ function Coppia({ item, companyId }: { item: Candidato; companyId: string }) {
   const [principale, setPrincipale] = useState<"a" | "b" | "">("");
   const [motivazione, setMotivazione] = useState("");
   const urlA = urlDocumento(item.archivio_a, item.id_a), urlB = urlDocumento(item.archivio_b, item.id_b);
+  const numeroA = item.numero_a ?? item.numero, numeroB = item.numero_b ?? item.numero;
   const conferma = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.rpc("fattura_collisioni_conferma_distinti" as never, { p_company: companyId, p_archivio_a: item.archivio_a, p_id_a: item.id_a, p_archivio_b: item.archivio_b, p_id_b: item.id_b, p_versione_a: item.versione_a, p_versione_b: item.versione_b } as never);
       if (error) throw error;
     },
     onSettled: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["fattura-collisioni", companyId] }), qc.invalidateQueries({ queryKey: ["ordine-fatture"] }), qc.invalidateQueries({ queryKey: ["documenti-report-all"] }), qc.invalidateQueries({ queryKey: ["fiscal-sales", companyId] }), qc.invalidateQueries({ queryKey: ["contabilita-generale", companyId] })]);
+      invalidaStatisticheFatturazione(qc, companyId);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["fattura-collisioni", companyId] }),
+        qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === "ordine-fatture" && queryKey[2] === companyId }),
+        qc.invalidateQueries({ queryKey: ["fiscal-sales", companyId] }),
+        qc.invalidateQueries({ queryKey: ["fiscal-original", companyId, "vendite"] }),
+        qc.invalidateQueries({ queryKey: ["contabilita-generale", companyId] }),
+      ]);
     },
   });
   const proposta = useMutation({
@@ -39,9 +48,9 @@ function Coppia({ item, companyId }: { item: Candidato; companyId: string }) {
     onError: () => { void qc.invalidateQueries({ queryKey: ["fattura-collisioni", companyId] }); },
   });
   return <section className="space-y-3 rounded border p-4">
-    <h3 className="font-medium">{item.numero_a && item.numero_b && item.numero_a !== item.numero_b ? t("Documenti da verificare") : t("Documenti con numero {numero}", { numero: item.numero })}</h3>
-    <div className="flex flex-wrap gap-4">{([["a", urlA, item.numero_a ?? item.numero, item.anno_a, item.tipo_a, item.serie_a], ["b", urlB, item.numero_b ?? item.numero, item.anno_b, item.tipo_b, item.serie_b]] as const).map(([lato, url, numero, anno, tipo, serie]) => <div key={lato}>
-      <p>{t("Documento {lato}", { lato: lato.toUpperCase() })} · {numero} · {anno ?? t("anno non disponibile")} · {tipo ?? t("tipo non disponibile")}{serie ? ` · ${t("serie {serie}", { serie })}` : ""}</p>
+    <h3 className="font-medium">{numeroA && numeroA === numeroB ? t("Documenti con numero {numero}", { numero: numeroA }) : t("Documenti da verificare")}</h3>
+    <div className="flex flex-wrap gap-4">{([["a", urlA, numeroA, item.anno_a, item.tipo_a, item.serie_a], ["b", urlB, numeroB, item.anno_b, item.tipo_b, item.serie_b]] as const).map(([lato, url, numero, anno, tipo, serie]) => <div key={lato}>
+      <p>{t("Documento {lato}", { lato: lato.toUpperCase() })} · {numero || t("numero non disponibile")} · {anno ?? t("anno non disponibile")} · {tipo ?? t("tipo non disponibile")}{serie ? ` · ${t("serie {serie}", { serie })}` : ""}</p>
       {url ? <Link className="text-primary underline" to={url} target="_blank" rel="noopener noreferrer" onClick={() => setVisti((v) => v.includes(lato) ? v : [...v, lato])}>{t("Apri documento {lato}", { lato: lato.toUpperCase() })}</Link> : <span>{t("Documento non consultabile")}</span>}
     </div>)}</div>
     <p className="text-sm text-muted-foreground">{t("Confronta cliente, data, importi e originali. Se è lo stesso documento, serve una verifica: non confermare come distinti.")}</p>

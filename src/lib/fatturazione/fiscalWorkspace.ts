@@ -215,6 +215,7 @@ export interface FiscalDocument {
   id: string;
   stato?: string | null;
   origine?: "nativa" | "importata" | null;
+  protocollo_ambiguo?: boolean;
   tipo?: string;
   tipo_documento?: string;
   numero?: string;
@@ -252,6 +253,7 @@ export interface FiscalRow extends FiscalBucket {
   id: string;
   documentId: string;
   origin?: FiscalDocument["origine"];
+  protocolAmbiguous?: boolean;
   date: string;
   periodDate: string;
   received: string | null;
@@ -314,6 +316,7 @@ export function fiscalRows(
     const common = {
       documentId: doc.id,
       origin: side === "vendite" ? doc.origine ?? null : null,
+      protocolAmbiguous: side === "vendite" && doc.protocollo_ambiguo === true,
       date,
       periodDate: side === "acquisti" ? doc.data_detrazione || date : date,
       received: doc.data_ricezione_sdi || doc.ricezione_dichiarata_il || null,
@@ -416,6 +419,10 @@ export function fiscalRows(
   purchases.forEach((d) => expand(d, "acquisti"));
   return out;
 }
+/** L’UUID identifica una riga di un archivio, non una fonte trasversale. */
+export const chiaveDocumentoFiscale = (row: Pick<FiscalRow, "side" | "origin" | "documentId">) =>
+  JSON.stringify([row.side, row.origin ?? null, row.documentId]);
+
 export function fiscalTotals(rows: FiscalRow[]) {
   const documents = rows.filter((r) => !r.synthetic);
   const known = documents.every((r) => r.base !== null && r.tax !== null);
@@ -423,7 +430,7 @@ export function fiscalTotals(rows: FiscalRow[]) {
     base: known ? documents.reduce((s, r) => s + r.base!, 0) : null,
     tax: known ? documents.reduce((s, r) => s + r.tax!, 0) : null,
     issues: rows.flatMap((r) => r.issues),
-    count: new Set(documents.map((r) => r.documentId)).size,
+    count: new Set(documents.map(chiaveDocumentoFiscale)).size,
   };
 }
 

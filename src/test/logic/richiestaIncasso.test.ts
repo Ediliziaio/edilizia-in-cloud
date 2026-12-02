@@ -71,3 +71,85 @@ it("dopo una risposta persa non registra un importo cambiato senza recuperare l�
   expect(dopo.falliti[0].motivo).toContain("è stato registrato");
   expect(rpc.mock.calls.map(call => call[0])).toEqual(["registra_incasso_singolo_idempotente", "recupera_incasso_pendente"]);
 });
+
+
+describe("tentativi concorrenti dopo un recupero lento", () => {
+  it("riusa una sola richiesta sostitutiva per due invii uguali", async () => {
+    const { preparaChiaveIncasso } = await import("@/lib/fatturazione/richiestaIncasso");
+    let termina!: (v: { data: string; error: null }) => void;
+    const recupera = vi.fn(() => new Promise<{ data: string; error: null }>(resolve => { termina = resolve; }));
+    const prima = await preparaChiaveIncasso("qa", "concorrenza-incasso", { importo: 15 }, recupera);
+    const a = preparaChiaveIncasso("qa", "concorrenza-incasso", { importo: 20 }, recupera);
+    const b = preparaChiaveIncasso("qa", "concorrenza-incasso", { importo: 20 }, recupera);
+    await vi.waitFor(() => expect(recupera).toHaveBeenCalledTimes(1));
+    termina({ data: "non_registrato", error: null });
+    const [uno, due] = await Promise.all([a, b]);
+    expect(uno.id).toBe(due.id);
+    expect(uno.id).not.toBe(prima.id);
+    prima.completa();
+    expect((await preparaChiaveIncasso("qa", "concorrenza-incasso", { importo: 20 }, recupera)).id).toBe(uno.id);
+    uno.completa();
+  });
+  it("serializza anche banca, effetti e prima nota e si riprende dopo un errore", async () => {
+    const { preparaChiaveOperazione } = await import("@/lib/fatturazione/richiestaIncasso");
+    const contesto = ["qa", "prima-nota-concorrente"];
+    const recupera = vi.fn().mockRejectedValueOnce(new Error("Offline")).mockResolvedValue({ data: "non_registrato", error: null });
+    const prima = await preparaChiaveOperazione(contesto, { importo: 15 }, recupera);
+    await expect(preparaChiaveOperazione(contesto, { importo: 20 }, recupera)).rejects.toThrow("Offline");
+    const a = preparaChiaveOperazione(contesto, { importo: 20 }, recupera);
+    const b = preparaChiaveOperazione(contesto, { importo: 20 }, recupera);
+    const [uno, due] = await Promise.all([a, b]);
+    expect(uno.id).toBe(due.id);
+    prima.completa();
+    expect((await preparaChiaveOperazione(contesto, { importo: 20 }, recupera)).id).toBe(uno.id);
+    uno.completa();
+  });
+});
+
+
+it("dopo un recupero già registrato respinge tutti gli invii simultanei dello stesso importo", async () => {
+  const { preparaChiaveIncasso } = await import("@/lib/fatturazione/richiestaIncasso");
+  const recupera = vi.fn().mockResolvedValue({ data: "registrato", error: null });
+  await preparaChiaveIncasso("qa", "gia-registrato-concorrente", { importo: 15 }, recupera);
+  const risultati = await Promise.allSettled([
+    preparaChiaveIncasso("qa", "gia-registrato-concorrente", { importo: 20 }, recupera),
+    preparaChiaveIncasso("qa", "gia-registrato-concorrente", { importo: 20 }, recupera),
+  ]);
+  expect(risultati.map(r => r.status)).toEqual(["rejected", "rejected"]);
+  expect(recupera).toHaveBeenCalledTimes(1);
+});
+
+it("dopo il recupero di un incasso confermato ferma anche importi diversi già in coda", async () => {
+  const { registraIncassi } = await import("@/lib/fatturazione/incassi");
+  const invii: number[] = [];
+  let termina!: (v: { data: string; error: null }) => void;
+  const rpc = vi.fn(async (nome: string, args: Record<string, unknown>) => {
+    if (nome === "recupera_incasso_pendente") return new Promise<{ data: string; error: null }>(resolve => { termina = resolve; });
+    invii.push(args.p_amount as number);
+    if (invii.length === 1) throw new Error("Registrato, risposta persa");
+    return { data: null, error: null };
+  });
+  const registra = (residuo: number) => registraIncassi({ rpc }, "qa", [{ id: "diversi-concorrenti", numero: "QA", residuo }], { metodo: "bonifico", data: "2026-03-01" });
+  await registra(15);
+  const a = registra(20), b = registra(25);
+  await vi.waitFor(() => expect(termina).toBeTypeOf("function"));
+  termina({ data: "registrato", error: null });
+  const risultati = await Promise.all([a, b]);
+  expect(invii).toEqual([15]);
+  expect(risultati.every(r => r.falliti.length === 1)).toBe(true);
+});
+
+it("prima nota ed effetti non preparano altri importi dopo un recupero confermato in coda", async () => {
+  const { preparaChiaveOperazione, OperazioneGiaRegistrata } = await import("@/lib/fatturazione/richiestaIncasso");
+  let termina!: (v: { data: string; error: null }) => void;
+  const recupera = vi.fn(() => new Promise<{ data: string; error: null }>(resolve => { termina = resolve; }));
+  const contesto = ["qa", "diversi-operazione-concorrente"];
+  await preparaChiaveOperazione(contesto, { importo: 15 }, recupera);
+  const a = preparaChiaveOperazione(contesto, { importo: 20 }, recupera);
+  const b = preparaChiaveOperazione(contesto, { importo: 25 }, recupera);
+  const attesi = Promise.allSettled([a, b]);
+  await vi.waitFor(() => expect(termina).toBeTypeOf("function"));
+  termina({ data: "registrato", error: null });
+  expect((await attesi).every(r => r.status === "rejected" && r.reason instanceof OperazioneGiaRegistrata)).toBe(true);
+  expect(recupera).toHaveBeenCalledTimes(1);
+});

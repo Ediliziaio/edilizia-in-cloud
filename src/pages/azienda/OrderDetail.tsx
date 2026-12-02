@@ -169,6 +169,7 @@ import { getOrderPlaybook, PLAYBOOK_LABELS, applyPlaybookToOrder, flussoDaApplic
 import { DaApprovareAvviso, DaApprovareCommessa } from "@/components/orders/DaApprovareCommessa";
 import { CollaudiDalCantiere } from "@/components/orders/CollaudiDalCantiere";
 import { conIncassiUnita, incassiDellaCommessa, nettoUnitaInLordo } from "@/lib/orders/incassiCommessa";
+import { riepilogoFattureCommessa } from "@/lib/orders/fattureCommessa";
 import { useIncassiUnita } from "@/hooks/useCommesseGenerali";
 import { caricaImportiFinanziari } from '@/lib/orders/importiFinanziari';
 import { costoMaterialiIvato } from "@/lib/orders/cassaMateriali";
@@ -751,9 +752,10 @@ function OrderDetailInner() {
   const fattureCollegate = fattureCommessaQuery.data ?? [];
   const fattureSoloNative = fattureCommessaQuery.isSuccess && fattureCommessaQuery.ambito === "native";
   const quoteFattureIncerte = fattureCollegate.filter(f => f.quota_da_verificare);
+  const importiFattureIncompleti = Object.values(riepilogoFattureCommessa(fattureCollegate)).some(importo => importo == null);
   const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta);
   const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
-  const incassiAffidabili = fattureCommessaQuery.isSuccess && !fattureSoloNative && quoteFattureIncerte.length === 0 && pianoRateAffidabile;
+  const incassiAffidabili = fattureCommessaQuery.isSuccess && !fattureSoloNative && quoteFattureIncerte.length === 0 && !importiFattureIncompleti && pianoRateAffidabile;
 
   const { data: documentiCommessa = [] } = useQuery<OrderDocumentSummary[]>({
     queryKey: ["order-documents-summary", id, "tutti"],
@@ -1365,7 +1367,8 @@ function OrderDetailInner() {
     financingCostMode: order.financing_cost_mode,
     varianti: variantiDatate,
   };
-  const incassiBase = conIncassiUnita(fattureCommessaQuery.isSuccess && !fattureSoloNative ? incassiConFatture(inputIncassi, fattureCollegate) : incassiDellaCommessa(inputIncassi), incassiUnita.data?.cassa ?? 0, order.vat_rate ?? 22, nettoUnitaInLordo(incassiUnita.data?.permute ?? 0, order.vat_rate ?? 22));
+  const incassiDocumenti = incassiAffidabili ? incassiConFatture(inputIncassi, fattureCollegate) : null;
+  const incassiBase = conIncassiUnita(incassiDocumenti ?? incassiDellaCommessa(inputIncassi), incassiUnita.data?.cassa ?? 0, order.vat_rate ?? 22, nettoUnitaInLordo(incassiUnita.data?.permute ?? 0, order.vat_rate ?? 22));
   const aMisura=order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura';
   const creditiMisura=importiFinanziari.data?.crediti_misura;
   const incassi=aMisura?{totaleLordo:creditiMisura?.fatturato??0,incassatoLordo:creditiMisura?.incassato??0,daIncassareLordo:creditiMisura?.residuo??0,incassatoNetto:(creditiMisura?.incassato??0)/(1+(order.vat_rate??22)/100),costoFinanziaria:0}:incassiBase;
@@ -1374,7 +1377,7 @@ function OrderDetailInner() {
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
   const avvisoQuoteFatture = fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
     : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching ? vistaInCaricamento : <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-    <p>{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}</p>
+    <p>{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}</p>
     {!pianoRateAffidabile && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="mt-2" onClick={() => void pianoRateVerifica.refetch()}>{t("Riprova")}</Button>}
     {quoteFattureIncerte.map(f => <Link key={f.id} className="mt-1 block font-medium underline" to={`/azienda/documenti/${f.id}/dettaglio`}>{t("Apri fattura {numero}", { numero: f.numero })}</Link>)}
     {fattureCommessaQuery.isError && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="mt-2" onClick={() => void fattureCommessaQuery.refetch()}>{t("Riprova fatture")}</Button>}

@@ -25,12 +25,28 @@ import { ruoliNellAzienda } from "../_shared/amministraAzienda.ts";
 import { isSuperAdminEmailAllowed } from "../_shared/auth.ts";
 // Il lettore e' condiviso e testato: quello che gira qui e' esattamente il
 // codice verificato dai test, non una copia parallela.
-import { avvisoRate, leggiFatturaPA, normalizzaPiva, progressivoSerieNumero } from "../_shared/fatturapaReader.ts";
+import { avvisoRate, leggiFatturaPA, normalizzaPiva, progressivoSerieNumero, type FatturaLetta } from "../_shared/fatturapaReader.ts";
 import { base64ToBytes } from "../_shared/base64.ts";
 import { fileOriginale, xmlDaFile } from "../_shared/ricevuteOpenapi.ts";
 import { archiviaOriginaleEmessa, originaleCorrispondeAllaFattura, scartaOriginaleNonCollegato } from "../_shared/originaleFatturaEmessa.ts";
 
 const PROVIDER = "xml_import";
+
+function datiFiscaliCorrispondono(archiviata: Record<string, unknown>, letta: FatturaLetta): boolean {
+  const atteso = letta.riepilogoIva ?? [];
+  const salvato = archiviata.external_tax_summary;
+  const tipoSalvato = archiviata.external_document_type;
+  if (tipoSalvato != null && tipoSalvato !== letta.tipoDocumentoSdi) return false;
+  if (archiviata.external_xml_body_index == null && (salvato == null || (Array.isArray(salvato) && salvato.length === 0))) {
+    // Le storiche a corpo unico possono essere prive del riepilogo. Un regime
+    // diverso dall'IVA immediata deve risultare anche nella testata archiviata.
+    return atteso.every((r) => r.esigibilita === "I");
+  }
+  return tipoSalvato === letta.tipoDocumentoSdi && Array.isArray(salvato) && salvato.length === atteso.length
+    && salvato.every((r, i) => r && typeof r === "object"
+      && r.aliquota === atteso[i].aliquota && r.natura === atteso[i].natura
+      && r.imponibile === atteso[i].imponibile && r.imposta === atteso[i].imposta && r.esigibilita === atteso[i].esigibilita);
+}
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -108,8 +124,9 @@ Deno.serve(async (req) => {
     const numeroCorpi = documentoXml?.getElementsByTagName("FatturaElettronicaBody").length ?? 0;
     if (numeroCorpi < 1 || numeroCorpi > 100) return json({ error: "Il file deve contenere da 1 a 100 fatture leggibili." }, 422);
     const parserDocumento = { parseFromString: () => documentoXml };
-    const corpi = Array.from({ length: numeroCorpi }, (_, i) => leggiFatturaPA(String(xml_content), parserDocumento, i));
-    if (corpi.some((f) => !f)) return json({ error: "Uno dei documenti XML non è leggibile: nessuna fattura è stata importata." }, 422);
+    const corpi = Array.from({ length: numeroCorpi }, (_, i) =>
+      leggiFatturaPA(xml_content, parserDocumento, i, { convalidaDatiFiscali: true }));
+    if (corpi.some((f) => !f)) return json({ error: "Uno dei documenti XML contiene dati fiscali mancanti o non validi: nessuna fattura è stata importata." }, 422);
     const fatture = corpi.filter((f): f is NonNullable<typeof f> => f !== null);
     const fattura = fatture[0];
 
@@ -153,7 +170,7 @@ Deno.serve(async (req) => {
         righe.push(...pagina);
         ultimaRiga = pagina[pagina.length - 1].id;
       }
-      if (!originaleCorrispondeAllaFattura(gia, f, righe, Boolean(gia.external_xml_url))) return json({ error: "La fattura già presente richiede verifica: i dati o le righe non coincidono." }, 409);
+      if (!originaleCorrispondeAllaFattura(gia, f, righe, Boolean(gia.external_xml_url)) || !datiFiscaliCorrispondono(gia, f)) return json({ error: "La fattura già presente richiede verifica: i dati fiscali o le righe non coincidono." }, 409);
       if (!gia.external_xml_url) {
         // I soli dati fiscali e le righe non provano che questo file fosse
         // l'originale: causali, allegati o altri elementi potrebbero differire.
@@ -197,6 +214,7 @@ Deno.serve(async (req) => {
         piano_pagamento: f.rate.length ? f.rate : null, condizioni_pagamento: f.condizioniPagamento,
         notes: "Importata da XML del provider esterno.", external_provider: PROVIDER,
         external_id: `${f.documentType}|${f.numero}|${f.data}`, external_xml_url: riferimentoOriginale, external_xml_body_index: indice,
+        external_document_type: f.tipoDocumentoSdi, external_tax_summary: f.riepilogoIva,
         last_synced_at: new Date().toISOString(),
       },
       righe: f.righe,

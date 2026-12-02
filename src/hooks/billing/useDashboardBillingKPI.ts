@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
-import { tutteLePagine, documentoNelRegistro, isDocumentoEmesso, isNotaCredito, isTipoVendita } from "@/lib/fatturazione/registroVendite";
+import { tutteLePagine, documentoNelRegistro, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { classificaClienti, conteggiPreparazione, fatturatoPeriodo } from "@/lib/fatturazione/statisticheVendite";
 import { addDays, format } from "date-fns";
 
@@ -61,7 +61,7 @@ export function useDashboardBillingKPI(companyId: string | null, enabled = true)
 
       // I movimenti di incasso restano registrati anche dopo uno scarto SDI.
       const fattureNative = docRes.filter(d => d.origine === "nativa" && isTipoVendita(d.tipo) && !isNotaCredito(d.tipo));
-      const conIncassi = new Set(fattureNative.filter(d => isDocumentoEmesso(d.stato)).map(d => d.id));
+      const conIncassi = new Set(fattureNative.filter(d => statoConIncassiRilevabili(d.stato, d.sdi_stato)).map(d => d.id));
       const incassi = incassiRes as unknown as { documento_id: string; importo: number; importo_netto_banca?: number | null }[];
       const incassato_mese = incassi.filter(r => conIncassi.has(r.documento_id)).reduce((s,r) => s + Number(r.importo_netto_banca ?? r.importo ?? 0),0);
 

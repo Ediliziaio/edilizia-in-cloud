@@ -65,9 +65,9 @@ describe("Statistiche reali: nativo + importato",()=>{
     const csv=await mock.download.mock.calls[0][0].text();
     expect(csv).toContain("RSSMRA80A01H501U");expect(csv).toContain("Mario Rossi");expect(csv).toContain("FPR 2/26");expect(csv).toContain("-100,00");expect(csv).toContain("importata");expect(csv).not.toContain("9999");
   });
-  it("riconosce una sola emissione per l’omonima importata e conserva gli incassi della nativa scartata", async () => {
+  it.each(["parzialmente_pagata", "rifiutata"])("mantiene gli incassi dello scarto SDI con stato %s e registra solo l’omonima importata", async (stato) => {
     const n = mock.db.tabelle.documenti_fiscali[0];
-    Object.assign(n, { stato: "parzialmente_pagata", sdi_stato: "NS" });
+    Object.assign(n, { stato, sdi_stato: " NS " });
     mock.db.tabelle.invoices.push({
       ...mock.db.tabelle.invoices[0], id: n.id, invoice_number: n.numero, issue_date: n.data_emissione,
       subtotal: n.imponibile_totale, tax_amount: n.iva_totale, total: n.totale_documento, paid_amount: 7,

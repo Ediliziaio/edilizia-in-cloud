@@ -1,3 +1,5 @@
+import { importoDocumentoValido } from '@/lib/fatturazione/incassoQuotaCommessa';
+
 /** Il collegamento rata↔fattura sincronizza anche gli incassi: ammettiamo solo una fattura intera. */
 export interface FatturaPerRata {
   id: string;
@@ -5,7 +7,7 @@ export interface FatturaPerRata {
   tipo: string;
   stato: string;
   totale_documento: number | null;
-  totale_da_pagare: number;
+  totale_da_pagare: number | null;
   importo_associato: number | null;
   quota_da_verificare?: boolean;
   stornato?: number;
@@ -17,8 +19,8 @@ export function impedimentoFatturaRata(f: FatturaPerRata, amount: number, occupa
   if (!TIPI.has(f.tipo)) return 'Questo documento non è una fattura associabile.';
   if (['annullata', 'stornata'].includes(f.stato) || Number(f.stornato ?? 0) > 0) return 'Fattura annullata o stornata.';
   if (occupata) return 'Già collegata a un’altra rata.';
-  const totale = Number(f.totale_documento ?? f.totale_da_pagare);
-  if (!Number.isFinite(totale) || !Number.isFinite(amount) || amount <= 0 || Math.round(totale * 100) !== Math.round(amount * 100)) return 'Importo diverso dalla rata: verifica prima il piano pagamenti.';
+  const totale = importoDocumentoValido(f.totale_documento);
+  if (totale == null || !Number.isFinite(amount) || amount <= 0 || Math.round(totale * 100) !== Math.round(amount * 100)) return 'Importo diverso dalla rata: verifica prima il piano pagamenti.';
   if (f.importo_associato != null && Math.round(Number(f.importo_associato) * 100) !== Math.round(totale * 100)) return 'Solo una quota della fattura appartiene alla commessa.';
   return null;
 }

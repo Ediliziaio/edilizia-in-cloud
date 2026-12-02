@@ -1,6 +1,6 @@
 -- BOZZA NON APPLICABILE: il registro e le guardie sono incompleti.
--- Non rimuovere il blocco: mancano backfill concorrente, eliminazioni,
--- copertura di tutte le letture reali, UI e riconciliazione di documenti uguali.
+-- Non rimuovere il blocco: mancano collaudo del backfill su volumi reali,
+-- copertura di tutte le letture reali e riconciliazione di documenti uguali.
 do $$begin raise exception 'Migrazione incompleta: registro collisioni da verificare';end$$;
 
 -- Il bucket raggruppa possibili corrispondenze, non è un vincolo fiscale.
@@ -11,11 +11,61 @@ create sequence private.fattura_collisioni_revisioni as bigint no cycle;
 create table private.fattura_collisioni_candidati(archivio text not null,id uuid not null,company_id uuid not null,numero text not null,anno integer,tipo text,serie text,stato text,sdi_stato text,cestino boolean not null default false,revisione bigint not null default nextval('private.fattura_collisioni_revisioni'),primary key(archivio,id));
 create index fattura_collisioni_numero_idx on private.fattura_collisioni_candidati(company_id,numero);
 create index fattura_collisioni_id_idx on private.fattura_collisioni_candidati(company_id,id);
-create function private.fattura_collisioni_registra_candidato() returns trigger language plpgsql security definer set search_path='' as $$
-declare j jsonb:=to_jsonb(new);n text;c uuid;y int;t text;ser text;old_c uuid;old_n text;bucket record;
+-- Il protocollo vendite storico lega azienda e UUID. L'evidenza deve
+-- sopravvivere alle fonti e alle decisioni sulle collisioni documentali.
+create table private.fattura_protocollo_fonti_ambigue(company_id uuid not null,id uuid not null,primary key(company_id,id));
+revoke all on private.fattura_protocollo_fonti_ambigue from public,anon,authenticated,service_role;
+
+-- Fonte e protocollo condividono il lock per azienda e UUID. L'ordine vale
+-- anche per trasferimenti e coppie; questi lock precedono quelli sui numeri.
+create function private.fattura_collisioni_blocca_fonti(p_company_a uuid,p_id_a uuid,p_company_b uuid default null,p_id_b uuid default null)
+returns void language plpgsql set search_path='' as $$
+declare fonte record;
 begin
- c:=new.company_id;n:=upper(btrim(case when tg_table_name='invoices' then j->>'invoice_number' else j->>'numero' end));
- select company_id,numero into old_c,old_n from private.fattura_collisioni_candidati where archivio=tg_table_name and id=new.id;
+ for fonte in select distinct v.company_id,v.id from (values(p_company_a,p_id_a),(p_company_b,p_id_b)) v(company_id,id)
+  where v.company_id is not null and v.id is not null order by v.company_id,v.id loop
+  perform pg_advisory_xact_lock(hashtextextended('fattura-fonte:'||fonte.company_id||':'||fonte.id,0));
+ end loop;
+end$$;
+revoke all on function private.fattura_collisioni_blocca_fonti(uuid,uuid,uuid,uuid) from public,anon,authenticated;
+
+-- Invocata con il lock dell'identità già acquisito. Conserva l'evidenza
+-- quando un protocollo attivo precede l'ingresso o sopravvive alla fonte.
+create function private.fattura_protocollo_memorizza_se_assegnato(p_company uuid,p_id uuid)
+returns void language sql set search_path='' as $$
+ insert into private.fattura_protocollo_fonti_ambigue(company_id,id)
+ select p_company,p_id where exists(
+  select 1 from public.iva_protocolli p
+  where p.company_id=p_company and p.documento_id=p_id and p.lato='vendite' and p.annullato_il is null
+ ) on conflict(company_id,id) do nothing;
+$$;
+revoke all on function private.fattura_protocollo_memorizza_se_assegnato(uuid,uuid) from public,anon,authenticated,service_role;
+
+create function private.fattura_collisioni_registra_candidato() returns trigger language plpgsql security definer set search_path='' as $$
+declare j jsonb:=to_jsonb(new);n text;c uuid;y int;t text;ser text;old_id uuid;old_company uuid;old_c uuid;old_n text;bucket record;
+begin
+ c:=new.company_id;n:=upper(btrim(coalesce(case when tg_table_name='invoices' then j->>'invoice_number' else j->>'numero' end,'')));
+ if tg_op='UPDATE' then
+  old_id:=old.id;
+  old_company:=old.company_id;
+ end if;
+ perform private.fattura_collisioni_blocca_fonti(old_company,old_id,c,new.id);
+ if (case when tg_table_name='invoices'
+  then exists(select 1 from public.documenti_fiscali d where d.company_id=c and d.id=new.id)
+  else exists(select 1 from public.invoices i where i.company_id=c and i.id=new.id)
+ end) then
+  insert into private.fattura_protocollo_fonti_ambigue(company_id,id) values(c,new.id)
+  on conflict(company_id,id) do nothing;
+ elsif (old_company,old_id) is distinct from (c,new.id) then
+  -- Un protocollo preesistente può essere rimasto orfano prima del registro.
+  perform private.fattura_protocollo_memorizza_se_assegnato(c,new.id);
+ end if;
+ if old_id is not null then
+  if (old_company,old_id) is distinct from (c,new.id) then
+   perform private.fattura_protocollo_memorizza_se_assegnato(old_company,old_id);
+  end if;
+  select company_id,numero into old_c,old_n from private.fattura_collisioni_candidati where archivio=tg_table_name and id=old_id;
+ end if;
  if tg_table_name='invoices' then
   t:=j->>'document_type';y:=extract(year from nullif(j->>'issue_date','')::date)::integer;
  else
@@ -29,19 +79,25 @@ begin
   insert into private.fattura_collisioni_bucket values(bucket.company_id,bucket.numero) on conflict(company_id,numero) do nothing;
   perform 1 from private.fattura_collisioni_bucket b where b.company_id=bucket.company_id and b.numero=bucket.numero for update;
  end loop;
- if nullif(n,'') is null then delete from private.fattura_collisioni_candidati where archivio=tg_table_name and id=new.id;return new;end if;
+ if old_id is not null and (old_id<>new.id or n is null) then
+  delete from private.fattura_collisioni_candidati where archivio=tg_table_name and id=old_id;
+ end if;
+ if n is null then return new;end if;
  insert into private.fattura_collisioni_candidati(archivio,id,company_id,numero,anno,tipo,serie,stato,sdi_stato,cestino) values(tg_table_name,new.id,c,n,y,t,ser,coalesce(j->>'status',j->>'stato'),j->>'sdi_stato',(j->>'deleted_at') is not null)
  on conflict(archivio,id) do update set company_id=excluded.company_id,numero=excluded.numero,anno=excluded.anno,tipo=excluded.tipo,serie=excluded.serie,stato=excluded.stato,sdi_stato=excluded.sdi_stato,cestino=excluded.cestino,revisione=excluded.revisione;
  return new;
 end$$;
 revoke all on function private.fattura_collisioni_registra_candidato() from public,anon,authenticated;
-create trigger fattura_collisioni_invoice before insert or update on public.invoices for each row execute function private.fattura_collisioni_registra_candidato();
-create trigger fattura_collisioni_nativo before insert or update on public.documenti_fiscali for each row execute function private.fattura_collisioni_registra_candidato();
+-- I candidati derivano dalle righe persistite, anche negli import con UPSERT.
+create trigger fattura_collisioni_invoice after insert or update on public.invoices for each row execute function private.fattura_collisioni_registra_candidato();
+create trigger fattura_collisioni_nativo after insert or update on public.documenti_fiscali for each row execute function private.fattura_collisioni_registra_candidato();
 -- La cancellazione fisica non deve lasciare una segnalazione riferita a una
 -- riga inesistente. Il bucket resta come coordinamento innocuo per richieste future.
 create function private.fattura_collisioni_cancella_candidato() returns trigger language plpgsql security definer set search_path='' as $$
 declare c uuid;n text;
 begin
+ perform private.fattura_collisioni_blocca_fonti(old.company_id,old.id);
+ perform private.fattura_protocollo_memorizza_se_assegnato(old.company_id,old.id);
  select company_id,numero into c,n from private.fattura_collisioni_candidati where archivio=tg_table_name and id=old.id;
  if found then
   perform 1 from private.fattura_collisioni_bucket where company_id=c and numero=n for update;
@@ -60,29 +116,39 @@ select a.archivio archivio_a,a.id id_a,b.archivio archivio_b,b.id id_b,a.company
  'da_verificare'::text stato
 from x a join x b on a.company_id=b.company_id
  and (a.archivio,a.id)<(b.archivio,b.id)
- and ((a.numero=b.numero
+ and ((a.numero=b.numero and a.numero<>''
    and (a.anno is null or b.anno is null or a.anno=b.anno)
    and (a.categoria is null or b.categoria is null or a.categoria=b.categoria)
    and (a.serie is null or b.serie is null or a.serie=b.serie))
   -- Alcune migrazioni storiche hanno rinumerato soltanto la copia nativa.
-  -- Lo stesso UUID tra archivi richiede verifica anche con dati discordanti.
+  -- Lo stesso UUID richiede verifica anche con numero mancante o discordante.
   or (a.archivio<>b.archivio and a.id=b.id))
  where not a.cestino and not b.cestino
  and coalesce(a.stato,'') not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','rifiutata','in_invio','errore')
  and coalesce(b.stato,'') not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','rifiutata','in_invio','errore')
  and upper(btrim(coalesce(a.sdi_stato,'')))<>'NS' and upper(btrim(coalesce(b.sdi_stato,'')))<>'NS';
 
--- Bozza backfill: concorrenza e disponibilità in produzione da verificare.
-insert into private.fattura_collisioni_candidati(archivio,id,company_id,numero,anno,tipo,serie,stato,sdi_stato,cestino)
-select 'invoices',i.id,i.company_id,upper(btrim(i.invoice_number)),extract(year from i.issue_date)::integer,i.document_type,null,i.status,null,i.deleted_at is not null
-from public.invoices i where nullif(btrim(i.invoice_number),'') is not null on conflict(archivio,id) do nothing;
-insert into private.fattura_collisioni_candidati(archivio,id,company_id,numero,anno,tipo,serie,stato,sdi_stato,cestino)
-select 'documenti_fiscali',d.id,d.company_id,upper(btrim(d.numero)),coalesce(d.anno,extract(year from d.data_emissione)::integer),d.tipo,nullif(btrim(d.serie),''),d.stato,d.sdi_stato,d.deleted_at is not null
-from public.documenti_fiscali d where nullif(btrim(d.numero),'') is not null and d.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','nota_credito','invoice','credit_note','debit_note','TD01','TD02','TD03','TD04','TD05','TD06','TD07','TD08','TD09','TD24','TD25','autofattura','integrazione_servizi_estero','integrazione_beni_ue','integrazione_beni_extra_ue','reverse_charge_interno','TD16','TD17','TD18','TD19','TD20','TD21','TD26','TD27','TD28') on conflict(archivio,id) do nothing;
-insert into private.fattura_collisioni_bucket select distinct company_id,numero from private.fattura_collisioni_candidati on conflict(company_id,numero) do nothing;
+-- Le letture possono proseguire durante il backfill. Le scritture sulle
+-- sorgenti attendono anche se si esegue il popolamento dopo l'installazione
+-- dei trigger: una cancellazione o rinumerazione non lascia copie obsolete.
+do $$
+begin
+ lock table public.invoices, public.documenti_fiscali in share row exclusive mode;
+ insert into private.fattura_protocollo_fonti_ambigue(company_id,id)
+ select i.company_id,i.id from public.invoices i join public.documenti_fiscali d on d.company_id=i.company_id and d.id=i.id
+ on conflict(company_id,id) do nothing;
+ insert into private.fattura_collisioni_candidati(archivio,id,company_id,numero,anno,tipo,serie,stato,sdi_stato,cestino)
+ select 'invoices',i.id,i.company_id,upper(btrim(coalesce(i.invoice_number,''))),extract(year from i.issue_date)::integer,i.document_type,null,i.status,null,i.deleted_at is not null
+ from public.invoices i on conflict(archivio,id) do nothing;
+ insert into private.fattura_collisioni_candidati(archivio,id,company_id,numero,anno,tipo,serie,stato,sdi_stato,cestino)
+ select 'documenti_fiscali',d.id,d.company_id,upper(btrim(d.numero)),coalesce(d.anno,extract(year from d.data_emissione)::integer),d.tipo,nullif(btrim(d.serie),''),d.stato,d.sdi_stato,d.deleted_at is not null
+ from public.documenti_fiscali d where d.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','nota_credito','invoice','credit_note','debit_note','TD01','TD02','TD03','TD04','TD05','TD06','TD07','TD08','TD09','TD24','TD25','autofattura','integrazione_servizi_estero','integrazione_beni_ue','integrazione_beni_extra_ue','reverse_charge_interno','TD16','TD17','TD18','TD19','TD20','TD21','TD26','TD27','TD28') on conflict(archivio,id) do nothing;
+ insert into private.fattura_collisioni_bucket select distinct company_id,numero from private.fattura_collisioni_candidati where numero<>'' on conflict(company_id,numero) do nothing;
+end$$;
 
 -- Decisioni append-only nel prototipo; il ruolo client non ha accesso diretto.
-create table private.fattura_collisioni_decisioni(id bigint generated always as identity primary key, company_id uuid not null, archivio_a text not null,id_a uuid not null,archivio_b text not null,id_b uuid not null,versione_a bigint not null,versione_b bigint not null,decisione text not null check(decisione='distinti'),actor uuid not null,deciso_at timestamptz not null default clock_timestamp());
+create table private.fattura_collisioni_decisioni(id bigint generated always as identity primary key, company_id uuid not null, archivio_a text not null,id_a uuid not null,archivio_b text not null,id_b uuid not null,versione_a bigint not null,versione_b bigint not null,decisione text not null check(decisione='distinti'),actor uuid not null,deciso_at timestamptz not null default clock_timestamp(),
+ constraint fattura_collisioni_decisione_versioni_key unique(company_id,archivio_a,id_a,archivio_b,id_b,versione_a,versione_b));
 revoke all on private.fattura_collisioni_bucket,private.fattura_collisioni_candidati,private.fattura_collisioni_segnalazioni,private.fattura_collisioni_decisioni from public,anon,authenticated;
 
 create function private.fattura_collisioni_verifica_riepilogo(p_company uuid,p_numero text default null) returns void language plpgsql stable security definer set search_path='' as $$
@@ -106,22 +172,25 @@ revoke all on function private.fattura_collisioni_candidato_visibile(uuid,text,u
 create function public.fattura_collisioni_conferma_distinti(p_company uuid,p_archivio_a text,p_id_a uuid,p_archivio_b text,p_id_b uuid,p_versione_a bigint,p_versione_b bigint) returns void language plpgsql security definer set search_path='' as $$
 declare s record;a bigint;b bigint;
 begin
- if auth.uid() is null or public.utente_bloccato() or not ((public.get_my_company_id()=p_company and public.user_can_access_company(p_company) is true and public.puo_gestire_documento_fiscale(p_company,'fattura') is true) or public.user_can_write_accountant_company(p_company) is true) then raise exception 'Accesso negato' using errcode='42501';end if;
+ if auth.uid() is null or public.utente_bloccato() or public.utente_e_cliente_esterno() or not ((public.get_my_company_id()=p_company and public.user_can_access_company(p_company) is true and public.puo_gestire_documento_fiscale(p_company,'fattura') is true) or public.user_can_write_accountant_company(p_company) is true) then raise exception 'Accesso negato' using errcode='42501';end if;
  if private.fattura_collisioni_candidato_visibile(p_company,p_archivio_a,p_id_a) is not true or private.fattura_collisioni_candidato_visibile(p_company,p_archivio_b,p_id_b) is not true then raise exception 'Documenti non disponibili con i permessi correnti' using errcode='42501';end if;
  select * into s from private.fattura_collisioni_segnalazioni where company_id=p_company and (archivio_a,id_a,archivio_b,id_b)=(p_archivio_a,p_id_a,p_archivio_b,p_id_b);
  if not found then raise exception 'Segnalazione non disponibile';end if;
+ perform private.fattura_collisioni_blocca_fonti(p_company,p_id_a,p_company,p_id_b);
  perform 1 from private.fattura_collisioni_bucket k where k.company_id=p_company and k.numero in (
   select c.numero from private.fattura_collisioni_candidati c where c.company_id=p_company
    and (c.archivio,c.id) in ((p_archivio_a,p_id_a),(p_archivio_b,p_id_b)))
  order by k.company_id,k.numero for update;
- if auth.uid() is null or public.utente_bloccato() or not ((public.get_my_company_id()=p_company and public.user_can_access_company(p_company) is true and public.puo_gestire_documento_fiscale(p_company,'fattura') is true) or public.user_can_write_accountant_company(p_company) is true)
+ if auth.uid() is null or public.utente_bloccato() or public.utente_e_cliente_esterno() or not ((public.get_my_company_id()=p_company and public.user_can_access_company(p_company) is true and public.puo_gestire_documento_fiscale(p_company,'fattura') is true) or public.user_can_write_accountant_company(p_company) is true)
   or private.fattura_collisioni_candidato_visibile(p_company,p_archivio_a,p_id_a) is not true or private.fattura_collisioni_candidato_visibile(p_company,p_archivio_b,p_id_b) is not true then raise exception 'Documenti non disponibili con i permessi correnti' using errcode='42501';end if;
  if not exists(select 1 from private.fattura_collisioni_segnalazioni v where v.company_id=p_company and (v.archivio_a,v.id_a,v.archivio_b,v.id_b)=(p_archivio_a,p_id_a,p_archivio_b,p_id_b)) then raise exception 'Segnalazione cambiata: ricarica';end if;
  select revisione into a from private.fattura_collisioni_candidati where archivio=p_archivio_a and id=p_id_a and company_id=p_company;
  select revisione into b from private.fattura_collisioni_candidati where archivio=p_archivio_b and id=p_id_b and company_id=p_company;
  if a is null or b is null then raise exception 'Documenti non disponibili';end if;
  if a is distinct from p_versione_a or b is distinct from p_versione_b then raise exception 'Documenti cambiati: ricarica prima di confermare' using errcode='40001';end if;
- insert into private.fattura_collisioni_decisioni(company_id,archivio_a,id_a,archivio_b,id_b,versione_a,versione_b,decisione,actor) values(p_company,p_archivio_a,p_id_a,p_archivio_b,p_id_b,a,b,'distinti',auth.uid());
+ insert into private.fattura_collisioni_decisioni(company_id,archivio_a,id_a,archivio_b,id_b,versione_a,versione_b,decisione,actor)
+ values(p_company,p_archivio_a,p_id_a,p_archivio_b,p_id_b,a,b,'distinti',auth.uid())
+ on conflict on constraint fattura_collisioni_decisione_versioni_key do nothing;
 end$$;
 revoke all on function private.fattura_collisioni_verifica_riepilogo(uuid,text),public.fattura_collisioni_conferma_distinti(uuid,text,uuid,text,uuid,bigint,bigint) from public,anon,authenticated;
 grant execute on function public.fattura_collisioni_conferma_distinti(uuid,text,uuid,text,uuid,bigint,bigint) to authenticated;
@@ -274,9 +343,9 @@ begin
  if accesso_fatturazione then
  select coalesce(jsonb_agg(jsonb_build_object(
   'id',e.id,'numero',e.numero,'data_emissione',e.data_emissione,'data_scadenza',i.due_date,'pagato_at',i.payment_date,'stato',e.stato,'tipo',e.tipo,
-  'totale_da_pagare',e.totale_da_pagare,'totale_documento',e.totale_documento,'importo_pagato',e.importo_pagato,
+  'totale_da_pagare',case when i.total is not null then e.totale_da_pagare end,'totale_documento',i.total,'importo_pagato',i.paid_amount,
   'stornato',e.stornato,'origine',e.origine,'cliente_snapshot',e.cliente_snapshot,
-  'imponibile_totale',e.imponibile_totale,'iva_totale',e.iva_totale) order by e.id),'[]'::jsonb)
+  'imponibile_totale',i.subtotal,'iva_totale',i.tax_amount) order by e.id),'[]'::jsonb)
  into importate from public.documenti_fiscali_elenco_operativo e join public.invoices i on i.id=e.id and i.company_id=e.company_id
  where e.company_id=p_company and e.origine='importata' and e.ordine_id=p_order and e.deleted_at is null;
  else importate:='[]'::jsonb;end if;
@@ -319,6 +388,7 @@ begin
  if private.fattura_collisioni_candidato_visibile(p_company,p_archivio_a,p_id_a) is not true or private.fattura_collisioni_candidato_visibile(p_company,p_archivio_b,p_id_b) is not true then raise exception 'Documenti non disponibili con i permessi correnti' using errcode='42501';end if;
  select * into s from private.fattura_collisioni_segnalazioni where company_id=p_company and (archivio_a,id_a,archivio_b,id_b)=(p_archivio_a,p_id_a,p_archivio_b,p_id_b);
  if not found then raise exception 'Segnalazione non disponibile';end if;
+ perform private.fattura_collisioni_blocca_fonti(p_company,p_id_a,p_company,p_id_b);
  perform 1 from private.fattura_collisioni_bucket k where k.company_id=p_company and k.numero in (
   select c.numero from private.fattura_collisioni_candidati c where c.company_id=p_company
    and (c.archivio,c.id) in ((p_archivio_a,p_id_a),(p_archivio_b,p_id_b)))
@@ -395,11 +465,97 @@ begin
 end$$;
 revoke all on function public.fattura_iva_verifica_azienda(uuid,date,date) from public,anon;
 grant execute on function public.fattura_iva_verifica_azienda(uuid,date,date) to authenticated;
+-- Il protocollo storico identifica lato+UUID, senza archivio. Due vere
+-- vendite con lo stesso UUID non possono ereditare la medesima assegnazione.
+create schema if not exists fatture_verifica_accesso;
+revoke all on schema fatture_verifica_accesso from public,anon,authenticated,service_role;
+create function fatture_verifica_accesso.protocollo_ambiguo(p_company uuid,p_documento uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or public.utente_bloccato() or public.utente_e_cliente_esterno()
+  or not ((public.get_my_company_id()=p_company and public.user_can_access_company(p_company) is true
+     and public.puo_gestire_documento_fiscale(p_company,'fattura') is true)
+    or public.user_can_read_accountant_company(p_company) is true) then
+  raise exception 'Accesso negato' using errcode='42501';
+ end if;
+ if pg_catalog.row_security_active('public.invoices'::regclass)
+    or pg_catalog.row_security_active('public.documenti_fiscali'::regclass) then
+  raise exception 'Fonte del protocollo non verificabile' using errcode='42501';
+ end if;
+ -- Include anche le copie fuori periodo o cestinate: nessuna prova dimostra
+ -- a quale archivio fosse stato assegnato un protocollo legacy.
+ return exists(select from private.fattura_protocollo_fonti_ambigue a where a.company_id=p_company and a.id=p_documento)
+    or (exists(select from public.invoices i where i.company_id=p_company and i.id=p_documento)
+    and exists(select from public.documenti_fiscali d where d.company_id=p_company and d.id=p_documento));
+end$$;
+revoke all on function fatture_verifica_accesso.protocollo_ambiguo(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function fatture_verifica_accesso.protocollo_ambiguo(uuid,uuid) to authenticated;
+create function private.fattura_protocollo_ambiguo(p_company uuid,p_documento uuid)
+returns boolean language sql stable security invoker set search_path=''
+begin atomic
+ select fatture_verifica_accesso.protocollo_ambiguo(p_company,p_documento);
+end;
+revoke all on function private.fattura_protocollo_ambiguo(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.fattura_protocollo_ambiguo(uuid,uuid) to authenticated;
+-- La lista per il registro è calcolata una sola volta, non autorizzata
+-- nuovamente per ogni riga della proiezione annuale.
+create function fatture_verifica_accesso.protocolli_ambigui(p_company uuid)
+returns uuid[] language plpgsql stable security definer set search_path='' as $$
+begin
+ perform fatture_verifica_accesso.protocollo_ambiguo(p_company,null);
+ return array(select a.id from private.fattura_protocollo_fonti_ambigue a where a.company_id=p_company
+  union select i.id from public.invoices i join public.documenti_fiscali d on d.id=i.id and d.company_id=i.company_id
+  where i.company_id=p_company);
+end$$;
+create function fatture_verifica_accesso.verifica_protocollo(p_company uuid,p_documento uuid)
+returns void language plpgsql stable security definer set search_path='' as $$
+begin
+ if fatture_verifica_accesso.protocollo_ambiguo(p_company,p_documento) then
+  raise exception 'Protocollo da verificare: UUID presente in due archivi o fonte storica non univoca.' using errcode='22023';
+ end if;
+ -- Una proiezione senza soppressioni non autorizza a protocollare due copie
+ -- ancora da riconciliare. Le decisioni Distinti rimangono la prova richiesta.
+ if exists(select from private.fattura_collisioni_segnalazioni s
+  join private.fattura_collisioni_candidati a on (a.archivio,a.id)=(s.archivio_a,s.id_a)
+  join private.fattura_collisioni_candidati b on (b.archivio,b.id)=(s.archivio_b,s.id_b)
+  where s.company_id=p_company and (s.id_a=p_documento or s.id_b=p_documento)
+   and not exists(select from private.fattura_collisioni_decisioni d
+    where d.company_id=s.company_id and (d.archivio_a,d.id_a,d.archivio_b,d.id_b)=(s.archivio_a,s.id_a,s.archivio_b,s.id_b)
+     and d.versione_a=a.revisione and d.versione_b=b.revisione and d.decisione='distinti')) then
+  raise exception 'Documenti potenzialmente sovrapposti: verifica la fonte prima di assegnare il protocollo' using errcode='P0001';
+ end if;
+end$$;
+revoke all on function fatture_verifica_accesso.protocolli_ambigui(uuid),
+ fatture_verifica_accesso.verifica_protocollo(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function fatture_verifica_accesso.protocolli_ambigui(uuid),
+ fatture_verifica_accesso.verifica_protocollo(uuid,uuid) to authenticated;
+create function private.fattura_protocolli_ambigui(p_company uuid)
+returns uuid[] language sql stable security invoker set search_path=''
+begin atomic
+ select fatture_verifica_accesso.protocolli_ambigui(p_company);
+end;
+create function private.fattura_protocollo_verifica(p_company uuid,p_documento uuid)
+returns void language sql stable security invoker set search_path=''
+begin atomic
+ select fatture_verifica_accesso.verifica_protocollo(p_company,p_documento);
+end;
+revoke all on function private.fattura_protocolli_ambigui(uuid),private.fattura_protocollo_verifica(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.fattura_protocolli_ambigui(uuid),private.fattura_protocollo_verifica(uuid,uuid) to authenticated;
+create function private.fattura_protocollo_fonte_univoca(p_company uuid,p_documento uuid)
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('fattura-fonte:'||p_company||':'||p_documento,0));
+ perform private.fattura_protocollo_verifica(p_company,p_documento);
+end$$;
+revoke all on function private.fattura_protocollo_fonte_univoca(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.fattura_protocollo_fonte_univoca(uuid,uuid) to authenticated;
+
 create function public.fattura_iva_documenti_protetti(p_company uuid,p_dal date,p_al date,p_solo_senza_importi boolean default false) returns jsonb language plpgsql stable security invoker set search_path='' as $$
-declare n bigint; risultato jsonb;
+declare n bigint; risultato jsonb; ambigui uuid[];
 begin
  if p_company is null or p_dal is null or p_al is null or p_al<p_dal then raise exception 'Periodo non valido' using errcode='22023';end if;
  perform public.fattura_iva_verifica_azienda(p_company,p_dal,p_al);
+ perform private.fattura_registro_verifica_completezza(p_company,p_dal,p_al,p_solo_senza_importi);
  -- Conserva i grant della vista originaria anche per privilegi per colonna.
  perform company_id, deleted_at, data_emissione, origine from public.fatture_vendite_iva where false;
  select count(*) into n from (
@@ -423,7 +579,8 @@ begin
   return risultato;
  end if;
  perform tipo, riepilogo_iva, stato, esigibilita_iva from public.fatture_vendite_iva where false;
- select coalesce(jsonb_agg(jsonb_build_object('id',d.id,'origine',d.origine,'tipo',d.tipo,'numero',d.numero,'data_emissione',d.data_emissione,'cliente_snapshot',d.cliente_snapshot,'imponibile_totale',d.imponibile_totale,'iva_totale',d.iva_totale,'totale_documento',d.totale_documento,'riepilogo_iva',d.riepilogo_iva,'stato',d.stato,'esigibilita_iva',d.esigibilita_iva) order by d.data_emissione,d.id,d.origine),'[]'::jsonb) into risultato
+ ambigui:=private.fattura_protocolli_ambigui(p_company);
+ select coalesce(jsonb_agg(jsonb_build_object('id',d.id,'origine',d.origine,'protocollo_ambiguo',d.id=any(ambigui),'tipo',d.tipo,'numero',d.numero,'data_emissione',d.data_emissione,'cliente_snapshot',d.cliente_snapshot,'imponibile_totale',d.imponibile_totale,'iva_totale',d.iva_totale,'totale_documento',d.totale_documento,'riepilogo_iva',d.riepilogo_iva,'stato',d.stato,'esigibilita_iva',d.esigibilita_iva) order by d.data_emissione,d.id,d.origine),'[]'::jsonb) into risultato
  from public.fatture_vendite_iva d where d.company_id=p_company and d.deleted_at is null and d.data_emissione between p_dal and p_al and (d.origine <> 'nativa' or not exists(select 1 from public.documenti_fiscali s where s.id=d.id and s.company_id=p_company and upper(btrim(coalesce(s.sdi_stato,'')))='NS'));
  return risultato;
 end$$;
@@ -455,6 +612,37 @@ begin
 end$$;
 revoke all on function public.fattura_iva_documenti_protetti(uuid,date,date,boolean) from public,anon;
 grant execute on function public.fattura_iva_documenti_protetti(uuid,date,date,boolean) to authenticated;
+
+-- Una scrittura contabile può avere una data diversa da quella del documento.
+-- Ricava data e origine dalle fonti visibili, quindi legge il giorno effettivo
+-- con le stesse guardie del registro, nello snapshot di questa chiamata.
+create function public.fattura_fonte_vendita_protetta(p_company uuid,p_id uuid,p_origine text default null)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+declare data_documento date; origine_documento text; numero_fonti bigint; risultato jsonb;
+begin
+ if p_company is null or p_id is null or p_origine not in ('nativa','importata') then
+  raise exception 'Riferimento documento non valido' using errcode='22023';
+ end if;
+ if p_origine is null and private.fattura_protocollo_ambiguo(p_company,p_id) then
+  raise exception 'Documento sorgente da verificare';
+ end if;
+ select min(f.data_documento),min(f.origine),count(*) into data_documento,origine_documento,numero_fonti
+ from (
+  select d.data_emissione data_documento,'nativa'::text origine from public.documenti_fiscali d
+  where d.company_id=p_company and d.id=p_id and d.deleted_at is null and p_origine is distinct from 'importata'
+  union all
+  select i.issue_date,'importata'::text from public.invoices i
+  where i.company_id=p_company and i.id=p_id and i.deleted_at is null and p_origine is distinct from 'nativa'
+ ) f;
+ if numero_fonti<>1 or data_documento is null then raise exception 'Documento sorgente da verificare';end if;
+ select jsonb_agg(r.documento) into risultato
+ from jsonb_array_elements(public.fattura_iva_documenti_protetti(p_company,data_documento,data_documento)) r(documento)
+ where r.documento->>'id'=p_id::text and r.documento->>'origine'=origine_documento;
+ if risultato is null or jsonb_array_length(risultato)<>1 then raise exception 'Documento sorgente da verificare';end if;
+ return risultato->0;
+end$$;
+revoke all on function public.fattura_fonte_vendita_protetta(uuid,uuid,text) from public,anon;
+grant execute on function public.fattura_fonte_vendita_protetta(uuid,uuid,text) to authenticated;
 
 -- Le RPC dei tre rapporti CG verificano le collisioni dopo i controlli di
 -- accesso originali. Le fonti restano leggibili solo dai proprietari delle
@@ -549,7 +737,7 @@ grant execute on function private.fattura_collisioni_verifica_lettura(uuid,text,
 -- L'utente deve poter invocare soltanto la verifica che ricava la visibilità
 -- dalla RLS. Il confronto non è risolvibile per nome dal client, che non può
 -- sostituire i conteggi della query con valori scelti.
-create schema fatture_verifica_accesso;
+create schema if not exists fatture_verifica_accesso;
 revoke all on schema fatture_verifica_accesso from public,anon,authenticated,service_role;
 
 create function fatture_verifica_accesso.autorizza_iva(
@@ -972,3 +1160,92 @@ begin
   execute definizione;
  end loop;
 end$$;
+
+
+-- Modifica le implementazioni effettive conservando dispatcher, ACL e RLS.
+-- La stessa serratura viene usata dai trigger di entrambe le sorgenti.
+do $$
+declare ramo record; definizione text; vista text; percorso text:=current_setting('search_path');
+ ancora text := 'PERFORM 1 FROM public.iva_sezionali WHERE id=s.id FOR UPDATE;';
+ fonte text:='public.fatture_vendite_iva f';
+ scarto text:=$a$d.sdi_stato='NS'$a$;
+ stati text:=$a$f.stato NOT IN ('bozza','annullata','scartata','rifiutata')$a$;
+begin
+ perform set_config('search_path','',true);
+ vista:=rtrim(pg_get_viewdef('private.cg_fatture_vendite_iva_fonti'::regclass,true),E'; \n\t');
+ perform set_config('search_path',percorso,true);
+ for ramo in select * from private.fattura_rpc_implementazioni('public.iva_assegna_protocollo(uuid,uuid,date,integer)'::regprocedure) loop
+  definizione:=pg_get_functiondef(ramo.funzione);
+  if length(definizione)-length(replace(definizione,ancora,''))<>length(ancora) then
+   raise exception 'Implementazione protocolli inattesa: migrazione da verificare' using errcode='55000';
+  end if;
+  if length(definizione)-length(replace(definizione,fonte,''))<>length(fonte)
+   or length(definizione)-length(replace(definizione,scarto,''))<>length(scarto)
+   or length(definizione)-length(replace(definizione,stati,''))<>length(stati) then
+   raise exception 'Eleggibilità protocolli inattesa: migrazione da verificare' using errcode='55000';
+  end if;
+  definizione:=replace(definizione,fonte,'('||vista||') f');
+  definizione:=replace(definizione,scarto,$a$upper(btrim(coalesce(d.sdi_stato,'')))='NS'$a$);
+  definizione:=replace(definizione,stati,$a$f.stato NOT IN ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','scartata','rifiutata','in_invio','errore')$a$);
+  execute replace(definizione,ancora,ancora||E'\n  IF s.lato=''vendite'' THEN PERFORM private.fattura_protocollo_fonte_univoca(s.company_id,p_documento); END IF;');
+ end loop;
+end$$;
+
+
+-- Registro e controllo annuale leggono sotto la RLS. Anche una normale
+-- policy restrittiva, non solo le regole commerciali, può occultare una
+-- fonte e trasformare un totale aziendale in un totale parziale.
+create function fatture_verifica_accesso.conta_fonti_registro(
+ p_company uuid,p_dal date,p_al date,p_controllo boolean
+) returns bigint[] language sql stable security invoker set search_path=''
+begin atomic
+ select array[
+  (select count(*) from public.invoices i where i.company_id=p_company
+   and i.deleted_at is null and i.issue_date between p_dal and p_al),
+  (select count(*) from public.invoice_lines l join public.invoices i on i.id=l.invoice_id
+   where i.company_id=p_company and i.deleted_at is null and i.issue_date between p_dal and p_al),
+  (select count(*) from public.documenti_fiscali d where d.company_id=p_company
+   and d.deleted_at is null and d.data_emissione between p_dal and p_al),
+  (select count(*) from public.fatture_ricevute f where f.company_id=p_company
+   and f.stato<>'rifiutata' and (not p_controllo or f.data_fattura between p_dal and p_al)),
+  (select count(*) from public.iva_protocolli p where p.company_id=p_company and p.annullato_il is null),
+  (select count(*) from public.iva_sezionali s where s.company_id=p_company),
+  (select count(*) from public.iva_codici c where c.company_id=p_company)
+ ];
+end;
+create function fatture_verifica_accesso.confronta_fonti_registro(
+ p_company uuid,p_dal date,p_al date,p_controllo boolean,p_visibili bigint[]
+) returns void language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or coalesce(current_setting('role',true),'')<>'authenticated'
+  or p_company is null or public.utente_bloccato() or public.utente_e_cliente_esterno()
+  or not ((public.get_my_company_id()=p_company and public.user_can_access_company(p_company) is true
+     and public.puo_gestire_documento_fiscale(p_company,'fattura') is true)
+    or public.user_can_read_accountant_company(p_company) is true) then
+  raise exception 'Accesso negato' using errcode='42501';
+ end if;
+ if p_dal is null or p_al is null or p_al<p_dal or p_controllo is null then
+  raise exception 'Periodo non valido' using errcode='22023';
+ end if;
+ if exists(select from unnest(array['public.invoices'::regclass,'public.invoice_lines'::regclass,
+  'public.documenti_fiscali'::regclass,'public.fatture_ricevute'::regclass,
+  'public.iva_protocolli'::regclass,'public.iva_sezionali'::regclass,'public.iva_codici'::regclass]) f(relazione)
+  where pg_catalog.row_security_active(f.relazione)) then
+  raise exception 'Dati fiscali non disponibili con i permessi correnti' using errcode='42501';
+ end if;
+ if p_visibili is distinct from fatture_verifica_accesso.conta_fonti_registro(p_company,p_dal,p_al,p_controllo) then
+  raise exception 'Dati fiscali non disponibili con i permessi correnti' using errcode='42501';
+ end if;
+end$$;
+revoke all on function fatture_verifica_accesso.conta_fonti_registro(uuid,date,date,boolean),
+ fatture_verifica_accesso.confronta_fonti_registro(uuid,date,date,boolean,bigint[]) from public,anon,authenticated,service_role;
+grant execute on function fatture_verifica_accesso.conta_fonti_registro(uuid,date,date,boolean),
+ fatture_verifica_accesso.confronta_fonti_registro(uuid,date,date,boolean,bigint[]) to authenticated;
+create function private.fattura_registro_verifica_completezza(p_company uuid,p_dal date,p_al date,p_controllo boolean)
+returns void language sql stable security invoker set search_path=''
+begin atomic
+ select fatture_verifica_accesso.confronta_fonti_registro(p_company,p_dal,p_al,p_controllo,
+        fatture_verifica_accesso.conta_fonti_registro(p_company,p_dal,p_al,p_controllo));
+end;
+revoke all on function private.fattura_registro_verifica_completezza(uuid,date,date,boolean) from public,anon,authenticated,service_role;
+grant execute on function private.fattura_registro_verifica_completezza(uuid,date,date,boolean) to authenticated;

@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient, type RefetchOptions } from "@tan
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { isTipoVendita } from "@/lib/fatturazione/registroVendite";
+import { importoDocumentoValido } from "@/lib/fatturazione/incassoQuotaCommessa";
+import { isDocumentoScartatoSdi, isTipoVendita } from "@/lib/fatturazione/registroVendite";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -26,6 +27,16 @@ interface OrderJoined {
 }
 
 export type FatturaJoined = FatturaCommessa;
+
+function importiDocumento(f: FatturaJoined) {
+  return {
+    totale_documento: importoDocumentoValido(f.totale_documento),
+    totale_da_pagare: importoDocumentoValido(f.totale_da_pagare),
+    importo_pagato: importoDocumentoValido(f.importo_pagato),
+    imponibile_totale: importoDocumentoValido(f.imponibile_totale),
+    iva_totale: importoDocumentoValido(f.iva_totale),
+  };
+}
 
 // ─── Ordini collegati a una fattura ───────────────────────────
 
@@ -108,10 +119,11 @@ export function useFattureByOrdine(ordineId: string | undefined) {
       const native = data.native.map((f): FatturaJoined => {
         if (!f.id || !statiQuote.has(f.id)) throw new Error("Documenti o ripartizioni non disponibili");
         const q = statiQuote.get(f.id)!;
-        const lordo = Math.abs(Number(f.totale_documento));
+        const importi = importiDocumento(f);
+        const lordo = importi.totale_documento == null ? null : Math.abs(importi.totale_documento);
         const notaIncerta = Number(f.stornato) > 0 && q.stato === "quota" &&
-          (!Number.isFinite(lordo) || (q.importo ?? 0) < lordo - 0.005);
-        return { ...f, origine: "nativa", importo_associato: q.stato === "quota" ? q.importo : null,
+          (lordo == null || (q.importo ?? 0) < lordo - 0.005);
+        return { ...f, ...importi, origine: "nativa", importo_associato: q.stato === "quota" ? q.importo : null,
           quota_da_verificare: q.stato === "da_verificare" || notaIncerta,
           solo_riferimento: q.stato === "riferimento" && isTipoVendita(f.tipo) };
       });
@@ -130,6 +142,7 @@ export function useFattureByOrdine(ordineId: string | undefined) {
         for (const f of native) {
           if (f.solo_riferimento || f.quota_da_verificare || !documentoConIncassi(f)) continue;
           const p = proiezioni.get(f.id);
+          if (!p && isDocumentoScartatoSdi(f.sdi_stato)) continue;
           if (!p) throw new Error("Incassi delle fatture non disponibili");
           f.credito_quota = p.credito; f.incassato_quota = p.incassato;
         }
@@ -137,7 +150,7 @@ export function useFattureByOrdine(ordineId: string | undefined) {
       // La RPC blocca le possibili collisioni: solo dopo una decisione esplicita
       // possono comparire due documenti distinti con dati fiscali coincidenti.
       const documenti = native.filter((f) => !f.solo_riferimento);
-      if (ambito === "completo") documenti.push(...data.importate.map((f): FatturaJoined => ({ ...f, origine: "importata", importo_associato: null })));
+      if (ambito === "completo") documenti.push(...data.importate.map((f): FatturaJoined => ({ ...f, ...importiDocumento(f), origine: "importata", importo_associato: null })));
       return { documenti, ambito };
     },
     enabled: !!ordineId && !!companyId,

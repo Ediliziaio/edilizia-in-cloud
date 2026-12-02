@@ -71209,5 +71209,8 @@ const dizionario: Dizionario = {
   "Verifica le quote della fattura prima di registrare l'incasso.": "Check the invoice allocations before recording the payment.",
   "Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.": "You can see documents from this system only. Your access does not include the job’s invoice totals.",
   "La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.": "Bank transfer allocations across jobs need verification. Bank totals are unavailable.",
+  "L’esito del movimento diviso precedente è ancora da verificare.": "The outcome of the previous split transaction still needs to be verified.",
+  "Verifica il movimento precedente": "Check the previous transaction",
+  "Protocollo da verificare: la fonte del documento non è univoca.": "Protocol needs verification: the document source is ambiguous.",
 };
 export default dizionario;

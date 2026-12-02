@@ -51,6 +51,14 @@ describe('Associazione fattura dagli incassi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collega fattura' }));
     await waitFor(() => expect(m.rpc).toHaveBeenCalledWith('collega_rata_fattura', { p_rata_id: 'r1', p_documento_id: 'f1' }));
   });
+  it('mantiene visibile la fattura importata con importo mancante senza mostrare uno zero', async () => {
+    m.invoices.push(invoice({ id: 'storica', numero: 'FT-INCERTA', origine: 'importata', totale_documento: null, totale_da_pagare: null }));
+    show();
+    const importata = await screen.findByRole('radio', { name: /FT-INCERTA/ });
+    expect(importata).toBeDisabled();
+    expect(importata).toHaveTextContent('Da verificare');
+    expect(importata).not.toHaveTextContent(/\b0,00/);
+  });
   it('un errore del servizio conserva scelta e popup, senza dichiarare successo', async () => {
     m.rpc.mockResolvedValue({ error: { message: 'La rata è già collegata' } }); show();
     const choice = await screen.findByRole('radio', { name: /FT-1/ }); fireEvent.click(choice);

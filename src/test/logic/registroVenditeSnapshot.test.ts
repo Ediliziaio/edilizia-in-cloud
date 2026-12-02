@@ -43,6 +43,19 @@ describe("Registro vendite in un'unica lettura", () => {
     expect(righe.reduce((sum, r) => sum + r.totale_documento, 0)).toBe(244);
   });
 
+  it("conserva entrambe le fonti quando numero, data, controparte e importi coincidono", async () => {
+    const numerata = nativa("nativa");
+    mock.rpc.mockResolvedValue({ data: [
+      { ...numerata, dati: { ...numerata.dati, numero: "42", cliente_snapshot: { partita_iva: "123" } } },
+      { origine: "importata", dati: {
+        id: "importata", invoice_number: "42", issue_date: "2026-12-01", document_type: "invoice", status: "issued",
+        client_vat_number: "123", subtotal: 100, tax_amount: 22, total: 122, paid_amount: 0,
+      } },
+    ], error: null });
+    const righe = await caricaRegistroVendite("azienda");
+    expect(righe.map(r => [r.origine, r.totale_documento])).toEqual([["nativa", 122], ["importata", 122]]);
+  });
+
   it.each([null, undefined, "", "  ", "non disponibile", true, Number.POSITIVE_INFINITY])("non converte un'IVA sconosciuta in zero: %s", async iva => {
     mock.rpc.mockResolvedValue({ data: [nativa("valida"), { origine: "importata", dati: {
       id: "incompleta", invoice_number: "2", issue_date: "2026-12-01", document_type: "invoice", status: "issued",
@@ -55,6 +68,32 @@ describe("Registro vendite in un'unica lettura", () => {
     const zero = nativa("zero"); zero.dati.iva_totale = 0;
     mock.rpc.mockResolvedValue({ data: [zero, { origine: "nativa", dati: { id: "bozza", tipo: "fattura", stato: "bozza" } }], error: null });
     const righe = await caricaRegistroVendite("azienda");
-    expect(righe).toHaveLength(2); expect(righe[0].iva_totale).toBe(0);
+    expect(righe).toHaveLength(2);
+    expect(righe[0].iva_totale).toBe(0);
+    expect(righe[1]).toMatchObject({
+      imponibile_totale: null, iva_totale: null, totale_documento: null, importo_pagato: null,
+    });
+  });
+
+  it("mantiene lo scarto SDI con un incasso reale anche quando gli importi fiscali sono ignoti", async () => {
+    mock.rpc.mockResolvedValue({ data: [nativa("valida"), {
+      origine: "nativa", dati: {
+        ...nativa("scartata").dati, stato: "pagata", sdi_stato: " ns ",
+        imponibile_totale: null, iva_totale: null, totale_documento: null, importo_pagato: 122,
+      },
+    }], error: null });
+    const righe = await caricaRegistroVendite("azienda");
+    expect(righe[1]).toMatchObject({
+      imponibile_totale: null, iva_totale: null, totale_documento: null, importo_pagato: 122,
+    });
+  });
+
+  it.each(["pagata", "rifiutata"])("sospende un incasso ignoto sullo scarto SDI con stato %s", async (stato) => {
+    mock.rpc.mockResolvedValue({ data: [{
+      origine: "nativa", dati: {
+        ...nativa("scartata").dati, stato, sdi_stato: " NS ", importo_pagato: null,
+      },
+    }], error: null });
+    await expect(caricaRegistroVendite("azienda")).rejects.toThrow("Importi del registro vendite da verificare");
   });
 });

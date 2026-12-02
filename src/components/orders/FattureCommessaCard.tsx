@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { OfficeSelect } from './OfficeSelect';
 import { formatCurrency } from '@/lib/formatters';
 import { incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
-import { documentoAnnullato, documentoConIncassi, riepilogoFattureCommessa, statoIncassoDocumento, type FatturaCommessa } from '@/lib/orders/fattureCommessa';
+import { documentoAnnullato, documentoConIncassi, importoFatturaCommessa, riepilogoFattureCommessa, statoIncassoDocumento, type FatturaCommessa } from '@/lib/orders/fattureCommessa';
 import { isDocumentoScartatoSdi, isNotaCredito, isTipoVendita } from '@/lib/fatturazione/registroVendite';
 import type { Installment } from '@/lib/orderUtils';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -25,7 +25,7 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
   const [kind,setKind] = useState('tutti');
   const stats = riepilogoFattureCommessa(documents);
   const quoteIncerte = pianoIncerto || documents.some(f => f.quota_da_verificare);
-  const deltaPiano = incassatoPiano == null ? 0 : Math.round((incassatoPiano - stats.incassato) * 100) / 100;
+  const deltaPiano = incassatoPiano == null || stats.incassato == null ? 0 : Math.round((incassatoPiano - stats.incassato) * 100) / 100;
   const arrotondamento = Math.abs(deltaPiano) === 0.01 && installments.length > 0 && installments.every(i => i.is_paid && i.documento_fiscale_id);
   const copies = documents.reduce((n,f)=>n+(f.copie_importate?.length ?? 0),0);
   const rateCollegate = (f: FatturaCommessa) => f.origine === 'importata' ? [] : installments.filter(i => i.documento_fiscale_id === f.id);
@@ -55,9 +55,9 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
     <div className="income-documents-header"><div><h3 className="flex items-center gap-2 font-semibold"><FileText className="h-4 w-4 text-primary" aria-hidden />{t("Fatture e documenti")} <span className="rounded-full border px-2 text-xs font-normal">{loading || error ? '—' : documents.length}</span></h3><p className="mt-1 text-xs text-muted-foreground">{t("Documenti esistenti di questa commessa, con rate e incassi collegati.")}</p></div>{actions && !pianoIncerto && <div className="income-document-actions">{actions}</div>}</div>
     {error ? <div role="alert" className="m-4 rounded-lg border border-amber-300 p-3 text-sm">{t("Documenti non disponibili: i totali non sono stati calcolati.")}<Button variant="outline" size="sm" onClick={onRetry}>{t("Riprova fatture")}</Button></div> : loading ? <Skeleton className="m-4 h-40" /> : <>
       {soloNative ? <p role="status" className="m-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p> : quoteIncerte ? <p role="alert" className="m-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">{t(pianoIncerto ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : "Le quote di alcune fatture sono da verificare. Apri i documenti per ripartire gli importi tra le commesse.")}</p> : <dl aria-label={t("Riepilogo fatture della commessa")} className="income-documents-totals">
-        <div><dt>{t("Fatturato emesso")}</dt><dd>{formatCurrency(stats.fatturato)}</dd><small>{t("IVA inclusa · al netto delle note di credito")}</small></div>
-        <div><dt>{t("Incassato sulle fatture")}</dt><dd>{formatCurrency(stats.incassato)}</dd><small>{t("Già registrato sui documenti")}</small></div>
-        <div><dt>{t("Da incassare sulle fatture")}</dt><dd data-due={stats.residuo>0}>{formatCurrency(stats.residuo)}</dd><small>{t("Escluse bozze e annullate")}</small></div>
+        <div><dt>{t("Fatturato emesso")}</dt><dd>{stats.fatturato == null ? t("Da verificare") : formatCurrency(stats.fatturato)}</dd><small>{t("IVA inclusa · al netto delle note di credito")}</small></div>
+        <div><dt>{t("Incassato sulle fatture")}</dt><dd>{stats.incassato == null ? t("Da verificare") : formatCurrency(stats.incassato)}</dd><small>{t("Già registrato sui documenti")}</small></div>
+        <div><dt>{t("Da incassare sulle fatture")}</dt><dd data-due={stats.residuo != null && stats.residuo > 0}>{stats.residuo == null ? t("Da verificare") : formatCurrency(stats.residuo)}</dd><small>{t("Escluse bozze e annullate")}</small></div>
       </dl>}
       <div className="income-documents-filters">
         {!soloNative && !pianoIncerto && <div className="income-document-tabs" role="group" aria-label={t("Filtra fatture per stato")}>{([
@@ -70,14 +70,14 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
         const scartata = isDocumentoScartatoSdi(f.sdi_stato);
         const state = statoVisibile(f);
         const quota = incassoQuotaCommessa(f), rates = rateCollegate(f);
-        const cash = documentoConIncassi(f) && !soloNative && !pianoIncerto && !f.quota_da_verificare;
-        const esigibile = cash && !scartata;
-        const value=Number(f.importo_associato ?? f.totale_documento ?? f.totale_da_pagare);
+        const cash = documentoConIncassi(f) && !soloNative && (!pianoIncerto || scartata) && !f.quota_da_verificare;
+        const residuo = cash && !scartata ? quota.residuo : null;
+        const value = importoFatturaCommessa(f);
         return <tr key={`${f.origine ?? 'nativa'}:${f.id}`} data-inactive={documentoAnnullato(f) || f.stato==='stornata'}>
           <td><Link className="font-medium text-primary hover:underline" to={url(f)}>{f.numero || t("Senza numero")}</Link><span className="mt-0.5 block text-xs text-muted-foreground">{tipi[f.tipo] ? t(tipi[f.tipo]) : f.tipo} · {dataIt(f.data_emissione)}{f.origine==='importata' ? ` · ${t("importata")}` : ''}</span><span className="income-document-status" data-state={state}>{t(state)}</span>{!!f.copie_importate?.length && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{f.copie_da_verificare ? t("Copie con dati diversi · verifica") : t("Copia importata ({n})", { n: f.copie_importate.length })}</summary>{f.copie_da_verificare && <p className="my-1 text-amber-800">{t("Stato o incassi diversi tra le copie. I totali usano il documento nativo: verifica i due originali prima di registrare altri incassi.")}</p>}{f.copie_importate.map(copy=><Link className="mt-1 block text-primary hover:underline" key={copy.id} to={`/azienda/documenti/importata/${copy.id}`}>{t("Apri {numero}", { numero: copy.numero })}</Link>)}</details>}</td>
           <td>{rates.length ? rates.map(r=><span className="block" key={r.id}>{r.label}</span>) : <span className="text-xs text-muted-foreground">{isTipoVendita(f.tipo) && !isNotaCredito(f.tipo) ? t("Nessuna rata collegata") : '—'}</span>}</td>
-          <td className="tabular-nums">{f.quota_da_verificare ? t("Da verificare") : formatCurrency(isNotaCredito(f.tipo) ? -Math.abs(value) : value)}{!f.quota_da_verificare && f.importo_associato!=null && <small className="block text-xs text-muted-foreground">{t("Quota della commessa")}</small>}</td>
-          <td className="tabular-nums">{cash ? formatCurrency(quota.incassato) : '—'}</td><td className="tabular-nums" data-due={esigibile && quota.residuo>0}>{esigibile ? formatCurrency(quota.residuo) : '—'}</td>
+          <td className="tabular-nums">{value == null ? t("Da verificare") : formatCurrency(isNotaCredito(f.tipo) ? -Math.abs(value) : value)}{!f.quota_da_verificare && f.importo_associato!=null && <small className="block text-xs text-muted-foreground">{t("Quota della commessa")}</small>}</td>
+          <td className="tabular-nums">{cash && quota.incassato != null ? formatCurrency(quota.incassato) : '—'}</td><td className="tabular-nums" data-due={residuo != null && residuo > 0}>{residuo == null ? '—' : formatCurrency(residuo)}</td>
           <td><div className="flex justify-end gap-1"><Button variant="outline" size="sm" asChild><Link to={url(f)}>{t("Apri")}</Link></Button>{f.origine!=='importata' && <Button type="button" variant="ghost" size="icon" aria-label={`PDF ${f.numero}`} onClick={()=>onDownload(f)}><Download className="h-4 w-4" aria-hidden /></Button>}</div></td>
         </tr>;
       })}</tbody></table></div> : <div className="m-4 rounded-lg border border-dashed p-5 text-center text-sm"><p>{documents.length ? t("Nessun documento corrisponde ai filtri.") : t("Nessun documento fiscale collegato a questa commessa.")}</p>{documents.length>0 && <Button variant="link" size="sm" onClick={()=>{setFilter('tutti');setKind('tutti');setSearch('');}}>{t("Mostra tutti i documenti")}</Button>}</div>}

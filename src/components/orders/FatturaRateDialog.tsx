@@ -27,7 +27,10 @@ export default function FatturaRateDialog({orderId,invoiceId,onClose}:{orderId:s
  const rate=useQuery({queryKey:['rate-fatture-disponibili',company,orderId,'ripartizione'],enabled:!!company,queryFn:async()=>{
   const r=await supabase.from('order_installments').select('*').eq('order_id',orderId).order('position');if(r.error)throw r.error;return r.data as unknown as Installment[];
  }});
- const fatture=(invoices.data??[]).filter(f=>f.origine!=='importata'&&!f.quota_da_verificare&&(f.importo_associato==null||Math.round(Number(f.importo_associato)*100)===Math.round(Math.abs(Number(f.totale_documento))*100))&&!['annullata','stornata'].includes(f.stato)&&['fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_differita_b','fattura_riepilogativa'].includes(f.tipo));
+ const fatture=(invoices.data??[]).filter(f=>f.origine!=='importata'&&!f.quota_da_verificare
+  && f.totale_documento!=null && f.totale_da_pagare!=null && f.importo_pagato!=null
+  && (f.importo_associato==null||Math.round(f.importo_associato*100)===Math.round(Math.abs(f.totale_documento)*100))
+  && !['annullata','stornata'].includes(f.stato)&&['fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_differita_b','fattura_riepilogativa'].includes(f.tipo));
  const doc=fatture.find(f=>f.id===documento);
  const selected=ids??(rate.data??[]).filter(r=>r.documento_fiscale_id===documento).map(r=>r.id!);
  const selectedRate=(rate.data??[]).filter(r=>r.id&&selected.includes(r.id));

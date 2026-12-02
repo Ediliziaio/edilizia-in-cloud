@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { documentoNelRegistro, importoConSegno, isDocumentoEmesso, nomeIntestatario, totaliVendite, tutteLePagine, unisciRegistroVendite, type RigaVendite } from "@/lib/fatturazione/registroVendite";
+import { documentoNelRegistro, identitaTipoDocumento, importoConSegno, isDocumentoEmesso, nomeIntestatario, totaliVendite, tutteLePagine, type RigaVendite } from "@/lib/fatturazione/registroVendite";
 import { classificaClienti, conteggiPreparazione, fatturatoPeriodo } from "@/lib/fatturazione/statisticheVendite";
 
 const riga = (extra: Partial<RigaVendite> = {}): RigaVendite => ({ id: "1", origine: "nativa", numero: "1/26", data_emissione: "2026-10-01", tipo: "fattura", stato: "emessa", cliente_snapshot: { nome: "Mario", cognome: "Rossi", codice_fiscale: "RSSMRA80A01H501U" }, imponibile_totale: 100, iva_totale: 22, totale_documento: 122, importo_pagato: 0, ...extra });
@@ -14,19 +14,12 @@ describe("Registro vendite unico", () => {
     expect(fatturatoPeriodo(docs, "2026-01-01", "2027-01-01")).toEqual({ imponibile: 270, fatture: 2 });
     expect(conteggiPreparazione(docs).bozze).toBe(1);
   });
-  it("deduplica solo la copia importata identica di un documento emesso", () => {
-    const n = riga();
-    expect(unisciRegistroVendite([n], [riga({ origine: "importata", tipo: "invoice" })])).toHaveLength(1);
-    for (const extra of [{ numero: "2/26" }, { data_emissione: "2025-10-01" }, { totale_documento: 123 }, { cliente_snapshot: {} }, { tipo: "credit_note" }, { cliente_snapshot: { codice_fiscale: "ALTROCLIENTE" } }]) expect(unisciRegistroVendite([n], [riga({ origine: "importata", ...extra })])).toHaveLength(2);
-    expect(unisciRegistroVendite([riga({ stato: "bozza" })], [riga({ origine: "importata" })])).toHaveLength(2);
-  });
   it("non confonde fatture, acconti e note di debito con altri tipi fiscali", () => {
-    const n = riga();
-    for (const tipo of ["nota_debito", "TD05", "TD02"]) expect(unisciRegistroVendite([n], [riga({ id: "2", origine: "importata", tipo })])).toHaveLength(2);
-    expect(unisciRegistroVendite([riga({ tipo: "nota_debito" })], [riga({ id: "2", origine: "importata", tipo: "TD05" })])).toHaveLength(1);
+    for (const tipo of ["nota_debito", "TD05", "TD02"]) expect(identitaTipoDocumento(tipo)).not.toBe(identitaTipoDocumento("fattura"));
+    expect(identitaTipoDocumento("nota_debito")).toBe("TD05");
   });
   it.each([["fattura_pa", "TD01"], ["acconto_fattura", "TD02"], ["acconto_parcella", "TD03"], ["parcella", "TD06"], ["fattura_riepilogativa", "TD24"], ["fattura_accompagnatoria", "TD24"], ["fattura_differita_b", "TD25"]])("riconosce %s e %s come stesso tipo fiscale", (nativo, xml) => {
-    expect(unisciRegistroVendite([riga({ tipo: nativo })], [riga({ id: "2", origine: "importata", tipo: xml })])).toHaveLength(1);
+    expect(identitaTipoDocumento(nativo)).toBe(identitaTipoDocumento(xml));
   });
   it("classifica per identità fiscale, mantiene persone omonime separate e non inventa insoluti storici", () => {
     const docs = [riga(), riga({ id: "2", origine: "importata", imponibile_totale: 200 }), riga({ id: "3", tipo: "nota_credito", imponibile_totale: -30 }), riga({ id: "4", cliente_snapshot: { nome: "Mario", cognome: "Rossi", codice_fiscale: "ALTRO" }, imponibile_totale: 50 })];
@@ -63,7 +56,7 @@ describe("documento emesso", () => {
     const importata = riga({ origine: "importata", tipo: "invoice" });
     const nota = riga({ id: "nc", tipo: "nota_credito", imponibile_totale: -10, iva_totale: -2.20, totale_documento: -12.20 });
     const notaScartata = riga({ id: "nc-sc", tipo: "nota_credito", stato: "parzialmente_pagata", sdi_stato: " ns ", totale_documento: -30 });
-    const fonti = unisciRegistroVendite([scartata, nota, notaScartata], [importata]);
+    const fonti = [scartata, nota, notaScartata, importata];
     expect(fonti).toHaveLength(4);
     expect(fonti.filter(documentoNelRegistro)).toEqual([nota, importata]);
     expect(totaliVendite(fonti)).toEqual({ imponibile: 9000, iva: 1980, totale: 10980 });

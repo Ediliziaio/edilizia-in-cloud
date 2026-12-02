@@ -291,9 +291,25 @@ describe("Riepilogo fatture verificato", () => {
  });
  it("non converte importi mancanti o date non valide in dati attendibili", () => {
   const documento = { id: 'b', numero: '1', tipo: 'fattura', stato: 'emessa', totale_documento: 200, importo_pagato: 0 };
-  for (const patch of [{ totale_documento: null }, { totale_documento: '' }, { importo_pagato: '' }, { data_scadenza: '' }]) {
+  for (const patch of [{ totale_documento: '' }, { importo_pagato: '' }, { data_scadenza: '' }]) {
    expect(() => fattureProtettePerRiepilogo({ native: [], importate: [{ ...documento, ...patch }], attribuzioni: [], incassi: [] })).toThrow();
   }
+ });
+ it("mostra l'incasso dello scarto e omette i soli totali incompleti del PDF", () => {
+  const d = fattureProtettePerRiepilogo({
+   native: [{ id: 'ns', numero: 'FT-SCARTATA', tipo: 'fattura', stato: 'rifiutata', sdi_stato: ' ns ', totale_documento: 100, importo_pagato: 30 }],
+   importate: [{ id: 'imp', numero: 'FT-INCERTA', tipo: 'fattura', stato: 'emessa', totale_documento: null, importo_pagato: 7 }],
+   attribuzioni: [{ fattura_id: 'ns', stato: 'intera', importo: null }], incassi: [],
+  });
+  expect(d.fatture.map(f => ({ numero: f.numero, totale: f.totale, pagato: f.pagato }))).toEqual([
+   { numero: 'FT-SCARTATA', totale: 100, pagato: 30 },
+   { numero: 'FT-INCERTA', totale: null, pagato: 7 },
+  ]);
+  expect(totaliFatture(d.fatture)).toEqual({ emesso: null, incassato: 37, residuo: null });
+  const t = leggi(createOrdinePDFDocument({ ...base, dati: { ...dati, fatture: d.fatture, fattureAnnullate: d.annullate } }));
+  expect(t).toContain("FT-INCERTA");
+  expect(t).toContain("Importi da verificare");
+  expect(t).toMatch(/37,00/);
  });
  it("esclude stati non emessi e sottrae una TD08 anche con importo negativo", () => {
   const documento: Omit<FatturaRiepilogo, "numero" | "totale"> = { tipo: 'fattura', stato: 'emessa', data: null, scadenza: null, pagataIl: null, pagato: 0 };

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { formatCurrency } from "@/lib/formatters";
 import { useQuery } from "@tanstack/react-query";
 import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
-import { documentoNelRegistro, nomeIntestatario, chiaveClienteVendite, isDocumentoEmesso, isNotaCredito, isTipoVendita } from "@/lib/fatturazione/registroVendite";
+import { documentoNelRegistro, nomeIntestatario, chiaveClienteVendite, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -51,7 +51,7 @@ export default function ReportFatturazione() {
         if (documentoNelRegistro(doc)) {
           months[key].fatturato += doc.imponibile_totale;
           months[key].incassato += doc.importo_pagato;
-        } else if (doc.origine === "nativa" && isTipoVendita(doc.tipo) && !isNotaCredito(doc.tipo) && isDocumentoEmesso(doc.stato)) {
+        } else if (doc.origine === "nativa" && isTipoVendita(doc.tipo) && !isNotaCredito(doc.tipo) && statoConIncassiRilevabili(doc.stato, doc.sdi_stato) && doc.importo_pagato !== null) {
           months[key].incassato += doc.importo_pagato;
         }
       }

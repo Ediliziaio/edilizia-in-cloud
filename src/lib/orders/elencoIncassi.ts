@@ -15,11 +15,12 @@ export function vociIncassi(rate: Installment[], documents: FatturaCommessa[]): 
     if (documento) used.add(documento.id);
     // La query della fattura può aggiornarsi prima della scheda commessa. Stato e
     // parziale della riga devono leggere gli stessi incassi del dettaglio, senza scritture.
-    const leggibile = documento && documentoConIncassi(documento) && !isDocumentoScartatoSdi(documento.sdi_stato);
-    const aggiornata = leggibile && rata.documento_quota_lorda == null ? { ...rata,
+    const quota = documento ? incassoQuotaCommessa(documento) : null;
+    const aggiornata = documento && documentoConIncassi(documento) && !isDocumentoScartatoSdi(documento.sdi_stato)
+      && !documento.quota_da_verificare && quota?.residuo != null && rata.documento_quota_lorda == null ? { ...rata,
       is_paid: statoIncassoDocumento(documento) === 'Incassata',
       fattura: { id: documento.id, numero: documento.numero, stato: documento.stato,
-        importo_pagato: incassoQuotaCommessa(documento).incassato },
+        importo_pagato: quota.incassato },
     } : rata;
     return { key: `rata:${rata.id ?? rata.position}`, rata: aggiornata, documento };
   });

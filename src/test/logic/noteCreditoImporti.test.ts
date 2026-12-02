@@ -16,7 +16,7 @@ function catena(): Record<string, unknown> {
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ select: () => catena() }) } }));
 
-import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
+import { creaNotaCredito, stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
 import { calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 
 const riga = { id: "r", numero_linea: 1, descrizione: "Posa", quantita: 1, unita_misura: "pz", prezzo_unitario: 1000, imponibile: 1000, aliquota_iva: "22", imposta: 220, totale_riga: 1220 };
@@ -68,6 +68,16 @@ describe("nota di credito: importi", () => {
     stato.note = [{ totale_da_pagare: 122, totale_documento: 122 }];
     await expect(creaNotaCredito("f1", "totale")).rejects.toThrow(/storno parziale/);
     await expect(creaNotaCredito("f1", "parziale")).resolves.toBeTruthy();
+  });
+
+  it("esclude gli scarti SdI con spazi e minuscole dal totale stornato", async () => {
+    stato.note = [
+      { totale_da_pagare: 20, totale_documento: 20, sdi_stato: " ns " },
+      { totale_da_pagare: null, totale_documento: -10, sdi_stato: "RC" },
+    ];
+    await expect(stornatoDellaFattura("f1")).resolves.toBe(10);
+    stato.note.pop();
+    await expect(creaNotaCredito("f1", "totale")).resolves.toMatchObject({ documento_correlato_id: "f1" });
   });
 });
 

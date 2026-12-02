@@ -38,9 +38,20 @@ export function FiscalSourceViewer({
     enabled: open && !!company,
     queryFn: async ({ signal }) => {
       if (type === "vendite") {
-        if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Data del documento da verificare");
+        if (!date || !origin) {
+          const { data, error } = await supabase.rpc("fattura_fonte_vendita_protetta" as never, {
+            p_company: company, p_id: id, p_origine: origin ?? null,
+          } as never).abortSignal(signal);
+          if (error) throw error;
+          const fonte = data as Record<string, unknown> | null;
+          if (fonte?.id !== id || (fonte.origine !== "nativa" && fonte.origine !== "importata") || (origin && fonte.origine !== origin)) {
+            throw new Error("Documento sorgente da verificare");
+          }
+          return fonte;
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Data del documento da verificare");
         const righe = await leggiDocumentiIva<Record<string, unknown>>(company!, date, date, signal);
-        const corrispondenti = righe.filter(r => r.id === id && (!origin || r.origine === origin));
+        const corrispondenti = righe.filter(r => r.id === id && r.origine === origin);
         if (corrispondenti.length !== 1) throw new Error("Documento sorgente da verificare");
         return corrispondenti[0];
       }

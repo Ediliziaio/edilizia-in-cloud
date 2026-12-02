@@ -326,12 +326,45 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
   });
   it("un XML multicorpo invia entrambi i documenti alla stessa operazione atomica", async () => {
     const body = XML.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
-    const multicorpo = XML.replace("</p:FatturaElettronica>", body.replace("FPR 10/26", "FPR 11/26") + "</p:FatturaElettronica>");
+    const split = body.replace("FPR 10/26", "FPR 11/26").replace("</Imposta>", "</Imposta><EsigibilitaIVA>S</EsigibilitaIVA>");
+    const multicorpo = XML.replace("</p:FatturaElettronica>", split + "</p:FatturaElettronica>");
     const result = await importa({ xml_content: multicorpo });
     expect(result.status).toBe(200);
     expect(result.data.ids).toHaveLength(2);
     expect(runtime.db.rpcChiamate.filter(x => x.nome === "importa_xml_emessa_atomica")).toHaveLength(1);
     expect(runtime.db.tabelle.invoices.map(x => x.invoice_number)).toEqual(["FPR 10/26", "FPR 11/26"]);
+    expect(runtime.db.tabelle.invoices.map(x => x.external_tax_summary)).toEqual([
+      [{ aliquota: "22", natura: null, imponibile: 100, imposta: 22, esigibilita: "I" }],
+      [{ aliquota: "22", natura: null, imponibile: 100, imposta: 22, esigibilita: "S" }],
+    ]);
+    scarica.mockResolvedValue({ data: new NodeBlob([multicorpo]), error: null });
+    expect((await importa({ xml_content: multicorpo })).data).toMatchObject({ duplicate: true });
+
+    scarica.mockClear();
+    runtime.db.tabelle.invoices[1].external_tax_summary = runtime.db.tabelle.invoices[0].external_tax_summary;
+    expect((await importa({ xml_content: multicorpo })).status).toBe(409);
+    expect(scarica).not.toHaveBeenCalled();
+    expect(carica).toHaveBeenCalledOnce();
+  });
+  it.each(["<Imposta>errata</Imposta>", "<Imposta>22errata</Imposta>", ""])(
+    "ferma l'intero lotto se l'imposta del secondo corpo non è valida (%s)", async (campo) => {
+    const body = XML.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const errato = body.replace("FPR 10/26", "FPR 11/26").replace("<Imposta>22</Imposta>", campo);
+    const lotto = XML.replace("</p:FatturaElettronica>", errato + "</p:FatturaElettronica>");
+    expect((await importa({ xml_content: lotto })).status).toBe(422);
+    expect(carica).not.toHaveBeenCalled();
+    expect(runtime.db.rpcChiamate).toHaveLength(0);
+    expect(runtime.db.tabelle.invoices ?? []).toHaveLength(0);
+  });
+  it("conserva l'imposta zero e un totale esplicito pari a zero", async () => {
+    const esente = XML.replaceAll("<AliquotaIVA>22</AliquotaIVA>", "<AliquotaIVA>0</AliquotaIVA><Natura>N2.2</Natura>")
+      .replace("<Imposta>22</Imposta>", "<Imposta>0.00</Imposta>")
+      .replace("<ImportoTotaleDocumento>122.02</ImportoTotaleDocumento>", "<ImportoTotaleDocumento>0.00</ImportoTotaleDocumento>");
+    expect((await importa({ xml_content: esente })).status).toBe(200);
+    expect(runtime.db.tabelle.invoices[0]).toMatchObject({
+      tax_amount: 0, total: 0,
+      external_tax_summary: [{ aliquota: "0", natura: "N2.2", imponibile: 100, imposta: 0, esigibilita: "I" }],
+    });
   });
   it("un corpo nascosto al retry blocca il lotto prima di scaricare l'originale del primo", async () => {
     const corpo = XML.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];

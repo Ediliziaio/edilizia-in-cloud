@@ -71209,5 +71209,8 @@ const dizionario: Dizionario = {
   "Verifica le quote della fattura prima di registrare l'incasso.": "Prüfen Sie die Rechnungsanteile, bevor Sie die Zahlung erfassen.",
   "Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.": "Sie sehen nur die Dokumente aus der Verwaltungssoftware. Die Rechnungssummen des Projekts sind mit diesem Zugriff nicht verfügbar.",
   "La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.": "Die Zuordnung der Überweisungen zu den Aufträgen muss geprüft werden. Banksummen sind nicht verfügbar.",
+  "L’esito del movimento diviso precedente è ancora da verificare.": "Das Ergebnis der vorherigen aufgeteilten Buchung muss noch geprüft werden.",
+  "Verifica il movimento precedente": "Vorherige Buchung prüfen",
+  "Protocollo da verificare: la fonte del documento non è univoca.": "Protokoll prüfen: Die Dokumentquelle ist nicht eindeutig.",
 };
 export default dizionario;

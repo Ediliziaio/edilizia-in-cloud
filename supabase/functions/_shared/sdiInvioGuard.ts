@@ -274,8 +274,6 @@ export async function aggiornaStatoDaNotifica(
       : query.eq("cliente_snapshot->>tipo_cliente", attuale.tipo_cliente);
     const { data: scritto, error } = await query.select("id").maybeSingle();
     if (error || scritto) return { patch: scritto ? patch : null, error };
-    if (tentativo > 0) break;
-
     const { data, error: erroreLettura } = await db.from("documenti_fiscali").select(COLONNE_NOTIFICA_SDI)
       .eq("id", iniziale.id).eq("company_id", iniziale.company_id)
       .eq("sdi_id_trasmissione", trasmissione).eq("trasmissione", "sdi")
@@ -284,7 +282,17 @@ export async function aggiornaStatoDaNotifica(
     const corrente = data as DocumentoNotificaSdi | null;
     // Anche l'esito potrebbe essere avanzato. Il chiamante ricalcola il
     // patch da questa riga prima di ritentare.
-    if (!corrente || corrente.tipo_cliente !== iniziale.tipo_cliente) break;
+    if (!corrente) break;
+    if (STATI_NON_AGGIORNABILI_SDI.some(stato => stato === corrente.stato)) break;
+    if (corrente.tipo_cliente !== iniziale.tipo_cliente) {
+      return { patch: null, error: { message: "Documento modificato durante la notifica SDI. Riprovare la notifica." } };
+    }
+    if (tentativo > 0) {
+      // Due CAS falliti non equivalgono a un evento assorbito: una risposta
+      // positiva farebbe perdere definitivamente una notifica ancora attuale.
+      if (!preparaPatch(corrente)) break;
+      return { patch: null, error: { message: "Documento aggiornato durante la notifica SDI. Riprovare la notifica." } };
+    }
     attuale = corrente;
   }
   return { patch: null, error: null };

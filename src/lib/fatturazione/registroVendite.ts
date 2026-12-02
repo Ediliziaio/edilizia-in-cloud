@@ -9,10 +9,10 @@ export interface RigaVendite {
   sdi_stato?: string | null;
   anagrafica_id?: string | null;
   cliente_snapshot: { ragione_sociale?: string; nome?: string; cognome?: string; partita_iva?: string; codice_fiscale?: string };
-  imponibile_totale: number;
-  iva_totale: number;
-  totale_documento: number;
-  importo_pagato: number;
+  imponibile_totale: number | null;
+  iva_totale: number | null;
+  totale_documento: number | null;
+  importo_pagato: number | null;
   data_scadenza?: string | null;
 }
 
@@ -34,28 +34,24 @@ export const isDocumentoScartatoSdi = (sdiStato?: string | null) => sdiStato?.tr
 /** Lo scarto SDI può coesistere con uno stato di incasso pagata o parzialmente_pagata. */
 export const isDocumentoEmesso = (stato: string | null | undefined, sdiStato?: string | null) =>
   !!stato && !STATI_NON_EMESSI.has(stato) && !isDocumentoScartatoSdi(sdiStato);
+/** Lo scarto può cambiare lo stato fiscale dopo la registrazione di un incasso. */
+export const statoConIncassiRilevabili = (stato: string | null | undefined, sdiStato?: string | null) =>
+  isDocumentoEmesso(stato) || (stato === "rifiutata" && isDocumentoScartatoSdi(sdiStato));
 export const valoreNumerico = (value: unknown): number => Number.isFinite(Number(value)) ? Number(value) : 0;
 export const importoConSegno = (tipo: string | null | undefined, value: unknown) => isNotaCredito(tipo) ? -Math.abs(valoreNumerico(value)) : valoreNumerico(value);
 export const nomeIntestatario = (s: RigaVendite["cliente_snapshot"]) => s.ragione_sociale?.trim() || [s.nome, s.cognome].filter(Boolean).join(" ").trim() || "Sconosciuto";
-export const documentoNelRegistro = (d: RigaVendite) => isTipoVendita(d.tipo) && isDocumentoEmesso(d.stato, d.sdi_stato);
+export function documentoNelRegistro(d: RigaVendite): boolean {
+  if (!isTipoVendita(d.tipo) || !isDocumentoEmesso(d.stato, d.sdi_stato)) return false;
+  if (d.imponibile_totale === null || d.iva_totale === null || d.totale_documento === null || d.importo_pagato === null) {
+    throw new Error("Importi del registro vendite da verificare.");
+  }
+  return true;
+}
 const normalizza = (value?: string | null) => value?.replace(/\s/g, "").toUpperCase() || "";
 export const chiaveClienteVendite = (d: RigaVendite) => {
   const s = d.cliente_snapshot;
   return normalizza(s.codice_fiscale) || normalizza(s.partita_iva) || d.anagrafica_id || `${d.origine}:${d.id}`;
 };
-
-/** Deduplica SOLO copie fiscalmente identiche: niente accorpamenti per cliente o importo. */
-export function unisciRegistroVendite(native: RigaVendite[], importate: RigaVendite[]): RigaVendite[] {
-  const identity = (d: RigaVendite) => {
-    const cf = normalizza(d.cliente_snapshot.codice_fiscale);
-    const iva = normalizza(d.cliente_snapshot.partita_iva);
-    if ((!cf && !iva) || !d.numero || !d.data_emissione || !documentoNelRegistro(d)) return null;
-    return JSON.stringify([normalizza(d.numero), d.data_emissione, identitaTipoDocumento(d.tipo), cf, iva,
-      ...[d.imponibile_totale, d.iva_totale, d.totale_documento].map(v => Math.round(v * 100))]);
-  };
-  const keys = new Set(native.map(identity).filter(Boolean));
-  return [...native, ...importate.filter(d => { const key = identity(d); return !key || !keys.has(key); })];
-}
 
 /** Stabile anche quando molte righe hanno la stessa data; nessun limite silenzioso a 1000. */
 export async function tutteLePagine<T>(carica: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, size = 1000): Promise<T[]> {

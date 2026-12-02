@@ -172,3 +172,17 @@ describe("notifica SDI firmata", () => {
     expect(documento()).toMatchObject({ stato: "consegnata", sdi_stato: "RC" });
   });
 });
+
+
+it("richiede un retry se due incassi consecutivi impediscono entrambi i CAS dello scarto", async () => {
+  db.primaScrittura = d => {
+    paga(d);
+    db.primaScrittura = secondo => Object.assign(secondo, { stato: "pagata", importo_pagato: 100 });
+  };
+  expect((await notifica("111", "NS")).status).toBe(500);
+  expect(documento()).toMatchObject({ sdi_stato: "AT", stato: "pagata", importo_pagato: 100 });
+  expect(log("notifica_sdi")).toHaveLength(0);
+  expect((await notifica("111", "NS")).status).toBe(200);
+  expect(documento()).toMatchObject({ sdi_stato: "NS", stato: "pagata", importo_pagato: 100 });
+  expect(log("notifica_sdi")).toHaveLength(1);
+});

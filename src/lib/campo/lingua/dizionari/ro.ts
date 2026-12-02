@@ -71344,5 +71344,8 @@ const dizionario: Dizionario = {
   "Verifica le quote della fattura prima di registrare l'incasso.": "Verifică părțile facturii înainte de a înregistra încasarea.",
   "Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.": "Sunt vizibile doar documentele din programul de gestiune. Permisiunile tale nu includ totalurile facturilor proiectului.",
   "La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.": "Repartizarea transferurilor între lucrări trebuie verificată. Totalurile bancare nu sunt disponibile.",
+  "L’esito del movimento diviso precedente è ancora da verificare.": "Rezultatul operațiunii anterioare împărțite trebuie încă verificat.",
+  "Verifica il movimento precedente": "Verifică operațiunea anterioară",
+  "Protocollo da verificare: la fonte del documento non è univoca.": "Protocol de verificat: sursa documentului nu este unică.",
 };
 export default dizionario;

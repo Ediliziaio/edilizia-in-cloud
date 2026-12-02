@@ -13364,5 +13364,8 @@ const dizionario: Dizionario = {
   "Verifica le quote della fattura prima di registrare l'incasso.": "Revisá las partes de la factura antes de registrar el cobro.",
   "Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.": "Solo se muestran los documentos del sistema de gestión. Tu acceso no incluye los totales de facturación de la obra.",
   "La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.": "Hay que verificar el reparto de las transferencias entre las obras. Los totales bancarios no están disponibles.",
+  "L’esito del movimento diviso precedente è ancora da verificare.": "El resultado del movimiento dividido anterior todavía debe verificarse.",
+  "Verifica il movimento precedente": "Verificá el movimiento anterior",
+  "Protocollo da verificare: la fonte del documento non è univoca.": "Protocolo por verificar: la fuente del documento es ambigua.",
 };
 export default dizionario;

@@ -65,6 +65,22 @@ describe('Fatture e incassi nella commessa',()=>{
     expect(row).toHaveTextContent('Emessa');
     expect(row).not.toHaveTextContent('20,00');
   });
+  it('mantiene l’incasso dello scarto e non mostra a zero gli importi mancanti', () => {
+    show({ documents: [
+      doc({ stato: 'rifiutata', sdi_stato: ' ns ', importo_pagato: 20 }),
+      doc({ id: 'storica', numero: 'FT-INCERTA', origine: 'importata', stato: 'emessa',
+        totale_documento: null, totale_da_pagare: null, importo_pagato: 7 }),
+    ] });
+    const scartata = screen.getByRole('link', { name: 'FT-1' }).closest('tr');
+    const incompleta = screen.getByRole('link', { name: 'FT-INCERTA' }).closest('tr');
+    expect(scartata).toHaveTextContent('20,00');
+    expect(incompleta).toHaveTextContent('Da verificare');
+    expect(incompleta).toHaveTextContent('7,00');
+    expect(incompleta).not.toHaveTextContent(/\b0,00/);
+    const totali = screen.getByLabelText('Riepilogo fatture della commessa');
+    expect(totali).toHaveTextContent('Incassato sulle fatture27,00');
+    expect(totali).not.toHaveTextContent(/\b0,00/);
+  });
   it('le copie con incassi discordanti hanno un avviso e conservano gli originali',()=>{
     show({documents:[doc({copie_importate:[{id:'i1',numero:'FT-1'}],copie_da_verificare:true})]});
     fireEvent.click(screen.getByText('Copie con dati diversi · verifica'));

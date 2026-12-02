@@ -1,13 +1,28 @@
 -- Le proiezioni economiche usano le stesse quote della scheda fattura.
 -- Un riferimento documentale non è automaticamente una quota economica.
 -- Le note effettivamente sottratte devono essere leggibili insieme alla fonte.
+
+-- Il totale è usato anche dagli incassi e dai trigger che aggiornano le scadenze.
+-- Uniformare qui il codice SdI mantiene la stessa base per tutti i saldi.
+create or replace function public.documento_stornato_totale(p_documento_id uuid)
+returns numeric
+language sql stable security definer set search_path='public' as $$
+  select coalesce(sum(abs(coalesce(nc.totale_da_pagare, nc.totale_documento, 0))), 0)
+  from public.documenti_fiscali nc
+  where nc.documento_correlato_id=p_documento_id
+    and nc.tipo='nota_credito'
+    and nc.stato not in ('bozza','annullata','rifiutata')
+    and upper(btrim(coalesce(nc.sdi_stato,'')))<>'NS'
+    and nc.deleted_at is null
+$$;
+
 create function private.fattura_nc_native_verifica(p_company uuid,p_doc uuid)
 returns void language plpgsql stable security definer set search_path='' as $$
 begin
   if exists (
     select 1 from public.documenti_fiscali nc
     where nc.documento_correlato_id=p_doc and nc.tipo='nota_credito' and nc.deleted_at is null
-      and nc.stato not in ('bozza','annullata','rifiutata') and upper(coalesce(nc.sdi_stato,''))<>'NS'
+      and nc.stato not in ('bozza','annullata','rifiutata') and upper(btrim(coalesce(nc.sdi_stato,'')))<>'NS'
       and (nc.company_id is distinct from p_company or (auth.uid() is not null and (
         not private.fattura_riga_commerciale_visibile(p_company,to_jsonb(nc)) or exists (
           select 1 from (
@@ -53,7 +68,7 @@ begin
  end if;
  for nc in select * from public.documenti_fiscali x
   where x.company_id=p_company and x.documento_correlato_id=p_fattura and x.tipo='nota_credito'
-   and x.stato not in ('bozza','annullata','rifiutata') and upper(coalesce(x.sdi_stato,''))<>'NS' and x.deleted_at is null
+   and x.stato not in ('bozza','annullata','rifiutata') and upper(btrim(coalesce(x.sdi_stato,'')))<>'NS' and x.deleted_at is null
  loop
   nota_tot:=abs(nc.totale_documento);inc_tot:=abs(coalesce(nc.totale_da_pagare,nc.totale_documento,0));
   if nota_tot is null or nota_tot<=0 then raise exception 'La nota di credito richiede un totale verificabile' using errcode='P0001'; end if;
@@ -183,7 +198,9 @@ begin
     ) o
     cross join lateral private.fattura_quota_stato(d.company_id,d.id,o.id) s
     where d.company_id=p_company and d.deleted_at is null and d.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','invoice','debit_note','TD01','TD02','TD03','TD05','TD06','TD07','TD09','TD24','TD25')
-      and d.stato not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','stornata','rifiutata','in_invio','errore') and s.stato='da_verificare'
+      and (d.stato not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','stornata','rifiutata','in_invio','errore')
+        or (d.stato='rifiutata' and upper(btrim(coalesce(d.sdi_stato,'')))='NS'))
+      and s.stato='da_verificare'
       and (p_ordine is null or o.id=p_ordine)
       and private.fattura_commessa_commerciale_visibile(p_company,o.id)
       and (auth.uid() is null or (private.office_visible_order(o.id) and (coalesce((private.office_order_rights(o.id)->>'amounts')::boolean,false) or public.puo_gestire_documento_fiscale(p_company,'fattura'))))
@@ -195,7 +212,10 @@ begin
     select d.*,greatest(0,d.totale_da_pagare-public.documento_stornato_totale(d.id)) credito
     from public.documenti_fiscali d
     where d.company_id=p_company and d.deleted_at is null and d.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','invoice','debit_note','TD01','TD02','TD03','TD05','TD06','TD07','TD09','TD24','TD25')
-      and d.stato not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','stornata','rifiutata','in_invio','errore')
+      -- Una fattura scartata può conservare incassi anche se lo SdI l'ha
+      -- riportata nello stato rifiutata. Si applicano gli stessi controlli quote.
+      and (d.stato not in ('bozza','draft','annullata','annullato','cancelled','canceled','void','deleted','stornata','rifiutata','in_invio','errore')
+        or (d.stato='rifiutata' and upper(btrim(coalesce(d.sdi_stato,'')))='NS'))
       -- Filtra le fatture, non le loro quote: ogni ripartizione deve comunque
       -- includere tutte le commesse per conservare correttamente i centesimi.
       and (p_ordine is null or d.ordine_id=p_ordine
@@ -349,8 +369,11 @@ begin
  if not private.fattura_commessa_commerciale_visibile(p_company,p_ordine) then
    raise exception 'Commessa non disponibile' using errcode='42501';
  end if;
- return query select d.documento_id,d.credito_lordo,d.pagato_lordo
+ return query select d.documento_id,
+   case when upper(btrim(coalesce(n.sdi_stato,'')))='NS' then d.pagato_lordo else d.credito_lordo end,
+   d.pagato_lordo
   from private.fattura_crediti_per_commessa(p_company,p_ordine) d
+  left join public.documenti_fiscali n on n.id=d.documento_id and n.company_id=p_company
   where d.order_id=p_ordine and d.documento_id is not null;
 end $$;
 revoke all on function public.fattura_quote_incassi_commessa(uuid,uuid) from public,anon;

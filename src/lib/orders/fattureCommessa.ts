@@ -1,14 +1,13 @@
-import { identitaTipoDocumento, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito, isTipoVendita } from '@/lib/fatturazione/registroVendite';
-import { totaleFatturato } from './incassiCommessa';
-import { incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
+import { identitaTipoDocumento, importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from '@/lib/fatturazione/registroVendite';
+import { importoDocumentoValido, incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
 import type { ScadenzaPagamento } from '@/types/fatturazione';
 
 export interface FatturaCommessa {
   id: string; origine?: 'nativa' | 'importata'; numero: string; data_emissione: string; stato: string; tipo: string;
   sdi_stato?: string | null;
-  totale_da_pagare: number; totale_documento: number | null; importo_pagato?: number; importo_associato: number | null; stornato?: number;
+  totale_da_pagare: number | null; totale_documento: number | null; importo_pagato?: number | null; importo_associato: number | null; stornato?: number;
   cliente_snapshot?: { codice_fiscale?: string | null; partita_iva?: string | null } | null;
-  imponibile_totale?: number; iva_totale?: number;
+  imponibile_totale?: number | null; iva_totale?: number | null;
   scadenze_pagamento?: ScadenzaPagamento[] | null;
   copie_importate?: Array<{ id: string; numero: string }>;
   copie_da_verificare?: boolean;
@@ -19,7 +18,10 @@ export interface FatturaCommessa {
   incassato_quota?: number;
 }
 const normal = (s?: string | null) => (s ?? '').replace(/\s/g, '').toUpperCase();
-const cents = (value: unknown) => value != null && value !== '' && Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) : null;
+const cents = (value: unknown) => {
+  const importo = importoDocumentoValido(value);
+  return importo == null ? null : Math.round(importo * 100);
+};
 export const documentoAnnullato = (f: Pick<FatturaCommessa, 'stato'>) => ['annullata','annullato','cancelled','canceled','void','deleted'].includes(f.stato);
 /** Stessa identità fiscale: numero, data, intestatario, imponibile, IVA e totale. */
 function identitaDocumento(f: FatturaCommessa, conNumero = true): string | null {
@@ -72,8 +74,12 @@ export function unisciFattureCommessa<T extends FatturaCommessa>(native: T[], im
   return output;
 }
 /** Gli incassi registrati restano attribuiti alla fattura anche dopo uno scarto SDI. */
-export const documentoConIncassi = (f: Pick<FatturaCommessa, 'tipo' | 'stato'>) =>
-  isTipoVendita(f.tipo) && !isNotaCredito(f.tipo) && isDocumentoEmesso(f.stato) && f.stato !== 'stornata';
+export const documentoConIncassi = (f: Pick<FatturaCommessa, 'tipo' | 'stato' | 'sdi_stato'>) =>
+  isTipoVendita(f.tipo) && !isNotaCredito(f.tipo) && f.stato !== 'stornata' && statoConIncassiRilevabili(f.stato, f.sdi_stato);
+
+export function importoFatturaCommessa(f: Pick<FatturaCommessa, 'importo_associato' | 'totale_documento' | 'quota_da_verificare'>) {
+  return f.quota_da_verificare ? null : importoDocumentoValido(f.importo_associato ?? f.totale_documento);
+}
 
 export function statoIncassoDocumento(f: FatturaCommessa) {
   if (documentoAnnullato(f)) return 'Annullata';
@@ -85,15 +91,22 @@ export function statoIncassoDocumento(f: FatturaCommessa) {
   if (!isDocumentoEmesso(f.stato)) return 'Da emettere';
   if (isNotaCredito(f.tipo)) return 'Nota di credito';
   const quota = incassoQuotaCommessa(f);
+  if (quota.residuo == null || quota.incassato == null) return 'Da verificare';
   return quota.residuo <= 0 ? 'Incassata' : quota.incassato > 0 ? 'Parziale' : 'Da incassare';
 }
 export function riepilogoFattureCommessa(docs: FatturaCommessa[]) {
-  let incassato = 0, residuo = 0;
+  let fatturato: number | null = 0, incassato: number | null = 0, residuo: number | null = 0;
+  const aggiungi = (totale: number | null, importo: number | null) =>
+    totale == null || importo == null ? null : totale + Math.round(importo * 100);
   for (const f of docs) {
+    if (isTipoVendita(f.tipo) && isDocumentoEmesso(f.stato, f.sdi_stato)) {
+      const lordo = importoFatturaCommessa(f);
+      fatturato = aggiungi(fatturato, lordo == null ? null : importoConSegno(f.tipo, lordo));
+    }
     if (!documentoConIncassi(f)) continue;
-    const quota = incassoQuotaCommessa(f);
-    incassato += Math.round(quota.incassato * 100);
-    if (!isDocumentoScartatoSdi(f.sdi_stato)) residuo += Math.round(quota.residuo * 100);
+    const quota = f.quota_da_verificare ? { incassato: null, residuo: null } : incassoQuotaCommessa(f);
+    incassato = aggiungi(incassato, quota.incassato);
+    if (!isDocumentoScartatoSdi(f.sdi_stato)) residuo = aggiungi(residuo, quota.residuo);
   }
-  return { fatturato: Math.round(totaleFatturato(docs) * 100) / 100, incassato: incassato / 100, residuo: residuo / 100 };
+  return { fatturato: fatturato == null ? null : fatturato / 100, incassato: incassato == null ? null : incassato / 100, residuo: residuo == null ? null : residuo / 100 };
 }

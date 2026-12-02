@@ -88,7 +88,7 @@ begin
  -- Per più commesse note e differenze fiscali richiedono un riparto esplicito;
  -- il documento non ripartito, con origine univoca, conserva il credito effettivo.
  if not exists(select 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.totale_documento>0 and (
-   (d.totale_da_pagare=d.totale_documento and not exists(select 1 from public.documenti_fiscali n where n.documento_correlato_id=d.id and n.deleted_at is null and n.tipo='nota_credito'))
+   (d.totale_da_pagare=d.totale_documento and public.documento_stornato_totale(d.id)=0)
    or (not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)
        and ((d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id))
          or (d.ordine_id is not null and (select stato from private.fattura_quota_stato(p_company,d.id,d.ordine_id))='intera')))
@@ -186,7 +186,7 @@ begin
  -- Per più commesse note e differenze fiscali richiedono un riparto esplicito;
  -- il documento non ripartito, con origine univoca, conserva il credito effettivo.
  if not exists(select 1 from public.documenti_fiscali d where d.id=p_fattura and d.company_id=p_company and d.totale_documento>0 and (
-   (d.totale_da_pagare=d.totale_documento and not exists(select 1 from public.documenti_fiscali n where n.documento_correlato_id=d.id and n.deleted_at is null and n.tipo='nota_credito'))
+   (d.totale_da_pagare=d.totale_documento and public.documento_stornato_totale(d.id)=0)
    or (not exists(select 1 from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=d.id)
        and ((d.ordine_id is null and not exists(select 1 from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=d.id))
          or (d.ordine_id is not null and (select stato from private.fattura_quota_stato(p_company,d.id,d.ordine_id))='intera')))
@@ -312,6 +312,7 @@ end;$insert$);
 end $patch$;
 create or replace function public.scadenze_documento_storna(p_company uuid,p_documento uuid,p_importo numeric,p_movimento uuid default null,p_pn uuid default null) returns void language plpgsql security definer set search_path='' as $$
 declare s record; v_pn uuid; v_qty numeric; v_senza numeric; v_totale numeric; v_left numeric; v_next uuid; v_date date;
+ v_scadenza_nota uuid; v_credito_nota numeric;
 begin
  if p_pn is not null then
   if p_movimento is not null then raise exception 'Fonte storno ambigua';end if;
@@ -320,8 +321,33 @@ begin
   select pn into strict v_pn from private.fattura_incasso_movimenti where company_id=p_company and doc=p_documento and movimento=p_movimento;
   if exists(select 1 from public.prima_nota_entries pn where pn.id=v_pn and pn.company_id=p_company and pn.movimento_id is distinct from p_movimento and (pn.movimento_id is not null or not exists(select 1 from public.prima_nota_entries rev join public.unita_movimenti um on um.id=pn.unita_movimento_id and um.prima_nota_id=pn.id and um.company_id=pn.company_id and um.stornato_at is not null and um.storno_prima_nota_id=rev.id where rev.reversal_of=pn.id and rev.company_id=pn.company_id and rev.amount=pn.amount and rev.auto_source='unita_storno' and ((pn.direction='entrata' and rev.direction='uscita') or (pn.direction='uscita' and rev.direction='entrata'))))) then raise exception 'Storno contabile non verificabile';end if;
  end if;
- if exists(select 1 from private.fattura_incasso_scadenze q where q.company_id=p_company and q.doc=p_documento and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id) and (not exists(select 1 from public.scadenze z where z.id=q.scadenza and z.company_id=p_company and z.notes like '%[DOC:'||p_documento::text||']%' and z.status<>'annullata' and z.amount=q.importo_scadenza and z.due_date=q.scadenza_il) or not exists(select 1 from public.prima_nota_entries pn where pn.id=q.pn and pn.company_id=p_company and pn.documento_fiscale_id=p_documento))) then raise exception 'Fonte scadenza non verificabile';end if;
  perform 1 from public.scadenze where company_id=p_company and notes like '%[DOC:'||p_documento::text||']%' and status<>'annullata' order by id for update;
+ -- Una nota valida può ricalcolare l'importo della scadenza automatica unica.
+ -- ID, data, fonti degli incassi e totale versato devono ancora coincidere.
+ select z.id,coalesce(d.totale_da_pagare,d.totale_documento,0)-n.stornato into v_scadenza_nota,v_credito_nota
+ from public.documenti_fiscali d
+ join public.scadenze z on z.company_id=d.company_id and z.notes like '%[DOC:'||d.id::text||']%'
+ cross join lateral (select public.documento_stornato_totale(d.id) stornato) n
+ where d.company_id=p_company and d.id=p_documento and d.deleted_at is null and n.stornato>0
+   and z.status<>'annullata' and z.rata_numero is null
+   and z.is_auto_generated is true and z.auto_source='documento_fiscale'
+   and not exists(select 1 from public.scadenze altra where altra.company_id=p_company and altra.id<>z.id
+        and altra.notes like '%[DOC:'||p_documento::text||']%' and altra.status<>'annullata');
+ if exists (
+  select 1 from private.fattura_incasso_scadenze q
+  where q.company_id=p_company and q.doc=p_documento
+   and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id)
+   and (not exists (
+    select 1 from public.scadenze z
+    where z.id=q.scadenza and z.company_id=p_company and z.notes like '%[DOC:'||p_documento::text||']%'
+     and z.status<>'annullata' and z.due_date=q.scadenza_il
+     and (z.amount=q.importo_scadenza
+       or (z.id=v_scadenza_nota and z.amount=greatest(v_credito_nota,coalesce(z.paid_amount,0))))
+   ) or not exists (
+    select 1 from public.prima_nota_entries pn
+    where pn.id=q.pn and pn.company_id=p_company and pn.documento_fiscale_id=p_documento
+   ))
+ ) then raise exception 'Fonte scadenza non verificabile';end if;
  if exists(select 1 from public.scadenze sc where sc.company_id=p_company and sc.notes like '%[DOC:'||p_documento::text||']%' and sc.status<>'annullata' and coalesce(sc.paid_amount,0) is distinct from coalesce((select sum(q.importo) from private.fattura_incasso_scadenze q where q.company_id=p_company and q.doc=p_documento and q.scadenza=sc.id and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id)),0)) then raise exception 'Storico scadenze non riconciliato';end if;
  select coalesce(sum(q.importo),0) into v_qty from private.fattura_incasso_scadenze q where q.company_id=p_company and q.doc=p_documento and q.pn=v_pn and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id);
  select totale,senza_scadenza into strict v_totale,v_senza from private.fattura_incasso_copertura where company_id=p_company and doc=p_documento and pn=v_pn;
@@ -330,7 +356,13 @@ begin
   insert into private.fattura_incasso_scadenze_storni values(s.id);
   select coalesce(sum(q.importo),0),max(q.data) into v_left,v_date from private.fattura_incasso_scadenze q where q.company_id=p_company and q.doc=p_documento and q.scadenza=s.scadenza and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id);
   select q.pn into v_next from private.fattura_incasso_scadenze q where q.company_id=p_company and q.doc=p_documento and q.scadenza=s.scadenza and not exists(select 1 from private.fattura_incasso_scadenze_storni x where x.quota=q.id) order by q.data,q.id limit 1;
-  update public.scadenze set paid_amount=v_left,status=case when v_left <= 0 then 'da_pagare' when v_left >= amount - 0.01 then 'pagata' else 'parziale' end,paid_date=v_date,prima_nota_entry_id=v_next,updated_at=now() where id=s.scadenza and company_id=p_company;
+  update public.scadenze
+  set paid_amount=v_left,
+      status=case when v_left<=0 then 'da_pagare'
+       when v_left >= (case when id=v_scadenza_nota then v_credito_nota else amount end)-0.01 then 'pagata'
+       else 'parziale' end,
+      paid_date=v_date,prima_nota_entry_id=v_next,updated_at=now()
+  where id=s.scadenza and company_id=p_company;
   if not found then raise exception 'Scadenza non disponibile';end if;
  end loop;
 end$$;
@@ -406,10 +438,20 @@ declare d text; needle text := $n$  SELECT importo, documento_id INTO v_importo,
 
   SELECT importo, documento_id INTO v_importo, v_documento_id
     FROM movimenti_cassa_native$i$;
+ fonte_saldo text := 'SELECT totale_da_pagare, importo_pagato, sdi_stato, sdi_id_trasmissione';
+ saldo_netto text := $s$SELECT coalesce(totale_da_pagare,totale_documento,0)
+        - public.documento_stornato_totale(v_documento_id), importo_pagato, sdi_stato, sdi_id_trasmissione$s$;
+ condizione_saldo text := $s$WHEN v_nuovo_pagato >= v_totale THEN 'pagata'$s$;
+ stato_netto text := $s$WHEN v_nuovo_pagato = 0 AND v_totale <= 0.01 AND public.documento_stornato_totale(v_documento_id)>0 THEN 'stornata'
+        WHEN v_nuovo_pagato >= v_totale THEN 'pagata'$s$;
 begin
  d:=pg_get_functiondef('private.storna_incasso_base_interna(uuid,uuid)'::regprocedure);
- if position(needle in d)=0 then raise exception 'RPC storno diversa dal previsto';end if;
- execute replace(d,needle,inject);
+ if position(needle in d)=0 or position(fonte_saldo in d)=0 or position(condizione_saldo in d)=0 then
+  raise exception 'RPC storno diversa dal previsto';
+ end if;
+ d:=replace(d,needle,inject);
+ d:=replace(d,fonte_saldo,saldo_netto);
+ execute replace(d,condizione_saldo,stato_netto);
 end $lockpatch$;
 do $triggerpatch$
 declare d text; source text := $src$    DELETE FROM public.prima_nota_entries

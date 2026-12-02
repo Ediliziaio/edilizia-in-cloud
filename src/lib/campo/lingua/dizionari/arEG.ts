@@ -71209,5 +71209,8 @@ const dizionario: Dizionario = {
   "Verifica le quote della fattura prima di registrare l'incasso.": "راجع حصص الفاتورة قبل تسجيل التحصيل.",
   "Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.": "المستندات اللي من برنامج الإدارة هي بس اللي ظاهرة. صلاحياتك الحالية ما بتتيحش إجمالي فواتير المشروع.",
   "La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.": "لازم تتراجع توزيعات التحويلات البنكية بين المشاريع. الإجماليات البنكية مش متاحة.",
+  "L’esito del movimento diviso precedente è ancora da verificare.": "لسه لازم تتأكد من نتيجة الحركة المتقسمة السابقة.",
+  "Verifica il movimento precedente": "راجع الحركة السابقة",
+  "Protocollo da verificare: la fonte del documento non è univoca.": "رقم التسجيل محتاج مراجعة: مصدر المستند مش محدد بشكل واضح.",
 };
 export default dizionario;

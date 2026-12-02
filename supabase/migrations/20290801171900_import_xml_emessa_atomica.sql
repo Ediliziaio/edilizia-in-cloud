@@ -12,6 +12,18 @@ begin
  d := jsonb_populate_record(null::public.invoices,p_document);
  if d.company_id is distinct from p_company or d.external_provider is distinct from 'xml_import' or d.status is distinct from 'issued' or nullif(btrim(d.invoice_number),'') is null or d.issue_date is null or d.external_id is distinct from d.document_type||'|'||d.invoice_number||'|'||d.issue_date::text or d.external_xml_url is null or d.external_xml_url not like 'fatture-xml/'||p_company::text||'/emesse-importate/%' or position('..' in d.external_xml_url)>0 or d.external_xml_body_index is null or d.external_xml_body_index<0 then
    raise exception 'Dati di origine XML non validi';end if;
+ if coalesce(d.external_document_type,'') !~ '^TD[0-9]{2}$'
+    or jsonb_typeof(d.external_tax_summary) is distinct from 'array' then
+   raise exception 'Riepilogo IVA XML non valido' using errcode='22023';
+ end if;
+ if jsonb_array_length(d.external_tax_summary)=0 or exists (
+   select 1 from jsonb_array_elements(d.external_tax_summary) riepilogo(iva)
+   where jsonb_typeof(riepilogo.iva) is distinct from 'object'
+     or coalesce(riepilogo.iva->>'aliquota','') !~ '^[-+]?[0-9]+([.,][0-9]+)?$'
+     or jsonb_typeof(riepilogo.iva->'imponibile') is distinct from 'number'
+     or jsonb_typeof(riepilogo.iva->'imposta') is distinct from 'number'
+     or coalesce(riepilogo.iva->>'esigibilita','') not in ('I','D','S')
+ ) then raise exception 'Riepilogo IVA XML non valido' using errcode='22023';end if;
  perform pg_advisory_xact_lock(hashtextextended('xml-emessa:'||p_company::text||':'||d.invoice_number,0));
  -- Un numero può ripetersi in anni o tipi diversi. In caso di anno mancante
  -- la corrispondenza resta incerta e si chiede verifica, senza presumere identità.
@@ -25,8 +37,8 @@ begin
     and ((d.document_type='credit_note' and n.tipo in ('nota_credito','credit_note','TD04','TD08'))
       or (d.document_type='invoice' and n.tipo in ('fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_riepilogativa','fattura_differita_b','nota_debito','invoice','debit_note','TD01','TD02','TD03','TD05','TD06','TD07','TD09','TD24','TD25')))) then
    raise exception 'Numero compatibile già presente: verifica i documenti prima di importare' using errcode='23505';end if;
- insert into public.invoices(company_id,document_type,status,invoice_number,progressive_number,client_id,client_company_name,client_vat_number,client_fiscal_code,client_address,client_city,client_zip,client_country,client_pec,client_sdi_code,issue_date,due_date,subtotal,tax_amount,total,paid_amount,payment_method,bank_iban,piano_pagamento,condizioni_pagamento,notes,external_provider,external_id,external_xml_url,external_xml_body_index,last_synced_at,created_by)
- values(p_company,d.document_type,d.status,d.invoice_number,d.progressive_number,null,d.client_company_name,d.client_vat_number,d.client_fiscal_code,d.client_address,d.client_city,d.client_zip,d.client_country,d.client_pec,d.client_sdi_code,d.issue_date,d.due_date,d.subtotal,d.tax_amount,d.total,0,d.payment_method,d.bank_iban,d.piano_pagamento,d.condizioni_pagamento,d.notes,d.external_provider,d.external_id,d.external_xml_url,d.external_xml_body_index,d.last_synced_at,d.created_by) returning id into out_id;
+ insert into public.invoices(company_id,document_type,status,invoice_number,progressive_number,client_id,client_company_name,client_vat_number,client_fiscal_code,client_address,client_city,client_zip,client_country,client_pec,client_sdi_code,issue_date,due_date,subtotal,tax_amount,total,paid_amount,payment_method,bank_iban,piano_pagamento,condizioni_pagamento,notes,external_provider,external_id,external_xml_url,external_xml_body_index,external_document_type,external_tax_summary,last_synced_at,created_by)
+ values(p_company,d.document_type,d.status,d.invoice_number,d.progressive_number,null,d.client_company_name,d.client_vat_number,d.client_fiscal_code,d.client_address,d.client_city,d.client_zip,d.client_country,d.client_pec,d.client_sdi_code,d.issue_date,d.due_date,d.subtotal,d.tax_amount,d.total,0,d.payment_method,d.bank_iban,d.piano_pagamento,d.condizioni_pagamento,d.notes,d.external_provider,d.external_id,d.external_xml_url,d.external_xml_body_index,d.external_document_type,d.external_tax_summary,d.last_synced_at,d.created_by) returning id into out_id;
  for item in select value from jsonb_array_elements(p_lines) loop
   r := jsonb_populate_record(null::public.invoice_lines,item);
   insert into public.invoice_lines(invoice_id,sort_order,description,product_code,unit,quantity,unit_price,discount_percent,tax_rate,tax_nature,line_net,line_tax,line_gross)
