@@ -5,8 +5,11 @@ export function bookingRequestKey(slug:string,date:string,time:string,storage?:P
  const key=`eic:booking-request:${slug}:${date}:${time}`;try{storage=storage===undefined&&typeof window!=='undefined'?window.sessionStorage:storage;const existing=storage?.getItem(key);if(existing&&/^[a-f0-9-]{36}$/i.test(existing))return existing;}catch{/* Storage may be disabled in an embedded page. */}
  const value=crypto.randomUUID();try{storage?.setItem(key,value);}catch{/* Caller also retains this key across retries. */}return value;
 }
+export function forgetBookingRequestKey(slug:string,date:string,time:string,storage?:Pick<Storage,'removeItem'>|null):void {
+ try{storage=storage===undefined&&typeof window!=='undefined'?window.sessionStorage:storage;storage?.removeItem(`eic:booking-request:${slug}:${date}:${time}`);}catch{/* The page also clears its in-memory retry key. */}
+}
 export function bookingAttribution(params:URLSearchParams,consented:boolean,landing:string,referrer:string):Record<string,string|boolean>{
- if(!consented)return {};const value:Record<string,string|boolean>={consent:true};for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','gclid','fbclid','campaign_id','adset_id','ad_id']){const field=params.get(key)?.trim();if(field)value[({campaign_id:"meta_campaign_id",adset_id:"meta_adset_id",ad_id:"meta_ad_id"} as Record<string,string>)[key]??key]=field.slice(0,200);}
+ if(!consented)return {};const value:Record<string,string|boolean>={consent:true};for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','gclid','fbclid','campaign_id','adset_id','ad_id']){const field=params.get(key)?.trim();if(field){if(key==='fbclid'){if(field.length<=500)value.fbclid=field;}else value[({campaign_id:"meta_campaign_id",adset_id:"meta_adset_id",ad_id:"meta_ad_id"} as Record<string,string>)[key]??key]=field.slice(0,200);}}
  for(const [key,raw] of [['landing_url',landing],['referrer',referrer]]){try{const url=new URL(raw);if(['http:','https:'].includes(url.protocol))value[key]=`${url.origin}${url.pathname}`.slice(0,500);}catch{/* No source URL. */}}
  return value;
 }

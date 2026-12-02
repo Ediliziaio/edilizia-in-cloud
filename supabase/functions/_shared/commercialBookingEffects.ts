@@ -8,7 +8,12 @@ export async function dispatchCommercialBookingEffects(db:any,limit=10){
  const lease=crypto.randomUUID();const claimed=await db.rpc('commercial_booking_effect_claim',{p_token:lease,p_limit:limit});if(claimed.error)throw new Error('Outbox non disponibile');
  const counts={done:0,paused:0,pending:0,unknown:0,cancelled:0};
  for(const job of claimed.data??[]){let outcome:keyof typeof counts='pending';let reason:string|undefined;
-  try{const check=await db.rpc('commercial_booking_effect_validate',{p_id:job.id,p_token:lease});if(check.error){if(check.error.code==='40001'){await db.rpc('commercial_booking_effect_finish',{p_id:job.id,p_token:lease,p_outcome:'pending',p_error:'Calendar synchronization pending'});counts.pending++;continue;}throw new Error('Fence non disponibile');}if(!check.data){outcome='paused';reason='Scope or version changed';}else{
+  try{
+   const check=await db.rpc('commercial_booking_effect_validate',{p_id:job.id,p_token:lease});
+   if(check.error){
+    if(!['PT409','40001'].includes(check.error.code))throw new Error('Fence non disponibile');
+    outcome='pending';reason='Calendar synchronization pending';
+   }else if(!check.data){outcome='paused';reason='Scope or version changed';}else{
    const {appointment:a,calendar:c,token_ciphertext:encrypted}=check.data;
    if(job.kind==='calendar_sync'){
     if(a.booking_pending_assignment){outcome='paused';reason='Awaiting explicit assignment';}

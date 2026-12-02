@@ -1,4 +1,4 @@
-import { bookingAttribution, bookingRequestKey, calendarCivilInstant, validateBookingCustomFields, type BookingSettings } from '@/lib/commercial/booking';
+import { bookingAttribution, bookingRequestKey, forgetBookingRequestKey, calendarCivilInstant, validateBookingCustomFields, type BookingSettings } from '@/lib/commercial/booking';
 import { useRef } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -253,7 +253,14 @@ export default function PublicBooking() {
         let messaggio = "";
         try {
           const ctx = (error as { context?: Response }).context;
-          if (ctx) messaggio = String(((await ctx.clone().json()) as { error?: string })?.error ?? "");
+          if (ctx) {
+            const failure=(await ctx.clone().json()) as {error?:string;code?:string};
+            messaggio=String(failure?.error??"");
+            if(failure?.code==='booking_request_inactive'){
+              requestKeys.current.delete(key);
+              forgetBookingRequestKey(effectiveSlug!,day,selectedSlot);
+            }
+          }
         } catch { /* body non leggibile */ }
         throw new Error(messaggio || error.message || "Prenotazione non riuscita");
       }

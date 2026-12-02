@@ -171,7 +171,7 @@ describe.runIf(process.env.COMMERCIAL_NATIVE_PG === '1')('HR and CRM canonical m
             phase = 'baseline';
             await measure('main_baseline');
             phase = 'commercial_migrations';
-            const migrations = readdirSync('supabase/migrations').filter(x => /^2029080112(3[1-9]|4[0-9]|50)(00|10)_/.test(x)).sort();
+            const migrations = readdirSync('supabase/migrations').filter(x => /^2029080112(3[1-9]|4[0-9]|5[01])(00|10)_/.test(x)).sort();
             for (const f of migrations) {
                 phase = f;
                 await db.query('BEGIN');
@@ -188,7 +188,7 @@ describe.runIf(process.env.COMMERCIAL_NATIVE_PG === '1')('HR and CRM canonical m
             await db.query("SELECT commercial_save_resource_access($1,'pipeline',$2,'{\"mode\":\"admin\"}')", [A, P]);
             await db.query('RESET ROLE');
             phase = 'merged';
-            await measure('merge_21');
+            await measure('merge_22');
             report.private_hr_helper_acl = (await db.query("SELECT p.proname,has_function_privilege('authenticated',p.oid,'EXECUTE') authenticated_execute FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='private' AND p.proname IN('hr_registro_commessa','hr_registro_documenti','hr_registro_squadra_persona','hr_snapshot_mese') ORDER BY p.proname")).rows;
             report.rpc_registry = (await db.query("SELECT signature,implementation FROM private.commercial_rpc_versions WHERE signature ~ '(personale_|hr_registro_|hr_confronto|ufficio_leggi)' ORDER BY signature")).rows;
             report.ok = true;
@@ -210,7 +210,7 @@ describe.runIf(process.env.COMMERCIAL_NATIVE_PG === '1')('HR and CRM canonical m
         }
         if (!report.ok) throw new Error(JSON.stringify(report.failure));
     }, 60000);
-    it('applies all 21 commercial migrations on the complete HR integrated fixture', () => { expect(report.ok).toBe(true); expect(report.commercial_count).toBe(21); });
+    it('applies all 22 commercial migrations on the complete HR integrated fixture', () => { expect(report.ok).toBe(true); expect(report.commercial_count).toBe(22); });
     it('has a working main baseline for all HR actors before any commercial migration', () => {
         for (const actor of Object.values(report.phases.main_baseline) as any[])
             for (const [name, outcome] of Object.entries(actor) as any[])
@@ -219,7 +219,7 @@ describe.runIf(process.env.COMMERCIAL_NATIVE_PG === '1')('HR and CRM canonical m
     });
     for (const actor of ['B_legacy_admin', 'B_legacy_staff', 'B_legacy_mca_primary_A'])
         it(`preserves the unconfigured company's native HR flows for ${actor}`, () => {
-            const result = report.phases.merge_21[actor];
+            const result = report.phases.merge_22[actor];
             for (const name of ['roster', 'cost_read', 'cost_save', 'hours_read', 'hours_read_company', 'hours_read_legacy_company', 'hours_save', 'hours_compare', 'own_hours'])
                 expect(result[name].ok, name).toBe(true);
             expect(result.roster.result.company_id).toBe('71000000-0000-4000-a000-000000000002');
@@ -228,7 +228,7 @@ describe.runIf(process.env.COMMERCIAL_NATIVE_PG === '1')('HR and CRM canonical m
             expect(result.foreign_hours.code).toBe('42501');
         });
     it('tests personal hours against actual employee identity and the native primary-company contract',()=>{
-        const baseline=report.phases.main_baseline,merged=report.phases.merge_21;
+        const baseline=report.phases.main_baseline,merged=report.phases.merge_22;
         for(const actor of ['A_private_staff','B_legacy_staff','B_legacy_mca_primary_A']){
             expect(baseline[actor].own_hours.result.giorni).toHaveLength(1);
             expect(baseline[actor].own_hours.result.totale_approvate).toBe(8);
@@ -244,7 +244,7 @@ describe.runIf(process.env.COMMERCIAL_NATIVE_PG === '1')('HR and CRM canonical m
         expect(merged.B_legacy_mca_primary_A.own_hours.result.totale_approvate).toBe(0);
     });
     it('keeps the configured company admin working while excluding its HR-enabled staff from the private order', () => {
-        const admin = report.phases.merge_21.A_private_admin, staff = report.phases.merge_21.A_private_staff;
+        const admin = report.phases.merge_22.A_private_admin, staff = report.phases.merge_22.A_private_staff;
         for (const name of ['roster', 'hours_read', 'hours_read_company', 'hours_read_legacy_company', 'hours_save', 'hours_compare'])
             expect(admin[name].ok, name).toBe(true);
         for (const name of ['roster', 'hours_read', 'hours_read_company', 'hours_save', 'hours_compare']) {

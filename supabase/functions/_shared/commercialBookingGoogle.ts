@@ -14,6 +14,7 @@ export async function verifyCommercialBookingBusy(db:Db,cal:any,date:string,send
  if(connections.length){const q=await db.from('google_calendar_settings').select('connection_id,primary_calendar_id,conflict_calendar_ids').eq('company_id',cal.company_id).in('connection_id',connections.map(x=>x.id));if(q.error)throw new Error('Calendari controllo non verificabili');for(const x of q.data??[])for(const id of [x.primary_calendar_id,...(x.conflict_calendar_ids??[])])if(id)sources.push({connection_id:x.connection_id,calendar_id:id,user_id:connections.find(c=>c.id===x.connection_id)?.user_id});}
  if(cal.external_provider==='google'&&cal.external_connection_id&&cal.external_calendar_id)sources.push({connection_id:cal.external_connection_id,calendar_id:cal.external_calendar_id});
  const groups=new Map<string,Set<string>>();for(const x of sources){if(!groups.has(x.connection_id))groups.set(x.connection_id,new Set());groups.get(x.connection_id)!.add(x.calendar_id);}
+ if(!groups.size)throw new Error('Configura un calendario esterno verificabile oppure scegli il controllo interno');
  if(sources.length>200)throw new Error('Troppi calendari da verificare');
  const tomorrow=new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);const zone=cal.timezone??'Europe/Rome';
  const timeMin=calendarMidnight(date,zone),timeMax=calendarMidnight(tomorrow,zone);if(!timeMin||!timeMax)throw new Error('Data non valida');
