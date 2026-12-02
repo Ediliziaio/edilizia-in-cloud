@@ -2,7 +2,8 @@
 FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkg-config texinfo curl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-RUN curl --fail --location --proto '=https' --tlsv1.2 https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.gz -o source.tar.gz \
+RUN (curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 --retry 1 --retry-delay 2 --retry-all-errors https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.gz -o source.tar.gz \
+    || curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 --retry 1 --retry-delay 2 --retry-all-errors https://ftpmirror.gnu.org/libredwg/libredwg-0.14.tar.gz -o source.tar.gz) \
     && echo 'cb6ee0b078c6d9e0f09d66f1feac33ba6342df88ae544e9f9335fab475218351  source.tar.gz' | sha256sum --check \
     && tar -xzf source.tar.gz \
     && cd libredwg-0.14 && ./configure --prefix=/opt/cad --disable-shared && make -j2 && make install

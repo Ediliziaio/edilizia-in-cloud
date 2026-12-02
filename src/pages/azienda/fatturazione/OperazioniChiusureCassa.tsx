@@ -189,7 +189,7 @@ export function AbbinaAccreditoCassa({ companyId, gruppi, onClose, onFatto }: {
                 onChange={(e) => { setCommissioni(e.target.value); setMovimento(""); }} />
             </div>
             {commissioneValida ? <p className="text-sm">{t("Accredito atteso")} <strong>{formatCurrency(netto)}</strong></p>
-              : <p className="text-sm text-destructive">{t("Inserisci commissioni da zero a un importo inferiore al lordo.")}</p>}
+              : <p className="text-sm text-destructive">{t(commissione === null ? "Scrivi un importo valido, per esempio 1.234,50." : "Inserisci commissioni da zero a un importo inferiore al lordo.")}</p>}
             {candidati.isFetching && <p role="status" className="text-sm text-muted-foreground">{t("Ricerca accrediti in Tesoreria…")}</p>}
             {candidati.isError && <p role="alert" className="text-sm text-destructive">{t(messaggio(candidati.error))}</p>}
             {commissioneValida && candidati.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("Nessun movimento di entrata disponibile per questo importo e periodo.")}</p>}

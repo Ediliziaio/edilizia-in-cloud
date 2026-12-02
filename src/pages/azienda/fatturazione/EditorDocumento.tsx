@@ -54,6 +54,8 @@ import { EditorPreviewDialog } from "./editor/EditorPreviewDialog";
 import { EditorDDTOpzioniCard } from "./editor/EditorDDTOpzioniCard";
 import { EditorDDTModelloCard } from "./editor/EditorDDTModelloCard";
 import { EditorOrdineSection } from "./editor/EditorOrdineSection";
+import { RipartizioneFatturaCommesse } from "./editor/RipartizioneFatturaCommesse";
+import { isTipoVendita } from "@/lib/fatturazione/registroVendite";
 import { APRI_RIFERIMENTI_PA, EditorCommessaRiferimentiSection } from "./editor/EditorCommessaRiferimentiSection";
 import { useContestoControlliPa } from "@/hooks/useContestoControlliPa";
 import { EditorFatturazioneElettronicaSection } from "./editor/EditorFatturazioneElettronicaSection";
@@ -697,6 +699,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               ) : (state.ordine_id || searchParams.get("ordine_link")) && (
                 <EditorOrdineSection state={state} dispatch={dispatch} disabled={!modificabile} />
               )}
+              {isTipoVendita(state.tipo) && <RipartizioneFatturaCommesse fatturaId={state.id} ordineId={state.ordine_id} sospesa={isDirty || isSaving} />}
 
               {/* Come si paga e le impostazioni (XML, contributi, opzioni, veste) si
                   sistemano prima di scrivere le righe (15/11/2026): quando si arriva agli

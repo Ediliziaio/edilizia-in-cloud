@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ContextType } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import Scadenzario from "@/pages/azienda/billing/Scadenzario";
 
 const state = vi.hoisted(() => ({ fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn() }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: state.exportCsv }));
 vi.mock("@/components/fatturazione/GestionaleEsterno", () => ({ invalidaFattureImportate: vi.fn() }));
@@ -62,11 +63,29 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   },
 } }));
 
+const sessione = {
+  user: { id: "utente-demo" },
+  role: "company_admin",
+  effectiveCompany: { id: "demo" },
+  multiCompanyAccesses: [],
+} as ContextType<typeof AuthContext>;
+
 function setup(indirizzo = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<MemoryRouter initialEntries={[indirizzo]}><QueryClientProvider client={client}><Scadenzario /></QueryClientProvider></MemoryRouter>);
+  return render(
+    <MemoryRouter initialEntries={[indirizzo]}>
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider value={sessione}><Scadenzario /></AuthContext.Provider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
 }
-beforeEach(() => { state.fail = false; state.summaryFail = false; state.extraRows = false; state.senzaData = false; state.exportCompleto = false; state.exportCsv.mockClear(); state.writes.mockClear(); state.projectionErrors.mockClear(); });
+beforeEach(() => {
+  // Ogni prova parte in una nuova scheda, senza i filtri della prova precedente.
+  sessionStorage.clear();
+  state.fail = false; state.summaryFail = false; state.extraRows = false; state.senzaData = false; state.exportCompleto = false;
+  state.exportCsv.mockClear(); state.writes.mockClear(); state.projectionErrors.mockClear();
+});
 afterEach(cleanup);
 
 // «Esporta» apre una finestra (colonne, ordine, Excel, PDF, CSV): la pagina ne monta due (barra mobile e barra comandi).

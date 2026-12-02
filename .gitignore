@@ -83,3 +83,6 @@ tsconfig.tmp-*.json
 
 # Reproducible, isolated commercial PostgreSQL test dependencies.
 !scripts/commercial-native/package-lock.json
+
+# Risultati sintetici del collaudo Programmazione; artifact CI, non sorgenti.
+/work/programmazione-ci/

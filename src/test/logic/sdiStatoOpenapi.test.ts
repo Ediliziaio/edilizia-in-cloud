@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  esitoDefinitivo, estraiIdentificativoSdi, estraiStato, leggiEsitoOpenapi, messaggioSdi,
+  esitoDefinitivo, estraiIdentificativoSdi, estraiStato, leggiEsitoOpenapi, messaggioSdi, patchEsitoOpenapi, patchIdentificativoSdiTardivo, STATI_NON_ID_SDI_TARDIVO,
 } from "../../../supabase/functions/_shared/sdiStatoOpenapi";
 
 describe("sigle dello SDI", () => {
@@ -110,5 +110,40 @@ describe("la risposta vera di openapi (schema OAS dell'API Invoice)", () => {
   });
   it("lo stato del lavoro di openapi non si scambia per un esito", () => {
     expect(estraiStato({ data: { state: "DONE" } })).toBeNull();
+  });
+});
+
+describe("identificativo SDI tardivo", () => {
+  it("integra solo l'identificativo quando prima è assente", () => {
+    expect(patchIdentificativoSdiTardivo({ identificativo_sdi: " 12345 " }, null)).toEqual({ sdi_identificativo: "12345" });
+    expect(patchIdentificativoSdiTardivo({ data: { idSdi: 999 } }, undefined)).toEqual({ sdi_identificativo: "999" });
+  });
+  it("esclude reinvio e annullamento senza escludere storno, consegna e pagamento", () => {
+    expect(STATI_NON_ID_SDI_TARDIVO).toEqual(["bozza", "in_invio", "annullata"]);
+    expect(STATI_NON_ID_SDI_TARDIVO).not.toContain("stornata");
+    expect(STATI_NON_ID_SDI_TARDIVO).not.toContain("consegnata");
+    expect(STATI_NON_ID_SDI_TARDIVO).not.toContain("pagata");
+  });
+  it("non sovrascrive un identificativo presente e non inventa un valore", () => {
+    expect(patchIdentificativoSdiTardivo({ identificativo_sdi: "nuovo" }, "precedente")).toBeNull();
+    expect(patchIdentificativoSdiTardivo({ data: {} }, null)).toBeNull();
+    expect(patchIdentificativoSdiTardivo({ identificativo_sdi: " " }, null)).toBeNull();
+  });
+});
+
+describe("patch SDI per lo stato osservato", () => {
+  const attuale = { stato: "parzialmente_pagata", sdi_stato: "AT", sdi_identificativo: "999", tipo_cliente: "B2B" };
+  const adesso = "2026-12-02T10:00:00Z";
+  it("registra lo scarto e il suo motivo lasciando intatti lo stato di incasso e l'identificativo", () => {
+    const grezzo = { details: { sdi_status: "ERROR", sdi_id: "888", sdi_message: "Motivo dello scarto" } };
+    const patch = patchEsitoOpenapi(leggiEsitoOpenapi(grezzo)!, grezzo, attuale, adesso);
+    expect(patch).toEqual({ dati: {
+      sdi_stato: "NS", sdi_notifica_tipo: "NS", sdi_errori: [{ tipo: "NS", messaggio: "Motivo dello scarto" }],
+    }, esitoCambiato: true });
+  });
+  it("conserva una consegna PA quando il controllo restituisce ancora attesa", () => {
+    const grezzo = { status: "AT" };
+    const patch = patchEsitoOpenapi(leggiEsitoOpenapi(grezzo)!, grezzo, { ...attuale, sdi_stato: "RC", tipo_cliente: "PA" }, adesso);
+    expect(patch).toBeNull();
   });
 });

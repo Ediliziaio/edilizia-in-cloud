@@ -268,7 +268,7 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
         <p key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground"><CircleHelp className="mt-0.5 h-3 w-3 shrink-0" />{c}</p>
       ))}
       {puoScrivere && !esito.scartato_at && mostraTributiF24(esito.natura, esito.esito, m) && <TributiF24 company={company} movement={m} onFatto={onCambiato} />}
-      {esito.ripartizione_da_completare && <p className="text-xs text-amber-700">{t("Il documento è su più commesse senza le quote: la ripartizione va completata.")}</p>}
+      {esito.ripartizione_da_completare && <p className="text-xs text-amber-700">{t("La ripartizione automatica di questo movimento tra più commesse non è disponibile.")}</p>}
       {esito.scartato_at && (
         <p className="text-xs text-muted-foreground">{t("Proposta scartata il {scartato_at}{valore}", { scartato_at: formatDateIt(esito.scartato_at), valore: String(esito.scartato_motivo ? `: ` : "") })}</p>
       )}

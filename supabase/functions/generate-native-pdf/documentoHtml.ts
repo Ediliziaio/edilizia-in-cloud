@@ -9,7 +9,7 @@
  * data, titolo, indirizzo e numero di pagina (vedi CSS_PAGINA_STAMPA).
  */
 
-import { eAddebitoSulCliente, etichettaIban } from "../_shared/addebitoCliente.ts";
+import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "../_shared/addebitoCliente.ts";
 import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
 import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { iscrizioneRea } from "../_shared/datiSocietari.ts";
@@ -116,6 +116,10 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   const righe: Array<Record<string, any>> = doc.righe || [];
   const riepilogo: Array<Record<string, any>> = doc.riepilogo_iva || [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
+  const beneficiario = coordinateBeneficiarioAttendibili(doc.metodo_pagamento_codice, doc.iban_pagamento, azienda, doc.origine);
+  const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
+    ? snap.coordinate_addebito
+    : undefined;
   const scadenze: Array<Record<string, any>> = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const tema = temaFattura(azienda.colore_primario);
   const etichetta = etichettaTipoDocumento(doc.tipo);
@@ -233,10 +237,12 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
     ? `<div class="fd-riquadro fd-pagamento">
       <div class="fd-etichetta">Pagamento</div>
       <div class="fd-metodo">${esc(nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome))}</div>
-      ${doc.iban_pagamento ? `<div>${esc(etichettaIban(doc.metodo_pagamento_codice))} <span class="fd-iban">${esc(ibanLeggibile(doc.iban_pagamento))}</span></div>` : ""}
-      ${doc.intestatario_conto && !eAddebitoSulCliente(doc.metodo_pagamento_codice) ? `<div>Intestatario: ${esc(doc.intestatario_conto)}</div>` : ""}
-      ${doc.nome_banca ? `<div>Banca: ${esc(doc.nome_banca)}</div>` : ""}
-      ${doc.bic_pagamento ? `<div>BIC: ${esc(doc.bic_pagamento)}</div>` : ""}
+      ${beneficiario && doc.iban_pagamento ? `<div>IBAN del beneficiario <span class="fd-iban">${esc(ibanLeggibile(doc.iban_pagamento))}</span></div>` : ""}
+      ${beneficiario && doc.intestatario_conto ? `<div>Intestatario: ${esc(doc.intestatario_conto)}</div>` : ""}
+      ${beneficiario && doc.nome_banca ? `<div>Banca: ${esc(doc.nome_banca)}</div>` : ""}
+      ${beneficiario && doc.bic_pagamento ? `<div>BIC: ${esc(doc.bic_pagamento)}</div>` : ""}
+      ${addebito?.iban ? `<div>IBAN di addebito <span class="fd-iban">${esc(ibanLeggibile(addebito.iban))}</span></div>` : ""}
+      ${addebito?.iban && addebito.bic ? `<div>BIC di addebito: ${esc(addebito.bic)}</div>` : ""}
       ${rateHtml}
     </div>`
     : "";

@@ -1,4 +1,6 @@
-import { useRef } from "react";
+import { chiaveIncasso, preparaChiaveIncasso, preparaChiaveOperazione, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
+import { useContext } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -46,10 +48,13 @@ export interface RegistraEffettoParams {
 
 export interface ChiudiEffettoParams {
   effettoId: string;
+  companyId?: string | null;
+  documentoId?: string | null;
   esito: EsitoEffetto;
   data: string;
   contoBanca?: string | null;
   contoLiquidita?: string | null;
+  quote?: { ordine_id: string; centesimi: number }[];
 }
 
 export const metodiConEffetto = (metodo: string): metodo is TipoEffetto | "ri.ba" =>
@@ -101,9 +106,10 @@ function invalida(qc: ReturnType<typeof useQueryClient>) {
 
 export function useRegistraEffetto() {
   const qc = useQueryClient();
+  const attore = useContext(AuthContext)?.user?.id ?? "";
   return useMutation({
     mutationFn: async (p: RegistraEffettoParams) => {
-      const { data, error } = await (supabase as any).rpc("registra_effetto", {
+      const payload = {
         p_fonte_tipo: p.fonteTipo,
         p_fonte_id: p.fonteId,
         p_rata_fornitore_id: p.rataFornitoreId ?? null,
@@ -115,37 +121,72 @@ export function useRegistraEffetto() {
         p_data_emissione: p.dataEmissione || null,
         p_data_scadenza: p.dataScadenza,
         p_note: p.note || null,
+      };
+      const pendente = await preparaChiaveOperazione(["registra-effetto", attore, p.fonteTipo, p.fonteId], payload, async p_richiesta => {
+        const esito = await supabase.rpc("recupera_registrazione_effetto" as never, { p_fonte_tipo: p.fonteTipo, p_fonte_id: p.fonteId, p_richiesta } as never);
+        if (esito.data === "registrato") invalida(qc);
+        return esito;
       });
+      const { data, error } = await supabase.rpc("registra_effetto" as never, { ...payload, p_richiesta: pendente.id } as never);
       if (error) throw error;
-      return data as { id: string; coperto: number; residuo_libero: number };
+      const esito = data as { id: string; coperto: number; residuo_libero: number } | null;
+      if (!esito?.id) throw new Error("Ricevuta dell’effetto mancante. Riprova la stessa registrazione.");
+      pendente.completa();
+      return esito;
     },
     onSuccess: () => invalida(qc),
   });
 }
 
-/**
- * La `p_richiesta` resta la stessa per tutti i tentativi dello stesso salvataggio (stessi parametri):
- * si rigenera solo se l'utente cambia esito, data o conti. Dopo un esito riuscito si azzera.
- */
 export function useChiudiEffetto() {
   const qc = useQueryClient();
-  const richiesta = useRef<{ firma: string; id: string }>({ firma: "", id: "" });
+  const attore = useContext(AuthContext)?.user?.id ?? "";
   return useMutation({
     mutationFn: async (p: ChiudiEffettoParams) => {
-      const firma = JSON.stringify([p.effettoId, p.esito, p.data, p.contoBanca ?? null, p.contoLiquidita ?? null]);
-      if (richiesta.current.firma !== firma) richiesta.current = { firma, id: crypto.randomUUID() };
-      const { data, error } = await (supabase as any).rpc("chiudi_effetto", {
-        p_effetto: p.effettoId,
+      if (p.quote && (p.esito !== "pagato" || !p.companyId || !p.documentoId)) throw new Error("Ripartizione dell'incasso non valida.");
+      const azione = { tipo: "effetto", sorgente: p.effettoId, esito: p.esito, data: p.data,
+        contoBanca: p.contoBanca ?? null, contoLiquidita: p.contoLiquidita ?? null, quote: p.quote ?? null };
+      const pendente = p.companyId && p.documentoId
+        ? await preparaChiaveIncasso(p.companyId, p.documentoId, azione, async (args, fingerprint) => {
+          const esito = await recuperaRichiestaPrecedente((nome, parametri) => supabase.rpc(nome as never, parametri as never), args, fingerprint);
+          if (esito.data === "registrato") invalida(qc);
+          return esito;
+        })
+        : await preparaChiaveOperazione(["chiudi-effetto", attore, p.effettoId], azione, async p_richiesta => {
+          const esito = await supabase.rpc("recupera_chiusura_effetto" as never, { p_effetto: p.effettoId, p_richiesta } as never);
+          if (esito.data === "registrato") invalida(qc);
+          return esito;
+        });
+      const comune = { p_effetto: p.effettoId, p_data: p.data, p_richiesta: pendente.id };
+      const { data, error } = p.quote ? await supabase.rpc("chiudi_effetto_quote_commesse" as never, {
+        ...comune, p_quote: p.quote,
+      } as never) : await supabase.rpc("chiudi_effetto", {
+        ...comune,
         p_esito: p.esito,
-        p_data: p.data,
-        p_richiesta: richiesta.current.id,
-        p_conto_banca: p.contoBanca ?? null,
-        p_conto_liquidita: p.contoLiquidita ?? null,
+        p_conto_banca: p.contoBanca ?? undefined,
+        p_conto_liquidita: p.contoLiquidita ?? undefined,
       });
       if (error) throw error;
-      return data as { stato: string; prima_nota_entry_id: string | null; gia_chiuso: boolean };
+      const esito = data as { stato: string; prima_nota_entry_id: string | null; gia_chiuso: boolean } | null;
+      if (esito?.stato !== p.esito) throw new Error("Ricevuta dell’esito mancante. Aggiorna l’elenco degli effetti.");
+      pendente.completa();
+      return esito;
     },
-    onSuccess: () => { richiesta.current = { firma: "", id: "" }; invalida(qc); },
+    onSuccess: () => invalida(qc),
+  });
+}
+
+export function useStornaEffetto() {
+  const qc = useQueryClient();
+  const attore = useContext(AuthContext)?.user?.id ?? "";
+  return useMutation({
+    mutationFn: async (effettoId: string) => {
+      const richiesta = chiaveIncasso(["storna-effetto", attore, effettoId]);
+      const { error } = await supabase.rpc("storna_effetto_incasso" as never, { p_effetto: effettoId, p_richiesta: richiesta.id } as never);
+      if (error) throw error;
+      richiesta.completa();
+    },
+    onSuccess: () => { invalida(qc); qc.invalidateQueries({ queryKey: ["quote-incasso-disponibili"] }); },
   });
 }
 

@@ -65,7 +65,7 @@ describe("Dettaglio fattura emessa importata", () => {
   });
   it("non inventa l'XML delle fatture vecchie né tenta di scaricare un file assente", async () => {
     mostra(); await screen.findByText("RSSMRA80A01H501U");
-    expect(screen.getByText(/non il file XML/)).toHaveTextContent("senza duplicarle");
+    expect(screen.getByText(/non il file XML/)).toHaveTextContent("non ne dimostrano la provenienza");
     expect(screen.queryByRole("button", { name: "Visualizza XML" })).toBeNull();
     expect(state.xml).not.toHaveBeenCalled();
   });

@@ -246,6 +246,9 @@ export function BankContextEditor({
       <p className="text-xs text-muted-foreground">
         {tr("Le quote dello stesso tipo non possono superare il movimento. Una commessa e un dipendente possono descrivere lo stesso pagamento: le quote di tipi diversi non si sommano fra loro.")}
       </p>
+      {rows.some((r) => r.text.trim() !== "" && leggiImporto(r.text) === null) && (
+        <p role="alert" className="text-xs text-destructive">{tr("Scrivi un importo valido, per esempio 1.234,50.")}</p>
+      )}
       <Button onClick={() => void save()} disabled={saving || invalid}>
         {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{tr("Salva collegamenti")}
       </Button>

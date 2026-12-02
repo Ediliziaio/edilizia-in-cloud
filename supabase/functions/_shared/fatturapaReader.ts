@@ -117,6 +117,13 @@ function numero(el: ElementoXml | DocumentoXml | null | undefined, tag: string):
   return numeroXml(testo(el, tag));
 }
 
+function numeroPresenteValido(el: ElementoXml | null, tag: string, obbligatorio = true): boolean {
+  const campo = primo(el, tag);
+  if (!campo) return !obbligatorio;
+  const valore = campo.textContent?.trim() ?? "";
+  return /^[-+]?\d+(?:[.,]\d+)?$/.test(valore) && Number.isFinite(Number(valore.replace(",", ".")));
+}
+
 /** Due decimali, come su qualsiasi documento contabile. */
 export function arrotonda(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -233,7 +240,9 @@ export function avvisoRate(f: Pick<FatturaLetta, "rate" | "totale" | "documentTy
  * leggibile: mai un oggetto a meta', che a valle diventerebbe una riga
  * contabile sbagliata.
  */
-export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0): FatturaLetta | null {
+export function leggiFatturaPA(
+  xml: string, parser: LettoreXml, indiceCorpo = 0, opzioni?: { convalidaDatiFiscali?: boolean },
+): FatturaLetta | null {
   let doc: DocumentoXml | null;
   try {
     doc = parser.parseFromString(xml, "text/xml");
@@ -260,6 +269,24 @@ export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0)
   const numeroFattura = testo(dgd, "Numero");
   const data = testo(dgd, "Data");
   if (!numeroFattura || !data) return null;
+  const tipoDocumentoSdi = testo(dgd, "TipoDocumento");
+  const riepiloghi = Array.from(body.getElementsByTagName("DatiRiepilogo"));
+  const dettagli = Array.from(body.getElementsByTagName("DettaglioLinee"));
+  if (opzioni?.convalidaDatiFiscali) {
+    if (!dataVera(data) || !/^TD\d{2}$/.test(tipoDocumentoSdi)
+      || !numeroPresenteValido(dgd, "ImportoTotaleDocumento", false)
+      || !numeroPresenteValido(primo(dgd, "DatiBollo"), "ImportoBollo", false)
+      || riepiloghi.length === 0
+      || riepiloghi.some((r) =>
+        !["AliquotaIVA", "ImponibileImporto", "Imposta"].every((tag) => numeroPresenteValido(r, tag))
+        || (primo(r, "EsigibilitaIVA") !== null && !["I", "D", "S"].includes(testo(r, "EsigibilitaIVA"))))
+      || dettagli.some((r) =>
+        !["PrezzoUnitario", "PrezzoTotale", "AliquotaIVA"].every((tag) => numeroPresenteValido(r, tag))
+        || !numeroPresenteValido(r, "Quantita", false))
+      || Array.from(body.getElementsByTagName("DettaglioPagamento")).some((r) => !numeroPresenteValido(r, "ImportoPagamento", false))) {
+      return null;
+    }
+  }
 
   // DatiTrasmissione vive nell'HEADER: cercarlo nel body lascerebbe vuoti
   // codice destinatario e PEC su ogni fattura, in silenzio.
@@ -268,17 +295,20 @@ export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0)
   let imponibile = 0;
   let imposta = 0;
   const riepilogoIva: RiepilogoIvaLetto[] = [];
-  for (const r of Array.from(body.getElementsByTagName("DatiRiepilogo"))) {
+  for (const r of riepiloghi) {
     imponibile += numero(r, "ImponibileImporto");
     imposta += numero(r, "Imposta");
     riepilogoIva.push({ aliquota: testo(r, "AliquotaIVA"), natura: testo(r, "Natura") || null, imponibile: numero(r, "ImponibileImporto"), imposta: numero(r, "Imposta"), esigibilita: testo(r, "EsigibilitaIVA") || "I" });
   }
 
   const totaleDichiarato = numero(dgd, "ImportoTotaleDocumento");
+  const totale = opzioni?.convalidaDatiFiscali && primo(dgd, "ImportoTotaleDocumento")
+    ? totaleDichiarato
+    : totaleDichiarato || imponibile + imposta;
   const pagamento = primo(body, "DettaglioPagamento");
   const rate = leggiRate(body);
 
-  const righe: RigaFattura[] = Array.from(body.getElementsByTagName("DettaglioLinee")).map((el, i) => {
+  const righe: RigaFattura[] = dettagli.map((el, i) => {
     const lineNet = numero(el, "PrezzoTotale");
     const aliquota = numero(el, "AliquotaIVA");
     const lineTax = arrotonda(lineNet * (aliquota / 100));
@@ -286,7 +316,7 @@ export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0)
       description: testo(el, "Descrizione") || "Voce senza descrizione",
       product_code: testo(el, "CodiceValore") || null,
       unit: testo(el, "UnitaMisura") || "pz",
-      quantity: numero(el, "Quantita") || 1,
+      quantity: opzioni?.convalidaDatiFiscali && primo(el, "Quantita") ? numero(el, "Quantita") : numero(el, "Quantita") || 1,
       unit_price: numero(el, "PrezzoUnitario"),
       discount_percent: 0,
       tax_rate: aliquota,
@@ -304,7 +334,7 @@ export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0)
     cessionarioPiva: anagCliente.piva,
     numero: numeroFattura,
     data,
-    documentType: tipoDocumento(testo(dgd, "TipoDocumento")),
+    documentType: tipoDocumento(tipoDocumentoSdi),
     cliente: {
       ...anagCliente,
       pec: testo(trasmissione, "PECDestinatario") || null,
@@ -312,7 +342,7 @@ export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0)
     },
     imponibile: arrotonda(imponibile),
     imposta: arrotonda(imposta),
-    totale: arrotonda(totaleDichiarato || imponibile + imposta),
+    totale: arrotonda(totale),
     bollo: numero(primo(dgd, "DatiBollo"), "ImportoBollo"),
     // La prima rata con una data vera: mai una data impossibile, che farebbe fallire l'import.
     scadenza: rate.find((r) => r.scadenza)?.scadenza ?? null,
@@ -320,6 +350,6 @@ export function leggiFatturaPA(xml: string, parser: LettoreXml, indiceCorpo = 0)
     iban: testo(pagamento, "IBAN") || null,
     rate,
     condizioniPagamento: testo(primo(body, "DatiPagamento"), "CondizioniPagamento") || null,
-    righe, riepilogoIva, tipoDocumentoSdi: testo(dgd, "TipoDocumento"),
+    righe, riepilogoIva, tipoDocumentoSdi,
   };
 }

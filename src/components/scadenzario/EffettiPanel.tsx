@@ -8,6 +8,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Download, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { exportToCSV } from "@/lib/csvExport";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
@@ -16,7 +18,7 @@ import {
   ETICHETTA_STATO_EFFETTO, STATI_EFFETTO, eDaConfermare, nomeTipoEffetto,
   type Effetto as EffettoLetto, type StatoEffetto,
 } from "@/lib/finance/effettiScadenzario";
-import { useEffettiElenco, type Effetto } from "@/hooks/useEffetti";
+import { useEffettiElenco, useStornaEffetto, type Effetto } from "@/hooks/useEffetti";
 
 export type VersoEffetti = "tutti" | "emesso" | "ricevuto";
 export type FiltroStatoEffetti = StatoEffetto | "tutti";
@@ -66,6 +68,8 @@ export function EffettiPanel({ companyId, onAzione, azienda }: {
   const t = useT();
   const [verso, setVerso] = useState<VersoEffetti>("tutti");
   const [stato, setStato] = useState<FiltroStatoEffetti>("in_attesa");
+  const [daAnnullare, setDaAnnullare] = useState<Effetto | null>(null);
+  const storna = useStornaEffetto();
   const stati: StatoEffetto[] = stato === "tutti" ? STATI_EFFETTO : [stato];
   const q = useEffettiElenco(companyId, stati);
   const righe = useMemo(() => filtraEffetti(q.data ?? [], verso, stato), [q.data, verso, stato]);
@@ -129,11 +133,26 @@ export function EffettiPanel({ companyId, onAzione, azienda }: {
                       {ricevuto ? t("Incassato / Insoluto…") : t("Pagato / Insoluto…")}
                     </Button>
                   )}
+                  {onAzione && e.stato === "pagato" && ricevuto && !!e.documento_id && (
+                    <Button type="button" size="sm" variant="outline" className="h-8 px-2.5 text-xs max-sm:w-full" onClick={() => setDaAnnullare(e)}>{t("Annulla incasso")}</Button>
+                  )}
                 </li>
               );
             })}
           </ul>
         </>}
+      <AlertDialog open={!!daAnnullare} onOpenChange={(aperto) => { if (!aperto && !storna.isPending) setDaAnnullare(null); }}>
+        <AlertDialogContent><AlertDialogHeader>
+          <AlertDialogTitle>{t("Annullare l'incasso di {importo}?", { importo: formatCurrency(Number(daAnnullare?.importo ?? 0)) })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("L'effetto sarà annullato e la fattura tornerà da incassare.")}</AlertDialogDescription>
+        </AlertDialogHeader><AlertDialogFooter>
+          <AlertDialogCancel disabled={storna.isPending}>{t("Lascia così")}</AlertDialogCancel>
+          <AlertDialogAction disabled={storna.isPending} onClick={(event) => {
+            event.preventDefault();
+            if (daAnnullare) storna.mutate(daAnnullare.id, { onSuccess: () => { setDaAnnullare(null); toast.success(t("Salvato")); }, onError: (error: Error) => toast.error(error.message) });
+          }}>{t("Annulla incasso")}</AlertDialogAction>
+        </AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

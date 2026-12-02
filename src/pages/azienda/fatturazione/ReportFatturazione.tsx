@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { formatCurrency } from "@/lib/formatters";
 import { useQuery } from "@tanstack/react-query";
 import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
-import { documentoNelRegistro, nomeIntestatario, chiaveClienteVendite, isNotaCredito } from "@/lib/fatturazione/registroVendite";
+import { documentoNelRegistro, nomeIntestatario, chiaveClienteVendite, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -13,6 +13,7 @@ import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, R
 import { format, parseISO, subMonths } from "date-fns";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
 
 /**
  * Fetches ALL invoices for reporting by paginating through results.
@@ -45,11 +46,14 @@ export default function ReportFatturazione() {
     }
 
     docs.forEach((doc) => {
-      if (!documentoNelRegistro(doc)) return;
       const key = doc.data_emissione?.slice(0, 7);
       if (key && months[key] !== undefined) {
-        months[key].fatturato += doc.imponibile_totale;
-        months[key].incassato += doc.importo_pagato;
+        if (documentoNelRegistro(doc)) {
+          months[key].fatturato += doc.imponibile_totale;
+          months[key].incassato += doc.importo_pagato;
+        } else if (doc.origine === "nativa" && isTipoVendita(doc.tipo) && !isNotaCredito(doc.tipo) && statoConIncassiRilevabili(doc.stato, doc.sdi_stato) && doc.importo_pagato !== null) {
+          months[key].incassato += doc.importo_pagato;
+        }
       }
     });
 
@@ -112,7 +116,7 @@ export default function ReportFatturazione() {
   if (isLoading) {
     return <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
   }
-  if (isError) return <div role="alert" className="p-6">{t("Non riesco a caricare il registro completo. Nessun totale parziale viene mostrato.")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div>;
+  if (isError) return <div className="space-y-4 p-6"><div role="alert">{t("Non riesco a caricare il registro completo. Nessun totale parziale viene mostrato.")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div><VerificaCollisioniFatture /></div>;
 
   return (
     <div className="space-y-6">

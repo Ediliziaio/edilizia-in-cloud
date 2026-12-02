@@ -1,0 +1,51 @@
+import type { Giornata } from "./giornata";
+
+export interface ProblemaGiornate { giorno: string; tipo: string; personaId?: string; interventoId?: string; bloccante: boolean }
+export interface AnteprimaGiornate { versioni: Record<string, number>; problemi: ProblemaGiornate[]; precedenti?: Record<string, Giornata> }
+export interface EsitoGiornate { versioni: Record<string, number>; giaApplicata: boolean }
+export interface OpzioniSalvaGiornate { versioni?: Record<string, number>; richiesta?: string }
+interface RpcGiornate { rpc: (nome: string, argomenti: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> }
+
+export const etichettaProblema = (p: ProblemaGiornate) => `${p.giorno}: ${({
+  assenza: "persona assente o a riposo", persona_non_disponibile: "persona non più disponibile",
+  assenza_oraria: "assenza espressa in ore: verifica la fascia di lavoro con la persona",
+  cantiere_non_operativo: "cantiere sospeso, concluso o non disponibile", cantiere_mancante: "cantiere da scegliere",
+  sovrapposizione: "orari sovrapposti per la stessa persona", orario_non_valido: "orario da correggere",
+} as Record<string, string>)[p.tipo] ?? "programmazione da verificare"}`;
+
+function versioniValide(value: unknown, giornate: Giornata[]): value is Record<string, number> {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return giornate.every(g => typeof record[g.giorno] === "number" && Number.isSafeInteger(record[g.giorno]) && (record[g.giorno] as number) >= 0);
+}
+
+export async function verificaGiornate(db: RpcGiornate, companyId: string, giornate: Giornata[]): Promise<AnteprimaGiornate> {
+  const { data, error } = await db.rpc("programmazione_verifica_giorni", { p_company_id: companyId, p_giornate: giornate });
+  if (error) throw error;
+  const anteprima = data as AnteprimaGiornate | null;
+  if (!anteprima || !versioniValide(anteprima.versioni, giornate) || !Array.isArray(anteprima.problemi))
+    throw new Error("Il controllo delle giornate non è disponibile. Nessuna modifica applicata.");
+  return anteprima;
+}
+
+/** Unica richiesta atomica: una rete interrotta si ritenta con lo stesso UUID.
+ * Il server rilegge disponibilità e versioni anche dopo l'anteprima. */
+export async function salvaGiornate(db: RpcGiornate, companyId: string, giornate: Giornata[], opzioni: OpzioniSalvaGiornate = {}): Promise<EsitoGiornate> {
+  if (!giornate.length) throw new Error("Scegli almeno una giornata.");
+  let versioni = opzioni.versioni;
+  if (!versioni) {
+    const anteprima = await verificaGiornate(db, companyId, giornate);
+    const problemi = anteprima.problemi.filter(p => p.bloccante);
+    if (problemi.length) throw new Error(`Nessuna giornata modificata. ${[...new Set(problemi.map(etichettaProblema))].join("; ")}`);
+    versioni = anteprima.versioni;
+  }
+  if (!versioniValide(versioni, giornate)) throw new Error("Mancano le versioni delle giornate. Riapri l’anteprima.");
+  const { data, error } = await db.rpc("programmazione_salva_giorni", {
+    p_company_id: companyId, p_giornate: giornate, p_versioni: versioni,
+    p_richiesta: opzioni.richiesta ?? crypto.randomUUID(),
+  });
+  if (error) throw error;
+  const esito = data as EsitoGiornate | null;
+  if (!esito || !versioniValide(esito.versioni, giornate)) throw new Error("Esito non verificabile: ricarica prima di ripetere la modifica.");
+  return esito;
+}

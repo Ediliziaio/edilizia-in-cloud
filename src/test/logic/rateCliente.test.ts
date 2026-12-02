@@ -36,3 +36,24 @@ describe("rate del portale cliente", () => {
     expect(prossimaRata([riga, ...righe])?.label).toBe("Saldo");
   });
 });
+
+import { interpretaRateCliente } from '@/lib/cliente/rateCliente';
+it('filtra solo le commesse incerte e conserva le righe sane',()=>{
+ const row={order_id:'o',company_id:'c',order_code:'O',description:'Lavoro',installment_id:'r',posizione:1,label:'Rata',tipo:'deposit',importo:100,residuo:75,is_paid:false,paid_date:null as null,expected_date:null as null,finanziamento:false,totale_commessa:100,incassato_commessa:25};
+ const data={rate:[row,{...row,order_id:'incerta',installment_id:'r2'}],piani:[{order_id:'o',company_id:'c',da_verificare:false},{order_id:'incerta',company_id:'c',da_verificare:true}]};
+ const result=interpretaRateCliente(data);
+ expect(result.rate).toHaveLength(1);expect(result.rate[0].order_id).toBe('o');
+ expect(result.pianiDaVerificare).toEqual([{order_id:'incerta',company_id:'c'}]);
+});
+it('non interpreta un ordine puntuale senza segnale come pagamenti completati',()=>{
+ expect(()=>interpretaRateCliente({rate:[],piani:[]},'o')).toThrow('Pagamenti non verificabili');
+});
+it.each([null,undefined,'',NaN,Infinity,'non numerico'])('non converte importi mancanti o non validi (%s) in zero',importo=>{
+ const row={order_id:'o',company_id:'c',order_code:'O',description:'',installment_id:'r',posizione:1,label:'Rata',tipo:'deposit',importo,residuo:0,is_paid:false,paid_date:null as null,expected_date:null as null,finanziamento:false,totale_commessa:100,incassato_commessa:0};
+ expect(()=>interpretaRateCliente({rate:[row],piani:[{order_id:'o',company_id:'c',da_verificare:false}]})).toThrow('Pagamenti non verificabili');
+});
+it('non attribuisce righe senza segnale o riferite a un’altra azienda',()=>{
+ const row={order_id:'o',company_id:'c',importo:100,residuo:0,totale_commessa:100,incassato_commessa:0,is_paid:true,finanziamento:false};
+ expect(()=>interpretaRateCliente({rate:[row],piani:[]})).toThrow('Pagamenti non verificabili');
+ expect(()=>interpretaRateCliente({rate:[row],piani:[{order_id:'o',company_id:'altra',da_verificare:false}]})).toThrow('Pagamenti non verificabili');
+});

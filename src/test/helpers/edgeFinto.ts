@@ -25,7 +25,11 @@ function contieneJson(dato: unknown, cercato: unknown): boolean {
 export class DbMinimo {
   tabelle: Record<string, Riga[]> = {};
   scritture: Array<{ tabella: string; tipo: "insert" | "update" | "upsert"; dati: unknown }> = [];
-  rpcs: Record<string, (args: Record<string, unknown>) => unknown> = {};
+  rpcs: Record<string, (args: Record<string, unknown>) => unknown> = {
+    // Nuova fonte delle assegnazioni continue: i dataset storici non ne
+    // contengono, come una risposta valida e vuota del servizio reale.
+    programmazione_cantieri_operatore: () => [],
+  };
   rpcChiamate: Array<{ nome: string; args: Record<string, unknown> }> = [];
 
   from(tabella: string) {

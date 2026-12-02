@@ -6,6 +6,7 @@ import {
   espandiXmlDaFiles,
   eliminaDoppioniInterni,
   riepilogoEsiti,
+  contaDocumentiConfermati,
   descriviRiepilogo,
 } from "@/lib/fatturazione/bulkXmlImport";
 import JSZip from "jszip";
@@ -232,12 +233,20 @@ describe("eliminaDoppioniInterni", () => {
     expect(out[0].nome).toBe("a.xml");
   });
 
-  it("ignora le differenze di sola spaziatura", () => {
+  it("conserva anche differenze di spaziatura, senza presumere che i file coincidano", () => {
     const out = eliminaDoppioniInterni([
       { nome: "a.xml", contenuto: "<FatturaElettronica> <Body/> </FatturaElettronica>" },
       { nome: "b.xml", contenuto: "<FatturaElettronica><Body/></FatturaElettronica>" },
     ]);
-    expect(out).toHaveLength(1);
+    expect(out).toHaveLength(2);
+  });
+
+  it("non scarta una descrizione diversa solo per uno spazio", () => {
+    const out = eliminaDoppioniInterni([
+      { nome: "a.xml", contenuto: "<Descrizione>muro interno</Descrizione>" },
+      { nome: "b.xml", contenuto: "<Descrizione>murointerno</Descrizione>" },
+    ]);
+    expect(out).toHaveLength(2);
   });
 
   it("fra la stessa fattura in chiaro e firmata tiene la firmata", () => {
@@ -256,6 +265,20 @@ describe("eliminaDoppioniInterni", () => {
       { nome: "b.xml", contenuto: "<FatturaElettronica><Numero>2</Numero></FatturaElettronica>" },
     ]);
     expect(out).toHaveLength(2);
+  });
+});
+
+describe("numero documenti confermati", () => {
+  it("distingue file e documenti e non attribuisce risultati agli errori", () => {
+    const esiti = [
+      { nome: "lotto.xml", stato: "importata" as const, direzione: "attiva" as const, numeroDocumenti: 2 },
+      { nome: "altra.xml", stato: "duplicata" as const, direzione: "passiva" as const },
+      { nome: "incerto.xml", stato: "errore" as const, numeroDocumenti: 3 },
+    ];
+    expect(riepilogoEsiti(esiti)).toEqual({ importate: 1, duplicate: 1, errori: 1, totale: 3 });
+    expect(contaDocumentiConfermati(esiti, "importata")).toBe(2);
+    expect(contaDocumentiConfermati(esiti, "duplicata", "passiva")).toBe(1);
+    expect(contaDocumentiConfermati(esiti, "importata", "passiva")).toBe(0);
   });
 });
 

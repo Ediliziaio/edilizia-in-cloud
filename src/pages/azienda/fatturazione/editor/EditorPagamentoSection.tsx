@@ -105,6 +105,27 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
     });
   }
 
+  function cambiaMetodo(value: string) {
+    const metodo = value as ScadenzaPagamento["metodo_pagamento"];
+    const versoBonifico = addebito && metodo === "MP05";
+    const esceDaAddebito = addebito && !eAddebitoSulCliente(metodo);
+    // Una vecchia fattura RiBa poteva conservare il debitore nei campi di
+    // accredito. Per un nuovo bonifico usiamo un conto aziendale riconosciuto.
+    const conto = esceDaAddebito
+      ? (versoBonifico ? contoScelto ?? conti[0] : undefined)
+      : undefined;
+    dispatch({
+      type: "SET_METODO_PAGAMENTO",
+      metodo,
+      conto: esceDaAddebito ? {
+        iban_pagamento: conto?.iban ?? "",
+        bic_pagamento: conto?.bic ?? "",
+        nome_banca: conto?.banca ?? "",
+        intestatario_conto: conto ? azienda?.intestatario_conto ?? azienda?.ragione_sociale ?? "" : "",
+      } : undefined,
+    });
+  }
+
   function autoFillBanca() {
     if (azienda) {
       dispatch({
@@ -175,7 +196,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       {/* Metodo pagamento */}
       <Select
         value={state.metodo_pagamento_codice ?? "MP05"}
-        onValueChange={(v) => setField("metodo_pagamento_codice", v)}
+        onValueChange={cambiaMetodo}
         disabled={disabled}
       >
         <SelectTrigger className="h-7 text-xs">
@@ -276,11 +297,14 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
           <IbanAddebitoCliente
             metodo={metodoEffettivo}
             anagraficaId={state.anagrafica_id}
-            iban={state.iban_pagamento}
-            bic={state.bic_pagamento}
+            iban={state.cliente_snapshot?.coordinate_addebito?.iban}
+            bic={state.cliente_snapshot?.coordinate_addebito?.bic}
             azienda={azienda}
-            onCambia={(fields) => dispatch({ type: "SET_PAGAMENTO", fields })}
-            disabled={disabled}
+            precompila={state._precompilaCoordinateAddebito}
+            onCambia={(coordinate, automatico) => dispatch({
+              type: "SET_COORDINATE_ADDEBITO", clienteId: state.anagrafica_id, coordinate, automatico,
+            })}
+            disabled={disabled || !state.cliente_snapshot}
           />
         </div>
       )}

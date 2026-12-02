@@ -40,6 +40,25 @@ describe('Associazione fattura dagli incassi', () => {
     for (const el of screen.getAllByRole('radio')) expect(el).toBeDisabled();
     expect(m.rpc).not.toHaveBeenCalled();
   });
+  it('se una importata ha lo stesso UUID il collegamento seleziona la sola nativa', async () => {
+    m.invoices = [invoice({ numero: 'FT-IMP', origine: 'importata' }), invoice()];
+    show();
+    const nativa = await screen.findByRole('radio', { name: /FT-1/ });
+    const importata = screen.getByRole('radio', { name: /FT-IMP/ });
+    expect(importata).toBeDisabled();
+    fireEvent.click(nativa);
+    expect(importata).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Collega fattura' }));
+    await waitFor(() => expect(m.rpc).toHaveBeenCalledWith('collega_rata_fattura', { p_rata_id: 'r1', p_documento_id: 'f1' }));
+  });
+  it('mantiene visibile la fattura importata con importo mancante senza mostrare uno zero', async () => {
+    m.invoices.push(invoice({ id: 'storica', numero: 'FT-INCERTA', origine: 'importata', totale_documento: null, totale_da_pagare: null }));
+    show();
+    const importata = await screen.findByRole('radio', { name: /FT-INCERTA/ });
+    expect(importata).toBeDisabled();
+    expect(importata).toHaveTextContent('Da verificare');
+    expect(importata).not.toHaveTextContent(/\b0,00/);
+  });
   it('un errore del servizio conserva scelta e popup, senza dichiarare successo', async () => {
     m.rpc.mockResolvedValue({ error: { message: 'La rata è già collegata' } }); show();
     const choice = await screen.findByRole('radio', { name: /FT-1/ }); fireEvent.click(choice);
@@ -78,6 +97,7 @@ describe('Compatibilità importi/documenti', () => {
     expect(impedimentoFatturaRata(invoice({ totale_da_pagare: 50 }), 110, false)).toBeNull();
     expect(impedimentoFatturaRata(invoice(), 110.01, false)).toMatch(/Importo diverso/);
     expect(impedimentoFatturaRata(invoice({ importo_associato: 50 }), 110, false)).toMatch(/quota/);
+    expect(impedimentoFatturaRata(invoice({ quota_da_verificare: true }), 110, false)).toMatch(/ripartizione/);
   });
   it('non associa preventivi, note di credito, annullate o stornate', () => {
     for (const f of [invoice({ tipo: 'nota_credito' }), invoice({ tipo: 'preventivo' }), invoice({ stato: 'annullata' }), invoice({ stato: 'stornata' }), invoice({ stornato: 10 })]) expect(impedimentoFatturaRata(f, 110, false)).not.toBeNull();

@@ -7,8 +7,8 @@
  * manutentore, pose in fila); da un intervento all'altro si sposta, con ⌥/Alt
  * si copia, sull'elenco si toglie.
  *
- * Per ora la giornata vive in questo browser: salvataggio e pubblicazione
- * verso l'app di cantiere arrivano col passo successivo.
+ * La giornata viene salvata e pubblicata con le RPC esistenti. Gli incarichi
+ * continuativi di «Tutti i cantieri» restano separati dalla presenza giornaliera.
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -62,8 +62,15 @@ import {
 } from "@/lib/programmazione/giornata";
 
 const VistaMappa = lazy(() => import("@/components/programmazione/VistaMappa"));
+const ImpostazioniProgrammazione = lazy(() => import("@/components/programmazione/ImpostazioniProgrammazione").then(m => ({ default: m.ImpostazioniProgrammazione })));
+const CruscottoProgrammazione = lazy(() => import("@/components/programmazione/CruscottoProgrammazione"));
+const ProgrammazionePeriodo = lazy(() => import("@/components/programmazione/ProgrammazionePeriodo"));
+const VistaCantieriAperti = lazy(() => import("@/components/programmazione/VistaCantieriAperti"));
+import type { ComandoPeriodo } from "@/lib/programmazione/periodo";
+import { preparaCantieri } from "@/lib/programmazione/preparaCantieri";
+import { dataCivileValida } from "@/lib/programmazione/assegnazioni";
 
-type Vista = "cantieri" | "giorno" | "persone" | "settimana" | "mappa";
+type Vista = "cantieri" | "giorno" | "persone" | "settimana" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
 type Trascinato =
   | { kind: "persona"; id: string; da: string | null }
@@ -142,10 +149,10 @@ function Zona({ id, children, className, attiva }: { id: string; children: React
 
 export default function ProgrammazioneGiornata() {
   // Dal Calendario («Programma la giornata») si arriva con ?giorno=AAAA-MM-GG.
-  const [parametri] = useSearchParams();
+  const [parametri, setParametri] = useSearchParams();
   const [giorno, setGiornoGrezzo] = useState(() => {
     const g = parametri.get("giorno");
-    return g && /^\d{4}-\d{2}-\d{2}$/.test(g) ? g : spostaGiorno(oggiRoma(), 1);
+    return g && dataCivileValida(g) ? g : spostaGiorno(oggiRoma(), 1);
   });
   const naviga = useNavigate();
   const { user } = useAuth();
@@ -217,7 +224,23 @@ export default function ProgrammazioneGiornata() {
   }, [squadre]);
   const assenti = useMemo(() => new Set(persone.filter((p) => p.assenza).map((p) => p.id)), [persone]);
   const senzaDocumenti = useMemo(() => new Set(persone.filter((p) => documentiScaduti(p, giorno)).map((p) => p.id)), [persone, giorno]);
-  const [vista, setVista] = useState<Vista>("cantieri");
+  const vistaRichiesta = parametri.get("vista_programmazione");
+  const vista: Vista = (["cantieri", "giorno", "persone", "settimana", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : "cantieri";
+  const setVista = (nuova: Vista) => setParametri(prima => { const p = new URLSearchParams(prima); p.set("vista_programmazione", nuova); return p; });
+  const [periodoRiepilogo, setPeriodoRiepilogo] = useState<"settimana" | "mese">("settimana");
+  const inizioRiepilogo = periodoRiepilogo === "mese" ? `${giorno.slice(0, 7)}-01` : spostaGiorno(giorno, -((new Date(`${giorno}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const fineRiepilogo = periodoRiepilogo === "mese" ? new Date(Date.UTC(Number(giorno.slice(0, 4)), Number(giorno.slice(5, 7)), 0, 12)).toISOString().slice(0, 10) : spostaGiorno(inizioRiepilogo, 6);
+  const [filtroAnomalia, setFiltroAnomalia] = useState("");
+  const [comandoPeriodo, setComandoPeriodo] = useState<ComandoPeriodo>();
+  const [apriIncarichi, setApriIncarichi] = useState(0);
+  const [aziendaContesto, setAziendaContesto] = useState(companyId);
+  // Reset before committing a different tenant's UI, rather than one frame later.
+  if (aziendaContesto !== companyId) {
+    setAziendaContesto(companyId);
+    setComandoPeriodo(undefined);
+    setFiltroAnomalia("");
+    setScelto(null);
+  }
   const [ripeti, setRipeti] = useState(false);
   const [riempi, setRiempi] = useState<Suggerimento[] | null>(null);
   const [messaggi, setMessaggi] = useState(false);
@@ -258,10 +281,10 @@ export default function ProgrammazioneGiornata() {
 
   useEffect(() => {
     tasti.current = {
-      annulla: dati.annulla,
-      rifai: dati.rifai,
-      giorno: (n: number) => setGiorno((g) => spostaGiorno(g, n)),
-      nuovo: () => setNuovoAperto(true),
+      annulla: () => { if (["cantieri", "giorno"].includes(vista)) dati.annulla(); },
+      rifai: () => { if (["cantieri", "giorno"].includes(vista)) dati.rifai(); },
+      giorno: (n: number) => setGiorno((g) => spostaGiorno(g, vista === "settimana" ? n * 7 : n)),
+      nuovo: () => { if (["cantieri", "giorno"].includes(vista)) setNuovoAperto(true); },
     };
   });
 
@@ -576,7 +599,8 @@ export default function ProgrammazioneGiornata() {
         {/* ── Testata: giorno, numeri, azioni ── */}
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Giorno prima" onClick={() => setGiorno((g) => spostaGiorno(g, -1))}>
+            {vista === "tutti_cantieri" && <span className="hidden text-xs text-muted-foreground xl:inline">Per la giornata:</span>}
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={vista === "settimana" ? "Settimana precedente" : "Giorno prima"} onClick={() => setGiorno((g) => spostaGiorno(g, vista === "settimana" ? -7 : -1))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <label className="relative flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50">
@@ -590,7 +614,7 @@ export default function ProgrammazioneGiornata() {
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
             </label>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Giorno dopo" onClick={() => setGiorno((g) => spostaGiorno(g, 1))}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={vista === "settimana" ? "Settimana successiva" : "Giorno dopo"} onClick={() => setGiorno((g) => spostaGiorno(g, vista === "settimana" ? 7 : 1))}>
               <ChevronRight className="h-4 w-4" />
             </Button>
             <div className="ml-1 hidden items-center gap-1 sm:flex">
@@ -606,7 +630,7 @@ export default function ProgrammazioneGiornata() {
             </div>
           </div>
 
-          <div className="mx-auto hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 sm:flex">
+          <div className={cn("mx-auto hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500", vista !== "tutti_cantieri" && "sm:flex")}>
             <span><strong className="tabular-nums text-slate-900">{giornata?.interventi.length ?? "…"}</strong> interventi</span>
             <span><strong className="tabular-nums text-slate-900">{impegnate}</strong> su {disponibili} persone impegnate</span>
             {vuoti > 0 && <span className="text-amber-700"><strong className="tabular-nums">{vuoti}</strong> senza nessuno</span>}
@@ -629,15 +653,24 @@ export default function ProgrammazioneGiornata() {
           </div>
 
           <div role="tablist" aria-label="Vista" className="flex items-center rounded-lg bg-slate-100 p-0.5">
-            {([["cantieri", "Cantieri", LayoutGrid], ["giorno", "Giorno", CalendarClock], ["persone", "Persone", UserRound], ["settimana", "Settimana", Columns3], ["mappa", "Mappa", MapIcon]] as const).map(([v, etichetta, Icona]) => (
+            {([["cantieri", "Giornata", LayoutGrid], ["settimana", "Settimana", Columns3], ["periodo", "Periodo", CalendarRange], ["tutti_cantieri", "Tutti i cantieri", Building2], ["riepilogo", "Riepilogo", LayoutGrid]] as const).map(([v, etichetta, Icona]) => (
               <button key={v} type="button" role="tab" aria-selected={vista === v} aria-label={etichetta} title={etichetta} onClick={() => setVista(v)}
                 className={cn("inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium", vista === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
                 <Icona className="h-3.5 w-3.5" aria-hidden="true" /><span className={cn(vista === v ? "inline" : "hidden lg:inline")}>{etichetta}</span>
               </button>
             ))}
+            <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" aria-label="Altre viste">{vista === "giorno" ? "Orari" : vista === "persone" ? "Persone" : vista === "mappa" ? "Mappa" : "Altre viste"}</Button></DropdownMenuTrigger><DropdownMenuContent>
+              <DropdownMenuItem onSelect={() => setVista("giorno")}><CalendarClock className="mr-2 h-4 w-4"/>Orari</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setVista("persone")}><UserRound className="mr-2 h-4 w-4"/>Persone nella giornata</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setVista("mappa")}><MapIcon className="mr-2 h-4 w-4"/>Mappa dei cantieri</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>
+            {vista !== "tutti_cantieri" && <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={!permessi.canEditOrders || permessi.solaLettura}
+              onClick={() => { setVista("tutti_cantieri"); setApriIncarichi(n => n + 1); }}><Users className="h-3.5 w-3.5" />Assegna personale</Button>}
+            {!["tutti_cantieri", "periodo", "riepilogo"].includes(vista) && <>
             <span className="flex items-center">
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Annulla (Ctrl+Z)" title="Annulla (Ctrl+Z)" disabled={!dati.puoAnnullare} onClick={dati.annulla}><Undo2 className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Rifai (Ctrl+Shift+Z)" title="Rifai (Ctrl+Shift+Z)" disabled={!dati.puoRifare} onClick={dati.rifai}><Redo2 className="h-4 w-4" /></Button>
@@ -690,6 +723,7 @@ export default function ProgrammazioneGiornata() {
             <Button size="sm" className="h-8 gap-1.5 bg-orange-500 hover:bg-orange-600" disabled={dati.pubblicando} onClick={() => void pubblica()}>
               <Send className="h-3.5 w-3.5" /> {dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : "Pubblica"}
             </Button>
+            </>}
           </div>
         </div>
 
@@ -705,7 +739,7 @@ export default function ProgrammazioneGiornata() {
             <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
-        <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} />
+        {!["tutti_cantieri", "periodo", "riepilogo"].includes(vista) && <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} />}
         {/* Senza questo le lavorazioni sparivano e la pagina taceva: «non ce ne sono»
             e «non riesco a leggerle» sembravano la stessa cosa. */}
         {fasiQ.error && (
@@ -732,9 +766,32 @@ export default function ProgrammazioneGiornata() {
           </div>
         )}
 
+        {vista === "tutti_cantieri" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento cantieri…</p>}>
+          <VistaCantieriAperti key={companyId ?? "nessuna"} apriAssegnazione={apriIncarichi} onFiltroAnomalia={filtro => { setFiltroAnomalia(filtro === "materiali_mancanti" ? "materiali" : filtro === "rapportino_mancante" ? "rapportino_atteso" : filtro); setVista("riepilogo"); }} onComandoPeriodo={comando => { setComandoPeriodo({ ...comando, id: crypto.randomUUID() }); setVista("periodo"); }} onProgramma={(cantieri, personeScelte) => {
+            if (!giornata || !permessi.canEditOrders || permessi.solaLettura) { toast.error("La giornata non è disponibile per la modifica."); return; }
+            try {
+              const preparata = preparaCantieri(giornata, cantieri, personeScelte, assenti);
+              cambia(() => preparata); setVista("cantieri");
+              toast.success(`${cantieri.length} cantieri preparati nella giornata`, { description: "Controlla orari e disponibilità prima di pubblicare. Puoi annullare con Ctrl+Z." });
+            } catch (e) { toast.error(e instanceof Error ? e.message : "Non riesco a preparare la giornata."); }
+          }} />
+        </Suspense>}
+        {vista === "riepilogo" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento riepilogo…</p>}>
+          <div role="group" aria-label="Periodo del riepilogo" className="mb-4 flex gap-2">
+            <Button size="sm" variant={periodoRiepilogo === "settimana" ? "default" : "outline"} aria-pressed={periodoRiepilogo === "settimana"} onClick={() => setPeriodoRiepilogo("settimana")}>Settimana della data</Button>
+            <Button size="sm" variant={periodoRiepilogo === "mese" ? "default" : "outline"} aria-pressed={periodoRiepilogo === "mese"} onClick={() => setPeriodoRiepilogo("mese")}>Mese della data</Button>
+          </div>
+          <CruscottoProgrammazione key={companyId ?? "nessuna"} companyId={companyId} dal={inizioRiepilogo} al={fineRiepilogo} filtroAnomalia={filtroAnomalia}
+            onApriGiorno={g => { setGiorno(g); setVista("cantieri"); }} onApriCantiere={id => naviga(`/azienda/commesse/${id}`)} />
+        </Suspense>}
+        {vista === "periodo" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento periodo…</p>}>
+          <ProgrammazionePeriodo key={`${companyId ?? "nessuna"}:${giorno}`} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
+            comando={comandoPeriodo} onComandoConsumato={() => setComandoPeriodo(attuale => attuale?.id === comandoPeriodo?.id ? undefined : attuale)}
+            onApriGiorno={g => { setGiorno(g); setVista("cantieri"); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
+        </Suspense>}
         {vista === "settimana" && (
-          <VistaSettimana companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
-            onApriGiorno={(g) => { setGiorno(g); setVista("cantieri"); }} onSalvaGiorni={dati.salvaAltriGiorni} />
+          <VistaSettimana key={companyId ?? "nessuna"} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
+            onApriGiorno={(g) => { setGiorno(g); setVista("cantieri"); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
         )}
         {vista === "persone" && giornata && (
           <VistaPersone companyId={companyId} giornata={giornata} persone={persone} squadraDellaPersona={squadraDellaPersona} puntoDi={puntoDi} onApri={apri} />
@@ -828,7 +885,7 @@ export default function ProgrammazioneGiornata() {
         </>
       )}
       {giornata && companyId && (
-        <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} nelDatabase={dati.nelDatabase} salva={dati.salvaAltriGiorni}
+        <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} nelDatabase={dati.nelDatabase} salva={async giornate => { await dati.salvaAltriGiorni(giornate); }}
           assentiOggi={assenti} onFatto={(n) => toast.success(`Giornata copiata su ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Le trovi andando avanti coi giorni: lì si ritoccano." })} />
       )}
 

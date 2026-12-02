@@ -41,16 +41,17 @@ describe("registraIncassi: un incasso per fattura, dalla funzione atomica", () =
     return { rpc } as unknown as ChiamataRpc & { rpc: typeof rpc };
   };
 
-  it("chiama registra_incasso_atomico con residuo, metodo e data", async () => {
+  it("chiama registra_incasso_singolo_idempotente con residuo, metodo e data", async () => {
     const d = db([]);
     const esito = await registraIncassi(d, "az-1", [{ id: "f1", numero: "FT-1", residuo: 500 }], { metodo: "bonifico", data: "2026-09-25" });
-    expect(d.rpc).toHaveBeenCalledWith("registra_incasso_atomico", {
-      p_company_id: "az-1",
-      p_documento_id: "f1",
-      p_importo: 500,
+    expect(d.rpc).toHaveBeenCalledWith("registra_incasso_singolo_idempotente", {
+      p_company: "az-1",
+      p_key: expect.any(String),
+      p_doc: "f1",
+      p_amount: 500,
       p_metodo: "bonifico",
-      p_data_movimento: "2026-09-25",
-      p_riferimento: null,
+      p_data: "2026-09-25",
+      p_ref: null,
       p_note: "Segnata pagata",
     });
     expect(esito).toEqual({ registrati: ["FT-1"], falliti: [] });
@@ -75,7 +76,7 @@ describe("registraIncassi: un incasso per fattura, dalla funzione atomica", () =
   it("un incasso parziale: l'importo scelto al posto del residuo (30/10/2026)", async () => {
     const d = db([]);
     await registraIncassi(d, "az-1", [{ id: "f1", numero: "FT-1", residuo: 120.5 }], { metodo: "contanti", data: "2026-10-30" });
-    expect(d.rpc).toHaveBeenCalledWith("registra_incasso_atomico", expect.objectContaining({ p_importo: 120.5, p_metodo: "contanti" }));
+    expect(d.rpc).toHaveBeenCalledWith("registra_incasso_singolo_idempotente", expect.objectContaining({ p_amount: 120.5, p_metodo: "contanti" }));
   });
 
   it("niente residuo, niente chiamata", async () => {

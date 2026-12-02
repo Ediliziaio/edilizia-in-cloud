@@ -18,6 +18,8 @@
  * src/test/logic/sdiStatoOpenapi.test.ts.
  */
 
+import { STATI_NON_AGGIORNABILI_SDI, statoDopoEsito, type PatchNotificaSdi } from "./sdiInvioGuard.ts";
+
 /** Stato nostro corrispondente a una notifica SDI. */
 export interface EsitoSdi {
   /** Sigla della notifica SDI: AT, RC, MC, NS, DT, EC01, EC02. */
@@ -169,4 +171,52 @@ export function estraiIdentificativoSdi(grezzo: unknown): string | null {
     if (typeof c === "number") return String(c);
   }
   return null;
+}
+
+/** Stati nei quali non si associa un identificativo di una vecchia risposta. */
+export const STATI_NON_ID_SDI_TARDIVO = STATI_NON_AGGIORNABILI_SDI;
+
+/** Completa soltanto un identificativo assente quando lo stato non cambia. */
+export function patchIdentificativoSdiTardivo(grezzo: unknown, attuale: string | null | undefined): { sdi_identificativo: string } | null {
+  if (attuale != null) return null;
+  const identificativo = estraiIdentificativoSdi(grezzo);
+  return identificativo ? { sdi_identificativo: identificativo } : null;
+}
+
+/** Calcola solo le modifiche applicabili allo stato che verrà verificato in scrittura. */
+export function patchEsitoOpenapi(
+  esito: EsitoSdi,
+  grezzo: unknown,
+  attuale: { stato: string; sdi_stato: string | null; sdi_identificativo: string | null; tipo_cliente: string | null },
+  adesso: string,
+): PatchNotificaSdi | null {
+  if (STATI_NON_ID_SDI_TARDIVO.some(stato => stato === attuale.stato)) return null;
+  const precedente = String(attuale.sdi_stato ?? "").trim().toUpperCase();
+  const identificativo = patchIdentificativoSdiTardivo(grezzo, attuale.sdi_identificativo);
+  if (esito.sdi_stato === precedente) {
+    return identificativo ? { dati: identificativo, esitoCambiato: false } : null;
+  }
+  if (!esitoSdiAggiornabile(precedente, esito.sdi_stato, attuale.tipo_cliente === "PA")) return null;
+
+  const dati: Record<string, unknown> = {
+    sdi_stato: esito.sdi_stato,
+    sdi_notifica_tipo: esito.sdi_stato,
+    ...identificativo,
+  };
+  const stato = statoDopoEsito(attuale.stato, esito.stato);
+  if (stato) dati.stato = stato;
+  if (esito.sdi_stato === "NS") {
+    dati.sdi_errori = [{ tipo: "NS", messaggio: messaggioSdi(grezzo) ?? "lo SDI non ha indicato il motivo" }];
+  }
+  if (esito.sdi_stato === "RC" || esito.sdi_stato === "EC01" || esito.sdi_stato === "DT") {
+    dati.sdi_data_consegna = adesso;
+  }
+  return { dati, esitoCambiato: true };
+}
+
+/** Dopo la consegna alla PA può arrivare l'esito dell'ente. L'attesa non cancella la consegna. */
+export function esitoSdiAggiornabile(precedente: string | null, prossimo: string, versoPa: boolean): boolean {
+  const stato = String(precedente ?? "").trim().toUpperCase();
+  if (stato === "RC" || stato === "MC") return versoPa && ["EC01", "EC02", "DT"].includes(prossimo);
+  return stato !== prossimo && !esitoDefinitivo(stato, versoPa);
 }

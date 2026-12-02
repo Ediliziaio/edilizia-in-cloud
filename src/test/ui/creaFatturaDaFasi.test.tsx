@@ -1,14 +1,16 @@
 import type {QuoteIvaMista} from "@/lib/orders/ivaMista";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/hooks/usePianoRateVerificato",()=>({usePianoRateVerificato:()=>({isSuccess:!mocks.pianoErrore,data:mocks.pianoErrore?undefined:mocks.pianoIncerto,isFetching:false,isPlaceholderData:false,isPending:false,refetch:async()=>({data:mocks.pianoErrore?undefined:mocks.pianoIncerto,error:mocks.pianoErrore?new Error("non disponibile"):null})})}));
 import { CreaFatturaDialog } from "@/components/orders/CreaFatturaDialog";
 import type { Installment } from "@/lib/orderUtils";
 import { queryKeys } from "@/lib/queryKeys";
 
 type Righe = Array<Record<string, unknown>>;
 const mocks = vi.hoisted(() => ({
+  pianoIncerto: false, pianoErrore: false,
   tabelle: {} as Record<string, unknown[]>,
   crea: vi.fn(),
   rpc: vi.fn(),
@@ -46,10 +48,13 @@ const fase = (id: string, name: string, percentuale: number, importo_venduto: nu
 const righeCreate = () => (mocks.crea.mock.calls[0][0] as { righe: Righe }).righe;
 /** Il riquadro delle fasi si apre dalla scelta già attiva. */
 const apriFasi = async () => { fireEvent.click(await screen.findByRole("button", { name: "Fasi", pressed: true })); };
-const creaFattura = () => fireEvent.click(screen.getByRole("button", { name: /Crea fattura ·/ }));
+const creaFattura = async () => { await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Crea fattura ·/ })); }); };
 
 beforeEach(() => {
-  mocks.rpc.mockResolvedValue({error:null});
+  mocks.pianoIncerto=false; mocks.pianoErrore=false;
+  mocks.rpc.mockImplementation(async (nome: string) => nome === 'fattura_quote_per_commessa'
+    ? { data: (mocks.tabelle.documenti_fiscali ?? []).map((d: any) => ({ fattura_id:d.id, stato:'intera', importo:null as null })), error:null }
+    : {error:null});
   mocks.crea.mockResolvedValue({id:"nuova-fattura"});
   mocks.collega.mockResolvedValue(undefined);
   mocks.anagraficaError = null;
@@ -73,7 +78,7 @@ describe("Crea fattura: cosa fatturi", () => {
     await apriFasi();
     expect(screen.getByLabelText("Importo da fatturare: Opere murarie")).toHaveValue("12.000,00");
     expect(screen.getByLabelText("Importo da fatturare: Impianti")).toHaveValue("0,00");
-    creaFattura();
+    await creaFattura();
     expect(mocks.crea.mock.calls[0][0].cliente_snapshot).toMatchObject({ ragione_sociale: "Mario" });
     expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBeUndefined();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "fase:f1", prezzo_unitario: 12000, aliquota_iva: "10", descrizione: "Opere murarie — avanzamento lavori 60%" })]);
@@ -94,7 +99,7 @@ describe("Crea fattura: cosa fatturi", () => {
     expect(screen.getByLabelText("Importo da fatturare: Massetto")).toHaveValue("3.000,00");
     expect(screen.getByLabelText("Importo da fatturare: Tramezzi")).toHaveValue("9.000,00");
     fireEvent.click(screen.getByLabelText("In fattura: Tramezzi"));
-    creaFattura();
+    await creaFattura();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "fase:f1:voce:v1", prezzo_unitario: 3000, descrizione: "Opere murarie: Massetto (100 mq) — quota del 60%" })]);
   });
 
@@ -102,7 +107,7 @@ describe("Crea fattura: cosa fatturi", () => {
     apri();
     await apriFasi();
     fireEvent.change(await screen.findByLabelText("Importo da fatturare: Impianti"), { target: { value: "1.500,50" } });
-    creaFattura();
+    await creaFattura();
     expect(righeCreate().map((r) => [r.id, r.prezzo_unitario])).toEqual([["fase:f1", 12000], ["fase:f2", 1500.5]]);
   });
 
@@ -113,7 +118,7 @@ describe("Crea fattura: cosa fatturi", () => {
     fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Prezzo senza IVA"), { target: { value: "1.000,00" } });
     fireEvent.change(screen.getByLabelText("Aliquota IVA"), { target: { value: "22" } });
-    creaFattura();
+    await creaFattura();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "fase:f1", descrizione: "Opere murarie, primo stato di avanzamento", quantita: 2, prezzo_unitario: 1000, aliquota_iva: "22", imponibile: 2000 })]);
   });
 
@@ -122,11 +127,11 @@ describe("Crea fattura: cosa fatturi", () => {
     await screen.findByLabelText("Descrizione della riga");
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
     expect(screen.getAllByLabelText("Descrizione della riga")).toHaveLength(2);
-    creaFattura();
+    await creaFattura();
     expect(mocks.crea).not.toHaveBeenCalled();
     fireEvent.change(screen.getAllByLabelText("Descrizione della riga")[1], { target: { value: "Sopralluogo" } });
     fireEvent.change(screen.getAllByLabelText("Prezzo senza IVA")[1], { target: { value: "100" } });
-    creaFattura();
+    await creaFattura();
     expect(righeCreate().map((r) => r.descrizione)).toEqual(["Opere murarie — avanzamento lavori 60%", "Sopralluogo"]);
   });
 
@@ -153,7 +158,7 @@ describe("Crea fattura: cosa fatturi", () => {
     apri([{ id: "r1", position: 1, type: "installment", label: "SAL 1", amount: 9900, is_paid: false } as unknown as Installment]);
     expect(await screen.findByRole("button", { name: "SAL", pressed: true })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: /Crea fattura ·/ })).toHaveTextContent("9.900,00"));
-    creaFattura();
+    await creaFattura();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "sal:s1:0", prezzo_unitario: 9000, descrizione: "SAL n. 1 — Opere" })]);
   });
 
@@ -162,7 +167,7 @@ describe("Crea fattura: cosa fatturi", () => {
     expect(await screen.findByRole("button", { name: "Un importo", pressed: true })).toBeInTheDocument();
     const righe = await screen.findAllByLabelText("Descrizione della riga");
     expect(righe.map((r) => (r as HTMLTextAreaElement).value)).toEqual(["Acconto 30% — commessa n. ORD-1\nLavori"]);
-    creaFattura();
+    await creaFattura();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "importo-rata", prezzo_unitario: 9000, aliquota_iva: "10" })]);
   });
 
@@ -171,7 +176,7 @@ describe("Crea fattura: cosa fatturi", () => {
     await screen.findByLabelText("Quantità");
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi riga" }));
     fireEvent.change(screen.getAllByLabelText("Descrizione della riga")[1], { target: { value: "CIG 66636856D1" } });
-    creaFattura();
+    await creaFattura();
     expect(righeCreate()[1]).toMatchObject({ descrizione: "CIG 66636856D1", prezzo_unitario: 0 });
   });
 
@@ -211,7 +216,7 @@ describe("Crea fattura: cosa fatturi", () => {
     fireEvent.click(pagamento!);
     fireEvent.click(screen.getByRole("button", { name: "30% / 30% / 40%" }));
     expect(mocks.crea).not.toHaveBeenCalled();
-    creaFattura();
+    await creaFattura();
     await waitFor(() => expect(onApriBozza).toHaveBeenCalledWith("nuova-fattura"));
     expect(mocks.crea).toHaveBeenCalledTimes(1);
     const bozza = mocks.crea.mock.calls[0][0];
@@ -224,7 +229,7 @@ describe("Crea fattura: cosa fatturi", () => {
     expect(bozza.data_scadenza).toBe(dateScadenze[0]);
     expect(Date.parse(dateScadenze[2]) - Date.parse(dateScadenze[0])).toBe(60 * 86_400_000);
     expect(mocks.collega).toHaveBeenCalledTimes(1);
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalledWith('collega_rata_fattura', expect.anything());
   });
 
   it("le righe delle fasi non vengono da chi non vede gli importi", async () => {
@@ -247,7 +252,7 @@ it("CHECK-57: un cliente senza anagrafica collegata non viene abbinato per nome"
   apri([], "cliente-demo");
   await screen.findByText(/Anagrafica fiscale non collegata/);
   await screen.findByLabelText("Descrizione della riga");
-  creaFattura();
+  await creaFattura();
   expect(mocks.crea.mock.calls[0][0].cliente_snapshot.ragione_sociale).toBe("Mario");
   expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBeUndefined();
   expect(mocks.ricercaPerNome).not.toHaveBeenCalled();
@@ -290,7 +295,7 @@ it("SAL successivo: fattura soltanto la quota nuova e la collega alla commessa e
   apri([{id:"r1",position:0,type:"deposit",label:"SAL 1",amount:440,is_paid:true,documento_fiscale_id:"precedente"}, {id:"r2",position:1,type:"balance",label:"SAL 2",amount:660,is_paid:false}], null, client);
   await screen.findByRole("button",{name:"SAL",pressed:true});
   await waitFor(()=>expect(screen.getByRole("button",{name:/Crea fattura ·/})).toHaveTextContent("660,00"));
-  creaFattura();
+  await creaFattura();
   await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith("collega_rata_fattura",{p_rata_id:"r2",p_documento_id:"nuova-fattura"}));
   expect(client.getQueryState(chiaveRate)?.isInvalidated).toBe(true);
   expect(righeCreate()).toEqual([expect.objectContaining({id:"sal:s2:0",prezzo_unitario:600})]);
@@ -343,23 +348,62 @@ describe("fattura da contratto con IVA mista",()=>{
     apri([{id:"r1",position:0,type:"deposit",label:"Acconto",amount:5680,is_paid:false}],null,undefined,undefined,split,10000);
     await screen.findByRole("button",{name:"Un importo",pressed:true});
     await waitFor(()=>expect(screen.getAllByLabelText("Aliquota IVA")).toHaveLength(2));
-    creaFattura();
+    await creaFattura();
     expect(righeCreate()).toEqual([expect.objectContaining({aliquota_iva:"10",prezzo_unitario:3500}),expect.objectContaining({aliquota_iva:"22",prezzo_unitario:1500})]);
     expect(mocks.crea.mock.calls[0][0]).toMatchObject({iva_totale:680,totale_documento:5680});
   });
   it("blocca l’aliquota media su una fase finché l’utente non conferma le aliquote delle righe",async()=>{
     apri([],null,undefined,undefined,split,10000);
     await screen.findByRole("button",{name:"Fasi",pressed:true});
-    creaFattura();
+    await creaFattura();
     expect(mocks.crea).not.toHaveBeenCalled();
     for(const input of screen.getAllByLabelText("Aliquota IVA")) fireEvent.change(input,{target:{value:"10"}});
-    creaFattura();expect(mocks.crea).toHaveBeenCalledOnce();
+    await creaFattura();expect(mocks.crea).toHaveBeenCalledOnce();
   });
   it("eliminare una quota mantiene l’altra riga",async()=>{
     apri([{id:"r1",position:0,type:"deposit",label:"Acconto",amount:5680,is_paid:false}],null,undefined,undefined,split,10000);
     await waitFor(()=>expect(screen.getAllByLabelText("Aliquota IVA")).toHaveLength(2));
     fireEvent.click(screen.getAllByRole("button",{name:/Togli la riga:/})[0]);
     expect(screen.getAllByLabelText("Aliquota IVA")).toHaveLength(1);
-    creaFattura();expect(righeCreate()).toEqual([expect.objectContaining({aliquota_iva:"22"})]);
+    await creaFattura();expect(righeCreate()).toEqual([expect.objectContaining({aliquota_iva:"22"})]);
   });
+});
+
+it('non propone nuove fatture quando una fattura condivisa ha quota incerta', async () => {
+ mocks.tabelle.fattura_ordine=[{fattura_id:'f-incerta',importo_associato:null}];
+ mocks.tabelle.documenti_fiscali=[{id:'f-incerta',tipo:'fattura',stato:'emessa',righe:[],totale_documento:1000}];
+ mocks.rpc.mockImplementation(async (nome:string)=>nome==='fattura_quote_per_commessa'
+  ? {data:[{fattura_id:'f-incerta',stato:'da_verificare',importo:null}],error:null} : {error:null});
+ apri();
+ expect(await screen.findByText(/Non riesco a verificare le fatture già collegate/)).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
+ expect(mocks.crea).not.toHaveBeenCalled();
+});
+
+it('non deduce fasi da una quota parziale senza sapere quali righe appartengono alla commessa', async () => {
+ mocks.tabelle.fattura_ordine=[{fattura_id:'f-parziale',importo_associato:500}];
+ mocks.tabelle.documenti_fiscali=[{id:'f-parziale',tipo:'fattura',stato:'emessa',righe:[{id:'fase:f1',imponibile:1000}],totale_documento:1100}];
+ mocks.rpc.mockImplementation(async (nome:string)=>nome==='fattura_quote_per_commessa'
+  ? {data:[{fattura_id:'f-parziale',stato:'quota',importo:500}],error:null} : {error:null});
+ apri();
+ expect(await screen.findByText(/Non riesco a verificare le fatture già collegate/)).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
+});
+
+it('non crea una nuova fattura se una fattura già attribuita è omessa dalla RLS', async () => {
+ mocks.rpc.mockImplementation(async (nome:string)=>nome==='fattura_quote_per_commessa'
+  ? {data:[{fattura_id:'riservata',stato:'intera',importo:null}],error:null} : {error:null});
+ apri();
+ expect(await screen.findByText(/Non riesco a verificare le fatture già collegate/)).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
+ expect(screen.queryByText(/riservata/)).toBeNull();
+});
+
+
+it.each(['incerto','errore'])('non crea fatture quando il piano rate è %s',async(stato)=>{
+ mocks.pianoIncerto=stato==='incerto';mocks.pianoErrore=stato==='errore';
+ apri();
+ expect(await screen.findByRole('alert')).toHaveTextContent('Il piano rate è da verificare');
+ expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
+ expect(mocks.crea).not.toHaveBeenCalled();
 });

@@ -17,6 +17,7 @@
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "https://esm.sh/pdf-lib@1.17.1";
 import { iscrizioneRea } from "./datiSocietari.ts";
+import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "./addebitoCliente.ts";
 import { nativePdfSnapshot } from "./nativePdfSnapshot.ts";
 import { normalizzaAllineamentoLogo, normalizzaScalaLogo } from "./dimensioniLogo.ts";
 // Clausole e note fiscali sono le stesse della copia di cortesia: si leggono da lì
@@ -192,6 +193,8 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
   const righe: Array<Record<string, any>> = Array.isArray(doc.righe) ? doc.righe : [];
   const riepilogo: Array<Record<string, any>> = Array.isArray(doc.riepilogo_iva) ? doc.riepilogo_iva : [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
+  const beneficiario = coordinateBeneficiarioAttendibili(doc.metodo_pagamento_codice, doc.iban_pagamento, azienda);
+  const addebito = eAddebitoSulCliente(doc.metodo_pagamento_codice) ? snap.coordinate_addebito : undefined;
   const scadenze: Array<Record<string, any>> = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const titolo = etichettaTipoDocumento(doc.tipo);
   const numero = pulito(doc.numero);
@@ -237,10 +240,12 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
     ? {
       metodo: nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome),
       righe: [
-        pulito(doc.iban_pagamento) && `IBAN ${ibanLeggibile(doc.iban_pagamento)}`,
-        pulito(doc.intestatario_conto) && `Intestatario: ${pulito(doc.intestatario_conto)}`,
-        pulito(doc.nome_banca) && `Banca: ${pulito(doc.nome_banca)}`,
-        pulito(doc.bic_pagamento) && `BIC: ${pulito(doc.bic_pagamento)}`,
+        beneficiario && pulito(doc.iban_pagamento) && `IBAN del beneficiario ${ibanLeggibile(doc.iban_pagamento)}`,
+        beneficiario && pulito(doc.intestatario_conto) && `Intestatario: ${pulito(doc.intestatario_conto)}`,
+        beneficiario && pulito(doc.nome_banca) && `Banca: ${pulito(doc.nome_banca)}`,
+        beneficiario && pulito(doc.bic_pagamento) && `BIC: ${pulito(doc.bic_pagamento)}`,
+        pulito(addebito?.iban) && `IBAN di addebito ${ibanLeggibile(addebito.iban)}`,
+        pulito(addebito?.iban) && pulito(addebito.bic) && `BIC di addebito: ${pulito(addebito.bic)}`,
       ].filter(Boolean) as string[],
       rate: scadenze.map((s) => ({
         etichetta: `Rata ${pulito(s.numero_rata) || "—"}${s.pagato ? " · pagata" : ""}`,

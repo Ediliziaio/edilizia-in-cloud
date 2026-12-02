@@ -48,7 +48,7 @@ it("la demo spiega lo scarto di 11.660 euro e lascia invariati i 199.540 euro di
   expect(vaiA).toHaveBeenCalledWith("section-ritenute");
 });
 
-it("mostra il commerciale e il netto dei bonifici della commessa, per quota ed esclusi gli storni", () => {
+it("mostra il commerciale e il netto di una fattura intera, esclusi gli storni", () => {
   const vaiA = vi.fn();
   const bonifico = { documento_id: "f1", lordo: 11000, ritenuta: 900, commissioni: 10, stato: "certificata", netto: 10090 } as const;
   const registrazioni = [bonifico, { ...bonifico, stato: "stornata" as const }, { ...bonifico, documento_id: "altra" }];
@@ -56,14 +56,14 @@ it("mostra il commerciale e il netto dei bonifici della commessa, per quota ed e
     salesperson: { first_name: "Anna", last_name: "Rossi" }, commission_amount: 300, deduction_amount: 25,
   }] });
   m.bancarie.mockReturnValue({ data: registrazioni, isLoading: false });
-  render(<MemoryRouter><IncassiMarginiCommessa orderId="o1" rate={[]} documenti={[{ ...fattura, importo_associato: 5500 }]}
-    residuoContratto={0} incassato={5500} statoIncassi="pronto" conCommerciali conRitenuteBancarie
+  render(<MemoryRouter><IncassiMarginiCommessa orderId="o1" rate={[]} documenti={[fattura]}
+    residuoContratto={0} incassato={11000} statoIncassi="pronto" conCommerciali conRitenuteBancarie
     apriRegistroBancario vaiA={vaiA} /></MemoryRouter>);
   expect(m.bancarie).toHaveBeenCalledWith(["f1"], true);
-  expect(screen.getByText("Trattenuta dalla banca").parentElement).toHaveTextContent("450,00");
-  expect(screen.getByText("Commissioni bancarie").parentElement).toHaveTextContent("5,00");
-  expect(screen.getByText("Netto accreditato").parentElement).toHaveTextContent("5.045,00");
-  expect(screen.getByText("Incassato dal cliente").parentElement).toHaveTextContent("5.500,00");
+  expect(screen.getByText("Trattenuta dalla banca").parentElement).toHaveTextContent("900,00");
+  expect(screen.getByText("Commissioni bancarie").parentElement).toHaveTextContent("10,00");
+  expect(screen.getByText("Netto accreditato").parentElement).toHaveTextContent("10.090,00");
+  expect(screen.getByText("Incassato dal cliente").parentElement).toHaveTextContent("11.000,00");
   expect(screen.getByText("275,00 €")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Commerciale Anna Rossi" }));
   expect(vaiA).toHaveBeenCalledWith("section-provvigioni");
@@ -77,4 +77,23 @@ it("non chiama lo scarto garanzia quando il residuo e i SAL non coincidono", () 
   expect(quadraturaCassaCommessa(6000, [
     { ...rate[1], amount: 11000, documento_quota_lorda: 11000, quota_fattura_residua: 6000 },
   ], [], 0, 10)).toMatchObject({ rateAperte: 6000, differenza: 0 });
+});
+
+it("sospende il riepilogo bancario quando manca l'imputazione del singolo bonifico", () => {
+  expect(riepilogoBonificiCommessa([{...fattura, totale_documento:122, totale_da_pagare:100, importo_associato:61}], [
+    {documento_id:fattura.id, lordo:40, ritenuta:4, commissioni:2, stato:'verificata'},
+  ])).toEqual({da_verificare:true, lordo:null, ritenuta:null, commissioni:null, netto:null});
+});
+
+it("non trasforma quote fattura 50/50 in bonifici 15/15 quando l'incasso reale è 20/10", () => {
+  const documento = { ...fattura, totale_documento: 100, totale_da_pagare: 100, importo_associato: 50, credito_quota: 50, incassato_quota: 20 };
+  const bonifico = { documento_id: "f1", lordo: 30, ritenuta: 3, commissioni: 1, stato: "verificata" } as const;
+  for (const incassato_quota of [20, 10]) expect(riepilogoBonificiCommessa([{ ...documento, incassato_quota }], [bonifico])).toMatchObject({ da_verificare: true, lordo: null, netto: null });
+  m.bancarie.mockReturnValue({ data: [bonifico], isLoading: false }); m.commerciali.mockReturnValue({ data: [] });
+  render(<MemoryRouter><IncassiMarginiCommessa orderId="o1" rate={[]} documenti={[documento]}
+    residuoContratto={30} incassato={20} statoIncassi="pronto" conCommerciali={false} conRitenuteBancarie apriRegistroBancario vaiA={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByRole("alert")).toHaveTextContent("La ripartizione dei bonifici tra le commesse è da verificare");
+  expect(screen.queryByText("Bonifici lordi")).toBeNull();
+  expect(screen.queryByText("Netto accreditato")).toBeNull();
+  expect(screen.getByText("Incassato dal cliente").parentElement).toHaveTextContent("20,00");
 });
