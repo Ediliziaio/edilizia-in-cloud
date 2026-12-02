@@ -23,3 +23,9 @@ Il percorso autorizzato è il push normale a main, seguito dalla pipeline CI e d
 Funzioni interessate dal confronto col main allineato: `ai-preventivo-conversazione`, `computo-ai-extract`, `generate-quote-pdf`, `bgn-genera-pdf`. La pipeline calcola inoltre le dipendenze condivise rispetto all'ultimo deploy backend riuscito.
 
 I file originali 2D, i dump, le credenziali, i log e le bozze dei collaudi restano esclusi dal commit. Le corrispondenze di prezzario con specifiche insufficienti restano da chiarire: il rilascio non inventa un prezzo o un costo per ottenere un margine completo.
+
+## Controlli estesi della pipeline
+
+Il primo candidato su main è stato fermato dai gate, senza pubblicazione frontend o backend. Completate 48 nuove frasi in tutte le otto lingue base (384 traduzioni); i 56 controlli lingua ora passano senza aumentare il debito ammesso. Adeguati due vecchi test al percorso aggiornato dei capitoli e alla copia atomica. Aggiunta una verifica PostgreSQL del contenuto congelato del modello su tutti e sette i verticali: 88 controlli SQL passati. I 146 test mirati di capitoli e modelli passano.
+
+La prima verifica del prerender locale ha rilevato l’assenza delle variabili pubbliche Supabase nella copia isolata; non era un artefatto pubblicabile. Il build locale ora interrompe esplicitamente questa configurazione incompleta. Ricostruito il bundle con la stessa configurazione pubblica della CI. Il primo build CI, già configurato correttamente, ha completato build e prerender; la pubblicazione resta vincolata al candidato con tutti i gate verdi.

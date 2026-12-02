@@ -23,7 +23,11 @@ try{
  assert.equal((await a.query('select analisi_riga_id from public.quote_items where quote_id=$1',[first.id])).rows[0].analisi_riga_id,ids.row);checks++;
  await assert.rejects(copy(a,{options:{mantieniCliente:false}}),e=>e.code==='22023');checks++;
  for(const type of ['ristrutturazione','bagni','tetti','climatizzazione','elettrico','termoidraulico','pavimenti','piscine','computo']){
+  const prefix={ristrutturazione:'rst',bagni:'bgn',climatizzazione:'clm',elettrico:'ele',termoidraulico:'idr',pavimenti:'pav',piscine:'pis'}[type];
+  const frozen={version:1,modulo:type,modelId:'synthetic-model',companyId:ids.company,capturedAt:'2026-12-01T10:00:00Z',template:{titolo:'Frozen source template',testo:'Original conditions'}};
+  if(prefix)await a.query(`update public.${prefix}_progetti set modello_snapshot=$1 where id=$2`,[frozen,ids.source]);
   const r=await copy(a,{type,request:randomUUID()});assert.ok(r.id);assert.equal((await copy(a,{type,request:randomUUID()})).riusata,false);checks++;
+  if(prefix){assert.deepEqual((await a.query(`select modello_snapshot from public.${prefix}_progetti where id=$1`,[r.id])).rows[0].modello_snapshot,frozen);checks++;}
  }
  await identity(b,{edit:false});await assert.rejects(copy(b),e=>e.code==='42501');checks++;
  await identity(b,{company:ids.other});await assert.rejects(copy(b),e=>e.code==='42501');checks++;

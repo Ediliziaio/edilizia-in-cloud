@@ -33,6 +33,9 @@ process.chdir(root);
 const loaded = await vite.loadConfigFromFile({ command: "build", mode }, resolve(root, "vite.config.ts"));
 if (!loaded) throw new Error("Configurazione di produzione non trovata");
 const config = loaded.config;
+const env = vite.loadEnv(mode, config.envDir ?? root, "VITE_");
+const missing = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"].filter(key => !(process.env[key] || env[key])?.trim());
+if (missing.length) throw new Error(`Build locale senza configurazione pubblica: ${missing.join(", ")}. Configura .env o le variabili prima di generare un bundle utilizzabile.`);
 config.configFile = false;
 config.experimental = { ...config.experimental, enableNativePlugin: false };
 // Preserva i minificatori originali, incluse pure console calls e debugger.
