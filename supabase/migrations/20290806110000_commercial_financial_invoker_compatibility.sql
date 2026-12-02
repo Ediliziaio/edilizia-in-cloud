@@ -1,3 +1,4 @@
+BEGIN;
 -- Created with Supabase CLI, then sequenced after the verified canonical history.
 -- Repair only restricted invoker implementations; legacy raw implementations,
 -- public dispatch wrappers, role grants and the financial activation guard stay intact.
@@ -335,4 +336,6 @@ BEGIN
  END IF;
 END $postflight$;
 COMMENT ON VIEW private.commessa_importi_lettori_scoperti IS
- 'Invoker financial-read activation guard. Source-reviewed false positives carry exact body digests; unreviewed or changed routines continue to block configuration. Canonical migration 20290802131200.';
+ 'Invoker financial-read activation guard. Source-reviewed false positives carry exact body digests; unreviewed or changed routines continue to block configuration. Canonical migration 20290806110000.';
+
+COMMIT;

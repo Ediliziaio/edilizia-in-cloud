@@ -20,10 +20,10 @@ INSERT INTO private.commercial_access_serialization(company_id) VALUES('ac100000
 INSERT INTO public.marketing_pipelines(id,company_id,name,position) SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'ac100000-0000-4000-a000-000000000001','Existing '||n,n FROM generate_series(21,23)n;
 INSERT INTO public.marketing_pipelines(id,company_id,name,position) VALUES('ac100000-0000-4000-a000-000000000024','ac100000-0000-4000-a000-000000000002','Foreign',0);
 INSERT INTO public.sedi(id,company_id,nome,tipo,attiva) VALUES('ac100000-0000-4000-a000-000000000030','ac100000-0000-4000-a000-000000000001','Arcore laboratory','showroom',true);
-INSERT INTO public.marketing_calendars(id,company_id,name,created_by,owner_id) VALUES('ac100000-0000-4000-a000-000000000031','ac100000-0000-4000-a000-000000000001','Arcore draft laboratory','ac100000-0000-4000-a000-000000000010','ac100000-0000-4000-a000-000000000010');
-INSERT INTO public.orders(id,company_id,description,total_amount,order_type,valorizzazione,commercial_pipeline_id) VALUES
- ('ac100000-0000-4000-a000-000000000040','ac100000-0000-4000-a000-000000000001','Visible synthetic',12345,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000021'),
- ('ac100000-0000-4000-a000-000000000041','ac100000-0000-4000-a000-000000000002','Foreign synthetic',987654,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000024');
+INSERT INTO public.marketing_calendars(id,company_id,name,created_by,owner_id,booking_slug) VALUES('ac100000-0000-4000-a000-000000000031','ac100000-0000-4000-a000-000000000001','Arcore draft laboratory','ac100000-0000-4000-a000-000000000010','ac100000-0000-4000-a000-000000000010','arcore-ci-private-draft');
+INSERT INTO public.orders(id,company_id,description,total_amount,financing_cost,order_type,valorizzazione,commercial_pipeline_id) VALUES
+ ('ac100000-0000-4000-a000-000000000040','ac100000-0000-4000-a000-000000000001','Visible synthetic',12345,77,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000021'),
+ ('ac100000-0000-4000-a000-000000000041','ac100000-0000-4000-a000-000000000002','Foreign synthetic',987654,88,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000024');
 -- Parent payment flags remain false: the restricted actor must still respect
 -- the paid installment even when its financial RLS hides this child row.
 INSERT INTO public.order_installments(order_id,type,amount,is_paid)
@@ -61,13 +61,17 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.commercial_resource_policies'::regclass AND tgname='zz_commessa_importi_guardia' AND tgenabled='O') THEN RAISE EXCEPTION 'EIC_ARCORE_GUARD_DISABLED';END IF;
  IF (SELECT count(*) FROM public.commercial_resource_policies WHERE company_id='ac100000-0000-4000-a000-000000000001' AND resource_type='pipeline')<>1 THEN RAISE EXCEPTION 'EIC_ARCORE_MISSING_POLICY';END IF;
  IF EXISTS(SELECT 1 FROM public.commercial_resource_policies WHERE resource_type='pipeline' AND resource_id IN('ac100000-0000-4000-a000-000000000021','ac100000-0000-4000-a000-000000000022','ac100000-0000-4000-a000-000000000023')) THEN RAISE EXCEPTION 'EIC_ARCORE_LEGACY_POLICY_CHANGED';END IF;
- IF NOT EXISTS(SELECT 1 FROM public.marketing_calendars WHERE id='ac100000-0000-4000-a000-000000000031' AND booking_settings->>'published'='false') THEN RAISE EXCEPTION 'EIC_ARCORE_DRAFT_NOT_SAVED';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.marketing_calendars WHERE id='ac100000-0000-4000-a000-000000000031' AND booking_settings->>'published'='false' AND booking_slug='arcore-ci-private-draft') THEN RAISE EXCEPTION 'EIC_ARCORE_DRAFT_NOT_SAVED';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_installments WHERE order_id='ac100000-0000-4000-a000-000000000040' AND is_paid) THEN RAISE EXCEPTION 'EIC_ARCORE_PAID_CHILD_SEED_MISSING';END IF;
  IF EXISTS(SELECT 1 FROM public.public_booking_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_DRAFT_PUBLICLY_LISTED';END IF;
 END $catalog$;
 -- Independent operational, finance-authorized, salesperson and foreign actors.
 DO $roles$
-DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;
+DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;
 BEGIN
+ SELECT jsonb_object_agg(f.column_name,to_jsonb(o)->f.column_name) INTO protected_before
+ FROM private.office_projection_fields f CROSS JOIN public.orders o
+ WHERE f.table_name='orders' AND o.id='ac100000-0000-4000-a000-000000000040';
  FOR actor IN SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(11,14)n LOOP
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
@@ -96,6 +100,12 @@ BEGIN
    saved:=public.commessa_salva('ac100000-0000-4000-a000-000000000040',
     '{"description":"Operational description updated"}',NULL,NULL,NULL,NULL,NULL);
    IF saved IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_SAVE_MISSING';END IF;
+   -- These are the essential red-regression preconditions: the child exists
+   -- but its row is hidden, and no parent paid flag can accidentally mask loss
+   -- of the new privileged history check.
+   IF EXISTS(SELECT 1 FROM public.order_installments WHERE order_id='ac100000-0000-4000-a000-000000000040') THEN RAISE EXCEPTION 'EIC_ARCORE_PAID_CHILD_NOT_HIDDEN';END IF;
+   IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='ac100000-0000-4000-a000-000000000040'
+    AND (coalesce(deposit_paid,false) OR coalesce(deposit_2_paid,false) OR coalesce(balance_paid,false) OR coalesce(financing_paid,false))) THEN RAISE EXCEPTION 'EIC_ARCORE_PAID_PARENT_FLAGS_NOT_FALSE';END IF;
    blocked:=false;
    BEGIN
     PERFORM public.set_order_trashed('ac100000-0000-4000-a000-000000000040','ac100000-0000-4000-a000-000000000001',true,false);
@@ -117,6 +127,12 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   RESET ROLE;
+  IF actor='ac100000-0000-4000-a000-000000000011' THEN
+   SELECT jsonb_object_agg(f.column_name,to_jsonb(o)->f.column_name) INTO protected_after
+   FROM private.office_projection_fields f CROSS JOIN public.orders o
+   WHERE f.table_name='orders' AND o.id='ac100000-0000-4000-a000-000000000040';
+   IF protected_after IS DISTINCT FROM protected_before THEN RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_SAVE_CHANGED_PROTECTED_COLUMNS';END IF;
+  END IF;
   IF actor='ac100000-0000-4000-a000-000000000011' AND NOT EXISTS(
    SELECT 1 FROM public.orders WHERE id='ac100000-0000-4000-a000-000000000040'
     AND total_amount=12345 AND description='Operational description updated' AND deleted_at IS NULL
