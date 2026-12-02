@@ -1,8 +1,8 @@
 import { sha256Hex } from "../../../supabase/functions/_shared/improntaDocumento";
 import { LAYOUT_POS_VERSIONE } from "../../../supabase/functions/_shared/posRenderer";
 import type { ParametriDisegnoPos } from "../../../supabase/functions/_shared/posPdfBrowser";
-import { ErroreAnnullato, ErroreDisegnoPos, FASE_ANNULLABILE, type FasePdf } from "./posPdfErrori";
-export { ErroreAnnullato, ErroreDisegnoPos, type FasePdf };
+import { ErroreAnnullato, ErroreCompatibilitaPos, ErroreDisegnoPos, messaggioCompatibilitaPdfPos, FASE_ANNULLABILE, type FasePdf } from "./posPdfErrori";
+export { ErroreAnnullato, ErroreCompatibilitaPos, ErroreDisegnoPos, type FasePdf };
 
 /**
  * Il PDF del POS lo disegna il browser: il server ha 2 secondi di CPU per richiesta e pdfmake ne chiede da 0,5 (21
@@ -49,11 +49,14 @@ function fasi(opz: OpzioniPdfPos) {
 }
 
 async function disegna(dip: DipendenzePdfPos, p: ParametriDisegnoPos, segnale?: AbortSignal): Promise<Uint8Array> {
+  // A missing layout is not evidence that an older server understands the current document.
+  if (p.layoutServer !== LAYOUT_POS_VERSIONE) throw new ErroreCompatibilitaPos();
   try {
     return await dip.disegna(p, segnale);
   } catch (e) {
-    if (e instanceof ErroreAnnullato) throw e;
-    throw new ErroreDisegnoPos(e instanceof Error && e.message ? e.message : "Il browser non è riuscito a disegnare il PDF");
+    if (e instanceof ErroreAnnullato || e instanceof ErroreCompatibilitaPos) throw e;
+    if (e instanceof Error && messaggioCompatibilitaPdfPos(e.message)) throw new ErroreCompatibilitaPos(e.message);
+    throw new ErroreDisegnoPos(e instanceof Error && e.message ? e.message : "Il browser non è riuscito a disegnare il PDF", LAYOUT_POS_VERSIONE);
   }
 }
 

@@ -1,4 +1,4 @@
-import type { VoceComputoPos } from "./posFontiScheda.ts";
+import { descrizioneVoceComputoPos, type VoceComputoPos } from "./posFontiScheda.ts";
 
 export type ComputoPerPos = { id: string; titolo: string; stato: string; voci: VoceComputoPos[] };
 type LetturaComputoPos = { fonte: ComputoPerPos | null; avviso?: string; errore?: boolean };
@@ -35,12 +35,14 @@ export async function leggiComputoPerPos(db: Db, companyId: string, orderId: str
     if (!tutteLeVoci || data?.length !== dimensionePagina) break;
   }
   const voci: VoceComputoPos[] = righe.flatMap(v => {
-    const titolo = stringa(v.descrizione_estesa || v.descrizione_breve, 320);
+    const integrale = typeof v.descrizione_estesa === "string" && v.descrizione_estesa.trim() ? v.descrizione_estesa
+      : typeof v.descrizione_breve === "string" ? v.descrizione_breve : "";
+    const titolo = stringa(integrale, 320);
     const id = stringa(v.id, 64);
     if (!titolo || !id || v.quadro_voce === "somme_a_disposizione" ||
       /^(?:riepilogo economico|quadro economico|totale generale|totale lavori)[\s.:;-]*$/i.test(titolo)) return [];
     return [{
-      id, titolo, codice: stringa(v.codice_tariffa || v.codice_prezzario || v.codice_voce || v.numero_ordine, 80),
+      id, titolo, ...descrizioneVoceComputoPos({ descrizione_integrale: integrale }), codice: stringa(v.codice_tariffa || v.codice_prezzario || v.codice_voce || v.numero_ordine, 80),
       capitolo: stringa(v.capitolo_nome || v.categoria || v.super_categoria, 180),
       unita: stringa(v.unita_misura, 24),
       ...(typeof v.quantita === "number" && Number.isFinite(v.quantita) ? { quantita: v.quantita } : {}),
