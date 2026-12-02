@@ -1,4 +1,5 @@
 import { useEffect, useId } from "react";
+import { isValidIBAN } from "ibantools";
 import { AlertTriangle } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useIbanAnagrafica, useSalvaIbanAnagrafica } from "@/hooks/useIbanAnagrafica";
-import { contiDellAzienda, contoDellIban, ibanValido, pulisciIbanConto } from "@/lib/fatturazione/contiAzienda";
+import { contiDellAzienda, contoDellIban, pulisciIbanConto } from "@/lib/fatturazione/contiAzienda";
 import { METODI_PAGAMENTO_SDI } from "@/types/fatturazione";
 import type { AnagraficaAzienda, CoordinateAddebitoCliente } from "@/types/fatturazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -27,11 +28,11 @@ export function IbanAddebitoCliente({ metodo, anagraficaId, iban, bic, azienda, 
   const salva = useSalvaIbanAnagrafica();
   const ibanPulito = pulisciIbanConto(iban);
   const nostro = !!contoDellIban(contiDellAzienda(azienda), ibanPulito);
-  const valido = !ibanPulito || ibanValido(ibanPulito);
+  const valido = !ibanPulito || isValidIBAN(ibanPulito);
   const dallAnagrafica = pulisciIbanConto(anagrafica?.iban_cliente);
 
   const bicAnagrafica = String(anagrafica?.bic_cliente ?? "").trim();
-  const daAnagrafica = !!dallAnagrafica && ibanValido(dallAnagrafica) &&
+  const daAnagrafica = !!dallAnagrafica && isValidIBAN(dallAnagrafica) &&
     !contoDellIban(contiDellAzienda(azienda), dallAnagrafica);
   useEffect(() => {
     if (disabled || !precompila || !daAnagrafica || ibanPulito || bic) return;

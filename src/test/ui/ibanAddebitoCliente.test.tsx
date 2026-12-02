@@ -121,6 +121,16 @@ describe("coordinate del cliente con RiBa e RID", () => {
     expect(onCambia).toHaveBeenCalledWith({ iban: IBAN_CLIENTE, bic: BIC_CLIENTE });
   });
 
+  it.each(["DE89370400440532013000", "GB82WEST12345698765432"])(
+    "precompila il conto SEPA estero valido %s dopo la scelta esplicita",
+    async (iban) => {
+      fake.anagrafiche.set("ana-1", { iban_cliente: iban, bic_cliente: "COBADEFFXXX" });
+      const onCambia = monta({ metodo: "MP19", precompila: true });
+      await waitFor(() => expect(onCambia).toHaveBeenCalledWith({ iban, bic: "COBADEFFXXX" }, true));
+      expect(screen.queryByText("IBAN di addebito non valido.")).toBeNull();
+    },
+  );
+
   it("segnala un conto dell'azienda nel campo debitore e impedisce di ricordarlo", () => {
     monta({ iban: IBAN_NOSTRO });
     expect(screen.getByText(/conto della tua azienda/)).toBeInTheDocument();
