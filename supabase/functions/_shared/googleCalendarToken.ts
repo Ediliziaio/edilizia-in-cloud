@@ -115,4 +115,3 @@ async function avvisaConnessioneScaduta(
     console.error("[google-calendar-sync] avviso connessione scaduta:", e instanceof Error ? e.message : String(e));
   }
 }
-

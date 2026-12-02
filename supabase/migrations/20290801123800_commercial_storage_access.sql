@@ -78,7 +78,7 @@ BEGIN
   IF coalesce(assigned_only,false) AND tab=ANY(ARRAY['fv_progetti','sr_progetti','rst_progetti','bgn_progetti','tet_progetti','clm_progetti','ele_progetti','idr_progetti','pav_progetti','pis_progetti','computo_preventivo_drafts']) AND r->>'created_by' IS DISTINCT FROM p_actor::text AND NOT EXISTS(SELECT 1 FROM public.teams t JOIN public.team_members m ON m.team_id=t.id AND m.company_id=t.company_id WHERE t.company_id=company AND t.leader_id=p_actor AND m.user_id::text=r->>'created_by') THEN RETURN jsonb_build_object('allowed',false);END IF;
   IF coalesce(assigned_only,false) AND tab='marketing_contacts' AND NOT coalesce(p_actor::text IN(r->>'assigned_to',r->>'call_center_id',r->>'follower_id'),false) AND NOT EXISTS(SELECT 1 FROM public.teams t JOIN public.team_members m ON m.team_id=t.id AND m.company_id=t.company_id WHERE t.company_id=company AND t.leader_id=p_actor AND m.user_id::text=r->>'assigned_to') AND NOT EXISTS(SELECT 1 FROM public.marketing_opportunities o WHERE o.company_id=company AND o.contact_id=p_id AND o.deleted_at IS NULL AND private.commercial_opportunity_visible(p_actor,company,o.id)) THEN RETURN jsonb_build_object('allowed',false);END IF;
  END IF;
- 
+
  IF tab IN('companies','quote_pdf_materials','sr_template_pdf','fv_template_pdf') THEN RETURN jsonb_build_object('allowed',action IN('view','view_values') OR private.commercial_admin(p_actor,company),'company_id',company);END IF;
  -- A scan/capture with only an owner/company field does not prove a commercial parent.
  IF tab IN('document_analysis_results','computo_uploads') AND NOT has_parent AND private.commercial_storage_advanced(company) THEN RETURN jsonb_build_object('allowed',false,'company_id',company);END IF;

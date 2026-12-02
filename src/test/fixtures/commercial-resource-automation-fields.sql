@@ -51,4 +51,3 @@ begin
 end $$;
 revoke all on function public.automation_write_custom_field(uuid,text,uuid,uuid,text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.automation_write_custom_field(uuid,text,uuid,uuid,text,uuid,jsonb) to service_role;
-
