@@ -171,6 +171,8 @@ export async function makeDb() {
   await db.exec(`
     ALTER TABLE company_openwa_messages ADD COLUMN commercial_actor_id uuid;
     CREATE FUNCTION commercial_service_visible_ids(p_actor_id uuid,p_company_id uuid,p_table text,p_ids uuid[]) RETURNS uuid[] LANGUAGE sql AS $$SELECT p_ids$$;
+    CREATE FUNCTION commercial_openwa_threads(p_company uuid,p_actor uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$SELECT company_openwa_threads(p_company,p_before,p_before_id,p_limit)$$;
+    CREATE FUNCTION commercial_openwa_history(p_company uuid,p_actor uuid,p_session uuid,p_chat text,p_contact uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$SELECT company_openwa_history(p_company,p_session,p_chat,p_contact,p_before,p_before_id,p_limit)$$;
     CREATE FUNCTION commercial_automation_queue_guard(p_company_id uuid,p_queue_id uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"allowed":true,"scope":null}'::jsonb$$;
     CREATE FUNCTION commercial_openwa_context_allowed(p_company_id uuid,p_id uuid,p_kind text DEFAULT 'job') RETURNS boolean LANGUAGE plpgsql AS $$
     DECLARE job jsonb; creator uuid; BEGIN

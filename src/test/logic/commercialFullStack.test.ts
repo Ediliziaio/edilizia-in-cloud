@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {bookingAttribution,bookingAttributionForStorage} from '../../../supabase/functions/_shared/commercialBookingPolicy';
 let db:any;
-const files=['src/test/fixtures/commercial-integration-database.sql','src/test/fixtures/commercial-email-scope.sql','src/test/fixtures/commercial-email-delivery.sql','src/test/fixtures/commercial-platform-email.sql','src/test/fixtures/commercial-resource-automation-fields.sql','src/test/fixtures/commercial-resource-storage.sql','src/test/fixtures/commercial-workflow-transitions.sql','src/test/fixtures/commercial-opportunity-read-models.sql','src/test/fixtures/commercial-email-billing.sql','src/test/fixtures/commercial-privileged-api.sql','src/test/fixtures/commercial-protected-contact-deletion.sql','supabase/migrations/20271111000028_automation_assign_round_robin_state.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql',...readdirSync('supabase/migrations').filter(x=>/^2029080112(3[1-9]|4[0-9]|5[01])(00|10)_/.test(x)).sort().map(x=>'supabase/migrations/'+x)];
+const files=['src/test/fixtures/commercial-integration-database.sql','src/test/fixtures/commercial-email-scope.sql','src/test/fixtures/commercial-email-delivery.sql','src/test/fixtures/commercial-platform-email.sql','src/test/fixtures/commercial-resource-automation-fields.sql','src/test/fixtures/commercial-resource-storage.sql','src/test/fixtures/commercial-workflow-transitions.sql','src/test/fixtures/commercial-opportunity-read-models.sql','src/test/fixtures/commercial-email-billing.sql','src/test/fixtures/commercial-privileged-api.sql','src/test/fixtures/commercial-protected-contact-deletion.sql','supabase/migrations/20271111000028_automation_assign_round_robin_state.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql',...readdirSync('supabase/migrations').filter(x=>/^202908011(?:2(?:3[1-9]|4[0-9]|5[01])(?:00|10)|(?:3[0-9]|4[0-9]|5[0-9]|6[0-9]|7[0-2])[0-9]{3})_/.test(x)).sort().map(x=>'supabase/migrations/'+x)];
 beforeAll(async()=>{
  if(process.env.COMMERCIAL_NATIVE_PG==='1'){
   const pg=(await import(/* @vite-ignore */pathToFileURL(resolve('work/commercial-access/postgres-tool/node_modules/pg/lib/index.js')).href)).default;
@@ -13,11 +13,11 @@ beforeAll(async()=>{
   const admin=new pg.Client({...options,database:'postgres'});await admin.connect();const name='eic_full_stack_'+Date.now();await admin.query('CREATE DATABASE '+name);
   const client=new pg.Client({...options,database:name});await client.connect();db={exec:(s:string)=>client.query(s),query:async(s:string,a?:unknown[])=>{try{return await client.query(s,a)}catch(error){console.error((error as {where?:string}).where);throw error}},close:async()=>{await client.end();await admin.query('DROP DATABASE '+name);await admin.end()}};
  }else db=new PGlite();
- for(const f of files)await db.exec(readFileSync(f,'utf8'));
+ for(const f of files){if(f.includes('20290801130000_'))await db.exec(readFileSync('src/test/fixtures/commercial-main-policy-contracts.sql','utf8'));await db.exec(readFileSync(f,'utf8'));}
 },180000);
 afterAll(async()=>db?.close());
-it('compiles all twenty-two commercial migrations together with native opportunity, email, storage and automation contracts',async()=>{
- expect(files.filter(x=>x.startsWith('supabase/migrations/2029080112'))).toHaveLength(22);
+it('compiles all thirty-three commercial migrations together with native opportunity, email, storage and automation contracts',async()=>{
+ expect(files.filter(x=>x.startsWith('supabase/migrations/202908011'))).toHaveLength(33);
  const result=await db.query("SELECT to_regprocedure('private.commercial_flow_actor(uuid,uuid)') IS NOT NULL AND to_regprocedure('public.commercial_email_send_context(uuid,uuid,uuid)') IS NOT NULL AND to_regprocedure('public.commercial_document_service_decision(uuid,uuid,text,uuid,text)') IS NOT NULL AS ready");expect(result.rows[0].ready).toBe(true);
 },15000);
 it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('measures DB-only availability and confirmation on the complete synthetic stack',async()=>{

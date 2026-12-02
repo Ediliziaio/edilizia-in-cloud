@@ -1,4 +1,4 @@
-import { calendarCivilInstant } from "@/lib/commercial/booking";
+import { authoritativeBookingInstant } from "@/lib/commercial/booking";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ interface Appuntamento {
   id: string;
   appointment_date: string;
   appointment_time: string;
+  appointment_start_at?: string;
   status: string;
   title: string;
   calendar_id?: string;
@@ -128,7 +129,7 @@ export default function PublicAppointmentManage() {
 
   const ora = String(app.appointment_time).slice(0, 5);
   const quando = `${format(new Date(`${app.appointment_date}T${ora}:00`), "EEEE d MMMM yyyy", { locale: it })} alle ${ora}`;
-  const instant=calendarCivilInstant(app.appointment_date,ora,app.timezone??"Europe/Rome");
+  const instant=authoritativeBookingInstant(app.appointment_start_at,app.appointment_date,ora,app.timezone??"Europe/Rome");
   const minutesUntil=instant?(instant.getTime()-adesso)/60000:-1;
   const canCancel=minutesUntil>=(app.cancel_notice_minutes??0);
   const canReschedule=minutesUntil>=(app.reschedule_notice_minutes??0);

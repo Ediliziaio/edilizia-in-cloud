@@ -195,12 +195,17 @@ export async function openLocalDatabase(dataDir:string){
   from:(table:string)=>new LocalQuery(db,table),
   rpc:async(name:string,args:Row={}):Promise<LocalDatabaseReply>=>{
    try{
-    if(['commercial_service_visible_ids','commercial_openwa_context_allowed','commercial_automation_queue_guard'].includes(name)){
+    if(['commercial_service_visible_ids','commercial_openwa_context_allowed','commercial_automation_queue_guard','commercial_openwa_threads','commercial_openwa_history'].includes(name)){
      // This transport-only developer database has no commercial ACL engine.
      // Never treat it as an authorization fallback for an advanced company.
      const configured=await db.query<{present:boolean}>("SELECT to_regclass('public.commercial_resource_policies') IS NOT NULL AS present");
      if(configured.rows[0].present)throw new Error('Advanced commercial resources require the full CRM backend');
-     const company=String(args.p_company_id??'');
+     const company=String(args.p_company_id??args.p_company??'');
+     if(name==='commercial_openwa_threads'||name==='commercial_openwa_history'){
+      if(!args.p_actor)throw new Error('Authenticated local actor required');
+      const {p_actor: _actor,...legacyArgs}=args;
+      return await admin.rpc(name.replace('commercial_openwa_','company_openwa_'),legacyArgs);
+     }
      if(name==='commercial_service_visible_ids'){
       if(args.p_table!=='company_openwa_messages'||!Array.isArray(args.p_ids)||!args.p_actor_id)throw new Error('Local visibility source unavailable');
       const rows=await db.query<{id:string}>('SELECT id FROM company_openwa_messages WHERE company_id=$1 AND id=ANY($2::uuid[])',[company,args.p_ids]);

@@ -27,8 +27,8 @@ import { AUTOMATION_NATIVE_FIELDS,customFieldId } from "../../../supabase/functi
 import { platformSubscriptionPlan } from "../../../supabase/functions/_shared/platformSubscriptionPlan";
 import { confrontoConOggi, eOperatoreData } from "../../../supabase/functions/_shared/condizioniData";
 import { matchesCompanyWhatsappWait } from "../../../supabase/functions/_shared/automationWhatsappWait";
-import { commercialWorkflowTransition } from "../../../supabase/functions/_shared/commercialWorkflowTransitions";
 import { prendiInCarico } from "../../../supabase/functions/_shared/presaInCarico";
+import { commercialWorkflowTransition } from "../../../supabase/functions/_shared/commercialWorkflowTransitions";
 
 const engine = fs.readFileSync("supabase/functions/process-automation/index.ts", "utf8");
 // Load the real opt-in bridge in the same isolated VM; never stub its tenant guard.
@@ -426,6 +426,7 @@ describe("automation runtime regressions (isolated)", () => {
     const recipient = { id: chosen, optout_whatsapp: scenario === "optout" };
     const mock = db(q => {
       if (q.table === "marketing_contacts") return { data: has(q,"in") ? scenario === "ambiguous" ? [recipient, { id: "other" }] : scenario === "missing" ? [] : [recipient] : { id, phone: "+393331234567" } };
+      if (q.table === "whatsapp_messages") return { data: { id: "persisted-message", created_at: "2026-12-01T10:00:00Z", wa_number_id: chosen } };
       return { data: [] };
     });
     const send = load("executeSendWhatsApp", {
@@ -455,7 +456,7 @@ describe("automation runtime regressions (isolated)", () => {
       if (q.table === "automation_flows") return { data: has(q,"in") ? [{ id: "flow", status: "published" }] : { stop_on_reply: true } };
       if (q.table === "automation_enrollments") return { data: { status: "active", created_at: "2026-09-01" } };
       if (q.table === "marketing_contacts") return { data: { id, email: "test@example.invalid" } };
-      if (q.table === "whatsapp_messages") return replied ? { data: { id: "reply" } } : { error: new Error("temporary read failure") };
+      if (q.table === "commercial_automation_whatsapp_reply") return replied ? { data: true } : { error: new Error("temporary read failure") };
       return { data: null };
     });
     await load("processQueue", { OPENWA_PLATFORM_COMPANY_ID: "platform", executeNode: () => { throw new Error("Must not execute any action"); } })(mock);
@@ -1089,7 +1090,7 @@ describe("authenticated incoming webhook routing",()=>{
 describe.each([
   ["Locale", "company_whatsapp_locale_message_received", "openwa"],
   ["Meta", "company_whatsapp_meta_message_received", "meta"],
-])("real provider-specific %s waiting transitions in the VM", (_label, canonical, provider) => {
+])("existing provider-specific %s waits retain their legacy transitions", (_label, canonical, provider) => {
   const start = "2026-12-01T10:00:00.000Z";
   function waiting(eventPatch: Record<string, unknown> = {}, payloadPatch: Record<string, unknown> = {}) {
     const item = { id: "queue", flow_id: "flow", enrollment_id: "enrollment", company_id: "company", entity_id: id, current_node_id: "next", context_json: { waiting_for: canonical, await_event: canonical, await_session_id: chosen, wait_started_at: start, wait_node_id: "wait" } };
@@ -1137,6 +1138,22 @@ describe.each([
     const closed = mock.calls.find(q => q.table === "automation_enrollments" && has(q,"update"))!;
     expect(closed.steps.find(s => s[0] === "update")?.[1].status).toBe("canceled");
     expect(closed.steps).toContainEqual(["in","status",["waiting","active"]]);
+  });
+});
+
+
+describe.each(["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"])("atomic %s waits", canonical => {
+  it("delegates reply, cancellation and timeout races to the persisted transactional RPC", async () => {
+    const item = { id: "waiting", company_id: "company", entity_id: id, context_json: { waiting_for: canonical, whatsapp_wait_source_id: "source" } };
+    const mock = db(q => q.table === "automation_queue" ? { data: [item] } : q.table === "commercial_automation_whatsapp_wait" ? { data: { resolved: true, branch: "event" } } : { data: [] });
+    await load("resolveWaitingEnrollments")(mock, { company_id: "company", entity_id: id, trigger_event: canonical });
+    expect(mock.calls.find(q => q.table === "commercial_automation_whatsapp_wait")?.steps[0][1]).toEqual({ p_company_id: "company", p_wait_id: "waiting", p_timeout: false });
+    expect(mock.calls.some(q => has(q,"insert") || has(q,"update"))).toBe(false);
+  });
+  it("does not fall back to nontransactional writes if authorization fails", async () => {
+    const mock = db(q => q.table === "automation_queue" ? { data: [{ id: "waiting", company_id: "company", context_json: { waiting_for: canonical, whatsapp_wait_source_id: "source" } }] } : { error: new Error("revoked") });
+    await expect(load("resolveWaitingEnrollments")(mock, { company_id: "company", entity_id: id, trigger_event: canonical })).rejects.toThrow("revoked");
+    expect(mock.calls.some(q => has(q,"insert") || has(q,"update"))).toBe(false);
   });
 });
 
@@ -1193,3 +1210,35 @@ it('holds an uncertain SMS provider outcome instead of advancing the automation'
 it('holds an uncertain Meta operation receipt instead of advancing or silently retrying',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?(has(q,'in')?[{id:chosen,optout_whatsapp:false}]:{id,phone:'+393331234567'}):[],error:null as null}));const send=load('executeSendWhatsApp',{numeroWhatsApp,resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:false,status:409,json:async()=>({success:false,code:'operation_unknown'})})});const result=await send(mock,{whatsapp_to:'+393339876543',whatsapp_body:'Private Meta',modello_whatsapp_numero:'number'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
 it.each(['email','sms'])('does not send an unadapted external staff %s notification in restricted mode',async(tipo)=>{let providerCalls=0;const mock=db(q=>({data:q.table==='marketing_contacts'?{id,first_name:'Private'}:q.table==='profiles'?[{id:chosen,email:'staff@example.invalid',phone:'+393331234567'}]:[],error:null as null}));const result=await load('executeAction',{commercialDatabaseMode:async()=>({restricted:true}),resolveContactText:async(_db:any,text:string)=>text,loadProviderSettings:async()=>{providerCalls++;throw new Error('Must not contact provider');},fetch:async()=>{providerCalls++;throw new Error('Must not contact provider');}})(mock,{action_type:'internal_notification',tipo,messaggio:'Private staff message',destinatari_utenti:[chosen]},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.success).toBe(false);expect(result.error).toContain('canale commerciale compatibile');expect(providerCalls).toBe(0);});
 it('passes the resolved contact for an opportunity-triggered SMS, preserving the actual source queue',async()=>{let request:any;const result=await load('executeAction',{resolveAutomationRecord:async()=>({id:chosen,phone:'+393331234567',optout_sms:false}),resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async(_url:string,options:any)=>{request=JSON.parse(options.body);return{ok:true,json:async()=>({success:true,message_id:'provider-receipt'})};}})(db(),{action_type:'send_sms',sms_body:'Private source SMS'},id,'company',{id:'actual-queue',entity_type:'opportunity',context_json:{payload:{}}});expect(result.success).toBe(true);expect(request.commercialQueueId).toBe('actual-queue');expect(request.payload.contact_id).toBe(chosen);expect(request.payload.contact_id).not.toBe(id);});
+describe('standalone and sender-bound Meta wait compatibility',()=>{
+ it('keeps standalone Meta as a future wildcard wait without a send receipt',async()=>{
+  const mock=db(q=>q.table==='automation_connections'?{data:[{from_node_id:'wait',to_node_id:'after',label:'event'}]}:{data:[]});
+  const queue={id:'wait-source',company_id:'company',flow_id:'flow',enrollment_id:'enrollment',entity_id:id,entity_type:'contact',context_json:{payload:{}}};
+  const start=Date.now();const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',queue);
+  expect(result).toMatchObject({success:true,isWaiting:true,output:{await_session_id:null,sent_message_id:null,provider_wait_bound:false}});
+  expect(Date.parse(result.output.wait_started_at)).toBeGreaterThanOrEqual(start);
+  await load('queueNextNodes')(mock,queue,{id:'wait',node_type:'action'},result);
+  expect(mock.calls.some(q=>q.table==='commercial_automation_begin_whatsapp_wait')).toBe(false);
+  const inserted=mock.calls.find(q=>q.table==='automation_queue'&&has(q,'insert'))?.steps.find(s=>s[0]==='insert')?.[1];
+  expect(inserted).toMatchObject({status:'waiting',context_json:{await_session_id:null,waiting_for:'company_whatsapp_meta_message_received'}});
+  expect(inserted.context_json.whatsapp_wait_source_id).toBeUndefined();
+ });
+ it('uses the atomic path for Meta when its sender comes from the actual receipt',async()=>{
+  const queue={id:'wait-source',company_id:'company',flow_id:'flow',enrollment_id:'enrollment',entity_id:id,entity_type:'contact',context_json:{payload:{},whatsapp_last_send:{provider:'meta',message_id:chosen,session_id:id,sent_at:'2026-12-01T10:00:00Z'}}};
+  const mock=db(()=>({data:{registered:true}}));const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',queue);
+  expect(result).toMatchObject({success:true,isWaiting:true,output:{await_session_id:id,sent_message_id:chosen,provider_wait_bound:true,wait_started_at:'2026-12-01T10:00:00Z'}});
+  await load('queueNextNodes')(mock,queue,{id:'wait',node_type:'action'},result);
+  expect(mock.calls.find(q=>q.table==='commercial_automation_begin_whatsapp_wait')?.steps[0][1].p_wait.await_session_id).toBe(id);
+  expect(mock.calls.some(q=>has(q,'insert')||has(q,'update'))).toBe(false);
+ });
+});
+it('keeps the real legacy Meta sender receipt for the next sender-bound wait',async()=>{
+ const graph='10000000000001',at='2026-12-01T10:00:00Z';
+ const mock=db(q=>({data:q.table==='marketing_contacts'?{id,phone:'393331234567'}:q.table==='whatsapp_messages'?{id:chosen,created_at:at,wa_number_id:null,from_phone:graph}:[]}));
+ const send=load('executeSendWhatsApp',{numeroWhatsApp,numeroWhatsAppPredefinito:async():Promise<null>=>null,resolveContactText:async(_db:unknown,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:true,status:200,json:async()=>({success:true,meta_message_id:'wamid.synthetic-legacy'})})});
+ const sent=await send(mock,{whatsapp_body:'Synthetic'},id,'company',{id:'source',context_json:{payload:{}}});expect(sent.success).toBe(true);
+ const context=automationNextContext({payload:{}},sent.output);
+ expect(context.whatsapp_last_send).toMatchObject({provider:'meta',message_id:chosen,session_id:null,sender_graph_id:graph,sent_at:at});
+ const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',{id:'wait',context_json:context});
+ expect(result).toMatchObject({success:true,isWaiting:true,output:{provider_wait_bound:true,await_session_id:null,await_sender_graph_id:graph,sent_message_id:chosen}});
+});

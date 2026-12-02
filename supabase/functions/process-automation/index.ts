@@ -692,12 +692,11 @@ async function processQueue(supabase: any) {
         if (suWhatsApp) motivo = "il contatto ha risposto su WhatsApp";
       }
       if (!motivo && imp.stopOnReply) {
-        let { data: reply, error } = await supabase.from("whatsapp_messages").select("id")
-          .eq("company_id", item.company_id).eq("contact_id", contactId).eq("direction", "inbound")
-          .gt("created_at", iscr.created_at).limit(1).maybeSingle();
-        if (error) throw error;
-        reply = await filterCommercialEvidence(supabase,item.company_id,item.id,"whatsapp_messages",reply);
-        if (reply) motivo = "il contatto ha risposto su WhatsApp";
+        const { data: replied, error } = await supabase.rpc("commercial_automation_whatsapp_reply", {
+          p_company_id: item.company_id, p_queue_id: item.id, p_contact_id: contactId, p_since: iscr.created_at,
+        });
+        if (error || typeof replied !== "boolean") throw new Error("Verifica risposta WhatsApp non disponibile");
+        if (replied) motivo = "il contatto ha risposto su WhatsApp";
       }
 
       // La scheda andata avanti a mano (19/09/2026). WhatsApp e prenotazioni
@@ -2859,9 +2858,9 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         });
         const output={action:"send_company_whatsapp_locale",provider:"openwa",session_id:ncfg.sessione_locale,job_id:job.id,status:job.status};
         if(job.status==="sent") {
-          const sent=await supabase.from("company_openwa_messages").select("created_at").eq("company_id",companyId).eq("request_id",job.id).eq("session_id",String(ncfg.sessione_locale)).eq("direction","outbound").maybeSingle();
-          if(sent.error||!sent.data?.created_at)return {success:false,error:"Conferma temporale dell’invio Locale non disponibile"};
-          return {success:true,output:{...output,sent_at:sent.data.created_at}};
+          const sent=await supabase.from("company_openwa_messages").select("id,created_at").eq("company_id",companyId).eq("request_id",job.id).eq("session_id",String(ncfg.sessione_locale)).eq("direction","outbound").maybeSingle();
+          if(sent.error||!sent.data?.id||!sent.data.created_at)return {success:false,error:"Conferma temporale dell’invio Locale non disponibile"};
+          return {success:true,output:{...output,sent_at:sent.data.created_at,message_row_id:sent.data.id}};
         }
         if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:1,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
         return {success:false,output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
@@ -3067,13 +3066,26 @@ Istruzione: ${aiPrompt}`;
       const localWait=ncfg.await_event==="company_whatsapp_locale_message_received";
       const metaWait=ncfg.await_event==="company_whatsapp_meta_message_received";
       const previous=queueItem?.context_json?.payload??{};
-      const sessionForWait=localWait?String(ncfg.sessione_locale || (previous["risultato.provider"]==="openwa"?previous["risultato.session_id"]:"") || ""):"";
+      const receipt=queueItem?.context_json?.whatsapp_last_send;
+      if(receipt && ["meta","openwa"].includes(receipt.provider)) {
+        previous["risultato.provider"]=receipt.provider; previous["risultato.session_id"]=receipt.session_id;
+        previous["risultato.sent_at"]=receipt.sent_at; previous["risultato.message_row_id"]=receipt.message_id; previous["risultato.sender_graph_id"]=receipt.sender_graph_id;
+      }
+      const sessionForWait=localWait?String(ncfg.sessione_locale || (previous["risultato.provider"]==="openwa"?previous["risultato.session_id"]:"") || "")
+        :metaWait?String((previous["risultato.provider"]==="meta"?previous["risultato.session_id"]:"") || (previous.provider==="meta"?previous.wa_number_id||previous.session_id:"") || ""):"";
+      // A standalone Meta wait historically listens for the next Meta reply
+      // on any company number. Without a persisted sender it remains a future
+      // legacy wait; never invent a number or a historical send lower bound.
+      const legacyMetaSender=metaWait && previous["risultato.provider"]==="meta" && /^[0-9]{5,32}$/.test(String(previous["risultato.sender_graph_id"]??"")) && UUID_RE.test(String(previous["risultato.message_row_id"]??""))
+        ? String(previous["risultato.sender_graph_id"]) : null;
+      const boundProviderWait=localWait || (metaWait && (UUID_RE.test(sessionForWait) || !!legacyMetaSender));
       if(localWait) {
         if(!UUID_RE.test(sessionForWait))return {success:false,error:"Scegli il numero WhatsApp Locale da cui attendere la risposta"};
         const own=await supabase.from("company_openwa_sessions").select("id").eq("id",sessionForWait).eq("company_id",companyId).is("revoked_at",null).maybeSingle();
         if(own.error||!own.data)return {success:false,error:"Numero Locale non disponibile nell’azienda"};
       }
-      const afterSent=localWait&&previous["risultato.provider"]==="openwa"&&previous["risultato.session_id"]===sessionForWait?previous["risultato.sent_at"]:null;
+      const afterSent=boundProviderWait&&previous["risultato.provider"]===(localWait?"openwa":"meta")&&(!!legacyMetaSender||previous["risultato.session_id"]===sessionForWait)?previous["risultato.sent_at"]:null;
+      const sentMessage=afterSent?previous["risultato.message_row_id"]:null;
       const waitStarted=typeof afterSent==="string"&&Number.isFinite(Date.parse(afterSent))?afterSent:new Date().toISOString();
       // This action puts the enrollment in a "waiting" state
       // The actual waiting is handled by setting a delayed queue item
@@ -3081,7 +3093,7 @@ Istruzione: ${aiPrompt}`;
       return {
         success: true,
         output: { action: "wait_for_event", waiting: true, await_event: ncfg.await_event, timeout_days: timeoutDays,
-          ...((localWait||metaWait)?{await_provider:localWait?"openwa":"meta",await_session_id:sessionForWait||null,wait_started_at:waitStarted}:{}) },
+          ...((localWait||metaWait)?{await_provider:localWait?"openwa":"meta",await_session_id:sessionForWait||null,await_sender_graph_id:legacyMetaSender,wait_started_at:waitStarted,sent_message_id:sentMessage||null,provider_wait_bound:boundProviderWait}:{}) },
         isWaiting: true,
         awaitEvent: ncfg.await_event,
         timeoutDays,
@@ -3851,6 +3863,15 @@ async function completeEnrollmentIfIdle(supabase: any, queueItem: any) {
 
 async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNode, result: any) {
   const nextContext = automationNextContext(queueItem.context_json, result.output);
+  if (result.isWaiting && result.output?.provider_wait_bound === true && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(result.awaitEvent))) {
+    const { error } = await supabase.rpc("commercial_automation_begin_whatsapp_wait", {
+      p_company_id: queueItem.company_id, p_queue_id: queueItem.id,
+      p_fence: queueItem._commercial_render_fence,
+      p_wait: { ...result.output, timeout_days: result.timeoutDays },
+    });
+    if (error) throw error;
+    return;
+  }
   const enqueue = async (row: Record<string, unknown>) => {
     const { error } = await supabase.from("automation_queue").insert(row);
     if (error) throw error;
@@ -4070,6 +4091,16 @@ function evaluateFilters(filters: any, payload: Record<string, any>, timeZone = 
 async function processTriggerEvents(supabase: any) {
   // Timeouts must progress even on a quiet day with no incoming events.
   await processWaitingTimeouts(supabase);
+  // Reconcile provider waits even when their reply event was consumed before
+  // the wait existed. This path never calls the general trigger dispatcher.
+  const { data: providerWaits, error: providerWaitError } = await supabase.from("automation_queue").select("id,company_id")
+    .eq("status", "waiting").not("context_json->>whatsapp_wait_source_id", "is", null).in("context_json->>waiting_for", ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"])
+    .order("updated_at", { ascending: true }).limit(100);
+  if (providerWaitError) throw providerWaitError;
+  for (const wait of providerWaits ?? []) {
+    const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: wait.company_id, p_wait_id: wait.id, p_timeout: false });
+    if (error) throw error;
+  }
   const { data: events } = await supabase
     .from("automation_trigger_events")
     .select("*")
@@ -4144,6 +4175,13 @@ async function resolveWaitingEnrollments(supabase: any, evt: any) {
   for (const item of waitingItems) {
     const awaitEvent = item.context_json?.waiting_for || item.context_json?.await_event;
     if (awaitEvent !== evt.trigger_event) continue;
+    if (item.context_json?.whatsapp_wait_source_id && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(awaitEvent))) {
+      const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", {
+        p_company_id: item.company_id, p_wait_id: item.id, p_timeout: false,
+      });
+      if (error) throw error;
+      continue;
+    }
     const eventScope = await resolveCommercialEventScope(supabase, {companyId:evt.company_id,entityType:evt.entity_type||"contact",entityId:evt.entity_id,payload:evt.payload||{},sourceEventId:evt.id});
     const queueGuard = await commercialQueueGuard(supabase,item.company_id,item.id);
     if (!queueGuard.allowed || !sameCommercialScope(queueGuard.scope,eventScope)) continue;
@@ -4271,6 +4309,11 @@ async function processWaitingTimeouts(supabase: any) {
   if (!timedOut || timedOut.length === 0) return;
 
   for (const item of timedOut) {
+    if (item.context_json?.whatsapp_wait_source_id && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(item.context_json?.waiting_for || item.context_json?.await_event))) {
+      const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: item.company_id, p_wait_id: item.id, p_timeout: true });
+      if (error) throw error;
+      continue;
+    }
     if (!await canResumeAutomationEnrollment(supabase, item)) continue;
     // Presa in carico ATOMICA (19/09/2026): due giri sovrapposti trovavano la
     // stessa attesa scaduta e riprendevano il flusso due volte.
@@ -5168,7 +5211,13 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
     metadata: { channel: "whatsapp", status: "sent", meta_message_id: esito.meta_message_id ?? null, modello: nomeModello || null },
   });
 
-  return { success: true, output: { whatsapp_message_id: esito.meta_message_id ?? null, modello: nomeModello || null } };
+  const proof = await supabase.from("whatsapp_messages").select("id,created_at,wa_number_id,from_phone")
+    .eq("company_id", companyId).eq("wa_message_id", esito.meta_message_id).eq("direction", "outbound").maybeSingle();
+  if (proof.error || !proof.data?.id || !proof.data.created_at) {
+    return { success: false, manualReviewRequired: true, error: "Conferma dell’invio Meta non disponibile" };
+  }
+  return { success: true, output: { whatsapp_message_id: esito.meta_message_id, modello: nomeModello || null,
+    provider: "meta", session_id: proof.data.wa_number_id ?? null, sender_graph_id: proof.data.wa_number_id ? null : String(proof.data.from_phone ?? "").replace(/[^0-9]/g, ""), sent_at: proof.data.created_at, message_row_id: proof.data.id } };
 }
 
 /** Il numero WhatsApp da cui scrive l'azienda quando il passo non lo dice. */

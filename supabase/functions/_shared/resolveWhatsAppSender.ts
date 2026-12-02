@@ -19,6 +19,7 @@ import { decryptMaybeEncrypted, getEncryptionKey } from "./encryption.ts";
 import { addonWhatsAppAttivo } from "./whatsappAddon.ts";
 
 export interface WhatsAppSender {
+  waNumberId: string | null;
   /** ID numero (Graph API): https://graph.facebook.com/v21.0/<phoneNumberId>/messages */
   phoneNumberId: string;
   /** WhatsApp Business Account ID (serve per i template). Può essere null sul legacy. */
@@ -66,7 +67,7 @@ export async function resolveWhatsAppSender(
   if (preferredNumberId) {
     const { data } = await client
       .from("ai_whatsapp_numbers")
-      .select("phone_number_id, waba_id, access_token_encrypted, numero")
+      .select("id, phone_number_id, waba_id, access_token_encrypted, numero")
       .eq("id", preferredNumberId)
       .eq("company_id", companyId)
       .is("deleted_at", null)
@@ -78,7 +79,7 @@ export async function resolveWhatsAppSender(
   if (!waNumber?.phone_number_id) {
     const { data } = await client
       .from("ai_whatsapp_numbers")
-      .select("phone_number_id, waba_id, access_token_encrypted, numero")
+      .select("id, phone_number_id, waba_id, access_token_encrypted, numero")
       .eq("company_id", companyId)
       .eq("stato", "active")
       .eq("webhook_verified", true)
@@ -115,5 +116,5 @@ export async function resolveWhatsAppSender(
   if (!phoneNumberId || !encToken) return null;
 
   const accessToken = await decryptMaybeEncrypted(encToken, getEncryptionKey());
-  return { phoneNumberId, wabaId, accessToken, numero, source };
+  return { phoneNumberId, wabaId, accessToken, numero, source, waNumberId: source === "ai_whatsapp_numbers" ? waNumber?.id ?? null : null };
 }

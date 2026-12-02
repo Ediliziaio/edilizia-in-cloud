@@ -19,3 +19,20 @@ export function calendarCivilInstant(date:string,time:string,timezone:string):Da
  let fmt:Intl.DateTimeFormat;try{fmt=new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}catch{return null;}
  for(let i=0;i<4;i++){const parts=fmt.formatToParts(new Date(candidate));const get=(type:string)=>parts.find(p=>p.type===type)?.value;const actual=`${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:00Z`;const delta=base-Date.parse(actual);if(!delta)return new Date(candidate);candidate+=delta;}return null;
 }
+
+/** Prefer PostgreSQL's disambiguated instant; legacy endpoints keep civil fallback. */
+export function authoritativeBookingInstant(startAt:string|null|undefined,date:string,time:string,timezone:string):Date|null {
+ if(startAt!==undefined){if(typeof startAt!=='string')return null;const result=new Date(startAt);return Number.isFinite(result.getTime())?result:null;}
+ return calendarCivilInstant(date,time,timezone);
+}
+export function validBookingFieldConfiguration(fields:BookingCustomField[]):boolean {
+ return fields.every(field=>field.type!=='select'||Array.isArray(field.options)&&field.options.length>=1&&field.options.length<=50&&field.options.every(option=>typeof option==='string'&&option.trim().length>=1&&option.length<=2000));
+}
+
+/** Provider-owned receipts/meeting URLs do not queue another outbox version. */
+export function bookingEditQueuesOutbox(original:Record<string,unknown>,update:Record<string,unknown>):boolean {
+ const keys=['calendar_id','assigned_to','booking_reserved_user_id','appointment_date','appointment_time','appointment_end_time','title','description','formatted_address','address_line','address_city','address_postal_code','address_province','address_country','address_notes','lat','lng','place_id','appointment_type','contact_id','opportunity_id','order_id','meeting_provider'];
+ const value=(key:string,x:unknown)=>{if(key==='appointment_time'||key==='appointment_end_time'){if(x==null)return null;const [hours,minutes,seconds='0']=String(x).split(':');return Number(hours)*3600+Number(minutes)*60+Number(seconds);}return x??null;};
+ const cancelled=(x:unknown)=>['annullato','cancellato','cancelled','disdetto'].includes(String(x??''));
+ return keys.some(key=>key in update&&value(key,update[key])!==value(key,original[key]))||('status'in update&&cancelled(update.status)!==cancelled(original.status));
+}

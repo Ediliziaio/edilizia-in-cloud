@@ -671,17 +671,19 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           const entries = await result<any[]>(
             admin.rpc(
               action === "threads"
-                ? "company_openwa_threads"
-                : "company_openwa_history",
+                ? "commercial_openwa_threads"
+                : "commercial_openwa_history",
               action === "threads"
                 ? {
                   p_company: companyId,
+                  p_actor: userId,
                   p_before: before,
                   p_before_id: beforeId,
                   p_limit: limit,
                 }
                 : {
                   p_company: companyId,
+                  p_actor: userId,
                   p_session: body.session_id,
                   p_chat: body.chat_id,
                   p_contact: null,
@@ -691,13 +693,14 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
                 },
             ),
           );
-          const visibleEntries=await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",entries);
-          const last = visibleEntries?.at(-1);
+          // The actor-bound SQL filters before DISTINCT/LIMIT, so every row
+          // and the cursor refer to the same visible page.
+          const last = entries?.at(-1);
           const next_cursor = entries.length === limit && last
             ? { before: last.created_at, before_id: last.id }
             : null;
           return reply({
-            [action === "threads" ? "threads" : "messages"]: visibleEntries,
+            [action === "threads" ? "threads" : "messages"]: entries,
             next_cursor,
           });
         }

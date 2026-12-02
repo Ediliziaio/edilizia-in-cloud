@@ -46,7 +46,7 @@ describe("WhatsApp provider acknowledgement", () => {
   });
   it("checks the conversation window for interactive replies too", () => {
     const interactive = source.split('} else if (type === "interactive") {')[1].split('} else if (type === "template") {')[0];
-    expect(interactive).toContain("getWhatsAppWindowStatus(adminClient, companyId, to)");
+    expect(interactive).toContain("getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId })");
     expect(interactive).toContain('code: "window_closed"');
   });
 });

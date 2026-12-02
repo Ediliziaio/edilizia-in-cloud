@@ -10,7 +10,7 @@ import {bookingNonce,bookingRequestDigest} from '../../../supabase/functions/_sh
 afterEach(()=>{vi.restoreAllMocks();spies.decrypt.mockClear();});
 function fixture(inactive=false){
  const writes:Record<string,any>[]=[];const calendar={id:'calendar',company_id:'company',booking_slug:'synthetic',booking_sede_id:'site',updated_at:'2026-12-02Z',booking_settings:{version:1,published:true,external_busy_policy:'internal',attribution_enabled:true}};
- const db={from:(table:string)=>{const q:any={select:()=>q,eq:()=>q,in:()=>q,maybeSingle:()=>q,then:(resolve:any)=>resolve({error:null,data:table==='marketing_calendars'?calendar:[{id:'site',nome:'Synthetic',booking_capacity:1}]})};return q;},rpc:async(name:string,args:Record<string,any>)=>{
+ const db={from:(table:string)=>{let single=false;const q:any={select:()=>q,eq:()=>q,in:()=>q,limit:()=>q,maybeSingle:()=>{single=true;return q;},then:(resolve:any)=>resolve({error:null,count:0,data:table==='marketing_calendars'?(single?calendar:[]):[{id:'site',nome:'Synthetic',booking_capacity:1}]})};return q;},rpc:async(name:string,args:Record<string,any>)=>{
   if(name==='commercial_create_booking'){writes.push(args);return inactive?{error:{code:'PT410'}}:{data:{id:'appointment',opportunity_id:'opportunity',token_ciphertext:'stored-cipher',status:'confirmed',duplicate:writes.length>1}};}
   return {data:true,error:null as null};
  }};
