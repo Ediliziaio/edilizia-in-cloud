@@ -3,8 +3,10 @@
  * alla creazione entra nei documenti della commessa, in order-attachments/<commessa>/ai-contratti/,
  * registrato come «vendita» e non visibile al cliente. Il retry non duplica.
  */
-import { describe, expect, it, vi } from "vitest";
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const staging=vi.hoisted(()=>({rpc:vi.fn()}));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {rpc:staging.rpc} }));
+beforeEach(()=>{staging.rpc.mockReset().mockImplementation(async(name:string)=>{if(name!=="commercial_storage_stage")throw new Error(`Unexpected RPC: ${name}`);return{data:"stage-demo",error:null};});});
 import { collegaOriginaleAi } from "@/lib/orders/documentImportAi";
 
 const AZIENDA = "d2000000-0000-4000-a000-000000000002";
@@ -35,12 +37,18 @@ function dbFinto(registrati: string[] = []) {
 const sorgente = { bucket: "documenti-smart", path: `${AZIENDA}/ai-contratti/abc-contratto.pdf`, name: "contratto.pdf", mime: "application/pdf" };
 
 describe("collegaOriginaleAi", () => {
+  it("lo staging negato impedisce copia e registrazione",async()=>{
+    const f=dbFinto();staging.rpc.mockResolvedValueOnce({data:null,error:{code:"42501"}});
+    await expect(collegaOriginaleAi(f.db,ORDINE,AZIENDA,"utente",sorgente)).rejects.toMatchObject({code:"42501"});
+    expect(f.caricati).toEqual([]);expect(f.inseriti).toEqual([]);
+  });
   it("copia da documenti-smart nella cartella della commessa e la registra come vendita", async () => {
     const f = dbFinto();
     const r = await collegaOriginaleAi(f.db, ORDINE, AZIENDA, "utente", sorgente);
     expect(r).toMatchObject({ bucket: "order-attachments", path: `${ORDINE}/ai-contratti/abc-contratto.pdf`, name: "contratto.pdf" });
     expect(f.scaricati).toEqual([["documenti-smart", sorgente.path]]);
     expect(f.caricati).toEqual([["order-attachments", `${ORDINE}/ai-contratti/abc-contratto.pdf`]]);
+    expect(staging.rpc).toHaveBeenCalledExactlyOnceWith("commercial_storage_stage",{p_company_id:AZIENDA,p_bucket:"order-attachments",p_path:`${ORDINE}/ai-contratti/abc-contratto.pdf`,p_source_type:"order",p_source_id:ORDINE});
     expect(f.inseriti[0]).toMatchObject({ order_id: ORDINE, access_scope: "vendita", visible_to_customer: false, file_size: 3 });
   });
 

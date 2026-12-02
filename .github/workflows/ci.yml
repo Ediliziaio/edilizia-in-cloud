@@ -280,7 +280,7 @@ jobs:
       - name: Verify resource access, booking, conversations and delivery
         env:
           COMMERCIAL_NATIVE_PG: '1'
-        run: bunx vitest run src/test/logic/commercial*.test.ts src/test/ui/commercial*.test.tsx --maxWorkers=1 --reporter=json --outputFile=work/commercial-access/commercial-ci.json
+        run: bunx vitest run src/test/logic/commercial*.test.ts src/test/ui/commercial*.test.tsx src/test/logic/migrationFinalWrapperContracts.test.ts --maxWorkers=1 --reporter=json --outputFile=work/commercial-access/commercial-ci.json
       - name: Verify multi-session booking races
         run: node scripts/commercial-native/booking-race.mjs
       - name: Save synthetic verification results

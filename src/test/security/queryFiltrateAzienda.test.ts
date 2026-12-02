@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import ts from "typescript";
 
 const ROOT = process.cwd();
 
@@ -45,7 +46,6 @@ const ECCEZIONI: Record<string, string> = {
   "src/lib/orders/dossierEconomico.ts|purchase_order_items": "join purchase_orders!inner filtrato su purchase_orders.order_id; controllo specifico sotto",
   "src/components/settings/MarketingCalendarsConfig.tsx|marketing_calendars": "lo slug di prenotazione è unico in tutta la piattaforma",
   "src/components/users/UserActivityLogTab.tsx|user_audit_log": "registro di un utente preciso",
-  "src/components/orders/BloccaPrezzoCard.tsx|blocca_prezzo": "filtrata per commessa o preventivo subito dopo",
   "src/hooks/useRistrutturazioneProgetto.ts|rst_template_pdf": "controlla solo che la tabella esista",
   "src/hooks/useClimatizzazioneProgetto.ts|clm_template_pdf": "controlla solo che la tabella esista",
   "src/hooks/usePiscineProgetto.ts|pis_template_pdf": "controlla solo che la tabella esista",
@@ -60,7 +60,6 @@ const ECCEZIONI: Record<string, string> = {
   "src/hooks/useAdminSidebarBadges.ts|support_conversations": "badge del pannello admin",
   "src/hooks/useAdminSidebarBadges.ts|failure_alerts": "badge del pannello admin",
   "src/hooks/useWebhookAlerts.ts|integration_webhook_events": "registro webhook del pannello admin",
-  "src/hooks/accountant/useAccountantChangeRequests.ts|accountant_change_requests": "il commercialista lavora su più aziende per mestiere",
   "src/hooks/warehouse/useStockUnits.ts|stock_units": "filtrate per righe di commessa",
   "src/lib/adminPlanDeletion.ts|subscription_logs": "eliminazione di un piano, solo admin",
   "src/lib/serramenti/api.ts|sr_progetti": "filtro sull'azienda subito dopo (o per serie di revisioni); i chiamanti la passano",
@@ -92,6 +91,36 @@ function sorgenti(dir: string): string[] {
   return out;
 }
 
+/** Recognize only an immediately following assignment that filters this same
+ * builder in BOTH branches. A filter on another query cannot excuse this one. */
+function filtroSulMedesimoBuilder(testo: string, indice: number): boolean {
+  const source = ts.createSourceFile("query.tsx", testo, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let dichiarazione: ts.VariableDeclaration | undefined;
+  const visita = (node: ts.Node) => {
+    if (indice < node.getStart(source) || indice >= node.end) return;
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer
+      && indice >= node.initializer.getStart(source)) dichiarazione = node;
+    ts.forEachChild(node, visita);
+  };
+  visita(source);
+  if (!dichiarazione || !ts.isIdentifier(dichiarazione.name)) return false;
+  const nome = dichiarazione.name.text;
+  const statement = dichiarazione.parent.parent;
+  if (!ts.isVariableStatement(statement) || !ts.isBlock(statement.parent)) return false;
+  const successivo = statement.parent.statements[statement.parent.statements.indexOf(statement) + 1];
+  if (!successivo || !ts.isExpressionStatement(successivo) || !ts.isBinaryExpression(successivo.expression)) return false;
+  const assignment = successivo.expression;
+  if (assignment.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier(assignment.left)
+    || assignment.left.text !== nome || !ts.isConditionalExpression(assignment.right)) return false;
+  const filtrato = (node: ts.Expression) => ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === nome
+    && ["eq", "in"].includes(node.expression.name.text)
+    && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0])
+    && /^([a-z_]*id|token|slug|signature_token|email)$/.test(node.arguments[0].text);
+  return filtrato(assignment.right.whenTrue) && filtrato(assignment.right.whenFalse);
+}
+
 function letturaSenzaFiltro(): string[] {
   const tabelle = tabelleConAzienda();
   const trovate = new Set<string>();
@@ -109,6 +138,7 @@ function letturaSenzaFiltro(): string[] {
       if ([".insert(", ".update(", ".delete(", ".upsert("].some((op) => catena.includes(op))) continue;
       if (catena.includes("company_id")) continue;
       if (FILTRO_SU_RECORD.test(catena)) continue;
+      if (filtroSulMedesimoBuilder(testo, m.index ?? 0)) continue;
       trovate.add(`${file}|${tabella}`);
     }
   }
@@ -117,6 +147,16 @@ function letturaSenzaFiltro(): string[] {
 
 describe("ogni elenco filtra l'azienda", () => {
   const trovate = letturaSenzaFiltro();
+
+  it("riconosce i due filtri sullo stesso builder, senza accettare un ramo o un'altra query", () => {
+    const costruisci = (seguito: string) => `function f(){let q=db.from("orders").select("*");${seguito};return q.range(0,20);}`;
+    const verifica = (seguito: string) => {const testo=costruisci(seguito);return filtroSulMedesimoBuilder(testo,testo.indexOf('.from('));};
+    expect(verifica("q=ok?q.eq('purchase_order_id',id):q.eq('rfq_supplier_id',id)")).toBe(true);
+    expect(verifica("q=ok?q.eq('purchase_order_id',id):q")).toBe(false);
+    expect(verifica("q=ok?other.eq('purchase_order_id',id):other.eq('rfq_supplier_id',id)")).toBe(false);
+    expect(verifica("other=ok?q.eq('purchase_order_id',id):q.eq('rfq_supplier_id',id)")).toBe(false);
+    expect(verifica("q=ok?q.neq('purchase_order_id',id):q.neq('rfq_supplier_id',id)")).toBe(false);
+  });
 
   it("la sonda della modalità finanziaria verifica solo la colonna, senza leggere commesse", () => {
     const testo = readFileSync(join(ROOT, "src/lib/finanziamenti/verificaSupportoModalita.ts"), "utf8");

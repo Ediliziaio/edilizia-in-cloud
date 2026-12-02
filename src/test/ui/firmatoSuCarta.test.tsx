@@ -22,7 +22,11 @@ const disegna = (onOpenChange = vi.fn()) => render(
 describe("firmato su carta", () => {
   beforeEach(() => {
     finto.upload.mockReset().mockResolvedValue({ error: null });
-    finto.rpc.mockReset().mockResolvedValue({ error: null });
+    finto.rpc.mockReset().mockImplementation(async (name: string) => {
+      if (name === "commercial_storage_stage") return { data: "stage-demo", error: null };
+      if (name === "preventivo_firmato_su_carta") return { error: null };
+      throw new Error(`Unexpected RPC: ${name}`);
+    });
   });
 
   it("senza scansione non registra niente", async () => {
@@ -45,9 +49,23 @@ describe("firmato su carta", () => {
     const percorso = finto.upload.mock.calls[0][0] as string;
     expect(percorso).toMatch(/^az\/contratti-carta\/q1\/\d+-Contratto-Rossi\.pdf$/);
     expect(finto.upload.mock.calls[0][2]).toMatchObject({ upsert: false });
-    // Prima la verifica senza file, poi la firma col file.
+    // Verifica, autorizzazione della sorgente, upload, registrazione della firma.
     expect(finto.rpc.mock.calls[0][1]).toMatchObject({ p_quote: "q1", p_path: null, p_solo_verifica: true });
-    expect(finto.rpc.mock.calls[1][1]).toMatchObject({ p_quote: "q1", p_path: percorso, p_firmato_il: "2026-10-20", p_firmatario: "Mario Rossi" });
+    expect(finto.rpc.mock.calls[1]).toEqual(["commercial_storage_stage", { p_company_id: "az", p_bucket: "quote-pdfs", p_path: percorso, p_source_type: "quote", p_source_id: "q1" }]);
+    expect(finto.rpc.mock.invocationCallOrder[1]).toBeLessThan(finto.upload.mock.invocationCallOrder[0]);
+    expect(finto.rpc.mock.calls[2][1]).toMatchObject({ p_quote: "q1", p_path: percorso, p_firmato_il: "2026-10-20", p_firmatario: "Mario Rossi" });
+  });
+
+  it("se lo staging rifiuta, non carica né registra la firma", async () => {
+    finto.rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Staging negato" } });
+    const chiudi = vi.fn();
+    disegna(chiudi);
+    fireEvent.change(screen.getByLabelText("Scansione del contratto firmato"), { target: { files: [new File(["x"], "a.pdf", { type: "application/pdf" })] } });
+    fireEvent.click(screen.getByRole("button", { name: /Registra la firma/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Firma non registrata: riprova.");
+    expect(finto.rpc).toHaveBeenCalledTimes(2);
+    expect(finto.upload).not.toHaveBeenCalled();
+    expect(chiudi).not.toHaveBeenCalled();
   });
 
   it("se la verifica rifiuta, la scansione non si carica (resterebbe orfana)", async () => {
