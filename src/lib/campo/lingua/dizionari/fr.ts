@@ -26172,6 +26172,7 @@ const dizionario: Dizionario = {
   "Cerca DDT per numero": "Chercher un DDT par numéro",
   "Cerca il numero DDT…": "Cherche le numéro de DDT…",
   "Bolle del fornitore della fattura.": "Bons du fournisseur de la facture.",
+  "· registrata il {data}": "· enregistrée le {data}",
   "Bolle dell’azienda: controlla il fornitore prima di collegare.": "Bons de l’entreprise : vérifie le fournisseur avant de lier.",
   "Cerco i DDT…": "Je cherche les DDT…",
   "Nessun DDT trovato. Carica la bolla o registra il solo riferimento.": "Aucun DDT trouvé. Charge le bon ou enregistre seulement la référence.",

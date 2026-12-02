@@ -1,5 +1,6 @@
 import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { confrontaNumeri, giorniFra, numeroDocumento } from "../../../shared/acquisti/normalizza";
+import { dataBolla } from "../../../shared/acquisti/dataBolla";
 import { esigiRigaSalvata } from "./salvataggioFattura";
 
 /** Cosa è successo al prezzo della bolla dopo il collegamento (ddt_prezzi_dal_collegamento). */
@@ -59,12 +60,19 @@ export function messaggioPrezzoBolla(e: EsitoPrezzoBolla | null | undefined): st
 export interface DdtCollegabile {
   id: string;
   numero_ddt: string | null;
+  /** Il giorno in cui l'arrivo è stato registrato: non è la data del documento. */
   data_ricezione: string;
+  /** La lettura AI del foglio, da cui si ricava la data del documento. */
+  ai_lettura?: unknown;
   supplier_id: string | null;
   suppliers: { name: string } | null;
   destinazione: string | null;
   orders?: { order_code: string } | null;
 }
+
+/** Le colonne che servono per datare e collegare una bolla. */
+export const COLONNE_DDT_COLLEGABILE =
+  "id,numero_ddt,data_ricezione,ai_lettura,supplier_id,suppliers(name),destinazione,orders(order_code)";
 
 export async function salvaCollegamentoDdt({
   companyId,
@@ -89,7 +97,7 @@ export async function salvaCollegamentoDdt({
     const d = esigiRigaSalvata(
       await db
         .from("ddt_ricezione")
-        .select("id,numero_ddt,data_ricezione,supplier_id")
+        .select("id,numero_ddt,data_ricezione,ai_lettura,supplier_id")
         .eq("company_id", companyId)
         .eq("id", ddtId)
         .maybeSingle(),
@@ -106,9 +114,12 @@ export async function salvaCollegamentoDdt({
       throw new Error(
         "Il DDT è di un altro fornitore. Controlla le anagrafiche prima di collegarlo.",
       );
+    // La data della bolla è quella del documento, non il giorno in cui è stata registrata:
+    // altrimenti una bolla caricata in ritardo non riconosce il riferimento della fattura
+    // e ne nasce uno doppio (`shared/acquisti/dataBolla.ts`).
     campi = {
       numero_ddt: d.numero_ddt?.trim() || `DDT ${d.id.slice(0, 8)}`,
-      data_ddt: d.data_ricezione?.slice(0, 10) || null,
+      data_ddt: dataBolla(d),
       ddt_ricezione_id: d.id,
     };
   }

@@ -26267,6 +26267,7 @@ const dizionario: Dizionario = {
   "Cerca DDT per numero": "Caută DDT după număr",
   "Cerca il numero DDT…": "Caută numărul DDT…",
   "Bolle del fornitore della fattura.": "Avizele furnizorului facturii.",
+  "· registrata il {data}": "· înregistrată pe {data}",
   "Bolle dell’azienda: controlla il fornitore prima di collegare.": "Avizele firmei: verifică furnizorul înainte de a lega.",
   "Cerco i DDT…": "Caut DDT-urile…",
   "Nessun DDT trovato. Carica la bolla o registra il solo riferimento.": "Niciun DDT găsit. Încarcă avizul sau înregistrează doar referința.",

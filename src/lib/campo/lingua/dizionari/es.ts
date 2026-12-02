@@ -26172,6 +26172,7 @@ const dizionario: Dizionario = {
   "Cerca DDT per numero": "Buscar DDT por número",
   "Cerca il numero DDT…": "Busca el número de DDT…",
   "Bolle del fornitore della fattura.": "Albaranes del proveedor de la factura.",
+  "· registrata il {data}": "· registrada el {data}",
   "Bolle dell’azienda: controlla il fornitore prima di collegare.": "Albaranes de la empresa: revisa el proveedor antes de vincular.",
   "Cerco i DDT…": "Busco los DDT…",
   "Nessun DDT trovato. Carica la bolla o registra il solo riferimento.": "Ningún DDT encontrado. Sube el albarán o registra solo la referencia.",
