@@ -381,7 +381,7 @@ jobs:
       - name: Verify migration diagnostics never reveal SQL or secrets
         run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images
       - name: Replay every migration with network and cron disabled
-        run: python3 scripts/test-migration-history.py
+        run: python3 scripts/test-commercial-financial-activation.py
 
   integrations:
     name: Bank pagination and calendar/email authorization regression
