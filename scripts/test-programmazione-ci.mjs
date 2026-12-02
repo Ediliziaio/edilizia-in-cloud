@@ -21,6 +21,7 @@ const linked = [
   'logic/senzaAziendaNonVuolDireTutte.test.ts',
   'logic/silvioENotificheSoloAChiServe.test.ts',
   'logic/whatsappIncarichiContinuativi.test.ts',
+  'logic/whatsappMercePresa.test.ts',
   'logic/whatsappOperationsSafety.test.ts',
   'logic/whatsappSceltaCantiere.test.ts',
   'ui/assegnazioniFasi.test.tsx',
