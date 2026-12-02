@@ -70,3 +70,7 @@ Il main è avanzato a `c555bbd94` dopo il primo checkpoint. È stato integrato s
 Sono stati ripetuti i test dell’interfaccia, il controllo dei tipi e le prove PostgreSQL di quote, incassi, storni, pipeline riservate e portale clienti con le nuove funzioni di lettura e la policy corrente sugli importi delle commesse. Tutte le prove SQL terminano con rollback e riguardano cloni sintetici. Il codice locale contiene il main verificato; le nuove correzioni delle fatture non sono state pubblicate nel gestionale online.
 
 Gli esiti di questa sessione sono conservati nel laboratorio `/private/tmp/eic-check-importanti-20261202` e nel successivo backup verificato. Il vecchio checkpoint e il relativo bundle restano conservati.
+
+## Aggiornamento serale verificato
+
+Il [collaudo approfondito](collaudo-approfondito-2026-12-02.md) documenta il successivo allineamento a main39f588aaf, i difetti corretti, i test di integrazione e le prove PostgreSQL/browser. La fotografia9340ac6cf ha superato il controllo completo dei tipi con zero errori e la build di produzione. Le nuove bozze conservano i blocchi di rilascio indicati nel rapporto.

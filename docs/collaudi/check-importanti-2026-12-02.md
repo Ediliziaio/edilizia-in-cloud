@@ -14,3 +14,7 @@ Lavoro recuperato e conservato. Il codice locale contiene il main `c555bbd947d9f
 | Produzione | Le nuove correzioni restano locali. Non eseguito un collaudo completo del gestionale online. |
 
 Non è ancora corretto dichiarare concluso il rilascio: restano la riconciliazione verificata delle copie dello stesso documento, la copertura dei percorsi contabili storici, l’applicazione completa delle migrazioni e i privilegi necessari sulla policy Storage. I blocchi delle bozze incassi e collisioni restano attivi. Un passaggio riuscito nei test locali non li rimuove.
+
+## Aggiornamento serale verificato
+
+Il [collaudo approfondito](collaudo-approfondito-2026-12-02.md) documenta il successivo allineamento a main39f588aaf, i difetti corretti, i test di integrazione e le prove PostgreSQL/browser. La fotografia9340ac6cf ha superato il controllo completo dei tipi con zero errori e la build di produzione. Le nuove bozze conservano i blocchi di rilascio indicati nel rapporto.
