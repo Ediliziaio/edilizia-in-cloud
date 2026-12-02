@@ -244,6 +244,22 @@ describe("Company WhatsApp: actual database and HTTP handler", () => {
     });
     expect(remote.mock.calls.some(([p]) => p.includes("remote-b"))).toBe(false);
   });
+  it.each([true, 123, { id: "nested" }, ["nested"], "   "].map(value => ({value})))(
+    "holds an unusable provider message identity instead of confirming delivery: %j",
+    async ({value: id}) => {
+      await seed();
+      remote.mockImplementation(async (path) => path.endsWith("send-text") ? ok({ id }) : ok({ status: "ready", phone: "393331234567" }));
+      const requestId = crypto.randomUUID();
+      const response = await call("send_text", A, {
+        session_id: SA, to: "393330000000", text: "Receipt validation", request_id: requestId,
+      });
+      expect(response.status).toBe(502);
+      const row = (await ctx.db.query<any>("SELECT status,provider_msg_id FROM company_openwa_messages WHERE request_id=$1", [requestId])).rows[0];
+      expect(row).toEqual({ status: "unknown", provider_msg_id: null });
+      expect((await call("send_text", A, {session_id: SA, to: "393330000000", text: "Receipt validation", request_id: requestId})).status).toBe(409);
+      expect(remote.mock.calls.filter(([path]) => path.endsWith("send-text"))).toHaveLength(1);
+    },
+  );
   it("never sends the same request twice, even if the user retries", async () => {
     await seed();
     for (let i = 0; i < 2; i++) {
@@ -612,6 +628,17 @@ describe("Send limits and idempotency payload", () => {
   });
 });
 describe("Manual document sending", () => {
+  it.each(["", "not a PDF"])("rejects empty or MIME-mismatched media before storage/provider writes: %j", async (content) => {
+    await seed();
+    const response = await call("send_media", A, {
+      session_id: SA, to: "393330000000", text: "Document", request_id: USER,
+      media_type: "application/pdf", media_base64: btoa(content),
+    });
+    expect(response.status).toBe(400);
+    expect(remote.mock.calls.some(([path]) => path.endsWith("send-document"))).toBe(false);
+    expect((await ctx.db.query("SELECT id FROM company_openwa_messages")).rows).toHaveLength(0);
+    expect(ctx.files.size).toBe(0);
+  });
   it("uploads only to the scoped bucket and sends a signed document URL", async () => {
     await seed();
     remote.mockImplementation(async (p: string) =>
@@ -955,7 +982,7 @@ describe("Paginated thread discovery and history", () => {
         to: "+393339876543",
         request_id: USER,
         media_type: "application/pdf",
-        media_base64: btoa("%PDF"),
+        media_base64: btoa("%PDF-1.7"),
       })).status,
     ).toBe(409);
     expect(remote.mock.calls.some(([p]) => p.endsWith("send-document"))).toBe(

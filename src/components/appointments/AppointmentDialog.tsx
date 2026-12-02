@@ -1,3 +1,4 @@
+import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
 import { commercialRpc } from "@/lib/commercial/api";
 import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -977,13 +978,17 @@ export function AppointmentDialog({
 
       let idSalvato: string | null = null;
       if (isEditing && currentAppointment?.id) {
-        const { error } = await supabase.from("appointments").update(payload).eq("id", currentAppointment.id);
+        const { data:updated,error } = await supabase.from("appointments").update(payload).eq("id", currentAppointment.id).eq("company_id",companyId!).select('id,booking_outbox_managed').single();
         if (error) throw error;
+        const saved=updated as unknown as {id?:string;booking_outbox_managed?:boolean}|null;
+        if(!saved?.id)throw new Error(tr('Appuntamento non aggiornato: verifica i permessi e riprova.'));
+        const outboxManaged=saved.booking_outbox_managed===true&&bookingEditQueuesOutbox(currentAppointment as unknown as Record<string,unknown>,payload as Record<string,unknown>);
         idSalvato = currentAppointment.id;
         toast({ title: tr("Appuntamento aggiornato") });
         // Fire-and-forget Google sync
-        if (hasAnyCompanyGoogleConnection) {
-          gcalUpdate(currentAppointment.id).catch(() => {});
+        if (hasAnyCompanyGoogleConnection&&!outboxManaged) {
+          if(status==='annullato')gcalDelete(currentAppointment.id).catch(()=>{});
+          else gcalUpdate(currentAppointment.id).catch(() => {});
         }
       } else {
         const { data: inserted, error } = await supabase.from("appointments").insert({ ...payload, created_by: user.id }).select("id").single();
@@ -1065,15 +1070,10 @@ export function AppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
-      // Fire-and-forget Google delete: l'evento esterno va comunque tolto.
-      if (hasAnyCompanyGoogleConnection) {
-        gcalDelete(currentAppointment.id).catch(() => {});
-      }
-      const { error } = await supabase
-        .from("appointments")
-        .update({ status: "annullato", cancelled_at: new Date().toISOString(), cancelled_by: user?.id ?? null })
-        .eq("id", currentAppointment.id);
-      if (error) throw error;
+      if(!companyId)throw new Error(tr('Azienda non disponibile'));
+      const cancelled=await commercialRpc<{id:string;outbox_managed:boolean}>('commercial_cancel_booking',{p_appointment:currentAppointment.id,p_company_id:companyId});
+      if(!cancelled?.id)throw new Error(tr('Appuntamento non annullato'));
+      if(!cancelled.outbox_managed&&hasAnyCompanyGoogleConnection)gcalDelete(currentAppointment.id).catch(()=>{});
       toast({ title: tr("Appuntamento annullato"), description: tr("Resta nello storico, segnato come annullato.") });
       if (onDeleted) onDeleted();
       else onSaved();

@@ -72,7 +72,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   const [chosenNumberId, setNumberId] = useState<string | null>(null);
   const numberId = activeNumbers.some(n => n.id === chosenNumberId) ? chosenNumberId : activeNumbers[0]?.id ?? null;
 
-  const window24 = useWhatsAppWindow(phone);
+  const window24 = useWhatsAppWindow(phone, numberId);
   const isOpen = window24.data?.open ?? false;
   const windowLoading = window24.isLoading;
 

@@ -22,7 +22,7 @@ const oppPiuRecente = { id: OPP_PIU_RECENTE, pipeline_id: PIPELINE, contact_id: 
 
 const permessi = { canViewMarketingContacts: true, canViewMarketingOpportunities: true };
 
-const writing = vi.hoisted(() => ({ promise: null as Promise<unknown> | null, update: vi.fn(), close: vi.fn(), missing: false, google: false, googleUpdate: vi.fn(), googlePush: vi.fn(), googleDelete: vi.fn(), googleMapping: vi.fn() }));
+const writing = vi.hoisted(() => ({ promise: null as Promise<unknown> | null, update: vi.fn(), cancel: vi.fn(), managed: false, close: vi.fn(), missing: false, google: false, googleUpdate: vi.fn(), googlePush: vi.fn(), googleDelete: vi.fn(), googleMapping: vi.fn() }));
 const access = vi.hoisted(() => ({ mode: "legacy" as "legacy" | "denied" | "enabled", rpc: vi.fn() }));
 
 type Risposta = { data: unknown; error: { message: string } | null };
@@ -153,14 +153,21 @@ beforeEach(() => {
   access.mode = "legacy";
   // The actual enrichment guard permits legacy rows only after a missing RPC
   // and a server-confirmed disabled advanced-access feature.
-  access.rpc.mockReset().mockImplementation(async (name: string) => {
+  access.rpc.mockReset().mockImplementation(async (name: string, args: Record<string, unknown>) => {
+    if (name === "commercial_cancel_booking") {
+      writing.cancel(args);
+      if (writing.missing) return { data: null, error: { code: "42501", message: "Appointment cancellation denied" } };
+      const saved = await (writing.promise ?? Promise.resolve({ data: { id: appuntamento.id }, error: null })) as Risposta;
+      const row = saved.data as { id?: string } | null;
+      return { data: row?.id ? { id: row.id, outbox_managed: writing.managed } : null, error: saved.error };
+    }
     if (name === "commercial_capabilities") return { data: null, error: access.mode === "denied"
       ? { code: "42501", message: "Access denied" }
       : { code: "PGRST202", message: "Function not found" } };
     if (name === "resolve_company_features") return { data: [{ feature_key: "crm_advanced_access", is_enabled: access.mode === "enabled" }], error: null };
     throw new Error(`Unexpected RPC: ${name}`);
   });
-  writing.promise = null; writing.missing = false; writing.update.mockClear(); writing.close.mockClear();
+  writing.promise = null; writing.missing = false; writing.managed = false; writing.update.mockClear(); writing.cancel.mockClear(); writing.close.mockClear();
   writing.google = false; writing.googleUpdate.mockReset(); writing.googlePush.mockReset(); writing.googleDelete.mockReset(); writing.googleMapping.mockReset();
   permessi.canViewMarketingContacts = true;
   permessi.canViewMarketingOpportunities = true;
@@ -184,7 +191,7 @@ describe("appuntamento: aprire contatto e opportunità collegati", () => {
     apri();
     fireEvent.click(screen.getByRole("button", { name: "Disdici" }));
     fireEvent.click(await screen.findByRole("button", { name: "Annulla l'appuntamento" }));
-    await waitFor(() => expect(writing.update).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(writing.cancel).toHaveBeenCalledExactlyOnceWith({ p_appointment: appuntamento.id, p_company_id: ENER }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeEnabled());
     expect(writing.googleDelete).not.toHaveBeenCalled(); expect(writing.close).not.toHaveBeenCalled();
   });
@@ -195,11 +202,20 @@ describe("appuntamento: aprire contatto e opportunità collegati", () => {
     apri();
     fireEvent.click(screen.getByRole("button", { name: "Disdici" }));
     fireEvent.click(await screen.findByRole("button", { name: "Annulla l'appuntamento" }));
-    await waitFor(() => expect(writing.update).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(writing.cancel).toHaveBeenCalledExactlyOnceWith({ p_appointment: appuntamento.id, p_company_id: ENER }));
     expect(writing.googleDelete).not.toHaveBeenCalled();
     finish({ data: { id: appuntamento.id }, error: null });
     await waitFor(() => expect(writing.close).toHaveBeenCalledWith(false));
     expect(writing.googleDelete).toHaveBeenCalledWith(appuntamento.id);
+  });
+  it("lascia all'outbox l'annullamento Google di una prenotazione gestita", async () => {
+    writing.google = true; writing.managed = true;
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Disdici" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Annulla l'appuntamento" }));
+    await waitFor(() => expect(writing.close).toHaveBeenCalledWith(false));
+    expect(writing.cancel).toHaveBeenCalledExactlyOnceWith({ p_appointment: appuntamento.id, p_company_id: ENER });
+    expect(writing.update).not.toHaveBeenCalled();expect(writing.googleDelete).not.toHaveBeenCalled();
   });
   it("trasferisce calendario e responsabile conservando il record", async () => {
     apri(undefined, { ...appuntamento, assigned_to: "u1" });

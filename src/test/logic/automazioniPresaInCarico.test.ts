@@ -49,7 +49,7 @@ describe("presa in carico di una riga di coda", () => {
     expect(db.tabella.get("passo-1")?.status).toBe("processing");
   });
 
-  it("un evento già preso non si riprende", async () => {
+  it("il CAS legacy non ruba un evento marcato come preso dal protocollo con lease", async () => {
     const db = databaseFinto([{ id: "evt-1", processed: true }]);
     const r = await prendiInCarico(db, "automation_trigger_events", "evt-1", "processed", false, { processed: true });
     expect(r.presa).toBe(false);
@@ -71,11 +71,17 @@ describe("presa in carico di una riga di coda", () => {
 
 describe("il motore prende ogni riga in modo atomico", () => {
   const motore = readFileSync(join(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
+  const eventi = motore.slice(motore.indexOf("async function processTriggerEvents("), motore.indexOf("async function canResumeAutomationEnrollment("));
 
   it("passi in coda, eventi, attese scadute e attese risolte", () => {
     expect(motore).toContain('prendiInCarico(supabase, "automation_queue", item.id, "status", "pending"');
-    expect(motore).toContain('prendiInCarico(supabase, "automation_trigger_events", evt.id, "processed", false');
-    expect(motore.match(/prendiInCarico\(supabase, "automation_queue", item\.id, "status", "waiting"/g)).toHaveLength(2);
+    expect(eventi).toContain('supabase.rpc(`commercial_automation_trigger_${operation}`');
+    expect(eventi).toContain('p_company: evt.company_id, p_event: evt.id, p_token: token');
+    expect(eventi).toContain('if (!await lease("claim")) continue');
+    expect(eventi).toContain('await lease("finish")');
+    // Both reply and timeout transitions now commit their wait and all
+    // successors together in the database, rather than a multi-query CAS.
+    expect(motore.match(/supabase\.rpc\("commercial_automation_resolve_wait"/g)).toHaveLength(2);
   });
 
   it("niente più «segna come fatto» senza condizione", () => {
@@ -83,8 +89,10 @@ describe("il motore prende ogni riga in modo atomico", () => {
     expect(motore).not.toMatch(/\.update\(\{ status: "processing", updated_at: now \}\)\s*\.eq\("id", item\.id\);/);
     // Il vecchio evento: processed=true DOPO averlo gestito.
     expect(motore).not.toMatch(/\.update\(\{ processed: true \}\)\s*\.eq\("id", evt\.id\);/);
-    // Se la gestione fallisce l'evento torna in coda.
-    expect(motore).toContain('update({ processed: false }).eq("id", evt.id)');
+    // A failed worker may retry only using its current private lease token.
+    // An un-fenced processed=false write would expose it to old workers.
+    expect(eventi).toContain('await lease("retry")');
+    expect(eventi).not.toMatch(/\.update\(\{\s*processed:\s*false\s*\}\)/);
   });
 });
 

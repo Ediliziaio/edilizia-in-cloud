@@ -338,7 +338,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       // Conformità Customer Service Window (24h): il testo libero è permesso
       // SOLO se il cliente ha scritto negli ultimi 24h. Altrimenti serve un
       // template approvato (Meta rifiuterebbe con errore 131047).
-      const win = await getWhatsAppWindowStatus(adminClient, companyId, to);
+      const win = await getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId });
       if (!win.open) {
         return new Response(
           JSON.stringify({
@@ -360,7 +360,7 @@ serveConMetriche("whatsapp-send", async (req) => {
           headers: jsonHeaders,
         });
       }
-      const win = await getWhatsAppWindowStatus(adminClient, companyId, to);
+      const win = await getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId });
       if (!win.open) {
         return new Response(
           JSON.stringify({
@@ -381,7 +381,7 @@ serveConMetriche("whatsapp-send", async (req) => {
           { status: 400, headers: jsonHeaders },
         );
       }
-      const win = await getWhatsAppWindowStatus(adminClient, companyId, to);
+      const win = await getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId });
       if (!win.open) {
         return new Response(JSON.stringify({ error: "Finestra 24h chiusa: serve un template approvato.", code: "window_closed" }), {
           status: 422, headers: jsonHeaders,

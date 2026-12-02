@@ -1,3 +1,4 @@
+import { validBookingFieldConfiguration } from '@/lib/commercial/booking';
 import { PipelinesConfig } from "@/components/settings/PipelinesConfig";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
@@ -32,6 +33,7 @@ export function CommercialBookingWizard({companyId,calendarId,onClose,onEditCale
  const canPublish=!!site&&!!pipeline&&!!resource.stage&&!!calendar?.booking_slug&&data.data?.hasHours&&!!policy.privacy.text.trim()&&!!policy.privacy.version.trim()&&(policy.external_busy_policy==='internal'||!!calendar?.external_calendar_id)&&access.can(calendarId,'configure');
  const save=useMutation({mutationFn:async(publish:boolean)=>{
   if(!access.can(calendarId,'configure'))throw new Error(t('Modifica non consentita'));if(publish&&!canPublish)throw new Error(t('Completa tutti i controlli prima di pubblicare'));
+  if(!validBookingFieldConfiguration(policy.form_fields))throw new Error(t('Inserisci almeno un’opzione per il campo scelta.'));
   const reserved=new Set(['first_name','last_name','email','phone','notes']);if(policy.form_fields.some(f=>!f.key||reserved.has(f.key)||!f.label.trim())||new Set(policy.form_fields.map(f=>f.key)).size!==policy.form_fields.length)throw new Error(t('Controlla i campi del modulo'));
   const {error}=await supabase.from('marketing_calendars').update({booking_pipeline_id:resource.pipeline||null,booking_stage_id:resource.stage||null,booking_sede_id:resource.sede||null,timezone:resource.timezone,booking_settings:{...policy,version:1,published:publish,capacity:draft?.capacity??site?.booking_capacity??policy.capacity,privacy:{...policy.privacy,required:true}}} as never).eq('id',calendarId).eq('company_id',companyId);if(error)throw error;
  },onSuccess:(_,publish)=>{setDraft(null);setLinks(null);void cache.invalidateQueries({queryKey:['marketing-calendars']});void data.refetch();toast.success(t(publish?'Pagina di prenotazione pubblicata':'Bozza salvata'));},onError:e=>toast.error(e.message)});
