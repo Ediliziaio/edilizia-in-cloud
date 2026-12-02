@@ -1,3 +1,7 @@
+import { useCompletamentoProgressivo } from '@/hooks/useCompletamentoProgressivo';
+import { sostituisciPrezzoDaListino } from "@/lib/preventivi/sostituisciPrezzoDaListino";
+import { ProgressionePreventivoProvider, DaCompletarePreventivo, RiepilogoProgressivo } from "@/components/preventivi/ProgressioneVoceEditor";
+import { identitaVoceProgressiva, riepilogoProgressivo } from "@/lib/preventivi/progressioneVoce";
 /**
  * ComputoEditor — il cuore del verticale: editor del computo metrico.
  *
@@ -48,6 +52,7 @@ export default function ComputoEditor({
   value, onChange, progettoId, companyId,
 }: Props) {
   const t = useT();
+  const { richiestaDato, richiediDato, datoPuntato } = useCompletamentoProgressivo();
   const [showMargine, setShowMargine] = useState(false);
   // Costi e margine (per riga) li vede solo chi ha il permesso, come la vista «Impresa» dell'anteprima.
   const puoVedereImpresa = usePuoVedereImpresa();
@@ -74,6 +79,7 @@ export default function ComputoEditor({
     [prezzoDiZona.confronti],
   );
   const [globalPickerOpen, setGlobalPickerOpen] = useState(false);
+  const [targetPrezzo, setTargetPrezzo] = useState<string|null>(null);
   // Capitoli creati ma ancora senza voci (solo nomi, ordine d'inserimento).
   const [emptyCapitoli, setEmptyCapitoli] = useState<string[]>([]);
 
@@ -176,7 +182,7 @@ export default function ComputoEditor({
       setEmptyCapitoli((prev) => prev.map((n) => (n === oldName ? target : n)));
       if (chiave) setChiaviEreditate((prev) => passaChiave(prev, oldName, target, chiave));
     },
-    [value, onChange, capitoli, chiavi],
+    [value, onChange, capitoli, chiavi, t],
   );
 
   const deleteCapitolo = useCallback(
@@ -194,6 +200,14 @@ export default function ComputoEditor({
   // Picker globale: aggiunge la voce nel suo capitolo suggerito (o "Generale").
   const handleGlobalPick = useCallback(
     (scelte: PickedVoce[]) => {
+      if(targetPrezzo){
+        const result=sostituisciPrezzoDaListino(value,targetPrezzo,scelte);
+        if(result.errore){
+          const messaggio=result.errore==='selezione'?t("Scegli una voce"):result.errore==='unita'?t("Unità di misura"):result.errore==='prezzo'?t("Prezzo non valido"):t("Voce non disponibile.");
+          toast.error(messaggio);return false;
+        }
+        onChange(result.voci);setTargetPrezzo(null);return;
+      }
       const capitoliUsati = new Set<string>();
       const nuove = scelte.map((picked, n) => {
         const cap = picked.capitolo_nome?.trim() || DEFAULT_CAPITOLO;
@@ -208,13 +222,15 @@ export default function ComputoEditor({
       setEmptyCapitoli((prev) => prev.filter((n) => !capitoliUsati.has(n)));
       onChange([...value, ...nuove].map((v, i) => ({ ...v, ordine: i })));
     },
-    [value, onChange, progettoId, companyId],
+    [value, onChange, progettoId, companyId, targetPrezzo, t],
   );
 
   const isEmpty = capitoli.length === 0;
 
+  const vociProgressive=value.map(v=>({id:identitaVoceProgressiva(v),nome:v.descrizione,progressione:v.progressione_dati}));
+  const riepilogo=riepilogoProgressivo(value.filter(v=>!v.opzionale).map(v=>({id:identitaVoceProgressiva(v),quantita:v.quantita,prezzo:v.prezzo_unitario,costoUnitario:v.costo_materiali==null||v.costo_manodopera==null?null:v.costo_materiali+v.costo_manodopera,scontoPct:v.sconto_pct,progressione:v.progressione_dati})));
   return (
-    <div className="min-w-0 space-y-3">
+    <ProgressionePreventivoProvider value={{voci:vociProgressive,vediCosti:puoVedereImpresa,richiestaDato,datoPuntato,onListino:id=>{setTargetPrezzo(id);setGlobalPickerOpen(true);}}}><div className="min-w-0 space-y-3">
       {/* Toolbar — sul telefono, a computo vuoto, i due bottoni sono già nel riquadro sotto. */}
       <div className={cn("flex flex-wrap items-center justify-between gap-2", isEmpty && "max-sm:hidden")}>
         <div className="flex items-center gap-2">
@@ -231,6 +247,7 @@ export default function ComputoEditor({
           </div>
         </div>
         <div className="flex items-center gap-2">
+      <DaCompletarePreventivo documento={t("Preventivo")+" "+progettoId} voci={vociProgressive} vediCosti={puoVedereImpresa} onApri={richiediDato}/>
           {/* Telefono no: i margini si guardano dal computer. */}
           {puoVedereImpresa && (
             <button
@@ -250,7 +267,7 @@ export default function ComputoEditor({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setGlobalPickerOpen(true)}
+            onClick={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}}
             className="tap-compact h-8 gap-1.5"
           >
             <Sparkles className="h-3.5 w-3.5 text-orange-500" /> {t("Cerca voce")}
@@ -259,7 +276,7 @@ export default function ComputoEditor({
       </div>
 
       {isEmpty ? (
-        <EmptyState onAddCapitolo={addCapitolo} onSearch={() => setGlobalPickerOpen(true)} />
+        <EmptyState onAddCapitolo={addCapitolo} onSearch={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}} />
       ) : (
         <div className="space-y-3">
           {capitoli.map((cap, idx) => (
@@ -305,15 +322,19 @@ export default function ComputoEditor({
         </div>
       )}
 
+      {(!riepilogo.totaleCompleto||!!riepilogo.errors.length||puoVedereImpresa&&(!!riepilogo.vociCostoAperto||!!riepilogo.costiIndicativi))&&<details className="rounded-lg border border-border text-sm">
+        <summary className="cursor-pointer px-3 py-2 font-medium text-muted-foreground">{t("Riepilogo economico")}</summary>
+        <div className="px-3 pb-3"><RiepilogoProgressivo riepilogo={riepilogo} vediCosti={puoVedereImpresa}/></div>
+      </details>}
       {/* Picker globale */}
       <AddVocePicker
         open={globalPickerOpen}
-        onOpenChange={setGlobalPickerOpen}
+        onOpenChange={open=>{setGlobalPickerOpen(open);if(!open)setTargetPrezzo(null);}}
         onPick={handleGlobalPick}
       vociPresenti={value.map((v) => v.descrizione)}
         capitoliComputo={capitoli.map((c) => c.nome)}
       />
-    </div>
+    </div></ProgressionePreventivoProvider>
   );
 }
 

@@ -1,3 +1,6 @@
+import { leggiPreventivoPdf } from './computoPreventivoPdf.ts';
+import { computoSenzaIntestazione } from './computoSenzaIntestazione.ts';
+import type { Cella } from './computoGriglia.ts';
 import type { PdfPaginaPosizionata, PdfPezzoTesto } from "./computoPrimusPdf.ts";
 import type { ComputoStrutturato, ComputoVoceStrutturata } from "./computoStrutturato.ts";
 import { completaFasiComputo } from "./computoFasiOperative.ts";
@@ -27,13 +30,47 @@ const eUnita = (s: string) => UM.test(s.replace(/\s+/g, ""));
 const CODE = /(?:[A-Z]\.\d+(?:\.\d+)*(?:\(\d+\))?(?:\/[a-z0-9]+|_[a-z]+)?|[A-Z]\s+\d+(?:\.\d+)+(?:\.[a-z]\b|\s+[a-z]\b)?)/i;
 const CODICE_CELLA = /^(?=[A-Z0-9._/()-]*\d)[A-Z0-9]+(?:[._/-][A-Z0-9]+)+(?:\(\d+\))?$/i;
 
+/** Headerless printed worksheets retain right-aligned numeric columns, including intermediate factors. */
+function leggiFoglioStampato(pagine: PdfPaginaPosizionata[]): ComputoStrutturato | null {
+  const lines=pagine.flatMap(pg=>righe(pg.items).map(items=>({items,page:pg.page})));
+  const edges:number[]=[];
+  for(const {items} of lines) for(const item of items) if(numero(item.text)!=null) {
+    if(item.right==null) return null;
+    if(!edges.some(x=>Math.abs(x-item.right!)<2.5)) edges.push(item.right);
+  }
+  edges.sort((a,b)=>a-b); if(edges.length<3 || edges.length>25) return null;
+  const grids:Cella[][]=[];
+  for(const {items} of lines) {
+    const values=items.filter(x=>numero(x.text)!=null);
+    const first=values.length?Math.min(...values.map(x=>x.x)):Infinity;
+    const last=values.length?Math.max(...values.map(x=>x.right!)):-Infinity;
+    const cells:Cella[]=Array.from({length:edges.length+2},():Cella=>({testo:'',testoUnito:'',numero:null,formulaSenzaRisultato:false,grassetto:false}));
+    const desc=testo(items.filter(x=>numero(x.text)==null && x.x<first)); cells[0]={...cells[0],testo:desc,testoUnito:desc};
+    for(const item of values) {
+      const col=edges.findIndex(x=>Math.abs(x-item.right!)<2.5)+1;
+      if(!col || cells[col].numero!=null) return null;
+      cells[col]={...cells[col],testo:item.text,testoUnito:item.text,numero:numero(item.text)};
+    }
+    const notes=testo(items.filter(x=>numero(x.text)==null && x.x>last && values.length>0));
+    cells[cells.length-1]={...cells[cells.length-1],testo:notes,testoUnito:notes};grids.push(cells);
+  }
+  const result=computoSenzaIntestazione(grids);if(!result) return null;
+  result.formato='tabellare_pdf';
+  for(const row of result.voci) {
+    const n=Number(row.provenienza_documentale?.posizione?.match(/(\d+)$/)?.[1])-1;
+    row.pagina=lines[n]?.page??null;
+    row.provenienza_documentale={posizione:row.provenienza_documentale?.posizione,...(row.pagina?{pagina:row.pagina}:{})};
+  }
+  return result;
+}
+
 /**
  * Tabelle con U.M., quantità, prezzo e importo in colonne distinte.
  * Ogni riga viene accettata solo quando tutte le colonne numeriche sono leggibili.
  * I riepiloghi, senza quantità e prezzo, non diventano una seconda lista di lavori.
  */
 export function leggiPdfTabellare(pagine: PdfPaginaPosizionata[], diagnostica?: (d: { voci: ComputoVoceStrutturata[]; totale: number | null }) => void): ComputoStrutturato | null {
-  if (!pagine.slice(0, 3).some(p => /computo metrico/i.test(testo(p.items)))) return null;
+  if (!pagine.slice(0, 3).some(p => /computo metrico/i.test(testo(p.items)))) return leggiPreventivoPdf(pagine) ?? leggiFoglioStampato(pagine);
   const sottovoci = leggiPdfSottovoci(pagine);
   if (sottovoci) return sottovoci;
   const perimetro = perimetroComputoPdf(pagine);

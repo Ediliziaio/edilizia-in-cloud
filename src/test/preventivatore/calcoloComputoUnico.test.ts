@@ -20,6 +20,13 @@ describe("calcolo del computo unico", () => {
     expect(m.calcPrezzoVoce).toBe(calcPrezzoVoce);
   });
 
+  it.each(Object.entries(MODULI))("%s conserva il prezzo indipendente senza dedurne costi aziendali", (_nome,m)=>{
+    const aperta={costo_materiali:0,costo_manodopera:0,ricarico_pct:25,prezzo_unitario:150};
+    expect(m.calcPrezzoVoce(aperta)).toBe(150);
+    expect(m.calcPrezzoVoce({...aperta,costo_materiali:80,costo_manodopera:20})).toBe(125);
+    expect(m.calcPrezzoVoce({...aperta,prezzo_unitario:0})).toBe(0);
+    expect(m.calcPrezzoVoce({...aperta,prezzo_unitario:NaN})).toBe(0);
+  });
   it("arrotonda riga per riga e le somme tornano al centesimo", () => {
     const riga = (q: number, p: number) => ({ capitolo_nome: "A", quantita: q, prezzo_unitario: p, sconto_pct: 0, costo_materiali: 1, costo_manodopera: 1 });
     // 3 × 0,335 = 1,005 → 1,01 a riga; tre righe uguali = 3,03, non 3,015 arrotondato a 3,02.

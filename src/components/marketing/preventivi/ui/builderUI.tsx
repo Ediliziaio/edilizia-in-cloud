@@ -33,6 +33,8 @@ interface QuotePageHeaderProps {
   subtitle?: ReactNode;
   /** Icona lead (lucide) wrappata in chip orange */
   icon?: ReactNode;
+  /** Comando di navigazione accanto al titolo. */
+  leading?: ReactNode;
   /** Action buttons (Salva, Invia, Modifica, ecc.) */
   actions?: ReactNode;
   /** Chip extra (in linea con numero/stato) */
@@ -49,6 +51,8 @@ interface QuotePageHeaderProps {
   numeroSoloDaComputer?: boolean;
   /** Mantiene il titolo su una riga dedicata quando le azioni sono numerose. */
   azioniSottoTitolo?: boolean;
+  /** Testata bassa, con stato e cliente sulla stessa riga sotto il titolo. */
+  compatta?: boolean;
 }
 
 export function QuotePageHeader({
@@ -57,6 +61,7 @@ export function QuotePageHeader({
   title,
   subtitle,
   icon,
+  leading,
   actions,
   chips,
   lastModified,
@@ -65,39 +70,41 @@ export function QuotePageHeader({
   titoloSoloDaComputer,
   numeroSoloDaComputer,
   azioniSottoTitolo,
+  compatta = false,
 }: QuotePageHeaderProps) {
+  const dettagli = <>
+    {numero && <span className={cn("font-mono bg-slate-100 text-slate-800 font-semibold px-2 py-0.5 rounded text-[11px]", numeroSoloDaComputer && "max-sm:hidden")}>{numero}</span>}
+    {stato}{chips}{lastModified && <span>· {lastModified}</span>}
+  </>;
+  const conDettagli = numero || stato || chips || lastModified;
   return (
     <div data-ui="document-header"
       className={cn(
         "rounded-2xl border border-slate-200 bg-white px-3 sm:px-6 pt-3 sm:pt-5 pb-3 sm:pb-5 shadow-sm",
+        compatta && "rounded-xl px-3 py-2 sm:px-3 sm:py-2",
         className,
       )}
     >
-      {(numero || stato || chips || lastModified) && (
+      {!compatta && conDettagli && (
         <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 mb-2">
-          {numero && (
-            <span className={cn("font-mono bg-slate-100 text-slate-800 font-semibold px-2 py-0.5 rounded text-[11px]", numeroSoloDaComputer && "max-sm:hidden")}>
-              {numero}
-            </span>
-          )}
-          {stato}
-          {chips}
-          {lastModified && <span>· {lastModified}</span>}
+          {dettagli}
         </div>
       )}
       <div className={cn("flex items-start justify-between gap-3 sm:gap-4 flex-wrap", azioniInRiga && "max-sm:flex-nowrap max-sm:items-center", azioniSottoTitolo && "flex-col")}>
         <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", titoloSoloDaComputer && "max-sm:hidden")}>
+          {leading && <div className="shrink-0 self-center">{leading}</div>}
           {icon && (
             // Sul telefono il quadratino-icona non dice niente e toglie spazio al titolo.
-            <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(249,115,22,0.3)] max-sm:hidden">
+            <div className={cn("h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(249,115,22,0.3)] max-sm:hidden", compatta && "sm:h-9 sm:w-9")}>
               {icon}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
+            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
               {title}
             </h1>
-            {subtitle && (
+            {compatta && (conDettagli || subtitle) && <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">{dettagli}{subtitle && <span className="min-w-0 max-w-full">{subtitle}</span>}</div>}
+            {!compatta && subtitle && (
               <p className="hidden sm:block text-slate-500 text-sm mt-1 truncate max-w-xl">
                 {subtitle}
               </p>
@@ -406,6 +413,7 @@ interface QuoteStepperProps {
   /** Permette di saltare ai successivi (default: solo precedenti + corrente) */
   allowJumpForward?: boolean;
   className?: string;
+  compatta?: boolean;
 }
 
 export function QuoteStepper({
@@ -415,6 +423,7 @@ export function QuoteStepper({
   onSelect,
   allowJumpForward,
   className,
+  compatta = false,
 }: QuoteStepperProps) {
   const t = useT();
   const completedCount = completedSteps?.filter(Boolean).length;
@@ -454,6 +463,7 @@ export function QuoteStepper({
                 !isActive && !isCompleted && "text-slate-500",
                 !isClickable &&
                   "opacity-45 cursor-not-allowed hover:bg-transparent",
+                compatta && "min-h-11 gap-2 px-3 py-2 sm:gap-2 sm:px-3 sm:py-2",
               )}
               aria-current={isActive ? "step" : undefined}
             >
@@ -467,12 +477,13 @@ export function QuoteStepper({
                     "border-orange-500 text-white shadow-[0_2px_8px_rgba(249,115,22,0.4)] bg-gradient-to-br from-orange-500 to-eic-amber",
                   isCompleted &&
                     "bg-emerald-600 border-emerald-600 text-white",
+                  compatta && "h-5 w-5",
                 )}
               >
                 {isCompleted ? "✓" : i + 1}
               </span>
               <span className="flex flex-col items-start leading-tight text-left">
-                <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider hidden sm:inline">{t("Step {i}", { i: i + 1 })}</span>
+                {!compatta && <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider hidden sm:inline">{t("Step {i}", { i: i + 1 })}</span>}
                 <span className={s.labelBreve ? "max-sm:hidden" : undefined}>{s.label}</span>
                 {s.labelBreve && <span className="sm:hidden">{s.labelBreve}</span>}
               </span>
@@ -480,7 +491,7 @@ export function QuoteStepper({
           );
         })}
       </div>
-      <div className="hidden items-center gap-3 border-t border-slate-100 bg-slate-50 px-6 py-2 text-xs text-slate-500 lg:flex">
+      {!compatta && <div className="hidden items-center gap-3 border-t border-slate-100 bg-slate-50 px-6 py-2 text-xs text-slate-500 lg:flex">
         <span className="shrink-0">
           <strong className="text-slate-900">{t("Step {current} di {n}", { current: current + 1, n: steps.length })}</strong>
           <span className="hidden sm:inline"> · {steps[current]?.label}</span>
@@ -492,7 +503,7 @@ export function QuoteStepper({
           />
         </div>
         <span className="hidden sm:inline">{completedCount == null ? t("{pct}% completato", { pct: String(pct ?? "") }) : t("{completedCount} di {n} sezioni compilate", { completedCount: String(completedCount ?? ""), n: steps.length })}</span>
-      </div>
+      </div>}
     </div>
   );
 }

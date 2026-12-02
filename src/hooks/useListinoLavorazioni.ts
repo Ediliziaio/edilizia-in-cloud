@@ -61,6 +61,8 @@ export interface VocePayload {
   costo_materiali: number;
   costo_manodopera: number;
   ricarico_pct: number;
+  /** Prezzo indipendente già definito, da preservare finché i costi sono aperti. */
+  prezzo_unitario?: number | null;
   articolo_id?: string | null;
   tariffa_id?: string | null;
   note?: string | null;
@@ -149,6 +151,7 @@ export function useUpsertVoce() {
         costo_materiali: payload.costo_materiali,
         costo_manodopera: payload.costo_manodopera,
         ricarico_pct: payload.ricarico_pct,
+        prezzo_unitario: payload.prezzo_unitario,
       });
       const row = {
         company_id: companyId,

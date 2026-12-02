@@ -10,7 +10,7 @@ import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessag
  * Multi-conversazione + memoria per-canale dal motore esistente (edge `silvio-chat`).
  * NON tocca la SilvioChatSheet. Tema CHIARO (no dark mode).
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMarkdownSource } from "@/components/ui/ChatMarkdown";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,7 @@ import {
   Trash2,
   MessageSquare,
   ArrowUp,
+  ArrowLeft,
   Sparkles,
   PanelLeftClose,
   PanelLeft,
@@ -52,6 +53,9 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { usePermissions } from "@/hooks/usePermissions";
+import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
+import { nomePreventivoDaRichiesta, erroreAllegatiComputo, chiedeNuovoComputo, messaggiComputoDaChat, leggiComputoPendente, memorizzaComputoPendente, leggiPreventiviChatLocali, registraPreventivoChatLocale, rimuoviPreventivoChatLocale, type PreventivoChatLocale } from "@/lib/silvio/computoDaChat";
 import { SilvioAnswer } from "@/components/silvio/SilvioAnswer";
 import { publicAiAnswer } from "@/lib/silvio/visibleAnswer";
 import { SilvioRequestStatus, type SilvioRequestPhase } from "@/components/silvio/SilvioRequestStatus";
@@ -84,6 +88,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 const SILVIO_SENDER_ID = "00000000-0000-0000-0000-000000000002";
+const ComputoDaChatSilvio = lazy(() => import("@/components/silvio/ComputoDaChatSilvio"));
 const MAX_ATTACHMENTS = 5;
 const MAX_FILE_MB = 10;
 const ATTACH_ACCEPT =
@@ -141,6 +146,7 @@ interface PendingAttachment {
 
 interface SilvioMsg {
   id: string;
+  company_id?: string;
   channel_id: string;
   sender_id: string;
   content: string;
@@ -228,8 +234,28 @@ export default function SilvioAIPage() {
   const firstName = profile?.first_name?.trim() || "";
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const permessiComputo = usePermissions();
+  const puoCreareComputo = !permessiComputo.isLoading && permessiComputo.canViewPreventivi && permessiComputo.canEditPreventivi
+    && !permessiComputo.solaLettura && consentiPreventivoConversazionale(companyId);
+  const [computoDaChat, setComputoDaChat] = useState<{ companyId: string; userId: string; sourceId: string | null; id: string; input: string; file?: File; files?: File[]; open: boolean; initialMessages: Array<{ role: "user" | "assistant"; text: string }>; autoStart: boolean; chiediChiusura?: number } | null>(null);
 
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [sorgenteLocale, setSorgenteLocale] = useState(() => `locale:${crypto.randomUUID()}`);
+  const sorgenteComputo = activeId ?? sorgenteLocale;
+  const [preventiviLocali, setPreventiviLocali] = useState<PreventivoChatLocale[]>([]);
+  const azioneDopoChiusura = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    azioneDopoChiusura.current = null;
+    /* eslint-disable react-hooks/set-state-in-effect -- Sincronizza il registro e il puntatore locale con account, azienda e conversazione esterni. */
+    setPreventiviLocali(companyId && userId ? leggiPreventiviChatLocali(companyId, userId) : []);
+    setComputoDaChat(attuale => {
+      if (!companyId || !userId || !puoCreareComputo) return null;
+      if (attuale?.sourceId === sorgenteComputo && attuale.companyId === companyId && attuale.userId === userId) return attuale;
+      const id = leggiComputoPendente(companyId, userId, sorgenteComputo);
+      return id ? { companyId, userId, sourceId: sorgenteComputo, id, input: "", initialMessages: [], autoStart: false, open: false } : null;
+    });
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [sorgenteComputo, companyId, userId, puoCreareComputo]);
   const [draft, setDraft] = useState("");
   const isMobile = useIsMobile();
   const [sending, setSending] = useState(false);
@@ -252,7 +278,10 @@ export default function SilvioAIPage() {
   const [dragOver, setDragOver] = useState(false);
   const [lastFailed, setLastFailed] = useState<{ text: string } | null>(null);
   const [memoriaOpen, setMemoriaOpen] = useState(false);
-  const [onboarded, setOnboarded] = useState(true);
+  const [onboarded, setOnboarded] = useState(() => {
+    try { return localStorage.getItem("silvio_ai_onboarded") === "1"; }
+    catch { return true; }
+  });
   const [toolSteps, setToolSteps] = useState<{ id: string; label: string }[]>([]);
   // Messaggi arrivati in streaming dal server (colonna `streaming`): per loro
   // il typewriter finto non parte mai, nemmeno all'aggiornamento definitivo.
@@ -273,13 +302,6 @@ export default function SilvioAIPage() {
   const [mountTime] = useState(() => Date.now());
 
   // Onboarding (mostrato una volta nell'empty-state)
-  useEffect(() => {
-    try {
-      setOnboarded(localStorage.getItem("silvio_ai_onboarded") === "1");
-    } catch {
-      /* ignore */
-    }
-  }, []);
   const dismissOnboarding = () => {
     try {
       localStorage.setItem("silvio_ai_onboarded", "1");
@@ -482,7 +504,7 @@ export default function SilvioAIPage() {
       const { data, error } = await supabase
         .from("internal_chat_messages")
         .select(
-          "id, channel_id, sender_id, content, message_type, created_at, streaming, rag_sources, ai_confidence, ai_requires_human_review, followup_suggestions, council_data, attachment_url, attachment_name",
+          "id, company_id, channel_id, sender_id, content, message_type, created_at, streaming, rag_sources, ai_confidence, ai_requires_human_review, followup_suggestions, council_data, attachment_url, attachment_name",
         )
         .eq("channel_id", activeId)
         .order("created_at", { ascending: false })
@@ -660,8 +682,10 @@ export default function SilvioAIPage() {
   // Drag-and-drop allegati: reset robusto dell'overlay "Rilascia per allegare".
   // Evita che resti bloccato se il drag finisce fuori area o si cambia conversazione.
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- La conversazione esterna è cambiata: il compositore e l'overlay non devono trascinare dati nella nuova chat. */
     setDragOver(false); // cambio chat → nessun overlay residuo
     setDraft(""); // evita che la bozza "scappi" in un'altra conversazione
+    /* eslint-enable react-hooks/set-state-in-effect */
     const reset = () => setDragOver(false);
     window.addEventListener("drop", reset);
     window.addEventListener("dragend", reset);
@@ -811,10 +835,34 @@ export default function SilvioAIPage() {
     return String(data);
   };
 
+  const apriComputoDaChat = (testo: string, files: readonly PendingAttachment[] = attachments) => {
+    if (!companyId || !userId || !puoCreareComputo) { toast.error(tr("Non hai il permesso di creare computi nell’azienda selezionata.")); return; }
+    if (computoDaChat && computoDaChat.companyId === companyId && computoDaChat.userId === userId && computoDaChat.sourceId === sorgenteComputo) {
+      if (testo.trim() || files.length) { toast.info(tr("Hai già un preventivo in questa chat. Il testo e gli allegati sono rimasti qui: usa «Riprendi preventivo» per continuare oppure «Nuova chat» per un altro lavoro.")); return; }
+      setComputoDaChat({ ...computoDaChat, open: true }); return;
+    }
+    if (files.some(a => a.uploading)) { toast.error(tr("Attendi il completamento degli allegati prima di creare il computo.")); return; }
+    const erroreFiles = erroreAllegatiComputo(files.map(a => a.file));
+    if (erroreFiles) { toast.error(tr(erroreFiles)); return; }
+    if (files.some(a => a.uploadError || !a.storagePath)) { toast.error(tr("L’allegato non è pronto. Rimuovilo e allegalo nello spazio di lavoro del computo.")); return; }
+    if (files.some(a => a.storagePath && !a.storagePath.startsWith(`${companyId}/${userId}/`))) { toast.error(tr("L’allegato appartiene a un’altra azienda. Allegalo di nuovo nell’azienda selezionata.")); return; }
+    try {
+      if (testo.length > 3000) throw new Error("La richiesta supera 3.000 caratteri. Dividila in più messaggi nella chat del preventivo.");
+      const input = testo.trim();
+      const id = crypto.randomUUID();
+      setPreventiviLocali(registraPreventivoChatLocale(companyId, userId, sorgenteComputo, id, nomePreventivoDaRichiesta(input)));
+      memorizzaComputoPendente(companyId, userId, sorgenteComputo, id);
+      setComputoDaChat({ companyId, userId, sourceId: sorgenteComputo, id, input, initialMessages: messaggiComputoDaChat(messages, userId, companyId, SILVIO_SENDER_ID), autoStart: !!input, files: files.map(a => a.file), open: true });
+      setDraft("");
+    }
+    catch (e) { toast.error(e instanceof Error ? e.message : tr("Non riesco a preparare il contesto del computo.")); }
+  };
+
   // Invio "semplice" (empty-state, follow-up chips, CTA alert) — senza allegati
   const handleSend = async (text: string) => {
     const t = text.trim();
     if (!t || sending) return;
+    if (chiedeNuovoComputo(t)) { apriComputoDaChat(t); return; }
     setLastFailed(null);
     let chId = activeId;
     if (!chId) {
@@ -833,6 +881,7 @@ export default function SilvioAIPage() {
     const t = draft.trim();
     const ready = attachments.filter((a) => a.storagePath && !a.uploadError);
     if ((!t && ready.length === 0) || sending) return;
+    if (chiedeNuovoComputo(t)) { apriComputoDaChat(t); return; }
     if (attachments.some((a) => a.uploading)) {
       toast.error(tr("Allegati ancora in upload, attendi"));
       return;
@@ -868,12 +917,35 @@ export default function SilvioAIPage() {
     toast.info(tr("Attesa interrotta. La risposta potrebbe comunque arrivare in questa chat."));
   };
 
-  const handleNuova = () => {
-    // Torna all'hero "Nuova chat" — la conversazione si crea al primo invio.
+  const completaNuovaChat = useCallback(() => {
     setActiveId(null);
+    setSorgenteLocale(`locale:${crypto.randomUUID()}`);
+    setComputoDaChat(null);
     setDraft("");
     setLastFailed(null);
     if (sottoLarghezza(768)) setSidebarOpen(false);
+  }, []);
+  const handleNuova = useCallback(() => {
+    if (computoDaChat?.open && computoDaChat.companyId === companyId && computoDaChat.userId === userId && computoDaChat.sourceId === sorgenteComputo) {
+      azioneDopoChiusura.current = completaNuovaChat;
+      setComputoDaChat(attuale => attuale ? { ...attuale, chiediChiusura: (attuale.chiediChiusura ?? 0) + 1 } : null);
+      return;
+    }
+    completaNuovaChat();
+  }, [computoDaChat, companyId, userId, sorgenteComputo, completaNuovaChat]);
+  const apriPreventivoLocale = (record: PreventivoChatLocale) => {
+    if (!companyId || !userId || !puoCreareComputo) return;
+    const apri = () => {
+      setActiveId(null); // La sorgente locale non è mai un channel_id remoto.
+      setSorgenteLocale(record.sourceId);
+      setDraft("");
+      setComputoDaChat({ companyId, userId, sourceId: record.sourceId, id: record.id, input: "", initialMessages: [], autoStart: false, open: true });
+      if (sottoLarghezza(768)) setSidebarOpen(false);
+    };
+    if (computoDaChat?.open) {
+      azioneDopoChiusura.current = apri;
+      setComputoDaChat(attuale => attuale ? { ...attuale, chiediChiusura: (attuale.chiediChiusura ?? 0) + 1 } : null);
+    } else apri();
   };
 
   // Scorciatoia: Cmd/Ctrl+K → nuova conversazione (dopo handleNuova per evitare TDZ)
@@ -886,8 +958,7 @@ export default function SilvioAIPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-     
-  }, []);
+  }, [handleNuova]);
 
   const handleElimina = async (id: string) => {
     if (!window.confirm(tr("Eliminare questa conversazione e tutti i suoi messaggi?"))) return;
@@ -1051,6 +1122,9 @@ export default function SilvioAIPage() {
   // graffetta dell'hero si passa al compositore (anteprima + «Cosa devo farci?»),
   // che all'invio crea la conversazione.
   const showHero = !activeId && attachments.length === 0;
+  const sessioneComputoCorrente = computoDaChat && computoDaChat.sourceId === sorgenteComputo && computoDaChat.companyId === companyId && computoDaChat.userId === userId ? computoDaChat : null;
+  const computoAttivo = !!sessioneComputoCorrente?.open;
+  const titoloComputoCorrente = preventiviLocali.find(r => r.id === sessioneComputoCorrente?.id)?.titolo || "Preventivo con Silvio";
   const threadVuoto = !!activeId && messages.length === 0 && !loadingMsgs;
 
   // Deep-link: ?ask=… apre Silvio AI e avvia subito la domanda (da altre pagine)
@@ -1062,6 +1136,7 @@ export default function SilvioAIPage() {
     const next = new URLSearchParams(searchParams);
     next.delete("ask");
     setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Una domanda ricevuta dalla URL avvia l'azione una sola volta, protetta da deeplinkHandledRef.
     void handleSend(ask);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, companyId, userId]);
@@ -1268,6 +1343,20 @@ export default function SilvioAIPage() {
           )}
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-3">
+          {puoCreareComputo && !!preventiviLocali.length && <section aria-label={tr("Preventivi in chat")} className="space-y-1 border-b border-slate-100 pb-3">
+            <h2 className="px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{tr("Preventivi in chat")}</h2>
+            {preventiviLocali.map(record => <div key={record.id} className="flex items-center gap-1">
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-700 hover:bg-orange-50" onClick={() => apriPreventivoLocale(record)}>
+                <FileText className="h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" /><span className="truncate" title={record.titolo}>{record.titolo}</span>
+              </button>
+              <button type="button" disabled={sessioneComputoCorrente?.id === record.id} className="shrink-0 rounded p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30"
+                aria-label={tr("Rimuovi {titolo} dall’elenco locale", { titolo: record.titolo })}
+                onClick={() => {
+                  if (!companyId || !userId || !window.confirm(tr("Rimuovere questa chat dall’elenco locale? Il preventivo già salvato resta nell’elenco Preventivi."))) return;
+                  try { setPreventiviLocali(rimuoviPreventivoChatLocale(companyId, userId, record.id)); } catch { toast.error(tr("Non riesco ad aggiornare l’elenco locale.")); }
+                }}><X className="h-3 w-3" aria-hidden="true" /></button>
+            </div>)}
+          </section>}
           {/* Cartelle / Progetti */}
           {cartelleConItems.map((folder) => {
             const collapsed = collapsedFolders.has(folder.id);
@@ -1381,7 +1470,7 @@ export default function SilvioAIPage() {
             {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
           </button>
           <SilvioAvatar size={28} className="rounded-lg" />
-          {renaming ? (
+          {renaming && !computoAttivo ? (
             <div className="flex items-center gap-1 min-w-0">
               <input
                 autoFocus
@@ -1402,9 +1491,9 @@ export default function SilvioAIPage() {
             </div>
           ) : (
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-semibold text-slate-800 text-sm truncate">{activeConv?.titolo ?? "Silvio AI"}</span>
-              <span className="hidden sm:inline rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-0.5 shrink-0">Beta</span>
-              {activeConv && (
+              <span className="font-semibold text-slate-800 text-sm truncate">{computoAttivo ? titoloComputoCorrente : activeConv?.titolo ?? "Silvio AI"}</span>
+              <span className="hidden sm:inline rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-0.5 shrink-0">{computoAttivo ? tr("Preventivo") : "Beta"}</span>
+              {!computoAttivo && activeConv && (
                 <button
                   onClick={() => {
                     setRenameValue(activeConv.titolo);
@@ -1419,15 +1508,20 @@ export default function SilvioAIPage() {
             </div>
           )}
           <div className="ml-auto flex items-center gap-0.5">
-            <button
+            {computoAttivo && <button type="button" aria-label={tr("Torna alla chat generale")} className="mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-slate-600" onClick={() => setComputoDaChat(attuale => attuale ? { ...attuale, chiediChiusura: (attuale.chiediChiusura ?? 0) + 1 } : null)}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{tr("Chat generale")}</button>}
+            {puoCreareComputo && !computoAttivo && <button type="button" disabled={sending} onClick={() => sessioneComputoCorrente ? apriComputoDaChat("", []) : apriComputoDaChat(draft)}
+              className="mr-2 inline-flex items-center gap-1.5 rounded-lg border border-orange-200 px-2.5 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50">
+              <FileText className="h-4 w-4" aria-hidden="true" />{tr(sessioneComputoCorrente ? "Riprendi preventivo" : "Crea preventivo")}
+            </button>}
+            {!computoAttivo && <button
               onClick={() => setMemoriaOpen(true)}
               className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
               title={tr("Cosa ricorda Silvio")}
               aria-label={tr("Memoria di Silvio")}
             >
               <Brain className="h-4 w-4" />
-            </button>
-            {activeConv && messages.length > 0 && !renaming && (
+            </button>}
+            {!computoAttivo && activeConv && messages.length > 0 && !renaming && (
               <button
                 onClick={copiaConversazione}
                 className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
@@ -1440,7 +1534,23 @@ export default function SilvioAIPage() {
           </div>
         </header>
 
-        {showHero ? (
+        {sessioneComputoCorrente && <div className={computoAttivo ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+          <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">{tr("Preparo il preventivo nella conversazione…")}</p>}>
+            <ComputoDaChatSilvio key={`${sessioneComputoCorrente.companyId}:${sessioneComputoCorrente.userId}:${sessioneComputoCorrente.id}`}
+              companyId={sessioneComputoCorrente.companyId} userId={sessioneComputoCorrente.userId} draftId={sessioneComputoCorrente.id} sourceId={sessioneComputoCorrente.sourceId}
+              initialInput={sessioneComputoCorrente.input} initialMessages={sessioneComputoCorrente.initialMessages} autoStart={sessioneComputoCorrente.autoStart}
+              initialFile={sessioneComputoCorrente.file} initialFiles={sessioneComputoCorrente.files} open={sessioneComputoCorrente.open} chiediChiusura={sessioneComputoCorrente.chiediChiusura}
+              onClose={() => {
+                setComputoDaChat(attuale => attuale ? { ...attuale, open: false, autoStart: false, chiediChiusura: 0 } : null);
+                const azione = azioneDopoChiusura.current; azioneDopoChiusura.current = null; azione?.();
+              }}
+              onCreated={(id, titolo) => {
+                try { setPreventiviLocali(registraPreventivoChatLocale(sessioneComputoCorrente.companyId, sessioneComputoCorrente.userId, sessioneComputoCorrente.sourceId!, id, titolo || "Preventivo")); }
+                catch { toast.info(tr("Preventivo salvato. Il registro locale non è disponibile in questo browser.")); }
+              }} />
+          </Suspense>
+        </div>}
+        {!computoAttivo && (showHero ? (
           /* Hero centrato MA scroll-safe: justify-center direttamente sul
              contenitore overflow tagliava avatar (sopra) e banner (sotto)
              quando il contenuto superava il viewport — su mobile era
@@ -1451,10 +1561,16 @@ export default function SilvioAIPage() {
             <input ref={heroFileInputRef} type="file" multiple accept={ATTACH_ACCEPT} className="hidden" onChange={handleFilePick} />
             <AIAssistantInterface
               onSend={handleSend}
+              value={draft}
+              onValueChange={setDraft}
               disabled={sending}
               userName={firstName}
               onAttach={() => heroFileInputRef.current?.click()}
             />
+            {puoCreareComputo && !computoAttivo && <button type="button" disabled={sending} onClick={() => sessioneComputoCorrente ? apriComputoDaChat("", []) : apriComputoDaChat(draft)}
+              className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50">
+              <FileText className="h-4 w-4" aria-hidden="true" />{tr(sessioneComputoCorrente ? "Riprendi il preventivo con Silvio" : "Prepara un preventivo con Silvio")}
+            </button>}
             {!onboarded && (
               // Mobile no: quattro righe di istruzioni sotto i suggerimenti.
               <div className="hidden sm:block w-full max-w-2xl rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2.5 text-[13px] leading-snug sm:px-4 sm:py-3 sm:text-sm text-slate-600">
@@ -1530,10 +1646,10 @@ export default function SilvioAIPage() {
               </button>
             )}
           </div>
-        )}
+        ))}
 
         {/* Composer (nascosto nell'hero senza conversazione) */}
-        {!showHero && (
+        {!computoAttivo && !showHero && (
           <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:px-2 max-sm:py-2">
             <div className="max-w-3xl mx-auto">
               {/* Azioni che Silvio può eseguire nel sistema (agentico) */}

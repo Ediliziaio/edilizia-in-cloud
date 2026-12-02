@@ -11,13 +11,13 @@
  *   yellow = #FACC15  (warning)
  */
 
-import { ReactNode, useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PiedePreventivatore, StatoDelSalvataggio } from "@/components/preventivatore/PiedePreventivatore";
-import { SelettoreFase } from "@/components/preventivatore/SelettoreFase";
-import { TotaleBarra } from "@/components/preventivatore/TotaleBarra";
+import { BarraFasi } from "@/components/preventivatore/BarraFasi";
+import { QuotePageHeader } from "@/components/marketing/preventivi/ui/builderUI";
 
 // ─── TAB BAR ORIZZONTALE STICKY ───────────────────────────────────────────────
 
@@ -50,113 +50,12 @@ interface FvTabBarProps {
 }
 
 export function FvTabBar({ tabs, current, completed, allowJumpForward, onSelect, className, totale, destra }: FvTabBarProps) {
-  const pct = Math.round((current / tabs.length) * 100);
-  const remaining = tabs.length - current;
-  const minutesRemaining = remaining > 0 ? Math.max(1, Math.round(remaining * 1.5)) : 0;
-  const rigaRef = useRef<HTMLDivElement | null>(null);
-
-  // Telefono: le otto pillole scorrono; quella della fase attiva si porta al centro.
-  useEffect(() => {
-    const riga = rigaRef.current;
-    const attiva = riga?.querySelector<HTMLElement>(`[data-tab="${current}"]`);
-    if (!riga || !attiva || riga.scrollWidth <= riga.clientWidth) return;
-    riga.scrollTo({ left: attiva.offsetLeft - (riga.clientWidth - attiva.clientWidth) / 2, behavior: "smooth" });
-  }, [current]);
-
-  return (
-    <div className={cn("sticky top-0 z-30 bg-white border-b border-slate-200 shadow-[0_1px_0_rgba(15,23,42,0.05)]", className)}>
-      <div className="flex items-stretch">
-      <div ref={rigaRef} role="navigation" aria-label="Fasi del preventivo fotovoltaico" className="min-w-0 flex-1 px-4 sm:px-8 flex gap-0 overflow-x-auto fv-tab-scroll max-xl:gap-1 max-xl:px-2 max-xl:py-1.5 max-xl:[scrollbar-width:none] lg:max-[1439px]:px-3 max-lg:hidden">
-        {tabs.map((t) => {
-          const isActive = t.num === current;
-          const isCompleted = completed.has(t.num);
-          // Indietro SEMPRE consentito (t.num <= current): una fase già vista si può
-          // sempre rivedere/correggere. In avanti solo se completata, la successiva o jump.
-          const isClickable =
-            isCompleted || t.num <= current || (allowJumpForward ?? false) || t.num === current + 1;
-          return (
-            <button
-              key={t.num}
-              type="button"
-              data-tab={t.num}
-              data-state={isActive ? "active" : isCompleted ? "completed" : "pending"}
-              onClick={() => isClickable && onSelect(t.num)}
-              disabled={!isClickable}
-              className={cn(
-                "shrink-0 flex items-center gap-2 sm:gap-2.5 px-3 sm:px-4 py-3 sm:py-3.5 border-b-[3px] border-transparent whitespace-nowrap transition-all text-sm font-medium",
-                "hover:bg-slate-50",
-                isActive && "border-orange-500 text-slate-900 bg-white font-semibold",
-                isCompleted && !isActive && "text-slate-700",
-                !isActive && !isCompleted && "text-slate-500",
-                !isClickable && "opacity-45 cursor-not-allowed hover:bg-transparent",
-                // Telefono: pillola col nome corto — fatte in verde, l'attiva piena, le altre spente.
-                "max-xl:min-h-11 max-xl:gap-0 max-xl:rounded-lg max-xl:border max-xl:px-3 max-xl:py-2 max-xl:text-xs",
-                // Da 1024 a 1439 px (colonna dell'anteprima inclusa) le otto fasi devono stare in riga: meno aria.
-                "lg:max-[1439px]:gap-2 lg:max-[1439px]:px-2.5",
-                isActive && "max-xl:border-orange-500 max-xl:bg-orange-500 max-xl:text-white",
-                isCompleted && !isActive && "max-xl:border-emerald-200 max-xl:bg-emerald-50 max-xl:text-emerald-800",
-                !isActive && !isCompleted && "max-xl:border-slate-200",
-              )}
-              aria-current={isActive ? "step" : undefined}
-              aria-label={t.label}
-              title={t.label}
-            >
-              <span
-                className={cn(
-                  "flex items-center justify-center w-6 h-6 rounded-full border text-[11px] font-bold flex-shrink-0 transition-all max-xl:hidden",
-                  !isActive && !isCompleted && "bg-slate-100 border-slate-300 text-slate-500",
-                  isActive && "border-orange-500 text-white shadow-[0_2px_8px_rgba(249,115,22,0.4)] bg-gradient-to-br from-orange-500 to-eic-amber",
-                  isCompleted && "bg-emerald-600 border-emerald-600 text-white",
-                )}
-              >
-                {isCompleted ? <Check className="h-3 w-3" strokeWidth={3} /> : t.num}
-              </span>
-              <span className="flex flex-col items-start leading-tight text-left">
-                {t.small && (
-                  <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider max-xl:hidden">
-                    {t.small}
-                  </span>
-                )}
-                {/* Nella tab il nome corto (stanno tutte in riga, anche con la colonna dell'anteprima):
-                    quello per esteso è nella striscia «Fase X di N» sotto. */}
-                <span>{t.breve ?? t.label}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <SelettoreFase corrente={String(current)} onSelect={key => onSelect(Number(key))} passi={tabs.map(t => ({
-        key: String(t.num), label: t.label, breve: t.breve, completato: completed.has(t.num),
-        bloccato: !(completed.has(t.num) || t.num <= current || allowJumpForward || t.num === current + 1),
-      }))} />
-      {totale && (
-        <div className="ml-2 flex shrink-0 items-center border-l border-slate-200 pl-4 pr-4 sm:pr-8 max-lg:hidden lg:max-[1439px]:pr-3">
-          <TotaleBarra totale={totale} />
-        </div>
-      )}
-      </div>
-      {/* Progress bar */}
-      {/* Telefono: la fase la dicono già le pillole. */}
-      <div className="bg-slate-50 px-4 sm:px-8 py-2 flex items-center gap-3 text-xs text-slate-500 border-t border-slate-100 max-lg:hidden">
-        <span>
-          <strong className="text-slate-900">Fase {current} di {tabs.length}</strong> ·{" "}
-          {tabs[current - 1]?.label}
-        </span>
-        <div className="flex-1 max-w-[200px] h-1 bg-slate-200 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-orange-500 to-eic-amber rounded-full transition-all duration-500"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <span>
-          {pct}% completato
-          {remaining > 0 && ` · ~${minutesRemaining} min`}
-        </span>
-        {/* I pulsanti stanno nella striscia (non nella riga delle fasi, dove ogni pixel serve alle otto fasi): il -my li tiene nell'altezza di prima. */}
-        {destra && <div className="ml-auto flex items-center gap-2 -my-1">{destra}</div>}
-      </div>
-    </div>
-  );
+  return <BarraFasi compatta
+    className={cn("sticky top-0 z-30", className)} ariaLabel="Fasi del preventivo fotovoltaico"
+    passi={tabs.map(t => ({key:String(t.num),label:t.label,breve:t.breve}))}
+    corrente={String(current)} completati={new Set([...completed].map(String))}
+    bloccati={new Set(tabs.filter(t => !(completed.has(t.num) || t.num <= current || allowJumpForward || t.num === current + 1)).map(t => String(t.num)))}
+    onSelect={key => onSelect(Number(key))} totale={totale} destra={destra} />;
 }
 
 // ─── PAGE HEADER (titolo + breadcrumb + chips + actions) ──────────────────────
@@ -187,36 +86,12 @@ export function FvPageHeader({
   chips,
   lastModified,
 }: FvPageHeaderProps) {
-  return (
-    <div className="bg-white px-4 sm:px-8 pt-5 pb-1 border-b border-slate-200 max-md:pt-3">
-      {/* Telefono no: il numero è già nel titolo, lo stato e l'ora dell'ultima
-          modifica sono testo in più. Sotto il titolo resta il cliente. */}
-      <div className="flex items-center gap-3 flex-wrap text-xs text-slate-500 mb-2 max-md:hidden">
-        {numero && (
-          <span className="font-mono bg-slate-100 text-slate-800 font-semibold px-2 py-0.5 rounded text-[11px] shrink-0">
-            {numero}
-          </span>
-        )}
-        {stato && (
-          <span className="bg-orange-100 text-orange-700 font-semibold px-2 py-0.5 rounded text-[11px] shrink-0">
-            {stato}
-          </span>
-        )}
-        <span className="contents max-md:hidden">{chips}</span>
-        {lastModified && <span className="max-md:min-w-0 max-md:truncate">· {lastModified}</span>}
-      </div>
-      {/* Telefono: titolo e azioni (solo icone) sulla stessa riga. */}
-      <div className="flex items-start justify-between gap-3 sm:gap-6 flex-wrap mb-4 sm:mb-5 max-md:mb-2 max-md:flex-nowrap max-md:items-center">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight truncate">{title}</h1>
-          {subtitle && (
-            <p className="text-slate-500 text-sm mt-1 truncate max-w-xl max-md:mt-0 max-md:text-xs">{subtitle}</p>
-          )}
-        </div>
-        {actions && <div className="flex w-full sm:w-auto gap-2 items-center flex-wrap justify-end max-md:w-auto max-md:shrink-0 max-md:flex-nowrap max-md:gap-1">{actions}</div>}
-      </div>
-    </div>
-  );
+  return <QuotePageHeader compatta
+    className="rounded-none border-0 border-b px-3 shadow-none sm:px-6"
+    title={title} subtitle={subtitle} numero={numero}
+    stato={stato && <span className="rounded bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-700">{stato}</span>}
+    chips={<span className="contents max-md:hidden">{chips}</span>}
+    lastModified={lastModified} actions={actions} />;
 }
 
 // ─── PANNELLO STEP (titolo + sottotitolo dei contenuti) ───────────────────────

@@ -38,7 +38,7 @@ function ClassicWizardAiSession(props: Props & { open: boolean; onOpenChange: (o
   const [preview] = useState(() => ({ ...props.preview, template: cloneWizardDraft(props.preview.template) }));
   if (prepared.error) return <QuoteWizardAiIssue open={props.open} onOpenChange={props.onOpenChange} message={prepared.error} />;
   const project: QuoteProject = { ...emptyQuoteProject(), notes: base.notes ?? '', address: base.indirizzoLavori ?? '', tax: { defaultRate: props.defaultVat, lineRates: [], display: 'net' as const } };
-  const reconcile = (doc: typeof seed) => reconcileClassicWizardDraft(base, seed, doc, props.defaultVat);
+  const reconcile = (doc: typeof seed) => reconcileClassicWizardDraft(base, seed, doc, props.defaultVat, {allowIncomplete:true});
   return <QuoteWizardAiDialog title={base.title || t("Preventivo classico")} companyId={props.companyId} open={props.open} onOpenChange={props.onOpenChange}
     document={seed} project={project} commercial={{ draft: base, defaultVat: props.defaultVat }} fingerprint={wizardDraftFingerprint([props.draft, props.preview.template, props.defaultVat])} review={doc => reconcile(doc)}
     onApply={(doc, _capitoli, richiestaId) => {

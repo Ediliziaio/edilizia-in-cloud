@@ -9,3 +9,10 @@ export function supportingDocumentMessage(name: string, page: number | null, tex
 export function outsideSupportingDocuments(text: string): string {
   return text.replace(/\[DOCUMENTO_MATERIALI\][\s\S]*?(?:\[\/DOCUMENTO_MATERIALI\]|$)/g, '');
 }
+
+/** A direct request in chat has the same effect as the explicit vision button.
+ * Questions about the feature, negations and text inside files do not upload images. */
+export function requestsQuoteVision(text: string): boolean {
+  const directive = outsideSupportingDocuments(text).trim();
+  return /^(?:per favore[,\s]+)?(?:analizza|leggi|esamina|guarda)\s+(?:(?:le|la|questa|queste|una|un[’'])\s*|l[’'])?(?:immagin[ei]|foto|piantin[ae]|planimetri[ae])(?:\s+(?:allegat[ae]|caricat[ae]))?\s+con\s+(?:l[’'])?ai\b/i.test(directive);
+}

@@ -36,6 +36,8 @@ describe("computo a capitoli come il flusso Ristrutturazione", () => {
     await waitFor(() => expect(leggiBozzaComputo(localStorage.getItem("listino-volume")!).voci[0]).toMatchObject({ unita: "mc", corpo: false, prezzo: "133", quantita: "2", tariffa: "VOL.1", fonte: "Fonte volume" }));
   });
   it("crea un capitolo dal menu dei capitoli frequenti senza aggiungere voci fittizie", async () => {
+    const bozza = bozzaVuota(); bozza.capitoli = ["Opere murarie"];
+    localStorage.setItem("capitoli-rapidi", JSON.stringify(bozza));
     render(<ComputoNativoEditor storageKey="capitoli-rapidi" initialFase={2} />);
     fireEvent.click(screen.getByRole("combobox", { name: "Capitoli frequenti" }));
     fireEvent.click(await screen.findByRole("option", { name: "Impianti elettrici" }));

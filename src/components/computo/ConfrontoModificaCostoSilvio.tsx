@@ -129,7 +129,7 @@ export default function ConfrontoModificaCostoSilvio({ analisi, voci, imponibile
       </table>
     </div>}
     {bozzaCommerciale && <p className="mt-2 text-xs text-slate-600">{t("Il confronto usa le quantità e la vendita del computo salvato.")}</p>}
-    {prima.incompleto && <p className="mt-2 text-xs text-slate-600">{t("Alcuni costi del preventivo sono ancora da completare.")}</p>}
+    {prima.costiIncompleti && <p className="mt-2 text-xs text-slate-600">{t("Alcuni costi del preventivo sono ancora da completare.")}</p>}
     {errore && <p role="alert" className="mt-2 text-xs text-red-700">{errore}</p>}
     <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
       {variazione !== null && variazione !== 0 && !superata && <p className="mr-auto text-xs font-medium text-slate-700">

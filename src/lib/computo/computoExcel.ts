@@ -12,7 +12,7 @@ import {
 import type { ComputoStrutturato } from "./computoStrutturato";
 
 /** Un foglio di exceljs come griglia: le celle coperte da una cella unita sono vuote, salvo `testoUnito`. */
-function grigliaDelFoglio(foglio: import("exceljs").Worksheet): Cella[][] {
+function grigliaDelFoglio(foglio: import("exceljs").Worksheet, zeri = new Set<string>()): Cella[][] {
   const colonne = foglio.columnCount;
   const righe: Cella[][] = [];
   for (let r = 1; r <= foglio.rowCount; r++) {
@@ -21,7 +21,8 @@ function grigliaDelFoglio(foglio: import("exceljs").Worksheet): Cella[][] {
     for (let c = 1; c <= colonne; c++) {
       const cella = riga.getCell(c);
       const coperta = cella.isMerged && cella.master.address !== cella.address;
-      const v = valoreCella(cella.master.value);
+      const letto = valoreCella(cella.master.value);
+      const v = letto.formula && zeri.has(cella.master.address) ? {testo: "0", numero: 0, formula: false} : letto;
       celle.push(coperta
         ? { ...CELLA_VUOTA, testoUnito: v.testo }
         : { testo: v.testo, testoUnito: v.testo, numero: v.numero, formulaSenzaRisultato: v.formula, grassetto: !!cella.font?.bold });
@@ -29,6 +30,36 @@ function grigliaDelFoglio(foglio: import("exceljs").Worksheet): Cella[][] {
     righe.push(celle);
   }
   return righe;
+}
+
+/** ExcelJS drops cached numeric zero from formula values. Restore only explicit <v>0</v>;
+ * an absent/empty cache stays unknown, and no formula is executed. */
+export function zeriFormulaSalvati(xml: string): Set<string> {
+  const zeros=new Set<string>();
+  const attr=(s:string,key:string)=>new RegExp(`(?:^|\\s)${key}=["']([^"']*)["']`).exec(s)?.[1];
+    for(const cell of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      if (!cell[2]) continue;
+      const address=attr(cell[1],'r');const type=attr(cell[1],'t');
+      if(address&&(!type||type==='n')&&/<f(?:\s|>)/.test(cell[2])&&/<v>\s*[+-]?0(?:\.0*)?\s*<\/v>/.test(cell[2])) zeros.add(address);
+    }
+  return zeros;
+}
+
+async function zeriSalvati(dati: ArrayBuffer): Promise<Map<number, Set<string>>> {
+  const JSZip=(await import('jszip')).default; const zip=await JSZip.loadAsync(new Uint8Array(dati));
+  const book=await zip.file('xl/workbook.xml')?.async('string')??'';
+  const rels=await zip.file('xl/_rels/workbook.xml.rels')?.async('string')??'';
+  const attr=(s:string,key:string)=>new RegExp(`(?:^|\\s)${key}=["']([^"']*)["']`).exec(s)?.[1];
+  const targets=new Map([...rels.matchAll(/<Relationship\b([^>]*?)\/?>/g)].map(m=>[attr(m[1],'Id'),attr(m[1],'Target')]));
+  const result=new Map<number,Set<string>>();
+  for(const sheet of book.matchAll(/<sheet\b([^>]*?)\/?>/g)) {
+    const id=Number(attr(sheet[1],'sheetId')); const target=targets.get(attr(sheet[1],'r:id'));
+    if(!Number.isInteger(id)||!target||! /^(?:\/?xl\/)?worksheets\/[A-Za-z0-9._-]+\.xml$/.test(target)) continue;
+    const path=target.startsWith('/xl/')?target.slice(1):target.startsWith('xl/')?target:`xl/${target}`;
+    const xml=await zip.file(path)?.async('string')??'';const zeros=zeriFormulaSalvati(xml);
+    result.set(id,zeros);
+  }
+  return result;
 }
 
 export async function leggiComputoExcel(dati: ArrayBuffer): Promise<ComputoStrutturato> {
@@ -44,11 +75,12 @@ export async function leggiComputoExcel(dati: ArrayBuffer): Promise<ComputoStrut
   } catch {
     throw new Error("Il file non è un foglio Excel leggibile: aprilo in Excel e salvalo come .xlsx.");
   }
+  const zeri = await zeriSalvati(dati);
   const fogli = libro.worksheets.filter(f => f.state === "visible" || !f.state);
   let errore: Error | null = null;
   for (const [i, foglio] of fogli.entries()) {
     try {
-      const griglia = grigliaDelFoglio(foglio);
+      const griglia = grigliaDelFoglio(foglio, zeri.get(foglio.id));
       const computo = computoDaGriglia(griglia);
       const colonna = trovaIntestazione(griglia)?.colonne.descrizione;
       const letteraColonna = (indice: number) => {
@@ -61,7 +93,7 @@ export async function leggiComputoExcel(dati: ArrayBuffer): Promise<ComputoStrut
         return { ...v, provenienza_documentale: { ...v.provenienza_documentale, foglio: foglio.name,
           ...(riga && colonna !== undefined ? { cella: `${letteraColonna(colonna)}${riga}` } : {}) } };
       });
-      const altri = fogli.slice(i + 1).filter(f => trovaIntestazione(grigliaDelFoglio(f))).map(f => f.name);
+      const altri = fogli.slice(i + 1).filter(f => trovaIntestazione(grigliaDelFoglio(f, zeri.get(f.id)))).map(f => f.name);
       if (altri.length) computo.avvisi.push(`Ho letto il foglio «${foglio.name}»; anche ${altri.map(n => `«${n}»`).join(", ")} ${altri.length === 1 ? "sembra" : "sembrano"} un computo e non ${altri.length === 1 ? "è stato letto" : "sono stati letti"}.`);
       return computo;
     } catch (e) {

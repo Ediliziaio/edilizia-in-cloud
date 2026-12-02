@@ -1,3 +1,4 @@
+import {progressionePubblica} from "@/lib/preventivi/progressioneVoce";
 /**
  * Revisioni del preventivo con computo (29/10/2026): una fotografia delle voci
  * (quantità, prezzo, importo) e del totale, per rispondere al cliente che chiede
@@ -12,7 +13,7 @@ export const MAX_REVISIONI = 20;
 export function fotografaRevisione(bozza: BozzaComputo, nome: string): RevisioneComputo {
   const voci: VoceRevisione[] = bozza.voci.map(v => {
     const c = calcolaVoce(v);
-    return { id: v.id, descrizione: v.descrizione.trim().split("\n")[0].slice(0, 300) || "Lavorazione", unita: v.unita, quantita: c.quantita, prezzo: c.prezzo, importo: c.importo, opzionale: !!v.opzionale };
+    return { ...(v.progressione_dati?{progressione_dati:progressionePubblica(v.progressione_dati)}:{}),...(v.provenienza_prezzo?{provenienza_prezzo:v.provenienza_prezzo}:{}),id: v.id, descrizione: v.descrizione.trim().split("\n")[0].slice(0, 300) || "Lavorazione", unita: v.unita, quantita: c.quantita, prezzo: c.prezzo, importo: c.importo, opzionale: !!v.opzionale };
   });
   const totale = arrotondaDecimale(voci.reduce((t, v) => t + (v.opzionale ? 0 : v.importo ?? 0), 0));
   return { id: crypto.randomUUID(), nome: nome.trim().slice(0, 80) || "Revisione", data: new Date().toISOString(), totale, voci };

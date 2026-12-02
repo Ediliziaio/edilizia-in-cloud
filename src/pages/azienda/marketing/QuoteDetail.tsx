@@ -42,7 +42,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QuoteDetailItems } from "@/components/quotes/QuoteDetailItems";
 import {
-  ArrowLeft, Pencil, Send, FileDown, Loader2, User, FileText, FileCheck,
+  ArrowLeft, Pencil, Send, FileDown, Loader2, User, FileText,
   MessageCircle, Copy, HardHat, Package, StickyNote, MoreHorizontal, GitBranch, Trash2, FileSignature,
 } from "lucide-react";
 import {
@@ -259,9 +259,9 @@ export default function QuoteDetail() {
     queryKey: ["quote_versions_count", id],
     enabled: !!id,
     queryFn: async () => {
-      // quote_versions is not in generated types — as any required for this table
-      const { count, error } = await (supabase as any)
-        .from("quote_versions")
+      // quote_versions non è ancora nello schema generato.
+      const { count, error } = await supabase
+        .from("quote_versions" as never)
         .select("id", { count: "exact", head: true })
         .eq("quote_id", id!);
       if (error) throw error;
@@ -336,23 +336,19 @@ export default function QuoteDetail() {
   const puoModificareBozza = quote.status === "bozza" && !rigaDiModulo;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3">
       {/* Header (replica FvPageHeader) — telefono: senza riquadro né icona; il
           cliente va accanto a numero e stato (il sottotitolo lì è nascosto). */}
-      <QuotePageHeader
+      <QuotePageHeader compatta
         className="testata-pagina"
         azioniInRiga={quote.status !== "accettata"}
         numero={quote.quote_number}
         title={quote.title || t("Preventivo")}
         subtitle={quote.client_name || undefined}
-        icon={<FileCheck className="h-5 w-5" />}
+        leading={<Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label={t("Torna ai preventivi")} title={t("Preventivi")} onClick={() => navigate("/azienda/marketing/preventivi")}><ArrowLeft className="h-4 w-4" /></Button>}
         stato={
           <span className="inline-flex items-center gap-1.5">
             <Badge variant="outline" className={`whitespace-nowrap ${sc.className}`}>{sc.label}</Badge>
-            {/* Telefono: il cliente accanto allo stato, se non è già nel titolo. */}
-            {quote.client_name && !(quote.title ?? "").includes(quote.client_name) && (
-              <span className="truncate font-medium text-slate-700 sm:hidden">{quote.client_name}</span>
-            )}
             {Number((quote as Record<string, unknown>).revision_number ?? 0) > 0 && (
               <Badge variant="secondary" className="whitespace-nowrap">{t("Rev. {valore}", { valore: Number((quote as Record<string, unknown>).revision_number) })}</Badge>
             )}

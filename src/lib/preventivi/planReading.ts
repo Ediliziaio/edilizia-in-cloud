@@ -59,6 +59,13 @@ export async function readPlanLocally(blob: Blob, page: number, signal: AbortSig
     const { readPlanInBrowser } = await import('./quoteBrowserPlan');
     return readPlanReading(await readPlanInBrowser(blob, page, signal, ocrImmagine));
   };
+  // Preserve embedded PDF text and decimal numbers before considering OCR.
+  // Rasterising a digital quote can reorder columns and turn 105,30 into 10530.
+  const pdf = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer()) === '%PDF-';
+  if (pdf && !ocrImmagine) {
+    const reading = await letturaBrowser();
+    if (reading.lines.some(line => /[\p{L}\d]/u.test(line.text))) return reading;
+  }
   // Apple Vision belongs to the local lab, never to the published web app.
   if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
     return letturaBrowser();

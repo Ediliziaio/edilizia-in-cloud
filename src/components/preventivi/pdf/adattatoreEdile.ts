@@ -1,3 +1,4 @@
+import { progressionePubblica, riepilogoProgressivo, type ProgressioneVoce } from "@/lib/preventivi/progressioneVoce";
 import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 /**
  * Dal modulo al documento condiviso.
@@ -136,6 +137,7 @@ export interface ProgettoComune {
 }
 
 export interface VoceComune {
+  progressione_dati?: ProgressioneVoce | null;
   id: string;
   descrizione: string | null;
   unita_misura: string | null;
@@ -327,7 +329,9 @@ export function leggiModello(
     testoPiePagina: stringa(t.footer_text),
     mostraPieVersione: t.show_footer_version !== false,
     mostraPieLegale: t.show_footer_legal === true,
-    mostraMargine: t.show_margine === true,
+    // Questo adattatore alimenta il documento cliente: il modello non può
+    // pubblicare costi o margini. L’analisi interna usa pdfAnalisiCosti.
+    mostraMargine: false,
     finanziamentoPromo: t.finanziamento_promo ?? null,
     condizioniLegali,
     ordineCapitoli: leggiOrdine(t.pdf_ordine_capitoli),
@@ -465,14 +469,15 @@ export function costruisciDatiEdile(input: {
     voci: c.voci.map((v) => {
       // Stessa formula dei capitoli: il campo derivato salvato può essere
       // ancora zero o riferito alla versione precedente della voce.
-      const importo = calcRigaImporto({ quantita: v.quantita, prezzo_unitario: v.prezzo_unitario, sconto_pct: v.sconto_pct ?? 0 });
+      const importo = calcRigaImporto({ quantita: v.quantita, prezzo_unitario: v.prezzo_unitario, sconto_pct: v.sconto_pct ?? 0, progressione_dati:v.progressione_dati });
       const costo = ((Number(v.costo_materiali) || 0) + (Number(v.costo_manodopera) || 0)) * (Number(v.quantita) || 0);
       return {
         id: v.id,
-        descrizione: `${v.descrizione || "—"}${v.opzionale === true ? " (opzionale, non incluso nel totale)" : ""}`,
+        progressione_dati:progressionePubblica(v.progressione_dati),
+        descrizione: `${v.descrizione || "—"}${v.progressione_dati?.partecipazione==='esclusa'?" (esclusa dal totale)":v.progressione_dati?.partecipazione==='alternativa'?(v.progressione_dati.alternativaSelezionata?" (alternativa selezionata)":" (alternativa non selezionata)"):v.opzionale === true ? " (opzionale, non incluso nel totale)" : ""}`,
         unitaMisura: unitaInParole(v.unita_misura),
-        quantita: Number(v.quantita) || 0,
-        prezzoUnitario: Number(v.prezzo_unitario) || 0,
+        quantita: v.progressione_dati && v.quantita==null ? null : Number(v.quantita) || 0,
+        prezzoUnitario: v.progressione_dati && v.prezzo_unitario==null ? null : Number(v.prezzo_unitario) || 0,
         scontoPct: Number(v.sconto_pct) || 0,
         importo,
         fonte: v.fonte ?? null,
@@ -490,11 +495,13 @@ export function costruisciDatiEdile(input: {
               : descrizioneBreve(v.descrizione_estesa),
         ),
         // Riga venduta senza costo: margine non noto, il PDF stampa «—» (05/10/2026).
-        margineEur: importo > 0 && costo <= 0 ? null : importo - costo,
+        margineEur: importo===null || importo > 0 && costo <= 0 ? null : importo - costo,
       };
     }),
   }));
 
+  const progressivo=riepilogoProgressivo(input.capitoli.flatMap(c=>c.voci.filter(v=>!v.opzionale&&!c.fuoriTotale).map(v=>({id:v.id,quantita:v.quantita,prezzo:v.prezzo_unitario,scontoPct:v.sconto_pct,progressione:v.progressione_dati}))));
+  const totali={...input.totali,...(input.capitoli.some(c=>c.voci.some(v=>v.progressione_dati))?{progressivo:{totaleCompleto:progressivo.totaleCompleto,subtotaleValorizzato:progressivo.subtotaleValorizzato,vociEconomicheAperte:progressivo.vociEconomicheAperte,indicativeIncluse:progressivo.indicativeIncluse}}:{})};
   const fotoProgetto: DocEdileFoto[] = input.media
     .filter((m) => Boolean(m.url))
     .map((m) => ({ id: m.id, url: m.url, didascalia: m.caption ?? null }));
@@ -541,7 +548,7 @@ export function costruisciDatiEdile(input: {
     },
     modello,
     capitoli,
-    totali: input.totali,
+    totali,
     fotoProgetto,
     opzioniComputo: {
       livello: oc.livello ?? "dettagliato",

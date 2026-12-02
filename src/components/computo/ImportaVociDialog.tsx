@@ -241,6 +241,7 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
   const nonLavori = useMemo(() => voci.filter(eNonLavoro).length, [voci]);
   const copiaDaComputo = !!daComputi && fonte?.tipo === "computo";
   const totale = totaleVoci(copiaDaComputo ? selezionate.filter(v => !v.opzionale) : selezionate);
+  const importiMancanti = selezionate.filter(v => !v.opzionale && calcolaVoce(v).importo === null).length;
   /** I capitoli nell'ordine del file, con le voci mostrate di ciascuno. */
   const gruppi = useMemo(() => {
     const m = new Map<string, VoceImportata[]>();
@@ -489,7 +490,7 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
 
       <DialogFooter className="flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:justify-between">
         {passo === "anteprima"
-          ? <span className="text-sm tabular-nums max-sm:w-full">{selezionate.length} {tTesto("di")} {voci.length} {tTesto("voci ·")} {copiaDaComputo ? tTesto("importo lavori") : tTesto("totale selezionate")} <strong>{formatEuro(totale)} €</strong></span>
+          ? <span className="text-sm tabular-nums max-sm:w-full">{selezionate.length} {tTesto("di")} {voci.length} {tTesto("voci ·")} {copiaDaComputo ? tTesto("importo lavori") : tTesto(importiMancanti ? "subtotale valorizzato" : "totale selezionate")} <strong>{formatEuro(totale)} €</strong>{importiMancanti > 0 && <small className="ml-2 text-amber-800">{tTesto("{n} importi da completare", { n: importiMancanti })}</small>}</span>
           : <span />}
         <div className="flex gap-2 max-sm:w-full max-sm:justify-end">
           <Button variant="outline" onClick={chiudi}><X className="mr-1 h-4 w-4" />{passo === "anteprima" ? tTesto("Annulla") : tTesto("Chiudi")}</Button>

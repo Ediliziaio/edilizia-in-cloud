@@ -3,7 +3,7 @@ import QuoteWizardAiDialog, { QuoteWizardAiIssue } from './QuoteWizardAiDialog';
 import { PdfBlobLivePreviewPanel } from '@/components/shared/PdfBlobLivePreviewPanel';
 import { emptyQuoteProject, type QuoteProject } from '@/lib/preventivi/quoteProject';
 import { cloneWizardDraft, computoChatDocument, reconcileComputoDraft, wizardDraftFingerprint, type NativeComputoModule, type NativeComputoRow } from '@/lib/preventivi/wizardAiDraft';
-import type { ChatDocument } from '@/lib/preventivi/quoteChatDocument';
+import { chatDraftLineSelected, type ChatDocument } from '@/lib/preventivi/quoteChatDocument';
 import { enrichComputoRowsFromListino } from '@/lib/preventivi/wizardAiListino';
 import { QUOTE_LISTINO_SOURCES } from '../../../supabase/functions/_shared/quoteListinoSource';
 import type { WizardAiCommercialDraft } from '@/lib/preventivi/wizardAiCommercial';
@@ -35,7 +35,7 @@ function NativeDraftPreview({ context, document, rows, error }: { context: Nativ
     {error ? <p role="alert" className="text-sm text-orange-800">{error}</p> : <div className="h-[65dvh] min-h-[320px]"><PdfBlobLivePreviewPanel
       renderBlobUrl={() => nativeComputoPreview(context.module, { progetto: context.project, computo: rows, template: context.template, media: context.media })}
       depsKey={JSON.stringify([context, rows])} debounceMs={1000} downloadFileName={`Bozza-${context.module}.pdf`} /></div>}
-    <p className="mt-3 text-xs text-slate-500">{t("{n} proposte fuori dal documento. Cliente, IVA e condizioni restano quelli del wizard.", { n: document.lines.filter(row => !row.included).length })}</p>
+    <p className="mt-3 text-xs text-slate-500">{t("{n} proposte fuori dal documento. Cliente, IVA e condizioni restano quelli del wizard.", { n: document.lines.filter(row => !chatDraftLineSelected(row)).length })}</p>
   </section>;
 }
 
@@ -70,7 +70,7 @@ export default function NativeComputoAiDialog({ context, rows, companyId, projec
       unit_price: row.prezzo_unitario, discount_percent: row.sconto_pct, vat_rate: project.tax!.defaultRate,
       prezzo_acquisto: row.costo_materiali + row.costo_manodopera, mostra_nel_pdf: true, is_optional: false, sort_order: row.ordine })),
   };
-  const reconcile = (draft: ChatDocument, chapters: Record<string, string> = {}) => reconcileComputoDraft(seed.base, seed.document, draft, { companyId, projectId }, chapters);
+  const reconcile = (draft: ChatDocument, chapters: Record<string, string> = {}) => reconcileComputoDraft(seed.base, seed.document, draft, { companyId, projectId }, chapters, { allowIncomplete: true });
   return <QuoteWizardAiDialog open={open} onOpenChange={onOpenChange} companyId={companyId} title={seed.context.title} document={seed.document} project={project}
     fingerprint={wizardDraftFingerprint([rows, context, companyId, projectId])} commercial={{ draft: commercial, defaultVat: project.tax!.defaultRate, module: context.module }} chapters
     preview={(draft, chapters) => { try { return <NativeDraftPreview context={seed.context} document={draft} rows={reconcile(draft, chapters).rows} />; } catch (e) { return <NativeDraftPreview context={seed.context} document={draft} rows={[]} error={(e as Error).message} />; } }}
