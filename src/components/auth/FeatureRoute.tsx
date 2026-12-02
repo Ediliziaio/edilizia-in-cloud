@@ -4,6 +4,7 @@ import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { Button } from "@/components/ui/button";
 import { PreviewModeWrapper } from "@/components/feature-preview/PreviewModeWrapper";
+import { FeaturePreviewProvider } from "@/components/feature-preview/FeaturePreviewContext";
 import { shouldSoftOpenFeatureCheck } from "@/lib/featureRouteSoftOpen";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -122,9 +123,11 @@ export function FeatureRoute({
   // Le pagine NON devono essere modificate — il guard è trasparente.
   if (isPreview) {
     return (
-      <PreviewModeWrapper featureKey={featureKey}>
-        {children}
-      </PreviewModeWrapper>
+      <FeaturePreviewProvider featureKey={featureKey} featureLabel={t("questa funzione")} forcePreview>
+        <PreviewModeWrapper featureKey={featureKey}>
+          {children}
+        </PreviewModeWrapper>
+      </FeaturePreviewProvider>
     );
   }
 

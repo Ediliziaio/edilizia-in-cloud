@@ -1,3 +1,4 @@
+import { verificaClientFontiIntegraliPos } from "./posFontiIntegrali.ts";
 import { supportaRequisitiAddettiPos } from "./posRequisitiAddetti.ts";
 import { supportaDocumentiMezziPos } from "./posDocumentiMezzi.ts";
 import { supportaMezziPos } from "./posMezzi.ts";
@@ -21,6 +22,7 @@ export const erroreRispostaPos = (messaggio: string, status: number): RispostaPo
 export function controlliApprovazione(pos: any, body: Record<string, any>): RispostaPos | { tipo: "contenuto"; contenuto: PosContenuto } {
   // check the editor token before any approval, rendering or replay.
   verificaVersionePos(pos, body);
+  verificaClientFontiIntegraliPos(pos.contenuto, body);
   if (pos.contenuto?.versione_controlli === 2 && body.versione_client !== 2) return erroreRispostaPos("Questo POS richiede l’editor aggiornato: ricarica l’app prima di approvare", 409);
   if (pos.status === "approvato") return rispostaPos(200, { ok: true, gia_approvato: true });
   if (pos.status !== "bozza") return erroreRispostaPos("Apri una bozza prima di approvare il POS", 409);

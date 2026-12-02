@@ -7,7 +7,7 @@ export const eAzioneBrowserPos = (a: string): a is (typeof AZIONI_BROWSER_POS)[n
 
 /** Le azioni di genera-pos e quali di esse scrivono (o consumano credito) e quindi non spettano a chi è in sola lettura. */
 export const AZIONI_POS = [
-  "fonte_rapporto_rumore", "apri_originale_addetto", "apri_documento_mezzo", "crea", "crea_manuale", "dati_app", "computo_ai", "lavorazioni_ai", "testo_lavorazione_ai", "approva",
+  "fonte_rapporto_rumore", "apri_originale_addetto", "apri_documento_mezzo", "crea", "crea_manuale", "dati_app", "verifica_variazioni", "computo_ai", "lavorazioni_ai", "testo_lavorazione_ai", "approva",
   "stato_ocr_psc", "avvia_ocr_psc", "riprova_ocr_psc", "ocr_rapporto_rumore",
   "avvia_lettura_documenti", "stato_lettura_documenti", "decidi_lettura_documenti",
   "salva_modello", "archivia_modello", "emetti", "scarica_emissione", "anteprima_pdf",
