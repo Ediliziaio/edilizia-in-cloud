@@ -114,6 +114,14 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     (nome && cognome && normalizza(p.nome) === nome && normalizza(p.cognome) === cognome));
   const stessoCf = corrispondenze.some(p => cf && normalizza(p.codice_fiscale) === cf);
 
+  /* Il Badge ID è unico per azienda: se è già di un altro, il salvataggio
+     falliva con «Esiste già un elemento con questi dati», che non dice quale
+     dato. Lo diciamo prima, con il nome di chi lo sta usando. */
+  const badge = normalizza(watch("badge_id"));
+  const badgeOccupatoDa = badge
+    ? allProfili.find(p => p.id !== profilo?.id && normalizza(p.badge_id) === badge)
+    : undefined;
+
   // Torna sempre alla scheda anagrafica quando si apre un profilo diverso.
   useEffect(() => { if (open) setTab("anagrafica"); }, [open, profilo?.id]);
 
@@ -161,6 +169,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   const onSubmit = async (data: Partial<HrProfilo>) => {
     if (stessoCf) { toast.error(t("Esiste già un profilo con questo codice fiscale.")); return; }
+    if (badgeOccupatoDa) {
+      toast.error(t("Il Badge ID è già assegnato a {nome}: scegline uno diverso o lascialo vuoto.", { nome: `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim() }));
+      return;
+    }
     // Remove non-DB fields that come from OrgTreeNode or joined data
     const {
       children, depth, sede, responsabile,
@@ -542,8 +554,20 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                   <div className="max-sm:hidden">
                     <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("BADGE & ACCESSI")}</h4>
                     <div className="grid grid-cols-2 gap-3">
-                      <div><Label>{t("Badge ID")}</Label><Input {...register("badge_id")} /></div>
-                      <div><Label>{t("PIN Timbratura")}</Label><Input {...register("pin_timbratura")} type="password" /></div>
+                      <div>
+                        <Label>{t("Badge ID")}</Label>
+                        <Input {...register("badge_id")} aria-invalid={!!badgeOccupatoDa} className={cn(badgeOccupatoDa && "border-red-400 focus-visible:ring-red-300")} />
+                        <p className={cn("mt-1 text-xs", badgeOccupatoDa ? "text-red-600" : "text-muted-foreground")}>
+                          {badgeOccupatoDa
+                            ? t("Già assegnato a {nome}: ogni persona deve avere un badge diverso.", { nome: `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim() })
+                            : t("Numero del badge o del tesserino, uno per persona. Non è l'accesso all'app.")}
+                        </p>
+                      </div>
+                      <div>
+                        <Label>{t("PIN Timbratura")}</Label>
+                        <Input {...register("pin_timbratura")} type="password" />
+                        <p className="mt-1 text-xs text-muted-foreground">{t("Codice che la persona digita per timbrare. Non è la password di accesso.")}</p>
+                      </div>
                     </div>
                   </div>
 
@@ -562,7 +586,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
               <div className="shrink-0 border-t px-6 py-4 flex gap-2 justify-end max-sm:px-4 max-sm:py-3">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="max-sm:hidden">{t("Annulla")}</Button>
-                <Button type="submit" disabled={isPending || stessoCf} className="max-sm:flex-1">
+                <Button type="submit" disabled={isPending || stessoCf || !!badgeOccupatoDa} className="max-sm:flex-1">
                   {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
                   {isEditing ? t("Salva") : t("Crea Profilo")}
                 </Button>

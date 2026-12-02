@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { messaggioErroreProfilo } from "@/lib/hr/erroreProfilo";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrProfilo } from "@/types/hr";
@@ -192,7 +193,7 @@ export function useUpdateHrProfilo() {
       toast.success("Profilo HR aggiornato");
     },
     onError: (err: any) => {
-      toast.error("Errore aggiornamento: " + err.message);
+      toast.error("Errore aggiornamento: " + messaggioErroreProfilo(err));
     },
   });
 }
