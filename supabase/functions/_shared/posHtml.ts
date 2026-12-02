@@ -1,3 +1,4 @@
+import { testoIntegraleVoceComputoPos } from "./posFontiScheda.ts";
 import { TIPI_DPI } from "./consegneDpi.ts";
 import { CAMPI_EMERGENZE_POS, dpiPrevistiPos } from "./posEvidenzeOperative.ts";
 import {SEGNALI_POS,segnalePosSvg,normalizzaSegnaliPos} from "./posSegnaletica.ts";
@@ -312,13 +313,8 @@ Riferimento impiego: ${pr.impiego_id} · versione ${pr.versione}${pr.evidenza_id
         ${l.programma_demolizioni?.applicabilita === "si" ? `<tr><td class="et" colspan="2">Programma delle demolizioni (art. 151)</td><td>${testo(l.programma_demolizioni.sequenza)}</td></tr>
           <tr><td class="et" colspan="2">Preposto alla sorveglianza</td><td>${testo(l.programma_demolizioni.preposto)}</td></tr>` : ""}
         ${l.programma_demolizioni?.applicabilita === "no" && l.programma_demolizioni.motivo ? `<tr><td class="et" colspan="2">Programma delle demolizioni non applicabile</td><td>${testo(l.programma_demolizioni.motivo)}</td></tr>` : ""}
-        ${l.fonti_scheda?.computo ? `<tr><td class="et" colspan="2">Riferimenti al computo</td><td>${testo([
-          l.fonti_scheda.computo.titolo,
-          ...l.fonti_scheda.computo.voci.map(v => [
-            v.codice || v.titolo,
-            v.quantita == null ? "" : [quantitaComputo.format(v.quantita), v.unita].filter(Boolean).join(" "),
-          ].filter(Boolean).join(" · ")),
-        ].filter(Boolean).join("\n"))}</td></tr>` : ""}
+        ${l.fonti_scheda?.accorpamento ? `<tr><td class="et" colspan="2">Accorpamento dichiarato dal compilatore</td><td>${testo(`Fase: ${l.fonti_scheda.accorpamento.fase}\nZona: ${l.fonti_scheda.accorpamento.zona}\nModalità comune: ${l.fonti_scheda.accorpamento.modalita}\nQuantità conservate per singola voce, senza sommarle. Scheda soggetta a riesame tecnico.`)}</td></tr>` : ""}
+        ${l.fonti_scheda?.computo ? `<tr><td class="et" colspan="2">Riferimenti al computo</td><td>${testo(l.fonti_scheda.computo.titolo)}</td></tr>${l.fonti_scheda.computo.voci.map(v => `<tr><td class="et" colspan="2">${testo([v.codice, v.capitolo, v.quantita == null ? "" : [quantitaComputo.format(v.quantita), v.unita].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "Voce del computo")}</td><td>${testo(testoIntegraleVoceComputoPos(v) ?? `${v.titolo}\nDescrizione incompleta o oltre il limite: rileggere il computo originale.`)}</td></tr>`).join("")}` : ""}
         ${l.fonti_scheda?.psc ? `<tr><td class="et" colspan="2">Riferimenti al PSC</td><td>${testo(`Rev. ${l.fonti_scheda.psc.revisione} · pagine ${[...new Set(l.fonti_scheda.psc.estratti.map(r => r.pagina))].join(", ")}${l.fonti_scheda.psc.estratti.some(r => r.metodo === "ocr") ? "\nEstratti OCR: " + l.fonti_scheda.psc.estratti.filter(r => r.metodo === "ocr").map(r => `pag. ${r.pagina} ${r.confermato ? "confrontata" : "da confrontare"}`).join(", ") : ""}`)}</td></tr>` : ""}
         ${(l.fonti_scheda?.quesiti ?? []).filter(q => q.risposta.trim()).map(q =>
           `<tr><td class="et" colspan="2">${testo(q.domanda)}</td><td>${testo(q.risposta)}</td></tr>`).join("")}

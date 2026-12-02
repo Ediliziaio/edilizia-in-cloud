@@ -14,6 +14,8 @@ import { format, parseISO, addDays } from "date-fns";
 import { METODI_PAGAMENTO_SDI } from "@/types/fatturazione";
 import { parseDecimalIT } from "@/lib/parseDecimalIT";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { IbanAddebitoCliente } from "@/components/fatturazione/IbanAddebitoCliente";
+import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
 import type { ScadenzaPagamento } from "@/types/fatturazione";
 import type { EditorState } from "./useEditorState";
 import { scadenze30_30_40 } from "@/lib/fatturazione/scadenzeFattura";
@@ -58,6 +60,9 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   // modo di inserire l'IBAN e Fabio (Renova) non lo trovava.
   const metodoEffettivo = state.metodo_pagamento_codice ?? "MP05";
   const isBonifico = metodoEffettivo === "MP05";
+  // RiBa, RID, SDD, domiciliazioni: l'importo è addebitato sul conto del CLIENTE, e l'IBAN che
+  // serve è il suo. Fino al 02/12/2026 scegliendo «MP12 – RIBA» il campo IBAN spariva del tutto.
+  const addebito = eAddebitoSulCliente(metodoEffettivo);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   // Bozza nuova: metodo e coordinate bancarie dell'azienda (Impostazioni → Pagamenti) già
@@ -263,6 +268,21 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
           <Plus className="h-2.5 w-2.5 mr-0.5" />
           {t("Scadenza")}
         </Button>
+      )}
+
+      {/* RiBa, RID, SDD: il conto addebitato è quello del cliente */}
+      {addebito && (
+        <div className="rounded border bg-muted/30 p-2">
+          <IbanAddebitoCliente
+            metodo={metodoEffettivo}
+            anagraficaId={state.anagrafica_id}
+            iban={state.iban_pagamento}
+            bic={state.bic_pagamento}
+            azienda={azienda}
+            onCambia={(fields) => dispatch({ type: "SET_PAGAMENTO", fields })}
+            disabled={disabled}
+          />
+        </div>
       )}
 
       {/* IBAN details (collapsible, only for bonifico) */}

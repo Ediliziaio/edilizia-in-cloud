@@ -90,7 +90,7 @@ import { chiamaServerPos, datiAppPos, lavorazioniAiPos } from "@/hooks/usePos";
 import PosEditor from "@/pages/azienda/sicurezza/PosEditor";
 
 vi.mock("@/hooks/useFascicoloCantiere", () => ({
-  useFasiFascicolo: () => ({ data: [{ id: "fase-demo", name: "Preparazione del cantiere" }, ...stato.fasiExtra], isError: false }),
+  useFasiFascicolo: (companyId: string, orderId: string) => ({ data: [{ id: "fase-demo", name: "Preparazione del cantiere" }, ...stato.fasiExtra].map(f => ({...f,company_id:companyId,order_id:orderId})), isError: false }),
   useCommesseFascicolo: () => ({ data: [] as never[], isLoading: false, isError: false }),
 }));
 
@@ -105,6 +105,22 @@ beforeAll(() => {
 });
 afterEach(() => { cleanup(); stato.errore = null; stato.puoLeggereComputo = false; stato.leggiComputo.mockReset(); stato.fasiExtra = []; stato.sceltaPscDaConfermare = false; stato.approva.mockReset(); stato.salva.mockReset(); stato.approvaInCorso = false; stato.anteprimaInCorso = false; stato.fase = null; stato.annulla.mockReset(); stato.apriAnteprima.mockReset(); vi.mocked(lavorazioniAiPos).mockReset(); vi.mocked(datiAppPos).mockImplementation(() => new Promise(() => {})); vi.mocked(chiamaServerPos).mockReset().mockResolvedValue({ lettura: null }); });
 
+// Complex navigation/preview cases traverse the real 11-section editor and Radix dialogs.
+// Freeze only the scheduling clock: rendering cost must not consume the 3s autosave debounce.
+// Keep the real autosave hook; advance close-focus timers and RAF explicitly between actions.
+// The per-case 45s wall budget is for JSDOM rendering; every scenario stays below 3s of simulated time.
+afterEach(() => {
+  if (vi.isFakeTimers()) { vi.clearAllTimers(); vi.useRealTimers(); }
+});
+function tempoGuidaPos() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "requestAnimationFrame", "cancelAnimationFrame"] });
+  return Date.now();
+}
+async function assestaGuidaPos() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(32); });
+}
+
 function riga(contenuto: PosContenuto, status = "bozza") {
   // The complete fixture now includes a declared PSC original; this suite exercises save concurrency, not source verification.
   if(contenuto.procedure_psc.psc_presente)contenuto={...contenuto,versione_psc:1,procedure_psc:{...contenuto.procedure_psc,documento:{archivio:"sicurezza_documenti",id:"psc-fixture",company_id:"az-1",order_id:"ord-1",titolo:"PSC sintetico per test",file_name:"psc.pdf",file_path:"az-1/documenti/ord-1/psc.pdf",data_documento:"2026-10-27",revisione:"02",sha256:"a".repeat(64)}}};
@@ -118,17 +134,80 @@ function riga(contenuto: PosContenuto, status = "bozza") {
   };
 }
 
-function mostra(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function mostra(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }), apriDocumento = true) {
   const albero=()=> <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/azienda/sicurezza-cantiere/pos/pos-1"]}>
-        <Routes><Route path="/azienda/sicurezza-cantiere/pos/:id" element={<PosEditor />} /></Routes>
+        <Routes><Route path="/azienda/sicurezza-cantiere/pos/:id" element={<PosEditor />} /><Route path="/azienda/sicurezza-cantiere" element={<p>Elenco POS prova</p>} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>;
-  const view=render(albero());return {...view,aggiorna:()=>view.rerender(albero())};
+  const view=render(albero());
+  // Existing content tests explicitly use the real sidebar action; default layout is tested separately below.
+  if (apriDocumento) { const tutto=screen.queryByRole("button", {name:"Apri tutto"}); if(tutto) fireEvent.click(tutto); }
+  return {...view,aggiorna:()=>view.rerender(albero())};
+}
+
+function azionePos(nome: string | RegExp) {
+  const barra=within(screen.getByLabelText("Azioni del POS"));
+  const pulsante=barra.queryByRole("button", { name:nome });
+  if(pulsante) return pulsante;
+  if(!screen.queryByRole("menu")) fireEvent.keyDown(barra.getByRole("button", {name:"Altre azioni"}),{key:"ArrowDown"});
+  return screen.getByRole("menuitem", {name:nome});
 }
 
 describe("editor del POS", () => {
+  it("continua con un clic senza dialoghi, mostra una sezione e conserva navigazione e azioni secondarie", async () => {
+    const inizio=tempoGuidaPos();
+    stato.pos=riga(posVuoto());mostra(undefined,false);
+    const aperte=()=>[...document.querySelectorAll<HTMLElement>('[id^="pos-"][id$="-corpo"]')].filter(el=>!el.hidden).map(el=>el.id);
+    expect(aperte()).toEqual(["pos-opera-corpo"]);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    const navigazione=screen.getByRole("navigation",{name:"Sezioni del POS"});
+    expect(navigazione).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Continua compilazione"}));
+    await assestaGuidaPos();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region",{name:"Compilazione guidata del POS"})).toBeVisible();
+    expect(screen.getByLabelText("Committente: cognome e nome o ragione sociale")).toHaveFocus();
+    expect(navigazione).toBeVisible();expect(aperte()).toEqual(["pos-opera-corpo"]);
+    fireEvent.click(within(navigazione).getByRole("button",{name:/Impresa/}));
+    await assestaGuidaPos();expect(aperte()).toContain("pos-impresa-corpo");
+    const apertePrimaDelMenu=aperte();
+    const altre=screen.getByRole("button",{name:"Altre azioni"});
+    fireEvent.keyDown(altre,{key:"ArrowDown"});
+    const menu=within(screen.getByRole("menu"));
+    for(const nome of ["Prepara la bozza POS","PDF dalla versione salvata","Riutilizza POS","Confronta dati dell’app","Approva e prepara PDF","Esci dalla compilazione guidata"]) {
+      expect(menu.getByRole("menuitem",{name:nome})).toBeVisible();
+    }
+    fireEvent.click(menu.getByRole("menuitem",{name:"Prepara la bozza POS"}));
+    await assestaGuidaPos();
+    fireEvent.click(within(screen.getByRole("dialog",{name:"Prepara la bozza POS"})).getByRole("button",{name:"Annulla"}));
+    await assestaGuidaPos();expect(screen.queryByRole("dialog")).toBeNull();expect(altre).toHaveFocus();
+    expect(aperte()).toEqual(apertePrimaDelMenu);expect(navigazione).toBeVisible();
+    expect(stato.approva).not.toHaveBeenCalled();expect(stato.salva).not.toHaveBeenCalled();
+    expect(Date.now()-inizio).toBeLessThan(3_000);
+  },45_000);
+  it("elenco e guida condividono il prossimo passo tra dati e riesame", async () => {
+    const inizio = tempoGuidaPos();
+    const contenuto = esempioPdfPos().contenuto;
+    contenuto.opera.descrizione_attivita = "";
+    contenuto.impresa.ragione_sociale = "";
+    stato.pos = riga(contenuto); mostra();
+    fireEvent.click(azionePos("Prepara la bozza POS"));
+    fireEvent.click(within(screen.getByRole("dialog", {name:"Prepara la bozza POS"})).getByRole("button", {name:/vai alla verifica/i}));
+    await assestaGuidaPos();
+    expect(screen.getByLabelText("Ragione sociale")).toHaveFocus();
+    const guida = within(screen.getByRole("region", {name:"Compilazione guidata del POS"}));
+    fireEvent.click(guida.getByRole("button", {name:"Elenco"}));
+    const elenco = within(screen.getByRole("dialog"));
+    const prossimo = elenco.getByText("Prossimo passo").closest("button");
+    expect(prossimo).toHaveTextContent("Ragione sociale");
+    fireEvent.click(prossimo!);
+    await assestaGuidaPos();
+    expect(screen.getByLabelText("Ragione sociale")).toHaveFocus();
+    expect(Date.now() - inizio).toBeLessThan(3_000);
+  }, 45_000);
   it("la guida apre il primo campo, aggiorna il conteggio e raggiunge una scheda chiusa dall’elenco", async () => {
+    const inizio = tempoGuidaPos();
     const contenuto = posVuoto();
     contenuto.lavorazioni = [
       { ...lavorazioneVuota("l1"), titolo: "Prima scheda" },
@@ -136,25 +215,32 @@ describe("editor del POS", () => {
     ];
     stato.pos = riga(contenuto);
     mostra();
-    fireEvent.click(screen.getByRole("button", { name: "Prepara la bozza POS" }));
+    fireEvent.click(azionePos("Prepara la bozza POS"));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Prepara la bozza POS" })).getByRole("button", { name: "Vai alla verifica" }));
     const committente = screen.getByLabelText("Committente: cognome e nome o ragione sociale");
-    await waitFor(() => expect(committente).toHaveFocus(), { timeout: 4000 });
+    await assestaGuidaPos();
+    expect(committente).toHaveFocus();
     const guida = within(screen.getByRole("region", { name: "Compilazione guidata del POS" }));
     const totaleIniziale = Number(guida.getByText(/^\d+ voci da completare$/).textContent?.split(" ")[0]);
     fireEvent.change(committente, { target: { value: "Committente Demo" } });
     expect(guida.getByText(`${totaleIniziale - 1} voci da completare`)).toBeInTheDocument();
     fireEvent.click(guida.getByRole("button", { name: "Prossima voce" }));
-    await waitFor(() => expect(screen.getByLabelText("Committente: indirizzo")).toHaveFocus(), { timeout: 4000 });
+    await assestaGuidaPos();
+    expect(screen.getByLabelText("Committente: indirizzo")).toHaveFocus();
+    fireEvent.click(within(screen.getByRole("navigation", {name:"Sezioni del POS"})).getByRole("button", {name:/Lavorazioni/}));
+    await assestaGuidaPos();
     expect(screen.getByRole("button", { name: "Apri la lavorazione 2" })).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(guida.getByRole("button", { name: "Elenco" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Lavorazione «Seconda scheda»: descrizione/ }));
-    await waitFor(() => expect(document.getElementById("lv-1-descrizione")).toHaveFocus(), { timeout: 4000 });
+    await assestaGuidaPos();
+    expect(document.getElementById("lv-1-descrizione")).toHaveFocus();
     expect(screen.getByRole("button", { name: "Chiudi la lavorazione 2" })).toHaveAttribute("aria-expanded", "true");
     expect(stato.salva).not.toHaveBeenCalled();
-  });
+    expect(Date.now() - inizio).toBeLessThan(3_000);
+  }, 45_000);
 
   it("prepara dati e testi da un solo passaggio, aggiunge solo le fasi confermate e verifica la bozza aggiornata", async () => {
+    const inizio = tempoGuidaPos();
     const contenuto = posVuoto();
     contenuto.impresa.sede_legale.telefono = "02123456";
     contenuto.lavorazioni = [{
@@ -172,10 +258,11 @@ describe("editor del POS", () => {
     stato.salva.mockResolvedValue(originale);
     vi.mocked(datiAppPos).mockResolvedValue({ contenuto: fonte, contesto: { avvisi: [], mezzi: [], subappaltatori: [] } });
     mostra();
-    const apri = screen.getByRole("button", { name: "Prepara la bozza POS" });
+    const apri = azionePos("Prepara la bozza POS");
     fireEvent.click(apri);
     let preparazione = within(screen.getByRole("dialog", { name: "Prepara la bozza POS" }));
-    expect(await preparazione.findByRole("checkbox", { name: "Committente" })).toBeChecked();
+    await assestaGuidaPos();
+    expect(preparazione.getByRole("checkbox", { name: "Committente" })).toBeChecked();
     expect(preparazione.queryByRole("checkbox", { name: "Sede legale" })).toBeNull();
     expect(preparazione.getByRole("checkbox", { name: "Posa serramenti" })).toBeChecked();
     expect(preparazione.getAllByRole("checkbox", { name: "Posa serramenti" })).toHaveLength(1);
@@ -183,29 +270,33 @@ describe("editor del POS", () => {
     expect(cartongesso).not.toBeChecked();
     fireEvent.click(cartongesso);
     fireEvent.click(preparazione.getByRole("button", { name: "Annulla" }));
-    expect(await screen.findByLabelText("Committente: cognome e nome o ragione sociale")).toHaveValue("");
+    await assestaGuidaPos();
+    expect(screen.getByLabelText("Committente: cognome e nome o ragione sociale")).toHaveValue("");
     expect(screen.queryByDisplayValue("Posa cartongesso")).toBeNull();
-    await waitFor(() => expect(apri).toHaveFocus());
-    fireEvent.click(apri);
+    expect(screen.getByRole("button", { name:"Altre azioni" })).toHaveFocus();
+    fireEvent.click(azionePos("Prepara la bozza POS"));
     preparazione = within(screen.getByRole("dialog", { name: "Prepara la bozza POS" }));
     const faseScelta = preparazione.getByRole("checkbox", { name: "Posa cartongesso" });
     expect(faseScelta).not.toBeChecked();
     fireEvent.click(faseScelta);
     expect(faseScelta).toBeChecked();
     fireEvent.click(preparazione.getByRole("button", { name: "Applica e vai alla verifica" }));
-    await waitFor(() => expect(screen.getByLabelText("Committente: indirizzo")).toHaveFocus(), { timeout: 4000 });
+    await assestaGuidaPos();
+    expect(screen.getByLabelText("Committente: indirizzo")).toHaveFocus();
     expect(screen.getByLabelText("Committente: cognome e nome o ragione sociale")).toHaveValue("Committente Demo");
     expect(lavorazioniAiPos).not.toHaveBeenCalled();
     expect(stato.salva).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
-    await waitFor(() => expect(stato.salva.mock.lastCall?.[0].contenuto).toMatchObject({
+    await assestaGuidaPos();
+    expect(stato.salva.mock.lastCall?.[0].contenuto).toMatchObject({
       impresa: { sede_legale: { telefono: "02123456", indirizzo: "" } },
       lavorazioni: [
         { id: "serramenti", descrizione: "Tre finestre sul cortile.", modalita: expect.stringContaining("Confermare vani, pesi"), verificata: false },
         { titolo: "Posa cartongesso", fase_id: "fase-cartongesso", fonti_scheda: { standard: expect.any(Object) }, verificata: false },
       ],
-    }));
-  });
+    });
+    expect(Date.now() - inizio).toBeLessThan(3_000);
+  }, 45_000);
 
   it("compila solo i campi di risorsa vuoti e le lavorazioni selezionate", async () => {
     const contenuto = posVuoto();
@@ -236,7 +327,7 @@ describe("editor del POS", () => {
   });
 
   it('il confronto aggiorna soltanto la bozza e richiede ancora Salva',async()=>{
-    const contenuto=posVuoto();stato.pos=riga(contenuto);const fonte=posVuoto();fonte.impresa.datore_lavoro='Datore aggiornato';vi.mocked(datiAppPos).mockResolvedValue({contenuto:fonte,contesto:{avvisi:[],mezzi:[],subappaltatori:[]}});mostra();fireEvent.click(screen.getByRole('button',{name:'Confronta dati dell’app'}));fireEvent.click(await screen.findByRole('checkbox',{name:'Sostituisci Datore di lavoro'}));fireEvent.click(screen.getByRole('button',{name:'Applica alla bozza (1)'}));expect((screen.getByLabelText('Datore di lavoro') as HTMLInputElement).value).toBe('Datore aggiornato');expect(stato.salva).not.toHaveBeenCalled();expect(stato.approva).not.toHaveBeenCalled();expect(screen.getByText('Modifiche non salvate')).toBeTruthy();
+    const contenuto=posVuoto();stato.pos=riga(contenuto);const fonte=posVuoto();fonte.impresa.datore_lavoro='Datore aggiornato';vi.mocked(datiAppPos).mockResolvedValue({contenuto:fonte,contesto:{avvisi:[],mezzi:[],subappaltatori:[]}});mostra();fireEvent.click(azionePos('Confronta dati dell’app'));fireEvent.click(await screen.findByRole('checkbox',{name:'Sostituisci Datore di lavoro'}));fireEvent.click(screen.getByRole('button',{name:'Applica alla bozza (1)'}));expect((screen.getByLabelText('Datore di lavoro') as HTMLInputElement).value).toBe('Datore aggiornato');expect(stato.salva).not.toHaveBeenCalled();expect(stato.approva).not.toHaveBeenCalled();expect(screen.getByText('Modifiche non salvate')).toBeTruthy();
   });
 
   it("mostra le sezioni del modello e blocca l'approvazione di un POS incompleto", () => {
@@ -246,7 +337,7 @@ describe("editor del POS", () => {
     for (const titolo of ["Opera, committente e cantiere", "Dati identificativi dell'impresa", "Lavorazioni svolte in cantiere", "Firme e consegna"]) {
       expect(screen.getByRole("heading", { name: new RegExp(titolo) })).toBeTruthy();
     }
-    fireEvent.click(screen.getByRole("button", { name: /Approva/ }));
+    fireEvent.click(azionePos(/Approva/));
     const dialogo = screen.getByRole("dialog");
     expect(within(dialogo).getByText(/Nominativo del datore di lavoro/)).toBeTruthy();
     expect(stato.approva).not.toHaveBeenCalled();
@@ -308,14 +399,14 @@ describe('Conferma di una lavorazione riutilizzata',()=>{
 });
 
 describe('Bozze precedenti e controllo tecnico aggiornato',()=>{
-  it('propone il riesame prodotti di una bozza precedente senza cambiare il record salvato',()=>{
-    const p=posVuoto();p.lavorazioni=[{...lavorazioneVuota('l1'),sostanze:'Sigillante'}];stato.pos={...riga(p),contenuto:p};mostra();expect(screen.getByText(/Controlli aggiornati proposti/)).toBeTruthy();expect(screen.getByText('Modifiche non salvate')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Approva e prepara PDF'}));expect(screen.getByText(/identifica i singoli prodotti/)).toBeTruthy();expect(stato.salva).not.toHaveBeenCalled();expect(stato.approva).not.toHaveBeenCalled();expect((stato.pos as {contenuto:PosContenuto}).contenuto.versione_prodotti).toBeUndefined();fireEvent.click(screen.getByRole('button',{name:'Chiudi'}));fireEvent.click(screen.getByRole('button',{name:'Annulla'}));expect(screen.getByText('Modifiche non salvate')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Approva e prepara PDF'}));expect(screen.getByText(/identifica i singoli prodotti/)).toBeTruthy();expect(stato.approva).not.toHaveBeenCalled();
+  it('propone il riesame prodotti di una bozza precedente senza cambiare subito il record salvato',()=>{
+    const p=posVuoto();p.lavorazioni=[{...lavorazioneVuota('l1'),sostanze:'Sigillante'}];stato.pos={...riga(p),contenuto:p};mostra();expect(screen.getByText(/Controlli aggiornati proposti/)).toBeTruthy();expect(screen.getByText('Modifiche non salvate')).toBeTruthy();fireEvent.click(azionePos('Approva e prepara PDF'));expect(screen.getByText(/identifica i singoli prodotti/)).toBeTruthy();expect(stato.salva).not.toHaveBeenCalled();expect(stato.approva).not.toHaveBeenCalled();expect((stato.pos as {contenuto:PosContenuto}).contenuto.versione_prodotti).toBeUndefined();fireEvent.click(screen.getByRole('button',{name:'Chiudi'}));fireEvent.click(screen.getByRole('button',{name:'Annulla'}));expect(screen.getByText('Modifiche non salvate')).toBeTruthy();fireEvent.click(azionePos('Approva e prepara PDF'));expect(screen.getByText(/identifica i singoli prodotti/)).toBeTruthy();expect(stato.approva).not.toHaveBeenCalled();
   });
 
-  it('propone i controlli v2 senza salvare automaticamente e richiede la verifica della formazione',()=>{
+  it('propone i controlli v2 prima del salvataggio e richiede la verifica della formazione',()=>{
     const p=posVuoto();p.versione_controlli=1;p.formazione=[{nominativo:'Operaio Precedente',qualifica:'Operaio',base:true,verificata:false,rischi_specifici:true,rischi_cantiere:true,dpi_terza_categoria:false,altro:'',attestati:''}];
     stato.pos=riga(p);mostra();expect(screen.getByText(/Controlli aggiornati proposti/)).toBeTruthy();expect(screen.getByText('Modifiche non salvate')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button',{name:/Approva e prepara/}));
+    fireEvent.click(azionePos(/Approva e prepara/));
     expect(screen.getByText('Documenti e pertinenza della formazione da verificare per: Operaio Precedente')).toBeTruthy();expect(stato.approva).not.toHaveBeenCalled();
   });
   it('mantiene inalterato il contenuto storico già approvato con i controlli precedenti',()=>{
@@ -327,13 +418,13 @@ describe('Bozze precedenti e controllo tecnico aggiornato',()=>{
 describe('La conferma riguarda il documento effettivamente letto',()=>{
  it('un aggiornamento del record in background non fa approvare il nuovo contenuto non mostrato',async()=>{
   const originale=riga(esempioPdfPos().contenuto);stato.pos=originale;const view=mostra();stato.pos={...originale,updated_at:'2026-10-27T12:01:00Z',contenuto:{...originale.contenuto,impresa:{...originale.contenuto.impresa,datore_lavoro:'Modificato altrove'}}};view.aggiorna();
-  expect((screen.getByLabelText('Datore di lavoro') as HTMLInputElement).value).toBe(originale.contenuto.impresa.datore_lavoro);fireEvent.click(screen.getByRole('button',{name:'Approva e prepara PDF'}));await waitFor(()=>expect(stato.approva).toHaveBeenCalledWith({posId:'pos-1',attesaUpdatedAt:originale.updated_at}));
+  expect((screen.getByLabelText('Datore di lavoro') as HTMLInputElement).value).toBe(originale.contenuto.impresa.datore_lavoro);fireEvent.click(azionePos('Approva e prepara PDF'));await waitFor(()=>expect(stato.approva).toHaveBeenCalledWith({posId:'pos-1',attesaUpdatedAt:originale.updated_at}));
  });
  it('un conflitto del server resta visibile senza sostituire la bozza locale',async()=>{
-  stato.pos=riga(esempioPdfPos().contenuto);stato.approva.mockRejectedValue(new Error('Il POS è cambiato rispetto alla versione letta'));mostra();fireEvent.click(screen.getByRole('button',{name:'Approva e prepara PDF'}));expect(await screen.findByText('Il POS è cambiato rispetto alla versione letta')).toBeInTheDocument();expect((screen.getByLabelText('Datore di lavoro') as HTMLInputElement).value).toBe('Mario Rossi');expect(stato.salva).not.toHaveBeenCalled();
+  stato.pos=riga(esempioPdfPos().contenuto);stato.approva.mockRejectedValue(new Error('Il POS è cambiato rispetto alla versione letta'));mostra();fireEvent.click(azionePos('Approva e prepara PDF'));expect(await screen.findByText('Il POS è cambiato rispetto alla versione letta')).toBeInTheDocument();expect((screen.getByLabelText('Datore di lavoro') as HTMLInputElement).value).toBe('Mario Rossi');expect(stato.salva).not.toHaveBeenCalled();
  });
  it('dopo un salvataggio riuscito approva usando la versione restituita dal server',async()=>{
-  const originale=riga(esempioPdfPos().contenuto);stato.pos=originale;stato.salva.mockResolvedValue({...originale,updated_at:'2026-10-27T12:02:00Z'});mostra();fireEvent.change(screen.getByLabelText('Datore di lavoro'),{target:{value:'Adattamento da salvare'}});fireEvent.click(screen.getByRole('button',{name:'Approva e prepara PDF'}));await waitFor(()=>expect(stato.approva).toHaveBeenCalledWith({posId:'pos-1',attesaUpdatedAt:'2026-10-27T12:02:00Z'}));expect(stato.salva.mock.calls[0][0].attesa_updated_at).toBe(originale.updated_at);
+  const originale=riga(esempioPdfPos().contenuto);stato.pos=originale;stato.salva.mockResolvedValue({...originale,updated_at:'2026-10-27T12:02:00Z'});mostra();fireEvent.change(screen.getByLabelText('Datore di lavoro'),{target:{value:'Adattamento da salvare'}});fireEvent.click(azionePos('Approva e prepara PDF'));await waitFor(()=>expect(stato.approva).toHaveBeenCalledWith({posId:'pos-1',attesaUpdatedAt:'2026-10-27T12:02:00Z'}));expect(stato.salva.mock.calls[0][0].attesa_updated_at).toBe(originale.updated_at);
  });
  it('le modifiche inserite durante il salvataggio restano da salvare e fermano l’approvazione',async()=>{
   const originale = riga(esempioPdfPos().contenuto);
@@ -439,6 +530,7 @@ describe("la proposta dell'AI", () => {
   });
 
   it("le modalità organizzative scritte dall'AI restano «da verificare» e fermano l'approvazione finché non si conferma", async () => {
+    const inizio=tempoGuidaPos();
     bozzaSenzaModalita();
     vi.mocked(lavorazioniAiPos).mockResolvedValue(proposta("Accesso dal cancello su via Roma"));
     mostra();
@@ -449,25 +541,31 @@ describe("la proposta dell'AI", () => {
     expect(genera.disabled).toBe(true);
     fireEvent.click(screen.getByRole("checkbox", { name: "Preparazione del cantiere" }));
     fireEvent.click(genera);
-    const revisione = await screen.findByRole("dialog", { name: "Rivedi le proposte AI" });
+    await assestaGuidaPos();
+    const revisione = screen.getByRole("dialog", { name: "Rivedi le proposte AI" });
     expect(testoModalita()).toBe("");
     fireEvent.click(within(revisione).getByRole("checkbox", { name: "Demolizione tramezzi" }));
     fireEvent.click(within(revisione).getByRole("checkbox", { name: "Inserisci anche le modalità organizzative" }));
     fireEvent.click(within(revisione).getByRole("button", { name: "Applica alla bozza" }));
-    await waitFor(() => expect(testoModalita()).toBe("Accesso dal cancello su via Roma"));
+    await assestaGuidaPos();
+    expect(testoModalita()).toBe("Accesso dal cancello su via Roma");
     expect(screen.getByText(/le ha proposte l'AI/)).toBeTruthy();
     expect(screen.queryByDisplayValue("Demolizione tramezzi")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Approva e prepara/ }));
-    expect(await screen.findByText(/Modalità organizzative proposte dall'AI/)).toBeTruthy();
+    fireEvent.click(azionePos(/Approva e prepara/));
+    await assestaGuidaPos();
+    expect(within(screen.getByRole("dialog")).getByText(/Modalità organizzative proposte dall'AI/)).toBeTruthy();
     expect(stato.approva).not.toHaveBeenCalled();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByText("Il POS non ha ancora tutti i contenuti minimi")).toBeNull());
+    await assestaGuidaPos();
+    expect(screen.queryByText("Il POS non ha ancora tutti i contenuti minimi")).toBeNull();
 
     fireEvent.click(screen.getByRole("checkbox", { name: /le ha proposte l'AI/ }));
-    await waitFor(() => expect(screen.queryByText(/le ha proposte l'AI/)).toBeNull());
+    await assestaGuidaPos();
+    expect(screen.queryByText(/le ha proposte l'AI/)).toBeNull();
     expect(testoModalita()).toBe("Accesso dal cancello su via Roma");
-  });
+    expect(Date.now()-inizio).toBeLessThan(3_000);
+  },45_000);
 
   it("mostra le fonti collegate e porta nel PSC soltanto la prescrizione scelta", async () => {
     const originale = bozzaSenzaModalita();
@@ -698,7 +796,8 @@ it("prepara insieme le sole fasi selezionate, suggerisce uno standard pertinente
   await waitFor(() => expect(stato.salva).toHaveBeenCalled());
   const schede = stato.salva.mock.calls[0][0].contenuto.lavorazioni;
   expect(schede).toHaveLength(3);
-  expect(schede[0]).toMatchObject({ fase_id: "fase-demo", rischi: "", origine: "utente" });
+  // A title imported from a source must show the explicit review control.
+  expect(schede[0]).toMatchObject({ fase_id: "fase-demo", rischi: "", origine: "modello", verificata: false });
   expect(schede[1]).toMatchObject({ fase_id: "fase-ser", origine: "modello", verificata: false, dpi: "", fonti_scheda: { standard: { id: "serramenti" } } });
   expect(schede[2]).toMatchObject({ fase_id: "fase-ambigua", fonti_scheda: { standard: { id: "demolizioni" } } });
   expect(lavorazioniAiPos).not.toHaveBeenCalled();
@@ -760,21 +859,22 @@ describe("Avanzamento del PDF nell'editor", () => {
 
   it("senza nulla in corso il pulsante è quello di sempre e «Annulla» non c'è", () => {
     apri();
-    expect(screen.getByRole("button", { name: /Approva e prepara PDF/ })).toBeEnabled();
+    expect(azionePos(/Approva e prepara PDF/)).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Annulla" })).toBeNull();
   });
 
-  it("l'anteprima mostra la fase nel suo pulsante e ha il suo «Annulla»", () => {
+  it("l'anteprima annuncia la fase nella toolbar e ha il suo «Annulla»", () => {
     stato.anteprimaInCorso = true; stato.fase = "prepara";
     apri();
-    expect(screen.getByRole("button", { name: /Preparo il documento…/ })).toBeDisabled();
+    const avanzamento=screen.getByText("Preparo il documento…");
+    expect(avanzamento).toBeVisible();expect(avanzamento).toHaveAttribute("role","status");
     fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
     expect(stato.annulla).toHaveBeenCalledOnce();
   });
 
   it("apre l’anteprima dalla versione salvata di questo POS", () => {
     apri();
-    fireEvent.click(screen.getByRole("button", { name: "PDF dalla versione salvata" }));
+    fireEvent.click(azionePos("PDF dalla versione salvata"));
     expect(stato.apriAnteprima).toHaveBeenCalledWith("az-1", "pos-1");
   });
 });
@@ -783,26 +883,32 @@ it("una bozza completa richiede la decisione sulla pertinenza del PSC prima di e
   stato.pos = riga(esempioPdfPos().contenuto);
   stato.sceltaPscDaConfermare = true;
   mostra();
-  fireEvent.click(screen.getByRole("button", { name: /Approva e prepara PDF/ }));
+  fireEvent.click(azionePos(/Approva e prepara PDF/));
   expect(stato.approva).not.toHaveBeenCalled();
   expect(screen.getByText("POS non approvato")).toBeInTheDocument();
   expect(screen.getAllByText(/Conferma l’applicabilità del PSC/).length).toBeGreaterThan(0);
 });
 
 it("aggiorna l’anteprima con la bozza in memoria e conserva i campi quando la chiude", async () => {
+  const inizio=tempoGuidaPos();
+  await import("@/components/sicurezza/pos/AnteprimaBozzaPos");
   stato.pos = riga(posVuoto());
   mostra();
   const campo = screen.getByLabelText("Datore di lavoro");
   fireEvent.change(campo, { target: { value: "Datore della bozza" } });
-  fireEvent.click(screen.getByRole("button", { name: "Anteprima PDF dal vivo" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Anteprima e download" })); });
+  await assestaGuidaPos();
   const dialog = within(screen.getByRole("dialog", { name: "Anteprima PDF dal vivo" }));
-  expect(await dialog.findByText("Datore della bozza")).toBeVisible();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(dialog.getByText("Datore della bozza")).toBeVisible();
   fireEvent.click(dialog.getByRole("button", { name: "Chiudi" }));
+  await assestaGuidaPos();
   expect(screen.queryByRole("dialog", { name: "Anteprima PDF dal vivo" })).toBeNull();
   expect(campo).toHaveValue("Datore della bozza");
   expect(stato.salva).not.toHaveBeenCalled();
   expect(stato.apriAnteprima).not.toHaveBeenCalled();
-});
+  expect(Date.now()-inizio).toBeLessThan(3_000);
+},45_000);
 
 it("prepara fasi e voci di computo con assegnazioni esplicite e conserva i riferimenti senza duplicati", async () => {
   stato.puoLeggereComputo = true;
@@ -872,5 +978,21 @@ it("riformula solo le risposte compilate e aggiunge la proposta rivista senza so
   fireEvent.change(proposta, { target: { value: "Impostazione prevista nel vano A." } });
   fireEvent.click(dialogo.getByRole("button", { name: "Aggiungi alla modalità di lavoro" }));
   expect(campo).toHaveValue("Testo operativo scritto a mano.\n\nImpostazione prevista nel vano A.");
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+
+it("l’editor diretto protegge il ritorno all’elenco senza perdere le modifiche della bozza", () => {
+  stato.pos = riga(posVuoto());
+  mostra();
+  fireEvent.change(screen.getByLabelText("Datore di lavoro"), { target: { value: "Datore aggiornato" } });
+  fireEvent.click(screen.getByRole("link", { name: "Sicurezza cantiere" }));
+  const dialogo = within(screen.getByRole("dialog", { name: "Modifiche non salvate" }));
+  fireEvent.click(dialogo.getByRole("button", { name: "Continua a compilare" }));
+  expect(screen.getByLabelText("Datore di lavoro")).toHaveValue("Datore aggiornato");
+  expect(stato.salva).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("link", { name: "Sicurezza cantiere" }));
+  fireEvent.click(screen.getByRole("button", { name: "Esci senza salvare" }));
+  expect(screen.getByText("Elenco POS prova")).toBeVisible();
   expect(stato.salva).not.toHaveBeenCalled();
 });

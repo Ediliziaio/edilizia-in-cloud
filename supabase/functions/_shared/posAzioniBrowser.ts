@@ -1,3 +1,4 @@
+import { verificaClientFontiIntegraliPos } from "./posFontiIntegrali.ts";
 import type { AZIONI_BROWSER_POS } from "./posAzioni.ts";
 import { controlliApprovazione, erroreRispostaPos, rispostaPos, type RispostaPos } from "./posApprovazione.ts";
 import type { preparaPosDaApp } from "./posDatiApp.ts";
@@ -40,11 +41,12 @@ export async function gestisciAzioneBrowserPos(c: ContestoAzioneBrowser): Promis
   if (azione === "completa_emissione") {
     if (!c.pdf) return erroreRispostaPos("Manca il PDF da conservare", 400);
     const { completaEmissioneBrowser } = await import("./posEmissioneBrowser.ts");
+    const { ErroreEmissionePos } = await import("./posEmissione.ts");
     const { sorgenteDaPrenotazione } = await import("./posSorgenti.ts");
     let nome: string | undefined;
     const r = await completaEmissioneBrowser(db, userId, { companyId, emissioneId: testo(body.emissione_id), token: testo(body.token), pdf: c.pdf,
       dichiarato: { pdfSha256: testo(body.pdf_sha256), htmlSha256: testo(body.html_sha256), layout: testo(body.layout) },
-      sorgente: async e => { const s = await sorgenteDaPrenotazione(db, { companyId, userId, e, rilevaFonti: c.rilevaFonti }); nome = s.nomeAutore; return { ...s, leggiConsegne: c.leggiConsegne }; } });
+      sorgente: async e => { const s = await sorgenteDaPrenotazione(db, { companyId, userId, e, rilevaFonti: c.rilevaFonti }); try { verificaClientFontiIntegraliPos(s.dati.contenuto, body); } catch (e) { throw new ErroreEmissionePos(e instanceof Error ? e.message : "Client non compatibile con le fonti integrali", 409); } nome = s.nomeAutore; return { ...s, leggiConsegne: c.leggiConsegne }; } });
     return rispostaPos(200, { ok: true, emissione_id: r.id, ...(nome ? { approvato_da_nome: nome } : {}) });
   }
 
@@ -72,7 +74,9 @@ export async function gestisciAzioneBrowserPos(c: ContestoAzioneBrowser): Promis
   let sorgente;
   if (typeof body.snapshot_id === "string" && body.snapshot_id) {
     // Una copia del contenuto già approvato e archiviato: la stessa strada di «emetti».
+    verificaClientFontiIntegraliPos(pos.contenuto, body);
     sorgente = await sorgenteArchivio(db, { companyId, pos, snapshotId: body.snapshot_id });
+    verificaClientFontiIntegraliPos(sorgente.dati.contenuto, body);
   } else {
     const verificato = controlliApprovazione(pos, body);
     if (verificato.tipo === "risposta") return verificato;

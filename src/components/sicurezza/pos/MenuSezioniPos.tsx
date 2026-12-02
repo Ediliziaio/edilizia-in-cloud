@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronsDownUp, ChevronsUpDown, ListTree } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -33,7 +32,7 @@ export function NavSezioniPos({ sezioni, onVai, onComprimiComplete, onEspandiTut
   const t = useT();
   return (
     <nav aria-label={t("Sezioni del POS")} className="hidden lg:block">
-      <div className="sticky top-20 space-y-1 rounded-xl border bg-card p-2 text-sm">
+      <div style={{ top: "var(--pos-toolbar-offset, 5rem)" }} className="sticky top-20 space-y-1 rounded-xl border bg-card p-2 text-sm">
         <ol className="space-y-0.5">
           {sezioni.map((s, i) => (
             <li key={s.id}>
@@ -59,36 +58,34 @@ export function NavSezioniPos({ sezioni, onVai, onComprimiComplete, onEspandiTut
 }
 
 interface BarraProps extends MenuProps {
-  percento: number;
   mancantiTotali: number;
   onMostraMancanti: () => void;
   sempreVisibile?: boolean;
 }
 
 /**
- * Telefono e tablet: una barra sottile che resta in cima mentre si scorre (un POS arriva a decine di schermate), con le
- * sezioni a un tocco, l'avanzamento e le voci mancanti. Prima non c'era nessun modo di spostarsi se non scorrere.
+ * Accesso alle sezioni su telefono/tablet e quando il PDF affiancato sostituisce la sidebar.
+ * Nessun indicatore grafico duplicato: il prossimo passo e il contatore restano nella testata.
  */
-export function BarraSezioniPos({ sezioni, onVai, onComprimiComplete, onEspandiTutto, percento, mancantiTotali, onMostraMancanti, sempreVisibile = false }: BarraProps) {
+export function BarraSezioniPos({ sezioni, onVai, onComprimiComplete, onEspandiTutto, mancantiTotali, onMostraMancanti, sempreVisibile = false }: BarraProps) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return (
-    <div className={`sticky top-0 z-30 -mx-1 border-b bg-background/95 px-1 py-1.5 backdrop-blur ${sempreVisibile ? "" : "lg:hidden"}`} role="region" aria-label={t("Avanzamento del POS")}>
+    <div style={{ top: "var(--pos-toolbar-guide-offset, 0px)" }} className={`sticky top-0 z-30 w-fit rounded-lg bg-background/95 py-1.5 backdrop-blur ${sempreVisibile ? "" : "lg:hidden"}`} role="region" aria-label={t("Avanzamento del POS")}>
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" className="tap-compact h-9 shrink-0 gap-1.5 px-2.5" onClick={() => setAperto(true)} aria-haspopup="dialog">
           <ListTree className="h-4 w-4" aria-hidden="true" />{t("Sezioni")}
         </Button>
-        <Progress value={percento} className="h-2 min-w-0 flex-1" aria-label={t("Completezza {percento}%", { percento: String(percento ?? "") })} />
         {mancantiTotali > 0 ? (
-          <Button type="button" variant="ghost" size="sm" className="tap-compact h-9 shrink-0 gap-1 px-2 text-amber-800" onClick={onMostraMancanti} aria-label={t("{mancantiTotali} voci da completare: vedi quali", { mancantiTotali: String(mancantiTotali ?? "") })}>
+          <Button type="button" variant="ghost" size="sm" className={`tap-compact h-9 shrink-0 gap-1 px-2 text-amber-800 ${sempreVisibile ? "lg:hidden" : ""}`} onClick={onMostraMancanti} aria-label={t("{mancantiTotali} voci da completare: vedi quali", { mancantiTotali: String(mancantiTotali ?? "") })}>
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />{mancantiTotali}
           </Button>
         ) : (
-          <span className="inline-flex h-9 shrink-0 items-center gap-1 px-2 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t("Completo")}</span>
+          <span className={`inline-flex h-9 shrink-0 items-center gap-1 px-2 text-xs font-medium text-emerald-700 ${sempreVisibile ? "lg:hidden" : ""}`}><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t("Completo")}</span>
         )}
       </div>
       <Sheet open={aperto} onOpenChange={setAperto}>
-        <SheetContent side="bottom" className="space-y-2 p-4">
+        <SheetContent side="bottom" aria-describedby={undefined} className="space-y-2 p-4">
           <SheetHeader><SheetTitle className="text-base">{t("Sezioni del POS")}</SheetTitle></SheetHeader>
           <ol className="space-y-1">
             {sezioni.map((s, i) => (
