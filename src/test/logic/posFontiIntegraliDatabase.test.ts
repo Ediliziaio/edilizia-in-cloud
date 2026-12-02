@@ -40,7 +40,7 @@ afterAll(async () => { await db?.close(); });
 it("la correzione successiva trasforma il conflitto storico in PT409 senza cambiare identità, sicurezza o dati", async () => {
   expect(codiceStorico).toBe("40001");
   expect(metadatiDopo).toEqual(metadatiPrima); expect(righeDopo).toEqual(righePrima);
-  const definizione = (await q("select pg_get_functiondef('public.pos_fonti_integrali_guardia()'::regprocedure) as definizione")).rows[0].definizione;
+  const definizione = ((await q("select pg_get_functiondef('public.pos_fonti_integrali_guardia()'::regprocedure) as definizione")).rows[0] as { definizione: string }).definizione;
   expect(definizione).not.toMatch(/\berrcode\s*=\s*'40001'/i);
   expect(definizione).toMatch(/\berrcode\s*=\s*'PT409'/i);
 });
