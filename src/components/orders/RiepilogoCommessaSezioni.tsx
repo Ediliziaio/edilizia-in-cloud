@@ -2,6 +2,7 @@ import React from "react";
 import { Circle, Image, Line, Link, Path, Polyline, Rect, Svg, Text, View } from "@react-pdf/renderer";
 import type { DossierEconomico } from "@/lib/orders/dossierEconomico";
 import { asseTempo, cassaPerMese, orePerSettimana, periodoFase, tempoTrascorso, totaliFatture, type DatiRiepilogo } from "@/lib/orders/riepilogoCommessaDati";
+import { isDocumentoScartatoSdi } from "@/lib/fatturazione/registroVendite";
 
 /**
  * Sezioni del PDF «Riepilogo commessa» oltre a quelle storiche di OrdinePDF.
@@ -420,14 +421,16 @@ export function sezioneProgramma(kit: KitPdf, dati: DatiRiepilogo, persone: Reco
 /* ── Fatture al cliente ────────────────────────────────────────────────── */
 export function sezioneFatture(kit: KitPdf, dati: DatiRiepilogo) {
   const { fmt, data } = kit;
-  if (dati.fatture.length === 0) return null;
+  if (dati.nonLette.includes("Fatture")) return <Text style={[kit.styles.tableCell, { fontSize: 8, marginBottom: 6 }]}>Fatture non disponibili o da verificare. Totali non calcolati.</Text>;
+  if (!dati.fattureSoloNative && dati.fatture.length === 0) return null;
   const t = totaliFatture(dati.fatture);
   return (
     <>
-      {tabella(kit, `Fatture al cliente (${dati.fatture.length})`,
+      {dati.fattureSoloNative && <Text style={[kit.styles.tableCell, { fontSize: 8, marginBottom: 6 }]}>Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.</Text>}
+      {dati.fatture.length > 0 && tabella(kit, `Fatture al cliente (${dati.fatture.length})`,
         [{ titolo: "Numero", flex: 1.8, forte: true }, { titolo: "Tipo", flex: 1 }, { titolo: "Data", flex: 0.9 }, { titolo: "Scadenza", flex: 0.9 }, { titolo: "Totale", flex: 1, destra: true }, { titolo: "Incassato", flex: 1, destra: true }, { titolo: "Stato", flex: 1 }],
-        dati.fatture.map((f) => [f.numero, f.tipo === "nota_credito" ? "Nota di credito" : f.tipo === "proforma" ? "Proforma" : "Fattura", data(f.data), data(f.scadenza), fmt(f.totale), fmt(f.pagato), stato(f.stato)]),
-        ["Totale emesso", "", "", "", fmt(t.emesso), fmt(t.incassato), t.residuo > 0.005 ? `Resta ${fmt(t.residuo)}` : ""],
+        dati.fatture.map((f) => [f.numero, f.tipo === "nota_credito" ? "Nota di credito" : f.tipo === "proforma" ? "Proforma" : "Fattura", data(f.data), data(f.scadenza), fmt(f.totale), f.pagato == null ? "—" : fmt(f.pagato), isDocumentoScartatoSdi(f.sdi_stato) ? "Scartata dallo SDI" : stato(f.stato)]),
+        dati.fattureSoloNative ? undefined : ["Totale emesso", "", "", "", fmt(t.emesso), fmt(t.incassato), t.residuo > 0.005 ? `Resta ${fmt(t.residuo)}` : ""],
       )}
       {dati.fattureAnnullate > 0 && <Text style={[kit.styles.tableCell, { fontSize: 7, color: kit.C.gray500, marginBottom: 6 }]}>Non elencate: {dati.fattureAnnullate} {dati.fattureAnnullate === 1 ? "fattura annullata" : "fatture annullate"}. Proforma e bozze non entrano nel totale.</Text>}
     </>

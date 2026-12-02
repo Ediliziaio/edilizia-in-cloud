@@ -1,3 +1,4 @@
+import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { Label } from "@/components/ui/label";
 import { useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,12 +20,14 @@ export default function FatturaRateDialog({orderId,invoiceId,onClose}:{orderId:s
  const campoId=useId();
  const company=useEffectiveCompanyId();const permissions=usePermissions();const qc=useQueryClient();
  const invoices=useFattureByOrdine(orderId);
+ const piano=usePianoRateVerificato(company,orderId);
+ const pianoAffidabile=piano.isSuccess && piano.data===false && !piano.isFetching && !piano.isPlaceholderData;
  const [documento,setDocumento]=useState(invoiceId??'');const [ids,setIds]=useState<string[]|null>(null);
  const [error,setError]=useState('');const [pending,setPending]=useState(false);const saving=useRef(false);
  const rate=useQuery({queryKey:['rate-fatture-disponibili',company,orderId,'ripartizione'],enabled:!!company,queryFn:async()=>{
   const r=await supabase.from('order_installments').select('*').eq('order_id',orderId).order('position');if(r.error)throw r.error;return r.data as unknown as Installment[];
  }});
- const fatture=(invoices.data??[]).filter(f=>f.origine!=='importata'&&!['annullata','stornata'].includes(f.stato)&&['fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_differita_b','fattura_riepilogativa'].includes(f.tipo));
+ const fatture=(invoices.data??[]).filter(f=>f.origine!=='importata'&&!f.quota_da_verificare&&(f.importo_associato==null||Math.round(Number(f.importo_associato)*100)===Math.round(Math.abs(Number(f.totale_documento))*100))&&!['annullata','stornata'].includes(f.stato)&&['fattura','fattura_pa','parcella','fattura_accompagnatoria','acconto_fattura','acconto_parcella','fattura_differita_b','fattura_riepilogativa'].includes(f.tipo));
  const doc=fatture.find(f=>f.id===documento);
  const selected=ids??(rate.data??[]).filter(r=>r.documento_fiscale_id===documento).map(r=>r.id!);
  const selectedRate=(rate.data??[]).filter(r=>r.id&&selected.includes(r.id));
@@ -33,10 +36,12 @@ export default function FatturaRateDialog({orderId,invoiceId,onClose}:{orderId:s
  const blocco=(r:Installment)=>r.type==='financing'?t("Rata della finanziaria"):r.documento_fiscale_id&&r.documento_fiscale_id!==documento?t("Collegata a un’altra fattura"):r.is_paid&&!r.documento_fiscale_id?t("Incasso già registrato separatamente"):null;
  const completo=!!doc&&selected.length>0&&Math.round(totale*100)===Math.round(Number(doc.totale_documento)*100);
  const canWrite=permissions.canViewBilling&&!permissions.solaLettura;
- const blocked=rate.isPending||rate.isError||invoices.isPending||invoices.isError;
+ const blocked=rate.isPending||rate.isError||invoices.isPending||invoices.isError||!pianoAffidabile;
  async function salva(){
   if(saving.current||!canWrite||!completo||blocked)return;saving.current=true;setPending(true);setError('');
   try {
+   const verifica=await piano.refetch();
+   if(verifica.error || verifica.data!==false) throw new Error(t("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli."));
    const r=await supabase.rpc('collega_fattura_rate' as never,{p_order_id:orderId,p_documento_id:documento,p_rate:selected} as never);
    if(r.error)throw r.error;refreshFinancialQueries(qc);toast.success(t("Fattura ripartita sulle rate. Nessun nuovo incasso registrato."));onClose();
   }catch(e){setError((e as {message?:string}).message??t("Ripartizione non riuscita. Riprova."));}
@@ -45,7 +50,7 @@ export default function FatturaRateDialog({orderId,invoiceId,onClose}:{orderId:s
  return <Dialog open onOpenChange={o=>{if(!o&&!saving.current)onClose();}}><DialogContent ampiezza="conferma" className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0">
   <DialogHeader className="shrink-0 border-b p-4 pr-10"><DialogTitle>{t("Una fattura, più rate")}</DialogTitle><DialogDescription>{t("Collega una fattura esistente alle rate del piano.")}</DialogDescription></DialogHeader>
   <div className="min-h-0 space-y-3 overflow-y-auto p-4">
-   {blocked?<p role="status">{rate.isError||invoices.isError?t("Non riesco a leggere rate e fatture. Chiudi e riprova."):t("Caricamento rate e fatture…")}</p>:<>
+   {!pianoAffidabile&&!piano.isPending&&!piano.isFetching?<p role="alert">{t("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>:blocked?<p role="status">{rate.isError||invoices.isError?t("Non riesco a leggere rate e fatture. Chiudi e riprova."):t("Caricamento rate e fatture…")}</p>:<>
     <div className="space-y-1.5"><Label htmlFor={campoId}>{t("Fattura da ripartire")}</Label><OfficeSelect id={campoId} placeholder={t("Seleziona una fattura della commessa")} label={t("Fattura da ripartire")} value={documento} onValueChange={v=>{setDocumento(v);setIds(null);setError('');}} options={fatture.map(f=>({value:f.id,label:`${f.numero} · ${formatCurrency(Number(f.totale_documento))}`}))}/></div>
     {doc&&<>
      <p className="rounded-lg bg-muted/40 p-3 text-sm">{t("Gli incassi coprono le quote nell’ordine del piano qui sotto. Eventuali ritenute e altre somme non esigibili restano distinte dal denaro incassato.")}</p>

@@ -7,10 +7,12 @@ export interface FatturaPerRata {
   totale_documento: number | null;
   totale_da_pagare: number;
   importo_associato: number | null;
+  quota_da_verificare?: boolean;
   stornato?: number;
 }
 const TIPI = new Set(['fattura', 'fattura_pa', 'parcella', 'fattura_accompagnatoria', 'acconto_fattura', 'acconto_parcella', 'fattura_differita_b', 'fattura_riepilogativa']);
 export function impedimentoFatturaRata(f: FatturaPerRata, amount: number, occupata: boolean): string | null {
+  if (f.quota_da_verificare) return 'Verifica prima la ripartizione tra le commesse.';
   if (f.origine === 'importata') return 'Documento importato: gestisci il collegamento dalla fatturazione.';
   if (!TIPI.has(f.tipo)) return 'Questo documento non è una fattura associabile.';
   if (['annullata', 'stornata'].includes(f.stato) || Number(f.stornato ?? 0) > 0) return 'Fattura annullata o stornata.';

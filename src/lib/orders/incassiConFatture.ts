@@ -4,7 +4,7 @@ import { riepilogoFattureCommessa, type FatturaCommessa } from './fattureCommess
 /** Una sola fonte per ogni incasso: fatture collegate + rate storiche prive di fattura. */
 export function incassiConFatture(input:Parameters<typeof incassiDellaCommessa>[0],documents:FatturaCommessa[]) {
  const base=incassiDellaCommessa(input);
- const ids=new Set(documents.flatMap(d=>[d.id,...(d.copie_importate??[]).map(c=>c.id)]));
+ const ids=new Set(documents.filter(d=>d.origine!=='importata').flatMap(d=>[d.id,...(d.copie_importate??[]).map(c=>c.id)]));
  const collections=calculateInstallmentCollections({...input,financingCost:input.paymentType==='financing'?input.financingCost:0,includeFinancing:true});
  const giaSulPiano=input.installments.reduce((sum,r,i)=>sum+(r.fattura?.id&&ids.has(r.fattura.id)?collections[i]:0),0);
  const fatture=riepilogoFattureCommessa(documents);

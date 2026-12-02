@@ -39,6 +39,8 @@ import { chiaveProtocolloIva, useRegistriIva } from "@/hooks/useRegistriIva";
 import { AssegnaProtocolliIva, GestioneSezionaliIva } from "@/components/fatturazione/ProtocolliIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useIvaCodici } from "@/hooks/useIvaCodici";
+import { leggiDocumentiIva } from "@/lib/fatturazione/leggiDocumentiIva";
+import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
 
 function etichettaAliquota(r: { rate: string; nature: string }): string {
   const aliquota = r.rate || "Da verificare";
@@ -82,29 +84,9 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     queryKey: ["fiscal-sales", company, p.dal, p.al],
     enabled: !!company,
     queryFn: async ({ signal }) => {
-      // Una fattura scartata dallo SDI per l'Agenzia non esiste: fuori dal registro.
-      const { data: scartate, error: scartateError } = await supabase.from("documenti_fiscali" as never)
-        .select("id").eq("company_id", company!).eq("sdi_stato", "NS").abortSignal(signal);
-      if (scartateError) throw scartateError;
-      const fuori = new Set(((scartate ?? []) as unknown as { id: string }[]).map((d) => d.id));
-      const righe = (await readAllPages((from, to) =>
-        supabase
-          .from("fatture_vendite_iva" as never)
-          .select(
-            "id,tipo,numero,data_emissione,cliente_snapshot,imponibile_totale,iva_totale,totale_documento,riepilogo_iva,stato,esigibilita_iva",
-          )
-          .eq("company_id", company!)
-          .is("deleted_at", null)
-          .gte("data_emissione", p.dal)
-          .lte("data_emissione", p.al)
-          .in("tipo", SALES_TYPES)
-          .not("stato", "in", '("bozza","annullata")')
-          .order("data_emissione")
-          .order("id")
-          .range(from, to)
-          .abortSignal(signal),
-      )) as unknown as FiscalDocument[];
-      return righe.filter((d) => !fuori.has((d as unknown as { id: string }).id));
+      const righe = await leggiDocumentiIva<FiscalDocument>(company!, p.dal, p.al, signal);
+      const nonEmessi = new Set(["bozza", "draft", "annullata", "annullato", "cancelled", "canceled", "void", "deleted", "rifiutata", "in_invio", "errore"]);
+      return righe.filter((d) => SALES_TYPES.includes(d.tipo ?? "") && !!d.stato && !nonEmessi.has(d.stato));
     },
   });
   const purchases = useQuery({
@@ -176,14 +158,14 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     purchases.isError
   )
     return (
-      <FiscalQueryState
+      <><FiscalQueryState
         loading={sales.isPending || purchases.isPending}
         error={sales.isError || purchases.isError}
         onRetry={() => {
           void sales.refetch();
           void purchases.refetch();
         }}
-      />
+      />{sales.isError && String((sales.error as { message?: string } | null)?.message ?? "").includes("Documenti potenzialmente sovrapposti") && <VerificaCollisioniFatture />}</>
     );
   // Stampa ed Excel del registro (09/11/2026): prima si poteva solo esportare
   // un CSV senza intestazione, e chi porta il trimestre al commercialista si
@@ -369,6 +351,8 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
                   id={r.documentId}
                   label={r.number}
                   type={r.side}
+                  date={r.date}
+                  origin={r.origin}
                 />{" "}
                 · {r.side}: {r.issues.join(" · ")}
               </li>
@@ -551,6 +535,8 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
                     id={r.documentId}
                     label={r.number}
                     type={r.synthetic ? "acquisti" : r.side}
+                    date={r.date}
+                    origin={r.origin}
                   />
                   <p className="text-xs text-muted-foreground">
                     {r.counterparty}

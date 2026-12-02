@@ -118,6 +118,8 @@ export function fiscalDocumentIssues(rows: FiscalRow[]) {
       id: string;
       documentId: string;
       number: string;
+      date: string;
+      origin?: FiscalRow["origin"];
       side: FiscalRow["side"];
       issues: string[];
     }
@@ -127,12 +129,14 @@ export function fiscalDocumentIssues(rows: FiscalRow[]) {
     .forEach((row) => {
       // RC projections still refer to the same received invoice, not a new document.
       const source = row.synthetic ? "acquisti" : row.side;
-      const id = `${source}:${row.documentId}`;
+      const id = source === "vendite" && row.origin ? `${source}:${row.origin}:${row.documentId}` : `${source}:${row.documentId}`;
       const previous = groups.get(id);
       groups.set(id, {
         id,
         documentId: row.documentId,
         number: row.number,
+        date: row.date,
+        origin: source === "vendite" ? row.origin : null,
         side: source,
         issues: [...new Set([...(previous?.issues ?? []), ...row.issues])],
       });
@@ -209,6 +213,8 @@ export function fiscalBucket(raw: unknown, exigibility = "I"): FiscalBucket {
 }
 export interface FiscalDocument {
   id: string;
+  stato?: string | null;
+  origine?: "nativa" | "importata" | null;
   tipo?: string;
   tipo_documento?: string;
   numero?: string;
@@ -245,6 +251,7 @@ export interface FiscalRow extends FiscalBucket {
   deductible?: number;
   id: string;
   documentId: string;
+  origin?: FiscalDocument["origine"];
   date: string;
   periodDate: string;
   received: string | null;
@@ -306,6 +313,7 @@ export function fiscalRows(
       (side === "vendite" ? doc.data_emissione : doc.data_fattura) || "";
     const common = {
       documentId: doc.id,
+      origin: side === "vendite" ? doc.origine ?? null : null,
       date,
       periodDate: side === "acquisti" ? doc.data_detrazione || date : date,
       received: doc.data_ricezione_sdi || doc.ricezione_dichiarata_il || null,
@@ -358,7 +366,7 @@ export function fiscalRows(
           : {}),
         base: sign(b.base),
         tax: sign(b.tax),
-        id: `${side}:${doc.id}:${i}`,
+        id: common.origin ? `${side}:${common.origin}:${doc.id}:${i}` : `${side}:${doc.id}:${i}`,
       };
       out.push(row);
       // Integrazione o autofattura ricevuta: la stessa IVA è anche a debito. Il

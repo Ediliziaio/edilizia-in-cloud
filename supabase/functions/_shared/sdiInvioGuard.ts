@@ -209,34 +209,85 @@ export async function rilasciaClaimInvio(
     .eq("stato", STATO_IN_INVIO);
 }
 
-/** Sottoinsieme minimo del client Supabase per l'update guardato del webhook. */
+export const STATI_NON_AGGIORNABILI_SDI = ["bozza", STATO_IN_INVIO, "annullata"] as const;
+export const COLONNE_NOTIFICA_SDI = "id, company_id, sdi_id_trasmissione, sdi_stato, sdi_identificativo, stato, tipo_cliente:cliente_snapshot->>tipo_cliente";
+
+export interface DocumentoNotificaSdi {
+  id: string;
+  company_id: string;
+  sdi_id_trasmissione: string | null;
+  sdi_stato: string | null;
+  sdi_identificativo: string | null;
+  stato: string;
+  tipo_cliente: string | null;
+}
+
+interface LetturaNotificaSdi {
+  eq(colonna: string, valore: string): this;
+  is(colonna: string, valore: null): this;
+  maybeSingle(): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+}
+interface ScritturaNotificaSdi {
+  eq(colonna: string, valore: string): this;
+  is(colonna: string, valore: null): this;
+  select(colonne: string): LetturaNotificaSdi;
+}
 export interface NotificaDb {
-  from(table: string): {
-    update(patch: Record<string, unknown>): {
-      eq(col: string, val: unknown): {
-        neq(col: string, val: unknown): PromiseLike<{ data: unknown; error: unknown }>;
-      };
-    };
+  from(tabella: string): {
+    select(colonne: string): LetturaNotificaSdi;
+    update(dati: Record<string, unknown>): ScritturaNotificaSdi;
   };
 }
 
-/**
- * Applica al documento lo stato derivato da una notifica SDI (webhook), con
- * guardia ATOMICA a livello DB: `.neq("stato", 'in_invio')`. Chiude la finestra
- * TOCTOU tra la lettura di `doc.stato` nel webhook e l'update — se nel frattempo
- * invia-sdi ha fatto il claim, la notifica NON sovrascrive 'in_invio' (l'esito
- * della trasmissione in corso lo deciderà invia-sdi al termine).
- */
+export interface PatchNotificaSdi {
+  dati: Record<string, unknown>;
+  esitoCambiato: boolean;
+}
+
+/** Un altro writer può cambiare stato, incasso o trasmissione tra lettura e scrittura. */
 export async function aggiornaStatoDaNotifica(
   db: NotificaDb,
-  documentoId: string,
-  newStato: string,
-): Promise<void> {
-  await db
-    .from("documenti_fiscali")
-    .update({ stato: newStato })
-    .eq("id", documentoId)
-    .neq("stato", STATO_IN_INVIO);
+  iniziale: DocumentoNotificaSdi,
+  preparaPatch: (attuale: DocumentoNotificaSdi) => PatchNotificaSdi | null,
+): Promise<{ patch: PatchNotificaSdi | null; error: { message: string } | null }> {
+  const trasmissione = iniziale.sdi_id_trasmissione;
+  if (!trasmissione || trasmissione.startsWith("MAN-")) return { patch: null, error: null };
+  let attuale = iniziale;
+
+  for (let tentativo = 0; tentativo < 2; tentativo++) {
+    if (STATI_NON_AGGIORNABILI_SDI.some(stato => stato === attuale.stato)) break;
+    const patch = preparaPatch(attuale);
+    if (!patch) break;
+
+    // L'update verifica nello stesso statement i dati usati per calcolare il
+    // patch e l'identità della trasmissione. Zero righe richiede una rilettura.
+    let query = db.from("documenti_fiscali").update(patch.dati)
+      .eq("id", iniziale.id).eq("company_id", iniziale.company_id)
+      .eq("sdi_id_trasmissione", trasmissione).eq("trasmissione", "sdi")
+      .eq("stato", attuale.stato).is("deleted_at", null);
+    query = attuale.sdi_stato == null ? query.is("sdi_stato", null) : query.eq("sdi_stato", attuale.sdi_stato);
+    query = attuale.sdi_identificativo == null
+      ? query.is("sdi_identificativo", null)
+      : query.eq("sdi_identificativo", attuale.sdi_identificativo);
+    query = attuale.tipo_cliente == null
+      ? query.is("cliente_snapshot->>tipo_cliente", null)
+      : query.eq("cliente_snapshot->>tipo_cliente", attuale.tipo_cliente);
+    const { data: scritto, error } = await query.select("id").maybeSingle();
+    if (error || scritto) return { patch: scritto ? patch : null, error };
+    if (tentativo > 0) break;
+
+    const { data, error: erroreLettura } = await db.from("documenti_fiscali").select(COLONNE_NOTIFICA_SDI)
+      .eq("id", iniziale.id).eq("company_id", iniziale.company_id)
+      .eq("sdi_id_trasmissione", trasmissione).eq("trasmissione", "sdi")
+      .is("deleted_at", null).maybeSingle();
+    if (erroreLettura) return { patch: null, error: erroreLettura };
+    const corrente = data as DocumentoNotificaSdi | null;
+    // Anche l'esito potrebbe essere avanzato. Il chiamante ricalcola il
+    // patch da questa riga prima di ritentare.
+    if (!corrente || corrente.tipo_cliente !== iniziale.tipo_cliente) break;
+    attuale = corrente;
+  }
+  return { patch: null, error: null };
 }
 
 // ─── Canale di invio e firma delle fatture PA ─────────────────────────────────

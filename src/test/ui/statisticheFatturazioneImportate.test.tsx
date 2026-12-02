@@ -10,6 +10,12 @@ import { invalidaStatisticheFatturazione } from "@/lib/fatturazione/invalidaStat
 const mock = vi.hoisted(()=>({db:null as unknown as DbMinimo,download:vi.fn(),errorTable:""}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(name:string)=>{
   const q=mock.db.from(name);if(mock.errorTable===name) Object.assign(q,{then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data:null,error:new Error("Rete")}).then(resolve)});return q;
+},rpc:(name:string,args:{p_company:string})=>{
+  if(name!=="fattura_registro_vendite_snapshot") return mock.db.rpc(name,args);
+  if(mock.errorTable==="invoices") return Promise.resolve({data:null,error:new Error("Documenti da verificare")});
+  const native=(mock.db.tabelle.documenti_fiscali??[]).filter(d=>d.company_id===args.p_company&&!d.deleted_at).map(d=>({origine:"nativa",dati:d}));
+  const importate=(mock.db.tabelle.invoices??[]).filter(d=>d.company_id===args.p_company&&!d.deleted_at&&d.external_provider).map(d=>({origine:"importata",dati:d}));
+  return Promise.resolve({data:[...importate,...native],error:null});
 }}}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"a"}));
 vi.mock("@/lib/fatturazione/originaleEmessaImportata",()=>({scaricaFileOriginale:(...args:unknown[])=>mock.download(...args)}));
@@ -59,9 +65,39 @@ describe("Statistiche reali: nativo + importato",()=>{
     const csv=await mock.download.mock.calls[0][0].text();
     expect(csv).toContain("RSSMRA80A01H501U");expect(csv).toContain("Mario Rossi");expect(csv).toContain("FPR 2/26");expect(csv).toContain("-100,00");expect(csv).toContain("importata");expect(csv).not.toContain("9999");
   });
+  it("riconosce una sola emissione per l’omonima importata e conserva gli incassi della nativa scartata", async () => {
+    const n = mock.db.tabelle.documenti_fiscali[0];
+    Object.assign(n, { stato: "parzialmente_pagata", sdi_stato: "NS" });
+    mock.db.tabelle.invoices.push({
+      ...mock.db.tabelle.invoices[0], id: n.id, invoice_number: n.numero, issue_date: n.data_emissione,
+      subtotal: n.imponibile_totale, tax_amount: n.iva_totale, total: n.totale_documento, paid_amount: 7,
+    });
+    const { result } = renderHook(() => useDashboardBillingKPI("a"), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toMatchObject({
+      fatturato_mese: 900, fatture_emesse_mese: 1, incassato_mese: 200, da_incassare_totale: 0, scaduto: 0,
+    });
+    render(<ReportFatturazione />, { wrapper });
+    await screen.findByText(/di cui 3 importati/);
+    const months = JSON.parse(screen.getByTestId("mensile").textContent!);
+    expect(months.find((m: { mese: string }) => m.mese === "ott 26")).toMatchObject({ fatturato: 900, incassato: 207 });
+    fireEvent.click(screen.getByRole("button", { name: /Registro IVA CSV/ }));
+    const csv: string = await mock.download.mock.calls[0][0].text();
+    const omonime = csv.split("\n").filter(riga => riga.startsWith("1/26;2026-10-01;"));
+    expect(omonime).toHaveLength(1);
+    expect(omonime[0]).toMatch(/;importata$/);
+  });
   it("un errore del caricamento storico non diventa un falso totale zero o un totale incompleto",async()=>{
     mock.errorTable="invoices";render(<ReportFatturazione/>,{wrapper});
     expect(await screen.findByRole("alert")).toHaveTextContent("Nessun totale parziale");expect(screen.queryByRole("button",{name:/Registro IVA/})).toBeNull();
+  });
+  it("mantiene distinti i due documenti confermati anche se dati e importi coincidono",async()=>{
+    const n=mock.db.tabelle.documenti_fiscali[0];
+    mock.db.tabelle.invoices.push({id:"identica-ma-distinta",company_id:"a",deleted_at:null,external_provider:"xml_import",document_type:"invoice",status:"issued",invoice_number:n.numero,issue_date:n.data_emissione,client_company_name:"Mario Rossi",client_fiscal_code:"RSSMRA80A01H501U",subtotal:n.imponibile_totale,tax_amount:n.iva_totale,total:n.totale_documento,paid_amount:n.importo_pagato});
+    const righe=await caricaRegistroVendite("a");
+    expect(righe.filter(r=>r.id==="n"||r.id==="identica-ma-distinta")).toHaveLength(2);
+    expect(righe.filter(r=>r.id==="n"||r.id==="identica-ma-distinta").reduce((n,r)=>n+r.totale_documento,0)).toBe(2200);
+    expect(righe.some(r=>r.id==="estera_azienda")).toBe(false);
   });
   it("azienda obbligatoria e invalidazioni circoscritte dopo import/incassi",async()=>{
     await expect(caricaRegistroVendite("")).rejects.toThrow("azienda");

@@ -68,6 +68,7 @@ import { FattureSenzaImporti } from "./FattureSenzaImporti";
 import { COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE, csvLiquidazioneContabile, differenzaLipe, htmlLiquidazioneContabile, importiPerPeriodo, righeExcelLiquidazioneContabile, righeLiquidazione, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
 import { avvisoPeriodo, incompletiPerPeriodo, type DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
 import { useControlloIva } from "@/hooks/useControlloIva";
+import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
 import { PercorsoIva } from "@/components/contabilita/ControlloIva";
 import type { DestinazionePasso } from "@/lib/contabilita/percorsoIva";
 // Gli stessi strumenti IVA di Fatture → Fiscalità (23/11/2026): registri, liquidazione e LIPE, F24, impostazioni.
@@ -529,7 +530,13 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       qc.setQueryData<StatoEsercizioRiga | null>(chiave(companyId, "esercizio", anno),
         (e) => e ? { ...e, generato_il: new Date().toISOString(), generato_esito: { ...(e.generato_esito ?? {}), avvisi: r.avvisi ?? [], errori: r.errori, saltate_solo_testata: r.saltate_solo_testata } } : e);
     },
-    onError: (e) => toast.error(tTesto("Scritture non generate"), { description: messaggioErrore(e) }),
+    onError: (e) => {
+      const conflitto = (e as { code?: string } | null)?.code === "40001";
+      toast.error(tTesto("Scritture non generate"), {
+        description: conflitto ? tTesto("I dati sono in aggiornamento. Attendi qualche istante e riprova.") : messaggioErrore(e),
+        action: conflitto ? { label: tTesto("Riprova"), onClick: () => genera.mutate() } : undefined,
+      });
+    },
   });
   const stornate = useMemo(() => new Set((scritture.data ?? []).flatMap((s) => [...(s.storno_di ? [s.storno_di] : []), ...(s.stornata ? [s.id] : [])])), [scritture.data]);
   const elenco = scritture.data ?? [];
@@ -1757,6 +1764,8 @@ function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }
     : dove === "lipe" ? { iva: "liquidazione", iva_vista: "iva" }
     : dove === "f24" ? { iva: "liquidazione", iva_vista: "f24" }
     : { iva: "contabile" });
+  if (controllo.isPending) return <p role="status">{t("Caricamento…")}</p>;
+  if (controllo.isError) return <div className="space-y-3"><div role="alert">{t("Dati fiscali non disponibili: riprova prima di proseguire.")} <Button variant="outline" onClick={() => void controllo.refetch()}>{t("Riprova")}</Button></div>{String((controllo.error as { message?: string } | null)?.message ?? "").includes("Documenti potenzialmente sovrapposti") && <VerificaCollisioniFatture />}</div>;
   return (
     <div className="space-y-3">
       <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} />

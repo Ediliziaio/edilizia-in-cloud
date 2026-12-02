@@ -6,8 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
 import type { DatiPercorsoIva, LipeConfermata } from "@/lib/contabilita/percorsoIva";
+import { leggiDocumentiIva } from "@/lib/fatturazione/leggiDocumentiIva";
 
-// La vista fatture_vendite_iva e le colonne nuove non sono tutte nei tipi generati.
+// Le RPC e le colonne nuove non sono tutte nei tipi generati.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
@@ -40,8 +41,16 @@ async function leggiLipe(companyId: string, anno: number): Promise<{ lipe: LipeC
 
 const PAGINA = 1000;
 
+type ClienteFattura = { ragione_sociale?: string; denominazione?: string; nome?: string; cognome?: string };
+type EmessaSenzaImporti = {
+  data_emissione: string;
+  numero: string | null;
+  totale_documento: number | null;
+  cliente_snapshot: ClienteFattura | null;
+};
+
 /** Il nome del cliente dallo scatto salvato in fattura: ragione sociale, o nome e cognome. */
-function nomeCliente(c: { ragione_sociale?: string; denominazione?: string; nome?: string; cognome?: string } | null | undefined): string | null {
+function nomeCliente(c: ClienteFattura | null): string | null {
   if (!c) return null;
   const nome = c.ragione_sociale || c.denominazione || [c.nome, c.cognome].filter(Boolean).join(" ").trim();
   return nome || null;
@@ -60,16 +69,14 @@ async function tutteLePagine(leggi: (da: number, a: number) => PromiseLike<{ dat
 export function useControlloIva(companyId: string, anno: number) {
   return useQuery({
     queryKey: ["contabilita-generale", companyId, "controllo-iva", anno],
-    queryFn: async (): Promise<StatoControlloIva> => {
+    queryFn: async ({ signal }): Promise<StatoControlloIva> => {
       const dal = `${anno}-01-01`, al = `${anno}-12-31`;
       const [impostazioni, ricezione, emesse, ricevute, lipe, f24DaPagare, f24Pagati] = await Promise.all([
         db.from("fiscalita_impostazioni_iva").select("anno, periodicita").eq("company_id", companyId).eq("anno", anno).maybeSingle(),
         db.from("fatture_ricevute").select("id", { count: "exact", head: true }).eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .is("data_ricezione_sdi", null).is("ricezione_dichiarata_il", null),
-        tutteLePagine((da, a) => db.from("fatture_vendite_iva").select("data_emissione, numero, totale_documento, cliente_snapshot").eq("company_id", companyId)
-          .gte("data_emissione", dal).lte("data_emissione", al).is("deleted_at", null)
-          .or("imponibile_totale.is.null,iva_totale.is.null").order("data_emissione").range(da, a)),
+        leggiDocumentiIva<EmessaSenzaImporti>(companyId, dal, al, signal, true),
         tutteLePagine((da, a) => db.from("fatture_ricevute").select("data_fattura, numero_fattura, totale_documento, cedente_ragione_sociale").eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .or("imponibile_totale.is.null,iva_totale.is.null").order("data_fattura").range(da, a)),
@@ -91,11 +98,10 @@ export function useControlloIva(companyId: string, anno: number) {
         lipeRegistrate: lipe.registrate,
         f24Iva: f24DaPagare.error || f24Pagati.error ? null : { daPagare: f24DaPagare.count ?? 0, pagati: f24Pagati.count ?? 0 },
         senzaImporti: [
-          ...(emesse as Array<{ data_emissione: string; numero?: string | null; totale_documento?: number | null; cliente_snapshot?: { ragione_sociale?: string; denominazione?: string; nome?: string; cognome?: string } | null }>)
-            .map((r) => ({
-              data: r.data_emissione, lato: "emesse" as const, numero: r.numero ?? null,
-              controparte: nomeCliente(r.cliente_snapshot), totale: r.totale_documento ?? null,
-            })),
+          ...emesse.map((r) => ({
+            data: r.data_emissione, lato: "emesse" as const, numero: r.numero ?? null,
+            controparte: nomeCliente(r.cliente_snapshot), totale: r.totale_documento ?? null,
+          })),
           ...(ricevute as Array<{ data_fattura: string; numero_fattura?: string | null; totale_documento?: number | null; cedente_ragione_sociale?: string | null }>)
             .map((r) => ({
               data: r.data_fattura, lato: "ricevute" as const, numero: r.numero_fattura ?? null,

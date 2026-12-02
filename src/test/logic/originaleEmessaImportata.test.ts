@@ -6,8 +6,25 @@ import { LettoreXmlMinimo } from "../../../supabase/functions/_shared/xmlMinimo"
 import { originaleCorrispondeAllaFattura } from "../../../supabase/functions/_shared/originaleFatturaEmessa";
 import { bytesToBase64 } from "../../../supabase/functions/_shared/base64";
 
-const runtime = vi.hoisted(() => ({ db: null as unknown as DbMinimo, accesso: true, autenticato: true }));
-vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: () => runtime.db }));
+const runtime = vi.hoisted(() => ({ db: null as unknown as DbMinimo, accesso: true, autenticato: true, nascoste: [] as string[], righeNascoste: [] as string[], tettoRighe: 1000, pagineRighe: 0 }));
+vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: (_url: string, key: string, options?: { global?: { headers?: { Authorization?: string } } }) => {
+  if (key !== "test-anon") return runtime.db;
+  if (options?.global?.headers?.Authorization !== "Bearer demo") throw new Error("JWT mancante");
+  return Object.assign(Object.create(runtime.db), {
+    from: (tabella: string) => {
+      const query = runtime.db.from(tabella);
+      if (tabella === "invoice_lines") {
+        runtime.pagineRighe++;
+        const limit = query.limit.bind(query);
+        limit(runtime.tettoRighe);
+        query.limit = (richieste: number) => limit(Math.min(richieste,runtime.tettoRighe));
+      }
+      for (const id of tabella === "invoices" ? runtime.nascoste : tabella === "invoice_lines" ? runtime.righeNascoste : []) query.neq("id", id);
+      return query;
+    },
+    storage: { from: () => ({ download: scarica }) },
+  });
+} }));
 vi.mock("../../../supabase/functions/_shared/effectiveCompany.ts", () => ({ canAccessCompany: async () => runtime.accesso }));
 
 const XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -29,22 +46,45 @@ const archiviata = (extra: Riga = {}): Riga => ({
   client_company_name: letta.cliente.nome, client_fiscal_code: letta.cliente.cf, client_address: letta.cliente.indirizzo,
   client_city: letta.cliente.citta, client_zip: letta.cliente.cap, client_country: letta.cliente.paese,
   subtotal: letta.imponibile, tax_amount: letta.imposta, total: letta.totale, paid_amount: 80,
-  due_date: letta.scadenza, bank_iban: letta.iban, payment_method: letta.modalitaPagamento, ...extra,
+  piano_pagamento: letta.rate, condizioni_pagamento: letta.condizioniPagamento, due_date: letta.scadenza, bank_iban: letta.iban, payment_method: letta.modalitaPagamento, ...extra,
 });
 
 let carica: ReturnType<typeof vi.fn>;
 let rimuovi: ReturnType<typeof vi.fn>;
+let scarica: ReturnType<typeof vi.fn>;
 let handler: ((req: Request) => Promise<Response>) | null;
 
 beforeEach(() => {
   vi.stubGlobal("Blob", NodeBlob);
+  runtime.nascoste = []; runtime.righeNascoste = []; runtime.tettoRighe = 1000; runtime.pagineRighe = 0;
   runtime.db = new DbMinimo(); runtime.accesso = true; runtime.autenticato = true; handler = null;
   runtime.db.tabelle.companies = [{ id: "az-1", vat_number: "12345678901", name: "Impresa demo" }];
   runtime.db.tabelle.profiles = [{ id: "utente-1", company_id: "az-1", is_blocked: false }];
   runtime.db.tabelle.user_roles = [{ user_id: "utente-1", role: "company_admin" }];
+  const rpcOriginale = runtime.db.rpc.bind(runtime.db);
+  runtime.db.rpc = ((nome: string, args: Record<string, unknown> = {}) => {
+    if (nome !== "importa_xml_emessa_atomica") return rpcOriginale(nome, args);
+    runtime.db.rpcChiamate.push({ nome, args });
+    const corpi = args.p_corpi as Array<{ documento: Riga; righe: Riga[] }>;
+    const fatture = runtime.db.tabelle.invoices ?? [];
+    if (corpi.some((c) => fatture.some((f) => f.company_id === args.p_company && f.invoice_number === c.documento.invoice_number && f.document_type === c.documento.document_type && String(f.issue_date).slice(0, 4) === String(c.documento.issue_date).slice(0, 4)))) {
+      return Promise.resolve({ data: null, error: { code: "23505", message: "collisione" } });
+    }
+    const ids = corpi.map((c, i) => `invoices-${fatture.length + i + 1}`);
+    runtime.db.tabelle.invoices = [...fatture, ...corpi.map((c, i) => ({ ...c.documento, id: ids[i] }))];
+    runtime.db.tabelle.invoice_lines = [...(runtime.db.tabelle.invoice_lines ?? []), ...corpi.flatMap((c, i) => c.righe.map((r, j) => ({ ...r, id: `riga-${ids[i]}-${j}`, invoice_id: ids[i] })))];
+    return Promise.resolve({ data: ids, error: null });
+  }) as typeof runtime.db.rpc;
+  runtime.db.rpcs.importa_xml_emessa_originale_completo = ({ p_riferimento, p_fatture, p_righe }) => {
+    const ids = (runtime.db.tabelle.invoices ?? []).filter(i => i.external_xml_url === p_riferimento).map(i => i.id);
+    const righe = (runtime.db.tabelle.invoice_lines ?? []).filter(l => ids.includes(l.invoice_id)).map(l => l.id);
+    return JSON.stringify(ids.sort()) === JSON.stringify([...(p_fatture as string[])].sort()) &&
+      JSON.stringify(righe.sort()) === JSON.stringify([...(p_righe as string[])].sort());
+  };
   runtime.db.rpcs.riconcilia_cliente_emessa_importata = () => ({ status:"ok",anagrafica_id:"anag-1",customer_id:null,cliente_operativo_mancante:true });
   runtime.db.tabelle.marketing_contacts = [{ id: "cliente-1", company_id: "az-1", fiscal_code: letta.cliente.cf, deleted_at: null }];
   carica = vi.fn(async () => ({ error: null })); rimuovi = vi.fn(async () => ({ error: null }));
+  scarica = vi.fn(async () => ({ data: new NodeBlob([XML]), error: null }));
   Object.assign(runtime.db, { auth: { getUser: async () => ({ data: { user: runtime.autenticato ? { id: "utente-1" } : null } }) },
     storage: { from: vi.fn(() => ({ upload: carica, remove: rimuovi })) } });
 });
@@ -66,13 +106,47 @@ async function importa(corpo: Riga = {}, token = "Bearer demo") {
 
 function esistente(extra: Riga = {}) {
   runtime.db.tabelle.invoices = [archiviata(extra)];
-  runtime.db.tabelle.invoice_lines = letta.righe.map(r => ({ ...r, invoice_id: "inv-1" }));
+  runtime.db.tabelle.invoice_lines = letta.righe.map((r, i) => ({ ...r, id: `riga-${i}`, invoice_id: "inv-1" }));
 }
 
 describe("Originale emessa: confronto prima di collegarlo allo storico", () => {
   it("un cliente o dipendente senza accesso fatturazione non può importare emesse",async()=>{
     runtime.db.tabelle.user_roles=[{user_id:"utente-1",role:"customer"}];
     expect((await importa()).status).toBe(403);expect(runtime.db.scritture).toHaveLength(0);expect(carica).not.toHaveBeenCalled();
+  });
+  it("lo staff con sola lettura fatture viene fermato prima dell'archiviazione e della ricerca duplicati", async () => {
+    runtime.db.tabelle.user_roles = [{user_id:"utente-1", role:"company_staff"}];
+    runtime.db.tabelle.staff_permissions = [{user_id:"utente-1", company_id:"az-1", can_view_billing:true, can_manage_payments:false}];
+    esistente({external_xml_url:"fatture-xml/az-1/originale.xml"});
+    expect((await importa()).status).toBe(403);
+    expect(carica).not.toHaveBeenCalled(); expect(scarica).not.toHaveBeenCalled();
+    expect(runtime.db.rpcChiamate).toHaveLength(0);
+  });
+  it("lo staff abilitato alla scrittura può importare", async () => {
+    runtime.db.tabelle.user_roles = [{user_id:"utente-1", role:"company_staff"}];
+    runtime.db.tabelle.staff_permissions = [{user_id:"utente-1", company_id:"az-1", can_view_billing:true, can_manage_payments:true}];
+    expect((await importa()).status).toBe(200);
+  });
+  it("un duplicato nascosto dalla RLS produce solo il conflitto generico senza ID e senza download", async () => {
+    esistente({external_xml_url:"fatture-xml/az-1/originale.xml"});
+    runtime.nascoste = ["inv-1"];
+    const result = await importa();
+    expect(result.status).toBe(409); expect(result.data).not.toHaveProperty("id");
+    expect(result.data).not.toHaveProperty("ids"); expect(scarica).not.toHaveBeenCalled();
+  });
+  it.each(["corpo", "riga"])("verifica anche un %s aggiuntivo nascosto prima del confronto storage", async (tipo) => {
+    const percorso = "fatture-xml/az-1/originale.xml";
+    esistente({external_xml_url:percorso});
+    if (tipo === "corpo") {
+      runtime.db.tabelle.invoices.push(archiviata({id:"altro", external_id:"altro", external_xml_url:percorso}));
+      runtime.nascoste = ["altro"];
+    } else {
+      runtime.db.tabelle.invoice_lines.push({id:"nascosta", invoice_id:"inv-1", description:"Riservata"});
+      runtime.righeNascoste = ["nascosta"];
+    }
+    const result = await importa();
+    expect(result.status).toBe(409); expect(result.data).not.toHaveProperty("ids");
+    expect(scarica).not.toHaveBeenCalled(); expect(carica).not.toHaveBeenCalled();
   });
   it("una nuova emessa recupera l'anagrafica fiscale senza creare lead CRM",async()=>{
     const result=await importa();expect(result.status).toBe(200);expect(result.data.anagrafica_id).toBe("anag-1");
@@ -90,9 +164,15 @@ describe("Originale emessa: confronto prima di collegarlo allo storico", () => {
   ])("non collega un originale differente per %s", (campo, valore) => {
     expect(originaleCorrispondeAllaFattura(archiviata({ [campo]: valore }), letta, letta.righe.map(r => ({ ...r })))).toBe(false);
   });
-  it.each(["description", "quantity", "unit_price", "line_net", "tax_nature"])("controlla anche %s delle righe", campo => {
+  it.each(["description", "quantity", "unit_price", "line_net", "line_tax", "line_gross", "discount_percent", "tax_nature"])("controlla anche %s delle righe", campo => {
     const righe = letta.righe.map(r => ({ ...r, [campo]: typeof r[campo as keyof typeof r] === "number" ? 999 : "altra voce" }));
     expect(originaleCorrispondeAllaFattura(archiviata(), letta, righe)).toBe(false);
+  });
+  it("rifiuta rate o condizioni di pagamento diverse", () => {
+    const righe = letta.righe.map(r => ({ ...r }));
+    expect(originaleCorrispondeAllaFattura(archiviata({ condizioni_pagamento: "TP01" }), letta, righe)).toBe(false);
+    expect(originaleCorrispondeAllaFattura(archiviata({ piano_pagamento: [{ ...letta.rate[0], importo: 999 }] }), letta, righe)).toBe(false);
+    expect(originaleCorrispondeAllaFattura(archiviata({ piano_pagamento: [] }), letta, righe)).toBe(false);
   });
   it("senza righe rifiuta il collegamento automatico", () => {
     expect(originaleCorrispondeAllaFattura(archiviata(), letta, [])).toBe(false);
@@ -112,17 +192,103 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
     expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(Array.from(originale));
     expect(runtime.db.tabelle.invoice_lines[0].description).toBe("Posa serramenti");
   });
-  it("completa solo il riferimento XML: nessuna variazione di incassi, importi, righe o numero", async () => {
+  it("non collega automaticamente un originale allo storico anche se i dati fiscali coincidono", async () => {
     esistente(); const prima = structuredClone(runtime.db.tabelle.invoices[0]);
     const result = await importa();
-    expect(result.data).toMatchObject({ success: true, duplicate: true, completed: true, id: "inv-1" });
-    expect(runtime.db.scritture).toEqual([{ tabella: "invoices", tipo: "update", dati: { external_xml_url: expect.stringContaining("fatture-xml/az-1/") } }]);
-    expect({ ...runtime.db.tabelle.invoices[0], external_xml_url: null }).toEqual(prima);
+    expect(result.status).toBe(409);
+    expect(result.data.error).toContain("Non è possibile verificare");
+    expect(carica).not.toHaveBeenCalled();
+    expect(runtime.db.scritture).toHaveLength(0);
+    expect(runtime.db.tabelle.invoices[0]).toEqual(prima);
+  });
+  it("non collega un originale allo storico di un altro cliente con lo stesso numero e data", async () => {
+    esistente({ client_fiscal_code: "VRDLGI80A01H501B", client_vat_number: null });
+    const result = await importa();
+    expect(result.status).toBe(409);
+    expect(carica).not.toHaveBeenCalled();
+    expect(runtime.db.scritture).toHaveLength(0);
+  });
+  it("non collega un originale allo storico se manca un identificativo fiscale verificabile del cliente", async () => {
+    esistente({ client_vat_number: null, client_fiscal_code: null });
+    const result = await importa();
+    expect(result.status).toBe(409);
+    expect(result.data.error).toContain("Non è possibile verificare");
+    expect(carica).not.toHaveBeenCalled();
+    expect(runtime.db.scritture).toHaveLength(0);
   });
   it("un originale già presente non viene rimpiazzato", async () => {
     esistente({ external_xml_url: "fatture-xml/az-1/originale.xml" });
     expect((await importa()).data).toMatchObject({ duplicate: true });
     expect(carica).not.toHaveBeenCalled(); expect(runtime.db.scritture).toHaveLength(0);
+  });
+  it("stesso numero e data ma file diverso: non lo dichiara duplicato", async () => {
+    esistente({ external_xml_url: "fatture-xml/az-1/originale.xml" });
+    const result = await importa({ xml_content: XML.replace("Posa serramenti", "Fornitura serramenti") });
+    expect(result.status).toBe(409);
+    expect(result.data.error).toContain("non coincidono");
+    expect(carica).not.toHaveBeenCalled(); expect(runtime.db.scritture).toHaveLength(0);
+  });
+  it("originale non leggibile: non dichiara un duplicato non verificato", async () => {
+    esistente({ external_xml_url: "fatture-xml/az-1/originale.xml" });
+    scarica.mockResolvedValue({ data: null, error: { message: "offline" } });
+    expect((await importa()).status).toBe(503);
+    expect(runtime.db.scritture).toHaveLength(0);
+  });
+  it("importa e riconosce al retry un documento senza righe con originale identico", async () => {
+    const vuota = XML.replace(/<DettaglioLinee>[\s\S]*?<\/DettaglioLinee>/, "");
+    const prima = await importa({ xml_content: vuota });
+    expect(prima.status).toBe(200);
+    expect(runtime.db.tabelle.invoice_lines).toHaveLength(0);
+    scarica.mockResolvedValue({ data: new NodeBlob([vuota]), error: null });
+    const retry = await importa({ xml_content: vuota });
+    expect(retry.data).toMatchObject({ duplicate: true, id: prima.data.id });
+    expect(runtime.db.tabelle.invoices).toHaveLength(1);
+  });
+  it("retry di un XML senza righe è duplicato solo se l'originale coincide", async () => {
+    const vuota = XML.replace(/<DettaglioLinee>[\s\S]*?<\/DettaglioLinee>/, "");
+    const dati = leggiFatturaPA(vuota, new LettoreXmlMinimo())!;
+    esistente({ external_xml_url: "fatture-xml/az-1/originale.xml" });
+    runtime.db.tabelle.invoice_lines = [];
+    scarica.mockResolvedValue({ data: new NodeBlob([vuota]), error: null });
+    expect(dati.righe).toHaveLength(0);
+    expect((await importa({ xml_content: vuota })).data).toMatchObject({ duplicate: true });
+    scarica.mockResolvedValue({ data: new NodeBlob([XML]), error: null });
+    expect((await importa({ xml_content: vuota })).status).toBe(409);
+  });
+  it("riconosce tutte le 1.005 righe con un tetto REST di 137 righe per richiesta", async () => {
+    runtime.tettoRighe = 137;
+    const riga = XML.match(/<DettaglioLinee>[\s\S]*?<\/DettaglioLinee>/)![0];
+    const molte = XML.replace(riga, Array.from({length:1005}, (_, i) =>
+      riga.replace("<NumeroLinea>1</NumeroLinea>", `<NumeroLinea>${i+1}</NumeroLinea>`)).join(""));
+    const prima = await importa({xml_content: molte});
+    expect(prima.status).toBe(200);
+    scarica.mockResolvedValue({data:new NodeBlob([molte]), error:null});
+    expect((await importa({xml_content: molte})).data).toMatchObject({duplicate:true, id:prima.data.id});
+    expect(runtime.pagineRighe).toBe(9);
+    const verifica = runtime.db.rpcChiamate.find(r => r.nome === "importa_xml_emessa_originale_completo");
+    expect(verifica?.args.p_righe).toHaveLength(1005);
+  });
+  it("il nuovo tentativo non presenta come completa una fattura senza righe", async () => {
+    esistente({ external_xml_url: "fatture-xml/az-1/originale.xml" });
+    runtime.db.tabelle.invoice_lines = [];
+    const result = await importa();
+    expect(result.status).toBe(409);
+    expect(result.data.error).toContain("righe");
+    expect(runtime.db.scritture).toHaveLength(0);
+  });
+  it("se il salvataggio atomico fallisce non conserva testate parziali", async () => {
+    const rpc = runtime.db.rpc.bind(runtime.db);
+    runtime.db.rpc = ((nome: string, args: Record<string, unknown> = {}) => nome === "importa_xml_emessa_atomica"
+      ? Promise.resolve({ data: null, error: { code: "23502", message: "riga non valida" } }) : rpc(nome, args)) as typeof runtime.db.rpc;
+    const result = await importa();
+    expect(result.status).toBe(500);
+    expect(runtime.db.tabelle.invoices ?? []).toHaveLength(0);
+    expect(rimuovi).toHaveBeenCalledExactlyOnceWith([carica.mock.calls[0][0]]);
+  });
+  it("non legge un file appartenente a un'altra azienda", async () => {
+    esistente({ external_xml_url: "fatture-xml/az-2/originale.xml" });
+    expect((await importa()).status).toBe(409);
+    expect(scarica).not.toHaveBeenCalled();
   });
   it("stesso numero ma dati diversi: rifiuta, senza duplicare o cambiare lo storico", async () => {
     esistente({ total: 999 });
@@ -132,7 +298,7 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
   it("non sostituisce una fattura emessa nativamente", async () => {
     esistente({ external_provider: null });
     expect((await importa()).status).toBe(409);
-    expect(carica).not.toHaveBeenCalled(); expect(runtime.db.scritture).toHaveLength(0);
+    expect(rimuovi).toHaveBeenCalledExactlyOnceWith([carica.mock.calls[0][0]]); expect(runtime.db.scritture).toHaveLength(0);
   });
   it("rifiuta una fattura ricevuta prima di qualsiasi scrittura", async () => {
     runtime.db.tabelle.companies[0].vat_number = "99999999999";
@@ -158,6 +324,34 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
     expect((await importa({ originale_base64: bytesToBase64(new TextEncoder().encode("non XML")) })).status).toBe(422);
     expect(runtime.db.scritture).toHaveLength(0); expect(carica).not.toHaveBeenCalled();
   });
+  it("un XML multicorpo invia entrambi i documenti alla stessa operazione atomica", async () => {
+    const body = XML.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const multicorpo = XML.replace("</p:FatturaElettronica>", body.replace("FPR 10/26", "FPR 11/26") + "</p:FatturaElettronica>");
+    const result = await importa({ xml_content: multicorpo });
+    expect(result.status).toBe(200);
+    expect(result.data.ids).toHaveLength(2);
+    expect(runtime.db.rpcChiamate.filter(x => x.nome === "importa_xml_emessa_atomica")).toHaveLength(1);
+    expect(runtime.db.tabelle.invoices.map(x => x.invoice_number)).toEqual(["FPR 10/26", "FPR 11/26"]);
+  });
+  it("un corpo nascosto al retry blocca il lotto prima di scaricare l'originale del primo", async () => {
+    const corpo = XML.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const lotto = XML.replace("</p:FatturaElettronica>", corpo.replace("FPR 10/26", "FPR 11/26") + "</p:FatturaElettronica>");
+    const primo = await importa({xml_content: lotto});
+    runtime.nascoste = [primo.data.ids[1]];
+    const retry = await importa({xml_content: lotto});
+    expect(retry.status).toBe(409); expect(retry.data).not.toHaveProperty("ids");
+    expect(scarica).not.toHaveBeenCalled(); expect(carica).toHaveBeenCalledTimes(1);
+  });
+  it("al retry multicorpo verifica file e posizione di ogni documento", async () => {
+    const corpo = XML.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const lotto = XML.replace("</p:FatturaElettronica>", corpo.replace("FPR 10/26", "FPR 11/26") + "</p:FatturaElettronica>");
+    expect((await importa({ xml_content: lotto })).status).toBe(200);
+    expect(runtime.db.tabelle.invoices.map((f) => f.external_xml_body_index)).toEqual([0, 1]);
+    scarica.mockResolvedValue({ data: new NodeBlob([lotto]), error: null });
+    expect((await importa({ xml_content: lotto })).data).toMatchObject({ duplicate: true });
+    runtime.db.tabelle.invoices[1].external_xml_body_index = 0;
+    expect((await importa({ xml_content: lotto })).status).toBe(409);
+  });
   it("il vecchio invio di solo testo con encoding non UTF-8 chiede il file, senza archiviarlo corrotto", async () => {
     expect((await importa({ xml_content: XML.replace("UTF-8", "ISO-8859-1") })).status).toBe(422);
     expect(carica).not.toHaveBeenCalled();
@@ -177,16 +371,20 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
     expect((await importa()).status).toBe(500);
     expect(runtime.db.scritture).toHaveLength(0); expect(carica).not.toHaveBeenCalled();
   });
-  it("inserimento fallito: rimuove soltanto l'originale appena caricato", async () => {
-    const from = runtime.db.from.bind(runtime.db);
-    runtime.db.from = ((tabella: string) => {
-      const q = from(tabella);
-      if (tabella === "invoices") Object.assign(q, { single: async (): Promise<{ data: null; error: { message: string } }> => ({ data: null, error: { message: "insert failed" } }) });
-      return q;
-    }) as typeof runtime.db.from;
+  it("errore SQL certo: rimuove soltanto l'originale appena caricato", async () => {
+    const rpc = runtime.db.rpc.bind(runtime.db);
+    runtime.db.rpc = ((nome: string, args: Record<string, unknown> = {}) => nome === "importa_xml_emessa_atomica"
+      ? Promise.resolve({ data: null, error: { code: "23514", message: "insert failed" } }) : rpc(nome, args)) as typeof runtime.db.rpc;
     expect((await importa()).status).toBe(500);
     expect(rimuovi).toHaveBeenCalledExactlyOnceWith([carica.mock.calls[0][0]]);
-    expect(runtime.db.tabelle.invoices).toHaveLength(0);
+    expect(runtime.db.tabelle.invoices ?? []).toHaveLength(0);
+  });
+  it("esito di rete incerto: conserva il file che potrebbe essere già collegato", async () => {
+    const rpc = runtime.db.rpc.bind(runtime.db);
+    runtime.db.rpc = ((nome: string, args: Record<string, unknown> = {}) => nome === "importa_xml_emessa_atomica"
+      ? Promise.resolve({ data: null, error: { code: "", message: "timeout" } }) : rpc(nome, args)) as typeof runtime.db.rpc;
+    expect((await importa()).status).toBe(503);
+    expect(carica).toHaveBeenCalledOnce(); expect(rimuovi).not.toHaveBeenCalled();
   });
   it("storage fallito: non registra una nuova fattura", async () => {
     carica.mockResolvedValue({ error: { message: "offline" } });
@@ -194,16 +392,13 @@ describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", (
     expect(runtime.db.tabelle.invoices ?? []).toHaveLength(0);
     expect(runtime.db.scritture).toHaveLength(0);
   });
-  it("se il collegamento perde una corsa non dichiara successo e scarta soltanto il nuovo file", async () => {
-    esistente();
-    carica.mockImplementationOnce(async () => {
-      runtime.db.tabelle.invoices[0].external_xml_url = "fatture-xml/az-1/altro.xml";
-      return { error: null };
-    });
-    expect((await importa()).status).toBe(409);
-    const path = carica.mock.calls[0][0];
-    expect(rimuovi).toHaveBeenCalledExactlyOnceWith([path]);
-    expect(runtime.db.tabelle.invoices[0].external_xml_url).toBe("fatture-xml/az-1/altro.xml");
-    expect(runtime.db.tabelle.invoices[0].paid_amount).toBe(80);
+  it("fattura e nota di credito con stesso numero e data usano identità distinte", async () => {
+    esistente({ external_xml_url: "fatture-xml/az-1/originale.xml" });
+    const nota = XML.replace("<TipoDocumento>TD01</TipoDocumento>", "<TipoDocumento>TD04</TipoDocumento>");
+    const result = await importa({ xml_content: nota });
+    expect(result.status).toBe(200);
+    expect(runtime.db.tabelle.invoices).toHaveLength(2);
+    expect(runtime.db.tabelle.invoices[1]).toMatchObject({ document_type: "credit_note", external_id: `credit_note|${letta.numero}|${letta.data}` });
   });
+
 });

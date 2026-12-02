@@ -49,17 +49,20 @@ export default function CustomerInstallments() {
   const companyId = profile?.company_id ?? company?.id ?? null;
   const [filter, setFilter] = useState<FilterKey>("all");
 
-  const { data: installments = [], isLoading } = useQuery({
+  const { data: risultatoRate, isLoading, isFetching, isPlaceholderData, isError } = useQuery({
     queryKey: ["customer-installments", companyId, user?.id],
     queryFn: async () => {
-      if (!companyId) return [];
+      if (!companyId) return {rate: [], pianiDaVerificare: []};
       // Stessa regola della scheda commessa: saldo = residuo, varianti approvate, fatture pagate in parte.
-      const rate = await leggiRateCliente();
-      return rate.filter((r) => r.company_id === companyId);
+      const risultato = await leggiRateCliente();
+      return {rate: risultato.rate.filter((r) => r.company_id === companyId), pianiDaVerificare: risultato.pianiDaVerificare.filter(p => p.company_id === companyId)};
     },
     enabled: !!user?.id && !!companyId,
     staleTime: 2 * 60 * 1000,
   });
+
+  const installments = useMemo(() => risultatoRate?.rate ?? [], [risultatoRate?.rate]);
+  const pianiIncerti = risultatoRate?.pianiDaVerificare ?? [];
 
   // Group by order — filtra difensivamente rate con order null/mancante
   const orderGroups = useMemo(() => {
@@ -109,13 +112,17 @@ export default function CustomerInstallments() {
       .filter((g) => g.installments.length > 0);
   }, [orderGroups, filter]);
 
-  if (isLoading) {
+  if (isLoading || isFetching || isPlaceholderData) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
+
+  if (isError) return <div role="alert" className="p-6">I pagamenti non sono disponibili. Riprova più tardi.</div>;
+
+  if (installments.length === 0 && pianiIncerti.length > 0) return <div role="alert" className="p-6">Alcuni pagamenti sono da verificare. Contatta l'ufficio per conoscere gli importi.</div>;
 
   if (installments.length === 0) {
     return (
@@ -150,6 +157,8 @@ export default function CustomerInstallments() {
         </p>
       </div>
 
+      {pianiIncerti.length > 0 && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">Alcuni pagamenti sono da verificare. Sono mostrate solo le commesse con importi verificati; contatta l'ufficio per gli altri.</p>}
+      {pianiIncerti.length === 0 && <>
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-background border border-border/60 rounded-2xl p-4">
@@ -215,6 +224,7 @@ export default function CustomerInstallments() {
         </div>
       </div>
 
+      </>}
       {/* Filter tabs */}
       <div className="flex items-center gap-2.5 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-none">
         {filterButtons.map((fb) => (
@@ -276,7 +286,7 @@ export default function CustomerInstallments() {
 
               {/* Installment rows */}
               <div className="px-4 pb-4 space-y-3">
-                {orderInstallments.map((inst, idx) => {
+                {orderInstallments.map((inst) => {
                   const status = getInstallmentStatus(inst);
                   const cfg = statusConfig[status];
                   const Icon = cfg.icon;

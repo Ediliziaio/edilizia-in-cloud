@@ -6,11 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { OfficeSelect } from './OfficeSelect';
 import type { ContestoIncassiUnificati } from './FinancialSummary';
-import type { FatturaCommessa } from '@/lib/orders/fattureCommessa';
-import { riepilogoFattureCommessa } from '@/lib/orders/fattureCommessa';
+import { documentoConIncassi, riepilogoFattureCommessa, type FatturaCommessa } from '@/lib/orders/fattureCommessa';
 import { incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
 import { ripartoIncassiScadenze } from '@/lib/fatturazione/scadenzeFattura';
-import { isDocumentoEmesso, isNotaCredito, isTipoVendita } from '@/lib/fatturazione/registroVendite';
+import { isDocumentoScartatoSdi, isNotaCredito, isTipoVendita } from '@/lib/fatturazione/registroVendite';
 import { vociIncassi, statoVoceIncasso, voceAttiva, type VoceIncasso } from '@/lib/orders/elencoIncassi';
 import { formatCurrency } from '@/lib/formatters';
 import { useT } from '@/lib/campo/lingua/LinguaCampo';
@@ -37,11 +36,13 @@ function Cifra({ etichetta, valore, nota, notaConNumero, inRitardo }: { etichett
 export function DettaglioFatturaIncasso({ documento: d, onDownload, rataIncassata, documentUrl, canDownload = true }: {documentUrl?: (f: FatturaCommessa) => string; canDownload?: boolean; rataIncassata?: boolean; documento: FatturaCommessa; onDownload: (d:FatturaCommessa)=>void}) {
   const t = useT();
   const href = documentUrl?.(d) ?? urlDocumentoIncasso(d);
-  const cash = isTipoVendita(d.tipo) && !isNotaCredito(d.tipo) && isDocumentoEmesso(d.stato) && d.stato !== 'stornata';
+  const scartata = isDocumentoScartatoSdi(d.sdi_stato);
+  const cash = documentoConIncassi(d);
+  const esigibile = cash && !scartata;
   const quota = incassoQuotaCommessa(d);
   const importo = Number(d.importo_associato ?? d.totale_documento ?? d.totale_da_pagare);
   const scadenze = Array.isArray(d.scadenze_pagamento) ? d.scadenze_pagamento.filter(Boolean) : [];
-  const mostraScadenze = scadenze.length > 1 && isTipoVendita(d.tipo) && !isNotaCredito(d.tipo);
+  const mostraScadenze = !scartata && scadenze.length > 1 && isTipoVendita(d.tipo) && !isNotaCredito(d.tipo);
   // Ogni scadenza è della fattura intera, anche quando la commessa ne mostra solo una quota.
   const incassiPerScadenza = mostraScadenze && cash ? ripartoIncassiScadenze(scadenze, incassoQuotaCommessa({
     totale_da_pagare: d.totale_da_pagare, importo_pagato: d.importo_pagato, stornato: d.stornato,
@@ -50,8 +51,8 @@ export function DettaglioFatturaIncasso({ documento: d, onDownload, rataIncassat
     <div className="income-linked-document-info"><Link to={href} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><FileText className="h-3.5 w-3.5" aria-hidden />{tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} {d.numero || t("senza numero")}</Link><span className="text-xs text-muted-foreground">{dataIt(d.data_emissione)}{rataIncassata === undefined || statoVoceIncasso({key:d.id,documento:d}) !== (rataIncassata ? 'Incassata' : 'Da incassare') ? ` · ${t(statoVoceIncasso({key:d.id,documento:d}))}` : ''}</span>
       {!!d.copie_importate?.length && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{d.copie_da_verificare ? t("Copie da verificare") : t("Altra copia del documento")}</summary>{d.copie_da_verificare && <p className="text-amber-800">{t("Numero, stato o incassi diversi: verifica gli originali. I totali leggono il documento nativo.")}</p>}{d.copie_importate.map(c=><Link className="block text-primary hover:underline" key={c.id} to={`/azienda/documenti/importata/${c.id}`}>{t("Apri copia importata {numero}", { numero: c.numero })}</Link>)}</details>}
     </div>
-    <dl aria-label={t("Incassi fattura {numero}", { numero: d.numero })} className="income-linked-document-money" data-saldata={cash && quota.residuo <= 0 ? "" : undefined}><div><dt>{t("Importo fattura")}</dt><dd>{formatCurrency(isNotaCredito(d.tipo) ? -Math.abs(importo) : importo)}</dd></div><div><dt>{t("Incassato")}</dt><dd>{cash ? formatCurrency(quota.incassato) : '—'}</dd></div><div><dt>{t("Residuo")}</dt><dd data-due={cash && quota.residuo>0}>{cash ? formatCurrency(quota.residuo) : '—'}</dd></div></dl>
-    <div className="income-linked-document-actions"><Button variant="outline" size="sm" asChild><Link to={href}>{cash ? (quota.residuo > 0 ? t("Registra incasso") : t("Vedi incassi")) : t("Apri")}</Link></Button>{canDownload && d.origine!=='importata' && <Button type="button" variant="ghost" size="icon" aria-label={`PDF ${d.numero}`} onClick={()=>onDownload(d)}><Download className="h-4 w-4" aria-hidden /></Button>}</div>
+    <dl aria-label={t("Incassi fattura {numero}", { numero: d.numero })} className="income-linked-document-money" data-saldata={esigibile && quota.residuo <= 0 ? "" : undefined}><div><dt>{t("Importo fattura")}</dt><dd>{formatCurrency(isNotaCredito(d.tipo) ? -Math.abs(importo) : importo)}</dd></div><div><dt>{t("Incassato")}</dt><dd>{cash ? formatCurrency(quota.incassato) : '—'}</dd></div><div><dt>{t("Residuo")}</dt><dd data-due={esigibile && quota.residuo>0}>{esigibile ? formatCurrency(quota.residuo) : '—'}</dd></div></dl>
+    <div className="income-linked-document-actions"><Button variant="outline" size="sm" asChild><Link to={href}>{esigibile ? (quota.residuo > 0 ? t("Registra incasso") : t("Vedi incassi")) : t("Apri")}</Link></Button>{canDownload && d.origine!=='importata' && <Button type="button" variant="ghost" size="icon" aria-label={`PDF ${d.numero}`} onClick={()=>onDownload(d)}><Download className="h-4 w-4" aria-hidden /></Button>}</div>
     {mostraScadenze && (
       <div className="income-invoice-schedule">
         <span className="text-muted-foreground">{t("Scadenze della fattura")}</span>

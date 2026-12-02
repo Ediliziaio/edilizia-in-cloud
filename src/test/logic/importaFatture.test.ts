@@ -87,6 +87,32 @@ describe("Importa XML o PDF — quello che si vede prima di importare", () => {
     expect(emessa.soggetto).toBe("Cliente Prova Spa");
   });
 
+  it("un'emessa con numero già presente resta selezionata per il confronto del file", () => {
+    const xml = fattura({ cedente: MIA_PIVA, cessionario: FORNITORE_PIVA });
+    const gia = { conFile: new Set([chiaveFattura(xml, "attiva")!]), senzaFile: new Set<string>() };
+    const [voce] = costruisciVoci([voceXml("emessa.xml", xml)], [], MIA_PIVA, gia, parser);
+    expect(voce).toMatchObject({ stato: "pronta", inclusa: true });
+    expect(voce.nota).toContain("verificato");
+  });
+
+  it("non esclude una nota di credito per una fattura senza file con stesso numero e data", () => {
+    const xml = fattura({ cedente: MIA_PIVA, cessionario: FORNITORE_PIVA });
+    const nota = xml.replace("<TipoDocumento>TD01</TipoDocumento>", "<TipoDocumento>TD04</TipoDocumento>");
+    const gia = { conFile: new Set<string>(), senzaFile: new Set([chiaveFattura(xml, "attiva")!]) };
+    const [voce] = costruisciVoci([voceXml("nota.xml", nota)], [], MIA_PIVA, gia, parser);
+    expect(voce).toMatchObject({ stato: "pronta", inclusa: true });
+  });
+
+  it("mostra tutti i documenti emessi di un file anche se il primo numero è già presente", () => {
+    const xml = fattura({ cedente: MIA_PIVA, cessionario: FORNITORE_PIVA });
+    const corpo = xml.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const multicorpo = xml.replace("</p:FatturaElettronica>", corpo.replace("2026/114", "2026/115") + "</p:FatturaElettronica>");
+    const gia = { conFile: new Set([chiaveFattura(xml, "attiva")!]), senzaFile: new Set<string>() };
+    const [voce] = costruisciVoci([voceXml("lotto.xml", multicorpo)], [], MIA_PIVA, gia, parser);
+    expect(voce).toMatchObject({ stato: "pronta", inclusa: true });
+    expect(voce.documentiXml?.map((d) => d.numero)).toEqual(["2026/114", "2026/115"]);
+  });
+
   it("un file rotto in mezzo agli altri diventa una riga in errore e non ferma nessuno", () => {
     const voci = costruisciVoci(
       [voceXml("buona.xml", fattura()), voceXml("rotta.xml", "<Ordine><Riga/></Ordine>")],

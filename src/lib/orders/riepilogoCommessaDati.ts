@@ -6,7 +6,8 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Db = { from: (tabella: string) => any; storage?: any };
+import { importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito } from "@/lib/fatturazione/registroVendite";
+type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => PromiseLike<{ data: unknown; error: unknown }>; storage?: any };
 type Riga = Record<string, any>;
 
 /** Le parti del documento che si possono togliere prima di scaricarlo. */
@@ -48,9 +49,10 @@ export interface FatturaRiepilogo {
   data: string | null;
   scadenza: string | null;
   totale: number;
-  pagato: number;
+  pagato: number | null;
   pagataIl: string | null;
   stato: string;
+  sdi_stato?: string | null;
 }
 
 export interface OreRapportini {
@@ -71,6 +73,7 @@ export interface DatiRiepilogo {
   fasi: Riga[];
   fatture: FatturaRiepilogo[];
   fattureAnnullate: number;
+  fattureSoloNative?: boolean;
   contratti: Riga[];
   salSub: Riga[];
   ddt: Riga[];
@@ -103,7 +106,8 @@ const nomePersona = (p?: { first_name?: string | null; last_name?: string | null
 
 /**
  * La stessa fattura può stare sia in documenti_fiscali sia in invoices (emessa
- * dal gestionale o importata): una riga per numero. Le annullate si contano e basta.
+ * dal gestionale o importata). Uno scarto dello SDI lascia visibile l'emessa
+ * omonima. Le annullate si contano e basta.
  */
 export function fattureDiCommessa(documenti: Riga[], importate: Riga[]) {
   const per = new Map<string, FatturaRiepilogo>();
@@ -112,17 +116,19 @@ export function fattureDiCommessa(documenti: Riga[], importate: Riga[]) {
     if (d.tipo === "ddt" || !d.numero) continue;
     const numero = String(d.numero);
     if (d.stato === "annullata") { annullate.add(numero); continue; }
-    per.set(numero, {
+    per.set(`nativa:${numero}`, {
       numero, tipo: String(d.tipo).includes("nota") ? "nota_credito" : d.tipo === "proforma" ? "proforma" : "fattura",
       data: d.data_emissione ?? null, scadenza: d.data_scadenza ?? null, totale: num(d.totale_documento),
-      pagato: num(d.importo_pagato), pagataIl: d.pagato_at ?? null, stato: String(d.stato ?? ""),
+      pagato: num(d.importo_pagato), pagataIl: d.pagato_at ?? null, stato: String(d.stato ?? ""), sdi_stato: d.sdi_stato,
     });
   }
   for (const i of importate) {
     const numero = String(i.invoice_number ?? "");
-    if (!numero || per.has(numero) || annullate.has(numero)) continue;
+    const nativa = per.get(`nativa:${numero}`);
+    const chiave = `importata:${numero}`;
+    if (!numero || (nativa && !isDocumentoScartatoSdi(nativa.sdi_stato)) || per.has(chiave) || annullate.has(numero)) continue;
     if (i.status === "cancelled") { annullate.add(numero); continue; }
-    per.set(numero, {
+    per.set(chiave, {
       numero, tipo: i.document_type === "credit_note" ? "nota_credito" : i.document_type === "proforma" ? "proforma" : "fattura",
       data: i.issue_date ?? null, scadenza: i.due_date ?? null, totale: num(i.total), pagato: num(i.paid_amount),
       pagataIl: i.payment_date ?? null, stato: i.status === "paid" ? "pagata" : i.status === "draft" ? "bozza" : i.status === "credited" ? "stornata" : "emessa",
@@ -132,16 +138,64 @@ export function fattureDiCommessa(documenti: Riga[], importate: Riga[]) {
   return { fatture, annullate: annullate.size };
 }
 
+/** Proiezione atomica protetta: una quota incerta rende indisponibile la sezione. */
+export function fattureProtettePerRiepilogo(data: any) {
+  if (!data || !Array.isArray(data.native) || !Array.isArray(data.importate) || !Array.isArray(data.attribuzioni) || !Array.isArray(data.incassi)) throw new Error("Fatture non disponibili");
+  if (data.ambito != null && !["native", "completo"].includes(data.ambito)) throw new Error("Fatture non disponibili");
+  const soloNative = data.ambito === "native";
+  const numeroValido = (v: unknown) => v != null && !(typeof v === "string" && v.trim() === "") && Number.isFinite(Number(v));
+  const dataValidaSePresente = (v: unknown) => v == null || (typeof v === "string" && /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(v) && !Number.isNaN(Date.parse(v)));
+  const quote = new Map<string, Riga>();
+  for (const q of data.attribuzioni) {
+    if (!q.fattura_id || quote.has(q.fattura_id) || !["intera", "quota", "riferimento"].includes(q.stato) || (q.stato === "quota" && (!numeroValido(q.importo) || Number(q.importo) <= 0)) || (q.stato !== "quota" && q.importo != null)) throw new Error("Ripartizione fatture da verificare");
+    quote.set(q.fattura_id, q);
+  }
+  const idsNativi = new Set(data.native.map((d: Riga) => d.id));
+  if (data.attribuzioni.some((q: Riga) => q.stato !== "riferimento" && !idsNativi.has(q.fattura_id))) throw new Error("Documenti o ripartizioni non disponibili");
+  const incassi = new Map<string, Riga>();
+  for (const p of soloNative ? [] : data.incassi) {
+    if (!p.fattura_id || incassi.has(p.fattura_id) || !numeroValido(p.credito_quota) || !numeroValido(p.incassato_quota) || Number(p.credito_quota) < 0 || Number(p.incassato_quota) < 0 || Number(p.incassato_quota) > Number(p.credito_quota) + 0.001) throw new Error("Incassi da verificare");
+    incassi.set(p.fattura_id, p);
+  }
+  const fatture: FatturaRiepilogo[] = [];
+  let annullate = 0;
+  for (const [origine, righe] of [["nativa", data.native], ["importata", soloNative ? [] : data.importate]] as const) for (const d of righe as Riga[]) {
+    const q = origine === "nativa" ? quote.get(d.id) : null;
+    if (!d.id || !d.numero || (origine === "nativa" && !q)) throw new Error("Ripartizione fatture da verificare");
+    if (![d.data_emissione, d.data_scadenza, d.pagato_at].every(dataValidaSePresente)) throw new Error("Date dei documenti da verificare");
+    if (q?.stato === "riferimento") continue;
+    if (["annullata", "annullato", "cancelled", "canceled", "void", "deleted"].includes(d.stato) ||
+      (d.stato === "rifiutata" && !isDocumentoScartatoSdi(d.sdi_stato))) { annullate++; continue; }
+    if (d.tipo === "ddt") continue;
+    const totale = q?.stato === "quota" ? Number(q.importo) : Number(d.totale_documento);
+    if (!numeroValido(d.totale_documento) || !Number.isFinite(totale) || (origine === "importata" && !numeroValido(d.importo_pagato)) || (q?.stato === "quota" && Number(d.stornato) > 0 && totale < Math.abs(Number(d.totale_documento)) - 0.005)) throw new Error("Importi da verificare");
+    // I due archivi possono conservare lo stesso UUID: le proiezioni del
+    // registro incassi appartengono soltanto ai documenti nativi.
+    const credito = origine === "nativa" ? incassi.get(d.id) : undefined;
+    const isNota = isNotaCredito(d.tipo);
+    const conIncassi = isDocumentoEmesso(d.stato) && d.stato !== "stornata";
+    if (!soloNative && origine === "nativa" && conIncassi && !isNota && d.tipo !== "proforma" && !credito) throw new Error("Incassi da verificare");
+    fatture.push({ numero: String(d.numero), tipo: isNota ? "nota_credito" : d.tipo === "proforma" ? "proforma" : "fattura", data: d.data_emissione ?? null, scadenza: d.data_scadenza ?? null, totale, pagato: soloNative ? null : credito ? Number(credito.incassato_quota) : num(d.importo_pagato), pagataIl: soloNative ? null : d.pagato_at ?? null, stato: String(d.stato ?? ""), sdi_stato: d.sdi_stato });
+  }
+  return { fatture: fatture.sort((a, b) => String(a.data).localeCompare(String(b.data))), annullate, soloNative };
+}
+
 /** Emesso e incassato: la nota di credito sottrae, la proforma non è un documento fiscale. */
 export function totaliFatture(fatture: FatturaRiepilogo[]) {
-  const t = { emesso: 0, incassato: 0 };
+  const t = { emesso: 0, incassato: 0, residuo: 0 };
   for (const f of fatture) {
-    if (f.tipo === "proforma" || f.stato === "bozza") continue;
-    const segno = f.tipo === "nota_credito" ? -1 : 1;
-    t.emesso += segno * f.totale;
-    t.incassato += segno * f.pagato;
+    if (f.tipo === "proforma" || !isDocumentoEmesso(f.stato)) continue;
+    const pagato = importoConSegno(f.tipo, f.pagato);
+    if (isDocumentoScartatoSdi(f.sdi_stato)) {
+      if (f.tipo !== "nota_credito" && f.stato !== "stornata") t.incassato += pagato;
+      continue;
+    }
+    const emesso = importoConSegno(f.tipo, f.totale);
+    t.emesso += emesso;
+    t.incassato += pagato;
+    t.residuo += emesso - pagato;
   }
-  return { emesso: tondo(t.emesso), incassato: tondo(t.incassato), residuo: tondo(t.emesso - t.incassato) };
+  return { emesso: tondo(t.emesso), incassato: tondo(t.incassato), residuo: tondo(t.residuo) };
 }
 
 /**
@@ -403,15 +457,27 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     }
   };
   const interno = !opzioni.perCliente;
+  const leggiFattureProtette = async () => {
+    if (!permessi.vedeFatture) return null;
+    try {
+      if (!db.rpc || !opzioni.companyId) throw new Error("Azienda non disponibile");
+      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId });
+      if (error) throw error;
+      return fattureProtettePerRiepilogo(data);
+    } catch (e) {
+      console.error("[Riepilogo commessa] Fatture:", e);
+      nonLette.push("Fatture");
+      return null;
+    }
+  };
   const seInterno = (nome: string, crea: () => PromiseLike<{ data: unknown; error: unknown }>, ammesso = true) =>
     interno && ammesso ? leggi(nome, crea()) : Promise.resolve([] as Riga[]);
 
-  const [articoli, fasi, documenti, importate, contratti, salSub, verbaliSub, ddt, uscite, attivita, appuntamenti, sopralluoghi, ticket,
+  const [articoli, fasi, fattureProtette, contratti, salSub, verbaliSub, ddt, uscite, attivita, appuntamenti, sopralluoghi, ticket,
     rapportini, mezzi, foto, allegati, pos, duvri, verbali, firme, storico, segnalazioni, errori, note] = await Promise.all([
     seInterno("Fornitori degli articoli", () => db.from("order_items").select("id, supplier:suppliers(name)").eq("order_id", orderId)),
     leggi("Fasi di lavorazione", db.from("order_work_phases").select("id, name, position, status, start_date, end_date, percentuale, notes").eq("order_id", orderId).order("position")),
-    permessi.vedeFatture ? leggi("Fatture", db.from("documenti_fiscali").select("tipo, numero, data_emissione, data_scadenza, stato, totale_documento, importo_pagato, pagato_at").eq("ordine_id", orderId).is("deleted_at", null)) : Promise.resolve([] as Riga[]),
-    permessi.vedeFatture ? leggi("Fatture", db.from("invoices").select("invoice_number, document_type, status, issue_date, due_date, total, paid_amount, payment_date").eq("order_id", orderId).is("deleted_at", null)) : Promise.resolve([] as Riga[]),
+    leggiFattureProtette(),
     seInterno("Contratti di subappalto", () => db.from("contratti_subappalto").select("id, numero_contratto, descrizione_lavori, importo_contrattuale, ritenuta_garanzia_pct, data_inizio, data_fine_prevista, stato, firmato_il, subappaltatore:subappaltatori_sicurezza(ragione_sociale)").eq("order_id", orderId), permessi.vedeSubappalti),
     seInterno("SAL dei subappaltatori", () => db.from("sal_subappaltatori").select("id, contratto_id, numero_sal, data_emissione, importo_lordo, ritenuta_importo, importo_netto, stato, data_pagamento, subappaltatore:subappaltatori_sicurezza(ragione_sociale)").eq("order_id", orderId).order("data_emissione"), permessi.vedeSubappalti),
     seInterno("SAL dei subappaltatori", () => db.from("sal_sub_verbali").select("sal_id, accettato_il, accettato_da").eq("order_id", orderId), permessi.vedeSubappalti),
@@ -447,7 +513,7 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     ? await leggi("Dati dell'azienda", db.from("companies").select("name, logo_url, brand_primary_color, vat_number, phone, email, pec, legal_address, legal_city, legal_province, legal_postal_code").eq("id", opzioni.companyId).limit(1))
     : [];
 
-  const { fatture, annullate } = fattureDiCommessa(documenti, importate);
+  const { fatture, annullate, soloNative } = fattureProtette ?? { fatture: [], annullate: 0, soloNative: false };
   const accettazioni = new Map(verbaliSub.map((v) => [v.sal_id, v]));
   return {
     permessi,
@@ -456,6 +522,7 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     fasi: fasi.map((f) => ({ ...f, sottofasi: sottofasi.filter((s) => s.phase_id === f.id) })),
     fatture,
     fattureAnnullate: annullate,
+    fattureSoloNative: soloNative,
     contratti,
     salSub: salSub.map((s) => ({ ...s, accettato_il: accettazioni.get(s.id)?.accettato_il ?? null })),
     ddt,

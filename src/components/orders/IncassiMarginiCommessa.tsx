@@ -138,7 +138,8 @@ export function QuadroIncassiMargini({
           {statoBonifici === "riservato" ? <p className="text-sm text-muted-foreground">{t("Registro riservato all’amministrazione.")}</p>
             : statoBonifici === "errore" ? <p className="text-sm text-muted-foreground">{t("Dati dei bonifici non disponibili.")}</p>
               : statoBonifici === "in_caricamento" ? <p className="text-sm text-muted-foreground">{t("Caricamento…")}</p>
-                : bonifici.lordo === 0 ? <p className="text-sm text-muted-foreground">{t("Nessun bonifico parlante registrato.")}</p>
+                : bonifici.da_verificare ? <p role="alert" className="text-sm text-muted-foreground">{t("La ripartizione dei bonifici tra le commesse è da verificare. I totali bancari non sono disponibili.")}</p>
+                  : bonifici.lordo === 0 ? <p className="text-sm text-muted-foreground">{t("Nessun bonifico parlante registrato.")}</p>
                   : <dl className="space-y-1.5">
                     <Importo voce={t("Bonifici lordi")}>{formatCurrency(bonifici.lordo)}</Importo>
                     <Importo voce={t("Trattenuta dalla banca")}>{formatCurrency(bonifici.ritenuta)}</Importo>

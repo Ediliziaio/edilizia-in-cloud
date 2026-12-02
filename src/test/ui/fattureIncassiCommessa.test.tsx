@@ -39,6 +39,32 @@ describe('Fatture e incassi nella commessa',()=>{
     expect(screen.getByRole('link',{name:'FT-1'})).toHaveAttribute('href','/azienda/documenti/importata/f1');
     expect(screen.queryByRole('button',{name:'PDF FT-1'})).toBeNull();
   });
+  it('associa la rata solo alla nativa scartata con UUID uguale al documento importato', () => {
+    show({ documents: [
+      doc({ origine: 'nativa', sdi_stato: 'NS', stato: 'parzialmente_pagata', importo_pagato: 20 }),
+      doc({ origine: 'importata', numero: 'FT-IMP', stato: 'emessa', importo_pagato: 7 }),
+    ] });
+    const nativa = screen.getByRole('link', { name: 'FT-1' }).closest('tr');
+    const importata = screen.getByRole('link', { name: 'FT-IMP' }).closest('tr');
+    expect(nativa).toHaveTextContent('Scartata dallo SDI');
+    expect(nativa).toHaveTextContent('Acconto 30%');
+    expect(nativa).toHaveTextContent('20,00');
+    expect(importata).toHaveTextContent('Nessuna rata collegata');
+    const summary = screen.getByLabelText('Riepilogo fatture della commessa');
+    expect(summary).toHaveTextContent('Fatturato emesso122,00');
+    expect(summary).toHaveTextContent('Incassato sulle fatture27,00');
+    expect(summary).toHaveTextContent('Da incassare sulle fatture115,00');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Cerca fattura della commessa' }), { target: { value: 'Acconto 30%' } });
+    expect(screen.queryByRole('link', { name: 'FT-IMP' })).toBeNull();
+  });
+  it('per un ruolo che vede solo il gestionale mantiene l’elenco e omette i totali', () => {
+    show({ documents: [doc({ stato: 'parzialmente_pagata', importo_pagato: 20 })], soloNative: true });
+    expect(screen.getByText(/^Sono visibili solo i documenti del gestionale/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Riepilogo fatture della commessa')).toBeNull();
+    const row = screen.getByRole('link', { name: 'FT-1' }).closest('tr');
+    expect(row).toHaveTextContent('Emessa');
+    expect(row).not.toHaveTextContent('20,00');
+  });
   it('le copie con incassi discordanti hanno un avviso e conservano gli originali',()=>{
     show({documents:[doc({copie_importate:[{id:'i1',numero:'FT-1'}],copie_da_verificare:true})]});
     fireEvent.click(screen.getByText('Copie con dati diversi · verifica'));

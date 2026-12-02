@@ -1,0 +1,61 @@
+# Ripresa del lavoro su fatture e commesse
+
+Stato del 2 dicembre 2026: lavoro recuperato e proseguito localmente. Nessuna pubblicazione o modifica del database di produzione. Le migrazioni 14100 e 14200 conservano il blocco iniziale intenzionale. Questo documento aggiorna i resoconti precedenti senza considerarne automaticamente risolti i limiti.
+
+## Copie conservate
+
+- Chat originale, sorgenti completi, modifiche e prove originarie: `/Users/andriciuc/recuperi/edilizia-in-cloud-2026-12-02-131852`.
+- Backup incrementale verificato con SHA256 dei 153 file presenti prima del riallineamento: sottocartella `avanzamento-20261202-144317`.
+- Cartella originale preservata: `/Users/andriciuc/worktrees/ciclo-materiali-main-415-20261201`.
+- Integrazione separata: `/Users/andriciuc/worktrees/ripresa-fatture-multi-20261202`, ramo `codex/ripresa-fatture-multi-20261202`, base `origin/main` verificata `07c134e6d44ef9acc5e51cf090806e3c18ffa640`.
+- Il commit recuperato `4654d9a6d` è stato riportato come `c913a2a0e`; i conflitti nelle traduzioni mantengono le chiavi di entrambi i lavori.
+
+## Copertura verificata
+
+| Percorso | Risultato e limite |
+| --- | --- |
+| Registro vendite | Snapshot scalare STABLE: 1.573 righe tramite PostgREST con limite REST di due righe, nessuna combinazione di pagine di istanti diversi. Permessi e collisioni controllati prima dei dati. |
+| Collisioni | Versione globale non riutilizzata, UUID condivisi rinumerati, blocco ordinato dei bucket vecchi e nuovi, modifica e cancellazione concorrenti. La conferma Distinti riguarda le versioni osservate. |
+| Incassi e storni | Quote esplicite, registro degli eventi, richieste persistenti e recupero dopo 504/ricarica; gruppo prima nota, banca, effetti e F24 provati su dati sintetici. Le scritture prive di adattatore commerciale rimangono rifiutate. |
+| Notifiche SDI | Controllo concorrente della trasmissione effettiva: uno scarto tardivo non azzera l'incasso né sovrascrive una nuova trasmissione. Provider simulato; persistenza verificata con PostgreSQL e REST locali. |
+| Stato NS | Escluso dagli importi emessi e dai residui, compresa la variante con spazi/minuscole. Il denaro già incassato resta registrato. |
+| Quote bancarie | Una percentuale della fattura non dimostra l'attribuzione di ritenute, commissioni e accredito del singolo bonifico. Gli importi non verificabili restano sospesi; gli incassi espliciti 20/10 restano visibili. |
+| Compatibilità con main | Il catalogo online contiene dispatcher commerciali assenti nei cloni iniziali. La 125900 risolve e convalida i delegati reali senza dipendere dagli OID. I corpi sono aggiornati preservando dispatcher, guardie e ACL. |
+| Permessi delle commesse | Controllati sia il predicato diretto sia gli antenati, per visualizzazione e valori. Provate pipeline/opportunità discordanti, note di credito collegate riservate, cliente e altra azienda. |
+
+## Difetti corretti e revisione residua
+
+| Difetto | Stato |
+| --- | --- |
+| Importi mancanti interpretati come zero nel registro | Validazione esplicita, mantenuti zero e bozze legittimi. |
+| Documento distinto soppresso dalle euristiche legacy | Le letture protette usano le fonti separate; rimangono lettori legacy da censire. |
+| Doppia registrazione dopo risposta persa | Chiavi persistenti e ripristino del risultato nei percorsi provati. |
+| Stesse identità in archivi differenti | Origine inclusa nelle chiavi e nella selezione del documento. |
+| Nuovi permessi aggirati da una copia SECURITY DEFINER | Aggiornamento dei delegati e controlli dello scope effettivo; portale e importazione XML verificati indipendentemente sul clone corrente. |
+| Totale IVA su una fonte nascosta dalla RLS | Confronto delle fonti effettivamente visibili e complete nello stesso snapshot: dati mancanti rifiutati con 42501. Verificati vendite, righe, acquisti e protocolli. |
+| Riconciliazione di copie dello stesso documento | Non completata. La proposta non trasferisce dati, non nasconde righe e non sblocca i totali. |
+
+## Prestazioni e controlli
+
+| Prova | Esito |
+| --- | --- |
+| Registro IVA, 1.000 fatture e 5.000 righe, governance assente | Mediana 0,858 s. |
+| Stesso carico, governance attiva nell'azienda | Mediana 2,429 s; massimo 2,496 s. |
+| Stesso carico, governance attiva soltanto altrove | Mediana 1,899 s. |
+| Controllo annuale dei dati mancanti | Mediane 0,211 / 0,911 / 0,828 s nei tre casi. |
+| Confronto delle autorizzazioni del registro | 81 confronti di risposte/righe e 40 verifiche di membership, revoca e cambio attore superati. |
+| Liquidazione IVA ristretta completa, 1.000 fatture e 5.000 righe | Mediana 3,21 s (prima del controllo 1,80 s); massimo 3,71 s. |
+| Resolver delle RPC | Otto gruppi reali, fallback storico, rifiuto di metadati incoerenti e suffissi alternativi superati. |
+| Frontend integrato | 735 test su 66 file superati dopo l’integrazione su main e l’allineamento delle fixture alle migrazioni reali. |
+| TypeScript mirato | 145 file modificati senza errori. Non equivale al controllo dell'intero progetto. |
+| Lint CI sulla copia aggiornata | Zero regressioni per file/regola; 725 errori pregressi e 3.985 avvisi. I nuovi file richiedono anche verifica esplicita o inserimento nell'indice. |
+
+Il prototipo di ottimizzazione basato sulla vecchia membership SQL è stato scartato: il catalogo reale usa già helper differenti. I tempi riguardano il clone locale con dati sintetici e non costituiscono una misura di produzione.
+
+## Condizioni ancora necessarie per il rilascio
+
+Il portale è stato verificato anche quando una rata dipende da una fattura riservata: la commessa visibile resta con piano da verificare e senza importi. Il retry XML conserva tutti gli identificativi delle 1.005 righe anche con un tetto REST simulato di 137 righe. SQL e Deno sono stati verificati separatamente.
+
+Completare la protezione del download XML e la sua revisione; provare tutte le migrazioni sullo schema completo corrente senza grant aggiunti per comodità; censire le letture e scritture contabili legacy ancora coinvolte. Restano da dimostrare backfill concorrente, riconciliazione atomica dei documenti identici e versioni immutabili degli originali. I blocchi iniziali non vanno rimossi soltanto perché passano le suite mirate.
+
+Il catalogo corrente conferma un ulteriore vincolo di applicazione della policy Storage: postgres non è superuser e non appartiene a supabase_storage_admin, proprietario di storage.objects. Non sono stati aggiunti ruoli, privilegi o cambi di proprietà nel database online. La nuova policy deve avere un preflight esplicito ed essere applicata da un soggetto già autorizzato; il test locale non dimostra tale capacità in produzione.

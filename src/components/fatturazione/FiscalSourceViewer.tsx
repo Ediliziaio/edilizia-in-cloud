@@ -16,28 +16,38 @@ import { formatCurrency } from "@/lib/formatters";
 import { Link } from "react-router-dom";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { leggiDocumentiIva } from "@/lib/fatturazione/leggiDocumentiIva";
 export function FiscalSourceViewer({
   id,
   label,
   type,
+  date,
+  origin,
 }: {
   id: string;
   label: string;
   type: "vendite" | "acquisti";
+  date?: string;
+  origin?: "nativa" | "importata" | null;
 }) {
   const t = useT();
   const company = useEffectiveCompanyId(),
     [open, setOpen] = useState(false);
   const q = useQuery({
-    queryKey: ["fiscal-original", company, type, id],
+    queryKey: ["fiscal-original", company, type, origin, id, date],
     enabled: open && !!company,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      if (type === "vendite") {
+        if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Data del documento da verificare");
+        const righe = await leggiDocumentiIva<Record<string, unknown>>(company!, date, date, signal);
+        const corrispondenti = righe.filter(r => r.id === id && (!origin || r.origine === origin));
+        if (corrispondenti.length !== 1) throw new Error("Documento sorgente da verificare");
+        return corrispondenti[0];
+      }
       const { data, error } = await supabase
-        .from(type === "acquisti" ? "fatture_ricevute" : "fatture_vendite_iva" as never)
+        .from("fatture_ricevute")
         .select(
-          type === "acquisti"
-            ? "id,numero_fattura,data_fattura,data_ricezione_sdi,cedente_ragione_sociale,imponibile_totale,iva_totale,totale_documento,riepilogo_iva,stato,xml_raw"
-            : "id,numero,data_emissione,cliente_snapshot,imponibile_totale,iva_totale,totale_documento,riepilogo_iva,stato,origine",
+          "id,numero_fattura,data_fattura,data_ricezione_sdi,cedente_ragione_sociale,imponibile_totale,iva_totale,totale_documento,riepilogo_iva,stato,xml_raw",
         )
         .eq("company_id", company!)
         .eq("id", id)
@@ -135,9 +145,9 @@ export function FiscalSourceViewer({
                   )}
                 </pre>
               </details>
-              {type === "vendite" && source.origine !== "importata" && (
+              {type === "vendite" && (
                 <Button asChild variant="outline">
-                  <Link to={`/azienda/documenti/${id}/dettaglio`}>
+                  <Link to={source.origine === "importata" ? `/azienda/documenti/importata/${id}` : `/azienda/documenti/${id}/dettaglio`}>
                     {t("Apri documento completo")}
                   </Link>
                 </Button>

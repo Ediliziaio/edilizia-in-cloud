@@ -50,8 +50,11 @@ Deno.serve(async (req) => {
     const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
     if (!token) return json({ error: "Autenticazione richiesta" }, 401);
 
-    const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
-    const { data: { user } } = await anon.auth.getUser(token);
+    const lettore = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: { user } } = await lettore.auth.getUser(token);
     if (!user) return json({ error: "Non autorizzato" }, 401);
 
     const corpo = await req.json();
@@ -70,9 +73,9 @@ Deno.serve(async (req) => {
     const ruoliQui = await ruoliNellAzienda(supabase,user.id,company_id);
     const amministratore = ruoliQui.includes("company_admin") || (ruoliQui.includes("super_admin") && isSuperAdminEmailAllowed(user.email));
     if (!amministratore) {
-      const { data: permessi } = await supabase.from("staff_permissions").select("can_view_billing")
+      const { data: permessi } = await supabase.from("staff_permissions").select("can_view_billing, can_manage_payments")
         .eq("company_id",company_id).eq("user_id",user.id).maybeSingle();
-      if (!ruoliQui.some(r => ["company_staff","salesperson"].includes(r)) || !permessi?.can_view_billing) {
+      if (!ruoliQui.some(r => ["company_staff","salesperson"].includes(r)) || !permessi?.can_view_billing || !permessi.can_manage_payments) {
         return json({ error:"Non hai il permesso di importare fatture per questa azienda." },403);
       }
     }
@@ -98,8 +101,17 @@ Deno.serve(async (req) => {
 
     // deno_dom soddisfa l'interfaccia strutturalmente; il cast serve solo a
     // togliere di mezzo la differenza fra i tipi delle due implementazioni.
-    const fattura = leggiFatturaPA(String(xml_content), new LettoreXmlMinimo());
-    if (!fattura) return json({ error: "XML non leggibile come fattura elettronica." }, 422);
+    const parser = new LettoreXmlMinimo();
+    let documentoXml;
+    try { documentoXml = parser.parseFromString(String(xml_content), "text/xml"); }
+    catch { return json({ error: "XML non leggibile come fattura elettronica." }, 422); }
+    const numeroCorpi = documentoXml?.getElementsByTagName("FatturaElettronicaBody").length ?? 0;
+    if (numeroCorpi < 1 || numeroCorpi > 100) return json({ error: "Il file deve contenere da 1 a 100 fatture leggibili." }, 422);
+    const parserDocumento = { parseFromString: () => documentoXml };
+    const corpi = Array.from({ length: numeroCorpi }, (_, i) => leggiFatturaPA(String(xml_content), parserDocumento, i));
+    if (corpi.some((f) => !f)) return json({ error: "Uno dei documenti XML non è leggibile: nessuna fattura è stata importata." }, 422);
+    const fatture = corpi.filter((f): f is NonNullable<typeof f> => f !== null);
+    const fattura = fatture[0];
 
     // PALETTO 1 — la direzione la stabilisce il server.
     const { data: azienda } = await supabase
@@ -114,122 +126,112 @@ Deno.serve(async (req) => {
       }, 422);
     }
 
-    const externalId = `${fattura.numero}|${fattura.data}`;
-
-    // Gia' importata da qui: e' un duplicato, non un errore.
-    const { data: gia, error: errCerca } = await supabase
-      .from("invoices").select("*")
-      .eq("company_id", company_id)
-      .eq("external_provider", PROVIDER)
-      .eq("external_id", externalId)
-      .maybeSingle();
-    if (errCerca) return json({ error: "Impossibile verificare se la fattura è già importata. Riprova: nessun documento è stato creato." }, 500);
-    if (gia) {
-      if (gia.deleted_at) return json({ error: "La fattura è nel cestino. Non ho modificato né duplicato il documento." }, 409);
-      if (gia.external_xml_url) return json({ success: true, duplicate: true, id: gia.id });
-      const { data: righe, error: errRighe } = await supabase.from("invoice_lines").select("*").eq("invoice_id", gia.id);
-      if (errRighe) return json({ error: "Impossibile verificare le righe della fattura già importata. Non ho modificato nulla." }, 500);
-      if (!originaleCorrispondeAllaFattura(gia, fattura, righe ?? [])) {
-        return json({ error: "Lo stesso numero è già importato, ma i dati o le righe non corrispondono all'XML. Non ho modificato né duplicato la fattura." }, 409);
-      }
-      const ref = await archiviaOriginaleEmessa(supabase, company_id, originale);
-      const { data: completata, error: errCompleta } = await supabase.from("invoices")
-        .update({ external_xml_url: ref }).eq("id", gia.id).eq("company_id", company_id)
-        .eq("external_provider", PROVIDER).is("external_xml_url", null).select("id").maybeSingle();
-      if (errCompleta || !completata) {
-        await scartaOriginaleNonCollegato(supabase, ref);
-        return json({ error: "Collegamento dell'originale non riuscito o completato da un'altra richiesta. Ricarica e riprova: i dati contabili non sono stati modificati." }, 409);
-      }
-      return json({ success: true, duplicate: true, completed: true, id: gia.id });
+    // Ogni corpo è un documento distinto. L'originale viene conservato una
+    // sola volta; tutte le testate e righe sono salvate nella stessa transazione.
+    if (fatture.some((f) => f.cedentePiva !== pivaAzienda)) {
+      return json({ error: "Tutti i documenti devono appartenere all'azienda." }, 422);
     }
-
-    // PALETTO 2 — stesso numero ma altra provenienza: non si tocca.
-    const { data: conflitto, error: errConflitto } = await supabase
-      .from("invoices").select("id, external_provider")
-      .eq("company_id", company_id)
-      .eq("invoice_number", fattura.numero)
-      .maybeSingle();
-    if (errConflitto) return json({ error: "Impossibile verificare la numerazione esistente. Nessun documento è stato creato." }, 500);
-    if (conflitto) {
-      return json({
-        error: `Il numero ${fattura.numero} esiste gia' in piattaforma${conflitto.external_provider ? ` (da ${conflitto.external_provider})` : " (emessa nativamente)"}. Non l'ho toccata: verifica quale delle due e' quella buona.`,
-      }, 409);
+    // Un retry può essere dichiarato completo solo dopo confronto di file e righe.
+    const esistenti: Array<{ id: string; riferimento: string; righe: string[] }> = [];
+    for (const [indice, f] of fatture.entries()) {
+      const { data: gia, error } = await lettore.from("invoices").select("*")
+        .eq("company_id", company_id).eq("external_provider", PROVIDER).eq("document_type", f.documentType)
+        .in("external_id", [`${f.documentType}|${f.numero}|${f.data}`, `${f.numero}|${f.data}`]).maybeSingle();
+      if (error) return json({ error: "Impossibile verificare le fatture già importate." }, 500);
+      if (!gia) continue;
+      if (gia.deleted_at) return json({ error: "Una fattura è nel cestino: verifica prima di importare." }, 409);
+      const righe: Array<Record<string, unknown> & { id: string }> = [];
+      let ultimaRiga: string | undefined;
+      // PostgREST può restituire meno del limite richiesto. Solo la pagina
+      // vuota esaurisce le righe, anche con db-max-rows inferiore a 500.
+      while (righe.length <= f.righe.length) {
+        let query = lettore.from("invoice_lines").select("*").eq("invoice_id", gia.id).order("id").limit(500);
+        if (ultimaRiga) query = query.gt("id", ultimaRiga);
+        const { data: pagina, error: erroreRighe } = await query;
+        if (erroreRighe || !pagina) return json({ error: "Impossibile verificare le righe già importate." }, 500);
+        if (pagina.length === 0) break;
+        righe.push(...pagina);
+        ultimaRiga = pagina[pagina.length - 1].id;
+      }
+      if (!originaleCorrispondeAllaFattura(gia, f, righe, Boolean(gia.external_xml_url))) return json({ error: "La fattura già presente richiede verifica: i dati o le righe non coincidono." }, 409);
+      if (!gia.external_xml_url) {
+        // I soli dati fiscali e le righe non provano che questo file fosse
+        // l'originale: causali, allegati o altri elementi potrebbero differire.
+        return json({ error: "La fattura esiste senza il file originale. Non è possibile verificare che questo sia il suo originale: controlla i documenti prima di procedere." }, 409);
+      }
+      if (gia.external_xml_body_index == null ? fatture.length > 1 : gia.external_xml_body_index !== indice) {
+        return json({ error: "Posizione del documento nel file non verificabile: controlla l'originale." }, 409);
+      }
+      const riferimento = String(gia.external_xml_url), prefisso = `fatture-xml/${company_id}/`;
+      if (!riferimento.startsWith(prefisso) || riferimento.split("/").some((parte) => !parte || parte === "." || parte === "..") || /[\\?#%]/.test(riferimento)) return json({ error: "Originale archiviato non verificabile." }, 409);
+      esistenti.push({ id: gia.id, riferimento, righe: righe.map((r) => r.id) });
     }
-
-    // Lo storico non genera nuovi lead/automazioni contact_created. La RPC
-    // recupera la rubrica fiscale e riusa solo contatti univoci già esistenti.
-
-    // Se il file non si conserva, la nuova fattura non viene registrata solo a metà.
+    if (esistenti.length > 0) {
+      if (esistenti.length !== fatture.length || new Set(esistenti.map((f) => f.riferimento)).size !== 1) {
+        return json({ error: "Il lotto non corrisponde a un unico originale verificabile." }, 409);
+      }
+      const riferimento = esistenti[0].riferimento;
+      const { data: completo, error: erroreVerifica } = await supabase.rpc("importa_xml_emessa_originale_completo", {
+        p_actor: user.id, p_company: company_id, p_riferimento: riferimento,
+        p_fatture: esistenti.map((f) => f.id), p_righe: esistenti.flatMap((f) => f.righe),
+      });
+      if (erroreVerifica) return json({ error: "Verifica dell'originale non disponibile." }, 503);
+      if (completo !== true) return json({ error: "Il lotto non corrisponde a un unico originale verificabile." }, 409);
+      const { data: file, error: erroreFile } = await lettore.storage.from("fatture-xml").download(riferimento.slice("fatture-xml/".length));
+      if (erroreFile || !file) return json({ error: "Impossibile leggere l'originale archiviato." }, 503);
+      const precedente = new Uint8Array(await file.arrayBuffer());
+      if (precedente.length !== originale.length || !precedente.every((byte, i) => byte === originale[i])) return json({ error: "Stesso numero e data, ma il file è diverso: verifica i documenti." }, 409);
+      return json({ success: true, duplicate: true, id: esistenti[0].id, ids: esistenti.map((f) => f.id) });
+    }
     const riferimentoOriginale = await archiviaOriginaleEmessa(supabase, company_id, originale);
-    const { data: nuova, error: errIns } = await supabase.from("invoices").insert({
-      company_id,
-      document_type: fattura.documentType,
-      // Emessa: e' gia' passata dal provider esterno. Mai "draft", che
-      // rimetterebbe in gioco un invio allo SDI gia' avvenuto.
-      status: "issued",
-      invoice_number: fattura.numero,
-      progressive_number: progressivoSerieNumero(fattura.numero, fattura.data),
-      client_id: null,
-      client_company_name: fattura.cliente.nome,
-      client_vat_number: fattura.cliente.piva,
-      client_fiscal_code: fattura.cliente.cf,
-      client_address: fattura.cliente.indirizzo,
-      client_city: fattura.cliente.citta,
-      client_zip: fattura.cliente.cap,
-      client_country: fattura.cliente.paese,
-      client_pec: fattura.cliente.pec,
-      client_sdi_code: fattura.cliente.sdi,
-      issue_date: fattura.data,
-      due_date: fattura.scadenza,
-      subtotal: fattura.imponibile,
-      tax_amount: fattura.imposta,
-      total: fattura.totale,
-      paid_amount: 0,
-      payment_method: fattura.modalitaPagamento,
-      bank_iban: fattura.iban,
-      // Tutte le rate: il trigger auto_create_scadenza_from_invoice le legge da qui,
-      // una scadenza per rata, nello stesso momento in cui nasce la fattura.
-      piano_pagamento: fattura.rate.length > 0 ? fattura.rate : null,
-      condizioni_pagamento: fattura.condizioniPagamento,
-      notes: "Importata da XML del provider esterno.",
-      external_provider: PROVIDER,
-      external_id: externalId,
-      external_xml_url: riferimentoOriginale,
-      last_synced_at: new Date().toISOString(),
-      created_by: user.id,
-    }).select("id").single();
-
-    if (errIns || !nuova) {
-      await scartaOriginaleNonCollegato(supabase, riferimentoOriginale);
-      return json({ error: errIns?.message ?? "Inserimento non riuscito." }, 500);
-    }
-
-    if (fattura.righe.length > 0) {
-      // Controllare SEMPRE l'errore: una testata senza righe e' una fattura
-      // muta, e il silenzio qui l'ha gia' prodotta in passato.
-      const { error: errRighe } = await supabase.from("invoice_lines").insert(
-        fattura.righe.map((r) => ({ ...r, invoice_id: nuova.id })),
-      );
-      if (errRighe) {
-        return json({
-          success: true,
-          id: nuova.id,
-          warning: `Fattura importata ma senza dettaglio righe: ${errRighe.message}`,
-        });
-      }
-    }
-
-    const { data: cliente, error: clienteError } = await supabase.rpc("riconcilia_cliente_emessa_importata", {
-      p_company_id: company_id, p_invoice_id: nuova.id, p_apply: true,
+    const documenti = fatture.map((f, indice) => ({
+      documento: {
+        company_id, document_type: f.documentType, status: "issued", invoice_number: f.numero,
+        progressive_number: progressivoSerieNumero(f.numero, f.data), client_id: null,
+        client_company_name: f.cliente.nome, client_vat_number: f.cliente.piva,
+        client_fiscal_code: f.cliente.cf, client_address: f.cliente.indirizzo,
+        client_city: f.cliente.citta, client_zip: f.cliente.cap, client_country: f.cliente.paese,
+        client_pec: f.cliente.pec, client_sdi_code: f.cliente.sdi, issue_date: f.data,
+        due_date: f.scadenza, subtotal: f.imponibile, tax_amount: f.imposta, total: f.totale,
+        paid_amount: 0, payment_method: f.modalitaPagamento, bank_iban: f.iban,
+        piano_pagamento: f.rate.length ? f.rate : null, condizioni_pagamento: f.condizioniPagamento,
+        notes: "Importata da XML del provider esterno.", external_provider: PROVIDER,
+        external_id: `${f.documentType}|${f.numero}|${f.data}`, external_xml_url: riferimentoOriginale, external_xml_body_index: indice,
+        last_synced_at: new Date().toISOString(),
+      },
+      righe: f.righe,
+    }));
+    // user.id deriva esclusivamente da auth.getUser(token), verificato sopra.
+    const { data: ids, error: erroreImport } = await supabase.rpc("importa_xml_emessa_atomica", {
+      p_actor: user.id, p_company: company_id, p_corpi: documenti,
     });
-    const avvisi = [
-      avvisoRate(fattura),
-      clienteError || cliente?.status !== "ok" ? "Fattura importata. Anagrafica cliente da verificare dal dettaglio: " + (cliente?.motivo || "recupero non riuscito") : null,
-    ].filter(Boolean);
-    return json({ success: true, id: nuova.id, numero: fattura.numero, totale: fattura.totale,
-      anagrafica_id: cliente?.anagrafica_id ?? null,
-      cliente_operativo_mancante: cliente?.cliente_operativo_mancante ?? true,
-      ...(avvisi.length > 0 ? { warning: avvisi.join(" ") } : {}),
+    if (erroreImport || !Array.isArray(ids) || ids.length !== fatture.length) {
+      // Su una risposta persa non sappiamo se il database abbia già concluso:
+      // conserviamo il file per non cancellare l'originale di una fattura creata.
+      if (erroreImport?.code && /^[0-9][0-9A-Z]{4}$/.test(erroreImport.code)) {
+        await scartaOriginaleNonCollegato(supabase, riferimentoOriginale);
+        if (erroreImport.code === "42501") return json({ error: "Non hai il permesso di importare fatture per questa azienda." }, 403);
+        return json({ error: erroreImport.code === "23505"
+          ? "Un numero di fattura è già presente: verifica i documenti prima di importare. Nessuna fattura è stata creata."
+          : "Importazione non riuscita: nessuna fattura è stata creata." }, erroreImport.code === "23505" ? 409 : 500);
+      }
+      return json({ error: "Esito dell'importazione non confermato. Verifica le fatture prima di riprovare." }, 503);
+    }
+    let clientiDaVerificare = false;
+    let primoCliente: { anagrafica_id?: string | null; cliente_operativo_mancante?: boolean } | null = null;
+    for (const id of ids) {
+      const { data: cliente, error } = await supabase.rpc("riconcilia_cliente_emessa_importata", {
+        p_company_id: company_id, p_invoice_id: id, p_apply: true,
+      });
+      if (error || cliente?.status !== "ok") clientiDaVerificare = true;
+      if (id === ids[0] && cliente?.status === "ok") primoCliente = cliente;
+    }
+    const avvisi = fatture.map(avvisoRate).filter(Boolean);
+    if (clientiDaVerificare) avvisi.push("Anagrafica cliente da verificare dal dettaglio.");
+    return json({ success: true, id: ids[0], ids, numero: fattura.numero, totale: fattura.totale,
+      anagrafica_id: primoCliente?.anagrafica_id ?? null,
+      cliente_operativo_mancante: primoCliente?.cliente_operativo_mancante ?? true,
+      ...(avvisi.length ? { warning: avvisi.join(" ") } : {}),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Errore interno";

@@ -13,8 +13,11 @@ const state = vi.hoisted(() => ({
   manuale: false,
   mostraF24: false,
   csv: vi.fn(),
+  conflittoGenera: false,
+  toastErrore: vi.fn(),
+  toastSuccesso: vi.fn(),
 }));
-beforeEach(() => { state.manuale = false; });
+beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
 
 const conti = [
   { id: "clienti", codice: "05.01", descrizione: "Crediti verso clienti", natura: "attivo", sezione_cee: "SPA", voce_cee: "C.II.1", mastro_id: null as string | null, movimentabile: true, attivo: true, codice_standard: "05.01" },
@@ -55,8 +58,12 @@ function builder(table: string) {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (t: string) => builder(t),
-    rpc: async (fn: string, args: Record<string, unknown>) => {
+    rpc: async (fn: string, args: Record<string, unknown>): Promise<{ data: unknown; error: unknown }> => {
       state.rpc.push({ fn, args });
+      if (fn === "contabilita_genera_da_documenti") {
+        if (state.conflittoGenera) return { data: null, error: { code: "40001", message: "Dati in aggiornamento" } };
+        return { data: { fatture_emesse: 0, fatture_ricevute: 0, incassi: 0, pagamenti: 0, errori: [], avvisi: [] }, error: null };
+      }
       if (fn !== "contabilita_liquida_iva") return { data: null, error: null };
       const gennaio = args.p_dal === "2026-01-01";
       const febbraio = args.p_dal === "2026-02-01";
@@ -74,6 +81,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
 vi.mock("@/lib/csv", () => ({ scaricaCsv: state.csv }));
+vi.mock("sonner", () => ({ toast: { error: state.toastErrore, success: state.toastSuccesso, warning: vi.fn() } }));
 vi.mock("@/components/shared/PrintPreviewModal", () => ({ PrintPreviewModal: ({ htmlContent }: { htmlContent: string }) => <div data-testid="stampa">{htmlContent}</div> }));
 
 import ContabilitaGenerale from "@/components/contabilita/ContabilitaGenerale";
@@ -204,4 +212,19 @@ it("corregge ed elimina una scrittura nata da una fattura, finché il periodo è
   await waitFor(() => expect(state.rpc.filter((r) => r.fn === "contabilita_elimina_scrittura").at(-1)?.args).toMatchObject({
     p_scrittura: "s3", p_motivo: "Fattura doppia",
   }));
+});
+
+it("un conflitto di generazione mostra un errore e permette un retry esplicito", async () => {
+  state.conflittoGenera = true;
+  apri("scritture");
+  fireEvent.click(await screen.findByRole("button", { name: "Aggiorna adesso" }));
+  await waitFor(() => expect(state.toastErrore).toHaveBeenCalled());
+  expect(state.toastSuccesso).not.toHaveBeenCalled();
+  const opzioni = state.toastErrore.mock.calls.at(-1)?.[1] as { action?: { label: string; onClick: () => void } };
+  expect(opzioni.action?.label).toBe("Riprova");
+  expect(state.rpc.filter((r) => r.fn === "contabilita_genera_da_documenti")).toHaveLength(1);
+  state.conflittoGenera = false;
+  opzioni.action!.onClick();
+  await waitFor(() => expect(state.toastSuccesso).toHaveBeenCalled());
+  expect(state.rpc.filter((r) => r.fn === "contabilita_genera_da_documenti")).toHaveLength(2);
 });
