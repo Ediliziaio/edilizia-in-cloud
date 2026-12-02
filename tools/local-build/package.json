@@ -1,0 +1,8 @@
+{
+  "name": "eic-local-rolldown-check",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "rolldown-vite": "7.3.1"
+  }
+}

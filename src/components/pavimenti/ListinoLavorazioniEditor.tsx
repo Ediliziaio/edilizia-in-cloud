@@ -129,6 +129,7 @@ function VoceEditRow({ voce, onCommit, onDelete }: VoceEditRowProps) {
     costo_materiali: num(mat),
     costo_manodopera: num(mano),
     ricarico_pct: num(ricarico),
+    prezzo_unitario: voce.costo_materiali > 0 || voce.costo_manodopera > 0 ? undefined : voce.prezzo_unitario,
   });
 
   const commit = (extra: Partial<VocePayload> = {}) =>
@@ -399,6 +400,7 @@ function CapitoloAccordionItem({
         costo_materiali: voce.costo_materiali,
         costo_manodopera: voce.costo_manodopera,
         ricarico_pct: voce.ricarico_pct,
+        prezzo_unitario: voce.costo_materiali > 0 || voce.costo_manodopera > 0 ? undefined : voce.prezzo_unitario,
         articolo_id: voce.articolo_id,
         tariffa_id: voce.tariffa_id,
         note: voce.note,

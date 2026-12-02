@@ -1,3 +1,5 @@
+import { useApriCapitoloProgressivo } from '@/hooks/useCompletamentoProgressivo';
+import { aggiornaProgressioneDaValore } from "@/lib/preventivi/progressioneVoce";
 /**
  * CapitoloSection — sezione capitolo del computo, collassabile e premium.
  *
@@ -73,6 +75,7 @@ export default function CapitoloSection({
 }: Props) {
   const t = useT();
   const [open, setOpen] = useState(true);
+  useApriCapitoloProgressivo(voci, setOpen);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Il nome si scrive qui e si applica all'uscita dal campo (o con Invio):
   // applicato a ogni tasto spostava le voci in «Generale» a campo vuoto, o le
@@ -106,7 +109,13 @@ export default function CapitoloSection({
   };
 
   const updateVoce = (id: string, patch: Partial<ClmComputoVoce>) => {
-    onChange(voci.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+    onChange(voci.map((v) => {
+      if(v.id!==id)return v;
+      const next={...v,...patch};
+      if('quantita' in patch)next.progressione_dati=aggiornaProgressioneDaValore(next.progressione_dati,'quantita',patch.quantita);
+      if('prezzo_unitario' in patch)next.progressione_dati=aggiornaProgressioneDaValore(next.progressione_dati,'vendita',patch.prezzo_unitario);
+      return next;
+    }));
   };
   const deleteVoce = (id: string) => {
     onChange(voci.filter((v) => v.id !== id).map((v, i) => ({ ...v, ordine: i })));

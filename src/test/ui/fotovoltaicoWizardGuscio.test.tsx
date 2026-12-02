@@ -99,7 +99,7 @@ const monta = () => render(
     <FotovoltaicoWizard />
   </QueryClientProvider>,
 );
-const tab = (nome: string) => screen.getByRole("button", { name: nome });
+const tab = (nome: string) => within(screen.getByRole("navigation", { name: "Fasi del preventivo fotovoltaico" })).getByRole("button", { name: nome });
 const barra = () => tab("Configurazione").closest(".sticky") as HTMLElement;
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 const arrivaAllaFase5 = async () => { await screen.findByText("Prezzo di vendita e IVA"); };
@@ -117,16 +117,16 @@ describe("Fotovoltaico nel guscio comune", () => {
     seminaBozza(5);
     monta();
     await arrivaAllaFase5();
-    const fasi = Array.from(barra().querySelectorAll<HTMLElement>("[data-tab]"));
+    const fasi = Array.from(barra().querySelectorAll<HTMLElement>("[data-fase]"));
     expect(fasi.map((f) => f.getAttribute("aria-label"))).toEqual([
       "Cliente", "Immobile", "Consumi", "Tetto", "Configurazione", "Anteprima finanziaria", "Vista impresa", "Genera preventivo",
     ]);
-    // nella tab il nome corto, per esteso nella striscia «Fase 5 di 8» sotto
+    // Nome corto visibile; nome completo per lettori di schermo, senza una seconda riga ripetuta.
     expect(tab("Configurazione").textContent).toContain("Impianto");
     expect(tab("Configurazione").textContent).not.toContain("Configurazione");
     expect(tab("Anteprima finanziaria").textContent).toContain("Finanza");
     expect(tab("Genera preventivo").textContent).toContain("Genera");
-    expect(within(barra()).getByText(/Fase 5 di 8/).parentElement?.textContent).toContain("Configurazione");
+    expect(within(barra()).queryByText(/Fase 5 di 8/)).toBeNull();
     expect(tab("Configurazione").getAttribute("aria-current")).toBe("step");
     // 12 × 180 + 1.500 = 3.660 + IVA 10% = 4.026
     expect(within(barra()).getByText("€ 4.026,00")).toBeTruthy();
@@ -215,7 +215,7 @@ describe("Fotovoltaico nel guscio comune", () => {
   it("prima della Fase 5 non c'è un impianto inventato: si vedono i dati del tetto e il totale non c'è", async () => {
     seminaBozza(2, { pannello_id: null, inverter_id: null });
     monta();
-    await screen.findByText(/Fase 2 di 8/);
+    await waitFor(() => expect(tab("Immobile")).toHaveAttribute("aria-current", "step"));
     const a = within(anteprima());
     expect(a.getByText("Impianto fotovoltaico")).toBeTruthy();
     expect(a.getByText("4.500 kWh")).toBeTruthy();
@@ -229,14 +229,14 @@ describe("Fotovoltaico nel guscio comune", () => {
     monta();
     await arrivaAllaFase5();
     fireEvent.click(tab("Immobile"));
-    await screen.findByText(/Fase 2 di 8/);
+    await waitFor(() => expect(tab("Immobile")).toHaveAttribute("aria-current", "step"));
     expect(within(anteprima()).getByText("Impianto fotovoltaico da 5,4 kWp")).toBeTruthy();
     expect(within(barra()).getByText("€ 4.026,00")).toBeTruthy();
   });
 
   it("un preventivo nuovo, ancora vuoto, mostra la carta bianca e non un totale", async () => {
     monta();
-    await screen.findByText(/Fase 1 di 8/);
+    await waitFor(() => expect(tab("Cliente")).toHaveAttribute("aria-current", "step"));
     expect(within(anteprima()).getByText("Nome del cliente")).toBeTruthy();
     expect(within(barra()).queryByText("Totale IVA incl.")).toBeNull();
   });
@@ -283,7 +283,7 @@ describe("Fotovoltaico nel guscio comune", () => {
       await arrivaAllaFase5();
       (main.scrollTo as ReturnType<typeof vi.fn>).mockClear();
       fireEvent.click(tab("Immobile"));
-      await screen.findByText(/Fase 2 di 8/);
+      await waitFor(() => expect(tab("Immobile")).toHaveAttribute("aria-current", "step"));
       expect(main.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
     } finally {
       main.remove();

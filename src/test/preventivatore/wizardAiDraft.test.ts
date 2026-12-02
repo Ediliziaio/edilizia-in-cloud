@@ -1,3 +1,4 @@
+import {progressioneIniziale} from '@/lib/preventivi/progressioneVoce';
 import { describe, expect, it } from "vitest";
 import {
   computoChatDocument,
@@ -325,7 +326,8 @@ describe("classic wizard preserves native data and structural rows", () => {
     const doc = classicChatDocument(base);
     const draft = patchChatLine(doc, "existing", { price: 175 });
     const result = reconcileClassicWizardDraft(base, doc, draft, 22);
-    expect(result.items[0]).toEqual({ ...base.items![0], unit_price: 175 });
+    expect(result.items[0]).toEqual({ ...base.items![0], unit_price: 175, progressione_dati: progressioneIniziale({quantita:2,vendita:175}),
+      provenienza_prezzo: {version:1,origin:'manual',reference:null,acquiredAt:null,manualOverride:true,basis:'Prezzo modificato esplicitamente dall’utente; non certifica una tariffa regionale.'} });
     expect(result.items[1]).toEqual(base.items![1]);
     expect(base.items![0].unit_price).toBe(150);
   });

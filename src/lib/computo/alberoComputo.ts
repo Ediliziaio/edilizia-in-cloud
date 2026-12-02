@@ -19,6 +19,7 @@ export interface MisuraComputo {
 }
 
 export interface VoceComputo {
+  progressione_dati?: import("@/lib/preventivi/progressioneVoce").ProgressionePubblica | null;
   id: string;
   ordine: number;
   numero_ordine: string | null;

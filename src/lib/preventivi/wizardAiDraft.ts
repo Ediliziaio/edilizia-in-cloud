@@ -1,9 +1,12 @@
 import type { RstComputoVoce } from "@/types/ristrutturazione";
 import type { ChatDocument, ChatLine } from "./quoteChatDocument";
-import { chatLineIssue } from "./quoteChatDocument";
+import { chatLineIssue, chatDraftLineSelected, chatLineProgression, chatProgressionAllowsBilling } from "./quoteChatDocument";
 import { quoteLineOverlaps } from "./quoteLineDuplicates";
 import { wizardAiPriceSource, wizardAiPricingFromSource } from './wizardAiPriceSource';
+import { voceProgressivaInclusa } from './progressioneVoce';
+import { provenienzaDaChat, riferimentoDaProvenienza, leggiProvenienzaPrezzo, pricingDaProvenienza } from './provenienzaPrezzo';
 import { isListinoSourceId } from '../../../supabase/functions/_shared/quoteListinoSource';
+import { unitaCompatibili } from '@/lib/prezzario/confronto';
 
 /** These eight native engines share the computo row contract, not their forms or templates. */
 export type NativeComputoRow = RstComputoVoce;
@@ -16,7 +19,7 @@ export type NativeComputoModule =
   | "piscine"
   | "ristrutturazione"
   | "tetti";
-export type WizardAiAmounts = { quantity: number; unit: string; price: number };
+export type WizardAiAmounts = { quantity: number | null; unit: string; price: number | null };
 export type WizardAiChange = {
   id: string;
   title: string;
@@ -28,6 +31,60 @@ export type WizardAiChange = {
 };
 export const cloneWizardDraft = <T>(value: T): T => structuredClone(value);
 export const wizardDraftFingerprint = (value: unknown) => JSON.stringify(value);
+
+const canonicalWizardValue = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(canonicalWizardValue);
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, entry]) => [key, canonicalWizardValue(entry)]));
+  };
+
+/** The memory reader validates and rebuilds each object. Property insertion order
+ * and omitted undefined fields are not edits; array order and all values are. */
+function sameWizardLine(before: ChatLine, after: ChatLine): boolean {
+  const comparable = (line: ChatLine) => {
+    const result = { ...line };
+    delete result.nativeChapter; // Local overlap metadata, not a commercial edit.
+    // These optional contracts explicitly use null for “no provenance/progression”.
+    // The memory reader omits them; a populated value remains significant.
+    if (result.provenienza_prezzo == null) delete result.provenienza_prezzo;
+    if (result.progressione_dati == null) delete result.progressione_dati;
+    else {
+      // Cost state is private native data, excluded by the public chat reader.
+      // It must neither create a sales edit nor be overwritten on an unchanged row.
+      const { costo: _privateCost, ...publicProgress } = result.progressione_dati;
+      result.progressione_dati = publicProgress;
+    }
+    return result;
+  };
+  return JSON.stringify(canonicalWizardValue(comparable(before))) === JSON.stringify(canonicalWizardValue(comparable(after)));
+}
+
+
+const materializedNativeText = (row: Pick<NativeComputoRow, "descrizione" | "descrizione_estesa">) =>
+  (row.descrizione_estesa && row.descrizione_estesa.trim() !== row.descrizione.trim()
+    ? `${row.descrizione}\n${row.descrizione_estesa}` : row.descrizione).trim();
+
+/** The generic editor stores title + detail in one description field. Compare
+ * the persisted projection rather than presentation/evidence regenerated on open. */
+function sameMaterializedNativeRow(before: NativeComputoRow, after: NativeComputoRow): boolean {
+  const projection = (row: NativeComputoRow) => {
+    const { descrizione, descrizione_estesa, importo: _amount, margine_eur: _margin,
+      margine_pct: _marginPct, ordine: _order, ...stored } = row;
+    return { ...stored, descrizione: materializedNativeText({descrizione, descrizione_estesa}), provenienza_prezzo: row.provenienza_prezzo ?? null };
+  };
+  return JSON.stringify(canonicalWizardValue(projection(before))) === JSON.stringify(canonicalWizardValue(projection(after)));
+}
+
+/** Sales chat state is public. Private cost state comes only from the native row,
+ * also after a genuine sales edit; never restore it from an AI/chat payload. */
+function nativeSalesProgression(line: ChatLine, forDraft: boolean, native: NativeComputoRow["progressione_dati"]) {
+  const progress = chatLineProgression(line, forDraft, native);
+  if (!progress) return undefined;
+  const { costo: _chatCost, ...sales } = progress;
+  return { ...sales, ...(native?.costo ? { costo: cloneWizardDraft(native.costo) } : {}) };
+}
 
 /** A proposed edit resets inclusion until re-confirmed. That is not an explicit
  * deletion of the existing wizard row. Replacements must also be ready in full,
@@ -106,23 +163,28 @@ export function computoChatDocument(
     revision: 0,
     title,
     lines: rows.map((row): ChatLine => {
-      const pricing = wizardAiPricingFromSource(row.fonte);
+      const snapshot = leggiProvenienzaPrezzo(row.provenienza_prezzo);
+      const reference = riferimentoDaProvenienza(snapshot);
+      const pricing = pricingDaProvenienza(snapshot) ?? wizardAiPricingFromSource(row.fonte);
       const proposal: ChatLine["original"] = {
         id: row.id,
         title: row.descrizione.slice(0, 200),
         description: (row.descrizione_estesa || row.descrizione).slice(0, 6000),
         unit: row.unita_misura,
-        quantity: row.quantita > 0 ? row.quantita : null,
+        quantity: Number.isFinite(row.quantita) && (row.quantita > 0 || row.quantita === 0 && row.progressione_dati?.quantita.stato === "confermato") ? row.quantita : null,
         quantityBasis: "Quantità già presente nel computo del wizard.",
-        referenceId: null,
+        referenceId: reference?.id ?? null,
       };
       return {
         ...proposal,
+        nativeChapter: row.capitolo_nome,
         original: cloneWizardDraft(proposal),
-        price: row.prezzo_unitario > 0 ? row.prezzo_unitario : null,
-        included: row.quantita > 0 && row.prezzo_unitario > 0,
+        price: Number.isFinite(row.prezzo_unitario) && (row.prezzo_unitario > 0 || row.prezzo_unitario === 0 && (row.progressione_dati?.vendita.stato === "confermato" || ["omaggio","compreso"].includes(row.progressione_dati?.trattamento ?? ""))) ? row.prezzo_unitario : null,
+        included: chatProgressionAllowsBilling(row) && (row.quantita > 0 || row.quantita === 0 && row.progressione_dati?.quantita.stato === "confermato") && (row.prezzo_unitario > 0 || row.prezzo_unitario === 0 && (row.progressione_dati?.vendita.stato === "confermato" || ["omaggio","compreso"].includes(row.progressione_dati?.trattamento ?? ""))),
+        ...(row.progressione_dati ? {draftIncluded:voceProgressivaInclusa(row.progressione_dati)} : {}),
         manual: true,
-        reference: null,
+        reference,
+        provenienza_prezzo: snapshot, progressione_dati: row.progressione_dati,
         ...(pricing ? { pricing } : {}),
       };
     }),
@@ -146,8 +208,10 @@ const units: Record<string, NativeComputoRow["unita_misura"]> = {
   h: "h",
   ore: "h",
 };
-export function nativeComputoUnit(unit: string) {
-  return units[unit.trim().toLocaleLowerCase("it")] ?? null;
+export function nativeComputoUnit(unit: string, existing?: string) {
+  // An imported native unit may be compound (ml/cm, %, …). Preserve that
+  // exact unit; never invent a conversion or accept a new arbitrary unit.
+  return units[unit.trim().toLocaleLowerCase("it")] ?? (existing?.trim() && unit.trim() === existing.trim() ? existing as NativeComputoRow['unita_misura'] : null);
 }
 
 /** Suggested chapter only: deterministic, visible and editable before import. */
@@ -189,7 +253,9 @@ export function suggestedComputoChapter(title: string) {
     // La platea del padel o del campo finiva in «Altre lavorazioni»: le opere in calcestruzzo hanno il loro capitolo.
     [/calcestruzz|cemento armato|\bplatea|\bplint|\bcordol/i, "Opere in calcestruzzo"],
     // Spogliatoi di un centro sportivo (30/10/2026): controsoffitti e arredi finivano in «Altre lavorazioni».
-    [/cartongess|controsoffitt|contropare|tramezz/i, "Cartongesso e controsoffitti"],
+    [/cartongess|controsoffitt|contropare/i, "Cartongesso e controsoffitti"],
+    // Un tramezzo può essere in muratura, cartongesso o altro: il nome da solo non specifica il materiale.
+    [/tramezz/i, "Tramezzi e divisori"],
     [/\bpanch|appendiabit|armadiett|arred/i, "Arredi e accessori"],
   ];
   return (
@@ -205,6 +271,7 @@ export function reconcileComputoDraft(
   draft: ChatDocument,
   identity: { companyId: string; projectId: string; chapterMaxLength?: number },
   chapters: Record<string, string> = {},
+  options: { allowIncomplete?: boolean; protectedUnitIds?: readonly string[] } = {},
 ) {
   const original = new Map(base.map((row) => [row.id, row]));
   const seedLines = new Map(seed.lines.map((row) => [row.id, row]));
@@ -228,8 +295,11 @@ export function reconcileComputoDraft(
     throw new Error(
       "Una voce originale manca dalla bozza: riapri la finestra prima di applicare.",
     );
-  assertNoNewWizardOverlaps(seed, draft);
-  assertConfirmedWizardChanges(seed, draft);
+  const selectedDraft = options.allowIncomplete
+    ? { ...draft, lines: draft.lines.map(line => ({ ...line, included: chatDraftLineSelected(line) })) }
+    : draft;
+  assertNoNewWizardOverlaps(seed, selectedDraft);
+  assertConfirmedWizardChanges(seed, selectedDraft);
   const changes: WizardAiChange[] = [];
   const rows: NativeComputoRow[] = [];
   for (const line of draft.lines) {
@@ -239,13 +309,13 @@ export function reconcileComputoDraft(
     if (
       old &&
       prior &&
-      JSON.stringify(prior) === JSON.stringify(line) &&
+      sameWizardLine(prior, line) &&
       (chapters[line.id] ?? old.capitolo_nome).trim() === old.capitolo_nome
     ) {
       rows.push(cloneWizardDraft(old));
       continue;
     }
-    if (!line.included || line.supersededBy?.length) {
+    if (!(options.allowIncomplete ? chatDraftLineSelected(line) : line.included) || line.supersededBy?.length) {
       if (old && !line.supersededBy?.length && chatLineIssue(line))
         throw new Error(
           `La voce esistente «${line.title}» è incompleta. Completala o ripristinala: un dato cancellato non deve eliminare la riga dal computo.`,
@@ -265,24 +335,27 @@ export function reconcileComputoDraft(
       continue;
     }
     if (
-      chatLineIssue(line) ||
-      !Number.isFinite(line.quantity) ||
+      (!options.allowIncomplete && chatLineIssue(line)) ||
+      (line.quantity !== null && (!Number.isFinite(line.quantity) || line.quantity < 0 || line.quantity > 1e6)) ||
+      (line.price !== null && (!Number.isFinite(line.price) || line.price < 0 || line.price > 1e6)) ||
+      (!options.allowIncomplete && (!Number.isFinite(line.quantity) ||
       !Number.isFinite(line.price) ||
       line.quantity! <= 0 ||
       line.price! <= 0 ||
       line.quantity! > 1e6 ||
-      line.price! > 1e6
+      line.price! > 1e6))
     )
       throw new Error(`Completa quantità e prezzo di «${line.title}».`);
-    const unit = nativeComputoUnit(line.unit);
+    if (!line.title.trim() || !line.unit.trim()) throw new Error('Indica titolo e unità della lavorazione prima di trasferirla.');
+    const unit = nativeComputoUnit(line.unit, old?.unita_misura);
     if (!unit)
       throw new Error(
         `Unità «${line.unit}» non supportata dal computo: scegli un’unità valida, senza conversioni automatiche.`,
       );
     if (
       old &&
-      unit !== old.unita_misura &&
-      (old.costo_materiali || old.costo_manodopera || old.listino_voce_id)
+      !unitaCompatibili(unit, old.unita_misura) &&
+      (old.costo_materiali || old.costo_manodopera || old.listino_voce_id || options.protectedUnitIds?.includes(old.id))
     )
       throw new Error(
         `«${line.title}»: cambia l’unità nell’editor nativo e verifica prima costi e listino collegato.`,
@@ -297,6 +370,7 @@ export function reconcileComputoDraft(
     // Titles and descriptions have separate excerpt limits in the AI protocol.
     // Renaming a row must not replace its complete native description with the excerpt.
     const changedDescription = !prior || prior.description !== line.description;
+    const sameStoredText = old && materializedNativeText(old) === materializedNativeText({descrizione:line.title,descrizione_estesa:line.description});
     const row: NativeComputoRow = {
       ...(old ?? {
         id: line.id,
@@ -310,22 +384,29 @@ export function reconcileComputoDraft(
       }),
       capitolo_nome: chapter,
       descrizione:
-        old && prior?.title === line.title ? old.descrizione : line.title,
+        old && (sameStoredText || prior?.title === line.title) ? old.descrizione : line.title,
       descrizione_estesa:
-        old && !changedDescription ? old.descrizione_estesa : line.description,
+        old && (sameStoredText || !changedDescription) ? old.descrizione_estesa : line.description,
       unita_misura: unit,
-      quantita: line.quantity!,
-      prezzo_unitario: line.price!,
+      quantita: line.quantity,
+      prezzo_unitario: line.price,
       ordine: rows.length,
+      provenienza_prezzo: provenienzaDaChat(line, old?.provenienza_prezzo),
+      ...(line.reference || line.estimate || line.pricing && line.pricing.origin !== 'manual' ? {fonte:wizardAiPriceSource(line)} : {}),
+      progressione_dati: nativeSalesProgression(line,options.allowIncomplete === true,old?.progressione_dati),
       // Una riga presa dal listino aziendale porta il collegamento alla voce e la fonte del prezzo.
       ...(line.reference && isListinoSourceId(line.reference.sourceId)
         ? { listino_voce_id: line.reference.id, fonte: wizardAiPriceSource(line) }
         : {}),
       // Derived values must be recalculated by the native editor/save, not trusted from AI.
-      importo: 0,
-      margine_eur: 0,
-      margine_pct: 0,
+      importo: options.allowIncomplete && (line.price === null || line.quantity === null) ? null : 0,
+      margine_eur: options.allowIncomplete ? null : 0,
+      margine_pct: options.allowIncomplete ? null : 0,
     };
+    if (old && options.allowIncomplete && sameMaterializedNativeRow(old, row)) {
+      rows.push(cloneWizardDraft(old));
+      continue;
+    }
     rows.push(row);
     changes.push({
       id: line.id,
@@ -355,7 +436,7 @@ export function reconcileComputoDraft(
     changes,
     pending: draft.lines.filter(
       (line) =>
-        !original.has(line.id) && (!line.included || !!chatLineIssue(line)),
+        !original.has(line.id) && !(options.allowIncomplete ? chatDraftLineSelected(line) : line.included && !chatLineIssue(line)),
     ).length,
   };
 }

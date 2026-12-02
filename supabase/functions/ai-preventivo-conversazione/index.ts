@@ -114,14 +114,16 @@ Deno.serve(async req => {
     }
     // A selected edition is a constraint, not an instruction to trust client prices.
     let sourceName = "";
+    let sourceEdition: string | null = null;
     // La fonte può essere un prezzario pubblicato OPPURE il listino aziendale del computo (id riservato, mai di un'altra azienda).
     const listinoSource = !!request.sourceId && !experiment && isListinoSourceId(request.sourceId);
     if (listinoSource) sourceName = listinoSourceName(request.sourceId!);
     if (request.sourceId && !experiment && !listinoSource) {
-      const { data, error } = await db.from("prezzario_fonte").select("id,nome,stato")
+      const { data, error } = await db.from("prezzario_fonte").select("id,nome,stato,anno")
         .eq("id", request.sourceId).eq("stato", "pubblicato").maybeSingle().abortSignal(AbortSignal.timeout(8_000));
       if (error || !data) return errorResponse("Fonte pubblicata non disponibile", 422, headers);
       sourceName = data.nome;
+      sourceEdition = data.anno == null ? null : String(data.anno);
     }
     const chosenModel = experiment?.model ?? request.advanced?.model;
     const interactiveGpt = !experiment && chosenModel === 'openai/gpt-6.1-sol';
@@ -168,7 +170,7 @@ Deno.serve(async req => {
             if (!r.codice || !r.descrizione || r.descrizione.length > 6000) continue;
             const value = r.prezzo == null ? null : Number(r.prezzo);
             rows.set(r.id, { id: r.id, sourceId: r.fonte_id, code: r.codice, description: r.descrizione,
-              unit: r.unita_misura ?? "", price: value != null && Number.isFinite(value) && value > 0 && value <= 1_000_000 ? value : null, sourceName });
+              unit: r.unita_misura ?? "", price: value != null && Number.isFinite(value) && value > 0 && value <= 1_000_000 ? value : null, sourceName, edition: sourceEdition, acquiredAt: new Date().toISOString() });
           }
         };
         if (ids.length) {

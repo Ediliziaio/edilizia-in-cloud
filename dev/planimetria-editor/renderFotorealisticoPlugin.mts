@@ -52,7 +52,7 @@ export function renderFotorealisticoPlugin(blender: string, cache: string): Plug
           const hash = createHash("sha256").update(glb).update(opzioni).update(await readFile(script))
             .update(parametri.luce === "diffusa" ? await firmaPanorama : "").digest("hex");
           const destinazione = join(cache, hash + ".png");
-          let png = await readFile(destinazione).catch(() => null);
+          let png: Buffer | null = await readFile(destinazione).catch(() => null);
           if (!png) {
             let lavoro = inCorso.get(hash);
             if (!lavoro) {

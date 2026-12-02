@@ -6,7 +6,7 @@ import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type Props = Omit<ComponentProps<typeof AnalisiCostiDialog>,
-  "analisi" | "attesa" | "errore" | "revisioni" | "erroreRevisioni" | "onSave" | "onListino"
+  "analisi" | "attesa" | "errore" | "revisioni" | "erroreRevisioni" | "onSave" | "onListino" | "ambitoConsuntivo"
 > & { companyId: string; draftId: string; modifica: boolean };
 
 export default function AnalisiCostiComputoDialog({ companyId, draftId, modifica, ...props }: Props) {
@@ -23,6 +23,7 @@ export default function AnalisiCostiComputoDialog({ companyId, draftId, modifica
   });
 
   return <AnalisiCostiDialog {...props} analisi={analisi.analisi} attesa={analisi.attesa} errore={analisi.errore}
+    ambitoConsuntivo={{ companyId, documentoId: draftId, tipo: "computo" }}
     revisioni={revisioni} erroreRevisioni={analisi.erroreRevisioni} onSave={modifica ? analisi.salva : undefined}
     onListino={voce => voce.codice?.trim()
       ? risorseDaTariffaAnalisi(companyId, { codice: voce.codice.trim(), unita: voce.unita })

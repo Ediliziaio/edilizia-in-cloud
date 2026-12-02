@@ -13,9 +13,9 @@ export interface PavListinoVoce {
 }
 export interface PavComputoVoce extends DettagliVoce {
   id: string; progetto_id: string; company_id: string; capitolo_nome: string;
-  descrizione: string; unita_misura: PavUnitaMisura; quantita: number;
-  prezzo_unitario: number; costo_materiali: number; costo_manodopera: number;
-  sconto_pct: number; importo: number; margine_eur: number; margine_pct: number;
+  descrizione: string; unita_misura: PavUnitaMisura; quantita: number | null;
+  prezzo_unitario: number | null; costo_materiali: number | null; costo_manodopera: number | null;
+  sconto_pct: number; importo: number | null; margine_eur: number | null; margine_pct: number | null;
   listino_voce_id: string | null; ordine: number;
   /** Prezzario regionale di provenienza della voce (citazione base d'asta). NULL = voce libera/listino. */
   fonte?: string | null;

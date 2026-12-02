@@ -1,3 +1,4 @@
+import { identitaVoceProgressiva, numeroProgressivo } from "@/lib/preventivi/progressioneVoce";
 /**
  * VoceRow — una riga di computo "premium" (NON spreadsheet).
  *
@@ -87,16 +88,17 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
       quantita: voce.quantita,
       prezzo_unitario: voce.prezzo_unitario,
       sconto_pct: voce.sconto_pct,
+      progressione_dati:voce.progressione_dati,
     }),
-    [voce.quantita, voce.prezzo_unitario, voce.sconto_pct],
+    [voce.quantita, voce.prezzo_unitario, voce.sconto_pct, voce.progressione_dati],
   );
   const costoUnit = useMemo(
     () => Math.max(0, voce.costo_materiali) + Math.max(0, voce.costo_manodopera),
     [voce.costo_materiali, voce.costo_manodopera],
   );
   const costoTot = useMemo(
-    () => costoUnit * Math.max(0, voce.quantita),
-    [costoUnit, voce.quantita],
+    () => costoUnit * (voce.progressione_dati?.basePrezzo==='corpo'?1:Math.max(0, voce.quantita)),
+    [costoUnit, voce.quantita, voce.progressione_dati],
   );
   const margineEur = useMemo(() => importo - costoTot, [importo, costoTot]);
   const marginePct = useMemo(
@@ -107,10 +109,11 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
   const matQuota = costoUnit > 0 ? Math.round((voce.costo_materiali / costoUnit) * 100) : 0;
 
   const hasSconto = voce.sconto_pct > 0;
-  const hasCosto = costoUnit > 0;
+  const hasCosto = importo!==null && costoUnit > 0 && (!voce.progressione_dati?.costo || voce.progressione_dati.costo.stato==='confermato');
 
   return (
     <div
+      id={"progress-row-"+identitaVoceProgressiva(voce)}
       ref={setNodeRef}
       style={style}
       className={cn(
@@ -171,7 +174,9 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
                 inputMode="decimal"
                 min={0}
                 value={Number.isFinite(voce.quantita) ? voce.quantita : 0}
-                onChange={(e) => onChange({ quantita: num(e.target.value) })}
+                aria-label={t("Quantità {descrizione}", { descrizione: String(voce.descrizione ?? "") })}
+                data-progress-input="quantita"
+                onChange={(e) => onChange({ quantita: numeroProgressivo(e.target.value) })}
                 className="h-7 w-16 px-1.5 text-right text-sm tabular-nums max-sm:h-9 max-sm:w-[52px] max-sm:text-base"
               />
             </label>
@@ -183,8 +188,10 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
                 inputMode="decimal"
                 min={0}
                 step="0.01"
-                value={Number.isFinite(voce.prezzo_unitario) ? voce.prezzo_unitario : 0}
-                onChange={(e) => onChange({ prezzo_unitario: num(e.target.value) })}
+                value={voce.prezzo_unitario!=null && Number.isFinite(voce.prezzo_unitario) ? voce.prezzo_unitario : ""}
+                aria-label={t("Prezzo {descrizione}", { descrizione: String(voce.descrizione ?? "") })}
+                data-progress-input="vendita"
+                onChange={(e) => onChange({ prezzo_unitario: numeroProgressivo(e.target.value) })}
                 className="h-7 w-20 px-1.5 text-right text-sm tabular-nums max-sm:h-9 max-sm:w-[68px] max-sm:text-base"
               />
               <span className="text-muted-foreground/70 max-sm:hidden">€/{voce.unita_misura}</span>

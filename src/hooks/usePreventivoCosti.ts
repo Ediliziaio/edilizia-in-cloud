@@ -1,3 +1,4 @@
+import { moltiplicatoreProgressivo, importoProgressivo, voceProgressivaInclusa, riepilogoProgressivo, type ProgressioneVoce } from "@/lib/preventivi/progressioneVoce";
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -148,6 +149,7 @@ function numeroOZero(v: unknown): number {
 }
 
 type RigaDaNormalizzare = {
+  progressione_dati?: ProgressioneVoce | null;
   quantity?: number | null;
   unit_price?: number | null;
   discount_percent?: number | null;
@@ -171,8 +173,8 @@ export function normalizzaRigaPerDatabase<T extends RigaDaNormalizzare>(riga: T)
   const aliquota = riga.vat_rate == null || !Number.isFinite(Number(riga.vat_rate)) ? 22 : round2(Number(riga.vat_rate));
   return {
     ...riga,
-    quantity: round2(numeroOZero(riga.quantity)),
-    unit_price: round2(numeroOZero(riga.unit_price)),
+    quantity: riga.progressione_dati && riga.quantity==null ? null : round2(numeroOZero(riga.quantity)),
+    unit_price: riga.progressione_dati && riga.unit_price==null ? null : round2(numeroOZero(riga.unit_price)),
     discount_percent: round2(numeroOZero(riga.discount_percent)),
     vat_rate: aliquota,
   };
@@ -186,7 +188,8 @@ type RigaImporto = RigaDaNormalizzare & { item_category?: string | null; is_opti
  * di riga, arrotondato al centesimo. La riga «Sconto» vale sempre in meno.
  * Mai NaN e mai «-0»: in pagina diventerebbe «-0,00 €».
  */
-export function importoRiga(voce: RigaImporto): number {
+export function importoRiga(voce: RigaImporto): number | null {
+  if(voce.progressione_dati) return importoProgressivo({quantita:voce.quantity,prezzo:voce.unit_price,scontoPct:voce.discount_percent,progressione:voce.progressione_dati});
   const riga = normalizzaRigaPerDatabase(normalizzaRigaSconto({ ...voce, unit_price: numeroOZero(voce.unit_price) }));
   const importo = round2(riga.quantity * riga.unit_price * (1 - riga.discount_percent / 100));
   return importo === 0 ? 0 : importo;
@@ -251,8 +254,10 @@ export function ivaVoceNuova(righe: RigaConIva[], ivaPreventivo?: number | null)
 
 export function calcolaTotaliPreventivo(
   items: Array<{
-    quantity: number;
-    unit_price: number;
+    id?: string;
+    progressione_dati?: ProgressioneVoce | null;
+    quantity: number | null;
+    unit_price: number | null;
     discount_percent: number;
     vat_rate: number;
     prezzo_acquisto?: number;
@@ -300,9 +305,10 @@ export function calcolaTotaliPreventivo(
   righe_senza_costo: number;
   /** Ogni prodotto o servizio venduto ha un costo: solo allora il margine è un numero vero. */
   costi_completi: boolean;
+  progressivo: ReturnType<typeof riepilogoProgressivo>;
 } {
   // Skip optional items from totals
-  const activeItems = items.filter((i) => !i.is_optional);
+  const activeItems = items.filter((i) => !i.is_optional && voceProgressivaInclusa(i.progressione_dati));
 
   // Sconto globale: un valore rotto (NaN, vuoto) è «nessuno sconto», come nel database.
   const scontoGlobale = numeroOZero(discount_global_pct);
@@ -326,14 +332,13 @@ export function calcolaTotaliPreventivo(
     // riga si porta alla scala delle colonne del database (normalizzaRigaPerDatabase).
     const it = normalizzaRigaPerDatabase(normalizzaRigaSconto(voce));
     // line_total nel database è numeric(..., 2): sommare le righe già arrotondate.
-    const imponibile = round2(
-      it.quantity * it.unit_price * (1 - it.discount_percent / 100));
+    const imponibile = importoRiga(it) ?? 0;
     sommaVociRaw += imponibile;
 
     const vatKey = String(it.vat_rate);
     baseIvaPerAliquota[vatKey] = (baseIvaPerAliquota[vatKey] || 0) + imponibile;
 
-    const pa = numeroOZero(it.prezzo_acquisto) * it.quantity;
+    const pa = numeroOZero(it.prezzo_acquisto) * (moltiplicatoreProgressivo(it.quantity,it.progressione_dati?.basePrezzo) ?? 0);
     costo_totale += pa;
 
     // Prodotti e servizi venduti senza costo: il margine non si può dire. Col
@@ -399,7 +404,9 @@ export function calcolaTotaliPreventivo(
       ? round2(((subtotale_netto - costo_totale - overhead_totale) / subtotale_netto) * 100)
       : 0;
 
+  const progressivo=riepilogoProgressivo(activeItems.filter(r=>!RIGHE_SENZA_COSTO.has(r.item_category??"prodotto")).map((r,i)=>({id:r.id??String(i),quantita:r.quantity,prezzo:r.unit_price,costoUnitario:r.prezzo_acquisto,scontoPct:r.discount_percent,progressione:r.progressione_dati})),scontoGlobale);
   return {
+    progressivo,
     subtotale: round2(subtotale),
     subtotale_netto,
     iva_breakdown: iva_breakdown_netto,
@@ -410,7 +417,7 @@ export function calcolaTotaliPreventivo(
     somma_voci,
     prezzo_manuale: prezzoManualeAttivo,
     righe_senza_costo,
-    costi_completi: righeVendute > 0 && righe_senza_costo === 0 && costo_totale > 0,
+    costi_completi: progressivo.margineCompleto && (righeVendute > 0 && righe_senza_costo === 0 && costo_totale > 0 || activeItems.some(r=>r.progressione_dati?.costo?.stato==="confermato") && progressivo.vociCostoAperto===0),
   };
 }
 

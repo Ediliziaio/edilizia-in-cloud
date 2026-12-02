@@ -86,3 +86,9 @@ tsconfig.tmp-*.json
 
 # Risultati sintetici del collaudo Programmazione; artifact CI, non sorgenti.
 /work/programmazione-ci/
+# Prove private: documenti importati, sessioni QA e bundle locali.
+/work/collaudo-preventivi-20261201/
+/work/import-2d-20261202/
+/work/preventivi-completamento-20261201/
+/work/preventivi-simulazioni-20261202/
+/output/search-engine/*.json
