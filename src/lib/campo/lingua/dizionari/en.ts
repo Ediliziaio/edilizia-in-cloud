@@ -25678,6 +25678,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "Warehouse item",
   "Scegli un articolo o creane uno nuovo": "Choose an item or create a new one",
   "+ Crea nuovo articolo dalla bolla": "+ Create new item from the delivery note",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Choose the job item, or «Create new item from the delivery note».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Choose the warehouse item, or «Create new item from the delivery note».",
   "unità da confermare": "unit to confirm",
   "Articoli non disponibili.": "Items not available.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "If the item has no recorded unit, I confirm it is",

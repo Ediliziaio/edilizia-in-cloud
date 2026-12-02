@@ -25678,6 +25678,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "سلعة ديال المخزن",
   "Scegli un articolo o creane uno nuovo": "ختار سلعة ولا خلق وحدة جديدة",
   "+ Crea nuovo articolo dalla bolla": "+ خلق سلعة جديدة من البون",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "ختار الأرتيكل ديال الكوميسا، ولا «خلق سلعة جديدة من البون».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "ختار السلعة ديال المخزن، ولا «خلق سلعة جديدة من البون».",
   "unità da confermare": "وحدة خاصها تتأكّد",
   "Articoli non disponibili.": "السلع ماكايناش.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "إلا السلعة ماعندهاش وحدة مسجلة، كنأكّد بلي هي",

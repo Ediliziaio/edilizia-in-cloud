@@ -25773,6 +25773,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "Articol de magazie",
   "Scegli un articolo o creane uno nuovo": "Alege un articol sau creează unul nou",
   "+ Crea nuovo articolo dalla bolla": "+ Creează articol nou din aviz",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Alege articolul lucrării sau «Creează articol nou din aviz».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Alege articolul de magazie sau «Creează articol nou din aviz».",
   "unità da confermare": "unitate de confirmat",
   "Articoli non disponibili.": "Articole indisponibile.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "Dacă articolul nu are o unitate înregistrată, confirm că este",

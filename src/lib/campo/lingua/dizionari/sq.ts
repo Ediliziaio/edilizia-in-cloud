@@ -25773,6 +25773,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "Artikull magazine",
   "Scegli un articolo o creane uno nuovo": "Zgjidh një artikull ose krijo një të ri",
   "+ Crea nuovo articolo dalla bolla": "+ Krijo artikull të ri nga fletëdërgesa",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Zgjidh artikullin e porosisë së punës, ose «Krijo artikull të ri nga fletëdërgesa».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Zgjidh artikullin e magazinës, ose «Krijo artikull të ri nga fletëdërgesa».",
   "unità da confermare": "njësi për t'u konfirmuar",
   "Articoli non disponibili.": "Artikujt nuk janë të disponueshëm.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "Nëse artikulli nuk ka njësi të regjistruar, konfirmoj që është",

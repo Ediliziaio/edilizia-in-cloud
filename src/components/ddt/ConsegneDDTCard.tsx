@@ -274,6 +274,19 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
         : null;
     return errore ? [[r.riga_id, errore] as const] : [];
   }));
+  // 30/11/2026 — L’articolo mancante lo rifiuta il database, dopo il clic su Conferma e con lo
+  // stesso messaggio per qualunque riga («Scegli un articolo della commessa oppure conferma la
+  // creazione di un nuovo articolo»): con cinque o sei righe davanti non si capisce dove
+  // intervenire. Qui si dice su quale riga, prima del clic.
+  // NON blocca il pulsante: l’ultima parola resta al database, e il suo rifiuto diventa
+  // l’indicazione su cosa fare (`messaggioErroreConsegna`). Questo è solo un aiuto a vedere dove.
+  const erroriArticolo = new Map(catalogo.isLoading ? [] : righeDaInviare.flatMap((r) => {
+    if (r.tipo !== "ingresso" || r.crea_articolo) return [];
+    if (r.destinazione === "cantiere" ? r.order_item_id : r.stock_item_id) return [];
+    return [[r.riga_id, r.destinazione === "cantiere"
+      ? t("Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».")
+      : t("Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».")] as const];
+  }));
   const inviaOperazione = async (op: OperazioneConsegnaPendente) => {
     const { data, error } = await db.rpc("ddt_conferma_consegna", {
       p_id: op.id, p_ddt: ddt.id, p_righe: op.righe,
@@ -690,6 +703,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                               </label>
                             ) : (
                               tipo !== "servizio" && (
+                                <>
                                 <label className="block space-y-1 text-xs">
                                   {dest === "cantiere"
                                     ? t("Articolo della commessa")
@@ -698,6 +712,8 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                                     className={input}
                                     value={valore}
                                     disabled={catalogo.isLoading}
+                                    aria-invalid={erroriArticolo.has(r.id) || undefined}
+                                    aria-describedby={erroriArticolo.has(r.id) ? `${r.id}-errore-articolo` : undefined}
                                     onChange={(e) =>
                                       cambia(r.id, { articolo: e.target.value })
                                     }
@@ -717,6 +733,12 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                                     ))}
                                   </UniformSelect>
                                 </label>
+                                {erroriArticolo.has(r.id) && (
+                                  <p role="alert" id={`${r.id}-errore-articolo`} className="text-xs text-destructive">
+                                    {erroriArticolo.get(r.id)}
+                                  </p>
+                                )}
+                                </>
                               )
                             )}
                             {catalogo.isError && (
@@ -791,7 +813,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
                           !confermo ||
                           !righeDaInviare.length ||
                           erroriQuantita.size > 0 ||
-                          salva.isPending ||
+                                            salva.isPending ||
                           riprendi.isPending || !!pendente || erroreArchivio || !archivioCaricato || !chiaveOperazione ||
                           catalogo.isError
                         }

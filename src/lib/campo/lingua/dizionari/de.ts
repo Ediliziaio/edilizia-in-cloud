@@ -25678,6 +25678,8 @@ const dizionario: Dizionario = {
   "Articolo di magazzino": "Lagerartikel",
   "Scegli un articolo o creane uno nuovo": "Wähle einen Artikel oder lege einen neuen an",
   "+ Crea nuovo articolo dalla bolla": "+ Neuen Artikel aus dem Lieferschein anlegen",
+  "Scegli l’articolo della commessa, oppure «Crea nuovo articolo dalla bolla».": "Wähle den Artikel des Auftrags oder «Neuen Artikel aus dem Lieferschein anlegen».",
+  "Scegli l’articolo di magazzino, oppure «Crea nuovo articolo dalla bolla».": "Wähle den Lagerartikel oder «Neuen Artikel aus dem Lieferschein anlegen».",
   "unità da confermare": "Einheit zu bestätigen",
   "Articoli non disponibili.": "Artikel nicht verfügbar.",
   "Se l’articolo non ha un’unità registrata, confermo che è": "Wenn der Artikel keine erfasste Einheit hat, bestätige ich, dass es",
