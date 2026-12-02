@@ -9,7 +9,7 @@ vi.mock('@/hooks/useFeatureFlags',()=>({useFeatureFlags:()=>({isFeatureEnabled:(
 vi.mock('@/lib/queryPersister',()=>({removeIdentityQueryCache:mock.disk}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({maybeSingle:mock.revision})})}),rpc:mock.rpc,channel:()=>{const channel={on:()=>channel,subscribe:(fn:(status:string)=>void)=>{mock.status=fn;return channel;}};return channel;},removeChannel:vi.fn()}}));
 import {CommercialAccessBoundary} from '@/components/commercial/CommercialAccessBoundary';
-afterEach(()=>{cleanup();mock.revision.mockReset();mock.status=undefined;mock.userId='user';mock.companyId='company';mock.disk.mockClear();mock.rpc.mockReset();mock.advanced=true;});
+afterEach(()=>{cleanup();try{window.localStorage.clear();}catch{/* jsdom senza storage */}mock.revision.mockReset();mock.status=undefined;mock.userId='user';mock.companyId='company';mock.disk.mockClear();mock.rpc.mockReset();mock.advanced=true;});
 function Child(){const [selected,setSelected]=useState(false);const [draft,setDraft]=useState('');return <><input aria-label="Bozza" value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>setSelected(true)}>{selected?'Scheda privata aperta':'Nessuna selezione'}</button></>;}
 it('conceals pending focus checks, preserves unchanged drafts and discards state on changed permissions or network failure',async()=>{
  mock.revision.mockResolvedValue({data:{revision:1},error:null});const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
@@ -38,6 +38,14 @@ function UnknownCachedModule({seen}:{seen:(string|undefined|null)[]}){const quer
 function wrap(client:QueryClient,child:React.ReactNode){return <QueryClientProvider client={client}><MemoryRouter initialEntries={['/azienda/commesse/private-order']}><CommercialAccessBoundary>{child}</CommercialAccessBoundary></MemoryRouter></QueryClientProvider>;}
 it('removes unknown prehydrated private keys before the first protected render at a nonzero revision',async()=>{
  mock.revision.mockResolvedValue({data:{revision:7},error:null});let finishDisk:(()=>void)|undefined;mock.disk.mockImplementationOnce(()=>new Promise<void>(resolve=>{finishDisk=resolve;}));const client=new QueryClient({defaultOptions:{queries:{retry:false}}});client.setQueryData(['unrecognized-new-key'],'Stale private snapshot');const seen:(string|null|undefined)[]=[];render(wrap(client,<UnknownCachedModule seen={seen}/>));await waitFor(()=>expect(mock.disk).toHaveBeenCalledWith('user'));expect(seen).toEqual([]);expect(screen.queryByText('Stale private snapshot')).toBeNull();expect(screen.getByRole('status')).toBeInTheDocument();finishDisk!();await screen.findByText('Fresh authorized module');expect(seen).not.toContain('Stale private snapshot');expect(client.getQueryData(['unrecognized-new-key'])).not.toBe('Stale private snapshot');
+});
+it('ricarica la pagina senza rifare la purga quando la revisione non e cambiata',async()=>{
+ mock.revision.mockResolvedValue({data:{revision:7},error:null});const primo=new QueryClient({defaultOptions:{queries:{retry:false}}});const visti:(string|null|undefined)[]=[];
+ render(wrap(primo,<UnknownCachedModule seen={visti}/>));await waitFor(()=>expect(mock.disk).toHaveBeenCalledTimes(1));await screen.findByText('Fresh authorized module');
+ // Ricarica della pagina: client nuovo e ref azzerato, ma stessa identita e stessa revisione.
+ cleanup();mock.disk.mockClear();const secondo=new QueryClient({defaultOptions:{queries:{retry:false}}});secondo.setQueryData(['unrecognized-new-key'],'Dati gia autorizzati');
+ render(wrap(secondo,<UnknownCachedModule seen={visti}/>));await screen.findByText('Dati gia autorizzati');
+ expect(mock.disk).not.toHaveBeenCalled();expect(secondo.getQueryData(['unrecognized-new-key'])).toBe('Dati gia autorizzati');
 });
 it('does not purge ordinary revision-zero data on first load',async()=>{
  mock.revision.mockResolvedValue({data:{revision:0},error:null});const client=new QueryClient({defaultOptions:{queries:{retry:false}}});client.setQueryData(['unrecognized-new-key'],'Legacy offline catalog');const seen:(string|null|undefined)[]=[];render(wrap(client,<UnknownCachedModule seen={seen}/>));await screen.findByText('Legacy offline catalog');expect(mock.disk).not.toHaveBeenCalled();expect(client.getQueryData(['unrecognized-new-key'])).toBe('Legacy offline catalog');
