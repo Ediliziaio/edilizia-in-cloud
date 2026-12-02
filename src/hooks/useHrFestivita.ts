@@ -9,13 +9,14 @@ export function useImportHrFestivita() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: ["hr-festivita", companyId, "import"],
     mutationFn: async (year: number) => {
       if (!companyId) throw new Error("Azienda non disponibile");
       const { data, error } = await supabase.rpc("hr_importa_festivita" as never, { p_company: companyId, p_anno: year, p_festivita: missingItalianHolidays([], year) } as never);
       if (error) throw error;
       return Number(data);
     },
-    onSuccess: (count) => { void qc.invalidateQueries({ queryKey: ["hr-festivita", companyId] }); toast.success(count ? `${count} festività aggiunte` : "Calendario già aggiornato"); },
+    onSuccess: (count) => { void qc.invalidateQueries({ queryKey: ["hr-festivita", companyId] }); void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] }); toast.success(count ? `${count} festività aggiunte` : "Calendario già aggiornato"); },
     onError: () => toast.error("Importazione non riuscita: nessuna festività del lotto è stata salvata. Riprova."),
   });
 }
@@ -45,6 +46,7 @@ export function useCreateHrFestivita() {
   const qc = useQueryClient();
 
   return useMutation({
+    mutationKey: ["hr-festivita", companyId, "create"],
     mutationFn: async (data: Partial<HrFestivita>) => {
       if (!companyId) throw new Error("companyId required");
       isoDay(data.data || "");
@@ -59,6 +61,7 @@ export function useCreateHrFestivita() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-festivita"] });
+      void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] });
       toast.success("Festività aggiunta");
     },
     onError: (e: any) => toast.error("Errore: " + e.message),
@@ -70,6 +73,7 @@ export function useUpdateHrFestivita() {
   const qc = useQueryClient();
 
   return useMutation({
+    mutationKey: ["hr-festivita", companyId, "update"],
     mutationFn: async ({ id, ...data }: Partial<HrFestivita> & { id: string }) => {
       if (!companyId) throw new Error("companyId required");
       const { error } = await supabase
@@ -85,6 +89,7 @@ export function useUpdateHrFestivita() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-festivita"] });
+      void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] });
       toast.success("Festività aggiornata");
     },
     onError: (e: any) => toast.error("Errore: " + e.message),
@@ -96,6 +101,7 @@ export function useDeleteHrFestivita() {
   const qc = useQueryClient();
 
   return useMutation({
+    mutationKey: ["hr-festivita", companyId, "delete"],
     mutationFn: async (id: string) => {
       if (!companyId) throw new Error("companyId required");
       const { error } = await supabase
@@ -107,6 +113,7 @@ export function useDeleteHrFestivita() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-festivita"] });
+      void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] });
       toast.success("Festività eliminata");
     },
     onError: (e: any) => toast.error("Errore: " + e.message),

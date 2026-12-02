@@ -291,6 +291,7 @@ export function RendicontoAppalto({
     onSuccess: () => {
       setForm(null); setQtaGrezza(""); setPrezzoGrezzo(""); setCostoGrezzo("");
       queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-commessa-ore"] });
       toast({ title: tr("Riga salvata") });
     },
     onError: (e) => {
@@ -304,7 +305,10 @@ export function RendicontoAppalto({
       const { error } = await (supabase as any).from("appalto_rendiconto_righe").update({ stato }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+    },
     onError: (e) => toast({ title: tr("Stato non cambiato"), description: e instanceof Error ? e.message : tr("Riprova"), variant: "destructive" }),
   });
 
@@ -316,6 +320,7 @@ export function RendicontoAppalto({
     onSuccess: () => {
       setDaEliminare(null);
       queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-commessa-ore"] });
       toast({ title: tr("Riga eliminata") });
     },
     onError: (e) => toast({ title: tr("Non eliminata"), description: e instanceof Error ? e.message : tr("Riprova"), variant: "destructive" }),

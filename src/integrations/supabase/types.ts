@@ -22416,6 +22416,9 @@ export type Database = {
       }
       campo_spese: {
         Row: {
+          order_id_partenza: string | null
+          minuti_spostamento: number | null
+          km_spostamento: number | null
           company_cost_id: string | null
           company_id: string
           created_at: string
@@ -22436,6 +22439,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          order_id_partenza?: string | null
+          minuti_spostamento?: number | null
+          km_spostamento?: number | null
           company_cost_id?: string | null
           company_id: string
           created_at?: string
@@ -22456,6 +22462,9 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          order_id_partenza?: string | null
+          minuti_spostamento?: number | null
+          km_spostamento?: number | null
           company_cost_id?: string | null
           company_id?: string
           created_at?: string
@@ -166494,6 +166503,23 @@ export type Database = {
       }
       hr_talent_public_session: { Args: { p_token: string }; Returns: Json }
       hr_talent_token_hash: { Args: { p_token: string }; Returns: string }
+      hr_timbrature_mensili: {
+        Args: {
+          p_company: string
+          p_da: string
+          p_a: string
+          p_offset?: number
+          p_limit?: number
+        }
+        Returns: {
+          id: string
+          profilo_id: string
+          data_evento: string
+          ora_evento: string
+          tipo: string
+          fonte: string
+        }[]
+      }
       hr_transizione_mese: {
         Args: {
           p_company: string

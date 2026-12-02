@@ -22,6 +22,7 @@ export interface RapportinoLetto {
   descrizione: string;
   fasi: string[];
   persone: Array<{ employee_id: string | null; nome: string; ore: number }>;
+  aggregati?: Array<{ persone: number; ore_per_persona: number }>;
   mezzi: Array<{ mezzo_id: string; ore: number | null }>;
   materiali: Array<{ order_item_id: string | null; nome: string; quantita: number }>;
   meteo: string | null;
@@ -69,6 +70,20 @@ export function mappaRapportini(letto: unknown, cat: Cataloghi, oggi: string): {
       if (voce && persone.some((y) => y.employee_id === voce.id)) continue;
       persone.push({ employee_id: voce?.id ?? null, nome, ore });
     }
+    const aggregati: NonNullable<RapportinoLetto["aggregati"]> = [];
+    let disponibili = 60 - persone.length;
+    for (const gruppo of Array.isArray(r.aggregati) ? r.aggregati : []) {
+      const g = (gruppo ?? {}) as Record<string, unknown>;
+      const numeroPersone = numero(g.persone);
+      const ore = numero(g.ore_per_persona);
+      if (numeroPersone == null || !Number.isInteger(numeroPersone) || numeroPersone <= 0 || numeroPersone > disponibili ||
+          ore == null || ore <= 0 || ore > 24 || Math.abs(ore * 100 - Math.round(ore * 100)) > 1e-8) {
+        avvisi.push(`Ore senza nominativi del ${data} da verificare: quantità o durata non leggibili.`);
+        continue;
+      }
+      aggregati.push({ persone: numeroPersone, ore_per_persona: ore });
+      disponibili -= numeroPersone;
+    }
     const mezzi: RapportinoLetto["mezzi"] = [];
     for (const m of Array.isArray(r.mezzi) ? r.mezzi : []) {
       const x = (m ?? {}) as Record<string, unknown>;
@@ -92,6 +107,7 @@ export function mappaRapportini(letto: unknown, cat: Cataloghi, oggi: string): {
       descrizione: testo(r.descrizione, 4000),
       fasi: [...new Set(fasi)],
       persone,
+      ...(aggregati.length ? { aggregati } : {}),
       mezzi,
       materiali,
       meteo: METEO.has(meteo) ? meteo : null,

@@ -64,7 +64,10 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Dati temporaneamente non disponibili";
 }
 
-export function TabRichieste() {
+export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
+  richiestaIniziale?: string | null;
+  rimuoviRichiestaIniziale?: () => void;
+} = {}) {
   const t = useT();
   const permissions=usePermissions();
   const canApprove=!permissions.isLoading && !permissions.solaLettura && permissions.isAdmin;
@@ -81,6 +84,7 @@ export function TabRichieste() {
   // selezionato un filtro (prima erano calcolate sulla lista già filtrata dal
   // server → contatori sbagliati).
   const { data: richieste = [], isLoading, isError, error, refetch, isFetching } = useRichieste();
+  const richiestaAperta = detailReq ?? richieste.find(r => r.id === richiestaIniziale);
   const { data: profili = [] } = useAllHrProfili();
   const aggiorna = useUpdateRichiestaStato();
   const loadingTimedOut = useLoadingTimeout(isLoading);
@@ -235,11 +239,11 @@ export function TabRichieste() {
       )}
 
       {/* Detail / approval dialog */}
-      {detailReq && (
+      {richiestaAperta && (
         <DettaglioRichiestaDialog
-          richiesta={detailReq}
-          open={!!detailReq}
-          onClose={() => setDetailReq(null)}
+          richiesta={richiestaAperta}
+          open
+          onClose={() => { setDetailReq(null); rimuoviRichiestaIniziale?.(); }}
         />
       )}
 

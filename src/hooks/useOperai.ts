@@ -512,7 +512,8 @@ export interface CostoPersona {
 export function useCostoPersona(profiloId: string | undefined) {
   const companyId = useEffectiveCompanyId();
   const permissions = usePermissions();
-  return useQuery({
+  const canRead = permissions.canViewPersone && permissions.canViewCosts && !permissions.isLoading;
+  const query = useQuery({
     queryKey: ["personale", "costo", profiloId, companyId],
     queryFn: async () => {
       const { data: profile, error: profileError } = await supabase.from("hr_profili").select("id")
@@ -523,9 +524,10 @@ export function useCostoPersona(profiloId: string | undefined) {
       if (error) throw error;
       return data as unknown as CostoPersona;
     },
-    enabled: !!profiloId && !!companyId && permissions.canViewPersone && !permissions.isLoading,
+    enabled: !!profiloId && !!companyId && canRead,
     staleTime: 60_000,
   });
+  return { ...query, data: canRead ? query.data : undefined };
 }
 
 export function useSalvaCostoPersona(profiloId: string) {
@@ -534,7 +536,8 @@ export function useSalvaCostoPersona(profiloId: string) {
   const permissions = usePermissions();
   return useMutation({
     mutationFn: async (draft: HrCostSaveDraft) => {
-      if (!companyId || permissions.isLoading || !permissions.canEditPersone || permissions.solaLettura) throw new Error("Non puoi modificare il costo di questa persona.");
+      if (!companyId || permissions.isLoading || !permissions.canViewPersone || !permissions.canViewCosts
+        || !permissions.canEditPersone || permissions.solaLettura) throw new Error("Non puoi modificare il costo di questa persona.");
       const dati = normalizeHrCostSave(draft);
       const { data: profile, error: profileError } = await supabase.from("hr_profili").select("id")
         .eq("id", profiloId).eq("company_id", companyId).maybeSingle();

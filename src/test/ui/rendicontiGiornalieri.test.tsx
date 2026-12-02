@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { HrOreFatturabili } from "@/components/personale/HrOreFatturabili";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { RendicontiGiornalieri } from "@/components/orders/RendicontiGiornalieri";
 
@@ -12,11 +14,14 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrderAmounts: m.importi, canEditOrders: m.modifica }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({
+  canViewOrderAmounts: m.importi, canEditOrders: m.modifica, canViewPersone: true, canViewOrders: true,
+  canViewGiornaleLavori: true, canViewCosts: true, canViewMargins: true,
+}) }));
 vi.mock("@/hooks/useOrderWorkPhases", () => ({ useOrderWorkPhases: () => ({ employees: [{ id: "e1", label: "Mario Rossi" }] }) }));
 vi.mock("@/components/orders/PulsantePdfRendiconto", () => ({ PulsantePdfRendiconto: () => <button type="button">PDF</button> }));
 vi.mock("@/hooks/useMezzi", () => ({ useMezzi: () => ({ data: [] as unknown[] }) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1", name: "Impresa" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, effectiveCompany: { id: "c1", name: "Impresa" } }) }));
 vi.mock("@/components/orders/CercaVoceRendiconto", () => ({
   CercaVoceRendiconto: ({ onScegliGenerale }: { onScegliGenerale: (v: unknown) => void }) => (
     <button type="button" onClick={() => onScegliGenerale({ tariffa_id: "t1", codice: null, descrizione: "Posa pavimento", unita: "mq", prezzo: 20, fonte: "committente" })}>scegli-voce</button>
@@ -37,7 +42,10 @@ vi.mock("@/integrations/supabase/client", () => {
     b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: m.tabelle[t] ?? [], error: null }).then(res);
     return b;
   };
-  return { supabase: { from, rpc: (f: string, a: object) => m.rpc(f, a) } };
+  return { supabase: { from, rpc: (f: string, a: object) => {
+    const response = m.rpc(f, a);
+    return Object.assign(response, { abortSignal: () => response });
+  } } };
 });
 
 const testata = (o: Record<string, unknown> = {}) => ({
@@ -292,4 +300,47 @@ it("una riga senza prezzo cerca la voce nel listino, e per le ore la fissa sulla
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("voci_listino_simili",
     { p_order: "o", p_testo: "Ore operaio in economia", p_categoria: "manodopera", p_limite: 8 }));
   expect(await screen.findByLabelText("Voce di listino per questa riga")).toBeTruthy();
+});
+
+
+it("rilegge il ricavo e il margine tornando dal rendiconto dopo avere cambiato l’IVA", async () => {
+  let compresa = false;
+  m.rpc.mockImplementation(async (name: string, args: { p_da?: string; p_a?: string; p_compresa?: boolean }) => {
+    if (name === "hr_confronto_ore_commessa") {
+      const revenue = compresa ? 360 : 439.2;
+      return { data: {
+        companyId: "c1", orderId: "o", start: args.p_da, end: args.p_a,
+        workedHours: 10, billableHours: 8, laborCost: 250, revenue, laborMargin: compresa ? 110 : 189.2,
+        reports: 1, pendingReports: 0, missingSnapshots: 0, invalidSnapshots: 0, confirmedLines: 1,
+        draftLines: 0, invoicedLines: 0, nonHourlyLines: 0, missingPrices: 0,
+      }, error: null };
+    }
+    if (name === "rendiconto_iva_imposta") compresa = args.p_compresa === true;
+    if (name === "rendiconto_iva_commessa" || name === "rendiconto_iva_imposta") {
+      return { data: { iva_pct: 22, iva_compresa: compresa, inversione: false }, error: null };
+    }
+    return { data: {}, error: null };
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = (pagina: "confronto" | "rendiconti") => <MemoryRouter><QueryClientProvider client={client}>
+    {pagina === "confronto" ? <HrOreFatturabili orderId="o" /> : <RendicontiGiornalieri orderId="o" />}
+  </QueryClientProvider></MemoryRouter>;
+  const page = render(view("confronto"));
+  fireEvent.click(screen.getByRole("button", { name: "Ore lavorate e rendicontate" }));
+  expect(await screen.findByText(/439,20/)).toBeVisible();
+  expect(screen.getByText(/189,20/)).toBeVisible();
+
+  page.rerender(view("rendiconti"));
+  fireEvent.click(await screen.findByText(/Massetto piano terra/));
+  const select = await screen.findByRole("combobox", { name: "IVA dei rendiconti di questa commessa" });
+  fireEvent.keyDown(select, { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: "IVA 22% compresa" }));
+  await waitFor(() => expect(select).toHaveTextContent("IVA 22% compresa"));
+  expect(m.rpc).toHaveBeenCalledWith("rendiconto_iva_imposta", { p_order: "o", p_pct: 22, p_compresa: true });
+
+  page.rerender(view("confronto"));
+  fireEvent.click(screen.getByRole("button", { name: "Ore lavorate e rendicontate" }));
+  expect(await screen.findByText(/360,00/)).toBeVisible();
+  expect(screen.getByText(/110,00/)).toBeVisible();
+  expect(m.rpc.mock.calls.filter(([name]) => name === "hr_confronto_ore_commessa")).toHaveLength(2);
 });

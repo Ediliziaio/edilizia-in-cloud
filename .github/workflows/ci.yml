@@ -156,6 +156,76 @@ jobs:
           src/test/ui/primaNotaStorniFuoriPagina.test.tsx
           src/test/ui/annullaIncassoScadenza.test.tsx
 
+      - name: HR monthly attendance, native exports and tenant permissions
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/campoRapportinoHours.test.ts
+          src/test/logic/dailyHours.test.ts
+          src/test/logic/hrAnagraficheControllo.test.ts
+          src/test/logic/hrAnagraficheControlloQuery.test.tsx
+          src/test/logic/hrAtomicOperations.test.ts
+          src/test/logic/hrCedoliniPreview.test.ts
+          src/test/logic/hrCommessaOre.test.ts
+          src/test/logic/hrConfrontoOre.test.ts
+          src/test/logic/hrConsegnaCalendario.test.tsx
+          src/test/logic/hrConsegnaMensile.test.ts
+          src/test/logic/hrDocumentiStorageSoloConPermesso.test.ts
+          src/test/logic/hrEconomiaDatabase.test.ts
+          src/test/logic/hrEconomiaModalita.test.ts
+          src/test/logic/hrExportAnagrafica.test.ts
+          src/test/logic/hrExportDocuments.test.ts
+          src/test/logic/hrExportModel.test.ts
+          src/test/logic/hrExportSummary.test.ts
+          src/test/logic/hrExportSummarySafety.test.ts
+          src/test/logic/hrIntegratoDatabase.test.ts
+          src/test/logic/hrLaborCostPlan.test.ts
+          src/test/logic/hrLaborReconciliation.test.ts
+          src/test/logic/hrMensileConfronto.test.ts
+          src/test/logic/hrMensileDatabase.test.ts
+          src/test/logic/hrMensileExport.test.ts
+          src/test/logic/hrMensileRiepilogo.test.ts
+          src/test/logic/hrMonthlyClosureDatabase.test.ts
+          src/test/logic/hrOreMensiliExport.test.ts
+          src/test/logic/hrProfileNumbers.test.ts
+          src/test/logic/hrProfiloCampiCreazione.test.ts
+          src/test/logic/hrReadAllPages.test.ts
+          src/test/logic/hrRegistroBatch.test.ts
+          src/test/logic/hrRegistroDatabase.test.ts
+          src/test/logic/hrRequestCalendarDatabase.test.ts
+          src/test/logic/hrRuoloTaskKpi.test.ts
+          src/test/logic/laborCostReview.test.ts
+          src/test/logic/rendicontiGiornalieri.test.ts
+          src/test/ui/dailyHours.test.tsx
+          src/test/ui/dailyHoursLedgerDesign.test.tsx
+          src/test/ui/hrAnagraficheControllo.test.tsx
+          src/test/ui/hrAtomicHooks.test.tsx
+          src/test/ui/hrCostSaving.test.tsx
+          src/test/ui/hrDocumentiAperturaMobile.test.tsx
+          src/test/ui/hrEconomiaInviaSpese.test.tsx
+          src/test/ui/hrEconomiaSpeseCantiere.test.tsx
+          src/test/ui/hrExportDialog.test.tsx
+          src/test/ui/hrLaborCost.test.tsx
+          src/test/ui/hrLaborReconciliationQueries.test.tsx
+          src/test/ui/hrLoadingTimeout.test.tsx
+          src/test/ui/hrMensileGridDesign.test.tsx
+          src/test/ui/hrMensileRapportini.test.tsx
+          src/test/ui/hrMensileWorkspace.test.tsx
+          src/test/ui/hrMonthClosure.test.tsx
+          src/test/ui/hrMonthlyReview.test.tsx
+          src/test/ui/hrOreFatturabili.test.tsx
+          src/test/ui/hrPersonnelCostsCrew.test.tsx
+          src/test/ui/hrRegistroBatch.test.tsx
+          src/test/ui/hrSedeMap.test.tsx
+          src/test/ui/hrTabQuality.test.tsx
+          src/test/ui/organizzazioneHr.test.tsx
+          src/test/ui/presenzePagina.test.tsx
+          src/test/ui/rendicontiGiornalieri.test.tsx
+          src/test/ui/vociRapportinoUfficio.test.tsx
+          src/test/ui/hrConfrontoMensile.test.tsx
+          src/test/logic/hrMonthClosurePrivacy.test.tsx
+          src/test/logic/hrTimbratureMensiliQuery.test.tsx
+          src/test/logic/hrTimbratureMensiliDatabase.test.ts
+
       - name: Provisional journal revisions, VAT protocols and bank alignment
         run: >-
           bunx vitest run --maxWorkers=2

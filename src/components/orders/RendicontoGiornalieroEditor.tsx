@@ -255,6 +255,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
     void qc.invalidateQueries({ queryKey: ["rendiconto-giornaliero", idSalvato] });
     void qc.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
+    void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
   };
   const errore = (e: unknown) => toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
   const cambiaIva = useMutation({
@@ -262,6 +263,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onSuccess: (nuova) => {
       qc.setQueryData(["rendiconto-iva", orderId], nuova);
       void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
+      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
       toast.success(nuova.iva_pct == null
         ? tr("Rendiconti di questa commessa: importi IVA esclusa")
         : nuova.iva_compresa

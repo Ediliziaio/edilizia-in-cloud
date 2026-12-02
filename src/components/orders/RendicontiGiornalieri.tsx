@@ -86,6 +86,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
       setScegliGiorno(null);
       if (r.aggiunti > 0) toast.success(tr("Prese le voci di {n} rapportini", { n: r.rapportini }));
       void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
+      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
       setAperto({ id: r.id, trasporti });
     },
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconto non aperto"))),
@@ -98,6 +99,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
       // Un rapportino difettoso non ferma gli altri: chi non è passato va detto, col motivo.
       if (r.errori?.length) toast.error(tr("{n} giorni non trasformati: {motivo}", { n: r.errori.length, motivo: r.errori[0].errore }));
       void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
+      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
     },
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconti non creati"))),
   });
@@ -376,7 +378,8 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
       {aperto && (
         <RendicontoGiornalieroEditor key={aperto.id ?? "nuovo"} orderId={orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}
           partiDaTrasporti={aperto.trasporti}
-          onClose={() => { setAperto(null); void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] }); }} />
+          onClose={() => { setAperto(null); void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
+      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] }); }} />
       )}
 
       <Dialog open={scegliGiorno !== null} onOpenChange={(o) => { if (!o) setScegliGiorno(null); }}>

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCostoPersona, useSalvaCostoPersona } from "@/hooks/useOperai";
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), company: "c", p: { canViewPersone: true, canEditPersone: true, solaLettura: false, isLoading: false } }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), company: "c", p: { canViewPersone: true, canViewCosts: true, canEditPersone: true, solaLettura: false, isLoading: false } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc, from: mocks.from } }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => mocks.company }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.p }));
@@ -20,7 +20,7 @@ const saveMount = () => {
   return { qc, ...renderHook(() => useSalvaCostoPersona("h"), { wrapper }) };
 };
 beforeEach(() => {
-  vi.clearAllMocks(); mocks.company = "c"; Object.assign(mocks.p, { canViewPersone: true, canEditPersone: true, solaLettura: false, isLoading: false });
+  vi.clearAllMocks(); mocks.company = "c"; Object.assign(mocks.p, { canViewPersone: true, canViewCosts: true, canEditPersone: true, solaLettura: false, isLoading: false });
   mocks.from.mockImplementation(() => {
     const q = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: "h" }, error: null }) };
     q.select.mockReturnValue(q); q.eq.mockReturnValue(q); return q;
@@ -75,5 +75,20 @@ describe("Tariffa HR: permessi, conferma e cache delle commesse", () => {
   });
   it("non legge costo HR senza permesso neppure con un ID conosciuto", () => {
     mocks.p.canViewPersone = false; mocks.p.canEditPersone = false; mount(true); expect(mocks.from).not.toHaveBeenCalled(); expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("revocando Costi, il dato già in cache non viene restituito", async () => {
+    const { result, rerender, qc } = mount(true);
+    await waitFor(() => expect(result.current.data).toEqual(stored));
+    mocks.p.canViewCosts = false;
+    rerender();
+    expect(qc.getQueryData(["personale", "costo", "h", "c"])).toEqual(stored);
+    expect(result.current.data).toBeUndefined();
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+  it.each(["canViewPersone", "canViewCosts", "canEditPersone"] as const)("rifiuta il salvataggio senza %s prima della RPC", async permission => {
+    mocks.p[permission] = false;
+    const { result } = saveMount();
+    await act(async () => { await expect(result.current.mutateAsync({ costo_orario: "25,74" })).rejects.toThrow(); });
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

@@ -270,7 +270,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     queryFn: async () => {
       const [phasesRes, empRes, teamRes] = await Promise.all([
         db.from("order_work_phases").select("*").eq("order_id", orderId!).eq("company_id", companyId!).order("position", { ascending: true }).order("id", { ascending: true }),
-        db.from("order_employees").select("id, employee_id, phase_id, total_cost, cost_preventivo, hours_worked, is_paid, paid_date, notes, employee:employees(first_name,last_name,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!),
+        db.from("order_employees").select("id, employee_id, phase_id, total_cost, cost_preventivo, hours_worked, planned_hours, is_paid, paid_date, notes, employee:employees(first_name,last_name,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!),
         db.from("order_external_teams").select("id, external_team_id, phase_id, total_cost, cost_preventivo, vat_rate, tariffa_id, quantita, costo_unitario, costo_origine, is_paid, paid_date, notes, team:external_teams(name,kind,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("team.company_id", companyId!),
       ]);
       if (phasesRes.error) throw phasesRes.error;
@@ -287,6 +287,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
         cost_preventivo: Number(e.cost_preventivo) || 0,
         cost_consuntivo: Number(e.total_cost) || 0,
         hours: e.hours_worked != null ? Number(e.hours_worked) : null,
+        planned_hours: e.planned_hours != null ? Number(e.planned_hours) : null,
         is_paid: Boolean(e.is_paid),
         paid_date: (e.paid_date as string) ?? null,
         notes: (e.notes as string) ?? null,

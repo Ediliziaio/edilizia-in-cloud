@@ -1,5 +1,5 @@
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
-import { useState, useMemo } from "react";
+import { lazy, Suspense, useState, useMemo } from "react";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { useHrScadenzeCounts } from "@/hooks/useHrDocumenti";
 import type { HrProfilo } from "@/types/hr";
@@ -20,6 +20,7 @@ import { accessoPiattaforma, ETICHETTA_ACCESSO, type EsitoAccesso, type StatoAcc
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type ScadCount = { scaduti: number; inScadenza: number };
+const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagraficheControllo").then(module => ({ default: module.HrAnagraficheControllo })));
 
 const CONTRATTO_LABELS: Record<string, string> = {
   indeterminato: "Indeterminato",
@@ -34,7 +35,10 @@ const CONTRATTO_LABELS: Record<string, string> = {
   stagionale: "Stagionale",
 };
 
-export function TabProfili() {
+export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
+  profiloIniziale?: string | null;
+  rimuoviProfiloIniziale?: () => void;
+} = {}) {
   const t = useT();
   const { data: profili = [], isLoading, isError, refetch } = useAllHrProfili();
   const { data: scadCounts, isError: errorScadenze, refetch: retryScadenze } = useHrScadenzeCounts();
@@ -52,6 +56,8 @@ export function TabProfili() {
   const [filterReparto, setFilterReparto] = useState<string>("tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [controlloOpen, setControlloOpen] = useState(false);
+  const profiloDiretto = profili.find(p => p.id === profiloIniziale);
   // Mobile: stato e reparto in un pannello dal basso accanto alla ricerca.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
   const nFiltriMobile = (filterStato !== "tutti" ? 1 : 0) + (filterReparto !== "tutti" ? 1 : 0) + (filterAccesso !== "tutti" ? 1 : 0);
@@ -104,6 +110,9 @@ export function TabProfili() {
   return (
     <div className="space-y-4 max-sm:space-y-3">
       {errorScadenze && <HrQueryError label={t("Badge scadenze non disponibili")} onRetry={retryScadenze} />}
+      {!permissions.isLoading && permissions.canViewPersone && <div className="flex justify-end">
+        <Button variant="outline" className="min-h-11 gap-2" onClick={() => setControlloOpen(true)}><Users className="size-4" aria-hidden="true" />{t("Controlla anagrafiche")}</Button>
+      </div>}
       {/* KPI — mobile no: il numero di persone sta nel bottone «Mostra» dei filtri. */}
       <div className="grid grid-cols-4 gap-2 sm:gap-3 max-sm:hidden">
         <Card>
@@ -214,7 +223,10 @@ export function TabProfili() {
       )}
       {!isError && <HrPager total={filtered.length} page={currentPage} onPage={setPage} />}
 
-      <HrProfiloSheet open={sheetOpen} onOpenChange={setSheetOpen} profilo={selectedProfilo} allProfili={profili} onApriProfilo={handleEdit} />
+      <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
+        setSheetOpen(open);
+        if (!open) rimuoviProfiloIniziale?.();
+      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} />
 
       <PannelloFiltri
         aperto={filtriMobileAperti}
@@ -252,6 +264,7 @@ export function TabProfili() {
           />
         )}
       </PannelloFiltri>
+      {controlloOpen && <Suspense fallback={<p role="status">{t("Preparazione controllo anagrafiche…")}</p>}><HrAnagraficheControllo onClose={() => setControlloOpen(false)} /></Suspense>}
     </div>
   );
 }

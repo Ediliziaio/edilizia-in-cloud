@@ -49,6 +49,7 @@ export function refreshWorkQueries(
     "oes-employees",
     "oes-external-teams",
     "order-labor-economics",
+    "hr-commessa-ore",
     "order-labor-pending",
     "order-subcontract-economics",
     "order-subcontract-statistics",
@@ -97,6 +98,8 @@ export function refreshWorkQueries(
     "campo-sottofasi",
     // «Ore e persone» e «Cantieri oggi» della stessa pagina
     "daily-hours",
+    "hr-labor-reconciliation",
+    "hr-month-closure",
     "commessa-ore-timbrate",
     "ufficio-cantieri-oggi",
     "ufficio-da-approvare",

@@ -64,11 +64,13 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Dati temporaneamente non disponibili";
 }
 
-export function TabTimbrature() {
+export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoIniziale?: string | null; profiloIniziale?: string | null } = {}) {
   const tr = useT();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
-  const [dateFrom, setDateFrom] = useState(today);
-  const [dateTo, setDateTo] = useState(today);
+  const giorno = giornoIniziale && /^\d{4}-\d{2}-\d{2}$/.test(giornoIniziale) && !Number.isNaN(Date.parse(giornoIniziale)) ? giornoIniziale : today;
+  const [dateFrom, setDateFrom] = useState(giorno);
+  const [dateTo, setDateTo] = useState(giorno);
+  const [profilo, setProfilo] = useState(profiloIniziale);
   const [filterName, setFilterName] = useState("");
   const [filtroReparto, setFiltroReparto] = useState(TUTTI);
   const [filtroRuolo, setFiltroRuolo] = useState(TUTTI);
@@ -127,9 +129,9 @@ export function TabTimbrature() {
   const ruoli = useMemo(() => valoriDistinti(righeAdmin, "mansione"), [righeAdmin]);
   const filtered = useMemo(() => {
     const ids = new Set(filtraTimbrature(righeAdmin, filtriAttivi).map((r) => r.id));
-    return (timbrature as TimbraturaAdminRow[]).filter((t) => ids.has(t.id));
+    return (timbrature as TimbraturaAdminRow[]).filter((t) => ids.has(t.id) && (!profilo || t.profilo_id === profilo));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [righeAdmin, timbrature, filterName, filtroReparto, filtroRuolo, filtroTipo]);
+  }, [righeAdmin, timbrature, filterName, filtroReparto, filtroRuolo, filtroTipo, profilo]);
   const nFiltri = [filtroReparto, filtroRuolo, filtroTipo].filter((v) => v !== TUTTI).length;
 
   // Ferie e permessi approvati che coprono oggi: chi non ha timbrato per questo non è «assente».
@@ -158,7 +160,8 @@ export function TabTimbrature() {
     if (!companyId) return;
     setEsportando(true);
     try {
-      const tutte = (await scaricaTimbratureAdmin(companyId, rangeFrom, rangeTo)).map(aRiga);
+      const tutte = (await scaricaTimbratureAdmin(companyId, rangeFrom, rangeTo))
+        .filter(t => !profilo || t.profilo_id === profilo).map(aRiga);
       const righe = filtraTimbrature(tutte, filtriAttivi);
       if (righe.length === 0) { toast.info(tr("Nessuna timbratura da esportare con questi filtri")); return; }
       if (formato === "csv") esportaTimbratureCsv({ righe, da: rangeFrom, a: rangeTo });
@@ -203,6 +206,7 @@ export function TabTimbrature() {
 
   return (
     <div className="space-y-4 max-sm:space-y-3">
+      {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
       {/* Live Status Panel (desktop) */}
       <div className="max-sm:hidden">
         {liveError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={retryLive} /> : liveLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p> : <PannelloPresenze persone={liveStatus as LiveStatusProfilo[]} assentiGiustificati={assentiGiustificati} />}

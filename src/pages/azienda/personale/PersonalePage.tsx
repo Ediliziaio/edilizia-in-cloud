@@ -112,7 +112,9 @@ function PersonaleContent() {
   const schedaValida = rawTab && availableTabs.includes(rawTab) ? rawTab : defaultTab;
   // Mobile: un indirizzo verso una scheda che qui non c'è apre le timbrature.
   const cedoliniDelPeriodo = schedaValida === "cedolini" && searchParams.has("anno") && searchParams.has("mese");
-  const activeTab = isMobile && !cedoliniDelPeriodo && !TABS_MOBILE.includes(schedaValida) ? "timbrature" : schedaValida;
+  const vistaPresenze = searchParams.get("vista_presenze");
+  const presenzeDelPeriodo = schedaValida === "presenze" && ["mensile", "cantieri", "hr"].includes(vistaPresenze ?? "");
+  const activeTab = isMobile && !cedoliniDelPeriodo && !presenzeDelPeriodo && !TABS_MOBILE.includes(schedaValida) ? "timbrature" : schedaValida;
   // Classi della linguetta: su telefono solo le tre schede, affiancate e senza icona.
   const trigger = (tab: string) => cn(
     "gap-1.5 shrink-0 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700",
@@ -127,8 +129,17 @@ function PersonaleContent() {
     const next = new URLSearchParams(searchParams);
     if (value === "regia") next.delete("tab");
     else next.set("tab", value);
+    if (value === "presenze" && isMobile && !presenzeDelPeriodo) next.set("vista_presenze", "mensile");
     setSearchParams(next);
   };
+  const rimuoviParametro = (chiave: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (!next.has(chiave)) return;
+    next.delete(chiave);
+    setSearchParams(next, { replace: true });
+  };
+  const profiloIniziale = searchParams.get("hr_profilo");
+  const giornoIniziale = searchParams.get("hr_giorno");
 
   if (isScopriPlan) return <UpgradeScopriWall type="hr_completo" inline />;
 
@@ -224,15 +235,20 @@ function PersonaleContent() {
         <TabsContent value="regia"><Suspense fallback={<TabFallback />}><TabRegiaHr onNavigate={handleTabChange} /></Suspense></TabsContent>
         <TabsContent value="organigramma"><Suspense fallback={<TabFallback />}><TabOrganigramma /></Suspense></TabsContent>
         <TabsContent value="uffici"><Suspense fallback={<TabFallback />}><TabUffici /></Suspense></TabsContent>
-        <TabsContent value="profili"><Suspense fallback={<TabFallback />}><TabProfili /></Suspense></TabsContent>
+        <TabsContent value="profili"><Suspense fallback={<TabFallback />}><TabProfili profiloIniziale={profiloIniziale}
+          rimuoviProfiloIniziale={() => rimuoviParametro("hr_profilo")} /></Suspense></TabsContent>
         <TabsContent value="timbrature"><Suspense fallback={<TabFallback />}>
           <div className="space-y-4">
             {isMobile && <RegistroOreGiornaliere />}
-            <TabTimbrature />
+            {isMobile && <button type="button" className="min-h-11 rounded-md border bg-white px-3 text-sm font-medium hover:bg-slate-50"
+              onClick={() => handleTabChange("presenze")}>{t("Apri prospetto mensile")}</button>}
+            <TabTimbrature key={`${giornoIniziale ?? ""}:${profiloIniziale ?? ""}`} giornoIniziale={giornoIniziale}
+              profiloIniziale={giornoIniziale ? profiloIniziale : null} />
           </div>
         </Suspense></TabsContent>
         <TabsContent value="presenze"><Suspense fallback={<TabFallback />}><TabPresenze /></Suspense></TabsContent>
-        <TabsContent value="richieste"><Suspense fallback={<TabFallback />}><TabRichieste /></Suspense></TabsContent>
+        <TabsContent value="richieste"><Suspense fallback={<TabFallback />}><TabRichieste richiestaIniziale={searchParams.get("hr_richiesta")}
+          rimuoviRichiestaIniziale={() => rimuoviParametro("hr_richiesta")} /></Suspense></TabsContent>
         <TabsContent value="sedi"><Suspense fallback={<TabFallback />}><TabSedi /></Suspense></TabsContent>
         <TabsContent value="festivita"><Suspense fallback={<TabFallback />}><TabFestivita /></Suspense></TabsContent>
         <TabsContent value="cedolini"><Suspense fallback={<TabFallback />}><TabCedolini annoIniziale={searchParams.get("anno")} meseIniziale={searchParams.get("mese")} /></Suspense></TabsContent>

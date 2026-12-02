@@ -1,0 +1,71 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CampoSpese from "@/pages/campo/CampoSpese";
+
+const mocks = vi.hoisted(() => ({ from: vi.fn(), insert: vi.fn(), enqueue: vi.fn(), offline: false, success: vi.fn(), error: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operaio" }, profile: { company_id: "c" } }) }));
+vi.mock("@/hooks/campo/useCampoAssignments", () => ({
+  useCampoAssignments: () => ({ data: [{ order: { id: "a", order_code: "Cantiere A" } }, { order: { id: "b", order_code: "Cantiere B" } }] }),
+}));
+vi.mock("@/lib/campo/timbra", () => ({ senzaRete: () => mocks.offline }));
+vi.mock("@/lib/campo/sync-queue", () => ({ syncQueue: { enqueue: mocks.enqueue } }));
+vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
+
+const clients: QueryClient[] = [];
+const show = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(<QueryClientProvider client={client}><CampoSpese /></QueryClientProvider>);
+};
+const submit = () => fireEvent.click(screen.getByRole("button", { name: /Invia .* all'ufficio/ }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.offline = false;
+  const list = { eq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [], error: null }) };
+  list.eq.mockReturnValue(list);
+  list.order.mockReturnValue(list);
+  const existing = { eq: vi.fn(), maybeSingle: vi.fn(async () => ({ data: { id: mocks.insert.mock.calls[0][0].id }, error: null })) };
+  existing.eq.mockReturnValue(existing);
+  mocks.from.mockReturnValue({ select: (columns: string) => columns === "id" ? existing : list, insert: mocks.insert });
+});
+afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); });
+
+describe("Invio di spese dal cantiere", () => {
+  it("mantiene partenza, destinazione e quantità nella stessa spesa in coda", async () => {
+    mocks.offline = true;
+    show();
+    fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cantiere B" }));
+    fireEvent.click(screen.getByText("Dati dello spostamento (facoltativi)"));
+    fireEvent.change(screen.getByLabelText("Cantiere di partenza"), { target: { value: "a" } });
+    fireEvent.change(screen.getByLabelText("Durata in minuti"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText("Chilometri"), { target: { value: "8,5" } });
+    submit();
+    await waitFor(() => expect(mocks.enqueue).toHaveBeenCalledOnce());
+    const [richiesta] = mocks.enqueue.mock.calls[0];
+    expect(richiesta).toMatchObject({
+      type: "spesa", payload: { riga: {
+        company_id: "c", user_id: "operaio", order_id: "b", order_id_partenza: "a",
+        minuti_spostamento: 40, km_spostamento: 8.5, importo: 12,
+      } },
+    });
+    expect(richiesta.operationId).toBe(richiesta.payload.riga.id);
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("ripete un invio senza risposta con lo stesso identificativo della spesa", async () => {
+    mocks.insert.mockResolvedValueOnce({ error: new Error("Connessione interrotta") })
+      .mockResolvedValueOnce({ error: { code: "23505" } });
+    show();
+    fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "12" } });
+    submit();
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Connessione interrotta"));
+    submit();
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("Spesa inviata all'ufficio"));
+    expect(mocks.insert).toHaveBeenCalledTimes(2);
+    expect(mocks.insert.mock.calls[1][0]).toEqual(mocks.insert.mock.calls[0][0]);
+  });
+});
