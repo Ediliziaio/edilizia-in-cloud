@@ -39,7 +39,9 @@ it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('measures DB-only availability 
  const occupied=await measure(()=>db.query('select calendar_booking_slots($1,$2,NULL)',[cal,date]));const count=await db.query('select count(*)::int AS n from appointments where company_id=$1',[company]);expect(count.rows[0].n).toBe(50);
  const report={engine:'PostgreSQL17 loopback',scope:'DB-only synthetic fixture; no browser/network/provider latency; engine settings are recorded explicitly',engine_settings:engineSettings,baseline_legacy_configuration:before,advanced_empty:after,advanced_50_bookings:occupied,confirmation,targets:{availability_p95_ms:1000,confirmation_p95_ms:2000},measured_under_parallel_build:false};mkdirSync('work/commercial-access',{recursive:true});writeFileSync('work/commercial-access/performance-native.json',JSON.stringify(report,null as null,2));
  expect(Number.isFinite(confirmation.p95_ms)).toBe(true);
-},180000);
+// Keep all 200 measurements on variable CI runners; this is a harness budget,
+// independent of the recorded per-query latency targets.
+},300000);
 it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('keeps the native Google attribution trigger operational without creating a conversion lacking booking consent',async()=>{
  const company='60000000-0000-4000-a000-000000000001',calendar='60000000-0000-4000-a000-000000000006';
  await db.exec("RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false)");

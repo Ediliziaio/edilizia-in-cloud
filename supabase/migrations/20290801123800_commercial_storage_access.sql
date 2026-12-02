@@ -11,6 +11,19 @@ ALTER TABLE private.commercial_storage_links ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.commercial_storage_links FROM PUBLIC,anon,authenticated;
 GRANT ALL ON private.commercial_storage_links TO service_role;
 CREATE POLICY service_only ON private.commercial_storage_links TO service_role USING(true) WITH CHECK(true);
+-- Historical rows with a missing/inconsistent known parent remain unregistered.
+-- Keep only reviewable identity metadata, never file paths or row/error contents.
+CREATE TABLE private.commercial_storage_backfill_issues(
+ origin_table text NOT NULL,origin_id uuid NOT NULL,company_id uuid NOT NULL REFERENCES public.companies(id),
+ reason text NOT NULL CHECK(reason IN('module_parent_mismatch','module_parent_unavailable','input_parent_mismatch','input_parent_unavailable')),
+ first_seen_at timestamptz NOT NULL DEFAULT now(),last_seen_at timestamptz NOT NULL DEFAULT now(),attempts integer NOT NULL DEFAULT 1,
+ PRIMARY KEY(origin_table,origin_id)
+);
+CREATE INDEX commercial_storage_backfill_issues_company ON private.commercial_storage_backfill_issues(company_id,origin_table);
+ALTER TABLE private.commercial_storage_backfill_issues ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.commercial_storage_backfill_issues FROM PUBLIC,anon,authenticated;
+GRANT ALL ON private.commercial_storage_backfill_issues TO service_role;
+CREATE POLICY service_only ON private.commercial_storage_backfill_issues TO service_role USING(true) WITH CHECK(true);
 CREATE FUNCTION private.commercial_storage_uuid(p_value text) RETURNS uuid LANGUAGE sql IMMUTABLE SET search_path='' AS $$ SELECT CASE WHEN p_value~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN p_value::uuid END $$;
 CREATE FUNCTION private.commercial_storage_bucket(p_bucket text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path='' AS $$ SELECT p_bucket=ANY(ARRAY['quote-pdfs','quote-materials','marketing-attachments','surveys','order-attachments','order-variation-documents','computi','documenti-smart','silvio-uploads','email-attachments','campo-rapportini','firme-tecnici','sr-progetti','fv-progetti']) $$;
 CREATE FUNCTION private.commercial_storage_advanced(p_company uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -295,13 +308,28 @@ BEGIN
 END $$;
 CREATE FUNCTION private.commercial_storage_metadata_changed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ BEGIN PERFORM private.commercial_storage_register(TG_TABLE_NAME,to_jsonb(NEW),true,CASE WHEN TG_OP='INSERT' THEN 'create' ELSE 'edit' END);RETURN NULL;END $$;
 CREATE FUNCTION public.commercial_storage_backfill(p_table text,p_after_id uuid DEFAULT NULL,p_limit int DEFAULT 500) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE r jsonb;key text;processed int:=0;linked int:=0;last_id uuid;lim int:=greatest(1,least(coalesce(p_limit,500),2000));
+DECLARE r jsonb;key text;processed int:=0;linked int:=0;deferred int:=0;last_id uuid;company uuid;failure_message text;failure_reason text;lim int:=greatest(1,least(coalesce(p_limit,500),2000));
 BEGIN
  IF private.commercial_storage_source_table(p_table) IS NULL OR private.commercial_storage_default_bucket(p_table) IS NULL OR to_regclass('public.'||p_table) IS NULL THEN RAISE EXCEPTION 'Unsupported storage backfill source';END IF;
  key:=CASE WHEN EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=p_table AND column_name='id') THEN 'id' ELSE 'company_id' END;
  FOR r IN EXECUTE format('SELECT to_jsonb(x) FROM public.%I x WHERE($1 IS NULL OR %I>$1) ORDER BY %I LIMIT $2',p_table,key,key) USING p_after_id,lim LOOP
-  linked:=linked+private.commercial_storage_register(p_table,r,false);processed:=processed+1;last_id:=private.commercial_storage_uuid(r->>key);
- END LOOP;RETURN jsonb_build_object('processed',processed,'linked',linked,'last_id',last_id,'done',processed<lim);
+  processed:=processed+1;last_id:=private.commercial_storage_uuid(r->>key);
+  BEGIN
+   linked:=linked+private.commercial_storage_register(p_table,r,false);
+   DELETE FROM private.commercial_storage_backfill_issues WHERE origin_table=p_table AND origin_id=last_id;
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+   GET STACKED DIAGNOSTICS failure_message=MESSAGE_TEXT;
+   failure_reason:=CASE failure_message WHEN 'Storage module parent mismatch' THEN 'module_parent_mismatch' WHEN 'Storage module parent unavailable' THEN 'module_parent_unavailable' WHEN 'Storage input parent mismatch' THEN 'input_parent_mismatch' WHEN 'Storage input parent unavailable' THEN 'input_parent_unavailable' END;
+   -- Permission failures and every other unexpected error must abort the batch.
+   IF failure_reason IS NULL THEN RAISE;END IF;
+   company:=private.commercial_storage_company(p_table,r);
+   IF company IS NULL OR last_id IS NULL THEN RAISE;END IF;
+   INSERT INTO private.commercial_storage_backfill_issues(origin_table,origin_id,company_id,reason)
+   VALUES(p_table,last_id,company,failure_reason)
+   ON CONFLICT(origin_table,origin_id) DO UPDATE SET company_id=excluded.company_id,reason=excluded.reason,last_seen_at=now(),attempts=private.commercial_storage_backfill_issues.attempts+1;
+   deferred:=deferred+1;
+  END;
+ END LOOP;RETURN jsonb_build_object('processed',processed,'linked',linked,'deferred',deferred,'last_id',last_id,'done',processed<lim);
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_storage_backfill(text,uuid,int) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_storage_backfill(text,uuid,int) TO service_role;
@@ -318,9 +346,10 @@ DO $$DECLARE f record;BEGIN
  FOR f IN SELECT p.oid::regprocedure sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='private' AND p.proname LIKE 'commercial_storage_%' LOOP EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,anon,authenticated',f.sig);EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role',f.sig);END LOOP;
 END $$;
 CREATE FUNCTION public.commercial_storage_readiness(p_company_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE tab text;key text;r jsonb;company uuid;unresolved bigint;registered bigint;total_unresolved bigint:=0;items jsonb:='[]';object_count bigint;
+DECLARE tab text;key text;r jsonb;company uuid;unresolved bigint;registered bigint;total_unresolved bigint:=0;items jsonb:='[]';object_count bigint;table_deferred bigint;total_deferred bigint;
 BEGIN
  IF NOT private.commercial_admin(auth.uid(),p_company_id) THEN RAISE EXCEPTION 'Administrative access required' USING ERRCODE='42501';END IF;
+ SELECT count(*) INTO total_deferred FROM private.commercial_storage_backfill_issues WHERE company_id=p_company_id;
  FOREACH tab IN ARRAY ARRAY['quotes','signature_requests','appalto_sal','contratti_subappalto','ordini_variazione','quote_pdf_materials','marketing_documents','survey_media','surveys','order_attachments','order_item_attachments','purchase_orders','computo_uploads','document_analysis_results','preventivo_da_foto_runs','fv_template_pdf','sr_template_pdf','fv_progetti','sr_progetti','sr_preventivi','rst_progetti','bgn_progetti','tet_progetti','clm_progetti','ele_progetti','idr_progetti','pav_progetti','pis_progetti','computo_preventivo_drafts','email_outbox','email_inbox','rapportini','rapportini_lavoro','order_work_reports'] LOOP
   IF to_regclass('public.'||tab) IS NULL THEN CONTINUE;END IF;unresolved:=0;
   key:=CASE WHEN EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=tab AND column_name='id') THEN 'id' ELSE 'company_id' END;
@@ -329,10 +358,11 @@ BEGIN
    IF EXISTS(SELECT 1 FROM jsonb_array_elements(private.commercial_storage_row_references(tab,r))ref WHERE NOT EXISTS(SELECT 1 FROM private.commercial_storage_links l WHERE l.company_id=p_company_id AND l.bucket_id=ref->>'bucket' AND l.object_path=ref->>'path' AND l.origin_table<>'__stage')) THEN unresolved:=unresolved+1;END IF;
   END LOOP;
   SELECT count(DISTINCT origin_id) INTO registered FROM private.commercial_storage_links WHERE company_id=p_company_id AND origin_table=tab;
-  total_unresolved:=total_unresolved+unresolved;items:=items||jsonb_build_array(jsonb_build_object('table',tab,'registered_rows',registered,'unresolved_rows',unresolved));
+  SELECT count(*) INTO table_deferred FROM private.commercial_storage_backfill_issues WHERE company_id=p_company_id AND origin_table=tab;
+  total_unresolved:=total_unresolved+unresolved;items:=items||jsonb_build_array(jsonb_build_object('table',tab,'registered_rows',registered,'unresolved_rows',unresolved,'deferred_rows',table_deferred));
  END LOOP;
  SELECT count(*) INTO object_count FROM storage.objects o WHERE private.commercial_storage_bucket(o.bucket_id) AND private.commercial_storage_uuid(split_part(o.name,'/',CASE WHEN o.bucket_id='documenti-smart' AND split_part(o.name,'/',1)='captures' THEN 2 ELSE 1 END))=p_company_id AND jsonb_array_length(private.commercial_storage_path_sources(o.bucket_id,o.name))=0 AND NOT EXISTS(SELECT 1 FROM private.commercial_storage_links l WHERE l.bucket_id=o.bucket_id AND l.object_path=o.name);
- RETURN jsonb_build_object('ready',total_unresolved=0 AND object_count=0,'unresolved_metadata_rows',total_unresolved,'unresolved_company_objects',object_count,'sources',items,'owner_only_namespace','requires_explicit_staging_or_metadata');
+ RETURN jsonb_build_object('ready',total_unresolved=0 AND object_count=0 AND total_deferred=0,'deferred_metadata_rows',total_deferred,'unresolved_metadata_rows',total_unresolved,'unresolved_company_objects',object_count,'sources',items,'owner_only_namespace','requires_explicit_staging_or_metadata');
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_storage_readiness(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.commercial_storage_readiness(uuid) TO authenticated,service_role;
