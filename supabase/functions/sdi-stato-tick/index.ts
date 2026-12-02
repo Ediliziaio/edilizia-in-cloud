@@ -70,7 +70,7 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
   // «Aggiorna stato» dall'app: un utente, una fattura della sua azienda.
   let soloDocumento: string | null = null;
   if (!autorizzato) {
-    const corpo = (await req.json().catch(() => null)) as { documento_id?: unknown } | null;
+    const corpo = (await req.json().catch((): null => null)) as { documento_id?: unknown } | null;
     const id = typeof corpo?.documento_id === "string" ? corpo.documento_id : "";
     if (!token || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "non autorizzato" }, 401);
     const { data: { user } } = await supabase.auth.getUser(token);
@@ -143,7 +143,7 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
         });
         clearTimeout(timeout);
         httpStatus = r.status;
-        grezzo = await r.json().catch(() => null);
+        grezzo = await r.json().catch((): null => null);
       } catch (e) {
         falliti++;
         console.error(`[sdi-stato-tick] ${doc.id}: ${String(e)}`);
