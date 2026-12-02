@@ -1,3 +1,33 @@
+-- `private.ordine_riga_reale` deve servire anche il codice che gira senza JWT.
+--
+-- 20290801170000 l'ha creata con questo filtro:
+--     where o.id = p_id and (coalesce(auth.role(),'') = 'service_role'
+--                            or private.office_visible_order(o.id))
+-- Giusto per un utente collegato e per il service role, ma lascia fuori il
+-- contesto interno: un job `pg_cron`, un trigger lanciato da una manutenzione,
+-- una funzione definer in una catena senza JWT. Lì `auth.role()` è nullo e
+-- `office_visible_order` è falso (si appoggia a `auth.uid()`), quindi la
+-- funzione non restituisce NIENTE — e chi la chiama non vede un errore, vede un
+-- NULL. Misurato il 02/12/2026: `public.commessa_iva` chiamata senza JWT
+-- restituiva `null` invece dell'IVA, mentre prima della modifica leggeva
+-- `public.orders` e funzionava (chi gira come proprietario scavalca la RLS).
+--
+-- Un NULL silenzioso su un numero di IVA è il tipo di guasto che non si nota
+-- finché non è su una fattura. Oggi non morde — le quattro funzioni che usano
+-- questa helper (commessa_iva, create_contract_intervention,
+-- riclassifica_righe_storiche, check71_verifica_erogazione) sono chiamate solo
+-- come RPC dal browser col JWT, nessun job `pg_cron` e nessuna funzione SQL le
+-- richiama (verificato) — ma la trappola va chiusa adesso, non quando qualcuno
+-- aggiungerà il primo job.
+--
+-- Il filtro nuovo distingue le due cose:
+--   * richiesta di un UTENTE (`authenticated`, o `anon` che qui non ha
+--     comunque il permesso di esecuzione): serve la visibilità della riga,
+--     esattamente come prima;
+--   * qualunque altro ruolo (service_role, postgres, il proprietario sotto
+--     `pg_cron`): la riga esce, come quando il codice leggeva la tabella.
+-- Non allarga niente per gli utenti finali: `authenticated` resta legato a
+-- `private.office_visible_order`.
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
