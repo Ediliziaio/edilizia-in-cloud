@@ -5,7 +5,7 @@ const spies=vi.hoisted(()=>({decrypt:vi.fn(async()=> 'synthetic-manage-token')})
 vi.mock('../../../supabase/functions/_shared/encryption.ts',()=>({encrypt:async()=> 'synthetic-cipher',decrypt:spies.decrypt,getEncryptionKey:()=> 'synthetic-only'}));
 vi.mock('../../../supabase/functions/_shared/appuntamentiPubblici.ts',()=>({nuovoToken:()=> 'b'.repeat(48)}));
 vi.mock('../../../supabase/functions/_shared/googleCalendarToken.ts',()=>({getValidAccessToken:async()=> 'synthetic-only'}));
-import {commercialBookingRequest} from '../../../supabase/functions/_shared/commercialBookingHandler';
+import {commercialBookingRequest,commercialManageRequest} from '../../../supabase/functions/_shared/commercialBookingHandler';
 import {bookingNonce,bookingRequestDigest} from '../../../supabase/functions/_shared/commercialBookingPolicy';
 afterEach(()=>{vi.restoreAllMocks();spies.decrypt.mockClear();});
 function fixture(inactive=false){
@@ -33,4 +33,13 @@ it('preserves the legacy digest for a consented click while still protecting boo
  expect(f.writes[0].p_digest).not.toBe(await bookingRequestDigest({...legacy,customer:{...legacy.customer,email:'changed@example.invalid'}}));
  expect(f.writes[0].p_digest).not.toBe(await bookingRequestDigest({...legacy,attribution:{consent:false}}));
  expect(f.writes[0].p_attribution.fbclid).toBe('AbC_123-X');
+});
+
+
+it('reports cancellation when a reschedule races with an already cancelled appointment',async()=>{
+ const calendar={id:'calendar',company_id:'company',booking_settings:{external_busy_policy:'internal'}};
+ const db={rpc:vi.fn(async(name:string)=>({error:null,data:name==='commercial_booking_from_token'?{id:'appointment',calendar_id:'calendar',company_id:'company'}:name==='commercial_manage_booking'?{ok:true,id:'appointment',status:'cancelled',duplicate:true}:true})),from:()=>{const q:any={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:calendar,error:null as null})};return q;}};
+ const response=await commercialManageRequest(new Request('https://fixture.invalid',{method:'POST'}),{token:'b'.repeat(48),action:'sposta',date:'2027-01-08',time:'09:00'},{db,secret:'synthetic-secret'});
+ expect(response?.status).toBe(200);
+ expect(await response?.json()).toMatchObject({ok:true,status:'cancelled',duplicate:true,stato:'annullato'});
 });

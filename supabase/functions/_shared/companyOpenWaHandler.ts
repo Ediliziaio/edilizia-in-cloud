@@ -196,19 +196,20 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             Number.isFinite(Date.parse(before))) || !validUuid(beforeId))
         ) fail(400, "Cursore non valido.");
         const messages = await result<any[]>(
-          admin.rpc("company_openwa_context_history", {
+          admin.rpc("commercial_openwa_visible_messages", {
             p_company: companyId,
-            p_type: body.context.type,
-            p_id: body.context.id,
+            p_actor: userId,
+            p_contact: null,
+            p_context_type: body.context.type,
+            p_context_id: body.context.id,
             p_before: before,
             p_before_id: beforeId,
             p_limit: limit,
           }),
         );
-        const visibleMessages=await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",messages);
-        const last = visibleMessages.at(-1);
+        const last = messages.at(-1);
         return reply({
-          messages:visibleMessages,
+          messages,
           next_cursor: messages.length === limit && last
             ? { before: last.created_at, before_id: last.id }
             : null,
@@ -561,7 +562,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           ]);
           if (action === "list_queue") {
             return reply({
-              jobs: await listCompanyOpenWaQueue(admin, companyId, 50),
+              jobs: await listCompanyOpenWaQueue(admin, companyId, userId, 50),
             });
           }
           if (action === "cancel_queue") {
@@ -705,14 +706,12 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           });
         }
         if (action === "inbox") {
-          const messages = await result(
-            admin.from("company_openwa_messages").select(
-              "id,session_id,contact_id,chat_id,body,direction,status,media_path,media_type,created_at",
-            ).eq("company_id", companyId).order("created_at", {
-              ascending: false,
-            }).limit(100),
-          );
-          return reply({ messages:await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",messages) });
+          const messages = await result(admin.rpc("commercial_openwa_visible_messages", {
+            p_company: companyId, p_actor: userId, p_contact: null,
+            p_context_type: null, p_context_id: null,
+            p_before: null, p_before_id: null, p_limit: 100,
+          }));
+          return reply({ messages });
         }
         if (action === "messages") {
           if (!validUuid(body.contact_id)) fail(400, "Contatto non valido");
@@ -723,13 +722,12 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             ).eq("company_id", companyId).maybeSingle(),
           );
           if (!contact) fail(404, "Contatto non trovato");
-          const messages = await result(
-            admin.from("company_openwa_messages").select(
-              "id,session_id,body,direction,status,media_path,media_type,created_at",
-            ).eq("company_id", companyId).eq("contact_id", body.contact_id)
-              .order("created_at", { ascending: false }).limit(200),
-          );
-          return reply({ messages:await commercialVisibleRows(admin,userId,companyId,"company_openwa_messages",messages) });
+          const messages = await result(admin.rpc("commercial_openwa_visible_messages", {
+            p_company: companyId, p_actor: userId, p_contact: body.contact_id,
+            p_context_type: null, p_context_id: null,
+            p_before: null, p_before_id: null, p_limit: 200,
+          }));
+          return reply({ messages });
         }
         if (action === "media") {
           if (!validUuid(body.message_id)) fail(400, "Messaggio non valido");

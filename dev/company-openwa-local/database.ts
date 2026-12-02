@@ -195,12 +195,32 @@ export async function openLocalDatabase(dataDir:string){
   from:(table:string)=>new LocalQuery(db,table),
   rpc:async(name:string,args:Row={}):Promise<LocalDatabaseReply>=>{
    try{
-    if(['commercial_service_visible_ids','commercial_openwa_context_allowed','commercial_automation_queue_guard','commercial_openwa_threads','commercial_openwa_history'].includes(name)){
+    if(['commercial_service_visible_ids','commercial_openwa_context_allowed','commercial_automation_queue_guard','commercial_openwa_threads','commercial_openwa_history','commercial_openwa_visible_messages','commercial_openwa_visible_jobs','commercial_openwa_cancel_job'].includes(name)){
      // This transport-only developer database has no commercial ACL engine.
      // Never treat it as an authorization fallback for an advanced company.
      const configured=await db.query<{present:boolean}>("SELECT to_regclass('public.commercial_resource_policies') IS NOT NULL AS present");
      if(configured.rows[0].present)throw new Error('Advanced commercial resources require the full CRM backend');
      const company=String(args.p_company_id??args.p_company??'');
+     if(name==='commercial_openwa_visible_jobs'){
+      if(!args.p_actor)throw new Error('Authenticated local actor required');
+      const rows=await db.query<Row>('SELECT id,session_id,contact_id,provider,purpose,status,attempts,max_attempts,available_at,error,created_at,finished_at,flow_id FROM company_openwa_jobs WHERE company_id=$1 ORDER BY created_at DESC,id DESC LIMIT greatest(1,least($2,100))',[company,args.p_limit]);
+      return {data:rows.rows,error:null};
+     }
+     if(name==='commercial_openwa_cancel_job'){
+      if(!args.p_actor)throw new Error('Authenticated local actor required');
+      const rows=await db.query<Row>(`UPDATE company_openwa_jobs SET status='cancelled',finished_at=clock_timestamp(),updated_at=clock_timestamp(),error='Annullato da utente autorizzato' WHERE company_id=$1 AND id=$2 AND status IN('queued','paused') RETURNING id`,[company,args.p_job]);
+      return {data:rows.rows.length===1,error:null};
+     }
+     if(name==='commercial_openwa_visible_messages'){
+      if(!args.p_actor)throw new Error('Authenticated local actor required');
+      const rows=await db.query<Row>(`SELECT id,session_id,chat_id,body,direction,status,contact_id,media_path,media_type,created_at
+       FROM company_openwa_messages WHERE company_id=$1 AND ($2::uuid IS NULL OR contact_id=$2)
+       AND (($3::text IS NULL AND $4::uuid IS NULL) OR (context_type=$3 AND context_id=$4))
+       AND ($5::timestamptz IS NULL OR (created_at,id)<($5,$6::uuid))
+       ORDER BY created_at DESC,id DESC LIMIT greatest(1,least($7,200))`,
+       [company,args.p_contact,args.p_context_type,args.p_context_id,args.p_before,args.p_before_id,args.p_limit]);
+      return {data:rows.rows,error:null};
+     }
      if(name==='commercial_openwa_threads'||name==='commercial_openwa_history'){
       if(!args.p_actor)throw new Error('Authenticated local actor required');
       const {p_actor: _actor,...legacyArgs}=args;

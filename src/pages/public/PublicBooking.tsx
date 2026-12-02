@@ -431,6 +431,9 @@ export default function PublicBooking() {
         "mx-auto max-w-5xl overflow-hidden bg-background sm:rounded-2xl sm:border sm:shadow-sm",
         !dentroIframe && "min-h-screen sm:min-h-0",
       )}>
+        {/* The receipt belongs to the submitted selection. Keep the date, slot,
+            details and consent stable while that request is in flight. */}
+        <fieldset disabled={bookMutation.isPending} className="min-w-0">
         <div className={cn("lg:grid lg:grid-cols-[300px_1fr]", !dentroIframe && "lg:min-h-[640px]")}>
           <aside style={/^#[0-9a-f]{6}$/i.test(settings?.branding.primary_color??"")?{borderTopColor:settings?.branding.primary_color,borderTopWidth:4}:undefined} className="border-b bg-muted/20 px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:p-6">
             <div className="space-y-4 lg:sticky lg:top-6 lg:space-y-6">
@@ -752,6 +755,7 @@ export default function PublicBooking() {
             </div>
           </main>
         </div>
+        </fieldset>
       </div>
     </div>
   );

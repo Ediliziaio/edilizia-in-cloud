@@ -161,15 +161,14 @@ export async function enqueueCompanyOpenWa(
 export async function listCompanyOpenWaQueue(
   admin: Admin,
   companyId: string,
+  actorId: string,
   limit = 50,
 ) {
-  if (!validUuid(companyId)) throw new Error("Azienda non valida");
-  return data(
-    admin.from("company_openwa_jobs").select(
-      "id,session_id,contact_id,provider,purpose,status,attempts,max_attempts,available_at,error,created_at,finished_at,flow_id",
-    ).eq("company_id", companyId).order("created_at", { ascending: false })
-      .limit(Math.max(1, Math.min(limit, 100))),
-  );
+  if (!validUuid(companyId) || !validUuid(actorId)) throw new Error("Azienda o utente non valido");
+  return data(admin.rpc("commercial_openwa_visible_jobs", {
+    p_company: companyId, p_actor: actorId,
+    p_limit: Math.max(1, Math.min(limit, 100)),
+  }));
 }
 export async function cancelCompanyOpenWaJob(
   admin: Admin,
@@ -177,30 +176,13 @@ export async function cancelCompanyOpenWaJob(
   jobId: string,
   actorId: string,
 ): Promise<boolean> {
-  if (!validUuid(jobId) || !validUuid(companyId)) {
+  if (!validUuid(jobId) || !validUuid(companyId) || !validUuid(actorId)) {
     throw new Error("Invio non valido");
   }
   await authorizeCompanyOpenWa(admin, actorId, companyId, queuePermissions);
-  const job = await data<CompanyOpenWaJob | null>(
-    admin.from("company_openwa_jobs").select("*").eq("id", jobId).eq(
-      "company_id",
-      companyId,
-    ).maybeSingle(),
-  );
-  if (!job) return false;
-  if (!["queued", "paused"].includes(job.status)) {
-    throw new Error("Un invio già preso in carico non può essere richiamato");
-  }
-  const rows = await data<any[]>(
-    admin.from("company_openwa_jobs").update({
-      status: "cancelled",
-      finished_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      error: "Annullato da utente autorizzato",
-    }).eq("id", jobId).eq("company_id", companyId).eq("status", job.status)
-      .select("id"),
-  );
-  return !!rows?.length;
+  return data<boolean>(admin.rpc("commercial_openwa_cancel_job", {
+    p_company: companyId, p_actor: actorId, p_job: jobId,
+  }));
 }
 export function companyOpenWaWindowOpen(
   job: Pick<CompanyOpenWaJob, "window_start" | "window_end" | "timezone">,

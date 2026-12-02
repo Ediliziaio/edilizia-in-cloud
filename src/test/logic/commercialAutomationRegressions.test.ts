@@ -45,6 +45,7 @@ const SESSION=id(800),OTHER=id(801),WAIT=id(802),NEXT=id(803),TIMEOUT=id(804),EN
 beforeAll(async()=>{
  await db.exec(`CREATE TABLE messaging_whatsapp_config(company_id uuid PRIMARY KEY,phone_number_id text,is_connected boolean DEFAULT false);CREATE TABLE ai_whatsapp_numbers(id uuid PRIMARY KEY,company_id uuid,phone_number_id text,stato text DEFAULT 'active',webhook_verified boolean DEFAULT true,deleted_at timestamptz);ALTER TABLE company_openwa_sessions ADD identity_verified boolean DEFAULT true;`);
  await db.exec(readFileSync('supabase/migrations/20290801171000_commercial_automation_regression_fixes.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290801174000_commercial_provider_terminal_wait.sql','utf8'));
 });
 beforeEach(async()=>{
  await owner();await db.exec('TRUNCATE ai_whatsapp_numbers,company_openwa_sessions,messaging_whatsapp_config CASCADE');
@@ -310,4 +311,44 @@ it('legacy Meta rejects a receipt from a different connected configuration or pr
  await q("UPDATE messaging_whatsapp_config SET phone_number_id='10000000000001' WHERE company_id=$1",[C]);
  await legacyInbound();await q('UPDATE whatsapp_messages SET commercial_unresolved=true WHERE id=$1',[REPLY]);
  expect((await beginLegacy()).outcomes[0].resolved).toBe(false);
+});
+
+it.each(['openwa','meta'])('a terminal %s wait without outgoing edges resolves exactly once on timeout',async provider=>{
+ await actor(ADMIN);await q('DELETE FROM automation_connections WHERE flow_id=$1',[FLOW]);await owner();
+ const result=await begin(provider);expect(result.registered).toBe(true);
+ const pending=await waits();expect(pending).toHaveLength(1);const w=pending[0];expect(w.context_json.terminal_wait).toBe(true);
+ await q("UPDATE automation_queue SET status='completed' WHERE id=$1",[QUEUE]);
+ await expireWait(w.id);
+ expect((await v('select commercial_automation_whatsapp_wait($1,$2,true)',[C,w.id])).branch).toBe('timeout');
+ expect((await v('select commercial_automation_whatsapp_wait($1,$2,true)',[C,w.id])).resolved).toBe(false);
+ expect(await v('select status from automation_enrollments where id=$1',[ENROLL])).toBe('completed');
+ expect(await v("select count(*)::int from automation_queue where enrollment_id=$1 and status IN('pending','processing','waiting')",[ENROLL])).toBe(0);
+});
+it.each(['openwa','meta'])('a terminal %s wait without outgoing edges completes on a reply without enqueuing a successor',async provider=>{
+ await actor(ADMIN);await q('DELETE FROM automation_connections WHERE flow_id=$1',[FLOW]);await owner();
+ expect((await begin(provider)).registered).toBe(true);const w=(await waits())[0];
+ await q("UPDATE automation_queue SET status='completed' WHERE id=$1",[QUEUE]);await message(provider);
+ expect((await v('select commercial_automation_whatsapp_wait($1,$2,false)',[C,w.id])).branch).toBe('event');
+ expect((await v('select commercial_automation_whatsapp_wait($1,$2,true)',[C,w.id])).resolved).toBe(false);
+ expect(await v('select status from automation_enrollments where id=$1',[ENROLL])).toBe('completed');
+ expect(await v("select count(*)::int from automation_queue where enrollment_id=$1 and status IN('pending','processing','waiting')",[ENROLL])).toBe(0);
+});
+
+it.each([true,false])('paused enrollments and draft flows do not starve live wait candidates, timeout=%s',async timeout=>{
+ await begin();const active=(await waits())[0];await expireWait(active.id);
+ const draftFlow=id(960);
+ await q("INSERT INTO automation_flows(id,company_id,name,created_by,status)VALUES($1,$2,'Frozen flow',$3,'draft')",[draftFlow,C,ADMIN]);
+ for(const frozen of ['paused','draft']) {
+  const flow=frozen==='draft'?draftFlow:FLOW;
+  await q("INSERT INTO automation_enrollments(id,company_id,flow_id,entity_id,entity_type,status)SELECT gen_random_uuid(),$1,$2,$3,'contact',$4 FROM generate_series(1,110)",[C,flow,CONTACT,frozen==='paused'?'paused':'waiting']);
+  await q("INSERT INTO automation_queue(company_id,flow_id,enrollment_id,current_node_id,entity_id,entity_type,status,execute_at,updated_at,context_json)SELECT $1,$2,e.id,$3,$4,'contact','waiting',now()-interval '1 day','2000-01-01Z',$5 FROM automation_enrollments e WHERE e.company_id=$1 AND e.flow_id=$2 AND e.id<>$6 AND e.status=$7",[C,flow,WAIT,CONTACT,JSON.stringify(active.context_json),ENROLL,frozen==='paused'?'paused':'waiting']);
+ }
+ const candidates=await q('SELECT * FROM commercial_automation_wait_candidates($1,100)',[timeout]);
+ expect(candidates.map((r:any)=>r.id)).toEqual([active.id]);
+ expect(await v("SELECT count(*)::int FROM automation_queue WHERE status='waiting' AND updated_at='2000-01-01Z'")).toBe(220);
+ const oldBatch=await q("SELECT id FROM automation_queue WHERE status='waiting' ORDER BY updated_at,id LIMIT 100");expect(oldBatch.some((r:any)=>r.id===active.id)).toBe(false);
+});
+it.each(['anon','authenticated'])('wait candidate selection is private from %s',async role=>{
+ await owner();await db.exec('SET ROLE '+role);
+ await expect(q('SELECT * FROM commercial_automation_wait_candidates(false,100)')).rejects.toThrow('permission denied');
 });

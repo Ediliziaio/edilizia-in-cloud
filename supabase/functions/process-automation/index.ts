@@ -4093,9 +4093,9 @@ async function processTriggerEvents(supabase: any) {
   await processWaitingTimeouts(supabase);
   // Reconcile provider waits even when their reply event was consumed before
   // the wait existed. This path never calls the general trigger dispatcher.
-  const { data: providerWaits, error: providerWaitError } = await supabase.from("automation_queue").select("id,company_id")
-    .eq("status", "waiting").not("context_json->>whatsapp_wait_source_id", "is", null).in("context_json->>waiting_for", ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"])
-    .order("updated_at", { ascending: true }).limit(100);
+  const { data: providerWaits, error: providerWaitError } = await supabase.rpc("commercial_automation_wait_candidates", {
+    p_timeout: false, p_limit: 100,
+  });
   if (providerWaitError) throw providerWaitError;
   for (const wait of providerWaits ?? []) {
     const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: wait.company_id, p_wait_id: wait.id, p_timeout: false });
@@ -4298,12 +4298,9 @@ async function processWaitingTimeouts(supabase: any) {
   const now = new Date().toISOString();
 
   // Find waiting items whose execute_at has passed (timeout)
-  const { data: timedOut, error: timeoutReadError } = await supabase
-    .from("automation_queue")
-    .select("*")
-    .eq("status", "waiting")
-    .lte("execute_at", now)
-    .limit(50);
+  const { data: timedOut, error: timeoutReadError } = await supabase.rpc("commercial_automation_wait_candidates", {
+    p_timeout: true, p_limit: 50,
+  });
   if (timeoutReadError) throw timeoutReadError;
 
   if (!timedOut || timedOut.length === 0) return;

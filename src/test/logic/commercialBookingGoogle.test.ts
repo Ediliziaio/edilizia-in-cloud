@@ -32,6 +32,7 @@ it('does not trust a shared control user_id to supply missing personal coverage'
 it('checks verified candidate members without requiring an unrelated team coordinator',async()=>{
  const f=fixture(['operator','second']);Object.assign(f.cal,{calendar_type:'team',owner_id:'coordinator',team_calendar_ids:['member-a','member-b']});
  const original=f.db.from.bind(f.db);f.db.from=(table:string)=>{
+  if(table==='marketing_calendars'){const q:any={select:()=>q,eq:()=>q,in:()=>q,then:(resolve:any)=>resolve({data:[{buffer_before_min:0,buffer_after_min:0}],error:null})};return q;}
   if(!['google_calendar_connections','google_calendar_settings'].includes(table))return original(table);
   const data=table==='google_calendar_connections'?[{id:'connection',user_id:'operator',status:'connected'},{id:'second-connection',user_id:'second',status:'connected'}]:[{connection_id:'connection',primary_calendar_id:'personal',conflict_calendar_ids:[] as string[]},{connection_id:'second-connection',primary_calendar_id:'second-personal',conflict_calendar_ids:[] as string[]}];
   const q:any={select:()=>q,eq:()=>q,in:()=>q,then:(resolve:any)=>resolve({data,error:null as null})};return q;
@@ -40,3 +41,20 @@ it('checks verified candidate members without requiring an unrelated team coordi
  await verifyCommercialBookingBusy(f.db,f.cal,'2026-12-10',send as any);expect(f.rpc).toHaveBeenCalledWith('commercial_record_booking_busy',expect.objectContaining({p_busy:[]}));
 });
 it('does not silently omit a configured disconnected account when another account still works',async()=>{const f=fixture();const original=f.db.from.bind(f.db);f.db.from=(table:string)=>{if(!['google_calendar_connections','google_calendar_settings'].includes(table))return original(table);const data=table==='google_calendar_connections'?[{id:'connection',user_id:'operator',status:'connected'},{id:'offline',user_id:'operator',status:'disconnected'}]:[{connection_id:'connection',primary_calendar_id:'personal',conflict_calendar_ids:[] as string[]},{connection_id:'offline',primary_calendar_id:'offline-personal',conflict_calendar_ids:[] as string[]}];const q:any={select:()=>q,eq:()=>q,in:()=>q,then:(resolve:any)=>resolve({data,error:null as null})};return q;};const send=vi.fn(async()=>new Response(JSON.stringify({calendars:{showroom:{busy:[]},personal:{busy:[]}}})));await expect(verifyCommercialBookingBusy(f.db,f.cal,'2026-12-10',send as any)).rejects.toThrow(/Google Calendar non disponibile/);expect(f.rpc).not.toHaveBeenCalledWith('commercial_record_booking_busy',expect.anything())});
+
+it('includes external events outside the civil day when pool buffers reach across midnight',async()=>{
+ const f=fixture();Object.assign(f.cal,{buffer_before_min:30,buffer_after_min:45});
+ const intervals=[{start:'2026-12-09T22:40:00Z',end:'2026-12-09T22:55:00Z'},{start:'2026-12-10T23:05:00Z',end:'2026-12-10T23:20:00Z'}];
+ const send=vi.fn(async(_url:unknown,init:RequestInit)=>{const window=JSON.parse(String(init.body));return new Response(JSON.stringify({calendars:{showroom:{busy:intervals.filter(b=>Date.parse(b.end)>Date.parse(window.timeMin)&&Date.parse(b.start)<Date.parse(window.timeMax))},personal:{busy:[]}}}));});
+ await verifyCommercialBookingBusy(f.db,f.cal,'2026-12-10',send as typeof fetch);
+ expect(JSON.parse(String(send.mock.calls[0][1].body))).toMatchObject({timeMin:'2026-12-09T22:30:00.000Z',timeMax:'2026-12-10T23:45:00.000Z'});
+ expect(f.rpc).toHaveBeenCalledWith('commercial_record_booking_busy',expect.objectContaining({p_busy:intervals}));
+});
+
+it('expands the live window by personal team buffers and preserves DST civil-day boundaries',async()=>{
+ const f=fixture();Object.assign(f.cal,{calendar_type:'team',team_calendar_ids:['member'],buffer_before_min:10,buffer_after_min:10});
+ const original=f.db.from.bind(f.db);f.db.from=(table:string)=>{if(table!=='marketing_calendars')return original(table);const q:any={select:()=>q,eq:()=>q,in:()=>q,then:(resolve:any)=>resolve({data:[{buffer_before_min:90,buffer_after_min:120}],error:null})};return q;};
+ const send=vi.fn(async(_url:unknown,_init:RequestInit)=>new Response(JSON.stringify({calendars:{showroom:{busy:[]},personal:{busy:[]}}})));
+ await verifyCommercialBookingBusy(f.db,f.cal,'2027-03-28',send as typeof fetch);
+ expect(JSON.parse(String(send.mock.calls[0][1].body))).toMatchObject({timeMin:'2027-03-27T21:30:00.000Z',timeMax:'2027-03-29T00:00:00.000Z'});
+});

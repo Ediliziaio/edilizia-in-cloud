@@ -20,8 +20,10 @@ beforeAll(async()=>{
  for(const f of ['src/test/fixtures/commercial-integration-database.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql','supabase/migrations/20290801123100_commercial_resource_access.sql','supabase/migrations/20290801123200_commercial_booking_configuration.sql','supabase/migrations/20290801123300_commercial_workflow_isolation.sql','supabase/migrations/20290801124000_commercial_scope_riga_appena_creata.sql'])await db.exec(readFileSync(f,'utf8'));
  // The base fixture omits transport-only columns. These are native message
  // columns; the authorization functions and policies above are not mocked.
- await db.exec(`ALTER TABLE company_openwa_messages ADD COLUMN IF NOT EXISTS session_id uuid,ADD COLUMN IF NOT EXISTS chat_id text,ADD COLUMN IF NOT EXISTS status text,ADD COLUMN IF NOT EXISTS media_path text,ADD COLUMN IF NOT EXISTS media_type text,ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();CREATE TABLE IF NOT EXISTS company_openwa_sessions(id uuid,company_id uuid);GRANT SELECT ON company_openwa_sessions TO service_role;`);
+ await db.exec(`ALTER TABLE company_openwa_messages ADD COLUMN IF NOT EXISTS session_id uuid,ADD COLUMN IF NOT EXISTS chat_id text,ADD COLUMN IF NOT EXISTS status text,ADD COLUMN IF NOT EXISTS media_path text,ADD COLUMN IF NOT EXISTS media_type text,ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),ADD COLUMN IF NOT EXISTS context_type text,ADD COLUMN IF NOT EXISTS context_id uuid;CREATE TABLE IF NOT EXISTS company_openwa_sessions(id uuid,company_id uuid);GRANT SELECT ON company_openwa_sessions TO service_role;`);
+ await db.exec(`ALTER TABLE company_openwa_jobs ADD COLUMN session_id uuid,ADD COLUMN provider text,ADD COLUMN purpose text,ADD COLUMN attempts integer,ADD COLUMN max_attempts integer,ADD COLUMN available_at timestamptz,ADD COLUMN error text,ADD COLUMN created_at timestamptz DEFAULT now(),ADD COLUMN finished_at timestamptz,ADD COLUMN updated_at timestamptz,ADD COLUMN flow_id uuid;`);
  await db.exec(readFileSync('supabase/migrations/20290801172000_commercial_openwa_visible_pagination.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290801173000_commercial_openwa_remaining_visible_reads.sql','utf8'));
  await q('INSERT INTO companies(id)VALUES($1),($2)',[C,FOREIGN]);
  await q('INSERT INTO profiles(id,company_id)VALUES($1,$4),($2,$4),($3,$5)',[ADMIN,USER,FOREIGNUSER,C,FOREIGN]);
  await q("INSERT INTO user_roles(user_id,role)VALUES($1,'company_admin'),($2,'company_staff'),($3,'company_admin')",[ADMIN,USER,FOREIGNUSER]);
@@ -69,8 +71,8 @@ it('rechecks changed resource grants on each visible-page query',async()=>{
  expect((await history(USER,100)).map((r:any)=>r.id)).toEqual([NEWER,OLDER]);
 });
 it('keeps actor-selecting RPCs service-only and SECURITY INVOKER',async()=>{
- const rows=await q("SELECT p.prosecdef,has_function_privilege('anon',p.oid,'EXECUTE') anon,has_function_privilege('authenticated',p.oid,'EXECUTE') authenticated,has_function_privilege('service_role',p.oid,'EXECUTE') service FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN('commercial_openwa_threads','commercial_openwa_history')");
- expect(rows).toHaveLength(2);for(const row of rows)expect(row).toEqual({prosecdef:false,anon:false,authenticated:false,service:true});
+ const rows=await q("SELECT p.prosecdef,has_function_privilege('anon',p.oid,'EXECUTE') anon,has_function_privilege('authenticated',p.oid,'EXECUTE') authenticated,has_function_privilege('service_role',p.oid,'EXECUTE') service FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN('commercial_openwa_threads','commercial_openwa_history','commercial_openwa_visible_messages','commercial_openwa_visible_jobs','commercial_openwa_cancel_job')");
+ expect(rows).toHaveLength(5);for(const row of rows)expect(row).toEqual({prosecdef:false,anon:false,authenticated:false,service:true});
 });
 it('binds HTTP pagination to the authenticated actor and continues to the older permitted message',async()=>{
  const calls:any[]=[];
@@ -83,4 +85,74 @@ it('binds HTTP pagination to the authenticated actor and continues to the older 
  const second=await call('thread_messages',first.next_cursor);expect(second.messages.map((r:any)=>r.id)).toEqual([OLDER]);
  const end=await call('thread_messages',second.next_cursor);expect(end).toEqual({messages:[],next_cursor:null});
  expect((await call('threads')).threads.map((r:any)=>r.id)).toEqual([NEWER]);expect(calls.every(c=>c.args.p_actor===USER)).toBe(true);
+});
+
+it('keeps context, contact and inbox history visible behind more than 200 private messages',async()=>{
+ await db.exec('RESET ROLE');
+ await q('UPDATE company_openwa_messages SET context_type=$1,context_id=$2 WHERE company_id=$3',['customer',USER,C]);
+ for(let n=0;n<155;n++)await q("INSERT INTO company_openwa_messages(id,company_id,contact_id,session_id,chat_id,body,direction,status,created_at,commercial_pipeline_id,context_type,context_id)VALUES($1,$2,$3,$4,$5,'Private message','outbound','sent',$6,$7,'customer',$8)",[id(1000+n),C,CONTACT,SESSION,CHAT,new Date(Date.parse('2026-12-01T14:00:00Z')+n*1000).toISOString(),PIPE,USER]);
+ const native=readFileSync('supabase/migrations/20261201172932_company_openwa_operations.sql','utf8');
+ await db.exec(native.slice(native.indexOf('CREATE FUNCTION public.company_openwa_context_history('),native.indexOf('CREATE FUNCTION public.company_openwa_redact_finished_jobs(')));
+ await db.exec('SET ROLE service_role');
+ const calls:any[]=[];
+ const admin={from(table:string){const eqs:Record<string,unknown>={};let fields='*',sort='',count='',patch:Record<string,unknown>|null=null;const query:any={update:(value:Record<string,unknown>)=>{patch=value;return query;},select:(value:string)=>{fields=value;return query;},eq:(key:string,value:unknown)=>{eqs[key]=value;return query;},order:(key:string)=>{sort=' ORDER BY '+key+' DESC';return query;},limit:(value:number)=>{count=' LIMIT '+value;return query;},maybeSingle:()=>{query.single=true;return query;},then:async(resolveReply:any)=>{
+  let data:any;
+  if(table==='company_openwa_access')data={company_id:C,enabled:true,suspended:false};
+  else if(table==='companies')data={id:C,status:'active'};
+  else if(patch){const entries=Object.entries(patch),keys=Object.keys(eqs);data=await q('UPDATE '+table+' SET '+entries.map(([key],i)=>key+'=$'+(i+1)).join(',')+' WHERE '+keys.map((key,i)=>key+'=$'+(i+1+entries.length)).join(' AND ')+' RETURNING '+fields,[...entries.map(([,value])=>value),...Object.values(eqs)]);}
+  else {const keys=Object.keys(eqs);const rows=await q('SELECT '+fields+' FROM '+table+' WHERE '+keys.map((key,i)=>key+'=$'+(i+1)).join(' AND ')+sort+count,Object.values(eqs));data=query.single?rows[0]??null:rows;}
+  return resolveReply({data,error:null as null});}};return query;},async rpc(name:string,args:any){calls.push({name,args});if(name==='has_permission_for_company')return {data:true,error:null as null};const keys=Object.keys(args);try{return {data:await v(`SELECT public.${name}(${keys.map((key,i)=>`${key} => $${i+1}`).join(',')})`,Object.values(args)),error:null as null};}catch(error){return {data:null as null,error};}}};
+ const handler=createCompanyOpenWaHandler({authenticate:async()=>({userId:USER,admin}),authorize:async()=>{},superAdmin:async()=>{},webhook:async()=>({url:'https://fixture.invalid',secret:'synthetic-only'}),remote:async()=>{throw new Error('No external network in this test')}});
+ try{
+  for(const action of ['context_messages','messages','inbox']){
+   const response=await handler(new Request('https://fixture.invalid',{method:'POST',body:JSON.stringify({action,company_id:C,contact_id:CONTACT,context:{type:'customer',id:USER},limit:1,actor_id:ADMIN,p_actor:ADMIN})}));
+   expect(response.status).toBe(200);const payload=await response.json();
+   expect(payload.messages.map((r:any)=>r.id),action).toContain(NEWER);
+   expect(payload.messages.some((r:any)=>r.body==='Private message'),action).toBe(false);
+   if(action==='context_messages'){
+    expect(payload.messages.map((r:any)=>r.id)).toEqual([NEWER]);expect(payload.next_cursor).toBeTruthy();
+    const next=await handler(new Request('https://fixture.invalid',{method:'POST',body:JSON.stringify({action,company_id:C,context:{type:'customer',id:USER},limit:1,...payload.next_cursor})}));
+    expect(next.status).toBe(200);expect((await next.json()).messages.map((r:any)=>r.id)).toEqual([OLDER]);
+   }
+  }
+  await db.exec('RESET ROLE');
+  await q("INSERT INTO company_openwa_jobs(id,company_id,contact_id,status,commercial_pipeline_id)VALUES($1,$2,$3,'queued',$4)",[id(3000),C,CONTACT,PIPE]);
+  await db.exec('SET ROLE service_role');
+  const list=await handler(new Request('https://fixture.invalid',{method:'POST',body:JSON.stringify({action:'list_queue',company_id:C})}));
+  expect(list.status).toBe(200);expect.soft((await list.json()).jobs).toEqual([]);
+  const cancelled=await handler(new Request('https://fixture.invalid',{method:'POST',body:JSON.stringify({action:'cancel_queue',company_id:C,job_id:id(3000)})}));
+  expect.soft(cancelled.status).toBe(200);expect.soft(await cancelled.json()).toEqual({ok:false});
+  expect.soft(await v('SELECT status FROM company_openwa_jobs WHERE id=$1',[id(3000)])).toBe('queued');
+  const visibleCalls=calls.filter(c=>c.name==='commercial_openwa_visible_messages');expect(visibleCalls).toHaveLength(4);expect(visibleCalls.every(c=>c.args.p_actor===USER)).toBe(true);
+  for(const actor of [null,FOREIGNUSER])expect(await v('SELECT commercial_openwa_visible_messages($1,$2,NULL,NULL,NULL,NULL,NULL,200)',[C,actor])).toEqual([]);
+  expect(await v('SELECT commercial_openwa_visible_messages($1,$2,$3,NULL,NULL,NULL,NULL,200)',[FOREIGN,USER,CONTACT])).toEqual([]);
+  expect(await v('SELECT commercial_openwa_visible_messages($1,$2,NULL,NULL,$3,NULL,NULL,200)',[C,USER,USER])).toEqual([]);
+ }finally{await db.exec('RESET ROLE');await q('DELETE FROM company_openwa_jobs WHERE id=$1',[id(3000)]);await q('DELETE FROM company_openwa_messages WHERE id=ANY($1::uuid[])',[Array.from({length:155},(_,n)=>id(1000+n))]);await db.exec('SET ROLE service_role');}
+});
+
+it('filters queue metadata before LIMIT and distinguishes view-only from edit permission',async()=>{
+ await db.exec('RESET ROLE');
+ await q("INSERT INTO company_openwa_jobs(id,company_id,contact_id,status,created_at)VALUES($1,$2,$3,'queued','2026-12-01T10:00Z')",[id(4000),C,CONTACT]);
+ for(let n=0;n<55;n++)await q("INSERT INTO company_openwa_jobs(id,company_id,contact_id,status,created_at,commercial_pipeline_id)VALUES($1,$2,$3,'queued',$4,$5)",[id(4100+n),C,CONTACT,new Date(Date.parse('2026-12-01T11:00:00Z')+n*1000).toISOString(),PIPE]);
+ await db.exec('SET ROLE service_role');
+ try{
+  expect((await v('SELECT commercial_openwa_visible_jobs($1,$2,1)',[C,USER])).map((r:any)=>r.id)).toEqual([id(4000)]);
+  for(const [company,actor]of [[C,USER],[C,FOREIGNUSER],[FOREIGN,ADMIN],[C,null]]){
+   expect(await v('SELECT commercial_openwa_cancel_job($1,$2,$3)',[company,actor,id(4100)])).toBe(false);
+  }
+  await db.exec(`RESET ROLE;SELECT set_config('request.jwt.claim.sub','${ADMIN}',false);SET ROLE authenticated`);
+  await v("SELECT commercial_save_resource_access($1,'pipeline',$2,$3)",[C,PIPE,JSON.stringify({mode:'users',grants:[{subject_type:'user',subject_id:USER,effect:'allow',actions:['view','view_opportunities']}]})]);
+  await db.exec("RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false);SET ROLE service_role");
+  expect((await v('SELECT commercial_openwa_visible_jobs($1,$2,100)',[C,USER]))).toHaveLength(56);
+  expect(await v('SELECT commercial_openwa_cancel_job($1,$2,$3)',[C,USER,id(4100)])).toBe(false);
+  expect(await v('SELECT commercial_openwa_cancel_job($1,$2,$3)',[C,ADMIN,id(4100)])).toBe(true);
+  expect(await v('SELECT status FROM company_openwa_jobs WHERE id=$1',[id(4100)])).toBe('cancelled');
+  expect(await v('SELECT commercial_openwa_cancel_job($1,$2,$3)',[C,USER,id(4000)])).toBe(true);
+ }finally{
+  await db.exec(`RESET ROLE;SELECT set_config('request.jwt.claim.sub','${ADMIN}',false);SET ROLE authenticated`);
+  await v("SELECT commercial_save_resource_access($1,'pipeline',$2,'{\"mode\":\"admin\"}')",[C,PIPE]);
+  await db.exec("RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false)");
+  await q('DELETE FROM company_openwa_jobs WHERE id=ANY($1::uuid[])',[[id(4000),...Array.from({length:55},(_,n)=>id(4100+n))]]);
+  await db.exec('SET ROLE service_role');
+ }
 });

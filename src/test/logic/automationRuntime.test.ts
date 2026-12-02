@@ -77,6 +77,10 @@ type Call = { table: string; steps: any[][] };
 function db(resolver: (q: Call) => any = () => ({ data: [], error: null })) {
   const calls: Call[] = [];
   return { calls, async rpc(table: string, args: Record<string, unknown>) {
+    if(table==="commercial_automation_wait_candidates") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_queue",steps:[["select","*"],["eq","status","waiting"],...(args.p_timeout?[["lte","execute_at",new Date().toISOString()]]:[]),["limit",args.p_limit]]});
+    }
     if(table==="commercial_automation_record") {
       const tables:Record<string,string>={contact:"marketing_contacts",opportunity:"marketing_opportunities",appointment:"appointments",quote:"quotes",order:"orders",invoice:"invoices",task:"tasks"};
       return resolver({table:tables[String(args.p_type)],steps:[["select","*"],["eq","id",args.p_id],["eq","company_id",args.p_company_id],["is","deleted_at",null]]});
@@ -1241,4 +1245,11 @@ it('keeps the real legacy Meta sender receipt for the next sender-bound wait',as
  expect(context.whatsapp_last_send).toMatchObject({provider:'meta',message_id:chosen,session_id:null,sender_graph_id:graph,sent_at:at});
  const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',{id:'wait',context_json:context});
  expect(result).toMatchObject({success:true,isWaiting:true,output:{provider_wait_bound:true,await_session_id:null,await_sender_graph_id:graph,sent_message_id:chosen}});
+});
+
+it.each([true,false])('worker uses eligibility-before-limit selection for timeout=%s',async timeout=>{
+ const mock=db();
+ if(timeout)await load('processWaitingTimeouts')(mock);
+ else await load('processTriggerEvents',{processWaitingTimeouts:async()=>{}})(mock);
+ expect(mock.calls.find(q=>q.table==='commercial_automation_wait_candidates')?.steps[0][1]).toEqual({p_timeout:timeout,p_limit:timeout?50:100});
 });

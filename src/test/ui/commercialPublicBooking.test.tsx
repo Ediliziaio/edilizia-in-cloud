@@ -43,3 +43,26 @@ it('clears only a cancelled operation key and confirms only a subsequent new req
  const calls=mock.invoke.mock.calls.filter(([name])=>name==='public-booking-crea').map(([,args])=>args.body);
  expect(calls[0].request_key).not.toBe(calls[1].request_key);expect(mock.from).not.toHaveBeenCalled();
 });
+
+it('keeps the submitted date, time and contact details locked until the booking receipt arrives',async()=>{
+ let confirm!: (value:unknown)=>void;
+ const receipt=new Promise(resolve=>{confirm=resolve;});
+ mock.invoke.mockImplementation(async(name:string,{body}:{body:Record<string,unknown>})=>{
+  if(body.action==='metadata')return {data:{advanced:true,booking_nonce:'nonce',calendar:{id:'pending-cal',name:'Pending showroom',booking_slug:'pending',duration_minutes:30,timezone:'Europe/Rome',booking_settings:{...DEFAULT_BOOKING_SETTINGS,published:true,privacy:{required:false,text:'Privacy',version:'1'}}},sites:[]},error:null};
+  if(name==='public-booking-slots')return {data:{slots:['10:00','11:00']},error:null};
+  if(name==='public-booking-crea')return receipt;
+  throw Error('Unexpected request');
+ });
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/prenota/pending']}><Routes><Route path="/prenota/:slug" element={<PublicBooking/>}/></Routes></MemoryRouter></QueryClientProvider>);
+ fireEvent.click(await screen.findByRole('button',{name:'Giorno disponibile'}));fireEvent.click(await screen.findByRole('button',{name:/10:00/}));
+ fireEvent.change(screen.getByLabelText(/Nome \*/),{target:{value:'Synthetic'}});fireEvent.change(screen.getByLabelText(/Email/),{target:{value:'synthetic@example.invalid'}});
+ fireEvent.click(screen.getByRole('button',{name:'Conferma prenotazione'}));
+ await waitFor(()=>expect(mock.invoke.mock.calls.filter(([name])=>name==='public-booking-crea')).toHaveLength(1));
+ expect(screen.getByRole('button',{name:'Giorno disponibile'})).toBeDisabled();
+ for(const button of screen.getAllByRole('button',{name:/Cambia orario/}))expect(button).toBeDisabled();
+ expect(screen.getByLabelText(/Nome \*/)).toBeDisabled();expect(screen.getByLabelText(/Email/)).toBeDisabled();
+ confirm({data:{ok:true,status:'confirmed'},error:null});
+ await screen.findByText('Prenotazione confermata');
+ expect(screen.getByText('10:00')).toBeInTheDocument();
+});

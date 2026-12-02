@@ -20,7 +20,19 @@ export async function verifyCommercialBookingBusy(db:Db,cal:any,date:string,send
  if(!groups.size)throw new Error('Configura un calendario esterno verificabile oppure scegli il controllo interno');
  if(sources.length>200)throw new Error('Troppi calendari da verificare');
  const tomorrow=new Date(Date.parse(date+'T12:00:00Z')+86400000).toISOString().slice(0,10);const zone=cal.timezone??'Europe/Rome';
- const timeMin=calendarMidnight(date,zone),timeMax=calendarMidnight(tomorrow,zone);if(!timeMin||!timeMax)throw new Error('Data non valida');
+ const dayStart=calendarMidnight(date,zone),dayEnd=calendarMidnight(tomorrow,zone);if(!dayStart||!dayEnd)throw new Error('Data non valida');
+ // The SQL conflict predicate expands each candidate by its pool/member buffers.
+ // Fetch the same surrounding time range: an event wholly outside the civil day
+ // can still overlap the buffer of its first or last appointment.
+ const buffers=[cal];
+ if(cal.calendar_type==='team'&&cal.team_calendar_ids?.length){
+  const members=await db.from('marketing_calendars').select('buffer_before_min,buffer_after_min').eq('company_id',cal.company_id).in('id',cal.team_calendar_ids);
+  if(members.error||!Array.isArray(members.data))throw new Error('Pause dei calendari non verificabili');
+  buffers.push(...members.data);
+ }
+ const padding=(key:string)=>Math.max(0,...buffers.map(c=>{const value=Number(c[key]??0);if(!Number.isFinite(value)||value<0)throw new Error('Pause dei calendari non valide');return value;}));
+ const timeMin=new Date(Date.parse(dayStart)-padding('buffer_before_min')*60000).toISOString();
+ const timeMax=new Date(Date.parse(dayEnd)+padding('buffer_after_min')*60000).toISOString();
  const busy:Array<{start:string;end:string;user_id?:string}>=[];
  for(const [connectionId,set] of groups){let conn=connections.find(x=>x.id===connectionId);if(!conn){const q=await db.from('google_calendar_connections').select('*').eq('id',connectionId).eq('company_id',cal.company_id).maybeSingle();if(q.error)throw new Error('Connessione non verificabile');conn=q.data;}if(!conn||conn.status!=='connected')throw new Error('Google Calendar non disponibile');
   const token=await getValidAccessToken(db,conn);if(!token)throw new Error('Ricollega Google Calendar');const ids=[...set];

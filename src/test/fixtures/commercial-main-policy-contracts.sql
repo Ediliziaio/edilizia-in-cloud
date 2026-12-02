@@ -1,6 +1,16 @@
 -- Synthetic legacy contracts needed to replay the eight concurrent main fixes.
 -- Applied AFTER the original commercial migrations (and AFTER the HR schema union).
 -- Existing native HR predicates are preserved; these are not a historical RLS replay.
+-- Native transport columns used by the later message/queue read adapters. The
+-- compact integration fixture omits these legacy operations-only attributes.
+ALTER TABLE public.company_openwa_messages ADD COLUMN IF NOT EXISTS context_type text,ADD COLUMN IF NOT EXISTS context_id uuid;
+ALTER TABLE public.company_openwa_jobs
+ ADD COLUMN IF NOT EXISTS session_id uuid,ADD COLUMN IF NOT EXISTS provider text DEFAULT 'openwa',
+ ADD COLUMN IF NOT EXISTS purpose text,ADD COLUMN IF NOT EXISTS attempts integer DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS max_attempts integer DEFAULT 3,ADD COLUMN IF NOT EXISTS available_at timestamptz DEFAULT now(),
+ ADD COLUMN IF NOT EXISTS error text,ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now(),
+ ADD COLUMN IF NOT EXISTS finished_at timestamptz,ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now(),
+ ADD COLUMN IF NOT EXISTS flow_id uuid;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS assigned_to uuid,ADD COLUMN IF NOT EXISTS destination_warehouse_id uuid;
 ALTER TABLE public.order_items ADD COLUMN IF NOT EXISTS destination_warehouse_id uuid;
 DO $fixture$
