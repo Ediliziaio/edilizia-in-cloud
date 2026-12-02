@@ -8,7 +8,7 @@ describe('Proxy Demo2: subroute audio senza ampliare le destinazioni', () => {
   const fetcher = vi.fn<typeof fetch>();
   beforeEach(() => { vi.stubGlobal('fetch', fetcher); vi.stubEnv('QUOTE_CHAT_LOCAL_UPSTREAM', ''); fetcher.mockReset(); fetcher.mockImplementation(async () => new Response('{}', { status: 200 })); });
   afterEach(() => vi.unstubAllEnvs());
-  const call = async (path: string, value: unknown = { companyId: 'd2000000-0000-4000-a000-000000000002' }, origin = 'http://127.0.0.1:8081') => {
+  const call = async (path: string, value: unknown = { companyId: 'd2000000-0000-4000-a000-000000000002', lines: [], messages: [{ role: 'user', text: 'Prepara un computo' }] }, origin = 'http://127.0.0.1:8081') => {
     let handle!: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
     const plugin = localQuoteChatProxy({ allowDemoRemote: true });
     const configure = plugin.configureServer as (server: ViteDevServer) => void;

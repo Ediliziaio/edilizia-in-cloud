@@ -60,12 +60,12 @@ describe('Workspace inline della chat principale', () => {
     await waitFor(() => expect(call).toHaveBeenCalledOnce());
     await screen.findByRole('region', { name: 'Lavorazioni preparate da Silvio' });
     const log = screen.getByRole('log'); expect(log).toHaveTextContent('Vorrei rifare la facciata.'); expect(log).toHaveTextContent('Qual è la superficie?');
-    expect(within(log).getByRole('table', { name: 'Lavorazioni del computo' })).toHaveTextContent('120');
+    expect(within(within(log).getByRole('table', { name: 'Lavorazioni del computo' })).getByRole('spinbutton', { name: 'Quantità voce 1' })).toHaveValue(120);
     expect(screen.queryByRole('main')).not.toBeInTheDocument(); expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getAllByRole('textbox', { name: 'Messaggio all’assistente preventivi' })).toHaveLength(1);
     expect(screen.queryByRole('tab', { name: /^Voci/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Usa queste lavorazioni' }));
-    expect(within(log).getByRole('table', { name: 'Lavorazioni del computo' })).toHaveTextContent('Prezzo da definire');
+    expect(within(within(log).getByRole('table', { name: 'Lavorazioni del computo' })).getByRole('spinbutton', { name: 'Prezzo voce 1' })).toHaveValue(null);
   });
   it('aspetta l’allegato iniziale prima di avviare la richiesta una volta sola', async () => {
     const reading = localSnapshot().plan!.reading;

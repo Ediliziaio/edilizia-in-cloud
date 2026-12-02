@@ -32,7 +32,7 @@ try {
   }
   const fixture = await buildFixture({
     stdin: {
-      contents: `import {esempioPdfPos} from './src/test/fixtures/posEsempioPdf.ts'; import {costruisciHtmlPos} from './supabase/functions/_shared/posHtml.ts'; export default {html:costruisciHtmlPos(esempioPdfPos()),codice:'TEST-POS-2026',revisione:0,emessoIl:'2026-10-26T12:00:00+00:00',anteprima:false,layoutServer:'pos-pdf-11-evidenze-operative'};`,
+      contents: `import {esempioPdfPos} from './src/test/fixtures/posEsempioPdf.ts'; import {costruisciHtmlPos} from './supabase/functions/_shared/posHtml.ts'; import {LAYOUT_POS_VERSIONE} from './supabase/functions/_shared/posRenderer.ts'; export default {html:costruisciHtmlPos(esempioPdfPos()),codice:'TEST-POS-2026',revisione:0,emessoIl:'2026-10-26T12:00:00+00:00',anteprima:false,layoutServer:LAYOUT_POS_VERSIONE};`,
       resolveDir: radice,
     },
     absWorkingDir: radice, platform: "node", format: "esm", bundle: true, write: false, logLevel: "silent",
