@@ -17,7 +17,7 @@ beforeAll(async()=>{
  REVOKE ALL ON FUNCTION private.fixture_verified_writer() FROM PUBLIC,anon;
  GRANT EXECUTE ON FUNCTION private.fixture_verified_writer() TO authenticated;
  CREATE TABLE public.fixture_policy(id integer);`);
- const migration=readFileSync('supabase/migrations/20290802131200_commercial_financial_invoker_compatibility.sql','utf8');
+ const migration=readFileSync('supabase/migrations/20290806110000_commercial_financial_invoker_compatibility.sql','utf8');
  const registry=migration.match(/ALTER TABLE private\.commessa_importi_lettori_verificati ADD COLUMN body_md5[\s\S]*?;/)?.[0];
  const view=migration.match(/CREATE OR REPLACE VIEW private\.commessa_importi_lettori_scoperti AS[\s\S]*?REVOKE ALL ON private\.commessa_importi_lettori_scoperti FROM PUBLIC,anon,authenticated;/)?.[0];
  const guard=readFileSync('supabase/migrations/20290801170000_commessa_importi_per_colonna.sql','utf8').match(/create or replace function private\.commessa_importi_guardia\(\)[\s\S]*?\$g\$;/i)?.[0];

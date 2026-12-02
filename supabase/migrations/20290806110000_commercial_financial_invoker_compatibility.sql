@@ -3,43 +3,43 @@
 -- public dispatch wrappers, role grants and the financial activation guard stay intact.
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
-CREATE TEMP TABLE eic_commercial_financial_targets(signature text PRIMARY KEY, body_md5 text NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE eic_commercial_financial_targets(signature text PRIMARY KEY, body_md5 text NOT NULL, raw_md5 text NOT NULL) ON COMMIT DROP;
 INSERT INTO pg_temp.eic_commercial_financial_targets VALUES
-('public.acquisti_materiali_da_ordinare(uuid)','6253da8b7b6597d11915eeef86665fea'),
-('public.calculate_order_salesperson_commission(uuid,uuid,text,numeric)','64972587c87a287d646dd86b2d0165cd'),
-('public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)','09fe43b2c0dd769b2eb88ad0cfc697cd'),
-('public.cg_lavori_in_corso(uuid,integer)','d6bcffddbbe5a6357dd57fb7f30bd5ca'),
-('public.chiudi_movimento_senza_fattura(uuid,text,text,text,text,text,uuid,uuid,uuid)','43d26de1e7134826bcfcd4d6e2b90c2d'),
-('public.cliente_rate_commesse(uuid)','9c51dbff7dcff46166a1f2a5fe087d38'),
-('public.commessa_aggiungi_voci(uuid,jsonb)','be794f5ebf185393a660c968b63a2033'),
-('public.commessa_avvia(uuid)','21ca2f4bfff7f9af000793edd0310a36'),
-('public.commessa_crea_con_silvio(uuid)','59792976a4a44d1f2de727f1e81ffe41'),
-('public.commessa_generale_crea(uuid,text,text,uuid,numeric,text)','d909fdf0c160d29223375b2595e904c1'),
-('public.commessa_generale_riepilogo(uuid)','06a0cccaf1abe5af5f7f66b14ba3343e'),
-('public.commessa_prepara_forniture(uuid,jsonb,uuid)','289de2519e9777bca021a301aae42232'),
-('public.commessa_salva(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)','3a21f3a707bc958cbe95d436a543de83'),
-('public.commesse_da_completare(uuid,uuid,integer)','3b50ca5aabd9f9721cd70034523c2002'),
-('public.contratto_importato_collega(uuid,text,text,text,date)','62bcfeb489d99875083c888e318bf8f2'),
-('public.converti_modulo_commessa_atomic(text,uuid,boolean,boolean,text,uuid[])','e90505808d05ad150c2b5a3ffd4ea801'),
-('public.crea_commessa_preventivo_atomic(uuid,jsonb,jsonb,jsonb,jsonb,integer)','a462163d3e751323e6ebabcd7718a3d6'),
-('public.create_order_atomic(jsonb,jsonb,jsonb,uuid,jsonb)','262b896f418788420a6f0ec2febf6c46'),
-('public.cruscotto_indicatori(uuid)','5afea35748986db835875f4853fa18d7'),
-('public.cruscotto_trend_12m(uuid)','f187cd4025c99996ed22533b5f834305'),
-('public.data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)','cea0f92c7ff36ce29e28fb0760e3ea25'),
-('public.duplica_lavoro_atomic(text,uuid,boolean,boolean,text,uuid)','736112aec3b7a4c76e34c8cd62ad7b84'),
-('public.generale_applicativo_crea(uuid,uuid,jsonb)','8482efa2d5d0829fcf210daddf76aaf1'),
-('public.generale_figlia_prezza(uuid)','c56af299f35719895f1d901cb4873c3a'),
-('public.generale_unita_elenco(uuid)','a1e56f13059a49d93f03bee74c6d945d'),
-('public.generale_unita_movimento_aggiungi(uuid,text,numeric,date,text)','23de2ab62bcc99f4c651236f59796434'),
-('public.get_company_order_stats()','9b54a0451c1d030a9bbc69c9cab2ca74'),
-('public.get_cruscotto_stats(uuid,date,date)','532c03ba54317e4f2e0c561ab197ad98'),
-('public.get_dashboard_kpis(uuid,timestamp with time zone,timestamp with time zone,uuid)','2465c3bf384d8a386eadd830947e0fa8'),
-('public.get_total_orders_value()','74b3c241fa3017438d0bd710f5589b2c'),
-('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)','5b1c7daf6e524aa930d57e9911175808'),
-('public.set_order_trashed(uuid,uuid,boolean,boolean)','3d1f3d4efc2a9b80f1784b5cecc4335d'),
-('public.silvio_detect_frodi_anomalie(uuid)','8a12cbc0fd791201797f0cf6ac8eb908'),
-('public.silvio_universal_search(uuid,text,integer)','04d6b9dfa2a97d412c9055e4b771e370'),
-('public.warehouse_register_uscita_v2(uuid,jsonb,jsonb,uuid,jsonb,text)','32bb9e8e751d567bc6529a484ceae257');
+('public.acquisti_materiali_da_ordinare(uuid)','6253da8b7b6597d11915eeef86665fea','6253da8b7b6597d11915eeef86665fea'),
+('public.calculate_order_salesperson_commission(uuid,uuid,text,numeric)','64972587c87a287d646dd86b2d0165cd','64972587c87a287d646dd86b2d0165cd'),
+('public.campo_acquisto_verifica(uuid,text,numeric,uuid,text)','09fe43b2c0dd769b2eb88ad0cfc697cd','09fe43b2c0dd769b2eb88ad0cfc697cd'),
+('public.cg_lavori_in_corso(uuid,integer)','e3c29f24b0774b9b4e1f0612693d385b','9e14fb81d7cbf4297db2aff7ab7c8f23'),
+('public.chiudi_movimento_senza_fattura(uuid,text,text,text,text,text,uuid,uuid,uuid)','43d26de1e7134826bcfcd4d6e2b90c2d','43d26de1e7134826bcfcd4d6e2b90c2d'),
+('public.cliente_rate_commesse(uuid)','4ef0428bd2c7d7e050b679e6ee375ad8','4ef0428bd2c7d7e050b679e6ee375ad8'),
+('public.commessa_aggiungi_voci(uuid,jsonb)','be794f5ebf185393a660c968b63a2033','be794f5ebf185393a660c968b63a2033'),
+('public.commessa_avvia(uuid)','21ca2f4bfff7f9af000793edd0310a36','21ca2f4bfff7f9af000793edd0310a36'),
+('public.commessa_crea_con_silvio(uuid)','59792976a4a44d1f2de727f1e81ffe41','59792976a4a44d1f2de727f1e81ffe41'),
+('public.commessa_generale_crea(uuid,text,text,uuid,numeric,text)','d909fdf0c160d29223375b2595e904c1','d909fdf0c160d29223375b2595e904c1'),
+('public.commessa_generale_riepilogo(uuid)','06a0cccaf1abe5af5f7f66b14ba3343e','06a0cccaf1abe5af5f7f66b14ba3343e'),
+('public.commessa_prepara_forniture(uuid,jsonb,uuid)','289de2519e9777bca021a301aae42232','289de2519e9777bca021a301aae42232'),
+('public.commessa_salva(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)','3a21f3a707bc958cbe95d436a543de83','3a21f3a707bc958cbe95d436a543de83'),
+('public.commesse_da_completare(uuid,uuid,integer)','3b50ca5aabd9f9721cd70034523c2002','3b50ca5aabd9f9721cd70034523c2002'),
+('public.contratto_importato_collega(uuid,text,text,text,date)','62bcfeb489d99875083c888e318bf8f2','62bcfeb489d99875083c888e318bf8f2'),
+('public.converti_modulo_commessa_atomic(text,uuid,boolean,boolean,text,uuid[])','e90505808d05ad150c2b5a3ffd4ea801','e90505808d05ad150c2b5a3ffd4ea801'),
+('public.crea_commessa_preventivo_atomic(uuid,jsonb,jsonb,jsonb,jsonb,integer)','a462163d3e751323e6ebabcd7718a3d6','a462163d3e751323e6ebabcd7718a3d6'),
+('public.create_order_atomic(jsonb,jsonb,jsonb,uuid,jsonb)','262b896f418788420a6f0ec2febf6c46','262b896f418788420a6f0ec2febf6c46'),
+('public.cruscotto_indicatori(uuid)','3b61a9418061bd2f8fddc15b320a5b89','3b1b32ceb75fb7bee1aa376a468059db'),
+('public.cruscotto_trend_12m(uuid)','f187cd4025c99996ed22533b5f834305','f187cd4025c99996ed22533b5f834305'),
+('public.data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)','cea0f92c7ff36ce29e28fb0760e3ea25','cea0f92c7ff36ce29e28fb0760e3ea25'),
+('public.duplica_lavoro_atomic(text,uuid,boolean,boolean,text,uuid)','736112aec3b7a4c76e34c8cd62ad7b84','736112aec3b7a4c76e34c8cd62ad7b84'),
+('public.generale_applicativo_crea(uuid,uuid,jsonb)','8482efa2d5d0829fcf210daddf76aaf1','8482efa2d5d0829fcf210daddf76aaf1'),
+('public.generale_figlia_prezza(uuid)','c56af299f35719895f1d901cb4873c3a','c56af299f35719895f1d901cb4873c3a'),
+('public.generale_unita_elenco(uuid)','a1e56f13059a49d93f03bee74c6d945d','a1e56f13059a49d93f03bee74c6d945d'),
+('public.generale_unita_movimento_aggiungi(uuid,text,numeric,date,text)','23de2ab62bcc99f4c651236f59796434','23de2ab62bcc99f4c651236f59796434'),
+('public.get_company_order_stats()','9b54a0451c1d030a9bbc69c9cab2ca74','9b54a0451c1d030a9bbc69c9cab2ca74'),
+('public.get_cruscotto_stats(uuid,date,date)','532c03ba54317e4f2e0c561ab197ad98','532c03ba54317e4f2e0c561ab197ad98'),
+('public.get_dashboard_kpis(uuid,timestamp with time zone,timestamp with time zone,uuid)','2465c3bf384d8a386eadd830947e0fa8','2465c3bf384d8a386eadd830947e0fa8'),
+('public.get_total_orders_value()','74b3c241fa3017438d0bd710f5589b2c','74b3c241fa3017438d0bd710f5589b2c'),
+('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)','5b1c7daf6e524aa930d57e9911175808','5b1c7daf6e524aa930d57e9911175808'),
+('public.set_order_trashed(uuid,uuid,boolean,boolean)','3d1f3d4efc2a9b80f1784b5cecc4335d','3d1f3d4efc2a9b80f1784b5cecc4335d'),
+('public.silvio_detect_frodi_anomalie(uuid)','8a12cbc0fd791201797f0cf6ac8eb908','8a12cbc0fd791201797f0cf6ac8eb908'),
+('public.silvio_universal_search(uuid,text,integer)','04d6b9dfa2a97d412c9055e4b771e370','04d6b9dfa2a97d412c9055e4b771e370'),
+('public.warehouse_register_uscita_v2(uuid,jsonb,jsonb,uuid,jsonb,text)','32bb9e8e751d567bc6529a484ceae257','32bb9e8e751d567bc6529a484ceae257');
 DO $preflight$
 DECLARE t record; entry record; inv record; raw record;
 BEGIN
@@ -58,7 +58,7 @@ BEGIN
    RAISE EXCEPTION 'EIC_FINANCIAL_INVOKER_CONTRACT %',t.signature;
   END IF;
   SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
-  IF NOT FOUND OR NOT raw.prosecdef OR md5(raw.prosrc)<>t.body_md5 THEN
+  IF NOT FOUND OR NOT raw.prosecdef OR md5(raw.prosrc)<>t.raw_md5 THEN
    RAISE EXCEPTION 'EIC_FINANCIAL_RAW_CONTRACT %',t.signature;
   END IF;
  END LOOP;
@@ -97,11 +97,11 @@ DECLARE r record; step jsonb; public_oid oid; clone_oid oid; raw_oid oid;
 BEGIN
  FOR r IN SELECT * FROM (VALUES
   ('acquisti_materiali_da_ordinare(uuid)', '6253da8b7b6597d11915eeef86665fea', '6253da8b7b6597d11915eeef86665fea', '0d8d9e96fa1585fbe68187206d194194', '[{"old": "join public.orders o on o.id = v.order_id", "new": "join public.orders_visibili o on o.id = v.order_id", "count": 1}]'::jsonb),
-  ('cg_lavori_in_corso(uuid,integer)', 'd6bcffddbbe5a6357dd57fb7f30bd5ca', 'd6bcffddbbe5a6357dd57fb7f30bd5ca', '2d1649b48171ea8f964fc1fa8808e7f0', '[{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('cliente_rate_commesse(uuid)', '9c51dbff7dcff46166a1f2a5fe087d38', '9c51dbff7dcff46166a1f2a5fe087d38', '6c0e9b0c39f2aff0cf1f70fa710bb654', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}]'::jsonb),
+  ('cg_lavori_in_corso(uuid,integer)', 'e3c29f24b0774b9b4e1f0612693d385b', '9e14fb81d7cbf4297db2aff7ab7c8f23', '9105d650d3804be4696d3d826dac69c3', '[{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
+  ('cliente_rate_commesse(uuid)', '4ef0428bd2c7d7e050b679e6ee375ad8', '4ef0428bd2c7d7e050b679e6ee375ad8', 'c05a43fbf120a0c44747b8eeb32d4a44', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}]'::jsonb),
   ('commessa_generale_riepilogo(uuid)', '06a0cccaf1abe5af5f7f66b14ba3343e', '06a0cccaf1abe5af5f7f66b14ba3343e', '956e301a15fdc7f1914d2fd2cd098b24', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 2}, {"old": "from public.orders gg where", "new": "from public.orders_visibili gg where", "count": 2}]'::jsonb),
   ('commesse_da_completare(uuid,uuid,integer)', '3b50ca5aabd9f9721cd70034523c2002', '3b50ca5aabd9f9721cd70034523c2002', '8d4ea0cc9ab4faa7982545483e6b8336', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
-  ('cruscotto_indicatori(uuid)', '5afea35748986db835875f4853fa18d7', '5afea35748986db835875f4853fa18d7', '75bd3a6e61e9eb0f8f943da726dba29c', '[{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
+  ('cruscotto_indicatori(uuid)', '3b61a9418061bd2f8fddc15b320a5b89', '3b1b32ceb75fb7bee1aa376a468059db', 'a8adf0e1ffa73117d6c5ba8751c094ca', '[{"old": "from orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
   ('cruscotto_trend_12m(uuid)', 'f187cd4025c99996ed22533b5f834305', 'f187cd4025c99996ed22533b5f834305', '798bc08fcc4ccfc91c4b42fb58f2012f', '[{"old": "from public.orders o, bounds b", "new": "from public.orders_visibili o, bounds b", "count": 1}]'::jsonb),
   ('data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)', 'cea0f92c7ff36ce29e28fb0760e3ea25', 'cea0f92c7ff36ce29e28fb0760e3ea25', 'eaed9bd447c27f9c352907c89316441b', '[{"old": "FROM public.orders o WHERE o.id = p_order_id", "new": "FROM public.orders_visibili o WHERE o.id = p_order_id", "count": 2}]'::jsonb),
   ('generale_unita_elenco(uuid)', 'a1e56f13059a49d93f03bee74c6d945d', 'a1e56f13059a49d93f03bee74c6d945d', '65aad6f2bd283efdd507822a2528dedc', '[{"old": "from public.orders o\n", "new": "from public.orders_visibili o\n", "count": 1}]'::jsonb),
@@ -282,11 +282,11 @@ BEGIN
 ('generale_applicativo_crea(uuid,uuid,jsonb)','8482efa2d5d0829fcf210daddf76aaf1','orders reads customer_id/client_name only, then inserts financial values from the authorized plan input.'),
 ('generale_figlia_prezza(uuid)','c56af299f35719895f1d901cb4873c3a','orders reads general-parent/company IDs and deletion only. total_amount is a mutation target; computed return is already guarded by native can_view_order_amounts.'),
 ('acquisti_materiali_da_ordinare(uuid)','0d8d9e96fa1585fbe68187206d194194','Reviewed invoker financial projection; acquisti_materiali_da_ordinare(uuid)'),
-('cg_lavori_in_corso(uuid,integer)','2d1649b48171ea8f964fc1fa8808e7f0','Reviewed invoker financial projection; cg_lavori_in_corso(uuid,integer)'),
-('cliente_rate_commesse(uuid)','6c0e9b0c39f2aff0cf1f70fa710bb654','Reviewed invoker financial projection; cliente_rate_commesse(uuid)'),
+('cg_lavori_in_corso(uuid,integer)','9105d650d3804be4696d3d826dac69c3','Reviewed invoker financial projection; cg_lavori_in_corso(uuid,integer)'),
+('cliente_rate_commesse(uuid)','c05a43fbf120a0c44747b8eeb32d4a44','Reviewed invoker financial projection; cliente_rate_commesse(uuid)'),
 ('commessa_generale_riepilogo(uuid)','956e301a15fdc7f1914d2fd2cd098b24','Reviewed invoker financial projection; commessa_generale_riepilogo(uuid)'),
 ('commesse_da_completare(uuid,uuid,integer)','8d4ea0cc9ab4faa7982545483e6b8336','Reviewed invoker financial projection; commesse_da_completare(uuid,uuid,integer)'),
-('cruscotto_indicatori(uuid)','75bd3a6e61e9eb0f8f943da726dba29c','Reviewed invoker financial projection; cruscotto_indicatori(uuid)'),
+('cruscotto_indicatori(uuid)','a8adf0e1ffa73117d6c5ba8751c094ca','Reviewed invoker financial projection; cruscotto_indicatori(uuid)'),
 ('cruscotto_trend_12m(uuid)','798bc08fcc4ccfc91c4b42fb58f2012f','Reviewed invoker financial projection; cruscotto_trend_12m(uuid)'),
 ('data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)','eaed9bd447c27f9c352907c89316441b','Reviewed invoker financial projection; data_attesa_rata(text,date,uuid,uuid,timestamp with time zone,date,date,date,date,uuid,integer,numeric,text)'),
 ('generale_unita_elenco(uuid)','65aad6f2bd283efdd507822a2528dedc','Reviewed invoker financial projection; generale_unita_elenco(uuid)'),
@@ -319,7 +319,7 @@ BEGIN
   entry_oid:=to_regprocedure(t.signature);
   SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace
    AND proname='commercial_raw_rpc_'||entry_oid AND proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=entry_oid);
-  IF NOT FOUND OR NOT raw.prosecdef OR md5(raw.prosrc)<>t.body_md5 THEN
+  IF NOT FOUND OR NOT raw.prosecdef OR md5(raw.prosrc)<>t.raw_md5 THEN
    RAISE EXCEPTION 'EIC_FINANCIAL_RAW_CHANGED %',t.signature;
   END IF;
   SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace
