@@ -74,7 +74,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_message_send_context(uuid,text,uuid,uuid,uuid,text,uuid),public.commercial_inbound_message_context(uuid,text,text,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_message_send_context(uuid,text,uuid,uuid,uuid,text,uuid),public.commercial_inbound_message_context(uuid,text,text,text,text) TO service_role;
-
 CREATE FUNCTION private.commercial_message_self_allowed(p_company uuid,p_row jsonb,p_action text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT private.commercial_actor_row_allowed(auth.uid(),p_company,p_row,p_action)$$;
 DO $$ DECLARE t text;BEGIN
  FOREACH t IN ARRAY ARRAY['sms_logs','sms_messages','whatsapp_messages'] LOOP
@@ -115,5 +114,4 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.commercial_message_optout(uuid,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_message_optout(uuid,text,text) TO service_role;
-
 GRANT EXECUTE ON FUNCTION private.commercial_message_self_allowed(uuid,jsonb,text) TO authenticated;

@@ -51,7 +51,6 @@ DO $$ DECLARE t text; BEGIN
   EXECUTE format('GRANT ALL ON private.%I TO service_role',t);
  END LOOP;
 END $$;
-
 CREATE FUNCTION private.commercial_validate_booking_config() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE s jsonb; k text; item jsonb; n integer;
 BEGIN
@@ -102,7 +101,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.commercial_validate_booking_config() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER commercial_validate_booking_config BEFORE INSERT OR UPDATE ON public.marketing_calendars FOR EACH ROW EXECUTE FUNCTION private.commercial_validate_booking_config();
-
 CREATE FUNCTION public.commercial_booking_rate(p_bucket text,p_limit integer,p_seconds integer) RETURNS boolean LANGUAGE plpgsql SET search_path=private,pg_temp AS $$
 DECLARE n integer; w timestamptz;
 BEGIN
@@ -113,7 +111,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_booking_rate(text,integer,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_booking_rate(text,integer,integer) TO service_role;
-
 CREATE FUNCTION public.commercial_record_booking_busy(p_calendar uuid,p_date date,p_config_version timestamptz,p_busy jsonb) RETURNS void LANGUAGE plpgsql SET search_path=public,private,pg_temp AS $$
 DECLARE c public.marketing_calendars; item jsonb;
 BEGIN
@@ -125,7 +122,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_record_booking_busy(uuid,date,timestamptz,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_record_booking_busy(uuid,date,timestamptz,jsonb) TO service_role;
-
 CREATE FUNCTION private.commercial_calendar_candidates(p_calendar uuid,p_date date,p_start time,p_exclude uuid default null)
 returns table(user_id uuid,member_calendar_id uuid) language sql stable security invoker set search_path=public,private,pg_temp as $$
  with pool as(select *,p_date+p_start as local_start,p_date+p_start+make_interval(mins=>duration_minutes) as local_end from public.marketing_calendars where id=p_calendar and is_active),
@@ -156,7 +152,6 @@ returns table(user_id uuid,member_calendar_id uuid) language sql stable security
  and (m.member_owner IS NULL OR (public.commercial_service_decision(m.member_owner,m.company_id,'pipeline',m.booking_pipeline_id,'view_opportunities')->>'allowed')::boolean AND (public.commercial_service_decision(m.member_owner,m.company_id,'calendar',m.id,'view')->>'allowed')::boolean)
  order by case when coalesce(m.booking_settings->>'assignment_strategy',m.team_assignment_strategy)='priority' then coalesce((m.team_member_priorities->>m.member_id::text)::int,m.ord) end, t.last_assigned_at nulls first,m.ord,m.member_owner
 $$;
-
 REVOKE ALL ON FUNCTION private.commercial_calendar_candidates(uuid,date,time,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.commercial_calendar_candidates(uuid,date,time,uuid) TO service_role;
 ALTER FUNCTION public.calendar_booking_candidates(uuid,date,time,uuid) RENAME TO calendar_booking_candidates_legacy;
@@ -184,7 +179,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.calendar_booking_candidates(uuid,date,time,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.calendar_booking_candidates(uuid,date,time,uuid) TO service_role;
-
 CREATE FUNCTION private.commercial_booking_capacity_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $$
 DECLARE c public.marketing_calendars; start_at time; finish_at time;
 BEGIN
@@ -245,7 +239,6 @@ begin
 end $$;
 REVOKE ALL ON FUNCTION public.reserve_calendar_booking(uuid,uuid,date,time,time,integer,integer,integer,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_calendar_booking(uuid,uuid,date,time,time,integer,integer,integer,jsonb) TO service_role;
-
 CREATE FUNCTION private.commercial_booking_enqueue(p_appointment uuid,p_kind text,p_payload jsonb DEFAULT '{}',p_when timestamptz DEFAULT now()) RETURNS void LANGUAGE sql SET search_path=public,private,pg_temp AS $$
  INSERT INTO private.commercial_booking_effects(company_id,appointment_id,booking_version,kind,payload,available_at)
  SELECT a.company_id,a.id,a.booking_version,p_kind,p_payload,p_when FROM appointments a WHERE a.id=p_appointment AND (p_kind NOT LIKE 'reminder_%' OR p_when>now())
@@ -253,7 +246,6 @@ CREATE FUNCTION private.commercial_booking_enqueue(p_appointment uuid,p_kind tex
 $$;
 REVOKE ALL ON FUNCTION private.commercial_booking_enqueue(uuid,text,jsonb,timestamptz) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.commercial_booking_enqueue(uuid,text,jsonb,timestamptz) TO service_role;
-
 CREATE FUNCTION private.commercial_booking_reminders(p_id uuid) RETURNS void LANGUAGE plpgsql SET search_path=public,private,pg_temp AS $$
 DECLARE a public.appointments;c public.marketing_calendars;n int;
 BEGIN
@@ -263,7 +255,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.commercial_booking_reminders(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.commercial_booking_reminders(uuid) TO service_role;
-
 CREATE FUNCTION public.commercial_create_booking(p_calendar uuid,p_request_key text,p_digest text,p_data date,p_time time,p_customer jsonb,p_privacy jsonb,p_custom jsonb,p_attribution jsonb,p_token_hash text,p_token_ciphertext text) RETURNS jsonb LANGUAGE plpgsql SET search_path=public,private,pg_temp AS $$
 DECLARE c public.marketing_calendars; old private.commercial_booking_requests; cid uuid; oid uuid; aid uuid; result jsonb; v_email text; v_phone text; actor uuid; matching uuid[]; new_contact boolean:=false; field jsonb; val text;
 BEGIN
@@ -323,7 +314,6 @@ CREATE OR REPLACE VIEW public.public_booking_calendars AS
  coalesce(booking_settings->'branding'->>'title',name) AS name,coalesce(booking_settings->'branding'->>'description',description) AS description,booking_slug,
  duration_minutes,default_meeting_provider,default_meeting_enabled,buffer_before_min,buffer_after_min,min_notice_minutes,max_per_day,slot_interval_min
  FROM public.marketing_calendars WHERE booking_slug IS NOT NULL AND is_active AND (booking_settings IS NULL OR booking_settings->>'published'='true');
-
 CREATE FUNCTION public.commercial_booking_from_token(p_hash text) RETURNS jsonb LANGUAGE plpgsql SET search_path=public,private,pg_temp AS $$
 DECLARE r private.commercial_booking_requests; a public.appointments; c public.marketing_calendars;
 BEGIN
@@ -337,7 +327,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_booking_from_token(text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_booking_from_token(text) TO service_role;
-
 CREATE FUNCTION public.commercial_manage_booking(p_hash text,p_action text,p_date date DEFAULT NULL,p_time time DEFAULT NULL,p_target_calendar uuid DEFAULT NULL,p_reason text DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SET search_path=public,private,pg_temp AS $$
 DECLARE r private.commercial_booking_requests; a public.appointments; c public.marketing_calendars; target public.marketing_calendars; start_at timestamptz; result jsonb; cutoff int;
 BEGIN
@@ -379,7 +368,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_manage_booking(text,text,date,time,uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_manage_booking(text,text,date,time,uuid,text) TO service_role;
-
 CREATE FUNCTION public.commercial_booking_effect_claim(p_token uuid,p_limit int DEFAULT 10) RETURNS SETOF private.commercial_booking_effects LANGUAGE plpgsql SET search_path=public,private,pg_temp AS $$
 BEGIN
  UPDATE private.commercial_booking_effects SET status='paused',lease_token=NULL,lease_until=NULL,last_error='Retry limit exceeded' WHERE attempts>=10 AND (status='pending' OR (status='processing' AND lease_until<now()));
@@ -411,7 +399,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_booking_effect_claim(uuid,int),public.commercial_booking_effect_validate(uuid,uuid),public.commercial_booking_effect_finish(uuid,uuid,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_booking_effect_claim(uuid,int),public.commercial_booking_effect_validate(uuid,uuid),public.commercial_booking_effect_finish(uuid,uuid,text,text) TO service_role;
-
 -- Explicit completion of a genuinely reserved manual request; no fake assignee.
 CREATE FUNCTION public.commercial_assign_booking(p_appointment uuid,p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $$
@@ -436,7 +423,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_assign_booking(uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.commercial_assign_booking(uuid,uuid) TO authenticated;
-
 -- Ordinary authorized edits also invalidate old leases and schedule the authoritative new destination.
 CREATE FUNCTION private.commercial_booking_changed_effects() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $$
 DECLARE message_action text;sync_action text;

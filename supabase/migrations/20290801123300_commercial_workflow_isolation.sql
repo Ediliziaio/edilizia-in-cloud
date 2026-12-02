@@ -64,7 +64,6 @@ BEGIN
  END IF;
  RETURN private.commercial_resolve_event_scope(p_company_id,p_entity_type,p_entity_id,p_payload);
 END $$;
-
 CREATE FUNCTION private.commercial_flow_targets(p_company uuid,p_flow uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE n record;item jsonb;target_id uuid;pipe uuid;ps uuid[]:='{}';cs uuid[]:='{}';k text;
@@ -140,12 +139,10 @@ BEGIN
  IF s IS NULL OR s='null'::jsonb THEN RETURN true;END IF;
  RETURN private.commercial_actor_scope_allowed(p_user_id,p_company_id,private.commercial_uuid(s->>'pipeline_id'),private.commercial_uuid(s->>'calendar_id'),private.commercial_uuid(s->>'opportunity_id'),'view');
 END $$;
-
 -- Service interfaces cannot be invoked by an interactive or anonymous caller.
 REVOKE ALL ON FUNCTION public.commercial_event_scope(uuid,text,text,jsonb,uuid),public.commercial_automation_candidates(uuid,uuid[],jsonb),public.commercial_automation_queue_guard(uuid,uuid),public.commercial_automation_action_allowed(uuid,uuid,jsonb),public.commercial_automation_recipient_allowed(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_event_scope(uuid,text,text,jsonb,uuid),public.commercial_automation_candidates(uuid,uuid[],jsonb),public.commercial_automation_queue_guard(uuid,uuid),public.commercial_automation_action_allowed(uuid,uuid,jsonb),public.commercial_automation_recipient_allowed(uuid,uuid,uuid) TO service_role;
 REVOKE ALL ON FUNCTION private.commercial_record_scope(uuid,text,uuid),private.commercial_resolve_event_scope(uuid,text,text,jsonb),private.commercial_flow_targets(uuid,uuid),private.commercial_binding_contains(jsonb,text,uuid),private.commercial_flow_scope_allowed(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated;
-
 -- A legacy flow must not advertise private resource IDs through its node JSON.
 CREATE FUNCTION public.commercial_flow_visible(p_company uuid,p_flow uuid,p_action text DEFAULT 'view') RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -176,7 +173,6 @@ DO $$ DECLARE t text;BEGIN
   EXECUTE format('CREATE POLICY commercial_financial_values ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING(public.commercial_row_access(company_id,to_jsonb(%I),''view_values'')) WITH CHECK(public.commercial_row_access(company_id,to_jsonb(%I),''view_values''))',t,t,t);
  END LOOP;
 END $$;
-
 -- Known service-only reporting tools cannot use their SQL owner as an ACL principal.
 -- Legacy company-wide tools stay available to verified admins. Staff must use
 -- JWT/RLS-aware tools in a company that has advanced policies.
@@ -186,7 +182,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.commercial_service_surface_allowed(uuid,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_service_surface_allowed(uuid,uuid) TO service_role;
-
 -- Evidence used by stop-on-reply is filtered by the ORIGINAL commercial channel,
 -- not merely contact ID. An unrelated private appointment cannot halt a public flow.
 CREATE FUNCTION private.commercial_same_row_scope(p_company uuid,p_row jsonb,p_scope jsonb) RETURNS boolean
@@ -214,7 +209,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.commercial_same_row_scope(uuid,jsonb,jsonb),public.commercial_automation_evidence(uuid,uuid,text,uuid[]) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_automation_evidence(uuid,uuid,text,uuid[]) TO service_role;
-
 -- Extend the same source guard to mail routes, delivery logs and enrollments.
 DO $$ DECLARE t text;BEGIN
  FOREACH t IN ARRAY ARRAY['email_delivery_log','email_reply_routes','automation_enrollments','automation_dead_letter','lifecycle_notifications','pipeline_forecasts'] LOOP
@@ -226,7 +220,6 @@ DO $$ DECLARE t text;BEGIN
   END IF;
  END LOOP;
 END $$;
-
 CREATE OR REPLACE VIEW public.impegni_interni_persona AS
 WITH
 persone_operai AS (
@@ -283,8 +276,6 @@ SELECT g.user_id, g.company_id,
        'cantiere'::text, NULL::uuid, NULL::uuid
   FROM giorni_cantiere g
  WHERE g.dal IS NOT NULL AND g.al IS NOT NULL AND g.al >= g.dal;
-
-
 CREATE TABLE private.commercial_reply_routes(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL REFERENCES public.companies(id),contact_id uuid NOT NULL REFERENCES public.marketing_contacts(id),
  pipeline_id uuid,calendar_id uuid,opportunity_id uuid,created_at timestamptz NOT NULL DEFAULT now(),
@@ -316,7 +307,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.commercial_reply_route(uuid,uuid,jsonb),public.commercial_resolve_reply_route(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_reply_route(uuid,uuid,jsonb),public.commercial_resolve_reply_route(uuid) TO service_role;
-
 CREATE FUNCTION public.commercial_provider_write_allowed(p_company_id uuid,p_appointment_id uuid,p_actor_id uuid DEFAULT NULL) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE s jsonb;a jsonb;actor uuid;cal uuid;
@@ -332,7 +322,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_provider_write_allowed(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_provider_write_allowed(uuid,uuid,uuid) TO service_role;
-
 CREATE FUNCTION private.commercial_causal_source() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE d jsonb:=to_jsonb(NEW);source jsonb;s jsonb;cid uuid;company uuid;ref uuid;
@@ -366,7 +355,6 @@ DO $$ DECLARE t text;BEGIN
   EXECUTE format('CREATE POLICY commercial_unresolved_reply ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING(NOT commercial_unresolved OR public.commercial_is_admin(company_id)) WITH CHECK(NOT commercial_unresolved OR public.commercial_is_admin(company_id))',t);
  END LOOP;
 END $$;
-
 CREATE FUNCTION private.commercial_actor_row_allowed(p_actor uuid,p_company uuid,p_row jsonb,p_action text DEFAULT 'view') RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE pip uuid;cal uuid;opp uuid;app uuid;parent jsonb;cid uuid;s jsonb;
@@ -396,7 +384,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.commercial_actor_row_allowed(uuid,uuid,jsonb,text),public.commercial_service_visible_ids(uuid,uuid,text,uuid[]) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.commercial_service_visible_ids(uuid,uuid,text,uuid[]) TO service_role;
-
 ALTER TABLE public.automation_trigger_events ADD COLUMN commercial_unresolved boolean NOT NULL DEFAULT false;
 CREATE POLICY commercial_unresolved_event ON public.automation_trigger_events AS RESTRICTIVE FOR ALL TO authenticated USING(NOT commercial_unresolved OR public.commercial_is_admin(company_id)) WITH CHECK(NOT commercial_unresolved OR public.commercial_is_admin(company_id));
 CREATE FUNCTION private.commercial_event_source_guard() RETURNS trigger
@@ -418,7 +405,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.commercial_event_source_guard() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER a0_commercial_event_source_guard BEFORE INSERT OR UPDATE ON public.automation_trigger_events FOR EACH ROW EXECUTE FUNCTION private.commercial_event_source_guard();
-
 CREATE FUNCTION private.commercial_redact_money(p_value jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $$
 DECLARE result jsonb;k text;item jsonb;
@@ -466,7 +452,6 @@ DO $$ DECLARE t text;BEGIN
   EXECUTE format('CREATE POLICY commercial_payload_values ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING(public.commercial_row_access(company_id,to_jsonb(%I),''view_values'')) WITH CHECK(public.commercial_row_access(company_id,to_jsonb(%I),''view_values''))',t,t,t);
  END LOOP;
 END $$;
-
 CREATE FUNCTION private.commercial_enrollment_source() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE d jsonb:=to_jsonb(NEW);e jsonb;ref uuid;
@@ -483,7 +468,6 @@ DO $$ DECLARE t text;BEGIN
   EXECUTE format('CREATE TRIGGER a0_commercial_enrollment_source BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.commercial_enrollment_source()',t);
  END LOOP;
 END $$;
-
 -- Parent protection follows documents down to their rows, sections and attachments.
 -- It applies at READ time too: an existing child with NULL scope must not bypass a
 -- newly restricted parent. Only known document relationships are traversed.
@@ -522,7 +506,6 @@ DO $$ DECLARE t record;comp text;BEGIN
   EXECUTE format('CREATE POLICY commercial_ancestor_delete ON public.%I AS RESTRICTIVE FOR DELETE TO authenticated USING(public.commercial_ancestor_access(%s,to_jsonb(%I),''delete''))',t.table_name,comp,t.table_name);
  END LOOP;
 END $$;
-
 -- Reserved activity never changes the shared public contact timestamp.
 create or replace function public.contatto_ultima_attivita_dal_registro()
 returns trigger
@@ -545,8 +528,6 @@ begin
   return null;
 end;
 $$;
-
-
 CREATE TABLE private.commercial_reply_classifications(
  company_id uuid NOT NULL REFERENCES public.companies(id),source_table text NOT NULL,message_id uuid NOT NULL,
  opportunity_id uuid NOT NULL REFERENCES public.marketing_opportunities(id),calendar_id uuid,actor_id uuid NOT NULL,event_id uuid,created_at timestamptz NOT NULL DEFAULT now(),
@@ -613,7 +594,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.commercial_unresolved_replies(uuid,int),public.commercial_classify_reply(uuid,text,uuid,uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.commercial_unresolved_replies(uuid,int),public.commercial_classify_reply(uuid,text,uuid,uuid,uuid) TO authenticated;
-
 CREATE FUNCTION private.commercial_optional_uuid(p_value text) RETURNS uuid LANGUAGE sql IMMUTABLE SET search_path='' AS $$ SELECT CASE WHEN p_value ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN p_value::uuid END $$;
 REVOKE ALL ON FUNCTION private.commercial_optional_uuid(text) FROM PUBLIC,anon,authenticated;
 -- A binding or linked child flow is also sensitive configuration. Protect the

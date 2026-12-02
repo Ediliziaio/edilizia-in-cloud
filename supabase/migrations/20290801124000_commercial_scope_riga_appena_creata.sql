@@ -1,3 +1,25 @@
+-- La creazione di un'opportunità dall'interfaccia falliva per TUTTI, super admin
+-- compresi: «Non hai i permessi per questa operazione» (Gruppo HVC, 02/12/2026).
+--
+-- Il client scrive con `insert(...).select("id")`, cioè INSERT ... RETURNING, e la
+-- RETURNING passa dalle regole di SELECT. La restrittiva `commercial_opportunity_access`
+-- chiama commercial_scope_access(company_id, pipeline_id, NULL, id), che in
+-- private.commercial_actor_scope_allowed pretendeva che la riga esistesse già:
+--
+--   IF p_opportunity_id IS NOT NULL AND NOT EXISTS(... WHERE id = p_opportunity_id ...)
+--      THEN RETURN false
+--
+-- La funzione è STABLE SECURITY DEFINER: la riga appena inserita dallo stesso comando
+-- non è nel suo snapshot, quindi l'esistenza risultava falsa e la RETURNING veniva
+-- rifiutata con 42501. Lo stesso insert SENZA returning passava.
+--
+-- Correzione: quel controllo serve a impedire che si passi l'id di un'opportunità di
+-- un'ALTRA azienda, non a pretendere che la riga sia già visibile. Si blocca quindi solo
+-- quando l'opportunità esiste ed è di un'altra azienda; quando non è visibile affatto
+-- (riga in corso di inserimento) si prosegue con i controlli su azienda e pipeline, che
+-- restano invariati — e la pipeline è esattamente il recinto che la policy di INSERT
+-- (commercial_opportunity_insert) applica già.
+
 CREATE OR REPLACE FUNCTION private.commercial_actor_scope_allowed(p_actor_id uuid, p_company_id uuid, p_pipeline_id uuid, p_calendar_id uuid, p_opportunity_id uuid, p_action text DEFAULT 'view'::text)
  RETURNS boolean
  LANGUAGE plpgsql

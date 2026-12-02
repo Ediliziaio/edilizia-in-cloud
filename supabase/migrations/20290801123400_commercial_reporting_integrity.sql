@@ -39,7 +39,6 @@ DO $$DECLARE signature text;fn regprocedure;body text;patched text;columns_sql t
   EXECUTE patched;
  END LOOP;
 END $$;
-
 CREATE TABLE private.commercial_booking_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,calendar_id uuid NOT NULL REFERENCES public.marketing_calendars(id) ON DELETE CASCADE,event text NOT NULL CHECK(event IN('calendar_opened','booking_started')),created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX commercial_booking_events_period ON private.commercial_booking_events(company_id,created_at,calendar_id,event);
 ALTER TABLE private.commercial_booking_events ENABLE ROW LEVEL SECURITY;

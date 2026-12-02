@@ -330,7 +330,8 @@ BEGIN
  IF node IS NULL OR NOT EXISTS(SELECT 1 FROM public.automation_nodes WHERE id=node AND flow_id=q.flow_id AND company_id=p_company_id) THEN RAISE EXCEPTION 'Assignment node unavailable' USING ERRCODE='42501';END IF;
  SELECT public.automation_assign_next(q.flow_id,node,p_n) INTO result;RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.commercial_automation_assign_next(uuid,uuid,integer) FROM PUBLIC,anon,authenticated;GRANT EXECUTE ON FUNCTION public.commercial_automation_assign_next(uuid,uuid,integer) TO service_role;
+REVOKE ALL ON FUNCTION public.commercial_automation_assign_next(uuid,uuid,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.commercial_automation_assign_next(uuid,uuid,integer) TO service_role;
 CREATE FUNCTION public.commercial_automation_write_custom_field(p_company_id uuid,p_queue_id uuid,p_entity_type text,p_entity_id uuid,p_field_id uuid,p_value text) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE q public.automation_queue;actor uuid;g jsonb;s jsonb;tab text;r jsonb;field_doc jsonb;path jsonb;result uuid;
 BEGIN
@@ -348,7 +349,8 @@ BEGIN
  path:=coalesce(q.context_json->'payload'->'custom_field_flow_path','[]'::jsonb);
  SELECT public.automation_write_custom_field(p_company_id,p_entity_type,p_entity_id,p_field_id,p_value,private.commercial_uuid(to_jsonb(q)->>'enrollment_id'),path) INTO result;RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.commercial_automation_write_custom_field(uuid,uuid,text,uuid,uuid,text) FROM PUBLIC,anon,authenticated;GRANT EXECUTE ON FUNCTION public.commercial_automation_write_custom_field(uuid,uuid,text,uuid,uuid,text) TO service_role;
+REVOKE ALL ON FUNCTION public.commercial_automation_write_custom_field(uuid,uuid,text,uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.commercial_automation_write_custom_field(uuid,uuid,text,uuid,uuid,text) TO service_role;
 CREATE FUNCTION private.commercial_database_field_company(p_table text,p_row jsonb) RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE company uuid;kind text;tab text;
 BEGIN
@@ -384,7 +386,8 @@ DO $$DECLARE t text;BEGIN
   EXECUTE format('CREATE TRIGGER a_commercial_database_field_guard BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.commercial_database_field_guard()',t);
  END LOOP;
 END $$;
-REVOKE ALL ON FUNCTION public.commercial_automation_field_access(text,jsonb,text) FROM PUBLIC,anon;GRANT EXECUTE ON FUNCTION public.commercial_automation_field_access(text,jsonb,text) TO authenticated,service_role;
+REVOKE ALL ON FUNCTION public.commercial_automation_field_access(text,jsonb,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.commercial_automation_field_access(text,jsonb,text) TO authenticated,service_role;
 DO $$DECLARE f record;BEGIN
  FOR f IN SELECT p.oid::regprocedure sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='private' AND p.proname LIKE 'commercial_database_%' OR(n.nspname='public' AND p.proname IN('commercial_automation_database','commercial_automation_database_mode')) LOOP EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,anon,authenticated',f.sig);EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role',f.sig);END LOOP;
 END $$;

@@ -42,7 +42,6 @@ DO $$ DECLARE t text;BEGIN
   EXECUTE format('CREATE POLICY service_only ON public.%I TO service_role USING(true) WITH CHECK(true)',t);
  END LOOP;
 END $$;
-
 -- A stable row lock also fences REPEATABLE READ snapshots at the first ACL
 -- activation. Advisory locks alone do not refresh an already acquired snapshot.
 CREATE TABLE private.commercial_access_serialization(company_id uuid PRIMARY KEY REFERENCES public.companies(id) ON DELETE CASCADE,epoch bigint NOT NULL DEFAULT 0);
@@ -186,7 +185,6 @@ BEGIN
 END $$;
 CREATE FUNCTION public.commercial_scope_access(p_company_id uuid,p_pipeline_id uuid,p_calendar_id uuid,p_opportunity_id uuid,p_action text DEFAULT 'view') RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT private.commercial_actor_scope_allowed(auth.uid(),p_company_id,p_pipeline_id,p_calendar_id,p_opportunity_id,p_action) $$;
-
 CREATE FUNCTION public.commercial_opportunity_values(p_company_id uuid,p_opportunity_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE result jsonb;
@@ -307,7 +305,6 @@ BEGIN
  END LOOP;
  RETURN result||jsonb_build_array(jsonb_build_object('resource_type','report','resource_id',p_company_id,'name','Confronto canali commerciali'));
 END $$;
-
 CREATE FUNCTION private.commercial_system_writer() RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$ SELECT current_setting('role',true) IN('service_role','postgres','supabase_admin') OR(coalesce(current_setting('role',true),'none') IN('none','') AND session_user::text IN('postgres','supabase_admin')) $$;
 CREATE FUNCTION private.commercial_uuid(p_value text) RETURNS uuid LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $$ BEGIN IF p_value IS NULL OR p_value='' THEN RETURN NULL;END IF;IF p_value !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN RAISE EXCEPTION 'Invalid commercial scope identifier';END IF;RETURN p_value::uuid;END $$;
 CREATE FUNCTION private.commercial_scope_guard() RETURNS trigger
@@ -377,7 +374,6 @@ BEGIN
  END IF;RETURN NEW;
 END $$;
 CREATE TRIGGER a_commercial_opportunity_guard BEFORE INSERT OR UPDATE ON public.marketing_opportunities FOR EACH ROW EXECUTE FUNCTION private.commercial_opportunity_guard();
-
 CREATE FUNCTION private.commercial_resource_fence(p_company uuid,p_type text,p_id uuid,p_action text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT (NOT EXISTS(SELECT 1 FROM public.commercial_resource_policies WHERE company_id=p_company AND resource_type=p_type AND resource_id=p_id) AND NOT(p_type='calendar' AND EXISTS(SELECT 1 FROM public.marketing_calendars c WHERE c.id=p_id AND to_jsonb(c)->'booking_settings' IS NOT NULL AND to_jsonb(c)->'booking_settings'<>'null'::jsonb))) OR coalesce((private.commercial_decision(auth.uid(),p_company,p_type,p_id,p_action)->>'allowed')::boolean,false) $$;
 CREATE FUNCTION public.commercial_row_access(p_company_id uuid,p_row jsonb,p_action text DEFAULT 'view') RETURNS boolean
