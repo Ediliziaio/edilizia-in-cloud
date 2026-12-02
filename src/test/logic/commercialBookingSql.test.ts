@@ -2,7 +2,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
 import {beforeAll,afterAll,it,expect} from 'vitest';
 let db:PGlite;
-beforeAll(async()=>{db=new PGlite();await db.waitReady;for(const f of ['src/test/fixtures/teamCalendarDatabase.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql','src/test/fixtures/commercial-booking-database.sql','supabase/migrations/20290801123200_commercial_booking_configuration.sql','supabase/migrations/20290801125100_commercial_booking_cancelled_replay.sql'])await db.exec(readFileSync(f,'utf8'));},60000);
+beforeAll(async()=>{db=new PGlite();await db.waitReady;for(const f of ['src/test/fixtures/teamCalendarDatabase.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql','src/test/fixtures/commercial-booking-database.sql','supabase/migrations/20290801123200_commercial_booking_configuration.sql','supabase/migrations/20290802130000_commercial_booking_cancelled_replay.sql'])await db.exec(readFileSync(f,'utf8'));},60000);
 afterAll(async()=>{await db?.close()});
 it('compiles the additive booking schema and fences anonymous mutation RPCs',async()=>{expect((await db.query<any>("select has_function_privilege('anon','commercial_create_booking(uuid,text,text,date,time,jsonb,jsonb,jsonb,jsonb,text,text)','execute') allowed")).rows[0]).toEqual({allowed:false});});
 const id=(n:number)=>`10000000-0000-4000-a000-${String(n).padStart(12,'0')}`;

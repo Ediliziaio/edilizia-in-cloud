@@ -8,8 +8,8 @@ BEGIN
  IF nullif(NEW.booking_slug,'') IS NULL AND group_slug IS NULL THEN RETURN NEW;END IF;
  IF TG_OP='UPDATE' AND NEW.booking_slug IS NOT DISTINCT FROM OLD.booking_slug AND group_slug IS NOT DISTINCT FROM nullif(OLD.booking_settings->>'site_slug','') AND NEW.company_id IS NOT DISTINCT FROM OLD.company_id THEN RETURN NEW;END IF;
  -- A fresh statement snapshot after the lock is essential for cross-namespace
- -- checks. Explicit snapshot-isolation writers must retry this change under RC.
- IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'Retry public booking address update under read committed' USING ERRCODE='40001';END IF;
+ -- checks. Explicit snapshot-isolation writers must submit this change under RC.
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'Retry public booking address update under read committed' USING ERRCODE='PT409';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('commercial-booking-public-namespace',0));
  IF group_slug IS NOT NULL AND(group_slug=NEW.booking_slug OR EXISTS(
   SELECT 1 FROM public.marketing_calendars c WHERE c.id<>NEW.id AND(

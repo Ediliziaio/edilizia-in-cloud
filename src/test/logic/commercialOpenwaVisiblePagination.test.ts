@@ -22,8 +22,8 @@ beforeAll(async()=>{
  // columns; the authorization functions and policies above are not mocked.
  await db.exec(`ALTER TABLE company_openwa_messages ADD COLUMN IF NOT EXISTS session_id uuid,ADD COLUMN IF NOT EXISTS chat_id text,ADD COLUMN IF NOT EXISTS status text,ADD COLUMN IF NOT EXISTS media_path text,ADD COLUMN IF NOT EXISTS media_type text,ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),ADD COLUMN IF NOT EXISTS context_type text,ADD COLUMN IF NOT EXISTS context_id uuid;CREATE TABLE IF NOT EXISTS company_openwa_sessions(id uuid,company_id uuid);GRANT SELECT ON company_openwa_sessions TO service_role;`);
  await db.exec(`ALTER TABLE company_openwa_jobs ADD COLUMN session_id uuid,ADD COLUMN provider text,ADD COLUMN purpose text,ADD COLUMN attempts integer,ADD COLUMN max_attempts integer,ADD COLUMN available_at timestamptz,ADD COLUMN error text,ADD COLUMN created_at timestamptz DEFAULT now(),ADD COLUMN finished_at timestamptz,ADD COLUMN updated_at timestamptz,ADD COLUMN flow_id uuid;`);
- await db.exec(readFileSync('supabase/migrations/20290801172000_commercial_openwa_visible_pagination.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290801173000_commercial_openwa_remaining_visible_reads.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290802130300_commercial_openwa_visible_pagination.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290802130400_commercial_openwa_remaining_visible_reads.sql','utf8'));
  await q('INSERT INTO companies(id)VALUES($1),($2)',[C,FOREIGN]);
  await q('INSERT INTO profiles(id,company_id)VALUES($1,$4),($2,$4),($3,$5)',[ADMIN,USER,FOREIGNUSER,C,FOREIGN]);
  await q("INSERT INTO user_roles(user_id,role)VALUES($1,'company_admin'),($2,'company_staff'),($3,'company_admin')",[ADMIN,USER,FOREIGNUSER]);

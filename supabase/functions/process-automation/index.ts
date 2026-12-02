@@ -112,8 +112,13 @@ serveConMetricheRapida("process-automation", async (req) => {
 
     // ── 1. Trigger: fire a new automation ──
     if (action === "trigger") {
-      if (!isInternalRequest(req)) {
+      const internal = isInternalRequest(req);
+      const requestKey = body.request_key;
+      const preview = body.test_mode === true || body.dry_run === true || body.payload?.test_mode === true || body.payload?.dry_run === true;
+      let actorId: string | null = null;
+      if (!internal) {
         const { userId, supabaseAdmin } = await requireAuth(req, corsH);
+        actorId = userId;
         if (!body.company_id || typeof body.company_id !== "string") {
           return new Response(JSON.stringify({ error: "company_id required" }), {
             status: 400,
@@ -124,7 +129,11 @@ serveConMetricheRapida("process-automation", async (req) => {
         const userDb = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {global:{headers:{Authorization:req.headers.get("Authorization")!}}});
         body = await authorizeAutomationTrigger(supabaseAdmin, userDb, userId, body, corsH);
       }
-      return await handleTrigger(supabase, body);
+      if (preview) return await handleTrigger(supabase, { ...body, test_mode: true });
+      if (!internal && (typeof requestKey !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestKey))) {
+        return new Response(JSON.stringify({ error: "Aggiorna la pagina e riprova l’iscrizione." }), { status: 400, headers: { ...corsH, "Content-Type": "application/json" } });
+      }
+      return await handleDirectTrigger(supabase, body, actorId, requestKey);
     }
 
     // ── 2. Process queue: poll pending trigger events, then execute queue items ──
@@ -152,6 +161,38 @@ serveConMetricheRapida("process-automation", async (req) => {
 // ────────────────────────────────────────────────────
 // TRIGGER: Find matching published flows and enroll
 // ────────────────────────────────────────────────────
+async function handleDirectTrigger(supabase: any, body: any, actorId: string | null, requestKey?: string) {
+  // Preview requests never create a durable source or any business writes.
+  if (body.test_mode === true || body.dry_run === true || body.payload?.test_mode === true || body.payload?.dry_run === true) return handleTrigger(supabase, { ...body, test_mode: true });
+  const token = crypto.randomUUID();
+  const { data: registration, error } = await supabase.rpc("commercial_automation_register_trigger", {
+    p_company: body.company_id, p_actor: actorId, p_key: typeof requestKey === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestKey) ? requestKey : crypto.randomUUID(), p_token: token,
+    p_input: { trigger_event: body.trigger_event, entity_id: body.entity_id, entity_type: body.entity_type || "contact", manual_flow_id: body.manual_flow_id ?? null, payload: body.payload || {} },
+  });
+  if (error) throw error;
+  if (registration?.result) return jsonResponse(registration.result);
+  const event = registration?.event;
+  if (!event?.id) throw new Error("Richiesta di iscrizione non registrata");
+  const lease = async (operation: "claim" | "renew" | "finish" | "retry") => {
+    const { data, error } = await supabase.rpc(`commercial_automation_trigger_${operation}`, { p_company: event.company_id, p_event: event.id, p_token: token });
+    if (error) throw error;
+    return data === true;
+  };
+  if (registration.claimed !== true) return jsonResponse({ error: "Iscrizione in elaborazione: verifica la cronologia prima di riprovare." }, 409);
+  const guard = async () => { if (!await lease("renew")) throw new Error("Presa in carico dell’iscrizione scaduta"); };
+  try {
+    await guard();
+    const response = await handleTrigger(supabase, { trigger_event: event.trigger_event, company_id: event.company_id, entity_id: event.entity_id, entity_type: event.entity_type, payload: event.payload,
+      source_event_id: event.id, manual_flow_id: event.payload?._automation_flow_id, _triggerLeaseToken: token, _triggerLeaseGuard: guard });
+    if (!await lease("finish")) throw new Error("Esito dell’iscrizione non confermato");
+    if (!response.ok) return response;
+    return jsonResponse({ ...await response.json(), completed: true });
+  } catch (error) {
+    await lease(error instanceof CommercialScopeDenied ? "finish" : "retry");
+    throw error;
+  }
+}
+
 async function handleTrigger(supabase: any, body: any) {
   const { trigger_event, company_id, entity_id, entity_type, payload } = body;
 
@@ -359,6 +400,7 @@ async function handleTrigger(supabase: any, body: any) {
   const enrollmentIds: string[] = [];
 
   for (const flow of flows) {
+    await body._triggerLeaseGuard?.();
     if (!allowedFlows.has(flow.id)) continue;
     const enrichedPayload=await commercialFlowPayload(supabase,company_id,flow.id,commercialScope,baseEnrichedPayload);
     const customPath=Array.isArray(enrichedPayload.custom_field_flow_path)?enrichedPayload.custom_field_flow_path:[];
@@ -398,6 +440,22 @@ async function handleTrigger(supabase: any, body: any) {
     break;
     }
     if (!matchingTrigger) continue;
+
+    // Persisted events create their enrollment, initial queue and execution
+    // record in one transaction. A crash/retry cannot leave a half enrollment
+    // or re-enter a completed flow for the same source event.
+    if (body.source_event_id && body._triggerLeaseToken) {
+      await body._triggerLeaseGuard?.();
+      const { data: result, error } = await supabase.rpc("commercial_automation_trigger_enroll", {
+        p_company: company_id, p_event: body.source_event_id, p_token: body._triggerLeaseToken, p_flow: flow.id,
+        p_input: { flow_version: flow.version, flow_config: flow.config_json ?? {}, trigger_node: matchingTrigger.id,
+          trigger_config: matchingTrigger.config_json ?? {}, scope: commercialScope, payload: enrichedPayload },
+      });
+      if (error) throw error;
+      if (!result || typeof result.enrolled !== "boolean") throw new Error("Iscrizione dell’evento non confermata");
+      if (result.enrolled) { enrolled++;enrollmentIds.push(result.enrollment_id); }
+      continue;
+    }
 
     // Check re-enrollment settings (from flow config or trigger config)
     const flowSettings = flow.config_json?.settings || {};
@@ -4110,13 +4168,21 @@ async function processTriggerEvents(supabase: any) {
     // Presa in carico ATOMICA (19/09/2026): due giri sovrapposti leggevano lo
     // stesso evento e arruolavano/eseguivano due volte. Si segna subito come
     // preso; se la gestione fallisce si rimette in coda per il giro dopo.
-    const evento = await prendiInCarico(supabase, "automation_trigger_events", evt.id, "processed", false,
-      { processed: true });
-    if (!evento.presa) continue;
+    const token = crypto.randomUUID();
+    const lease = async (operation: "claim" | "renew" | "finish" | "retry") => {
+      const { data, error } = await supabase.rpc(`commercial_automation_trigger_${operation}`, { p_company: evt.company_id, p_event: evt.id, p_token: token });
+      if (error) throw error;
+      return data === true;
+    };
+    if (!await lease("claim")) continue;
+    const guard = async () => { if (!await lease("renew")) throw new Error("Presa in carico dell’evento scaduta o revocata"); };
     try {
       // Check if any enrollments are waiting for this event
-      await resolveWaitingEnrollments(supabase, evt);
+      const direct = await supabase.rpc("commercial_automation_trigger_is_direct", { p_company: evt.company_id, p_event: evt.id });
+      if (direct.error) throw direct.error;
+      if (direct.data !== true) await resolveWaitingEnrollments(supabase, evt, guard);
 
+      await guard();
       await handleTrigger(supabase, {
         trigger_event: evt.trigger_event,
         company_id: evt.company_id,
@@ -4124,18 +4190,17 @@ async function processTriggerEvents(supabase: any) {
         entity_type: evt.entity_type,
         payload: evt.payload,
         source_event_id: evt.id,
+        _triggerLeaseGuard: guard,
+        _triggerLeaseToken: token,
       });
 
-      // L'evento è già segnato come preso (sopra). Un errore transitorio (es.
-      // enrollment del lead FB fallito) non deve perdere l'automazione in
-      // silenzio: nel catch lo si rimette in coda e il cron (ogni minuto) lo riprova.
+      if (!await lease("finish")) throw new Error("Esito dell’evento non confermato: presa in carico scaduta");
     } catch (err: any) {
-      if(err instanceof CommercialScopeDenied) continue; // Persisted event remains quarantined, never enrolled or retried forever.
+      if(err instanceof CommercialScopeDenied) { await lease("finish");continue; } // Quarantine is a permanent final outcome.
       console.error(`Trigger event ${evt.id} error:`, err);
       // Keep the event and its original causal timestamp, but back off so a
       // complete batch of permanent failures cannot starve healthy triggers.
-      const { error: retryError } = await supabase.rpc("commercial_automation_trigger_retry", { p_company: evt.company_id, p_event: evt.id });
-      if (retryError) throw retryError;
+      await lease("retry");
     }
   }
 
@@ -4151,12 +4216,13 @@ async function canResumeAutomationEnrollment(supabase: any, item: any): Promise<
   return !!data && ["active", "waiting"].includes(data.status);
 }
 
-async function resolveWaitingEnrollments(supabase: any, evt: any) {
+async function resolveWaitingEnrollments(supabase: any, evt: any, leaseGuard?: () => Promise<void>) {
   // Select matching runnable waits before the batch limit. Drain with a
   // stable keyset: closing the first page changes its rows, and marking the
   // source event processed must not discard matching waits beyond that page.
   let after: string | null = null;
   for (;;) {
+    await leaseGuard?.();
     const { data: waitingItems, error: waitingError }: { data: any[] | null; error: unknown } = await supabase.rpc("commercial_automation_event_wait_candidates", {
       p_company: evt.company_id, p_entity: evt.entity_id, p_event: evt.trigger_event,
       p_after: after, p_limit: 100,
@@ -4177,89 +4243,18 @@ async function resolveWaitingEnrollments(supabase: any, evt: any) {
     }
     const eventScope = await resolveCommercialEventScope(supabase, {companyId:evt.company_id,entityType:evt.entity_type||"contact",entityId:evt.entity_id,payload:evt.payload||{},sourceEventId:evt.id});
     const queueGuard = await commercialQueueGuard(supabase,item.company_id,item.id);
-    if (!queueGuard.allowed || !sameCommercialScope(queueGuard.scope,eventScope)) continue;
+    // A denied queue still reaches the transactional resolver so a matching
+    // permanently revoked registration is finalized, never revived on regrant.
+    if (queueGuard.allowed && !sameCommercialScope(queueGuard.scope,eventScope)) continue;
     if (!matchesCompanyWhatsappWait(item.context_json??{},evt)) continue;
     if (!await canResumeAutomationEnrollment(supabase, item)) continue;
-    if (["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(awaitEvent)) && evt.payload?.optout===true) {
-      const stopped=await supabase.from("automation_queue").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",item.id).eq("company_id",item.company_id).eq("flow_id",item.flow_id).eq("status","waiting");
-      if(stopped.error)throw stopped.error;
-      const closed=await supabase.from("automation_enrollments").update({status:"canceled",updated_at:new Date().toISOString()}).eq("id",item.enrollment_id).eq("company_id",item.company_id).eq("flow_id",item.flow_id).in("status",["waiting","active"]);
-      if(closed.error)throw closed.error;
-      continue;
-    }
-
-    // Event matched! Get the connections from the wait_for_event node's "event" branch
-    const { data: connections, error: connectionError } = await supabase
-      .from("automation_connections")
-      .select("*")
-      .eq("flow_id", item.flow_id);
-    if (connectionError) throw connectionError;
-
-    // Presa in carico ATOMICA (19/09/2026): l'evento e la scadenza dell'attesa
-    // possono scattare nello stesso minuto su due giri diversi. Riprende il
-    // flusso solo chi riesce a chiudere questa attesa.
-    const ripresa = await prendiInCarico(supabase, "automation_queue", item.id, "status", "waiting",
-      { status: "processing", updated_at: new Date().toISOString() });
-    if (!ripresa.presa) continue;
-
-    try {
-    // Find the node that produced this waiting item - look for connections with label "event" or default
-    // Cancel the timeout queue item
-    const { error: cancelError } = await supabase
-      .from("automation_queue")
-      .update({ status: "cancelled", updated_at: new Date().toISOString() })
-      .eq("enrollment_id", item.enrollment_id)
-      .eq("company_id", item.company_id).eq("flow_id", item.flow_id)
-      .eq("context_json->>wait_node_id", item.context_json?.wait_node_id ?? item.current_node_id)
-      .eq("status", "waiting");
-    if (cancelError) throw cancelError;
-
-    // Reactivate enrollment
-    const { data: resumed, error: resumeError } = await supabase
-      .from("automation_enrollments")
-      .update({ status: "active", updated_at: new Date().toISOString() })
-      .eq("id", item.enrollment_id).eq("company_id", item.company_id)
-      .eq("flow_id", item.flow_id)
-      .in("status", ["active", "waiting"]).select("id");
-    if (resumeError) throw resumeError;
-    if (!resumed?.length) {
-      await markQueueItem(supabase, item.id, "cancelled");
-      continue; // Pause/removal won the race: never reactivate it.
-    }
-
-    // Find the "event" branch connections
-    if (connections) {
-      // Get the action node that created this wait - we need the parent node
-      const parentNodeId = item.context_json?.wait_node_id;
-      if (parentNodeId) {
-        // Ramo "event" se etichettato; FALLBACK sugli archi senza label
-        // (il builder disegna un solo arco non etichettato → l'evento
-        // riprende il flusso dal nodo successivo).
-        let eventConns = connections.filter((c: any) => c.from_node_id === parentNodeId && c.label === "event");
-        if (eventConns.length === 0) {
-          eventConns = connections.filter((c: any) => c.from_node_id === parentNodeId && !c.label);
-        }
-        for (const conn of eventConns) {
-          const { error: enqueueError } = await supabase.from("automation_queue").insert({
-            enrollment_id: item.enrollment_id,
-            flow_id: item.flow_id,
-            company_id: item.company_id,
-            current_node_id: conn.to_node_id,
-            entity_id: item.entity_id,
-            entity_type: item.entity_type,
-            status: "pending",
-            execute_at: new Date().toISOString(),
-            context_json: { ...item.context_json, branch: "event", resolved_event: evt.trigger_event },
-          });
-          if (enqueueError) throw enqueueError;
-        }
-      }
-    }
-    await markQueueItem(supabase, item.id, "cancelled");
-    await completeEnrollmentIfIdle(supabase, item);
-    } catch (error) {
-      await failWaitingTransition(supabase, item, error);
-    }
+    // Claim, successor inserts, sibling cancellation and enrollment completion
+    // commit together. Errors leave the original wait retryable after a crash.
+    await leaseGuard?.();
+    const { error: transitionError } = await supabase.rpc("commercial_automation_resolve_wait", {
+      p_company: item.company_id, p_wait: item.id, p_event: evt.id, p_timeout: false,
+    });
+    if (transitionError) throw transitionError;
   }
     if (waitingItems.length < 100) return;
   }
@@ -4290,70 +4285,21 @@ async function failWaitingTransition(supabase: any, item: any, error: unknown) {
 // PROCESS WAITING TIMEOUTS
 // ────────────────────────────────────────────────────
 async function processWaitingTimeouts(supabase: any) {
-  const now = new Date().toISOString();
-
-  // Find waiting items whose execute_at has passed (timeout)
   const { data: timedOut, error: timeoutReadError } = await supabase.rpc("commercial_automation_wait_candidates", {
     p_timeout: true, p_limit: 50,
   });
   if (timeoutReadError) throw timeoutReadError;
-
-  if (!timedOut || timedOut.length === 0) return;
-
-  for (const item of timedOut) {
+  for (const item of timedOut ?? []) {
     if (item.context_json?.whatsapp_wait_source_id && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(item.context_json?.waiting_for || item.context_json?.await_event))) {
       const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: item.company_id, p_wait_id: item.id, p_timeout: true });
       if (error) throw error;
       continue;
     }
     if (!await canResumeAutomationEnrollment(supabase, item)) continue;
-    // Presa in carico ATOMICA (19/09/2026): due giri sovrapposti trovavano la
-    // stessa attesa scaduta e riprendevano il flusso due volte.
-    const scaduta = await prendiInCarico(supabase, "automation_queue", item.id, "status", "waiting",
-      { status: "processing", updated_at: now });
-    if (!scaduta.presa) continue;
-
-    try {
-    // Attesa "terminale" (nodo wait senza uscite): il timeout chiude
-    // l'iscrizione, senza ri-eseguire il nodo di attesa (loop infinito).
-    if (item.context_json?.terminal_wait) {
-      await markQueueItem(supabase, item.id, "completed");
-      await completeEnrollmentIfIdle(supabase, item);
-      continue;
-    }
-
-    // Reactivate enrollment
-    const { data: resumed, error: resumeError } = await supabase
-      .from("automation_enrollments")
-      .update({ status: "active", updated_at: now })
-      .eq("id", item.enrollment_id).eq("company_id", item.company_id)
-      .eq("flow_id", item.flow_id)
-      .in("status", ["active", "waiting"]).select("id");
-    if (resumeError) throw resumeError;
-    if (!resumed?.length) {
-      await markQueueItem(supabase, item.id, "cancelled");
-      continue;
-    }
-
-    // The timeout branch node is already set as current_node_id, so execute it
-    // Re-insert as pending for immediate processing
-    const { error: enqueueError } = await supabase.from("automation_queue").insert({
-      enrollment_id: item.enrollment_id,
-      flow_id: item.flow_id,
-      company_id: item.company_id,
-      current_node_id: item.current_node_id,
-      entity_id: item.entity_id,
-      entity_type: item.entity_type,
-      status: "pending",
-      execute_at: now,
-      context_json: { ...item.context_json, timeout_fired: true },
+    const { error } = await supabase.rpc("commercial_automation_resolve_wait", {
+      p_company: item.company_id, p_wait: item.id, p_event: null, p_timeout: true,
     });
-    if (enqueueError) throw enqueueError;
-    await markQueueItem(supabase, item.id, "completed");
-    await completeEnrollmentIfIdle(supabase, item);
-    } catch (error) {
-      await failWaitingTransition(supabase, item, error);
-    }
+    if (error) throw error;
   }
 }
 
