@@ -8,7 +8,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 function fixture() {
   const page = { getViewport: vi.fn(({ scale }: { scale: number }) => ({ width: 200 * scale, height: 400 * scale })), render: vi.fn(() => ({ promise: Promise.resolve() })), cleanup: vi.fn() };
   const document = { numPages: 3, getPage: vi.fn<(numero: number) => Promise<typeof page>>().mockResolvedValue(page) };
-  const loading = { promise: Promise.resolve(document), destroy: vi.fn(async () => undefined) };
+  const loading = { promise: Promise.resolve(document), destroy: vi.fn(async (): Promise<void> => undefined) };
   const getDocument = vi.fn(() => loading);
   loader.load.mockResolvedValue({ getDocument });
   const file = { arrayBuffer: vi.fn(async () => new Uint8Array([1, 2, 3]).buffer) } as unknown as Blob;
@@ -40,12 +40,12 @@ describe("caricamento PDF dell’editor tramite il lettore condiviso", () => {
   it("conserva cleanup del documento quando il PDF è corrotto", async () => {
     const f = fixture();
     f.loading.promise = Promise.reject(new Error("PDF corrotto"));
-    await expect(conPaginePdf(f.file, 800, async () => undefined)).rejects.toThrow("PDF corrotto");
+    await expect(conPaginePdf(f.file, 800, async (): Promise<void> => undefined)).rejects.toThrow("PDF corrotto");
     expect(f.loading.destroy).toHaveBeenCalledOnce(); expect(f.page.cleanup).not.toHaveBeenCalled();
   });
   it("non legge il file quando il lettore o il worker non sono disponibili", async () => {
     const f = fixture(); loader.load.mockRejectedValueOnce(new Error("lettore PDF non caricato"));
-    await expect(conPaginePdf(f.file, 800, async () => undefined)).rejects.toThrow("lettore PDF non caricato");
+    await expect(conPaginePdf(f.file, 800, async (): Promise<void> => undefined)).rejects.toThrow("lettore PDF non caricato");
     expect(f.getDocument).not.toHaveBeenCalled(); expect(f.file.arrayBuffer).not.toHaveBeenCalled();
   });
 });

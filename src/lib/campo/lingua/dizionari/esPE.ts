@@ -3,9 +3,9 @@ import es from "./es";
 
 /** Spagnolo peruviano: lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
-  "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",
 
   ...es,
+  "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",
   "L’importazione precedente ha conservato i dati, ma non il file XML. Verifica il documento originale prima di associarlo: i soli dati della fattura non ne dimostrano la provenienza.": "La importación anterior conservó los datos, pero no el archivo XML. Verifica el documento original antes de asociarlo: los datos de la factura no prueban su origen.",
