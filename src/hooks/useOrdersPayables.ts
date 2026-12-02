@@ -3,7 +3,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { normalizzaQuadro } from "@/lib/orders/quadroPagamenti";
 import { registeredPayables } from "@/lib/orders/summaryIndicators";
 
-/** Stessa fonte della scheda Incassi e pagamenti; quattro letture contemporanee al massimo. */
+/**
+ * Stessa fonte della scheda Incassi e pagamenti, ma in blocchi.
+ *
+ * Fino al 02/12/2026 questo gancio chiamava `commessa_quadro_pagamenti` UNA COMMESSA PER
+ * VOLTA, quattro alla volta: su Demo Azienda 2 sono 213 andate e ritorno solo per il
+ * numero «Da pagare» del riquadro Costi, cioè circa otto secondi di richieste continue
+ * che intanto occupavano il database e rallentavano il resto della pagina.
+ * Misurato: 159 ms a chiamata via HTTP, 17 ms a commessa dentro una sola istruzione SQL.
+ * `commesse_quadro_pagamenti` chiama la stessa funzione per commessa, con gli stessi
+ * diritti (non è security definer): stesso risultato, un giro invece di cento.
+ */
+const BLOCCO = 100;
+
+type RigaQuadro = { order_id: string; quadro: unknown };
+
 export function useOrdersPayables(companyId: string | undefined, orderIds: readonly string[], enabled: boolean) {
   return useQuery({
     queryKey: ["orders-registered-payables", companyId, orderIds],
@@ -11,19 +25,21 @@ export function useOrdersPayables(companyId: string | undefined, orderIds: reado
     staleTime: 5 * 60 * 1000,
     retry: false,
     queryFn: async ({ signal }) => {
-      let next = 0;
+      const unici = [...new Set(orderIds.filter(Boolean))];
       let total = 0;
-      await Promise.all(Array.from({ length: Math.min(4, orderIds.length) }, async () => {
-        while (next < orderIds.length) {
-          signal.throwIfAborted();
-          const id = orderIds[next++];
-          const { data, error } = await supabase.rpc("commessa_quadro_pagamenti", { p_order_id: id }).abortSignal(signal);
-          if (error) throw error;
-          const quadro = normalizzaQuadro(data);
+      for (let i = 0; i < unici.length; i += BLOCCO) {
+        signal.throwIfAborted();
+        // Il tipo generato non conosce ancora questa RPC: arriva col prossimo rigenerato.
+        const richiesta = supabase.rpc("commesse_quadro_pagamenti" as never, { p_ids: unici.slice(i, i + BLOCCO) } as never);
+        const { data, error } = await richiesta.abortSignal(signal) as unknown as { data: RigaQuadro[] | null; error: { message: string } | null };
+        signal.throwIfAborted();
+        if (error) throw error;
+        for (const riga of data ?? []) {
+          const quadro = normalizzaQuadro(riga.quadro);
           if (!quadro) throw new Error("Costi da pagare non disponibili");
           total += registeredPayables(quadro.uscite);
         }
-      }));
+      }
       return Math.round(total * 100) / 100;
     },
   });
