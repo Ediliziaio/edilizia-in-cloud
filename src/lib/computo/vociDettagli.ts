@@ -1,3 +1,5 @@
+import { voceProgressivaInclusa, progressionePubblica, type ProgressioneVoce } from "@/lib/preventivi/progressioneVoce";
+import { leggiProvenienzaPrezzo, type ProvenienzaPrezzo } from "@/lib/preventivi/provenienzaPrezzo";
 /**
  * I dettagli di una voce del computo, uguali negli otto preventivatori edili (bagni, climatizzazione, elettrico,
  * termoidraulico, pavimenti, piscine, ristrutturazione, tetti).
@@ -21,6 +23,9 @@ export interface MisuraRiga {
 }
 
 export interface DettagliVoce {
+  analisi_riga_id?: string | null;
+  progressione_dati?: ProgressioneVoce | null;
+  provenienza_prezzo?: ProvenienzaPrezzo | null;
   ambiente?: string | null;
   misure?: MisuraRiga[] | null;
   ore_previste?: number | null;
@@ -74,13 +79,16 @@ export function dettagliPerSalvataggio(v: DettagliVoce) {
   const ore = num(v.ore_previste);
   const misure = misureValide(v.misure);
   return {
+    ...(v.progressione_dati!==undefined?{progressione_dati:progressionePubblica(v.progressione_dati)}:{}),
+    ...(v.provenienza_prezzo!==undefined?{provenienza_prezzo:leggiProvenienzaPrezzo(v.provenienza_prezzo)}:{}),
+    ...(v.analisi_riga_id ? {analisi_riga_id:v.analisi_riga_id} : {}),
     ambiente: testo(v.ambiente, MAX_TESTO),
     misure: misure.length ? misure : null,
     ore_previste: ore !== null && ore >= 0 && ore <= 100000 ? Math.round(ore * 100) / 100 : null,
     note_interne: testo(v.note_interne, MAX_NOTA),
     marca: testo(v.marca, MAX_TESTO),
     modello: testo(v.modello, MAX_TESTO),
-    opzionale: v.opzionale === true,
+    opzionale: v.progressione_dati ? !voceProgressivaInclusa(v.progressione_dati) : v.opzionale === true,
   };
 }
 

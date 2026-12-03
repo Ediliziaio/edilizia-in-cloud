@@ -16,7 +16,7 @@ export function wizardAiPricingFromSource(source: string | null | undefined): Ch
  * distinction between a catalogue reference and an explicitly accepted estimate.
  */
 export function wizardAiPriceSource(line: ChatLine): string | null {
-  if (line.reference) return `${line.reference.sourceName} · ${line.reference.code}`;
+  if (line.reference) return `${line.reference.sourceName} · ${line.reference.code}${line.reference.edition ? ` · Edizione ${line.reference.edition}` : ''}${line.pricing?.origin === 'manual' || line.provenienza_prezzo?.manualOverride ? ' · Prezzo modificato manualmente' : ''}`;
   if (line.pricing) {
     const labels = {
       manual: 'Prezzo manuale dichiarato',

@@ -4099,7 +4099,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           "in Prima Nota (entrata, categoria 'incasso'). FLUSSO: identifica la commessa per codice, mostra il riepilogo " +
           "(rata/importo/data/metodo) e chiedi conferma PRIMA di chiamare il tool. Se l'importo non corrisponde a nessuna " +
           "rata da pagare, il tool elenca le rate aperte: puoi indicare rata_numero, oppure registra_comunque=true per " +
-          "registrare un incasso libero senza toccare il piano rate.",
+          "registrare un incasso libero senza toccare il piano rate. Le rate collegate a una fattura si incassano dalla fattura, scegliendo importo, metodo e quote.",
         parameters: {
           type: "object",
           properties: {
@@ -4145,7 +4145,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
 
       const { data: rate } = await ctx.supabase
         .from("order_installments")
-        .select("id, position, label, type, amount, is_paid, paid_date")
+        .select("id, position, label, type, amount, is_paid, paid_date, documento_fiscale_id")
         .eq("order_id", order.id)
         .order("position", { ascending: true });
       const aperte = (rate ?? []).filter((r: any) => !r.is_paid);
@@ -4166,6 +4166,17 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         }
       } else if (aperte.length === 1) {
         rata = aperte[0];
+      }
+
+      // La rata nativa genera già l'incasso e la Prima Nota tramite trigger.
+      // Qui importo e metodo possono differire dal residuo/metodo fiscale:
+      // serve il flusso della fattura, senza una seconda PN o compensazioni.
+      if (rata?.documento_fiscale_id) {
+        const link = `/azienda/documenti/${rata.documento_fiscale_id}/dettaglio`;
+        return {
+          error: `La rata è collegata a una fattura: registra l’incasso dalla fattura, scegliendo importo, metodo e quote per commessa. [Apri la fattura](${link}).`,
+          link,
+        };
       }
 
       if (!rata && !args?.registra_comunque) {

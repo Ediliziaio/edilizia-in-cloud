@@ -1,17 +1,18 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { formatCurrency } from '@/lib/formatters';
-import type { ChatDocument } from '@/lib/preventivi/quoteChatDocument';
+import { chatLineProgression, type ChatDocument } from '@/lib/preventivi/quoteChatDocument';
+import { importoProgressivo } from '@/lib/preventivi/progressioneVoce';
 import { quotePriceLabel } from '@/lib/preventivi/quoteProposalReview';
 import { quantitaProposta, type WizardAiChange } from '@/lib/preventivi/wizardAiDraft';
 import type { ApartmentOverride } from "@/lib/preventivi/devLombardiaApartment";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 export type EditableQuoteLine = { id: string; title: string; description: string; quantity: number | null; price: number | null; unit: string; included: boolean; issue: string | null; reference: string; originalDescription?: string; archived?: boolean };
 export type QuoteLineActions = { onPatch: (id: string, patch: ApartmentOverride) => void; onReset: (id: string) => void };
-export type ComputoLineMetadata = { codice: string; capitolo: string };
+export type ComputoLineMetadata = { codice: string; capitolo: string; detrazione?: boolean; scontoPct?: number };
 const numeric = (value: string) => {
   if (!value.trim()) return null;
-  const n = Number(value); return Number.isFinite(n) && n > 0 && n <= 1_000_000 ? n : null;
+  const n = Number(value); return Number.isFinite(n) && (n === 0 || n >= .01) && n <= 1_000_000 ? n : null;
 };
 
 function quoteLineFields(t: ReturnType<typeof useT>, row: EditableQuoteLine, number: number, { onPatch, onReset }: QuoteLineActions) {
@@ -20,11 +21,11 @@ function quoteLineFields(t: ReturnType<typeof useT>, row: EditableQuoteLine, num
       <input aria-label={t("Titolo voce {n}", { n: number })} value={row.title} maxLength={200} onChange={e => onPatch(row.id, { title: e.target.value })} />
       <details><summary>{t("Descrizione")}</summary><textarea aria-label={t("Descrizione voce {n}", { n: number })} rows={3} maxLength={6000} value={row.description} onChange={e => onPatch(row.id, { description: e.target.value })} /></details>
     </>,
-    quantity: <input aria-label={t("Quantità voce {n}", { n: number })} type="number" min="0.01" max="1000000" step="0.01" value={row.quantity ?? ''} placeholder={t("Da definire")} onChange={e => onPatch(row.id, { quantity: numeric(e.target.value) })} />,
+    quantity: <input aria-label={t("Quantità voce {n}", { n: number })} type="number" min="0" max="1000000" step="0.01" value={row.quantity ?? ''} placeholder={t("Da definire")} onChange={e => onPatch(row.id, { quantity: numeric(e.target.value) })} />,
     unit: <input key={row.unit} aria-label={t("Unità voce {n}", { n: number })} defaultValue={row.unit} maxLength={24}
       onBlur={e => { if (e.currentTarget.value !== row.unit) onPatch(row.id, { unit: e.currentTarget.value }); }}
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />,
-    price: <input aria-label={t("Prezzo voce {n}", { n: number })} type="number" min="0.01" max="1000000" step="0.01" value={row.price ?? ''} placeholder={t("Da definire")} onChange={e => onPatch(row.id, { price: numeric(e.target.value) })} />,
+    price: <input aria-label={t("Prezzo voce {n}", { n: number })} type="number" min="0" max="1000000" step="0.01" value={row.price ?? ''} placeholder={t("Da definire")} onChange={e => onPatch(row.id, { price: numeric(e.target.value) })} />,
     included: <input aria-label={t("Includi voce {n}", { n: number })} type="checkbox" checked={row.included} disabled={!!row.issue} onChange={e => onPatch(row.id, { approved: e.target.checked })} />,
     reference: <>
       <small>{row.reference}</small>
@@ -78,9 +79,9 @@ function unitaVisibile(unit: string) {
 const labels: Record<WizardAiChange['kind'], string> = { aggiunta: 'Nuova proposta', modifica: 'Modifica proposta', esclusione: 'Esclusione proposta' };
 const testoRicerca = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it');
 
-export function QuoteComputoLines({ document, original, changes, rows, metadata, ...actions }: {
+export function QuoteComputoLines({ document, original, changes, rows, metadata, reviewValid, ...actions }: {
   document: ChatDocument; original: ChatDocument;
-  changes: WizardAiChange[]; rows: EditableQuoteLine[]; metadata?: Record<string, ComputoLineMetadata>;
+  changes: WizardAiChange[]; reviewValid?: boolean; rows: EditableQuoteLine[]; metadata?: Record<string, ComputoLineMetadata>;
 } & QuoteLineActions) {
   const t = useT();
   const [soloModifiche, setSoloModifiche] = useState(false);
@@ -94,7 +95,7 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
     const previous = before.get(row.id);
     const changed = previous && (previous.title !== row.title || previous.description !== row.description || previous.quantity !== row.quantity ||
       previous.unit !== row.unit || previous.price !== row.price || previous.included !== row.included);
-    const kind = proposed.get(row.id) ?? (row.archived && previous ? 'esclusione' : !previous ? 'aggiunta' : changed ? 'modifica' : undefined);
+    const kind = proposed.get(row.id) ?? (row.archived && previous ? 'esclusione' : !previous ? 'aggiunta' : changed && !reviewValid ? 'modifica' : undefined);
     return { row, line, previous, kind, meta: metadata?.[row.id], number: index + 1 };
   });
   const visible = entries.filter(({ row, previous }) => !row.archived || previous);
@@ -123,8 +124,8 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
     </div>
     <div className="quote-computo-lines-scroll">
     {ordered.length ? <table role="table" className="quote-computo-lines-table" aria-label={t("Lavorazioni del computo")}>
-      <colgroup><col className="quote-cme-numero" /><col /><col className="quote-cme-quantita" /><col className="quote-cme-unita" /><col className="quote-cme-prezzo" /><col className="quote-cme-stato" /></colgroup>
-      <thead><tr><th scope="col">{t("N.")}</th><th scope="col">{t("Lavorazione")}</th><th scope="col">{t("Quantità")}</th><th scope="col">{t("U.M.")}</th><th scope="col">{t("Prezzo unit. netto")}</th><th scope="col">{t("Stato")}</th></tr></thead>
+      <colgroup><col className="quote-cme-numero" /><col /><col className="quote-cme-quantita" /><col className="quote-cme-unita" /><col className="quote-cme-prezzo" /><col className="quote-cme-importo" /><col className="quote-cme-stato" /></colgroup>
+      <thead><tr><th scope="col">{t("N.")}</th><th scope="col">{t("Lavorazione")}</th><th scope="col">{t("Quantità")}</th><th scope="col">{t("U.M.")}</th><th scope="col">{t("Prezzo unit. €")}</th><th scope="col">{t("Importo netto")}</th><th scope="col">{t("Stato")}</th></tr></thead>
       <tbody>
       {ordered.map(({ row, line, previous, kind, meta, number }) => {
         const excluded = kind === 'esclusione';
@@ -134,31 +135,32 @@ export function QuoteComputoLines({ document, original, changes, rows, metadata,
         const reference = shown.reference?.id === shown.referenceId ? shown.reference : null;
         const fonte = reference ? `${reference.code} · ${reference.sourceName}` : [meta?.codice, meta?.capitolo, kind && shown.quantityBasis].filter(Boolean).join(' · ');
         const open = voceAperta === row.id;
-        const fields = open && !row.archived ? quoteLineFields(t, row, number, actions) : null;
+        const fields = !row.archived ? quoteLineFields(t, row, number, actions) : null;
+        const amount = shown.unit.trim() ? importoProgressivo({
+          quantita: shown.proposedCalculation ? null : shown.unit.trim() === '%' && shown.quantity != null ? shown.quantity / 100 : shown.quantity,
+          prezzo: shown.price, progressione: chatLineProgression(shown), detrazione: meta?.detrazione, scontoPct: meta?.scontoPct,
+        }) : null;
         return <Fragment key={row.id}>
           <tr className="quote-computo-line" data-kind={kind} data-open={open || undefined}>
             <td className="quote-cme-numero">{number}</td>
             <td className="quote-cme-nome"><button type="button" aria-expanded={open} aria-controls={open ? idDettaglio : undefined}
               onClick={() => setVoceAperta(open ? null : row.id)} title={shown.title}>
               <span className="quote-computo-line-heading">
-                <strong>{shown.title || t("Voce da completare")}</strong>
+                <strong>{shown.title.split(/\r?\n/).find(part => part.trim())?.trim() || t("Voce da completare")}</strong>
                 <ChevronDown className="quote-computo-line-chevron" size={16} aria-hidden="true" />
               </span>
               {fonte && <small className="quote-computo-line-source">{fonte}</small>}
             </button></td>
-            <td className="quote-cme-quantita">{quantity == null ? t("Da confermare") : quantity.toLocaleString(intlCampo(), { maximumFractionDigits: 6 })}<span className="quote-cme-unita-mobile">{quantity != null && ` ${unitaVisibile(shown.unit)}`}</span></td>
-            <td className="quote-cme-unita">{unitaVisibile(shown.unit)}</td>
-            <td className="quote-cme-prezzo">{shown.price != null ? formatCurrency(shown.price) : estimate
-              ? <span className="quote-cme-stima"><small>{t("Stima")}</small>{formatCurrency(estimate.low)}–{formatCurrency(estimate.high)}</span> : t("Prezzo da definire")}</td>
+            <td className="quote-cme-quantita" data-label={t("Quantità")}>{fields?.quantity ?? (quantity == null ? '—' : quantity.toLocaleString(intlCampo(), { maximumFractionDigits: 6 }))}</td>
+            <td className="quote-cme-unita" data-label={t("U.M.")}>{fields?.unit ?? unitaVisibile(shown.unit)}</td>
+            <td className="quote-cme-prezzo" data-label={t("Prezzo unit. €")}>{fields?.price ?? (shown.price != null ? formatCurrency(shown.price) : '—')}</td>
+            <td className="quote-cme-importo" data-label={t("Importo netto")}><output aria-label={t("Importo netto voce {n}", { n: number })}>{amount == null ? '—' : formatCurrency(amount)}</output></td>
             <td className="quote-cme-stato">{kind ? <span className="quote-wizard-ai-change" data-kind={kind}>{t(labels[kind])}</span> : row.issue ? t("Da completare") : null}</td>
           </tr>
-          {open && <tr className="quote-computo-line-detail"><td colSpan={6} id={idDettaglio}>
+          {open && <tr className="quote-computo-line-detail"><td colSpan={7} id={idDettaglio}>
             {fields ? (
               <div className="quote-computo-line-fields">
                 {fields.description}
-                <div className="quote-computo-line-numbers">
-                  <label>{t("Quantità")}{fields.quantity}</label><label>{t("Unità")}{fields.unit}</label><label>{t("Prezzo netto")}{fields.price}</label>
-                </div>
                 {reference && line.quantityBasis && <small>{line.quantityBasis}</small>}
                 {line.price != null && <small>{quotePriceLabel(line)}{line.pricing?.basis && ` · ${line.pricing.basis}`}</small>}
                 {estimate && <small>{estimate.basis} · {estimate.assumptions}</small>}

@@ -93,6 +93,8 @@ export interface VoceImport {
   nota?: string;
   inclusa: boolean;
   xml?: XmlDaImportare;
+  /** Documenti emessi contenuti nello stesso file, importati insieme. */
+  documentiXml?: DatiLetti[];
   pdf?: File;
   /** Solo per i PDF: quel che ha letto l'AI e dove sta il file, per la scrittura. */
   letturaPdf?: { campi: Record<string, unknown>; percorso: string };
@@ -103,9 +105,9 @@ export interface VoceImport {
  * file non è una fattura leggibile: il motivo lo dà chi chiama, qui non si
  * indovina nulla.
  */
-export function leggiDatiXml(contenuto: string, partitaIvaAzienda: string | null | undefined, parser: { parseFromString(xml: string, tipo: string): unknown }): DatiLetti | null {
-  const direzione = classificaDirezione(contenuto, partitaIvaAzienda);
-  const letta = leggiFatturaPA(senzaPrefissi(contenuto), parser as Parameters<typeof leggiFatturaPA>[1]);
+export function leggiDatiXml(contenuto: string, partitaIvaAzienda: string | null | undefined, parser: { parseFromString(xml: string, tipo: string): unknown }, indiceCorpo = 0, direzioneConosciuta?: DirezioneFattura, contenutoNormalizzato?: string): DatiLetti | null {
+  const direzione = direzioneConosciuta ?? classificaDirezione(contenuto, partitaIvaAzienda);
+  const letta = leggiFatturaPA(contenutoNormalizzato ?? senzaPrefissi(contenuto), parser as Parameters<typeof leggiFatturaPA>[1], indiceCorpo);
   if (!letta) return null;
   return {
     numero: letta.numero,
@@ -151,8 +153,38 @@ export function costruisciVoci(
           ? "Non risulta né emessa né ricevuta da questa azienda: controlla le partite IVA nel file."
           : "Partita IVA dell'azienda non impostata: senza non si distingue una fattura emessa da una ricevuta." };
     }
+    if (dati.direzione === "attiva") {
+      let numeroCorpi = 0;
+      try {
+        const documento = parser.parseFromString(senzaPrefissi(f.contenuto), "text/xml") as { getElementsByTagName(name: string): { length: number } } | null;
+        numeroCorpi = documento?.getElementsByTagName("FatturaElettronicaBody").length ?? 0;
+      } catch { /* Il controllo qui sotto segnala un file non leggibile. */ }
+      if (numeroCorpi > 1) {
+        // Il DOM è già stato letto; riusalo per evitare un parsing per corpo.
+        const contenutoNormalizzato = senzaPrefissi(f.contenuto);
+        const documento = parser.parseFromString(contenutoNormalizzato, "text/xml");
+        const parserDocumento = { parseFromString: () => documento };
+        const letti = Array.from({ length: numeroCorpi }, (_, indice) => leggiDatiXml(f.contenuto, partitaIvaAzienda, parserDocumento, indice, dati.direzione, contenutoNormalizzato));
+        if (numeroCorpi > 100 || letti.some((d) => !d || d.direzione !== "attiva")) {
+          return { id: `xml-${i}`, nome: f.nome, origine: "xml", dati, stato: "errore", inclusa: false, xml: f,
+            motivo: "Il file contiene documenti non leggibili: verifica l'XML prima di importarlo." };
+        }
+        const documentiXml = letti.filter((d): d is DatiLetti => d !== null);
+        // Il server verifica tutti i corpi: il primo numero da solo non prova
+        // che l'intero file sia già stato importato.
+        return { id: `xml-${i}`, nome: f.nome, origine: "xml", dati, stato: "pronta", inclusa: true, xml: f,
+          documentiXml, nota: `Il file contiene ${numeroCorpi} fatture: saranno importate insieme.` };
+      }
+    }
     const chiave = chiaveFattura(f.contenuto, dati.direzione);
+    // La chiave dell'anteprima non distingue tutti i tipi di documento.
+    // Le emesse vanno sempre al server, che verifica tipo e file originali.
+    if (dati.direzione === "attiva") return { id: `xml-${i}`, nome: f.nome, origine: "xml", dati, stato: "pronta", inclusa: true, xml: f,
+      ...(chiave !== null && (giaPresenti.conFile.has(chiave) || giaPresenti.senzaFile.has(chiave))
+        ? { nota: "Numero già presente: il file sarà verificato prima dell'importazione." } : {}) };
     if (chiave !== null && giaPresenti.conFile.has(chiave)) {
+      // Numero e data non provano che file e righe coincidano: per le emesse
+      // il server deve confrontare l'originale prima di dichiarare un duplicato.
       return { id: `xml-${i}`, nome: f.nome, origine: "xml", dati, stato: "duplicata", inclusa: false, xml: f };
     }
     if (chiave !== null && giaPresenti.senzaFile.has(chiave)) {

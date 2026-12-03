@@ -9,7 +9,7 @@ const blocked = () => {
 // not use fetch. Explicit vi mocks in an individual test still work normally.
 vi.stubGlobal("fetch", vi.fn(blocked));
 vi.stubGlobal("WebSocket", class { constructor() { blocked(); } });
-vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(blocked);
+if (typeof XMLHttpRequest !== "undefined") vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(blocked);
 vi.spyOn(Socket.prototype, "connect").mockImplementation(blocked);
 
 // Native wizard audits isolate these optional integrations; their own UI suites

@@ -23,7 +23,7 @@ export async function payloadTariffaRegionale(
   if (!Number.isFinite(opzioni.ricarico) || opzioni.ricarico < 0)
     throw new Error("Ricarico non valido");
   const conversione = conversioneUnitaTariffa(v.unita_misura)!;
-  const { costo, vendita } = prezziTariffaRegionale(v, opzioni.ricarico)!;
+  const { vendita } = prezziTariffaRegionale(v, opzioni.ricarico)!;
   if (!Number.isFinite(vendita) || vendita <= 0)
     throw new Error("Prezzo convertito non valido");
   return {
@@ -42,7 +42,7 @@ export async function payloadTariffaRegionale(
     incidenza_manodopera_pct: v.incidenza_manodopera_pct,
     custom_field_values: campiProvenienza(v, opzioni.capitoli),
     ...(opzioni.costoVisibile
-      ? { costo_interno: costo, prezzo_costo: costo }
+      ? { costo_interno: null as number | null, prezzo_costo: null as number | null }
       : {}),
   };
 }

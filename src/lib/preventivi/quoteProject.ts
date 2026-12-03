@@ -49,7 +49,17 @@ export function quoteBudgetIntent(message: string): QuoteBudgetTarget | null {
   if (!/budget|spendere|spesa|preventivo|bagno|ristruttur|impianto|tetto|serrament|fotovoltaic/i.test(message)) return null;
   const tokens = [...message.matchAll(/(?:\b(?:budget|spendere|massimo|tetto di spesa)\s*(?:di\s*)?)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(€|euro\b)/gi)];
   if (tokens.length !== 1) return null;
-  const amount = Number(tokens[0][1].replaceAll('.', '').replace(',', '.'));
+  const token = tokens[0];
+  // A rate belongs to a work item, not to the total project budget. Check only
+  // the words next to this money token: a budget may also mention a room's m².
+  const unit = '(?:m(?:q|c|[23]|\\^[23])?|met(?:ro|ri)\\s+(?:quadrat[oi]|cub[oi])|h|or[ae]|giorn(?:o|i|ata|ate)|cad(?:aun[oa])?|pz|pezz[oi]|kg|tonnellat[ae]|t)';
+  const plain = (value: string) => value.replaceAll('²', '2').replaceAll('³', '3');
+  const after = plain(message.slice((token.index ?? 0) + token[0].length));
+  const before = plain(message.slice(0, token.index));
+  const perUnit = new RegExp(`^\\s*(?:(?:/|al(?:la)?|per(?:\\s+ogni)?|all['’])\\s*\\(?${unit}(?=$|[\\s.,;:!?)])|(?:cad(?:aun[oa])?|l['’]ora)(?=$|[\\s.,;:!?)]))`, 'i');
+  const measuredRate = new RegExp(`\\d+(?:[.,]\\d+)?\\s*${unit}\\s*(?:a|x|×|(?:al\\s+)?prezzo(?:\\s+di)?)\\s*$`, 'i');
+  if (perUnit.test(after) || measuredRate.test(before)) return null;
+  const amount = Number(token[1].replaceAll('.', '').replace(',', '.'));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9) return null;
   const net = /\bnett[oi]|iva (?:esclusa|non (?:inclusa|compresa))|oltre (?:l['’])?iva|\+\s*iva|pi[uù]\s+iva/i.test(message), gross = /\blord[oi]|iva (?:inclusa|compresa)|compres[ao] (?:l['’])?iva|tutto compreso/i.test(message) && !/iva non (?:inclusa|compresa)/i.test(message);
   return { amount, basis: net === gross ? 'unspecified' : net ? 'net' : 'gross', evidence: message.slice(0, 1000) };

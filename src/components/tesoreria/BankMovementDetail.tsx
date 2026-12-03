@@ -430,6 +430,7 @@ function Detail({
                         ))}
                       </span>
                       <span className="shrink-0 font-semibold tabular-nums">{monetary(f.amount)}</span>
+                      {f.id && f.kind === "documento" && !f.existing_payment && <RateIncasso company={company} riconciliazione={f.id} visibility={bankVisibilityKey(perms)} />}
                       {/* Su un incasso già collegato a una fattura: l'IBAN dell'ordinante diventa la prova
                           che identifica quel cliente negli incassi futuri (tesoreria_ricorda_iban_da_quota). */}
                       {write && f.id && m.amount > 0 && (m.debtor_iban || m.counterparty_iban) && (f.kind === "documento" || f.kind === "invoice") && (
@@ -1062,6 +1063,22 @@ function Pastiglia({ t, importo, valuta }: { t: BankTarget; importo?: number; va
       {importo != null && <span className="shrink-0 text-muted-foreground">{valuta(importo)}</span>}
     </span>
   );
+}
+
+export function RateIncasso({ company, riconciliazione, visibility = "" }: { company: string; riconciliazione: string; visibility?: string }) {
+  const t = useT();
+  const [aperto, setAperto] = useState(false);
+  const query = useQuery({
+    queryKey: ["banca-rate-incasso", company, riconciliazione, visibility],
+    enabled: aperto,
+    gcTime: 0,
+    queryFn: () => bankRpc<{ verificabile: boolean; senza_scadenza?: number; rate: { id: string; data_scadenza: string | null; importo: number }[] }>("banca_rate_incasso", { p_company: company, p_riconciliazione: riconciliazione }),
+  });
+  return <div className="w-full text-xs">
+    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setAperto(!aperto)} aria-expanded={aperto}>{aperto ? t("Nascondi") : t("Rate")}</Button>
+    {aperto && (query.isLoading ? <p>{t("Caricamento…")}</p> : query.isError || !query.data?.verificabile ? <p role="status">{t("Da verificare")}</p> :
+      <ul className="mt-1 space-y-1">{query.data.rate.map((rata) => <li key={rata.id}>{rata.data_scadenza ? formatDateIt(rata.data_scadenza) : "—"} · {money(Number(rata.importo))}</li>)}{Number(query.data.senza_scadenza || 0) > 0 && <li>{t("Incasso senza scadenza")} · {money(Number(query.data.senza_scadenza))}</li>}</ul>)}
+  </div>;
 }
 
 function Nessuno() {

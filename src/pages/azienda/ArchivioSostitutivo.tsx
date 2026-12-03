@@ -339,6 +339,8 @@ function ArchiveContent() {
                       <FiscalSourceViewer
                         type={r.origin}
                         id={r.id}
+                        date={r.data_emissione}
+                        origin={r.origin === "vendite" ? "nativa" : null}
                         label={
                           r.numero ||
                           r.numero_fattura ||

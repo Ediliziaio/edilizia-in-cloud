@@ -1,6 +1,7 @@
 import {QueryClient,dehydrate} from '@tanstack/react-query';
 import {beforeEach,describe,it,expect,vi}from'vitest';
 import type{PersistedClient}from'@tanstack/react-query-persist-client';
+import {del} from 'idb-keyval';
 const db=vi.hoisted(()=>new Map<string,unknown>());
 vi.mock('idb-keyval',()=>({get:vi.fn(async(k:string)=>db.get(k)),set:vi.fn(async(k:string,v:unknown)=>{db.set(k,v)}),del:vi.fn(async(k:string)=>{db.delete(k)})}));
 import {bindQueryCacheIdentity,createIdbPersister,removeIdentityQueryCache,shouldPersistQuery}from'@/lib/queryPersister';
@@ -23,7 +24,20 @@ describe('cache isolata per identità',()=>{
   const pending=p.restoreClient();owner='new';bindQueryCacheIdentity(owner);expect(await pending).toBeUndefined();
  });
  it('il logout rimuove la cache di quell’identità e il vecchio snapshot globale',async()=>{
-  db.set('rq-cache-v1',snapshot);db.set('rq-cache-v2:old',{owner:'old',client:snapshot});await removeIdentityQueryCache('old');expect(db.size).toBe(0);
+  db.set('rq-cache-v1',snapshot);db.set('rq-cache-v2:old',{owner:'old',client:snapshot});expect(await removeIdentityQueryCache('old')).toBe(true);expect(db.size).toBe(0);
+ });
+ it('un errore IndexedDB non certifica la cancellazione',async()=>{
+  vi.mocked(del).mockRejectedValueOnce(new Error('Disco non disponibile'));
+  expect(await removeIdentityQueryCache('user')).toBe(false);
+ });
+ it('una cancellazione sospesa scade senza dichiarare successo',async()=>{
+  vi.useFakeTimers();
+  try{
+   vi.mocked(del).mockImplementationOnce(()=>new Promise<void>(()=>{}));
+   const risultato=removeIdentityQueryCache('user');
+   await vi.advanceTimersByTimeAsync(3001);
+   expect(await risultato).toBe(false);
+  }finally{vi.useRealTimers();}
  });
 });
 

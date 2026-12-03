@@ -19,6 +19,8 @@
     "test:search-documents": "vitest run src/test/logic/documentTextSearch.test.ts src/test/logic/documentSearchDdtRapportini.test.ts src/test/logic/rapportiniMese.test.ts src/test/logic/pipelineAcquisti.test.ts src/test/ui/purchasingDocumentSearch.test.tsx src/test/ui/supplyDocumentBoards.test.tsx src/test/ui/rapportiniCommesse.test.tsx",
     "build": "npm run security:warehouse && npm run build:images && npm run build:preventivi && npm run build:bundle && npm run playwright:ensure && NODE_OPTIONS=--max-old-space-size=${BUILD_HEAP_MB:-8192} node scripts/prerender.mjs && npm run prerender:verify && npm run routes:genera",
     "build:fast": "npm run build:images && npm run build:preventivi && npm run build:bundle",
+    "build:local:setup": "npm ci --prefix tools/local-build --ignore-scripts --no-audit --no-fund --workspaces=false",
+    "build:local": "npm run build:images && npm run build:preventivi && NODE_ENV=production EIC_BUILD_GC=0 node --max-old-space-size=${BUILD_HEAP_MB:-3072} tools/local-build/build.mjs",
     "build:preventivi": "node scripts/preventivi-render/build.mjs && node scripts/bgn-render/build.mjs",
     "build:dev": "npm run build:images && npm run build:preventivi && npm run build:bundle -- --mode development",
     "lint": "eslint .",
@@ -206,6 +208,8 @@
     "@fishaudio/agent-client": "1.0.0"
   },
   "devDependencies": {
+    "es-module-lexer": "2.1.0",
+    "magic-string": "0.30.21",
     "@electric-sql/pglite": "0.5.8",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.60.0",

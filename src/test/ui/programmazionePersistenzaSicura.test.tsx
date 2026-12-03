@@ -1,0 +1,94 @@
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import type { Giornata, Intervento } from "@/lib/programmazione/giornata";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const api=vi.hoisted(()=>({rpc:vi.fn(),erroreSalva:"" as ""|"risposta"|"trasporto",erroreLeggi:false,batchRispostaPersa:false,versioneServer:1,verificaVersione:false}));
+vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"azienda"}));
+vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-12-02",useGiornataOperai:()=>({data:[] as unknown[],isLoading:false}),useOperai:()=>({data:[] as unknown[],isLoading:false}),useSquadre:()=>({data:[] as unknown[],isLoading:false}),chiaviOperai:{persone:(c:string)=>['persone',c]}}));
+vi.mock("@/hooks/useMezzi",()=>({useMezzi:()=>({data:[] as unknown[],isLoading:false})}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:api.rpc,from:()=>{
+ const q:Record<string,unknown>={};for(const k of ['select','eq','neq','is','in','gte','lte','order','limit','or','range']) q[k]=()=>q;
+ q.then=(ok:(x:unknown)=>unknown)=>Promise.resolve({data:[],error:null}).then(ok);return q;
+}}}));
+import { useBozzaGiornata, useGiornatePreparate } from "@/hooks/useProgrammazioneGiornata";
+const intervento:Intervento={id:'i',tipo:'altro',orderId:null,codice:null,titolo:'Da programmare',indirizzo:null,faseId:null,inizio:null,fine:null,persone:[],capoId:null,mezzi:[],note:null};
+let client: QueryClient;
+const wrapper=({children}:{children:ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>;
+beforeEach(()=>{
+ localStorage.clear();sessionStorage.clear();api.erroreSalva='';api.erroreLeggi=false;api.batchRispostaPersa=false;api.versioneServer=1;api.verificaVersione=false;
+ client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});
+ api.rpc.mockReset();api.rpc.mockImplementation(async(nome:string,args:Record<string,unknown>):Promise<{data:unknown;error:unknown}>=>{
+  if(nome==='programmazione_leggi')return api.erroreLeggi?{data:null,error:{code:'500',message:'rete'}}:{data:{esiste:true,versione:api.versioneServer,stato:'bozza',interventi:[intervento],utenti:{},completa:true},error:null};
+  if(nome==='programmazione_salva'){
+   if(api.verificaVersione && args.p_versione!==api.versioneServer)return {data:null,error:{code:'PT409'}};
+   if(api.erroreSalva==='trasporto')throw new Error('connessione interrotta');
+   return api.erroreSalva==='risposta'?{data:null,error:{code:'500',message:'Salvataggio fallito'}}:{data:2,error:null};
+  }
+  if(nome==='programmazione_pubblica')return {data:{accessi:0,avvisati:0,tolti:0,senza_app:0,persone:0},error:null};
+  if(nome==='programmazione_verifica_giorni')return {data:{versioni:Object.fromEntries((args.p_giornate as Array<{giorno:string}>).map(g=>[g.giorno,0])),problemi:[]},error:null};
+  if(nome==='programmazione_salva_giorni'){
+   if(api.batchRispostaPersa){api.batchRispostaPersa=false;throw new Error('risposta persa dopo commit');}
+   return {data:{versioni:{'2026-12-14':1},giaApplicata:true},error:null};
+  }
+  return{data:[],error:null};
+ });
+});
+afterEach(()=>{cleanup();client.clear();});
+const avvia=async(titolo='Da programmare')=>{
+ const hook=renderHook(({giorno})=>useBozzaGiornata(giorno),{initialProps:{giorno:'2026-12-07'},wrapper});
+ await waitFor(()=>expect(hook.result.current.giornata?.interventi[0].titolo).toBe(titolo));return hook;
+};
+describe('persistenza della programmazione',()=>{
+ it.each(['risposta','trasporto'] as const)('Pubblica si interrompe se il salvataggio fallisce per %s',async(tipo)=>{
+  const {result}=await avvia();api.erroreSalva=tipo;
+  act(()=>result.current.cambia(g=>({...g,interventi:g.interventi.map(i=>({...i,titolo:'Modifica non salvata'}))})));
+  await act(async()=>{await expect(result.current.pubblica()).rejects.toBeTruthy();});
+  expect(result.current.salvataggio).toBe('errore');expect(api.rpc.mock.calls.some(c=>c[0]==='programmazione_pubblica')).toBe(false);
+ });
+ it('un errore avvenuto in background blocca anche una pubblicazione successiva senza nuove modifiche',async()=>{
+  const {result}=await avvia();api.erroreSalva='risposta';act(()=>result.current.cambia(g=>({...g,interventi:[]})));
+  await waitFor(()=>expect(result.current.salvataggio).toBe('errore'),{timeout:2000});
+  await act(async()=>{await expect(result.current.pubblica()).rejects.toBeTruthy();});expect(api.rpc.mock.calls.some(c=>c[0]==='programmazione_pubblica')).toBe(false);
+ });
+ it('errore nel giorno A, successo B e ritorno A conservano errore e bozza A',async()=>{
+  const {result,rerender}=await avvia();api.erroreSalva='risposta';act(()=>result.current.cambia(g=>({...g,interventi:g.interventi.map(i=>({...i,titolo:'Bozza A da recuperare'}))})));
+  await act(async()=>{await expect(result.current.pubblica()).rejects.toBeTruthy();});
+  rerender({giorno:'2026-12-08'});await waitFor(()=>expect(result.current.giornata?.giorno).toBe('2026-12-08'));
+  api.erroreSalva='';act(()=>result.current.cambia(g=>({...g,interventi:[]})));await act(async()=>{await result.current.pubblica();});
+  rerender({giorno:'2026-12-07'});await waitFor(()=>expect(result.current.giornata?.giorno).toBe('2026-12-07'));
+  expect(result.current.giornata?.interventi[0].titolo).toBe('Bozza A da recuperare');expect(result.current.salvataggio).toBe('errore');
+  await act(async()=>{await result.current.pubblica();});
+  const salvataggi=api.rpc.mock.calls.filter(c=>c[0]==='programmazione_salva');expect(salvataggi.at(-1)?.[1]).toMatchObject({p_giorno:'2026-12-07',p_interventi:[expect.objectContaining({titolo:'Bozza A da recuperare'})]});
+ });
+ it('una risposta batch persa non aggiorna bozze e il retry conserva UUID e versioni originarie',async()=>{
+  const {result}=await avvia();api.batchRispostaPersa=true;
+  const giornate:Giornata[]=[{giorno:'2026-12-14',interventi:[]}];await act(async()=>{await expect(result.current.salvaAltriGiorni(giornate)).rejects.toThrow('risposta persa');});
+  expect(localStorage.getItem('programmazione:azienda:2026-12-14')).toBeNull();
+  await act(async()=>{await result.current.salvaAltriGiorni(giornate);});
+  const chiamate=api.rpc.mock.calls.filter(c=>c[0]==='programmazione_salva_giorni');expect(chiamate).toHaveLength(2);expect(chiamate[1][1]).toEqual(chiamate[0][1]);
+  expect(api.rpc.mock.calls.filter(c=>c[0]==='programmazione_verifica_giorni')).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem('programmazione:azienda:2026-12-14')!)).toEqual(giornate[0]);
+ });
+ it('dopo ricaricamento completo recupera la bozza non sincronizzata e salva con la vecchia versione osservata',async()=>{
+  const primo=await avvia();api.erroreSalva='risposta';act(()=>primo.result.current.cambia(g=>({...g,interventi:g.interventi.map(i=>({...i,titolo:'Bozza recuperata dopo reload'}))})));
+  await act(async()=>{await expect(primo.result.current.pubblica()).rejects.toBeTruthy();});primo.unmount();client.clear();
+  api.erroreSalva='';const secondo=await avvia('Bozza recuperata dopo reload');expect(secondo.result.current.giornata?.interventi[0].titolo).toBe('Bozza recuperata dopo reload');
+  expect(secondo.result.current.salvataggio).toBe('errore');await act(async()=>{await secondo.result.current.pubblica();});
+  const salvataggi=api.rpc.mock.calls.filter(c=>c[0]==='programmazione_salva');expect(salvataggi.at(-1)?.[1]).toMatchObject({p_versione:1,p_interventi:[expect.objectContaining({titolo:'Bozza recuperata dopo reload'})]});
+  expect(localStorage.getItem('programmazione:azienda:2026-12-07:in-attesa')).toBeNull();
+ });
+ it('un errore remoto di lettura non viene mascherato dalla vecchia copia nel browser',async()=>{
+  api.erroreLeggi=true;localStorage.setItem('programmazione:azienda:2026-12-07',JSON.stringify({giorno:'2026-12-07',interventi:[]}));
+  const {result}=renderHook(()=>useGiornatePreparate('azienda',['2026-12-07'],true),{wrapper});
+  await waitFor(()=>expect(result.current[0].errore).toBeTruthy());expect(result.current[0].giornata).toBeNull();
+ });
+ it('la bozza recuperata dopo reload non prende la nuova versione server per sovrascrivere quella di un collega',async()=>{
+  const primo=await avvia();api.erroreSalva='risposta';act(()=>primo.result.current.cambia(g=>({...g,interventi:g.interventi.map(i=>({...i,titolo:'Mia bozza precedente'}))})));
+  await act(async()=>{await expect(primo.result.current.pubblica()).rejects.toBeTruthy();});primo.unmount();client.clear();
+  api.erroreSalva='';api.versioneServer=9;api.verificaVersione=true;const secondo=await avvia('Mia bozza precedente');
+  await act(async()=>{await expect(secondo.result.current.pubblica()).rejects.toMatchObject({code:'PT409'});});
+  expect(secondo.result.current.salvataggio).toBe('conflitto');expect(api.rpc.mock.calls.some(c=>c[0]==='programmazione_pubblica')).toBe(false);
+  expect(api.rpc.mock.calls.filter(c=>c[0]==='programmazione_salva').at(-1)?.[1]).toMatchObject({p_versione:1});
+ });
+});

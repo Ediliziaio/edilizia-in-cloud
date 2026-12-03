@@ -65,6 +65,7 @@ export function incassiDellaCommessa(input: {
 export interface DocumentoFatturato {
   tipo: string | null;
   stato: string | null;
+  sdi_stato?: string | null;
   /** Totale del documento, IVA inclusa. */
   totale_documento?: number | string | null;
   /** Quota della fattura assegnata a questa commessa (fattura_ordine), quando c'è. */
@@ -85,7 +86,7 @@ export function importoFatturatoCommessa(d: DocumentoFatturato): number {
  */
 export function totaleFatturato(documenti: ReadonlyArray<DocumentoFatturato>): number {
   return documenti.reduce((somma, d) =>
-    isTipoVendita(d.tipo) && isDocumentoEmesso(d.stato) ? somma + importoConSegno(d.tipo, importoFatturatoCommessa(d)) : somma, 0);
+    isTipoVendita(d.tipo) && isDocumentoEmesso(d.stato, d.sdi_stato) ? somma + importoConSegno(d.tipo, importoFatturatoCommessa(d)) : somma, 0);
 }
 
 /**

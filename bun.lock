@@ -124,6 +124,8 @@
         "zustand": "^5.0.13",
       },
       "devDependencies": {
+        "es-module-lexer": "2.1.0",
+        "magic-string": "0.30.21",
         "@electric-sql/pglite": "0.5.8",
         "@eslint/js": "^10.0.1",
         "@playwright/test": "^1.60.0",

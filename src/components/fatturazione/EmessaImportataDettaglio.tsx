@@ -117,7 +117,7 @@ export function EmessaImportataDettaglio({ id, companyId, onClose, apriXml = fal
                 <FileCode className="mr-2 h-4 w-4" />{mostraXml ? t("Nascondi XML") : t("Visualizza XML")}
               </Button>}
             </div>
-            {!fattura.external_xml_url ? <p className="text-sm text-muted-foreground">{t("L’importazione precedente ha conservato i dati, ma non il file XML. Non viene ricostruito né presentato come originale. Per aggiungerlo, ricarica lo stesso XML dal portale Aruba nella pagina «Fatture ricevute → Importa XML»: il sistema riconosce anche le emesse, senza duplicarle.")}</p> :
+            {!fattura.external_xml_url ? <p className="text-sm text-muted-foreground">{t("L’importazione precedente ha conservato i dati, ma non il file XML. Verifica il documento originale prima di associarlo: i soli dati della fattura non ne dimostrano la provenienza.")}</p> :
               <p className="text-xs text-muted-foreground">{t("Il contenuto è mostrato come testo, senza eseguire fogli di stile o contenuti dell’XML.")}</p>}
             {mostraXml && originale.isPending && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{t("Caricamento del file originale…")}</p>}
             {mostraXml && originale.isError && <div role="alert" className="text-sm text-destructive">{originale.error instanceof Error ? originale.error.message : t("File non disponibile.")} <Button variant="link" onClick={() => void originale.refetch()}>{t("Riprova")}</Button></div>}

@@ -220,6 +220,23 @@ describe("popup e registro dei movimenti", () => {
   const cand = (k: string, r: number) => ({ key: k, tipo: "documento", id: k, titolo: `Fattura ${k.toUpperCase()}`, residuo: r });
   const cerca = (v: string) => fireEvent.change(screen.getByRole("textbox", { name: "Cerca documenti da collegare" }), { target: { value: v } });
 
+  it("blocca una quota ambigua e permette di correggerla prima della conferma", async () => {
+    const tx = nuovoTx();
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name === "bank_movimento_dettaglio") return structuredClone(tx);
+      if (name === "bank_candidati_movimento") return [cand("a", 300)];
+      return [];
+    });
+    fireEvent.click(await apriCollega(tx));
+    const quota = screen.getByLabelText("Importo per Fattura A");
+    fireEvent.change(quota, { target: { value: "1.234" } });
+    expect(screen.getByText("Scrivi un importo valido, per esempio 1.234,50.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conferma" })).toBeDisabled();
+    expect(mock.rpc.mock.calls.some((c) => c[0] === "bank_conferma_ripartizione")).toBe(false);
+    fireEvent.change(quota, { target: { value: "250,00" } });
+    expect(screen.getByRole("button", { name: "Conferma" })).toBeEnabled();
+  });
+
   it("risposta vuota e risposta vecchia fuori ordine non toccano scelte, quote e totale", async () => {
     const tx = nuovoTx();
     let sblocca: (v: unknown[]) => void = () => {};

@@ -69,8 +69,8 @@ vi.mock("@/components/fatturazione/FiscalWorkspace", () => ({
   FiscalStandaloneWorkspace: (): null => null,
 }));
 vi.mock("@/components/fatturazione/FiscalSourceViewer", () => ({
-  FiscalSourceViewer: ({ label }: { label: string }) => (
-    <button>{label}</button>
+  FiscalSourceViewer: ({ label, date, origin }: { label: string; date?: string; origin?: string }) => (
+    <button data-date={date} data-origin={origin}>{label}</button>
   ),
 }));
 vi.mock("@/components/archivio/ArchivioUploader", () => ({
@@ -101,6 +101,12 @@ beforeEach(() => {
   state.read = true;
 });
 afterEach(cleanup);
+it("apre le vendite con la data di emissione e l'origine nativa", () => {
+  setup();
+  const vendita = screen.getByRole("button", { name: "V-1" });
+  expect(vendita).toHaveAttribute("data-date", "2026-10-01");
+  expect(vendita).toHaveAttribute("data-origin", "nativa");
+});
 it("filters missing references from its KPI without declaring files absent or conserved", () => {
   setup();
   expect(

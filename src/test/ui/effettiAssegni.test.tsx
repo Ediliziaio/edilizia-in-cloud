@@ -10,6 +10,7 @@ import type { Scadenza } from "@/hooks/useScadenzario";
 const fake = vi.hoisted(() => ({ rpc: vi.fn(), effetti: [] as Record<string, unknown>[], chiudiErrori: 0 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: fake.rpc } }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: false, canManagePayments: true, isAdmin: true }) }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 Element.prototype.scrollIntoView ??= () => {};
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   fake.rpc.mockImplementation(async (name: string) => {
     if (name === "effetti_elenco") return { data: fake.effetti, error: null };
     if (name === "registra_effetto") return { data: { id: "e1", coperto: 100, residuo_libero: 900 }, error: null };
+    if (name === "recupera_chiusura_effetto") return { data: "registrato", error: null };
     if (name === "chiudi_effetto") {
       if (fake.chiudiErrori-- > 0) return { data: null, error: { message: "Connessione interrotta" } };
       return { data: { stato: "pagato", prima_nota_entry_id: "p1", gia_chiuso: false }, error: null };
@@ -30,7 +32,7 @@ beforeEach(() => {
     return { data: null, error: null };
   });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); sessionStorage.clear(); });
 
 const apri = (onConfirm = vi.fn()) => { render(<MarkPaidDialog scadenza={scad} open onOpenChange={vi.fn()} onConfirm={onConfirm} isPending={false} />, { wrapper: wrap }); return onConfirm; };
 const scegliMetodo = (nome: RegExp) => { fireEvent.click(screen.getAllByRole("combobox")[0]); fireEvent.click(screen.getByRole("option", { name: nome })); };
@@ -75,19 +77,27 @@ it("l'importo massimo è il residuo libero e il coperto è scritto sotto il camp
   expect(screen.getByRole("button", { name: "Registra" })).toBeDisabled();
 });
 
-it("chiudi_effetto: stessa p_richiesta su due tentativi", async () => {
+it("chiudi_effetto conserva p_richiesta dopo il rimontaggio e verifica un esito cambiato", async () => {
   fake.chiudiErrori = 1;
   const effetto = { id: "e1", tipo: "assegno", direzione: "ricevuto", numero: "9", banca: "X", importo: 100, data_scadenza: "2020-01-01", descrizione_fonte: "Rata 1" } as never;
-  render(<ChiudiEffettoDialog effetto={effetto} open onOpenChange={vi.fn()} />, { wrapper: wrap });
+  const mostra = () => render(<ChiudiEffettoDialog effetto={effetto} open onOpenChange={vi.fn()} />, { wrapper: wrap });
+  mostra();
   const clic = () => fireEvent.click(screen.getByRole("button", { name: "Incassato" }));
   clic();
   await waitFor(() => expect(fake.rpc.mock.calls.filter(c => c[0] === "chiudi_effetto")).toHaveLength(1));
   await waitFor(() => expect(screen.getByRole("button", { name: "Incassato" })).not.toBeDisabled());
+  cleanup();
+  mostra();
+  fake.chiudiErrori = 1;
   clic();
   await waitFor(() => expect(fake.rpc.mock.calls.filter(c => c[0] === "chiudi_effetto")).toHaveLength(2));
   const [a, b] = fake.rpc.mock.calls.filter(c => c[0] === "chiudi_effetto").map(c => c[1].p_richiesta);
   expect(a).toBeTruthy();
   expect(a).toBe(b);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Insoluto" })).not.toBeDisabled());
+  fireEvent.click(screen.getByRole("button", { name: "Insoluto" }));
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith("recupera_chiusura_effetto", { p_effetto: "e1", p_richiesta: a }));
+  expect(fake.rpc.mock.calls.filter(c => c[0] === "chiudi_effetto")).toHaveLength(2);
 });
 
 it("effetto legato a una rata fornitore: niente «Pagato», solo insoluto/annulla e il rimando alla fattura", () => {
@@ -97,4 +107,24 @@ it("effetto legato a una rata fornitore: niente «Pagato», solo insoluto/annull
   expect(screen.getByRole("button", { name: "Insoluto" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Annulla assegno" })).toBeInTheDocument();
   expect(screen.getByText(/si paga dalla fattura fornitore/)).toBeInTheDocument();
+});
+
+it("incasso effetto su più commesse richiede le quote prima di salvare", async () => {
+  fake.rpc.mockImplementation(async (name: string) => {
+    if (name === "quote_incasso_commesse_disponibili") return { data: { richiede_quote: true, da_verificare: false, quote: [
+      { ordine_id: "a", nome: "Commessa A", totale: 60, incassato: 0 },
+      { ordine_id: "b", nome: "Commessa B", totale: 40, incassato: 0 },
+    ] }, error: null };
+    if (name === "chiudi_effetto_quote_commesse") return { data: { stato: "pagato", prima_nota_entry_id: "p1", gia_chiuso: false }, error: null };
+    return { data: null, error: null };
+  });
+  const effetto = { id: "e3", tipo: "assegno", direzione: "ricevuto", importo: 30, data_scadenza: "2020-01-01", documento_id: "d1" } as never;
+  render(<ChiudiEffettoDialog effetto={effetto} open onOpenChange={vi.fn()} />, { wrapper: wrap });
+  expect(screen.getByRole("button", { name: "Incassato" })).toBeDisabled();
+  fireEvent.change(await screen.findByLabelText("Commessa A"), { target: { value: "20" } });
+  fireEvent.change(screen.getByLabelText("Commessa B"), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Incassato" }));
+  await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith("chiudi_effetto_quote_commesse", expect.objectContaining({ p_effetto: "e3", p_quote: [
+    { ordine_id: "a", centesimi: 2000 }, { ordine_id: "b", centesimi: 1000 },
+  ] })));
 });

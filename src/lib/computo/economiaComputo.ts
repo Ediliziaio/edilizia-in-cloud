@@ -1,3 +1,4 @@
+import { riepilogoProgressivo, voceProgressivaInclusa } from "@/lib/preventivi/progressioneVoce";
 /**
  * L'economia del preventivo con computo (29/10/2026, passo «Economia»): il
  * piano dei pagamenti (acconto, SAL, saldo), i margini sul costo stimato delle
@@ -19,6 +20,8 @@ import { arrotondaDecimale, calcolaVoce, numeroEditor, type BozzaComputo } from 
 import { durataTotale, normalizzaFasi } from "./cronoprogramma";
 import { calcolaSconto } from "./scontoComputo";
 import { calcolaIvaComputo } from "./ivaComputo";
+import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
+import { analisiVuota, analizzaPreventivo, centesimiCosto, quoteCostiComuni, ripartisciCosto, soldi, type AnalisiCosti } from "@/lib/preventivi/analisiCosti";
 
 export {
   MOMENTI_RATA, MOMENTI_SAL, TERMINI_RATA, pianoPagamentiSchema, rataSchema, ritenutaSchema, testoTermine,
@@ -76,7 +79,7 @@ export function rateDaModelloPagamento(righe: readonly { nome: string; percent: 
   });
 }
 
-const perc = (s: string) => { const n = numeroEditor(s); return n == null ? null : n; };
+const perc = (s: string) => { const n = numeroEditor(s); return n == null || n < 0 || n > 100 ? null : n; };
 
 /** Il numero del SAL di una rata: quello scritto, o la sua posizione fra le rate a SAL. */
 export function numeroSal(rate: readonly Rata[], r: Rata): number {
@@ -162,11 +165,12 @@ export type RataCalcolata = {
 };
 
 export type AnalisiEconomia = {
+  progressivo: ReturnType<typeof riepilogoProgressivo>;
   totaleLavori: number; sconto: number; netto: number;
   /** Il totale che paga il cliente (IVA inclusa). Nullo se l'IVA è ancora da definire. */
   totaleCliente: number | null;
-  costo: number; vociSenzaCosto: number; margine: number; marginePerc: number | null;
-  perCapitolo: Map<string, { costo: number; ricavo: number; senzaCosto: number }>;
+  costo: number; vociSenzaCosto: number; margine: number | null; marginePerc: number | null;
+  perCapitolo: Map<string, { costo: number; ricavo: number; senzaCosto: number; completo: boolean }>;
   rate: RataCalcolata[];
   sommaPercentuali: number; errorePiano: string;
   /** Quota del contratto lasciata alle rate a misura (100 meno le percentuali fisse). */
@@ -178,36 +182,66 @@ export type AnalisiEconomia = {
   rischi: { livello: "alto" | "medio"; testo: string }[];
 };
 
-export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
-  let totaleLavori = 0, costo = 0, vociSenzaCosto = 0, sicurezza = 0;
-  const perCapitolo = new Map<string, { costo: number; ricavo: number; senzaCosto: number }>();
-  for (const v of bozza.voci) {
-    if (v.opzionale) continue; // fuori dal totale: niente ricavo, niente costo
-    const r = calcolaVoce(v);
-    const nome = v.capitolo.trim() || "Opere edili";
-    const c = perCapitolo.get(nome) ?? { costo: 0, ricavo: 0, senzaCosto: 0 };
-    const ricavo = r.importo ?? 0;
-    totaleLavori += ricavo; c.ricavo += ricavo;
-    if (v.sicurezza) sicurezza += ricavo;
-    const cu = numeroEditor(v.costo ?? "");
-    if (cu == null || r.quantita == null) { if (ricavo) { vociSenzaCosto++; c.senzaCosto++; } }
-    else { const cv = arrotondaDecimale(r.quantita * cu / (v.unita.trim() === "%" ? 100 : 1)); costo += cv; c.costo += cv; }
-    perCapitolo.set(nome, c);
+export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti = analisiVuota()): AnalisiEconomia {
+  // Il passo Economia mantiene il computo intero; l’esclusione di capitoli riguarda il documento cliente.
+  const economia = economiaAnalisiComputo({ ...bozza, capitoliEsclusiPdf: [] });
+  const calcolo = analizzaPreventivo(analisiCosti, economia.voci, economia.imponibile);
+  const quote = quoteCostiComuni(calcolo);
+  const incluse = calcolo.righe.filter(r => r.voce.inclusa);
+  const totaleLavori = incluse.reduce((somma, r) => somma + (r.voce.venditaLorda ?? 0), 0);
+  const netto = economia.imponibile;
+  const sconto = arrotondaDecimale(totaleLavori - netto);
+  const costo = soldi(calcolo.costo);
+  const perCapitolo = new Map<string, { costo: number; ricavo: number; senzaCosto: number; completo: boolean }>();
+  const originali = new Map(bozza.voci.map(v => [v.id, v]));
+  const venditaIndicativa = (id: string) => {
+    const p = originali.get(id)?.progressione_dati;
+    return p?.vendita.stato === "indicativo" || (p?.basePrezzo !== "corpo" && p?.quantita.stato === "indicativo");
+  };
+  let vociSenzaCosto = 0;
+  for (const r of incluse) {
+    const quota = quote.get(r.voce.id);
+    const senzaCosto = r.incompleto || !!quota?.parziale;
+    const c = perCapitolo.get(r.voce.fase) ?? { costo: 0, ricavo: 0, senzaCosto: 0, completo: true };
+    c.costo = arrotondaDecimale(c.costo + soldi((r.costo ?? 0) + (quota?.fase ?? 0) + (quota?.preventivo ?? 0)));
+    c.ricavo = arrotondaDecimale(c.ricavo + (r.voce.vendita ?? 0));
+    c.completo &&= !senzaCosto && r.voce.vendita !== null && !venditaIndicativa(r.voce.id) &&
+      !(r.voce.costoIndicativo && !r.dettaglio.righe.length);
+    if (senzaCosto) { vociSenzaCosto++; c.senzaCosto++; }
+    perCapitolo.set(r.voce.fase, c);
   }
-  const sconto = calcolaSconto(totaleLavori, bozza.sconto, sicurezza).importo;
-  const netto = totaleLavori - sconto;
-  const margine = netto - costo;
-  const marginePerc = netto > 0 && costo > 0 ? margine / netto * 100 : null;
+  const incluseIds = new Set(incluse.map(r => r.voce.id));
+  const commerciale = riepilogoProgressivo(bozza.voci.filter(v => incluseIds.has(v.id)).map(v => ({
+    id: v.id, quantita: calcolaVoce(v).quantita, prezzo: calcolaVoce(v).prezzo,
+    progressione: v.progressione_dati, detrazione: v.detrazione,
+  })), totaleLavori > 0 ? sconto / totaleLavori * 100 : 0);
+  const definite = incluse.filter(r => !r.incompleto && !quote.get(r.voce.id)?.parziale &&
+    r.voce.vendita !== null && !venditaIndicativa(r.voce.id) && !(r.voce.costoIndicativo && !r.dettaglio.righe.length));
+  const margineCompleto = incluse.length > 0 && commerciale.totaleCompleto && !economia.errore && calcolo.margine !== null;
+  const progressivo = {
+    ...commerciale, costiConosciuti: costo, vociCostoAperto: vociSenzaCosto,
+    costiIndicativi: incluse.filter(r => r.voce.costoIndicativo && !r.dettaglio.righe.length).length,
+    margineCompleto,
+    margineParziale: definite.length ? arrotondaDecimale(definite.reduce((somma, r) => {
+      const quota = quote.get(r.voce.id);
+      return somma + r.voce.vendita! - soldi((r.costo ?? 0) + (quota?.fase ?? 0) + (quota?.preventivo ?? 0));
+    }, 0)) : null,
+    ricavoParziale: arrotondaDecimale(definite.reduce((somma, r) => somma + r.voce.vendita!, 0)),
+    vociParziali: definite.length,
+  };
+  const margine = margineCompleto ? soldi(calcolo.margine!) : null;
+  const marginePerc = margine !== null && netto > 0 ? margine / netto * 100 : null;
   // Le rate si leggono sul totale che paga il cliente. Con l'IVA «da definire» quel totale non esiste
   // ancora: restano le percentuali, e gli importi si diranno quando l'IVA sarà decisa.
   const fiscale = calcolaIvaComputo(netto, bozza);
-  const totaleCliente = fiscale.errore ? null : fiscale.totale;
+  const totaleCliente = economia.errore || fiscale.errore || !progressivo.totaleCompleto ? null : fiscale.totale;
 
   const fasi = normalizzaFasi(bozza.cronoprogramma.fasi);
   const durata = durataTotale({ fasi });
   const pianoRate = bozza.pianoPagamenti.rate;
   // Difensivo: una bozza composta a mano (test, vecchi salvataggi) può non avere la ritenuta.
   const ritenutaPiano: RitenutaGaranzia = bozza.pianoPagamenti.ritenuta ?? { percentuale: "", su: "sal", svincolo: "collaudo", mesi: 12 };
+  const ritenutaInvalida = !!ritenutaPiano.percentuale.trim() && perc(ritenutaPiano.percentuale) == null;
   const ritenutaPerc = perc(ritenutaPiano.percentuale) ?? 0;
   const quantiSal = pianoRate.filter(r => r.evento === "sal_numero").length;
   // Dove si trattiene la ritenuta: su tutte le rate, o solo su quelle a SAL. Una regola sola, scritta qui.
@@ -225,36 +259,53 @@ export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
   const sommaPercentuali = arrotondaDecimale(rate.reduce((s, r) => s + (r.percentuale ?? 0), 0), 2);
   const aMisura = rate.filter(r => r.rata.base === "avanzamento");
   const quotaAMisura = arrotondaDecimale(Math.max(0, 100 - sommaPercentuali), 2);
-  // Con le rate al 100% l'ultima prende il resto: la somma degli importi torna al centesimo col totale.
-  if (!aMisura.length && rate.length && Math.abs(sommaPercentuali - 100) <= 0.01 && rate.every(r => r.percentuale != null)) {
-    const fisse = rate.filter(r => r.importo != null);
-    const ultima = fisse.at(-1);
-    if (ultima && totaleCliente != null) {
-      ultima.importo = arrotondaDecimale(totaleCliente - fisse.slice(0, -1).reduce((t, r) => t + (r.importo ?? 0), 0));
-      ultima.importoNetto = arrotondaDecimale(netto - fisse.slice(0, -1).reduce((t, r) => t + r.importoNetto, 0));
-    }
-  }
-  const errorePiano = !pianoRate.length ? ""
-    : rate.some(r => r.rata.base !== "avanzamento" && r.percentuale == null) ? "Scrivi la percentuale di ogni rata che non è a misura."
+  const errorePiano = ritenutaInvalida ? "Scrivi una ritenuta valida tra 0 e 100%."
+    : !pianoRate.length ? ""
+    : rate.some(r => r.rata.base !== "avanzamento" && r.percentuale == null) ? "Scrivi la percentuale di ogni rata che non è a misura, tra 0 e 100%."
     : sommaPercentuali - 100 > 0.01 ? `Le rate fisse sommano il ${sommaPercentuali.toLocaleString("it-IT")}%: non possono superare il 100%.`
     : !aMisura.length && Math.abs(sommaPercentuali - 100) > 0.01 ? `Le rate sommano il ${sommaPercentuali.toLocaleString("it-IT")}%: devono fare 100%.`
     : aMisura.length && quotaAMisura <= 0 ? "Le rate fisse si prendono tutto il contratto: alle rate a misura non resta niente."
     : "";
 
-  // La quota lasciata ai SAL si divide fra le rate a misura: su quelle si trattiene come sulle altre.
-  const quotaPerAMisura = aMisura.length ? arrotondaDecimale(netto * quotaAMisura / 100 / aMisura.length) : 0;
-  // La stessa quota su quello che paga il cliente: è la previsione con cui la rata nasce in commessa.
-  const stimaCliente = aMisura.length && totaleCliente != null ? arrotondaDecimale(totaleCliente * quotaAMisura / 100 / aMisura.length) : null;
-  for (const r of aMisura) r.stima = stimaCliente;
-  const trattenutaAMisura = aMisura.reduce((t, r) => t + (siTrattiene(r.rata) ? quotaPerAMisura * ritenutaPerc / 100 : 0), 0);
-  const trattenutoTotale = arrotondaDecimale(rate.reduce((t, r) => t + r.trattenuta, 0) + trattenutaAMisura);
+  const fisse = rate.filter(r => r.rata.base !== "avanzamento");
+  // Mantiene il conguaglio sulla rata finale positiva, senza attribuire denaro a
+  // una rata allo 0%. Se i centesimi la renderebbero negativa, si ripartisce tutto.
+  const conguaglia = (totale: number, leggi: (r: RataCalcolata) => number, scrivi: (r: RataCalcolata, n: number) => void) => {
+    const somma = fisse.reduce((t, r) => t + centesimiCosto(leggi(r)), 0);
+    const ultima = fisse.filter(r => (r.percentuale ?? 0) > 0).at(-1);
+    const residuo = centesimiCosto(totale) - somma;
+    if (!aMisura.length && ultima && centesimiCosto(leggi(ultima)) + residuo >= 0) {
+      scrivi(ultima, soldi(centesimiCosto(leggi(ultima)) + residuo));
+    } else if ((!aMisura.length && ultima) || residuo < 0) {
+      const quote = ripartisciCosto(centesimiCosto(totale), [...fisse.map(r => r.percentuale ?? 0), ...(aMisura.length ? [quotaAMisura] : [])]);
+      fisse.forEach((r, i) => scrivi(r, soldi(quote[i])));
+    }
+  };
+  if (!errorePiano && rate.length) {
+    conguaglia(netto, r => r.importoNetto, (r, n) => { r.importoNetto = n; });
+    if (totaleCliente != null) conguaglia(totaleCliente, r => r.importo ?? 0, (r, n) => { r.importo = n; });
+  }
+
+  // I SAL si dividono il residuo in centesimi: arrotondarli tutti alla stessa quota
+  // perdeva o aggiungeva centesimi, sia nella previsione cliente sia nella cassa.
+  const quoteNette = ripartisciCosto(centesimiCosto(netto) - fisse.reduce((t, r) => t + centesimiCosto(r.importoNetto), 0), aMisura.map(() => 1));
+  const quoteCliente = totaleCliente == null ? [] : ripartisciCosto(centesimiCosto(totaleCliente) - fisse.reduce((t, r) => t + centesimiCosto(r.importo ?? 0), 0), aMisura.map(() => 1));
+  const nettoAMisura = new Map(aMisura.map((r, i) => [r, soldi(quoteNette[i])]));
+  for (const [i, r] of aMisura.entries()) r.stima = totaleCliente == null || errorePiano ? null : soldi(quoteCliente[i]);
+  // La ritenuta usa gli stessi importi dopo il conguaglio, incluso lo svincolo.
+  // Quella dei SAL resta una previsione interna: la rata contrattuale non è ancora nota.
+  const trattenuteAMisura = new Map(aMisura.map(r => [r, siTrattiene(r.rata)
+    ? arrotondaDecimale(nettoAMisura.get(r)! * ritenutaPerc / 100) : 0]));
+  for (const r of fisse) r.trattenuta = siTrattiene(r.rata) ? arrotondaDecimale(r.importoNetto * ritenutaPerc / 100) : 0;
+  const trattenutoTotale = arrotondaDecimale(rate.reduce((t, r) => t + r.trattenuta, 0)
+    + [...trattenuteAMisura.values()].reduce((t, n) => t + n, 0));
   const giornoSvincolo = ritenutaPiano.svincolo === "mesi"
     ? (durata || 1) + Math.round(ritenutaPiano.mesi * 21) : (durata || 1) + 21;
   const ritenuta = ritenutaPerc > 0 ? { percentuale: ritenutaPerc, totale: trattenutoTotale, giornoSvincolo } : null;
 
   // Flusso di cassa: solo con cronoprogramma, piano valido e costi stimati. Tutto al netto dell'IVA.
   let cassa: AnalisiEconomia["cassa"] = null, esposizioneMassima = 0, giornoEsposizione: number | null = null, accontoConsigliato: number | null = null;
-  if (durata > 0 && pianoRate.length && !errorePiano && costo > 0) {
+  if (margineCompleto && durata > 0 && pianoRate.length && !errorePiano && costo > 0) {
     const spesaGiorno = new Array(durata + 1).fill(0);
     let legato = 0;
     for (const [nome, c] of perCapitolo) {
@@ -266,13 +317,11 @@ export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
     }
     for (let g = 1; g <= durata; g++) spesaGiorno[g] += (costo - legato) / durata;
     // Una rata a misura incassa, in media, la sua parte della quota lasciata ai SAL.
-    const perAMisura = quotaPerAMisura;
     const ultimo = Math.max(durata, ...rate.map(r => r.giorno), ritenuta?.giornoSvincolo ?? 0);
     const incassoGiorno = new Array(ultimo + 1).fill(0);
     for (const r of rate) {
-      const lordo = r.rata.base === "avanzamento" ? perAMisura : r.importoNetto;
-      const trattenuta = r.rata.base === "avanzamento" ? (siTrattiene(r.rata) ? arrotondaDecimale(perAMisura * ritenutaPerc / 100) : 0) : r.trattenuta;
-      incassoGiorno[r.giorno] += lordo - trattenuta;
+      const lordo = r.rata.base === "avanzamento" ? nettoAMisura.get(r)! : r.importoNetto;
+      incassoGiorno[r.giorno] += lordo - (r.rata.base === "avanzamento" ? trattenuteAMisura.get(r)! : r.trattenuta);
     }
     // La ritenuta non è persa: torna allo svincolo, e fino ad allora è cassa che l'impresa non ha.
     if (ritenuta) incassoGiorno[ritenuta.giornoSvincolo] += ritenuta.totale;
@@ -280,7 +329,7 @@ export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
     cassa = [];
     for (let g = 0; g <= ultimo; g++) {
       saldo += (incassoGiorno[g] ?? 0) - (spesaGiorno[g] ?? 0);
-      cassa.push({ giorno: g, saldo: arrotondaDecimale(saldo) });
+      cassa.push({ giorno: g, saldo: arrotondaDecimale(saldo) || 0 });
       if (saldo < esposizioneMassima) { esposizioneMassima = arrotondaDecimale(saldo); giornoEsposizione = g; }
     }
     if (esposizioneMassima < 0 && netto > 0) accontoConsigliato = Math.min(100, Math.ceil(-esposizioneMassima / netto * 100 / 5) * 5);
@@ -289,7 +338,7 @@ export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
   const rischi: AnalisiEconomia["rischi"] = [];
   if (marginePerc != null && marginePerc < 10) rischi.push({ livello: "alto", testo: `Margine del ${marginePerc.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%: con un imprevisto il lavoro va in perdita.` });
   else if (marginePerc != null && marginePerc < 20) rischi.push({ livello: "medio", testo: `Margine del ${marginePerc.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%: poco spazio per varianti e ritardi.` });
-  if (vociSenzaCosto) rischi.push({ livello: "medio", testo: `${vociSenzaCosto} ${vociSenzaCosto === 1 ? "voce senza costo stimato" : "voci senza costo stimato"}: il margine è più alto di quello vero.` });
+  if (vociSenzaCosto) rischi.push({ livello: "medio", testo: `${vociSenzaCosto} ${vociSenzaCosto === 1 ? "voce senza costo stimato" : "voci senza costo stimato"}: completa i costi per conoscere il margine.` });
   if (sconto > 0 && costo > 0 && margine > 0) rischi.push({ livello: "medio", testo: `Lo sconto vale il ${(sconto / (margine + sconto) * 100).toLocaleString("it-IT", { maximumFractionDigits: 0 })}% del margine che avevi.` });
   if (esposizioneMassima < 0 && netto > 0 && -esposizioneMassima / netto > 0.15) rischi.push({ livello: "alto", testo: `Anticipi fino a ${Math.round(-esposizioneMassima).toLocaleString("it-IT")} € di tasca tua${accontoConsigliato ? `: con un acconto del ${accontoConsigliato}% il cantiere si finanzia da solo` : ""}.` });
   if (ritenuta && ritenuta.totale > 0) rischi.push({ livello: ritenuta.totale / Math.max(1, netto) > 0.04 ? "alto" : "medio",
@@ -297,7 +346,7 @@ export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
   const ultimaRata = rate.reduce((max, r) => Math.max(max, r.percentuale != null && (r.rata.evento === "fine_lavori" || r.rata.evento === "collaudo") ? r.percentuale : 0), 0);
   if (ultimaRata > 40) rischi.push({ livello: "medio", testo: `Il ${ultimaRata}% arriva a fine lavori: è la parte che si incassa con più fatica.` });
 
-  return { totaleLavori, sconto, netto, totaleCliente, costo, vociSenzaCosto, margine, marginePerc, perCapitolo, rate,
+  return { totaleLavori, sconto, netto, totaleCliente, costo, progressivo, vociSenzaCosto, margine, marginePerc, perCapitolo, rate,
     sommaPercentuali, errorePiano, quotaAMisura, ritenuta, cassa, esposizioneMassima, giornoEsposizione, accontoConsigliato, rischi };
 }
 
@@ -307,16 +356,18 @@ export function analizzaEconomia(bozza: BozzaComputo): AnalisiEconomia {
  */
 export function totaleElencoComputo(bozza: BozzaComputo): number | null {
   const esclusi = new Set(bozza.capitoliEsclusiPdf);
-  const voci = bozza.voci.filter(voce => !voce.opzionale && !esclusi.has(voce.capitolo.trim() || "Opere edili"));
+  const voci = bozza.voci.filter(voce => !voce.opzionale && voceProgressivaInclusa(voce.progressione_dati) && !esclusi.has(voce.capitolo.trim() || "Opere edili"));
   let lavori = 0, sicurezza = 0;
   for (const voce of voci) {
-    const importo = calcolaVoce(voce).importo ?? 0;
+    const calcolo=calcolaVoce(voce);
+    if(calcolo.importo===null)return null;
+    const importo = calcolo.importo;
     lavori += importo;
     if (voce.sicurezza) sicurezza += importo;
   }
   const sconto = calcolaSconto(lavori, bozza.sconto, sicurezza);
   if (sconto.errore) return null;
   const netto = lavori - sconto.importo;
-  if (!(netto > 0)) return null;
+  if (netto < 0 || !voci.length) return null;
   return calcolaIvaComputo(netto, bozza).totale ?? arrotondaDecimale(netto);
 }

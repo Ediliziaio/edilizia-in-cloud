@@ -1,3 +1,4 @@
+import {quoteLegacyZeroContext} from '../../src/lib/preventivi/quoteLegacyZeroContext';
 import type { Plugin } from "vite";
 import { localPlanRequestAllowed } from "./planOcrPlugin.mts";
 const route = "/functions/v1/ai-preventivo-conversazione";
@@ -44,8 +45,9 @@ export function localQuoteChatProxy(options: { allowDemoRemote?: boolean } = {})
         // the earlier remote demo endpoint or silently use its legacy response.
         if (!['127.0.0.1','localhost','[::1]'].includes(target.hostname) && JSON.parse(body.toString('utf8')).nativeContext)
           return reply(503, 'Adattatore conversazionale disponibile solo con il backend locale aggiornato. Nessuna chiamata remota eseguita.');
+        const wireBody = ['127.0.0.1','localhost','[::1]'].includes(target.hostname) || audioMode || memoryMode ? body : Buffer.from(JSON.stringify(quoteLegacyZeroContext(JSON.parse(body.toString('utf8')))));
         const upstream = await fetch(target, { method: "POST", redirect: "error", signal: ctrl.signal,
-          headers: { "Content-Type": "application/json", Accept: req.headers.accept === 'text/event-stream' ? 'text/event-stream' : 'application/json', Authorization: req.headers.authorization, apikey: typeof req.headers.apikey === "string" ? req.headers.apikey : "" }, body });
+          headers: { "Content-Type": "application/json", Accept: req.headers.accept === 'text/event-stream' ? 'text/event-stream' : 'application/json', Authorization: req.headers.authorization, apikey: typeof req.headers.apikey === "string" ? req.headers.apikey : "" }, body:wireBody });
         if (upstream.ok && upstream.headers.get('content-type')?.includes('text/event-stream') && upstream.body) {
           res.statusCode = upstream.status; res.setHeader('Content-Type', 'text/event-stream; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.flushHeaders();
           const stream = upstream.body.getReader(); let bytes = 0;

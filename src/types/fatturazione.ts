@@ -200,8 +200,15 @@ export interface ScadenzaPagamento {
   pagato_importo?: number;
 }
 
+export interface CoordinateAddebitoCliente {
+  iban?: string;
+  bic?: string;
+}
+
 export interface ClienteSnapshot {
   ragione_sociale: string;
+  /** Coordinate del debitore, distinte dal conto del beneficiario del pagamento. */
+  coordinate_addebito?: CoordinateAddebitoCliente;
   /** Per persone fisiche B2C: Nome separato (usato in XML al posto di Denominazione) */
   nome?: string;
   /** Per persone fisiche B2C: Cognome separato (usato in XML al posto di Denominazione) */

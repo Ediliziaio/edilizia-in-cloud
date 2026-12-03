@@ -1,3 +1,4 @@
+import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ function aggiornaDopoIncasso(queryClient: QueryClient, companyId: string | null 
   refreshFinancialQueries(queryClient);
   invalidaStatisticheFatturazione(queryClient, companyId);
   queryClient.invalidateQueries({ queryKey: ["incassi-fattura"] });
+  queryClient.invalidateQueries({ queryKey: ["quote-incasso-disponibili"] });
   queryClient.invalidateQueries({ queryKey: ["movimenti-cassa"] });
   queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
   queryClient.invalidateQueries({ queryKey: queryKeys.primaNota.all });
@@ -93,7 +95,31 @@ export function useAbbinaBonifico() {
   const companyId = useEffectiveCompanyId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { transactionId: string; documentoId: string; movimentoId?: string | null; punteggio?: number | null; parlante?: boolean }) => {
+    mutationFn: async (input: { transactionId: string; documentoId: string; movimentoId?: string | null; punteggio?: number | null; parlante?: boolean; quote?: { ordine_id: string; centesimi: number }[]; importo?: number; richiesta?: string; ritenuta?: number; commissioni?: number; confermato?: boolean }) => {
+      if (input.quote) {
+        if (input.movimentoId || !companyId || !(input.importo && input.importo > 0)) {
+          throw new Error("Ripartizione dell'incasso non valida.");
+        }
+        const richiesta = await preparaChiaveIncasso(companyId, input.documentoId, { tipo: input.parlante ? "parlante" : "banca", sorgente: input.transactionId, quote: input.quote, importo: input.importo, ritenuta: input.ritenuta ?? null, commissioni: input.commissioni ?? null, confermato: input.confermato ?? null }, (args, fingerprint) => recuperaRichiestaPrecedente(rpc, args, fingerprint));
+        if (input.parlante) {
+          const { error } = await rpc("riconcilia_bonifico_parlante_quote", {
+            p_transazione: input.transactionId, p_documento: input.documentoId, p_richiesta: richiesta.id, p_quote: input.quote,
+            p_lordo: input.importo, p_ritenuta: input.ritenuta, p_commissioni: input.commissioni, p_confermato: input.confermato,
+          });
+          if (error) throw new Error(error.message || "Abbinamento non riuscito");
+          richiesta.completa();
+          return;
+        }
+        const { error } = await rpc("riconcilia_banca_quote_commesse", {
+          p_transazione: input.transactionId,
+          p_righe: [{ tipo: "documento", id: input.documentoId, importo: input.importo, quote: input.quote }],
+          p_nota: null,
+          p_richiesta: richiesta.id,
+        });
+        if (error) throw new Error(error.message || "Abbinamento non riuscito");
+        richiesta.completa();
+        return;
+      }
       // Bonifico parlante: fattura saldata al lordo, ritenuta della banca registrata (01/11/2026).
       if (input.parlante && !input.movimentoId) {
         const { error } = await rpc("riconcilia_bonifico_parlante", { p_transaction_id: input.transactionId, p_documento_id: input.documentoId });

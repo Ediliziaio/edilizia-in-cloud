@@ -1,13 +1,14 @@
+import {rigaDaVoce, descrizioneRigaPerEditor} from '@/lib/computo/righePerSilvio';
 import { lazy, Suspense, useMemo, useState } from "react";
 import QuoteWizardAiDialog, { QuoteWizardAiIssue } from "@/components/quotes/QuoteWizardAiDialog";
 import { emptyQuoteProject, type QuoteProject } from "@/lib/preventivi/quoteProject";
-import { cloneWizardDraft, computoChatDocument, quantitaProposta, reconcileComputoDraft, suggestedComputoChapter, wizardDraftFingerprint, type NativeComputoRow, type WizardAiChange } from "@/lib/preventivi/wizardAiDraft";
-import { chatLineIssue, type ChatDocument } from "@/lib/preventivi/quoteChatDocument";
+import { cloneWizardDraft, computoChatDocument, reconcileComputoDraft, wizardDraftFingerprint, type NativeComputoRow, type WizardAiChange } from "@/lib/preventivi/wizardAiDraft";
+import type { ChatDocument } from "@/lib/preventivi/quoteChatDocument";
 import { enrichComputoRowsFromListino } from "@/lib/preventivi/wizardAiListino";
 import type { WizardAiCommercialDraft } from "@/lib/preventivi/wizardAiCommercial";
 import type { QuoteItemPro } from "@/types/quoteItem";
 import { QUOTE_LISTINO_SOURCES } from "../../../supabase/functions/_shared/quoteListinoSource";
-import { calcolaVoce, rettificaQuantitaMisurata, voceVuota, type BozzaComputo, type VoceEditor } from "@/lib/computo/editorNativo";
+import { calcolaVoce, numeroEditor, rettificaQuantitaMisurata, voceVuota, type BozzaComputo, type VoceEditor } from "@/lib/computo/editorNativo";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import type { WizardAiSnapshot } from "@/lib/preventivi/wizardAiMemory";
 import { AnteprimaComputoSilvio, type RendiPdfComputo } from "./AnteprimaComputoSilvio";
@@ -23,16 +24,6 @@ const AnalisiCostiSilvio = lazy(() => import("./AnalisiCostiSilvio"));
 
 const cifra = (n: number) => (Number.isFinite(n) ? n.toLocaleString(intlCampo(), { useGrouping: false, maximumFractionDigits: 6 }) : "");
 
-function rigaDaVoce(v: VoceEditor, ordine: number, companyId: string, draftId: string): NativeComputoRow {
-  const c = calcolaVoce(v);
-  return {
-    id: v.id, progetto_id: draftId, company_id: companyId, capitolo_nome: v.capitolo.trim() || "Opere edili",
-    descrizione: v.descrizione.trim() || "Lavorazione da completare",
-    unita_misura: (v.unita.trim() || "corpo") as NativeComputoRow["unita_misura"],
-    quantita: c.quantita ?? 0, prezzo_unitario: c.prezzo ?? 0, costo_materiali: 0, costo_manodopera: 0, sconto_pct: 0,
-    importo: c.importo ?? 0, margine_eur: 0, margine_pct: 0, listino_voce_id: null, ordine, fonte: v.fonte || null,
-  };
-}
 
 /**
  * Le righe confermate nella chat tornano voci dell'editor. Una voce che la
@@ -51,7 +42,7 @@ function vociDaRigheChat(righe: NativeComputoRow[], prima: VoceEditor[], cambi: 
     if (vecchia && misure.length && calcolaVoce(vecchia).quantita !== null) {
       misure = rettificaQuantitaMisurata(vecchia, r.quantita, proposte.get(r.id)?.quantityBasis);
     }
-    const testo = r.descrizione_estesa && r.descrizione_estesa.trim() !== r.descrizione.trim() ? `${r.descrizione}\n${r.descrizione_estesa}` : r.descrizione;
+    const testo = descrizioneRigaPerEditor(r.descrizione, r.descrizione_estesa);
     return {
       ...(vecchia ?? voceVuota()), id: r.id,
       capitolo: (r.capitolo_nome || "Opere edili").slice(0, 300),
@@ -59,7 +50,7 @@ function vociDaRigheChat(righe: NativeComputoRow[], prima: VoceEditor[], cambi: 
       // Senza prezzo o senza quantità la voce entra vuota lì: l'editor la segna «da completare», non la prezza a zero.
       unita: unita.slice(0, 40), prezzo: daCompletare.prezzo.has(r.id) ? "" : cifra(r.prezzo_unitario),
       quantita: misure.length || daCompletare.quantita.has(r.id) ? "" : cifra(r.quantita), misure,
-      fonte: r.fonte ?? vecchia?.fonte ?? "",
+      fonte: r.fonte ?? vecchia?.fonte ?? "", provenienza_prezzo: r.provenienza_prezzo, progressione_dati: r.progressione_dati,
       // Una voce agganciata al listino aziendale porta il suo costo (materiali + manodopera); le altre tengono quello che avevano.
       costo: r.listino_voce_id && (r.costo_materiali || 0) + (r.costo_manodopera || 0) > 0
         ? String(Math.round(((r.costo_materiali || 0) + (r.costo_manodopera || 0)) * 100) / 100).replace(".", ",") : vecchia?.costo ?? "",
@@ -74,13 +65,21 @@ function vociDaRigheChat(righe: NativeComputoRow[], prima: VoceEditor[], cambi: 
  * bozza. Le modifiche restano nella chat finché l'utente non le rivede e le
  * applica; l'anteprima è il PDF di questo editor.
  */
-export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, chiavePdf, open, onOpenChange, onApply, fileIniziale, capitoloIniziale, mostraAnalisiCosti, modificaAnalisiCosti, progettoOperativo, progettoInModifica, apriProgetto, onAggiornaChatPreventivo, continuazione, chiediChiusura }: {
+export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, chiavePdf, open, onOpenChange, onApply, fileIniziale, fileIniziali, capitoloIniziale, initialInput, presentation, initialMessages, autoStart, mostraAnalisiCosti, modificaAnalisiCosti, progettoOperativo, progettoInModifica, apriProgetto, onAggiornaChatPreventivo, continuazione, chiediChiusura, priceSourceId, onPriceSourceChange }: {
   bozza: BozzaComputo; companyId: string; draftId: string;
+  priceSourceId?: string;
+  onPriceSourceChange?: (id:string,region?:string)=>void;
   renderPdf: RendiPdfComputo;
   chiavePdf: string;
   /** Un file del passo Progetto (la planimetria) da far leggere subito. */
   fileIniziale?: File;
+  fileIniziali?: File[];
   capitoloIniziale?: string;
+  /** Descrizione già scritta nella chat principale: resta modificabile prima dell'invio. */
+  initialInput?: string;
+  presentation?: "dialog" | "main-chat";
+  initialMessages?: Array<{ role: "user" | "assistant"; text: string }>;
+  autoStart?: boolean;
   mostraAnalisiCosti?: boolean;
   modificaAnalisiCosti?: boolean;
   progettoOperativo?: React.ReactNode;
@@ -88,10 +87,10 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
   apriProgetto?: boolean;
   onAggiornaChatPreventivo?: (continuazione: WizardAiSnapshot, chiusura: boolean) => void;
   continuazione?: WizardAiSnapshot;
-  chiediChiusura?: boolean;
+  chiediChiusura?: boolean | number;
   open: boolean; onOpenChange: (open: boolean) => void;
   /** `titolo`: quello che la chat ha dato al lavoro («Campo da tennis in resina»), se diverso da quello di partenza. */
-  onApply: (voci: VoceEditor[], titolo?: string) => void;
+  onApply: (voci: VoceEditor[], titolo?: string) => void | Promise<void>;
 }) {
   const t = useT();
   const titolo = bozza.titolo.trim() || "Preventivo con computo";
@@ -113,7 +112,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       return { base: [] as NativeComputoRow[], documento: { revision: 0, title: titolo, lines: [] } as ChatDocument, errore: (e as Error).message };
     }
   });
-  if (seme.errore) return <QuoteWizardAiIssue open={open} onOpenChange={onOpenChange} message={seme.errore} />;
+  if (seme.errore) return presentation === "main-chat" ? <p role="alert" className="p-4 text-sm text-orange-800">{seme.errore}</p> : <QuoteWizardAiIssue open={open} onOpenChange={onOpenChange} message={seme.errore} />;
 
   const aliquota = bozza.ivaModalita === "applicata" && /^\d+(?:[.,]\d+)?$/.test(bozza.ivaAliquota.trim()) ? Number(bozza.ivaAliquota.replace(",", ".")) : null;
   const progetto: QuoteProject = { ...emptyQuoteProject(), address: bozza.indirizzo, notes: [bozza.oggetto, bozza.condizioni].filter(s => s.trim()).join("\n\n"),
@@ -125,15 +124,8 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       description: r.descrizione, quantity: r.quantita, unit_of_measure: r.unita_misura, unit_price: r.prezzo_unitario,
       discount_percent: 0, vat_rate: aliquota, prezzo_acquisto: 0, mostra_nel_pdf: true, is_optional: false, sort_order: r.ordine })),
   };
-  /**
-   * Il riconciliatore condiviso fa entrare solo le voci spuntate «Inclusa», e
-   * una voce si può spuntare solo con quantità e prezzo: per un modulo che
-   * stampa subito il PDF ha senso. Qui no: nel computo una voce senza prezzo
-   * si gestisce benissimo («da completare») e si prezza in riga. Quindi le voci
-   * NUOVE della chat entrano tutte; quelle incomplete arrivano vuote dove manca
-   * il dato. Prima del 29/10/2026 servivano 18 spunte e 18 prezzi riscritti a
-   * mano, anche dopo averli dettati, prima che «Rivedi e applica» si accendesse.
-   */
+  /** Working drafts accept explicitly selected unfinished rows. Commercial inclusion
+   * remains separate: no implicit quantity or price is assigned here. */
   const riconcilia = (bozzaChat: ChatDocument, capitoli: Record<string, string> = {}) => {
     const esistenti = new Set(seme.base.map(r => r.id));
     const assegnazioni = { ...capitoli };
@@ -143,7 +135,8 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       }
     }
     const base = reconcileComputoDraft(seme.base, seme.documento, bozzaChat,
-      { companyId, projectId: draftId, chapterMaxLength: MAX_NOME_CAPITOLO }, assegnazioni);
+      { companyId, projectId: draftId, chapterMaxLength: MAX_NOME_CAPITOLO }, assegnazioni, { allowIncomplete: true,
+        protectedUnitIds: bozza.voci.filter(v => numeroEditor(v.costo) !== null).map(v => v.id) });
     const originali = new Map(bozza.voci.map(v => [v.id, v]));
     const modifiche = base.changes.map(cambio => {
       const voce = originali.get(cambio.id);
@@ -154,39 +147,19 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       const prima = calcolaVoce(voce).quantita;
       if (prima === null && cambio.before?.quantity !== cambio.after.quantity) throw new Error("Completa le misure della voce prima di rettificarle.");
       const nuovo = cambio.after.quantity;
+      if (nuovo === null) throw new Error("Mantieni le misure esistenti o modifica la quantità nelle righe di misura.");
       if (prima === null || Math.abs(prima - nuovo) < 0.005) return cambio;
       rettificaQuantitaMisurata(voce, nuovo);
       return { ...cambio, nota: "Il nuovo totale entra come rettifica. Le misure originali restano nella voce." };
     });
     const daCompletare = { prezzo: new Set<string>(), quantita: new Set<string>() };
-    const nuove = bozzaChat.lines.filter(l => !esistenti.has(l.id) && !l.supersededBy?.length && !l.included && l.title.trim());
-    const righe = nuove.map((l, k): NativeComputoRow => {
-      // Una voce a corpo vale 1: senza quantità restava «da completare» e fuori dal totale (padel, 30/10/2026).
-      const quantita = quantitaProposta(l);
-      const senzaQuantita = quantita == null;
-      const capitolo = (assegnazioni[l.id] ?? suggestedComputoChapter(l.title)).trim();
-      if (!capitolo || capitolo.length > MAX_NOME_CAPITOLO) throw new Error("Indica un capitolo valido per ogni voce.");
-      if (l.price == null) daCompletare.prezzo.add(l.id);
-      if (senzaQuantita) daCompletare.quantita.add(l.id);
-      return {
-        id: l.id, progetto_id: draftId, company_id: companyId,
-        capitolo_nome: capitolo,
-        descrizione: l.title, descrizione_estesa: l.description || null,
-        unita_misura: (l.unit.trim() || "corpo") as NativeComputoRow["unita_misura"],
-        quantita: quantita ?? 0, prezzo_unitario: l.price ?? 0, costo_materiali: 0, costo_manodopera: 0, sconto_pct: 0,
-        importo: 0, margine_eur: 0, margine_pct: 0, listino_voce_id: null, ordine: base.rows.length + k,
-        fonte: l.pricing?.basis ?? null,
-      };
-    });
-    const cambi: WizardAiChange[] = nuove.map((l, k) => {
-      const manca = [daCompletare.quantita.has(l.id) && "quantità", daCompletare.prezzo.has(l.id) && "prezzo"].filter(Boolean).join(" e ");
-      return { id: l.id, title: manca ? t("{title} · {manca} da inserire nel computo", { title: String(l.title ?? ""), manca: String(manca ?? "") }) : l.title, chapter: righe[k].capitolo_nome, kind: "aggiunta",
-        ...(manca ? {} : { after: { quantity: righe[k].quantita, unit: righe[k].unita_misura, price: righe[k].prezzo_unitario } }) };
-    });
-    return { rows: [...base.rows, ...righe], changes: [...modifiche, ...cambi], pending: 0, daCompletare,
-      // Una voce che resta da completare non è un errore del riconciliatore: serve solo a dirlo nel riepilogo.
-      incomplete: nuove.filter(l => !!chatLineIssue(l)).length };
+    for (const row of base.rows) {
+      if (row.quantita === null) daCompletare.quantita.add(row.id);
+      if (row.prezzo_unitario === null) daCompletare.prezzo.add(row.id);
+    }
+    return { ...base, changes: modifiche, daCompletare };
   };
+
   const preparaAnteprima = (bozzaChat: ChatDocument, capitoli: Record<string, string>) => {
     try {
       const r = riconcilia(bozzaChat, capitoli);
@@ -204,26 +177,36 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
   };
   const anteprimaCosti = (bozzaChat: ChatDocument, capitoli: Record<string, string>, controlli: ControlliCostiSilvio) => {
     const proposta = preparaAnteprima(bozzaChat, capitoli);
+    if (proposta.errore) return <p role="alert" className="p-3 text-sm text-orange-800">{proposta.errore}</p>;
     return <Suspense fallback={<p role="status" className="p-4 text-sm">{t("Carico l’analisi costi…")}</p>}>
       <AnalisiCostiSilvio companyId={companyId} draftId={draftId} bozza={bozza} proposta={proposta.modifiche ? proposta.voci : undefined}
         puoModificare={modificaAnalisiCosti} {...controlli} />
     </Suspense>;
   };
 
-  return <QuoteWizardAiDialog open={open} onOpenChange={onOpenChange} companyId={companyId} title={titolo} document={seme.documento} project={progetto}
+  return <QuoteWizardAiDialog nativeDraftId={draftId} presentation={presentation} initialMessages={initialMessages} autoStart={autoStart} open={open} onOpenChange={onOpenChange} companyId={companyId} title={titolo} document={seme.documento} project={progetto}
     progettoOperativo={progettoOperativo} progettoCollegato={bozza.piantaOrigine}
     progettoInModifica={progettoInModifica} apriProgetto={apriProgetto}
     onAggiornaChatPreventivo={onAggiornaChatPreventivo} continuazione={continuazione} chiediChiusura={chiediChiusura}
-    fingerprint={wizardDraftFingerprint(capitoloIniziale ? [righeCorrenti, companyId, draftId, capitoloIniziale] : [righeCorrenti, companyId, draftId])}
+    fingerprint={wizardDraftFingerprint(presentation === "main-chat" ? ["main-chat", companyId, draftId] : capitoloIniziale ? [righeCorrenti, companyId, draftId, capitoloIniziale] : [righeCorrenti, companyId, draftId])}
     commercial={{ draft: commerciale, defaultVat: aliquota, module: MODULO }} chapters chapterMaxLength={MAX_NOME_CAPITOLO}
-    computo={Object.fromEntries(bozza.voci.map(voce => [voce.id, { capitolo: voce.capitolo, codice: voce.tariffa }]))}
-    initialInput={capitoloIniziale ? `Aiutami a preparare le lavorazioni del capitolo «${capitoloIniziale}». Mantieni le voci già inserite e segnala le quantità e i prezzi da verificare.` : undefined}
+    computo={Object.fromEntries(bozza.voci.map(voce => [voce.id, { capitolo: voce.capitolo, codice: voce.tariffa, detrazione: voce.detrazione }]))}
+    initialInput={initialInput ?? (capitoloIniziale ? `Aiutami a preparare le lavorazioni del capitolo «${capitoloIniziale}». Mantieni le voci già inserite e segnala le quantità e i prezzi da verificare.` : undefined)}
     preview={anteprima} costPreview={mostraAnalisiCosti ? anteprimaCosti : undefined}
     costEditable={mostraAnalisiCosti && modificaAnalisiCosti}
-    review={(bozzaChat, capitoli) => riconcilia(bozzaChat, capitoli)} listinoSourceId={QUOTE_LISTINO_SOURCES[MODULO].id} initialFile={fileIniziale}
+    review={(bozzaChat, capitoli) => riconcilia(bozzaChat, capitoli)} listinoSourceId={QUOTE_LISTINO_SOURCES[MODULO].id} preferredSourceId={priceSourceId} onPriceSourceChange={onPriceSourceChange} initialFile={fileIniziale} initialFiles={fileIniziali}
     onApply={async (bozzaChat, capitoli) => {
       const r = riconcilia(bozzaChat, capitoli);
+      if (mostraAnalisiCosti) {
+        const prima = new Map(bozza.voci.map(v => [v.id,v]));
+        const cambiate = r.rows.filter(row => prima.has(row.id) && !unitaCompatibili(prima.get(row.id)!.unita,row.unita_misura));
+        if (cambiate.length) {
+          const {leggiAnalisiCostiPreventivo} = await import('@/hooks/useAnalisiCostiPreventivo');
+          const salvata = await leggiAnalisiCostiPreventivo({companyId,tipo:'computo',id:draftId});
+          if (cambiate.some(row => salvata?.analisi.voci[row.id]?.length)) throw new Error('L’unità è cambiata e la voce ha già risorse di costo: verifica prima la composizione nell’editor del computo. I costi non vengono convertiti automaticamente.');
+        }
+      }
       const titoloChat = bozzaChat.title?.trim();
-      onApply(vociDaRigheChat(await enrichComputoRowsFromListino(MODULO, r.rows), bozza.voci, r.changes, r.daCompletare, bozzaChat), titoloChat && titoloChat !== titolo ? titoloChat.slice(0, 160) : undefined);
+      await onApply(vociDaRigheChat(await enrichComputoRowsFromListino(MODULO, r.rows), bozza.voci, r.changes, r.daCompletare, bozzaChat), titoloChat && titoloChat !== titolo ? titoloChat.slice(0, 160) : undefined);
     }} />;
 }

@@ -34,8 +34,9 @@ describe("margini", () => {
     const b = { ...base(), sconto: { tipo: "percentuale" as const, valore: "10", descrizione: "" }, voci: [...base().voci, voce("Extra", "1", "100")] };
     const a = analizzaEconomia(b);
     expect(a.totaleLavori).toBe(4100); expect(a.netto).toBe(3690); expect(a.costo).toBe(2700);
-    expect(a.margine).toBe(990); expect(a.vociSenzaCosto).toBe(1);
-    expect(a.perCapitolo.get("Manto")).toMatchObject({ costo: 2000, ricavo: 3000 });
+    expect(a.margine).toBeNull(); expect(a.vociSenzaCosto).toBe(1);
+    expect(a.progressivo.margineParziale).toBe(900); // solo Scavi e Manto, non Extra senza costo
+    expect(a.perCapitolo.get("Manto")).toMatchObject({ costo: 2000, ricavo: 2700 });
     expect(a.rischi.map(r => r.testo).join(" ")).toMatch(/senza costo stimato/);
   });
 });

@@ -1,3 +1,4 @@
+import { progressionePubblica, identitaVoceProgressiva, validaProgressioni, leggiProgressione } from "@/lib/preventivi/progressioneVoce";
 /// <reference types="node" />
 /**
  * Preventivo generico e creazione rapida dall'opportunità: i gestori veri
@@ -181,7 +182,7 @@ describe("Voci legate a un prodotto: stessa IVA del prodotto", () => {
   it("la posa automatica di un prodotto al 10% nasce al 10%, anche a preventivo vuoto", async () => {
     let righe: Riga[] = [];
     const g = gestoriVeri(BUILDER, ["addProductFromCatalog"], {
-      items: [], impostazioni: { aggiungi_posa_automatica: true, chiedi_smaltimento: false },
+      catalogTarget:null,items: [], impostazioni: { aggiungi_posa_automatica: true, chiedi_smaltimento: false },
       tariffe: [tariffaPosa], calcolaTariffaAutomatica, unitaTariffa, pianoInstallazione: 0, kmCantiere: 0,
       calcolaPrezzoProdotto: async (p: { prezzo_vendita: number; prezzo_acquisto_netto: number }, qty: number) => ({
         prezzo_vendita: p.prezzo_vendita * qty, prezzo_acquisto: p.prezzo_acquisto_netto * qty,
@@ -276,7 +277,7 @@ describe("Salvataggio: riga di sconto in negativo, margine vuoto se mancano cost
     };
     const toast = { error: vi.fn(), success: vi.fn() };
     const contesto: Record<string, unknown> = {
-      Error, console, JSON, companyId: "company-a", user: { id: "user-a" }, id: "quote-a", isEdit: true,
+      Error, console, JSON, crypto, canViewImpresa:false,canEditCostProgression:false, progressionePubblica,identitaVoceProgressiva,validaProgressioni,leggiProgressione,companyId: "company-a", user: { id: "user-a" }, id: "quote-a", isEdit: true,
       aiRichiestaId: undefined,
       existingQuote: { status: "bozza" }, existingItemsLoaded: true, existingAttachmentsLoaded: true,
       partialQuoteId: null, pendingEditNavId: null, recoverableDraft: null, paymentPhases: [], paymentPlanError: (): string | null => null,

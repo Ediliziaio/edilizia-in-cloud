@@ -1,3 +1,4 @@
+import { caricaPdfJsBrowser } from '@/lib/pdfjsBrowser';
 import { PLAN_MAX_BYTES, type PlanReading, type PlanText } from './planReading';
 import { localImageDimensions } from './quoteVision';
 
@@ -21,8 +22,8 @@ export async function readPlanInBrowser(blob: Blob, page: number, signal: AbortS
     const scale = Math.min(1, 4800 / Math.max(dimensions.width, dimensions.height));
     return {version:1, engine:'Immagine nel browser', page:1, pages:1, width:Math.max(1,Math.round(dimensions.width*scale)), height:Math.max(1,Math.round(dimensions.height*scale)), lines:[]};
   }
-  const [{getDocument, GlobalWorkerOptions}, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-  signal.throwIfAborted(); GlobalWorkerOptions.workerSrc = worker.default;
+  const {getDocument} = await caricaPdfJsBrowser();
+  signal.throwIfAborted();
   // PDF.js 6 removed the old isEvalSupported option. We only read page text;
   // no viewer, document actions or JavaScript execution is instantiated.
   const task = getDocument({data:new Uint8Array(await blob.arrayBuffer()), disableAutoFetch:true});

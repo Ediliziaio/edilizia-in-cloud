@@ -1,3 +1,9 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { toast } from "sonner";
+import { copiaPreventivoAtomica } from "@/lib/quotes/copiaPreventivoAtomica";
+import { leggiStatiCostiProgressivi } from "@/hooks/useAnalisiCostiPreventivo";
+import { numeroProgressivo, validaProgressioni, identitaVoceProgressiva } from "@/lib/preventivi/progressioneVoce";
 /**
  * useRistrutturazioneProgetto — CRUD del progetto (hub) del verticale
  * Ristrutturazione + computo metrico + media.
@@ -107,9 +113,10 @@ export function useRistrutturazioneProgetto(id: string | undefined) {
       if (e2) throw new Error(e2.message);
       if (e3) throw new Error(e3.message);
       if (!progetto) return null;
+      const statiCosto=await leggiStatiCostiProgressivi(progetto.company_id,"ristrutturazione",id!);
       return {
         progetto: progetto as RstProgetto,
-        computo: (computo ?? []) as RstComputoVoce[],
+        computo: ((computo ?? []) as RstComputoVoce[]).map(v=>{const costo=statiCosto[v.analisi_riga_id??v.id];return costo&&v.progressione_dati?{...v,progressione_dati:{...v.progressione_dati,costo}}:v;}),
         media: (media ?? []) as RstProgettoMedia[],
       };
     },
@@ -293,87 +300,18 @@ export function useDeleteProgetto() {
 // voci del computo, ma LASCIA VUOTI cliente/cantiere/immobile (è un nuovo cliente).
 export function useClonaProgetto() {
   const companyId = useEffectiveCompanyId();
+  const permessi=usePermissions();
+  const feature=useFeatureFlags();
+  const conAnalisiCosti=!permessi.isLoading&&!permessi.loadError&&!feature.isLoading&&permessi.canViewCosts&&permessi.canViewMargins&&feature.isFeatureEnabled('preventivi_analisi_costi');
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (sourceId: string): Promise<RstProgetto> => {
       if (!companyId) throw new Error("Company non disponibile");
 
-      // 1) Carica origine (condizioni) + voci computo, scoping per company.
-      const [{ data: src, error: sErr }, { data: voci, error: vErr }] = await Promise.all([
-        sb().from("rst_progetti").select("*").eq("id", sourceId).eq("company_id", companyId).maybeSingle(),
-        sb().from("rst_computo_voci").select("*").eq("progetto_id", sourceId).eq("company_id", companyId)
-          .order("ordine", { ascending: true }),
-      ]);
-      if (sErr) throw new Error(sErr.message);
-      if (vErr) throw new Error(vErr.message);
-      if (!src) throw new Error("Preventivo di origine non trovato");
-
-      // 2) Nuovo progetto: copia SOLO condizioni/economia; cliente/cantiere/immobile vuoti.
-      const code = await generateProgettoCode(companyId);
-      const { data: nuovo, error: cErr } = await sb()
-        .from("rst_progetti")
-        .insert({
-          company_id: companyId,
-          code,
-          stato: "bozza",
-          tipo_intervento: src.tipo_intervento,
-          sconto_pct: src.sconto_pct,
-          iva_pct: src.iva_pct,
-          iva_beni_significativi: src.iva_beni_significativi ?? false,
-          prezzo_manuale: src.prezzo_manuale ?? null,
-          detrazione_pct: src.detrazione_pct,
-          // Il tetto di spesa fa parte della detrazione: senza, la copia prometteva più di quanto spetta.
-          massimale_detrazione: src.massimale_detrazione ?? null,
-          // La rata nel PDF (rate scelte, rata nascosta) fa parte delle condizioni: senza, la copia riparte dal modello.
-          mostra_finanziamento: src.mostra_finanziamento ?? null,
-          finanziamento_rate: src.finanziamento_rate ?? null,
-          piano_pagamento: src.piano_pagamento ?? null,
-          cronoprogramma: src.cronoprogramma ?? null,
-          condizioni_nel_pdf: src.condizioni_nel_pdf ?? null,
-          condizioni_testo: src.condizioni_testo ?? null,
-          finanziamento_tabella_id: src.finanziamento_tabella_id ?? null,
-          finanziamento_tan_pct: src.finanziamento_tan_pct ?? null,
-          finanziamento_rata: src.finanziamento_rata ?? null,
-          finanziamento_importo: src.finanziamento_importo ?? null,
-          note: src.note,
-          template_id: src.template_id,
-          ...(src.modello_snapshot ? { modello_snapshot: leggiModelloPreventivo("ristrutturazione", src.modello_snapshot, companyId) } : {}),
-          totale_imponibile: src.totale_imponibile,
-          totale: src.totale,
-        })
-        .select()
-        .single();
-      if (cErr) throw new Error(cErr.message);
-
-      // 3) Copia le voci del computo nel nuovo progetto (importi già calcolati a monte).
-      if (voci && voci.length > 0) {
-        const rows = voci.map((v: any, idx: any) => ({
-          progetto_id: nuovo.id,
-          company_id: companyId,
-          capitolo_nome: v.capitolo_nome,
-          descrizione: v.descrizione,
-          unita_misura: v.unita_misura,
-          quantita: v.quantita,
-          prezzo_unitario: v.prezzo_unitario,
-          costo_materiali: v.costo_materiali,
-          costo_manodopera: v.costo_manodopera,
-          bene_significativo: v.bene_significativo === true,
-          sconto_pct: v.sconto_pct,
-          importo: v.importo,
-          margine_eur: v.margine_eur,
-          margine_pct: v.margine_pct,
-          listino_voce_id: v.listino_voce_id ?? null,
-          fonte: v.fonte ?? null,
-          famiglia_id: v.famiglia_id ?? null,
-          immagine_url: v.immagine_url ?? null,
-          descrizione_estesa: v.descrizione_estesa ?? null,
-          ...dettagliPerSalvataggio(v),
-          ordine: v.ordine ?? idx,
-        }));
-        const { error: iErr } = await sb().from("rst_computo_voci").insert(rows);
-        if (iErr) throw new Error(iErr.message);
-      }
-
+      const copia=await copiaPreventivoAtomica({companyId,tipo:"ristrutturazione",sourceId,opzioni:{conAnalisiCosti:!!conAnalisiCosti,mantieniCliente:false}});
+      if(!conAnalisiCosti)toast.info("Copia creata senza analisi dei costi riservata.");
+      const {data:nuovo,error}=await sb().from("rst_progetti").select("*").eq("company_id",companyId).eq("id",copia.id).single();
+      if(error||!nuovo)throw new Error(error?.message||"Copia creata ma non riletta: riapri il preventivo dall’elenco.");
       return nuovo as RstProgetto;
     },
     onSuccess: () => {
@@ -391,6 +329,9 @@ export type ComputoVoceInput = Omit<
 
 export function useSaveComputo(progettoId: string | undefined) {
   const companyId = useEffectiveCompanyId();
+  const permessi=usePermissions();
+  const feature=useFeatureFlags();
+  const puoSalvareCosti=!permessi.isLoading&&!permessi.loadError&&!feature.isLoading&&permessi.canViewCosts&&permessi.canViewMargins&&feature.isFeatureEnabled('preventivi_analisi_costi');
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (
@@ -413,12 +354,13 @@ export function useSaveComputo(progettoId: string | undefined) {
         // 2) Ricalcola importo di ogni riga PRIMA dell'insert (mai fidarsi del
         //    valore in arrivo dal form) + ordine progressivo stabile.
         const rows = righe.map((r, idx) => {
-          const quantita = Number(r.quantita) || 0;
-          const costo_materiali = Number(r.costo_materiali) || 0;
-          const costo_manodopera = Number(r.costo_manodopera) || 0;
+          const quantita = r.progressione_dati ? numeroProgressivo(r.quantita) : Number(r.quantita) || 0;
+          const costo_materiali = r.progressione_dati ? numeroProgressivo(r.costo_materiali) : Number(r.costo_materiali) || 0;
+          const costo_manodopera = r.progressione_dati ? numeroProgressivo(r.costo_manodopera) : Number(r.costo_manodopera) || 0;
           const importo = calcRigaImporto({
             quantita,
-            prezzo_unitario: Number(r.prezzo_unitario) || 0,
+            prezzo_unitario: r.progressione_dati ? numeroProgressivo(r.prezzo_unitario) : Number(r.prezzo_unitario) || 0,
+            progressione_dati: r.progressione_dati,
             sconto_pct: Number(r.sconto_pct) || 0,
           });
           // Margine reale della riga (coerente con VoceRow/calcTotaliComputo):
@@ -428,21 +370,25 @@ export function useSaveComputo(progettoId: string | undefined) {
           // bagnoDaQuote; l'editor mostra «Costi incompleti». Clamp NaN→0.
           const margine = calcMargineRiga({
             quantita,
-            prezzo_unitario: Number(r.prezzo_unitario) || 0,
+            prezzo_unitario: r.progressione_dati ? numeroProgressivo(r.prezzo_unitario) : Number(r.prezzo_unitario) || 0,
+            progressione_dati: r.progressione_dati,
             sconto_pct: Number(r.sconto_pct) || 0,
             costo_materiali,
             costo_manodopera,
           });
-          const margine_eur = margine.margineEur != null && Number.isFinite(margine.margineEur) ? margine.margineEur : 0;
-          const margine_pct = margine.marginePct != null && Number.isFinite(margine.marginePct) ? margine.marginePct : 0;
+          const margine_eur = margine.margineEur != null && Number.isFinite(margine.margineEur) ? margine.margineEur : r.progressione_dati ? null : 0;
+          const margine_pct = margine.marginePct != null && Number.isFinite(margine.marginePct) ? margine.marginePct : r.progressione_dati ? null : 0;
           return {
+            analisi_riga_id: identitaVoceProgressiva(r) || crypto.randomUUID(),
+            ...(puoSalvareCosti&&r.progressione_dati?.costo ? {progressione_costo:r.progressione_dati.costo} : {}),
             progetto_id: progettoId,
             company_id: companyId,
             capitolo_nome: r.capitolo_nome?.trim() || "Generale",
             descrizione: r.descrizione?.trim() || "",
             unita_misura: r.unita_misura,
             quantita,
-            prezzo_unitario: Number(r.prezzo_unitario) || 0,
+            prezzo_unitario: r.progressione_dati ? numeroProgressivo(r.prezzo_unitario) : Number(r.prezzo_unitario) || 0,
+            progressione_dati: r.progressione_dati,
             costo_materiali,
             costo_manodopera,
             sconto_pct: Number(r.sconto_pct) || 0,
@@ -465,6 +411,8 @@ export function useSaveComputo(progettoId: string | undefined) {
         //    richieste dal browser: un guasto in mezzo lasciava il computo doppio, e
         //    due salvataggi da schede o dispositivi diversi si sovrapponevano.
         //    Imponibile e totale sono quelli post sconto+IVA.
+        const problemi=validaProgressioni(rows.map(r=>({id:r.analisi_riga_id,progressione:r.progressione_dati})));
+        if(problemi.length)throw new Error(problemi.join(" "));
         const totali = totaliDaRighe(rows, prog ?? {});
         const { error: sErr } = await sb().rpc("computo_salva_atomico", {
           p_prefisso: "rst",

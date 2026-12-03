@@ -34,6 +34,39 @@ env:
   SUPABASE_PROJECT_ID: rsbrguhkodgnqfomrevo
 
 jobs:
+  programmazione:
+    name: Scheduling, Campo and notification authorization regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # No path/branch condition: both deployment jobs require this exact run.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: '1.4.4'
+      - name: Install Bun from npm if GitHub download fails
+        if: steps.bun.outcome == 'failure'
+        run: npm install --global bun@1.4.4
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify scheduling and dependent authorization flows with synthetic data
+        run: node scripts/test-programmazione-ci.mjs
+      - name: Save synthetic scheduling verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: programmazione-verification-${{ github.sha }}
+          path: work/programmazione-ci/
+          if-no-files-found: warn
+          retention-days: 7
+
   ocr-documents:
     name: OCR quantities, isolation and Haiku routing
     runs-on: ubuntu-latest
@@ -379,9 +412,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify migration diagnostics never reveal SQL or secrets
-        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner
       - name: Replay every migration with network and cron disabled
-        run: python3 scripts/test-migration-history.py
+        run: python3 scripts/test-commercial-financial-activation.py
 
   integrations:
     name: Bank pagination and calendar/email authorization regression
@@ -920,6 +953,7 @@ jobs:
           src/test/logic/importOriginaleRetry.test.ts
           src/test/logic/businessPlanImport.test.ts
           src/test/logic/commesseImportiFinanziari.test.ts
+          src/test/logic/costiDaPagareInUnGiro.test.ts
           src/test/logic/forecastCostPartialPayments.test.ts
           src/test/logic/generaleCassaLettura.test.ts
           src/test/logic/generaleGestioneGlobaleControlli.test.ts
@@ -1381,7 +1415,7 @@ jobs:
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
-    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
+    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container, programmazione]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -1421,7 +1455,7 @@ jobs:
     runs-on: ubuntu-latest
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
-    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents]
+    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, programmazione]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { aggiornaProgressioneDaValore, voceProgressivaInclusa, identitaVoceProgressiva, progressioneIniziale } from "@/lib/preventivi/progressioneVoce";
 import type { QuoteItemPro } from "@/types/quoteItem";
 
 const BUILDER = "src/pages/azienda/marketing/QuoteBuilder.tsx";
@@ -57,7 +58,7 @@ function preventivoConPosaLegata() {
     get items() { return stato.items; },
     setItems: (v: QuoteItemPro[] | ((p: QuoteItemPro[]) => QuoteItemPro[])) => { stato.items = typeof v === "function" ? v(stato.items) : v; },
     crypto: { randomUUID: () => `nuovo-${++n}` },
-    Math,
+    Math, aggiornaProgressioneDaValore, voceProgressivaInclusa,
   };
   const g = gestoriVeri(["duplicaRiga", "updateItem"], contesto);
   return {
@@ -102,5 +103,41 @@ describe("QuoteBuilder: Duplica riga", () => {
     // Raddoppiando il prodotto, scalano le DUE pose.
     p.aggiorna(0, "quantity", 4);
     expect(p.stato.items.map((r) => r.quantity)).toEqual([4, 4, 4]);
+  });
+});
+
+
+describe("normalizzazione delle righe al momento dell’inserimento", () => {
+  it("assegna subito identità e dati mancanti senza un effetto successivo", () => {
+    let items: QuoteItemPro[] = [];
+    const handlers = gestoriVeri(["setItems"], {
+      useCallback: (callback: unknown) => callback,
+      updateItems: (update: (prev: QuoteItemPro[]) => QuoteItemPro[]) => { items = update(items); },
+      canViewImpresa: false, identitaVoceProgressiva, progressioneIniziale,
+      crypto: { randomUUID: () => "nuova-identita" },
+    });
+    handlers.setItems([riga({ quantity: 0, unit_price: 0, prezzo_acquisto: 0 })]);
+    expect(items[0].analisi_riga_id).toBe("nuova-identita");
+    expect(items[0].quantity).toBeNull();
+    expect(items[0].unit_price).toBeNull();
+    expect(items[0].progressione_dati?.vendita.stato).toBe("da_definire");
+    expect(items[0].progressione_dati).not.toHaveProperty("costo");
+    const previous = items[0];
+    handlers.setItems((prev: QuoteItemPro[]) => [...prev]);
+    expect(items[0]).toBe(previous);
+  });
+
+  it("conserva lo zero intenzionale già confermato al ripristino", () => {
+    let items: QuoteItemPro[] = [];
+    const handlers = gestoriVeri(["setItems"], {
+      useCallback: (callback: unknown) => callback,
+      updateItems: (update: (prev: QuoteItemPro[]) => QuoteItemPro[]) => { items = update(items); },
+      canViewImpresa: true, identitaVoceProgressiva, progressioneIniziale,
+      crypto: { randomUUID: () => "zero-confermato" },
+    });
+    handlers.setItems([riga({ quantity: 0, unit_price: 0, progressione_dati: progressioneIniziale({quantita: 0, vendita: 0}) })]);
+    expect(items[0].quantity).toBe(0);
+    expect(items[0].unit_price).toBe(0);
+    expect(items[0].progressione_dati?.vendita.stato).toBe("confermato");
   });
 });

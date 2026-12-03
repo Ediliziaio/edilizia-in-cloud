@@ -1,3 +1,4 @@
+import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 // Incassi delle fatture (25/09/2026).
 //
 // «Segna pagata» (nel dettaglio, nell'elenco e sulla selezione multipla)
@@ -82,7 +83,7 @@ export interface EsitoIncassi {
 
 /** Quanto serve del client Supabase: solo la chiamata a funzione. */
 export interface ChiamataRpc {
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message?: string } | null }>;
+  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data?: unknown; error: { message?: string } | null }>;
 }
 
 /**
@@ -102,15 +103,18 @@ export async function registraIncassi(
       continue;
     }
     try {
-      const { error } = await db.rpc("registra_incasso_atomico", {
-        p_company_id: companyId,
-        p_documento_id: f.id,
-        p_importo: f.residuo,
+      const richiesta = await preparaChiaveIncasso(companyId, f.id, { importo: f.residuo, metodo: opzioni.metodo, data: opzioni.data, riferimento: null, note: "Segnata pagata" }, (args, fingerprint) => recuperaRichiestaPrecedente(async (nome, parametri) => { const result = await db.rpc(nome, parametri); return { data: result.data, error: result.error }; }, args, fingerprint));
+      const { error } = await db.rpc("registra_incasso_singolo_idempotente", {
+        p_company: companyId,
+        p_doc: f.id,
+        p_key: richiesta.id,
+        p_amount: f.residuo,
         p_metodo: opzioni.metodo,
-        p_data_movimento: opzioni.data,
-        p_riferimento: null,
+        p_data: opzioni.data,
+        p_ref: null,
         p_note: "Segnata pagata",
       });
+      if (!error) richiesta.completa();
       if (error) esito.falliti.push({ numero: f.numero, motivo: error.message || "Incasso non registrato." });
       else esito.registrati.push(f.numero);
     } catch (e) {

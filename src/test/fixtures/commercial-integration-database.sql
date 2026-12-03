@@ -139,13 +139,13 @@ CREATE TABLE automation_nodes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),comp
 CREATE TABLE automation_connections(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,flow_id uuid);
 CREATE TABLE automation_enrollments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,flow_id uuid,entity_id text,entity_type text,status text,created_at timestamptz DEFAULT now());
 CREATE TABLE automation_queue(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,flow_id uuid,entity_type text,entity_id text,status text,context_json jsonb);
-CREATE TABLE automation_trigger_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,entity_type text,entity_id text,trigger_event text,payload jsonb,processed boolean DEFAULT false);
+CREATE TABLE automation_trigger_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,entity_type text,entity_id text,trigger_event text,payload jsonb,processed boolean DEFAULT false,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE flow_execution_runs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,flow_id uuid,input_json jsonb);
 CREATE TABLE email_inbox(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,matched_contact_id uuid,headers jsonb,metadata jsonb,from_email text,raw_text text,received_at timestamptz DEFAULT now());
 CREATE TABLE email_delivery_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,metadata jsonb);
-CREATE TABLE whatsapp_messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,contact_id uuid,direction text,metadata jsonb);
+CREATE TABLE whatsapp_messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,contact_id uuid,direction text,metadata jsonb,wa_number_id uuid,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE company_openwa_jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,contact_id uuid,source_queue_id uuid,status text);
-CREATE TABLE company_openwa_messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,contact_id uuid,request_id uuid,direction text,body text);
+CREATE TABLE company_openwa_messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,contact_id uuid,request_id uuid,direction text,body text,session_id uuid,chat_id text,status text,media_path text,media_type text,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE quote_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,quote_id uuid,name text,unit_price numeric);
 CREATE TABLE quotes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,opportunity_id uuid,total numeric);
 CREATE TABLE orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,opportunity_id uuid,deleted_at timestamptz,work_start_date date,work_end_date date);

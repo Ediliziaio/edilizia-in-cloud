@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analizzaPreventivo, analisiVuota, budgetAnalisi, centesimiCosto, prezzoDaCosto, quoteCostiComuni, risorsaVuota, soldi, type VoceAnalisi } from "@/lib/preventivi/analisiCosti";
+import { pdfAnalisiCosti } from "@/lib/preventivi/pdfAnalisiCosti";
 import { cercaPrezzoAnalisi, simulaPrezzoConCostiComuni } from "@/lib/preventivi/analisiCostiEditor";
 
 const riga = (id: string, vendita: number, quantita = 1, inclusa = true): VoceAnalisi => ({
@@ -22,6 +23,32 @@ describe("Analisi dei costi del preventivo", () => {
     });
   });
 
+  it("una vendita mancante non diventa un ricavo zero né un margine definitivo", () => {
+    const voce: VoceAnalisi = { ...riga("a", 125), vendita: null, prezzo: null, costoUnitario: 100 };
+    const parziale = analizzaPreventivo(analisiVuota(), [voce], 0);
+    expect(parziale).toMatchObject({ costo: 10000, incompleto: true, costiIncompleti: false, mancanti: 1, margine: null, percentuale: null, ricarico: null });
+    expect(budgetAnalisi(parziale)).toEqual({a:100});
+    const senzaCosto=analizzaPreventivo(analisiVuota(),[{...voce,costoUnitario:null}],0);
+    expect(senzaCosto.costiIncompleti).toBe(true);
+    expect(budgetAnalisi(senzaCosto)).toEqual({});
+    const completato = analizzaPreventivo(analisiVuota(), [{ ...voce, vendita: 125, prezzo: 125 }], 125);
+    expect(completato).toMatchObject({ incompleto: false, margine: 2500, percentuale: 20, ricarico: 25 });
+  });
+  it("rifiuta costo o obiettivo non finiti e costo negativo senza inventare prezzi", () => {
+    for (const costo of [NaN, Infinity, -1]) expect(prezzoDaCosto(costo, 20, "margine")).toBeNull();
+    for (const obiettivo of [NaN, Infinity]) expect(prezzoDaCosto(100, obiettivo, "ricarico")).toBeNull();
+    expect(prezzoDaCosto(0, 20, "margine")).toBe(0);
+  });
+  it("l’analisi PDF resta interna e segnala la vendita aperta senza falso margine", async () => {
+    const voce: VoceAnalisi = { ...riga("a", 125), vendita: null, prezzo: null, costoUnitario: 100 };
+    const analisi = analizzaPreventivo(analisiVuota(), [voce], 0);
+    const blob = pdfAnalisiCosti({titolo:"Preventivo locale",numero:"P-TEST",revisione:"Bozza"},analisi);
+    const testo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsText(blob);});
+    expect(testo).toContain("DOCUMENTO INTERNO");
+    expect(testo).toContain("(Parziale)");
+    expect(testo).toContain("(Da completare)");
+    expect(testo).not.toContain("(-100,00");
+  });
   it("ricalcola il materiale per unità, mantiene il trasporto a corpo e attribuisce i costi comuni una sola volta", () => {
     const analisi = analisiVuota();
     analisi.voci.a = [

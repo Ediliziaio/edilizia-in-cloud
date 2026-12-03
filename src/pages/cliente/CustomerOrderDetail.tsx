@@ -52,11 +52,13 @@ export default function CustomerOrderDetail() {
 
   // Le rate con la regola della scheda commessa (piano rate o piano storico, varianti approvate,
   // fatture pagate in parte): saldo e prossimo pagamento sono il residuo vero.
-  const { data: rate = [] } = useQuery({
+  const { data: risultatoRate, isPending: ratePending, isFetching: rateFetching, isPlaceholderData: ratePlaceholder, isError: rateError } = useQuery({
     queryKey: ["customer-order-installments", user?.id, order?.id],
     queryFn: () => leggiRateCliente(order!.id),
     enabled: !!order?.id && !!user?.id,
   });
+  const rate = useMemo(() => risultatoRate?.rate ?? [], [risultatoRate?.rate]);
+  const rateIncerte = rateError || ratePending || rateFetching || ratePlaceholder || !risultatoRate || risultatoRate.pianiDaVerificare.some(p => p.order_id === order?.id);
   const riepilogo = useMemo(() => {
     const { totale, pagato, residuo, finanziamento } = riepilogoCommesse(rate);
     return { totale, pagato, daPagare: residuo, finanziamento };
@@ -173,11 +175,11 @@ export default function CustomerOrderDetail() {
             <CreditCard className="h-5 w-5 text-primary" />
           </div>
           <div className="min-w-0">
-            <p className={pagamentoScaduto ? "text-sm font-semibold text-destructive" : "text-sm font-semibold"}>
-              {nextUnpaidInstallment ? (pagamentoScaduto ? "Pagamento scaduto" : "Prossimo pagamento") : "Pagamenti completati"}
+            <p className={!rateIncerte && pagamentoScaduto ? "text-sm font-semibold text-destructive" : "text-sm font-semibold"}>
+              {rateIncerte ? "Pagamenti da verificare" : nextUnpaidInstallment ? (pagamentoScaduto ? "Pagamento scaduto" : "Prossimo pagamento") : "Pagamenti completati"}
             </p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              {nextUnpaidInstallment
+              {rateIncerte ? "Contatta l’ufficio per conoscere gli importi e le scadenze." : nextUnpaidInstallment
                 ? `${nextUnpaidInstallment.label}: ${formatCurrency(nextUnpaidInstallment.residuo)}${nextUnpaidInstallment.expected_date ? ` entro ${formatDate(nextUnpaidInstallment.expected_date)}` : ""}`
                 : "Non risultano rate aperte per questo ordine."}
             </p>
@@ -292,13 +294,13 @@ export default function CustomerOrderDetail() {
       <CustomerOrderAttachments orderId={order.id} />
 
       {/* Financial Summary */}
-      <CustomerFinancialSummary
+      {!rateIncerte && <CustomerFinancialSummary
         totalAmount={order.total_amount}
-        vatRate={order.vat_rate || 22}
+        vatRate={order.vat_rate ?? 22}
         paymentType={order.payment_type || 'standard'}
         regola={riepilogo}
         hasBuildingBonus={order.has_building_bonus}
-      />
+      />}
 
       {/* Storico stati ora incluso nella TimelineCantiere sopra */}
     </div>

@@ -6,7 +6,7 @@ import {MemoryRouter} from 'react-router-dom';
 const mock=vi.hoisted(()=>({revision:vi.fn(),authorized:true,reads:[] as string[]}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'company'},user:{id:'user'}})}));
 vi.mock('@/hooks/useFeatureFlags',()=>({useFeatureFlags:()=>({isFeatureEnabled:()=>true})}));
-vi.mock('@/lib/queryPersister',()=>({removeIdentityQueryCache:vi.fn(async()=>{return undefined as undefined;})}));
+vi.mock('@/lib/queryPersister',()=>({removeIdentityQueryCache:vi.fn(async()=>true)}));
 vi.mock('@/hooks/use-mobile',()=>({useIsMobile:()=>false}));
 vi.mock('@/hooks/campo/useNetworkStatus',()=>({useNetworkStatus:()=>true}));
 vi.mock('@/hooks/useVociImpostazioni',()=>({useVociImpostazioni:()=>({voci:[] as any[]})}));

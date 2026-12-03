@@ -6,6 +6,13 @@ import { useMemo } from "react";
 export interface SezionaleIva { id: string; codice: string; nome: string; lato: "vendite" | "acquisti" }
 export interface ProtocolloIva { id: string; sezionale_id: string; documento_id: string; lato: "vendite" | "acquisti"; anno: number; numero: number; data_registrazione: string }
 export const chiaveProtocolloIva = (lato: string, id: string) => `${lato}:${id}`;
+/** I protocolli legacy non specificano la fonte: non attribuire quelli ambigui. */
+export function protocolloPerRiga<T>(protocolli: ReadonlyMap<string, T>, riga: {
+  side: string; documentId: string; protocolAmbiguous?: boolean;
+}): T | undefined {
+  return riga.protocolAmbiguous ? undefined : protocolli.get(chiaveProtocolloIva(riga.side, riga.documentId));
+}
+
 
 export function useRegistriIva(company: string | undefined | null) {
   const qc = useQueryClient();

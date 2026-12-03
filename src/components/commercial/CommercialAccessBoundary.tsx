@@ -12,6 +12,24 @@ import {useT} from '@/lib/campo/lingua/LinguaCampo';
 import {Button} from '@/components/ui/button';
 // A private opportunity can have descendants on every company module.
 const COMMERCIAL_PATH=/^\/azienda(?:\/|$)/;
+// La purga della cache persistita serve UNA volta per revisione: senza memoria fra una
+// ricarica e l'altra ripartiva a ogni F5 (seenRevision e' un ref), cancellando IndexedDB
+// e tutte le query in corso mentre l'utente guardava «Verifica autorizzazioni…».
+// Una sola chiave: l'ULTIMA identita' + revisione per cui la cache e' stata ripulita. Se
+// cambia l'utente, l'azienda o la revisione non corrisponde, si ripulisce — anche dopo un
+// rimontaggio, quando il ref e' gia' tornato vuoto.
+// La versione precedente poteva registrare la pulizia prima della sua conclusione.
+const CHIAVE_PURGA='eic-commercial-purga-v2';
+const improntaPurga=(userId:string|undefined,companyId:string|undefined,revision:number)=>`${userId??''}:${companyId??''}:${revision}`;
+function purgaGiaFatta(impronta:string):boolean{
+ try{return window.localStorage.getItem(CHIAVE_PURGA)===impronta;}catch{return false;}
+}
+function ricordaPurga(impronta:string){
+ try{window.localStorage.setItem(CHIAVE_PURGA,impronta);}catch{/* niente memoria: si ripulisce di nuovo, come prima */}
+}
+function dimenticaPurga(){
+ try{window.localStorage.removeItem(CHIAVE_PURGA);}catch{/* senza memoria il prossimo accesso ripete la pulizia */}
+}
 export function CommercialAccessBoundary({children}:{children:ReactNode}){
  const t=useT();const {effectiveCompany,user}=useAuth();const companyId=effectiveCompany?.id;const flags=useFeatureFlags();const advanced=flags.isFeatureEnabled('crm_advanced_access');const cache=useQueryClient();const location=useLocation();const relevant=COMMERCIAL_PATH.test(location.pathname);
  const identityKey=`${companyId??''}:${user?.id??''}`;const activeIdentity=useRef(identityKey);useLayoutEffect(()=>{activeIdentity.current=identityKey;},[identityKey]);
@@ -28,23 +46,29 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
    const changedIdentity=!!previous&&!sameIdentity;
    // A previous deployment may have persisted private descendants under unknown
    // keys. Remove every cached row before allowing the first protected render.
-   if(changedIdentity||(!previous&&revision>0)){
+   // Una volta per revisione: la memoria sta in localStorage, non in un ref, altrimenti
+   // ogni ricarica della pagina rifaceva la purga da capo.
+   const impronta=improntaPurga(user?.id,companyId,revision);
+   if(changedIdentity||(!previous&&revision>0&&!purgaGiaFatta(impronta))){
+    dimenticaPurga();
     await cache.cancelQueries({predicate:q=>q.queryKey[0]!=='commercial-revision-schema'});assertCurrent();
-    await removeIdentityQueryCache(user?.id??null);assertCurrent();
+    const cancellata=await removeIdentityQueryCache(user?.id??null);assertCurrent();
     cache.removeQueries({predicate:q=>q.queryKey[0]!=='commercial-revision-schema'});
+    if(cancellata)ricordaPurga(impronta);
     setBlocked(false);setChecking(false);
-   }else if(sameIdentity&&previous.revision!==revision){window.dispatchEvent(new CustomEvent(COMMERCIAL_REVOKED_EVENT,{detail:{companyId}}));}
+   }else if(sameIdentity&&previous.revision!==revision){dimenticaPurga();window.dispatchEvent(new CustomEvent(COMMERCIAL_REVOKED_EVENT,{detail:{companyId}}));}
    assertCurrent();seenRevision.current={companyId:companyId!,userId:user!.id,revision};accept();
    return {supported:true,revision};
   }catch(error){if(isCurrent())window.dispatchEvent(new CustomEvent(COMMERCIAL_REVOKED_EVENT,{detail:{companyId}}));throw error;}
  }});
  useEffect(()=>{
   if(!companyId||!user?.id||!schema.data?.supported)return;let closed=false;let purging=false;const isCurrent=()=>!closed&&activeIdentity.current===identityKey;
-  const verify=()=>cache.fetchQuery({queryKey:['commercial-revision-schema',companyId,user.id,advanced],staleTime:0});
-  const purge=()=>{if(!isCurrent()||purging)return;purging=true;setBlocked(true);void removeIdentityQueryCache(user.id);
-   void cache.cancelQueries({predicate:q=>q.queryKey[0]!=='commercial-revision-schema'}).then(()=>{
+  const verify=()=>cache.fetchQuery<{supported:boolean;revision:number}>({queryKey:['commercial-revision-schema',companyId,user.id,advanced],staleTime:0});
+  const purge=()=>{if(!isCurrent()||purging)return;purging=true;setBlocked(true);dimenticaPurga();const cancellazione=removeIdentityQueryCache(user.id);
+   void cache.cancelQueries({predicate:q=>q.queryKey[0]!=='commercial-revision-schema'}).then(async()=>{
     if(!isCurrent())return;cache.removeQueries({predicate:q=>q.queryKey[0]!=='commercial-revision-schema'});setEpoch(e=>e+1);
-    void verify().then(()=>{purging=false;if(isCurrent())setBlocked(false);},()=>{purging=false;/* Keep sensitive views closed until a successful retry. */});
+    const cancellata=await cancellazione;if(!isCurrent())return;
+    void verify().then(result=>{purging=false;if(isCurrent()){if(cancellata&&result.supported)ricordaPurga(improntaPurga(user.id,companyId,result.revision));setBlocked(false);}},()=>{purging=false;/* Keep sensitive views closed until a successful retry. */});
    });
   };
   const onRevoke=(event:Event)=>{if((event as CustomEvent<{companyId?:string}>).detail?.companyId===companyId)purge();};
@@ -57,7 +81,7 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
   const channel=supabase.channel(`commercial-revocation:${companyId}:${user.id}:${crypto.randomUUID()}`).on('postgres_changes',{event:'*',schema:'public',table:'commercial_access_revisions',filter:`company_id=eq.${companyId}`},purge).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')onChannelLost();});
   return()=>{closed=true;window.removeEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.removeEventListener('focus',onFocus);void supabase.removeChannel(channel);};
  },[companyId,user?.id,schema.data?.supported,cache,advanced,identityKey]);
- const status=<section role={schema.isError?'alert':'status'} className="space-y-3 rounded border p-5"><p>{t(schema.isError?'Impossibile verificare le autorizzazioni. Riprova.':'Verifica autorizzazioni…')}</p>{schema.isError&&<Button type="button" onClick={()=>void schema.refetch().then(result=>{if(!result.isError){setBlocked(false);setChecking(false);}})}>{t('Riprova')}</Button>}</section>;
+ const status=<section role={schema.isError?'alert':'status'} className="mx-auto mt-10 max-w-sm space-y-3 rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground shadow-sm"><p>{t(schema.isError?'Impossibile verificare le autorizzazioni. Riprova.':'Verifica autorizzazioni…')}</p>{schema.isError&&<Button type="button" onClick={()=>void schema.refetch().then(result=>{if(!result.isError){setBlocked(false);setChecking(false);}})}>{t('Riprova')}</Button>}</section>;
  if(relevant&&(schema.isError||schema.isPending||blocked||acceptedIdentity!==identityKey))return status;
  // A focus check conceals and disables the mounted view. Unchanged permissions
  // preserve drafts; a real revocation or verification error unmounts and purges it.

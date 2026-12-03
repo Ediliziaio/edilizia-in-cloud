@@ -120,7 +120,8 @@ export function prezziTariffaRegionale(v: PrezzarioVoce, ricarico = 0) {
   if (!conversione) return null;
   const base = Number(v.prezzo) / conversione.fattore;
   return {
-    costo: Math.round(base * 1e4) / 1e4,
+    riferimento: Math.round(base * 1e4) / 1e4,
+    costo: null as number | null,
     vendita: Math.round(base * (1 + ricarico / 100) * 1e4) / 1e4,
   };
 }
@@ -135,11 +136,11 @@ export function erroreVoceTariffa(
   if (!c) return "Unità non supportata dal listino servizi";
   if (!Number.isFinite(ricarico) || ricarico < 0) return "Ricarico non valido";
   const p = prezziTariffaRegionale(v, ricarico)!;
-  if (p.costo <= 0 || p.vendita <= 0 || p.costo >= 1e8 || p.vendita >= 1e8)
+  if (p.riferimento <= 0 || p.vendita <= 0 || p.riferimento >= 1e8 || p.vendita >= 1e8)
     return "Prezzo convertito fuori dai limiti del listino";
   // Non perdere più di mezzo centesimo per UNA unità originale del prezzario.
   if (
-    Math.abs(p.costo * c.fattore - Number(v.prezzo)) > 0.005001 ||
+    Math.abs(p.riferimento * c.fattore - Number(v.prezzo)) > 0.005001 ||
     Math.abs(p.vendita * c.fattore - Number(v.prezzo) * (1 + ricarico / 100)) >
       0.005001
   )
