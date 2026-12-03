@@ -50,6 +50,14 @@ class ActivationRunnerContract(unittest.TestCase):
         )
         self.assertEqual(diagnose('CONTEXT: EIC_MARGIN_INTERNAL_RAW_BOUNDARY private.example'), {})
 
+    def test_commission_contract_withholds_definition_and_detail(self):
+        diagnose = prepare_runner()['arcore_diagnostics']
+        self.assertEqual(
+            diagnose('ERROR: EIC_COMMISSION_CALLER_BOUNDARY public.example()\nDETAIL: private payload'),
+            {'financial_contract': 'EIC_COMMISSION_CALLER_BOUNDARY', 'function': 'public.example'},
+        )
+        self.assertEqual(diagnose('DETAIL: EIC_COMMISSION_RAW_SOURCE private.example'), {})
+
 
 if __name__ == '__main__':
     unittest.main()

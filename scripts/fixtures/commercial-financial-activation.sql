@@ -27,6 +27,12 @@ INSERT INTO public.orders(id,company_id,description,total_amount,financing_cost,
  ('ac100000-0000-4000-a000-000000000043','ac100000-0000-4000-a000-000000000001','Visible cost synthetic',1500,0,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000022');
 INSERT INTO public.company_costs(company_id,order_id,name,amount,cost_type,due_date) VALUES
  ('ac100000-0000-4000-a000-000000000001','ac100000-0000-4000-a000-000000000043','Synthetic compatibility cost',200,'variable','2026-12-03');
+-- Seed an uncalculated native commission while replica mode suppresses all
+-- business triggers. The operational save below must recalculate it normally.
+INSERT INTO public.salespeople(id,company_id,user_id,first_name,last_name,compensation_mode)
+ VALUES('ac100000-0000-4000-a000-000000000061','ac100000-0000-4000-a000-000000000001','ac100000-0000-4000-a000-000000000013','Synthetic','Salesperson','only_commission');
+INSERT INTO public.order_salespeople(order_id,salesperson_id,commission_type,commission_value,commission_amount)
+ VALUES('ac100000-0000-4000-a000-000000000043','ac100000-0000-4000-a000-000000000061','percentage_sold',10,0);
 -- Parent payment flags remain false: the restricted actor must still respect
 -- the paid installment even when its financial RLS hides this child row.
 INSERT INTO public.order_installments(order_id,type,amount,is_paid)
@@ -157,6 +163,7 @@ BEGIN
    IF actual_economics IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_ORDER_LOST';END IF;
    IF actor='ac100000-0000-4000-a000-000000000012' THEN
     IF actual_economics->'costo_diretto' IS DISTINCT FROM to_jsonb(200::numeric) THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_PERMISSION_LOST';END IF;
+    IF NOT (actual_economics ? 'costo_provvigioni') OR actual_economics->'costo_provvigioni' IS DISTINCT FROM to_jsonb(150::numeric) THEN RAISE EXCEPTION 'EIC_ARCORE_COMMISSION_PROJECTION_LOST';END IF;
    ELSIF actual_economics->'costo_diretto' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_MASK_LOST';END IF;
   END IF;
    IF public.commercial_can_access('ac100000-0000-4000-a000-000000000001','calendar','ac100000-0000-4000-a000-000000000031','view') OR EXISTS(SELECT 1 FROM public.marketing_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_PRIVATE_DRAFT_LEAK';END IF;
@@ -183,6 +190,9 @@ BEGIN
    saved:=public.commessa_salva('ac100000-0000-4000-a000-000000000040',
     '{"description":"Operational description updated"}',NULL,NULL,NULL,NULL,NULL);
    IF saved IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_SAVE_MISSING';END IF;
+   saved:=public.commessa_salva('ac100000-0000-4000-a000-000000000043',
+    '{"description":"Operational commission description updated"}',NULL,NULL,NULL,NULL,NULL);
+   IF saved IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_COMMISSION_DESCRIPTION_SAVE_MISSING';END IF;
    -- These are the essential red-regression preconditions: the child exists
    -- but its row is hidden, and no parent paid flag can accidentally mask loss
    -- of the new privileged history check.
@@ -215,6 +225,10 @@ BEGIN
    FROM private.office_projection_fields f CROSS JOIN public.orders o
    WHERE f.table_name='orders' AND o.id='ac100000-0000-4000-a000-000000000040';
    IF protected_after IS DISTINCT FROM protected_before THEN RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_SAVE_CHANGED_PROTECTED_COLUMNS';END IF;
+   IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id='ac100000-0000-4000-a000-000000000043' AND total_amount=1500
+    AND description='Operational commission description updated')
+   OR NOT EXISTS(SELECT 1 FROM public.order_salespeople WHERE order_id='ac100000-0000-4000-a000-000000000043'
+    AND salesperson_id='ac100000-0000-4000-a000-000000000061' AND commission_amount=150) THEN RAISE EXCEPTION 'EIC_ARCORE_COMMISSION_DESCRIPTION_REFRESH_LOST';END IF;
   END IF;
   IF actor='ac100000-0000-4000-a000-000000000011' AND NOT EXISTS(
    SELECT 1 FROM public.orders WHERE id='ac100000-0000-4000-a000-000000000040'
@@ -223,4 +237,23 @@ BEGIN
   IF (SELECT deleted_at FROM public.orders WHERE id='ac100000-0000-4000-a000-000000000042') IS NOT NULL THEN RAISE EXCEPTION 'EIC_ARCORE_FORBIDDEN_MUTATION';END IF;
  END LOOP;
 END $roles$;
+-- Exercise both native callback families under actual backend authority;
+-- changing claims alone would not satisfy the BEFORE trigger's role guard.
+SET LOCAL request.jwt.claim.sub='';
+SET LOCAL request.jwt.claims='{"role":"service_role"}';
+SET LOCAL request.jwt.claim.role='service_role';
+SET LOCAL ROLE service_role;
+DO $commission_service_callbacks$
+BEGIN
+ UPDATE public.order_salespeople SET commission_value=20
+ WHERE order_id='ac100000-0000-4000-a000-000000000043' AND salesperson_id='ac100000-0000-4000-a000-000000000061';
+ IF NOT FOUND THEN RAISE EXCEPTION 'EIC_ARCORE_SERVICE_COMMISSION_ROW_MISSING';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_salespeople WHERE order_id='ac100000-0000-4000-a000-000000000043'
+  AND salesperson_id='ac100000-0000-4000-a000-000000000061' AND commission_amount=300) THEN RAISE EXCEPTION 'EIC_ARCORE_SERVICE_COMMISSION_CALCULATION_LOST';END IF;
+ -- A value-preserving update tests the installment callback after all paid-row
+ -- privacy assertions; the paid seed and original amount are left intact.
+ UPDATE public.order_installments SET amount=amount WHERE order_id='ac100000-0000-4000-a000-000000000040';
+ IF NOT FOUND THEN RAISE EXCEPTION 'EIC_ARCORE_SERVICE_INSTALLMENT_ROW_MISSING';END IF;
+END $commission_service_callbacks$;
+RESET ROLE;
 ROLLBACK;

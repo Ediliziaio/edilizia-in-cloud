@@ -335,6 +335,103 @@ BEGIN
  END LOOP;
 END $mutators$;
 
+-- Rebind four exact native internal call sites only. No public dispatcher,
+-- invoker clone, calculator formula, table policy or EXECUTE grant changes.
+DO $commission_internal_callbacks$
+DECLARE public_calc record;public_refresh record;raw_calc record;raw_refresh record;
+ caller record;link record;routine record;before_body text;after_body text;definition text;target_name text;normalized text;
+ unchanged_before jsonb:='[]';changed_before jsonb:='[]';expected_columns text[];
+ old_begin text:=E'\nBEGIN\n';
+ new_begin text:=$before_authorization$
+DECLARE v_native_role text;
+BEGIN
+  -- A BEFORE trigger runs before the row's WITH CHECK. Mirror native write
+  -- authority before reading actual order values; JWT claims are not authority.
+  v_native_role:=coalesce(nullif(nullif(current_setting('role',true),'none'),''),session_user::text);
+  IF v_native_role='authenticated' THEN
+    IF auth.uid() IS NULL OR NOT (
+      coalesce(public.has_role(auth.uid(),'super_admin'::public.app_role),false)
+      OR (coalesce(public.has_role(auth.uid(),'company_admin'::public.app_role),false)
+          AND coalesce(public.get_order_company_id(NEW.order_id)=public.get_user_company_id(auth.uid()),false))) THEN
+      RAISE EXCEPTION 'Operazione non consentita' USING ERRCODE='42501';
+    END IF;
+    IF public.commercial_ancestor_access(NULL::uuid,to_jsonb(NEW),CASE TG_OP WHEN 'INSERT' THEN 'create' ELSE 'edit' END) IS NOT TRUE THEN
+      RAISE EXCEPTION 'Operazione non consentita' USING ERRCODE='42501';
+    END IF;
+  ELSIF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=v_native_role AND (rolsuper OR rolbypassrls)) THEN
+    RAISE EXCEPTION 'Operazione non consentita' USING ERRCODE='42501';
+  END IF;
+$before_authorization$;
+BEGIN
+ SELECT * INTO public_calc FROM pg_proc WHERE oid=to_regprocedure('public.calculate_order_salesperson_commission(uuid,uuid,text,numeric)');
+ SELECT * INTO public_refresh FROM pg_proc WHERE oid=to_regprocedure('public.refresh_order_salespeople_commissions(uuid)');
+ FOR caller IN SELECT p.* FROM pg_proc p WHERE p.oid IN(public_calc.oid,public_refresh.oid) LOOP
+  IF caller.prosecdef OR caller.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+   OR NOT has_function_privilege('authenticated',caller.oid,'EXECUTE') OR has_function_privilege('anon',caller.oid,'EXECUTE')
+   OR NOT has_function_privilege('service_role',caller.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_COMMISSION_PUBLIC_BOUNDARY';END IF;
+  normalized:=replace(replace(caller.prosrc,'public.commercial_guard_rpc_'||caller.oid,'public.commercial_guard_rpc_BIND'),'private.commercial_rls_rpc_'||caller.oid,'private.commercial_rls_rpc_BIND');
+  IF md5(normalized)<>(CASE WHEN caller.oid=public_calc.oid THEN '9e25009c238e365ef9062a5414ae137f' ELSE 'cae3c1f98100bcc2e7e400b0aa28924b' END) THEN RAISE EXCEPTION 'EIC_COMMISSION_PUBLIC_SOURCE';END IF;
+  unchanged_before:=unchanged_before||jsonb_build_array(to_jsonb(caller));
+ END LOOP;
+ IF public_calc.oid IS NULL OR public_refresh.oid IS NULL OR public_calc.prorettype<>'numeric'::regtype OR public_calc.proretset
+ OR public_refresh.prorettype<>'void'::regtype OR public_refresh.proretset THEN RAISE EXCEPTION 'EIC_COMMISSION_PUBLIC_SHAPE';END IF;
+ SELECT * INTO raw_calc FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||public_calc.oid AND proargtypes=public_calc.proargtypes;
+ SELECT * INTO raw_refresh FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||public_refresh.oid AND proargtypes=public_refresh.proargtypes;
+ FOR caller IN SELECT p.* FROM pg_proc p WHERE p.oid IN(raw_calc.oid,raw_refresh.oid) LOOP
+  IF NOT caller.prosecdef OR caller.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+   OR caller.proowner<>public_calc.proowner OR caller.proowner<>public_refresh.proowner
+   OR has_function_privilege('authenticated',caller.oid,'EXECUTE') OR has_function_privilege('anon',caller.oid,'EXECUTE') OR has_function_privilege('service_role',caller.oid,'EXECUTE')
+   OR EXISTS(SELECT 1 FROM aclexplode(coalesce(caller.proacl,acldefault('f',caller.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>caller.proowner) THEN RAISE EXCEPTION 'EIC_COMMISSION_RAW_BOUNDARY';END IF;
+ END LOOP;
+ IF raw_calc.oid IS NULL OR raw_refresh.oid IS NULL OR md5(raw_calc.prosrc)<>'64972587c87a287d646dd86b2d0165cd'
+ OR raw_calc.prorettype<>'numeric'::regtype OR raw_calc.proretset OR md5(raw_refresh.prosrc)<>'6fe594918b49b88e644f6d93d3a2ad7c'
+ OR raw_refresh.prorettype<>'void'::regtype OR raw_refresh.proretset THEN RAISE EXCEPTION 'EIC_COMMISSION_RAW_SOURCE';END IF;
+ unchanged_before:=unchanged_before||jsonb_build_array(to_jsonb(raw_calc));
+ -- The public restricted implementations retain their complete existing source.
+ FOR caller IN SELECT p.* FROM pg_proc p WHERE p.pronamespace='private'::regnamespace AND
+  ((p.proname='commercial_rls_rpc_'||public_calc.oid AND p.proargtypes=public_calc.proargtypes)
+  OR(p.proname='commercial_rls_rpc_'||public_refresh.oid AND p.proargtypes=public_refresh.proargtypes)) LOOP
+  IF caller.prosecdef THEN RAISE EXCEPTION 'EIC_COMMISSION_INVOKER_BOUNDARY';END IF;
+  unchanged_before:=unchanged_before||jsonb_build_array(to_jsonb(caller));
+ END LOOP;
+ FOR routine IN SELECT * FROM (VALUES
+  ('public.set_order_salesperson_commission_amount()','c65b1f9f4f0a9c1c40e858eff482ff68','public.calculate_order_salesperson_commission(','calc','public.order_salespeople','trg_set_order_salesperson_commission_amount',23,ARRAY['order_id','salesperson_id','commission_type','commission_value']),
+  ('public.refresh_order_salespeople_commissions_from_order()','714ece86c8bd3de639188402d846c032','public.refresh_order_salespeople_commissions(','refresh','public.orders','trg_refresh_order_salespeople_commissions_from_order',17,ARRAY['total_amount','vat_rate','deposit_amount','deposit_paid','deposit_2_amount','deposit_2_paid','balance_amount','balance_paid','financing_amount','financing_paid','financing_cost']),
+  ('public.refresh_order_salespeople_commissions_from_installment()','05038e35b75dd5bda1464964c75df968','public.refresh_order_salespeople_commissions(','refresh','public.order_installments','trg_refresh_order_salespeople_commissions_from_installment',29,ARRAY['amount','is_paid','type']),
+  ('@raw_refresh','6fe594918b49b88e644f6d93d3a2ad7c','public.calculate_order_salesperson_commission(','calc',NULL,NULL,0,NULL)
+ ) r(signature,expected_md5,callsite,target,parent_table,trigger_name,trigger_type,columns) LOOP
+  SELECT * INTO caller FROM pg_proc WHERE oid=CASE WHEN routine.signature='@raw_refresh' THEN raw_refresh.oid ELSE to_regprocedure(routine.signature)::oid END;
+  IF NOT FOUND OR NOT caller.prosecdef OR caller.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+   OR caller.proowner<>raw_calc.proowner OR md5(caller.prosrc)<>routine.expected_md5
+   OR has_function_privilege('authenticated',caller.oid,'EXECUTE') OR has_function_privilege('anon',caller.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_COMMISSION_CALLER_BOUNDARY %',routine.signature;END IF;
+  IF routine.signature<>'@raw_refresh' THEN
+   IF caller.prorettype<>'trigger'::regtype OR caller.proretset OR NOT has_function_privilege('service_role',caller.oid,'EXECUTE')
+    OR EXISTS(SELECT 1 FROM aclexplode(coalesce(caller.proacl,acldefault('f',caller.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(caller.proowner,'service_role'::regrole)) THEN RAISE EXCEPTION 'EIC_COMMISSION_TRIGGER_ACL %',routine.signature;END IF;
+   IF (SELECT count(*) FROM pg_trigger WHERE tgfoid=caller.oid)<>1 THEN RAISE EXCEPTION 'EIC_COMMISSION_TRIGGER_LINK %',routine.signature;END IF;
+   SELECT * INTO link FROM pg_trigger WHERE tgfoid=caller.oid;
+   SELECT array_agg(a.attname::text ORDER BY x.ordinality) INTO expected_columns FROM unnest(link.tgattr::smallint[])WITH ORDINALITY x(attnum,ordinality)JOIN pg_attribute a ON a.attrelid=link.tgrelid AND a.attnum=x.attnum;
+   IF link.tgrelid<>to_regclass(routine.parent_table) OR link.tgname<>routine.trigger_name OR link.tgtype<>routine.trigger_type OR link.tgenabled<>'O'
+    OR link.tgisinternal OR link.tgqual IS NOT NULL OR link.tgconstraint<>0 OR expected_columns IS DISTINCT FROM routine.columns
+    OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=link.tgrelid AND relrowsecurity) THEN RAISE EXCEPTION 'EIC_COMMISSION_TRIGGER_LINK %',routine.signature;END IF;
+  END IF;
+  before_body:=caller.prosrc;
+  IF cardinality(string_to_array(before_body,routine.callsite))<>2 THEN RAISE EXCEPTION 'EIC_COMMISSION_CALLSITE %',routine.signature;END IF;
+  target_name:=CASE routine.target WHEN 'calc' THEN raw_calc.proname ELSE raw_refresh.proname END;
+  after_body:=replace(before_body,routine.callsite,format('private.%I(',target_name));
+  IF routine.signature='public.set_order_salesperson_commission_amount()' THEN
+   IF cardinality(string_to_array(after_body,old_begin))<>2 THEN RAISE EXCEPTION 'EIC_COMMISSION_BEFORE_MARKER';END IF;
+   after_body:=replace(after_body,old_begin,new_begin);
+  END IF;
+  IF replace(replace(after_body,new_begin,old_begin),format('private.%I(',target_name),routine.callsite)<>before_body THEN RAISE EXCEPTION 'EIC_COMMISSION_REWRITE %',routine.signature;END IF;
+  definition:=pg_get_functiondef(caller.oid);
+  IF cardinality(string_to_array(definition,before_body))<>2 THEN RAISE EXCEPTION 'EIC_COMMISSION_DEFINITION %',routine.signature;END IF;
+  EXECUTE replace(definition,before_body,after_body);
+  changed_before:=changed_before||jsonb_build_array(jsonb_build_object('before',to_jsonb(caller),'after_body',after_body));
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(unchanged_before) old WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=(old.value->>'oid')::oid AND to_jsonb(p)=old.value))
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(changed_before) old WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=(old.value->'before'->>'oid')::oid AND p.prosrc=(old.value->>'after_body') AND(to_jsonb(p)-'prosrc')=((old.value->'before')-'prosrc'))) THEN RAISE EXCEPTION 'EIC_COMMISSION_PRESERVATION';END IF;
+END $commission_internal_callbacks$;
+
 -- Internal evaluator-only source binding. Public wrappers and the private base
 -- view remain unchanged; authenticated/anonymous cannot execute this caller.
 DO $margin_evaluator$
@@ -368,7 +465,9 @@ BEGIN
    AND proname='commercial_raw_rpc_'||public_reader.oid AND proargtypes=public_reader.proargtypes;
   IF NOT FOUND OR native_reader.prokind<>'f' OR NOT native_reader.prosecdef OR native_reader.proowner<>base_relation.relowner
   OR native_reader.prolang<>(SELECT oid FROM pg_language WHERE lanname='sql')
-  OR md5(native_reader.prosrc)<>binding.raw_md5 OR pg_get_function_result(native_reader.oid)<>binding.result_shape
+  -- The canonical marginality body differs from hosted only by two comments.
+  OR (md5(native_reader.prosrc)<>binding.raw_md5 AND NOT (binding.signature='public.marginalita_costo_oda(uuid)' AND md5(native_reader.prosrc)='2b6300546eeb264fb73a2efc3e2af773'))
+  OR pg_get_function_result(native_reader.oid)<>binding.result_shape
   OR has_function_privilege('authenticated',native_reader.oid,'EXECUTE') OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
   OR has_function_privilege('service_role',native_reader.oid,'EXECUTE')
   OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_RAW_BOUNDARY %',binding.signature;END IF;
@@ -452,7 +551,9 @@ BEGIN
    AND proname='commercial_raw_rpc_'||public_reader.oid AND proargtypes=public_reader.proargtypes;
   IF NOT FOUND OR native_reader.prokind<>'f' OR NOT native_reader.prosecdef OR native_reader.proowner<>base_relation.relowner
   OR native_reader.prolang<>(SELECT oid FROM pg_language WHERE lanname='sql')
-  OR md5(native_reader.prosrc)<>binding.raw_md5 OR pg_get_function_result(native_reader.oid)<>binding.result_shape
+  -- The canonical marginality body differs from hosted only by two comments.
+  OR (md5(native_reader.prosrc)<>binding.raw_md5 AND NOT (binding.signature='public.marginalita_costo_oda(uuid)' AND md5(native_reader.prosrc)='2b6300546eeb264fb73a2efc3e2af773'))
+  OR pg_get_function_result(native_reader.oid)<>binding.result_shape
   OR has_function_privilege('authenticated',native_reader.oid,'EXECUTE') OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
   OR has_function_privilege('service_role',native_reader.oid,'EXECUTE')
   OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_RAW_BOUNDARY %',binding.signature;END IF;

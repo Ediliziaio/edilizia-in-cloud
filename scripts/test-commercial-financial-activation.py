@@ -15,14 +15,14 @@ def arcore_diagnostics(stderr):
  # Only controlled contract codes and catalog identifiers, never SQL/context.
  for line in stderr.splitlines():
   if not re.search(r'(?:^|\s)ERROR:\s',line):continue
-  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
+  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
   if code:return {'financial_contract':code[1],**({'function':code[2]} if code[2] else {})}
   for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','cannot change return type','permission denied','does not exist'):
    if phrase in line:return {'financial_error_class':phrase}
  return {}
 def arcore_catalog_diagnostics(sql):
  # Only hashes, controlled signatures and role flags from the disposable replay.
- migration=ROOT/'supabase/migrations/20290806110000_commercial_financial_invoker_compatibility.sql'
+ migration=ROOT/'supabase/migrations/20290807110000_commercial_financial_invoker_compatibility.sql'
  expected=re.findall(r"\('public\.([^']+)','([0-9a-f]{32})','([0-9a-f]{32})'\)",migration.read_text())
  if len(expected)!=35:return {'catalog_diagnostics':'unexpected_target_count'}
  values=','.join("('%s','%s','%s')"%(sig,clone,raw) for sig,clone,raw in expected)
@@ -62,7 +62,7 @@ def arcore_catalog_diagnostics(sql):
 source=CANONICAL.read_text()
 diagnostic_anchor='\n            metadata.update(extension_metadata())'
 if source.count(diagnostic_anchor)!=1:raise SystemExit('Canonical diagnostic hook changed')
-source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))\n            if applied and applied[-1]=="20290806110000_commercial_financial_invoker_compatibility.sql": metadata.update(arcore_catalog_diagnostics(sql))')
+source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))\n            if applied and applied[-1]=="20290807110000_commercial_financial_invoker_compatibility.sql": metadata.update(arcore_catalog_diagnostics(sql))')
 anchor="        stage = 'post_replay_guards'"
 if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
