@@ -46,4 +46,8 @@ Integrato `origin/main` alla revisione `de6a0225f`, commit di integrazione `d8ab
 
 La verifica dello stato Supabase precedente al rilascio segnala errori 500 su `company-openwa` e tredici viste preesistenti di tipo definer: non si dichiara che l’intero sistema sia privo di criticità. La lettura effettiva di elenco conversazioni e messaggi Demo 2 nel browser è riuscita; gli invii sono correttamente disabilitati con numero da ricollegare. Nessun invio esterno.
 
-Da completare: migrazioni applicate, CI finale, deploy Cloudflare Pages e controllo della versione effettivamente servita. Un push riuscito non equivale a produzione aggiornata.
+Applicate e riallineate le cinque migrazioni `20290810000000`–`20290810004000`: RLS delle nuove tabelle attiva, vista documentale security-invoker, nessun record di simulazione remoto e lettura del registro Demo 2 riuscita. Progetto Supabase ACTIVE_HEALTHY. Il controllo Cloudflare ha rilevato l’autobuild parallelo ancora attivo: disattivato con il workflow esistente `pages-stato`, verificato `automaticProductionDeploys: false`; la CI pubblica il proprio artefatto validato.
+
+La pipeline preventiva ha inoltre individuato le fixture POS prive del nuovo default SQL `archiviato=false`: aggiornate e aggiunta la regressione che esclude l’attestato archiviato. Le tre suite interessate passano (93 test); le sei suite WhatsApp/testata/pipeline passano (49 test). Il controllo TypeScript globale della revisione integrata è riuscito. Lint mirato su tutti i 67 sorgenti cambiati ha trovato un errore nuovo di conservazione della causa PDF, corretto e ricontrollato. Non sono stati esclusi controlli né aumentate soglie.
+
+Da completare: CI finale, deploy Cloudflare Pages e controllo della versione effettivamente servita. Un push riuscito non equivale a produzione aggiornata.
