@@ -10,12 +10,18 @@ insert into public.profiles(id,company_id,first_name,last_name,email,is_blocked)
 insert into public.user_roles(user_id,role) select id,case when right(id::text,1)='1' then 'company_admin'::public.app_role else 'company_staff'::public.app_role end from public.profiles where id::text like '83330000-%';
 insert into public.staff_permissions(user_id,company_id,permessi_dettagliati,can_view_orders,can_view_costs,can_view_order_amounts,can_manage_purchasing) select id,company_id,true,true,right(id::text,1)='2',false,false from public.profiles where id::text like '83330000-%' and right(id::text,1) in ('2','3');
 insert into public.marketing_pipelines(id,company_id,name) values(md5('load:private')::uuid,'d3330000-0000-4000-a000-000000000001','Riservata');
+insert into public.marketing_pipelines(id,company_id,name) values(md5('load:values')::uuid,'d3330000-0000-4000-a000-000000000001','Valori riservati'),(md5('load:open')::uuid,'d3330000-0000-4000-a000-000000000001','Aperta');
 insert into public.commercial_resource_policies(company_id,resource_type,resource_id,mode) values('d3330000-0000-4000-a000-000000000001','pipeline',md5('load:private')::uuid,'admin');
+insert into public.commercial_resource_policies(company_id,resource_type,resource_id,mode) values('d3330000-0000-4000-a000-000000000001','pipeline',md5('load:values')::uuid,'company');
+insert into public.commercial_resource_grants(company_id,resource_type,resource_id,subject_type,subject_id,effect,actions) values('d3330000-0000-4000-a000-000000000001','pipeline',md5('load:values')::uuid,'user','83330000-0000-4000-a000-000000000002','deny',array['view_values']);
+insert into public.marketing_contacts(id,company_id,first_name) values(md5('load:contact')::uuid,'d3330000-0000-4000-a000-000000000001','Contatto QA');
+insert into public.marketing_opportunities(id,company_id,contact_id,pipeline_id,stage_id,name) values(md5('load:opportunity')::uuid,'d3330000-0000-4000-a000-000000000001',md5('load:contact')::uuid,md5('load:values')::uuid,md5('load:stage')::uuid,'Opportunità valori');
 insert into public.orders(id,company_id,description,total_amount,commercial_pipeline_id)
 select md5('load:order:'||i)::uuid,'d3330000-0000-4000-a000-000000000001','Commessa QA '||i,100,case when i=20 then md5('load:private')::uuid end from unnest(array[1,2,3,4,5,10,20]) i;
 insert into public.orders(id,company_id,description,total_amount) values(md5('load:foreign')::uuid,'d3330000-0000-4000-a000-000000000002','Estranea',100);
 insert into public.orders(id,company_id,description,total_amount,order_type,valorizzazione) values(md5('load:misura')::uuid,'d3330000-0000-4000-a000-000000000001','Appalto a misura',100,'appaltatore_lavoro','a_misura');
 insert into public.quotes(id,company_id,quote_number,created_by) select md5('load:quote:'||i)::uuid,'d3330000-0000-4000-a000-000000000001','QA-'||i,'83330000-0000-4000-a000-000000000001' from generate_series(1,5) i;
+update public.quotes set opportunity_id=md5('load:opportunity')::uuid,commercial_pipeline_id=md5('load:open')::uuid where id=md5('load:quote:1')::uuid;
 update public.orders set quote_id=md5('load:quote:'||i)::uuid from generate_series(1,5) i where id=md5('load:order:'||i)::uuid;
 insert into public.campo_rapportini(id,company_id,order_id,user_id,role_type,data_lavoro,stato,costo_manodopera,presenze_registrate) values
 (md5('load:report:visible')::uuid,'d3330000-0000-4000-a000-000000000001',md5('load:order:10')::uuid,'83330000-0000-4000-a000-000000000001','employee','2026-12-01','approvato',55,'[{"employee_id":"00000000-0000-4000-a000-000000000001","ore":1,"costo":55}]'),
@@ -23,9 +29,10 @@ insert into public.campo_rapportini(id,company_id,order_id,user_id,role_type,dat
 set local session_replication_role=origin;
 
 -- Confronto con l'algoritmo originale completo, ricostruito solo nel test.
-do $$declare d text;begin
- d:=pg_get_functiondef('private.commercial_ancestor_allowed(uuid,uuid,jsonb,text,integer,text[])'::regprocedure);
- d:=replace(d,'private.commercial_ancestor_allowed','private.qa_antenati_originali');
+do $$declare d text;original regprocedure;begin
+ original:=coalesce(to_regprocedure('private.commercial_ancestor_riferimento_114000(uuid,uuid,jsonb,text,integer,text[])'),'private.commercial_ancestor_allowed(uuid,uuid,jsonb,text,integer,text[])'::regprocedure);
+ d:=pg_get_functiondef(original);
+ d:=replace(d,split_part(original::text,'(',1),'private.qa_antenati_originali');
  d:=replace(d,'IF p_action IS DISTINCT FROM ''view_values'' AND field IN','IF field IN');
  execute d;
 end$$;
@@ -34,7 +41,7 @@ declare actor uuid;row jsonb;action text;old_result boolean;new_result boolean;s
 begin
  for actor in select id from public.profiles where id::text like '83330000-%' loop
   perform set_config('request.jwt.claim.sub',actor::text,true);
-  for row in select to_jsonb(o) from public.orders o where o.company_id::text like 'd3330000-%' union all select to_jsonb(q) from public.quotes q where q.company_id='d3330000-0000-4000-a000-000000000001' union all select to_jsonb(r) from public.campo_rapportini r where r.company_id='d3330000-0000-4000-a000-000000000001' loop
+  for row in select to_jsonb(o) from public.orders o where o.company_id::text like 'd3330000-%' union all select to_jsonb(q) from public.quotes q where q.company_id='d3330000-0000-4000-a000-000000000001' union all select to_jsonb(r) from public.campo_rapportini r where r.company_id='d3330000-0000-4000-a000-000000000001' union all select to_jsonb(o) from public.marketing_opportunities o where o.company_id='d3330000-0000-4000-a000-000000000001' loop
    foreach action in array array['view','view_values','edit','delete'] loop
     old_result:=private.qa_antenati_originali(actor,(row->>'company_id')::uuid,row,action);
     new_result:=private.commercial_ancestor_allowed(actor,(row->>'company_id')::uuid,row,action);
@@ -42,6 +49,8 @@ begin
    end loop;
   end loop;
  end loop;
+ select to_jsonb(o) into row from public.orders o where id=md5('load:order:1')::uuid;
+ if private.commercial_ancestor_allowed('83330000-0000-4000-a000-000000000002','d3330000-0000-4000-a000-000000000001',row,'view') is not false then raise exception 'Negazione economica su un antenato non finanziario persa';end if;
  actor:='83330000-0000-4000-a000-000000000001';perform set_config('request.jwt.claim.sub',actor::text,true);
  row:=jsonb_build_object('company_id','d3330000-0000-4000-a000-000000000001','order_id',md5('load:order:1')::uuid);
  started:=clock_timestamp();for i in 1..8 loop perform private.qa_antenati_originali(actor,'d3330000-0000-4000-a000-000000000001',row,'view_values');end loop;old_ms:=extract(epoch from clock_timestamp()-started)*1000;
@@ -56,6 +65,7 @@ set local role authenticated;
 do $$begin
  if (select count(*) from public.rapportini_costi('2026-12-01','2026-12-31',null,null))<>2 then raise exception 'Admin non legge il mese';end if;
  if (select sum(costo_manodopera) from public.rapportini_costi('2026-12-01','2026-12-31',null,null))<>1054 then raise exception 'Costi admin alterati';end if;
+ if (select total_amount from public.orders_visibili where id=md5('load:order:10')::uuid) is distinct from 100 then raise exception 'Vista non restituisce l''importo autorizzato';end if;
 end$$;
 reset role;
 set local request.jwt.claims='{"sub":"83330000-0000-4000-a000-000000000002","role":"authenticated"}';
@@ -64,6 +74,7 @@ set local role authenticated;
 do $$declare n integer;amount numeric;begin
  select count(*),sum(costo_manodopera) into n,amount from public.rapportini_costi('2026-12-01','2026-12-31',null,null);
  if n<>1 or amount<>55 then raise exception 'Staff costi: visibilità o importo errati: %, %',n,amount;end if;
+ if (select total_amount from public.orders_visibili where id=md5('load:order:10')::uuid) is not null then raise exception 'Vista espone importi senza permesso';end if;
 end$$;
 reset role;
 set local request.jwt.claims='{"sub":"83330000-0000-4000-a000-000000000003","role":"authenticated"}';
