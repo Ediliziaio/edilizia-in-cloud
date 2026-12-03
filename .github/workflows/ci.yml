@@ -1077,6 +1077,8 @@ jobs:
           src/test/logic/prezzarioPermessiInitplan.test.ts
           src/test/logic/listeValutazioneUnica.test.ts
           src/test/logic/errorBoundaryTelemetria.test.ts
+          src/test/ui/errorBoundaryChunkRecovery.test.tsx
+          src/test/ui/chunkRecoveryBudget.test.tsx
           src/test/ui/supabaseRichiesteAutorizzate.test.tsx
           src/test/ui/fotoQualitaSchema.test.tsx
 
