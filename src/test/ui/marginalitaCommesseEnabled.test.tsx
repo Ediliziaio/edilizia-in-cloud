@@ -6,10 +6,10 @@ const m=vi.hoisted(()=>({rpc:vi.fn(),settings:vi.fn(),economics:vi.fn()}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=> 'company-a'}));
 vi.mock('@/hooks/controlloGestione/cgRpc',()=>({cgRpc:m.rpc}));
 vi.mock('@/lib/economiaCommesse',()=>({leggiEconomiaCommesse:m.economics}));
-vi.mock('@/hooks/useSupplierPayments',()=>({allPaymentRows:async()=>[]}));
+vi.mock('@/hooks/useSupplierPayments',()=>({allPaymentRows:async():Promise<never[]>=>[]}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>{
  const builder:Record<string,unknown>={};for(const method of ['select','eq','abortSignal'])builder[method]=()=>builder;
- builder.maybeSingle=async()=>{m.settings();return{data:{peso_media:'quantita'},error:null}};
+ builder.maybeSingle=async()=>{m.settings();return{data:{peso_media:'quantita'},error:null as null}};
  return builder;
 }}}));
 import {useMarginalitaCommesse} from '@/hooks/controlloGestione/useMarginalitaCommesse';
