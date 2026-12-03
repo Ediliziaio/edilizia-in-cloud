@@ -322,7 +322,7 @@ describe("Navigazione documenti e azzeramento filtri", () => {
     s.conMemoria = true;
     s.documenti = [];
     const vista = monta("/azienda/documenti?stato=bozza");
-    fireEvent.click(within(screen.getByRole("group", { name: "Filtra per tipo di documento" })).getByRole("button", { name: "DDT", exact: true }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Filtra per tipo di documento" })).getByRole("button", { name: /^DDT$/ }));
     await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
     vista.unmount();
     monta();
