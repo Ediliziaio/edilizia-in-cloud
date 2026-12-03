@@ -1,6 +1,6 @@
 -- Recuperata dal ledger di produzione: il timestamp precede la funzione
 -- introdotta in 20290611100000. Nel replay completo si applica quindi la stessa
--- patch in 20290808091500; in un database che ha già la funzione resta verificata.
+-- patch in 20290808092000; in un database che ha già la funzione resta verificata.
 set local lock_timeout='5s';
 do $patch$
 declare d text;
