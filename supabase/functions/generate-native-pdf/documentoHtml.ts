@@ -9,6 +9,7 @@
  * data, titolo, indirizzo e numero di pagina (vedi CSS_PAGINA_STAMPA).
  */
 
+import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
 import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "../_shared/addebitoCliente.ts";
 import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
 import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
@@ -113,6 +114,7 @@ interface OpzioniDocumento {
 export function documentoHtml(documento: Record<string, any>, azienda: Record<string, any>, opzioni: OpzioniDocumento = {}): string {
   // Le chiavi dei documenti più vecchi (totale, iva, aliquota_iva) si leggono senza riscrivere nulla.
   const doc = nativePdfSnapshot(documento);
+  const isDdt = doc.tipo === "ddt";
   const righe: Array<Record<string, any>> = doc.righe || [];
   const riepilogo: Array<Record<string, any>> = doc.riepilogo_iva || [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
@@ -160,8 +162,8 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   const estremi = [
     estremo("Numero", esc(numero) || "BOZZA", " fd-numero"),
     estremo("Data", esc(dataBreve(doc.data_emissione))),
-    doc.data_scadenza ? estremo("Scadenza", esc(dataBreve(doc.data_scadenza))) : "",
-    estremo(esc(evidenza.etichetta), euro(evidenza.importo), " fd-evidenza"),
+    !isDdt && doc.data_scadenza ? estremo("Scadenza", esc(dataBreve(doc.data_scadenza))) : "",
+    isDdt ? "" : estremo(esc(evidenza.etichetta), euro(evidenza.importo), " fd-evidenza"),
   ].join("");
 
   // ── Chi riceve ──
@@ -194,17 +196,17 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
         <td class="fd-descrizione">${esc(r.descrizione) || "—"}${r.codice_articolo ? `<div class="fd-sotto">Cod. ${esc(r.codice_articolo)}</div>` : ""}${r.note_riga ? `<div class="fd-sotto fd-sotto-nota">${esc(r.note_riga)}</div>` : ""}</td>
         <td class="fd-d">${esc(quantitaLeggibile(r.quantita))}</td>
         <td class="fd-c">${esc(r.unita_misura)}</td>
-        <td class="fd-d">${euro(r.prezzo_unitario)}</td>
+        ${!isDdt ? `<td class="fd-d">${r.prezzo_da_definire ? "Da definire" : euro(r.prezzo_unitario)}</td>
         ${conSconto ? `<td class="fd-d">${Number(r.sconto_percentuale) > 0 ? `${esc(quantitaLeggibile(r.sconto_percentuale))}%` : ""}</td>` : ""}
         <td class="fd-c">${aliquota(r.aliquota_iva, r.natura_iva)}</td>
-        <td class="fd-d fd-importo">${euro(importoRiga(r))}</td>
+        <td class="fd-d fd-importo">${r.prezzo_da_definire ? "—" : euro(importoRiga(r))}</td>` : ""}
       </tr>`).join("");
 
   const tabellaRighe = righe.length > 0
     ? `<table class="fd-voci">
     <thead><tr>
-      <th class="fd-n">#</th><th>Descrizione</th><th class="fd-d">Q.tà</th><th class="fd-c">U.M.</th><th class="fd-d">Prezzo</th>
-      ${conSconto ? '<th class="fd-d">Sc.%</th>' : ""}<th class="fd-c">IVA</th><th class="fd-d">Importo</th>
+      <th class="fd-n">#</th><th>Descrizione</th><th class="fd-d">Q.tà</th><th class="fd-c">U.M.</th>${!isDdt ? `<th class="fd-d">Prezzo</th>
+      ${conSconto ? '<th class="fd-d">Sc.%</th>' : ""}<th class="fd-c">IVA</th><th class="fd-d">Importo</th>` : ""}
     </tr></thead>
     <tbody>${righeHtml}</tbody>
   </table>`
@@ -282,7 +284,7 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
 
   ${tabellaRighe}
 
-  <div class="fd-conti">
+  ${!isDdt ? `<div class="fd-conti">
     <div class="fd-colonna fd-sinistra">
       ${riepilogoHtml}
       ${pagamentoHtml}
@@ -293,7 +295,9 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
     </div>
   </div>
 
-  ${azienda.regime_fiscale === "RF19" ? `<div class="fd-forfettario">Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, L. n. 190/2014. Non soggetta a ritenuta d'acconto ai sensi del comma 67, L. n. 190/2014.</div>` : ""}
+  ` : `<div class="fd-riquadro"><div class="fd-etichetta">Trasporto</div>${righeTrasportoDdt(doc).map(r => `<div>${esc(r)}</div>`).join("")}</div>${noteHtml}`}
+
+  ${!isDdt && azienda.regime_fiscale === "RF19" ? `<div class="fd-forfettario">Operazione effettuata ai sensi dell'art. 1, commi da 54 a 89, L. n. 190/2014. Non soggetta a ritenuta d'acconto ai sensi del comma 67, L. n. 190/2014.</div>` : ""}
 
   ${clausole.length > 0 ? `<div class="fd-avvertenze fd-clausole"><div class="fd-etichetta">Clausole</div>${clausole.map((t) => `<div>${esc(t)}</div>`).join("")}</div>` : ""}
 

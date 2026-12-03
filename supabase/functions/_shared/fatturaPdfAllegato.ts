@@ -16,6 +16,7 @@
  */
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "https://esm.sh/pdf-lib@1.17.1";
+import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
 import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "./addebitoCliente.ts";
 import { nativePdfSnapshot } from "./nativePdfSnapshot.ts";
@@ -101,6 +102,8 @@ export interface RataFatturaPdf {
 export interface FatturaPdfDati {
   /** «FATTURA», «NOTA DI CREDITO»: come in testata. */
   titolo: string;
+  senzaPrezzi?: boolean;
+  trasporto?: string[];
   numero: string;
   data: string;
   scadenza: string;
@@ -190,6 +193,7 @@ function nomeFileDa(titolo: string, numero: string): string {
 /** I dati del PDF da un documento fiscale di EiC (documenti_fiscali + anagrafica_azienda). */
 export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Record<string, any>): FatturaPdfDati {
   const doc = nativePdfSnapshot(documento);
+  const isDdt = doc.tipo === "ddt";
   const righe: Array<Record<string, any>> = Array.isArray(doc.righe) ? doc.righe : [];
   const riepilogo: Array<Record<string, any>> = Array.isArray(doc.riepilogo_iva) ? doc.riepilogo_iva : [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
@@ -261,9 +265,11 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
 
   return {
     titolo,
+    senzaPrezzi: isDdt,
+    trasporto: isDdt ? righeTrasportoDdt(doc) : [],
     numero,
     data: dataBreve(doc.data_emissione),
-    scadenza: doc.data_scadenza ? dataBreve(doc.data_scadenza) : "",
+    scadenza: !isDdt && doc.data_scadenza ? dataBreve(doc.data_scadenza) : "",
     evidenza: { etichetta: evidenza.etichetta, importo: euro(evidenza.importo) },
     emittente,
     destinatario,
@@ -274,22 +280,22 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
                     pulito(r.note_riga)].filter(Boolean).join("\n"),
       quantita: quantitaLeggibile(r.quantita),
       unita: pulito(r.unita_misura),
-      prezzo: euro(r.prezzo_unitario),
+      prezzo: r.prezzo_da_definire ? "Da definire" : euro(r.prezzo_unitario),
       sconto: Number(r.sconto_percentuale) > 0 ? `${quantitaLeggibile(r.sconto_percentuale)}%` : "",
       iva: aliquotaLeggibile(r.aliquota_iva, r.natura_iva),
-      importo: euro(importoRiga(r)),
+      importo: r.prezzo_da_definire ? "—" : euro(importoRiga(r)),
     })),
-    conSconto: righe.some((r) => (Number(r.sconto_percentuale) || 0) > 0),
-    riepilogoIva: riepilogo.map((r) => ({
+    conSconto: !isDdt && righe.some((r) => (Number(r.sconto_percentuale) || 0) > 0),
+    riepilogoIva: (isDdt ? [] : riepilogo).map((r) => ({
       aliquota: aliquotaLeggibile(r.aliquota, r.natura),
       imponibile: euro(r.imponibile),
       imposta: euro(r.imposta),
     })),
-    totali: vociTotali(doc),
-    pagamento,
+    totali: isDdt ? [] : vociTotali(doc),
+    pagamento: isDdt ? null : pagamento,
     note: [pulito(doc.note_documento)].filter(Boolean),
     clausole: clausoleDocumento(doc),
-    noteFiscali: fiscale ? [...noteFiscali(doc), ...forfettario] : forfettario,
+    noteFiscali: isDdt ? [] : fiscale ? [...noteFiscali(doc), ...forfettario] : forfettario,
     avviso: !fiscale
       ? ""
       : doc.stato === "bozza"
@@ -418,7 +424,7 @@ export async function leggiLogoDocumento(
       return new Uint8Array(await risposta.arrayBuffer());
     }
     for (const bucket of ["company-logos", "company-assets", "modelli-pdf"]) {
-      const { data } = await supabaseAdmin.storage.from(bucket).download(indirizzo).catch(() => ({ data: null }));
+      const { data } = await supabaseAdmin.storage.from(bucket).download(indirizzo).catch((): { data: Blob | null } => ({ data: null }));
       if (data) return new Uint8Array(await data.arrayBuffer());
     }
   } catch {
@@ -541,7 +547,7 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
   estremo("Numero", d.numero || "BOZZA");
   estremo("Data", d.data);
   if (d.scadenza) estremo("Scadenza", d.scadenza);
-  estremo(d.evidenza.etichetta, d.evidenza.importo, 13, accentoTesto);
+  if (!d.senzaPrezzi) estremo(d.evidenza.etichetta, d.evidenza.importo, 13, accentoTesto);
 
   y = Math.min(ys, yd) - 8;
   pagina.drawRectangle({ x: M, y, width: CW, height: 1.5, color: accento });
@@ -588,7 +594,7 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
   const rIva = rImporto - 78;
   const rSconto = d.conSconto ? rIva - 48 : 0;
   const rPrezzo = rIva - 48 - colSconto;
-  const xUnita = rPrezzo - 100;
+  const xUnita = d.senzaPrezzi ? M + CW - 35 : rPrezzo - 100;
   const rQta = xUnita - 8;
   const larghezzaDescrizione = rQta - 38 - xDescrizione;
 
@@ -600,10 +606,12 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
     scrivi("DESCRIZIONE", xDescrizione, b, 7.5, forte, tenue);
     scriviADestra("Q.TÀ", rQta, b, 7.5, forte, tenue);
     scrivi("U.M.", xUnita, b, 7.5, forte, tenue);
-    scriviADestra("PREZZO", rPrezzo, b, 7.5, forte, tenue);
-    if (d.conSconto) scriviADestra("SC.%", rSconto, b, 7.5, forte, tenue);
-    scriviADestra("IVA", rIva, b, 7.5, forte, tenue);
-    scriviADestra("IMPORTO", rImporto, b, 7.5, forte, tenue);
+    if (!d.senzaPrezzi) {
+      scriviADestra("PREZZO", rPrezzo, b, 7.5, forte, tenue);
+      if (d.conSconto) scriviADestra("SC.%", rSconto, b, 7.5, forte, tenue);
+      scriviADestra("IVA", rIva, b, 7.5, forte, tenue);
+      scriviADestra("IMPORTO", rImporto, b, 7.5, forte, tenue);
+    }
     y -= 22;
   };
 
@@ -618,10 +626,12 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
       spezzate.forEach((s, k) => scrivi(s, xDescrizione, b - k * 11, 9, testo, inchiostro));
       scriviADestra(r.quantita, rQta, b, 9, testo, inchiostro);
       scrivi(aCapo(r.unita, testo, 9, 36)[0], xUnita, b, 9, testo, tenue);
-      scriviADestra(r.prezzo, rPrezzo, b, 9, testo, inchiostro);
-      if (d.conSconto && r.sconto) scriviADestra(r.sconto, rSconto, b, 9, testo, tenue);
-      scriviADestra(r.iva, rIva, b, 9, testo, tenue);
-      scriviADestra(r.importo, rImporto, b, 9, forte, inchiostro);
+      if (!d.senzaPrezzi) {
+        scriviADestra(r.prezzo, rPrezzo, b, 9, testo, inchiostro);
+        if (d.conSconto && r.sconto) scriviADestra(r.sconto, rSconto, b, 9, testo, tenue);
+        scriviADestra(r.iva, rIva, b, 9, testo, tenue);
+        scriviADestra(r.importo, rImporto, b, 9, forte, inchiostro);
+      }
       y -= altezza;
       pagina.drawLine({ start: { x: M, y: y + 2 }, end: { x: M + CW, y: y + 2 }, thickness: 0.5, color: linea });
     });
@@ -711,6 +721,7 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
     }
     y -= 6;
   };
+  blocco("Trasporto", d.trasporto ?? []);
   blocco("Clausole", d.clausole);
   blocco("Note fiscali", d.noteFiscali);
   if (d.avviso) {

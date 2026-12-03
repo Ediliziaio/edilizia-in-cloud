@@ -1,6 +1,6 @@
 import type {QuoteChatResult} from '../../../supabase/functions/_shared/quoteConversation';
 import { useEffect, useState } from 'react';
-import { act, fireEvent, render, screen, within, waitFor, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor, cleanup } from '@testing-library/react/pure';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatDocument } from '@/lib/preventivi/quoteChatDocument';
 import { emptyChatDocument, applyChatResult, selectChatDraftLines } from '@/lib/preventivi/quoteChatDocument';
@@ -10,7 +10,7 @@ import ComputoSilvioAi from '@/components/computo/ComputoSilvioAi';
 import { bozzaVuota, misuraVuota, voceVuota, leggiBozzaComputo, calcolaVoce } from '@/lib/computo/editorNativo';
 import NativeComputoAiDialog, { type NativeComputoAiContext } from '@/components/quotes/NativeComputoAiDialog';
 import type { NativeComputoModule } from '@/lib/preventivi/wizardAiDraft';
-const state = vi.hoisted(() => ({ company: 'd2000000-0000-4000-a000-000000000002', owner: 'user', renders: vi.fn(), load: vi.fn(async () => null), save: vi.fn(async () => ({ revision: 'saved' })), remove: vi.fn(async () => {}) }));
+const state = vi.hoisted(() => ({ company: 'd2000000-0000-4000-a000-000000000002', owner: 'user', pending: [] as Promise<unknown>[], dispatch: vi.fn(), load: vi.fn(async () => null), save: vi.fn(async () => ({ revision: 'saved' })), remove: vi.fn(async () => {}) }));
 vi.mock('@/lib/preventivi/wizardAiMemory', () => ({ createWizardAiMemory: () => ({ load: state.load, save: state.save, remove: state.remove }) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ effectiveCompany: { id: state.company, name: 'Demo Azienda 2' }, user: { id: state.owner } }) }));
 vi.mock('@/components/quotes/dev/QuoteAssistedWorkspace', () => ({ default: function Workspace({ embedded }: { embedded: { document: ChatDocument; initial?: import('@/lib/preventivi/wizardAiMemory').WizardAiSnapshot; initialInput?: string; onSnapshot: (state: import('@/lib/preventivi/wizardAiMemory').WizardAiSnapshot) => void; onChange: (doc: ChatDocument, busy: boolean) => void; preview: (doc: ChatDocument) => React.ReactNode } }) {
@@ -39,17 +39,11 @@ vi.mock('@/components/quotes/dev/QuoteAssistedWorkspace', () => ({ default: func
   return <><button onClick={()=>transferHuman(false)}>Trasferisci omaggio umano</button><button onClick={()=>transferHuman(true)}>Trasferisci a corpo dichiarato</button><button onClick={()=>setCurrent(incomplete)}>Trasferisci proposte incomplete nella bozza</button>{embedded.initialInput && <p>{embedded.initialInput}</p>}<button onClick={() => setCurrent(document)}>Proponi voce confermata</button><button onClick={() => embedded.onChange(document, true)}>Richiesta in corso</button>{embedded.preview(document)}</>;
 } }));
 vi.mock('@/components/shared/PdfBlobLivePreviewPanel', () => ({ PdfBlobLivePreviewPanel: function Preview({ renderBlobUrl, depsKey }: { renderBlobUrl: () => Promise<string>; depsKey: string }) {
-  useEffect(() => { void renderBlobUrl(); }, [depsKey, renderBlobUrl]); return <div>PDF nativo</div>;
+  useEffect(() => { const task = Promise.resolve().then(renderBlobUrl); void task.catch(() => {}); state.pending.push(task); }, [depsKey, renderBlobUrl]); return <div>PDF nativo</div>;
 } }));
-vi.mock('@/hooks/useBagniPDF', () => ({ renderBgnPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useClimatizzazionePDF', () => ({ renderClmPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useElettricoPDF', () => ({ renderElePreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useTermoidraulicoPDF', () => ({ renderIdrPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/usePavimentiPDF', () => ({ renderPavPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/usePiscinePDF', () => ({ renderPisPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useRistrutturazionePDF', () => ({ renderRstPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useTettiPDF', () => ({ renderTetPreviewBlobUrl: state.renders }));
-afterEach(() => { cleanup(); state.company = 'd2000000-0000-4000-a000-000000000002'; state.owner = 'user'; vi.clearAllMocks(); state.load.mockReset(); state.load.mockResolvedValue(null); state.save.mockReset(); state.save.mockResolvedValue({ revision: 'saved' }); state.remove.mockReset(); state.remove.mockResolvedValue(undefined); });
+vi.mock('@/lib/preventivi/nativeComputoPreview', () => ({ nativeComputoPreview: (...args: unknown[]) => state.dispatch(...args) }));
+// La preview carica il renderer con import dinamico: deve terminare prima che Vitest smonti i mock.
+afterEach(async () => { await act(async () => { await vi.dynamicImportSettled(); await Promise.all(state.pending.splice(0)); }); cleanup(); state.company = 'd2000000-0000-4000-a000-000000000002'; state.owner = 'user'; vi.clearAllMocks(); state.load.mockReset(); state.load.mockResolvedValue(null); state.save.mockReset(); state.save.mockResolvedValue({ revision: 'saved' }); state.remove.mockReset(); state.remove.mockResolvedValue(undefined); });
 const props = () => ({ companyId: state.company, open: true, onOpenChange: vi.fn(), title: 'Modello scelto', document: emptyChatDocument(), project: emptyQuoteProject(), fingerprint: 'original',
   preview: () => <div>Anteprima del modello selezionato</div>, review: (doc: ChatDocument) => ({ changes: doc.lines.map(row => ({ id: row.id, title: row.title, chapter: 'Demolizioni', kind: 'aggiunta' as const })), pending: 0 }), onApply: vi.fn() });
 
@@ -246,12 +240,12 @@ describe('all eight computo engines keep their native preview payload', () => {
   it('blocks a foreign project before rendering its PDF or mounting chat', () => {
     const context: NativeComputoAiContext = { module: 'bagni', title: 'Wrong', project: { id: 'project', company_id: 'other' }, media: [] };
     render(<NativeComputoAiDialog context={context} rows={[]} companyId={state.company} projectId="project" open onOpenChange={vi.fn()} onApply={vi.fn()} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('altra azienda'); expect(state.renders).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('altra azienda'); expect(state.dispatch).not.toHaveBeenCalled();
   });
   it.each<NativeComputoModule>(['bagni', 'climatizzazione', 'elettrico', 'termoidraulico', 'pavimenti', 'piscine', 'ristrutturazione', 'tetti'])('%s uses its project snapshot, company, photos and model template', async module => {
     const context: NativeComputoAiContext = { module, title: `Selected ${module}`, project: { id: 'project', company_id: state.company, iva_pct: 10, cliente_nome: 'Cliente sintetico', modello_snapshot: { modelId: 'specific', template: { cover_image_url: '/selected.jpg' } } }, template: { company_id: state.company, cover_image_url: '/base.jpg' }, media: [{ id: 'original-media' }] };
     const apply = vi.fn(); render(<NativeComputoAiDialog context={context} rows={[]} companyId={state.company} projectId="project" open onOpenChange={vi.fn()} onApply={apply} />);
-    await waitFor(() => expect(state.renders).toHaveBeenCalled()); const payload = state.renders.mock.calls[0][0];
+    await waitFor(() => expect(state.dispatch).toHaveBeenCalled()); expect(state.dispatch.mock.calls[0][0]).toBe(module); const payload = state.dispatch.mock.calls[0][1];
     expect(payload.progetto).toEqual(context.project); expect(payload.template).toEqual(context.template); expect(payload.media).toEqual(context.media); expect(payload.computo[0]).toMatchObject({ company_id: state.company, progetto_id: 'project', unita_misura: 'mq', quantita: 12, prezzo_unitario: 18 });
     expect(apply).not.toHaveBeenCalled();
   });
