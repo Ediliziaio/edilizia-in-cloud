@@ -33,6 +33,10 @@ INSERT INTO public.salespeople(id,company_id,user_id,first_name,last_name,compen
  VALUES('ac100000-0000-4000-a000-000000000061','ac100000-0000-4000-a000-000000000001','ac100000-0000-4000-a000-000000000013','Synthetic','Salesperson','only_commission');
 INSERT INTO public.order_salespeople(order_id,salesperson_id,commission_type,commission_value,commission_amount)
  VALUES('ac100000-0000-4000-a000-000000000043','ac100000-0000-4000-a000-000000000061','percentage_sold',10,0);
+-- Independent unpaid row exercises the native event-date BEFORE callback.
+UPDATE public.orders SET created_at='2026-12-01T12:00:00Z' WHERE id='ac100000-0000-4000-a000-000000000043';
+INSERT INTO public.order_installments(id,order_id,type,amount,is_paid,trigger_evento)
+ VALUES('ac100000-0000-4000-a000-000000000062','ac100000-0000-4000-a000-000000000043','balance',50,false,'data_fissa');
 -- Parent payment flags remain false: the restricted actor must still respect
 -- the paid installment even when its financial RLS hides this child row.
 INSERT INTO public.order_installments(order_id,type,amount,is_paid)
@@ -135,14 +139,36 @@ BEGIN
 END $platform_total$;
 -- Independent operational, finance-authorized, salesperson and foreign actors.
 DO $roles$
-DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;expected_economics jsonb;actual_economics jsonb;financial_key text;
+DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;expected_economics jsonb;actual_economics jsonb;financial_key text;baseline_sql text;baseline_binding record;baseline_public record;baseline_raw record;baseline_cost_seed boolean;baseline_prior_path text:=current_setting('search_path');
 BEGIN
  SELECT jsonb_object_agg(f.column_name,to_jsonb(o)->f.column_name) INTO protected_before
  FROM private.office_projection_fields f CROSS JOIN public.orders o
  WHERE f.table_name='orders' AND o.id='ac100000-0000-4000-a000-000000000040';
- SELECT to_jsonb(b) INTO expected_economics FROM private.office_order_economics_base b WHERE b.id='ac100000-0000-4000-a000-000000000040';
+ -- The owner reference must use the native calculation directly: the shared
+ -- base deliberately retains public dispatchers, which reject nested definer
+ -- reads once a company is configured. Derive a local query without changing
+ -- the real view, helper bodies, grants or actor-facing projection.
+ PERFORM set_config('search_path','',true);
+ baseline_sql:=rtrim(pg_get_viewdef('private.office_order_economics_base'::regclass,true),E' \n\r\t');
+ IF right(baseline_sql,1)<>';' THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_QUERY';END IF;
+ baseline_sql:=left(baseline_sql,length(baseline_sql)-1);
+ FOR baseline_binding IN SELECT * FROM (VALUES
+  ('public.marginalita_costo_oda(uuid)',1),('public.oda_copertura_righe(uuid)',3)
+ ) b(signature,call_count) LOOP
+  SELECT * INTO baseline_public FROM pg_proc WHERE oid=to_regprocedure(baseline_binding.signature);
+  SELECT * INTO baseline_raw FROM pg_proc WHERE pronamespace='private'::regnamespace
+   AND proname='commercial_raw_rpc_'||baseline_public.oid AND proargtypes=baseline_public.proargtypes;
+  IF baseline_public.oid IS NULL OR baseline_raw.oid IS NULL OR NOT baseline_raw.prosecdef
+   OR has_function_privilege('authenticated',baseline_raw.oid,'EXECUTE') OR has_function_privilege('anon',baseline_raw.oid,'EXECUTE')
+   OR has_function_privilege('service_role',baseline_raw.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_HELPER';END IF;
+  IF cardinality(string_to_array(baseline_sql,'public.'||baseline_public.proname||'(o.id)'))<>baseline_binding.call_count+1 THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_CALLSITE';END IF;
+  baseline_sql:=replace(baseline_sql,'public.'||baseline_public.proname||'(o.id)',format('private.%I(o.id)',baseline_raw.proname));
+ END LOOP;
+ EXECUTE 'SELECT to_jsonb(b) FROM ('||baseline_sql||') b WHERE b.id=$1' INTO expected_economics USING 'ac100000-0000-4000-a000-000000000040'::uuid;
  IF expected_economics IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_SEED_MISSING';END IF;
- IF NOT EXISTS(SELECT 1 FROM private.office_order_economics_base b WHERE b.id='ac100000-0000-4000-a000-000000000043' AND b.costo_diretto=200) THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_SEED_MISSING';END IF;
+ EXECUTE 'SELECT EXISTS(SELECT 1 FROM ('||baseline_sql||') b WHERE b.id=$1 AND b.costo_diretto=200)' INTO baseline_cost_seed USING 'ac100000-0000-4000-a000-000000000043'::uuid;
+ IF baseline_cost_seed IS NOT TRUE THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_SEED_MISSING';END IF;
+ PERFORM set_config('search_path',baseline_prior_path,true);
  FOR actor IN SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(11,14)n LOOP
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
@@ -154,7 +180,7 @@ BEGIN
   IF actor IN('ac100000-0000-4000-a000-000000000011','ac100000-0000-4000-a000-000000000012') THEN
    SELECT to_jsonb(e) INTO actual_economics FROM public.v_ordine_marginalita e WHERE e.id='ac100000-0000-4000-a000-000000000040';
    IF actual_economics IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_VISIBLE_ORDER_LOST';END IF;
-   FOREACH financial_key IN ARRAY ARRAY['preventivo_contratto','variazioni_approvate','preventivo_totale','costo_acquisti','costo_diretto','consuntivo','margine','margine_perc'] LOOP
+   FOREACH financial_key IN ARRAY ARRAY['preventivo_contratto','variazioni_approvate','preventivo_totale','costo_acquisti','costo_diretto','costo_errori','costo_manodopera','costo_provvigioni','costo_materiali_magazzino','movimenti_magazzino_senza_costo','costo_rimborsi_km','rimborsi_km_da_approvare','numero_rimborsi_km_da_approvare','consuntivo','margine','margine_perc'] LOOP
     IF actor='ac100000-0000-4000-a000-000000000012' THEN
      IF actual_economics->financial_key IS DISTINCT FROM expected_economics->financial_key THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_FINANCE_PERMISSION_LOST';END IF;
     ELSIF actual_economics->financial_key IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_FINANCIAL_MASK_LOST';END IF;
@@ -164,7 +190,8 @@ BEGIN
    IF actor='ac100000-0000-4000-a000-000000000012' THEN
     IF actual_economics->'costo_diretto' IS DISTINCT FROM to_jsonb(200::numeric) THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_PERMISSION_LOST';END IF;
     IF NOT (actual_economics ? 'costo_provvigioni') OR actual_economics->'costo_provvigioni' IS DISTINCT FROM to_jsonb(150::numeric) THEN RAISE EXCEPTION 'EIC_ARCORE_COMMISSION_PROJECTION_LOST';END IF;
-   ELSIF actual_economics->'costo_diretto' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_MASK_LOST';END IF;
+   ELSIF actual_economics->'costo_diretto' IS DISTINCT FROM 'null'::jsonb
+    OR actual_economics->'costo_provvigioni' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_MASK_LOST';END IF;
   END IF;
    IF public.commercial_can_access('ac100000-0000-4000-a000-000000000001','calendar','ac100000-0000-4000-a000-000000000031','view') OR EXISTS(SELECT 1 FROM public.marketing_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_PRIVATE_DRAFT_LEAK';END IF;
   IF actor='ac100000-0000-4000-a000-000000000014' THEN
@@ -206,6 +233,12 @@ BEGIN
     IF SQLERRM LIKE 'Questa commessa non va nel cestino:%' THEN blocked:=true;ELSE RAISE;END IF;
    END;
    IF NOT blocked THEN RAISE EXCEPTION 'EIC_ARCORE_HIDDEN_PAID_DEPENDENCY_IGNORED';END IF;
+  END IF;
+  IF actor='ac100000-0000-4000-a000-000000000012' THEN
+   UPDATE public.order_installments SET trigger_evento='firma_contratto'
+    WHERE id='ac100000-0000-4000-a000-000000000062';
+   IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.order_installments
+    WHERE id='ac100000-0000-4000-a000-000000000062' AND expected_date='2026-12-01') THEN RAISE EXCEPTION 'EIC_ARCORE_NATIVE_INSTALLMENT_DATE_LOST';END IF;
   END IF;
   -- Module permission is present: the commercial boundary must reject the
   -- forbidden pipeline before a true-amount helper can expose its row.

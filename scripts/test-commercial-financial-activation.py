@@ -15,7 +15,7 @@ def arcore_diagnostics(stderr):
  # Only controlled contract codes and catalog identifiers, never SQL/context.
  for line in stderr.splitlines():
   if not re.search(r'(?:^|\s)ERROR:\s',line):continue
-  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
+  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION|INSTALLMENT)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
   if code:return {'financial_contract':code[1],**({'function':code[2]} if code[2] else {})}
   for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','cannot change return type','permission denied','does not exist'):
    if phrase in line:return {'financial_error_class':phrase}
@@ -67,7 +67,13 @@ def arcore_catalog_diagnostics(sql):
   )),'[]') FROM pg_proc p WHERE p.oid IN(
    'public.set_order_salesperson_commission_amount()'::regprocedure,
    'public.refresh_order_salespeople_commissions_from_order()'::regprocedure,
-   'public.refresh_order_salespeople_commissions_from_installment()'::regprocedure);"""
+   'public.refresh_order_salespeople_commissions_from_installment()'::regprocedure,
+   'public.log_order_salesperson_commission_changes()'::regprocedure,
+   'public.ordine_margine_valuta(uuid,text)'::regprocedure,
+   'public.tg_ordine_margine()'::regprocedure,
+   'public.rata_data_da_evento()'::regprocedure,
+   'public.allinea_fattura_da_rata()'::regprocedure,
+   'private.office_write_allowed(text,text,jsonb,boolean)'::regprocedure);"""
   commission=sql('\\pset format unaligned\n\\pset tuples_only on\n'+commission_query)
   return {'replay_catalog_drift':drift,'margin_reader_metadata':json.loads(margin.stdout),'commission_trigger_metadata':json.loads(commission.stdout)}
  except (ValueError,subprocess.CalledProcessError):return {'catalog_diagnostics':'unavailable'}

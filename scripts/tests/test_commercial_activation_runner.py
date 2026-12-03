@@ -58,6 +58,13 @@ class ActivationRunnerContract(unittest.TestCase):
         )
         self.assertEqual(diagnose('DETAIL: EIC_COMMISSION_RAW_SOURCE private.example'), {})
 
+    def test_installment_contract_reports_only_primary_code(self):
+        diagnose = prepare_runner()['arcore_diagnostics']
+        self.assertEqual(
+            diagnose('ERROR: EIC_INSTALLMENT_RAW_BOUNDARY\nCONTEXT: private payload'),
+            {'financial_contract': 'EIC_INSTALLMENT_RAW_BOUNDARY'},
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
