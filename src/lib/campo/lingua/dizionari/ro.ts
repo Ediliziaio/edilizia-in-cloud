@@ -71644,5 +71644,12 @@ const dizionario: Dizionario = {
   "Riga importata da DDT": "Poziție importată din aviz",
   "Quantità e unità devono corrispondere alla consegna.": "Cantitatea și unitatea trebuie să corespundă livrării.",
   "prezzi da definire: gli importi sono parziali.": "prețuri de stabilit: sumele sunt parțiale.",
+  "WhatsApp Locale": "WhatsApp local",
+  "Pipeline da verificare": "Flux de verificat",
+  "File non disponibile. Riprova.": "Fișier indisponibil. Încearcă din nou.",
+  "Archiviare il documento?": "Arhivezi documentul?",
+  "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Originalul și versiunile sunt păstrate și îl poți restaura.",
+  "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, fotografii, Word sau Excel: maximum 15 MB pe fișier. Poți selecta mai multe documente.",
+  "Contratto e saldi": "Contract și solduri",
 };
 export default dizionario;

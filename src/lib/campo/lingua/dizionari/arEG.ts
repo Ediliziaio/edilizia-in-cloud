@@ -71509,5 +71509,12 @@ const dizionario: Dizionario = {
   "Riga importata da DDT": "بند مستورد من إذن تسليم",
   "Quantità e unità devono corrispondere alla consegna.": "الكمية والوحدة لازم يطابقوا التسليم.",
   "prezzi da definire: gli importi sono parziali.": "أسعار لسه ما اتحددتش: المبالغ جزئية.",
+  "WhatsApp Locale": "واتساب المحلي",
+  "Pipeline da verificare": "مسار العمل بحاجة إلى التحقق",
+  "File non disponibile. Riprova.": "الملف غير متاح. حاول مجددًا.",
+  "Archiviare il documento?": "هل تريد أرشفة المستند؟",
+  "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. يُحفظ الأصل والإصدارات ويمكنك استعادته.",
+  "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF أو صور أو Word أو Excel: بحد أقصى 15 ميغابايت لكل ملف. يمكنك اختيار عدة مستندات.",
+  "Contratto e saldi": "العقد والأرصدة",
 };
 export default dizionario;

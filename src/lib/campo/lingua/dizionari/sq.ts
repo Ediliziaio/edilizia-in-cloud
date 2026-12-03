@@ -71559,5 +71559,12 @@ const dizionario: Dizionario = {
   "Riga importata da DDT": "Rresht i importuar nga fletëdërgesa",
   "Quantità e unità devono corrispondere alla consegna.": "Sasia dhe njësia duhet të përputhen me dorëzimin.",
   "prezzi da definire: gli importi sono parziali.": "çmime për t’u përcaktuar: shumat janë të pjesshme.",
+  "WhatsApp Locale": "WhatsApp lokal",
+  "Pipeline da verificare": "Pipeline për verifikim",
+  "File non disponibile. Riprova.": "Skedari nuk është i disponueshëm. Provo përsëri.",
+  "Archiviare il documento?": "Ta arkivosh dokumentin?",
+  "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Origjinali dhe versionet ruhen dhe mund ta rikthesh.",
+  "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, foto, Word ose Excel: deri në 15 MB për skedar. Mund të zgjedhësh disa dokumente.",
+  "Contratto e saldi": "Kontrata dhe gjendjet",
 };
 export default dizionario;

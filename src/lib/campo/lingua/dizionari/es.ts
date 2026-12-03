@@ -71510,5 +71510,12 @@ const dizionario: Dizionario = {
   "Riga importata da DDT": "Línea importada de un albarán",
   "Quantità e unità devono corrispondere alla consegna.": "La cantidad y la unidad deben coincidir con la entrega.",
   "prezzi da definire: gli importi sono parziali.": "precios por definir: los importes son parciales.",
+  "WhatsApp Locale": "WhatsApp local",
+  "Pipeline da verificare": "Pipeline por verificar",
+  "File non disponibile. Riprova.": "Archivo no disponible. Inténtalo de nuevo.",
+  "Archiviare il documento?": "¿Archivar el documento?",
+  "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Se conservan el original y las versiones y puedes restaurarlo.",
+  "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, fotos, Word o Excel: máximo 15 MB por archivo. Puedes elegir varios documentos.",
+  "Contratto e saldi": "Contrato y saldos",
 };
 export default dizionario;

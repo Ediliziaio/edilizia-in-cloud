@@ -42,4 +42,8 @@ Cassa fittizia `CASSA DEMO — nessun ente reale`, matricole e causali dimostrat
 
 ## Verifica di integrazione e pubblicazione
 
-Da completare: annotare commit integrato, controlli finali, migrazioni applicate, esito CI, deploy Cloudflare Pages e controllo della versione effettivamente servita. Un push riuscito non equivale a produzione aggiornata.
+Integrato `origin/main` alla revisione `de6a0225f`, commit di integrazione `d8abe4151`. Pipeline preventiva su tag di verifica: la build completa di produzione e la ricostruzione integrale del database sono riuscite. Nessun ambiente preview creato. Rilevati e corretti sette testi non tradotti (otto lingue) e due codici di conflitto: `PT409` evita retry automatici del gateway su versioni obsolete. Le quattro suite pertinenti passano: 74 test. Lint locale completo: 699 errori pregressi e 4.052 avvisi, **zero nuove regressioni**; le soglie non sono state alzate.
+
+La verifica dello stato Supabase precedente al rilascio segnala errori 500 su `company-openwa` e tredici viste preesistenti di tipo definer: non si dichiara che l’intero sistema sia privo di criticità. La lettura effettiva di elenco conversazioni e messaggi Demo 2 nel browser è riuscita; gli invii sono correttamente disabilitati con numero da ricollegare. Nessun invio esterno.
+
+Da completare: migrazioni applicate, CI finale, deploy Cloudflare Pages e controllo della versione effettivamente servita. Un push riuscito non equivale a produzione aggiornata.

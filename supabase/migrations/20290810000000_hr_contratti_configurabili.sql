@@ -63,7 +63,7 @@ begin
   return precedente;
  end if;
  select coalesce(max(revisione),0) into corrente from public.hr_contratti_configurati where company_id=p_company and profilo_id is not distinct from p_profilo;
- if corrente<>p_attesa then raise exception 'Configurazione aggiornata da un altro utente: ricarica prima di salvare' using errcode='40001';end if;
+ if corrente<>p_attesa then raise exception 'Configurazione aggiornata da un altro utente: ricarica prima di salvare' using errcode='PT409';end if;
  insert into public.hr_contratti_configurati(company_id,profilo_id,revisione,valido_dal,dati,richiesta_id,created_by)
  values(p_company,p_profilo,corrente+1,p_dal,p_dati,p_richiesta,auth.uid()) returning * into risultato;
  return risultato;

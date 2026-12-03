@@ -104,7 +104,7 @@ begin
  select * into old from public.hr_personale_registro where company_id=p_company and richiesta_id=(p_comando->>'richiesta')::uuid;
  if found then if old.comando is distinct from p_comando or old.profilo_id is distinct from p_profilo then raise exception 'Richiesta già usata con dati diversi';end if;return old;end if;
  select coalesce(max(revisione),0)into rev from public.hr_personale_registro where company_id=p_company and entita_id=(p_comando->>'entita')::uuid;
- if rev is distinct from (p_comando->>'attesa')::integer then raise exception 'Registro aggiornato da un altro utente'using errcode='40001';end if;
+ if rev is distinct from (p_comando->>'attesa')::integer then raise exception 'Registro aggiornato da un altro utente'using errcode='PT409';end if;
  insert into public.hr_personale_registro(company_id,profilo_id,tipo,entita_id,revisione,dati,richiesta_id,created_by,comando)values(p_company,p_profilo,p_comando->>'tipo',(p_comando->>'entita')::uuid,rev+1,p_comando->'dati',(p_comando->>'richiesta')::uuid,auth.uid(),p_comando)returning * into row;return row;
 end $$;
 revoke all on function public.hr_scrivi_registro_personale(uuid,uuid,jsonb)from public,anon;
