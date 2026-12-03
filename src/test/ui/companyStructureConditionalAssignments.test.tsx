@@ -27,7 +27,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: str
  return builder;
 } } }));
 import { useCompanyStructure } from '@/hooks/controlloGestione/useCompanyStructure';
-const order = (id: string, extra = {}) => ({ id, company_id: 'company-a', deleted_at: null, status: 'in_corso', percentuale_avanzamento: 25, ...extra });
+const order = (id: string, extra = {}) => ({ id, company_id: 'company-a', deleted_at: null as string | null, status: 'in_corso', percentuale_avanzamento: 25, ...extra });
 const employee = (id: string, extra = {}) => ({ id, company_id: 'company-a', is_active: true, gross_salary: 1000, inps_rate: 0, ...extra });
 function open() { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); return renderHook(() => useCompanyStructure(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> }); }
 function expected(operationalEmployeeIds: string[]) { return calculateCompanyStructureSnapshot({ fixedCosts: [], employees: [...m.tables.employees].sort((a,b)=>String(a.id).localeCompare(String(b.id))) as unknown as StructureEmployee[], orders: m.tables.orders.filter(o => o.company_id === 'company-a' && o.deleted_at === null) as unknown as StructureOrder[], operationalEmployeeIds, statiChiusi: new Set(), today: new Date().toLocaleDateString('en-CA') }); }
@@ -68,7 +68,7 @@ describe('Struttura condizionale con stessa classificazione', () => {
    m.tables.order_employees=[{id:'a',employee_id:'legacy',order_id:'o055'}];
    const {result}=open();await waitFor(()=>expect(result.current.isSuccess).toBe(true));
    expect(result.current.data).toMatchObject(expected(['legacy']));
-   const chunks=m.calls.filter(c=>c.table==='order_employees'&&c.method==='in'&&c.args[0]==='order_id').map(c=>c.args[1]);
+   const chunks=m.calls.filter(c=>c.table==='order_employees'&&c.method==='in'&&c.args[0]==='order_id').map(c=>c.args[1] as string[]);
    expect(chunks.map(x=>x.length)).toEqual([25,25,6]);expect(chunks.flat()).toHaveLength(56);
  });
 });

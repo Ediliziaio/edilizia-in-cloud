@@ -1,6 +1,17 @@
 begin;
 set local statement_timeout='120s';
-set local role postgres;
+-- Select the actual function owner through pg_catalog: the caller may have
+-- NOINHERIT and no USAGE on private before SET ROLE (as in the CI runner).
+do $qa150_owner$
+declare owner_name name;
+begin
+ select pg_get_userbyid(p.proowner) into strict owner_name
+ from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+ where n.nspname='private' and p.proname='commercial_record_scope'
+ and pg_catalog.oidvectortypes(p.proargtypes)='uuid, text, uuid';
+ perform pg_catalog.set_config('eic_qa150.owner_role',owner_name,true);
+ execute format('set local role %I',owner_name);
+end $qa150_owner$;
 -- Independent reference reconstructed AFTER migration150. Only its one static
 -- row lookup is reverted; the current production function is never altered.
 do $reference$
@@ -14,13 +25,21 @@ begin
  execute d;
  revoke all on function private.qa_storage150_record_scope(uuid,text,uuid) from public,anon,authenticated,service_role;
 end $reference$;
-reset role;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 -- Fixture storage150; richiede candidato applicato nella stessa transazione.
 -- Include 6720 equivalenze originali, antenati e mascheramento; non modifica finanza.
-reset role;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 -- Dati sintetici; nessuna modifica persistente o chiamata esterna.
 set local statement_timeout='40s';
+reset role;
 set local session_replication_role=replica;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 insert into public.companies(id,name,email,status,payment_method,billing_mode) values
 ('d3330000-0000-4000-a000-000000000001','QA caricamento','load@example.invalid','active','comped','native'),
 ('d3330000-0000-4000-a000-000000000002','QA estranea','foreign@example.invalid','active','comped','native');
@@ -52,7 +71,11 @@ insert into private.commercial_storage_links(bucket_id,object_path,company_id,so
 ('order-attachments','orders/'||md5('load:order:10')::text||'/reserved.pdf','d3330000-0000-4000-a000-000000000001','orders',md5('load:order:20')::uuid,'orders',md5('load:order:20')::uuid,null,null,now()),
 ('order-attachments','orders/'||md5('load:order:10')::text||'/foreign.pdf','d3330000-0000-4000-a000-000000000002','orders',md5('load:foreign')::uuid,'orders',md5('load:foreign')::uuid,null,null,now()),
 ('order-attachments','orders/'||md5('load:order:10')::text||'/staged.pdf','d3330000-0000-4000-a000-000000000001','personal_upload','83330000-0000-4000-a000-000000000002','__stage',md5('load:stage-link')::uuid,'83330000-0000-4000-a000-000000000002',now()-interval '1 minute',null);
+reset role;
 set local session_replication_role=origin;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 
 -- Stesso grafo, stessi argomenti completi, stessa risposta JSON. La memoria
 -- ricorsiva degli allegati non deve mischiare azioni, aziende, attori o cammini.
@@ -135,7 +158,9 @@ do $$begin
  if (select sum(costo_manodopera) from public.rapportini_costi('2026-12-01','2026-12-31',null,null))<>1054 then raise exception 'Costi admin alterati';end if;
  if (select total_amount from public.orders_visibili where id=md5('load:order:10')::uuid) is distinct from 100 then raise exception 'Vista non restituisce l''importo autorizzato';end if;
 end$$;
-reset role;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 set local request.jwt.claims='{"sub":"83330000-0000-4000-a000-000000000002","role":"authenticated"}';
 set local request.jwt.claim.sub='83330000-0000-4000-a000-000000000002';
 set local role authenticated;
@@ -144,7 +169,9 @@ do $$declare n integer;amount numeric;begin
  if n<>1 or amount<>55 then raise exception 'Staff costi: visibilità o importo errati: %, %',n,amount;end if;
  if (select total_amount from public.orders_visibili where id=md5('load:order:10')::uuid) is not null then raise exception 'Vista espone importi senza permesso';end if;
 end$$;
-reset role;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 set local request.jwt.claims='{"sub":"83330000-0000-4000-a000-000000000003","role":"authenticated"}';
 set local request.jwt.claim.sub='83330000-0000-4000-a000-000000000003';
 set local role authenticated;
@@ -155,11 +182,17 @@ do $$declare r record;n integer:=0;begin
  if n<>1 then raise exception 'Staff senza costi non legge le ore';end if;
  if exists(select from public.rapportini_costi('2026-12-01','2026-12-31',md5('load:foreign')::uuid,null)) then raise exception 'Risorsa estranea esposta';end if;
 end$$;
-reset role;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 set local statement_timeout='120s';
 set local request.jwt.claim.sub='83330000-0000-4000-a000-000000000001';
 set local request.jwt.claims='{"sub":"83330000-0000-4000-a000-000000000001","role":"authenticated"}';
+reset role;
 set local session_replication_role=replica;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 create temporary table qa150_sources(source_type text,source_id uuid,company_id uuid,seeded boolean,primary key(source_type,source_id)) on commit drop;
 do $seed$ declare tab text:='appointments';payload jsonb:='{"id": "__SQL_UUID__load150:appointments", "company_id": "d3330000-0000-4000-a000-000000000001", "title": "QA150", "appointment_date": "2026-12-01", "created_by": "83330000-0000-4000-a000-000000000001"}'::jsonb;cols text;vals text;rid uuid;begin
  if to_regclass('public.'||tab) is null then raise notice 'QA150 source table unavailable: %',tab;return;end if;
@@ -456,7 +489,11 @@ insert into private.commercial_storage_links(bucket_id,object_path,company_id,so
 ('order-attachments','orders/'||md5('load:order:10')::text||'/active150.pdf','d3330000-0000-4000-a000-000000000001','personal_upload','83330000-0000-4000-a000-000000000002','__stage',md5('load150:active')::uuid,'83330000-0000-4000-a000-000000000002',now()+interval '1 hour',null),
 ('order-attachments','orders/'||md5('load:order:10')::text||'/final150.pdf','d3330000-0000-4000-a000-000000000001','personal_upload','83330000-0000-4000-a000-000000000002','__stage',md5('load150:final')::uuid,'83330000-0000-4000-a000-000000000002',null,now()),
 ('order-attachments','orders/'||md5('load:order:10')::text||'/final150.pdf','d3330000-0000-4000-a000-000000000001','orders',md5('load:order:20')::uuid,'orders',md5('load:order:20')::uuid,null,null,now());
+reset role;
 set local session_replication_role=origin;
+do $qa150_owner$ begin
+ execute format('set local role %I',current_setting('eic_qa150.owner_role'));
+end $qa150_owner$;
 
 do $all_sources$
 declare actor uuid;s record;action text;company uuid;depth int;seen text[];old jsonb;fresh jsonb;values_old jsonb;expected boolean;n int:=0;nv int:=0;seeded_types int;
@@ -537,7 +574,7 @@ begin
   execute format('set local role %I',role_name);
   begin perform private.commercial_record_by_id('orders',null,false);raise exception 'QA150 lookup callable by client';exception when insufficient_privilege then n:=n+1;end;
   begin perform private.commercial_storage_source_azione_e_valori(false,null,'orders',null,'view',null,0,'{}');raise exception 'QA150 worker callable by client';exception when insufficient_privilege then n:=n+1;end;
-  execute 'reset role';
+  execute format('set local role %I',current_setting('eic_qa150.owner_role'));
  end loop;
  if n<>6 then raise exception 'QA150 negative client EXECUTE incomplete';end if;
  raise notice 'PASS QA150 helper clients: all 6 real calls denied with insufficient_privilege';
