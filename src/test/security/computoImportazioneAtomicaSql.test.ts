@@ -11,6 +11,13 @@ beforeEach(async()=>{await db.exec(`reset role;truncate public.computo_uploads c
 const counts=async()=> (await db.query<{uploads:number;voci:number;misure:number}>(`select(select count(*)::int from public.computo_uploads) uploads,
  (select count(*)::int from public.computo_voci_estratte)voci,(select count(*)::int from public.computo_voci_misure)misure`)).rows[0];
 describe('importazione commessa atomica — SQL reale con auth sintetico',()=>{
+ it('importa 72 voci e misure e ripete la richiesta senza duplicati', async()=>{
+  const rows=Array.from({length:72},(_,ordine)=>row({ordine,numero_ordine:String(ordine+1)}));
+  const testata=header({totale_dichiarato:14400,provenienze:rows.map((_,ordine)=>({ordine,documento_ref:'computo.xlsx',posizione_ref:String(ordine+1)}))});
+  expect(await save(db,{rows,testata})).toMatchObject({righe:72,misure:72,riusato:false});
+  expect(await save(db,{rows,testata})).toMatchObject({righe:72,misure:72,riusato:true});
+  expect(await counts()).toEqual({uploads:1,voci:72,misure:72});
+ });
  it('rettifiche a zero persistono nel computo contrattuale senza modificare righe fiscali o scavalcare il blocco',async()=>{
   await save(db);await db.exec("reset role;update public.computo_uploads set stato='contrattuale';set role authenticated;");
   const ambito={companyId:ids.company,orderId:ids.order,computoId:ids.request,userId:ids.user};
