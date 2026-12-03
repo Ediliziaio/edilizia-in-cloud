@@ -424,7 +424,7 @@ export async function leggiLogoDocumento(
       return new Uint8Array(await risposta.arrayBuffer());
     }
     for (const bucket of ["company-logos", "company-assets", "modelli-pdf"]) {
-      const { data } = await supabaseAdmin.storage.from(bucket).download(indirizzo).catch(() => ({ data: null }));
+      const { data } = await supabaseAdmin.storage.from(bucket).download(indirizzo).catch((): { data: Blob | null } => ({ data: null }));
       if (data) return new Uint8Array(await data.arrayBuffer());
     }
   } catch {
