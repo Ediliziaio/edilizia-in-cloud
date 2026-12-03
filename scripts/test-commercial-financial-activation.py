@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Run unmodified full history/platform foundations plus real Arcore activation contracts.
+Own wrapper only: all source migrations and production helpers remain untouched.
+All containers use network none; fixtures are synthetic and rolled back.
+"""
+from pathlib import Path
+import hashlib,json,os,re,subprocess,sys
+ROOT=Path(__file__).resolve().parents[1]
+CANONICAL=ROOT/'scripts/test-migration-history.py'
+FIXTURE=ROOT/'scripts/fixtures/commercial-financial-activation.sql'
+if subprocess.run(['docker','info','--format','{{.ServerVersion}}'],text=True,capture_output=True).returncode:
+ print(json.dumps({'ok':False,'stage':'docker_preflight','reason':'local_daemon_unavailable','production':False}),flush=True)
+ raise SystemExit(2)
+def arcore_diagnostics(stderr):
+ # Only controlled contract codes and catalog identifiers, never SQL/context.
+ for line in stderr.splitlines():
+  if not re.search(r'(?:^|\s)ERROR:\s',line):continue
+  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION|INSTALLMENT)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
+  if code:return {'financial_contract':code[1],**({'function':code[2]} if code[2] else {})}
+  for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','cannot change return type','permission denied','does not exist'):
+   if phrase in line:return {'financial_error_class':phrase}
+ return {}
+def arcore_catalog_diagnostics(sql):
+ # Only hashes, controlled signatures and role flags from the disposable replay.
+ migration=ROOT/'supabase/migrations/20290807110000_commercial_financial_invoker_compatibility.sql'
+ expected=re.findall(r"\('public\.([^']+)','([0-9a-f]{32})','([0-9a-f]{32})'\)",migration.read_text())
+ if len(expected)!=35:return {'catalog_diagnostics':'unexpected_target_count'}
+ values=','.join("('%s','%s','%s')"%(sig,clone,raw) for sig,clone,raw in expected)
+ query="""WITH expected(signature,clone_hash,raw_hash) AS (VALUES %s)
+ SELECT coalesce(json_agg(json_build_object('signature',e.signature,'clone_md5',md5(c.prosrc),'raw_md5',md5(r.prosrc),'invoker',NOT c.prosecdef,'authenticated',has_function_privilege('authenticated',c.oid,'EXECUTE'),'anon',has_function_privilege('anon',c.oid,'EXECUTE'))),'[]')
+ FROM expected e JOIN pg_proc p ON p.oid=to_regprocedure('public.'||e.signature)
+ LEFT JOIN pg_proc c ON c.pronamespace='private'::regnamespace AND c.proname='commercial_rls_rpc_'||p.oid AND c.proargtypes=p.proargtypes
+ LEFT JOIN pg_proc r ON r.pronamespace='private'::regnamespace AND r.proname='commercial_raw_rpc_'||p.oid AND r.proargtypes=p.proargtypes
+ WHERE md5(c.prosrc) IS DISTINCT FROM e.clone_hash OR md5(r.prosrc) IS DISTINCT FROM e.raw_hash OR c.prosecdef OR NOT has_function_privilege('authenticated',c.oid,'EXECUTE') OR has_function_privilege('anon',c.oid,'EXECUTE');"""%values
+ try:
+  result=sql('\\pset format unaligned\n\\pset tuples_only on\n'+query)
+  drift=json.loads(result.stdout)
+  margin_query="""SELECT coalesce(json_agg(json_build_object(
+   'signature',p.oid::regprocedure::text,'public_owner',pg_get_userbyid(p.proowner),
+   'raw_owner',pg_get_userbyid(r.proowner),'raw_md5',md5(r.prosrc),
+   'raw_language',l.lanname,'raw_definer',r.prosecdef,
+   'raw_result',pg_get_function_result(r.oid),
+   'raw_auth',has_function_privilege('authenticated',r.oid,'EXECUTE'),
+   'raw_anon',has_function_privilege('anon',r.oid,'EXECUTE'),
+   'raw_service',has_function_privilege('service_role',r.oid,'EXECUTE'),
+   'raw_grantees',(SELECT json_agg(a.grantee::regrole::text) FROM aclexplode(coalesce(r.proacl,acldefault('f',r.proowner))) a WHERE a.privilege_type='EXECUTE'),
+   'base_owner',(SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='private.office_order_economics_base'::regclass),
+   'eval_owner',pg_get_userbyid(e.proowner),
+   'eval_can_execute',has_function_privilege(e.proowner,r.oid,'EXECUTE'),
+   'projection_can_execute',has_function_privilege(v.proowner,r.oid,'EXECUTE'),
+   'raw_privileged_owner',(SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE oid=r.proowner)
+  )),'[]')
+  FROM pg_proc p JOIN pg_proc r ON r.pronamespace='private'::regnamespace
+   AND r.proname='commercial_raw_rpc_'||p.oid AND r.proargtypes=p.proargtypes
+  JOIN pg_language l ON l.oid=r.prolang
+  JOIN pg_proc e ON e.oid='public.ordine_margine_valuta(uuid,text)'::regprocedure
+  JOIN pg_proc v ON v.oid='private.office_order_economics_projection()'::regprocedure
+  WHERE p.oid IN('public.marginalita_costo_oda(uuid)'::regprocedure,'public.oda_copertura_righe(uuid)'::regprocedure);"""
+  margin=sql('\\pset format unaligned\n\\pset tuples_only on\n'+margin_query)
+  commission_query="""SELECT coalesce(json_agg(json_build_object(
+   'signature',p.oid::regprocedure::text,'owner',pg_get_userbyid(p.proowner),
+   'body_md5',md5(p.prosrc),'result',pg_get_function_result(p.oid),
+   'auth',has_function_privilege('authenticated',p.oid,'EXECUTE'),
+   'anon',has_function_privilege('anon',p.oid,'EXECUTE'),
+   'service',has_function_privilege('service_role',p.oid,'EXECUTE'),
+   'grantees',(SELECT json_agg(a.grantee::regrole::text) FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE')
+  )),'[]') FROM pg_proc p WHERE p.oid IN(
+   'public.set_order_salesperson_commission_amount()'::regprocedure,
+   'public.refresh_order_salespeople_commissions_from_order()'::regprocedure,
+   'public.refresh_order_salespeople_commissions_from_installment()'::regprocedure,
+   'public.log_order_salesperson_commission_changes()'::regprocedure,
+   'public.ordine_margine_valuta(uuid,text)'::regprocedure,
+   'public.tg_ordine_margine()'::regprocedure,
+   'public.rata_data_da_evento()'::regprocedure,
+   'public.allinea_fattura_da_rata()'::regprocedure,
+   'private.office_write_allowed(text,text,jsonb,boolean)'::regprocedure);"""
+  commission=sql('\\pset format unaligned\n\\pset tuples_only on\n'+commission_query)
+  return {'replay_catalog_drift':drift,'margin_reader_metadata':json.loads(margin.stdout),'commission_trigger_metadata':json.loads(commission.stdout)}
+ except (ValueError,subprocess.CalledProcessError):return {'catalog_diagnostics':'unavailable'}
+source=CANONICAL.read_text()
+diagnostic_anchor='\n            metadata.update(extension_metadata())'
+if source.count(diagnostic_anchor)!=1:raise SystemExit('Canonical diagnostic hook changed')
+source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))\n            if applied and applied[-1]=="20290807110000_commercial_financial_invoker_compatibility.sql": metadata.update(arcore_catalog_diagnostics(sql))')
+anchor="        stage = 'post_replay_guards'"
+if source.count(anchor)!=1:
+ raise SystemExit('Canonical replay hook changed; review wrapper before running')
+hook=r"""        stage = 'post_replay_arcore_real_activation'
+        try:
+            sql('\\set VERBOSITY verbose\n'+Path(ARCORE_ACTIVATION_FIXTURE).read_text())
+        except subprocess.CalledProcessError as exc:
+            import re as _re
+            code = _re.search(r'EIC_ARCORE_[A-Z0-9_]+', exc.stderr or '')
+            # This fixture uses only invented data; report the bounded primary
+            # error, never DETAIL, CONTEXT, SQL bodies or legacy migration errors.
+            primary = next((line.split('ERROR:',1)[1].strip()[:400] for line in (exc.stderr or '').splitlines() if 'ERROR:' in line), 'unavailable')
+            routines=list(dict.fromkeys(_re.findall(r'(?m)^(?:CONTEXT:\s*)?(?:PL/pgSQL|SQL) function (?:(?:public|private|auth)\.)?"?([a-z_][a-z_0-9]*)"?(?:\(|\s+(?:statement|line))',exc.stderr or '')))
+            rpc_sources=[]
+            for routine in routines:
+                match=_re.fullmatch(r'commercial_(?:rls|raw|guard)_rpc_([0-9]+)',routine)
+                if match:
+                    result=sql("\\pset format unaligned\n\\pset tuples_only on\nSELECT oid::regprocedure::text FROM pg_proc WHERE oid="+match[1]+";")
+                    rpc_sources.append({'routine':routine,'entrypoint':result.stdout.strip()})
+            print(json.dumps({'ok':False,'stage':stage,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,'synthetic_primary_error':primary,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**arcore_diagnostics(exc.stderr or '')}),flush=True)
+            raise RuntimeError('Full-history Arcore activation contract failed; SQL context withheld') from None
+        print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
+"""
+# Original __file__ preserves canonical ROOT and official platform extraction.
+sys.path.insert(0,str(ROOT/'scripts'));os.chdir(ROOT)
+print(json.dumps({'runner':'canonical full-history + Arcore contract','canonical_sha256':hashlib.sha256(source.encode()).hexdigest(),'fixture_sha256':hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),'production':False}),flush=True)
+exec(compile(source.replace(anchor,hook+anchor),str(CANONICAL),'exec'),{'__file__':str(CANONICAL),'__name__':'__main__','ARCORE_ACTIVATION_FIXTURE':str(FIXTURE),'arcore_diagnostics':arcore_diagnostics,'arcore_catalog_diagnostics':arcore_catalog_diagnostics})

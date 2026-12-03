@@ -80,6 +80,14 @@ const contesto: ContestoRisorse = {
   storicoAcquisti: [],
 };
 
+// Le scadenze delle proposte sono confrontate anche con Date: lo stesso oggi
+// del contesto rende stabile il caso «ordinare entro», mantenendo veri i timer UI.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${contesto.oggi}T12:00:00Z`));
+});
+afterEach(() => { vi.useRealTimers(); });
+
 function dbFinto() {
   const salvati: Record<string, unknown>[] = [];
   const rpc = vi.fn(async (nome: string, _args: Record<string, unknown>) => {
