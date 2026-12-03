@@ -5,23 +5,18 @@ export const METODI_ADDEBITO_CLIENTE = ["MP09", "MP10", "MP11", "MP12", "MP16", 
 export const eAddebitoSulCliente = (codice: string | null | undefined): boolean =>
   METODI_ADDEBITO_CLIENTE.includes(String(codice ?? "") as (typeof METODI_ADDEBITO_CLIENTE)[number]);
 
-const normalizzaIban = (iban: unknown): string => String(iban ?? "").replace(/\s/g, "").toUpperCase();
-
 /**
- * Il campo storico è ambiguo per gli addebiti nativi. Nel tracciato FatturaPA
- * 2.4.2.13 l'IBAN indica il beneficiario, quindi usiamo quello storico solo se
- * corrisponde a un conto dell'emittente. Nei documenti importati viene dall'XML.
+ * Se sul documento che il cliente legge (copia di cortesia, allegato PDF, anteprima) vanno
+ * stampate le coordinate del beneficiario, cioè le NOSTRE.
+ *
+ * Con RiBa, RID o SDD no: è la banca a presentare l'effetto sul conto del cliente, il nostro
+ * IBAN non gli serve e averlo lì accanto a quello di addebito confonde — «solitamente facciamo
+ * comparire solo l'IBAN del cliente» (03/12/2026). Resta per le fatture ricevute, dove il
+ * beneficiario è il fornitore.
+ *
+ * Vale anche per l'XML: l'IBAN di 2.4.2.13 è facoltativo, e con un addebito non si trasmette.
  */
-export function coordinateBeneficiarioAttendibili(
+export const mostraCoordinateBeneficiario = (
   metodo: string | null | undefined,
-  iban: unknown,
-  azienda: { iban_principale?: unknown; conti_fatturazione?: unknown },
   origine?: string,
-): boolean {
-  if (!eAddebitoSulCliente(metodo) || origine === "importata") return true;
-  const conto = normalizzaIban(iban);
-  if (!conto) return false;
-  return conto === normalizzaIban(azienda.iban_principale) ||
-    (Array.isArray(azienda.conti_fatturazione) &&
-      azienda.conti_fatturazione.some((altro) => conto === normalizzaIban(altro?.iban)));
-}
+): boolean => !eAddebitoSulCliente(metodo) || origine === "importata";
