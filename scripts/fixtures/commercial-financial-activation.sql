@@ -42,6 +42,32 @@ INSERT INTO public.order_installments(id,order_id,type,amount,is_paid,trigger_ev
 INSERT INTO public.order_installments(order_id,type,amount,is_paid)
  VALUES('ac100000-0000-4000-a000-000000000040','deposit',100,true);
 SET LOCAL session_replication_role=origin;
+-- Preserve each role's actual pre-existing capabilities. A salesperson does
+-- not inherit office module grants from a staff_permissions row; denying that
+-- role before and after activation is as important as retaining supervision.
+DO $legacy_pipeline_baseline$
+DECLARE actor uuid;pipeline uuid;operation text;i integer;allowed boolean;snapshot jsonb:='{}';
+BEGIN
+ FOR actor IN SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(11,13)n LOOP
+  PERFORM set_config('request.jwt.claim.sub',actor::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
+  SET LOCAL ROLE authenticated;
+  FOR i IN 21..23 LOOP
+   pipeline:=('ac100000-0000-4000-a000-'||lpad(i::text,12,'0'))::uuid;
+   FOREACH operation IN ARRAY ARRAY['view','view_opportunities','create','edit','delete','assign','move','export','view_values','view_stats','manage_automations','configure'] LOOP
+    allowed:=public.commercial_can_access('ac100000-0000-4000-a000-000000000001','pipeline',pipeline,operation);
+    IF allowed IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_LEGACY_BASELINE_MISSING';END IF;
+    IF actor='ac100000-0000-4000-a000-000000000011' AND operation IN('view','edit') AND NOT allowed THEN
+     RAISE EXCEPTION 'EIC_ARCORE_SUPERVISOR_BASELINE_MISSING %',operation;
+    END IF;
+    snapshot:=snapshot||jsonb_build_object(actor||'/'||pipeline||'/'||operation,allowed);
+   END LOOP;
+  END LOOP;
+  RESET ROLE;
+ END LOOP;
+ PERFORM set_config('eic.fixture.legacy_pipeline_access',snapshot::text,true);
+END $legacy_pipeline_baseline$;
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ac100000-0000-4000-a000-000000000010"}';
 SET LOCAL request.jwt.claim.sub='ac100000-0000-4000-a000-000000000010';
 SET LOCAL request.jwt.claim.role='authenticated';
@@ -139,7 +165,7 @@ BEGIN
 END $platform_total$;
 -- Independent operational, finance-authorized, salesperson and foreign actors.
 DO $roles$
-DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;expected_economics jsonb;actual_economics jsonb;financial_key text;baseline_sql text;baseline_binding record;baseline_public record;baseline_raw record;baseline_cost_seed boolean;baseline_prior_path text:=current_setting('search_path');
+DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;expected_economics jsonb;actual_economics jsonb;financial_key text;baseline_sql text;baseline_binding record;baseline_public record;baseline_raw record;baseline_cost_seed boolean;baseline_prior_path text:=current_setting('search_path');legacy_snapshot jsonb:=current_setting('eic.fixture.legacy_pipeline_access')::jsonb;legacy_pipeline uuid;legacy_action text;legacy_allowed boolean;
 BEGIN
  SELECT jsonb_object_agg(f.column_name,to_jsonb(o)->f.column_name) INTO protected_before
  FROM private.office_projection_fields f CROSS JOIN public.orders o
@@ -199,7 +225,13 @@ BEGIN
   ELSE
    IF public.commercial_can_access('ac100000-0000-4000-a000-000000000001','pipeline',current_setting('eic.fixture.arcore')::uuid,'view') THEN RAISE EXCEPTION 'EIC_ARCORE_PRIVATE_PIPELINE_LEAK';END IF;
    FOR i IN 21..23 LOOP
-    IF NOT public.commercial_can_access('ac100000-0000-4000-a000-000000000001','pipeline',('ac100000-0000-4000-a000-'||lpad(i::text,12,'0'))::uuid,'view') THEN RAISE EXCEPTION 'EIC_ARCORE_EXISTING_ACCESS_LOST';END IF;
+    legacy_pipeline:=('ac100000-0000-4000-a000-'||lpad(i::text,12,'0'))::uuid;
+    FOREACH legacy_action IN ARRAY ARRAY['view','view_opportunities','create','edit','delete','assign','move','export','view_values','view_stats','manage_automations','configure'] LOOP
+     legacy_allowed:=public.commercial_can_access('ac100000-0000-4000-a000-000000000001','pipeline',legacy_pipeline,legacy_action);
+     IF to_jsonb(legacy_allowed) IS DISTINCT FROM legacy_snapshot->(actor||'/'||legacy_pipeline||'/'||legacy_action) THEN
+      RAISE EXCEPTION 'EIC_ARCORE_EXISTING_ACCESS_CHANGED actor=% pipeline=% action=%',right(actor::text,2),i,legacy_action;
+     END IF;
+    END LOOP;
    END LOOP;
    IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='ac100000-0000-4000-a000-000000000042') THEN RAISE EXCEPTION 'EIC_ARCORE_FORBIDDEN_PIPELINE_ORDER_LEAK';END IF;
    IF actor<>'ac100000-0000-4000-a000-000000000013' AND NOT EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='ac100000-0000-4000-a000-000000000040') THEN RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_ORDER_LOST';END IF;
