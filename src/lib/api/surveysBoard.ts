@@ -14,14 +14,16 @@ const nomePersona = (p: { first_name?: string | null; last_name?: string | null 
   [p?.first_name, p?.last_name].map((x) => String(x ?? "").trim()).filter(Boolean).join(" ") || null;
 
 /** Tutti i sopralluoghi dell'azienda, con nome e telefono del cliente, tecnico e stato dell'appuntamento. */
-export async function listaSopralluoghiBacheca(companyId: string): Promise<SopralluogoBacheca[]> {
-  const { data, error } = await db
+export async function listaSopralluoghiBacheca(companyId: string, signal?: AbortSignal): Promise<SopralluogoBacheca[]> {
+  let query = db
     .from("surveys")
     .select("id, code, status, tipo, scheduled_at, address, city, contact_id, client_id, technician_id, estimate_id, order_id, appointment_id, created_at, updated_at")
     .eq("company_id", companyId)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(500);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
   if (error) {
     console.error("[surveys] listaSopralluoghiBacheca failed", error);
     throw new Error("Errore caricamento sopralluoghi");
@@ -34,11 +36,18 @@ export async function listaSopralluoghiBacheca(companyId: string): Promise<Sopra
   const appuntamenti = uniq(righe.map((r) => r.appointment_id));
 
   // Arricchimenti: se uno fallisce, la bacheca si vede lo stesso (senza quel dato).
+  signal?.throwIfAborted();
+  const read = (table: string, fields: string, ids: string[]) => {
+    if (!ids.length) return Promise.resolve({ data: [] });
+    const request = db.from(table).select(fields).in("id", ids);
+    return signal ? request.abortSignal(signal) : request;
+  };
   const [cRes, pRes, aRes] = await Promise.all([
-    contatti.length ? db.from("marketing_contacts").select("id, first_name, last_name, phone, company_name").in("id", contatti) : { data: [] },
-    persone.length ? db.from("profiles").select("id, first_name, last_name, phone").in("id", persone) : { data: [] },
-    appuntamenti.length ? db.from("appointments").select("id, status").in("id", appuntamenti) : { data: [] },
+    read("marketing_contacts", "id, first_name, last_name, phone, company_name", contatti),
+    read("profiles", "id, first_name, last_name, phone", persone),
+    read("appointments", "id, status", appuntamenti),
   ]);
+  signal?.throwIfAborted();
   type Persona = { id: string; first_name: string | null; last_name: string | null; phone?: string | null; company_name?: string | null };
   const mappa = <T extends { id: string }>(x: { data?: T[] | null }) => new Map((x.data ?? []).map((r) => [r.id, r]));
   const c = mappa<Persona>(cRes);

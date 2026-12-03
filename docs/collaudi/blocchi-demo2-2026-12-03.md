@@ -1,0 +1,38 @@
+# Blocchi Commesse, Rapportini e Sopralluoghi — Demo Azienda 2
+
+L'utente ha fornito un video di 144,82 secondi e schermate del 3 dicembre, confermando il contesto Demo Azienda 2 S.r.l. La verifica precedente era stata svolta sul primo demo e non dimostrava il funzionamento del secondo: il suo esito era stato comunicato troppo ampiamente. Il secondo demo contiene 215 commesse, 4.273 rapportini e 184 sopralluoghi. La nuova prova usa direttamente il normale account demo2, con sessione soltanto in memoria e senza modificare dati operativi.
+
+## Baseline riprodotta prima della correzione
+
+| Area | Prova | Risultato |
+|---|---|---|
+| Commesse | Apertura e osservazione per 35 secondi | Nessuna riga; letture orders_visibili e commesse_importi_finanziari HTTP 500 dopo circa 8 secondi |
+| Rapportini | Mese dicembre 2026 | Errore visibile dopo 1,14 s; rapportini_costi HTTP 403 |
+| Sopralluoghi | Apertura bacheca | Prima richiesta surveys in timeout; dopo retry righe a 16,78 s |
+| Autorizzazione iniziale | Log nell'orario del video | Revisione HTTP 200 in meno di 0,1 s; comparsa transitoria dello stato di verifica |
+| Opportunità e Contatti | Osservazione utente e collaudi precedenti | Non mostrano il medesimo blocco; da ricontrollare dopo il rilascio |
+
+I log nella finestra italiana 06:42:30–06:47:30 mostrano 7 timeout di commesse_importi_finanziari, 6 di orders_visibili e 5 dinieghi di rapportini_costi. Non sono soltanto animazioni di caricamento: il database interrompe letture effettive. Il collegamento alla protezione per colonna mostrata nell'altra chat è confermato per il ramo Rapportini che legge ancora ordini e campi finanziari grezzi. Quella protezione viene mantenuta.
+
+## Interventi del candidato
+
+1. La verifica ricorsiva degli antenati richiamava due volte lo stesso padre con l'azione view_values. Il secondo controllo identico viene evitato quando l'azione corrente è già view_values: restano validazione dell'azienda, cicli, profondità e ogni altro permesso. La matrice sintetica confronta l'algoritmo originale e quello nuovo per quattro attori, documenti e azioni.
+2. La lettura finanziaria dell'elenco calcolava i crediti anche per 207 commesse che non li restituiscono. Ora il lettore fiscale riceve soltanto gli 8 appalti a misura. Formule e ripartizioni dei documenti condivisi restano nelle funzioni precedenti. Il test confronta i risultati e forza un errore sui calcoli superflui: il vecchio lettore fallisce, quello nuovo continua a restituire tutte le righe.
+3. La lettura mensile dei costi dei rapportini aveva azienda nulla nel dispatcher: una configurazione appartenente a un'altra azienda poteva selezionare il ramo invoker, incompatibile con le colonne protette. Dispatcher e guardia usano l'azienda effettiva. Per il ramo invoker uno stretto ingresso privato applica esplicitamente azienda, blocco, moduli, visibilità d'ufficio e commerciale; costi e presenze vengono mascherati come prima. Nessun GRANT sulle tabelle grezze.
+4. La schermata iniziale conserva il controllo di accesso e mostra un normale scheletro di caricamento, senza la scritta transitoria “Verifica autorizzazioni…”. Gli errori e il pulsante Riprova restano espliciti.
+5. I sopralluoghi propagano la cancellazione a tutte le letture e hanno un'attesa massima di 20 secondi senza ripetizioni automatiche che prolungano lo scheletro. La correzione del calcolo ricorsivo serve a eliminare il timeout del database, non viene sostituita dal solo timeout client.
+
+## Verifiche prima della pubblicazione
+
+| Controllo | Esito nella fotografia del candidato |
+|---|---|
+| Interfaccia, cache, revoca, rapportini, importi, sopralluoghi | 87 test passati |
+| Matrice SQL antenati | Decisioni identiche fra originale e nuovo; prova locale circa 4,17 ms contro 2,28 ms sul piccolo grafo sintetico |
+| Rapportini admin/staff/costi mascherati/risorsa riservata/azienda estranea | PASS nel clone sintetico |
+| Formule, NC e incassi condivisi delle correzioni precedenti | Entrambe le fixture precedenti PASS |
+| Permessi | SELECT grezza orders e colonne costo dei rapportini ancora negata; ingresso privato negato all'anonimo |
+| Storico completo, produzione e tempi finali Demo2 | Da verificare nella pipeline completa e sul sito reale; nessun esito anticipato dichiarato |
+
+La migrazione è nuova e atomica, successiva allo storico 20290807110000. Nessuna versione applicata viene modificata. Il clone storico usato per le prove mirate non accetta un contratto di una delle 35 routine della migrazione precedente: tale allineamento è stato annullato e non aggirato. Il replay completo della CI sul candidato è richiesto prima dell'applicazione online.
+
+Non vengono inviate fatture, messaggi, pagamenti o modifiche ai documenti del demo. Il verbale finale deve contenere misure reali del secondo demo e distinguere il primo, i diversi profili e le sezioni effettivamente collaudate. Restano distinti gli avvisi pregressi del lint e delle dipendenze descritti nel precedente verbale: nessuna dichiarazione universale di assenza di bug.

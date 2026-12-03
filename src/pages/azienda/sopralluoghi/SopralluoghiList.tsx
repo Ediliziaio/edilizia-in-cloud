@@ -19,6 +19,7 @@ import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { listaSopralluoghiBacheca } from "@/lib/api/surveysBoard";
+import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -301,7 +302,11 @@ export default function SopralluoghiList() {
   } = useQuery({
     queryKey: ["sopralluoghi-bacheca", companyId],
     enabled: !!companyId,
-    queryFn: () => listaSopralluoghiBacheca(companyId as string),
+    retry: false,
+    queryFn: ({ signal }) => withAbortableClientTimeout(
+      readSignal => listaSopralluoghiBacheca(companyId as string, readSignal),
+      "Caricamento sopralluoghi", 20_000, signal,
+    ),
   });
   const movement = usePipelineTransition({
     kind: "survey",
