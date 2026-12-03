@@ -71501,5 +71501,14 @@ const dizionario: Dizionario = {
   "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Calendario inactivo, sin publicar y sin días disponibles para reservas.",
   "Bozza calendario salvata": "Borrador del calendario guardado",
   "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "El calendario está inactivo y sin publicar. Configura los horarios antes de activarlo.",
+
+  // DDT emessi: prenotazioni, prezzi e pagamento da completare.
+  "Bozza collegata": "Borrador vinculado",
+  "Scegli il metodo di pagamento": "Elige el método de pago",
+  "Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.": "Elige el método de pago. No se ha importado una condición de pago común de los albaranes.",
+  "Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.": "Precio por definir: se puede guardar el borrador. Completa el precio antes de emitir la factura.",
+  "Riga importata da DDT": "Línea importada de un albarán",
+  "Quantità e unità devono corrispondere alla consegna.": "La cantidad y la unidad deben coincidir con la entrega.",
+  "prezzi da definire: gli importi sono parziali.": "precios por definir: los importes son parciales.",
 };
 export default dizionario;

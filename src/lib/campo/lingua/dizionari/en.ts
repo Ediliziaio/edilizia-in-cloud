@@ -71501,5 +71501,14 @@ const dizionario: Dizionario = {
   "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Inactive, unpublished calendar with no days available for bookings.",
   "Bozza calendario salvata": "Calendar draft saved",
   "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "The calendar is inactive and unpublished. Set the hours before activating it.",
+
+  // DDT emessi: prenotazioni, prezzi e pagamento da completare.
+  "Bozza collegata": "Linked draft",
+  "Scegli il metodo di pagamento": "Choose a payment method",
+  "Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.": "Choose a payment method. No shared payment terms were imported from the delivery notes.",
+  "Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.": "Price to be defined: the draft can be saved. Complete the price before issuing the invoice.",
+  "Riga importata da DDT": "Line imported from a delivery note",
+  "Quantità e unità devono corrispondere alla consegna.": "Quantity and unit must match the delivery.",
+  "prezzi da definire: gli importi sono parziali.": "prices to be defined: amounts are partial.",
 };
 export default dizionario;

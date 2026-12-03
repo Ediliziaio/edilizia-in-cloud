@@ -71550,5 +71550,14 @@ const dizionario: Dizionario = {
   "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Kalendar joaktiv, i papublikuar dhe pa ditë të disponueshme për rezervime.",
   "Bozza calendario salvata": "Drafti i kalendarit u ruajt",
   "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "Kalendari është joaktiv dhe i papublikuar. Konfiguro oraret para se ta aktivizosh.",
+
+  // DDT emessi: prenotazioni, prezzi e pagamento da completare.
+  "Bozza collegata": "Draft i lidhur",
+  "Scegli il metodo di pagamento": "Zgjidh mënyrën e pagesës",
+  "Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.": "Zgjidh mënyrën e pagesës. Nga fletëdërgesat nuk u importua një kusht i përbashkët pagese.",
+  "Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.": "Çmim për t’u përcaktuar: drafti mund të ruhet. Plotëso çmimin para lëshimit të faturës.",
+  "Riga importata da DDT": "Rresht i importuar nga fletëdërgesa",
+  "Quantità e unità devono corrispondere alla consegna.": "Sasia dhe njësia duhet të përputhen me dorëzimin.",
+  "prezzi da definire: gli importi sono parziali.": "çmime për t’u përcaktuar: shumat janë të pjesshme.",
 };
 export default dizionario;

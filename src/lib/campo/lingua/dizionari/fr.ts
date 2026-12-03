@@ -71501,5 +71501,14 @@ const dizionario: Dizionario = {
   "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Calendrier inactif, non publié et sans jours disponibles pour les réservations.",
   "Bozza calendario salvata": "Brouillon du calendrier enregistré",
   "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "Le calendrier est inactif et non publié. Configurez les horaires avant de l’activer.",
+
+  // DDT emessi: prenotazioni, prezzi e pagamento da completare.
+  "Bozza collegata": "Brouillon lié",
+  "Scegli il metodo di pagamento": "Choisir le mode de paiement",
+  "Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.": "Choisissez le mode de paiement. Aucune condition de paiement commune n’a été importée des bons de livraison.",
+  "Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.": "Prix à définir : le brouillon peut être enregistré. Complétez le prix avant d’émettre la facture.",
+  "Riga importata da DDT": "Ligne importée d’un bon de livraison",
+  "Quantità e unità devono corrispondere alla consegna.": "La quantité et l’unité doivent correspondre à la livraison.",
+  "prezzi da definire: gli importi sono parziali.": "prix à définir : les montants sont partiels.",
 };
 export default dizionario;
