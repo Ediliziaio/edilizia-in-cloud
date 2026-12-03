@@ -23,10 +23,59 @@ insert into public.orders(id,company_id,description,total_amount,order_type,valo
 insert into public.quotes(id,company_id,quote_number,created_by) select md5('load:quote:'||i)::uuid,'d3330000-0000-4000-a000-000000000001','QA-'||i,'83330000-0000-4000-a000-000000000001' from generate_series(1,5) i;
 update public.quotes set opportunity_id=md5('load:opportunity')::uuid,commercial_pipeline_id=md5('load:open')::uuid where id=md5('load:quote:1')::uuid;
 update public.orders set quote_id=md5('load:quote:'||i)::uuid from generate_series(1,5) i where id=md5('load:order:'||i)::uuid;
+update public.orders set commessa_generale_id=case id when md5('load:order:2')::uuid then md5('load:order:3')::uuid when md5('load:order:3')::uuid then md5('load:order:2')::uuid else id end where id in (md5('load:order:2')::uuid,md5('load:order:3')::uuid,md5('load:order:5')::uuid);
 insert into public.campo_rapportini(id,company_id,order_id,user_id,role_type,data_lavoro,stato,costo_manodopera,presenze_registrate) values
 (md5('load:report:visible')::uuid,'d3330000-0000-4000-a000-000000000001',md5('load:order:10')::uuid,'83330000-0000-4000-a000-000000000001','employee','2026-12-01','approvato',55,'[{"employee_id":"00000000-0000-4000-a000-000000000001","ore":1,"costo":55}]'),
 (md5('load:report:hidden')::uuid,'d3330000-0000-4000-a000-000000000001',md5('load:order:20')::uuid,'83330000-0000-4000-a000-000000000001','employee','2026-12-01','approvato',999,'[]');
+insert into private.commercial_storage_links(bucket_id,object_path,company_id,source_type,source_id,origin_table,origin_id,finalized_at)
+select 'order-attachments','orders/'||md5('load:order:10')::text||'/'||filename||'.pdf','d3330000-0000-4000-a000-000000000001','orders',md5('load:order:10')::uuid,'orders',md5('load:order:10')::uuid,now() from unnest(array['valid','reserved','foreign','staged']) filename;
+insert into private.commercial_storage_links(bucket_id,object_path,company_id,source_type,source_id,origin_table,origin_id,created_by,staged_until,finalized_at) values
+('order-attachments','orders/'||md5('load:order:10')::text||'/reserved.pdf','d3330000-0000-4000-a000-000000000001','orders',md5('load:order:20')::uuid,'orders',md5('load:order:20')::uuid,null,null,now()),
+('order-attachments','orders/'||md5('load:order:10')::text||'/foreign.pdf','d3330000-0000-4000-a000-000000000002','orders',md5('load:foreign')::uuid,'orders',md5('load:foreign')::uuid,null,null,now()),
+('order-attachments','orders/'||md5('load:order:10')::text||'/staged.pdf','d3330000-0000-4000-a000-000000000001','personal_upload','83330000-0000-4000-a000-000000000002','__stage',md5('load:stage-link')::uuid,'83330000-0000-4000-a000-000000000002',now()-interval '1 minute',null);
 set local session_replication_role=origin;
+
+-- Stesso grafo, stessi argomenti completi, stessa risposta JSON. La memoria
+-- ricorsiva degli allegati non deve mischiare azioni, aziende, attori o cammini.
+do $storage$
+declare actor uuid;source record;action text;company uuid;depth integer;seen text[];old_result jsonb;new_result jsonb;started timestamptz;old_ms numeric;new_ms numeric;i integer;n integer:=0;filename text;path text;old_allowed boolean;new_allowed boolean;
+begin
+ if to_regprocedure('private.commercial_storage_source_riferimento_092000(uuid,text,uuid,text,uuid,integer,text[])') is null then return;end if;
+ for actor in select id from public.profiles where id::text like '83330000-%' union all select null::uuid loop
+  perform set_config('request.jwt.claim.sub',coalesce(actor::text,''),true);
+  for source in select 'orders' as tab,id,company_id from public.orders where company_id::text like 'd3330000-%'
+    union all select 'quotes',id,company_id from public.quotes where company_id='d3330000-0000-4000-a000-000000000001'
+    union all select 'marketing_opportunities',id,company_id from public.marketing_opportunities where company_id='d3330000-0000-4000-a000-000000000001'
+    union all select 'orders',md5('load:missing')::uuid,'d3330000-0000-4000-a000-000000000001'::uuid loop
+   foreach action in array array['view','view_values','create','edit','delete','invalid',null] loop
+    foreach company in array array[source.company_id,null,'d3330000-0000-4000-a000-000000000002'::uuid] loop
+     foreach depth in array array[0,13] loop
+      for seen in select array[]::text[] union all select array[source.tab||':'||source.id::text] loop
+       old_result:=private.commercial_storage_source_riferimento_092000(actor,source.tab,source.id,action,company,depth,seen);
+       new_result:=private.commercial_storage_source(actor,source.tab,source.id,action,company,depth,seen);
+       if old_result is distinct from new_result then raise exception 'Decisione allegato cambiata: tab %, azione %, profondità %, originale %, nuova %',source.tab,action,depth,old_result,new_result;end if;n:=n+1;
+      end loop;
+     end loop;
+    end loop;
+   end loop;
+  end loop;
+  foreach filename in array array['valid','reserved','foreign','staged'] loop
+   path:='orders/'||md5('load:order:10')::text||'/'||filename||'.pdf';
+   foreach action in array array['view','create','edit','delete','invalid',null] loop
+    old_allowed:=private.commercial_storage_decision_riferimento_092000(actor,'order-attachments',path,action);
+    new_allowed:=private.commercial_storage_decision(actor,'order-attachments',path,action);
+    if old_allowed is distinct from new_allowed then raise exception 'Decisione percorso o staging cambiata';end if;
+    if actor='83330000-0000-4000-a000-000000000001' and action='view' and new_allowed is distinct from (filename in ('valid','reserved')) then raise exception 'Controprova amministratore su allegati fallita';end if;
+    if actor='83330000-0000-4000-a000-000000000002' and action='view' and new_allowed is distinct from (filename='valid') then raise exception 'Allegato riservato o staging esposto allo staff';end if;
+   end loop;
+  end loop;
+ end loop;
+ actor:='83330000-0000-4000-a000-000000000001';perform set_config('request.jwt.claim.sub',actor::text,true);
+ started:=clock_timestamp();for i in 1..8 loop perform private.commercial_storage_source_riferimento_092000(actor,'orders',md5('load:order:1')::uuid,'view','d3330000-0000-4000-a000-000000000001');end loop;old_ms:=extract(epoch from clock_timestamp()-started)*1000;
+ started:=clock_timestamp();for i in 1..8 loop perform private.commercial_storage_source(actor,'orders',md5('load:order:1')::uuid,'view','d3330000-0000-4000-a000-000000000001');end loop;new_ms:=extract(epoch from clock_timestamp()-started)*1000;
+ if has_function_privilege('authenticated','private.commercial_storage_source_senza_riletture(jsonb,uuid,text,uuid,text,uuid,integer,text[])','execute') or has_function_privilege('anon','private.commercial_storage_source_riferimento_092000(uuid,text,uuid,text,uuid,integer,text[])','execute') then raise exception 'Ingresso memoria o riferimento allegati esposto';end if;
+ raise notice 'QA allegati: % decisioni identiche; originale_ms=% nuovo_ms=%',n,round(old_ms,2),round(new_ms,2);
+end $storage$;
 
 -- Confronto con l'algoritmo originale completo, ricostruito solo nel test.
 do $$declare d text;original regprocedure;begin
