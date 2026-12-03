@@ -17,7 +17,7 @@ beforeAll(async()=>{
  // Replay the real shared UUID dependency, then the actual additive migration.
  const original=readFileSync('supabase/migrations/20290801123100_commercial_resource_access.sql','utf8');
  const uuid=original.match(/CREATE FUNCTION private\.commercial_uuid\(p_value text\)[\s\S]*?END \$\$;/)![0];await db.exec(uuid);
- await db.exec('begin;'+readFileSync(process.env.COMMERCIAL_EPOCH_SCOPE_MIGRATION??'supabase/migrations/20290808110000_commercial_epoch_subject_scope.sql','utf8')+'commit;');
+ await db.exec('begin;'+readFileSync(process.env.COMMERCIAL_EPOCH_SCOPE_MIGRATION??'supabase/migrations/20290808140000_commercial_epoch_subject_scope.sql','utf8')+'commit;');
  await db.exec(`create trigger commercial_membership_epoch after insert or update or delete on public.staff_permissions for each row execute function private.commercial_epoch_changed();
  create trigger commercial_membership_epoch after insert or update or delete on public.teams for each row execute function private.commercial_epoch_changed();`);
 },60000);
