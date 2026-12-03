@@ -232,6 +232,16 @@ function rateXml(doc: EditorState) {
 }
 
 describe("cambio di cliente e metodo nell'editor", () => {
+  it("per una fattura da DDT non inventa il metodo o l’IBAN: aspetta la scelta esplicita", async () => {
+    const leggi = montaEditor({
+      metodo_pagamento_codice: undefined,
+      righe: [{ ...iniziale.righe![0], origine_ddt_id: "ddt-qa" }],
+    });
+    expect(screen.getByText("Scegli il metodo di pagamento")).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "30gg"})).toBeDisabled();
+    expect(leggi().metodo_pagamento_codice).toBeUndefined();
+    expect(leggi().iban_pagamento).toBeUndefined();
+  });
   beforeEach(() => {
     if (!HTMLElement.prototype.scrollIntoView) {
       Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {

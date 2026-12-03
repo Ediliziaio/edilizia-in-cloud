@@ -71635,6 +71635,15 @@ const dizionario: Dizionario = {
   "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "Calendar inactiv, nepublicat și fără zile disponibile pentru rezervări.",
   "Bozza calendario salvata": "Ciorna calendarului a fost salvată",
   "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "Calendarul este inactiv și nepublicat. Configurează programul înainte de a-l activa.",
+
+  // DDT emessi: prenotazioni, prezzi e pagamento da completare.
+  "Bozza collegata": "Ciornă asociată",
+  "Scegli il metodo di pagamento": "Alege metoda de plată",
+  "Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.": "Alege metoda de plată. Din avize nu a fost importată o condiție de plată comună.",
+  "Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.": "Preț de stabilit: ciorna poate fi salvată. Completează prețul înainte de emiterea facturii.",
+  "Riga importata da DDT": "Poziție importată din aviz",
+  "Quantità e unità devono corrispondere alla consegna.": "Cantitatea și unitatea trebuie să corespundă livrării.",
+  "prezzi da definire: gli importi sono parziali.": "prețuri de stabilit: sumele sunt parțiale.",
   "Cerca una voce…": "Caută o poziție…",
   "Nessuna voce con «{testo}».": "Nicio poziție cu «{testo}».",
   "Aggiungi in {sezione}": "Adaugă în {sezione}",
