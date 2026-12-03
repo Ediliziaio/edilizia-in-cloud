@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const migration = readFileSync("supabase/migrations/20290808200000_fattura_correzioni_prima_sdi.sql", "utf8");
+const bloccoReinvio = readFileSync("supabase/migrations/20290808220000_sdi_reinvio_blocca_modifiche.sql", "utf8");
 const azienda = "10000000-0000-4000-8000-000000000001";
 const altra = "20000000-0000-4000-8000-000000000001";
 const documento = "10000000-0000-4000-8000-000000000002";
@@ -93,9 +94,9 @@ it.each([false, true])("riproduce il rifiuto dopo email e corregge contenuto e s
 it("mantiene bloccati invii in corso/consegnati, ricevute, incassi e documenti collegati", async () => {
   const db = await setup();
   try {
-    await db.exec(migration);
+    await db.exec(migration); await db.exec(bloccoReinvio); await db.exec(bloccoReinvio);
     for (const patch of ["stato='in_invio'", "sdi_id_trasmissione='provider-id'", "sdi_identificativo='sdi-id'", "sdi_stato='RC'",
-      "sdi_notifica_tipo='RC'", "sdi_data_consegna=now()", "importo_pagato=1", "pagato_at=now()", "stato='pagata'", "stato='annullata'"]) {
+      "sdi_notifica_tipo='RC'", "sdi_data_consegna=now()", "importo_pagato=1", "pagato_at=now()", "stato='pagata'", "stato='annullata'", "stato='in_invio',sdi_stato='NS'"]) {
       await db.exec("begin; drop trigger proteggi on documenti_fiscali; alter table documenti_fiscali disable trigger trg_scadenza_da_documento_fiscale;");
       await db.exec(`update documenti_fiscali set ${patch} where id='${documento}'`);
       await db.exec("create trigger proteggi before update or delete on documenti_fiscali for each row execute function documenti_fiscali_proteggi_emessi();");

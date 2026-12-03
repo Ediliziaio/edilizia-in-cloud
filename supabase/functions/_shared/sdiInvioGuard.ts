@@ -137,12 +137,22 @@ export interface ClaimResult {
   currentStato: string | null;
 }
 
+/** Il claim cambia solo metadati tecnici: il contenuto validato deve restare identico. */
+export function contenutoInvariatoDopoClaim(prima: Record<string, unknown>, dopo: Record<string, unknown>): boolean {
+  if (dopo.stato !== STATO_IN_INVIO) return false;
+  const tecnici = new Set(["stato", "updated_at", "version"]);
+  const canonico = (v: unknown): unknown => Array.isArray(v) ? v.map(canonico)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonico((v as Record<string, unknown>)[k])])) : v;
+  const contenuto = (d: Record<string, unknown>) => Object.fromEntries(Object.entries(d).filter(([k]) => !tecnici.has(k)));
+  return JSON.stringify(canonico(contenuto(prima))) === JSON.stringify(canonico(contenuto(dopo)));
+}
+
 /** Sottoinsieme minimo del client Supabase necessario al claim (per testabilità). */
 export interface ClaimDb {
   rpc(
     fn: string,
     args: Record<string, unknown>,
-  ): Promise<{ data: unknown; error: unknown }>;
+  ): PromiseLike<{ data: unknown; error: unknown }>;
 }
 
 /**

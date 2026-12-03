@@ -10,7 +10,7 @@ import { allegatiPerInvioSdi } from "../_shared/allegatiSdi.ts";
 import { datiReaMancanti } from "../_shared/datiSocietari.ts";
 import { utf8ToBase64 } from "../_shared/base64.ts";
 import { checkPaymentMethod, PAYMENT_METHOD_REQUIRED_MESSAGE } from "../_shared/requirePaymentMethod.ts";
-import { valutaPreInvio, claimDocumentoPerInvio, rilasciaClaimInvio, invioManuale, firmaPaACaricoNostro, statoDopoInvio } from "../_shared/sdiInvioGuard.ts";
+import { valutaPreInvio, claimDocumentoPerInvio, contenutoInvariatoDopoClaim, rilasciaClaimInvio, invioManuale, firmaPaACaricoNostro, statoDopoInvio } from "../_shared/sdiInvioGuard.ts";
 
 /** Validate Italian P.IVA (11 digits, with Luhn-like check) */
 function isValidPartitaIva(piva: string | null | undefined): boolean {
@@ -45,6 +45,8 @@ Deno.serve(async (req) => {
   // questi servono a ripristinare lo stato precedente del documento.
   let claimPrevStato: string | null = null;
   let claimedDocId: string | null = null;
+  let invioAccettato: string | null = null;
+  let claimedCompanyId: string | null = null;
 
   try {
     const authHeader = req.headers.get("Authorization");
@@ -284,6 +286,18 @@ Deno.serve(async (req) => {
     }
     claimPrevStato = claim.previousStato;
     claimedDocId = doc.id;
+    claimedCompanyId = doc.company_id;
+
+    // Il contenuto può cambiare durante i controlli precedenti al claim.
+    // Ora è bloccato: non generare XML dalla fotografia precedente se differisce.
+    const { data: bloccato, error: erroreRilettura } = await supabase.from("documenti_fiscali")
+      .select("*").eq("id", doc.id).eq("company_id", doc.company_id).is("deleted_at", null).single();
+    if (erroreRilettura || !bloccato) throw new Error("Verifica della fattura riservata non riuscita: nessun invio eseguito.");
+    if (!contenutoInvariatoDopoClaim(doc, bloccato)) {
+      await rilasciaClaimInvio(supabase, doc.id, claimPrevStato!);
+      return new Response(JSON.stringify({ error: "La fattura è cambiata durante i controlli. Riaprila e verifica i dati prima di inviarla.", code: "documento_modificato" }),
+        { status: 409, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
+    }
 
     // Generate atomic ProgressivoInvio (unique per company)
     const { data: progressivoData, error: progErr } = await supabase
@@ -657,7 +671,8 @@ Deno.serve(async (req) => {
     // Una fattura già incassata resta incassata (l'invio non è un incasso), e
     // quella rimandata dopo uno scarto non si porta dietro errori, consegna e
     // identificativo della trasmissione scartata.
-    await supabase.from("documenti_fiscali")
+    invioAccettato = manuale ? null : sdiId;
+    const { data: registrato, error: erroreRegistrazione } = await supabase.from("documenti_fiscali")
       .update({
         stato: statoDopoInvio(claimPrevStato),
         sdi_errori: null,
@@ -672,7 +687,8 @@ Deno.serve(async (req) => {
         sdi_stato: manuale ? null : "AT",
         trasmissione: manuale ? "manuale" : "sdi",
       })
-      .eq("id", doc.id);
+      .eq("id", doc.id).eq("company_id", doc.company_id).eq("stato", "in_invio").select("id").maybeSingle();
+    if (erroreRegistrazione || !registrato) throw new Error("La registrazione finale dell'invio non è stata confermata.");
 
     // Log
     await supabase.from("sdi_log").insert({
@@ -696,6 +712,18 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error("invia-sdi error:", e);
+    if (invioAccettato && claimedDocId) {
+      // Il provider ha già accettato: sbloccare il claim renderebbe possibile
+      // un secondo invio. Conserva l'ID per la riconciliazione e non dire successo.
+      try {
+        const { error } = await supabase.from("sdi_log").insert({ company_id: claimedCompanyId, documento_id: claimedDocId,
+          evento: "invio_da_verificare", sdi_id: invioAccettato, messaggio: "Provider ha accettato, registrazione locale non confermata. Non reinviare." });
+        if (error) console.error("Registrazione recupero invio SDI non disponibile");
+      } catch { console.error("Registrazione recupero invio SDI non disponibile"); }
+      return new Response(JSON.stringify({ error: "Il provider ha accettato la fattura, ma il gestionale non ha confermato la registrazione. Non reinviarla: l'invio deve essere verificato.",
+        code: "invio_da_verificare", sdi_id: invioAccettato }),
+        { status: 503, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
+    }
     // Se avevamo già ottenuto il claim, ripristina lo stato per non lasciare il
     // documento bloccato in 'in_invio' (best-effort).
     if (claimPrevStato !== null && claimedDocId) {

@@ -87,6 +87,30 @@ it('una risposta 200 senza ID tracciabile non viene chiamata invio riuscito',asy
 it('due richieste concorrenti inviano una sola volta grazie al claim',async()=>{
  const risposte=await Promise.all([invia(),invia()]);expect(risposte.map(r=>r.status).sort()).toEqual([200,409]);expect(m.fetch).toHaveBeenCalledTimes(1);
 });
+it('non invia una versione precedente se il contenuto cambia tra lettura e claim',async()=>{
+ m.db.rpcs.claim_documento_per_invio=()=>{
+  const d=m.db.tabelle.documenti_fiscali[0],prev=d.stato;
+  d.note_documento='Contenuto aggiornato da una seconda scheda';d.stato='in_invio';
+  return [{claimed:true,previous_stato:prev,current_stato:'in_invio'}];
+ };
+ const res=await invia();
+ expect(res.status).toBe(409);expect(m.fetch).not.toHaveBeenCalled();expect(m.upload).not.toHaveBeenCalled();
+ expect(m.db.rpcChiamate.some(c=>c.nome==='incrementa_progressivo_sdi')).toBe(false);
+ expect(m.db.tabelle.documenti_fiscali[0]).toMatchObject({stato:'emessa',note_documento:'Contenuto aggiornato da una seconda scheda'});
+});
+it('un invio accettato ma non registrato non è un successo e non diventa reinviabile',async()=>{
+ const from=m.db.from.bind(m.db);
+ vi.spyOn(m.db,'from').mockImplementation(tabella=>{
+  const q=from(tabella),update=q.update.bind(q),then=q.then.bind(q);let finale=false;
+  q.update=dati=>{finale=tabella==='documenti_fiscali' && (dati as Riga).sdi_stato==='AT';return update(dati);};
+  q.then=resolve=>finale?Promise.resolve({data:null,error:{message:'Registrazione finale non disponibile'}}).then(resolve):then(resolve);
+  return q;
+ });
+ const res=await invia();expect(res.status).toBe(503);
+ expect(await res.json()).toMatchObject({code:'invio_da_verificare',sdi_id:'ID-TRACCIABILE'});
+ expect(m.db.tabelle.documenti_fiscali[0].stato).toBe('in_invio');
+ expect((await invia()).status).toBe(409);expect(m.fetch).toHaveBeenCalledTimes(1);
+});
 it('codice ufficio PA errato: il documento non parte',async()=>{
  m.db.tabelle.documenti_fiscali[0]=documento({...clienti.PA,codice_sdi:'ABC1234'});expect((await invia()).status).toBe(422);expect(m.fetch).not.toHaveBeenCalled();
 });
@@ -97,7 +121,7 @@ it('codice ufficio PA errato: il documento non parte',async()=>{
 // invio reale), e si confrontano: XML archiviato = XML trasmesso = payload del provider; schema
 // XSD (registro in testa al file); conti dello SDI 00422/00423.
 import { datiPaFattura, snapshotConUfficio, type UfficioDisponibile } from '@/lib/fatturazione/fatturaPaDaCommessa';
-import { allineaRighe, normalizzaRiferimenti, type RigaRiferimentoCommessa } from '../../../supabase/functions/_shared/riferimentiPaFattura';
+import { allineaRighe, type RigaRiferimentoCommessa } from '../../../supabase/functions/_shared/riferimentiPaFattura';
 import { creaNotaCredito } from '@/lib/fatturazione/noteCredito';
 import { contiSdi } from '../helpers/contiSdi';
 

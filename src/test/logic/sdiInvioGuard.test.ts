@@ -9,7 +9,20 @@ import {
   firmaPaACaricoNostro,
   statoDopoEsito,
   statoDopoInvio,
+  contenutoInvariatoDopoClaim,
 } from "../../../supabase/functions/_shared/sdiInvioGuard";
+
+describe("contenuto protetto dopo il claim", () => {
+  const prima = { id: "f1", stato: "emessa", version: 3, updated_at: "prima", righe: [{ prezzo: 10, descrizione: "A" }], scadenze_pagamento: [{ data_scadenza: "2027-01-10" }] };
+  it("ignora solo i metadati tecnici del claim e l'ordine delle chiavi JSON", () => {
+    expect(contenutoInvariatoDopoClaim(prima, { ...prima, stato: "in_invio", version: 4, updated_at: "dopo", righe: [{ descrizione: "A", prezzo: 10 }] })).toBe(true);
+  });
+  it("rifiuta modifiche a righe, scadenze e un claim non più attivo", () => {
+    expect(contenutoInvariatoDopoClaim(prima, { ...prima, stato: "in_invio", righe: [{ prezzo: 11, descrizione: "A" }] })).toBe(false);
+    expect(contenutoInvariatoDopoClaim(prima, { ...prima, stato: "in_invio", scadenze_pagamento: [{ data_scadenza: "2027-02-10" }] })).toBe(false);
+    expect(contenutoInvariatoDopoClaim(prima, prima)).toBe(false);
+  });
+});
 
 /**
  * Test della guardia di invio a SDI (modulo condiviso tra la Edge Function
