@@ -57,4 +57,24 @@ Il laboratorio confronta 6.720 risposte JSON identiche fra originale e candidato
 
 ## Allineamento delle migrazioni concorrenti
 
-Durante il lavoro sono arrivate in produzione tre migrazioni non presenti su main: DDT cumulativi 20290808090000, crediti solo a misura 20290808091000 e immutabilità dei collegamenti DDT 20261203070717. I primi due file sono recuperati dal ledger senza rieseguirli. Il timestamp del terzo precede la routine introdotta in 20290611100000: il file recuperato verifica la dipendenza e la medesima patch è completata in 20290808092000, in modo idempotente. Il testo effettivamente applicato è conservato fra le prove con la sua impronta; nessuna riga dello storico di produzione viene rimossa o riscritta. Il replay completo della pipeline verifica anche questo recupero.
+DDT cumulativi 20290808090000 e crediti a misura 20290808091000 sono stati recuperati senza riesecuzione. La chat responsabile ha poi riconciliato la versione temporanea 20261203070717 nella versione canonica 20290808092000: il ledger attuale contiene soltanto quella canonica. Questo ramo elimina quindi il file temporaneo importato e ripristina la versione canonica identica a main. Non effettua riparazioni ulteriori del ledger. Le migrazioni di questo intervento già applicate (113000, 114000 e 093000) restano immutate.
+
+## Causa della pagina Commesse identificata sul piano SQL reale
+
+La query PostgREST completa espandeva rate, materiali e addetti di **118 commesse prima di ordinare e limitare alle 20 righe richieste**. Con il vero ruolo authenticated del demo2 il piano richiede 8.471,723 ms e supera il limite del database. I rami principali costano circa 3.760 ms per gli addetti, 2.286 ms per le rate e 1.993 ms per i materiali; la lettura delle commesse con cliente e stato richiede circa 109 ms.
+
+Il lettore ora determina prima gli ID della pagina con gli stessi filtri e conteggio, quindi richiede i dettagli soltanto per quegli ID espliciti, in lotti massimi di 50. Mantiene ordinamento, filtri sul cliente, azienda, righe eliminate e RLS in entrambe le letture; una riga revocata fra le due richieste viene omessa. Anche le esportazioni raccolgono gli ID prima dei dettagli. Un semplice IN con sottoquery non risolve: nel piano reale il filtro veniva applicato tardi.
+
+Nella stessa fotografia REPEATABLE READ READ ONLY, il corpo completo restituito dalla query originale e da quella con 20 ID espliciti ha identica impronta MD5 `04ef6519d4c10731076b032a59d963ca`, stesso totale 118 e stesse 20 righe. Il piano corretto richiede **649,433 ms**, circa 13 volte meno. Questa è una misura del database: il tempo della pagina completa viene verificato separatamente nel browser.
+
+La tabella delle ore di Marginalità usava lotti di 200 commesse: 2.155 righe elaborate prima del limite e circa 10 secondi, con timeout. I lotti di 50 conservano tutte le righe tramite la paginazione esistente; il piano misurato scende a circa 2,54 secondi. Nessuna formula o autorizzazione viene cambiata.
+
+## Lampeggi tornando alla scheda e salvando permessi di un collega
+
+La verifica al ritorno nella scheda mantiene la pagina già autorizzata montata e visibile, temporaneamente inerte. Non elimina bozze o scroll. Una revoca confermata, un errore o un cambio identità continuano a chiudere e ripulire i contenuti; i portali restano protetti durante la verifica.
+
+La nuova migrazione 20290808110000 aggiunge soltanto metadati advisory alla revisione commerciale. Un UPDATE di staff_permissions con identità e azienda immutate può indicare il singolo collega interessato: soltanto la revisione successiva contigua, con marker uguale alla revisione e utente diverso dall'attore, evita la purga globale dell'interfaccia. Ogni evento viene comunque verificato sul server. Modifiche proprie, INSERT/DELETE, cambi di azienda o identità, revisioni saltate e marker vecchi conservano il comportamento prudente. Grant, RLS e incrementi della revisione restano invariati. Nessun intervento su creazione/cancellazione account, helper system_writer o RPC di competenza delle altre chat.
+
+## Verifiche del candidato finale
+
+109 test mirati in 9 file passano, compresi trigger PostgreSQL/PGlite, revoca propria e di altri utenti, eventi durante una lettura in corso, errori, filtri, conteggi, esportazione e righe revocate fra le due fasi. Typecheck completo: zero errori; lint dei file modificati: zero segnalazioni. Build completa Node 24 riuscita in 55,32 secondi entro il limite RSS di 8 GiB; il primo tentativo con heap 4 GiB era insufficiente e non è contato come successo. Il collaudo browser e i gate completi del commit finale sono ancora in corso: il documento non certifica ancora il rilascio o la risoluzione di tutte le sezioni.
