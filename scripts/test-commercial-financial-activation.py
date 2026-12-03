@@ -57,7 +57,19 @@ def arcore_catalog_diagnostics(sql):
   JOIN pg_proc v ON v.oid='private.office_order_economics_projection()'::regprocedure
   WHERE p.oid IN('public.marginalita_costo_oda(uuid)'::regprocedure,'public.oda_copertura_righe(uuid)'::regprocedure);"""
   margin=sql('\\pset format unaligned\n\\pset tuples_only on\n'+margin_query)
-  return {'replay_catalog_drift':drift,'margin_reader_metadata':json.loads(margin.stdout)}
+  commission_query="""SELECT coalesce(json_agg(json_build_object(
+   'signature',p.oid::regprocedure::text,'owner',pg_get_userbyid(p.proowner),
+   'body_md5',md5(p.prosrc),'result',pg_get_function_result(p.oid),
+   'auth',has_function_privilege('authenticated',p.oid,'EXECUTE'),
+   'anon',has_function_privilege('anon',p.oid,'EXECUTE'),
+   'service',has_function_privilege('service_role',p.oid,'EXECUTE'),
+   'grantees',(SELECT json_agg(a.grantee::regrole::text) FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.privilege_type='EXECUTE')
+  )),'[]') FROM pg_proc p WHERE p.oid IN(
+   'public.set_order_salesperson_commission_amount()'::regprocedure,
+   'public.refresh_order_salespeople_commissions_from_order()'::regprocedure,
+   'public.refresh_order_salespeople_commissions_from_installment()'::regprocedure);"""
+  commission=sql('\\pset format unaligned\n\\pset tuples_only on\n'+commission_query)
+  return {'replay_catalog_drift':drift,'margin_reader_metadata':json.loads(margin.stdout),'commission_trigger_metadata':json.loads(commission.stdout)}
  except (ValueError,subprocess.CalledProcessError):return {'catalog_diagnostics':'unavailable'}
 source=CANONICAL.read_text()
 diagnostic_anchor='\n            metadata.update(extension_metadata())'

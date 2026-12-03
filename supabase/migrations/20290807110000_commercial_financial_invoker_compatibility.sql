@@ -1,8 +1,9 @@
 BEGIN;
 -- Created with Supabase CLI, then sequenced after the verified canonical history.
 -- Repair restricted invoker implementations and the exact older canonical
--- platform aggregate. Already guarded deployed raw bodies, public dispatch,
--- role grants and the financial activation guard stay intact.
+-- platform aggregate. The 35 guarded raw implementations, public dispatch,
+-- role grants and financial activation guard stay intact. Existing closed
+-- commission/margin callbacks bind to owner-only native helpers below.
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 CREATE TEMP TABLE eic_commercial_financial_targets(signature text PRIMARY KEY, body_md5 text NOT NULL, raw_md5 text NOT NULL) ON COMMIT DROP;
@@ -405,7 +406,9 @@ BEGIN
    OR caller.proowner<>raw_calc.proowner OR md5(caller.prosrc)<>routine.expected_md5
    OR has_function_privilege('authenticated',caller.oid,'EXECUTE') OR has_function_privilege('anon',caller.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_COMMISSION_CALLER_BOUNDARY %',routine.signature;END IF;
   IF routine.signature<>'@raw_refresh' THEN
-   IF caller.prorettype<>'trigger'::regtype OR caller.proretset OR NOT has_function_privilege('service_role',caller.oid,'EXECUTE')
+   -- Existing triggers fire without EXECUTE checks; canonical owner-only and
+   -- hosted owner+service ACLs are both valid, and neither is expanded here.
+   IF caller.prorettype<>'trigger'::regtype OR caller.proretset
     OR EXISTS(SELECT 1 FROM aclexplode(coalesce(caller.proacl,acldefault('f',caller.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(caller.proowner,'service_role'::regrole)) THEN RAISE EXCEPTION 'EIC_COMMISSION_TRIGGER_ACL %',routine.signature;END IF;
    IF (SELECT count(*) FROM pg_trigger WHERE tgfoid=caller.oid)<>1 THEN RAISE EXCEPTION 'EIC_COMMISSION_TRIGGER_LINK %',routine.signature;END IF;
    SELECT * INTO link FROM pg_trigger WHERE tgfoid=caller.oid;
@@ -489,7 +492,7 @@ BEGIN
  IF native_trigger.oid IS NULL OR NOT native_trigger.prosecdef OR native_trigger.prorettype<>'trigger'::regtype
  OR native_trigger.proowner<>evaluator.proowner OR md5(native_trigger.prosrc)<>'cfbf0e1d9abdf29cb9c239e4784a5c8e'
  OR has_function_privilege('authenticated',native_trigger.oid,'EXECUTE') OR has_function_privilege('anon',native_trigger.oid,'EXECUTE')
- OR NOT has_function_privilege('service_role',native_trigger.oid,'EXECUTE')
+ -- Native trigger firing accepts canonical owner-only and hosted owner+service ACLs.
  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_trigger.proacl,acldefault('f',native_trigger.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(native_trigger.proowner,'service_role'::regrole)) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_TRIGGER_BOUNDARY';END IF;
  SELECT to_jsonb(p) INTO projection_before FROM pg_proc p WHERE oid=to_regprocedure('private.office_order_economics_projection()');
  IF projection_before IS NULL THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_PROJECTION_MISSING';END IF;
@@ -666,6 +669,6 @@ BEGIN
  END IF;
 END $postflight$;
 COMMENT ON VIEW private.commessa_importi_lettori_scoperti IS
- 'Invoker financial-read activation guard. Source-reviewed false positives carry exact body digests; unreviewed or changed routines continue to block configuration. Canonical migration 20290806110000.';
+ 'Invoker financial-read activation guard. Source-reviewed false positives carry exact body digests; unreviewed or changed routines continue to block configuration. Canonical migration 20290807110000.';
 
 COMMIT;
