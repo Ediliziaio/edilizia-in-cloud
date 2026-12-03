@@ -11,8 +11,10 @@ import { registeredPayables } from "@/lib/orders/summaryIndicators";
  * numero «Da pagare» del riquadro Costi, cioè circa otto secondi di richieste continue
  * che intanto occupavano il database e rallentavano il resto della pagina.
  * Misurato: 159 ms a chiamata via HTTP, 17 ms a commessa dentro una sola istruzione SQL.
- * `commesse_quadro_pagamenti` chiama la stessa funzione per commessa, con gli stessi
- * diritti (non è security definer): stesso risultato, un giro invece di cento.
+ * Il quadro completo continuava però a calcolare anche incassi e rate cliente:
+ * i lotti da 100 scadevano dopo 8 secondi. `commesse_costi_da_pagare` usa le stesse
+ * uscite, senza quel lavoro estraneo, mantenendo i rami legacy e RLS e il
+ * controllo esplicito dell'azienda. Qui restano immutate normalizzazione e somma.
  */
 const BLOCCO = 100;
 
@@ -30,7 +32,7 @@ export function useOrdersPayables(companyId: string | undefined, orderIds: reado
       for (let i = 0; i < unici.length; i += BLOCCO) {
         signal.throwIfAborted();
         // Il tipo generato non conosce ancora questa RPC: arriva col prossimo rigenerato.
-        const richiesta = supabase.rpc("commesse_quadro_pagamenti" as never, { p_ids: unici.slice(i, i + BLOCCO) } as never);
+        const richiesta = supabase.rpc("commesse_costi_da_pagare" as never, { p_company: companyId, p_ids: unici.slice(i, i + BLOCCO) } as never);
         const { data, error } = await richiesta.abortSignal(signal) as unknown as { data: RigaQuadro[] | null; error: { message: string } | null };
         signal.throwIfAborted();
         if (error) throw error;

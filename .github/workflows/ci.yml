@@ -953,6 +953,7 @@ jobs:
           src/test/logic/importOriginaleRetry.test.ts
           src/test/logic/businessPlanImport.test.ts
           src/test/logic/commesseImportiFinanziari.test.ts
+          src/test/logic/costiDaPagareInUnGiro.test.ts
           src/test/logic/forecastCostPartialPayments.test.ts
           src/test/logic/generaleCassaLettura.test.ts
           src/test/logic/generaleGestioneGlobaleControlli.test.ts
