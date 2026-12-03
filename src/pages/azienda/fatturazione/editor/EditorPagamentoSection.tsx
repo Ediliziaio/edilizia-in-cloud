@@ -58,7 +58,8 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   // Il menu mostra «Bonifico» quando il metodo non è scelto: i «Dettagli bancari» devono
   // comparire anche allora. Prima, con il metodo vuoto (tutte le bozze nuove), non c'era
   // modo di inserire l'IBAN e Fabio (Renova) non lo trovava.
-  const metodoEffettivo = state.metodo_pagamento_codice ?? "MP05";
+  const pagamentoDdtDaDefinire = (state.righe || []).some(r => r.origine_ddt_id) && !state.metodo_pagamento_codice;
+  const metodoEffettivo = pagamentoDdtDaDefinire ? "" : state.metodo_pagamento_codice ?? "MP05";
   const isBonifico = metodoEffettivo === "MP05";
   // RiBa, RID, SDD, domiciliazioni: l'importo è addebitato sul conto del CLIENTE, e l'IBAN che
   // serve è il suo. Fino al 02/12/2026 scegliendo «MP12 – RIBA» il campo IBAN spariva del tutto.
@@ -70,7 +71,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   // l'azienda li aveva impostati, e l'IBAN non finiva nell'XML.
   const precompilato = useRef(false);
   useEffect(() => {
-    if (precompilato.current || disabled || !azienda || !state._initialized || state.stato !== "bozza") return;
+    if (precompilato.current || disabled || !azienda || !state._initialized || state.stato !== "bozza" || pagamentoDdtDaDefinire) return;
     precompilato.current = true;
     const campi: Record<string, unknown> = {};
     if (!state.metodo_pagamento_codice) campi.metodo_pagamento_codice = (azienda as { metodo_pagamento_default?: string | null }).metodo_pagamento_default || "MP05";
@@ -82,7 +83,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       campi.intestatario_conto = String(azienda.intestatario_conto ?? azienda.ragione_sociale ?? "").trim();
     }
     if (Object.keys(campi).length > 0) dispatch({ type: "SET_PAGAMENTO", fields: campi });
-  }, [azienda, state._initialized, state.stato, state.metodo_pagamento_codice, state.iban_pagamento, disabled, dispatch]);
+  }, [azienda, state._initialized, state.stato, state.metodo_pagamento_codice, state.iban_pagamento, disabled, dispatch, pagamentoDdtDaDefinire]);
 
   function setField(field: string, value: unknown) {
     dispatch({ type: "SET_PAGAMENTO", fields: { [field]: value } });
@@ -195,12 +196,12 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
 
       {/* Metodo pagamento */}
       <Select
-        value={state.metodo_pagamento_codice ?? "MP05"}
+        value={metodoEffettivo}
         onValueChange={cambiaMetodo}
         disabled={disabled}
       >
-        <SelectTrigger className="h-7 text-xs">
-          <SelectValue />
+        <SelectTrigger aria-label={t("Metodo di pagamento")} className="h-7 text-xs">
+          <SelectValue placeholder={t("Scegli il metodo di pagamento")} />
         </SelectTrigger>
         <SelectContent>
           {Object.entries(PAYMENT_GROUPS).map(([group, codes]) => (
@@ -216,15 +217,16 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
         </SelectContent>
       </Select>
 
+      {pagamentoDdtDaDefinire && <p className="text-xs text-muted-foreground">{t("Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.")}</p>}
       {/* Scadenze preset chips */}
       {!disabled && (
         <div className="flex gap-1 flex-wrap">
           {PRESET_DAYS.map((p) => (
-            <Button key={p.label} variant="outline" size="sm" className="h-5 text-[9px] px-1.5" onClick={() => applyPreset(p.days)}>
+            <Button key={p.label} variant="outline" size="sm" className="h-5 text-[9px] px-1.5" disabled={pagamentoDdtDaDefinire} onClick={() => applyPreset(p.days)}>
               {t(p.label)}
             </Button>
           ))}
-          <Button type="button" variant="outline" size="sm" className="h-5 text-[9px] px-1.5" onClick={() => dispatch({
+          <Button type="button" variant="outline" size="sm" className="h-5 text-[9px] px-1.5" disabled={pagamentoDdtDaDefinire} onClick={() => dispatch({
             type: "SET_SCADENZE",
             scadenze: scadenze30_30_40(
               state.totale_da_pagare ?? 0,

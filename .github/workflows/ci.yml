@@ -1250,6 +1250,9 @@ jobs:
         run: >-
           TZ=Europe/Rome bunx vitest run --maxWorkers=1 --testTimeout=15000
           src/test/logic/documentiFiltri.test.ts
+          src/test/logic/fatturaDdtMultipli.test.ts
+          src/test/security/commesseCreditiSoloMisura.test.ts
+          src/test/ui/fatturaDdtMultipli.test.tsx
           src/test/logic/fattureEmesseElencoSql.test.ts
           src/test/logic/documentiElencoQuery.test.tsx
           src/test/logic/distyraHandlers.test.ts
@@ -1267,6 +1270,17 @@ jobs:
           src/test/security/numeroSoloAllEmissione.test.ts
           src/test/security/fatturaImmutabile.test.ts
           src/test/security/fatturaScartataSiCorregge.test.ts
+
+      - name: Verify cumulative DDT invoicing with real PostgreSQL locks
+        if: matrix.group == 'economics'
+        run: >-
+          docker run --rm --network none --user postgres
+          -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin
+          -e EIC_QA_CLUSTER_ROOT=/tmp
+          -v "$PWD:/workspace:ro"
+          -v "$(command -v node):/usr/local/bin/node:ro"
+          -w /workspace postgres:17-bookworm
+          node scripts/test-ddt-fatturazione-native.mjs
 
       - name: Verify office roles, financial projections and Silvio authorization
         if: matrix.group == 'access'

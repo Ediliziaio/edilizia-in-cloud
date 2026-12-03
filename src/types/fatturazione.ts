@@ -165,6 +165,12 @@ export interface RigaDocumento {
   quantita: number;
   unita_misura: string;
   prezzo_unitario: number;
+  /** Un prezzo assente è diverso da uno zero confermato. */
+  prezzo_da_definire?: boolean;
+  origine_ddt_id?: string;
+  origine_ddt_riga?: number;
+  origine_ddt_quantita?: number;
+  origine_ordine_id?: string;
   sconto_percentuale?: number;
   sconto_valore?: number;
   imponibile: number;
