@@ -885,6 +885,17 @@ jobs:
           src/test/logic/computo*.test.ts
           src/test/ui/computo*.test.tsx
 
+      - name: Verify computo import scope, popup closure and native accounting cron
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/security/computoVisibilitaPuntuale.test.ts
+          src/test/security/computoImportazioneAtomicaSql.test.ts
+          src/test/security/contabilitaCronIdentita.test.ts
+          src/test/ui/pianoAcquistiSelezioneDialog.test.tsx
+          src/test/ui/calcoloEDataPiano.test.tsx
+          src/test/logic/bankStatementIdempotency.test.ts
+
       - name: Verify PDF and DWG sources, quantities and procurement
         if: matrix.group == 'worksite'
         run: >-
