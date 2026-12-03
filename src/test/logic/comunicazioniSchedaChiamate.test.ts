@@ -4,10 +4,10 @@ const state = vi.hoisted(() => ({
   queries: [] as Array<{ queryKey: unknown[]; enabled: boolean; queryFn: () => Promise<unknown> }>,
   select: "", contact: "", error: null as { code: string; message: string } | null,
 }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: (query: typeof state.queries[number]) => {
+vi.mock("@tanstack/react-query", () => ({ useQuery: (query: typeof state.queries[number]): { data: unknown } => {
   state.queries.push(query); return { data: undefined };
 } }));
-vi.mock("@/hooks/useInviiEmailScheda", () => ({ useInviiEmailScheda: () => ({ data: [] }) }));
+vi.mock("@/hooks/useInviiEmailScheda", () => ({ useInviiEmailScheda: (): { data: unknown[] } => ({ data: [] }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => {
     expect(table).toBe("call_logs");
@@ -15,13 +15,13 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       select: (columns: string) => { state.select = columns; return query; },
       eq: (column: string, value: string) => { expect(column).toBe("contact_id"); state.contact = value; return query; },
       order: () => query,
-      limit: async () => {
+      limit: async (): Promise<{ data: Array<Record<string, unknown>> | null; error: { code: string; message: string } | null }> => {
         if (state.error) return { data: null, error: state.error };
         // Deployed schema: duration_sec exists, duration_seconds is an alias.
         const columns = new Set(["id", "outcome", "notes", "started_at", "duration_sec"]);
         const selection = state.select.split(",").map((part) => part.trim().split(":"));
         if (selection.some((part) => !columns.has(part.at(-1)!))) return { data: null, error: { code: "42703", message: "column does not exist" } };
-        const rows = [125, 0, null].map((duration_sec, index) => ({ id: `call-${index}`, outcome: "answered", notes: null, started_at: "2026-12-03T08:00:00Z", duration_sec }));
+        const rows = [125, 0, null].map((duration_sec, index): { id: string; outcome: string; notes: string | null; started_at: string; duration_sec: number | null } => ({ id: `call-${index}`, outcome: "answered", notes: null, started_at: "2026-12-03T08:00:00Z", duration_sec }));
         return { data: rows.map((row) => Object.fromEntries(selection.map(([alias, source]) => [alias, row[(source ?? alias) as keyof typeof row]]))), error: null };
       },
     }; return query;

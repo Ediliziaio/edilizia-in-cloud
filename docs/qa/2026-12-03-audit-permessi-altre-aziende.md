@@ -22,6 +22,8 @@ Il trigger DEFINER rientrava nella RPC pubblica INVOKER e veniva respinto dal co
 
 La stessa revisione corregge join legacy che, con riferimenti incoerenti, potevano associare fornitori o richieste di aziende diverse. Il caso è riprodotto con dati sintetici; tutti i collegamenti ora richiedono la stessa azienda. Le implementazioni sono individuate dal registro nativo del database, senza dipendere dagli OID di produzione. Non sono state rielaborate email reali.
 
+La prima ricostruzione completa in CI ha individuato una divergenza storica: il corpo della funzione creato dalla migrazione 20280116000001 non contiene le sei righe della guardia aziendale presenti online. La migrazione preliminare 20290808165900 riconosce esclusivamente quel corpo originale e ripristina la guardia, verificando che il risultato sia identico alla versione protetta. Sul catalogo già corretto è un'operazione senza modifiche. La migrazione 20290808170000 già applicata e la sua cronologia restano intatte. I test coprono entrambi i corpi, identificativi differenti, riesecuzione e dinieghi tra aziende.
+
 ### Storico delle chiamate
 
 La scheda cliente chiedeva call_logs.duration_seconds, mentre la colonna effettiva è duration_sec. La query usa ora l'alias duration_seconds:duration_sec, conservando il formato atteso dalla timeline e i valori zero/null. Nessuna modifica allo schema o alle autorizzazioni delle chiamate.
@@ -36,9 +38,12 @@ La scheda cliente chiedeva call_logs.duration_seconds, mentre la colonna effetti
 
 Gli esiti numerici finali e la CI sono registrati negli artefatti di rilascio, per evitare di confondere i test focalizzati con il replay complessivo. I metadati delle migrazioni e le copie delle definizioni precedenti sono conservati per un eventuale ripristino compensativo; non cancellare la cronologia già applicata.
 
+La suite PostgreSQL nativa precedente ha superato 751 prove, con una prova preesistente saltata. Dopo l'allineamento storico, le sei suite focalizzate superano 59 prove. Il controllo TypeScript mirato ai due nuovi file e alle loro dipendenze è passato; il controllo completo e la ricostruzione di tutte le migrazioni restano obbligatori nella CI del rilascio. Non sono stati abbassati controlli, soglie o baseline per superare la pubblicazione.
+
 ## Segnali distinti e limiti
 
 - I timeout di caricamento sono coordinati con la sessione che gestisce commesse, marginalità e storage; questa modifica non riscrive le sue routine.
+- Osservato un riavvio del database alle 10:20:37 UTC. Nei log esaminati non è stata stabilita la causa; questa sessione non ha richiesto riavvii o cambi di risorse/configurazione. Sospese ulteriori prove di carico in produzione. Il fatto non viene attribuito a una migrazione senza evidenze.
 - Rilevati 15 errori Realtime sul filtro company_id. La colonna esiste nelle 28 tabelle frontend censite e authenticated ha il privilegio sulla colonna. Alcune sottoscrizioni puntano a tabelle deliberatamente fuori pubblicazione; l'origine precisa dei 15 eventi non è ancora attribuita. Nessun ampliamento della pubblicazione o dei grant per nascondere l'errore.
 - Le segnalazioni di collisione fiscale e i vincoli contro invii duplicati non sono stati disattivati: un errore nei log non prova da solo un difetto del controllo.
 - Non viene dichiarata assenza totale di bug o collaudo completo di tutte le aziende. Restano da verificare separatamente tutte le possibili combinazioni di moduli, ruoli e provider esterni.
