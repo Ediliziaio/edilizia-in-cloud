@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RegoleContoFornitore } from "@/components/costi/RegoleContoFornitore";
 
@@ -86,6 +86,12 @@ beforeEach(() => {
   stato.aggiorna.mockClear();
   stato.exportCsv.mockClear();
   stato.contiene.mockClear();
+});
+// Radix defers restoring focus until the next macrotask. Drain it before
+// Vitest disposes this jsdom realm, so the event uses the matching constructor.
+afterEach(async () => {
+  cleanup();
+  await act(async () => { await new Promise<void>(resolve => setTimeout(resolve, 0)); });
 });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 

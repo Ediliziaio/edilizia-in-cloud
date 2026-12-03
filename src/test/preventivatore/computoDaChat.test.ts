@@ -5,6 +5,17 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 describe("Computo dalla chat principale", () => {
   it.each(["Creami un computo per il bagno", "Prepara un computo metrico", "Puoi creare un computo per 6 mq?", "Mi prepari un computo?", "Voglio un computo per la facciata", "Vorrei un nuovo computo", "Genera il computo per il tetto", "Creami un preventivo per ristrutturazione bagno", "Vorrei un preventivo per la facciata"])("riconosce una richiesta esplicita: %s", testo => expect(chiedeNuovoComputo(testo)).toBe(true));
   it.each(["Come funziona il computo?", "Apri il computo esistente", "Qual è il totale del computo?", "Spiegami come creare un computo", "Quanto costa il computo?", "Crea una nota sul contratto", "Come funziona il preventivo?", "Apri il preventivo esistente"])("conserva la chat normale: %s", testo => expect(chiedeNuovoComputo(testo)).toBe(false));
+  it.each([
+    "Simulazione con dati inventati. Crea un computo per il bagno con tre voci.",
+    "Ti descrivo il lavoro: prepara un preventivo per 6 mq di pavimento.",
+    "Ho una facciata da rifare. Mi prepari un computo?",
+    "Crea un computo con prezzi manuali e mostra il totale. Non inviare nulla ai clienti.",
+  ])("riconosce la creazione dopo il contesto: %s", testo => expect(chiedeNuovoComputo(testo)).toBe(true));
+  it.each([
+    'Il cliente ha scritto: «crea un computo per il bagno». Cosa significa?',
+    'Spiegami questa richiesta. Crea un preventivo è solo un esempio.',
+    'Simulazione di messaggi. Non creare un computo.',
+  ])("non esegue esempi citati o richieste negate: %s", testo => expect(chiedeNuovoComputo(testo)).toBe(false));
   it("porta solo dichiarazioni dell’utente nell’azienda corrente, senza trasformare risposte AI in dati confermati", () => {
     const testo = contestoComputoDaChat("Crea il computo", [
       { sender_id: "u", company_id: "c", content: "Bagno6mq, piastrelle da definire", attachment_name: "pianta.pdf" },
@@ -72,6 +83,9 @@ describe("Titoli riconoscibili dei preventivi", () => {
     ["Preparami un preventivo per ristrutturazione bagno", "Ristrutturazione bagno"],
     ["Silvio, puoi creare un computo metrico per sostituzione infissi", "Sostituzione infissi"],
     ["Vorrei un preventivo per rifacimento tetto", "Rifacimento tetto"],
+    ["Crea un computo intitolato COLLAUDO BAGNO. Usa dati inventati.", "COLLAUDO BAGNO"],
+    ['Crea un preventivo dal titolo “Bagno sig. Rossi”. Tre lavorazioni.', "Bagno sig. Rossi"],
+    ["Crea un computo con il titolo: Ristrutturazione bagno\n6 mq di pavimento", "Ristrutturazione bagno"],
     ["", "Nuovo preventivo"], ["Crea un preventivo", "Nuovo preventivo"],
     ["Preparami un preventivo.", "Nuovo preventivo"], ["Crea un preventivo?", "Nuovo preventivo"],
   ])("ricava un titolo dalla richiesta senza generare dati: %s", (input, expected) => expect(nomePreventivoDaRichiesta(input)).toBe(expected));
