@@ -15,6 +15,14 @@ import type { ServiziSilvioCommessa } from "@/components/silvio-commessa/servizi
 import type { EsitoLettura } from "@/lib/silvio-commessa/leggiDocumento";
 import type { ClientBozze } from "@/lib/silvio-commessa/bozze";
 
+// These December scheduling fixtures describe a future order deadline. Keep Date
+// fixed while leaving browser timers real, so asynchronous UI waits stay realistic.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
+
 const CAPO = "c0000000-0000-4000-a000-0000000000c1";
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrderAmounts: true, canViewMargins: true, canViewCosts: true }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
