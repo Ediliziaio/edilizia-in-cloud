@@ -71500,5 +71500,14 @@ const dizionario: Dizionario = {
   "Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.": "تقويم غير مفعّل وما منشورش، وما فيه حتى نهار متاح للحجز.",
   "Bozza calendario salvata": "تحفظات مسودة التقويم",
   "Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo.": "التقويم غير مفعّل وما منشورش. حدّد الأوقات قبل ما تفعّلو.",
+
+  // DDT emessi: prenotazioni, prezzi e pagamento da completare.
+  "Bozza collegata": "مسودة مرتبطة",
+  "Scegli il metodo di pagamento": "اختار طريقة الأداء",
+  "Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.": "اختار طريقة الأداء. ما تْستورد حتى شرط أداء مشترك من سندات التسليم.",
+  "Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.": "الثمن باقي ما تحددش: تقدر تحفظ المسودة. كمّل الثمن قبل ما تصدر الفاتورة.",
+  "Riga importata da DDT": "سطر مستورد من سند التسليم",
+  "Quantità e unità devono corrispondere alla consegna.": "الكمية والوحدة خاصهم يطابقو التسليم.",
+  "prezzi da definire: gli importi sono parziali.": "أثمنة باقي ما تحدداتش: المبالغ جزئية.",
 };
 export default dizionario;

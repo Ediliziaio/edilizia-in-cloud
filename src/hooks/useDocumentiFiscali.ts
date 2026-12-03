@@ -340,6 +340,8 @@ export function useDocumentoFiscale(id: string | undefined) {
 
 interface CreateDocumentoInput {
   daDdtId?: string;
+  daDdtIds?: string[];
+  opzioniDdt?: { tipo: "fattura" | "fattura_riepilogativa"; cliente_ddt_id: string; pagamento: "origine" | "da_definire" };
   daTicketId?: string;
   daCanone?: { contrattoId: string; dal: string; al: string };
   tipo: TipoDocumento;
@@ -355,9 +357,9 @@ interface CreateDocumentoInput {
 
 function useOperazioneCreazioneDocumento() {
   const companyId = useEffectiveCompanyId();
-  return async ({ daDdtId, daTicketId, daCanone, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
+  return async ({ daDdtId, daDdtIds, opzioniDdt, daTicketId, daCanone, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
     if (!companyId) throw new Error("Nessuna azienda selezionata");
-    if ([daDdtId, daTicketId, daCanone, copia].filter(Boolean).length > 1) throw new Error("Seleziona una sola origine per il documento");
+    if ([daDdtId, daDdtIds, daTicketId, daCanone, copia].filter(Boolean).length > 1) throw new Error("Seleziona una sola origine per il documento");
 
     // Ensure anagrafica_azienda exists for this company
     const { data: anaExists } = await supabase
@@ -434,6 +436,10 @@ function useOperazioneCreazioneDocumento() {
         ? await (supabase.rpc as unknown as (nome: string, args: { p_contratto: string; p_dal: string; p_al: string; p_dati: unknown }) => Promise<{ data: unknown; error: { message?: string } | null }>)('manutenzione_crea_fattura_canone', { p_contratto: daCanone.contrattoId, p_dal: daCanone.dal, p_al: daCanone.al, p_dati: input })
       : daTicketId
         ? await (supabase.rpc as unknown as (nome: string, args: { p_ticket: string; p_dati: unknown }) => Promise<{ data: unknown; error: { message?: string } | null }>)("assistenza_crea_fattura", { p_ticket: daTicketId, p_dati: input })
+      : daDdtIds
+        ? await supabase.rpc("documento_fattura_da_ddt_multipli" as never, {
+          p_company_id: companyId, p_ddt_ids: daDdtIds, p_opzioni: opzioniDdt,
+        } as never)
       : daDdtId
         ? await supabase.rpc("documento_fattura_da_ddt", {
           p_company_id: companyId, p_ddt_id: daDdtId, p_dati: input as never,
@@ -469,11 +475,11 @@ export function useCreateDocumento() {
         riutilizzata: creato.riutilizzata === true,
       });
     },
-    onSuccess: (doc, { daDdtId, daCanone, daTicketId }) => {
+    onSuccess: (doc, { daDdtId, daDdtIds, daCanone, daTicketId }) => {
       refreshFinancialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
       if (daCanone) queryClient.invalidateQueries({ queryKey: ['fatture-canone-manutenzione'] });
-      if (daDdtId && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza del DDT aperta" : "Fattura del DDT aperta");
+      if ((daDdtId || daDdtIds) && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza dei DDT aperta" : "Fattura dei DDT aperta");
       else if ((daCanone || daTicketId) && doc.riutilizzata) toast.info("Fattura già collegata: apro il documento esistente");
       else if (doc.riutilizzata) toast.info("Hai già una bozza aperta: completala o eliminala prima di crearne un'altra", { description: "Riprendi da dove eri rimasto." });
       else toast.success("Documento creato");

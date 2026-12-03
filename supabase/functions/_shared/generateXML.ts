@@ -508,9 +508,12 @@ export function generateXML(
   // Fattura differita: numero e data di ogni DDT (art. 21 c.4 DPR 633/72).
   // Stessi nomi dell'editor (NumeroDDT / DataDDT).
   const ddtXml = ((doc.riferimenti_ddt ?? []) as Dati[])
-    .map((d) => ({ numero: d?.NumeroDDT ?? d?.numero, data: fmtDate(String(d?.DataDDT ?? d?.data ?? "")) }))
+    .map((d) => ({ numero: d?.NumeroDDT ?? d?.numero, data: fmtDate(String(d?.DataDDT ?? d?.data ?? "")),
+      // Si ricalcolano gli indici dopo riordino/esclusione delle righe, senza usare quelli iniziali.
+      linee: d?.id_ddt ? righe.flatMap((r, i) => r.origine_ddt_id === d.id_ddt ? [i + 1] : []) : [],
+    }))
     .filter((d) => d.numero && /^\d{4}-\d{2}-\d{2}$/.test(d.data))
-    .map((d) => `<DatiDDT><NumeroDDT>${xa(d.numero, 20)}</NumeroDDT><DataDDT>${d.data}</DataDDT></DatiDDT>`)
+    .map((d) => `<DatiDDT><NumeroDDT>${xa(d.numero, 20)}</NumeroDDT><DataDDT>${d.data}</DataDDT>${d.linee.map(n => `<RiferimentoNumeroLinea>${n}</RiferimentoNumeroLinea>`).join("")}</DatiDDT>`)
     .join("\n      ");
 
   // Fattura accompagnatoria: dati del trasporto, solo quelli nel formato giusto.

@@ -28,11 +28,13 @@ export function EditorTotaliSection({ state, errori, errorePieno = true, onVaiAl
   // concetti fiscali/pagamento (Totale da pagare, ritenute, cassa, split,
   // bollo). Mostra solo il subtotale come riferimento interno + validation.
   const isDDT = state.tipo === "ddt";
+  const prezziDaDefinire = (state.righe || []).filter(r => r.prezzo_da_definire).length;
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-2 shadow-sm border-t-[3px] border-t-primary">
       <Label className="text-[11px] font-bold uppercase tracking-wider text-primary/80">{t("Riepilogo")}</Label>
 
+      {prezziDaDefinire > 0 && <p className="text-xs text-amber-700">{prezziDaDefinire} {t("prezzi da definire: gli importi sono parziali.")}</p>}
       {/* Competenze / Subtotale */}
       <div className="flex justify-between text-xs">
         <span className="text-muted-foreground">{isDDT ? t("Valore merce") : t("Competenze")}</span>

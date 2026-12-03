@@ -1,3 +1,5 @@
+import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useParams, Link } from "react-router-dom";
 import { useDentroPopupDocumento, useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -91,6 +93,8 @@ export default function DocumentoDetail() {
   const emittiMutation = useEmittiDocumento();
   const deleteMutation = useDeleteDocumento();
   const [ncLoading, setNcLoading] = useState(false);
+  const permissions = usePermissions();
+  const [fatturaDdtAperta, setFatturaDdtAperta] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfMessaggio, setPdfMessaggio] = useState<string | null>(null);
   const [convertLoading, setConvertLoading] = useState(false);
@@ -278,6 +282,10 @@ export default function DocumentoDetail() {
             </span>
           )
         ) : null}
+        {doc.tipo === "ddt" && !fatturazioneEsterna && !doc.deleted_at && permissions.canViewBilling && !permissions.solaLettura && (
+          doc.ddt_fattura_id ? <Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${doc.ddt_fattura_id}/dettaglio`}>Apri fattura collegata</Link></Button> :
+          <Button size="sm" variant="outline" onClick={() => setFatturaDdtAperta(true)}>Genera fattura da DDT</Button>
+        )}
         {/* Emetti: la bozza fiscale prende il numero definitivo e diventa «Da inviare allo SDI». */}
         {canEmettere && (
           <AlertDialog>
@@ -572,6 +580,7 @@ export default function DocumentoDetail() {
           )}
         </div>
       </div>
+    {fatturaDdtAperta && <FatturaDaDdtDialog companyId={doc.company_id} ids={[doc.id]} onClose={() => setFatturaDdtAperta(false)} onCreated={f => {setFatturaDdtAperta(false); navigate(`/azienda/documenti/${f.id}`);}}/>}
     </div>
   );
 }
