@@ -1,4 +1,4 @@
-import {rigaDaVoce} from '@/lib/computo/righePerSilvio';
+import {rigaDaVoce, descrizioneRigaPerEditor} from '@/lib/computo/righePerSilvio';
 import { lazy, Suspense, useMemo, useState } from "react";
 import QuoteWizardAiDialog, { QuoteWizardAiIssue } from "@/components/quotes/QuoteWizardAiDialog";
 import { emptyQuoteProject, type QuoteProject } from "@/lib/preventivi/quoteProject";
@@ -42,7 +42,7 @@ function vociDaRigheChat(righe: NativeComputoRow[], prima: VoceEditor[], cambi: 
     if (vecchia && misure.length && calcolaVoce(vecchia).quantita !== null) {
       misure = rettificaQuantitaMisurata(vecchia, r.quantita, proposte.get(r.id)?.quantityBasis);
     }
-    const testo = r.descrizione_estesa && r.descrizione_estesa.trim() !== r.descrizione.trim() ? `${r.descrizione}\n${r.descrizione_estesa}` : r.descrizione;
+    const testo = descrizioneRigaPerEditor(r.descrizione, r.descrizione_estesa);
     return {
       ...(vecchia ?? voceVuota()), id: r.id,
       capitolo: (r.capitolo_nome || "Opere edili").slice(0, 300),

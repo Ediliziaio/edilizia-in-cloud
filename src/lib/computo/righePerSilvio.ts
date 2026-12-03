@@ -11,3 +11,10 @@ export function rigaDaVoce(v: VoceEditor, ordine: number, companyId: string, dra
     importo: c.importo, margine_eur: 0, margine_pct: 0, listino_voce_id: null, ordine, fonte: v.fonte || null, provenienza_prezzo: v.provenienza_prezzo, progressione_dati: v.progressione_dati ?? progressioneIniziale({quantita:v.quantita,vendita:v.prezzo,basePrezzo:v.corpo?"corpo":"misura"}),
   };
 }
+
+/** Keep detailed specifications, but do not repeat a title differing only in punctuation. */
+export function descrizioneRigaPerEditor(titolo: string, dettaglio?: string | null): string {
+  const normalizza = (testo: string) => testo.trim().replace(/\s+/gu, " ").replace(/[.!?;:]+$/u, "").toLocaleLowerCase("it");
+  return dettaglio?.trim() && normalizza(dettaglio) !== normalizza(titolo)
+    ? `${titolo}\n${dettaglio}` : titolo;
+}

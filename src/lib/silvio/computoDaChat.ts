@@ -12,7 +12,8 @@ export function leggiPreventiviChatLocali(companyId: string, userId: string): Pr
 }
 const titoloGenerico = (value: string) => /^(?:nuovo (?:computo da silvio|preventivo|computo)|preventivo(?: con computo| in composizione)?|computo metrico)$/i.test(value.trim());
 export function nomePreventivoDaRichiesta(input: string): string {
-  const testo = input.trim().split(/\r?\n/)[0].replace(/\s+/g, ' ')
+  const titoloDichiarato = input.match(/\b(?:intitolato|dal titolo|con il titolo)\s*[:—-]?\s*(?:["“«]([^"”»\n]{1,160})["”»]|([^.!?;\n]{1,160}))/iu);
+  const testo = (titoloDichiarato?.[1] ?? titoloDichiarato?.[2] ?? input).trim().split(/\r?\n/)[0].replace(/\s+/g, ' ')
     .replace(/^(?:silvio[,!]?\s+)?(?:(?:mi\s+)?(?:puoi|potresti)\s+)?(?:crea(?:mi|re)?|genera(?:mi|re)?|prepara(?:mi|re)?|prepari|realizza(?:mi|re)?|fammi|fai|vorrei|voglio)\s+(?:(?:un|il)\s+)?(?:nuovo\s+)?(?:preventivo|computo(?: metrico)?)(?:\s+(?:per|di|su))?\s*[:—-]?\s*/i, '');
   if (!/[\p{L}\p{N}]/u.test(testo) || titoloGenerico(testo)) return 'Nuovo preventivo';
   const breve = testo.length <= 80 ? testo : testo.slice(0, 77).replace(/\s+\S*$/, '') + '…';
@@ -62,8 +63,12 @@ export function messaggiComputoDaChat(messaggi: readonly MessaggioContestoComput
 export function chiedeNuovoComputo(testo: string): boolean {
   const t = testo.trim().toLowerCase();
   if (/^(?:come|perché|perche|cos[’']?è|cosa|spiega|spiegami|quanto|dove)\b/u.test(t)) return false;
-  return /^(?:vorrei|voglio)\s+(?:un|il)\s+(?:nuovo\s+)?(?:computo|preventivo)\b/u.test(t)
-    || /^(?:(?:silvio[,!]?\s+)?(?:per favore\s+)?(?:mi\s+)?(?:puoi|potresti|vorrei|voglio|aiutami a)?\s*)(?:crea(?:re|mi)?|genera(?:re|mi)?|prepar(?:a(?:re|mi)?|i)|realizza(?:re|mi)?|fare|fai|fammi)\b[\s\S]{0,100}\b(?:computo|preventivo)\b/u.test(t);
+  const esplicita = (frase: string) => /^(?:vorrei|voglio)\s+(?:un|il)\s+(?:nuovo\s+)?(?:computo|preventivo)\b/u.test(frase)
+    || /^(?:(?:silvio[,!]?\s+)?(?:per favore\s+)?(?:mi\s+)?(?:puoi|potresti|vorrei|voglio|aiutami a)?\s*)(?:crea(?:re|mi)?|genera(?:re|mi)?|prepar(?:a(?:re|mi)?|i)|realizza(?:re|mi)?|fare|fai|fammi)\b[\s\S]{0,100}\b(?:computo|preventivo)\b/u.test(frase);
+  // Context before an explicit request must not turn creation into a general
+  // chat message. Quoted examples are data, and questions at the start stay above.
+  const senzaCitazioni = t.replace(/["“«][^"”»]*["”»]/gu, "");
+  return senzaCitazioni.split(/(?:[.!?;:]\s+|\n+)/u).some(frase => esplicita(frase.trim()));
 }
 
 /** Il contesto porta soltanto parole dell'utente, mai prezzi o misure suggeriti dall'AI. */
