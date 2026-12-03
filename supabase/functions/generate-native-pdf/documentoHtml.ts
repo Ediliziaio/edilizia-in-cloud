@@ -10,7 +10,7 @@
  */
 
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa.ts";
-import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "../_shared/addebitoCliente.ts";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "../_shared/addebitoCliente.ts";
 import { naturaToXml, riferimentoNormativoNatura } from "../_shared/generateXML.ts";
 import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 import { iscrizioneRea } from "../_shared/datiSocietari.ts";
@@ -118,7 +118,7 @@ export function documentoHtml(documento: Record<string, any>, azienda: Record<st
   const righe: Array<Record<string, any>> = doc.righe || [];
   const riepilogo: Array<Record<string, any>> = doc.riepilogo_iva || [];
   const snap: Record<string, any> = doc.cliente_snapshot || {};
-  const beneficiario = coordinateBeneficiarioAttendibili(doc.metodo_pagamento_codice, doc.iban_pagamento, azienda, doc.origine);
+  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
   const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;

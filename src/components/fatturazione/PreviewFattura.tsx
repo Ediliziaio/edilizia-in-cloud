@@ -1,5 +1,5 @@
 import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
-import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
 import type { AnagraficaAzienda } from "@/types/fatturazione";
 import { nativePdfSnapshot } from "../../../supabase/functions/_shared/nativePdfSnapshot";
@@ -61,7 +61,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
   const scadenze: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const snap: Dati = doc.cliente_snapshot ?? {};
   const az: Dati = azienda ?? {};
-  const beneficiario = coordinateBeneficiarioAttendibili(doc.metodo_pagamento_codice, doc.iban_pagamento, az, doc.origine);
+  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
   const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;

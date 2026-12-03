@@ -12,7 +12,7 @@
 
 import { naturaCassa, ivaRivalsa } from "./controlliFatturaSdi.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
-import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "./addebitoCliente.ts";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "./addebitoCliente.ts";
 import { riferimentiPaDelDocumento, xmlRiferimentiPa } from "./riferimentiPaFattura.ts";
 import { normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 
@@ -579,17 +579,22 @@ ${riepilogo.map((r: Dati) => {
     };
     const istitutoXml = (v: unknown) => (v ? `<IstitutoFinanziario>${x(v, 80)}</IstitutoFinanziario>` : "");
     const metodoDocumento = modalita(doc.metodo_pagamento_codice);
-    const contoDocumento = coordinateBeneficiarioAttendibili(metodoDocumento, doc.iban_pagamento, azienda);
     const dettagli = (scadenze.length ? scadenze : [{ importo: doc.totale_da_pagare }])
       .map((sc: Dati) => {
         const metodo = modalita(sc.metodo_pagamento || metodoDocumento);
-        const ereditaConto = contoDocumento && eAddebitoSulCliente(metodo) === eAddebitoSulCliente(metodoDocumento);
+        // Con RiBa, RID o SDD non si trasmette nessun conto: l'IBAN del tracciato è quello del
+        // beneficiario (2.4.2.13, facoltativo) e il nostro al cliente non serve, è la sua banca
+        // a essere addebitata. Stessa regola della stampa (03/12/2026).
+        const conBeneficiario = mostraCoordinateBeneficiario(metodo, doc.origine as string | undefined);
+        // Una rata con un metodo di natura diversa da quello del documento non eredita il conto:
+        // il bonifico dentro una RiBa porta il proprio IBAN o nessuno.
+        const ereditaConto = conBeneficiario && !eAddebitoSulCliente(metodoDocumento);
         return `<DettaglioPagamento>
         <ModalitaPagamento>${metodo}</ModalitaPagamento>
         ${sc.data_scadenza ? `<DataScadenzaPagamento>${fmtDate(sc.data_scadenza)}</DataScadenzaPagamento>` : ""}
         <ImportoPagamento>${fmtNum(sc.importo)}</ImportoPagamento>
-        ${istitutoXml(sc.istituto_finanziario || (ereditaConto && !sc.iban ? doc.nome_banca : null))}
-        ${ibanXml(sc.iban || (ereditaConto ? doc.iban_pagamento : null))}
+        ${conBeneficiario ? istitutoXml(sc.istituto_finanziario || (ereditaConto && !sc.iban ? doc.nome_banca : null)) : ""}
+        ${conBeneficiario ? ibanXml(sc.iban || (ereditaConto ? doc.iban_pagamento : null)) : ""}
       </DettaglioPagamento>`;
       }).join("\n      ");
     xml += `
