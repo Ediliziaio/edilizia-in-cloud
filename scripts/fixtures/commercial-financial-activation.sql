@@ -14,7 +14,7 @@ INSERT INTO public.profiles(id,company_id,first_name,last_name,email)
  SELECT id,CASE WHEN id='ac100000-0000-4000-a000-000000000014' THEN 'ac100000-0000-4000-a000-000000000002'::uuid ELSE 'ac100000-0000-4000-a000-000000000001'::uuid END,'Synthetic','Actor',id||'@example.test' FROM auth.users WHERE id::text LIKE 'ac100000-%';
 INSERT INTO public.user_roles(user_id,role) SELECT id,CASE WHEN id='ac100000-0000-4000-a000-000000000015' THEN 'super_admin'::public.app_role WHEN id='ac100000-0000-4000-a000-000000000010' THEN 'company_admin'::public.app_role WHEN id='ac100000-0000-4000-a000-000000000013' THEN 'salesperson'::public.app_role ELSE 'company_staff'::public.app_role END FROM public.profiles WHERE id::text LIKE 'ac100000-%';
 INSERT INTO public.staff_permissions(user_id,company_id,permessi_dettagliati,can_view_orders,can_edit_orders,can_delete_orders,can_view_order_amounts,can_view_order_payment_status,can_view_costs,can_view_margins,can_manage_purchasing,can_view_marketing,can_view_marketing_opportunities,can_edit_marketing_opportunities,can_view_marketing_appointments)
- SELECT id,company_id,true,true,true,true,id='ac100000-0000-4000-a000-000000000012',true,false,false,false,true,true,true,true FROM public.profiles WHERE id::text LIKE 'ac100000-%' AND id NOT IN('ac100000-0000-4000-a000-000000000010','ac100000-0000-4000-a000-000000000015');
+ SELECT id,company_id,true,true,true,true,id='ac100000-0000-4000-a000-000000000012',true,id='ac100000-0000-4000-a000-000000000012',id='ac100000-0000-4000-a000-000000000012',false,true,true,true,true FROM public.profiles WHERE id::text LIKE 'ac100000-%' AND id NOT IN('ac100000-0000-4000-a000-000000000010','ac100000-0000-4000-a000-000000000015');
 INSERT INTO public.company_feature_overrides(company_id,feature_key,is_enabled) VALUES('ac100000-0000-4000-a000-000000000001','crm_advanced_access',true),('ac100000-0000-4000-a000-000000000001','crm_private_calendars',true),('ac100000-0000-4000-a000-000000000001','crm_self_booking',false),('ac100000-0000-4000-a000-000000000001','crm_public_calendars',false);
 INSERT INTO private.commercial_access_serialization(company_id) VALUES('ac100000-0000-4000-a000-000000000001'),('ac100000-0000-4000-a000-000000000002');
 INSERT INTO public.marketing_pipelines(id,company_id,name,position) SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'ac100000-0000-4000-a000-000000000001','Existing '||n,n FROM generate_series(21,23)n;
@@ -23,7 +23,10 @@ INSERT INTO public.sedi(id,company_id,nome,tipo,attiva) VALUES('ac100000-0000-40
 INSERT INTO public.marketing_calendars(id,company_id,name,created_by,owner_id,booking_slug) VALUES('ac100000-0000-4000-a000-000000000031','ac100000-0000-4000-a000-000000000001','Arcore draft laboratory','ac100000-0000-4000-a000-000000000010','ac100000-0000-4000-a000-000000000010','arcore-ci-private-draft');
 INSERT INTO public.orders(id,company_id,description,total_amount,financing_cost,order_type,valorizzazione,commercial_pipeline_id) VALUES
  ('ac100000-0000-4000-a000-000000000040','ac100000-0000-4000-a000-000000000001','Visible synthetic',12345,77,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000021'),
- ('ac100000-0000-4000-a000-000000000041','ac100000-0000-4000-a000-000000000002','Foreign synthetic',987654,88,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000024');
+ ('ac100000-0000-4000-a000-000000000041','ac100000-0000-4000-a000-000000000002','Foreign synthetic',987654,88,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000024'),
+ ('ac100000-0000-4000-a000-000000000043','ac100000-0000-4000-a000-000000000001','Visible cost synthetic',1500,0,'appaltatore_lavoro','a_misura','ac100000-0000-4000-a000-000000000022');
+INSERT INTO public.company_costs(company_id,order_id,name,amount,cost_type,due_date) VALUES
+ ('ac100000-0000-4000-a000-000000000001','ac100000-0000-4000-a000-000000000043','Synthetic compatibility cost',200,'variable','2026-12-03');
 -- Parent payment flags remain false: the restricted actor must still respect
 -- the paid installment even when its financial RLS hides this child row.
 INSERT INTO public.order_installments(order_id,type,amount,is_paid)
@@ -66,6 +69,52 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.order_installments WHERE order_id='ac100000-0000-4000-a000-000000000040' AND is_paid) THEN RAISE EXCEPTION 'EIC_ARCORE_PAID_CHILD_SEED_MISSING';END IF;
  IF EXISTS(SELECT 1 FROM public.public_booking_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_DRAFT_PUBLICLY_LISTED';END IF;
 END $catalog$;
+-- Run as fixture owner after ALL migrations. This checks formula freshness,
+-- alongside the separate runtime authorization/masking tests. No stored digest
+-- or historical body baseline: correctly refreshed adapters may evolve together.
+DO $margin_adapter_base_drift$
+DECLARE base_relation record;public_reader record;native_reader record;binding record;
+ base_sql text;bound_sql text;marker text;evaluator record;projector record;
+ prior_path text:=current_setting('search_path');
+BEGIN
+ PERFORM set_config('search_path','',true);
+ SELECT * INTO base_relation FROM pg_class WHERE oid=to_regclass('private.office_order_economics_base');
+ IF NOT FOUND OR base_relation.relkind<>'v'
+ OR has_table_privilege('authenticated',base_relation.oid,'SELECT') OR has_table_privilege('anon',base_relation.oid,'SELECT')
+ OR has_table_privilege('service_role',base_relation.oid,'SELECT') THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_ACL';END IF;
+ base_sql:=pg_get_viewdef(base_relation.oid,true);
+ bound_sql:=rtrim(base_sql,E' \n\r\t');
+ IF right(bound_sql,1)<>';' THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_QUERY';END IF;
+ bound_sql:=left(bound_sql,length(bound_sql)-1);
+ FOR binding IN SELECT * FROM (VALUES
+  ('public.marginalita_costo_oda(uuid)','TABLE(order_id uuid, importo numeric)'),
+  ('public.oda_copertura_righe(uuid)','TABLE(order_item_id uuid, order_id uuid, coperta numeric, valore_oda numeric)')
+ ) b(signature,result_shape) LOOP
+  SELECT * INTO public_reader FROM pg_proc WHERE oid=to_regprocedure(binding.signature);
+  IF NOT FOUND OR public_reader.prokind<>'f' OR public_reader.prosecdef OR public_reader.pronargs<>1
+  OR public_reader.proargtypes<>'2950'::oidvector OR pg_get_function_result(public_reader.oid)<>binding.result_shape
+  OR public_reader.proowner<>base_relation.relowner THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_PUBLIC';END IF;
+  SELECT * INTO native_reader FROM pg_proc WHERE pronamespace='private'::regnamespace
+   AND proname='commercial_raw_rpc_'||public_reader.oid AND proargtypes=public_reader.proargtypes;
+  IF NOT FOUND OR native_reader.prokind<>'f' OR NOT native_reader.prosecdef OR native_reader.proowner<>base_relation.relowner
+  OR pg_get_function_result(native_reader.oid)<>binding.result_shape
+  OR has_function_privilege('authenticated',native_reader.oid,'EXECUTE') OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
+  OR has_function_privilege('service_role',native_reader.oid,'EXECUTE')
+  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner) THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_RAW';END IF;
+  marker:='public.'||public_reader.proname||'(o.id)';
+  IF strpos(bound_sql,marker)=0 THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_CALLSITE';END IF;
+  bound_sql:=replace(bound_sql,marker,format('private.%I(o.id)',native_reader.proname));
+ END LOOP;
+ SELECT * INTO evaluator FROM pg_proc WHERE oid=to_regprocedure('public.ordine_margine_valuta(uuid,text)');
+ SELECT * INTO projector FROM pg_proc WHERE oid=to_regprocedure('private.office_order_economics_projection()');
+ IF evaluator.oid IS NULL OR NOT evaluator.prosecdef OR evaluator.prorettype<>'jsonb'::regtype
+ OR projector.oid IS NULL OR NOT projector.prosecdef OR NOT projector.proretset
+ OR projector.prorettype<>base_relation.reltype THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_ADAPTER';END IF;
+ IF strpos(evaluator.prosrc,bound_sql)=0 THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_EVALUATOR_BASE_DRIFT';END IF;
+ IF strpos(projector.prosrc,bound_sql)=0 THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_PROJECTOR_BASE_DRIFT';END IF;
+ PERFORM set_config('search_path',prior_path,true);
+END $margin_adapter_base_drift$;
+
 -- The global aggregate remains available to actual platform staff only.
 DO $platform_total$
 DECLARE expected_count bigint;expected_value numeric;actual record;
@@ -80,16 +129,36 @@ BEGIN
 END $platform_total$;
 -- Independent operational, finance-authorized, salesperson and foreign actors.
 DO $roles$
-DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;
+DECLARE actor uuid;amount numeric;can_view boolean;i integer;blocked boolean;saved jsonb;protected_before jsonb;protected_after jsonb;expected_economics jsonb;actual_economics jsonb;financial_key text;
 BEGIN
  SELECT jsonb_object_agg(f.column_name,to_jsonb(o)->f.column_name) INTO protected_before
  FROM private.office_projection_fields f CROSS JOIN public.orders o
  WHERE f.table_name='orders' AND o.id='ac100000-0000-4000-a000-000000000040';
+ SELECT to_jsonb(b) INTO expected_economics FROM private.office_order_economics_base b WHERE b.id='ac100000-0000-4000-a000-000000000040';
+ IF expected_economics IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_SEED_MISSING';END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.office_order_economics_base b WHERE b.id='ac100000-0000-4000-a000-000000000043' AND b.costo_diretto=200) THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_SEED_MISSING';END IF;
  FOR actor IN SELECT ('ac100000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(11,14)n LOOP
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
   SET LOCAL ROLE authenticated;
   BEGIN PERFORM public.get_total_orders_value();RAISE EXCEPTION 'EIC_ARCORE_OPERATIONAL_PLATFORM_TOTAL_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+  IF EXISTS(SELECT 1 FROM public.v_ordine_marginalita e WHERE e.id='ac100000-0000-4000-a000-000000000042'
+    OR(e.id='ac100000-0000-4000-a000-000000000041' AND actor<>'ac100000-0000-4000-a000-000000000014')
+    OR(e.id IN('ac100000-0000-4000-a000-000000000040','ac100000-0000-4000-a000-000000000043') AND actor='ac100000-0000-4000-a000-000000000014')) THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_PRIVATE_OR_FOREIGN_LEAK';END IF;
+  IF actor IN('ac100000-0000-4000-a000-000000000011','ac100000-0000-4000-a000-000000000012') THEN
+   SELECT to_jsonb(e) INTO actual_economics FROM public.v_ordine_marginalita e WHERE e.id='ac100000-0000-4000-a000-000000000040';
+   IF actual_economics IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_VISIBLE_ORDER_LOST';END IF;
+   FOREACH financial_key IN ARRAY ARRAY['preventivo_contratto','variazioni_approvate','preventivo_totale','costo_acquisti','costo_diretto','consuntivo','margine','margine_perc'] LOOP
+    IF actor='ac100000-0000-4000-a000-000000000012' THEN
+     IF actual_economics->financial_key IS DISTINCT FROM expected_economics->financial_key THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_FINANCE_PERMISSION_LOST';END IF;
+    ELSIF actual_economics->financial_key IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_FINANCIAL_MASK_LOST';END IF;
+   END LOOP;
+   SELECT to_jsonb(e) INTO actual_economics FROM public.v_ordine_marginalita e WHERE e.id='ac100000-0000-4000-a000-000000000043';
+   IF actual_economics IS NULL THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_ORDER_LOST';END IF;
+   IF actor='ac100000-0000-4000-a000-000000000012' THEN
+    IF actual_economics->'costo_diretto' IS DISTINCT FROM to_jsonb(200::numeric) THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_PERMISSION_LOST';END IF;
+   ELSIF actual_economics->'costo_diretto' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'EIC_ARCORE_NONZERO_COST_MASK_LOST';END IF;
+  END IF;
    IF public.commercial_can_access('ac100000-0000-4000-a000-000000000001','calendar','ac100000-0000-4000-a000-000000000031','view') OR EXISTS(SELECT 1 FROM public.marketing_calendars WHERE id='ac100000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'EIC_ARCORE_PRIVATE_DRAFT_LEAK';END IF;
   IF actor='ac100000-0000-4000-a000-000000000014' THEN
    IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='ac100000-0000-4000-a000-000000000040') THEN RAISE EXCEPTION 'EIC_ARCORE_FOREIGN_ORDER_LEAK';END IF;

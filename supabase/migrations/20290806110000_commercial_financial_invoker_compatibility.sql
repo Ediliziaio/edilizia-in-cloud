@@ -335,6 +335,150 @@ BEGIN
  END LOOP;
 END $mutators$;
 
+-- Internal evaluator-only source binding. Public wrappers and the private base
+-- view remain unchanged; authenticated/anonymous cannot execute this caller.
+DO $margin_evaluator$
+DECLARE evaluator record;native_trigger record;projection_before jsonb;before_body text;after_body text;definition text;old_join text:='JOIN private.office_order_economics_base v ON';new_join text;
+ base_relation record;public_reader record;native_reader record;binding record;
+ base_sql text;bound_sql text;marker text;qualified_call text;normalized_wrapper text;
+ binding_before jsonb:='[]'::jsonb;prior_path text:=current_setting('search_path');
+BEGIN
+ PERFORM set_config('search_path','',true);
+ SELECT * INTO base_relation FROM pg_class WHERE oid=to_regclass('private.office_order_economics_base');
+ IF NOT FOUND OR base_relation.relkind<>'v' OR base_relation.reloptions IS NOT NULL
+ OR has_table_privilege('authenticated',base_relation.oid,'SELECT') OR has_table_privilege('anon',base_relation.oid,'SELECT')
+ OR has_table_privilege('service_role',base_relation.oid,'SELECT') THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_BASE_ACL';END IF;
+ base_sql:=pg_get_viewdef(base_relation.oid,true);
+ IF md5(base_sql)<>'3c5d3ba63b9fc3e0ed2a2f6cb570c36a' OR right(rtrim(base_sql),1)<>';' THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_BASE_SOURCE';END IF;
+ bound_sql:=left(rtrim(base_sql),length(rtrim(base_sql))-1);
+ FOR binding IN SELECT * FROM (VALUES
+  ('public.marginalita_costo_oda(uuid)','cb1da6bbc9ca6a60aed00b882040bf40','TABLE(order_id uuid, importo numeric)',1),
+  ('public.oda_copertura_righe(uuid)','7f628eb687cc6ce8567a46580abf13d1','TABLE(order_item_id uuid, order_id uuid, coperta numeric, valore_oda numeric)',3)
+ ) b(signature,raw_md5,result_shape,call_count) LOOP
+  SELECT * INTO public_reader FROM pg_proc WHERE oid=to_regprocedure(binding.signature);
+  IF NOT FOUND OR public_reader.prokind<>'f' OR public_reader.prosecdef OR public_reader.pronargs<>1
+  OR public_reader.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+  OR public_reader.proargtypes<>'2950'::oidvector OR public_reader.proowner<>base_relation.relowner
+  OR pg_get_function_result(public_reader.oid)<>binding.result_shape
+  OR NOT has_function_privilege('authenticated',public_reader.oid,'EXECUTE') OR has_function_privilege('anon',public_reader.oid,'EXECUTE')
+  OR NOT has_function_privilege('service_role',public_reader.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_PUBLIC_BOUNDARY %',binding.signature;END IF;
+  normalized_wrapper:=replace(replace(public_reader.prosrc,'public.commercial_guard_rpc_'||public_reader.oid,'public.commercial_guard_rpc_BIND'),'private.commercial_rls_rpc_'||public_reader.oid,'private.commercial_rls_rpc_BIND');
+  IF md5(normalized_wrapper)<>'736a36e4b5fd9d2ecc1ca2c17fec80b4' THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_PUBLIC_SOURCE %',binding.signature;END IF;
+  SELECT * INTO native_reader FROM pg_proc WHERE pronamespace='private'::regnamespace
+   AND proname='commercial_raw_rpc_'||public_reader.oid AND proargtypes=public_reader.proargtypes;
+  IF NOT FOUND OR native_reader.prokind<>'f' OR NOT native_reader.prosecdef OR native_reader.proowner<>base_relation.relowner
+  OR native_reader.prolang<>(SELECT oid FROM pg_language WHERE lanname='sql')
+  OR md5(native_reader.prosrc)<>binding.raw_md5 OR pg_get_function_result(native_reader.oid)<>binding.result_shape
+  OR has_function_privilege('authenticated',native_reader.oid,'EXECUTE') OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
+  OR has_function_privilege('service_role',native_reader.oid,'EXECUTE')
+  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_RAW_BOUNDARY %',binding.signature;END IF;
+  binding_before:=binding_before||jsonb_build_array(to_jsonb(public_reader),to_jsonb(native_reader));
+  marker:='public.'||public_reader.proname||'(o.id)';
+  IF cardinality(string_to_array(bound_sql,marker))<>binding.call_count+1 THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_CALLSITE %',binding.signature;END IF;
+  qualified_call:=format('private.%I(o.id)',native_reader.proname);
+  bound_sql:=replace(bound_sql,marker,qualified_call);
+ END LOOP;
+
+ SELECT * INTO evaluator FROM pg_proc WHERE oid=to_regprocedure('public.ordine_margine_valuta(uuid,text)');
+ SELECT * INTO native_trigger FROM pg_proc WHERE oid=to_regprocedure('public.tg_ordine_margine()');
+ IF evaluator.oid IS NULL OR NOT evaluator.prosecdef OR evaluator.prorettype<>'jsonb'::regtype OR evaluator.proretset
+ OR evaluator.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql') OR evaluator.proowner<>base_relation.relowner
+ OR md5(evaluator.prosrc)<>'068b1684e7c8ae1edcb61ddfcde0acab'
+ OR has_function_privilege('authenticated',evaluator.oid,'EXECUTE') OR has_function_privilege('anon',evaluator.oid,'EXECUTE')
+ OR NOT has_function_privilege('service_role',evaluator.oid,'EXECUTE')
+ OR EXISTS(SELECT 1 FROM aclexplode(coalesce(evaluator.proacl,acldefault('f',evaluator.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(evaluator.proowner,'service_role'::regrole)) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_EVALUATOR_BOUNDARY';END IF;
+ IF native_trigger.oid IS NULL OR NOT native_trigger.prosecdef OR native_trigger.prorettype<>'trigger'::regtype
+ OR native_trigger.proowner<>evaluator.proowner OR md5(native_trigger.prosrc)<>'cfbf0e1d9abdf29cb9c239e4784a5c8e'
+ OR has_function_privilege('authenticated',native_trigger.oid,'EXECUTE') OR has_function_privilege('anon',native_trigger.oid,'EXECUTE')
+ OR NOT has_function_privilege('service_role',native_trigger.oid,'EXECUTE')
+ OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_trigger.proacl,acldefault('f',native_trigger.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(native_trigger.proowner,'service_role'::regrole)) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_TRIGGER_BOUNDARY';END IF;
+ SELECT to_jsonb(p) INTO projection_before FROM pg_proc p WHERE oid=to_regprocedure('private.office_order_economics_projection()');
+ IF projection_before IS NULL THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_PROJECTION_MISSING';END IF;
+ before_body:=evaluator.prosrc;
+ IF cardinality(string_to_array(before_body,old_join))<>2 THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_EVALUATOR_CALLSITE';END IF;
+ new_join:='JOIN ('||bound_sql||') v ON';
+ after_body:=replace(before_body,old_join,new_join);
+ IF replace(after_body,new_join,old_join)<>before_body THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_EVALUATOR_REWRITE';END IF;
+ definition:=pg_get_functiondef(evaluator.oid);
+ IF cardinality(string_to_array(definition,before_body))<>2 THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_EVALUATOR_DEFINITION';END IF;
+ EXECUTE replace(definition,before_body,after_body);
+ IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=evaluator.oid AND p.prosrc=after_body AND (to_jsonb(p)-'prosrc')=(to_jsonb(evaluator)-'prosrc'))
+ OR NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=native_trigger.oid AND to_jsonb(p)=to_jsonb(native_trigger))
+ OR NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=(projection_before->>'oid')::oid AND to_jsonb(p)=projection_before) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_EVALUATOR_PRESERVATION';END IF;
+ IF pg_get_viewdef(base_relation.oid,true)<>base_sql OR (SELECT to_jsonb(c) FROM pg_class c WHERE c.oid=base_relation.oid)<>to_jsonb(base_relation)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(binding_before) old WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=(old.value->>'oid')::oid AND to_jsonb(p)=old.value)) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_DEPENDENCY_CHANGED';END IF;
+ PERFORM set_config('search_path',prior_path,true);
+END $margin_evaluator$;
+
+-- Rebind only the existing masked projector; the shared native base view,
+-- public readers and all ACLs remain unchanged. Mandatory real-order scope
+-- intersects original office visibility before any masked row can be returned.
+DO $projection_adapter$
+DECLARE caller record;source record;definition text;body text;normal text;cost_name text;cover_name text;
+ base_relation record;public_reader record;native_reader record;binding record;
+ base_sql text;bound_sql text;marker text;qualified_call text;normalized_wrapper text;
+ binding_before jsonb:='[]'::jsonb;prior_path text:=current_setting('search_path');
+BEGIN
+ SELECT * INTO caller FROM pg_proc WHERE oid=to_regprocedure('private.office_order_economics_projection()');
+ IF NOT FOUND OR NOT caller.prosecdef OR caller.prolang<>(SELECT oid FROM pg_language WHERE lanname='sql')
+ OR md5(caller.prosrc)<>'4b3082a941e741e5b9c5dbcb8272d979'
+ OR caller.prorettype<>(SELECT reltype FROM pg_class WHERE oid='private.office_order_economics_base'::regclass) OR NOT caller.proretset
+ OR NOT has_function_privilege('authenticated',caller.oid,'EXECUTE') OR has_function_privilege('anon',caller.oid,'EXECUTE')
+ OR EXISTS(SELECT 1 FROM aclexplode(coalesce(caller.proacl,acldefault('f',caller.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(caller.proowner,'authenticated'::regrole::oid,'service_role'::regrole::oid)) THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_CONTRACT';END IF;
+ SELECT * INTO source FROM pg_proc WHERE oid=to_regprocedure('public.commercial_document_access(uuid,text,uuid,text)');
+ IF NOT FOUND OR NOT source.prosecdef OR source.prorettype<>'boolean'::regtype OR md5(source.prosrc)<>'369d0c04ceee4c16e9d393a7ce694eb7' THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_SCOPE_HELPER';END IF;
+ PERFORM set_config('search_path','',true);
+ SELECT * INTO base_relation FROM pg_class WHERE oid=to_regclass('private.office_order_economics_base');
+ IF NOT FOUND OR base_relation.relkind<>'v' OR base_relation.reloptions IS NOT NULL
+ OR has_table_privilege('authenticated',base_relation.oid,'SELECT') OR has_table_privilege('anon',base_relation.oid,'SELECT')
+ OR has_table_privilege('service_role',base_relation.oid,'SELECT') THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_BASE_ACL';END IF;
+ base_sql:=pg_get_viewdef(base_relation.oid,true);
+ IF md5(base_sql)<>'3c5d3ba63b9fc3e0ed2a2f6cb570c36a' OR right(rtrim(base_sql),1)<>';' THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_BASE_SOURCE';END IF;
+ bound_sql:=left(rtrim(base_sql),length(rtrim(base_sql))-1);
+ FOR binding IN SELECT * FROM (VALUES
+  ('public.marginalita_costo_oda(uuid)','cb1da6bbc9ca6a60aed00b882040bf40','TABLE(order_id uuid, importo numeric)',1),
+  ('public.oda_copertura_righe(uuid)','7f628eb687cc6ce8567a46580abf13d1','TABLE(order_item_id uuid, order_id uuid, coperta numeric, valore_oda numeric)',3)
+ ) b(signature,raw_md5,result_shape,call_count) LOOP
+  SELECT * INTO public_reader FROM pg_proc WHERE oid=to_regprocedure(binding.signature);
+  IF NOT FOUND OR public_reader.prokind<>'f' OR public_reader.prosecdef OR public_reader.pronargs<>1
+  OR public_reader.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+  OR public_reader.proargtypes<>'2950'::oidvector OR public_reader.proowner<>base_relation.relowner
+  OR pg_get_function_result(public_reader.oid)<>binding.result_shape
+  OR NOT has_function_privilege('authenticated',public_reader.oid,'EXECUTE') OR has_function_privilege('anon',public_reader.oid,'EXECUTE')
+  OR NOT has_function_privilege('service_role',public_reader.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_PUBLIC_BOUNDARY %',binding.signature;END IF;
+  normalized_wrapper:=replace(replace(public_reader.prosrc,'public.commercial_guard_rpc_'||public_reader.oid,'public.commercial_guard_rpc_BIND'),'private.commercial_rls_rpc_'||public_reader.oid,'private.commercial_rls_rpc_BIND');
+  IF md5(normalized_wrapper)<>'736a36e4b5fd9d2ecc1ca2c17fec80b4' THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_PUBLIC_SOURCE %',binding.signature;END IF;
+  SELECT * INTO native_reader FROM pg_proc WHERE pronamespace='private'::regnamespace
+   AND proname='commercial_raw_rpc_'||public_reader.oid AND proargtypes=public_reader.proargtypes;
+  IF NOT FOUND OR native_reader.prokind<>'f' OR NOT native_reader.prosecdef OR native_reader.proowner<>base_relation.relowner
+  OR native_reader.prolang<>(SELECT oid FROM pg_language WHERE lanname='sql')
+  OR md5(native_reader.prosrc)<>binding.raw_md5 OR pg_get_function_result(native_reader.oid)<>binding.result_shape
+  OR has_function_privilege('authenticated',native_reader.oid,'EXECUTE') OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
+  OR has_function_privilege('service_role',native_reader.oid,'EXECUTE')
+  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_RAW_BOUNDARY %',binding.signature;END IF;
+  binding_before:=binding_before||jsonb_build_array(to_jsonb(public_reader),to_jsonb(native_reader));
+  marker:='public.'||public_reader.proname||'(o.id)';
+  IF cardinality(string_to_array(bound_sql,marker))<>binding.call_count+1 THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_CALLSITE %',binding.signature;END IF;
+  qualified_call:=format('private.%I(o.id)',native_reader.proname);
+  bound_sql:=replace(bound_sql,marker,qualified_call);
+ END LOOP;
+
+ IF caller.proowner<>base_relation.relowner THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_OWNER';END IF;
+ SELECT format('private.commercial_raw_rpc_%s',oid) INTO cost_name FROM pg_proc WHERE oid=to_regprocedure('public.marginalita_costo_oda(uuid)');
+ SELECT format('private.commercial_raw_rpc_%s',oid) INTO cover_name FROM pg_proc WHERE oid=to_regprocedure('public.oda_copertura_righe(uuid)');
+ IF cardinality(string_to_array(caller.prosrc,'from private.office_order_economics_base b'))<>2 OR cardinality(string_to_array(caller.prosrc,'where private.office_visible_order(b.id)'))<>2 THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_MARKERS';END IF;
+ body:=replace(replace(caller.prosrc,'from private.office_order_economics_base b','from ('||bound_sql||') b'),'where private.office_visible_order(b.id)','where private.office_visible_order(b.id) AND (public.commercial_document_access(b.company_id,''orders'',b.id,''view'') IS TRUE OR (coalesce(current_setting(''role'',true),''none'')=''service_role'' AND coalesce(auth.role(),'''')=''service_role''))');
+ normal:=replace(replace(body,cost_name,'private.commercial_raw_rpc_COST_BIND'),cover_name,'private.commercial_raw_rpc_COVER_BIND');
+ IF md5(normal)<>'5e527c85e52a7a15fa31bc8986ade943' THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_OUTPUT_DRIFT';END IF;
+ definition:=pg_get_functiondef(caller.oid);
+ IF cardinality(string_to_array(definition,caller.prosrc))<>2 THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_DEFINITION';END IF;
+ EXECUTE replace(definition,caller.prosrc,body);
+ IF EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=caller.oid AND (p.prosrc<>body OR p.prosecdef IS DISTINCT FROM caller.prosecdef OR p.proacl IS DISTINCT FROM caller.proacl OR p.proconfig IS DISTINCT FROM caller.proconfig OR p.proowner<>caller.proowner OR p.prorettype<>caller.prorettype OR p.proretset<>caller.proretset OR p.provolatile<>caller.provolatile OR p.proisstrict<>caller.proisstrict OR p.prolang<>caller.prolang)) THEN RAISE EXCEPTION 'EIC_FINANCIAL_PROJECTION_PRESERVATION';END IF;
+ IF pg_get_viewdef(base_relation.oid,true)<>base_sql OR (SELECT to_jsonb(c) FROM pg_class c WHERE c.oid=base_relation.oid)<>to_jsonb(base_relation)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(binding_before) old WHERE NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=(old.value->>'oid')::oid AND to_jsonb(p)=old.value)) THEN RAISE EXCEPTION 'EIC_MARGIN_INTERNAL_DEPENDENCY_CHANGED';END IF;
+ PERFORM set_config('search_path',prior_path,true);
+END $projection_adapter$;
+
 -- Only source-reviewed implementations are registered. Exact hashes bind
 -- these decisions to this implementation and invalidate them on any change.
 DO $verified_implementations$

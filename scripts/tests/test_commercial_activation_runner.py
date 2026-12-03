@@ -42,6 +42,14 @@ class ActivationRunnerContract(unittest.TestCase):
                     and isinstance(node.func, ast.Name) and node.func.id == 'sql')
         self.assertEqual(call.args[0].left.value, '\\set VERBOSITY verbose\n')
 
+    def test_margin_contract_reports_only_code_and_routine(self):
+        diagnose = prepare_runner()['arcore_diagnostics']
+        self.assertEqual(
+            diagnose('ERROR: EIC_MARGIN_INTERNAL_RAW_BOUNDARY public.example(uuid)\nCONTEXT: hidden SQL body'),
+            {'financial_contract': 'EIC_MARGIN_INTERNAL_RAW_BOUNDARY', 'function': 'public.example'},
+        )
+        self.assertEqual(diagnose('CONTEXT: EIC_MARGIN_INTERNAL_RAW_BOUNDARY private.example'), {})
+
 
 if __name__ == '__main__':
     unittest.main()

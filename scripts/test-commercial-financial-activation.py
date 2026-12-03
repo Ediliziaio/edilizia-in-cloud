@@ -15,7 +15,7 @@ def arcore_diagnostics(stderr):
  # Only controlled contract codes and catalog identifiers, never SQL/context.
  for line in stderr.splitlines():
   if not re.search(r'(?:^|\s)ERROR:\s',line):continue
-  code=re.search(r'\b(EIC_FINANCIAL_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
+  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
   if code:return {'financial_contract':code[1],**({'function':code[2]} if code[2] else {})}
   for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','cannot change return type','permission denied','does not exist'):
    if phrase in line:return {'financial_error_class':phrase}
