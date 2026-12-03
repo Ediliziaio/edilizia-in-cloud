@@ -34,7 +34,30 @@ def arcore_catalog_diagnostics(sql):
  WHERE md5(c.prosrc) IS DISTINCT FROM e.clone_hash OR md5(r.prosrc) IS DISTINCT FROM e.raw_hash OR c.prosecdef OR NOT has_function_privilege('authenticated',c.oid,'EXECUTE') OR has_function_privilege('anon',c.oid,'EXECUTE');"""%values
  try:
   result=sql('\\pset format unaligned\n\\pset tuples_only on\n'+query)
-  return {'replay_catalog_drift':json.loads(result.stdout)}
+  drift=json.loads(result.stdout)
+  margin_query="""SELECT coalesce(json_agg(json_build_object(
+   'signature',p.oid::regprocedure::text,'public_owner',pg_get_userbyid(p.proowner),
+   'raw_owner',pg_get_userbyid(r.proowner),'raw_md5',md5(r.prosrc),
+   'raw_language',l.lanname,'raw_definer',r.prosecdef,
+   'raw_result',pg_get_function_result(r.oid),
+   'raw_auth',has_function_privilege('authenticated',r.oid,'EXECUTE'),
+   'raw_anon',has_function_privilege('anon',r.oid,'EXECUTE'),
+   'raw_service',has_function_privilege('service_role',r.oid,'EXECUTE'),
+   'raw_grantees',(SELECT json_agg(a.grantee::regrole::text) FROM aclexplode(coalesce(r.proacl,acldefault('f',r.proowner))) a WHERE a.privilege_type='EXECUTE'),
+   'base_owner',(SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='private.office_order_economics_base'::regclass),
+   'eval_owner',pg_get_userbyid(e.proowner),
+   'eval_can_execute',has_function_privilege(e.proowner,r.oid,'EXECUTE'),
+   'projection_can_execute',has_function_privilege(v.proowner,r.oid,'EXECUTE'),
+   'raw_privileged_owner',(SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE oid=r.proowner)
+  )),'[]')
+  FROM pg_proc p JOIN pg_proc r ON r.pronamespace='private'::regnamespace
+   AND r.proname='commercial_raw_rpc_'||p.oid AND r.proargtypes=p.proargtypes
+  JOIN pg_language l ON l.oid=r.prolang
+  JOIN pg_proc e ON e.oid='public.ordine_margine_valuta(uuid,text)'::regprocedure
+  JOIN pg_proc v ON v.oid='private.office_order_economics_projection()'::regprocedure
+  WHERE p.oid IN('public.marginalita_costo_oda(uuid)'::regprocedure,'public.oda_copertura_righe(uuid)'::regprocedure);"""
+  margin=sql('\\pset format unaligned\n\\pset tuples_only on\n'+margin_query)
+  return {'replay_catalog_drift':drift,'margin_reader_metadata':json.loads(margin.stdout)}
  except (ValueError,subprocess.CalledProcessError):return {'catalog_diagnostics':'unavailable'}
 source=CANONICAL.read_text()
 diagnostic_anchor='\n            metadata.update(extension_metadata())'
