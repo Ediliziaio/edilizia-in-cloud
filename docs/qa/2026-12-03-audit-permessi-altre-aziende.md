@@ -28,6 +28,16 @@ La prima ricostruzione completa in CI ha individuato una divergenza storica: il 
 
 La scheda cliente chiedeva call_logs.duration_seconds, mentre la colonna effettiva è duration_sec. La query usa ora l'alias duration_seconds:duration_sec, conservando il formato atteso dalla timeline e i valori zero/null. Nessuna modifica allo schema o alle autorizzazioni delle chiamate.
 
+### Salvataggio delle fatture emesse
+
+Una nuova segnalazione ha identificato otto PATCH respinte su una fattura emessa correggibile, durante la finestra 10:48–10:56 UTC. Il trigger DEFINER documenti_fiscali_proteggi_emessi chiamava il dispatcher INVOKER documento_fattura_mai_uscita con un argomento composito: il factory non ne ricavava l'azienda e rifiutava il contesto interno. Il catalogo native e la cronologia confermano la regressione introdotta dalla trasformazione del 2 dicembre.
+
+La migrazione 20290808180000 cambia esclusivamente la chiamata sul record OLD reale del trigger, indirizzandola al predicato privato nativo già esistente. RLS dell'UPDATE, formula fiscale, ACL, firme, proprietari, impostazioni e binding del trigger restano invariati. Nessun aggiornamento di prova della fattura reale: la sua correggibilità è stata verificata soltanto in lettura; i salvataggi prima/dopo sono eseguiti su dati sintetici.
+
+Il primo tentativo di applicazione è stato annullato prima di modificare sorgenti: il registro live conserva il tipo composito senza schema, non risolvibile dall'adattatore metadata con search_path vuoto. La migrazione riconosce ora soltanto le quattro qualificazioni equivalenti di questa firma e valida registro univoco, deleghe guard/RLS/raw coerenti, metadati e corpo nativo. Il registro e l'adattatore globale non cambiano. Nel replay con predicato già diretto DEFINER è una verifica senza modifiche.
+
+Diciannove prove riproducono il diniego originale e il salvataggio corretto, mantenendo i blocchi su numero/data, SDI, incassi, email anche private e note di credito. Coperti inoltre bozza, personale non amministratore, azienda configurata, azienda estranea, assenza del diritto di scrittura, ACL private, sorgenti inattese e idempotenza. Revisione indipendente: stesse 19 prove nuovamente verdi, più 47 regressioni fiscali/UI distinte; due prove live preesistenti restano saltate e non sono conteggiate come successi.
+
 ## Verifiche e integrità
 
 - Fixture con vista conversazioni nativa completa e sorgenti dei tre ingressi; regole commerciali native, identità e altre policy sintetiche. Non sostituisce un collaudo completo di ogni configurazione aziendale.
@@ -46,4 +56,5 @@ La suite PostgreSQL nativa precedente ha superato 751 prove, con una prova prees
 - Osservato un riavvio del database alle 10:20:37 UTC. Nei log esaminati non è stata stabilita la causa; questa sessione non ha richiesto riavvii o cambi di risorse/configurazione. Sospese ulteriori prove di carico in produzione. Il fatto non viene attribuito a una migrazione senza evidenze.
 - Rilevati 15 errori Realtime sul filtro company_id. La colonna esiste nelle 28 tabelle frontend censite e authenticated ha il privilegio sulla colonna. Alcune sottoscrizioni puntano a tabelle deliberatamente fuori pubblicazione; l'origine precisa dei 15 eventi non è ancora attribuita. Nessun ampliamento della pubblicazione o dei grant per nascondere l'errore.
 - Le segnalazioni di collisione fiscale e i vincoli contro invii duplicati non sono stati disattivati: un errore nei log non prova da solo un difetto del controllo.
+- Il percorso del cestino documento_elimina_bozza rimane separato dal salvataggio e presenta una dipendenza INVOKER da una tabella privata da correggere con un contratto dedicato. Altri conflitti transitivi sono stati individuati nelle famiglie Campo, contratti e assert del controllo di gestione; non vengono dichiarati risolti da questa migrazione fiscale.
 - Non viene dichiarata assenza totale di bug o collaudo completo di tutte le aziende. Restano da verificare separatamente tutte le possibili combinazioni di moduli, ruoli e provider esterni.
