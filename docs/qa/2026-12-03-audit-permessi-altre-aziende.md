@@ -1,0 +1,44 @@
+# Verifica dei blocchi condivisi fra aziende — 3 dicembre 2026
+
+## Ambito e baseline
+
+Analizzati i log condivisi PostgREST/PostgreSQL fra le 09:58:33 e le 10:34 italiane, lo schema e le autorizzazioni effettive. Il catalogo contiene 58 aziende, 19 attive: questo inventario non equivale a un collaudo completo dell'interfaccia di tutte le aziende. Nessun aggiornamento diretto a utenti, ruoli, permessi, documenti o movimenti aziendali. Gli aggiornamenti del software e della relativa cronologia sono separati dai dati operativi.
+
+La finestra comprendeva 22 dinieghi nel conteggio delle conversazioni, 22 nel trigger di importazione email e quattro letture di una colonna inesistente nello storico chiamate. I conteggi sono eventi, non aziende o utenti distinti. Le correzioni precedenti di fatture e pagamenti restano applicate e generali, senza eccezioni specifiche per Vulcano.
+
+## Correzioni
+
+### Conversazioni: contatore, elenco e dettaglio
+
+I cloni INVOKER interrogavano una vista volutamente revocata ai client e, indirettamente, un predicato OAuth anch'esso riservato. La migrazione 20290808160000 incorpora le query native revisionate nei soli tre cloni INVOKER. Restano applicate le RLS e le autorizzazioni delle tabelle sorgenti; vista, predicato, ingressi pubblici e implementazioni privilegiate mantengono le ACL esistenti. Firme, volatilità e impostazioni dei piani sono conservate.
+
+La risposta a una mail OAuth privata non ottiene una concessione implicita attraverso un messaggio in uscita invisibile al lettore. I test coprono questo vincolo, messaggi multicanale, ultima lettura, ruoli esclusi, aziende estranee e implementazioni con identificativi diversi.
+
+Verifiche live solo di lettura con un profilo non amministratore di un'altra azienda configurata: contatore eseguito senza errore, elenco con 26 conversazioni visibili, dettaglio sulla propria anagrafica eseguito senza errore. Un dettaglio con anagrafica non visibile resta correttamente negato. Non è stato modificato lo stato letto/non letto e non sono stati inviati messaggi.
+
+### Email e richieste di offerta
+
+Il trigger DEFINER rientrava nella RPC pubblica INVOKER e veniva respinto dal controllo delle risorse durante l'importazione interna. La migrazione 20290808170000 instrada soltanto l'INSERT su email_inbox del writer interno verificato all'implementazione privata esistente. Le chiamate ordinarie conservano il percorso pubblico. Non viene introdotta un'esenzione generale per i trigger.
+
+La stessa revisione corregge join legacy che, con riferimenti incoerenti, potevano associare fornitori o richieste di aziende diverse. Il caso è riprodotto con dati sintetici; tutti i collegamenti ora richiedono la stessa azienda. Le implementazioni sono individuate dal registro nativo del database, senza dipendere dagli OID di produzione. Non sono state rielaborate email reali.
+
+### Storico delle chiamate
+
+La scheda cliente chiedeva call_logs.duration_seconds, mentre la colonna effettiva è duration_sec. La query usa ora l'alias duration_seconds:duration_sec, conservando il formato atteso dalla timeline e i valori zero/null. Nessuna modifica allo schema o alle autorizzazioni delle chiamate.
+
+## Verifiche e integrità
+
+- Fixture con vista conversazioni nativa completa e sorgenti dei tre ingressi; regole commerciali native, identità e altre policy sintetiche. Non sostituisce un collaudo completo di ogni configurazione aziendale.
+- Riproduzione dei dinieghi originali prima delle migrazioni e successi dopo; verifiche su aziende estranee, risorse private, chiamanti anonimi e writer interni.
+- Trigger email provato anche in un secondo database con identificativi diversi; idempotenza delle migrazioni e rifiuto di sorgenti inattese verificati.
+- Test dell'alias chiamate contro il contratto delle colonne effettive, compresi zero/null e dinieghi di accesso.
+- Corpi e cronologia applicati online confrontati con i file del repository; nessun nuovo grant e nessuna conversione degli ingressi a SECURITY DEFINER.
+
+Gli esiti numerici finali e la CI sono registrati negli artefatti di rilascio, per evitare di confondere i test focalizzati con il replay complessivo. I metadati delle migrazioni e le copie delle definizioni precedenti sono conservati per un eventuale ripristino compensativo; non cancellare la cronologia già applicata.
+
+## Segnali distinti e limiti
+
+- I timeout di caricamento sono coordinati con la sessione che gestisce commesse, marginalità e storage; questa modifica non riscrive le sue routine.
+- Rilevati 15 errori Realtime sul filtro company_id. La colonna esiste nelle 28 tabelle frontend censite e authenticated ha il privilegio sulla colonna. Alcune sottoscrizioni puntano a tabelle deliberatamente fuori pubblicazione; l'origine precisa dei 15 eventi non è ancora attribuita. Nessun ampliamento della pubblicazione o dei grant per nascondere l'errore.
+- Le segnalazioni di collisione fiscale e i vincoli contro invii duplicati non sono stati disattivati: un errore nei log non prova da solo un difetto del controllo.
+- Non viene dichiarata assenza totale di bug o collaudo completo di tutte le aziende. Restano da verificare separatamente tutte le possibili combinazioni di moduli, ruoli e provider esterni.
