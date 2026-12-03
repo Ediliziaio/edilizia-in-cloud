@@ -178,6 +178,8 @@ jobs:
           src/test/ui/pagamentoRicevuta.test.tsx
           src/test/logic/finanzaRevisioniDatabase.test.ts
           src/test/logic/financialLiveRefresh.test.ts
+          src/test/logic/financialRefreshLane.test.ts
+          src/test/logic/financialLiveOrderReaders.test.ts
           src/test/ui/financialLive.test.tsx
           src/test/ui/primaNotaEliminaVersione.test.tsx
           src/test/logic/operazioniPerRiga.test.ts
@@ -969,6 +971,7 @@ jobs:
           src/test/logic/businessPlanImport.test.ts
           src/test/logic/commesseImportiFinanziari.test.ts
           src/test/logic/costiDaPagareInUnGiro.test.ts
+          src/test/logic/costiDaPagareConcorrenza.test.ts
           src/test/logic/forecastCostPartialPayments.test.ts
           src/test/logic/generaleCassaLettura.test.ts
           src/test/logic/generaleGestioneGlobaleControlli.test.ts
