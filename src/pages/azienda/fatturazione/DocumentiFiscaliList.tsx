@@ -382,14 +382,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   };
 
   const handleTabChange = (tabId: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.delete("stato");
-    params.delete("cerca");
-    params.delete("pagina");
-    if (tabId === "fattura") params.delete("tipo");
-    else params.set("tipo", tabId);
-    setSearchParams(params, { replace: true });
-    azzeraFiltriElenco();
+    // Tipo e azzeramento devono arrivare insieme: una seconda navigazione
+    // ripartirebbe dall'indirizzo precedente e annullerebbe il cambio scheda.
+    azzeraFiltriElenco({ stato: "", tipo: tabId === "fattura" ? "" : tabId });
   };
 
   const toggleSelect = useCallback((id: string) => {
@@ -600,8 +595,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   const nFiltriEmesse = elencoEmesse ? (Object.keys(filtriEmesse) as (keyof FiltriEmesse)[]).filter(k => filtriEmesse[k] !== FILTRI_EMESSE_VUOTI[k]).length : 0;
   const hasFilters = statoFilter !== "all" || searchRaw || selectedMonth || nFiltriEmesse > 0;
   const clearFilters = () => {
-    setStatoFilter("all", true);
-    azzeraFiltriElenco();
+    azzeraFiltriElenco({ stato: "" });
   };
 
   const cambiaFiltriEmesse = (patch: Partial<FiltriEmesse>) => {

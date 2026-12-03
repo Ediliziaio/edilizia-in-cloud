@@ -5,12 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom/vitest";
 import sorgenteRotte from "@/routes/companyRoutes.tsx?raw";
 import sorgenteMenu from "@/lib/sidebarConfig.ts?raw";
+import { TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 
 // Chi fattura con un altro programma vede l'hub fatture nativo, con le sue fatture
 // importate, ma non crea documenti.
 const s = vi.hoisted(() => ({
   esterna: true,
   manage:true,
+  conMemoria: false,
   filtri: [] as Record<string, unknown>[],
   documenti: [] as Record<string, unknown>[],
 }));
@@ -20,7 +22,7 @@ vi.mock("@/contexts/BillingModeContext", () => ({
 }));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canManagePayments:s.manage,canViewBilling:s.manage})}));
 vi.mock("@/components/fatturazione/CollegaEmessaDialog",()=>({CollegaEmessaDialog:({doc}:{doc:{numero:string}|null})=>doc?<p>Collegamento commessa per {doc.numero}</p>:null}));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, user: s.conMemoria ? { id: "u1" } : undefined }) }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
@@ -88,6 +90,8 @@ function monta(url = "/azienda/documenti") {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  s.conMemoria = false;
   s.esterna = true;
   s.manage=true;
   s.filtri = [];
@@ -268,6 +272,62 @@ describe("Fatture in bozza", () => {
     expect(s.filtri.at(-1)).toMatchObject({ stato: ["bozza"], ordinamento: "aggiornamento" });
     fireEvent.click(screen.getAllByText("Bozza B0000001")[0]);
     expect(screen.getByTestId("dove")).toHaveTextContent("/azienda/documenti/b-1");
+  });
+});
+
+describe("Navigazione documenti e azzeramento filtri", () => {
+  it("Azzera filtri esce dalle bozze e toglie insieme ricerca, mese, SDI, incasso e pagina", async () => {
+    s.esterna = false;
+    s.documenti = [];
+    monta("/azienda/documenti?stato=bozza&cerca=cliente&sdi=da_inviare&incasso=incassata&mese=2026-11&pagina=3&ordina=data");
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti"));
+    expect(screen.getByRole("combobox", { name: "Filtra per stato" })).toHaveTextContent("Tutti i documenti");
+    expect(screen.getByRole("textbox", { name: /Cerca fatture per cliente/ })).toHaveValue("");
+    expect(s.filtri.at(-1)).toMatchObject({ stato: undefined, search: undefined, sdi: undefined, incasso: undefined, page: 0, ordinamento: "progressivo" });
+  });
+
+  it.each([
+    ["Pro forma", "proforma", ["proforma"], false],
+    ["Note di Credito", "nota_credito", ["nota_credito"], false],
+    ["DDT", "ddt", ["ddt"], false],
+    ["Cestino", "annullate", undefined, true],
+    ["Fatture", "", TIPI_ELENCO_FATTURE, false],
+  ] as const)("apre %s dalla vista bozza senza ripristinare i vecchi filtri", async (nome, tipo, tipi, cestino) => {
+    s.esterna = false;
+    s.documenti = [];
+    monta(`/azienda/documenti?stato=bozza&cerca=cliente&sdi=da_inviare&pagina=3&commercialistaMode=1&tab=fatture${tipo ? "" : "&tipo=ddt"}`);
+    fireEvent.click(within(screen.getByRole("group", { name: "Filtra per tipo di documento" })).getByRole("button", { name: new RegExp(`^${nome}(?:\\s+\\d+)?$`) }));
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId("dove").textContent!.split("?")[1]);
+      expect(params.get("tipo")).toBe(tipo || null);
+      for (const filtro of ["stato", "cerca", "sdi", "pagina"]) expect(params.has(filtro)).toBe(false);
+      expect(params.get("commercialistaMode")).toBe("1");
+      expect(params.get("tab")).toBe("fatture");
+    });
+    expect(s.filtri.at(-1)).toMatchObject({ tipo: tipi, showDeleted: cestino, stato: undefined, search: undefined, page: 0 });
+  });
+
+  it("azzera i filtri del DDT senza tornare alla scheda fatture", async () => {
+    s.esterna = false;
+    s.documenti = [];
+    monta("/azienda/documenti?tipo=ddt&stato=bozza&cerca=cliente&pagina=2");
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
+    expect(s.filtri.at(-1)).toMatchObject({ tipo: ["ddt"], stato: undefined, page: 0, search: undefined });
+  });
+
+  it("ricorda il cambio di scheda e non rimette Bozza tornando all'elenco", async () => {
+    s.esterna = false;
+    s.conMemoria = true;
+    s.documenti = [];
+    const vista = monta("/azienda/documenti?stato=bozza");
+    fireEvent.click(within(screen.getByRole("group", { name: "Filtra per tipo di documento" })).getByRole("button", { name: "DDT", exact: true }));
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
+    vista.unmount();
+    monta();
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
+    expect(s.filtri.at(-1)).toMatchObject({ tipo: ["ddt"], stato: undefined });
   });
 });
 
