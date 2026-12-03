@@ -39,7 +39,7 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
   const isCurrent=()=>activeIdentity.current===identityKey&&!signal.aborted;const assertCurrent=()=>{if(!isCurrent())throw new DOMException('Stale commercial identity','AbortError');};
   const accept=()=>{assertCurrent();setAcceptedIdentity(identityKey);};
   try{
-   const {data,error}=await supabase.from('commercial_access_revisions' as never).select('*').eq('company_id',companyId!).maybeSingle();assertCurrent();
+   const {data,error}=await supabase.from('commercial_access_revisions' as never).select('*').eq('company_id',companyId!).abortSignal(signal).maybeSingle();assertCurrent();
    if(error){if(!advanced&&['PGRST205','42P01'].includes(error.code)){const resolved=await commercialRpc<{feature_key:string;is_enabled:boolean}[]>('resolve_company_features',{p_company_id:companyId});assertCurrent();if(!resolved.some(flag=>flag.feature_key==='crm_advanced_access'&&flag.is_enabled)){accept();return {supported:false,revision:0};}}throw error;}
    const previous=seenRevision.current;const sameIdentity=previous?.companyId===companyId&&previous?.userId===user?.id;
    if(!data&&sameIdentity&&previous.revision>0)throw new Error('Membership or revision unavailable');

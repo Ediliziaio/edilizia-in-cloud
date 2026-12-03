@@ -6,7 +6,7 @@ const fake=vi.hoisted(()=>({revision:vi.fn(),disk:vi.fn(async()=>true)}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'company'},user:{id:'user'}})}));
 vi.mock('@/hooks/useFeatureFlags',()=>({useFeatureFlags:()=>({isFeatureEnabled:()=>true})}));
 vi.mock('@/lib/queryPersister',()=>({removeIdentityQueryCache:fake.disk}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({maybeSingle:fake.revision})})}),channel:()=>{const channel={on:()=>channel,subscribe:()=>channel};return channel;},removeChannel:vi.fn()}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({abortSignal:()=>({maybeSingle:fake.revision})})})}),channel:()=>{const channel={on:()=>channel,subscribe:()=>channel};return channel;},removeChannel:vi.fn()}}));
 import {CommercialAccessBoundary} from '@/components/commercial/CommercialAccessBoundary';
 const marker=()=>window.localStorage.getItem('eic-commercial-purga-v2');
 afterEach(()=>{cleanup();window.localStorage.clear();fake.revision.mockReset();fake.disk.mockReset().mockResolvedValue(true);});
