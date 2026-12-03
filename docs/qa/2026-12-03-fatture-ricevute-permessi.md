@@ -30,3 +30,15 @@ La definizione corretta è stata verificata online il 3 dicembre 2026 alle 09:37
 Per un eventuale ripristino usare una nuova migrazione compensativa: verificare prima il corpo corretto, rimuovere soltanto l'UNION aggiunta e verificare il precedente MD5 e gli stessi metadati. Non cancellare la migrazione già applicata e non ripristinare in blocco permessi, dati o schema. Il ripristino reintrodurrebbe il difetto descritto.
 
 Questa correzione non interviene sulla cancellazione degli account Auth o sulle ottimizzazioni delle letture commerciali gestite da altre sessioni. I risultati del collaudo completo del salvataggio e della CI sono conservati negli artefatti del rilascio.
+
+## Estensione al pagamento dei costi
+
+Una seconda segnalazione sul pagamento ha evidenziato lo stesso difetto per gli ID `company_costs`: `dettaglio_pagamento_costo` sceglieva il clone RLS e falliva sulla lettura di `bank_reconciliations`. Il permesso nativo dell'operatrice risultava già presente. La correzione precedente riconosceva le fatture; da sola non copriva questo secondo identificativo.
+
+La migrazione `20290808130000_risoluzione_azienda_costi_pagamenti.sql` aggiunge esclusivamente la sorgente `company_costs` allo stesso resolver. Il corpo passa da MD5 `26f6f70d32b5a80c7b2599278a21722d` a `3eb269a98a8f9947e07dd474502504b1`, con gli stessi controlli di deriva, idempotenza e invarianti dei metadati. I permessi nativi di registrazione/storno e gli accessi alle tabelle bancarie non cambiano.
+
+Applicata online il 3 dicembre alle 09:58:33, ora italiana; record normalizzato alla versione canonica 20290808130000. Il contenuto registrato ha MD5 `44b5fbd09b294ac46ae22a4f5a251ba5`, identico al file. La richiesta reale di dettaglio è stata eseguita in sola lettura con tutti e tre i profili acquisti interessati: restituisce correttamente i flag di registrazione e storno, entrambi true. Nessuna registrazione o revoca di pagamento è stata eseguita sui dati aziendali. Il fingerprint delle autorizzazioni aziendali resta identico.
+
+Verifiche aggiuntive: 60 test preesistenti di permessi, registrazione e dialogo del pagamento passati; 14 assertion sulla migrazione effettiva dei costi passate. Il nuovo test `commercialCostPaymentsRouting.test.ts` riproduce il diniego bancario prima della migrazione e verifica il dettaglio corretto dopo, il rientro da un definer, gli utenti esclusi, i confini aziendali e l'assenza di concessioni bancarie. La registrazione/storno completa resta coperta dai test nativi dei pagamenti; il nuovo caso del dispatcher è una prova separata con schema e identità sintetiche.
+
+Un eventuale ripristino deve partire dal corpo corrente `3eb269a98a8f9947e07dd474502504b1`: rimuovere soltanto l'UNION `company_costs` con una nuova migrazione compensativa e verificare il ritorno al corpo `26f6f70d32b5a80c7b2599278a21722d`. Non modificare la cronologia già applicata o i permessi degli utenti.
