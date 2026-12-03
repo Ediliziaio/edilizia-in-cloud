@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {carattereControlloCF} from '@/lib/italianFiscalValidation';
-import {DbMinimo,denoFinto,type Riga} from '../helpers/edgeFinto';
+import {DbMinimo,denoFinto,type Riga,type Esito} from '../helpers/edgeFinto';
 import {calcolaRiga,calcolaTotaliDocumento} from '@/lib/fatturazione/calcoli';
 
 // Ogni XML generato in questo file passa dallo schema XSD ufficiale FatturaPA 1.2.2.
@@ -102,8 +102,8 @@ it('un invio accettato ma non registrato non è un successo e non diventa reinvi
  const from=m.db.from.bind(m.db);
  vi.spyOn(m.db,'from').mockImplementation(tabella=>{
   const q=from(tabella),update=q.update.bind(q),then=q.then.bind(q);let finale=false;
-  q.update=dati=>{finale=tabella==='documenti_fiscali' && (dati as Riga).sdi_stato==='AT';return update(dati);};
-  q.then=resolve=>finale?Promise.resolve({data:null,error:{message:'Registrazione finale non disponibile'}}).then(resolve):then(resolve);
+  q.update=(dati:unknown)=>{finale=tabella==='documenti_fiscali' && (dati as Riga).sdi_stato==='AT';return update(dati);};
+  q.then=<T>(resolve:(v:Esito)=>T)=>finale?Promise.resolve<Esito>({data:null,error:{message:'Registrazione finale non disponibile'}}).then(resolve):then(resolve);
   return q;
  });
  const res=await invia();expect(res.status).toBe(503);
