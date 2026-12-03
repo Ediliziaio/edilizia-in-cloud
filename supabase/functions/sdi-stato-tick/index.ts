@@ -34,6 +34,8 @@ import { leggiImpostazionePiattaforma } from "../_shared/getPlatformSetting.ts";
 import { esitoDefinitivo, leggiEsitoOpenapi, patchEsitoOpenapi } from "../_shared/sdiStatoOpenapi.ts";
 import { aggiornaStatoDaNotifica, COLONNE_NOTIFICA_SDI, STATI_NON_AGGIORNABILI_SDI, type NotificaDb } from "../_shared/sdiInvioGuard.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
+import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
+import { recuperaInvii, type RecuperoDb } from "../_shared/recuperoInvioSdi.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -69,16 +71,19 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
     (!!token && token === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
   // «Aggiorna stato» dall'app: un utente, una fattura della sua azienda.
   let soloDocumento: string | null = null;
+  let recuperoAutorizzato = autorizzato;
   if (!autorizzato) {
     const corpo = (await req.json().catch((): null => null)) as { documento_id?: unknown } | null;
     const id = typeof corpo?.documento_id === "string" ? corpo.documento_id : "";
     if (!token || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "non autorizzato" }, 401);
     const { data: { user } } = await supabase.auth.getUser(token);
     if (!user) return json({ error: "non autorizzato" }, 401);
-    const { data: doc } = await supabase.from("documenti_fiscali").select("company_id").eq("id", id).maybeSingle();
+    const { data: doc } = await supabase.from("documenti_fiscali").select("company_id,tipo,stato").eq("id", id).is("deleted_at", null).maybeSingle();
     try {
       if (!doc) throw new Error("documento");
       await verifyCompanyAccess(supabase, user.id, doc.company_id);
+      recuperoAutorizzato = await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda"));
+      if (doc.stato === "in_invio" && !recuperoAutorizzato) throw new Error("permesso");
     } catch {
       return json({ error: "Accesso negato a questa fattura" }, 403);
     }
@@ -86,6 +91,11 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
   }
 
   try {
+    const recupero = recuperoAutorizzato ? await recuperaInvii(supabase as unknown as RecuperoDb, async (meta, company) => {
+      if (meta.provider === "openapi") return ((await leggiImpostazionePiattaforma(meta.endpoint.includes("test.invoice.") ? "openapi_it_token_sandbox" : "openapi_it_token")) || "").trim();
+      const { data, error } = await supabase.from("anagrafica_azienda").select("sdi_api_key").eq("company_id", company).maybeSingle();
+      return error ? "" : String(data?.sdi_api_key || "");
+    }, soloDocumento ?? undefined) : { recuperati: 0, incerti: 0 };
     // Documenti trasmessi davvero (non in modalità manuale) e senza esito finale:
     // la consegna chiude le fatture tra privati, non quelle verso la PA.
     const tutti = [...DEFINITIVI, ...DEFINITIVI_TRA_PRIVATI].join(",");
@@ -112,7 +122,7 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
     const error = aperte.error ?? versoPa.error;
     if (error) return json({ error: error.message }, 500);
     const documenti = [...(aperte.data ?? []), ...(versoPa.data ?? [])].slice(0, PER_GIRO);
-    if (!documenti?.length) return json({ ok: true, guardati: 0 });
+    if (!documenti?.length) return json({ ok: true, guardati: 0, ...recupero });
 
     const tokenOpenapi = ((await leggiImpostazionePiattaforma("openapi_it_token")) || "").trim();
     if (!tokenOpenapi) return json({ ok: false, motivo: "token_mancante", guardati: 0 });
@@ -214,7 +224,7 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
       }
     }
 
-    return json({ ok: true, guardati: documenti.length, aggiornati, sconosciuti, falliti });
+    return json({ ok: true, guardati: documenti.length, aggiornati, sconosciuti, falliti, ...recupero });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

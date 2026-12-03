@@ -224,7 +224,7 @@ export default function DocumentoDetail() {
 
   const handleStatoPreventivo = (nuovoStato: "accettata" | "annullata") => {
     if (updateMutation.isPending) return;
-    updateMutation.mutate({ id: doc.id, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
+    updateMutation.mutate({ id: doc.id, version: doc.version, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
   };
 
   // Emessa e mai partita (26/11/2026): non c'è niente da stornare, si annulla e il numero

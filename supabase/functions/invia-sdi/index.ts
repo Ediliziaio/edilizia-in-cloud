@@ -11,6 +11,7 @@ import { datiReaMancanti } from "../_shared/datiSocietari.ts";
 import { utf8ToBase64 } from "../_shared/base64.ts";
 import { checkPaymentMethod, PAYMENT_METHOD_REQUIRED_MESSAGE } from "../_shared/requirePaymentMethod.ts";
 import { valutaPreInvio, claimDocumentoPerInvio, contenutoInvariatoDopoClaim, rilasciaClaimInvio, invioManuale, firmaPaACaricoNostro, statoDopoInvio } from "../_shared/sdiInvioGuard.ts";
+import { registraTentativo, aggiornaTentativo, sha256, type RecuperoDb } from "../_shared/recuperoInvioSdi.ts";
 
 /** Validate Italian P.IVA (11 digits, with Luhn-like check) */
 function isValidPartitaIva(piva: string | null | undefined): boolean {
@@ -47,6 +48,9 @@ Deno.serve(async (req) => {
   let claimedDocId: string | null = null;
   let invioAccettato: string | null = null;
   let claimedCompanyId: string | null = null;
+  let tentativoId: string | null = null;
+  let invioPossibile = false;
+  const dbRecupero = supabase as unknown as RecuperoDb;
 
   try {
     const authHeader = req.headers.get("Authorization");
@@ -425,6 +429,17 @@ Deno.serve(async (req) => {
 
     let sdiId: string | null = null;
     let sdiErrors: any[] | null = null;
+    const primaDellaPost = async (endpoint: string, filename: string, payload: string | Uint8Array) => {
+      tentativoId ??= await registraTentativo(dbRecupero, doc.company_id, doc.id, {
+        schema: 1, provider: provider as "openapi" | "aruba", endpoint,
+        xml_sha256: await sha256(xml), payload_sha256: await sha256(payload),
+        xml_path: xmlPath, p7m_path: p7mUrl, firmato: firmatoP7m, filename,
+        precedente: claimPrevStato!, version: bloccato.version,
+        fiscal_id: String(azienda.partita_iva).replace(/\s/g, ""), numero: doc.numero, data: doc.data_emissione,
+      });
+      invioPossibile = true;
+    };
+    const rifiutoEsplicito = (status: number) => [400, 401, 403, 404, 413, 415, 422, 424].includes(status);
 
     // Route to provider (scelto sopra, prima della firma PA)
 
@@ -471,6 +486,7 @@ Deno.serve(async (req) => {
         const xmlBase64 = firmatoP7m ? p7mBase64! : utf8ToBase64(xml);
         const fileName = `IT${azienda.partita_iva}_${progressivoInvio}.xml${firmatoP7m ? ".p7m" : ""}`;
 
+        await primaDellaPost(uploadEndpoint, fileName, firmatoP7m ? Uint8Array.from(atob(p7mBase64!), c => c.charCodeAt(0)) : xml);
         const resp = await fetch(uploadEndpoint, {
           method: "POST",
           headers: {
@@ -486,6 +502,7 @@ Deno.serve(async (req) => {
           signal: controller.signal,
         });
         clearTimeout(timeout);
+        if (rifiutoEsplicito(resp.status)) invioPossibile = false;
 
         if (resp.ok) {
           const result = await resp.json();
@@ -515,6 +532,7 @@ Deno.serve(async (req) => {
             result?.id ||
             result?.fileIdentifier ||
             null;
+          invioAccettato = sdiId;
 
           if (!sdiId) {
             console.error(
@@ -560,12 +578,14 @@ Deno.serve(async (req) => {
           const controller = new AbortController();
           const timeout = setTimeout(() => controller.abort(), 30000);
           try {
+            await primaDellaPost(invEndpoint, `IT${azienda.partita_iva}_${progressivoInvio}.xml`, xml);
             const r = await fetch(invEndpoint, {
               method: "POST",
               headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/xml" },
               body: xml,
               signal: controller.signal,
             });
+            if (rifiutoEsplicito(r.status)) invioPossibile = false;
             const j = await r.json().catch(() => null);
             return { status: r.status, ok: r.ok, json: j as any };
           } finally {
@@ -576,8 +596,8 @@ Deno.serve(async (req) => {
           let res = await sendOnce();
           // Cedente non registrato → auto-registra la P.IVA e ritenta una volta.
           // Rileva sia via HTTP status 424 (vero status della risposta), sia via body.
-          const notRegistered = res.status === 424 || res.json?.error === 424
-            || /not\s*registered|fiscal id not found/i.test(String(res.json?.message || ""));
+          const notRegistered = !invioPossibile && (res.status === 424 || res.json?.error === 424
+            || /not\s*registered|fiscal id not found/i.test(String(res.json?.message || "")));
           if (notRegistered) {
             const regEmail = azienda.pec || azienda.email || "";
             const regPiva = String(azienda.partita_iva || "").replace(/\D/g, "");
@@ -627,6 +647,7 @@ Deno.serve(async (req) => {
                 (Array.isArray(d) ? (d[0]?.id || d[0]?.uuid) : null) ||
                 (typeof d === "string" ? d : null) ||
                 null;
+              invioAccettato = sdiId;
               if (!sdiId) {
                 sdiErrors = [{ provider: "openapi", status: res.status, message: "Risposta openapi senza ID tracciabile", raw_response: res.json }];
               }
@@ -644,6 +665,8 @@ Deno.serve(async (req) => {
     }
 
     if (sdiErrors) {
+      if (invioPossibile) throw new Error("Il provider non ha confermato un esito affidabile: verifica necessaria, nessun reinvio automatico.");
+      if (tentativoId) await aggiornaTentativo(dbRecupero, tentativoId, doc.company_id, "invio_rifiutato");
       // Invio fallito: registra l'errore e RIPRISTINA lo stato precedente
       // (rilascia il claim 'in_invio' → torna a 'emessa'/'rifiutata') così il
       // documento resta reinviabile (bug #1/#2). Aggiorniamo prima sdi_errori
@@ -672,6 +695,7 @@ Deno.serve(async (req) => {
     // quella rimandata dopo uno scarto non si porta dietro errori, consegna e
     // identificativo della trasmissione scartata.
     invioAccettato = manuale ? null : sdiId;
+    if (tentativoId && invioAccettato) await aggiornaTentativo(dbRecupero, tentativoId, doc.company_id, "invio_accettato", invioAccettato);
     const { data: registrato, error: erroreRegistrazione } = await supabase.from("documenti_fiscali")
       .update({
         stato: statoDopoInvio(claimPrevStato),
@@ -689,6 +713,10 @@ Deno.serve(async (req) => {
       })
       .eq("id", doc.id).eq("company_id", doc.company_id).eq("stato", "in_invio").select("id").maybeSingle();
     if (erroreRegistrazione || !registrato) throw new Error("La registrazione finale dell'invio non è stata confermata.");
+    if (tentativoId) {
+      try { await aggiornaTentativo(dbRecupero, tentativoId, doc.company_id, "invio_completato", sdiId); }
+      catch { console.error("Registro SDI da riallineare: documento già confermato"); }
+    }
 
     // Log
     await supabase.from("sdi_log").insert({
@@ -712,15 +740,20 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error("invia-sdi error:", e);
-    if (invioAccettato && claimedDocId) {
+    if ((invioAccettato || invioPossibile) && claimedDocId) {
       // Il provider ha già accettato: sbloccare il claim renderebbe possibile
       // un secondo invio. Conserva l'ID per la riconciliazione e non dire successo.
       try {
+        if (tentativoId && claimedCompanyId) await aggiornaTentativo(dbRecupero, tentativoId, claimedCompanyId, "invio_incerto", invioAccettato);
         const { error } = await supabase.from("sdi_log").insert({ company_id: claimedCompanyId, documento_id: claimedDocId,
-          evento: "invio_da_verificare", sdi_id: invioAccettato, messaggio: "Provider ha accettato, registrazione locale non confermata. Non reinviare." });
+          evento: "invio_da_verificare", sdi_id: invioAccettato, messaggio: invioAccettato
+            ? "Provider ha accettato, registrazione locale non confermata. Non reinviare."
+            : "Esito del provider non confermato. Verifica automatica programmata, non reinviare." });
         if (error) console.error("Registrazione recupero invio SDI non disponibile");
       } catch { console.error("Registrazione recupero invio SDI non disponibile"); }
-      return new Response(JSON.stringify({ error: "Il provider ha accettato la fattura, ma il gestionale non ha confermato la registrazione. Non reinviarla: l'invio deve essere verificato.",
+      return new Response(JSON.stringify({ error: invioAccettato
+        ? "Il provider ha accettato la fattura, ma il gestionale non ha confermato la registrazione. Non reinviarla: il controllo automatico verificherà l'invio."
+        : "Il provider non ha confermato l'esito. Non reinviare la fattura: il controllo automatico verificherà se è stata ricevuta.",
         code: "invio_da_verificare", sdi_id: invioAccettato }),
         { status: 503, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
     }

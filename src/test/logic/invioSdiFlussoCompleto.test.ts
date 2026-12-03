@@ -3,6 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {carattereControlloCF} from '@/lib/italianFiscalValidation';
 import {DbMinimo,denoFinto,type Riga,type Esito} from '../helpers/edgeFinto';
 import {calcolaRiga,calcolaTotaliDocumento} from '@/lib/fatturazione/calcoli';
+import { recuperaInvii, type RecuperoDb } from '../../../supabase/functions/_shared/recuperoInvioSdi';
 
 // Ogni XML generato in questo file passa dallo schema XSD ufficiale FatturaPA 1.2.2.
 vi.mock("../../../supabase/functions/_shared/generateXML", async (originale) =>
@@ -22,7 +23,7 @@ const indirizzo={indirizzo_via:'Via Cliente 2',indirizzo_comune:'Roma',indirizzo
 const clienti={privato:{...indirizzo,tipo_cliente:'B2C',nome:'Mario',cognome:'Rossi',codice_fiscale:'RSSMRA80A01H501U'},azienda:{...indirizzo,tipo_cliente:'B2B',ragione_sociale:'Cliente Srl',partita_iva:'01234567897',codice_sdi:'ABC1234'},PA:{...indirizzo,tipo_cliente:'PA',ragione_sociale:'Comune Prova',codice_fiscale:'01234567897',codice_sdi:'ABC123'}};
 function documento(cliente:Riga,tipo='fattura'):Riga {
  const r=calcolaRiga({id:'r1',numero_linea:1,descrizione:'Prestazione città e qualità',quantita:1,prezzo_unitario:100,aliquota_iva:'22'} as never);const t=calcolaTotaliDocumento([r],{splitPayment:cliente.tipo_cliente==='PA'});
- return {...t,id:'d1',company_id:'c1',tipo,stato:'emessa',numero:tipo==='nota_credito'?'NC 1/26':'FT 1/26',data_emissione:'2026-11-13',cliente_snapshot:cliente,righe:[r],note_documento:'Rendicontazione bando decreto 59702',cup:'B12H20000070001',cig:'ZA12345678',esigibilita_iva:cliente.tipo_cliente==='PA'?'S':'I',scadenze_pagamento:[{data_scadenza:'2026-12-13',importo:t.totale_da_pagare,metodo_pagamento:'MP05'}],...(tipo==='nota_credito'?{documento_correlato_id:'originale'}:{})};
+ return {...t,version:1,id:'d1',company_id:'c1',tipo,stato:'emessa',numero:tipo==='nota_credito'?'NC 1/26':'FT 1/26',data_emissione:'2026-11-13',cliente_snapshot:cliente,righe:[r],note_documento:'Rendicontazione bando decreto 59702',cup:'B12H20000070001',cig:'ZA12345678',esigibilita_iva:cliente.tipo_cliente==='PA'?'S':'I',scadenze_pagamento:[{data_scadenza:'2026-12-13',importo:t.totale_da_pagare,metodo_pagamento:'MP05'}],...(tipo==='nota_credito'?{documento_correlato_id:'originale'}:{})};
 }
 beforeEach(async()=>{
  m.db=new DbMinimo();m.permesso=true;m.upload.mockReset().mockResolvedValue({data:{},error:null});m.fetch.mockReset().mockResolvedValue(new Response(JSON.stringify({success:true,data:{id:'ID-TRACCIABILE'}}),{status:200}));
@@ -82,10 +83,50 @@ it('accetta un codice fiscale omocodico con il carattere di controllo corretto',
  const primi15='RSSMRA80A01H50M';m.db.tabelle.documenti_fiscali[0]=documento({...clienti.privato,codice_fiscale:primi15+carattereControlloCF(primi15)});expect((await invia()).status).toBe(200);
 });
 it('una risposta 200 senza ID tracciabile non viene chiamata invio riuscito',async()=>{
- m.fetch.mockResolvedValue(new Response(JSON.stringify({success:true,data:{}}),{status:200}));expect((await invia()).status).toBe(422);expect(m.db.tabelle.documenti_fiscali[0].stato).toBe('emessa');
+ m.fetch.mockResolvedValue(new Response(JSON.stringify({success:true,data:{}}),{status:200}));expect((await invia()).status).toBe(503);expect(m.db.tabelle.documenti_fiscali[0].stato).toBe('in_invio');
 });
 it('due richieste concorrenti inviano una sola volta grazie al claim',async()=>{
  const risposte=await Promise.all([invia(),invia()]);expect(risposte.map(r=>r.status).sort()).toEqual([200,409]);expect(m.fetch).toHaveBeenCalledTimes(1);
+});
+it.each(['timeout','server500'])('un esito incerto %s conserva il claim e non consente una seconda POST',async(tipo)=>{
+ if(tipo==='timeout')m.fetch.mockRejectedValue(new Error('Timeout dopo la trasmissione'));
+ else m.fetch.mockResolvedValue(new Response('{}',{status:500}));
+ expect((await invia()).status).toBe(503);
+ expect(m.db.tabelle.documenti_fiscali[0].stato).toBe('in_invio');
+ expect(m.db.tabelle.sdi_log.find(r=>r.evento==='invio_incerto')).toMatchObject({errori:{schema:1,version:1}});
+ expect((await invia()).status).toBe(409);expect(m.fetch).toHaveBeenCalledTimes(1);
+});
+it('un errore 500 con testo di registrazione non autorizza una seconda POST',async()=>{
+ m.fetch.mockResolvedValue(new Response(JSON.stringify({error:424,message:'fiscal id not found'}),{status:500}));
+ expect((await invia()).status).toBe(503);expect(m.fetch).toHaveBeenCalledOnce();
+});
+it('non trasmette se il registro preventivo non è disponibile',async()=>{
+ const from=m.db.from.bind(m.db);
+ vi.spyOn(m.db,'from').mockImplementation(tabella=>{
+  const q=from(tabella),insert=q.insert.bind(q),then=q.then.bind(q);let tentativo=false;
+  q.insert=(dati:unknown)=>{tentativo=tabella==='sdi_log'&&(dati as Riga).evento==='invio_iniziato';return insert(dati);};
+  q.then=<T>(resolve:(v:Esito)=>T)=>tentativo?Promise.resolve<Esito>({data:null,error:{message:'Registro non disponibile'}}).then(resolve):then(resolve);
+  return q;
+ });
+ expect((await invia()).status).toBe(422);expect(m.fetch).not.toHaveBeenCalled();
+ expect(m.db.tabelle.documenti_fiscali[0].stato).toBe('emessa');
+});
+it('il gestore recupera dal registro un invio accettato e non registrato, senza ripetere la POST',async()=>{
+ const from=m.db.from.bind(m.db);
+ const spy=vi.spyOn(m.db,'from').mockImplementation(tabella=>{
+  const q=from(tabella),update=q.update.bind(q),then=q.then.bind(q);let finale=false;
+  q.update=(dati:unknown)=>{finale=tabella==='documenti_fiscali'&&(dati as Riga).sdi_stato==='AT';return update(dati);};
+  q.then=<T>(resolve:(v:Esito)=>T)=>finale?Promise.resolve<Esito>({data:null,error:{message:'Errore finale simulato'}}).then(resolve):then(resolve);
+  return q;
+ });
+ expect((await invia()).status).toBe(503);
+ const originale=xmlInviato();spy.mockRestore();
+ const log=m.db.tabelle.sdi_log.find(r=>r.evento==='invio_incerto')!;
+ log.created_at=new Date().toISOString();log.sdi_verifica_dopo=new Date(Date.now()-180000).toISOString();
+ m.fetch.mockImplementation(async(_url:string,opt:RequestInit)=>(opt.headers as Record<string,string>)['Content-Type']==='application/xml'?new Response(originale):new Response(JSON.stringify({data:{id:'ID-TRACCIABILE',direction:'outgoing',fiscal_id:azienda.partita_iva,document_number:'FT 1/26',issue_date:'2026-11-13'}})));
+ expect(await recuperaInvii(m.db as unknown as RecuperoDb,async()=> 'fake')).toEqual({recuperati:1,incerti:0});
+ expect(m.db.tabelle.documenti_fiscali[0]).toMatchObject({stato:'inviata_sdi',sdi_id_trasmissione:'ID-TRACCIABILE'});
+ expect(m.fetch.mock.calls.filter(c=>c[1].method==='POST')).toHaveLength(1);
 });
 it('non invia una versione precedente se il contenuto cambia tra lettura e claim',async()=>{
  m.db.rpcs.claim_documento_per_invio=()=>{
@@ -163,7 +204,7 @@ function tabelleContesto(){
   anagrafica_uffici_pa:UFFICI.map((u)=>({...u,company_id:'c1'})),fattura_ordine:[]});
 }
 async function inviaEControlla(doc:Riga){
- m.db.tabelle.documenti_fiscali[0]=doc;tabelleContesto();
+ m.db.tabelle.documenti_fiscali[0]={version:1,...doc};tabelleContesto();
  const res=await invia();const corpo=await res.clone().json().catch(()=>({}));
  expect(res.status,JSON.stringify(corpo)).toBe(200);
  const chiamata=m.fetch.mock.calls.find((c:unknown[])=>String(c[0]).endsWith('/IT-invoices'))!;

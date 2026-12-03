@@ -33,6 +33,7 @@ export interface DocCassetto {
 }
 
 export interface DocFaseSdi extends DocCassetto {
+  updated_at?: string | null;
   tipo?: string | null;
   sdi_id_trasmissione?: string | null;
   trasmissione?: string | null;
@@ -89,7 +90,10 @@ export function faseSdi(doc: DocFaseSdi): StatoSdiVisibile | null {
   if (!doc.stato || doc.stato === "bozza" || doc.stato === "annullata") return null;
 
   if (isInvioInCorso(doc)) {
-    return { fase: "invio_in_corso", etichetta: "Invio in corso", tono: "lavoro", spiegazione: "La fattura sta partendo verso lo SDI." };
+    const tempo = Date.parse(doc.updated_at ?? "");
+    const incerto = Number.isFinite(tempo) && Date.now() - tempo >= 120_000;
+    return { fase: "invio_in_corso", etichetta: incerto ? "Invio da verificare" : "Invio in corso", tono: "lavoro",
+      spiegazione: incerto ? "La risposta non è ancora confermata. Il gestionale verifica il provider senza reinviare la fattura. Puoi richiedere una verifica adesso." : "La fattura sta partendo verso lo SDI." };
   }
 
   const sdi = (doc.sdi_stato ?? "").trim().toUpperCase();

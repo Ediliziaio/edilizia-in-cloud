@@ -9,6 +9,7 @@ import type {
 } from "@/types/fatturazione";
 import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
 import { useUpdateDocumento } from "@/hooks/useDocumentiFiscali";
+import { ConflittoDocumento, eConflittoDocumento } from "@/lib/fatturazione/salvataggioVersionato";
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
@@ -27,6 +28,7 @@ export type EditorState = Partial<DocumentoFiscale> & {
 
 export type Action =
   | { type: "INIT"; payload: DocumentoFiscale }
+  | { type: "VERSIONE_SALVATA"; version: number }
   | { type: "SET_FIELD"; field: string; value: unknown }
   | { type: "SET_CLIENTE"; anagrafica_id: string; snapshot: ClienteSnapshot }
   | { type: "CLEAR_CLIENTE" }
@@ -324,6 +326,8 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "INIT":
       return recalculate({ ...action.payload, _initialized: true });
+    case "VERSIONE_SALVATA":
+      return { ...state, version: action.version };
 
     case "SET_FIELD":
       return recalculate({
@@ -488,6 +492,9 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const [confermato, setConfermato] = useState<{ contenuto: string; data: Date | null } | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initializedRef = useRef(false);
+  const versioneRef = useRef<number | undefined>(undefined);
+  const conflittoRef = useRef(false);
+  const [conflitto, setConflitto] = useState(false);
   const letturaRef = useRef(0);
   const codaRef = useRef<{ contenuto: string; lettura: number; esito: Promise<void> } | null>(null);
 
@@ -501,6 +508,9 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const dispatch = useCallback((azione: Action) => {
     if (azione.type === "INIT") {
       annullaAutosave();
+      versioneRef.current = azione.payload.version;
+      conflittoRef.current = false;
+      setConflitto(false);
       letturaRef.current += 1;
       setConfermato({ contenuto: JSON.stringify(pickTracked(editorReducer({}, azione))), data: null });
     }
@@ -523,8 +533,23 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
     const esito = (async () => {
       if (precedente) await precedente.esito.catch((): void => {});
       if (lettura !== letturaRef.current) throw new Error("Il documento è stato ricaricato. Riprova a salvare.");
-      await mutateAsync(buildSavePayload(documento));
-      if (lettura === letturaRef.current) setConfermato({ contenuto, data: new Date() });
+      if (conflittoRef.current) throw new ConflittoDocumento();
+      try {
+        const salvato = await mutateAsync({ ...buildSavePayload(documento), version: versioneRef.current });
+        if (lettura === letturaRef.current) {
+          if (salvato?.version != null) {
+            versioneRef.current = salvato.version;
+            aggiorna({ type: "VERSIONE_SALVATA", version: salvato.version });
+          }
+          setConfermato({ contenuto, data: new Date() });
+        }
+      } catch (errore) {
+        if (eConflittoDocumento(errore) && lettura === letturaRef.current) {
+          conflittoRef.current = true;
+          setConflitto(true);
+        }
+        throw errore;
+      }
     })();
     const operazione = { contenuto, lettura, esito };
     codaRef.current = operazione;
@@ -539,20 +564,20 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const isDirty = confermato !== null && contenuto !== confermato.contenuto;
   const puoSalvare = !!state.id && inCorrezione(state);
   useEffect(() => {
-    if (!isDirty || !puoSalvare) return;
+    if (!isDirty || !puoSalvare || conflitto) return;
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       void salva(state, contenuto).catch(() => { /* La mutation mostra l'errore. */ });
     }, 2000);
     return annullaAutosave;
-  }, [annullaAutosave, contenuto, isDirty, puoSalvare, salva, state]);
+  }, [annullaAutosave, contenuto, isDirty, puoSalvare, conflitto, salva, state]);
 
   const saveNow = useCallback(async () => {
     annullaAutosave();
     if (puoSalvare) await salva(state, contenuto);
   }, [annullaAutosave, contenuto, puoSalvare, salva, state]);
 
-  return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, saveNow };
+  return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, conflitto, saveNow };
 }
 
 export function createEmptyRiga(numero_linea: number): RigaDocumento {
