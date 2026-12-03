@@ -1194,6 +1194,17 @@ jobs:
           src/test/ui/ordersUnavailableCosts.test.tsx
           src/test/ui/useURLFiltersPiuSetterDiFila.test.tsx
 
+      - name: Run margin loading and conditional personnel regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/marginalitaCantieri.test.tsx
+          src/test/ui/companyStructureAudit.test.tsx
+          src/test/ui/companyStructureConditionalAssignments.test.tsx
+          src/test/ui/marginalitaCommesseEnabled.test.tsx
+          src/test/logic/companyStructureCostiFiniti.test.ts
+          src/test/logic/strutturaCommessa.test.ts
+
       - name: Run POS generation, document exports and draft protection regressions
         if: matrix.group == 'worksite'
         run: TZ=Europe/Rome node scripts/test-pos.mjs

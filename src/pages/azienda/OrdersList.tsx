@@ -15,7 +15,7 @@ import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, Suspense, type ReactNode } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
-import { readAllOrderRows, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
+import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import "./OrdersList/orders-list.css";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -381,20 +381,28 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     queryFn: ({signal}) => withAbortableClientTimeout(async(readSignal) => {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error("Azienda non disponibile.");
+      const columns = "id, created_at, customer_id, expected_date, work_start_date, total_amount, vat_rate, vat_breakdown, deposit_amount, deposit_2_amount, balance_amount, deposit_paid, deposit_2_paid, balance_paid, financing_amount, financing_cost, financing_paid, payment_type, current_status_id, deposit_expected_date, deposit_2_expected_date, balance_expected_date, financing_expected_date, installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)), variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)";
+      const buildScopeQuery = (projection: string, ids?: string[]) => {
       let query = supabase
         .from("orders")
-        .select("id, created_at, customer_id, expected_date, work_start_date, total_amount, vat_rate, vat_breakdown, deposit_amount, deposit_2_amount, balance_amount, deposit_paid, deposit_2_paid, balance_paid, financing_amount, financing_cost, financing_paid, payment_type, current_status_id, deposit_expected_date, deposit_2_expected_date, balance_expected_date, financing_expected_date, installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)), variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)")
+        .select(projection)
         .eq("company_id", companyId)
         .is("deleted_at", null);
+      if (ids) query = query.in("id", ids);
       if (isYearCorrente) query = query.lt("created_at",new Date(currentYear + 1,0,1).toISOString());
       if (!isYearCorrente && hasSelectedYear && selectedYear) {
         query = query
           .gte("created_at", new Date(selectedYear, 0, 1).toISOString())
           .lte("created_at", new Date(selectedYear, 11, 31, 23, 59, 59, 999).toISOString());
       }
-      query = query.order("id").abortSignal(readSignal);
+      return query.order("id").abortSignal(readSignal);
+      };
       const [allRows, tickets] = await Promise.all([
-        readAllOrderRows((from, to) => query.range(from, to))
+        readOrderRowsById<OrderWithDetails>(
+          (from, to) => buildScopeQuery("id").range(from, to) as unknown as PromiseLike<{data: {id: string}[] | null; error: unknown}>,
+          ids => buildScopeQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error: unknown}>,
+          readSignal,
+        )
           .then(rows => leggiModalitaCommesse(companyId, rows as unknown as OrderWithDetails[], readSignal)),
         orderPerms.canViewTickets ? readAllOrderRows((from, to) => supabase.from("tickets")
           .select("order_id").eq("company_id", companyId).not("order_id", "is", null)
@@ -453,7 +461,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Senza ricerca né filtri sulle righe, le pagine contano solo generali e commesse normali: le
   // commesse dentro una generale stanno sotto di lei (figlieFuoriPagina), mai sciolte in un'altra
   // pagina. Con un filtro sulle righe si cercano anche quelle dentro, con la loro etichetta «in O-…».
-  const soloPrimoLivello = mappaGenerali.figliePerGenerale.size > 0 && generaliFilter !== "senza"
+  // Il filtro è valido anche quando non esistono generali. Non dipende dalla
+  // loro mappa asincrona: altrimenti l'arrivo della mappa annulla la prima pagina
+  // già in lettura e ricomincia gli stessi join da capo.
+  const soloPrimoLivello = generaliFilter !== "senza"
     && !debouncedSearch && statusFilter === "all" && paymentFilter === "all" && customerFilter === "all"
     && !amountMin && !amountMax && salespersonFilter === "all" && laborFilter === "all" && supplierFilter === "all"
     && focusIds === null && countActiveFilters(sidebarFilters) === 0
@@ -597,16 +608,26 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && elencoInizializzato && riepilogoVisibile && !isMobile && analisiAperta && orderPerms.canViewOrderAmounts && comparisonEnabled,
     queryFn: ({signal}) => withAbortableClientTimeout(async(readSignal) => {
       if (!effectiveCompany?.id || !comparisonPeriod) return [];
-      const query = supabase.from("orders").select(`
+      const columns = `
         id, created_at, total_amount, vat_rate, vat_breakdown, payment_type, financing_cost,
         deposit_amount, deposit_paid, deposit_2_amount, deposit_2_paid,
         balance_amount, balance_paid, financing_amount, financing_paid,
         installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)),
         variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)
-      `).eq("company_id", effectiveCompany.id).is("deleted_at", null)
+      `;
+      const buildComparisonQuery = (projection: string, ids?: string[]) => {
+      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).is("deleted_at", null)
         .gte("created_at", comparisonPeriod.previousFrom.toISOString())
         .lt("created_at", comparisonPeriod.previousTo.toISOString());
-      return leggiModalitaCommesse(effectiveCompany.id, await readAllOrderRows((from,to) => query.order("created_at", {ascending:true}).order("id").range(from,to).abortSignal(readSignal)), readSignal);
+      if (ids) query = query.in("id", ids);
+      return query.order("created_at", {ascending:true}).order("id").abortSignal(readSignal);
+      };
+      const rows = await readOrderRowsById<OrderWithDetails>(
+        (from, to) => buildComparisonQuery("id").range(from, to) as unknown as PromiseLike<{data: {id:string}[] | null; error:unknown}>,
+        ids => buildComparisonQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error:unknown}>,
+        readSignal,
+      );
+      return leggiModalitaCommesse(effectiveCompany.id, rows, readSignal);
     }, "Andamento commesse", 20_000, signal),
     staleTime: 5 * 60 * 1000,
   });
