@@ -339,7 +339,7 @@ jobs:
         run: bunx vitest run src/test/logic/invioSdiFlussoCompleto.test.ts src/test/logic/italianFiscalValidation.test.ts --maxWorkers=2
 
       - name: Corrections before SDI after email and payment schedule synchronization
-        run: bunx vitest run src/test/logic/fatturaPrimaSdiModificabile.test.ts --maxWorkers=1
+        run: bunx vitest run src/test/logic/fatturaPrimaSdiModificabile.test.ts src/test/logic/sdiClaimServizio.test.ts --maxWorkers=1
 
       - name: Credit note totals, partial credits and no fictional receipts
         run: bunx vitest run src/test/logic/noteCreditoImporti.test.ts src/test/logic/notaCreditoSegno.test.ts src/test/logic/noteDiCredito.test.ts src/test/logic/noteDiCreditoParziali.test.ts src/test/logic/noteDiCreditoStorno.test.ts src/test/logic/notaCreditoStorno.test.ts src/test/logic/noteDiCreditoRicevute.test.ts src/test/logic/noteCreditoNelBilancio.test.ts src/test/security/notaCreditoNonEIncasso.test.ts --maxWorkers=2
