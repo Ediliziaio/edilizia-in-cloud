@@ -1,6 +1,7 @@
+import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
+import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { incassoParzialeDaVerificare } from "@/lib/fatturazione/incassoDaVerificare";
-import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { articoliPerEditor, useDatiArticoliCommessa, useScritturaArticoliCommessa } from "@/hooks/useArticoliCommessaEditor";
 import { pianoSalDaOrdine } from "@/lib/orders/pianoSalAperto";
@@ -66,7 +67,6 @@ import { OrderItem } from "@/components/orders/OrderItemsList";
 import { OrderSerialsTrackingCard } from "@/components/orders/OrderSerialsTrackingCard";
 import { PaymentType } from "@/components/orders/FinancialSummary";
 import { ContrattoAIDialog } from "@/components/orders/ContrattoAIDialog";
-import { SilvioCommessa } from "@/components/orders/SilvioCommessa";
 import { SilvioAcquisti } from "@/components/orders/SilvioAcquisti";
 import { FasiUfficio, RiepilogoFasiUfficio } from "@/components/orders/FasiUfficio";
 import { LinkedAppointments } from "@/components/appointments/LinkedAppointments";
@@ -688,6 +688,15 @@ function OrderDetailInner() {
 
   const { orderItems, orderItemsPending, orderItemsError, attachments, refetchAttachments } =
     useDatiArticoliCommessa(id, !!user && !!order?.id && schedaPronta);
+
+  const archivioPipeline = usePipelineLocali(effectiveCompany?.id ?? "");
+  const fasePipelineId = id ? archivioPipeline.fasiPerCommessa[id] : undefined;
+  const pipelineCommessa = archivioPipeline.pipeline.find(p => p.fasi.some(f => f.id === fasePipelineId));
+  const nomePipelineCommessa = archivioPipeline.caricamento ? t("Caricamento pipeline…")
+    : archivioPipeline.errore || archivioPipeline.aggiornamentoFallito ? t("Pipeline da verificare")
+    : pipelineCommessa?.nome ?? (fasePipelineId ? t("Pipeline non disponibile")
+    : mostraPipelinePrincipale(effectiveCompany?.id) ? t("Principale") : t("Senza pipeline"));
+  const fasePipelineCommessa = pipelineCommessa?.fasi.find(f => f.id === fasePipelineId)?.name;
 
   // Fetch order statuses
   const { data: statuses = [] } = useQuery({
@@ -1491,6 +1500,8 @@ function OrderDetailInner() {
               canEdit={permissions.canEditOrders && !!effectiveCompany?.id}
               workProgress={!phaseProgressLoading && !phaseProgressError ? phaseProgress : undefined}
               statuses={statuses}
+              pipelineName={nomePipelineCommessa}
+              pipelinePhase={fasePipelineCommessa}
               currentStatusId={order.current_status_id}
               statusHistory={statusHistory}
               onStatusChange={permissions.canEditOrders ? handleStatusChange : undefined}
@@ -1520,6 +1531,7 @@ function OrderDetailInner() {
       }
       workAddress={order.work_address || order.indirizzo_lavori}
       getPdfBlob={getPdfBlobForOrder}
+      canSharePdf={permissions.canViewOrderAmounts}
       paymentDue={(() => {
         const unpaid = displayInstallments.filter(
           (i) => !i.is_paid && i.amount > 0,
@@ -1563,18 +1575,7 @@ function OrderDetailInner() {
       } : undefined}
       invoiceDisabled={documentiBloccati}
       invoiceHint={documentiBloccati ? motivoDocumentiBloccati : t("Prepara una fattura collegata alla commessa")}
-      askSilvio={
-        <SilvioCommessa
-          className="ml-auto"
-          orderId={order.id}
-          companyId={companyId}
-          puoModificare={permissions.canEditOrders}
-          riferimento={`commessa ${order.order_code ? `"${order.order_code}" ` : ""}${
-            order.customer ? `del cliente ${order.customer.first_name} ${order.customer.last_name} ` : ""
-          }(${order.description || "senza descrizione"})`}
-          onRapportiniDaDocumenti={() => { navigateTo({ tab: "cantiere", cantiereView: "diario" }); setScriviRapportini(true); }}
-        />
-      }
+
     />
   ) : null;
 
@@ -1586,14 +1587,7 @@ function OrderDetailInner() {
     <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
-      <div className="flex justify-end px-3 py-2"><CompanyWhatsappAction companyId={companyId} context={{type:"order",id:id!}} recipientLabel={(order.customer ? nomeClienteProfilo(order.customer) : order.client_name) || "Cliente della commessa"} recipientPhone={order.customer?.phone || order.client_phone} initialText={`Buongiorno, in merito alla commessa ${order.order_code || ""}.`} document={permissions.canViewOrderAmounts ? {
-        name: `Commessa-${order.order_code || id}.pdf`,
-        generate: async () => {
-          const result = await getPdfBlobForOrder();
-          if (!result?.blob) throw new Error("Impossibile generare il PDF cliente della commessa.");
-          return result.blob;
-        },
-      } : undefined} compact /></div>
+
       {lavoroExtraDa && permissions.canEditOrders && permissions.canViewOrderAmounts && companyId && (
         <LavoroExtraDaPreventivo quoteId={lavoroExtraDa} orderId={id!} companyId={companyId} context={contestoVarianti}
           onChiudi={() => setParametriUrl((p) => { const n = new URLSearchParams(p); n.delete("lavoro_extra_da"); return n; }, { replace: true })} />
@@ -1601,7 +1595,6 @@ function OrderDetailInner() {
 
       {/* ── New Header (breadcrumb + title + actions) ──────────── */}
       <OrdineDetailHeader
-        canRegisterPayment={permissions.canViewOrderAmounts && permissions.canEditOrders && !permissions.solaLettura}
         orderCode={order.order_code || "—"}
         descrizione={order.description}
         dataCreazione={order.created_at}
@@ -1614,13 +1607,12 @@ function OrderDetailInner() {
           ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined}
         orderType={order.order_type}
         onModifica={() => navigate(`/azienda/ordini/${id}/modifica`)}
-        onRegistraIncasso={() => vaiAllaFinanza("section-pagamenti")}
         canEdit={permissions.canEditOrders && !operationalIntervention}
         azioniTelefono={isMobile ? azioniRapide : undefined}
       />
 
       {/* ── Azioni rapide: contatta cliente · invia PDF · appuntamento ──
-          Da telefono stanno, solo icone, nella fila di «Registra incasso». */}
+          Da telefono stanno, solo icone, accanto ai dati della commessa. */}
       {!isMobile && azioniRapide}
 
       {/* Lotto 1.5: «Silvio ha preparato N cose», con «Annulla tutto». Solo se l'ha fatta Silvio. */}
@@ -2057,7 +2049,7 @@ function OrderDetailInner() {
               </ErrorBoundary>
             )}
 
-            {/* Piano rate: destinazione comune di "Registra incasso" e dei link dalla Panoramica. */}
+            {/* Piano rate: destinazione dei link dalla Panoramica. */}
             {activeEconomiaView === "pagamenti" && <div className="commessa-income-workspace space-y-4">
             {/* Lo stato in una lettura (01/11/2026): i quattro numeri, poi le rate del cliente, poi i SAL
                 emessi. IVA, ritenute, blocca prezzo e bonus in fondo; provvigioni e «Chi finanzia il
