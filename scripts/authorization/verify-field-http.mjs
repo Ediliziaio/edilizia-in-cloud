@@ -138,6 +138,24 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     [A],
   );
   const assignedSites = await sitePage();
+  const nativeAssignedSites = await rpc(
+    "programmazione_miei_cantieri",
+    {},
+    { subject: U },
+  );
+  check(
+    "The old scheduling endpoint shares the explicit operational header boundary",
+    nativeAssignedSites.status === 200 &&
+      nativeAssignedSites.data.length === 1 &&
+      nativeAssignedSites.data[0].id === O &&
+      nativeAssignedSites.data[0].user_id === U &&
+      !("reserved_amount" in nativeAssignedSites.data[0]),
+  );
+  const hiddenRawOrders = await api("orders?select=id", { subject: U });
+  check(
+    "A positive operational header does not grant raw private-source order rows",
+    hiddenRawOrders.status === 200 && hiddenRawOrders.data.length === 0,
+  );
   check(
     "An explicit operational site header does not require the private CRM source",
     assignedSites.status === 200 &&
@@ -157,6 +175,33 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     [U, A],
   );
   const deniedSites = await sitePage();
+  const nativeDeniedSites = await rpc(
+    "programmazione_miei_cantieri",
+    {},
+    { subject: U },
+  );
+  check(
+    "The old scheduling endpoint cannot bypass an explicit operational site denial",
+    nativeDeniedSites.status === 403 && nativeDeniedSites.data.code === "42501",
+  );
+  const futureDeniedSites = await rpc(
+    "programmazione_miei_cantieri",
+    { p_giorno: "2030-01-01" },
+    { subject: U },
+  );
+  check(
+    "A different schedule date cannot bypass the current site denial",
+    futureDeniedSites.status === 403 && futureDeniedSites.data.code === "42501",
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=true WHERE company_id=$1",
+    [A],
+  );
+  const deniedRawOrders = await api("orders?select=id", { subject: U });
+  check(
+    "Direct order REST reads honor the operational denial even when native source RLS permits them",
+    deniedRawOrders.status === 200 && deniedRawOrders.data.length === 0,
+  );
   check(
     "An explicit site denial is an authorization error without a legacy projection",
     deniedSites.status === 403 && deniedSites.data.code === "42501",

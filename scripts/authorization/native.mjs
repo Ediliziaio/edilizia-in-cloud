@@ -102,6 +102,7 @@ try {
     ["170000", "field_report_scope"],
     ["180000", "field_progress_rollup"],
     ["190000", "field_sites"],
+    ["200000", "field_existing_sites"],
   ])
     await setup.query(
       readFileSync(

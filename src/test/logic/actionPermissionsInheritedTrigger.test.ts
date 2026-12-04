@@ -10,6 +10,7 @@ import {
 import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
 import { authorizationLegacyTriggerFixture } from "../fixtures/authorizationLegacyTrigger";
 import baseline from "../fixtures/authorization-legacy-snapshots.json";
+import current from "../fixtures/authorization-current-snapshots.json";
 import { DEFAULT_PERMISSIONS } from "@/components/users/permissionsDefaults";
 let db: PGlite;
 const migration = () =>
@@ -92,44 +93,55 @@ afterAll(async () => {
   await db?.close();
 });
 describe("actual historical normalization trigger and metadata-only saves", () => {
-  it(
-    "preserves every coarse value in all 120 anonymized current configurations after an actual RPC save",
-    isolated(async () => {
-      const keys = Object.keys(DEFAULT_PERMISSIONS)
-        .map((k) => '"' + k + '"')
-        .join(",");
-      for (const sample of baseline.cases) {
-        await db.exec(
-          "ALTER TABLE staff_permissions DISABLE TRIGGER trg_permessi_modifica_segue_visibilita",
-        );
-        await db.query(
-          `UPDATE staff_permissions s SET (${keys})=(SELECT ${keys} FROM jsonb_populate_record(NULL::staff_permissions,$1::jsonb)),action_permissions=NULL WHERE user_id=$2 AND company_id=$3`,
-          [
-            JSON.stringify({ ...DEFAULT_PERMISSIONS, ...sample.permissions }),
-            U,
-            A,
-          ],
-        );
-        await db.exec(
-          "ALTER TABLE staff_permissions ENABLE TRIGGER trg_permessi_modifica_segue_visibilita",
-        );
-        const before = await legacy();
-        await save(
-          {},
-          { "trasversale.1.1": { decision: "deny", scope: "company" } },
-        );
-        expect(await legacy(), `configuration ${sample.sample}`).toEqual(
-          before,
-        );
-      }
-      expect(
-        await value(
-          "SELECT count(*)::int FROM authorization_permission_audit a WHERE EXISTS(SELECT 1 FROM jsonb_object_keys(a.changes) k WHERE k<>'action_permissions')",
-        ),
-      ).toBe(0);
-    }),
-    15000,
-  );
+  const cohorts: {
+    name: string;
+    cases: { sample: number; permissions: Record<string, unknown> }[];
+  }[] = [
+    { name: "initial 120 shapes /250 permission rows", cases: baseline.cases },
+    {
+      name: "fresh 118 shapes /247 permission rows, including Vulcano",
+      cases: current.cases,
+    },
+  ];
+  for (const cohort of cohorts)
+    it(
+      `preserves every coarse value in ${cohort.name} after an actual RPC save`,
+      isolated(async () => {
+        const keys = Object.keys(DEFAULT_PERMISSIONS)
+          .map((k) => '"' + k + '"')
+          .join(",");
+        for (const sample of cohort.cases) {
+          await db.exec(
+            "ALTER TABLE staff_permissions DISABLE TRIGGER trg_permessi_modifica_segue_visibilita",
+          );
+          await db.query(
+            `UPDATE staff_permissions s SET (${keys})=(SELECT ${keys} FROM jsonb_populate_record(NULL::staff_permissions,$1::jsonb)),action_permissions=NULL WHERE user_id=$2 AND company_id=$3`,
+            [
+              JSON.stringify({ ...DEFAULT_PERMISSIONS, ...sample.permissions }),
+              U,
+              A,
+            ],
+          );
+          await db.exec(
+            "ALTER TABLE staff_permissions ENABLE TRIGGER trg_permessi_modifica_segue_visibilita",
+          );
+          const before = await legacy();
+          await save(
+            {},
+            { "trasversale.1.1": { decision: "deny", scope: "company" } },
+          );
+          expect(await legacy(), `configuration ${sample.sample}`).toEqual(
+            before,
+          );
+        }
+        expect(
+          await value(
+            "SELECT count(*)::int FROM authorization_permission_audit a WHERE EXISTS(SELECT 1 FROM jsonb_object_keys(a.changes) k WHERE k<>'action_permissions')",
+          ),
+        ).toBe(0);
+      }),
+      15000,
+    );
   it("keeps the original function attributes and ACL", async () => {
     expect(
       await value(

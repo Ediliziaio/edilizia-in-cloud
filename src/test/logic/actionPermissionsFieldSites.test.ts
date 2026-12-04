@@ -137,6 +137,7 @@ beforeAll(async () => {
     ["170000", "field_report_scope"],
     ["180000", "field_progress_rollup"],
     ["190000", "field_sites"],
+    ["200000", "field_existing_sites"],
   ])
     await db.exec(
       readFileSync(
@@ -175,6 +176,104 @@ afterAll(async () => {
   await db?.close();
 });
 describe("bounded operational site headers", () => {
+  it(
+    "keeps physical order reads native in inheritance and narrows only the operational alternative",
+    isolated(async () => {
+      await actor();
+      expect(
+        (await q("SELECT id FROM orders ORDER BY id")).rows.map((r) => r.id),
+      ).toEqual([O, O2]);
+      await policy();
+      expect(
+        (await q("SELECT id FROM orders ORDER BY id")).rows.map((r) => r.id),
+      ).toEqual([O]);
+      await policy("deny");
+      expect((await q("SELECT id FROM orders")).rows).toEqual([]);
+    }),
+  );
+  it(
+    "preserves the independent office order-read alternative",
+    isolated(async () => {
+      await q("UPDATE user_roles SET role='company_staff' WHERE user_id=$1", [
+        U,
+      ]);
+      await policy("deny");
+      expect(
+        (await q("SELECT id FROM orders ORDER BY id")).rows.map((r) => r.id),
+      ).toEqual([O, O2]);
+      await deny(() => sites());
+    }),
+  );
+  it(
+    "the original scheduling RPC obeys a field deny and a grant without private CRM",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+        [A],
+      );
+      await policy();
+      const rows = await val<Record<string, unknown>[]>(
+        "SELECT public.programmazione_miei_cantieri()",
+      );
+      expect(rows.map((r) => r.id)).toEqual([O]);
+      expect(rows[0].user_id).toBe(U);
+      expect(rows[0]).not.toHaveProperty("reserved_amount");
+      await policy("deny");
+      await deny(() => val("SELECT public.programmazione_miei_cantieri()"));
+      await deny(() =>
+        val("SELECT public.programmazione_miei_cantieri('2030-01-01'::date)"),
+      );
+    }),
+  );
+  it(
+    "does not turn a positive header grant into raw source visibility",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+        [A],
+      );
+      await policy();
+      expect((await q("SELECT id FROM orders")).rows).toEqual([]);
+      expect((await sites()).rows.map((r) => r.id)).toEqual([O]);
+    }),
+  );
+  it(
+    "rechecks assignment revocation in both old and physical readers",
+    isolated(async () => {
+      await policy();
+      await owner();
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await actor();
+      expect(await val("SELECT public.programmazione_miei_cantieri()")).toEqual(
+        [],
+      );
+      expect((await q("SELECT id FROM orders")).rows).toEqual([]);
+    }),
+  );
+  it(
+    "keeps the native scheduling body, execution mode and private adapter ACL",
+    isolated(async () => {
+      const body = await val<string>(
+        "SELECT prosrc FROM pg_proc WHERE oid='public.programmazione_miei_cantieri(date)'::regprocedure",
+      );
+      expect(body).toContain("v_authorized_site_list");
+      expect(body).toContain(
+        "private.programmazione_incarichi_utenti(o.id,v_oggi)",
+      );
+      expect(
+        await val(
+          "SELECT prosecdef FROM pg_proc WHERE oid='public.programmazione_miei_cantieri(date)'::regprocedure",
+        ),
+      ).toBe(true);
+      for (const role of ["anon", "authenticated", "service_role"])
+        expect(
+          await val(
+            "SELECT has_function_privilege($1,'private.authorization_field_existing_sites_override(uuid)','EXECUTE')",
+            [role],
+          ),
+        ).toBe(false);
+    }),
+  );
   it(
     "keeps native RLS, all source IDs and operational columns for unchanged users",
     isolated(async () => {
@@ -271,7 +370,7 @@ describe("bounded operational site headers", () => {
       const r = (await sites()).rows[0];
       expect(r.id).toBe(O2);
       expect(r.is_capocantiere).toBe(true);
-      expect(r.order.description).toBe("Scheduling header");
+      expect(r.order.description).toBe("Other site");
       expect(r.order).not.toHaveProperty("secret");
     }),
   );

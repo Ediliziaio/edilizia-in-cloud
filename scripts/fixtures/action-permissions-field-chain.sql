@@ -108,6 +108,8 @@ DO $worker_complete$
 DECLARE phases jsonb;result jsonb;diagnostic_context text;
 BEGIN
  IF public.commercial_can_access('af160000-0000-4000-a000-000000000001','pipeline','af160000-0000-4000-a000-000000000020','view') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PRIVATE_SOURCE_VISIBLE';END IF;
+ result:=public.programmazione_miei_cantieri();
+ IF jsonb_array_length(result)<>1 OR result->0->>'id'<>'af160000-0000-4000-a000-000000000030' OR result->0 ? 'total_amount' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_SITE_RPC';END IF;
  result:=public.authorization_field_sites('af160000-0000-4000-a000-000000000001');
  IF result->>'mode'<>'assigned' OR jsonb_array_length(result->'rows')<>1 OR result->'rows'->0->>'id'<>'af160000-0000-4000-a000-000000000030'
  OR result->'rows'->0->'order' ?| ARRAY['total_amount','commercial_pipeline_id','customer_id','total_cost'] THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_SITE_HEADER';END IF;
@@ -146,6 +148,16 @@ UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissi
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 SELECT public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',false);
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.1,decision}','"deny"') WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $site_deny$
+BEGIN
+ BEGIN
+  PERFORM public.programmazione_miei_cantieri();RAISE EXCEPTION 'EIC_AUTH_FIELD_OLD_SITE_DENY_BYPASSED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF EXISTS(SELECT 1 FROM public.orders WHERE id='af160000-0000-4000-a000-000000000030') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_RAW_SITE_DENY_BYPASSED';END IF;
+END $site_deny$;
 RESET ROLE;
 DO $stored_reopen$
 BEGIN
