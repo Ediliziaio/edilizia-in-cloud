@@ -1,6 +1,45 @@
+-- Gli importi protetti arrivano da una VISTA definer, non da una funzione
+-- chiamata riga per riga: 925 ms → 291 ms sull'elenco commesse.
+--
+-- 20290801170000 faceva arrivare le colonne protette a `orders_visibili` da
+-- `private.ordine_valori_protetti(uuid)`, una funzione SECURITY DEFINER in
+-- LATERAL. Funzionava, ma costava: misurato sull'azienda con 385 commesse,
+-- utente vero con «Venduto e importi», pagina da 50 ordinata per data:
+--   forma precedente (CASE in linea, prima della revoca)  288-293 ms
+--   funzione definer per riga                             923-932 ms
+--   vista definer in LATERAL                              291-315 ms
+-- Due cose la rendevano lenta:
+--   * ~2 ms per chiamata (contesto SECURITY DEFINER + ricerca per chiave
+--     primaria + venti CASE su jsonb), per 385 righe;
+--   * il LATERAL si calcola PRIMA di ORDER BY e LIMIT, quindi si pagava su
+--     tutte le righe visibili e non solo sulle 50 restituite — e si pagava
+--     anche quando la query NON chiedeva nessun importo (967 ms per un
+--     `select id, order_code`). Cioè su ogni lettura delle commesse.
+-- Il 02/12/2026 l'elenco commesse era andato in timeout a 8 s in produzione:
+-- una regressione di 3 volte su quella query non è accettabile.
+--
+-- Una VISTA non security_invoker gira coi diritti del proprietario, quindi può
+-- leggere le colonne revocate senza una chiamata di funzione per riga: il
+-- lavoro torna basato sugli insiemi. Il mascheramento resta DENTRO la vista
+-- definer (una riga di un'azienda a cui chi legge non ha accesso dà importi
+-- NULL, perché office_diritti_commessa_visibile restituisce `{}`), così la
+-- vista non espone niente più di quanto esponga `orders_visibili`.
+--
+-- Quello che NON cambia, ed è il motivo per cui la vista sta in `private` e si
+-- legge in LATERAL da `public.orders`:
+--   * le RIGHE continuano a uscire da `public.orders` letta da chi chiama
+--     (orders_visibili è security_invoker): la RLS della tabella si applica
+--     tutta, comprese le regole restrittive. La vista definer dà solo i VALORI,
+--     agganciati per id, e non decide quali righe si vedono.
+--   * LATERAL e non JOIN: così i valori si calcolano solo per le righe che
+--     escono da `public.orders`, non per tutte le commesse della piattaforma.
+--     Con un JOIN normale il costo crescerebbe col numero totale di commesse.
+--   * `private` non è esposto da PostgREST: la vista non è raggiungibile dal
+--     browser (come le altre funzioni `private.*` concesse ad authenticated).
 set local lock_timeout = '3s';
 set local statement_timeout = '180s';
 
+-- 1. La vista definer coi valori mascherati, generata da office_projection_fields.
 do $vista_valori$
 declare espressioni text;
 begin
@@ -14,6 +53,8 @@ begin
   if espressioni is null then
     raise exception 'private.office_projection_fields non elenca le colonne protette di orders';
   end if;
+  -- Di proposito SENZA security_invoker: deve girare coi diritti del
+  -- proprietario per leggere le colonne revocate.
   execute format(
     'create or replace view private.ordine_valori_protetti as select o.id, %s '
     'from public.orders o '
@@ -26,6 +67,9 @@ grant select on private.ordine_valori_protetti to authenticated, service_role;
 comment on view private.ordine_valori_protetti is
   'Valori delle colonne protette di orders, già mascherati dai diritti di chi legge. Vista NON security_invoker di proposito: deve leggere le colonne revocate. Non decide le righe (non ha RLS): le righe le decide orders_visibili leggendo public.orders da chi chiama. Non esposta da PostgREST (schema private). Generata da private.office_projection_fields: migrazione 20290801170100.';
 
+-- 2. orders_visibili prende i valori dalla vista, in LATERAL sull'id.
+--    Il CAST resta: un CASE perde il modificatore di tipo e CREATE OR REPLACE
+--    VIEW non permette di cambiare il tipo di una colonna già esistente.
 do $vista$
 declare protette text[]; esistenti text; mancanti text;
 begin
@@ -59,4 +103,5 @@ begin
     esistenti || coalesce(', ' || mancanti, ''));
 end $vista$;
 
+-- 3. Via la funzione per riga: non la usa più nessuno.
 drop function if exists private.ordine_valori_protetti(uuid);

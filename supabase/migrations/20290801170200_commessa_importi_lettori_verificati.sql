@@ -1,3 +1,26 @@
+-- L'elenco dei lettori scoperti va tenuto pulito, o non segnala più niente.
+--
+-- `private.commessa_importi_lettori_scoperti` (20290801170000) trova le
+-- funzioni non definer che leggono le colonne protette di `orders` cercando il
+-- nome della colonna nel testo della funzione. È una ricerca testuale, quindi
+-- prende anche chi nomina `orders` e, per un'ALTRA tabella, una colonna che si
+-- chiama come una protetta: `vat_rate` sulle squadre esterne o sulle righe
+-- d'acquisto, `payment_terms` sull'ordine al fornitore. Sono 4 casi, controllati
+-- uno per uno il 02/12/2026: nessuno legge una colonna protetta DA `orders`.
+--
+-- Senza l'elenco delle esclusioni la vista nasce con 4 righe false e la guardia
+-- su `commercial_resource_policies` non si potrebbe più soddisfare: il segnale
+-- diventerebbe rumore e nessuno lo guarderebbe più. Le esclusioni stanno in
+-- tabella col MOTIVO scritto, come `funzioni_pubbliche_di_proposito` per le
+-- funzioni aperte ad anon e `admin_backup_esclusioni()` per il backup.
+--
+-- Chi aggiunge una funzione a questo elenco deve avere verificato che le
+-- colonne protette che nomina NON vengano da `orders`. La verifica si fa così:
+--   select (select string_agg(distinct m[1], ', ') from regexp_matches(
+--             pg_get_functiondef(p.oid),
+--             '\m(?:o|orders|v_parent|v_existing)\.(total_amount|vat_rate|…)\M','g') m)
+--     from pg_proc p where p.oid = '<funzione>'::regprocedure;
+-- Se restituisce qualcosa, la funzione NON va esclusa: va sistemata.
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
@@ -17,6 +40,8 @@ insert into private.commessa_importi_lettori_verificati(funzione, motivo) values
   ('public.scheda_commessa', 'Da orders legge solo colonne libere. `vat_rate` è quella delle squadre esterne nel riepilogo.')
 on conflict (funzione) do update set motivo = excluded.motivo, verificato_il = current_date;
 
+-- La vista esclude le funzioni verificate: confronto sul nome senza argomenti,
+-- così non si rompe quando una funzione cambia firma.
 create or replace view private.commessa_importi_lettori_scoperti as
 select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as funzione
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -1,3 +1,18 @@
+-- I commenti degli oggetti rimandano alla migrazione giusta anche ricostruendo
+-- il database dai soli file.
+--
+-- `20290801170000` è stata applicata quando il file si chiamava ancora
+-- 20290801150000: quella versione era già presa nel registro da un'altra
+-- sessione (`commercial_source_riga_appena_creata`), quindi ho rinumerato il
+-- file a 170000. I `comment on` dentro la migrazione, però, citavano 150000, e
+-- il numero finisce nel commento dell'oggetto: chi domani cerca da dove viene
+-- `private.ordine_riga_reale` arriverebbe alla migrazione di un'altra sessione.
+--
+-- Nel database vivo li ho già corretti a mano il 02/12/2026, ma a mano non è
+-- una correzione: un database ricostruito dai file tornerebbe a dire 150000.
+-- Qui la correzione diventa parte delle migrazioni, così file e database
+-- dicono la stessa cosa per costruzione. È idempotente e non cambia nulla di
+-- funzionale: solo testo di `comment on`.
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 

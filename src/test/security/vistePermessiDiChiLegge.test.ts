@@ -38,8 +38,21 @@ const VERIFICATE_SUL_DATABASE = new Set([
   "public_appointment_slots",
 ]);
 
-/** Per ogni vista: in quali file è (ri)creata e in quali le si dà l'impostazione. */
+/**
+ * Il censimento legge tutte le migrazioni (6.600 file), e lo chiedono entrambi
+ * gli `it`: calcolarlo due volte portava il file oltre i 5 s di vitest appena la
+ * suite `test:critical` aggiungeva un file (verificato il 02/12/2026: con 40
+ * file verde, con 41 rosso a 7-9 s, qualunque fosse il file aggiunto). Si
+ * calcola una volta sola e si tiene: stesso risultato, metà del lavoro.
+ */
+let censito: ReturnType<typeof censimentoCompleto> | null = null;
 function censimento() {
+  censito ??= censimentoCompleto();
+  return censito;
+}
+
+/** Per ogni vista: in quali file è (ri)creata e in quali le si dà l'impostazione. */
+function censimentoCompleto() {
   const definita = new Map<string, number[]>();
   const invoker = new Map<string, number[]>();
   files.forEach((f, i) => {
@@ -71,12 +84,12 @@ describe("Viste che leggono coi permessi di chi chiede", () => {
       if (ultimoInvoker < ultimaRiscrittura) perse.push(`${vista} (riscritta in ${files[ultimaRiscrittura]})`);
     }
     expect(perse).toEqual([]);
-  });
+  }, 30_000);
 
   it("i costi del Controllo di Gestione si leggono coi permessi di chi chiede", () => {
     const { definita, invoker } = censimento();
     expect(Math.max(...(invoker.get("v_cg_costi_classificati") ?? [-1]))).toBeGreaterThanOrEqual(
       Math.max(...(definita.get("v_cg_costi_classificati") ?? [])),
     );
-  });
+  }, 30_000);
 });
