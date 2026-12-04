@@ -83,7 +83,7 @@ BEGIN
  IF auth.uid() IS NULL OR p_request_id IS NULL THEN RAISE EXCEPTION 'Accesso richiesto' USING ERRCODE='42501'; END IF;
  IF v_hash IS NOT NULL AND v_hash !~ '^[a-f0-9]{64}$' THEN RAISE EXCEPTION 'Impronta documento non valida' USING ERRCODE='22023'; END IF;
  IF jsonb_typeof(p_testata) IS DISTINCT FROM 'object' OR jsonb_typeof(p_righe) IS DISTINCT FROM 'array' OR jsonb_array_length(p_righe) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'Testata o righe non valide' USING ERRCODE='22023'; END IF;
- IF (p_order_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.orders WHERE id=p_order_id AND company_id=p_company_id))
+ IF (p_order_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.orders_visibili WHERE id=p_order_id AND company_id=p_company_id))
  OR NOT EXISTS(SELECT 1 FROM public.suppliers WHERE id=p_supplier_id AND company_id=p_company_id) THEN RAISE EXCEPTION 'Commessa o fornitore non accessibili' USING ERRCODE='42501'; END IF;
  v_fp:=encode(sha256(convert_to(jsonb_build_object('company_id',p_company_id,'order_id',p_order_id,'supplier_id',p_supplier_id,'testata',p_testata,'righe',p_righe,'source_sha256',v_hash)::text,'UTF8')),'hex');
  -- Serializza anche richieste diverse relative allo stesso file, senza blocco globale.

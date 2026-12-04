@@ -26,6 +26,10 @@ try {
  await assert.rejects(a.query(sql,bind(invalid)));
  assert.equal(Number((await admin.query('select count(*) as n from purchase_orders')).rows[0].n),1);
  assert.equal(Number((await admin.query('select count(*) as n from purchase_order_items')).rows[0].n),1);
+ // La vista protetta può negare una commessa ancora presente nella tabella.
+ await a.exec("set qa.order_visible='false'");await assert.rejects(a.query(sql,bind(params)),e=>e.code==='42501');
+ assert.equal(Number((await admin.query('select count(*) as n from purchase_orders')).rows[0].n),1);
+ await a.exec("reset qa.order_visible");
  await admin.exec('set role anon');await assert.rejects(admin.query(sql,bind(params)),e=>e.code==='42501');
- console.log('PASS PostgreSQL17: concurrent same-request, document replay, atomic rollback, anonymous denied. No production access.');
+ console.log('PASS PostgreSQL17: concurrent same-request, document replay, atomic rollback, protected office visibility/revocation, anonymous denied. No production access.');
 } finally { await Promise.allSettled([admin.close(),a.close(),b.close()]);cluster.stop(); }

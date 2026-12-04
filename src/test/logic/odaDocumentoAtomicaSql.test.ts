@@ -8,7 +8,7 @@ beforeAll(async()=>{
  await db.exec(readFileSync("src/test/fixtures/oda-documento/schema.sql","utf8"));
  await db.exec(readFileSync("supabase/migrations/20290811120000_oda_documento_creazione_atomica.sql","utf8"));
 },60000);
-beforeEach(async()=>{await db.exec(`reset role;reset qa.readonly;reset qa.purchasing;reset qa.commercial;truncate purchase_order_items,purchase_orders,order_attachments,order_items,suppliers,orders;insert into orders values('${order}','${company}'),('${other}','${other}');insert into suppliers values('${supplier}','${company}'),('${other}','${other}');set role authenticated;`);});
+beforeEach(async()=>{await db.exec(`reset role;reset qa.readonly;reset qa.purchasing;reset qa.commercial;reset qa.order_visible;truncate purchase_order_items,purchase_orders,order_attachments,order_items,suppliers,orders;insert into orders values('${order}','${company}'),('${other}','${other}');insert into suppliers values('${supplier}','${company}'),('${other}','${other}');set role authenticated;`);});
 afterAll(async()=>{await db?.close();});
 const line=(description="Materiale")=>({description,quantity:2,unit_price:10,vat_rate:22,unit_of_measure:"pz"});
 const header={origine:"documento",attachment_url:`orders/${order}/file.pdf`,file_name:"file.pdf",file_size:100,file_type:"application/pdf"};
@@ -38,3 +38,21 @@ it("propaga sconto fisso/esclusione e vieta al client la quota derivata globale"
 it("un ordine certificato cui sono state tolte tutte le righe non viene ripresentato come importazione completa",async()=>{await create();await db.exec('reset role;delete from purchase_order_items;set role authenticated');await expect(create()).rejects.toThrow('non contiene righe');await expect(create([line()],other)).rejects.toThrow('non contiene righe');expect((await db.query('select * from purchase_orders')).rows).toHaveLength(1);});
 
 it("il comando rifiuta precisioni non rappresentabili prima di perdere cifre",async()=>{for(const r of [{...line(),unit_price:1.12345},{...line(),discount_percent:1.123},{...line(),discount_fixed:0.001},{...line(),vat_rate:22.001}]) await expect(create([r])).rejects.toThrow('Riga');expect((await db.query('select * from purchase_orders')).rows).toHaveLength(0);});
+
+it("il comando usa la proiezione ufficio e ne rispetta la revoca anche se la tabella grezza è leggibile",async()=>{
+ expect((await db.query('select id from orders where id=$1',[order])).rows).toHaveLength(1);
+ await db.exec("set qa.order_visible='false'");
+ await expect(create()).rejects.toThrow('non accessibili');
+ expect((await db.query('select * from purchase_orders')).rows).toHaveLength(0);
+ expect((await db.query('select * from purchase_order_items')).rows).toHaveLength(0);
+ expect((await db.query('select * from order_attachments')).rows).toHaveLength(0);
+});
+it("una creazione già certificata non aggira la successiva revoca della commessa",async()=>{
+ await create();await db.exec("set qa.order_visible='false'");await expect(create()).rejects.toThrow('non accessibili');
+ expect((await db.query('select * from purchase_orders')).rows).toHaveLength(1);
+});
+it("il corpo produttivo non legge direttamente la tabella commesse grezza",async()=>{
+ const body=(await db.query<{body:string}>("select prosrc body from pg_proc where oid='public.crea_oda_documento_atomica(uuid,uuid,uuid,uuid,jsonb,jsonb,text)'::regprocedure")).rows[0].body;
+ expect(body).toContain('FROM public.orders_visibili WHERE id=p_order_id AND company_id=p_company_id');
+ expect(body).not.toMatch(/\bfrom\s+public[.]orders\b/i);
+});

@@ -16,3 +16,8 @@ create function public.utente_e_cliente_esterno() returns boolean language sql a
 create function public.utente_sola_lettura(c uuid) returns boolean language sql as $$select coalesce(current_setting('qa.readonly',true)='true',false)$$;
 create function public.has_permission_for_company(a uuid,p text,c uuid) returns boolean language sql as $$select c='00000000-0000-4000-a000-000000000001'::uuid and current_setting('qa.purchasing',true) IS DISTINCT FROM 'false'$$;
 create function public.commercial_document_access(c uuid,t text,id uuid,a text) returns boolean language sql as $$select current_setting('qa.commercial',true) IS DISTINCT FROM 'false'$$;
+
+-- Proiezione sintetica: RLS tenant e revoca indipendente della visibilità ufficio.
+create view public.orders_visibili with(security_invoker=true,security_barrier=true)as
+ select id,company_id from public.orders where current_setting('qa.order_visible',true)is distinct from 'false';
+grant select on public.orders_visibili to authenticated;
