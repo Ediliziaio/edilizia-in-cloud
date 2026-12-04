@@ -167,6 +167,12 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290809150000_action_permissions_field_raw_reads.sql",
+      "utf8",
+    ),
+  );
   await q(
     "INSERT INTO private.authorization_test_field_source(company_id,visible) VALUES($1,true),($2,true)",
     [A, B],
@@ -1351,6 +1357,150 @@ describe("existing public field role RPC", () => {
       await db.exec(
         "ROLLBACK TO SAVEPOINT changed_field_role_source;RELEASE SAVEPOINT changed_field_role_source",
       );
+    }),
+  );
+});
+
+describe("physical operational read policies", () => {
+  const rawPhases = async () =>
+    (await q("SELECT id FROM public.order_work_phases ORDER BY id")).rows.map(
+      (row) => row.id,
+    );
+  const rawChildren = async () =>
+    (
+      await q("SELECT id FROM public.order_work_subphases ORDER BY id")
+    ).rows.map((row) => row.id);
+  it(
+    "keeps native physical reads unchanged without an explicit rule",
+    isolated(async () => {
+      await actor();
+      expect(
+        await val("SELECT public.authorization_field_table_context()"),
+      ).toEqual({});
+      expect(await rawPhases()).toEqual([F, F2]);
+      expect(await rawChildren()).toEqual([S, S2, S3]);
+    }),
+  );
+  it(
+    "bounds both physical readers to the authoritative assigned phase",
+    isolated(async () => {
+      await override();
+      expect(await rawPhases()).toEqual([F]);
+      expect(await rawChildren()).toEqual([S, S3]);
+      const context = (await val(
+        "SELECT public.authorization_field_table_context()",
+      )) as Record<string, { phases: Record<string, boolean> }>;
+      expect(context[A].phases).toEqual({ [F]: true });
+    }),
+  );
+  it(
+    "does not turn a positive operational rule into a native source grant",
+    isolated(async () => {
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await override();
+      expect(await rawPhases()).toEqual([]);
+      expect(await rawChildren()).toEqual([]);
+      expect((await read()).map((row) => row.id)).toEqual([F]);
+    }),
+  );
+  it(
+    "keeps independent phase and child denials on the physical tables",
+    isolated(async () => {
+      await override("deny");
+      expect(await rawPhases()).toEqual([]);
+      expect(await rawChildren()).toEqual([]);
+      await override("allow", "assigned", true, "deny");
+      expect(await rawPhases()).toEqual([F]);
+      expect(await rawChildren()).toEqual([]);
+      await owner();
+      await q(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+        [
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "trasversale.5.3": { decision: "deny", scope: "assigned" },
+            },
+          }),
+          U,
+          A,
+        ],
+      );
+      await actor();
+      expect(await rawPhases()).toEqual([F, F2]);
+      expect(await rawChildren()).toEqual([]);
+    }),
+  );
+  it(
+    "keeps the office's independent order-reader alternative",
+    isolated(async () => {
+      await owner();
+      await q("UPDATE user_roles SET role='company_staff' WHERE user_id=$1", [
+        U,
+      ]);
+      await q(
+        "UPDATE staff_permissions SET can_view_orders=true WHERE user_id=$1 AND company_id=$2",
+        [U, A],
+      );
+      await override("deny");
+      expect(await rawPhases()).toEqual([F, F2]);
+      expect(await rawChildren()).toEqual([S, S2, S3]);
+      await rejectsRead();
+    }),
+  );
+  it(
+    "does not turn a worker's coarse flag into an office entry role",
+    isolated(async () => {
+      await q(
+        "UPDATE staff_permissions SET can_view_orders=true WHERE user_id=$1 AND company_id=$2",
+        [U, A],
+      );
+      await override();
+      expect(await rawPhases()).toEqual([F]);
+      expect(await rawChildren()).toEqual([S, S3]);
+    }),
+  );
+  it(
+    "leaves the platform administrator's native alternatives untouched",
+    isolated(async () => {
+      await q("UPDATE profiles SET company_id=$1 WHERE id=$2", [B, AUTH_ADMIN]);
+      await q("UPDATE user_roles SET role='super_admin' WHERE user_id=$1", [
+        AUTH_ADMIN,
+      ]);
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,action_permissions) VALUES($1,$2,$3::jsonb) ON CONFLICT(user_id,company_id) DO UPDATE SET action_permissions=EXCLUDED.action_permissions",
+        [
+          AUTH_ADMIN,
+          A,
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "trasversale.5.2": { decision: "deny", scope: "assigned" },
+            },
+          }),
+        ],
+      );
+      await actor(AUTH_ADMIN);
+      expect(
+        await val("SELECT public.authorization_field_table_context()"),
+      ).toEqual({});
+    }),
+  );
+  it(
+    "rechecks assignment revocation and unready field rules on raw reads",
+    isolated(async () => {
+      await override("allow", "assigned", false);
+      expect(await rawPhases()).toEqual([]);
+      expect(await rawChildren()).toEqual([]);
+      await override();
+      await owner();
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await actor();
+      expect(await rawPhases()).toEqual([]);
+      expect(await rawChildren()).toEqual([]);
     }),
   );
 });

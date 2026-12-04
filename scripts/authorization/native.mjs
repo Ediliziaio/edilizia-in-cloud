@@ -96,6 +96,7 @@ try {
     ["120000", "field_existing_phase_rpc"],
     ["130000", "field_existing_quantities_rpc"],
     ["140000", "field_existing_role_rpc"],
+    ["150000", "field_raw_reads"],
   ])
     await setup.query(
       readFileSync(

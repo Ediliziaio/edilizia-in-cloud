@@ -158,8 +158,126 @@ export async function verifyFieldBatch(db) {
         pages + 1,
         `${name} must initialize once per request`,
       );
+    await db.query(
+      "INSERT INTO private.authorization_test_field_source(company_id,visible,children_visible) VALUES($1,true,true) ON CONFLICT(company_id) DO UPDATE SET visible=true,children_visible=true",
+      [A],
+    );
+    // Stale derived access cannot replace the authoritative assignment source.
+    await db.query(
+      "INSERT INTO order_campo_assignments(company_id,order_id,user_id,da_lavori) SELECT $1,order_id,$2,true FROM field_batch_fixture WHERE kind<>1",
+      [A, U],
+    );
+    // Cross the 200-order batch boundary without adding an authoritative
+    // assignment: a derived access row is still not an operational grant.
+    const extraOrder = (
+      await db.query(
+        "INSERT INTO orders(id,company_id) VALUES(gen_random_uuid(),$1) RETURNING id",
+        [A],
+      )
+    ).rows[0].id;
+    await db.query(
+      "INSERT INTO order_work_phases(id,company_id,order_id) VALUES(gen_random_uuid(),$1,$2)",
+      [A, extraOrder],
+    );
+    await db.query(
+      "INSERT INTO order_campo_assignments(company_id,order_id,user_id,da_lavori) VALUES($1,$2,$3,true)",
+      [A, extraOrder, U],
+    );
+    const rawCounters = async () =>
+      Object.fromEntries(
+        (
+          await db.query(
+            "SELECT p.proname,coalesce(s.calls,0)::int AS calls FROM pg_proc p LEFT JOIN pg_stat_xact_user_functions s ON s.funcid=p.oid WHERE p.proname IN('authorization_build_snapshot','authorization_field_assignments','authorization_field_table_context')",
+          )
+        ).rows.map((row) => [row.proname, row.calls]),
+      );
+    const rawRead = async () => {
+      await db.query("SET LOCAL ROLE authenticated");
+      const phases = (
+        await db.query(
+          "SELECT count(*)::int AS n FROM public.order_work_phases",
+        )
+      ).rows[0].n;
+      const children = (
+        await db.query(
+          "SELECT count(*)::int AS n FROM public.order_work_subphases",
+        )
+      ).rows[0].n;
+      const phasePlan = (
+        await db.query(
+          "EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) SELECT id FROM public.order_work_phases",
+        )
+      ).rows[0]["QUERY PLAN"][0];
+      const childPlan = (
+        await db.query(
+          "EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) SELECT id FROM public.order_work_subphases",
+        )
+      ).rows[0]["QUERY PLAN"][0];
+      await db.query("RESET ROLE");
+      return {
+        phases,
+        children,
+        phase_ms: phasePlan["Execution Time"],
+        child_ms: childPlan["Execution Time"],
+      };
+    };
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=NULL WHERE user_id=$1 AND company_id=$2",
+      [U, A],
+    );
+    const beforeInherited = await rawCounters();
+    const rawInherited = await rawRead();
+    const afterInherited = await rawCounters();
+    assert.equal(rawInherited.phases, 201);
+    assert.equal(rawInherited.children, 4000);
+    assert.equal(
+      afterInherited.authorization_build_snapshot -
+        beforeInherited.authorization_build_snapshot,
+      0,
+    );
+    assert.equal(
+      afterInherited.authorization_field_assignments -
+        beforeInherited.authorization_field_assignments,
+      0,
+    );
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "trasversale.5.2": { decision: "allow", scope: "assigned" },
+            "trasversale.5.3": { decision: "allow", scope: "assigned" },
+          },
+        }),
+        U,
+        A,
+      ],
+    );
+    const rawExplicit = await rawRead(),
+      afterExplicit = await rawCounters();
+    assert.equal(rawExplicit.phases, 133);
+    assert.equal(rawExplicit.children, 2660);
+    const rawInitializations = Object.fromEntries(
+      Object.keys(afterExplicit).map((name) => [
+        name,
+        afterExplicit[name] - afterInherited[name],
+      ]),
+    );
+    assert(
+      rawInitializations.authorization_field_table_context <= 16,
+      "Raw context must initialize per request/relation, not per row",
+    );
+    assert(
+      rawInitializations.authorization_build_snapshot <=
+        rawInitializations.authorization_field_table_context,
+    );
+    assert(
+      rawInitializations.authorization_field_assignments <=
+        rawInitializations.authorization_field_table_context * 2,
+    );
     return {
-      checks: 7,
+      checks: 10,
       orders: 200,
       execution_ms: plan["Execution Time"],
       context_initializations: contexts.map((node) => ({
@@ -174,6 +292,11 @@ export async function verifyFieldBatch(db) {
         initializations: Object.fromEntries(
           Object.keys(before).map((name) => [name, after[name] - before[name]]),
         ),
+      },
+      physical_reads: {
+        inherited: rawInherited,
+        explicit: rawExplicit,
+        initializations: rawInitializations,
       },
     };
   } finally {

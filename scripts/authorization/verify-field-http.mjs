@@ -1,5 +1,5 @@
 /** Only the caller's synthetic DB and loopback RPC client are accepted. */
-export async function verifyFieldHttp(db, rpc, check) {
+export async function verifyFieldHttp(db, rpc, check, api) {
   const A = "a0000000-0000-4000-8000-000000000001",
     B = "a0000000-0000-4000-8000-000000000002",
     U = "70000000-0000-4000-8000-000000000001";
@@ -209,6 +209,33 @@ export async function verifyFieldHttp(db, rpc, check) {
   );
   const assigned = await read();
   const oldAssigned = await existingPhases();
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",
+    [A],
+  );
+  const rawAssigned = await api("order_work_phases?select=id&order=id", {
+    subject: U,
+  });
+  const rawChildAssigned = await api(
+    "order_work_subphases?select=id&order=id",
+    { subject: U },
+  );
+  check(
+    "Direct REST phase reads honor the explicit assignment scope",
+    rawAssigned.status === 200 &&
+      rawAssigned.data.length === 1 &&
+      rawAssigned.data[0].id === F,
+  );
+  check(
+    "Direct REST child reads honor the same assigned parent",
+    rawChildAssigned.status === 200 &&
+      rawChildAssigned.data.length === 1 &&
+      rawChildAssigned.data[0].id === S,
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=false,children_visible=false WHERE company_id=$1",
+    [A],
+  );
   const assignedRole = await existingRole();
   check(
     "Explicit field role projects only the three actual responsibility booleans",
@@ -329,6 +356,25 @@ export async function verifyFieldHttp(db, rpc, check) {
   }
   const oldParentDenied = await existingQuantities();
   const oldRoleDenied = await existingRole();
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",
+    [A],
+  );
+  const rawDenied = await api("order_work_phases?select=id", { subject: U });
+  const rawChildDenied = await api("order_work_subphases?select=id", {
+    subject: U,
+  });
+  check(
+    "An explicit parent denial closes both direct REST table reads",
+    rawDenied.status === 200 &&
+      rawDenied.data.length === 0 &&
+      rawChildDenied.status === 200 &&
+      rawChildDenied.data.length === 0,
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=false,children_visible=false WHERE company_id=$1",
+    [A],
+  );
   check(
     "Old responsibility entry cannot bypass an explicit phase denial",
     oldRoleDenied.status === 403 && oldRoleDenied.data.code === "42501",

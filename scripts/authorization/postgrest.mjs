@@ -146,6 +146,7 @@ try {
     ["120000", "field_existing_phase_rpc"],
     ["130000", "field_existing_quantities_rpc"],
     ["140000", "field_existing_role_rpc"],
+    ["150000", "field_raw_reads"],
   ])
     await setup.query(
       readFileSync(
@@ -391,7 +392,7 @@ try {
     "Creating permission metadata does not force an existing account to change its password",
     passwordFlag.must_change_password === false,
   );
-  await verifyFieldHttp(setup, rpc, check);
+  await verifyFieldHttp(setup, rpc, check, api);
   if (process.env.EIC_AUTH_BROWSER_TEST === "1") {
     const { verifyWorkspaceBrowser } = await import(
       "./verify-workspace-browser.mjs"
