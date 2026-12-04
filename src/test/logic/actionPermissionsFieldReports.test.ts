@@ -39,10 +39,11 @@ type Payload = {
   fasi_lavorate?: unknown;
   materiali_usati?: unknown;
   campi_extra?: unknown;
+  percentuale_avanzamento?: number;
 };
 const insert = (payload: Payload = {}, user = U, company = A) =>
   q(
-    "INSERT INTO campo_rapportini(id,company_id,order_id,user_id,fasi_lavorate,materiali_usati,campi_extra) VALUES(gen_random_uuid(),$1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb) RETURNING id",
+    "INSERT INTO campo_rapportini(id,company_id,order_id,user_id,fasi_lavorate,materiali_usati,campi_extra,percentuale_avanzamento) VALUES(gen_random_uuid(),$1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7) RETURNING id",
     [
       company,
       O,
@@ -50,6 +51,7 @@ const insert = (payload: Payload = {}, user = U, company = A) =>
       JSON.stringify(payload.fasi_lavorate ?? null),
       JSON.stringify(payload.materiali_usati ?? null),
       JSON.stringify(payload.campi_extra ?? null),
+      payload.percentuale_avanzamento ?? 0,
     ],
   );
 const phase = (id = F, children?: Record<string, unknown>) => ({
@@ -58,7 +60,7 @@ const phase = (id = F, children?: Record<string, unknown>) => ({
 const policy = async (rules: Record<string, string>, ready = true) => {
   await owner();
   await q(
-    "UPDATE private.authorization_actions SET binding_ready=$1,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3')",
+    "UPDATE private.authorization_actions SET binding_ready=$1,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3','trasversale.5.5','trasversale.5.8')",
     [ready],
   );
   await q(
@@ -90,6 +92,7 @@ beforeAll(async () => {
     ["020000", "runtime"],
     ["050000", "field_scopes"],
     ["070000", "field_reads"],
+    ["150000", "field_raw_reads"],
     ["170000", "field_report_scope"],
   ])
     await db.exec(
@@ -98,6 +101,12 @@ beforeAll(async () => {
         "utf8",
       ),
     );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810040000_action_permissions_field_report_progress.sql",
+      "utf8",
+    ),
+  );
   await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [U]);
   await q("INSERT INTO orders(id,company_id) VALUES($1,$2)", [O, A]);
   await q(
@@ -124,6 +133,165 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => {
   await db?.close();
+});
+
+describe("report progress permission without blocking hours or state ticks", () => {
+  it(
+    "keeps inherited progress declarations unchanged",
+    isolated(async () => {
+      await actor();
+      expect(
+        (
+          await insert(
+            phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] }),
+          )
+        ).rows,
+      ).toHaveLength(1);
+    }),
+  );
+  it(
+    "blocks a quantity declaration even when the phase read is inherited",
+    isolated(async () => {
+      await policy({ "5": "deny" });
+      await expect(
+        insert(phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] })),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it(
+    "keeps hours and phase references available with zero progress",
+    isolated(async () => {
+      await policy({ "5": "deny" });
+      expect((await insert(phase(F))).rows).toHaveLength(1);
+    }),
+  );
+  it(
+    "does not mistake the aggregate of state ticks for a quantity declaration",
+    isolated(async () => {
+      await policy({ "5": "deny" });
+      expect(
+        (await insert(phase(F, { percentuale: 100, sottofasi_fatte: [S] })))
+          .rows,
+      ).toHaveLength(1);
+    }),
+  );
+  it(
+    "rejects a flat phase declaration without changing the report",
+    isolated(async () => {
+      await owner();
+      await q("DELETE FROM order_work_subphases WHERE id=$1", [S]);
+      await policy({ "5": "deny" });
+      await expect(insert(phase(F, { percentuale: 25 }))).rejects.toMatchObject(
+        { code: "42501" },
+      );
+    }),
+  );
+  it(
+    "rejects order-wide progress for a phase-only execution grant",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      await expect(
+        insert({ percentuale_avanzamento: 25 }),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it(
+    "permits the existing whole-order assignee to declare order progress",
+    isolated(async () => {
+      await owner();
+      await q(
+        "UPDATE order_campo_assignments SET da_lavori=false WHERE user_id=$1",
+        [U],
+      );
+      await policy({ "5": "allow" });
+      expect((await insert({ percentuale_avanzamento: 25 })).rows).toHaveLength(
+        1,
+      );
+    }),
+  );
+  it(
+    "accepts a measured child of the authoritative assigned phase",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      expect(
+        (
+          await insert(
+            phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] }),
+          )
+        ).rows,
+      ).toHaveLength(1);
+    }),
+  );
+  it(
+    "rejects another phase when only progress has an explicit grant",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      await expect(
+        insert(phase(F2, { sottofasi_avanzate: [{ id: S2, quantita: 2 }] })),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it(
+    "does not borrow a measured child from another parent",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      await expect(
+        insert(phase(F, { sottofasi_avanzate: [{ id: S2, quantita: 2 }] })),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it(
+    "cannot turn stale materialized access into a current execution assignment",
+    isolated(async () => {
+      await owner();
+      await q("DELETE FROM order_employees WHERE employee_id=$1", [E]);
+      await policy({ "5": "allow" });
+      await expect(
+        insert(phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] })),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it(
+    "keeps an unready positive progress binding closed",
+    isolated(async () => {
+      await policy({ "5": "allow" }, false);
+      await expect(
+        insert(phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] })),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it(
+    "preserves saved declarations while only hours are corrected after a denial",
+    isolated(async () => {
+      await actor();
+      const id = (
+        await insert(phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] }))
+      ).rows[0].id;
+      await policy({ "5": "deny" });
+      expect(
+        (
+          await q(
+            "UPDATE campo_rapportini SET ore_lavorate=8,fasi_lavorate=fasi_lavorate WHERE id=$1 RETURNING id",
+            [id],
+          )
+        ).rows,
+      ).toHaveLength(1);
+    }),
+  );
+  it(
+    "does not grant progress through an explicit allow in read-only mode",
+    isolated(async () => {
+      await owner();
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=true WHERE user_id=$1 AND company_id=$2",
+        [U, A],
+      );
+      await policy({ "5": "allow" });
+      await expect(
+        insert(phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] })),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
 });
 describe("restrictive report payload scope, without a new report grant", () => {
   it(

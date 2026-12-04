@@ -127,6 +127,15 @@ try {
       "utf8",
     ),
   );
+  await setup.query(
+    readFileSync(
+      resolve(
+        root,
+        "supabase/migrations/20290810040000_action_permissions_field_report_progress.sql",
+      ),
+      "utf8",
+    ),
+  );
   checks += await verifyFieldAssignment(setup);
   const fieldBatch = await verifyFieldBatch(setup);
   checks += fieldBatch.checks;

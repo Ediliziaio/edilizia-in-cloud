@@ -47,6 +47,10 @@ interface NativeClient {
   query(sql: string, args?: unknown[]): Promise<FixtureResult>;
   end(): Promise<void>;
 }
+type CommandOutcome = {
+  value: FixtureResult | undefined;
+  error: { code: string } | undefined;
+};
 const nativeRequested = process.env.EIC_AUTH_QUANTITY_PG === "1";
 let db: FixtureDatabase;
 let nativeControl: NativeClient | undefined;
@@ -310,6 +314,33 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(`ALTER TABLE public.quantity_test_rights ADD COLUMN can_view_costs boolean DEFAULT true;
+    ALTER TABLE public.order_work_phase_voci ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY native_voci_costs ON public.order_work_phase_voci FOR SELECT TO authenticated
+      USING((SELECT r.can_view_costs FROM public.quantity_test_rights r WHERE r.actor=auth.uid()));`);
+  await db.exec(
+    "BEGIN;UPDATE public.quantity_test_rights SET can_view_costs=false",
+  );
+  await actor();
+  expect(
+    (
+      await query(
+        "SELECT * FROM public.rendiconto_lavorazioni_del_giorno($1,'rendiconto',NULL,'2026-12-04')",
+        [O],
+      )
+    ).rows.find((r) => r.sottofase_id === S),
+  ).toMatchObject({
+    quantita_contratto: "100",
+    unita: null,
+    voce_computo_id: null,
+  });
+  await db.exec("ROLLBACK;RESET ROLE");
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810050000_action_permissions_native_quantity_basis.sql",
+      "utf8",
+    ),
+  );
 }, 30_000);
 afterAll(async () => {
   try {
@@ -388,8 +419,11 @@ if (nativeRequested)
           [O, origin, D, JSON.stringify(payload)],
         )
         .then(
-          (value) => ({ value, error: undefined }),
-          (error) => ({ value: undefined, error: error as { code: string } }),
+          (value): CommandOutcome => ({ value, error: undefined }),
+          (error): CommandOutcome => ({
+            value: undefined,
+            error: error as { code: string },
+          }),
         );
     it("serializes repeated declarations without duplicate movements", async () => {
       await concurrent(async (one, two, wait) => {
@@ -522,12 +556,71 @@ describe("bounded native quantity compatibility writer", () => {
     }),
   );
   it(
+    "keeps units and technical references when native cost rows are hidden",
+    isolated(async () => {
+      await query("UPDATE quantity_test_rights SET can_view_costs=false");
+      await actor();
+      expect(
+        await scalar("SELECT count(*)::int FROM order_work_phase_voci"),
+      ).toBe(0);
+      const row = (await grid()).rows.find((r) => r.sottofase_id === S);
+      expect(row).toMatchObject({
+        quantita_contratto: "100",
+        unita: "m",
+        voce_computo_id: D,
+        modo: "quantita",
+      });
+      expect(Object.keys(row!)).toHaveLength(18);
+    }),
+  );
+  it(
+    "retains the technical count for a flat phase without revealing its cost rows",
+    isolated(async () => {
+      await query(
+        "INSERT INTO order_work_phase_voci(id,phase_id,quantita,unita) VALUES($1,$2,10,'m')",
+        [U, F],
+      );
+      await query("UPDATE quantity_test_rights SET can_view_costs=false");
+      await actor();
+      expect((await grid()).rows.find((r) => r.fase_id === F)).toMatchObject({
+        voci_disponibili: 1,
+      });
+      expect(
+        await scalar("SELECT count(*)::int FROM order_work_phase_voci"),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "binds every technical child to its actual phase",
+    isolated(async () => {
+      await actor();
+      await denied(() =>
+        query(
+          "SELECT * FROM private.authorization_native_quantity_basis($1,$2)",
+          [F, S],
+        ),
+      );
+      await denied(() =>
+        query(
+          "SELECT * FROM private.authorization_native_quantity_basis($1,NULL)",
+          [D],
+        ),
+      );
+    }),
+  );
+  it(
     "the new total is not an unassigned-field or membership-only grant",
     isolated(async () => {
       await query("UPDATE quantity_test_rights SET can_view=false");
       await actor();
       await denied(() =>
         scalar("SELECT private.authorization_native_quantity_total($1)", [S]),
+      );
+      await denied(() =>
+        query(
+          "SELECT * FROM private.authorization_native_quantity_basis($1,$2)",
+          [CHILD_PHASE, S],
+        ),
       );
     }),
   );
@@ -538,6 +631,12 @@ describe("bounded native quantity compatibility writer", () => {
       await actor();
       await denied(() =>
         scalar("SELECT private.authorization_native_quantity_total($1)", [S]),
+      );
+      await denied(() =>
+        query(
+          "SELECT * FROM private.authorization_native_quantity_basis($1,$2)",
+          [CHILD_PHASE, S],
+        ),
       );
     }),
   );
@@ -550,6 +649,12 @@ describe("bounded native quantity compatibility writer", () => {
       await actor();
       await denied(() =>
         scalar("SELECT private.authorization_native_quantity_total($1)", [S]),
+      );
+      await denied(() =>
+        query(
+          "SELECT * FROM private.authorization_native_quantity_basis($1,$2)",
+          [CHILD_PHASE, S],
+        ),
       );
     }),
   );
@@ -886,11 +991,15 @@ describe("bounded native quantity compatibility writer", () => {
           ]),
         ).toBe(false);
     for (const role of ["anon", "service_role"])
-      expect(
-        await scalar(
-          "SELECT has_function_privilege($1,'private.authorization_native_quantity_write(uuid,date,text,uuid,jsonb)','EXECUTE')",
-          [role],
-        ),
-      ).toBe(false);
+      for (const fn of [
+        "private.authorization_native_quantity_write(uuid,date,text,uuid,jsonb)",
+        "private.authorization_native_quantity_basis(uuid,uuid)",
+      ])
+        expect(
+          await scalar("SELECT has_function_privilege($1,$2,'EXECUTE')", [
+            role,
+            fn,
+          ]),
+        ).toBe(false);
   });
 });

@@ -454,6 +454,101 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     storedReports.length === 1 &&
       storedReports[0].id === "70000000-0000-4000-8000-000000000090",
   );
+  const savedProgressPolicy = (
+    await db.query(
+      "SELECT action_permissions FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+      [U, A],
+    )
+  ).rows[0].action_permissions;
+  await db.query(
+    "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.5'",
+  );
+  const progressRule = async (decision) =>
+    db.query(
+      "UPDATE staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.5}',$1::jsonb) WHERE user_id=$2 AND company_id=$3",
+      [JSON.stringify({ decision, scope: "assigned" }), U, A],
+    );
+  const measured = [
+    { phase_id: F, sottofasi_avanzate: [{ id: S, quantita: 2 }] },
+  ];
+  const ticks = [{ phase_id: F, percentuale: 100, sottofasi_fatte: [S] }];
+  await progressRule("deny");
+  const measuredDenied = await report(
+    "70000000-0000-4000-8000-000000000093",
+    measured,
+  );
+  check(
+    "Raw report quantity declaration cannot bypass a progress denial",
+    measuredDenied.status === 403 &&
+      measuredDenied.data.code === "42501" &&
+      measuredDenied.data.message.startsWith(
+        "Non puoi dichiarare nuovi avanzamenti.",
+      ),
+  );
+  const ticksAllowed = await report(
+    "70000000-0000-4000-8000-000000000094",
+    ticks,
+  );
+  check(
+    "Report state ticks stay independent from quantitative progress",
+    ticksAllowed.status === 201,
+  );
+  const hoursAllowed = await api(
+    "campo_rapportini?id=eq.70000000-0000-4000-8000-000000000094",
+    {
+      subject: U,
+      method: "PATCH",
+      body: { ore_lavorate: 6, fasi_lavorate: ticks },
+    },
+  );
+  check(
+    "Hours correction keeps the unchanged phase payload under a progress denial",
+    hoursAllowed.status === 204,
+  );
+  await progressRule("allow");
+  const measuredAllowed = await report(
+    "70000000-0000-4000-8000-000000000095",
+    measured,
+  );
+  check(
+    "Assigned measured work retains its native report write",
+    measuredAllowed.status === 201,
+  );
+  await progressRule("deny");
+  const savedHours = await api(
+    "campo_rapportini?id=eq.70000000-0000-4000-8000-000000000095",
+    {
+      subject: U,
+      method: "PATCH",
+      body: { ore_lavorate: 7, fasi_lavorate: measured },
+    },
+  );
+  check(
+    "Revoking new progress declarations does not erase the existing report during hours correction",
+    savedHours.status === 204,
+  );
+  const storedMeasurements = (
+    await db.query(
+      "SELECT fasi_lavorate,ore_lavorate FROM campo_rapportini WHERE id=$1",
+      ["70000000-0000-4000-8000-000000000095"],
+    )
+  ).rows[0];
+  check(
+    "Confirmed report hours and original measured declaration are both preserved",
+    storedMeasurements.ore_lavorate === "7" &&
+      JSON.stringify(storedMeasurements.fasi_lavorate) ===
+        JSON.stringify(measured),
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [JSON.stringify(savedProgressPolicy), U, A],
+  );
+  await db.query(
+    "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id='trasversale.5.5'",
+  );
+  await db.query(
+    "DELETE FROM campo_rapportini WHERE id IN('70000000-0000-4000-8000-000000000094','70000000-0000-4000-8000-000000000095')",
+  );
   const oldAssigned = await existingPhases();
   await db.query(
     "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",
@@ -588,7 +683,8 @@ export async function verifyFieldHttp(db, rpc, check, api) {
   });
   check(
     "Raw child REST writes cannot bypass the state command denial",
-    rawChildWriteDenied.status === 403 && rawChildWriteDenied.data.code === "42501",
+    rawChildWriteDenied.status === 403 &&
+      rawChildWriteDenied.data.code === "42501",
   );
   commandPolicy.actions["trasversale.5.4"].decision = "allow";
   await db.query(

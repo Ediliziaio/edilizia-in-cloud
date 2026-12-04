@@ -236,4 +236,51 @@ BEGIN
  IF EXISTS(SELECT 1 FROM private.authorization_field_mutation_frames) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_MUTATION_CONTEXT_LEAKED';END IF;
  IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>11 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
 END $stored_reopen$;
+
+SAVEPOINT report_progress_rules;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.5';
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.5}','{"decision":"deny","scope":"assigned"}')
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $report_progress_deny$
+DECLARE diagnostic_context text;
+BEGIN
+ BEGIN
+  UPDATE public.campo_rapportini_visibili SET fasi_lavorate='[{"phase_id":"af160000-0000-4000-a000-000000000042","sottofasi_avanzate":[{"id":"af160000-0000-4000-a000-000000000052","quantita":2}]}]'
+   WHERE id='af160000-0000-4000-a000-000000000070';
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_PROGRESS_DENY_BYPASSED';
+ EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM NOT LIKE 'Non puoi dichiarare nuovi avanzamenti.%' THEN RAISE;END IF;
+ END;
+ -- Parent percentage here is the aggregate of the state ticks; native approval
+ -- ignores it when children exist. It must not be mistaken for measurement.
+ UPDATE public.campo_rapportini_visibili SET fasi_lavorate='[{"phase_id":"af160000-0000-4000-a000-000000000042","percentuale":100,"sottofasi_fatte":["af160000-0000-4000-a000-000000000052"]}]',ore_lavorate=2
+  WHERE id='af160000-0000-4000-a000-000000000070';
+ IF NOT FOUND THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_HOURS_STATE_BLOCKED';END IF;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('REPORT_PROGRESS_DENY',SQLSTATE,diagnostic_context);
+END $report_progress_deny$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.5,decision}','"allow"')
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $report_progress_allow$
+DECLARE diagnostic_context text;
+BEGIN
+ UPDATE public.campo_rapportini_visibili SET fasi_lavorate='[{"phase_id":"af160000-0000-4000-a000-000000000042","sottofasi_avanzate":[{"id":"af160000-0000-4000-a000-000000000052","quantita":2}]}]'
+  WHERE id='af160000-0000-4000-a000-000000000070';
+ IF NOT FOUND THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_PROGRESS_ALLOW_BLOCKED';END IF;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('REPORT_PROGRESS_ALLOW',SQLSTATE,diagnostic_context);
+END $report_progress_allow$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.5,decision}','"deny"')
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+UPDATE public.campo_rapportini_visibili SET ore_lavorate=3,fasi_lavorate=fasi_lavorate WHERE id='af160000-0000-4000-a000-000000000070';
+RESET ROLE;
+ROLLBACK TO SAVEPOINT report_progress_rules;
+RELEASE SAVEPOINT report_progress_rules;
 ROLLBACK;

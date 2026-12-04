@@ -30,7 +30,8 @@ INSERT INTO public.order_work_subphases(id,phase_id,name,position,peso,fatta,per
  ('af260000-0000-4000-a000-000000000051','af260000-0000-4000-a000-000000000041','Unfrozen work',1,1,false,0,0,false,NULL,NULL,NULL),
  ('af260000-0000-4000-a000-000000000052','af260000-0000-4000-a000-000000000042','Private work',0,1,false,0,0,false,NULL,NULL,NULL);
 INSERT INTO public.order_work_phase_voci(id,company_id,order_id,phase_id,subphase_id,descrizione,quantita,unita,origine,origine_id)
- VALUES('af260000-0000-4000-a000-000000000060','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','af260000-0000-4000-a000-000000000041','af260000-0000-4000-a000-000000000051','Technical quantity',50,'m','piano','af260000-0000-4000-a000-000000000051');
+ VALUES('af260000-0000-4000-a000-000000000060','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','af260000-0000-4000-a000-000000000041','af260000-0000-4000-a000-000000000051','Technical quantity',50,'m','piano','af260000-0000-4000-a000-000000000051'),
+ ('af260000-0000-4000-a000-000000000061','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','af260000-0000-4000-a000-000000000040',NULL,'Flat phase technical item',20,'m','piano','af260000-0000-4000-a000-000000000040');
 INSERT INTO public.company_fasi_settings(company_id,chi_spunta) VALUES('af260000-0000-4000-a000-000000000001','tutti');
 INSERT INTO public.rendiconti_giornalieri(id,company_id,order_id,data,numero,stato,created_by) VALUES
  ('af260000-0000-4000-a000-000000000090','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','2026-12-04',1,'bozza','af260000-0000-4000-a000-000000000010'),
@@ -153,7 +154,9 @@ BEGIN
  IF public.has_permission_for_company(auth.uid(),'can_view_costs','af260000-0000-4000-a000-000000000001')
   OR public.has_permission_for_company(auth.uid(),'can_view_order_amounts','af260000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_FINANCIAL_FIXTURE';END IF;
  result:=pg_temp.quantity_native_grid('WITHOUT_FINANCIAL');
- IF jsonb_array_length(result)<>3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result) r WHERE r->>'sottofase_id'='af260000-0000-4000-a000-000000000051' AND r->>'quantita_contratto'='50' AND r->>'unita'='m') THEN
+ IF EXISTS(SELECT 1 FROM public.order_work_phase_voci WHERE order_id='af260000-0000-4000-a000-000000000030') THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_RAW_COSTS_OPENED';END IF;
+ IF jsonb_array_length(result)<>3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result) r WHERE r->>'sottofase_id'='af260000-0000-4000-a000-000000000051' AND r->>'quantita_contratto'='50' AND r->>'unita'='m' AND r->>'voce_computo_id'='af260000-0000-4000-a000-000000000060')
+  OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result) r WHERE r->>'fase_id'='af260000-0000-4000-a000-000000000040' AND r->>'voci_disponibili'='1') THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_GRID_FINANCIAL';END IF;
  result:=pg_temp.quantity_native_call('WITHOUT_FINANCIAL','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":20},{"sottofase_id":"af260000-0000-4000-a000-000000000050","quantita":10}]');
  IF (result->>'scritti')::integer<>2 THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_REPLACEMENT_RESULT';END IF;
