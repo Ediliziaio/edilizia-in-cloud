@@ -159,7 +159,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent struttura="scorrevole" className="w-[calc(100%-2rem)] max-w-3xl rounded-xl max-sm:w-full max-sm:rounded-none">
+      <DialogContent ampiezza="spazio" struttura="scorrevole" className="rounded-xl max-sm:w-full max-sm:rounded-none">
         <DialogHeader className="pr-8">
           <DialogTitle className="flex items-center gap-2">
             {entrata ? <ArrowDownLeft className="h-5 w-5 text-emerald-600" /> : <ArrowUpRight className="h-5 w-5 text-red-600" />}

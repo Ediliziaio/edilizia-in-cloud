@@ -317,6 +317,7 @@ jobs:
           src/test/ui/contestoFornitoreRicevuta.test.tsx
           src/test/ui/contestoFornitoreFetch.test.tsx
           src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/ui/fatturaRicevutaOperativa.test.tsx
           src/test/ui/collegamentiFattura.test.tsx
           src/test/ui/riepilogoDdtFattura.test.tsx
           src/test/security/fatturaDdtCommesse.test.ts
