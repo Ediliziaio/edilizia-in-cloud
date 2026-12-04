@@ -8,6 +8,7 @@ import {
   dispatchCompanyOpenWaQueue,
   enqueueCompanyOpenWa,
 } from "../../../supabase/functions/_shared/companyOpenWaQueue";
+import { validUuid } from "../../../supabase/functions/_shared/companyOpenWaPolicy";
 const SESSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   CONTACT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 let ctx: Awaited<ReturnType<typeof makeDb>>, admin: any;
@@ -88,6 +89,17 @@ async function row() {
   return (await ctx.db.query<any>("SELECT * FROM company_openwa_jobs")).rows[0];
 }
 describe("Persistent company automation queue", () => {
+  it("keeps database UUID identities through authorization and persisted queue records", async () => {
+    const actor = "93000000-0000-8000-7000-000000000099";
+    await ctx.db.query("INSERT INTO profiles(id,company_id) VALUES($1,$2)", [actor, A]);
+    await ctx.db.query("INSERT INTO user_roles VALUES($1,'company_staff')", [actor]);
+    const job = await enqueueCompanyOpenWa(admin, input({ actorId: actor }));
+    expect(job.status).toBe("queued");
+    expect(await row()).toMatchObject({ actor_id: actor, company_id: A });
+  });
+  it.each([null, {}, 123, "not-a-uuid", "93000000-0000-8000-7000-00000000009g", "93000000-0000-8000-7000-000000000099-extra"])("rejects malformed UUID input %s", (value) => {
+    expect(validUuid(value)).toBe(false);
+  });
   it("enqueues a provider/session-scoped job and deduplicates an unchanged source key", async () => {
     const first = await enqueueCompanyOpenWa(admin, input()),
       second = await enqueueCompanyOpenWa(admin, input());
