@@ -185,16 +185,17 @@ beforeAll(async () => {
         "utf8",
       ),
     );
-  // Test-only readiness. The candidate migration deliberately does not enable
-  // this contract until browser and the complete native callback chain pass.
+  // The actual migration enables only this completed seven-action contract.
   expect(
     await scalar(
       "SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'trasversale.2.%' AND binding_ready",
     ),
+  ).toBe(7);
+  expect(
+    await scalar(
+      "SELECT count(*)::int FROM private.authorization_actions WHERE binding_ready AND action_id NOT LIKE 'trasversale.1.%' AND action_id NOT LIKE 'trasversale.2.%'",
+    ),
   ).toBe(0);
-  await db.exec(
-    `UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'trasversale.2.%';`,
-  );
 }, 60_000);
 afterAll(async () => {
   await db?.close();
@@ -468,10 +469,49 @@ describe.runIf(nativeRequested)("native HR assignment concurrency", () => {
 });
 
 describe("finite HR site contract (actual migration, synthetic native boundary)", () => {
-  it("preserves the outer statement authorization across a nested native callback", tx(async () => {
-    const inner = "20000000-0000-4000-8000-000000000003";
-    await q("INSERT INTO hr_sedi(id,company_id,nome) VALUES($1,$2,'Inner before')",[inner,A]);
-    await db.exec(`CREATE FUNCTION public.hr_nested_callback_test() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+  it(
+    "keeps secondary-company HR names separate from full configuration and clock authority",
+    tx(async () => {
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,access_role,status) VALUES($1,$2,'company_staff','active')",
+        [AUTH_STAFF, B],
+      );
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,can_view_persone,can_edit_persone) VALUES($1,$2,true,false)",
+        [AUTH_STAFF, B],
+      );
+      await actor();
+      expect(
+        await scalar("SELECT count(*)::int FROM hr_sedi WHERE company_id=$1", [
+          B,
+        ]),
+      ).toBe(0);
+      expect(
+        await scalar(
+          "SELECT public.authorization_hr_site_references($1,'hr')",
+          [B],
+        ),
+      ).toEqual({
+        company_id: B,
+        purpose: "hr",
+        rows: [{ id: OTHER, nome: "Sede esterna", attiva: true }],
+      });
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_references($1,'clock')", [
+          B,
+        ]),
+      );
+    }),
+  );
+  it(
+    "preserves the outer statement authorization across a nested native callback",
+    tx(async () => {
+      const inner = "20000000-0000-4000-8000-000000000003";
+      await q(
+        "INSERT INTO hr_sedi(id,company_id,nome) VALUES($1,$2,'Inner before')",
+        [inner, A],
+      );
+      await db.exec(`CREATE FUNCTION public.hr_nested_callback_test() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
     BEGIN
      IF NEW.id='${SITE}'::uuid AND NEW.nome='Outer' THEN
       UPDATE public.hr_sedi SET nome='Inner after' WHERE id='${inner}'::uuid;
@@ -480,12 +520,21 @@ describe("finite HR site contract (actual migration, synthetic native boundary)"
      END IF;RETURN NEW;
     END$$;
     CREATE TRIGGER zz_hr_nested_callback_test BEFORE UPDATE ON hr_sedi FOR EACH ROW EXECUTE FUNCTION public.hr_nested_callback_test();`);
-    await rules({"trasversale.2.6":"allow","trasversale.2.2":"deny"});
-    expect((await command("aggiorna",SITE,{nome:"Outer"})).ok).toBe(true);
-    await db.exec("RESET ROLE");
-    expect(await scalar("SELECT nome FROM hr_sedi WHERE id=$1",[inner])).toBe("Inner after");
-    expect(await scalar("SELECT count(*)::int FROM private.authorization_hr_sites_frames")).toBe(0);
-  }));
+      await rules({ "trasversale.2.6": "allow", "trasversale.2.2": "deny" });
+      expect((await command("aggiorna", SITE, { nome: "Outer" })).ok).toBe(
+        true,
+      );
+      await db.exec("RESET ROLE");
+      expect(
+        await scalar("SELECT nome FROM hr_sedi WHERE id=$1", [inner]),
+      ).toBe("Inner after");
+      expect(
+        await scalar(
+          "SELECT count(*)::int FROM private.authorization_hr_sites_frames",
+        ),
+      ).toBe(0);
+    }),
+  );
   it(
     "keeps native clock references and GPS hints with configuration denied, without an HR profile",
     tx(async () => {
@@ -875,7 +924,11 @@ describe("finite HR site contract (actual migration, synthetic native boundary)"
       );
       expect((await command("elimina", SITE)).ok).toBe(true);
       await db.exec("RESET ROLE");
-      expect(await scalar("SELECT count(*)::int FROM private.authorization_hr_sites_frames")).toBe(0);
+      expect(
+        await scalar(
+          "SELECT count(*)::int FROM private.authorization_hr_sites_frames",
+        ),
+      ).toBe(0);
     }),
   );
   it(

@@ -1,8 +1,8 @@
 # Stato verificabile dell’implementazione
 
-Implementazione incompleta. Candidato 357b7fe29 pubblicato sul solo ramo di lavoro per CI isolata; nessun apply, modifica main o deploy di questo lavoro.
+Aggiornamento5 dicembre: sistema completo ancora in lavorazione sul solo ramo candidato; nessun apply, modifica main o deploy. Il catalogo conta405 azioni/92 risorse; il registro certifica 13 azioni, 392 restano da chiudere. Il gate di completezza deve continuare a bloccare la pubblicazione incompleta. Le sezioni seguenti conservano la cronologia dei checkpoint con i conteggi osservati in ciascuno, non lo stato corrente.
 
-La registrazione di 402 attività non dimostra l’enforcement di 402 attività. Il registro `shared/authorization/resource-contracts.json` certifica al momento il solo contratto Sedi (6 azioni). Restano 396 attività senza contratto completo: `scripts/authorization/coverage.mjs --release` deve e attualmente fa fallire il gate di pubblicazione. Non rimuovere o aggirare questo gate per far passare la CI.
+Il checkpoint a6b24c49c ha superato 14 job ordinari, inclusi ricostruzione completa, build e lint; due errori dei test sono stati corretti localmente, il controllo dei tipi aggiornato è PASS con zero errori. Il gate di copertura previsto resta attivo. La risorsa Sedi HR/GPS è implementata e ha superato la catena HR reale. Stato dettagliato: hr-sites-contract-audit.md. Prossima consegna: Configurazione Ordini nel blocco Organizzazione; Campo rimane congelato.
 
 ## Già implementato e collaudato localmente
 
@@ -286,3 +286,13 @@ PostgreSQL17 + browser isolato:27 PASS, inclusi tre casi concorrenti e gli11 con
 Aggiornamento raccordo HR:57 prove DOM/API/GPS PASS e ultimo nativo/browser v9 27 PASS con14 controlli browser, inclusa assegnazione dal solo elenco dei nomi e persistenza effettiva. Il runner prepara il grafo Vite prima della navigazione e chiude i propri processi anche su SIGTERM, con soglie pagina/azioni immutate. Una corsa intermedia v8 ha esaurito il tempo complessivo del laboratorio; cleanup del solo PostgREST locale rimasto aperto, nessun servizio produzione coinvolto. TSC v2 completato0; due aggiunte UI/test successive al suo avvio vanno incluse nella CI del blocco. Ancora aperti replay completo e rappresentazione delle altre combinazioni modifica/eliminazione senza consultazione; readiness false. Il piano ora contiene la matrice trasversale di casistiche e le sette consegne concrete del blocco Organizzazione. Configurazione ordini: audit di12 ingressi (5 SECDEF nativi/7 factory), sole letture, nessun corpo o ACL modificato.
 
 Chiusura codice della risorsa HR: contesti di modifica a campi limitati rendono utilizzabili GPS/anagrafica/eliminazione con consultazione generale negata. Server, UI e spiegazione dei diritti coerenti; nessuna concessione implicita a HR/account. La prova PostgreSQL della DELETE ha trovato il residuo di un frame figlio FK: corretta la gestione della pila per relazione, con marcatori vuoti e verifica attore, senza affidarsi alla profondità dell’AFTER. 29 prove native PASS incluse concorrenza/callback annidato; 17 controlli browser PASS e168 prove mirate/7file PASS prima dell’ultimo caso nativo aggiunto. Confine server materiale: checkpoint congelato da integrare/verificare anche sul replay storico, senza promozione anticipata della readiness.
+
+
+## Verifica integrata HR e correzioni circoscritte — 5 dicembre
+
+CI47442022855 su a6b24c49ca8db73fbe9400c851c4b26125ca32a7 terminata:14 job ordinari PASS, ricostruzione6760+74 PASS; worksite fallisce per cinque test Personale privi del nuovo mock permessi, TypeScript per quattro proprietà null della fixture client. Access supera i test funzionali e fallisce soltanto al gate6/405. Entrambi i deploy sono saltati.
+
+Riparazioni locali senza modificare le regole del prodotto o le soglie: annotazione HrSiteEditRecord e contesto permessi nativo nel vecchio test Personale.40 test PASS. Aggiunto confronto autorità primaria/secondaria: il diritto indipendente di modifica non finge di avere consultazione completa; i soli nomi HR restano disponibili a un lettore HR autorizzato anche nell’azienda secondaria.65 test mirati PASS,29 PostgreSQL17 PASS, un solo caso browser escluso da questa ripetizione nativa mirata. Controllo tipi completo aggiornato in corso, nessuna promozione readiness o produzione.
+
+
+Chiusura Sedi HR/GPS: controllo completo dei tipi aggiornato PASS0. Contratto hr_locations registrato con7 azioni; copertura13/405,392 pendenti. Migrazione e test ora verificano la readiness reale, senza abilitazione artificiale della fixture. Confronto aggiornato dei mapper:48 test/5file PASS, comprese le118 configurazioni correnti e tutti i4 staff Vulcano. Nessuna scrittura dei permessi reali, nessun apply/deploy. La successiva ricostruzione integrata deve includere anche il nuovo stato di registrazione.

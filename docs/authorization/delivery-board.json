@@ -3,8 +3,8 @@
   "activeBlock": "organization",
   "totalActions": 405,
   "totalResources": 92,
-  "verifiedActions": 6,
-  "pendingActions": 399,
+  "verifiedActions": 13,
+  "pendingActions": 392,
   "blocks": [
     {
       "id": "checkpoint",
@@ -28,7 +28,7 @@
       ],
       "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
       "total": 102,
-      "verified": 6
+      "verified": 13
     },
     {
       "id": "operations",
@@ -209,7 +209,7 @@
       "label": "Sedi, utenti e accessi",
       "block": "organization",
       "total": 36,
-      "verified": 6
+      "verified": 13
     },
     {
       "id": "formazione",
@@ -2807,49 +2807,49 @@
       "group": "struttura",
       "block": "organization",
       "total": 7,
-      "verified": 0,
+      "verified": 7,
       "actions": [
         {
           "id": "trasversale.2.1",
           "label": "Consultare sede operativa",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         },
         {
           "id": "trasversale.2.2",
           "label": "Gestire coordinate e raggio",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         },
         {
           "id": "trasversale.2.3",
           "label": "Assegnare personale",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         },
         {
           "id": "trasversale.2.4",
           "label": "Importare sede aziendale consentita",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         },
         {
           "id": "trasversale.2.5",
           "label": "Creare sede operativa",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         },
         {
           "id": "trasversale.2.6",
           "label": "Modificare anagrafica sede operativa",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         },
         {
           "id": "trasversale.2.7",
           "label": "Eliminare sede operativa nei limiti previsti",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "hr_locations"
         }
       ]
     },

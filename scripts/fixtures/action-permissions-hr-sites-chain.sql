@@ -27,9 +27,11 @@ INSERT INTO public.employees(id,company_id,user_id,first_name,last_name,is_activ
  VALUES('af170000-0000-4000-a000-000000000040','af170000-0000-4000-a000-000000000001','af170000-0000-4000-a000-000000000012','Synthetic','Person',true);
 SET LOCAL session_replication_role=origin;
 
-UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'trasversale.2.%';
 DO $chain$
 BEGIN
+ IF (SELECT count(*) FROM private.authorization_actions WHERE action_id LIKE 'trasversale.2.%' AND binding_ready)<>7 THEN
+  RAISE EXCEPTION 'HR site contract is not ready in the actual migration';
+ END IF;
  IF EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid IN('public.hr_sedi'::regclass,'public.hr_profili'::regclass) AND NOT tgisinternal AND tgenabled NOT IN('O','A'))
  OR (SELECT count(*) FROM pg_trigger WHERE tgrelid='public.hr_profili'::regclass AND NOT tgisinternal)<8 THEN
   RAISE EXCEPTION 'EIC_AUTH_HR_SITES_NATIVE_CHAIN_MISSING';

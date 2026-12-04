@@ -26,6 +26,45 @@
         "src/test/ui/sediPagina.test.tsx",
         "scripts/authorization/native.mjs"
       ]
+    },
+    {
+      "id": "hr_locations",
+      "actions": [
+        "trasversale.2.1",
+        "trasversale.2.2",
+        "trasversale.2.3",
+        "trasversale.2.4",
+        "trasversale.2.5",
+        "trasversale.2.6",
+        "trasversale.2.7"
+      ],
+      "migration": "supabase/migrations/20290810070000_action_permissions_hr_sites.sql",
+      "surfaces": [
+        "src/hooks/useHrSedi.ts",
+        "src/hooks/useHrSiteReferences.ts",
+        "src/lib/authorization/api.ts",
+        "src/pages/azienda/personale/tabs/TabSedi.tsx",
+        "src/pages/azienda/personale/PersonalePage.tsx",
+        "src/routes/companyRoutes.tsx",
+        "src/components/hr/HrProfiloSheet.tsx",
+        "src/components/calendar/mappa/MappaOperativa.tsx",
+        "src/hooks/campo/useCampoSedi.ts",
+        "src/hooks/useGPS.ts",
+        "src/hooks/useHrMensile.ts",
+        "src/pages/azienda/personale/TimbraturaKiosk.tsx",
+        "src/pages/azienda/personale/tabs/TabOrganigramma.tsx",
+        "src/pages/azienda/personale/tabs/TabRegiaHr.tsx",
+        "src/components/users/AuthorizationWorkspace.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsHrSites.test.ts",
+        "src/test/logic/actionPermissionsHrSitesClient.test.ts",
+        "src/test/logic/hrSiteReadAuthority.test.tsx",
+        "src/test/logic/hrOperationalGps.test.tsx",
+        "src/test/ui/organizzazioneHr.test.tsx",
+        "scripts/authorization/verify-hr-sites-browser.mjs",
+        "scripts/fixtures/action-permissions-hr-sites-chain.sql"
+      ]
     }
   ]
 }

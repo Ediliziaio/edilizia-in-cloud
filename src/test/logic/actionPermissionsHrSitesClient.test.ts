@@ -7,6 +7,7 @@ import {
   fetchHrSitePosition,
   fetchHrSiteEditContext,
   type HrSitePerson,
+  type HrSiteEditRecord,
 } from "@/lib/authorization/api";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks }));
@@ -26,7 +27,7 @@ beforeEach(() => {
 });
 describe("bounded HR site client", () => {
   it("accepts only the independently editable group and rejects hidden GPS fields", async () => {
-    const site = {
+    const site: HrSiteEditRecord = {
       id: "site",
       nome: "Sede",
       indirizzo: null,
@@ -35,12 +36,10 @@ describe("bounded HR site client", () => {
       cap: null,
       attiva: true,
     };
-    const abortSignal = vi
-      .fn()
-      .mockResolvedValue({
-        data: { company_id: "company", details: true, gps: false, site },
-        error: null,
-      });
+    const abortSignal = vi.fn().mockResolvedValue({
+      data: { company_id: "company", details: true, gps: false, site },
+      error: null,
+    });
     mocks.rpc.mockReturnValue({ abortSignal });
     expect(await fetchHrSiteEditContext("company", "site")).toEqual(site);
     abortSignal.mockResolvedValue({

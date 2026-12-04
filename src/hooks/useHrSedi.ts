@@ -15,6 +15,8 @@ import {
 
 export function useHrSiteAuthorization() {
   const permissions = usePermissions();
+  const companyId = useEffectiveCompanyId();
+  const { profile } = useAuth();
   const { decide } = useActionPermissions();
   const scoped =
     !!permissions.actionPolicyInvalid ||
@@ -23,9 +25,18 @@ export function useHrSiteAuthorization() {
         id.startsWith("trasversale.2.") && rule.decision !== "inherit",
     );
   const nativeEdit =
+    !!companyId &&
     !permissions.isLoading &&
     !permissions.solaLettura &&
     (permissions.isAdmin || permissions.canEditPersone);
+  // A secondary company is not admitted by the primary-company SELECT policy.
+  // Preserve readonly HR lookups; native RLS remains authoritative for them.
+  const nativeRead =
+    !!companyId &&
+    (permissions.isAdmin ||
+      profile?.company_id === companyId ||
+      permissions.canEditPersone ||
+      (permissions.solaLettura && permissions.canViewPersone));
   const allowed = (id: string, legacy = nativeEdit) =>
     !permissions.isLoading &&
     (id === "trasversale.2.1" || !permissions.solaLettura) &&
@@ -36,7 +47,7 @@ export function useHrSiteAuthorization() {
     revision: permissions.actionPermissionsRevision ?? 0,
     // HR site names/GPS already have native company-member read policies;
     // the HR module flag must not invent a new denial for those lookups.
-    view: allowed("trasversale.2.1", true),
+    view: allowed("trasversale.2.1", nativeRead),
     gps: allowed("trasversale.2.2"),
     assign: allowed("trasversale.2.3"),
     people:

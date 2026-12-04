@@ -4,7 +4,7 @@ Obiettivo: completare frontend e server di tutti i permessi, preservando il lavo
 
 ## Correzione del metodo
 
-Il catalogo contiene 405 azioni ma 92 risorse. La lavorazione precedente ha trattato troppi casi singoli come progetti separati, con molte ricostruzioni e CI complete prima di chiudere una risorsa. Il numero elevato di test non ha prodotto una copertura equivalente: oggi il registro certifica soltanto 6 azioni delle Sedi aziendali.
+Il catalogo contiene 405 azioni ma 92 risorse. La lavorazione precedente ha trattato troppi casi singoli come progetti separati, con molte ricostruzioni e CI complete prima di chiudere una risorsa. Il numero elevato di test non ha prodotto una copertura equivalente: al momento della revisione il registro certificava soltanto 6 azioni delle Sedi aziendali. Il 5 dicembre sono state chiuse anche le 7 azioni Sedi HR/GPS: 13/405 complessive.
 
 Da questo punto una risorsa si completa verticalmente: tutte le sue operazioni, superfici server, ambiti, collegamenti UI e regressioni. I componenti comuni già scritti si riusano. Nessuna riscrittura generale delle routine native o della sicurezza commerciale per accelerare artificialmente la copertura.
 
@@ -27,7 +27,7 @@ Il prossimo blocco funzionale dopo il congelamento è il passo 1. Le bozze Campo
 
 | Consegna | Risorse incluse | Azioni censite | Prova di uscita |
 | --- | --- | ---: | --- |
-| 1A | Sedi aziendali; sedi HR e GPS | 13 | Sedi aziendali già certificate. Raccordo HR implementato e verificato localmente; restano replay storico e controlli integrati; assegnazione, modifica parziale ed eliminazione senza consultazione generale sono collegate e verificate localmente. Timbrature e nomi nell’organigramma devono funzionare anche con configurazione GPS negata. |
+| 1A | Sedi aziendali; sedi HR e GPS | 13 | Consegna chiusa sul candidato: 13 azioni registrate. Replay HR reale, comandi concorrenti, browser ufficiale e tipi verificati; assegnazione, modifica parziale ed eliminazione indipendenti. Timbrature e nomi nell’organigramma restano operativi con configurazione GPS negata. Nessun apply/deploy. |
 | 1B | Configurazione ordini | 7 | Separare stati, modelli fasi/pagamenti, cartelle, rapportini, squadre e QR; verificare i12 ingressi server censiti e le scritture dirette. Le regole di compilazione dei rapportini devono restare leggibili dagli operai autorizzati. |
 | 1C | Profilo aziendale, personalizzazione, integrazioni, impostazioni economiche | 21 | Autorizzare soltanto i campi e gli storage pertinenti. Letture necessarie a login, intestazioni dei documenti e processi interni preservate. I controlli riservati alla piattaforma restano tali. |
 | 1D | Operai, personale HR, schede dipendenti | 13 | Separare dati organizzativi, paghe e dati riservati; verificare organigramma, responsabili, assegnazioni e callback account senza privilegi impliciti. |
