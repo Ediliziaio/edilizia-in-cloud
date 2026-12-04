@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non sei autorizzato a consultare le sedi HR.": "Du bist nicht berechtigt, die HR-Standorte anzusehen.",
+  "Assegna personale": "Personal zuweisen",
+  "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Wähle die Personen aus, die diesem Standort zugewiesen werden sollen. Andere Personaldaten bleiben unverändert.",
+  "Assegnazione non salvata. La selezione è ancora qui: aggiorna l’elenco e riprova.": "Zuweisung nicht gespeichert. Deine Auswahl bleibt erhalten: Aktualisiere die Liste und versuche es erneut.",
+  "Sedi HR e GPS": "HR-Standorte und GPS",
   "Carica altre fasi": "Weitere Phasen laden",
   "Scadenze calcolate dalla data fattura: {data}": "Fälligkeiten ab Rechnungsdatum berechnet: {data}",
   "Data scadenza rata {numero}": "Fälligkeit der Rate {numero}",

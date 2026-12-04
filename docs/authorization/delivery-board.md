@@ -1,12 +1,12 @@
 # Stato verificabile del piano permessi
 
-Catalogo: **402 azioni, 92 risorse**. Contratti certificati: **6/402**.
+Catalogo: **405 azioni, 92 risorse**. Contratti certificati: **6/405**.
 
 Generato da catalogo e registro dei contratti. «In bozza» comprende anche codice già scritto e testato ma con superfici ancora aperte.
 
 | Blocco | Azioni | Certificate |
 | --- | ---: | ---: |
-| 1. Organizzazione, configurazioni e accessi | 99 | 6 |
+| 1. Organizzazione, configurazioni e accessi | 102 | 6 |
 | 2. Operatività cantieri | 97 | 0 |
 | 3. Finanza e amministrazione | 53 | 0 |
 | 4. Comunicazioni e documenti | 57 | 0 |
@@ -30,7 +30,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Pagamenti e contabilità | 22 | 0 |
 | Costi, margini e report | 22 | 0 |
 | Personale | 13 | 0 |
-| Sedi, utenti e accessi | 33 | 6 |
+| Sedi, utenti e accessi | 36 | 6 |
 | Formazione | 11 | 0 |
 | Attività e calendari | 14 | 0 |
 | Listini e condizioni | 21 | 0 |
@@ -117,7 +117,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Attività del team | 2 | In bozza (0/2) |
 | Calendario del team | 2 | In bozza (0/2) |
 | Sedi aziendali | 6 | Certificata |
-| Sedi HR e GPS | 4 | In bozza (0/4) |
+| Sedi HR e GPS | 7 | In bozza (0/7) |
 | Gestione account | 6 | In bozza (0/6) |
 | Ruoli e autorizzazioni | 8 | In bozza (0/8) |
 | Incarico operativo | 8 | In bozza (0/8) |

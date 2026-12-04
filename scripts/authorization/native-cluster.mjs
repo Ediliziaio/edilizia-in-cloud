@@ -9,7 +9,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixture = process.argv[2];
 if (!fixture) throw new Error("Provide the synthetic fixture file.");
 const quantityTest = process.env.EIC_AUTH_QUANTITY_PG === "1";
-if (quantityTest && process.env.EIC_AUTH_HTTP_TEST === "1")
+const hrSitesTest = process.env.EIC_AUTH_HR_SITES_PG === "1";
+if (
+  [quantityTest, hrSitesTest, process.env.EIC_AUTH_HTTP_TEST === "1"].filter(
+    Boolean,
+  ).length > 1
+)
   throw Error("Choose one isolated native quantity or HTTP contract.");
 const directory = mkdtempSync(
   join(process.env.EIC_QA_CLUSTER_ROOT || tmpdir(), "eic-action-permissions-"),
@@ -54,16 +59,23 @@ try {
   const result = spawnSync(
     process.execPath,
     [
-      ...(quantityTest
+      ...(quantityTest || hrSitesTest
         ? [
             join(root, "node_modules/vitest/vitest.mjs"),
             "run",
-            "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+            hrSitesTest
+              ? "src/test/logic/actionPermissionsHrSites.test.ts"
+              : "src/test/logic/actionPermissionsNativeQuantity.test.ts",
             "--maxWorkers=1",
             // CI mounts the checkout read-only inside the isolated database
             // container: keep config transformation and results in memory.
             "--config",
-            join(root, "scripts/authorization/quantity.vitest.config.mjs"),
+            join(
+              root,
+              hrSitesTest
+                ? "scripts/authorization/hr-sites.vitest.config.mjs"
+                : "scripts/authorization/quantity.vitest.config.mjs",
+            ),
             "--configLoader=native",
             "--cache=false",
           ]
@@ -80,7 +92,7 @@ try {
     {
       cwd: root,
       encoding: "utf8",
-      timeout: 60_000,
+      timeout: process.env.EIC_AUTH_HR_SITES_BROWSER === "1" ? 120_000 : 60_000,
       env: { ...process.env, EIC_AUTH_LOCAL_TEST: "1" },
     },
   );

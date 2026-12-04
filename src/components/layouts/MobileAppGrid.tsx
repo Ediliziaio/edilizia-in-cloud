@@ -10,6 +10,7 @@
  *   4) Layout compatto: meno padding verticale → +30% info a colpo d'occhio
  */
 import { isCompanyPathAvailable } from "@/lib/companyManagementMode";
+import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { useMemo, useEffect, useState, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { X, Search, Clock, Settings as SettingsIcon } from "lucide-react";
@@ -311,7 +312,8 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
           return true;
         });
       }
-      return items.filter((item) => {
+      return items.map(item => item.url === "/azienda/personale" && !permissions.isAdmin && !permissions.canViewPersone
+        ? { ...item, title: "Sedi HR e GPS" } : item).filter((item) => {
         if (item.garePilotOnly && !showGarePilot) return false;
         if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
           if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
@@ -322,6 +324,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
         } else if (
           item.permissionKey &&
           permissions[item.permissionKey as keyof typeof permissions] !== true &&
+          !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
           !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
         ) {
           return false;

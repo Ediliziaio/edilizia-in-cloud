@@ -5,6 +5,7 @@ import { Users, Clock, CalendarDays, FileText, MapPin, CalendarCheck, Network, R
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { usePermissions } from "@/hooks/usePermissions";
 // 2026-05-27 (perf fix P0): tab lazy-loaded.
 // PRIMA: 12 tab import statici → chunk PersonalePage 559KB (talent-profile,
 // charts, calendari, GPS, ecc. tutti caricati anche se l'utente apre solo
@@ -73,6 +74,11 @@ function TabFallback() {
 
 export default function PersonalePage() {
   const companyId = useEffectiveCompanyId();
+  const permissions = usePermissions();
+  // An isolated site grant must not mount payroll, private HR records or the
+  // dashboard queries. Full HR access continues to use the original page.
+  if (!permissions.isAdmin && !permissions.canViewPersone)
+    return <Suspense fallback={<TabFallback />}><TabSedi key={companyId || "no-company"} /></Suspense>;
   return <PersonaleContent key={companyId || "no-company"} />;
 }
 

@@ -13,6 +13,23 @@ import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type { OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
+  authorization_hr_site_command: {
+    Args: {
+      _company: string;
+      _command: string;
+      _id: string | null;
+      _payload: Json;
+    };
+    Returns: Json;
+  };
+  authorization_hr_site_assign: {
+    Args: { _company: string; _site: string | null; _people: Json };
+    Returns: Json;
+  };
+  authorization_hr_site_people: {
+    Args: { _company: string; _after: string | null; _limit: number };
+    Returns: Json;
+  };
   authorization_field_progress_permissions: {
     Args: { _company: string; _order: string; _phases: string[] };
     Returns: Json;
@@ -107,6 +124,133 @@ type AuthorizationDatabase = {
 // Reuse the authenticated runtime client. This RPC-only type surface avoids
 // intersecting the entire generated business schema for every new command.
 const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+export async function executeHrSiteCommand(
+  companyId: string,
+  command: "crea" | "aggiorna" | "elimina" | "importa",
+  id: string | null,
+  payload: Record<string, string | number | boolean | null> = {},
+): Promise<{ id?: string; imported?: number }> {
+  const { data, error } = await client.rpc("authorization_hr_site_command", {
+    _company: companyId,
+    _command: command,
+    _id: id,
+    _payload: payload,
+  });
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.ok !== true ||
+    (command === "importa"
+      ? !Number.isSafeInteger(data.imported) ||
+        Number(data.imported) < 0 ||
+        Object.keys(data).some((k) => !["ok", "imported"].includes(k))
+      : typeof data.id !== "string" ||
+        !data.id ||
+        (id !== null && data.id !== id) ||
+        Object.keys(data).some((k) => !["ok", "id"].includes(k)))
+  )
+    throw new Error("Il server non ha confermato l’operazione sulla sede HR.");
+  return command === "importa"
+    ? { imported: data.imported as number }
+    : { id: data.id as string };
+}
+
+export interface HrSitePerson {
+  id: string;
+  nome: string;
+  cognome: string;
+  mansione: string | null;
+  sede_id: string | null;
+  attivo: boolean | null;
+}
+export async function fetchHrSitePeople(
+  companyId: string,
+  signal?: AbortSignal,
+): Promise<HrSitePerson[]> {
+  let after: string | null = null;
+  const people: HrSitePerson[] = [];
+  for (;;) {
+    let request = client.rpc("authorization_hr_site_people", {
+      _company: companyId,
+      _after: after,
+      _limit: 500,
+    });
+    if (signal) request = request.abortSignal(signal);
+    const { data, error } = await request;
+    if (error) throw error;
+    if (
+      !isPlainRecord(data) ||
+      data.company_id !== companyId ||
+      !Array.isArray(data.people) ||
+      data.people.length > 500 ||
+      Object.keys(data).some((k) => !["company_id", "people"].includes(k))
+    )
+      throw new Error("Elenco persone per sede HR non valido.");
+    let previous = after;
+    for (const person of data.people) {
+      if (
+        !isPlainRecord(person) ||
+        typeof person.id !== "string" ||
+        !person.id ||
+        (previous !== null && person.id <= previous) ||
+        typeof person.nome !== "string" ||
+        typeof person.cognome !== "string" ||
+        !(person.mansione === null || typeof person.mansione === "string") ||
+        !(person.sede_id === null || typeof person.sede_id === "string") ||
+        !(person.attivo === null || typeof person.attivo === "boolean") ||
+        Object.keys(person).length !== 6 ||
+        Object.keys(person).some(
+          (k) =>
+            ![
+              "id",
+              "nome",
+              "cognome",
+              "mansione",
+              "sede_id",
+              "attivo",
+            ].includes(k),
+        )
+      )
+        throw new Error("Elenco persone per sede HR non valido.");
+      people.push(person as unknown as HrSitePerson);
+      previous = person.id;
+    }
+    if (data.people.length < 500) return people;
+    after = previous;
+  }
+}
+
+export async function assignHrSitePeople(
+  companyId: string,
+  siteId: string | null,
+  people: { id: string; previous_sede_id: string | null }[],
+): Promise<number> {
+  if (
+    !people.length ||
+    people.length > 1000 ||
+    new Set(people.map((p) => p.id)).size !== people.length
+  )
+    throw new Error("Seleziona da 1 a 1000 persone differenti.");
+  const { data, error } = await client.rpc("authorization_hr_site_assign", {
+    _company: companyId,
+    _site: siteId,
+    _people: people,
+  });
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.ok !== true ||
+    !Number.isSafeInteger(data.changed) ||
+    Number(data.changed) < 0 ||
+    Number(data.changed) > people.length ||
+    Object.keys(data).some((k) => !["ok", "changed"].includes(k))
+  )
+    throw new Error(
+      "Il server non ha confermato l’assegnazione della sede HR.",
+    );
+  return data.changed as number;
+}
 
 export interface FieldProgressPermissions {
   actorId: string;

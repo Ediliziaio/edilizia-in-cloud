@@ -71,7 +71,7 @@ describe("server action permissions persistence", () => {
     ).toBe(true);
     expect(
       await scalar("SELECT count(*)::int FROM private.authorization_actions"),
-    ).toBe(402);
+    ).toBe(405);
   });
   it("is replayable without backfilling existing accounts", async () => {
     await owner();

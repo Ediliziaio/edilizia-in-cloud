@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non sei autorizzato a consultare le sedi HR.": "Nu ai permisiunea să consulți sediile HR.",
+  "Assegna personale": "Alocă personal",
+  "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Selectează persoanele de alocat sediului. Celelalte date ale personalului rămân neschimbate.",
+  "Assegnazione non salvata. La selezione è ancora qui: aggiorna l’elenco e riprova.": "Alocarea nu a fost salvată. Selecția ta este păstrată: actualizează lista și încearcă din nou.",
+  "Sedi HR e GPS": "Sedii HR și GPS",
   "Carica altre fasi": "Încarcă alte faze",
   "Scadenze calcolate dalla data fattura: {data}": "Scadențe calculate de la data facturii: {data}",
   "Data scadenza rata {numero}": "Data scadenței pentru rata {numero}",

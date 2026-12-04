@@ -3792,6 +3792,42 @@
     "readOnlyBlocked": true
   },
   {
+    "id": "trasversale.2.5",
+    "resource": "Sedi HR e GPS",
+    "label": "Creare sede operativa",
+    "area": "Persone e organizzazione",
+    "legacyView": "canViewPersone",
+    "legacyEdit": "canEditPersone",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
+    "id": "trasversale.2.6",
+    "resource": "Sedi HR e GPS",
+    "label": "Modificare anagrafica sede operativa",
+    "area": "Persone e organizzazione",
+    "legacyView": "canViewPersone",
+    "legacyEdit": "canEditPersone",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
+    "id": "trasversale.2.7",
+    "resource": "Sedi HR e GPS",
+    "label": "Eliminare sede operativa nei limiti previsti",
+    "area": "Persone e organizzazione",
+    "legacyView": "canViewPersone",
+    "legacyEdit": "canEditPersone",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
     "id": "trasversale.3.1",
     "resource": "Gestione account",
     "label": "Creare o invitare utente",

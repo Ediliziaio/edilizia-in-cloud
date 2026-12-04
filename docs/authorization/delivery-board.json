@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "activeBlock": "checkpoint",
-  "totalActions": 402,
+  "activeBlock": "organization",
+  "totalActions": 405,
   "totalResources": 92,
   "verifiedActions": 6,
-  "pendingActions": 396,
+  "pendingActions": 399,
   "blocks": [
     {
       "id": "checkpoint",
@@ -27,7 +27,7 @@
         "agenda"
       ],
       "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
-      "total": 99,
+      "total": 102,
       "verified": 6
     },
     {
@@ -208,7 +208,7 @@
       "id": "struttura",
       "label": "Sedi, utenti e accessi",
       "block": "organization",
-      "total": 33,
+      "total": 36,
       "verified": 6
     },
     {
@@ -2806,7 +2806,7 @@
       "resource": "Sedi HR e GPS",
       "group": "struttura",
       "block": "organization",
-      "total": 4,
+      "total": 7,
       "verified": 0,
       "actions": [
         {
@@ -2830,6 +2830,24 @@
         {
           "id": "trasversale.2.4",
           "label": "Importare sede aziendale consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.2.5",
+          "label": "Creare sede operativa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.2.6",
+          "label": "Modificare anagrafica sede operativa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.2.7",
+          "label": "Eliminare sede operativa nei limiti previsti",
           "state": "pending",
           "contract": null
         }

@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   sync: vi.fn(),
   retry: vi.fn(),
   import: vi.fn(),
+  assign: vi.fn(),
+  deniedSiteActions: [] as string[],
   company: "demo",
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({
@@ -51,6 +53,18 @@ vi.mock("@/hooks/useOrganigramma", () => ({
   useSyncFromEmployees: () => ({ mutate: state.sync }),
 }));
 vi.mock("@/hooks/useHrSedi", () => ({
+  useHrSiteAuthorization: () => ({
+    scoped: state.deniedSiteActions.length > 0,
+    view: !state.deniedSiteActions.includes("view"),
+    people: true,
+    ...Object.fromEntries(
+      ["create", "edit", "gps", "assign", "import", "delete"].map((key) => [
+        key,
+        !state.readOnly && !state.deniedSiteActions.includes(key),
+      ]),
+    ),
+  }),
+  useAssignHrSitePeople: () => ({ mutate: state.assign, isPending: false }),
   useHrSedi: () => ({
     data: state.sites,
     isLoading: state.loading,
@@ -135,6 +149,7 @@ beforeEach(() => {
     peopleError: false,
     loading: false,
     readOnly: false,
+    deniedSiteActions: [],
     company: "demo",
   });
   vi.clearAllMocks();
@@ -264,6 +279,98 @@ describe("organigramma: flussi e regressioni", () => {
 });
 
 describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
+  it("creates a site without granting or submitting GPS changes", () => {
+    state.deniedSiteActions = ["gps", "edit", "delete", "import", "assign"];
+    mount(<TabSedi />);
+    expect(screen.queryByText("Consultazione in sola lettura.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Nuova sede" }));
+    expect(screen.getByLabelText("Latitudine")).toBeDisabled();
+    expect(screen.getByLabelText("Raggio consentito (metri)")).toBeDisabled();
+    changeFormControl(screen.getByLabelText("Nome sede *"), {
+      target: { value: "Nuova" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Crea sede" }));
+    expect(state.create).toHaveBeenCalledWith(
+      expect.objectContaining({ nome: "Nuova" }),
+      expect.any(Object),
+    );
+    expect(state.create.mock.calls[0][0]).not.toHaveProperty("lat");
+    expect(state.create.mock.calls[0][0]).not.toHaveProperty("raggio_mt");
+  });
+  it("GPS-only editing keeps anagrafica disabled and sends only the changed coordinate", () => {
+    state.deniedSiteActions = ["edit", "create", "delete"];
+    mount(<TabSedi />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configura sede Roma" }),
+    );
+    expect(screen.getByLabelText("Nome sede *")).toBeDisabled();
+    expect(screen.getByLabelText("Latitudine")).not.toBeDisabled();
+    changeFormControl(screen.getByLabelText("Latitudine"), {
+      target: { value: "42" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Salva configurazione" }),
+    );
+    expect(state.save).toHaveBeenCalledWith(
+      { id: "s2", lat: 42 },
+      expect.any(Object),
+    );
+  });
+  it("anagrafica-only editing does not re-submit unchanged GPS values", () => {
+    state.deniedSiteActions = ["gps"];
+    mount(<TabSedi />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configura sede Roma" }),
+    );
+    changeFormControl(screen.getByLabelText("Nome sede *"), {
+      target: { value: "Nuova Roma" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Salva configurazione" }),
+    );
+    expect(state.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "s2", nome: "Nuova Roma" }),
+      expect.any(Object),
+    );
+    expect(state.save.mock.calls[0][0]).not.toHaveProperty("lat");
+  });
+  it("a read revocation hides an already open site detail without clearing an edit draft", () => {
+    const view = mount(<TabSedi />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dettagli sede Milano" }),
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Milano");
+    state.deniedSiteActions = ["view"];
+    view.rerender(
+      <MemoryRouter>
+        <TabSedi />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Milano" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Non sei autorizzato");
+  });
+  it("assigns selected people together without changing payroll or permissions", () => {
+    mount(<TabSedi />);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Assegna personale" })[1],
+    );
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("checkbox", { name: "Anna Rossi" }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Salva assegnazione" }),
+    );
+    expect(state.assign).toHaveBeenCalledWith(
+      {
+        siteId: "s2",
+        people: [expect.objectContaining({ id: "Anna", sede_id: "s1" })],
+      },
+      expect.any(Object),
+    );
+    expect(state.save).not.toHaveBeenCalled();
+  });
   it("separates active from GPS-configured and filters without writes", () => {
     mount(<TabSedi />);
     expect(

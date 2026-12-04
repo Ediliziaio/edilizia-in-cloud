@@ -1,15 +1,70 @@
 {
   "version": 1,
   "objective": "Completare tutte le autorizzazioni frontend/server conservando gli accessi legittimi esistenti, poi pubblicare dopo il collaudo.",
-  "activeBlock": "checkpoint",
+  "activeBlock": "organization",
   "blocks": [
-    {"id":"checkpoint","order":0,"label":"Congelare e verificare il candidato attuale","groups":[],"deliverable":"Checkpoint riproducibile, tipi corretti e limiti espliciti; nessuna nuova funzionalità durante la chiusura."},
-    {"id":"organization","order":1,"label":"Organizzazione, configurazioni e accessi","groups":["struttura","impostazioni","personale","formazione","agenda"],"deliverable":"Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda."},
-    {"id":"operations","order":2,"label":"Operatività cantieri","groups":["commesse","lavori","acquisti","magazzino","assistenza","sicurezza"],"deliverable":"Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti."},
-    {"id":"finance","order":3,"label":"Finanza e amministrazione","groups":["fatture","contabilita","analisi"],"deliverable":"Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati."},
-    {"id":"communications","order":4,"label":"Comunicazioni e documenti","groups":["email","chat","comunicazioni","documenti"],"deliverable":"Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria."},
-    {"id":"sales","order":5,"label":"Clienti, vendite e listini","groups":["clienti","vendite","listino"],"deliverable":"Clienti, pipeline e opportunità, preventivi/contratti, listini, sconti e provvigioni con ambiti distinti."},
-    {"id":"automation","order":6,"label":"Automazioni e AI","groups":["automazioni"],"deliverable":"Operazioni manuali, lavori accodati, attori dei servizi e processi interni verificati separatamente."}
+    {
+      "id": "checkpoint",
+      "order": 0,
+      "label": "Congelare e verificare il candidato attuale",
+      "groups": [],
+      "deliverable": "Checkpoint riproducibile, tipi corretti e limiti espliciti; nessuna nuova funzionalità durante la chiusura."
+    },
+    {
+      "id": "organization",
+      "order": 1,
+      "label": "Organizzazione, configurazioni e accessi",
+      "groups": [
+        "struttura",
+        "impostazioni",
+        "personale",
+        "formazione",
+        "agenda"
+      ],
+      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda."
+    },
+    {
+      "id": "operations",
+      "order": 2,
+      "label": "Operatività cantieri",
+      "groups": [
+        "commesse",
+        "lavori",
+        "acquisti",
+        "magazzino",
+        "assistenza",
+        "sicurezza"
+      ],
+      "deliverable": "Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti."
+    },
+    {
+      "id": "finance",
+      "order": 3,
+      "label": "Finanza e amministrazione",
+      "groups": ["fatture", "contabilita", "analisi"],
+      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati."
+    },
+    {
+      "id": "communications",
+      "order": 4,
+      "label": "Comunicazioni e documenti",
+      "groups": ["email", "chat", "comunicazioni", "documenti"],
+      "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria."
+    },
+    {
+      "id": "sales",
+      "order": 5,
+      "label": "Clienti, vendite e listini",
+      "groups": ["clienti", "vendite", "listino"],
+      "deliverable": "Clienti, pipeline e opportunità, preventivi/contratti, listini, sconti e provvigioni con ambiti distinti."
+    },
+    {
+      "id": "automation",
+      "order": 6,
+      "label": "Automazioni e AI",
+      "groups": ["automazioni"],
+      "deliverable": "Operazioni manuali, lavori accodati, attori dei servizi e processi interni verificati separatamente."
+    }
   ],
   "completionCriteria": [
     "Risorsa completa: letture, creazione, modifica, eliminazione e azioni speciali presenti nel catalogo hanno superfici server censite e collegate.",

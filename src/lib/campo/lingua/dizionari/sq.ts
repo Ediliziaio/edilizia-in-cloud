@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non sei autorizzato a consultare le sedi HR.": "Nuk ke leje të shikosh selitë e personelit.",
+  "Assegna personale": "Cakto personelin",
+  "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Zgjidh personat që do t’i caktohen selisë. Të dhënat e tjera të personelit mbeten të pandryshuara.",
+  "Assegnazione non salvata. La selezione è ancora qui: aggiorna l’elenco e riprova.": "Caktimi nuk u ruajt. Zgjedhja jote është ruajtur: përditëso listën dhe provo përsëri.",
+  "Sedi HR e GPS": "Selitë e personelit dhe GPS",
   "Carica altre fasi": "Ngarko faza të tjera",
   "Scadenze calcolate dalla data fattura: {data}": "Afatet llogariten nga data e faturës: {data}",
   "Data scadenza rata {numero}": "Data e afatit për këstin {numero}",

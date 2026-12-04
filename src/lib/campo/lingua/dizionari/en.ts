@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non sei autorizzato a consultare le sedi HR.": "You are not authorized to view HR sites.",
+  "Assegna personale": "Assign staff",
+  "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Select the people to assign to this site. Other personnel data stays unchanged.",
+  "Assegnazione non salvata. La selezione è ancora qui: aggiorna l’elenco e riprova.": "Assignment not saved. Your selection is still here: refresh the list and try again.",
+  "Sedi HR e GPS": "HR sites and GPS",
   "Carica altre fasi": "Load more phases",
   "Scadenze calcolate dalla data fattura: {data}": "Due dates calculated from invoice date: {data}",
   "Data scadenza rata {numero}": "Due date for installment {numero}",

@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non sei autorizzato a consultare le sedi HR.": "Vous n’êtes pas autorisé à consulter les sites RH.",
+  "Assegna personale": "Affecter du personnel",
+  "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Sélectionnez les personnes à affecter au site. Les autres données du personnel restent inchangées.",
+  "Assegnazione non salvata. La selezione è ancora qui: aggiorna l’elenco e riprova.": "Affectation non enregistrée. Votre sélection est conservée : actualisez la liste et réessayez.",
+  "Sedi HR e GPS": "Sites RH et GPS",
   "Carica altre fasi": "Charger d’autres phases",
   "Scadenze calcolate dalla data fattura: {data}": "Échéances calculées à partir de la date de facture : {data}",
   "Data scadenza rata {numero}": "Date d’échéance de la mensualité {numero}",

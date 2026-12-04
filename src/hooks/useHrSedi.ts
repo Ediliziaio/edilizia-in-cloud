@@ -4,6 +4,64 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrSede } from "@/types/hr";
 import { toast } from "sonner";
 import { validateSedeGps } from "@/lib/personale/organizzazione";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useActionPermissions } from "@/contexts/ActionPermissionsContext";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  executeHrSiteCommand,
+  fetchHrSitePeople,
+  assignHrSitePeople,
+} from "@/lib/authorization/api";
+
+export function useHrSiteAuthorization() {
+  const permissions = usePermissions();
+  const { decide } = useActionPermissions();
+  const scoped =
+    !!permissions.actionPolicyInvalid ||
+    Object.entries(permissions.actionPolicy?.actions ?? {}).some(
+      ([id, rule]) =>
+        id.startsWith("trasversale.2.") && rule.decision !== "inherit",
+    );
+  const nativeEdit =
+    !permissions.isLoading &&
+    !permissions.solaLettura &&
+    (permissions.isAdmin || permissions.canEditPersone);
+  const allowed = (id: string, legacy = nativeEdit) =>
+    !permissions.isLoading && decide(id, legacy).allowed;
+  return {
+    scoped,
+    revision: permissions.actionPermissionsRevision ?? 0,
+    // HR site names/GPS already have native company-member read policies;
+    // the HR module flag must not invent a new denial for those lookups.
+    view: allowed("trasversale.2.1", true),
+    gps: allowed("trasversale.2.2"),
+    assign: allowed("trasversale.2.3"),
+    people:
+      permissions.isAdmin ||
+      permissions.canViewPersone ||
+      allowed("trasversale.2.3"),
+    import: allowed("trasversale.2.4"),
+    create: allowed("trasversale.2.5"),
+    edit: allowed("trasversale.2.6"),
+    delete: allowed("trasversale.2.7"),
+  };
+}
+const siteFields = [
+  "nome",
+  "indirizzo",
+  "citta",
+  "provincia",
+  "cap",
+  "lat",
+  "lng",
+  "raggio_mt",
+  "attiva",
+] as const;
+function sitePayload(data: Partial<HrSede>) {
+  return Object.fromEntries(
+    siteFields.filter((k) => data[k] !== undefined).map((k) => [k, data[k]!]),
+  ) as Record<string, string | number | boolean | null>;
+}
 
 export interface HrSedePersona {
   id: string;
@@ -17,10 +75,23 @@ export interface HrSedePersona {
 /** Only organizational fields; never fetch payroll or private profile details for site cards. */
 export function useHrSedePeople() {
   const companyId = useEffectiveCompanyId();
+  const access = useHrSiteAuthorization();
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["hr-sedi-persone", companyId],
-    enabled: !!companyId,
+    queryKey: [
+      "hr-sedi-persone",
+      companyId,
+      user?.id,
+      access.revision,
+      access.scoped,
+    ],
+    enabled: !!companyId && access.people,
     queryFn: async ({ signal }) => {
+      if (access.scoped)
+        return (await fetchHrSitePeople(companyId!, signal)).map((p) => ({
+          ...p,
+          attivo: p.attivo === true,
+        }));
       const people: HrSedePersona[] = [];
       for (let from = 0; ; from += 500) {
         const { data, error } = await supabase
@@ -53,16 +124,19 @@ function assertGps(data: Partial<HrSede>) {
 
 export function useHrSedi() {
   const companyId = useEffectiveCompanyId();
+  const { user } = useAuth();
+  const access = useHrSiteAuthorization();
 
   return useQuery({
-    queryKey: ["hr-sedi", companyId],
-    enabled: !!companyId,
-    queryFn: async () => {
+    queryKey: ["hr-sedi", companyId, user?.id, access.revision],
+    enabled: !!companyId && access.view,
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("hr_sedi")
         .select("*")
         .eq("company_id", companyId!)
-        .order("nome");
+        .order("nome")
+        .abortSignal(signal);
       if (error) throw error;
       return (data || []) as HrSede[];
     },
@@ -74,11 +148,16 @@ export function useHrSedi() {
 export function useCreateHrSede() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
+  const access = useHrSiteAuthorization();
 
   return useMutation({
     mutationFn: async (data: Partial<HrSede>) => {
       if (!companyId) throw new Error("companyId required");
       assertGps(data);
+      if (access.scoped) {
+        await executeHrSiteCommand(companyId, "crea", null, sitePayload(data));
+        return;
+      }
       const { error } = await supabase.from("hr_sedi").insert({
         company_id: companyId,
         nome: data.nome || "",
@@ -105,6 +184,7 @@ export function useCreateHrSede() {
 export function useUpdateHrSede() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
+  const access = useHrSiteAuthorization();
 
   return useMutation({
     mutationFn: async ({ id, ...data }: Partial<HrSede> & { id: string }) => {
@@ -112,6 +192,15 @@ export function useUpdateHrSede() {
       // Other callers may update only the name/status. Validate GPS only when supplied.
       if ("lat" in data || "lng" in data || "raggio_mt" in data)
         assertGps(data);
+      if (access.scoped) {
+        await executeHrSiteCommand(
+          companyId,
+          "aggiorna",
+          id,
+          sitePayload(data),
+        );
+        return;
+      }
       const { error } = await supabase
         .from("hr_sedi")
         .update({
@@ -141,10 +230,15 @@ export function useUpdateHrSede() {
 export function useDeleteHrSede() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
+  const access = useHrSiteAuthorization();
 
   return useMutation({
     mutationFn: async (id: string) => {
       if (!companyId) throw new Error("companyId required");
+      if (access.scoped) {
+        await executeHrSiteCommand(companyId, "elimina", id);
+        return;
+      }
 
       const { count, error: countError } = await supabase
         .from("hr_profili")
@@ -185,10 +279,14 @@ export function useDeleteHrSede() {
 export function useImportaSediAziendali() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
+  const access = useHrSiteAuthorization();
 
   return useMutation({
     mutationFn: async () => {
       if (!companyId) throw new Error("companyId required");
+      if (access.scoped)
+        return (await executeHrSiteCommand(companyId, "importa", null))
+          .imported!;
       const [{ data: aziendali, error: e1 }, { data: esistenti, error: e2 }] =
         await Promise.all([
           supabase
@@ -236,5 +334,33 @@ export function useImportaSediAziendali() {
       );
     },
     onError: (e: any) => toast.error("Errore import sedi: " + e.message),
+  });
+}
+
+export function useAssignHrSitePeople() {
+  const companyId = useEffectiveCompanyId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      siteId,
+      people,
+    }: {
+      siteId: string | null;
+      people: HrSedePersona[];
+    }) => {
+      if (!companyId) throw new Error("companyId required");
+      return assignHrSitePeople(
+        companyId,
+        siteId,
+        people.map((p) => ({ id: p.id, previous_sede_id: p.sede_id })),
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["hr-sedi-persone"] });
+      qc.invalidateQueries({ queryKey: ["hr-organigramma"] });
+      toast.success("Assegnazione sede aggiornata");
+    },
+    onError: (e: Error) =>
+      toast.error("Assegnazione non salvata", { description: e.message }),
   });
 }

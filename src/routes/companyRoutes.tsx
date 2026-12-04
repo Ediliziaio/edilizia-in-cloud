@@ -15,6 +15,7 @@ import { CommessaClienteGuard } from "./company/CommessaClienteGuard";
 import { SopralluoghiListRedirect } from "./company/SopralluoghiListRedirect";
 import type { Permissions } from "@/hooks/usePermissions";
 import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
+import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useAuth, COMPANY_CHOSEN_KEY } from "@/contexts/AuthContext";
 
@@ -823,7 +824,7 @@ export default function CompanyRoutesContainer() {
         <Route path="ai-memoria" element={<Navigate to="/azienda/impostazioni/ai-memoria" replace />} />
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
-        <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>)} />
+        <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>, canEnterHrSites)} />
         {/* key distinta per route: PortalePage è lo stesso componente in due
             modalità; senza key React riuserebbe l'istanza e activeTab
             sopravvivrebbe al cambio route (tab non valido → area vuota). */}

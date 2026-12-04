@@ -12,6 +12,19 @@ const state = vi.hoisted(() => ({
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({
   useEffectiveCompanyId: () => state.company,
 }));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "current-user" } }),
+}));
+vi.mock("@/hooks/usePermissions", () => ({
+  usePermissions: () => ({
+    isLoading: false,
+    isAdmin: false,
+    solaLettura: false,
+    canEditPersone: true,
+    canViewPersone: true,
+    actionPermissionsRevision: 0,
+  }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {

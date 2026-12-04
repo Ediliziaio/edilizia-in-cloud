@@ -1,4 +1,5 @@
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
+import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { ActionPermissionsProvider } from '@/contexts/ActionPermissionsContext';
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
@@ -1102,7 +1103,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     };
 
     const applyCommercialistaScope = (visibleItems: NavItem[]) => {
-      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url));
+      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url))
+        .map(item => item.url === "/azienda/personale" && !permissions.isAdmin && !permissions.canViewPersone
+          ? { ...item, title: "Sedi HR e GPS" } : item);
       if (!isCommercialistaMode) return scoped;
       return scoped.filter((item) => COMMERCIALISTA_ALLOWED_URLS.has(item.url));
     };
@@ -1163,6 +1166,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       } else if (
         item.permissionKey &&
         permissions[item.permissionKey as keyof typeof permissions] !== true &&
+        !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
         !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
       ) {
         return false;
