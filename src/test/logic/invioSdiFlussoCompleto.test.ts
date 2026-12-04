@@ -38,6 +38,17 @@ beforeEach(async()=>{
 afterEach(()=>vi.unstubAllGlobals());
 const invia=()=>handler(new Request('https://example.test/invia-sdi',{method:'POST',headers:{Authorization:'Bearer fake','Content-Type':'application/json'},body:JSON.stringify({documento_id:'d1'})}));
 const xmlInviato=()=>String(m.fetch.mock.calls.find((c:unknown[])=>String(c[0]).endsWith('/IT-invoices'))?.[1].body??'');
+it.each(['manuale','importate'])('trasmette gli estremi persistenti %s senza un collegamento nativo',async(fonte)=>{
+ m.db.tabelle.documenti_fiscali[0]={...documento(clienti.azienda,'nota_credito'),documento_correlato_id:null,fattura_riferimento:{fonte,numero:'EXT/00007',data:'2026-11-01'}};
+ expect((await invia()).status).toBe(200);
+ expect(xmlInviato()).toContain('<DatiFattureCollegate><IdDocumento>EXT/00007</IdDocumento><Data>2026-11-01</Data>');
+});
+it('non trasmette una nota storica collegata a una fattura di un’altra azienda',async()=>{
+ m.db.tabelle.documenti_fiscali[0]=documento(clienti.azienda,'nota_credito');
+ m.db.tabelle.documenti_fiscali[1].company_id='altra-azienda';
+ expect((await invia()).status).toBe(500);
+ expect(m.fetch).not.toHaveBeenCalled();expect(m.upload).not.toHaveBeenCalled();
+});
 describe('gestore reale di invio: fatture e note di credito',()=>{
  for(const [nome,cliente]of Object.entries(clienti))for(const tipo of ['fattura','nota_credito'])it(`${nome}: ${tipo}, XML archiviato identico al trasmesso e nessun secondo invio`,async()=>{
   m.db.tabelle.documenti_fiscali[0]=documento(cliente,tipo);expect((await invia()).status).toBe(200);

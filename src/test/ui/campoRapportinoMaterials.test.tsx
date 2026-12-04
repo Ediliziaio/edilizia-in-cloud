@@ -178,6 +178,8 @@ describe("Giornata e invio entro il giorno successivo", () => {
     const nuovo = state.insert.mock.calls[0][0] as Record<string, unknown>;
     expect(nuovo).toMatchObject({ data_lavoro: originale.data_lavoro, ore_lavorate: 2, descrizione_lavori: "Secondo intervento autonomo" });
     expect(nuovo.id).not.toBe(originale.id);
+    expect(nuovo.id).toBe(nuovo.invio_operazione_id);
+    expect(nuovo.id).toMatch(/^[0-9a-f-]{36}$/i);
     expect(nuovo.invio_operazione_id).not.toBe(originale.invio_operazione_id);
     expect(state.update).not.toHaveBeenCalled();
     expect(state.ricevute.get(originale.id)).toEqual(originale);

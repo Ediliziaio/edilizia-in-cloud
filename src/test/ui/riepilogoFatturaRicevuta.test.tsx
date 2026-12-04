@@ -2,6 +2,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+vi.mock("@/contexts/AuthContext", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/contexts/AuthContext")>(),
+  useAuth: () => ({ user: { id: "utente-prova" }, effectiveCompany: { id: "co" } }),
+}));
 
 // 30/10/2026 — Il riepilogo della fattura ricevuta funziona senza XML (righe e totali
 // dal database), dice a cosa è collegata e collega fornitore e commessa da lì.

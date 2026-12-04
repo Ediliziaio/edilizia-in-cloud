@@ -1,6 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { AutosalvaNota } from "@/lib/fatturazione/autosalvaNota";
 afterEach(() => vi.useRealTimers());
+it("non ricarica le fatture quando non c'è alcuna nota da salvare", async () => {
+  const terminata = vi.fn();
+  const e = new AutosalvaNota(null, vi.fn().mockResolvedValue(true), undefined, undefined, terminata);
+  await e.flush();
+  expect(terminata).not.toHaveBeenCalled();
+  e.modifica("Nota nuova"); await e.flush();
+  expect(terminata).toHaveBeenCalledTimes(1);
+  await e.flush();
+  expect(terminata).toHaveBeenCalledTimes(1);
+});
 it("salva anche una modifica immediata mentre termina il flush iniziale vuoto", async () => {
   const scrivi = vi.fn().mockResolvedValue(true);
   const terminata = vi.fn();
