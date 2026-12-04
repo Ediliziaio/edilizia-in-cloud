@@ -4,6 +4,12 @@
 import{readFileSync}from 'node:fs';
 export async function installCommercialPaymentWrappers(db){
 const rows=JSON.parse(readFileSync('src/test/fixtures/incassi-importati/catalogo-commerciale.json','utf8'));
+if(process.env.EIC_QA_CANCEL_HISTORY==='1'){
+ const source=readFileSync('supabase/migrations/20281030294000_annulla_pagamento_importate.sql','utf8');
+ const body=source.slice(source.indexOf('CREATE OR REPLACE FUNCTION public.annulla_pagamento_importata')).split('AS $function$')[1].split('$function$;')[0];
+ for(const row of rows)if(/^private\.commercial_(raw|rls)_rpc_1044690\(uuid\)$/.test(row.signature))row.prosrc=body;
+}
+
 await db.exec("create function public.annulla_incasso_scadenza(p_scadenza_id uuid)returns jsonb language plpgsql as $$begin return public.annulla_incasso_scadenza_esegui(p_scadenza_id);end$$;");
 const kinds=[['1025008','mark_scadenza_paid_con_richiesta','uuid,numeric,text,date,text,text,uuid'],['1044690','annulla_pagamento_importata','uuid'],['1097648','annulla_incasso_scadenza','uuid']];const ids={};
 for(const[live,name,args]of kinds)ids[live]=(await db.query('select $1::regprocedure::oid::text oid',[`public.${name}(${args})`])).rows[0].oid;

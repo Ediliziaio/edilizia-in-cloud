@@ -4,7 +4,7 @@ set local statement_timeout='60s';
 -- Capability limitata: acquisisce un lock, non modifica/esponde alcun dato.
 -- L'INSERT/DELETE economico resta nelle RPC invoker e sotto le policy native.
 do $guard$
-declare p record;o oid;local_id text;target text;a text[];e text[];r record;
+declare p record;o oid;local_id text;target text;attribute text;a text[];e text[];r record;
  platform_postgres_acl boolean:=false;platform_postgres oid;
 begin
  select proowner into o from pg_proc where oid='public.registra_incasso_importato_idempotente(uuid,uuid,uuid,numeric,date,text)'::regprocedure;
@@ -33,7 +33,11 @@ begin
  if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantee=platform_postgres and x.grantor=o and x.privilege_type='EXECUTE'and not x.is_grantable)then e:=array_append(e,'postgres:EXECUTE:false');end if;
  select array_agg(v order by v collate "C")into e from unnest(e)v;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x left join pg_roles g on g.oid=x.grantee;
- if p.oid is null or md5(p.prosrc)not in(r.before_hash,r.after_hash)or p.prosecdef is not false or p.proowner<>o or p.proconfig is distinct from(case when r.sig like 'private.commercial_rls_rpc_%'then array['search_path=public']else array['search_path=""']end)::text[] or a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_INCASSO_LOCK_GUARD signature=% normalized_md5=%',target,md5(p.prosrc);end if;
+ attribute:=case when p.oid is null then 'missing'when md5(p.prosrc)not in(r.before_hash,r.after_hash)and not(r.sig='private.commercial_rls_rpc_1044690(uuid)'and md5(p.prosrc)in('a7e74f3c31fafd0338c1854e764af106','76522fe28cdb081aff6eb42e43879879'))then 'body'
+ when p.prosecdef is not false then 'security_mode'when p.proowner<>o then 'owner'
+ when p.proconfig is distinct from(case when r.sig like 'private.commercial_rls_rpc_%'then array['search_path=public']else array['search_path=""']end)::text[]then 'search_path'
+ when a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then 'acl'end;
+ if attribute is not null then raise exception 'EIC_INCASSO_LOCK_GUARD signature=% attribute=% normalized_md5=%',target,attribute,coalesce(md5(p.prosrc),repeat('0',32));end if;
  end loop;
  select * into p from pg_proc where oid=to_regprocedure('private.incasso_importato_blocca_fattura(uuid,uuid)');
  if found then
@@ -77,12 +81,12 @@ do $patch$declare target text;d text;local_id text;begin
  if(select md5(prosrc)from pg_proc where oid=target::regprocedure)='823dbc09ddaf20ac5a12bf98acdc726c'then
  d:=pg_get_functiondef(target::regprocedure);execute replace(d,$old$ perform 1 from public.invoices where id=s.invoice_id and company_id=s.company_id for update;$old$,$new$ perform private.incasso_importato_blocca_fattura(s.company_id,s.invoice_id);$new$);end if;
  target:=replace('private.commercial_rls_rpc_1044690(uuid)','rpc_1044690(','rpc_'||local_id||'(');
- if(select md5(prosrc)from pg_proc where oid=target::regprocedure)='9e34041fe25c4a8b04fe18bed74f83af'then
+ if(select md5(prosrc)from pg_proc where oid=target::regprocedure)in('9e34041fe25c4a8b04fe18bed74f83af','a7e74f3c31fafd0338c1854e764af106')then
  d:=pg_get_functiondef(target::regprocedure);execute replace(d,$old$  PERFORM 1 FROM public.invoices WHERE id=v_invoice AND company_id=v_company FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Fattura non disponibile'USING ERRCODE='42501';END IF;$old$,$new$  PERFORM private.incasso_importato_blocca_fattura(v_company,v_invoice);$new$);end if;
 end $patch$;
 do $guard$
-declare p record;o oid;local_id text;target text;a text[];e text[];r record;
+declare p record;o oid;local_id text;target text;attribute text;a text[];e text[];r record;
  platform_postgres_acl boolean:=false;platform_postgres oid;
 begin
  select proowner into o from pg_proc where oid='public.registra_incasso_importato_idempotente(uuid,uuid,uuid,numeric,date,text)'::regprocedure;
@@ -111,7 +115,11 @@ begin
  if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantee=platform_postgres and x.grantor=o and x.privilege_type='EXECUTE'and not x.is_grantable)then e:=array_append(e,'postgres:EXECUTE:false');end if;
  select array_agg(v order by v collate "C")into e from unnest(e)v;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x left join pg_roles g on g.oid=x.grantee;
- if p.oid is null or md5(p.prosrc)not in(r.before_hash,r.after_hash)or p.prosecdef is not false or p.proowner<>o or p.proconfig is distinct from(case when r.sig like 'private.commercial_rls_rpc_%'then array['search_path=public']else array['search_path=""']end)::text[] or a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_INCASSO_LOCK_GUARD signature=% normalized_md5=%',target,md5(p.prosrc);end if;
+ attribute:=case when p.oid is null then 'missing'when md5(p.prosrc)not in(r.before_hash,r.after_hash)and not(r.sig='private.commercial_rls_rpc_1044690(uuid)'and md5(p.prosrc)='76522fe28cdb081aff6eb42e43879879')then 'body'
+ when p.prosecdef is not false then 'security_mode'when p.proowner<>o then 'owner'
+ when p.proconfig is distinct from(case when r.sig like 'private.commercial_rls_rpc_%'then array['search_path=public']else array['search_path=""']end)::text[]then 'search_path'
+ when a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then 'acl'end;
+ if attribute is not null then raise exception 'EIC_INCASSO_LOCK_GUARD signature=% attribute=% normalized_md5=%',target,attribute,coalesce(md5(p.prosrc),repeat('0',32));end if;
  end loop;
  select * into p from pg_proc where oid=to_regprocedure('private.incasso_importato_blocca_fattura(uuid,uuid)');
  if found then

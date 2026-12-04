@@ -35,6 +35,19 @@ class SafeMigrationDiagnostics(unittest.TestCase):
         exec(compile(ast.Module(body=[node],type_ignores=[]),str(source),"exec"),ns)
         return ns["scadenze_projection_metadata"](metadata or {"file":"20290811170000_scadenze_incassi_canonici.sql"}),queries
 
+    def test_imported_cancel_and_lock_diagnostics_are_finite(self):
+        for code,signature,reason in [
+            ("CANCEL","private.commercial_raw_rpc_123(uuid)","imported_cancel_dependency_drift"),
+            ("CANCEL","public.annulla_pagamento_importata(uuid)","imported_cancel_dependency_drift"),
+            ("LOCK","public.registra_incasso_importato_idempotente(uuid,uuid,uuid,numeric,date,text)","imported_lock_dependency_drift"),
+            ("LOCK","private.incasso_importato_blocca_fattura(uuid,uuid)","imported_lock_dependency_drift"),
+        ]:
+            line=f"ERROR: EIC_INCASSO_{code}_GUARD signature={signature} attribute=body normalized_md5="+"b"*32
+            self.assertEqual(guard_diagnostics(line),{"reason":reason,"function":signature,"attribute":"body","normalized_md5":"b"*32})
+            for bad in ["CONTEXT: "+line,"QUERY: "+line,line+" DO-NOT-PRINT",line.replace(signature,"private.secret(uuid)"),line.replace("attribute=body","attribute=password"),line.replace("b"*32,"secret-DO-NOT-PRINT")]:
+                self.assertEqual(guard_diagnostics(bad),{})
+        self.assertEqual(guard_diagnostics("ERROR: EIC_INCASSO_CANCEL_GUARD signature=private.commercial_raw_rpc_12345678901(uuid) attribute=body normalized_md5="+"a"*32),{})
+
     def test_scadenze_guard_is_finite_and_never_leaks_source(self):
         for suffix,signature in [("","public.scadenzario_fonti(uuid)"),("_VIEW","public.scadenze_incassi_canonici")]:
             line=f"ERROR: EIC_SCADENZE_PROJECTION{suffix}_GUARD signature={signature} attribute=body body_md5="+"b"*32

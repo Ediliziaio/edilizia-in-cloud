@@ -3,7 +3,7 @@ set local lock_timeout='3s';
 set local statement_timeout='60s';
 -- Solo il canceller finito: dispatcher/privacy/ACL rimangono identici.
 do $guard$
-declare p record;o oid;platform_postgres_acl boolean:=false;platform_postgres oid;local_id text;target text;src text;a text[];e text[];r record;
+declare p record;o oid;platform_postgres_acl boolean:=false;platform_postgres oid;local_id text;target text;src text;attribute text;a text[];e text[];r record;
 begin
  select oid::text,proowner into local_id,o from pg_proc where oid='public.annulla_pagamento_importata(uuid)'::regprocedure;
  if not exists(select 1 from pg_roles where oid=o and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles c where rolname in('anon','authenticated','service_role')and(c.oid=o or pg_has_role(c.oid,o,'MEMBER')))then raise exception 'EIC_INCASSO_CANCEL_GUARD attribute=owner_privileges';end if;
@@ -30,7 +30,12 @@ begin
  if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantee=platform_postgres and x.grantor=o and x.privilege_type='EXECUTE'and not x.is_grantable)then e:=array_append(e,'postgres:EXECUTE:false');end if;
  select array_agg(v order by v collate "C")into e from unnest(e)v;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x left join pg_roles g on g.oid=x.grantee;
- if p.oid is null or md5(src)not in(r.before_hash,r.after_hash)or p.prosecdef is distinct from r.definer or p.proowner<>o or p.proconfig is distinct from(case when r.empty_path then array['search_path=""']else array['search_path=public']end)::text[] or a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_INCASSO_CANCEL_GUARD signature=% normalized_md5=%',target,md5(src);end if;
+ attribute:=case when p.oid is null then 'missing'
+ when md5(src)not in(r.before_hash,r.after_hash)and not(r.sig in('private.commercial_raw_rpc_1044690(uuid)','private.commercial_rls_rpc_1044690(uuid)')and md5(src)in('a2318862a117879abf39ec2e4523138f','a7e74f3c31fafd0338c1854e764af106'))then 'body'
+ when p.prosecdef is distinct from r.definer then 'security_mode'when p.proowner<>o then 'owner'
+ when p.proconfig is distinct from(case when r.empty_path then array['search_path=""']else array['search_path=public']end)::text[]then 'search_path'
+ when a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then 'acl'end;
+ if attribute is not null then raise exception 'EIC_INCASSO_CANCEL_GUARD signature=% attribute=% normalized_md5=%',target,attribute,coalesce(md5(src),repeat('0',32));end if;
  end loop;
 end $guard$;
 do $patch$
@@ -39,7 +44,7 @@ begin
  local_id:='public.annulla_pagamento_importata(uuid)'::regprocedure::oid::text;
  foreach mode in array array['raw','rls']loop
  target:='private.commercial_'||mode||'_rpc_'||local_id||'(uuid)';
- if(select md5(prosrc)from pg_proc where oid=target::regprocedure)='9e34041fe25c4a8b04fe18bed74f83af'then continue;end if;
+ if(select md5(prosrc)from pg_proc where oid=target::regprocedure)in('9e34041fe25c4a8b04fe18bed74f83af','a7e74f3c31fafd0338c1854e764af106')then continue;end if;
  d:=pg_get_functiondef(target::regprocedure);
  d:=replace(d,'  v_tx uuid;',E'  v_tx uuid;\n  v_invoice uuid;\n  v_company uuid;');
  d:=replace(d,$old$  SELECT ip.id, ip.invoice_id, ip.company_id, ip.amount, ip.reference, i.external_provider
