@@ -71630,5 +71630,9 @@ const dizionario: Dizionario = {
   "Lo sconto della riga supera il suo importo": "Ulja e rreshtit tejkalon shumën e tij",
   "Sconto non valido": "Ulje e pavlefshme",
   "Lo sconto supera il valore delle righe ammesse": "Ulja tejkalon vlerën e rreshtave të përfshirë",
+  "Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.": "Parapamja nuk ofrohet për këtë skedar. Origjinali mbetet i zgjedhur: mund të korrigjosh të dhënat ose të zgjedhësh një dokument tjetër.",
+  "Anteprima del documento originale": "Parapamja e dokumentit origjinal",
+  "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Rreshtat Excel ose CSV shfaqen në fushat e kontrollit. Kontrollo sasitë, çmimet dhe totalet para konfirmimit.",
+  "Revisione dei dati dell'ordine": "Kontrolli i të dhënave të porosisë",
 };
 export default dizionario;

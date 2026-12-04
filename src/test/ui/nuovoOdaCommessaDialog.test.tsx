@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "/synthetic-pdf-worker.mjs" }));
 vi.mock("@/lib/orders/leggiPdfTabellareOda", () => ({ leggiPdfTabellareOda: () => Promise.resolve(null) }));
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ const state = vi.hoisted(() => ({
   lettureFornitori: 0,
   lettureFornitoriFallite: [] as number[],
   perditaRispostaFornitore: false,
+  erroreLetturaDocumento: false,
 }));
 vi.mock("@/lib/ddt/memoriaCorrezioniApi", () => ({leggiMemoriaCorrezioni:()=>Promise.resolve(state.regoleCorrezioni),salvaMemoriaCorrezione:(...args:unknown[])=>{state.memorieSalvate.push(args);return Promise.resolve();},togliMemoriaCorrezione:vi.fn()}));
 // Il menu del listino (provato a parte) qui è un campo: scrivere = voce libera.
@@ -43,6 +45,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     functions: {
       invoke: (nome: string, opz: { body: Record<string, unknown> }) => {
         state.letture.push({ nome, ...opz.body });
+        if (state.erroreLetturaDocumento) return Promise.resolve({error:new Error("Lettura temporaneamente non disponibile"),data:null});
         return Promise.resolve({ error: null, data: { success: true, ordine: {
           fornitore: state.fornitoreLetto,
           numero: "ORD 145", data: "2026-11-20", consegna: "2026-12-03", pagamento: null,
@@ -105,7 +108,7 @@ function disegna(onOpenChange = vi.fn(), orderId: string | null = "o1") {
 }
 
 beforeEach(() => {
-  state.fornitoriFreschi = []; state.lettureFornitori = 0; state.lettureFornitoriFallite = []; state.perditaRispostaFornitore = false;
+  state.fornitoriFreschi = []; state.lettureFornitori = 0; state.lettureFornitoriFallite = []; state.perditaRispostaFornitore = false; state.erroreLetturaDocumento = false;
   state.inserti = []; state.caricati = []; state.letture = []; state.richieste = []; state.stages = []; state.regoleCorrezioni = []; state.memorieSalvate = []; state.erroreRpc = null; sessionStorage.clear();
   state.fornitoreLetto = { nome: "Edil Forniture S.r.l.", partita_iva: "IT01234567890", codice_fiscale: null };
   state.imponibileLetto = 180;
@@ -372,4 +375,28 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
     expect((state.richieste[0].p_righe as Array<Record<string,unknown>>)[0]).toMatchObject({quantity:3,unit_price:1.01,discount_percent:10,discount_fixed:0.02,sku:'V1'});
   });
 
+});
+
+it("l'originale resta accanto ai campi dopo un errore di lettura; resize e chiusura non importano dati", async () => {
+  const primaCrea=URL.createObjectURL, primaRevoca=URL.revokeObjectURL;
+  const crea=vi.fn().mockReturnValue("blob:oda-originale"),revoca=vi.fn();
+  URL.createObjectURL=crea;URL.revokeObjectURL=revoca;
+  try {
+    state.erroreLetturaDocumento=true;
+    const chiudi=disegna();
+    fireEvent.click(screen.getByRole("button",{name:/Su documento/}));
+    fireEvent.change(screen.getByLabelText("File del documento d'ordine"),{target:{files:[new File([new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])],"originale.png",{type:"image/png"})]}});
+    await screen.findByText(/Lettura temporaneamente non disponibile/);
+    const frame=await screen.findByAltText("Anteprima del documento originale");
+    expect(frame).toHaveAttribute("src","blob:oda-originale");
+    expect(screen.getByLabelText("Revisione dei dati dell'ordine")).toBeVisible();
+    const prima=JSON.stringify(state.inserti);
+    fireEvent(window,new Event("resize"));
+    expect(crea).toHaveBeenCalledTimes(1);expect(JSON.stringify(state.inserti)).toBe(prima);
+    expect(state.caricati).toHaveLength(0);expect(state.richieste).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
+    expect(chiudi).toHaveBeenCalledWith(false);
+    await waitFor(()=>expect(revoca).toHaveBeenCalledExactlyOnceWith("blob:oda-originale"));
+    expect(state.inserti).toHaveLength(0);expect(state.caricati).toHaveLength(0);
+  } finally {URL.createObjectURL=primaCrea;URL.revokeObjectURL=primaRevoca;}
 });

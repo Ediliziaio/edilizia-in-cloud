@@ -1203,6 +1203,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/NewPhaseMaterial.tsx",
     "src/components/orders/NumeroOdaModificabile.tsx",
     "src/components/orders/NuovoOdaCommessaDialog.tsx",
+    "src/components/orders/AnteprimaLocaleOda.tsx",
     "src/components/orders/OdVSection.tsx",
     "src/components/orders/OdaAccountingCard.tsx",
     "src/components/orders/OdaDettagliCard.tsx",

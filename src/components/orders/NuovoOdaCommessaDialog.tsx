@@ -50,6 +50,7 @@ import { MemoriaCorrezioniBolla } from "@/components/ddt/MemoriaCorrezioniBolla"
 import { economiaOda } from "@/lib/orders/economiaOda";
 import { originaleRigaOda, rigaPerMemoriaOda, campiDaMemoriaOda, type OriginaleRigaOda, type RigaImportazioneOda } from "@/lib/orders/memoriaCorrezioniOda";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { AnteprimaLocaleOda } from "@/components/orders/AnteprimaLocaleOda";
 
 interface Props {
   open: boolean;
@@ -364,7 +365,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 
   return (
     <Dialog open={open} onOpenChange={chiudi}>
-      <DialogContent struttura="scorrevole" className="sm:max-w-3xl max-h-[92vh] overflow-y-auto">
+      <DialogContent struttura="scorrevole" className={`sm:max-w-3xl max-h-[92vh] overflow-y-auto ${documento ? "lg:max-w-[min(96vw,1500px)]" : ""}`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-4 w-4 text-orange-500" />
@@ -379,6 +380,9 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
           <p>{erroreRecupero || tr("Un tentativo precedente non ha un esito confermato. Recuperalo prima di creare un altro ordine.")}</p>
           {richiestaPend && <Button variant="outline" disabled={salvando} onClick={() => void recupera()}>{tr("Recupera esito")}</Button>}
         </div>}
+        <div className={documento ? "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : "min-w-0"}>
+        {documento && <AnteprimaLocaleOda file={documento} aperto={open} />}
+        <div className="min-w-0 space-y-5" aria-label={documento ? tr("Revisione dei dati dell'ordine") : undefined}>
         <fieldset disabled={salvando || !!richiestaPend || !!erroreRecupero} className="contents">
         <section className="space-y-2">
           <Label>{tr("Come lo ordini")}</Label>
@@ -582,6 +586,8 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
         </label>}
         </fieldset>
         {errore && (fornitore || origine || quante > 0) && <p role="alert" className="text-sm text-red-600">{errore}</p>}
+        </div>
+        </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => chiudi(false)} disabled={salvando}>{tr("Annulla")}</Button>

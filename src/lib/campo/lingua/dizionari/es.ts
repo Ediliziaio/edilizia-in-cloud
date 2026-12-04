@@ -71581,5 +71581,9 @@ const dizionario: Dizionario = {
   "Lo sconto della riga supera il suo importo": "El descuento de la línea supera su importe",
   "Sconto non valido": "Descuento no válido",
   "Lo sconto supera il valore delle righe ammesse": "El descuento supera el valor de las líneas admitidas",
+  "Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.": "Vista previa no disponible para este archivo. El original sigue seleccionado: puedes corregir los datos o elegir otro documento.",
+  "Anteprima del documento originale": "Vista previa del documento original",
+  "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Las filas de Excel o CSV aparecen en los campos de revisión. Comprueba cantidades, precios y totales antes de confirmar.",
+  "Revisione dei dati dell'ordine": "Revisión de los datos del pedido",
 };
 export default dizionario;

@@ -57,6 +57,18 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
   });
   const s = saldoCanonico.data?.id === originale.id && saldoCanonico.data?.company_id === originale.company_id ? { ...originale, ...saldoCanonico.data } : originale;
   const saldoNonDisponibile = richiedeSaldo && (saldoCanonico.isPending || saldoCanonico.isError || !saldoCanonico.data);
+  const leggeIncassiDaScadenza = richiedeSaldo && !!onAnnullaIncasso;
+  const incassiDaScadenza = useQuery({
+    queryKey: ["scadenza-dettaglio", "incassi-registrati", originale.company_id, originale.id],
+    enabled: leggeIncassiDaScadenza,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("scadenza_incassi_registrati" as never, { p_scadenza_id: originale.id } as never);
+      if (error) throw error;
+      if (!Array.isArray(data) || data.some(p => !p || typeof p !== "object" || typeof p.id !== "string" || typeof p.data !== "string" || !Number.isFinite(Number(p.importo)) || Number(p.importo) <= 0)) throw new Error("Risposta incassi non valida");
+      return data as Array<{ id: string; data: string; importo: number }>;
+    },
+    retry: false,
+  });
   const daFonte = scadenzaDaFonte(s);
   const entrata = s.direction === "entrata";
   const residuo = Math.max(0, Math.round((s.amount - s.paid_amount) * 100) / 100);
@@ -114,6 +126,10 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
       return (data ?? []) as Array<{ id: string; due_date: string; amount: number; paid_amount: number; status: Scadenza["status"]; direction: Scadenza["direction"] }>;
     },
   });
+  const pagamentiVisibili = [
+    ...(pagamenti.data ?? []),
+    ...(incassiDaScadenza.data ?? []).map(p => ({ id: p.id, entry_date: p.data, amount: Number(p.importo), payment_method: null, description: "", reversal_of: null })),
+  ];
   const tempo = tempoScadenza(s);
   const pct = s.amount > 0 ? Math.min(100, Math.max(0, (Number(s.paid_amount || 0) / s.amount) * 100)) : 0;
   const nota = notaLeggibile(s.notes);
@@ -230,11 +246,11 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
 
           {!daFonte && <><section className="space-y-2">
             <h3 className="text-sm font-semibold">{entrata ? tr("Incassi registrati") : tr("Pagamenti registrati")}</h3>
-            {pagamenti.isPending ? <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento…")}</p>
-              : pagamenti.isError ? <p role="alert" className="text-sm text-destructive">{tr("Non riesco a leggere i pagamenti.")}</p>
-              : !pagamenti.data.length ? <p className="text-sm text-muted-foreground">{entrata ? tr("Nessun incasso registrato in Prima nota.") : tr("Nessun pagamento registrato in Prima nota.")}</p>
+            {(pagamenti.isPending || (leggeIncassiDaScadenza && incassiDaScadenza.isPending)) ? <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento…")}</p>
+              : (pagamenti.isError || (leggeIncassiDaScadenza && incassiDaScadenza.isError)) ? <p role="alert" className="text-sm text-destructive">{tr("Non riesco a leggere i pagamenti.")}</p>
+              : !pagamentiVisibili.length ? <p className="text-sm text-muted-foreground">{entrata ? tr("Nessun incasso registrato in Prima nota.") : tr("Nessun pagamento registrato in Prima nota.")}</p>
               : <ul className="divide-y rounded-lg border text-sm">
-                  {pagamenti.data.map((p) => (
+                  {pagamentiVisibili.map((p) => (
                     <li key={p.id} className="flex items-center gap-3 px-3 py-2 whitespace-nowrap">
                       <span className="tabular-nums">{formatDateIt(p.entry_date)}</span>
                       <span className="min-w-0 flex-1 truncate text-muted-foreground">{p.description}{p.payment_method ? ` · ${p.payment_method}` : ""}</span>
@@ -274,7 +290,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
             {/* Per le scadenze da fonte la frase sopra dice già dove si modifica: niente doppione. */}
             {percheScadenzaNonModificabile(s) && !daFonte && <p className="w-full text-xs text-muted-foreground">{percheScadenzaNonModificabile(s)}</p>}
             {(aperta || daFonte) && <Button disabled={saldoNonDisponibile} onClick={() => onMarkPaid(s)}><CreditCard className="mr-1 h-4 w-4" />{pagaSulPosto?.(s) ? tr("Paga") : daFonte ? tr("Apri fonte") : entrata ? tr("Incassa") : tr("Paga")}</Button>}
-            {onAnnullaIncasso && siAnnullaIncasso(s) && <Button variant="outline" onClick={() => onAnnullaIncasso(s)}><Undo2 className="mr-1 h-4 w-4" />{tr("Annulla incasso")}</Button>}
+            {onAnnullaIncasso && (siAnnullaIncasso(s) || (!saldoNonDisponibile && !incassiDaScadenza.isError && !!incassiDaScadenza.data?.length)) && <Button variant="outline" onClick={() => onAnnullaIncasso(s)}><Undo2 className="mr-1 h-4 w-4" />{tr("Annulla incasso")}</Button>}
             {s.invoice_id && !nativa.isPending && <Button variant="outline" asChild><Link to={linkFattura(s.invoice_id, !!nativa.data)}>{tr("Apri la fattura")}</Link></Button>}
             {s.order_id && <Button variant="outline" asChild><Link to={linkCommessa(s.order_id)}>{tr("Apri la commessa")}</Link></Button>}
           </div>

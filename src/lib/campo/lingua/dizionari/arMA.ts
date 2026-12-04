@@ -71580,5 +71580,9 @@ const dizionario: Dizionario = {
   "Lo sconto della riga supera il suo importo": "تخفيض السطر أكبر من المبلغ دياله",
   "Sconto non valido": "التخفيض ما صالحش",
   "Lo sconto supera il valore delle righe ammesse": "التخفيض أكبر من قيمة السطور اللي كيشملها",
+  "Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.": "المعاينة ما متوفراش لهاد الملف. الأصل باقي مختار: تقدر تصلح البيانات أو تختار وثيقة أخرى.",
+  "Anteprima del documento originale": "معاينة الوثيقة الأصلية",
+  "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "سطور Excel أو CSV كيبانو فخانات المراجعة. تأكد من الكميات والأثمنة والمجاميع قبل التأكيد.",
+  "Revisione dei dati dell'ordine": "مراجعة بيانات الطلبية",
 };
 export default dizionario;

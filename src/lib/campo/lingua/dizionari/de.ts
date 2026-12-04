@@ -71581,5 +71581,9 @@ const dizionario: Dizionario = {
   "Lo sconto della riga supera il suo importo": "Der Positionsrabatt übersteigt den Positionsbetrag",
   "Sconto non valido": "Ungültiger Rabatt",
   "Lo sconto supera il valore delle righe ammesse": "Der Rabatt übersteigt den Wert der berücksichtigten Positionen",
+  "Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.": "Für diese Datei ist keine Vorschau verfügbar. Das Original bleibt ausgewählt: Sie können die Daten korrigieren oder ein anderes Dokument wählen.",
+  "Anteprima del documento originale": "Vorschau des Originaldokuments",
+  "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Die Excel- oder CSV-Zeilen stehen in den Prüffeldern. Prüfen Sie Mengen, Preise und Summen vor dem Bestätigen.",
+  "Revisione dei dati dell'ordine": "Bestelldaten prüfen",
 };
 export default dizionario;

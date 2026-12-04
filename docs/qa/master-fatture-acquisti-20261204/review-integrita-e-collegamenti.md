@@ -21,7 +21,7 @@ I confronti separati evitano di applicare il prezzo di un'unità dell'ordine a u
 
 ## Limiti reali rispetto al master
 
-- La memoria fornitore ricorda codice, descrizione e unità con conferma esplicita. Non costituisce un template di layout, colonne, quantità, prezzi e sconti; nel nuovo importatore ODA non è ancora collegata. Non dichiarare completato il §4.7.
+- La memoria fornitore ricorda codice, descrizione e unità con conferma esplicita. Non costituisce un template di layout, colonne, quantità, prezzi e sconti; nel candidato finale è collegata anche al nuovo importatore ODA. Non equivale a un template geometrico di layout: il §4.7 resta coperto soltanto per le correzioni testuali confermate.
 - Il dialog ODA legge catalogo e listino e permette voci libere. La ricerca storica completa su magazzino e fatture non risulta integrata nello stesso flusso.
 - La pagina Analisi acquisti dichiara che rate non riportate nello scadenzario possono mancare dal relativo report. Non attestare una copertura superiore alle fonti collegate.
 - Le regole qui corrette mostrano gli scarti di prezzo nelle proposte. Questo non equivale a completare tutti i controlli richiesti dal master su IVA, accessori, quantità cumulative e fatturazioni parziali.
@@ -38,5 +38,5 @@ Lettori `spendAnalysis.test.ts`, `revisioniConferma.test.ts` e UI `fabbisognoFor
 - `marginalita_costo_oda()` e `(uuid)` usano `purchase_orders.subtotal`: ricevono il netto canonico già aggiornato dal trigger totale.
 - `oda_copertura_righe()` e `(uuid)` e `magazzino_prezzo_acquisto_riga(uuid,numeric)` usano `coalesce(line_total, formula legacy)`: zero è preservato.
 - `analisi_acquisti` usa `subtotal`, con fallback testata storico.
-- `materiali_prezzo_da_ordine` nel testo storico `20281209200000` assegna solo unit_price meno sconto percentuale e controlla solo cambiamenti di quei campi: richiede verifica del corpo finale e raccordo ai nuovi sconti da parte dell'integratore.
-- Il controllo nel testo `20290504113000` legge `array_agg(i.unit_price*(1-discount_percent))`: stessa verifica necessaria per non segnalare differenze fittizie. Il censimento dei file storici non attesta che quel corpo sia quello attualmente pubblicato.
+- `materiali_prezzo_da_ordine` nel testo storico `20281209200000` assegna solo unit_price meno sconto percentuale e controlla solo cambiamenti di quei campi: il corpo finale è stato verificato e il raccordo ai nuovi sconti è nella migrazione 20290811140000, con test nativi.
+- Il controllo nel testo `20290504113000` legge `array_agg(i.unit_price*(1-discount_percent))`: il corpo finale è stato verificato e corretto nella stessa migrazione 20290811140000. Nessuna fattura reale è stata modificata per collaudarlo.

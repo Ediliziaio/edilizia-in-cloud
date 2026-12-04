@@ -71715,5 +71715,9 @@ const dizionario: Dizionario = {
   "Lo sconto della riga supera il suo importo": "Reducerea rândului depășește valoarea acestuia",
   "Sconto non valido": "Reducere nevalidă",
   "Lo sconto supera il valore delle righe ammesse": "Reducerea depășește valoarea rândurilor eligibile",
+  "Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.": "Previzualizarea nu este disponibilă pentru acest fișier. Originalul rămâne selectat: poți corecta datele sau alege alt document.",
+  "Anteprima del documento originale": "Previzualizarea documentului original",
+  "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Rândurile Excel sau CSV apar în câmpurile de verificare. Verifică cantitățile, prețurile și totalurile înainte de confirmare.",
+  "Revisione dei dati dell'ordine": "Verificarea datelor comenzii",
 };
 export default dizionario;

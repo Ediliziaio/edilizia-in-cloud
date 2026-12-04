@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {startQaCluster} from './test-ciclo-passivo-pg-driver.mjs';
-const cluster=startQaCluster(process.cwd()),a=cluster.connect(),b=cluster.connect();
+const cluster=startQaCluster(),a=cluster.connect(),b=cluster.connect();
 const C='10000000-0000-4000-a000-000000000001',U='20000000-0000-4000-a000-000000000001',I='30000000-0000-4000-a000-000000000001';
 const id=n=>`40000000-0000-4000-a000-${String(n).padStart(12,'0')}`;let passed=0;
 async function identity(db){await db.exec('reset role');await db.query("select set_config('app.uid',$1,false),set_config('app.edit','on',false),set_config('app.readonly','off',false),set_config('app.hidden','',false)",[U]);await db.exec('set role authenticated');}
