@@ -846,8 +846,8 @@ function FinancialPicker({
     <div className="space-y-3 border-t pt-3">
       <p className="text-sm text-muted-foreground">
         {m.transaction_type === "credit"
-          ? t("Questa conferma registra nuovi incassi. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")
-          : t("Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».")}
+          ? t("Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».")
+          : t("Questa conferma registra nuovi pagamenti. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")}
       </p>
       {/* L'errore sta sopra, senza smontare la ripartizione: le scadenze già spuntate e
           gli importi scritti vivono lì dentro, e un timeout della ricerca li cancellava
