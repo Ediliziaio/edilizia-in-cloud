@@ -1,3 +1,4 @@
+import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 // supabase/functions/_shared/generateXML.ts
 // Generatore XML FatturaPA 1.2.2 — uno solo per tutta l'app: lo usano l'invio
 // allo SDI (invia-sdi) e il pulsante «Scarica XML» (src/lib/fatturazione/
@@ -499,7 +500,11 @@ export function generateXML(
     : (doc.cig || doc.cup || codiceConvenzione) ? `<DatiOrdineAcquisto><IdDocumento>0</IdDocumento>${convenzioneXml("0")}${cigCup}</DatiOrdineAcquisto>` : "";
 
   // Nota di credito o di debito: la fattura che rettifica (art. 26 DPR 633/72).
-  const collegata: Dati | null = (tipoDoc === "TD04" || tipoDoc === "TD05" || TIPI_INVERSIONE.includes(tipoDoc)) && doc.fattura_collegata?.numero ? doc.fattura_collegata : null;
+  const collegata: Dati | null = (tipoDoc === "TD04" || tipoDoc === "TD05" || TIPI_INVERSIONE.includes(tipoDoc)) && (doc.fattura_riferimento?.numero || doc.fattura_collegata?.numero) ? (doc.fattura_riferimento?.numero ? doc.fattura_riferimento : doc.fattura_collegata) : null;
+  if (tipoDoc === "TD04" && doc.fattura_riferimento) {
+    const errori = erroriFatturaRiferimento(collegata, doc.data_emissione);
+    if (errori.length) throw new Error(errori.join(". "));
+  }
   const dataCollegata = collegata ? fmtDate(String(collegata.data ?? "")) : "";
   const collegataXml = collegata
     ? `<DatiFattureCollegate><IdDocumento>${xa(collegata.numero, 20)}</IdDocumento>${/^\d{4}-\d{2}-\d{2}$/.test(dataCollegata) ? `<Data>${dataCollegata}</Data>` : ""}</DatiFattureCollegate>`

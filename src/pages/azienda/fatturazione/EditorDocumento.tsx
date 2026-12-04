@@ -1,3 +1,4 @@
+import { EditorFatturaRiferimento } from "./editor/EditorFatturaRiferimento";
 import { useDeferredValue, useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate, useLocation, type To, type NavigateOptions } from "react-router-dom";
 import { Loader2, AlertTriangle } from "lucide-react";
@@ -461,6 +462,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
   const vaiAlCampo = useCallback((campo: string) => {
     const sezione = campo.startsWith("righe") ? "ed-righe"
+      : campo === "fattura_riferimento" ? "ed-fattura-riferimento"
       : campo === "cliente" || campo === "codice_sdi" ? "ed-cliente"
       : campo === "scadenze" || campo === "scadenze_pagamento" ? "ed-pagamento"
       : campo === "sconto_globale" ? "ed-totali"
@@ -700,7 +702,9 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               </div>
 
               {/* Commessa e riferimenti PA (fatture e note); per preventivi e proforma il solo collegamento. */}
-              {state.tipo !== "preventivo" && state.tipo !== "proforma" ? (
+              {state.tipo === "nota_credito" ? (
+                <EditorFatturaRiferimento state={state} dispatch={dispatch} disabled={!modificabile} />
+              ) : state.tipo !== "preventivo" && state.tipo !== "proforma" ? (
                 <EditorCommessaRiferimentiSection state={state} dispatch={dispatch} disabled={!modificabile} />
               ) : (state.ordine_id || searchParams.get("ordine_link")) && (
                 <EditorOrdineSection state={state} dispatch={dispatch} disabled={!modificabile} />

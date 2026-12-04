@@ -143,7 +143,6 @@ export function fasiDelGiorno(g: GiornoUfficio, nomi: ReadonlyMap<string, string
 /** Cosa manca prima di salvare; vuoto se si può. */
 export function erroriGiorni(giorni: ReadonlyArray<GiornoUfficio>, oggi: string, campi: CampoModulo[] = [], nomiFasi: ReadonlyMap<string, string> = new Map()): string[] {
   const errori: string[] = [];
-  const visti = new Set<string>();
   giorni.forEach((g, i) => {
     const n = giorni.length > 1 ? ` (giorno ${i + 1})` : "";
     if (!g.data) errori.push(`Manca la data${n}.`);
@@ -188,9 +187,6 @@ export function erroriGiorni(giorni: ReadonlyArray<GiornoUfficio>, oggi: string,
       errori.push(`Indica una quantità maggiore di zero per ogni viaggio${n}.`);
     }
     for (const m of mancanti(campi, g.campi ?? {}, fasiDelGiorno(g, nomiFasi))) errori.push(`Compila ${m}${n}.`);
-    const chiave = `${g.data}|${g.autore}`;
-    if (g.data && visti.has(chiave)) errori.push(`Due rapportini della stessa persona lo stesso giorno${n}.`);
-    visti.add(chiave);
   });
   return errori;
 }

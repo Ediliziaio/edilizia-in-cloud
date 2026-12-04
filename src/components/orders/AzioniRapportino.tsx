@@ -21,7 +21,7 @@ export function AzioniRapportino({ report, orderId, onFatto, compatto }: {
   if (!canApprove || report.annullato_at) return null;
   const elimina = !report.approvato && report.stato !== "approvato";
   return <>
-    {!compatto && !(report.ufficio_employee_id && report.stato === "rifiutato") && <CorreggiRapportino rapportinoId={report.id} orderId={orderId} onCorretto={onFatto} />}
+    {!(report.ufficio_employee_id && report.stato === "rifiutato") && <CorreggiRapportino compatto={compatto} rapportinoId={report.id} orderId={orderId} onCorretto={onFatto} />}
     {compatto
       ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-red-700" disabled={!report.updated_at}
           aria-label={elimina ? t("Elimina rapportino") : t("Annulla rapportino")} title={elimina ? t("Elimina rapportino") : t("Annulla rapportino")}

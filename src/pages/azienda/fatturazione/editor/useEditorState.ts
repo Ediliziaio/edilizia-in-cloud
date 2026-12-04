@@ -29,6 +29,7 @@ export type EditorState = Partial<DocumentoFiscale> & {
 export type Action =
   | { type: "INIT"; payload: DocumentoFiscale }
   | { type: "VERSIONE_SALVATA"; version: number }
+  | { type: "SET_FATTURA_RIFERIMENTO"; riferimento: DocumentoFiscale["fattura_riferimento"] }
   | { type: "SET_FIELD"; field: string; value: unknown }
   | { type: "SET_CLIENTE"; anagrafica_id: string; snapshot: ClienteSnapshot }
   | { type: "CLEAR_CLIENTE" }
@@ -69,6 +70,8 @@ const TRACKED_FIELDS = [
   "anagrafica_id",
   "note_documento",
   "note_interne",
+  "documento_correlato_id",
+  "fattura_riferimento",
   "data_emissione",
   "data_scadenza",
   "metodo_pagamento_codice",
@@ -149,7 +152,7 @@ const VUOTO_E_NULL = [
   "anagrafica_id", "data_scadenza", "data_validita", "ddt_data_ora_consegna", "ddt_numero_colli", "probabilita_chiusura",
   "sconto_globale_percentuale", "sconto_globale_valore", "bollo_importo", "ritenuta_aliquota", "cassa_aliquota", "cassa_imponibile",
   "rivalsa_aliquota", "altra_ritenuta_aliquota", "arrotondamento", "ddt_porto",
-  "ufficio_pa_id", "ordine_id",
+  "ufficio_pa_id", "ordine_id", "documento_correlato_id",
 ] as const;
 
 /** I totali derivati sono NOT NULL: un NaN (campo numerico svuotato) diventa 0, non null. */
@@ -329,6 +332,9 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
     case "VERSIONE_SALVATA":
       return { ...state, version: action.version };
 
+    case "SET_FATTURA_RIFERIMENTO":
+      return { ...state, fattura_riferimento: action.riferimento,
+        documento_correlato_id: action.riferimento?.fonte === "native" ? action.riferimento.id : undefined };
     case "SET_FIELD":
       return recalculate({
         ...state,
@@ -345,7 +351,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
     case "SET_CLIENTE": {
       const altro = eAltroCliente(state, action.anagrafica_id || undefined);
       const nuovo = altro || (!state.anagrafica_id && !!action.anagrafica_id);
-      const base = altro ? senzaRiferimentiCliente(state) : state;
+      const base = altro ? { ...senzaRiferimentiCliente(state), documento_correlato_id: undefined, fattura_riferimento: null } : state;
       // Lo stesso cliente corretto a mano tiene l'ufficio scelto sulla fattura.
       const ufficio = !altro ? state.cliente_snapshot?.ufficio_pa : undefined;
       const { coordinate_addebito: _coordinate, ...datiCliente } = normalizzaCliente(action.snapshot);
@@ -387,6 +393,7 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
     case "CLEAR_CLIENTE":
       return recalculate({
         ...senzaRiferimentiCliente(state),
+        documento_correlato_id: undefined, fattura_riferimento: null,
         anagrafica_id: undefined,
         cliente_snapshot: undefined as unknown as ClienteSnapshot,
         _precompilaCoordinateAddebito: false,
