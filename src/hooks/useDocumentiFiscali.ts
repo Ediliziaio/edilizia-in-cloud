@@ -528,13 +528,13 @@ export function useUpdateDocumento() {
         .eq("version", versione)
         .is("deleted_at", null)
         .select()
-        .maybeSingle();
+        .maybeSingle<Record<string, unknown>>();
 
       let { data, error } = await scrivi(Number(version));
 
       if (!data && !error && originale?.id === id && originale.company_id === companyId) {
         const lettura = await supabase.from("documenti_fiscali" as never).select("*")
-          .eq("id", id).eq("company_id", companyId).is("deleted_at", null).maybeSingle();
+          .eq("id", id).eq("company_id", companyId).is("deleted_at", null).maybeSingle<Record<string, unknown>>();
         if (lettura.error) throw lettura.error;
         const attuale = lettura.data && mapRow(lettura.data as Record<string, unknown>);
         if (!attuale || !Number.isSafeInteger(attuale.version) || Number(attuale.version) <= Number(version)

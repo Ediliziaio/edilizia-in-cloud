@@ -3,7 +3,7 @@ import { documentoInvariatoPerSalvataggio } from '@/lib/fatturazione/salvataggio
 import { dataScadenzaDaGiorni } from '@/lib/fatturazione/scadenzeFattura';
 
 describe('recupero conservativo del salvataggio',()=>{
- const doc={id:'d',company_id:'a',version:32,stato:'emessa',data_emissione:'2026-11-30',data_scadenza:null,
+ const doc: Record<string, unknown> = {id:'d',company_id:'a',version:32,stato:'emessa',data_emissione:'2026-11-30',data_scadenza:null,
   totale_documento:65141.87,scadenze_pagamento:[{numero_rata:1,importo:32570.93,data_scadenza:'2027-01-31'}],
   importo_pagato:0,sdi_stato:null,pdf_url:'vecchio',updated_at:'prima'};
  it('accetta solo aggiornamenti tecnici a versione/data/PDF',()=>{

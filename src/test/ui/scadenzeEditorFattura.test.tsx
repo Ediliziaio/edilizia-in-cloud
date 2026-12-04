@@ -6,7 +6,7 @@ import { editorReducer, useEditorState, type EditorState } from '@/pages/azienda
 import type { DocumentoFiscale } from '@/types/fatturazione';
 
 const fake = vi.hoisted(() => ({ salva: vi.fn() }));
-vi.mock('@/hooks/useAnagraficaAzienda', () => ({ useAnagraficaAzienda: () => ({ data: null }) }));
+vi.mock('@/hooks/useAnagraficaAzienda', () => ({ useAnagraficaAzienda: (): { data: null } => ({ data: null }) }));
 vi.mock('@/hooks/useDocumentiFiscali', () => ({ useUpdateDocumento: () => ({ mutateAsync: fake.salva, isPending: false }) }));
 const base = { id: 'test', company_id:'azienda-sintetica', version:1, stato:'emessa', tipo:'fattura', numero:'1/250', data_emissione:'2026-12-04',
  metodo_pagamento_codice:'MP05', totale_da_pagare:122, totale_documento:122, imponibile_totale:100, iva_totale:22, subtotale:100,
