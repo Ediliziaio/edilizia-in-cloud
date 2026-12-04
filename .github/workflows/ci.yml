@@ -1376,6 +1376,7 @@ jobs:
           src/test/security/scadenzarioFontiOperative.test.ts
           src/test/ui/scadenzaSaldoCanonico.test.tsx
           src/test/logic/forecastDataset.test.ts
+          src/test/logic/forecastCanonicalHintPriority.test.ts
           src/test/logic/financialPaymentPropagation.test.ts
           src/test/ui/fatturaSalvataggiVersionati.test.tsx
           src/test/ui/dettaglioFatturaImportata.test.tsx
