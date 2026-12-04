@@ -74,7 +74,7 @@ BEGIN
   SELECT a.order_id,'direct'::text AS kind,a.id::text AS source_id,coalesce(a.is_capocantiere,false) AS chief
    FROM public.order_campo_assignments a WHERE a.company_id=_company AND a.user_id=actor
   UNION ALL
-  SELECT a.order_id,'employee',a.id::text,false FROM public.order_employees a JOIN public.employees e ON e.id=a.employee_id
+  SELECT a.order_id,'employee',a.id::text,false FROM public.order_employees_visibili a JOIN public.employees_visibili e ON e.id=a.employee_id
    WHERE e.company_id=_company AND e.user_id=actor
   UNION ALL
   SELECT c.order_id,'contract',c.id::text,false FROM public.contratti_subappalto c
@@ -89,7 +89,7 @@ BEGIN
   SELECT o.id,o.company_id,o.deleted_at,o.order_code,o.description,o.status,o.indirizzo_lavori,o.percentuale_avanzamento,
    o.work_start_date,o.work_end_date,o.work_start_time,o.work_end_time,o.work_address,o.work_lat,o.work_lng,
    s.kind,s.source_id,s.chief
-  FROM source_rows s JOIN public.orders o ON o.id=s.order_id WHERE o.company_id=_company AND o.deleted_at IS NULL
+  FROM source_rows s JOIN public.orders_visibili o ON o.id=s.order_id WHERE o.company_id=_company AND o.deleted_at IS NULL
   UNION ALL
   -- The native scheduling endpoint is already source-aware/owner-protected;
   -- preserve its projection even when the ordinary orders row is not readable.

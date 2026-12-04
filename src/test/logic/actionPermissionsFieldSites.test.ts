@@ -139,6 +139,7 @@ beforeAll(async () => {
     ["180000", "field_progress_rollup"],
     ["190000", "field_sites"],
     ["200000", "field_existing_sites"],
+    ["210000", "field_report_preflight"],
   ])
     await db.exec(
       readFileSync(
@@ -177,6 +178,163 @@ afterAll(async () => {
   await db?.close();
 });
 describe("bounded operational site headers", () => {
+  const preflight = (order: string | null = O, company: string | null = A) =>
+    val<{ actor: string; company: string; order: string; assigned: boolean }>(
+      "SELECT public.authorization_field_report_preflight($1,$2)",
+      [company, order],
+    );
+  it(
+    "keeps report eligibility separate from a site-header denial",
+    isolated(async () => {
+      await policy("deny");
+      await deny(() => sites());
+      expect(await preflight()).toEqual({
+        actor: U,
+        company: A,
+        order: O,
+        assigned: true,
+      });
+      expect((await q("SELECT id FROM orders WHERE id=$1", [O])).rows).toEqual(
+        [],
+      );
+      // Eligibility is not a new INSERT grant: the native report predicate wins.
+      await q(
+        "SELECT set_config('authorization.test_native_report','false',true)",
+      );
+      await deny(() =>
+        q(
+          "INSERT INTO campo_rapportini(id,company_id,user_id,order_id) VALUES(gen_random_uuid(),$1,$2,$3)",
+          [A, U, O],
+        ),
+      );
+    }),
+  );
+  it(
+    "uses current source facts for explicit phase rules and legacy materialized access otherwise",
+    isolated(async () => {
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await policy("deny");
+      expect((await preflight()).assigned).toBe(true);
+      await owner();
+      await q(
+        'UPDATE staff_permissions SET action_permissions=jsonb_set(action_permissions,\'{actions,trasversale.5.2}\',\'{"decision":"allow","scope":"assigned"}\') WHERE user_id=$1 AND company_id=$2',
+        [U, A],
+      );
+      await actor();
+      expect((await preflight()).assigned).toBe(false);
+    }),
+  );
+  it(
+    "checks own employee identity without requiring salary or site-header reads",
+    isolated(async () => {
+      await q("DELETE FROM order_campo_assignments WHERE order_id=$1", [O]);
+      await policy("deny");
+      expect((await q("SELECT id FROM employees")).rows).toEqual([]);
+      expect((await preflight()).assigned).toBe(true);
+    }),
+  );
+  it(
+    "keeps own ongoing assignment eligibility without calling the denied site list",
+    isolated(async () => {
+      await q("DELETE FROM order_campo_assignments WHERE order_id=$1", [O]);
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await q(
+        "INSERT INTO private.authorization_test_site_ongoing VALUES($1,$2,$3::jsonb)",
+        [U, A, JSON.stringify([{ id: O, user_id: U, company_id: A }])],
+      );
+      await policy("deny");
+      expect((await preflight()).assigned).toBe(true);
+    }),
+  );
+  it(
+    "does not reveal foreign, absent, unassigned or deleted orders",
+    isolated(async () => {
+      await actor();
+      expect((await preflight(O2)).assigned).toBe(false);
+      expect((await preflight(OB)).assigned).toBe(false);
+      expect(
+        (await preflight("af190000-0000-4000-8000-000000000099")).assigned,
+      ).toBe(false);
+      await owner();
+      await q("UPDATE orders SET deleted_at=now() WHERE id=$1", [O]);
+      await actor();
+      expect((await preflight()).assigned).toBe(false);
+      await deny(() => preflight(OB, B));
+    }),
+  );
+  it(
+    "rechecks blocked identities and rejects missing bounds",
+    isolated(async () => {
+      await actor();
+      await deny(() => preflight(null), "22023");
+      await deny(() => preflight(O, null), "22023");
+      await owner();
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await deny(() => preflight());
+    }),
+  );
+  it(
+    "requires a current operational company role rather than a customer context",
+    isolated(async () => {
+      await q("UPDATE user_roles SET role='customer' WHERE user_id=$1", [U]);
+      await actor();
+      await deny(() => preflight());
+      await owner();
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,status,access_role) VALUES($1,$2,'active','employee')",
+        [U, A],
+      );
+      await actor();
+      expect((await preflight()).assigned).toBe(true);
+      await owner();
+      await q(
+        "UPDATE multi_company_access SET expires_at=now()-interval '1 second' WHERE user_id=$1",
+        [U],
+      );
+      await actor();
+      await deny(() => preflight());
+    }),
+  );
+  it(
+    "does not expose service or anonymous preflight grants or accept an actor parameter",
+    isolated(async () => {
+      expect(
+        await val(
+          "SELECT has_function_privilege('anon','public.authorization_field_report_preflight(uuid,uuid)','EXECUTE')",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('service_role','public.authorization_field_report_preflight(uuid,uuid)','EXECUTE')",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT proargnames FROM pg_proc WHERE oid='public.authorization_field_report_preflight(uuid,uuid)'::regprocedure",
+        ),
+      ).toEqual(["_company", "_order"]);
+      await q("SELECT set_config('request.jwt.claim.sub','',true)");
+      await db.exec("SET LOCAL ROLE authenticated");
+      await deny(() => preflight());
+    }),
+  );
+  it(
+    "keeps the protected employee identity source when raw HR rows are hidden",
+    isolated(async () => {
+      await q("DELETE FROM order_campo_assignments WHERE order_id=$1", [O]);
+      await actor();
+      expect((await q("SELECT id FROM employees")).rows).toEqual([]);
+      expect(
+        (await q("SELECT id FROM employees_visibili")).rows.map((r) => r.id),
+      ).toEqual([E]);
+      const page = await sites();
+      expect(page.mode).toBe("inherit");
+      expect(page.rows.map((r) => r.id)).toEqual([O]);
+      expect(page.rows[0].sources.map((s) => s.kind)).toEqual(["employee"]);
+      expect(page.rows[0].order).not.toHaveProperty("reserved_amount");
+    }),
+  );
   it(
     "keeps an explicit secondary-company assignment bounded by its live access role and expiry",
     isolated(async () => {

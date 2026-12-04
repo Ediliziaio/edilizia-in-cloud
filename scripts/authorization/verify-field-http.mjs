@@ -175,6 +175,48 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     [U, A],
   );
   const deniedSites = await sitePage();
+  const reportPreflight = await rpc(
+    "authorization_field_report_preflight",
+    { _company: A, _order: O },
+    { subject: U },
+  );
+  check(
+    "Report assignment eligibility does not require the denied site-header read",
+    reportPreflight.status === 200 &&
+      reportPreflight.data.assigned === true &&
+      reportPreflight.data.actor === U &&
+      reportPreflight.data.company === A &&
+      reportPreflight.data.order === O &&
+      Object.keys(reportPreflight.data).length === 4,
+  );
+  const foreignReportPreflight = await rpc(
+    "authorization_field_report_preflight",
+    { _company: B, _order: OB },
+    { subject: U },
+  );
+  check(
+    "A persisted foreign rule cannot replace company membership in report preflight",
+    foreignReportPreflight.status === 403,
+  );
+  const nullReportPreflight = await rpc(
+    "authorization_field_report_preflight",
+    { _company: A, _order: null },
+    { subject: U },
+  );
+  check(
+    "Report preflight rejects an unbounded order",
+    nullReportPreflight.status === 400 &&
+      nullReportPreflight.data.code === "22023",
+  );
+  const anonymousReportPreflight = await rpc(
+    "authorization_field_report_preflight",
+    { _company: A, _order: O },
+    { anonymous: true },
+  );
+  check(
+    "Anonymous report preflight remains unavailable",
+    [401, 403].includes(anonymousReportPreflight.status),
+  );
   const nativeDeniedSites = await rpc(
     "programmazione_miei_cantieri",
     {},

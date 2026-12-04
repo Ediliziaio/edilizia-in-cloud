@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { browserFixtureClient } from "./browser-fixture-client.mjs";
 
 export async function prepareWorkspaceBrowserFixture(db) {
   // Create selector metadata before PostgREST builds its schema cache.
@@ -62,9 +63,7 @@ export async function verifyWorkspaceBrowser(db, token, root) {
     ).rows[0].row;
     writeFileSync(
       join(directory, "client.ts"),
-      `import {createClient} from '@supabase/supabase-js';
-      const token=${JSON.stringify(token(admin))};
-      export const supabase=createClient(window.location.origin,token,{accessToken:async()=>token,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});`,
+      browserFixtureClient(root, token(admin)),
       { mode: 0o600 },
     );
     writeFileSync(

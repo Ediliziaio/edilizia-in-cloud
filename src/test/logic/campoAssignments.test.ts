@@ -10,6 +10,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from,
 // The new facade, its parameter checks and pagination have separate SQL/HTTP
 // and client tests; only endpoint absence reaches this compatibility reader.
 vi.mock("@/lib/campo/fieldSites", () => ({ fetchAuthorizationFieldSites: vi.fn(async () => null) }));
+vi.mock("@/lib/campo/reportAssignmentPreflight", () => ({ fetchReportAssignmentPreflight: vi.fn(async () => null) }));
 beforeEach(() => { vi.clearAllMocks(); mocks.rpc.mockResolvedValue({ data: [], error: null }); });
 const row = (id: string, status = "in_corso", company = "c") => ({ id: `assignment-${id}`, order_id: id,
   order: { id, company_id: company, status, order_code: id, description: id, indirizzo_lavori: null as null, percentuale_avanzamento: 0, work_start_date: null as null, work_end_date: null as null } });

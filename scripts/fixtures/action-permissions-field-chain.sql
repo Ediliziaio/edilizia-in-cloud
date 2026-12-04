@@ -42,6 +42,10 @@ INSERT INTO public.order_campo_assignments(company_id,order_id,user_id,role_type
  VALUES('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000012','employee');
 INSERT INTO public.company_fasi_settings(company_id,chi_spunta)
  VALUES('af160000-0000-4000-a000-000000000001','tutti');
+-- A separate plain-source assignment proves report eligibility independently
+-- from the private-source operational projection and its read-only headers.
+INSERT INTO public.order_campo_assignments(company_id,order_id,user_id,role_type,da_lavori)
+ VALUES('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000011','employee',false);
 SET LOCAL session_replication_role=origin;
 
 -- Test-only readiness inside a rolled-back transaction. Never a migration or
@@ -115,9 +119,9 @@ BEGIN
  UPDATE public.order_work_phases SET foto_urls='[]'::jsonb WHERE id='af160000-0000-4000-a000-000000000041';
  GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>0 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_FOREIGN_PHOTO_RAW_WRITE';END IF;
  result:=public.programmazione_miei_cantieri();
- IF jsonb_array_length(result)<>1 OR result->0->>'id'<>'af160000-0000-4000-a000-000000000030' OR result->0 ? 'total_amount' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_SITE_RPC';END IF;
+ IF jsonb_array_length(result)<>2 OR result->0->>'id'<>'af160000-0000-4000-a000-000000000030' OR result->1->>'id'<>'af160000-0000-4000-a000-000000000031' OR result->0 ? 'total_amount' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_SITE_RPC';END IF;
  result:=public.authorization_field_sites('af160000-0000-4000-a000-000000000001');
- IF result->>'mode'<>'assigned' OR jsonb_array_length(result->'rows')<>1 OR result->'rows'->0->>'id'<>'af160000-0000-4000-a000-000000000030'
+ IF result->>'mode'<>'assigned' OR jsonb_array_length(result->'rows')<>2 OR result->'rows'->0->>'id'<>'af160000-0000-4000-a000-000000000030'
  OR result->'rows'->0->'order' ?| ARRAY['total_amount','commercial_pipeline_id','customer_id','total_cost'] THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_SITE_HEADER';END IF;
  phases:=public.authorization_field_phases('af160000-0000-4000-a000-000000000030');
  IF jsonb_array_length(phases)<>1 OR phases->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_PHASE_BOUNDARY';END IF;
@@ -150,6 +154,22 @@ BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='private.commercial_scope_guard()'::regprocedure)<>'918c5409374176d8e2e1c8fbf9e12052' THEN
   RAISE EXCEPTION 'EIC_AUTH_FIELD_GLOBAL_GUARD_CHANGED';END IF;
 END $stored_complete$;
+SET LOCAL ROLE authenticated;
+DO $report_before_header_deny$
+DECLARE diagnostic_context text;result jsonb;confirmed uuid;
+BEGIN
+ result:=public.authorization_field_report_preflight('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031');
+ IF result->>'assigned'<>'true' OR result->>'actor'<>'af160000-0000-4000-a000-000000000011' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_BASELINE_ASSIGNMENT';END IF;
+ INSERT INTO public.campo_rapportini_visibili(id,company_id,order_id,user_id,role_type,data_lavoro,stato,descrizione_lavori,ore_lavorate,invio_operazione_id)
+ VALUES('af160000-0000-4000-a000-000000000070','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000011','employee',current_date,'bozza','Synthetic report eligibility baseline',1,'af160000-0000-4000-a000-000000000071')
+ RETURNING id INTO confirmed;
+ IF confirmed IS DISTINCT FROM 'af160000-0000-4000-a000-000000000070'::uuid THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_BASELINE_NOT_CONFIRMED';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.campo_rapportini_visibili WHERE id=confirmed AND invio_operazione_id='af160000-0000-4000-a000-000000000071') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_BASELINE_RECEIPT';END IF;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('REPORT_BASELINE',SQLSTATE,diagnostic_context);
+END $report_before_header_deny$;
+RESET ROLE;
 UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.7,decision}','"allow"')
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
@@ -158,11 +178,21 @@ RESET ROLE;
 UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.1,decision}','"deny"') WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $site_deny$
+DECLARE result jsonb;affected integer;diagnostic_context text;
 BEGIN
  BEGIN
   PERFORM public.programmazione_miei_cantieri();RAISE EXCEPTION 'EIC_AUTH_FIELD_OLD_SITE_DENY_BYPASSED';
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  IF EXISTS(SELECT 1 FROM public.orders WHERE id='af160000-0000-4000-a000-000000000030') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_RAW_SITE_DENY_BYPASSED';END IF;
+ result:=public.authorization_field_report_preflight('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031');
+ IF result->>'assigned'<>'true' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_HEADER_DENY_COUPLED';END IF;
+ UPDATE public.campo_rapportini_visibili SET descrizione_lavori='Synthetic report eligible after header denial',invio_operazione_id='af160000-0000-4000-a000-000000000072'
+ WHERE id='af160000-0000-4000-a000-000000000070';
+ GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>1 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_HEADER_DENY_WRITE';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.campo_rapportini_visibili WHERE id='af160000-0000-4000-a000-000000000070' AND invio_operazione_id='af160000-0000-4000-a000-000000000072') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_HEADER_DENY_RECEIPT';END IF;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('REPORT_HEADER_DENY',SQLSTATE,diagnostic_context);
 END $site_deny$;
 RESET ROLE;
 DO $stored_reopen$

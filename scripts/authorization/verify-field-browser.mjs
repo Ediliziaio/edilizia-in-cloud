@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { browserFixtureClient } from "./browser-fixture-client.mjs";
 
 export async function prepareFieldBrowserFixture(db) {
   await db.query(`ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS order_code text,ADD COLUMN IF NOT EXISTS description text,ADD COLUMN IF NOT EXISTS indirizzo_lavori text,ADD COLUMN IF NOT EXISTS percentuale_avanzamento integer,ADD COLUMN IF NOT EXISTS work_start_date date,ADD COLUMN IF NOT EXISTS work_end_date date,ADD COLUMN IF NOT EXISTS work_start_time time,ADD COLUMN IF NOT EXISTS work_end_time time,ADD COLUMN IF NOT EXISTS work_address text,ADD COLUMN IF NOT EXISTS work_lat numeric,ADD COLUMN IF NOT EXISTS work_lng numeric;
@@ -112,7 +113,7 @@ export async function verifyFieldBrowser(db, token, root) {
     );
     writeFileSync(
       join(directory, "client.ts"),
-      `import{createClient}from'@supabase/supabase-js';const token=${JSON.stringify(token(U))};export const supabase=createClient(window.location.origin,token,{accessToken:async()=>token,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});`,
+      browserFixtureClient(root, token(U)),
       { mode: 0o600 },
     );
     writeFileSync(
@@ -412,7 +413,9 @@ export async function verifyFieldBrowser(db, token, root) {
     let reportPosts = 0;
     page.on("request", (request) => {
       if (
-        new URL(request.url()).pathname.endsWith("/rest/v1/campo_rapportini") &&
+        /\/rest\/v1\/campo_rapportini(?:_visibili)?$/.test(
+          new URL(request.url()).pathname,
+        ) &&
         request.method() === "POST"
       )
         reportPosts++;
@@ -467,6 +470,74 @@ export async function verifyFieldBrowser(db, token, root) {
     );
     check(
       "Saves and denials retain the mounted Campo frame",
+      (await frame.getAttribute("data-qa-mounted")) === "retained",
+    );
+    policy.actions["trasversale.5.1"] = { decision: "deny", scope: "assigned" };
+    await savePolicy();
+    const headerDeny = await page.evaluate(
+      async ({ user, company }) => {
+        try {
+          await window.qaSites(user, company);
+          return null;
+        } catch (error) {
+          return error.code;
+        }
+      },
+      { user: U, company: A },
+    );
+    check(
+      "A site-header denial is visible without broader assignment reads",
+      headerDeny === "42501",
+    );
+    const validOperation = "91000000-0000-4000-8000-000000000009";
+    const remaining = await page.evaluate(
+      async ({ company, user, order, phase, operation }) => {
+        await window.qaQueue.enqueue({
+          type: "rapportino",
+          operationId: operation,
+          payload: {
+            company_id: company,
+            user_id: user,
+            order_id: order,
+            giorno: "2026-12-05",
+            roleType: "employee",
+            campi: {
+              descrizione_lavori: "Invio assegnato indipendente dalla lista",
+              fasi_lavorate: [{ phase_id: phase, percentuale: 0 }],
+            },
+            allegati: [],
+            mezzi: [],
+          },
+        });
+        await window.qaQueue.processQueue();
+        return await window.qaQueue.getAll("rapportino");
+      },
+      { company: A, user: U, order: O, phase: F, operation: validOperation },
+    );
+    const confirmedReport = (
+      await db.query(
+        "SELECT id,user_id,order_id,invio_operazione_id FROM campo_rapportini WHERE id=$1",
+        [validOperation],
+      )
+    ).rows[0];
+    check(
+      "An independently valid assigned report still saves through the protected view after header denial",
+      confirmedReport?.user_id === U &&
+        confirmedReport?.order_id === O &&
+        confirmedReport?.invio_operazione_id === validOperation &&
+        !remaining.some((item) => item.operationId === validOperation),
+    );
+    check(
+      "A successful separate report preserves the rejected draft without automatic resend",
+      remaining.some(
+        (item) =>
+          item.operationId === operation &&
+          item.status === "failed" &&
+          item.retryCount === 5,
+      ) && reportPosts === 2,
+    );
+    check(
+      "Independent report submission retains the mounted Campo frame",
       (await frame.getAttribute("data-qa-mounted")) === "retained",
     );
     await page.setViewportSize({ width: 390, height: 844 });

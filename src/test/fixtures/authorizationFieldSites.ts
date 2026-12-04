@@ -23,6 +23,25 @@ CREATE POLICY field_site_native ON public.orders FOR SELECT TO authenticated USI
 -- The live commercial source policies are restrictive. Keep that independent
 -- fence even if another legitimate native alternative permits the row.
 CREATE POLICY field_site_source ON public.orders AS RESTRICTIVE FOR SELECT TO authenticated USING(public.authorization_test_source_visible(company_id));
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+CREATE POLICY field_employee_identity ON public.employees FOR SELECT TO authenticated USING(user_id=auth.uid() AND company_id=public.get_my_company_id());
+-- Controlled analogue of the live raw personal-economics fence: identity is
+-- still available from the protected owner view, never the salary source.
+CREATE POLICY field_employee_raw_finance ON public.employees AS RESTRICTIVE FOR SELECT TO authenticated USING(false);
+-- Protected-order routing is part of the production client, including writes.
+-- Minimal fixture views keep the same response shape and native RLS; their
+-- financial columns are deliberately outside this operational laboratory.
+CREATE VIEW public.orders_visibili WITH(security_invoker=true,security_barrier=true) AS
+ SELECT id,company_id,deleted_at,order_code,description,status,indirizzo_lavori,percentuale_avanzamento,work_start_date,work_end_date,
+ work_start_time,work_end_time,work_address,work_lat,work_lng FROM public.orders;
+CREATE VIEW public.employees_visibili WITH(security_barrier=true) AS
+ SELECT id,company_id,user_id,is_active FROM public.employees
+ WHERE user_id=auth.uid() AND company_id=public.get_my_company_id() AND NOT public.utente_bloccato();
+CREATE VIEW public.order_employees_visibili WITH(security_invoker=true,security_barrier=true) AS SELECT id,order_id,employee_id,phase_id FROM public.order_employees;
+CREATE VIEW public.campo_rapportini_visibili WITH(security_invoker=true,security_barrier=true) AS SELECT * FROM public.campo_rapportini;
+CREATE VIEW public.order_work_phases_visibili WITH(security_invoker=true,security_barrier=true) AS SELECT * FROM public.order_work_phases;
+GRANT SELECT ON public.orders_visibili,public.employees_visibili,public.order_employees_visibili,public.order_work_phases_visibili TO authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.campo_rapportini_visibili TO authenticated;
 CREATE TABLE private.authorization_test_site_ongoing(actor uuid,company_id uuid,rows jsonb);
 CREATE FUNCTION public.get_effective_company_id() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT public.get_my_company_id()$$;
 CREATE FUNCTION private.programmazione_incarichi_utenti(p_order uuid,p_giorno date) RETURNS TABLE(user_id uuid,company_id uuid,ruolo text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
