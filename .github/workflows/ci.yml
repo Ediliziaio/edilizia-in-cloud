@@ -1378,6 +1378,7 @@ jobs:
           src/test/logic/actionPermissionsField.test.ts
           src/test/logic/actionPermissionsFieldReads.test.ts
           src/test/logic/actionPermissionsFieldReports.test.ts
+          src/test/logic/actionPermissionsFieldRollup.test.ts
           src/test/logic/actionPermissionsFieldClient.test.ts
           src/test/ui/campoAvanzamentoSottofasi.test.tsx
           src/test/logic/sottofasiLetturaDalleFasi.test.ts
@@ -1402,7 +1403,7 @@ jobs:
         run: |
           npm ci --prefix scripts/fixtures/authorization-runtime --ignore-scripts --no-audit --no-fund
           mkdir -p work
-          bun -e 'import {authorizationDatabaseFixture} from "./src/test/fixtures/authorizationDatabase.ts"; import {authorizationLocationsFixture} from "./src/test/fixtures/authorizationLocations.ts"; import {authorizationFieldFixture,authorizationFieldReadFixture,authorizationFieldLegacyPhaseReaderFixture,authorizationFieldLegacyQuantityReaderFixture,authorizationFieldLegacyRoleReaderFixture} from "./src/test/fixtures/authorizationField.ts"; import {authorizationLegacyTriggerFixture} from "./src/test/fixtures/authorizationLegacyTrigger.ts"; import {authorizationFieldStateFixture} from "./src/test/fixtures/authorizationFieldState.ts"; import {authorizationFieldReportFixture} from "./src/test/fixtures/authorizationFieldReports.ts"; process.stdout.write(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationFieldFixture+authorizationFieldReadFixture+authorizationLegacyTriggerFixture()+authorizationFieldLegacyPhaseReaderFixture+authorizationFieldLegacyQuantityReaderFixture+authorizationFieldLegacyRoleReaderFixture+authorizationFieldStateFixture+authorizationFieldReportFixture)' > work/authorization-fixture.sql
+          bun -e 'import {authorizationDatabaseFixture} from "./src/test/fixtures/authorizationDatabase.ts"; import {authorizationLocationsFixture} from "./src/test/fixtures/authorizationLocations.ts"; import {authorizationFieldFixture,authorizationFieldReadFixture,authorizationFieldLegacyPhaseReaderFixture,authorizationFieldLegacyQuantityReaderFixture,authorizationFieldLegacyRoleReaderFixture} from "./src/test/fixtures/authorizationField.ts"; import {authorizationLegacyTriggerFixture} from "./src/test/fixtures/authorizationLegacyTrigger.ts"; import {authorizationFieldStateFixture} from "./src/test/fixtures/authorizationFieldState.ts"; import {authorizationFieldReportFixture} from "./src/test/fixtures/authorizationFieldReports.ts"; import {authorizationFieldRollupFenceFixture} from "./src/test/fixtures/authorizationFieldRollup.ts"; process.stdout.write(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationFieldFixture+authorizationFieldReadFixture+authorizationLegacyTriggerFixture()+authorizationFieldLegacyPhaseReaderFixture+authorizationFieldLegacyQuantityReaderFixture+authorizationFieldLegacyRoleReaderFixture+authorizationFieldStateFixture+authorizationFieldReportFixture+authorizationFieldRollupFenceFixture)' > work/authorization-fixture.sql
           docker run --rm --network none --user postgres \
             -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
             -e EIC_QA_CLUSTER_ROOT=/tmp \

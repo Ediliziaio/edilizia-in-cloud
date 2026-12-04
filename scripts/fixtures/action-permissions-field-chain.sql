@@ -108,6 +108,8 @@ BEGIN
  IF jsonb_array_length(phases)<>1 OR phases->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_PHASE_BOUNDARY';END IF;
  result:=public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',true);
  IF result->>'complete'<>'true' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_STATE_NOT_CONFIRMED';END IF;
+ -- Duplicate confirmation is authorized but must not execute a second write.
+ PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',true);
  BEGIN
   PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',false);
   RAISE EXCEPTION 'EIC_AUTH_FIELD_REOPEN_DENIAL_BYPASSED';
@@ -126,6 +128,12 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.order_work_subphases WHERE id='af160000-0000-4000-a000-000000000050' AND fatta AND percentuale=100 AND fatta_da='af160000-0000-4000-a000-000000000011')
  OR NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000040' AND status='completata' AND percentuale=100)
  THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_ROLLUP_OR_STAMP';END IF;
+ IF (SELECT count(*) FROM public.automation_trigger_events WHERE company_id='af160000-0000-4000-a000-000000000001'
+  AND trigger_event='site_phase_completed' AND payload->>'phase_id'='af160000-0000-4000-a000-000000000040')<>1 THEN
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_EVENT_DUPLICATED';END IF;
+ IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='private.commercial_scope_guard()'::regprocedure)<>'918c5409374176d8e2e1c8fbf9e12052' THEN
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_GLOBAL_GUARD_CHANGED';END IF;
 END $stored_complete$;
 UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.7,decision}','"allow"')
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
@@ -137,6 +145,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.order_work_subphases WHERE id='af160000-0000-4000-a000-000000000050' AND NOT fatta AND percentuale=0 AND fatta_da IS NULL AND fatta_il IS NULL)
  OR NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000040' AND status<>'completata' AND percentuale=0)
  THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_REOPEN_ROLLUP';END IF;
+ IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
  IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>10 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
 END $stored_reopen$;
 ROLLBACK;
