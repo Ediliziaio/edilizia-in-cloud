@@ -1363,12 +1363,12 @@ describe("existing public field role RPC", () => {
 
 describe("physical operational read policies", () => {
   const rawPhases = async () =>
-    (await q("SELECT id FROM public.order_work_phases ORDER BY id")).rows.map(
+    (await db.query<{ id: string }>("SELECT id FROM public.order_work_phases ORDER BY id")).rows.map(
       (row) => row.id,
     );
   const rawChildren = async () =>
     (
-      await q("SELECT id FROM public.order_work_subphases ORDER BY id")
+      await db.query<{ id: string }>("SELECT id FROM public.order_work_subphases ORDER BY id")
     ).rows.map((row) => row.id);
   it(
     "keeps native physical reads unchanged without an explicit rule",
