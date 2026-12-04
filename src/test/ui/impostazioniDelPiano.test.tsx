@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /**
  * Le impostazioni seguono il piano (21/09/2026).
@@ -74,7 +75,7 @@ describe("piano Marketing (Ener Italia)", () => {
   });
 
   it("CRM, persone, integrazioni restano; i finanziamenti no, senza preventivi", () => {
-    for (const sezione of ["sequenze", "campi-personalizzati", "tag", "persone", "integrazioni", "profilo", "whatsapp-bot"]) {
+    for (const sezione of ["sequenze", "campi-personalizzati", "tag", "persone", "permessi-team", "integrazioni", "profilo", "whatsapp-bot"]) {
       expect(impostazioneNelPiano(sezione, MARKETING), sezione).toBe(true);
     }
     // Restavano per il Simulatore contratti, tolto il 25/11/2026: senza preventivi non servono.
@@ -161,6 +162,7 @@ import { SettingsLayout } from "@/components/layouts/SettingsLayout";
 
 function apri(percorso: string) {
   return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[percorso]}>
       <Routes>
         <Route path="/azienda/impostazioni" element={<SettingsLayout />}>
@@ -168,7 +170,8 @@ function apri(percorso: string) {
           <Route path="sequenze" element={<p>Pagina delle sequenze</p>} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { verifyFieldBatch } from "./verify-field-batch.mjs";
 import { verifyFieldAssignment } from "./verify-field.mjs";
 import { verifyInheritedTrigger } from "./verify-inherited.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -84,6 +85,7 @@ try {
     ["060000", "preserve_inherited"],
     ["070000", "field_reads"],
     ["080000", "field_children"],
+    ["090000", "field_assignment_batch"],
   ])
     await setup.query(
       readFileSync(
@@ -95,6 +97,11 @@ try {
       ),
     );
   checks += await verifyFieldAssignment(setup);
+  const fieldBatch = await verifyFieldBatch(setup);
+  checks += fieldBatch.checks;
+  console.log(
+    JSON.stringify({ field_batch: fieldBatch, production_access: false }),
+  );
   checks += await verifyInheritedTrigger(setup);
   await setup.query("INSERT INTO profiles(id,company_id) VALUES($1,$2);", [
     otherAdmin,

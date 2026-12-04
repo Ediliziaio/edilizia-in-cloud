@@ -82,7 +82,7 @@ export const IMPOSTAZIONI_PER_TUTTI_I_PIANI = [
   // Account e azienda
   "mio-profilo", "profilo", "sedi", "documenti-azienda", "branding", "abbonamento", "crediti", "notifiche",
   // Persone e sicurezza
-  "persone", "utenti", "venditori", "staff", "team",
+  "persone", "utenti", "venditori", "staff", "team", "permessi-team",
   "sicurezza-privacy", "sicurezza", "privacy", "security-dashboard", "attivita", "esporta-dati",
   // L'archivio dei contratti e delle condizioni: un'impresa ha contratti in ogni piano
   "contratti-e-condizioni",

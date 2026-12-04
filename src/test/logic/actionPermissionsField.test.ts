@@ -16,7 +16,7 @@ const [O, O2, OB, F, F2, F3, FB, E, H, T, H2, S, G, I] = Array.from(
   (_, n) => id(n + 1),
 );
 const day = "2026-12-04";
-const q = (sql: string, args: unknown[] = []) => db.query(sql, args);
+const q = <T>(sql: string, args: unknown[] = []) => db.query<T>(sql, args);
 const val = async (sql: string, args: unknown[] = []) =>
   Object.values((await q(sql, args)).rows[0] as Record<string, unknown>)[0];
 type Context = {
@@ -26,13 +26,24 @@ type Context = {
   team_leader: boolean;
   phase_ids: string[];
 };
-const context = (company = A, order = O, user = U, date: string | null = day) =>
-  val("SELECT private.authorization_field_assignment($1,$2,$3,$4::date)", [
-    company,
-    user,
-    order,
-    date,
-  ]) as Promise<Context>;
+const context = async (
+  company = A,
+  order = O,
+  user = U,
+  date: string | null = day,
+): Promise<Context> => {
+  const previous = await val(
+    "SELECT private.authorization_field_assignment($1,$2,$3,$4::date)",
+    [company, user, order, date],
+  );
+  const batched = await q<{ context: Context }>(
+    "SELECT context FROM private.authorization_field_assignments($1,$2,ARRAY[$3::uuid],$4::date)",
+    [company, user, order, date],
+  );
+  const next = batched.rows[0]?.context ?? noAccess;
+  expect(next).toEqual(previous);
+  return next;
+};
 const isolated = (fn: () => Promise<void>) => async () => {
   await db.exec("BEGIN");
   try {
@@ -99,6 +110,7 @@ beforeAll(async () => {
   for (const name of [
     "20290809010000_action_permissions_compatibility.sql",
     "20290809050000_action_permissions_field_scopes.sql",
+    "20290809090000_action_permissions_field_assignment_batch.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [U]);
@@ -463,6 +475,65 @@ describe("operational assignment facts without changing inherited authorization"
           "SELECT binding_ready FROM private.authorization_actions WHERE action_id='trasversale.5.2'",
         ),
       ).toBe(false);
+    }),
+  );
+  it(
+    "keeps mixed whole-order, phase-specific and unassigned contexts separate in one batch",
+    isolated(async () => {
+      await addPersonPhase();
+      await q(
+        "INSERT INTO order_campo_assignments(company_id,order_id,user_id) VALUES($1,$2,$3)",
+        [A, O2, U],
+      );
+      const rows = (
+        await q<{ order_id: string; context: Context }>(
+          "SELECT * FROM private.authorization_field_assignments($1,$2,$3::uuid[],$4::date)",
+          [A, U, [O, O2, OB, O], day],
+        )
+      ).rows;
+      expect(rows).toEqual([
+        {
+          order_id: O,
+          context: { ...noAccess, assigned: true, phase_ids: [F] },
+        },
+        {
+          order_id: O2,
+          context: { ...noAccess, assigned: true, whole_order: true },
+        },
+      ]);
+      await db.exec(
+        "DELETE FROM order_campo_assignments;DELETE FROM order_employees",
+      );
+      expect(
+        (
+          await q<{ context: Context }>(
+            "SELECT context FROM private.authorization_field_assignments($1,$2,$3::uuid[],$4::date)",
+            [A, U, [O, O2], day],
+          )
+        ).rows.map((r) => r.context),
+      ).toEqual([noAccess, noAccess]);
+    }),
+  );
+  it(
+    "does not treat empty, null or foreign batch inputs as all company orders",
+    isolated(async () => {
+      await addManual();
+      for (const orders of [[], null, [OB]])
+        expect(
+          (
+            await q(
+              "SELECT * FROM private.authorization_field_assignments($1,$2,$3::uuid[],$4::date)",
+              [A, U, orders, day],
+            )
+          ).rows,
+        ).toEqual([]);
+      for (const role of ["anon", "authenticated", "service_role"])
+        expect(
+          await val(
+            "SELECT has_function_privilege($1,'private.authorization_field_assignments(uuid,uuid,uuid[],date)','EXECUTE')",
+            [role],
+          ),
+        ).toBe(false);
     }),
   );
   it("does not expose the private actor-parameterized helper to API or service callers", async () => {

@@ -139,6 +139,7 @@ try {
     ["060000", "preserve_inherited"],
     ["070000", "field_reads"],
     ["080000", "field_children"],
+    ["090000", "field_assignment_batch"],
   ])
     await setup.query(
       readFileSync(

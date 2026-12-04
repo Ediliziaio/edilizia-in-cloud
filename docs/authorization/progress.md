@@ -1,6 +1,6 @@
 # Stato verificabile dell’implementazione
 
-Implementazione incompleta, soltanto locale. Nessun apply, push o deploy di questo lavoro.
+Implementazione incompleta. Candidato 344742ad8 pubblicato sul solo ramo di lavoro per CI isolata; nessun apply, modifica main o deploy di questo lavoro.
 
 La registrazione di 402 attività non dimostra l’enforcement di 402 attività. Il registro `shared/authorization/resource-contracts.json` certifica al momento il solo contratto Sedi (6 azioni). Restano 396 attività senza contratto completo: `scripts/authorization/coverage.mjs --release` deve e attualmente fa fallire il gate di pubblicazione. Non rimuovere o aggirare questo gate per far passare la CI.
 
@@ -39,4 +39,10 @@ La registrazione di 402 attività non dimostra l’enforcement di 402 attività.
 - Rileggere la baseline di tutte le aziende prima del rilascio, incluso il caso Federica/Vulcano, e confrontare capacità/ambiti effettivi prima/dopo. Non dedurre questo controllo dai soli mock.
 - Build, TypeScript, lint e CI verdi sull’esatto commit da pubblicare; controllo collisioni delle versioni e rollout coordinato dei soli file verificati. Niente db push globale.
 
-Gli output locali stanno in `/Users/andriciuc/outputs/implementazione-permessi-20261203`. Le migrazioni non sono state applicate. Le chat account e commerciali lavorano su perimetri distinti.
+Gli output locali stanno in `/Users/andriciuc/outputs/implementazione-permessi-20261203`. Le migrazioni non sono state applicate online. Le chat account e commerciali lavorano su perimetri distinti.
+
+## CI del candidato 344742ad8 e aggiunte locali successive
+
+Run 47260500319, workflow_dispatch sul solo ramo codex/permessi-completi-20261203. Entrambi i deploy richiedono ref main e sono esclusi. La ricostruzione offline è PASS: 6.728 migrazioni applicative e 74 fondazioni storage, rete none, esecuzione cron false. Anche TypeScript, build, privacy commerciale PostgreSQL e numerosi gruppi trasversali sono verdi. Il run non è integralmente verde: il gate access fallisce intenzionalmente alla copertura 6/402; core ha rilevato la nuova rotta permessi-team fuori dalla classificazione dei piani e tre test del layout privi di QueryClientProvider. Correzione locale: rotta classificata insieme a persone/utenti, fixture con provider come l’applicazione. Tutti i 1.029 test del primo gruppo core passano dopo il fix (`test-critical-core-after-plan-fix.log`). Non attribuire al run precedente l’esito di questa correzione non ancora pubblicata.
+
+La 090000 aggiunge soltanto un primitivo privato set-based per elenchi operativi. Nessuna riscrittura del vecchio primitivo o attivazione di nuovi accessi. Tutti i precedenti casi singoli sono confrontati con il nuovo risultato: 28 test PASS, inclusi isolamento tra commesse, input vuoti/null/duplicati e tenant diversi. PostgreSQL nativo ora verifica 30 condizioni; su 200 commesse sintetiche, risultati identici al singolo, circa 2,055 ms nel piano locale e contesti actor_scope/scoped_order/people inizializzati una volta. Questo non è un benchmark di produzione. La 090000 e il fix dei piani non fanno parte del replay del candidato 344742ad8: necessitano della prossima CI prima del rilascio.
