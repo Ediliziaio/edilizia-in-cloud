@@ -29,3 +29,30 @@ it('owner privilegiato alternativo è portabile ma ACL e membership client non v
  await db.exec('grant select on documenti_fiscali_elenco_con_importate to anon');await expect(db.exec(migration)).rejects.toThrow(/attribute=acl/);await db.exec('rollback;revoke select on documenti_fiscali_elenco_con_importate from anon');
  await db.exec('grant qa_imported_view_owner to authenticated');await expect(db.exec(migration)).rejects.toThrow(/owner_privileges/);await db.exec('rollback;revoke qa_imported_view_owner from authenticated');
 });
+
+it('grant postgres da default ACL Supabase è preservato solo con origine e privilegi esatti',async()=>{
+ const names=['documenti_fiscali_elenco_con_importate','documenti_fiscali_elenco_operativo'];
+ const prior=await Promise.all(names.map(async name=>({name,...(await db.query<{owner:string;acl:string}>('select pg_get_userbyid(relowner)owner,relacl::text acl from pg_class where oid=$1::regclass',['public.'+name])).rows[0]})));
+ const target='public.documenti_fiscali_elenco_con_importate';
+ await db.exec('create role supabase_admin nologin superuser bypassrls;create role qa_extra_grantor nologin;grant usage,create on schema public to supabase_admin');
+ const rejects=async(pattern:RegExp)=>{await expect(db.exec(migration)).rejects.toThrow(pattern);await db.exec('rollback');};
+ try{
+  for(const name of names)await db.exec(`alter view public.${name} owner to supabase_admin;grant all on public.${name} to postgres`);
+  await db.exec('alter default privileges for role supabase_admin in schema public grant all on tables to postgres');
+  const acl=(await db.query<{acl:string}>('select relacl::text acl from pg_class where oid=$1::regclass',[target])).rows[0].acl;
+  await db.exec(migration);await db.exec(migration);
+  expect((await db.query<{acl:string}>('select relacl::text acl from pg_class where oid=$1::regclass',[target])).rows[0].acl).toBe(acl);
+  await db.exec('grant postgres to authenticated');await rejects(/attribute=acl/);await db.exec('revoke postgres from authenticated');
+  await db.exec(`grant select on ${target} to postgres with grant option`);await rejects(/attribute=acl/);await db.exec(`revoke grant option for select on ${target} from postgres`);
+  await db.exec('alter role supabase_admin nosuperuser nobypassrls');await rejects(/owner_privileges/);await db.exec('alter role supabase_admin superuser bypassrls');
+  await db.query('update pg_class set relacl=$2::aclitem[]where oid=$1::regclass',[target,acl.replaceAll('/supabase_admin','/qa_extra_grantor')]);await rejects(/attribute=acl/);await db.query('update pg_class set relacl=$2::aclitem[]where oid=$1::regclass',[target,acl]);
+  await db.exec(`grant select on ${target} to anon`);await rejects(/attribute=acl/);await db.exec(`revoke select on ${target} from anon`);
+  await db.exec('alter default privileges for role supabase_admin in schema public revoke maintain on tables from postgres');await rejects(/attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant all on tables to postgres');
+  await db.exec(migration);
+ }finally{
+  await db.exec('rollback;revoke postgres from authenticated;alter role supabase_admin superuser bypassrls');
+  for(const row of prior){await db.exec(`alter view public.${row.name} owner to ${row.owner}`);await db.query('update pg_class set relacl=$2::aclitem[]where oid=$1::regclass',['public.'+row.name,row.acl]);}
+  await db.exec('drop owned by supabase_admin;drop role supabase_admin;drop owned by qa_extra_grantor;drop role qa_extra_grantor');
+ }
+ await db.exec(migration);
+});

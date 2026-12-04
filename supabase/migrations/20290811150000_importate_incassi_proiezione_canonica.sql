@@ -4,12 +4,25 @@ set local statement_timeout='60s';
 set local search_path=pg_catalog,public;
 -- Solo proiezione INVOKER: fonti potenzialmente speculari sono confrontate, mai sommate.
 do $guard$
-declare v record;owner_oid oid;actual text[];expected text[];attribute text;
+declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select relowner into owner_oid from pg_class where oid='public.documenti_fiscali_elenco_con_importate'::regclass;
  if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD attribute=owner_privileges';end if;
  select pg_get_viewdef(c.oid,true)definition,c.reloptions,c.relacl,c.relowner into v from pg_class c where c.oid='public.documenti_fiscali_elenco_con_importate'::regclass;
  select array_agg(role||':'||priv||':false'order by(role||':'||priv||':false')collate "C")into expected from(values('@owner'),('authenticated'),('service_role'))r(role)cross join(values('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER'),('MAINTAIN'))p(priv);
+ -- Solo il grant tecnico ereditato dai default ACL ufficiali public.
+ select technical_role.oid into platform_postgres from pg_roles technical_role where technical_role.rolname='postgres'
+  and(technical_role.rolsuper or technical_role.rolbypassrls)
+  and not exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and(client.oid=technical_role.oid or pg_has_role(client.oid,technical_role.oid,'MEMBER')));
+ select exists(select 1 from pg_roles owner_role
+  join pg_default_acl d on d.defaclrole=owner_role.oid and d.defaclobjtype='r' and d.defaclnamespace='public'::regnamespace
+  cross join lateral aclexplode(d.defaclacl)a
+  where owner_role.oid=owner_oid and owner_role.rolname='supabase_admin' and owner_role.rolsuper and owner_role.rolbypassrls
+   and a.grantee=platform_postgres and a.grantor=owner_oid group by d.oid having array_agg(a.privilege_type order by a.privilege_type collate "C")=array['DELETE','INSERT','MAINTAIN','REFERENCES','SELECT','TRIGGER','TRUNCATE','UPDATE']::text[] and bool_and(not a.is_grantable and a.grantor=owner_oid))into platform_postgres_acl;
+ if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantee=platform_postgres)then
+  select array_agg(x order by x collate "C")into expected from(select unnest(expected)x union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)q;
+ end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(v.definition)not in('440aa7e4f50166da73bb1de16fc9470e','93b82477c90c57a59a343a1daf9537c4')then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD signature=documenti_fiscali_elenco_con_importate attribute=%',attribute;end if;
@@ -115,12 +128,25 @@ UNION ALL
                     ELSE 'emessa'::text
                 END AS stato) x;
 do $guard$
-declare v record;owner_oid oid;actual text[];expected text[];attribute text;
+declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select relowner into owner_oid from pg_class where oid='public.documenti_fiscali_elenco_con_importate'::regclass;
  if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD attribute=owner_privileges';end if;
  select pg_get_viewdef(c.oid,true)definition,c.reloptions,c.relacl,c.relowner into v from pg_class c where c.oid='public.documenti_fiscali_elenco_operativo'::regclass;
  select array_agg(role||':'||priv||':false'order by(role||':'||priv||':false')collate "C")into expected from(values('@owner'),('authenticated'),('service_role'))r(role)cross join(values('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER'),('MAINTAIN'))p(priv);
+ -- Solo il grant tecnico ereditato dai default ACL ufficiali public.
+ select technical_role.oid into platform_postgres from pg_roles technical_role where technical_role.rolname='postgres'
+  and(technical_role.rolsuper or technical_role.rolbypassrls)
+  and not exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and(client.oid=technical_role.oid or pg_has_role(client.oid,technical_role.oid,'MEMBER')));
+ select exists(select 1 from pg_roles owner_role
+  join pg_default_acl d on d.defaclrole=owner_role.oid and d.defaclobjtype='r' and d.defaclnamespace='public'::regnamespace
+  cross join lateral aclexplode(d.defaclacl)a
+  where owner_role.oid=owner_oid and owner_role.rolname='supabase_admin' and owner_role.rolsuper and owner_role.rolbypassrls
+   and a.grantee=platform_postgres and a.grantor=owner_oid group by d.oid having array_agg(a.privilege_type order by a.privilege_type collate "C")=array['DELETE','INSERT','MAINTAIN','REFERENCES','SELECT','TRIGGER','TRUNCATE','UPDATE']::text[] and bool_and(not a.is_grantable and a.grantor=owner_oid))into platform_postgres_acl;
+ if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantee=platform_postgres)then
+  select array_agg(x order by x collate "C")into expected from(select unnest(expected)x union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)q;
+ end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(v.definition)not in('e5cbe49ec4d528b43caca839f4e72575','7a90545c9dd47f6199fbf9cb1c23128c')then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD signature=documenti_fiscali_elenco_operativo attribute=%',attribute;end if;

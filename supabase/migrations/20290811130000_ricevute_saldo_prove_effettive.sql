@@ -7,6 +7,7 @@ set local statement_timeout='60s';
 do $guard$
 declare r record;p record;m record;target text;actual_oid text;normalized text;
  authoritative_owner oid;owner_privileged boolean;attribute text;actual_acl text[];expected_acl text[];
+ platform_postgres_acl boolean:=false;platform_postgres oid;
 begin
  select proowner into authoritative_owner from pg_proc where oid=to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)');
  if authoritative_owner is null then raise exception 'EIC_SALDI_GUARD signature=public.fatture_ricevute_saldi(uuid,integer) attribute=missing normalized_md5=00000000000000000000000000000000' using errcode='55000';end if;
@@ -14,6 +15,21 @@ begin
  if owner_privileged is not true or exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
    and (client.oid=authoritative_owner or pg_has_role(client.oid,authoritative_owner,'MEMBER'))) then
   raise exception 'EIC_SALDI_GUARD signature=public.fatture_ricevute_saldi(uuid,integer) attribute=owner_privileges normalized_md5=00000000000000000000000000000000' using errcode='55000';end if;
+ -- La ricostruzione ufficiale crea funzioni con owner supabase_admin e
+ -- default ACL public che aggiunge postgres. Questo grant tecnico è accettato
+ -- solo con la provenienza e i privilegi osservati, mai come wildcard ACL.
+ select technical_role.oid into platform_postgres from pg_roles technical_role where technical_role.rolname='postgres'
+  and(technical_role.rolsuper or technical_role.rolbypassrls)
+  and not exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and(client.oid=technical_role.oid or pg_has_role(client.oid,technical_role.oid,'MEMBER')));
+ select exists(select 1 from pg_roles owner_role
+  join pg_default_acl d on d.defaclrole=owner_role.oid and d.defaclobjtype='f' and d.defaclnamespace='public'::regnamespace
+  cross join lateral aclexplode(d.defaclacl)a
+  where owner_role.oid=authoritative_owner and owner_role.rolname='supabase_admin'
+   and owner_role.rolsuper and owner_role.rolbypassrls
+   and a.grantee=platform_postgres and a.grantor=authoritative_owner
+   and a.privilege_type='EXECUTE' and not a.is_grantable)
+ into platform_postgres_acl;
  for r in select * from(values
 ('private.fornitore_quote_banca(uuid,uuid,uuid)','64e84c2e2dc3b75fac5fcd2d5665c081','64e84c2e2dc3b75fac5fcd2d5665c081',false,'{postgres=X/postgres}'),
 ('private.fatture_ricevute_calcola_saldi(uuid,integer,uuid)','26ae9f94fcf1c468fd514b11b0ee4e72','ac397fa46b7d089efc870fc3eca55c6e',true,'{postgres=X/postgres}'),
@@ -50,6 +66,10 @@ begin
   expected_acl:=array['@owner:EXECUTE:false'];
   if strpos(r.acl,'authenticated=')>0 then expected_acl:=array_append(expected_acl,'authenticated:EXECUTE:false');end if;
   if strpos(r.acl,'service_role=')>0 then expected_acl:=array_append(expected_acl,'service_role:EXECUTE:false');end if;
+  if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.acl,acldefault('f',p.owner_oid)))a
+    where a.grantee=platform_postgres and a.grantor=authoritative_owner and a.privilege_type='EXECUTE' and not a.is_grantable) then
+   expected_acl:=array_append(expected_acl,'postgres:EXECUTE:false');
+  end if;
   select array_agg(v order by v collate "C") into expected_acl from unnest(expected_acl)v;
   select array_agg(case when a.grantee=authoritative_owner then '@owner' else coalesce(g.rolname,'PUBLIC') end||':'||a.privilege_type||':'||a.is_grantable::text
     order by (case when a.grantee=authoritative_owner then '@owner' else coalesce(g.rolname,'PUBLIC') end||':'||a.privilege_type||':'||a.is_grantable::text) collate "C")

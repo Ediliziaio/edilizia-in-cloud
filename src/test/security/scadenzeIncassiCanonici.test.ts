@@ -39,3 +39,34 @@ it('NC totale certa annulla solo la proiezione della rata, senza cambiare denaro
  expect((await db.query('select amount::float8,paid_amount::float8 from scadenze order by id')).rows).toEqual(originali);
  expect(await forecast()).toBe(0);expect((await db.query('select sum(amount)::float8 paid,count(*)::int n from invoice_payments')).rows[0]).toEqual({paid:300,n:1});
 });
+
+it('default ACL Supabase distingue EXECUTE della fonte e otto privilegi tecnici della vista',async()=>{
+ const fun='public.scadenzario_fonti(uuid)',view='public.scadenze_incassi_canonici';
+ const priorFun=(await db.query<{owner:string;acl:string}>('select pg_get_userbyid(proowner)owner,proacl::text acl from pg_proc where oid=$1::regprocedure',[fun])).rows[0];
+ const priorView=(await db.query<{owner:string;acl:string}>('select pg_get_userbyid(relowner)owner,relacl::text acl from pg_class where oid=$1::regclass',[view])).rows[0];
+ await db.exec('create role supabase_admin nologin superuser bypassrls;create role qa_extra_grantor nologin;grant usage,create on schema public to supabase_admin');
+ const rejects=async(pattern:RegExp)=>{await expect(db.exec(migration)).rejects.toThrow(pattern);await db.exec('rollback');};
+ try{
+  await db.exec(`alter function ${fun} owner to supabase_admin;alter view ${view} owner to supabase_admin;
+   alter default privileges for role supabase_admin in schema public grant execute on functions to postgres;
+   alter default privileges for role supabase_admin in schema public grant all on tables to postgres;
+   grant execute on function ${fun} to postgres;grant all on ${view} to postgres`);
+  const acl=(await db.query<{acl:string}>('select proacl::text acl from pg_proc where oid=$1::regprocedure',[fun])).rows[0].acl;
+  await db.exec(migration);await db.exec(migration);
+  expect((await db.query<{acl:string}>('select proacl::text acl from pg_proc where oid=$1::regprocedure',[fun])).rows[0].acl).toBe(acl);
+  await db.exec('grant postgres to authenticated');await rejects(/attribute=acl/);await db.exec('revoke postgres from authenticated');
+  await db.exec(`grant execute on function ${fun} to postgres with grant option`);await rejects(/attribute=acl/);await db.exec(`revoke grant option for execute on function ${fun} from postgres`);
+  await db.exec('alter role supabase_admin nosuperuser nobypassrls');await rejects(/owner_privileges/);await db.exec('alter role supabase_admin superuser bypassrls');
+  await db.query('update pg_proc set proacl=$2::aclitem[]where oid=$1::regprocedure',[fun,acl.replaceAll('/supabase_admin','/qa_extra_grantor')]);await rejects(/attribute=acl/);await db.query('update pg_proc set proacl=$2::aclitem[]where oid=$1::regprocedure',[fun,acl]);
+  await db.exec(`grant select on ${view} to anon`);await rejects(/VIEW_GUARD attribute=acl/);await db.exec(`revoke select on ${view} from anon`);
+  await db.exec('alter default privileges for role supabase_admin in schema public revoke execute on functions from postgres');await rejects(/PROJECTION_GUARD attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant execute on functions to postgres');
+  await db.exec('alter default privileges for role supabase_admin in schema public revoke maintain on tables from postgres');await rejects(/VIEW_GUARD attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant all on tables to postgres');
+  await db.exec(migration);
+ }finally{
+  await db.exec('rollback;revoke postgres from authenticated;alter role supabase_admin superuser bypassrls');
+  await db.exec(`alter function ${fun} owner to ${priorFun.owner};alter view ${view} owner to ${priorView.owner}`);
+  await db.query('update pg_proc set proacl=$2::aclitem[]where oid=$1::regprocedure',[fun,priorFun.acl]);await db.query('update pg_class set relacl=$2::aclitem[]where oid=$1::regclass',[view,priorView.acl]);
+  await db.exec('drop owned by supabase_admin;drop role supabase_admin;drop owned by qa_extra_grantor;drop role qa_extra_grantor');
+ }
+ await db.exec(migration);
+});

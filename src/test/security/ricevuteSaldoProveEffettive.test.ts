@@ -131,3 +131,38 @@ it('rettifica scadenzario conserva il netto prima NC, anche se la NC supera il t
  const source=(await db.query<{dovuto:number}>('select dovuto::float8 from private.fatture_ricevute_netto_originario($1,2026,$2)',[C,I])).rows[0];expect(source.dovuto).toBe(1000);
  }
 });
+
+it('riconosce solo il grant tecnico postgres dimostrato dalle default ACL ufficiali, senza riscriverlo',async()=>{
+ const signatures=metadata.map(row=>actualSql(row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature));
+ const projection='private.fatture_ricevute_netto_originario(uuid,integer,uuid)';
+ const target='public.fatture_ricevute_saldi(uuid,integer)';
+ await db.exec('create role supabase_admin nologin superuser bypassrls;create role eic_saldi_grantor nologin;grant usage,create on schema public,private to supabase_admin');
+ const guardRejects=async(pattern:RegExp)=>{await expect(db.exec(migration)).rejects.toThrow(pattern);await db.exec('rollback');};
+ try{
+  for(const signature of[...signatures,projection])await db.exec(`alter function ${signature} owner to supabase_admin`);
+  await db.exec(`alter default privileges for role supabase_admin in schema public grant execute on functions to postgres;grant execute on function ${target} to postgres`);
+  const acl=(await db.query<{acl:string}>('select proacl::text acl from pg_proc where oid=$1::regprocedure',[target])).rows[0].acl;
+  await db.exec(migration);await db.exec(migration);
+  expect((await db.query<{acl:string}>('select proacl::text acl from pg_proc where oid=$1::regprocedure',[target])).rows[0].acl).toBe(acl);
+  // Il client non deve poter assumere il destinatario tecnico del grant.
+  await db.exec('grant postgres to authenticated');await guardRejects(/attribute=acl/);await db.exec('revoke postgres from authenticated');
+  await db.exec(`grant execute on function ${target} to postgres with grant option`);await guardRejects(/attribute=acl/);
+  await db.exec(`revoke grant option for execute on function ${target} from postgres`);
+  // Nessun owner non privilegiato viene ammesso perché il suo nome è noto.
+  await db.exec('alter role supabase_admin nosuperuser nobypassrls');await guardRejects(/attribute=owner_privileges/);
+  await db.exec('alter role supabase_admin superuser bypassrls');
+  // Anche con identici grantee, un grantor estraneo resta una deriva.
+  await db.query('update pg_proc set proacl=$2::aclitem[] where oid=$1::regprocedure',[target,acl.replaceAll('/supabase_admin','/eic_saldi_grantor')]);
+  await guardRejects(/attribute=acl/);await db.query('update pg_proc set proacl=$2::aclitem[] where oid=$1::regprocedure',[target,acl]);
+  await db.exec(`grant execute on function ${target} to anon`);await guardRejects(/attribute=acl/);await db.exec(`revoke execute on function ${target} from anon`);
+  await db.exec('alter default privileges for role supabase_admin in schema public revoke execute on functions from postgres');
+  await guardRejects(/attribute=acl/);
+  await db.exec('alter default privileges for role supabase_admin in schema public grant execute on functions to postgres');
+  await db.exec(migration);
+ }finally{
+  await db.exec('rollback;revoke postgres from authenticated;alter role supabase_admin superuser bypassrls');
+  for(const signature of[...signatures,projection])await db.exec(`alter function ${signature} owner to postgres`);
+  await db.exec('drop owned by supabase_admin;drop role supabase_admin;drop owned by eic_saldi_grantor;drop role eic_saldi_grantor');
+ }
+ await db.exec(migration);
+});

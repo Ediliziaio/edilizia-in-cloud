@@ -221,3 +221,57 @@ begin
   return jsonb_build_object('scadenza_id', s.id, 'importo', v_importo, 'movimenti_tolti', cardinality(v_movimenti));
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.annulla_pagamento_importata(p_payment_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  p record;
+  v_rec uuid;
+  v_tx uuid;
+BEGIN
+  SELECT ip.id, ip.invoice_id, ip.company_id, ip.amount, ip.reference, i.external_provider
+    INTO p
+    FROM public.invoice_payments ip
+    JOIN public.invoices i ON i.id = ip.invoice_id
+   WHERE ip.id = p_payment_id
+   FOR UPDATE OF ip;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pagamento non trovato' USING ERRCODE = 'P0002';
+  END IF;
+  IF auth.uid() IS NOT NULL AND (
+       public.user_can_access_company(p.company_id) IS NOT TRUE
+       OR NOT public.puo_incassare_fatture(p.company_id)) THEN
+    RAISE EXCEPTION 'Non hai il permesso di annullare incassi.' USING ERRCODE = '42501';
+  END IF;
+
+  -- Veniva da un bonifico: la riconciliazione si chiude e il bonifico torna libero.
+  IF p.reference LIKE 'recon:%' THEN
+    UPDATE public.bank_reconciliations
+       SET unmatched_at = now(), unmatch_reason = 'Incasso annullato dalla fattura'
+     WHERE id::text = substr(p.reference, 7) AND unmatched_at IS NULL
+    RETURNING id, transaction_id INTO v_rec, v_tx;
+    IF v_tx IS NOT NULL THEN
+      UPDATE public.bank_transactions
+         SET linked_invoice_id = NULL, reconciliation_status = 'pending', reconciled_at = NULL
+       WHERE id = v_tx AND linked_invoice_id = p.invoice_id;
+    END IF;
+  END IF;
+
+  DELETE FROM public.invoice_payments WHERE id = p.id;
+
+  RETURN jsonb_build_object(
+    'invoice_id', p.invoice_id,
+    'importo', p.amount,
+    'esterna', p.external_provider IS NOT NULL,
+    'provider', p.external_provider,
+    'bonifico_liberato', v_tx
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.annulla_pagamento_importata(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.annulla_pagamento_importata(uuid) TO authenticated, service_role;

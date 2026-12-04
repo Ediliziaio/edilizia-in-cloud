@@ -4,18 +4,32 @@ set local statement_timeout='60s';
 set local search_path=pg_catalog,public;
 -- Sola lettura: delta non speculare, allocato una volta alle rate fisiche.
 do $guard$
-declare p record;owner_oid oid;actual text[];expected text[];attribute text;
+declare p record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select proowner into owner_oid from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_SCADENZE_PROJECTION_GUARD attribute=owner_privileges';end if;
  select prosrc,prosecdef,proacl,proowner,proconfig into p from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  expected:=array['@owner:EXECUTE:false','authenticated:EXECUTE:false','service_role:EXECUTE:false'];
+ -- Solo il grant tecnico ereditato dai default ACL ufficiali public.
+ select technical_role.oid into platform_postgres from pg_roles technical_role where technical_role.rolname='postgres'
+  and(technical_role.rolsuper or technical_role.rolbypassrls)
+  and not exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and(client.oid=technical_role.oid or pg_has_role(client.oid,technical_role.oid,'MEMBER')));
+ select exists(select 1 from pg_roles owner_role
+  join pg_default_acl d on d.defaclrole=owner_role.oid and d.defaclobjtype='f' and d.defaclnamespace='public'::regnamespace
+  cross join lateral aclexplode(d.defaclacl)a
+  where owner_role.oid=owner_oid and owner_role.rolname='supabase_admin' and owner_role.rolsuper and owner_role.rolbypassrls
+   and a.grantee=platform_postgres and a.grantor=owner_oid and not a.is_grantable and a.privilege_type='EXECUTE')into platform_postgres_acl;
+ if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))a where a.grantee=platform_postgres)then
+  expected:=array_append(expected,'postgres:EXECUTE:false');
+  select array_agg(x order by x collate "C")into expected from unnest(expected)x;
+ end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(p.prosrc)not in('25068778ae4ae182cd9d53e610b44a79','bd8eb92b28131927294efd1793fa32f1')then 'body'when p.prosecdef is distinct from false then 'security_mode'when p.proconfig is distinct from array['search_path=public, pg_temp']::text[]then 'search_path'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_GUARD attribute=%',attribute;end if;
 end $guard$;
 do $view_guard$
-declare v record;owner_oid oid;actual text[];expected text[];attribute text;
+declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select proowner into owner_oid from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  select pg_get_viewdef(c.oid,true)definition,c.reloptions,c.relacl,c.relowner into v from pg_class c where c.oid=to_regclass('public.scadenze_incassi_canonici');
@@ -23,6 +37,19 @@ begin
  select array_agg(role||':'||priv||':false'order by(role||':'||priv||':false')collate "C")into expected from(
  select '@owner'::text role,priv from(values('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER'),('MAINTAIN'))p(priv)
  union all select 'authenticated','SELECT' union all select 'service_role','SELECT')e;
+ -- Solo il grant tecnico ereditato dai default ACL ufficiali public.
+ select technical_role.oid into platform_postgres from pg_roles technical_role where technical_role.rolname='postgres'
+  and(technical_role.rolsuper or technical_role.rolbypassrls)
+  and not exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and(client.oid=technical_role.oid or pg_has_role(client.oid,technical_role.oid,'MEMBER')));
+ select exists(select 1 from pg_roles owner_role
+  join pg_default_acl d on d.defaclrole=owner_role.oid and d.defaclobjtype='r' and d.defaclnamespace='public'::regnamespace
+  cross join lateral aclexplode(d.defaclacl)a
+  where owner_role.oid=owner_oid and owner_role.rolname='supabase_admin' and owner_role.rolsuper and owner_role.rolbypassrls
+   and a.grantee=platform_postgres and a.grantor=owner_oid group by d.oid having array_agg(a.privilege_type order by a.privilege_type collate "C")=array['DELETE','INSERT','MAINTAIN','REFERENCES','SELECT','TRIGGER','TRUNCATE','UPDATE']::text[] and bool_and(not a.is_grantable and a.grantor=owner_oid))into platform_postgres_acl;
+ if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantee=platform_postgres)then
+  select array_agg(x order by x collate "C")into expected from(select unnest(expected)x union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)q;
+ end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(v.definition)<>'3898255669419bd1121fd40897c927cd'then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_VIEW_GUARD attribute=%',attribute;end if;
@@ -65,7 +92,7 @@ do $owner$declare o oid;begin select proowner into o from pg_proc where oid='pub
 revoke all on public.scadenze_incassi_canonici from public,anon,authenticated,service_role;
 grant select on public.scadenze_incassi_canonici to authenticated,service_role;
 do $view_guard$
-declare v record;owner_oid oid;actual text[];expected text[];attribute text;
+declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select proowner into owner_oid from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  select pg_get_viewdef(c.oid,true)definition,c.reloptions,c.relacl,c.relowner into v from pg_class c where c.oid=to_regclass('public.scadenze_incassi_canonici');
@@ -73,6 +100,19 @@ begin
  select array_agg(role||':'||priv||':false'order by(role||':'||priv||':false')collate "C")into expected from(
  select '@owner'::text role,priv from(values('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER'),('MAINTAIN'))p(priv)
  union all select 'authenticated','SELECT' union all select 'service_role','SELECT')e;
+ -- Solo il grant tecnico ereditato dai default ACL ufficiali public.
+ select technical_role.oid into platform_postgres from pg_roles technical_role where technical_role.rolname='postgres'
+  and(technical_role.rolsuper or technical_role.rolbypassrls)
+  and not exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and(client.oid=technical_role.oid or pg_has_role(client.oid,technical_role.oid,'MEMBER')));
+ select exists(select 1 from pg_roles owner_role
+  join pg_default_acl d on d.defaclrole=owner_role.oid and d.defaclobjtype='r' and d.defaclnamespace='public'::regnamespace
+  cross join lateral aclexplode(d.defaclacl)a
+  where owner_role.oid=owner_oid and owner_role.rolname='supabase_admin' and owner_role.rolsuper and owner_role.rolbypassrls
+   and a.grantee=platform_postgres and a.grantor=owner_oid group by d.oid having array_agg(a.privilege_type order by a.privilege_type collate "C")=array['DELETE','INSERT','MAINTAIN','REFERENCES','SELECT','TRIGGER','TRUNCATE','UPDATE']::text[] and bool_and(not a.is_grantable and a.grantor=owner_oid))into platform_postgres_acl;
+ if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantee=platform_postgres)then
+  select array_agg(x order by x collate "C")into expected from(select unnest(expected)x union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)q;
+ end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(v.definition)<>'3898255669419bd1121fd40897c927cd'then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_VIEW_GUARD attribute=%',attribute;end if;
