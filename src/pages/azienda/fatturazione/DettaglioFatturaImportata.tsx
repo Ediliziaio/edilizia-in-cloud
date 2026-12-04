@@ -1,5 +1,6 @@
+import { useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CreditCard, Download, ExternalLink, FileCode, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -89,8 +90,9 @@ function documentoPerAnteprima(riga: DocumentoFiscale, f: FatturaImportata): Doc
 
 export default function DettaglioFatturaImportata() {
   const t = useT();
-  const { id } = useParams();
-  const navigate = useNavigate();
+  const { id: idIndirizzo } = useParams();
+  const id = useIdDocumento(idIndirizzo);
+  const navigate = useNavigaDocumento();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const companyId = effectiveCompany?.id;
@@ -310,7 +312,8 @@ export default function DettaglioFatturaImportata() {
         )}
 
         {/* Commessa e cliente collegati (si nasconde da solo se non c'è niente da dire). */}
-        <CollegamentiEmessaImportata companyId={companyId} fattura={f} />
+        {f.external_provider ? <CollegamentiEmessaImportata companyId={companyId} fattura={f} /> : f.order_id ?
+          <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini/${f.order_id}`}>{t("Apri commessa")}</Link></Button> : null}
 
         {/* Allegati: contratto, DDT, verbali, foto — come nel dettaglio nativo. */}
         <Card>

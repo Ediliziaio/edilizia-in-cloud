@@ -20,6 +20,7 @@ import { z } from "zod";
 
 /** I momenti in cui una rata di preventivo può scattare. I primi sei esistono già in `EVENTI_RATA`. */
 export const MOMENTI_RATA = {
+  accordo: "Come concordato",
   firma_contratto: "Alla firma del contratto",
   inizio_lavori: "All'inizio dei lavori",
   merce_magazzino: "All'arrivo della merce",
@@ -56,7 +57,9 @@ export const rataSchema = z.preprocess(
     /** Percentuale del totale, come la scrive l'utente («30», «12,5»). Vuota se la rata è a misura. */
     percentuale: z.string().max(20).default(""),
     /** `avanzamento`: l'importo non si conosce al preventivo, si fattura quello che risulta dal SAL. */
-    base: z.enum(["percentuale", "avanzamento"]).default("percentuale"),
+    importo: z.string().max(40).optional(),
+    condizione: z.string().max(500).optional(),
+    base: z.enum(["percentuale", "importo", "avanzamento"]).default("percentuale"),
     evento: z.enum(Object.keys(MOMENTI_RATA) as [MomentoRata, ...MomentoRata[]]).default("sal_numero"),
     /** Per `sal_numero`: quale SAL. */
     numero: z.number().int().min(1).max(60).nullable().default(null),

@@ -1,9 +1,13 @@
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
+import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LINGUETTE_CON_CONTEGGIO, type LinguettaConConteggio } from "@/lib/finance/riepilogoPeriodoTipi";
 import { costiDellaCommessa, filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
-import { useState, useMemo, useCallback } from "react";
+import { lazy, Suspense, useState, useMemo, useCallback } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +68,8 @@ import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumen
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // Il grafico per mese si apre a richiesta (25/11/2026): chiuso, l'elenco parte sotto i numeri.
+const RiepilogoFatturaRicevuta = lazy(() => import("@/components/fatturazione/RiepilogoFatturaRicevuta").then(m => ({ default: m.RiepilogoFatturaRicevuta })));
+
 const CHIAVE_GRAFICO_MESI = "scadenzario.graficoMesiAperto";
 const leggiGraficoAperto = () => { try { return localStorage.getItem(CHIAVE_GRAFICO_MESI) === "1"; } catch { return false; } };
 
@@ -137,6 +143,12 @@ function ritornoDaUrl(p: URLSearchParams): RitornoPeriodo | null {
 }
 
 export default function Scadenzario() {
+  return <DocumentiInPopup orderId="scadenzario" conScadenze><ScadenzarioContenuto /></DocumentiInPopup>;
+}
+
+function ScadenzarioContenuto() {
+  const navigaDocumento = useNavigaDocumento();
+  const [ricevutaAperta, setRicevutaAperta] = useState<string | null>(null);
   const tr = useT();
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -374,6 +386,27 @@ export default function Scadenzario() {
   const [erroriAnnullamento, setErroriAnnullamento] = useState<Array<{ nome: string; motivo: string }>>([]);
   // Il dettaglio segue la riga aggiornata: dopo un incasso si vede il nuovo stato.
   const [dettaglio, setDettaglio] = useState<string | null>(null);
+  const apriDocumentoScadenza = async (s: Scadenza) => {
+    try {
+      let ricevuta = s.fattura_ricevuta_id;
+      if (!ricevuta && s.cost_id) {
+        const { data, error } = await supabase.from("fatture_ricevute").select("id").eq("company_id", s.company_id).eq("company_cost_id", s.cost_id).limit(2);
+        if (error) throw error;
+        if (data?.length === 1) ricevuta = data[0].id;
+      }
+      if (ricevuta) { setRicevutaAperta(ricevuta); return; }
+      const documento = s.notes?.match(/\[DOC:([0-9a-f-]{36})\]/i)?.[1];
+      if (documento) { navigaDocumento(`/azienda/documenti/${documento}/dettaglio`); return; }
+      if (s.invoice_id) {
+        const { data, error } = await supabase.from("documenti_fiscali").select("id").eq("company_id", s.company_id).eq("id", s.invoice_id).maybeSingle();
+        if (error) throw error;
+        navigaDocumento(data ? `/azienda/documenti/${s.invoice_id}/dettaglio` : `/azienda/documenti/importata/${s.invoice_id}`);
+        return;
+      }
+      setDettaglio(s.id);
+    } catch { toast.error(tr("Impossibile aprire il documento. Riprova.")); }
+  };
+
   const scadenzaAperta = dettaglio ? scadenze.find((x) => x.id === dettaglio) ?? null : null;
   const queryClient = useQueryClient();
 
@@ -752,7 +785,7 @@ export default function Scadenzario() {
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
               onAnnullaIncasso={setDaAnnullare}
               onAdd={() => setNewOpen(true)}
-              onRowClick={(s) => setDettaglio(s.id)}
+              onRowClick={(s) => void apriDocumentoScadenza(s)}
             />
             </InviiEmailFatture>
             {/* Mobile: solo precedente/successiva (via righe per pagina e salti). Il
@@ -855,6 +888,12 @@ export default function Scadenzario() {
         </SheetContent>
       </Sheet>
 
+      {/* La stessa scheda operativa delle fatture ricevute, senza lasciare l’elenco. */}
+      {ricevutaAperta && <Suspense fallback={<div role="status">{tr("Caricamento fattura…")}</div>}><RiepilogoFatturaRicevuta fatturaId={ricevutaAperta} companyId={companyId} onClose={() => {
+        setRicevutaAperta(null);
+        void refetch();
+        for (const key of ["scadenzario", "fatture-ricevute"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      }} /></Suspense>}
       {/* Dialogs */}
       {scadenzaAperta && (
         <ScadenzaDettaglio

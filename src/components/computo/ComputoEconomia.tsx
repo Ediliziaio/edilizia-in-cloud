@@ -103,7 +103,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
     const resto = Math.round((100 - quote.slice(0, -1).reduce((t, n) => t + n, 0)) * 100) / 100;
     cambiaRate(rate.map((r, k) => ({ ...r, percentuale: scrivi(k === rate.length - 1 ? resto : quote[k]) })));
   };
-  const percentualiLeggibili = !!rate.length && analisi.rate.every(r => r.percentuale != null);
+  const percentualiLeggibili = !!rate.length && rate.every(r => r.base === "percentuale") && analisi.rate.every(r => r.percentuale != null);
   const capitoli = new Map<string, { voci: number; importo: number; daCompletare: number }>();
   let sicurezza = 0;
   for (const v of bozza.voci) {
@@ -208,7 +208,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         <div><h3 className="text-sm font-semibold">{tTesto("Piano dei pagamenti")}</h3>
           <p className="text-xs text-muted-foreground">{analisi.totaleCliente == null
             ? tTesto(erroreSconto ? "Correggi lo sconto per calcolare gli importi delle rate." : completo ? "Definisci l’IVA per calcolare gli importi delle rate." : "Gli importi delle rate saranno disponibili quando il preventivo sarà completo.")
-            : `Acconto, SAL e saldo sul totale che paga il cliente${ivaRate != null ? `, IVA al ${ivaRate.toLocaleString(intlCampo())}% inclusa` : ""}. Esce nel PDF con gli importi.`}</p></div>
+            : `Rate concordate sul totale che paga il cliente${ivaRate != null ? `, IVA al ${ivaRate.toLocaleString(intlCampo())}% inclusa` : ""}. Esce nel PDF con gli importi.`}</p></div>
         <div className="flex flex-wrap gap-1.5">{piani.map(piano => <Button key={piano.nome} type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applicaPiano(piano)}>{piano.nome}</Button>)}</div>
       </div>
       {conModelliAzienda && <Suspense fallback={null}><ModelliPagamentoAzienda onScegli={(nome, rateModello) => applicaPiano({ nome, rate: () => rateModello })} /></Suspense>}
@@ -220,16 +220,19 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         </span>
       </div>}
       {!!rate.length && <div className="lg:overflow-x-auto"><table role="table" className="w-full text-sm max-lg:block lg:min-w-[760px]">
-        <thead className="max-lg:hidden"><tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><th className="min-w-[10rem] py-1 pr-2 font-medium">{tTesto("Rata")}</th><th className="w-28 py-1 pr-2 font-medium">%</th><th className="w-72 py-1 pr-2 font-medium">{tTesto("Quando")}</th><th className="w-40 py-1 pr-2 font-medium">{tTesto("Pagata entro")}</th><th className="w-28 py-1 text-right font-medium">{tTesto("Importo")}</th>{conRitenuta && <th className="w-28 py-1 text-right font-medium">{tTesto("Netto incassato")}</th>}<th className="w-8" /></tr></thead>
-        <tbody className="max-lg:block max-lg:space-y-2">{analisi.rate.map(({ rata: r, importo, trattenuta }, k) => { const aMisura = r.base === "avanzamento"; return <tr key={r.id} className="align-top max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:rounded-lg max-lg:border max-lg:bg-slate-50/70 max-lg:p-2.5 lg:border-t">
+        <thead className="max-lg:hidden"><tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><th className="min-w-[10rem] py-1 pr-2 font-medium">{tTesto("Rata")}</th><th className="w-40 py-1 pr-2 font-medium">{tTesto("Quota concordata")}</th><th className="w-72 py-1 pr-2 font-medium">{tTesto("Quando")}</th><th className="w-40 py-1 pr-2 font-medium">{tTesto("Pagata entro")}</th><th className="w-28 py-1 text-right font-medium">{tTesto("Importo")}</th>{conRitenuta && <th className="w-28 py-1 text-right font-medium">{tTesto("Netto incassato")}</th>}<th className="w-8" /></tr></thead>
+        <tbody className="max-lg:block max-lg:space-y-2">{analisi.rate.map(({ rata: r, importo, trattenuta, percentuale }, k) => { const aMisura = r.base === "avanzamento"; return <tr key={r.id} className="align-top max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:rounded-lg max-lg:border max-lg:bg-slate-50/70 max-lg:p-2.5 lg:border-t">
           <td className="min-w-0 max-lg:col-span-full lg:py-1.5 lg:pr-2">
             <span aria-hidden="true" className="mb-1 block text-xs font-medium lg:hidden">{tTesto("Rata {k}", { k: k + 1 })}</span>
             <Input aria-label={tTesto("Nome della rata {k}", { k: k + 1 })} className="h-10 text-base lg:h-8 lg:text-sm" maxLength={200} value={r.descrizione} onChange={e => cambiaRata(r.id, { descrizione: e.target.value })} />
           </td>
-          <td className="min-w-0 lg:py-1.5 lg:pr-2"><span aria-hidden="true" className="mb-1 block text-xs font-medium lg:hidden">{tTesto("Percentuale")}</span><div className="flex min-h-10 items-center gap-1 lg:min-h-8">
+          <td className="min-w-0 lg:py-1.5 lg:pr-2"><span aria-hidden="true" className="mb-1 block text-xs font-medium lg:hidden">{tTesto("Quota concordata")}</span><div className="flex min-h-10 items-center gap-1 lg:min-h-8">
             {aMisura
               ? <span className="rounded bg-slate-100 px-1.5 py-1 text-[11px] text-slate-700">{tTesto("a misura")}</span>
-              : <Input aria-label={tTesto("Percentuale della rata {k}", { k: k + 1 })} className="h-10 min-w-0 text-base tabular-nums lg:h-8 lg:text-sm" inputMode="decimal" maxLength={20} value={r.percentuale} onChange={e => cambiaRata(r.id, { percentuale: e.target.value })} />}
+              : <><Select value={r.base} onValueChange={base => cambiaRata(r.id, base === "importo" ? { base: "importo", importo: importo == null ? r.importo ?? "" : String(importo).replace(".", ",") } : { base: "percentuale", percentuale: percentuale == null ? r.percentuale : String(Math.round(percentuale * 1e6) / 1e6).replace(".", ",") })}>
+                <SelectTrigger aria-label={tTesto("Tipo quota della rata {k}", { k: k + 1 })} className="h-8 w-16 shrink-0 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="percentuale">%</SelectItem><SelectItem value="importo">€</SelectItem></SelectContent>
+              </Select><Input aria-label={tTesto(r.base === "importo" ? "Importo concordato della rata {k}" : "Percentuale della rata {k}", { k: k + 1 })} className="h-10 min-w-0 text-base tabular-nums lg:h-8 lg:text-sm" inputMode="decimal" maxLength={40} value={r.base === "importo" ? r.importo ?? "" : r.percentuale} onChange={e => cambiaRata(r.id, r.base === "importo" ? { importo: e.target.value } : { percentuale: e.target.value })} /></>}
             {MOMENTI_SAL.includes(r.evento) && <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0"
               title={aMisura ? tTesto("Dai a questa rata una percentuale fissa") : tTesto("L'importo lo dirà il SAL: si paga quello che è stato fatto")}
               aria-label={aMisura ? tTesto("Dai una percentuale fissa alla rata {k}", { k: k + 1 }) : tTesto("Paga a misura la rata {k}", { k: k + 1 })}
@@ -238,8 +241,9 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
           <td className="min-w-0 max-lg:col-span-full lg:py-1.5 lg:pr-2"><span aria-hidden="true" className="mb-1 block text-xs font-medium lg:hidden">{tTesto("Quando")}</span><div className="flex flex-wrap gap-1.5">
             <Select value={r.evento} onValueChange={evento => cambiaRata(r.id, { evento: evento as MomentoRata })}>
               <SelectTrigger aria-label={tTesto("Quando si paga la rata {k}", { k: k + 1 })} className="h-10 min-w-0 flex-1 text-sm lg:h-8 lg:text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>{(Object.keys(MOMENTI_RATA) as MomentoRata[]).map(m => <SelectItem key={m} value={m}>{MOMENTI_RATA[m]}</SelectItem>)}</SelectContent>
+              <SelectContent>{(Object.keys(MOMENTI_RATA) as MomentoRata[]).map(m => <SelectItem key={m} value={m}>{tTesto(MOMENTI_RATA[m])}</SelectItem>)}</SelectContent>
             </Select>
+            {r.evento === "accordo" && <Input aria-label={tTesto("Condizione della rata {k}", { k: k + 1 })} className="h-8 w-full text-xs" maxLength={500} placeholder={tTesto("Es. entro 15 giorni dalla consegna")} value={r.condizione ?? ""} onChange={e => cambiaRata(r.id, { condizione: e.target.value })} />}
             {r.evento === "sal_numero" && <Input aria-label={tTesto("Numero del SAL della rata {k}", { k: k + 1 })} title={tTesto("Quale stato avanzamento lavori")} className="h-8 w-14 tabular-nums" inputMode="numeric" placeholder="n°"
               value={r.numero == null ? "" : String(r.numero)} onChange={e => { const n = Number.parseInt(e.target.value, 10); cambiaRata(r.id, { numero: Number.isFinite(n) && n > 0 ? Math.min(60, n) : null }); }} />}
             {r.evento === "sal_percentuale" && <Input aria-label={tTesto("Percentuale di avanzamento della rata {k}", { k: k + 1 })} title={tTesto("A che punto dei lavori")} className="h-8 w-16 tabular-nums" inputMode="decimal" placeholder="%"
@@ -265,10 +269,15 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
       </div>}
       <div className="flex flex-wrap items-center gap-2">
         {percentualiLeggibili && analisi.sommaPercentuali < 100 && !analisi.rate.some(r => r.rata.base === "avanzamento") && <span className="text-xs text-muted-foreground">{tTesto("Da distribuire: {n}%", { n: (100 - analisi.sommaPercentuali).toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) })}</span>}
+        <Button type="button" size="sm" variant="ghost" onClick={() => { if (rate.length) setPresetDaConfermare({ nome: "Solo condizioni concordate", rate: [] }); }}>{tTesto("Solo condizioni concordate")}</Button>
         <Button type="button" size="sm" variant="outline" disabled={rate.length >= 24} onClick={() => cambiaRate([...rate, rataVuota(`Rata ${rate.length + 1}`)])}><Plus className="mr-1 h-4 w-4" />{tTesto("Aggiungi rata")}</Button>
         {!!rate.length && rate.some(r => MOMENTI_SAL.includes(r.evento)) && !durata && <span className="text-xs text-muted-foreground">{tTesto("I SAL si collocano nel tempo col cronoprogramma")}{onCronoprogramma && <> · <button type="button" className="underline" onClick={onCronoprogramma}>{tTesto("crealo")}</button></>}.</span>}
       </div>
 
+      <div className="space-y-1"><Label htmlFor="native-pagamenti" className="text-xs">{tTesto("Condizioni di pagamento concordate")}</Label>
+        <Textarea id="native-pagamenti" rows={2} maxLength={3000} placeholder={tTesto("Es. nessun acconto alla firma; importi e scadenze come concordati con il cliente")} value={bozza.pagamenti} onChange={e => onChange({ pagamenti: e.target.value })} /></div>
+
+      <p className="text-xs text-muted-foreground">{tTesto("Acconto facoltativo. Puoi usare percentuali, importi in euro o scrivere solo le condizioni concordate.")}</p>
       <details className="rounded-md border">
         <summary className="cursor-pointer px-3 py-2 text-xs font-medium">{tTesto("Ritenuta e altre condizioni")}{conRitenuta && <span className="ml-2 text-muted-foreground">{ritenuta.percentuale}%</span>}{bozza.pagamenti.trim() && <span className="ml-2 text-muted-foreground">· {tTesto("Condizioni presenti")}</span>}</summary>
         <div className="space-y-3 border-t p-3">
@@ -299,8 +308,6 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
           : tTesto("In percentuale (di solito il 5%): si trattiene su ogni pagamento e torna allo svincolo. Vuoto = nessuna ritenuta.")}</p>
       </div>
 
-      <div className="space-y-1"><Label htmlFor="native-pagamenti" className="text-xs">{tTesto("Altre condizioni di pagamento")}</Label>
-        <Textarea id="native-pagamenti" rows={2} maxLength={3000} placeholder={tTesto("Es. bonifico sul conto indicato in fattura")} value={bozza.pagamenti} onChange={e => onChange({ pagamenti: e.target.value })} /></div>
         </div>
       </details>
     </section>
