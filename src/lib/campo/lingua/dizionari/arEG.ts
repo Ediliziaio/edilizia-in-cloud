@@ -71553,5 +71553,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "تحديث التقدم بيكون حسب صلاحيات كل مرحلة. تقدر تكمل تسجيل ساعاتك.",
   "Rimuovi solo quantità e percentuali dalla bozza": "احذف الكميات والنسب بس من المسودة",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "المسودة فيها تقدم مش مسموح لك تسجله. تقدر تحتفظ بيها أو تحذف التقدم بس وتبعت ساعاتك.",
+  "Posizione rilevata; verifica sede non disponibile": "تم تحديد الموقع؛ التحقق من المقر غير متاح",
+  "Rimuovi dalla sede": "إزالة من المقر",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "تشمل التعديلات المصرح بها قراءة الحقول المعنية فقط.",
+
 };
 export default dizionario;

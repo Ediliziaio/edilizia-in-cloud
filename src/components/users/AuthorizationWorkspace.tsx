@@ -734,6 +734,7 @@ export function AuthorizationWorkspace({
                       {t("attività")}
                     </span>
                   </div>
+                  {resource === "Sedi HR e GPS" && <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">{t("Le modifiche autorizzate includono la lettura dei soli campi interessati.")}</p>}
                   {rows
                     .filter((action) => action.resource === resource)
                     .map((action) => {

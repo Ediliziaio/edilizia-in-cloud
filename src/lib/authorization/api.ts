@@ -10,9 +10,26 @@ import {
   isPlainRecord,
 } from "../../../shared/authorization/snapshot";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
-import type { OrgPerson } from "@/types/hr";
+import type { HrSede, OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
+  authorization_hr_site_edit_context: {
+    Args: { _company: string; _site: string };
+    Returns: Json;
+  };
+  authorization_hr_site_references: {
+    Args: {
+      _company: string;
+      _purpose: string;
+      _after: string | null;
+      _limit: number;
+    };
+    Returns: Json;
+  };
+  authorization_hr_site_position: {
+    Args: { _company: string; _lat: number; _lng: number };
+    Returns: Json;
+  };
   authorization_hr_site_command: {
     Args: {
       _company: string;
@@ -124,6 +141,164 @@ type AuthorizationDatabase = {
 // Reuse the authenticated runtime client. This RPC-only type surface avoids
 // intersecting the entire generated business schema for every new command.
 const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+export interface HrSiteReference {
+  id: string;
+  nome: string;
+  attiva: boolean | null;
+}
+export type HrSiteEditRecord = Omit<Partial<HrSede>, "raggio_mt"> &
+  Pick<HrSede, "id" | "nome"> & { raggio_mt?: number | null };
+export async function fetchHrSiteEditContext(
+  companyId: string,
+  siteId: string,
+): Promise<HrSiteEditRecord> {
+  const { data, error } = await client
+    .rpc("authorization_hr_site_edit_context", {
+      _company: companyId,
+      _site: siteId,
+    })
+    .abortSignal(AbortSignal.timeout(10000));
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.company_id !== companyId ||
+    typeof data.details !== "boolean" ||
+    typeof data.gps !== "boolean" ||
+    !(data.details || data.gps) ||
+    Object.keys(data).some(
+      (k) => !["company_id", "details", "gps", "site"].includes(k),
+    ) ||
+    !isPlainRecord(data.site)
+  )
+    throw new Error("Dati per modifica sede non validi.");
+  const site = data.site;
+  const keys = [
+    "id",
+    "nome",
+    ...(data.details
+      ? ["indirizzo", "citta", "provincia", "cap", "attiva"]
+      : []),
+    ...(data.gps ? ["lat", "lng", "raggio_mt"] : []),
+  ];
+  if (
+    site.id !== siteId ||
+    typeof site.nome !== "string" ||
+    Object.keys(site).length !== keys.length ||
+    Object.keys(site).some((k) => !keys.includes(k)) ||
+    (data.details &&
+      (["indirizzo", "citta", "provincia", "cap"].some(
+        (k) => !(site[k] === null || typeof site[k] === "string"),
+      ) ||
+        typeof site.attiva !== "boolean")) ||
+    (data.gps &&
+      (["lat", "lng"].some(
+        (k) =>
+          !(
+            site[k] === null ||
+            (typeof site[k] === "number" && Number.isFinite(site[k]))
+          ),
+      ) ||
+        !(site.raggio_mt === null || Number.isSafeInteger(site.raggio_mt))))
+  )
+    throw new Error("Dati per modifica sede non validi.");
+  return site as unknown as HrSiteEditRecord;
+}
+/** Operational names are independent of permission to consult GPS configuration. */
+export async function fetchHrSiteReferences(
+  companyId: string,
+  purpose: "clock" | "hr",
+  signal?: AbortSignal,
+): Promise<HrSiteReference[]> {
+  let after: string | null = null;
+  const rows: HrSiteReference[] = [];
+  for (;;) {
+    let request = client.rpc("authorization_hr_site_references", {
+      _company: companyId,
+      _purpose: purpose,
+      _after: after,
+      _limit: 500,
+    });
+    if (signal) request = request.abortSignal(signal);
+    const { data, error } = await request;
+    if (error) throw error;
+    if (
+      !isPlainRecord(data) ||
+      data.company_id !== companyId ||
+      data.purpose !== purpose ||
+      !Array.isArray(data.rows) ||
+      data.rows.length > 500 ||
+      Object.keys(data).some(
+        (k) => !["company_id", "purpose", "rows"].includes(k),
+      )
+    )
+      throw new Error("Riferimenti sede non validi.");
+    let previous = after;
+    for (const row of data.rows) {
+      if (
+        !isPlainRecord(row) ||
+        typeof row.id !== "string" ||
+        !row.id ||
+        (previous !== null && row.id <= previous) ||
+        typeof row.nome !== "string" ||
+        !(row.attiva === null || typeof row.attiva === "boolean") ||
+        (purpose === "clock" && row.attiva === false) ||
+        Object.keys(row).length !== 3 ||
+        Object.keys(row).some((k) => !["id", "nome", "attiva"].includes(k))
+      )
+        throw new Error("Riferimenti sede non validi.");
+      rows.push(row as unknown as HrSiteReference);
+      previous = row.id;
+    }
+    if (data.rows.length < 500)
+      return rows.sort((a, b) => a.nome.localeCompare(b.nome));
+    after = previous;
+  }
+}
+
+/** Display hint only: the native clock remains authoritative for saving a stamp. */
+export async function fetchHrSitePosition(
+  companyId: string,
+  lat: number,
+  lng: number,
+) {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  )
+    throw new Error("Posizione non valida.");
+  const { data, error } = await client
+    .rpc("authorization_hr_site_position", {
+      _company: companyId,
+      _lat: lat,
+      _lng: lng,
+    })
+    .abortSignal(AbortSignal.timeout(6000));
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.company_id !== companyId ||
+    typeof data.in_sede !== "boolean" ||
+    Object.keys(data).some(
+      (k) => !["company_id", "in_sede", "sede"].includes(k),
+    ) ||
+    (data.in_sede
+      ? !isPlainRecord(data.sede) ||
+        typeof data.sede.id !== "string" ||
+        !data.sede.id ||
+        typeof data.sede.nome !== "string" ||
+        Object.keys(data.sede).length !== 2 ||
+        Object.keys(data.sede).some((k) => !["id", "nome"].includes(k))
+      : data.sede !== null)
+  )
+    throw new Error("Verifica sede non valida.");
+  return {
+    in_sede: data.in_sede,
+    sede: data.sede as { id: string; nome: string } | null,
+  };
+}
 
 export async function executeHrSiteCommand(
   companyId: string,

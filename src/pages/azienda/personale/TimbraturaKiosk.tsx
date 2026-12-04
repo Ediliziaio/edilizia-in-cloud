@@ -108,7 +108,7 @@ export default function TimbraturaKiosk() {
     toast.success(labels[tipo] || tr("Timbratura registrata"), {
       description: gps.in_sede
         ? `📍 ${gps.sede_nome}`
-        : gps.status === "success"
+        : gps.status === "success" && gps.sede_verificata
         ? tr("⚠️ Posizione fuori sede")
         : undefined,
     });
@@ -267,7 +267,8 @@ export default function TimbraturaKiosk() {
         <MapPin className="h-3 w-3" />
         {gps.status === "loading" && tr("Rilevazione GPS in corso...")}
         {gps.status === "success" && gps.in_sede && `📍 ${gps.sede_nome}`}
-        {gps.status === "success" && !gps.in_sede && `⚠️ Fuori sede${gps.address ? ` — ${gps.address}` : ""}`}
+        {gps.status === "success" && gps.sede_verificata && !gps.in_sede && `⚠️ Fuori sede${gps.address ? ` — ${gps.address}` : ""}`}
+        {gps.status === "success" && !gps.sede_verificata && tr("Posizione rilevata; verifica sede non disponibile")}
         {gps.status === "denied" && tr("GPS non disponibile")}
         {gps.status === "error" && tr("Errore GPS")}
         {gps.status === "idle" && tr("GPS pronto")}

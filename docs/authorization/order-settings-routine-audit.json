@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "observedOn": "2026-12-04",
+  "productionWrites": false,
+  "resource": "Configurazione Ordini",
+  "status": "audit_only_unbound",
+  "note": "Function OIDs are environment-specific and must be rediscovered by signature. Factory bodies and ACLs are not changed by this audit.",
+  "routines": [
+    {
+      "name": "campo_regole_azienda_salva",
+      "arguments": "p_company_id uuid, p_chi_compila text, p_ore_dalle text, p_avviso_minuti integer, p_giorni_indietro integer",
+      "publicSecurityDefiner": true,
+      "publicSourceMd5": "ff3081acd40bbbfbb634ae3ba870679f",
+      "factoryNativeSourceMd5": null,
+      "nativeSourceLength": 1694
+    },
+    {
+      "name": "elimina_modello_fasi",
+      "arguments": "p_company_id uuid, p_id uuid",
+      "publicSecurityDefiner": true,
+      "publicSourceMd5": "81ce553b1eea0b29c5851c8957d78c52",
+      "factoryNativeSourceMd5": null,
+      "nativeSourceLength": 340
+    },
+    {
+      "name": "elimina_modello_pagamento",
+      "arguments": "p_company_id uuid, p_id uuid",
+      "publicSecurityDefiner": true,
+      "publicSourceMd5": "9f7baf003a7d215404a3470a4d69d8f7",
+      "factoryNativeSourceMd5": null,
+      "nativeSourceLength": 347
+    },
+    {
+      "name": "fasi_impostazioni_salva",
+      "arguments": "p_company_id uuid, p_valori jsonb",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "5228963aaa5c946ae9bb94cd964c1424",
+      "factoryNativeSourceMd5": "f431674e29eee17ac2f16371d6556560",
+      "nativeSourceLength": 4253
+    },
+    {
+      "name": "inizializza_modelli_fasi",
+      "arguments": "p_company_id uuid, p_modelli jsonb, p_solo_mancanti boolean",
+      "publicSecurityDefiner": true,
+      "publicSourceMd5": "5b4f59e13839e56dcc2e868663422da0",
+      "factoryNativeSourceMd5": null,
+      "nativeSourceLength": 1486
+    },
+    {
+      "name": "inizializza_modelli_pagamento",
+      "arguments": "p_company_id uuid, p_modelli jsonb, p_solo_mancanti boolean",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "f28c344355483fa982eafcf45918f1ee",
+      "factoryNativeSourceMd5": "4be24151157af2acda84983d48c9f8c1",
+      "nativeSourceLength": 1513
+    },
+    {
+      "name": "moduli_cantiere_salva",
+      "arguments": "p_company_id uuid, p_id uuid, p_tipo text, p_nome text, p_schema jsonb, p_attivo boolean",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "255f7026ed1fcb1604144321c36e05b4",
+      "factoryNativeSourceMd5": "5995b6781826463168f61a0ab1dff237",
+      "nativeSourceLength": 3299
+    },
+    {
+      "name": "pagamenti_impostazioni_salva",
+      "arguments": "p_company_id uuid, p_valori jsonb",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "bcbadb62e84265b2a5d8da8b2032ced4",
+      "factoryNativeSourceMd5": "d729abdf9b272713fad546a5cc832ac6",
+      "nativeSourceLength": 1736
+    },
+    {
+      "name": "salva_commessa_come_modello",
+      "arguments": "p_order_id uuid, p_nome text",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "cca30cbd3b50f19d760c3aa30bccb025",
+      "factoryNativeSourceMd5": "340ceee4d499a7c55f7461e136febac2",
+      "nativeSourceLength": 1095
+    },
+    {
+      "name": "salva_modello_fasi",
+      "arguments": "p_company_id uuid, p_modello jsonb",
+      "publicSecurityDefiner": true,
+      "publicSourceMd5": "a64d8074bf699c20a0a5bdfd4dc2a43a",
+      "factoryNativeSourceMd5": null,
+      "nativeSourceLength": 3148
+    },
+    {
+      "name": "salva_modello_pagamento",
+      "arguments": "p_company_id uuid, p_modello jsonb",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "8860b19605548165ad57100b2917139d",
+      "factoryNativeSourceMd5": "ace64163066558d36d5987bfebd32611",
+      "nativeSourceLength": 5189
+    },
+    {
+      "name": "save_order_statuses",
+      "arguments": "p_company_id uuid, p_statuses jsonb",
+      "publicSecurityDefiner": false,
+      "publicSourceMd5": "de526c5269fed1c34fb5fff494e6bef4",
+      "factoryNativeSourceMd5": "b5c7ae60b82b1b101ab506d9b58c1f59",
+      "nativeSourceLength": 4988
+    }
+  ]
+}

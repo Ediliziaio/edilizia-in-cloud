@@ -92,10 +92,9 @@ describe("integrità", () => {
   });
 });
 
-describe("il client resta come sta, ma non decide più", () => {
-  it("useGPS calcola ancora la distanza: serve a mostrare qualcosa subito", () => {
-    // Non è un difetto: è utile che l'interfaccia dica «sei in sede» prima di
-    // salvare. Il punto è che quel giudizio non arriva più in tabella.
-    expect(useGPS).toMatch(/haversineDistance/);
+describe("la verifica indicativa resta distinta dalla timbratura autorevole", () => {
+  it("useGPS richiede un'indicazione minima senza leggere configurazioni GPS", () => {
+    expect(useGPS).toMatch(/fetchHrSitePosition/);
+    expect(useGPS).not.toMatch(/\.from\("hr_sedi"\)/);
   });
 });

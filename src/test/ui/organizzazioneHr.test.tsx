@@ -25,9 +25,11 @@ const state = vi.hoisted(() => ({
   retry: vi.fn(),
   import: vi.fn(),
   assign: vi.fn(),
+  editContext: vi.fn(),
   deniedSiteActions: [] as string[],
   company: "demo",
 }));
+vi.mock("@/lib/authorization/api", () => ({ fetchHrSiteEditContext: state.editContext }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({
   useEffectiveCompanyId: () => state.company,
 }));
@@ -73,6 +75,7 @@ vi.mock("@/hooks/useHrSedi", () => ({
   }),
   useHrSedePeople: () => ({
     data: state.profiles,
+    isSuccess: !state.loading && !state.peopleError,
     isLoading: state.loading,
     isError: state.peopleError,
     refetch: state.retry,
@@ -81,6 +84,9 @@ vi.mock("@/hooks/useHrSedi", () => ({
   useUpdateHrSede: () => ({ mutate: state.save }),
   useDeleteHrSede: () => ({ mutate: state.remove }),
   useImportaSediAziendali: () => ({ mutate: state.import }),
+}));
+vi.mock("@/hooks/useHrSiteReferences", () => ({
+  useHrSiteReferences: () => ({ data: state.sites, isSuccess: !state.loading && !state.siteError, isLoading: state.loading, isError: state.siteError, refetch: state.retry }),
 }));
 vi.mock("@/components/hr/HrProfiloSheet", () => ({
   HrProfiloSheet: ({
@@ -114,6 +120,7 @@ const profile = (id: string, extra = {}): HrProfilo =>
   }) as HrProfilo;
 const site = (id: string, extra = {}): HrSede =>
   ({
+    company_id: "demo", indirizzo: null, citta: null, provincia: null, cap: null, created_at: "2026-12-04T00:00:00Z",
     id,
     nome: id,
     attiva: true,
@@ -370,6 +377,41 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
       expect.any(Object),
     );
     expect(state.save).not.toHaveBeenCalled();
+  });
+  it("removes a selection only from its current site", () => {
+    mount(<TabSedi />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Assegna personale" })[0]);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Anna Rossi" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Rimuovi dalla sede" }));
+    expect(state.assign).toHaveBeenCalledWith({ siteId: null,
+      people: [expect.objectContaining({ id: "Anna", sede_id: "s1" })],
+    }, expect.any(Object));
+    expect(state.save).not.toHaveBeenCalled();
+  });
+  it("keeps assignment usable with configuration denied, revealing names only", () => {
+    state.deniedSiteActions = ["view", "gps", "edit", "delete", "create", "import"];
+    mount(<TabSedi />);
+    const surface = screen.getByRole("region", { name: "Assegna personale" });
+    expect(surface).toHaveTextContent("Milano");
+    expect(surface).not.toHaveTextContent("200");
+    expect(screen.queryByRole("button", { name: "Dettagli sede Milano" })).toBeNull();
+    fireEvent.click(within(surface).getAllByRole("button", { name: "Assegna personale" })[0]);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Anna Rossi" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salva assegnazione" }));
+    expect(state.assign).toHaveBeenCalledWith({ siteId: "s1", people: [expect.objectContaining({ id: "Anna" })] }, expect.any(Object));
+  });
+  it("loads only the editable group when consultation is denied", async () => {
+    state.deniedSiteActions = ["view", "gps", "assign", "delete", "create", "import"];
+    state.editContext.mockResolvedValue({id:"s1",nome:"Milano",indirizzo:"Via esistente",citta:"Milano",provincia:"MI",cap:"20100",attiva:true});
+    mount(<TabSedi />);
+    fireEvent.click(screen.getAllByRole("button", {name:"Modifica o disattiva"})[0]);
+    const input = await screen.findByLabelText("Nome sede *");
+    expect(screen.queryByLabelText("Latitudine")).toBeNull();
+    changeFormControl(input, {target:{value:"Milano aggiornata"}});
+    fireEvent.click(screen.getByRole("button", {name:"Salva configurazione"}));
+    expect(state.save).toHaveBeenCalledWith({id:"s1",nome:"Milano aggiornata"},expect.any(Object));
   });
   it("separates active from GPS-configured and filters without writes", () => {
     mount(<TabSedi />);

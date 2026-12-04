@@ -71554,5 +71554,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Der Fortschritt richtet sich nach den Berechtigungen jeder Phase. Sie können weiterhin Ihre Stunden eintragen.",
   "Rimuovi solo quantità e percentuali dalla bozza": "Nur Mengen und Prozentsätze aus dem Entwurf entfernen",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Der Entwurf enthält einen Fortschritt, den Sie nicht melden dürfen. Sie können ihn behalten oder nur den Fortschritt entfernen und die Stunden senden.",
+  "Posizione rilevata; verifica sede non disponibile": "Position ermittelt; Standortprüfung nicht verfügbar",
+  "Rimuovi dalla sede": "Vom Standort entfernen",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "Autorisierte Änderungen erlauben das Lesen nur der jeweils betroffenen Felder.",
+
 };
 export default dizionario;

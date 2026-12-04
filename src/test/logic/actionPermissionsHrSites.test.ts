@@ -119,7 +119,7 @@ const tx = (fn: () => Promise<void>) => async () => {
 };
 const rejects = async (
   fn: () => Promise<unknown>,
-  message = /autorizzat|disponibile|valida|validi|cambiata|assegnata|consultare/,
+  message = /autorizzat|disponibil[ei]|valida|validi|cambiata|assegnata|consultare/,
 ) => {
   await db.exec("SAVEPOINT rejected");
   await expect(fn()).rejects.toThrow(message);
@@ -187,7 +187,11 @@ beforeAll(async () => {
     );
   // Test-only readiness. The candidate migration deliberately does not enable
   // this contract until browser and the complete native callback chain pass.
-  expect(await scalar("SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'trasversale.2.%' AND binding_ready")).toBe(0);
+  expect(
+    await scalar(
+      "SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'trasversale.2.%' AND binding_ready",
+    ),
+  ).toBe(0);
   await db.exec(
     `UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'trasversale.2.%';`,
   );
@@ -220,7 +224,8 @@ describe.runIf(
       output
         .trim()
         .split("\n")
-        .reverse().find((line) => line.startsWith('{"hr_sites_browser":'))!,
+        .reverse()
+        .find((line) => line.startsWith('{"hr_sites_browser":'))!,
     ).hr_sites_browser as { checks: number };
     expect(result.checks).toBeGreaterThanOrEqual(10);
   }, 60_000);
@@ -463,26 +468,220 @@ describe.runIf(nativeRequested)("native HR assignment concurrency", () => {
 });
 
 describe("finite HR site contract (actual migration, synthetic native boundary)", () => {
-  it("delegates only the approved HR action to a subordinate and stops editing after revocation",tx(async()=>{
-    const subordinate="10000000-0000-4000-8000-000000000004";
-    await q("INSERT INTO profiles(id,company_id) VALUES($1,$2)",[subordinate,A]);
-    await q("INSERT INTO user_roles VALUES($1,'company_staff')",[subordinate]);
-    await q("INSERT INTO staff_permissions(user_id,company_id,must_change_password) VALUES($1,$2,false)",[subordinate,A]);
-    await q("UPDATE hr_profili SET user_id=$1 WHERE id=$2",[AUTH_STAFF,PERSON]);
-    await q("INSERT INTO hr_profili(company_id,user_id,nome,cognome,responsabile_id) VALUES($1,$2,'Persona','Subordinata',$3)",[A,subordinate,PERSON]);
-    await rules({},true);await actor(AUTH_ADMIN);
-    await scalar("SELECT public.authorization_save_delegation($1,$2,0,ARRAY['trasversale.2.3'],now()+interval '1 day',true,'company','branch','{}'::uuid[])",[A,AUTH_STAFF]);
-    await actor();
-    await scalar("SELECT public.authorization_save_user($1,$2,0,'{}'::jsonb,$3::jsonb)",[A,subordinate,JSON.stringify({"trasversale.2.3":{decision:"allow",scope:"company"}})]);
+  it("preserves the outer statement authorization across a nested native callback", tx(async () => {
+    const inner = "20000000-0000-4000-8000-000000000003";
+    await q("INSERT INTO hr_sedi(id,company_id,nome) VALUES($1,$2,'Inner before')",[inner,A]);
+    await db.exec(`CREATE FUNCTION public.hr_nested_callback_test() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+    BEGIN
+     IF NEW.id='${SITE}'::uuid AND NEW.nome='Outer' THEN
+      UPDATE public.hr_sedi SET nome='Inner after' WHERE id='${inner}'::uuid;
+      IF (SELECT count(*) FROM private.authorization_hr_sites_frames WHERE backend=pg_backend_pid() AND transaction_id=txid_current() AND relation_id='public.hr_sedi'::regclass)<>1 THEN
+       RAISE EXCEPTION 'Outer authorization frame lost';END IF;
+     END IF;RETURN NEW;
+    END$$;
+    CREATE TRIGGER zz_hr_nested_callback_test BEFORE UPDATE ON hr_sedi FOR EACH ROW EXECUTE FUNCTION public.hr_nested_callback_test();`);
+    await rules({"trasversale.2.6":"allow","trasversale.2.2":"deny"});
+    expect((await command("aggiorna",SITE,{nome:"Outer"})).ok).toBe(true);
     await db.exec("RESET ROLE");
-    expect(await scalar("SELECT action_permissions#>>'{actions,trasversale.2.3,decision}' FROM staff_permissions WHERE user_id=$1",[subordinate])).toBe("allow");
-    expect(await scalar("SELECT can_edit_persone OR can_view_users OR can_edit_settings_people FROM staff_permissions WHERE user_id=$1",[subordinate])).toBe(false);
-    const revision=await scalar("SELECT action_permissions_revision FROM staff_permissions WHERE user_id=$1",[subordinate]);
-    await actor(AUTH_ADMIN);
-    await scalar("SELECT public.authorization_save_delegation($1,$2,1,ARRAY['trasversale.2.3'],now()+interval '1 day',false,'company','branch','{}'::uuid[])",[A,AUTH_STAFF]);
-    await actor();
-    await rejects(()=>scalar("SELECT public.authorization_save_user($1,$2,$3,'{}'::jsonb,$4::jsonb)",[A,subordinate,revision,JSON.stringify({"trasversale.2.3":{decision:"deny",scope:"company"}})]),/permessi|autorizza/);
+    expect(await scalar("SELECT nome FROM hr_sedi WHERE id=$1",[inner])).toBe("Inner after");
+    expect(await scalar("SELECT count(*)::int FROM private.authorization_hr_sites_frames")).toBe(0);
   }));
+  it(
+    "keeps native clock references and GPS hints with configuration denied, without an HR profile",
+    tx(async () => {
+      await q("UPDATE hr_sedi SET lat=0,lng=0,raggio_mt=200 WHERE id=$1", [
+        SITE,
+      ]);
+      await rules({ "trasversale.2.1": "deny" });
+      expect(
+        await scalar(
+          "SELECT count(*)::int FROM hr_profili WHERE user_id=auth.uid()",
+        ),
+      ).toBe(0);
+      expect(await scalar("SELECT count(*)::int FROM hr_sedi")).toBe(0);
+      expect(
+        await scalar(
+          "SELECT public.authorization_hr_site_references($1,'clock')",
+          [A],
+        ),
+      ).toEqual({
+        company_id: A,
+        purpose: "clock",
+        rows: [{ id: SITE, nome: "Sede attuale", attiva: true }],
+      });
+      expect(
+        await scalar("SELECT public.authorization_hr_site_position($1,0,0)", [
+          A,
+        ]),
+      ).toEqual({
+        company_id: A,
+        in_sede: true,
+        sede: { id: SITE, nome: "Sede attuale" },
+      });
+      expect(
+        await scalar("SELECT public.authorization_hr_site_position($1,1,1)", [
+          A,
+        ]),
+      ).toEqual({
+        company_id: A,
+        in_sede: false,
+        sede: null,
+      });
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_references($1,'hr')", [A]),
+      );
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_references($1,'clock')", [
+          B,
+        ]),
+      );
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_position($1,0,0)", [B]),
+      );
+      await db.exec("RESET ROLE");
+      await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await actor();
+      expect(
+        (
+          (await scalar(
+            "SELECT public.authorization_hr_site_references($1,'clock')",
+            [A],
+          )) as { rows: unknown[] }
+        ).rows,
+      ).toHaveLength(1);
+    }),
+  );
+  it(
+    "preserves HR names and inactive references without revealing configuration",
+    tx(async () => {
+      await q("UPDATE hr_sedi SET attiva=false WHERE id=$1", [SITE]);
+      await rules({ "trasversale.2.1": "deny" }, true);
+      expect(
+        await scalar(
+          "SELECT public.authorization_hr_site_references($1,'hr')",
+          [A],
+        ),
+      ).toEqual({
+        company_id: A,
+        purpose: "hr",
+        rows: [{ id: SITE, nome: "Sede attuale", attiva: false }],
+      });
+      expect(
+        await scalar(
+          "SELECT public.authorization_hr_site_references($1,'clock')",
+          [A],
+        ),
+      ).toEqual({ company_id: A, purpose: "clock", rows: [] });
+      expect(await scalar("SELECT count(*)::int FROM hr_sedi")).toBe(0);
+    }),
+  );
+  it(
+    "allows an isolated assignment grant to resolve site names but denies blocked actors",
+    tx(async () => {
+      await rules({ "trasversale.2.1": "deny", "trasversale.2.3": "allow" });
+      expect(
+        (
+          (await scalar(
+            "SELECT public.authorization_hr_site_references($1,'hr')",
+            [A],
+          )) as { rows: unknown[] }
+        ).rows,
+      ).toHaveLength(1);
+      await db.exec("RESET ROLE");
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [AUTH_STAFF]);
+      await actor();
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_references($1,'clock')", [
+          A,
+        ]),
+      );
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_references($1,'hr')", [A]),
+      );
+    }),
+  );
+  it(
+    "delegates only the approved HR action to a subordinate and stops editing after revocation",
+    tx(async () => {
+      const subordinate = "10000000-0000-4000-8000-000000000004";
+      await q("INSERT INTO profiles(id,company_id) VALUES($1,$2)", [
+        subordinate,
+        A,
+      ]);
+      await q("INSERT INTO user_roles VALUES($1,'company_staff')", [
+        subordinate,
+      ]);
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,must_change_password) VALUES($1,$2,false)",
+        [subordinate, A],
+      );
+      await q("UPDATE hr_profili SET user_id=$1 WHERE id=$2", [
+        AUTH_STAFF,
+        PERSON,
+      ]);
+      await q(
+        "INSERT INTO hr_profili(company_id,user_id,nome,cognome,responsabile_id) VALUES($1,$2,'Persona','Subordinata',$3)",
+        [A, subordinate, PERSON],
+      );
+      await rules({}, true);
+      await actor(AUTH_ADMIN);
+      await scalar(
+        "SELECT public.authorization_save_delegation($1,$2,0,ARRAY['trasversale.2.3'],now()+interval '1 day',true,'company','branch','{}'::uuid[])",
+        [A, AUTH_STAFF],
+      );
+      await actor();
+      await scalar(
+        "SELECT public.authorization_save_user($1,$2,0,'{}'::jsonb,$3::jsonb)",
+        [
+          A,
+          subordinate,
+          JSON.stringify({
+            "trasversale.2.3": { decision: "allow", scope: "company" },
+          }),
+        ],
+      );
+      await db.exec("RESET ROLE");
+      expect(
+        await scalar(
+          "SELECT action_permissions#>>'{actions,trasversale.2.3,decision}' FROM staff_permissions WHERE user_id=$1",
+          [subordinate],
+        ),
+      ).toBe("allow");
+      expect(
+        await scalar(
+          "SELECT can_edit_persone OR can_view_users OR can_edit_settings_people FROM staff_permissions WHERE user_id=$1",
+          [subordinate],
+        ),
+      ).toBe(false);
+      const revision = await scalar(
+        "SELECT action_permissions_revision FROM staff_permissions WHERE user_id=$1",
+        [subordinate],
+      );
+      await actor(AUTH_ADMIN);
+      await scalar(
+        "SELECT public.authorization_save_delegation($1,$2,1,ARRAY['trasversale.2.3'],now()+interval '1 day',false,'company','branch','{}'::uuid[])",
+        [A, AUTH_STAFF],
+      );
+      await actor();
+      await rejects(
+        () =>
+          scalar(
+            "SELECT public.authorization_save_user($1,$2,$3,'{}'::jsonb,$4::jsonb)",
+            [
+              A,
+              subordinate,
+              revision,
+              JSON.stringify({
+                "trasversale.2.3": { decision: "deny", scope: "company" },
+              }),
+            ],
+          ),
+        /permessi|autorizza/,
+      );
+    }),
+  );
   it(
     "assigns a large selection with one mutation statement and no permission-frame residue",
     tx(async () => {
@@ -611,10 +810,72 @@ describe("finite HR site contract (actual migration, synthetic native boundary)"
     tx(async () => {
       await rules({ "trasversale.2.1": "deny", "trasversale.2.6": "allow" });
       expect(await scalar("SELECT count(*)::int FROM hr_sedi")).toBe(0);
+      const context = (await scalar(
+        "SELECT public.authorization_hr_site_edit_context($1,$2)",
+        [A, SITE],
+      )) as { details: boolean; gps: boolean; site: Record<string, unknown> };
+      expect(context).toMatchObject({
+        details: true,
+        gps: false,
+        site: { id: SITE, nome: "Sede attuale" },
+      });
+      expect(context.site).not.toHaveProperty("lat");
+      expect(context.site).not.toHaveProperty("raggio_mt");
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_edit_context($1,$2)", [
+          A,
+          OTHER,
+        ]),
+      );
       expect(
         (await command("aggiorna", SITE, { nome: "Correzione autorizzata" }))
           .ok,
       ).toBe(true);
+    }),
+  );
+  it(
+    "projects only GPS fields for an independent GPS grant and only names for deletion",
+    tx(async () => {
+      await rules({
+        "trasversale.2.1": "deny",
+        "trasversale.2.2": "allow",
+        "trasversale.2.6": "deny",
+      });
+      const context = (await scalar(
+        "SELECT public.authorization_hr_site_edit_context($1,$2)",
+        [A, SITE],
+      )) as { details: boolean; gps: boolean; site: Record<string, unknown> };
+      expect(context).toMatchObject({ details: false, gps: true });
+      expect(Object.keys(context.site).sort()).toEqual([
+        "id",
+        "lat",
+        "lng",
+        "nome",
+        "raggio_mt",
+      ]);
+      await rules({
+        "trasversale.2.1": "deny",
+        "trasversale.2.2": "deny",
+        "trasversale.2.6": "deny",
+        "trasversale.2.7": "allow",
+      });
+      expect(
+        (
+          (await scalar(
+            "SELECT public.authorization_hr_site_references($1,'hr')",
+            [A],
+          )) as { rows: unknown[] }
+        ).rows,
+      ).toHaveLength(1);
+      await rejects(() =>
+        scalar("SELECT public.authorization_hr_site_edit_context($1,$2)", [
+          A,
+          SITE,
+        ]),
+      );
+      expect((await command("elimina", SITE)).ok).toBe(true);
+      await db.exec("RESET ROLE");
+      expect(await scalar("SELECT count(*)::int FROM private.authorization_hr_sites_frames")).toBe(0);
     }),
   );
   it(

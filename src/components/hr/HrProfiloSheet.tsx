@@ -23,7 +23,8 @@ import { accessoPiattaforma, ETICHETTA_ACCESSO, spiegazioneAccesso } from "@/lib
 import { useUpdateHrProfilo } from "@/hooks/useOrganigramma";
 import { useCreateHrProfilo } from "@/hooks/useCreateHrProfilo";
 import { useHrMansioni } from "@/hooks/useHrMansioni";
-import { useHrSedi } from "@/hooks/useHrSedi";
+import { useHrSiteAuthorization } from "@/hooks/useHrSedi";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
 import type { HrProfilo } from "@/types/hr";
 import { HrDocumentiSection } from "@/components/hr/HrDocumentiSection";
 import { HrAssenzeSection } from "@/components/hr/HrAssenzeSection";
@@ -87,7 +88,9 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const t = useT();
   const updateMutation = useUpdateHrProfilo();
   const createMutation = useCreateHrProfilo();
-  const { data: sedi = [] } = useHrSedi();
+  const siteAccess = useHrSiteAuthorization();
+  const siteReferences = useHrSiteReferences("hr", { enabled: open, revision: siteAccess.revision });
+  const sedi = siteReferences.data ?? [];
   const isEditing = !!profilo;
   const [tab, setTab] = useState("anagrafica");
 
@@ -207,7 +210,9 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       }
     }
 
-    if (sanitized.sede_id && !sedi.some((s) => s.id === sanitized.sede_id)) {
+    // A site restriction must not prevent correcting other profile fields.
+    if (!siteAccess.assign) delete sanitized.sede_id;
+    if (sanitized.sede_id && sanitized.sede_id !== profilo?.sede_id && !sedi.some((s) => s.id === sanitized.sede_id)) {
       toast.error(t("La sede selezionata non è valida per questa azienda"));
       return;
     }
@@ -410,8 +415,9 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       </div>
                       <div className="max-sm:hidden">
                         <Label>{t("Sede HR")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("sede_id")}>
+                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" disabled={!siteAccess.assign || !siteReferences.isSuccess} {...register("sede_id")}>
                           <option value="">{t("Nessuna sede")}</option>
+                          {profilo?.sede_id && !sedi.some(s => s.id === profilo.sede_id) && <option value={profilo.sede_id}>{t("Sede assegnata")}</option>}
                           {sedi.map((s) => (<option key={s.id} value={s.id}>{s.nome}{!s.attiva ? ` ${t("(inattiva)")}` : ""}</option>))}
                         </UniformSelect>
                       </div>

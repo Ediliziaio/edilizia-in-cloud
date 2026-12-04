@@ -80,8 +80,8 @@ BEGIN
 END $function$;
 REVOKE ALL ON FUNCTION private.authorization_hr_sites_lock(uuid,uuid) FROM PUBLIC,anon,authenticated;
 
-CREATE TABLE IF NOT EXISTS private.authorization_hr_sites_frames(
- backend integer NOT NULL,transaction_id bigint NOT NULL,actor uuid NOT NULL,
+CREATE UNLOGGED TABLE IF NOT EXISTS private.authorization_hr_sites_frames(
+ backend integer NOT NULL,transaction_id bigint NOT NULL,actor uuid,
  relation_id oid NOT NULL,depth integer NOT NULL,snapshot jsonb NOT NULL,
  PRIMARY KEY(backend,transaction_id,relation_id,depth));
 ALTER TABLE private.authorization_hr_sites_frames ENABLE ROW LEVEL SECURITY;
@@ -100,8 +100,12 @@ AS $function$
 DECLARE snapshot jsonb;actor uuid:=private.authorization_request_actor();company uuid;
 BEGIN
  IF TG_WHEN='AFTER' THEN
-  DELETE FROM private.authorization_hr_sites_frames WHERE backend=pg_backend_pid()
-   AND transaction_id=txid_current() AND relation_id=TG_RELID AND depth=pg_trigger_depth();
+  -- Foreign-key callbacks may run their AFTER statement at another trigger
+  -- depth. Pop this relation's innermost frame, preserving any outer frame.
+  DELETE FROM private.authorization_hr_sites_frames closing WHERE closing.backend=pg_backend_pid()
+   AND closing.transaction_id=txid_current() AND closing.relation_id=TG_RELID
+   AND depth=(SELECT max(f.depth) FROM private.authorization_hr_sites_frames f WHERE f.backend=pg_backend_pid()
+    AND f.transaction_id=txid_current() AND f.relation_id=TG_RELID);
   RETURN NULL;
  END IF;
  -- Lock only companies with HR-site overrides, in deterministic order. The
@@ -113,8 +117,9 @@ BEGIN
   PERFORM private.authorization_hr_sites_lock(company,actor);
  END LOOP;
  snapshot:=public.authorization_hr_sites_context();
- IF snapshot->'companies'='{}'::jsonb THEN RETURN NULL; END IF;
- INSERT INTO private.authorization_hr_sites_frames VALUES(pg_backend_pid(),txid_current(),(snapshot->>'user_id')::uuid,TG_RELID,pg_trigger_depth(),snapshot);
+ -- An empty marker also participates in the stack. It prevents a nested
+ -- callback with no overrides from popping an outer authorization frame.
+ INSERT INTO private.authorization_hr_sites_frames VALUES(pg_backend_pid(),txid_current(),actor,TG_RELID,pg_trigger_depth(),snapshot);
  RETURN NULL;
 END $function$;
 REVOKE ALL ON FUNCTION private.authorization_hr_sites_statement() FROM PUBLIC,anon,authenticated;
@@ -122,12 +127,15 @@ REVOKE ALL ON FUNCTION private.authorization_hr_sites_statement() FROM PUBLIC,an
 CREATE OR REPLACE FUNCTION private.authorization_hr_sites_row()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $function$
-DECLARE snapshot jsonb;company uuid;required text[]:='{}';id text;
+DECLARE snapshot jsonb;frame_actor uuid;company uuid;required text[]:='{}';id text;
 BEGIN
- SELECT f.snapshot INTO snapshot FROM private.authorization_hr_sites_frames f
- WHERE f.backend=pg_backend_pid() AND f.transaction_id=txid_current() AND f.actor=private.authorization_request_actor()
-  AND f.relation_id=TG_RELID AND f.depth=pg_trigger_depth();
- IF snapshot IS NULL THEN
+ SELECT f.snapshot,f.actor INTO snapshot,frame_actor FROM private.authorization_hr_sites_frames f
+ WHERE f.backend=pg_backend_pid() AND f.transaction_id=txid_current()
+  AND f.relation_id=TG_RELID ORDER BY f.depth DESC LIMIT 1;
+ IF snapshot IS NULL OR frame_actor IS DISTINCT FROM private.authorization_request_actor() THEN
+  RAISE EXCEPTION 'Verifica della sede non disponibile.' USING ERRCODE='42501';
+ END IF;
+ IF snapshot->'companies'='{}'::jsonb THEN
   IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
  END IF;
  company:=CASE WHEN TG_OP='DELETE' THEN OLD.company_id ELSE NEW.company_id END;
@@ -154,7 +162,7 @@ BEGIN
    END IF;
   ELSIF TG_OP='DELETE' THEN
    required:=ARRAY['trasversale.2.7'];
-   IF EXISTS(SELECT 1 FROM public.hr_profili p WHERE p.company_id=company AND p.sede_id=OLD.id) THEN
+   IF EXISTS(SELECT 1 FROM public.hr_profili p WHERE p.sede_id=OLD.id) THEN
     RAISE EXCEPTION 'Non puoi eliminare una sede assegnata a profili HR.' USING ERRCODE='23503';
    END IF;
   ELSE
@@ -253,7 +261,7 @@ BEGIN
  END IF;
  IF _command='elimina' THEN
   PERFORM private.authorization_hr_sites_require(snapshot,_company,'trasversale.2.7');
-  IF EXISTS(SELECT 1 FROM public.hr_profili p WHERE p.company_id=_company AND p.sede_id=_id) THEN
+  IF EXISTS(SELECT 1 FROM public.hr_profili p WHERE p.sede_id=_id) THEN
    RAISE EXCEPTION 'Non puoi eliminare una sede assegnata a profili HR. Disattivala o sposta prima i profili.' USING ERRCODE='23503';
   END IF;
   DELETE FROM public.hr_sedi s WHERE s.id=_id AND s.company_id=_company;
@@ -392,5 +400,108 @@ UPDATE private.authorization_actions SET scope_options=ARRAY['legacy','company']
  grant_check='private.authorization_hr_sites_write_eligible(uuid,uuid,text)'::regprocedure,
  delegable=true,delegation_check='private.authorization_hr_sites_delegation_capacity(uuid,text)'::regprocedure
  WHERE action_id IN('trasversale.2.2','trasversale.2.3','trasversale.2.4','trasversale.2.5','trasversale.2.6','trasversale.2.7');
+
+-- Operational references are separate from consulting site configuration.
+-- They never return addresses, coordinates, radius, personnel or accounts.
+CREATE OR REPLACE FUNCTION private.authorization_hr_site_reference_allowed(_company uuid,_purpose text)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+DECLARE actor uuid:=auth.uid();snapshot jsonb;action text;
+BEGIN
+ -- Use native read authority here, including a platform/secondary-company
+ -- session already admitted by the original HR policy. New grants still pass
+ -- the stricter office-membership contract in hr_sites_require below.
+ IF actor IS NULL OR _company IS NULL OR coalesce(public.utente_bloccato(),true)
+  OR public.utente_e_cliente_esterno() THEN RETURN false; END IF;
+ IF _purpose='clock' THEN
+  -- The native field clock accepts the actor's company; the native HR kiosk
+  -- may additionally operate in a company authorized by its HR capability.
+  RETURN public.get_my_company_id()=_company OR public.has_permission_for_company(actor,'can_edit_persone',_company);
+ ELSIF _purpose='hr' THEN
+  IF public.has_permission_for_company(actor,'can_edit_persone',_company)
+   OR public.get_my_company_id()=_company AND public.has_permission_for_company(actor,'can_view_persone',_company) THEN RETURN true; END IF;
+  snapshot:=private.authorization_build_snapshot(actor,_company);
+  FOREACH action IN ARRAY ARRAY['trasversale.2.2','trasversale.2.3','trasversale.2.6','trasversale.2.7'] LOOP
+   BEGIN
+    PERFORM private.authorization_hr_sites_require(snapshot,_company,action);
+    RETURN true;
+   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+ END IF;
+ RETURN false;
+END $function$;
+REVOKE ALL ON FUNCTION private.authorization_hr_site_reference_allowed(uuid,text) FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.authorization_hr_site_references(_company uuid,_purpose text,_after uuid DEFAULT NULL,_limit integer DEFAULT 500)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+DECLARE rows jsonb;
+BEGIN
+ IF _company IS NULL OR _purpose IS NULL OR _purpose NOT IN ('clock','hr') OR _limit IS NULL OR _limit NOT BETWEEN 1 AND 1000 THEN
+  RAISE EXCEPTION 'Richiesta riferimenti sede non valida.' USING ERRCODE='22023';
+ END IF;
+ IF NOT private.authorization_hr_site_reference_allowed(_company,_purpose) THEN
+  RAISE EXCEPTION 'Riferimenti sede non disponibili.' USING ERRCODE='42501';
+ END IF;
+ SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.id),'[]'::jsonb) INTO rows FROM (
+  SELECT id,nome,attiva FROM public.hr_sedi WHERE company_id=_company
+   AND (_purpose='hr' OR attiva IS NOT FALSE) AND (_after IS NULL OR id>_after) ORDER BY id LIMIT _limit
+ ) s;
+ RETURN jsonb_build_object('company_id',_company,'purpose',_purpose,'rows',rows);
+END $function$;
+REVOKE ALL ON FUNCTION public.authorization_hr_site_references(uuid,text,uuid,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.authorization_hr_site_references(uuid,text,uuid,integer) TO authenticated;
+
+-- An independent mutation grant can load only the fields it edits. Denying
+-- full consultation never exposes the other field group through this path.
+CREATE OR REPLACE FUNCTION public.authorization_hr_site_edit_context(_company uuid,_site uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+DECLARE snapshot jsonb;site public.hr_sedi;details boolean:=false;gps boolean:=false;fields jsonb;
+BEGIN
+ IF auth.uid() IS NULL OR _company IS NULL OR _site IS NULL THEN
+  RAISE EXCEPTION 'Sede non disponibile.' USING ERRCODE='42501'; END IF;
+ snapshot:=private.authorization_build_snapshot(auth.uid(),_company);
+ BEGIN PERFORM private.authorization_hr_sites_require(snapshot,_company,'trasversale.2.6');details:=true;
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM private.authorization_hr_sites_require(snapshot,_company,'trasversale.2.2');gps:=true;
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF NOT(details OR gps) THEN RAISE EXCEPTION 'Modifica sede non autorizzata.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO site FROM public.hr_sedi s WHERE s.id=_site AND s.company_id=_company;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Sede non disponibile.' USING ERRCODE='42501'; END IF;
+ fields:=jsonb_build_object('id',site.id,'nome',site.nome);
+ IF details THEN fields:=fields||jsonb_build_object('indirizzo',site.indirizzo,'citta',site.citta,
+  'provincia',site.provincia,'cap',site.cap,'attiva',coalesce(site.attiva,true));END IF;
+ IF gps THEN fields:=fields||jsonb_build_object('lat',site.lat,'lng',site.lng,'raggio_mt',site.raggio_mt); END IF;
+ RETURN jsonb_build_object('company_id',_company,'details',details,'gps',gps,'site',fields);
+END $function$;
+REVOKE ALL ON FUNCTION public.authorization_hr_site_edit_context(uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.authorization_hr_site_edit_context(uuid,uuid) TO authenticated;
+
+-- A display hint for the existing clock, never a clock-write authorization.
+-- Supplied coordinates are measurements, not actor/scope claims. The actual
+-- clock still runs its original position, consent and persistence checks.
+CREATE OR REPLACE FUNCTION public.authorization_hr_site_position(_company uuid,_lat double precision,_lng double precision)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+DECLARE site record;
+BEGIN
+ IF _company IS NULL OR _lat IS NULL OR _lng IS NULL OR _lat NOT BETWEEN -90 AND 90 OR _lng NOT BETWEEN -180 AND 180 THEN
+  RAISE EXCEPTION 'Posizione non valida.' USING ERRCODE='22023';
+ END IF;
+ IF NOT private.authorization_hr_site_reference_allowed(_company,'clock') THEN
+  RAISE EXCEPTION 'Verifica sede non disponibile.' USING ERRCODE='42501';
+ END IF;
+ SELECT s.id,s.nome INTO site FROM public.hr_sedi s WHERE s.company_id=_company AND s.attiva IS NOT FALSE
+  AND s.lat BETWEEN -90 AND 90 AND s.lng BETWEEN -180 AND 180
+  AND 6371000*2*asin(sqrt(least(1::double precision,greatest(0::double precision,
+   power(sin(radians(s.lat-_lat)/2),2)+cos(radians(_lat))*cos(radians(s.lat))*power(sin(radians(s.lng-_lng)/2),2)))))
+   <=CASE WHEN coalesce(s.raggio_mt,0)=0 THEN 200 ELSE s.raggio_mt END
+  ORDER BY s.id LIMIT 1;
+ RETURN jsonb_build_object('company_id',_company,'in_sede',site.id IS NOT NULL,
+  'sede',CASE WHEN site.id IS NULL THEN NULL ELSE jsonb_build_object('id',site.id,'nome',site.nome) END);
+END $function$;
+REVOKE ALL ON FUNCTION public.authorization_hr_site_position(uuid,double precision,double precision) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.authorization_hr_site_position(uuid,double precision,double precision) TO authenticated;
 
 COMMIT;

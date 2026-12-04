@@ -27,9 +27,12 @@ export function useHrSiteAuthorization() {
     !permissions.solaLettura &&
     (permissions.isAdmin || permissions.canEditPersone);
   const allowed = (id: string, legacy = nativeEdit) =>
-    !permissions.isLoading && decide(id, legacy).allowed;
+    !permissions.isLoading &&
+    (id === "trasversale.2.1" || !permissions.solaLettura) &&
+    decide(id, legacy).allowed;
   return {
     scoped,
+    loading: permissions.isLoading,
     revision: permissions.actionPermissionsRevision ?? 0,
     // HR site names/GPS already have native company-member read policies;
     // the HR module flag must not invent a new denial for those lookups.
@@ -174,6 +177,7 @@ export function useCreateHrSede() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-sedi"] });
+      qc.invalidateQueries({ queryKey: ["hr-site-references"] });
       qc.invalidateQueries({ queryKey: ["hr-regia-sedi"] });
       toast.success("Sede creata con successo");
     },
@@ -220,6 +224,7 @@ export function useUpdateHrSede() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-sedi"] });
+      qc.invalidateQueries({ queryKey: ["hr-site-references"] });
       qc.invalidateQueries({ queryKey: ["hr-regia-sedi"] });
       toast.success("Sede aggiornata");
     },
@@ -262,6 +267,7 @@ export function useDeleteHrSede() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-sedi"] });
+      qc.invalidateQueries({ queryKey: ["hr-site-references"] });
       qc.invalidateQueries({ queryKey: ["hr-regia-sedi"] });
       toast.success("Sede eliminata");
     },
@@ -326,6 +332,7 @@ export function useImportaSediAziendali() {
     },
     onSuccess: (n) => {
       qc.invalidateQueries({ queryKey: ["hr-sedi"] });
+      qc.invalidateQueries({ queryKey: ["hr-site-references"] });
       qc.invalidateQueries({ queryKey: ["hr-regia-sedi"] });
       toast.success(
         n === 0

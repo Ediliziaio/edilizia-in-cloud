@@ -71554,5 +71554,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Progress follows the permissions for each phase. You can continue entering your hours.",
   "Rimuovi solo quantità e percentuali dalla bozza": "Remove only quantities and percentages from the draft",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "The draft contains progress you are not allowed to declare. You can keep it or remove only the progress and send your hours.",
+  "Posizione rilevata; verifica sede non disponibile": "Position detected; site verification unavailable",
+  "Rimuovi dalla sede": "Remove from site",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "Authorized changes include reading only the fields they affect.",
+
 };
 export default dizionario;

@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchHrSitePosition } from "@/lib/authorization/api";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
 
 export interface GPSResult {
@@ -8,22 +8,10 @@ export interface GPSResult {
   accuracy: number;
   address?: string;
   in_sede: boolean;
+  sede_verificata?: boolean;
   sede_nome?: string;
   sede_id?: string;
   status: "loading" | "success" | "error" | "denied" | "idle";
-}
-
-function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export function useGPS(companyId: string | null) {
@@ -51,30 +39,9 @@ export function useGPS(companyId: string | null) {
           const lng = pos.coords.longitude;
           const accuracy = pos.coords.accuracy;
 
-          // Match against company sedi
-          const { data: sedi } = await supabase
-            .from("hr_sedi")
-            .select("id, nome, lat, lng, raggio_mt")
-            .eq("company_id", companyId)
-            .eq("attiva", true);
-
-          let in_sede = false;
-          let sede_nome: string | undefined;
-          let sede_id: string | undefined;
-
-          if (sedi) {
-            for (const sede of sedi) {
-              if (sede.lat && sede.lng) {
-                const dist = haversineDistance(lat, lng, Number(sede.lat), Number(sede.lng));
-                if (dist <= (sede.raggio_mt || 200)) {
-                  in_sede = true;
-                  sede_nome = sede.nome;
-                  sede_id = sede.id;
-                  break;
-                }
-              }
-            }
-          }
+          // A failed hint must not discard device GPS or block a rapportino.
+          // Clock persistence still verifies the position independently.
+          const hintRequest = fetchHrSitePosition(companyId, lat, lng).catch((): null => null);
 
           // Try reverse geocoding
           let address: string | undefined;
@@ -100,7 +67,10 @@ export function useGPS(companyId: string | null) {
             // geocoding is best-effort
           }
 
-          setResult({ lat, lng, accuracy, address, in_sede, sede_nome, sede_id, status: "success" });
+          const hint = await hintRequest;
+          setResult({ lat, lng, accuracy, address,
+            in_sede: hint?.in_sede ?? false, sede_verificata: hint !== null,
+            sede_nome: hint?.sede?.nome, sede_id: hint?.sede?.id, status: "success" });
           resolve();
         },
         (err) => {

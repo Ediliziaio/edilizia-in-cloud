@@ -2,7 +2,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useOrganigramma, useSyncFromEmployees } from "@/hooks/useOrganigramma";
-import { useHrSedi } from "@/hooks/useHrSedi";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -51,8 +51,9 @@ export function TabOrganigramma() {
 function OrganigrammaContent() {
   const t = useT();
   const { data, isLoading, isError, refetch } = useOrganigramma();
-  const sites = useHrSedi();
   const permissions = usePermissions();
+  const sites = useHrSiteReferences("hr", { revision: permissions.actionPermissionsRevision,
+    enabled: !permissions.isLoading && (permissions.isAdmin || permissions.canViewPersone) });
   const canEdit =
     !permissions.isLoading &&
     !permissions.solaLettura &&

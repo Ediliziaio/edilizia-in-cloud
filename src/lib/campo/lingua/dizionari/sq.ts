@@ -71603,5 +71603,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Ecuria ndjek lejet për çdo fazë. Mund të vazhdosh të plotësosh orët.",
   "Rimuovi solo quantità e percentuali dalla bozza": "Hiq nga drafti vetëm sasitë dhe përqindjet",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Drafti përmban ecuri që nuk ke leje ta deklarosh. Mund ta ruash ose të heqësh vetëm ecurinë dhe të dërgosh orët.",
+  "Posizione rilevata; verifica sede non disponibile": "Pozicioni u zbulua; verifikimi i selisë nuk është i disponueshëm",
+  "Rimuovi dalla sede": "Hiq nga selia",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "Ndryshimet e autorizuara përfshijnë leximin vetëm të fushave përkatëse.",
+
 };
 export default dizionario;

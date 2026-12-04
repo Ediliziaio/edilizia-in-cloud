@@ -70,6 +70,8 @@ import {
   parseGpsCoordinate,
 } from "@/lib/personale/organizzazione";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
+import { fetchHrSiteEditContext, type HrSiteEditRecord } from "@/lib/authorization/api";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const HrSedeMap = lazy(() => import("@/components/hr/HrSedeMap"));
 
@@ -149,21 +151,28 @@ export function TabSedi() {
 
 function SediContent() {
   const t = useT();
+  const companyId = useEffectiveCompanyId();
   const sites = useHrSedi();
   const people = useHrSedePeople();
   const permissions = usePermissions();
   const access = useHrSiteAuthorization();
-  const sedi = access.view ? sites.data || [] : [];
   const canEdit = access.edit || access.gps;
+  const needsTargets = canEdit || access.assign || access.delete;
+  const operationalSites = useHrSiteReferences("hr", {
+    companyId, enabled: !access.view && needsTargets, revision: access.revision,
+  });
+  const sedi = access.view ? sites.data || [] : [];
   const importaMut = useImportaSediAziendali();
   const deleteMut = useDeleteHrSede();
   const assignMut = useAssignHrSitePeople();
-  const [assignmentSite, setAssignmentSite] = useState<HrSede | null>(null);
+  const [assignmentSite, setAssignmentSite] = useState<Pick<HrSede, "id" | "nome"> | null>(null);
   const [assignmentPeople, setAssignmentPeople] = useState<
     Record<string, HrSedePersona>
   >({});
   const [params, setParams] = useSearchParams();
-  const [editSede, setEditSede] = useState<HrSede | null>(null);
+  const [editSede, setEditSede] = useState<HrSiteEditRecord | null>(null);
+  const [editLoadId, setEditLoadId] = useState<string | null>(null);
+  const [editLoadError, setEditLoadError] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -197,6 +206,13 @@ function SediContent() {
     setFilter("all");
   };
   const pending = deleteMut.isPending || importaMut.isPending;
+  async function editOperationalSite(id: string) {
+    if (!companyId || !canEdit || editLoadId) return;
+    setEditLoadId(id);setEditLoadError(false);
+    try { setEditSede(await fetchHrSiteEditContext(companyId, id)); }
+    catch { setEditLoadError(true); }
+    finally { setEditLoadId(null); }
+  }
 
   return (
     <div className="space-y-4">
@@ -229,7 +245,7 @@ function SediContent() {
           <Button
             size="sm"
             onClick={() => {
-              if (access.create) setShowNew(true);
+              if (access.create) { setEditSede(null); setShowNew(true); }
             }}
             disabled={!access.create || sites.isError}
           >
@@ -261,9 +277,25 @@ function SediContent() {
         </p>
       </details>
       {!access.view ? (
-        <p role="status" className="rounded-xl border p-5">
-          {t("Non sei autorizzato a consultare le sedi HR.")}
-        </p>
+        <div className="space-y-3">
+          <p role="status" className="rounded-xl border p-5">
+            {t(access.loading ? "Caricamento sedi…" : "Non sei autorizzato a consultare le sedi HR.")}
+          </p>
+          {needsTargets && <section aria-label={t(access.assign ? "Assegna personale" : "Gestisci sedi")} className="space-y-3 rounded-xl border p-4">
+            <h3 className="font-semibold">{t(access.assign ? "Assegna personale" : "Gestisci sedi")}</h3>
+            {canEdit && <p className="text-sm text-muted-foreground">{t("Le modifiche autorizzate includono la lettura dei soli campi interessati.")}</p>}
+            {people.isError && <p role="alert">{t("Persone assegnate non disponibili.")}{" "}<button className="underline" onClick={() => people.refetch()}>{t("Riprova caricamento persone")}</button></p>}
+            {operationalSites.isLoading ? <p>{t("Caricamento sedi…")}</p> : operationalSites.isError ?
+              <p role="alert">{t("Sedi non disponibili")}{" "}<button className="underline" onClick={() => operationalSites.refetch()}>{t("Riprova")}</button></p> :
+              (operationalSites.data ?? []).map(site => <div key={site.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <span>{site.nome}</span><div className="flex flex-wrap gap-2">{access.assign && <Button variant="outline" disabled={!people.isSuccess || assignMut.isPending}
+                  onClick={() => { setAssignmentPeople({}); setAssignmentSite(site); }}>{t("Assegna personale")}</Button>
+                }{canEdit && <Button variant="outline" disabled={!!editLoadId} onClick={() => editOperationalSite(site.id)}>{t("Modifica o disattiva")}</Button>}
+                {access.delete && <Button variant="outline" disabled={pending} onClick={() => setDeleteId(site.id)}>{t("Elimina sede non assegnata")}</Button>}</div>
+              </div>)}
+            {editLoadError && <p role="alert">{t("Sedi non disponibili")}</p>}
+          </section>}
+        </div>
       ) : sites.isError ? (
         <div
           role="alert"
@@ -585,16 +617,17 @@ function SediContent() {
           )}
         </SheetContent>
       </Sheet>
-      {(showNew || editSede) && (
+      {(showNew || editSede && (access.view || canEdit)) && (
         <SedeDialog
           sede={editSede}
           onClose={() => {
             setShowNew(false);
             setEditSede(null);
           }}
-          canEdit={editSede ? canEdit : access.create}
-          canEditDetails={editSede ? access.edit : access.create}
-          canEditGps={access.gps}
+          canEdit={editSede ? access.edit && Object.hasOwn(editSede, "indirizzo") || access.gps && Object.hasOwn(editSede, "lat") : access.create}
+          canEditDetails={editSede ? access.edit && Object.hasOwn(editSede, "indirizzo") : access.create}
+          canView={access.view}
+          canEditGps={access.gps && (!editSede || Object.hasOwn(editSede, "lat"))}
         />
       )}
       <AlertDialog
@@ -641,7 +674,7 @@ function SediContent() {
         </AlertDialogContent>
       </AlertDialog>
       <Dialog
-        open={!!assignmentSite}
+        open={!!assignmentSite && access.assign}
         onOpenChange={(open) => {
           if (!open && !assignMut.isPending) setAssignmentSite(null);
         }}
@@ -686,9 +719,23 @@ function SediContent() {
               {t(
                 "Assegnazione non salvata. La selezione è ancora qui: aggiorna l’elenco e riprova.",
               )}
+              {" "}<button type="button" className="underline" disabled={people.isFetching || assignMut.isPending}
+                onClick={async () => {
+                  const updated = await people.refetch();
+                  if (updated.isSuccess) setAssignmentPeople(previous => Object.fromEntries(
+                    (updated.data ?? []).filter(person => previous[person.id]).map(person => [person.id, { ...person }]),
+                  ));
+                }}>{t("Aggiorna elenco")}</button>
             </p>
           )}
           <DialogFooter>
+            <Button variant="outline" disabled={!access.assign || assignMut.isPending ||
+              !Object.values(assignmentPeople).some(p => p.sede_id === assignmentSite?.id)}
+              onClick={() => {
+                const selected = Object.values(assignmentPeople).filter(p => p.sede_id === assignmentSite?.id);
+                if (access.assign && selected.length) assignMut.mutate({ siteId: null, people: selected },
+                  { onSuccess: () => setAssignmentSite(null) });
+              }}>{t("Rimuovi dalla sede")}</Button>
             <Button
               variant="outline"
               disabled={assignMut.isPending}
@@ -760,12 +807,14 @@ function SedeDialog({
   canEdit,
   canEditDetails,
   canEditGps,
+  canView,
 }: {
-  sede: HrSede | null;
+  sede: HrSiteEditRecord | null;
   onClose: () => void;
   canEdit: boolean;
   canEditDetails: boolean;
   canEditGps: boolean;
+  canView: boolean;
 }) {
   const t = useT();
   const createMut = useCreateHrSede();
@@ -882,7 +931,7 @@ function SedeDialog({
           </DialogDescription>
         </DialogHeader>
         <fieldset disabled={!canEdit || pending} className="min-w-0 space-y-4">
-          <fieldset
+          {(!sede || canEditDetails || canView && Object.hasOwn(sede, "indirizzo")) && <fieldset
             disabled={!canEditDetails || pending}
             className="min-w-0 space-y-4"
           >
@@ -931,8 +980,8 @@ function SedeDialog({
               )}
               {field("hr-sede-cap", "CAP", cap, setCap, { maxLength: 5 })}
             </div>
-          </fieldset>
-          <fieldset
+          </fieldset>}
+          {(!sede || canEditGps || canView && Object.hasOwn(sede, "lat")) && <fieldset
             disabled={!canEditGps || pending}
             className="min-w-0 space-y-3 rounded-xl border p-4"
           >
@@ -974,8 +1023,8 @@ function SedeDialog({
               { type: "number", min: 10, max: 5000 },
             )}
             <GpsPreview lat={lat} lng={lng} radius={radius} />
-          </fieldset>
-          <fieldset
+          </fieldset>}
+          {(!sede || canEditDetails || canView && Object.hasOwn(sede, "indirizzo")) && <fieldset
             disabled={!canEditDetails || pending}
             className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"
           >
@@ -992,7 +1041,7 @@ function SedeDialog({
               checked={attiva}
               onCheckedChange={setAttiva}
             />
-          </fieldset>
+          </fieldset>}
         </fieldset>
         {error && (
           <p

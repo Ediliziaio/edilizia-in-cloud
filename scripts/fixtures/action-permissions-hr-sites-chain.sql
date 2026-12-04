@@ -8,7 +8,7 @@ SET LOCAL session_replication_role=replica;
 INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode)
  VALUES('af170000-0000-4000-a000-000000000001','HR site laboratory','hr-sites@example.test','active','comped','native');
 INSERT INTO auth.users(id,email)
- SELECT ('af170000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'hr-sites-'||n||'@example.test' FROM generate_series(10,12)n;
+ SELECT ('af170000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'hr-sites-'||n||'@example.test' FROM generate_series(10,13)n;
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
  SELECT id,'af170000-0000-4000-a000-000000000001','Synthetic','Actor',email,false FROM auth.users WHERE id::text LIKE 'af170000-%';
 UPDATE public.profiles SET last_name='Person' WHERE id='af170000-0000-4000-a000-000000000012';
@@ -52,14 +52,38 @@ BEGIN
   '[{"id":"af170000-0000-4000-a000-000000000030","previous_sede_id":null}]')->>'changed' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'EIC_AUTH_HR_SITES_NATIVE_ASSIGN'; END IF;
 END $inherited$;
 RESET ROLE;
+-- A native field account without any HR profile can still select a clock site
+-- and measure its position. Consulting configuration is an independent action.
+SET LOCAL request.jwt.claim.sub='af170000-0000-4000-a000-000000000013';
+SET LOCAL request.jwt.claims='{"sub":"af170000-0000-4000-a000-000000000013","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $clock$
+DECLARE result jsonb;
+BEGIN
+ result:=public.authorization_hr_site_references('af170000-0000-4000-a000-000000000001','clock');
+ IF jsonb_array_length(result->'rows')<>2 OR (SELECT count(*) FROM jsonb_object_keys(result->'rows'->0))<>3 THEN
+  RAISE EXCEPTION 'EIC_AUTH_HR_SITES_NATIVE_CLOCK_REFERENCES'; END IF;
+ result:=public.authorization_hr_site_position('af170000-0000-4000-a000-000000000001',41,12);
+ IF result->>'in_sede' IS DISTINCT FROM 'true' OR (SELECT count(*) FROM jsonb_object_keys(result->'sede'))<>2 THEN
+  RAISE EXCEPTION 'EIC_AUTH_HR_SITES_NATIVE_CLOCK_HINT'; END IF;
+END $clock$;
+RESET ROLE;
+SET LOCAL request.jwt.claim.sub='af170000-0000-4000-a000-000000000011';
+SET LOCAL request.jwt.claims='{"sub":"af170000-0000-4000-a000-000000000011","role":"authenticated"}';
 UPDATE public.staff_permissions SET can_view_persone=false,can_edit_persone=false,
- action_permissions='{"version":1,"actions":{"trasversale.2.3":{"decision":"allow","scope":"company"},"trasversale.2.2":{"decision":"deny","scope":"company"},"trasversale.2.6":{"decision":"allow","scope":"company"}}}'
+ action_permissions='{"version":1,"actions":{"trasversale.2.1":{"decision":"deny","scope":"company"},"trasversale.2.3":{"decision":"allow","scope":"company"},"trasversale.2.2":{"decision":"deny","scope":"company"},"trasversale.2.6":{"decision":"allow","scope":"company"}}}'
  WHERE user_id='af170000-0000-4000-a000-000000000011';
 SET LOCAL ROLE authenticated;
 DO $isolated$
 DECLARE result jsonb;
 BEGIN
  IF public.has_permission_for_company(auth.uid(),'can_edit_persone','af170000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_HR_SITES_BROAD_GRANT'; END IF;
+ IF EXISTS(SELECT 1 FROM public.hr_sedi) THEN RAISE EXCEPTION 'EIC_AUTH_HR_SITES_CONFIGURATION_LEAK'; END IF;
+ IF jsonb_array_length(public.authorization_hr_site_references('af170000-0000-4000-a000-000000000001','hr')->'rows')<>2 THEN
+  RAISE EXCEPTION 'EIC_AUTH_HR_SITES_OPERATIONAL_NAMES_BLOCKED'; END IF;
+ result:=public.authorization_hr_site_edit_context('af170000-0000-4000-a000-000000000001','af170000-0000-4000-a000-000000000020');
+ IF result->>'details' IS DISTINCT FROM 'true' OR result->>'gps' IS DISTINCT FROM 'false'
+  OR result->'site' ? 'lat' OR result->'site' ? 'raggio_mt' THEN RAISE EXCEPTION 'EIC_AUTH_HR_SITES_EDIT_PROJECTION'; END IF;
  PERFORM public.authorization_hr_site_command('af170000-0000-4000-a000-000000000001','aggiorna','af170000-0000-4000-a000-000000000020','{"nome":"Independent site edit"}');
  BEGIN
   PERFORM public.authorization_hr_site_command('af170000-0000-4000-a000-000000000001','aggiorna','af170000-0000-4000-a000-000000000020','{"lat":43,"lng":14}');

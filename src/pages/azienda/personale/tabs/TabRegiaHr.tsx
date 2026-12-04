@@ -26,6 +26,8 @@ import { useRichieste } from "@/hooks/useRichieste";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { HrQueryError } from "@/components/hr/HrQueryError";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
+import { useHrSedi, useHrSiteAuthorization } from "@/hooks/useHrSedi";
 import { buildOrgTree, orgLinksToReview, hasValidGps } from "@/lib/personale/organizzazione";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -35,14 +37,6 @@ interface TabRegiaHrProps {
 
 interface LiveStatusItem {
   is_present?: boolean;
-}
-
-interface HrSedeSummary {
-  id: string;
-  nome: string | null;
-  attiva: boolean | null;
-  lat: number | null;
-  lng: number | null;
 }
 
 type HrActivityLogRow = Pick<
@@ -60,21 +54,9 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
   const { data: richiestePendenti = [], isLoading: loadingRichieste } = requestsQuery;
   const { data: liveStatus = [], isLoading: loadingLive } = liveQuery;
 
-  const sitesQuery = useQuery<HrSedeSummary[]>({
-    queryKey: ["hr-regia-sedi", companyId],
-    queryFn: async () => {
-      if (!companyId) return [];
-      const { data, error } = await supabase
-        .from("hr_sedi")
-        .select("id, nome, attiva, lat, lng")
-        .eq("company_id", companyId)
-        .order("nome", { ascending: true });
-      if (error) throw error;
-      return data ?? [];
-    },
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-  });
+  const siteAccess = useHrSiteAuthorization();
+  const sitesQuery = useHrSiteReferences("hr", { companyId, revision: siteAccess.revision });
+  const configuration = useHrSedi();
 
   const { data: sedi = [], isLoading: loadingSedi } = sitesQuery;
   const { data: activityLog = [], isLoading: loadingActivity, isError: errorActivity, refetch: retryActivity } = useQuery<HrActivityLogRow[]>({
@@ -122,10 +104,11 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
       saldiCritici,
       presentiOra,
       sediAttive,
-      sediGps: sedi.filter((sede) => sede.attiva !== false && hasValidGps(sede)).length,
+      sediGps: siteAccess.view && configuration.isSuccess
+        ? configuration.data.filter((sede) => sede.attiva !== false && hasValidGps(sede)).length : null,
       healthScore: Math.max(0, Math.min(100, 100 - penalties)),
     };
-  }, [liveStatus, profili, sedi]);
+  }, [liveStatus, profili, sedi, siteAccess.view, configuration.data, configuration.isSuccess]);
 
   const actions = useMemo(() => {
     const list: Array<{
@@ -240,7 +223,7 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
           <NavyStatCard
             label={t("Sedi attive")}
             value={unavailable ? "—" : metrics.sediAttive}
-            sub={unavailable ? "dati da verificare" : `${metrics.sediGps} con coordinate GPS`}
+            sub={unavailable ? "dati da verificare" : metrics.sediGps === null ? "GPS non consultabile" : `${metrics.sediGps} con coordinate GPS`}
             icon={MapPin}
             tone={metrics.sediAttive === 0 && metrics.totaleAttivi > 0 ? "text-orange-300" : "text-blue-100"}
             onClick={() => onNavigate?.("sedi")}

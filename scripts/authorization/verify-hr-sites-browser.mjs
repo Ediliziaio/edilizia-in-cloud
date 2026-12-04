@@ -58,6 +58,18 @@ export async function verifyHrSitesBrowser(db, root) {
     external = [],
     pendingRequests = new Set();
   let rest, vite, browser;
+  const startedAt = performance.now();
+  const stage = name => {
+    if (process.env.EIC_AUTH_BROWSER_TRACE === "1") console.error(JSON.stringify({ hr_browser_stage: name, elapsed_ms: Math.round(performance.now() - startedAt) }));
+  };
+  const terminate = () => {
+    stage("terminated");
+    rest?.kill("SIGTERM");
+    void browser?.close().catch(() => {});
+    void vite?.close().catch(() => {});
+    setTimeout(() => process.exit(124), 1000);
+  };
+  process.once("SIGTERM", terminate);
   const check = (name, value) => {
     assert(value, name);
     checks.push(name);
@@ -86,6 +98,7 @@ export async function verifyHrSitesBrowser(db, root) {
       await new Promise((resolve) => setTimeout(resolve, 30));
     }
     assert(ready, "Local PostgREST did not start");
+    stage("postgrest-ready");
     symlinkSync(
       join(root, "node_modules"),
       join(directory, "node_modules"),
@@ -166,6 +179,14 @@ export async function verifyHrSitesBrowser(db, root) {
       },
     });
     await vite.listen();
+    stage("vite-listening");
+    // Prepare the fresh development graph before timing browser navigation.
+    // This leaves the page/action timeouts unchanged and exercises the same
+    // official modules; no component or server request is replaced.
+    await vite.warmupRequest("/entry.tsx");
+    stage("entry-prepared");
+    await vite.waitForRequestsIdle();
+    stage("module-graph-idle");
     const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
     browser = await chromium.launch({
       headless: true,
@@ -192,7 +213,9 @@ export async function verifyHrSitesBrowser(db, root) {
       pendingRequests.delete(new URL(request.url()).pathname),
     );
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    stage("dom-ready");
     await page.waitForLoadState("networkidle", { timeout: 30_000 });
+    stage("page-idle");
     check(
       "official HR page mounts the isolated sites surface",
       (await page
@@ -293,6 +316,38 @@ export async function verifyHrSitesBrowser(db, root) {
           document.querySelector('[data-testid="official-hr-frame"]'),
       ),
     );
+    actions["trasversale.2.3"].decision = "allow";
+    await policy();
+    await page.evaluate(() => window.qaRefresh());
+    const assignmentSurface = page.getByRole("region", { name: "Assegna personale", exact: true });
+    await assignmentSurface.getByText("Sede attuale", { exact: true }).waitFor();
+    stage("assignment-references-ready");
+    check("assignment grant remains usable with site configuration denied", await assignmentSurface.isVisible());
+    check("assignment-only surface exposes names without GPS configuration", (await page.getByLabel("Latitudine", { exact: true }).count()) === 0 && (await page.getByRole("button", { name: "Dettagli sede Sede attuale", exact: true }).count()) === 0);
+    await assignmentSurface.getByText("Sede attuale", { exact: true }).locator("..").getByRole("button", { name: "Assegna personale", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Persona Azienda", exact: true }).check();
+    await page.getByRole("button", { name: "Salva assegnazione", exact: true }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    stage("assignment-saved");
+    check("assignment-only official save changes the selected native site link", (await db.query("SELECT sede_id FROM hr_profili WHERE id='30000000-0000-4000-8000-000000000001'")).rows[0].sede_id === "20000000-0000-4000-8000-000000000001");
+    actions["trasversale.2.3"].decision = "deny";
+    actions["trasversale.2.6"].decision = "allow";
+    await policy();await page.evaluate(() => window.qaRefresh());
+    const management = page.getByRole("region", { name: "Gestisci sedi", exact: true });
+    await management.getByText("Sede attuale", { exact: true }).locator("..").getByRole("button", { name: "Modifica o disattiva", exact: true }).click();
+    await page.getByLabel("Nome sede *", { exact: true }).waitFor();
+    check("independent anagrafica editing loads its own fields without GPS", (await page.getByLabel("Latitudine", { exact: true }).count()) === 0);
+    await page.getByLabel("Nome sede *", { exact: true }).fill("Sede aggiornata dal browser");
+    await page.getByRole("button", { name: "Salva configurazione", exact: true }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    check("independent anagrafica save preserves GPS in PostgreSQL", (await db.query("SELECT nome='Sede aggiornata dal browser' AND lat IS NULL AND lng IS NULL AND raggio_mt=200 AS ok FROM hr_sedi WHERE id='20000000-0000-4000-8000-000000000001'")).rows[0].ok === true);
+    actions["trasversale.2.6"].decision = "deny";
+    actions["trasversale.2.7"].decision = "allow";
+    await policy();await page.evaluate(() => window.qaRefresh());
+    await management.getByText("Sede dal browser locale", { exact: true }).locator("..").getByRole("button", { name: "Elimina sede non assegnata", exact: true }).click();
+    await page.getByRole("button", { name: "Elimina definitivamente", exact: true }).click();
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+    check("independent deletion removes only the unassigned site with configuration denied", (await db.query("SELECT count(*)::int AS n FROM hr_sedi WHERE company_id=$1 AND nome='Sede dal browser locale'",[A])).rows[0].n === 0);
     check(
       "browser reports no uncaught application errors",
       errors.length === 0,
@@ -320,11 +375,14 @@ export async function verifyHrSitesBrowser(db, root) {
       "UPDATE staff_permissions SET action_permissions=NULL WHERE user_id=$1 AND company_id=$2",
       [U, A],
     );
+    await db.query("UPDATE hr_profili SET sede_id=NULL WHERE id='30000000-0000-4000-8000-000000000001'");
+    await db.query("UPDATE hr_sedi SET nome='Sede attuale' WHERE id='20000000-0000-4000-8000-000000000001'");
     await db.query(
       "DELETE FROM hr_sedi WHERE company_id=$1 AND nome='Sede dal browser locale'",
       [A],
     );
     rmSync(directory, { recursive: true, force: true });
+    process.removeListener("SIGTERM", terminate);
   }
 }
 

@@ -71554,5 +71554,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "El avance sigue los permisos de cada fase. Puedes seguir indicando las horas.",
   "Rimuovi solo quantità e percentuali dalla bozza": "Quitar solo cantidades y porcentajes del borrador",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "El borrador contiene un avance que no tienes permiso para declarar. Puedes conservarlo o quitar solo el avance y enviar las horas.",
+  "Posizione rilevata; verifica sede non disponibile": "Posición detectada; verificación de sede no disponible",
+  "Rimuovi dalla sede": "Quitar de la sede",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "Los cambios autorizados incluyen la lectura únicamente de los campos afectados.",
+
 };
 export default dizionario;

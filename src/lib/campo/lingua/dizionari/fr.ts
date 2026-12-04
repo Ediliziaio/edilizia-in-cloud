@@ -71554,5 +71554,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "L’avancement suit les autorisations de chaque phase. Vous pouvez continuer à saisir vos heures.",
   "Rimuovi solo quantità e percentuali dalla bozza": "Retirer uniquement les quantités et pourcentages du brouillon",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Le brouillon contient un avancement que vous ne pouvez pas déclarer. Vous pouvez le conserver ou retirer uniquement l’avancement et envoyer les heures.",
+  "Posizione rilevata; verifica sede non disponibile": "Position détectée ; vérification du site indisponible",
+  "Rimuovi dalla sede": "Retirer du site",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "Les modifications autorisées incluent la lecture des seuls champs concernés.",
+
 };
 export default dizionario;

@@ -23,6 +23,22 @@ Da questo punto una risorsa si completa verticalmente: tutte le sue operazioni, 
 
 Il prossimo blocco funzionale dopo il congelamento è il passo 1. Le bozze Campo/quantità già presenti vengono conservate; non si continua ad ampliarle mentre si lavora al passo 1.
 
+## Consegne del blocco attivo, in ordine
+
+| Consegna | Risorse incluse | Azioni censite | Prova di uscita |
+| --- | --- | ---: | --- |
+| 1A | Sedi aziendali; sedi HR e GPS | 13 | Sedi aziendali già certificate. Raccordo HR implementato e verificato localmente; restano replay storico e controlli integrati; assegnazione, modifica parziale ed eliminazione senza consultazione generale sono collegate e verificate localmente. Timbrature e nomi nell’organigramma devono funzionare anche con configurazione GPS negata. |
+| 1B | Configurazione ordini | 7 | Separare stati, modelli fasi/pagamenti, cartelle, rapportini, squadre e QR; verificare i12 ingressi server censiti e le scritture dirette. Le regole di compilazione dei rapportini devono restare leggibili dagli operai autorizzati. |
+| 1C | Profilo aziendale, personalizzazione, integrazioni, impostazioni economiche | 21 | Autorizzare soltanto i campi e gli storage pertinenti. Letture necessarie a login, intestazioni dei documenti e processi interni preservate. I controlli riservati alla piattaforma restano tali. |
+| 1D | Operai, personale HR, schede dipendenti | 13 | Separare dati organizzativi, paghe e dati riservati; verificare organigramma, responsabili, assegnazioni e callback account senza privilegi impliciti. |
+| 1E | Elenco utenti, persone/accessi, gestione account, ruoli/autorizzazioni, sicurezza | 23 | Azioni distinte, amministrazione delegata con limiti e revoca; nessuna autoescalation, account orfano o concessione fuori azienda/ramo. Coordinamento con il proprietario delle edge account prima di modificarle. |
+| 1F | Fruizione, gestione e creazione corsi | 11 | Distinguere il corso assegnato dalla sua amministrazione; verificare iscrizione, completamento e documenti senza aprire dati di altri partecipanti. |
+| 1G | Attività/appuntamenti, attività/calendario del team | 14 | Separare le proprie voci da quelle dei collaboratori; verificare gerarchia e operazioni effettive, senza attribuire accesso al CRM o a calendari distinti. |
+
+Ogni consegna termina con codice, prove mirate e limiti registrati. Il checkpoint del blocco esegue la ricostruzione storica e la CI completa. Un test superato non promuove automaticamente la readiness di un’altra risorsa.
+
+Le405 azioni sono il censimento attuale, non un totale da conservare a costo di omettere funzionalità. Se una voce come «gestire modelli» contiene operazioni che devono essere selezionabili separatamente, le si censisce prima del collegamento. I nuovi ID sono additivi e l’eredità dei diritti effettivi rimane la stessa. La completezza richiede anche il confronto con le attività reali della pagina, delle API e dei servizi.
+
 ## Cosa deve contenere ogni risorsa completa
 
 1. Azioni reali censite: consultare, creare, modificare, eliminare e operazioni specifiche. Accesso al menu, dati economici e ambito sono decisioni distinte.
@@ -34,6 +50,8 @@ Il prossimo blocco funzionale dopo il congelamento è il passo 1. Le bozze Campo
 
 ## Protezione delle persone che stanno lavorando
 
+La matrice esecutiva delle combinazioni e delle conseguenze è in [compatibility-case-matrix.md](compatibility-case-matrix.md). Definisce i casi da collegare a ogni consegna; non li marca come già collaudati.
+
 La baseline attuale comprende 247 righe permessi, 191 utenti e 39 aziende, con 118 configurazioni differenti. Sono presenti le quattro configurazioni staff Vulcano, inclusa Federica. Il confronto copre 115 capacità effettive e deve essere riletto prima del rilascio.
 
 Per Federica vanno preservati consultazione/modifica commesse, fatturazione, pagamenti, email e acquisti; anche i costi derivati dagli acquisti devono restare disponibili senza trasformare il flag grezzo Costi in una concessione nuova. Il medesimo criterio vale per gli altri utenti.
@@ -44,7 +62,7 @@ Il contesto cliente necessario a una commessa non apre automaticamente l’inter
 
 ## Verifiche e rilascio
 
-Durante una risorsa si eseguono i test mirati e i controlli nativi necessari. Una CI completa si esegue alla chiusura del blocco, poi sul candidato finale integrato; i piccoli aggiustamenti non generano una nuova serie completa di job. Le prove usano gli ambienti isolati già disponibili.
+Durante una risorsa si eseguono i test mirati e i controlli nativi necessari. Una CI completa si esegue alla chiusura del blocco, poi sul candidato finale integrato. Un nuovo confine server che influenza callback condivisi richiede una verifica integrata anticipata dopo il congelamento dell’intera risorsa; i piccoli aggiustamenti non generano una nuova serie completa di job. Le prove usano gli ambienti isolati già disponibili.
 
 Il rilascio richiede copertura completa dei contratti, tipi/lint/build e migrazioni verificati, flussi browser e confronto aggiornato senza regressioni non autorizzate. Nessun aggiornamento massivo dei diritti. In caso di differenza inattesa la pubblicazione si ferma sul candidato, mantenendo operativo il sistema corrente.
 

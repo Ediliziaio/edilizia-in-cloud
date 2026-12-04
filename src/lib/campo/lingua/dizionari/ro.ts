@@ -71688,5 +71688,10 @@ const dizionario: Dizionario = {
   "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Progresul respectă permisiunile fiecărei faze. Poți continua să completezi orele.",
   "Rimuovi solo quantità e percentuali dalla bozza": "Elimină din ciornă doar cantitățile și procentele",
   "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Ciorna conține un progres pe care nu ai permisiunea să îl declari. O poți păstra sau poți elimina doar progresul și trimite orele.",
+  "Posizione rilevata; verifica sede non disponibile": "Poziție detectată; verificarea sediului nu este disponibilă",
+  "Rimuovi dalla sede": "Elimină din sediu",
+
+  "Le modifiche autorizzate includono la lettura dei soli campi interessati.": "Modificările autorizate includ citirea doar a câmpurilor vizate.",
+
 };
 export default dizionario;

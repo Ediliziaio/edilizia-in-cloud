@@ -3,6 +3,9 @@ import {
   assignHrSitePeople,
   executeHrSiteCommand,
   fetchHrSitePeople,
+  fetchHrSiteReferences,
+  fetchHrSitePosition,
+  fetchHrSiteEditContext,
   type HrSitePerson,
 } from "@/lib/authorization/api";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
@@ -22,6 +25,132 @@ beforeEach(() => {
   });
 });
 describe("bounded HR site client", () => {
+  it("accepts only the independently editable group and rejects hidden GPS fields", async () => {
+    const site = {
+      id: "site",
+      nome: "Sede",
+      indirizzo: null,
+      citta: null,
+      provincia: null,
+      cap: null,
+      attiva: true,
+    };
+    const abortSignal = vi
+      .fn()
+      .mockResolvedValue({
+        data: { company_id: "company", details: true, gps: false, site },
+        error: null,
+      });
+    mocks.rpc.mockReturnValue({ abortSignal });
+    expect(await fetchHrSiteEditContext("company", "site")).toEqual(site);
+    abortSignal.mockResolvedValue({
+      data: {
+        company_id: "company",
+        details: true,
+        gps: false,
+        site: { ...site, lat: 12 },
+      },
+      error: null,
+    });
+    await expect(fetchHrSiteEditContext("company", "site")).rejects.toThrow(
+      /non validi/,
+    );
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it("keeps operational labels separate from configuration and paginates without partial results", async () => {
+    const rows = Array.from({ length: 500 }, (_, i) => ({
+      id: person(i + 1).id,
+      nome: `Sede ${i}`,
+      attiva: true,
+    }));
+    mocks.rpc
+      .mockResolvedValueOnce({
+        data: { company_id: "company", purpose: "clock", rows },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { company_id: "company", purpose: "clock", rows: [] },
+        error: null,
+      });
+    expect(await fetchHrSiteReferences("company", "clock")).toHaveLength(500);
+    expect(mocks.rpc.mock.calls[1]).toEqual([
+      "authorization_hr_site_references",
+      {
+        _company: "company",
+        _purpose: "clock",
+        _after: person(500).id,
+        _limit: 500,
+      },
+    ]);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it.each([
+    { company_id: "other", purpose: "clock", rows: [] },
+    { company_id: "company", purpose: "hr", rows: [] },
+    {
+      company_id: "company",
+      purpose: "clock",
+      rows: [{ id: "s", nome: "Site", attiva: false }],
+    },
+    {
+      company_id: "company",
+      purpose: "clock",
+      rows: [{ id: "s", nome: "Site", attiva: true, lat: 45 }],
+    },
+    {
+      company_id: "company",
+      purpose: "clock",
+      rows: [
+        { id: "s", nome: "Site", attiva: true },
+        { id: "s", nome: "Site", attiva: true },
+      ],
+    },
+  ])(
+    "rejects reference data outside its requested context or public shape",
+    async (data) => {
+      mocks.rpc.mockResolvedValue({ data, error: null });
+      await expect(fetchHrSiteReferences("company", "clock")).rejects.toThrow(
+        /non validi/,
+      );
+    },
+  );
+  it("propagates reference denial without re-reading the protected table", async () => {
+    const error = { code: "42501" };
+    mocks.rpc.mockResolvedValue({ data: null, error });
+    await expect(fetchHrSiteReferences("company", "hr")).rejects.toBe(error);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it("accepts zero coordinates and a minimal hint, rejecting coordinates in the response", async () => {
+    const abortSignal = vi.fn().mockResolvedValue({
+      data: {
+        company_id: "company",
+        in_sede: true,
+        sede: { id: "site", nome: "Site" },
+      },
+      error: null,
+    });
+    mocks.rpc.mockReturnValue({ abortSignal });
+    expect(await fetchHrSitePosition("company", 0, 0)).toEqual({
+      in_sede: true,
+      sede: { id: "site", nome: "Site" },
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("authorization_hr_site_position", {
+      _company: "company",
+      _lat: 0,
+      _lng: 0,
+    });
+    abortSignal.mockResolvedValue({
+      data: {
+        company_id: "company",
+        in_sede: true,
+        sede: { id: "site", nome: "Site", lat: 0 },
+      },
+      error: null,
+    });
+    await expect(fetchHrSitePosition("company", 0, 0)).rejects.toThrow(
+      /non valida/,
+    );
+  });
   it("sends only the command and fixed company, returning a minimal confirmation", async () => {
     mocks.rpc.mockResolvedValue({
       data: { ok: true, id: "site" },

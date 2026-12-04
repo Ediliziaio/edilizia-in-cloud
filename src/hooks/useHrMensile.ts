@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useGiornate } from "@/hooks/useGiornate";
 import { useRichieste } from "@/hooks/useRichieste";
@@ -32,13 +33,8 @@ export function useHrMensile(mese: string, options?: { includeHr?: boolean; incl
       .eq("company_id", companyId!).order("cognome").order("nome").order("id").range(from, to).abortSignal(signal)),
     staleTime: 60_000,
   });
-  const sedi = useQuery({
-    queryKey: ["hr-sedi", companyId, "mensile"],
-    enabled,
-    queryFn: ({ signal }) => readAllPages<{ id: string; nome: string }>((from, to) => supabase.from("hr_sedi")
-      .select("id,nome").eq("company_id", companyId!).order("nome").order("id").range(from, to).abortSignal(signal)),
-    staleTime: 60_000,
-  });
+  const sedi = useHrSiteReferences("hr", { companyId, enabled,
+    revision: p.actionPermissionsRevision });
   const includeHr = options?.includeHr !== false;
   const giornate = useGiornate(inizio, fine, { enabled: enabled && includeHr });
   const richieste = useRichieste({ meseAnno: mese }, { enabled: enabled && includeHr });
