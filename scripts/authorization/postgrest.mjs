@@ -10,6 +10,7 @@ import {
   openSync,
   closeSync,
   existsSync,
+  rmSync,
 } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -380,6 +381,13 @@ try {
     passwordFlag.must_change_password === false,
   );
   await verifyFieldHttp(setup, rpc, check);
+  if (process.env.EIC_AUTH_BROWSER_TEST === "1") {
+    const { verifyWorkspaceBrowser } = await import(
+      "./verify-workspace-browser.mjs"
+    );
+    const browser = await verifyWorkspaceBrowser(setup, token, root);
+    process.stdout.write(JSON.stringify({ workspace_browser: browser }) + "\n");
+  }
   process.stdout.write(
     JSON.stringify({
       result: "PASS",
@@ -398,6 +406,7 @@ try {
     if (server.exitCode === null) server.kill("SIGKILL");
   }
   if (log !== undefined) closeSync(log);
+  rmSync(directory, { recursive: true, force: true });
   await setup.end().catch(() => {});
   if (created)
     await control.query("DROP DATABASE " + database + " WITH (FORCE)");

@@ -49,6 +49,7 @@ const DIFFERENZE_NOTE: Record<string, string> = {
 
 /** Pagine con una rotta e nessuna voce di menu, e perché. */
 const SENZA_VOCE_NOTE: Record<string, string> = {
+  "permessi-team": "link contestuale nel layout delle impostazioni solo dopo conferma server di una delega attiva; non apre la scheda completa delle persone",
   "ai-automazioni": "non è promossa nel menu (scelta di prodotto)",
   "silvio-commesse": "dietro la chiave silvio_crea_commessa: ci si arriva dalla riga «Completa con Silvio» della commessa",
   "whatsapp-bot": "pagina da ritirare: il bot si governa dai numeri di /azienda/whatsapp",

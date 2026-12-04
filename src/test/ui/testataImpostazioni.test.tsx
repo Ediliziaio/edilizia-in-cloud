@@ -7,6 +7,7 @@ import { lazy } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, Link } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SettingsLayout } from "@/components/layouts/SettingsLayout";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as null }) }));
@@ -21,6 +22,7 @@ afterEach(cleanup);
 
 function apri(percorso: string) {
   render(
+    <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
     <MemoryRouter initialEntries={[percorso]}>
       <Routes>
         <Route path="/azienda/impostazioni" element={<SettingsLayout />}>
@@ -28,7 +30,8 @@ function apri(percorso: string) {
           <Route path=":pagina" element={<p>La pagina</p>} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   );
   return screen.getByRole("heading", { level: 1 }).textContent;
 }
@@ -65,7 +68,7 @@ describe("testata delle impostazioni", () => {
 it("mostra il caricamento della nuova sezione senza lasciare il contenuto precedente sotto il nuovo titolo", async () => {
   let carica!: (value: {default: () => React.JSX.Element}) => void;
   const Attesa = lazy(() => new Promise<{default: () => React.JSX.Element}>(resolve => {carica = resolve;}));
-  render(<MemoryRouter initialEntries={["/azienda/impostazioni/notifiche"]}><Link to="/azienda/impostazioni/crediti">Cambia sezione</Link><Routes><Route path="/azienda/impostazioni" element={<SettingsLayout/>}><Route path="notifiche" element={<p>Contenuto precedente</p>}/><Route path="crediti" element={<Attesa/>}/></Route></Routes></MemoryRouter>);
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={["/azienda/impostazioni/notifiche"]}><Link to="/azienda/impostazioni/crediti">Cambia sezione</Link><Routes><Route path="/azienda/impostazioni" element={<SettingsLayout/>}><Route path="notifiche" element={<p>Contenuto precedente</p>}/><Route path="crediti" element={<Attesa/>}/></Route></Routes></MemoryRouter></QueryClientProvider>);
   fireEvent.click(screen.getByRole("link",{name:"Cambia sezione"}));
   expect(await screen.findByText("Caricamento della sezione…")).toBeInTheDocument();
   expect(screen.queryByText("Contenuto precedente")).not.toBeInTheDocument();

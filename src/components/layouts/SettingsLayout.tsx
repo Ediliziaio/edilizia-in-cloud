@@ -37,7 +37,7 @@ export function SettingsLayout() {
   const {effectiveCompany,user}=useAuth();
   const teamEntry=useQuery({queryKey:['authorization-team-entry',user?.id,effectiveCompany?.id],
     queryFn:({signal})=>fetchAuthorizationTeamEntry(effectiveCompany!.id,signal),
-    enabled:!!user?.id&&!!effectiveCompany?.id&&!permissions.isAdmin,staleTime:30_000,retry:1});
+    enabled:!!user?.id&&!!effectiveCompany?.id&&!permissions.isLoading&&!permissions.isAdmin,staleTime:30_000,retry:1});
   const { stato: piano } = useStatoPiano();
   // Pagine raggruppate (Listino, Modelli preventivi e contratti, Firma e condizioni): titolo
   // del gruppo e schede per passare da una pagina all'altra. Le schede fuori

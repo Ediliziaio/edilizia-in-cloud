@@ -1375,6 +1375,7 @@ jobs:
           src/test/logic/actionPermissionsContext.test.tsx
           src/test/ui/authorizationWorkspace.test.tsx
           src/test/ui/delegatedPermissionsPage.test.tsx
+          src/test/ui/delegatedSettingsEntry.test.tsx
           src/test/ui/schedaUtente.test.tsx
           src/test/ui/cambioRuoloUtente.test.tsx
           src/test/ui/caricamentoSchedaUtente.test.tsx
