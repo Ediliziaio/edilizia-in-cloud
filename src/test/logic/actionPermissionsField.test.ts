@@ -91,6 +91,20 @@ const addOngoing = (team = false, role = "operaio") =>
     "INSERT INTO programmazione_incarichi_cantiere(company_id,order_id,hr_profilo_id,squadra_id,ruolo) VALUES($1,$2,$3,$4,$5)",
     [A, O, team ? null : H, team ? T : null, role],
   );
+const addSubcontract = async (state = "attivo") => {
+  await q(
+    "INSERT INTO subappaltatori(id,company_id,user_id) VALUES($1,$2,$3)",
+    [S, A, U],
+  );
+  await q(
+    "INSERT INTO subappaltatori_sicurezza(id,company_id,campo_subappaltatore_id) VALUES($1,$2,$3)",
+    [id(70), A, S],
+  );
+  await q(
+    "INSERT INTO contratti_subappalto(id,company_id,order_id,subappaltatore_id,stato) VALUES($1,$2,$3,$4,$5)",
+    [id(71), A, O, id(70), state],
+  );
+};
 const addDaily = async (published = true, leader = false) => {
   await q(
     "INSERT INTO programmazione_giornate(id,company_id,giorno,stato) VALUES($1,$2,$3,$4)",
@@ -142,6 +156,82 @@ afterAll(async () => {
 });
 
 describe("operational assignment facts without changing inherited authorization", () => {
+  it(
+    "preserves the existing active subcontract source through the security-to-login link",
+    isolated(async () => {
+      await addSubcontract();
+      expect(await context()).toEqual({
+        ...noAccess,
+        assigned: true,
+        whole_order: true,
+        execution_whole_order: true,
+      });
+    }),
+  );
+  for (const state of ["bozza", "sospeso", "risolto", "completato"])
+    it(
+      `does not treat a ${state} subcontract as an active assignment`,
+      isolated(async () => {
+        await addSubcontract(state);
+        expect(await context()).toEqual(noAccess);
+      }),
+    );
+  it(
+    "rechecks subcontract suspension and deletion instead of retaining a derived assignment",
+    isolated(async () => {
+      await addSubcontract();
+      expect((await context()).assigned).toBe(true);
+      await db.exec("UPDATE contratti_subappalto SET stato='sospeso'");
+      expect(await context()).toEqual(noAccess);
+      await db.exec(
+        "UPDATE contratti_subappalto SET stato='attivo';DELETE FROM contratti_subappalto",
+      );
+      expect(await context()).toEqual(noAccess);
+    }),
+  );
+  it(
+    "does not turn planned subcontract dates into a new permission expiry",
+    isolated(async () => {
+      await addSubcontract();
+      await db.exec(
+        "UPDATE contratti_subappalto SET data_inizio='2027-01-01',data_fine_prevista='2027-06-01'",
+      );
+      expect((await context()).assigned).toBe(true);
+      await db.exec(
+        "UPDATE contratti_subappalto SET data_inizio='2026-01-01',data_fine_prevista='2026-06-01'",
+      );
+      expect((await context()).assigned).toBe(true);
+    }),
+  );
+  for (const table of [
+    "contratti_subappalto",
+    "subappaltatori_sicurezza",
+    "subappaltatori",
+  ])
+    it(
+      `rejects a foreign company in the ${table} subcontract identity chain`,
+      isolated(async () => {
+        await addSubcontract();
+        await q(`UPDATE ${table} SET company_id=$1`, [B]);
+        expect(await context()).toEqual(noAccess);
+      }),
+    );
+  it(
+    "requires the real active login link and does not infer a contractor from a matching UUID",
+    isolated(async () => {
+      await addSubcontract();
+      await q(
+        "UPDATE subappaltatori_sicurezza SET campo_subappaltatore_id=NULL",
+      );
+      expect(await context()).toEqual(noAccess);
+      await q(
+        "UPDATE subappaltatori_sicurezza SET campo_subappaltatore_id=$1",
+        [S],
+      );
+      await db.exec("UPDATE subappaltatori SET is_active=false");
+      expect(await context()).toEqual(noAccess);
+    }),
+  );
   it("has no assignment without a source", async () =>
     expect(await context()).toEqual(noAccess));
   it(

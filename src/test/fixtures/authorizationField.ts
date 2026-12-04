@@ -16,6 +16,8 @@ CREATE TABLE public.external_teams(id uuid PRIMARY KEY,company_id uuid,is_active
 CREATE TABLE public.squadre_componenti(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,squadra_id uuid,hr_profilo_id uuid);
 CREATE TABLE public.squadre_commesse(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,squadra_id uuid,order_id uuid,phase_id uuid,dal date,al date,capocantiere boolean DEFAULT false);
 CREATE TABLE public.subappaltatori(id uuid PRIMARY KEY,company_id uuid,user_id uuid,is_active boolean DEFAULT true);
+CREATE TABLE public.subappaltatori_sicurezza(id uuid PRIMARY KEY,company_id uuid,campo_subappaltatore_id uuid);
+CREATE TABLE public.contratti_subappalto(id uuid PRIMARY KEY,company_id uuid,order_id uuid,subappaltatore_id uuid,stato text DEFAULT 'attivo',data_inizio date,data_fine_prevista date);
 CREATE TABLE public.order_external_teams(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid,external_team_id uuid,phase_id uuid);
 CREATE TABLE public.programmazione_incarichi_cantiere(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,hr_profilo_id uuid,squadra_id uuid,ruolo text,dal date,al date,attivo boolean DEFAULT true,fino_chiusura boolean DEFAULT false);
 CREATE TABLE public.programmazione_giornate(id uuid PRIMARY KEY,company_id uuid,giorno date,stato text DEFAULT 'bozza');

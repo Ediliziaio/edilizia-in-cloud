@@ -51,6 +51,12 @@ AS $function$
   SELECT o.id AS order_id,NULL::uuid,true,false,'capocantiere' FROM public.order_campo_assignments a
   JOIN scoped_order o ON o.id=a.order_id AND o.company_id=a.company_id WHERE a.user_id=_actor AND a.is_capocantiere
   UNION ALL
+  SELECT o.id AS order_id,NULL::uuid,false,false,'subcontract' FROM public.contratti_subappalto c
+  JOIN scoped_order o ON o.id=c.order_id AND o.company_id=c.company_id
+  JOIN public.subappaltatori_sicurezza ss ON ss.id=c.subappaltatore_id AND ss.company_id=o.company_id
+  JOIN public.subappaltatori p ON p.id=ss.campo_subappaltatore_id AND p.company_id=o.company_id
+  WHERE c.stato='attivo' AND p.user_id=_actor AND coalesce(p.is_active,true)
+  UNION ALL
   SELECT o.id AS order_id,e.phase_id,false,false,'employee' FROM public.order_employees e
   JOIN scoped_order o ON o.id=e.order_id
   JOIN public.employees p ON p.id=e.employee_id AND p.company_id=o.company_id
