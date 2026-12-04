@@ -30,3 +30,10 @@ Nessun test locale usa dati reali di azienda. Le interrogazioni storiche di prod
 - CI del checkpoint 7: controllo TypeScript PASS senza aumentare la baseline. L'ultimo candidato deve comunque superare il proprio controllo completo dopo gli ulteriori allineamenti.
 
 La lista iniziale dei gate necessari resta vincolante. Il superamento di un checkpoint precedente non certifica un candidato successivo, una migrazione non raggiunta dal replay o un deploy non eseguito.
+
+## Integrazione saldi e note di credito del 5 dicembre
+
+- 143 test finanziari in 11 file PASS, comprese note di credito parziali, piano incompleto, pagamenti su rate successive e collisione fra netto e piano parziale.
+- Proiezione operativa: 20 prove PostgreSQL native PASS; utente con solo Scadenzario e sola lettura, ruolo server reale, JWT falso, aziende estranee e revoche. Verificati 202 elementi in due chiamate, senza N+1, e piano limitato a 200 righe rispetto a 10.000 estranee.
+- Dopo integrazione del main a73e47c90: 106 test in 6 file PASS, incluse schermate del saldo, forecast, traduzioni e apertura PDF da clic.
+- I 21 test Python di diagnostica e wrapper PASS. Il replay completo resta aperto: la diagnostica controllata individua eventuali varianti reali delle policy senza stampare dati aziendali o corpi SQL. Nessun risultato locale sostituisce questo gate.

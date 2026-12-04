@@ -15,7 +15,8 @@ Sono stati estesi i moduli esistenti. Non sono stati aggiunti un secondo gestion
 - Per le importate, il totale dei movimenti locali e l'importo esterno si confrontano senza sommare due rappresentazioni dello stesso incasso. Una divergenza FIC viene segnalata; la ricevuta locale non certifica l'aggiornamento del provider.
 - Richiesta idempotente, recupero dell'esito incerto e protezione dopo l'annullo. Uno stesso identificativo con dati diversi viene respinto.
 - Budget comune per incasso manuale e bancario, sotto lock della fattura. I movimenti bancari verificano riconciliazione, azienda, documento e importo effettivi. Una provenienza esterna ambigua non autorizza nuovo denaro.
-- Scadenze e previsionale leggono i pagamenti canonici con ripartizione FIFO: non attribuiscono due volte un pagamento alle rate, e una nota di credito totale certa annulla la proiezione delle rate senza inventare un rimborso.
+- Scadenze e previsionale leggono i pagamenti canonici senza duplicare gli incassi sulle rate. Le note di credito parziali riducono prima le quote ancora da incassare; il denaro già ricevuto rimane distinguibile anche in caso di eccedenza. Se il piano non copre il lordo originale, il sistema espone un solo residuo senza data e chiede verifica, senza attribuirgli scadenze arbitrarie. Una nota di credito totale certa annulla la proiezione delle rate senza inventare un rimborso.
+- I saldi dello scadenzario sono leggibili anche da chi ha il solo permesso Scadenzario, compresa la sola lettura, mediante una proiezione minima autorizzata. Questo non apre testate, XML, prima nota o movimenti bancari riservati. Le chiamate lavorano in lotti da 200; il dettaglio nasconde le azioni non consentite.
 - Implementata nel candidato, in attesa del replay integrale: convergenza del comando scadenzario sullo stesso ledger, annullo e ordine uniforme dei lock; facade minime per leggere saldi autorizzati senza aprire accesso a prima nota, banca o costi riservati. Il lock finanziario dedicato evita di richiedere il permesso generale di modifica della fattura a chi possiede già quello di incasso.
 - Invalidazione mirata delle query collegate. Corretto l'autosalvataggio delle note: un flush vuoto non avvia refetch; una scrittura già accettata viene pubblicata anche se quella successiva fallisce.
 
@@ -38,7 +39,7 @@ Il matching esistente tra fattura, DDT e ODA è stato preservato. I prezzi ODA v
 
 ## Database e API
 
-Migrazioni candidate del giorno `20290811`: 100000 incassi importati; 110000 economia ODA; 111000 costo netto ricezione; 120000 importazione atomica; 130000 saldi ricevute; 140000 lettori prezzi; 150000 proiezione importate; 160000 budget bancario; 170000 proiezione scadenze; 180000 raccordo writer scadenze; 190000 lettori finanziari finiti; 200000 lock annullo; 210000 lock finanziario con autorizzazione circoscritta.
+Migrazioni candidate del giorno `20290811`: 100000 incassi importati; 110000 economia ODA; 111000 costo netto ricezione; 120000 importazione atomica; 130000 saldi ricevute; 140000 lettori prezzi; 150000 proiezione importate; 160000 budget bancario; 170000 proiezione scadenze; 180000 raccordo writer scadenze; 190000 lettori finanziari finiti; 200000 lock annullo; 210000 lock finanziario con autorizzazione circoscritta; 220000 lettura minima dei saldi operativi; 230000 raccordo del calendario e del previsionale alla medesima proiezione autorizzata.
 
 Tabelle coinvolte: invoices, invoice_payments, prima_nota_entries, scadenze, purchase_orders, purchase_order_items, fatture_ricevute, rate_fornitori, company_costs e riconciliazioni esistenti. Le nuove ricevute sono private e circoscritte alle richieste. Nessuna migrazione di utenti, ruoli reali o permessi globali.
 
