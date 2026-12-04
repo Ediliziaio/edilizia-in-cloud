@@ -97,8 +97,10 @@ export async function verifyWorkspaceBrowser(db, token, root) {
     vite = await createServer({
       configFile: false,
       root: directory,
+      cacheDir: join(directory, ".vite"),
       logLevel: "error",
       esbuild: { jsx: "automatic" },
+      css: { postcss: root },
       resolve: {
         alias: [
           {

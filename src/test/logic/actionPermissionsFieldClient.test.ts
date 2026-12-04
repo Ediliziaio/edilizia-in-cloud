@@ -189,7 +189,47 @@ import {
   fetchAuthorizationFieldProgress,
   fetchAuthorizationFieldProgressSubphases,
   fetchAuthorizationPipelines,
+  updateAuthorizationFieldState,
 } from "@/lib/authorization/api";
+it("sends only the bounded field state intent and preserves the server confirmation", async () => {
+  rpc.mockResolvedValue({
+    data: { kind: "phase", id: "p", complete: true },
+    error: null,
+  });
+  expect(await updateAuthorizationFieldState("phase", "p", true)).toBe(true);
+  expect(rpc).toHaveBeenCalledWith("authorization_field_state_command", {
+    _kind: "phase",
+    _id: "p",
+    _complete: true,
+  });
+  expect(from).not.toHaveBeenCalled();
+});
+it("propagates state denials and transport errors without a raw write fallback", async () => {
+  const denied = { code: "42501", message: "Riapertura non consentita" };
+  rpc.mockResolvedValueOnce({ data: null, error: denied });
+  await expect(
+    updateAuthorizationFieldState("subphase", "s", false),
+  ).rejects.toBe(denied);
+  const offline = new Error("offline");
+  rpc.mockRejectedValueOnce(offline);
+  await expect(
+    updateAuthorizationFieldState("subphase", "s", false),
+  ).rejects.toBe(offline);
+  expect(from).not.toHaveBeenCalled();
+});
+it.each([
+  null,
+  [],
+  {},
+  { id: "other", kind: "phase", complete: true },
+  { id: "p", kind: "subphase", complete: true },
+  { id: "p", kind: "phase", complete: "true" },
+])("rejects an invalid field state confirmation %j", async (data) => {
+  rpc.mockResolvedValue({ data, error: null });
+  await expect(
+    updateAuthorizationFieldState("phase", "p", true),
+  ).rejects.toThrow(/Conferma dello stato/);
+});
 it("preserves the progress DTO and sends only bounded company/order/cursor parameters", async () => {
   rpc.mockResolvedValue({
     data: {
@@ -255,12 +295,10 @@ it.each([
 );
 it("keeps abort and the bounded cursor on a valid phase continuation", async () => {
   const signal = new AbortController().signal;
-  const abortSignal = vi
-    .fn()
-    .mockResolvedValue({
-      data: { rows: [{ id: "q", order_id: "o", position: 0 }], next: null },
-      error: null,
-    });
+  const abortSignal = vi.fn().mockResolvedValue({
+    data: { rows: [{ id: "q", order_id: "o", position: 0 }], next: null },
+    error: null,
+  });
   rpc.mockReturnValue({ abortSignal });
   const page = await fetchAuthorizationFieldProgress(
     "company",

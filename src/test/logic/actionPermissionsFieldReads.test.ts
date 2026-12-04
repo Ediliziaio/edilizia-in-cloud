@@ -9,6 +9,7 @@ import {
   AUTH_ADMIN,
 } from "../fixtures/authorizationDatabase";
 import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
+import { authorizationFieldStateFixture } from "../fixtures/authorizationFieldState";
 import {
   authorizationFieldFixture,
   authorizationFieldReadFixture,
@@ -170,6 +171,13 @@ beforeAll(async () => {
   await db.exec(
     readFileSync(
       "supabase/migrations/20290809150000_action_permissions_field_raw_reads.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(authorizationFieldStateFixture);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290809160000_action_permissions_field_state_commands.sql",
       "utf8",
     ),
   );
@@ -1363,12 +1371,16 @@ describe("existing public field role RPC", () => {
 
 describe("physical operational read policies", () => {
   const rawPhases = async () =>
-    (await db.query<{ id: string }>("SELECT id FROM public.order_work_phases ORDER BY id")).rows.map(
-      (row) => row.id,
-    );
+    (
+      await db.query<{ id: string }>(
+        "SELECT id FROM public.order_work_phases ORDER BY id",
+      )
+    ).rows.map((row) => row.id);
   const rawChildren = async () =>
     (
-      await db.query<{ id: string }>("SELECT id FROM public.order_work_subphases ORDER BY id")
+      await db.query<{ id: string }>(
+        "SELECT id FROM public.order_work_subphases ORDER BY id",
+      )
     ).rows.map((row) => row.id);
   it(
     "keeps native physical reads unchanged without an explicit rule",
@@ -1501,6 +1513,288 @@ describe("physical operational read policies", () => {
       await actor();
       expect(await rawPhases()).toEqual([]);
       expect(await rawChildren()).toEqual([]);
+    }),
+  );
+});
+
+describe("bounded field state commands", () => {
+  const command = (kind = "subphase", id = S, complete = true) =>
+    val("SELECT public.authorization_field_state_command($1,$2,$3)", [
+      kind,
+      id,
+      complete,
+    ]);
+  const statePolicy = async (
+    extra: Record<string, { decision: string; scope: string }> = {},
+    readOnly = false,
+  ) => {
+    await owner();
+    await q(
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7','trasversale.5.8')",
+    );
+    await q(
+      "UPDATE staff_permissions SET sola_lettura=$1,action_permissions=$2::jsonb WHERE user_id=$3 AND company_id=$4",
+      [
+        readOnly,
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "trasversale.5.4": { decision: "allow", scope: "assigned" },
+            ...extra,
+          },
+        }),
+        U,
+        A,
+      ],
+    );
+    await actor();
+  };
+  const denied = async (fn: () => Promise<unknown>) => {
+    await db.exec("SAVEPOINT state_denial");
+    await expect(fn()).rejects.toMatchObject({ code: "42501" });
+    await db.exec(
+      "ROLLBACK TO SAVEPOINT state_denial;RELEASE SAVEPOINT state_denial",
+    );
+  };
+  it(
+    "keeps inherited writes inside the native invoker guard",
+    isolated(async () => {
+      await actor();
+      expect(await command()).toEqual({
+        id: S,
+        kind: "subphase",
+        complete: true,
+      });
+      await owner();
+      expect(
+        await val("SELECT percentuale FROM order_work_subphases WHERE id=$1", [
+          S,
+        ]),
+      ).toBe(100);
+      expect(
+        await val("SELECT fatta_da FROM order_work_subphases WHERE id=$1", [S]),
+      ).toBe(U);
+    }),
+  );
+  it(
+    "allows explicit assigned completion with hidden CRM without exposing finance",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await statePolicy();
+      expect(await command()).toEqual({
+        id: S,
+        kind: "subphase",
+        complete: true,
+      });
+      await owner();
+      expect(
+        await val("SELECT percentuale FROM order_work_subphases WHERE id=$1", [
+          S,
+        ]),
+      ).toBe(100);
+      expect(
+        await val(
+          "SELECT importo_venduto::text FROM order_work_phases WHERE id=$1",
+          [F],
+        ),
+      ).toBe("12345");
+    }),
+  );
+  it(
+    "refuses an unassigned phase even though a derived site access row remains",
+    isolated(async () => {
+      await statePolicy();
+      await denied(() => command("subphase", S2));
+      await owner();
+      expect(
+        await val("SELECT fatta FROM order_work_subphases WHERE id=$1", [S2]),
+      ).toBe(false);
+    }),
+  );
+  it(
+    "rechecks blocked identities, readiness and readonly",
+    isolated(async () => {
+      await statePolicy({}, true);
+      await denied(() => command());
+      await statePolicy();
+      await owner();
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await denied(() => command());
+      await owner();
+      await q("UPDATE profiles SET is_blocked=false WHERE id=$1", [U]);
+      await q(
+        "UPDATE private.authorization_actions SET binding_ready=false WHERE action_id='trasversale.5.4'",
+      );
+      await actor();
+      await denied(() => command());
+    }),
+  );
+  it(
+    "keeps a dedicated reopen denial and cannot trust an inherited missing grant",
+    isolated(async () => {
+      await statePolicy({
+        "trasversale.5.7": { decision: "deny", scope: "assigned" },
+      });
+      await command();
+      await denied(() => command("subphase", S, false));
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await statePolicy();
+      await denied(() => command("subphase", S, false));
+      await statePolicy({
+        "trasversale.5.7": { decision: "allow", scope: "assigned" },
+      });
+      expect(await command("subphase", S, false)).toEqual({
+        id: S,
+        kind: "subphase",
+        complete: false,
+      });
+    }),
+  );
+  it(
+    "honors a reopen-only denial even when state permission is inherited",
+    isolated(async () => {
+      await actor();
+      await command();
+      await owner();
+      await q(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+        [
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "trasversale.5.7": { decision: "deny", scope: "assigned" },
+            },
+          }),
+          U,
+          A,
+        ],
+      );
+      await actor();
+      await denied(() => command("subphase", S, false));
+    }),
+  );
+  it(
+    "preserves a legitimate native reopen when its separate rule is inherited",
+    isolated(async () => {
+      await statePolicy();
+      await command();
+      expect(await command("subphase", S, false)).toEqual({
+        id: S,
+        kind: "subphase",
+        complete: false,
+      });
+    }),
+  );
+  it(
+    "honors explicit parent and child read denials before any write",
+    isolated(async () => {
+      await statePolicy({
+        "trasversale.5.2": { decision: "deny", scope: "assigned" },
+      });
+      await denied(() => command());
+      await statePolicy({
+        "trasversale.5.3": { decision: "deny", scope: "assigned" },
+      });
+      await denied(() => command());
+    }),
+  );
+  it(
+    "applies the company rule using operational nominations",
+    isolated(async () => {
+      await q(
+        "INSERT INTO company_fasi_settings(company_id,chi_spunta) VALUES($1,'capi')",
+        [A],
+      );
+      await q(
+        "INSERT INTO order_campo_assignments(company_id,order_id,user_id,is_capocantiere) VALUES($1,$2,$3,true)",
+        [A, O, AUTH_ADMIN],
+      );
+      await statePolicy();
+      await denied(() => command());
+      await owner();
+      await q(
+        "UPDATE company_fasi_settings SET chi_spunta='chi_la_fa' WHERE company_id=$1",
+        [A],
+      );
+      await actor();
+      expect(await command()).toEqual({
+        id: S,
+        kind: "subphase",
+        complete: true,
+      });
+    }),
+  );
+  it(
+    "does not let a state command close a parent instead of its children",
+    isolated(async () => {
+      await statePolicy();
+      await db.exec("SAVEPOINT parent_with_children");
+      await expect(command("phase", F)).rejects.toMatchObject({
+        code: "22023",
+      });
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT parent_with_children;RELEASE SAVEPOINT parent_with_children",
+      );
+      await owner();
+      await q("DELETE FROM order_work_subphases WHERE phase_id=$1", [F]);
+      await actor();
+      expect(await command("phase", F)).toEqual({
+        id: F,
+        kind: "phase",
+        complete: true,
+      });
+      await owner();
+      expect(
+        await val("SELECT completata_da FROM order_work_phases WHERE id=$1", [
+          F,
+        ]),
+      ).toBe(U);
+    }),
+  );
+  it(
+    "retains the native guard source rather than testing a simplified replacement",
+    isolated(async () => {
+      expect(
+        await val(
+          "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.fase_campi_protetti()'::regprocedure",
+        ),
+      ).toBe("d6e2a005774717410e141de7858e72d1");
+      expect(
+        await val(
+          "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.sottofase_guardia()'::regprocedure",
+        ),
+      ).toBe("00bda1b3c688a3965acb176408f1206c");
+    }),
+  );
+  it.each([false, true])(
+    "does not repeat native write effects for an already applied completion, explicit=%s",
+    async (explicit) =>
+      isolated(async () => {
+        await db.exec(
+          "CREATE TEMP TABLE state_write_effects(n integer);INSERT INTO state_write_effects VALUES(0);CREATE FUNCTION pg_temp.state_effect_counter() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS 'BEGIN UPDATE pg_temp.state_write_effects SET n=n+1;RETURN NEW;END';CREATE TRIGGER state_effect_count AFTER UPDATE ON public.order_work_subphases FOR EACH ROW EXECUTE FUNCTION pg_temp.state_effect_counter()",
+        );
+        if (explicit) await statePolicy();
+        else await actor();
+        await command();
+        await command();
+        await owner();
+        expect(await val("SELECT n FROM state_write_effects")).toBe(1);
+      })(),
+  );
+  it(
+    "retains the native UPDATE policy even for a request that would not change state",
+    isolated(async () => {
+      await db.exec(
+        "CREATE POLICY state_test_no_update ON public.order_work_subphases AS RESTRICTIVE FOR UPDATE TO authenticated USING(false) WITH CHECK(false)",
+      );
+      await actor();
+      await denied(() => command("subphase", S, false));
     }),
   );
 });

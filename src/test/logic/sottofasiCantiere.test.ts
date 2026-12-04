@@ -26,14 +26,15 @@ describe("chi scrive le sottofasi", () => {
     const scrivono = file.filter((p) => SCRITTURA.test(readFileSync(p, "utf8"))).map(relativo).sort();
     expect(scrivono).toEqual([
       "src/hooks/useSottofasi.ts",
-      "src/pages/campo/CampoAvanzamento.tsx",
     ]);
   });
 
-  it("l'app di cantiere scrive solo «fatta», e non crea né toglie", () => {
+  it("l'app di cantiere non scrive più righe raw, e non crea né toglie", () => {
     const pagina = leggi("src/pages/campo/CampoAvanzamento.tsx");
     const scritture = [...pagina.matchAll(/\.from\(\s*["']order_work_subphases["']\s*\)\s*\.update\(([\s\S]*?)\)\s*\.eq\(/g)].map((m) => m[1].trim());
-    expect(scritture).toEqual(["{ fatta }"]);
+    // State commands are exercised through the real SQL/HTTP contract; a new
+    // raw writer here would bypass that bounded entry and needs review.
+    expect(scritture).toEqual([]);
     expect(pagina).not.toMatch(/\.from\(\s*["']order_work_subphases["']\s*\)\s*\.(insert|upsert|delete)\(/);
   });
 

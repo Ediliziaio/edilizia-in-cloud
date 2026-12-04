@@ -16,6 +16,10 @@ type AuthorizationFunctions = {
   authorization_field_phases: { Args: { _order: string }; Returns: Json };
   authorization_field_subphases: { Args: { _order: string }; Returns: Json };
   authorization_field_quantities: { Args: { _order: string }; Returns: Json };
+  authorization_field_state_command: {
+    Args: { _kind: string; _id: string; _complete: boolean };
+    Returns: Json;
+  };
   authorization_field_progress: {
     Args: {
       _company: string;
@@ -194,6 +198,28 @@ export async function fetchAuthorizationFieldQuantities(
       "Risposta delle quantità operative non valida. Riprova il caricamento.",
     );
   return rows as unknown as FieldSubphaseQuantity[];
+}
+
+export async function updateAuthorizationFieldState(
+  kind: "phase" | "subphase",
+  id: string,
+  complete: boolean,
+): Promise<boolean> {
+  const { data, error } = await client.rpc(
+    "authorization_field_state_command",
+    { _kind: kind, _id: id, _complete: complete },
+  );
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.id !== id ||
+    data.kind !== kind ||
+    typeof data.complete !== "boolean"
+  )
+    throw Error(
+      "Conferma dello stato non valida. Rileggi il cantiere prima di riprovare.",
+    );
+  return data.complete;
 }
 
 export interface FieldProgressCursor {

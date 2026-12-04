@@ -147,6 +147,7 @@ try {
     ["130000", "field_existing_quantities_rpc"],
     ["140000", "field_existing_role_rpc"],
     ["150000", "field_raw_reads"],
+    ["160000", "field_state_commands"],
   ])
     await setup.query(
       readFileSync(
@@ -165,6 +166,10 @@ try {
       "./verify-workspace-browser.mjs"
     );
     await prepareWorkspaceBrowserFixture(setup);
+    const { prepareFieldBrowserFixture } = await import(
+      "./verify-field-browser.mjs"
+    );
+    await prepareFieldBrowserFixture(setup);
   }
   await setup.query(
     "INSERT INTO company_subscriptions VALUES($1,gen_random_uuid(),'active')",
@@ -398,6 +403,9 @@ try {
       "./verify-workspace-browser.mjs"
     );
     const browser = await verifyWorkspaceBrowser(setup, token, root);
+    const { verifyFieldBrowser } = await import("./verify-field-browser.mjs");
+    const fieldBrowser = await verifyFieldBrowser(setup, token, root);
+    console.log(JSON.stringify({ field_browser: fieldBrowser }));
     process.stdout.write(JSON.stringify({ workspace_browser: browser }) + "\n");
   }
   process.stdout.write(

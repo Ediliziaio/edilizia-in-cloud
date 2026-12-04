@@ -12,6 +12,7 @@ const dati = vi.hoisted(() => ({
   tentativiPaginaSuccessiva: 0,
   sottofasi: [] as Array<Record<string, unknown>>,
   scritture: [] as Array<{ tabella: string; patch: Record<string, unknown>; id: unknown }>,
+  comandi:[] as Array<Record<string,unknown>>,
   rifiuto: null as { message: string } | null,
   errore: vi.fn(),
   sync: vi.fn(),
@@ -47,6 +48,10 @@ vi.mock("@/integrations/supabase/client", () => {
     };
   };
   return { supabase: { from: costruisci, rpc: (nome:string,args?:Record<string,unknown>) => {
+    if(nome==='authorization_field_state_command'){
+      dati.comandi.push(args??{});
+      return Promise.resolve({data:{id:args?._id,kind:args?._kind,complete:args?._complete},error:dati.rifiuto});
+    }
     if(nome==='authorization_field_progress')dati.filtri.push(['_order',args?._order]);
     if(nome==='authorization_field_progress_subphases')dati.filtri.push(['_phases',args?._phases]);
     const operationalRead=nome==='authorization_field_progress'||nome==='authorization_field_progress_subphases';
@@ -105,7 +110,7 @@ const disegna = (url = "/campo/avanzamento") =>
       <MemoryRouter initialEntries={[url]}><CampoAvanzamento /></MemoryRouter>
     </QueryClientProvider>,
   );
-beforeEach(() => { dati.fasi = []; dati.paginaSuccessiva=null;dati.errorePaginaSuccessiva=false;dati.tentativiPaginaSuccessiva=0;dati.sottofasi = []; dati.scritture = []; dati.rifiuto = null; dati.errore.mockClear(); dati.sync.mockClear(); dati.errorePermessi=false; dati.regola='tutti'; dati.ruolo={capocantiere:false,esiste_capo:true,caposquadra:false}; dati.mieFasi=[];dati.filtri=[]; });
+beforeEach(() => { dati.fasi = []; dati.paginaSuccessiva=null;dati.errorePaginaSuccessiva=false;dati.tentativiPaginaSuccessiva=0;dati.sottofasi = []; dati.scritture = []; dati.comandi=[]; dati.rifiuto = null; dati.errore.mockClear(); dati.sync.mockClear(); dati.errorePermessi=false; dati.regola='tutti'; dati.ruolo={capocantiere:false,esiste_capo:true,caposquadra:false}; dati.mieFasi=[];dati.filtri=[]; });
 afterEach(cleanup);
 
 describe("Avanzamento lavori con le sottofasi", () => {
@@ -167,8 +172,8 @@ describe("Avanzamento lavori con le sottofasi", () => {
     expect(await screen.findByText("Impianto elettrico")).toBeInTheDocument();
     expect(await screen.findByRole("checkbox", { name: "Tracce: fatta" })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Cavi: da fare" }));
-    await waitFor(() => expect(dati.scritture).toContainEqual({ tabella: "order_work_subphases", patch: { fatta: true }, id: "s2" }));
-    expect(dati.scritture.some((s) => s.tabella === "order_work_phases")).toBe(false);
+    await waitFor(() => expect(dati.comandi).toContainEqual({_kind:'subphase',_id:'s2',_complete:true}));
+    expect(dati.scritture).toEqual([]);
   });
 
   it("la fase con sottofasi non si chiude con un tocco: la chiudono le sottofasi", async () => {
@@ -194,11 +199,8 @@ describe("Avanzamento lavori con le sottofasi", () => {
     dati.fasi = [fase({ id: "f2", name: "Opere murarie" })];
     disegna();
     fireEvent.click(await screen.findByRole("button", { name: "Segna Opere murarie come completata" }));
-    await waitFor(() => expect(dati.scritture).toContainEqual({
-      tabella: "order_work_phases",
-      patch: expect.objectContaining({ status: "completata", percentuale: 100 }),
-      id: "f2",
-    }));
+    await waitFor(() => expect(dati.comandi).toContainEqual({_kind:'phase',_id:'f2',_complete:true}));
+    expect(dati.scritture).toEqual([]);
   });
 
   it("una lettura dei permessi fallita mantiene le fasi in consultazione", async () => {
@@ -221,7 +223,7 @@ describe("Avanzamento lavori con le sottofasi", () => {
     dati.fasi=[fase({})];dati.regola='capi';dati.ruolo={capocantiere:true,esiste_capo:true,caposquadra:false};disegna();
     const pulsante=await screen.findByRole('button',{name:'Segna Impianto elettrico come completata'});
     await waitFor(()=>expect(pulsante).toBeEnabled());fireEvent.click(pulsante);
-    await waitFor(()=>expect(dati.scritture).toHaveLength(1));
+    await waitFor(()=>expect(dati.comandi).toHaveLength(1));
   });
   it("la commessa di provenienza filtra entrambe le letture delle fasi e conserva il ritorno", async () => {
     dati.fasi=[fase({})];disegna('/campo/avanzamento?order_id=o1');

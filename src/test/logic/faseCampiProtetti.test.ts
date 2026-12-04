@@ -176,10 +176,11 @@ describe("nell'app le fasi le scrivono tre file, e il cantiere solo le sue colon
     const pagina = leggi("src/pages/campo/CampoAvanzamento.tsx");
     const re = /\.from\(\s*["']order_work_phases["']\s*\)\s*\.update\(([\s\S]*?)\)\s*\.eq\(/g;
     const scritture = [...pagina.matchAll(re)].map((m) => m[1]);
-    // Chiude/riapre, aggiunge foto, toglie foto.
-    expect(scritture).toHaveLength(3);
+    // State changes now use the bounded SQL command, covered by native/HTTP
+    // tests. The remaining raw phase writes only add/remove photos.
+    expect(scritture).toHaveLength(2);
     const colonne = new Set(scritture.flatMap((s) => [...s.matchAll(/(\w+)\s*:/g)].map((m) => m[1])));
-    expect([...colonne].sort()).toEqual(["completata_da", "completata_il", "foto_urls", "percentuale", "status"]);
+    expect([...colonne].sort()).toEqual(["foto_urls"]);
     expect(pagina).not.toMatch(/\.from\(\s*["']order_work_phases["']\s*\)\s*\.(insert|upsert|delete)\(/);
   });
 

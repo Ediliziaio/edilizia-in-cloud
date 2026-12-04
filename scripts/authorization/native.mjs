@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { verifyFieldBatch } from "./verify-field-batch.mjs";
 import { verifyFieldAssignment } from "./verify-field.mjs";
 import { verifyInheritedTrigger } from "./verify-inherited.mjs";
+import { verifyFieldStateConcurrency } from "./verify-field-state.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { Client } = createRequire(import.meta.url)(
   process.env.EIC_AUTH_PG_CLIENT ||
@@ -97,6 +98,7 @@ try {
     ["130000", "field_existing_quantities_rpc"],
     ["140000", "field_existing_role_rpc"],
     ["150000", "field_raw_reads"],
+    ["160000", "field_state_commands"],
   ])
     await setup.query(
       readFileSync(
@@ -114,6 +116,7 @@ try {
     JSON.stringify({ field_batch: fieldBatch, production_access: false }),
   );
   checks += await verifyInheritedTrigger(setup);
+  checks += await verifyFieldStateConcurrency(setup, make);
   await setup.query("INSERT INTO profiles(id,company_id) VALUES($1,$2);", [
     otherAdmin,
     A,

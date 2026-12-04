@@ -305,6 +305,70 @@ export async function verifyFieldHttp(db, rpc, check, api) {
       !("internal_secret" in childAssigned.data[0]),
   );
   const quantityAssigned = await child("quantities");
+  const commandPolicy = JSON.parse(policy("allow"));
+  commandPolicy.actions["trasversale.5.4"] = {
+    decision: "allow",
+    scope: "assigned",
+  };
+  await db.query(
+    "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.4','trasversale.5.7')",
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [JSON.stringify(commandPolicy), U, A],
+  );
+  const state = (complete, name = "authorization_field_state_command") =>
+    rpc(
+      name,
+      { _kind: "subphase", _id: S, _complete: complete },
+      { subject: U },
+    );
+  const completed = await state(true),
+    inheritedReopen = await state(false);
+  check(
+    "An explicit state command completes only its assigned child",
+    completed.status === 200 &&
+      completed.data.complete === true &&
+      completed.data.id === S &&
+      Object.keys(completed.data).sort().join(",") === "complete,id,kind",
+  );
+  check(
+    "An inherited reopen still requires native source authority",
+    inheritedReopen.status === 403,
+  );
+  commandPolicy.actions["trasversale.5.7"] = {
+    decision: "deny",
+    scope: "assigned",
+  };
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [JSON.stringify(commandPolicy), U, A],
+  );
+  const deniedDirectState = await state(
+    false,
+    "authorization_field_state_override",
+  );
+  check(
+    "Calling the owned state entry directly cannot bypass a reopen denial",
+    deniedDirectState.status === 403,
+  );
+  commandPolicy.actions["trasversale.5.7"].decision = "allow";
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [JSON.stringify(commandPolicy), U, A],
+  );
+  const reopened = await state(false);
+  check(
+    "An explicit reopen uses the same bounded command",
+    reopened.status === 200 && reopened.data.complete === false,
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [policy("allow"), U, A],
+  );
+  await db.query(
+    "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id IN('trasversale.5.4','trasversale.5.7')",
+  );
   const oldQuantityAssigned = await existingQuantities();
   check(
     "Existing public quantity RPC honors the explicit assignment scope",

@@ -1,4 +1,4 @@
-import { fetchAuthorizationFieldProgress, type FieldProgressCursor } from "@/lib/authorization/api";
+import { fetchAuthorizationFieldProgress, updateAuthorizationFieldState, type FieldProgressCursor } from "@/lib/authorization/api";
 import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
@@ -220,8 +220,7 @@ export default function CampoAvanzamento() {
       const sottofase = (sottofasiQuery.data ?? []).find(s => s.id === id);
       const fase = (fasiQuery.data ?? []).find(f => f.id === sottofase?.phase_id);
       if (!fase || !puoSpuntare(fase)) throw Error(t("Non riesco a confermare che questa fase tocchi a te. Aggiorna la pagina e riprova."));
-      const { error } = await db.from("order_work_subphases").update({ fatta }).eq("id", id);
-      if (error) throw error;
+      await updateAuthorizationFieldState('subphase',id,fatta);
     },
     onSuccess: (_data, variabili) => {
       const sottofase = (sottofasiQuery.data ?? []).find(s => s.id === variabili.id);
@@ -254,23 +253,14 @@ export default function CampoAvanzamento() {
       const completata = fase.status === "completata";
       // Riaprire non inventa un avanzamento: la percentuale resta, la aggiorna il prossimo rapportino
       // o l'ufficio (come la riapertura dall'ufficio).
-      const { error } = await supabase
-        .from("order_work_phases")
-        .update(
-          completata
-            ? { status: "in_corso", completata_da: null, completata_il: null }
-            : { status: "completata", percentuale: 100, completata_da: user!.id, completata_il: new Date().toISOString() },
-        )
-        .eq("id", fase.id);
-      if (error) throw error;
-      return !completata;
+      return updateAuthorizationFieldState('phase',fase.id,!completata);
     },
     onSuccess: (nowDone, fase) => {
       void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
       toast.success(nowDone ? t("Fase segnata come completata") : t("Fase riaperta"));
     },
     onError: (err: unknown) =>
-      toast.error(err instanceof Error ? err.message : t("Non riesco a salvare la fase")),
+      toast.error(messaggioErrore(err,t("Non riesco a salvare la fase"))),
   });
 
   async function handlePhoto(fase: Fase, files: FileList | null) {
