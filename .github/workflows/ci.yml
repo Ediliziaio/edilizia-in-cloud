@@ -1314,6 +1314,11 @@ jobs:
         run: >-
           TZ=Europe/Rome bunx vitest run --maxWorkers=1 --testTimeout=15000
           src/test/logic/documentiFiltri.test.ts
+          src/test/ui/scadenzeEditorFattura.test.tsx
+          src/test/logic/fatturaRecuperoVersione.test.ts
+          src/test/ui/fatturaSalvataggiVersionati.test.tsx
+          src/test/ui/salvaBozzaFattura.test.tsx
+          src/test/logic/salvataggioBozza.test.ts
           src/test/logic/fatturaDdtMultipli.test.ts
           src/test/logic/ddtPdfEmesso.test.ts
           src/test/security/commesseCreditiSoloMisura.test.ts
