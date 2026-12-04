@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics
+from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics, scadenze_finite_error_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
@@ -47,6 +47,43 @@ class SafeMigrationDiagnostics(unittest.TestCase):
             for bad in ["CONTEXT: "+line,"QUERY: "+line,line+" DO-NOT-PRINT",line.replace(signature,"private.secret(uuid)"),line.replace("attribute=body","attribute=password"),line.replace("b"*32,"secret-DO-NOT-PRINT")]:
                 self.assertEqual(guard_diagnostics(bad),{})
         self.assertEqual(guard_diagnostics("ERROR: EIC_INCASSO_CANCEL_GUARD signature=private.commercial_raw_rpc_12345678901(uuid) attribute=body normalized_md5="+"a"*32),{})
+
+    def finite_probe(self,row,policy_error=None):
+        source=Path(__file__).resolve().parents[1]/"test-migration-history.py"
+        node=next(n for n in ast.parse(source.read_text()).body if isinstance(n,ast.FunctionDef)and n.name=="scadenze_finite_metadata")
+        queries=[]
+        def sql(query):
+            queries.append(query)
+            if "ricevute_reader_policy_contract()"in query:
+                if policy_error:raise subprocess.CalledProcessError(1,"sql",stderr=policy_error)
+                return SimpleNamespace(stdout="")
+            return SimpleNamespace(stdout=json.dumps(row))
+        ns={"json":json,"re":re,"subprocess":subprocess,"sql":sql,"guard_diagnostics":guard_diagnostics}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),str(source),"exec"),ns)
+        return ns["scadenze_finite_metadata"]({"file":"20290811220000_scadenze_saldi_operativi_finiti.sql"}),queries
+
+    def test_all22_controlled_stages_and_sqlstate_are_safe(self):
+        for family,stages in {"GUARD":["owner","view","acl","helper","scoped_source","scoped_references","scoped_body"],"POLICY":["count","rls","missing","definition","source","flags"]}.items():
+            for stage in stages:
+                line=f"ERROR: P0001: EIC_SCADENZE_FINITE_{family} {stage}"
+                self.assertEqual(guard_diagnostics(line),{"reason":"scadenze_finite_guard","guard_family":family.lower(),"guard_stage":stage,"sqlstate":"P0001","database_error_class":"controlled_exception"})
+                for bad in ["CONTEXT: "+line,"QUERY: "+line,line+" DO-NOT-PRINT",line.replace(stage,"password")]:
+                    self.assertNotIn("reason",scadenze_finite_error_diagnostics(bad))
+                    self.assertNotIn("DO-NOT-PRINT",json.dumps(scadenze_finite_error_diagnostics(bad)))
+        self.assertEqual(scadenze_finite_error_diagnostics('ERROR: 42703: column "DO-NOT-PRINT" does not exist'),{"sqlstate":"42703","database_error_class":"undefined_column"})
+        self.assertEqual(scadenze_finite_error_diagnostics('QUERY: ERROR: 42703: DO-NOT-PRINT'),{})
+
+    def test22_catalog_probe_is_bounded_and_guard19_is_also_checked(self):
+        row={"objects":[{"target":"scadenze_incassi_canonici","owner":"supabase_admin","superuser":True,"bypassrls":True,"body_md5":"a"*32,"invoker":True,"config":["security_invoker=true"],"acl_count":1,"acl":[{"grantee":"authenticated","grantor":"supabase_admin","privilege":"SELECT","grantable":False,"password":"DO-NOT-PRINT"}],"sql":"DO-NOT-PRINT"}],"policies":[{"relation":"invoices"if i<5 else "scadenze","policy_id":i,"expected_md5":"a"*32,"actual_md5":"b"*32,"command":"r","permissive":True,"roles":["authenticated"],"qual":"DO-NOT-PRINT"}for i in range(1,9)],"policy_count":8}
+        result,queries=self.finite_probe(row)
+        self.assertNotIn("DO-NOT-PRINT",json.dumps(result));self.assertEqual(result['received_policy_guard_before22'],'passed');self.assertEqual(len(queries),2)
+        self.assertIn("limit 32",queries[0]);self.assertNotIn("pg_get_functiondef",queries[0]);self.assertIn("md5(p.prosrc)",queries[0]);self.assertNotIn("select * from public",queries[0])
+        failure="ERROR: EIC_RECEIVED_READER_POLICY_DRIFT relation=company_costs policy=1 attribute=qual actual_md5="+"a"*32+" expected_md5="+"b"*32+"\nCONTEXT: password-DO-NOT-PRINT"
+        result,_=self.finite_probe(row,policy_error=failure)
+        self.assertEqual(result['received_policy_guard_before22']['reason'],'received_reader_policy_drift');self.assertNotIn("DO-NOT-PRINT",json.dumps(result))
+        row['objects'][0]['acl']=row['objects'][0]['acl']*33
+        result,_=self.finite_probe(row)
+        self.assertTrue(result['scadenze_finite_catalog_unavailable']);self.assertEqual(result['received_policy_guard_before22'],'passed')
 
     def test_scadenze_guard_is_finite_and_never_leaks_source(self):
         for suffix,signature in [("","public.scadenzario_fonti(uuid)"),("_VIEW","public.scadenze_incassi_canonici")]:
