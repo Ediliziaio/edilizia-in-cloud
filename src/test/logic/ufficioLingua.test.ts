@@ -50,6 +50,21 @@ it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in 
   }
 });
 
+it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
+  const sorgente = readFileSync("src/components/orders/OdaScontoFinale.tsx", "utf8");
+  // Il cricchetto storico legge le stringhe doppie; il nuovo widget usa anche
+  // apici singoli. Copriamo il suo intero contratto senza alterare il debito storico.
+  const frasi = [...sorgente.matchAll(/\bt\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g)]
+    .map(m => m[1] !== undefined ? JSON.parse(`"${m[1]}"`) as string : m[2].replace(/\\(['\\])/g, "$1"));
+  expect(frasi.length).toBeGreaterThan(10);
+  frasi.push("Importo fuori intervallo", "Lo sconto della riga supera il suo importo", "Sconto non valido", "Lo sconto supera il valore delle righe ammesse");
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
 it("revisione OCR: anche le frasi dinamiche hanno traduzioni con gli stessi parametri", () => {
   const frasi = [
     "Lettura da controllare: confronta i dati con l'originale prima di confermarli.",
@@ -1197,6 +1212,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OdaImpattoCommessaCard.tsx",
     "src/components/orders/OdaNoteCard.tsx",
     "src/components/orders/OdaPaymentsDialog.tsx",
+    "src/components/orders/OdaScontoFinale.tsx",
     "src/components/orders/OfficeTemplateApplyDialog.tsx",
     "src/components/orders/OfficeWorkspace.tsx",
     "src/components/orders/OperationalArchive.tsx",
