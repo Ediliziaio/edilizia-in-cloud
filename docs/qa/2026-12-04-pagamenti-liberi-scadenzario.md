@@ -4,7 +4,7 @@
 
 Il computo consente rate percentuali, importi concordati in euro e condizioni libere, senza acconto alla firma obbligatorio. Il momento «Come concordato» conserva il testo dell'accordo anche nel PDF e nella descrizione della rata di commessa. Le condizioni sono sempre visibili; si può scegliere di non predisporre rate. Gli importi fissi non vengono corretti automaticamente per raggiungere il totale: le incoerenze sono segnalate.
 
-Lo Scadenzario apre il riepilogo operativo delle ricevute e il dettaglio delle emesse, mantenendo l'elenco sottostante. La descrizione è accessibile da tastiera; pagamento e selezione restano azioni distinte. Le ricevute mantengono il proprio editor delle scadenze. Per emesse native/importate già emesse, le date operative concordate sono separate dal documento fiscale originale. L'RPC verifica azienda, autorizzazioni, stato e data precedente, evitando sovrascritture concorrenti.
+Lo Scadenzario apre il riepilogo operativo delle ricevute e il dettaglio delle emesse, mantenendo l'elenco sottostante. La descrizione è accessibile da tastiera; pagamento e selezione restano azioni distinte. Le ricevute mantengono il proprio editor delle scadenze. Per emesse native/importate già emesse, le date operative concordate sono separate dal documento fiscale originale. L'RPC verifica azienda, autorizzazioni, stato e data precedente, evitando sovrascritture concorrenti. La data operativa è riportata anche sulla scadenza usata da promemoria, digest e previsioni; una sincronizzazione successiva della fattura non annulla l'accordo. I promemoria già inviati vengono ricalcolati per la nuova data, senza modificare importi o incassi.
 
 ## Cause risolte
 
@@ -25,6 +25,6 @@ Lo Scadenzario apre il riepilogo operativo delle ricevute e il dettaglio delle e
 
 ## Migrazioni
 
-`20290810005000`, `20290810006000`, `20290810007000`: applicate e registrate con i rispettivi identificativi canonici. Non cambiano importi contabili o documenti fiscali esistenti. Le date concordate si applicano solo a seguito di un salvataggio autorizzato dell'utente.
+`20290810005000`, `20290810006000`, `20290810007000`, `20290810101000`: applicate e registrate con i rispettivi identificativi canonici. Non cambiano importi contabili o documenti fiscali esistenti. Le date concordate si applicano solo a seguito di un salvataggio autorizzato dell'utente. Il test PostgreSQL verifica anche la data letta direttamente dai promemoria, la conservazione della data fiscale, gli importi e la resistenza alle risincronizzazioni.
 
 La verifica di rilascio deve riportare separatamente il commit e l'esito della CI: le prove locali non dimostrano da sole l'avvenuta pubblicazione online.
