@@ -265,9 +265,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const [ristrutturazioneDaDuplicare, setRistrutturazioneDaDuplicare] = useState<string | null>(null);
 
   /** Tipi che si sanno duplicare dall'elenco: la copia nasce in bozza, senza firme né invii, e si apre per adattarla. */
-  const sapDuplicare = (r: UnifiedRow) => canEditPreventivi && (r.tipo === "classico" || r.tipo === "serramenti" || r.tipo === "fotovoltaico" || r.tipo === "ristrutturazione");
+  const sapDuplicare = (_r: UnifiedRow) => canEditPreventivi;
   const duplica = async (r: UnifiedRow) => {
-    if (inDuplicazione || !companyId) return;
+    if (inDuplicazione || !companyId || !canEditPreventivi) return;
     if (r.tipo === "ristrutturazione") {
       if (canEditPreventivi) setRistrutturazioneDaDuplicare(r.id);
       return;
@@ -286,10 +286,18 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         const { duplicaProgetto } = await import("@/lib/serramenti/api");
         const { newId } = await duplicaProgetto(r.id, { comeRevisione: false });
         vai = `/azienda/serramenti/${newId}/modifica`;
-      } else {
+      } else if (r.tipo === "fotovoltaico") {
         const { data, error } = await supabase.rpc("fv_duplica_progetto" as never, { p_progetto_id: r.id } as never);
         if (error || !data) throw error ?? new Error("La copia non è stata creata");
         vai = `/azienda/marketing/fotovoltaico/${String(data)}`;
+      } else {
+        if (r.tipo === "computo" && computoData.find(c => c.id === r.id)?.locale) {
+          throw new Error(tr("Apri il computo e salvalo nel gestionale prima di duplicarlo."));
+        }
+        const { duplicaPreventivoDaElenco } = await import("@/lib/quotes/duplicaPreventivoDaElenco");
+        const copia = await duplicaPreventivoDaElenco(r.tipo, r.id, companyId);
+        if (copia.nonAllegate.length) toast.warning(tr("Preventivo duplicato"), { description: tr("La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.", { numero: copia.nonAllegate.length }), duration: 10000 });
+        vai = copia.href;
       }
       void queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && String(q.queryKey[0]).startsWith("unified-prev") });
       toast.success(tr("Preventivo duplicato"), { description: tr("La copia parte in bozza: aprila e adattala.") });
@@ -1460,7 +1468,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                       valore={r.totale != null && r.totale > 0 ? formatCurrency(r.totale) : "—"}
                       stato={<span className={coloreStato}>{tr(statoCfg.label)}</span>}
                     /></div>
-                    {r.tipo === "ristrutturazione" && canEditPreventivi && (
+                    {sapDuplicare(r) && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={tr("Altre azioni per {nome}", { nome: String(r.numero ?? "") })}>

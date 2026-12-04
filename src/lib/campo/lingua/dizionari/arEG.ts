@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "افتح جدول الكميات واحفظه في النظام قبل نسخه.",
+  "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "تم إنشاء النسخة بدون {numero} مرفقات. الملفات موجودة في عرض السعر الأصلي.",
+
   "Riepilogo economico": "الملخص المالي",
   "Composizione aggiunta: completa quantità e costi.": "تمت إضافة التركيبة: أكمل الكميات والتكاليف.",
   "I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.": "تغيّرت البيانات. أنشئ تركيبة جديدة للبند المحدّث.",

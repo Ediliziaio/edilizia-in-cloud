@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Öffne das Leistungsverzeichnis und speichere es im System, bevor du es duplizierst.",
+  "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "Die Kopie wurde ohne {numero} Anhänge erstellt. Die Dateien bleiben im ursprünglichen Angebot.",
+
 
   "Riepilogo economico": "Finanzübersicht",
   "Composizione aggiunta: completa quantità e costi.": "Aufschlüsselung hinzugefügt: Mengen und Kosten vervollständigen.",
