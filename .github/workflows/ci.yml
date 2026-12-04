@@ -1423,6 +1423,9 @@ jobs:
           TZ=Europe/Rome bunx vitest run --maxWorkers=2 --testTimeout=30000
           src/test/ui/avvioDocumentiLavoro.test.tsx
           src/test/ui/assistenzaCombobox.test.tsx
+          src/test/ui/manutenzioneCombobox.test.tsx
+          src/test/logic/interventoDocumento.test.ts
+          src/test/logic/manutenzioneDocumentoDatabase.test.ts
           src/test/ui/diarioAssistenzeAzienda.test.tsx
           src/test/ui/scriviRapportiniScegliCommessa.test.tsx
           src/test/ui/rendicontoAssistenza.test.tsx
