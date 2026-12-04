@@ -1,5 +1,8 @@
 -- Creata con Supabase CLI il 04/12/2026, ordinata dopo le dipendenze fiscali.
+set local lock_timeout = '3s';
+set local statement_timeout = '60s';
 alter table public.documenti_fiscali add column if not exists fattura_riferimento jsonb not null default '{}'::jsonb;
+alter table public.documenti_fiscali drop constraint if exists documento_fattura_riferimento_oggetto;
 alter table public.documenti_fiscali add constraint documento_fattura_riferimento_oggetto
  check (jsonb_typeof(fattura_riferimento)='object' and octet_length(fattura_riferimento::text)<=2000);
 
@@ -95,5 +98,6 @@ begin
  return new;
 end $$;
 revoke all on function public.nota_credito_verifica_riferimento() from public,anon,authenticated;
+drop trigger if exists nota_credito_riferimento_valido on public.documenti_fiscali;
 create trigger nota_credito_riferimento_valido before insert or update of fattura_riferimento,documento_correlato_id,anagrafica_id,tipo,stato,data_emissione
  on public.documenti_fiscali for each row execute function public.nota_credito_verifica_riferimento();

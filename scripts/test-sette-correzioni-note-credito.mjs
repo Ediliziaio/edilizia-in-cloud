@@ -21,7 +21,8 @@ try {
  create policy fixture_access on anagrafiche_native to authenticated using(user_can_access_company(company_id));
  grant select,insert,update on documenti_fiscali to authenticated;grant select on invoices,anagrafiche_native to authenticated;
  `);
- await db.exec(await readFile(new URL('../supabase/migrations/20290802100200_nota_credito_fattura_riferimento.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20290810110300_nota_credito_fattura_riferimento.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20290810110300_nota_credito_fattura_riferimento.sql',import.meta.url),'utf8'));checks++; // Una ripetizione del rilascio deve essere idempotente.
  await db.exec(`set role authenticated;select set_config('app.actor','${actor}',false);select set_config('app.company','${company}',false);`);
  const create=async(ref={},related=null,client=customer,status='bozza')=>(await db.query(`insert into documenti_fiscali(company_id,tipo,stato,data_emissione,anagrafica_id,documento_correlato_id,fattura_riferimento) values($1,'nota_credito',$2,'2026-12-01',$3,$4,$5)returning id,fattura_riferimento`,[company,status,client,related,JSON.stringify(ref)])).rows[0];
  const native=await create({},invoice);assert.deepEqual(native.fattura_riferimento,{fonte:'native',id:invoice,numero:'FT-2026-00123',data:'2026-10-10'});checks++;

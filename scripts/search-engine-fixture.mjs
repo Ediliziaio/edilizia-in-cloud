@@ -64,7 +64,7 @@ export async function createSearchDatabase({demoFixture,performancePatch=process
   await db.exec(fixtureSchema);
   await db.exec(await readFile(new URL('../supabase/search-engine/engine.sql',import.meta.url),'utf8'));
   if(performancePatch)await db.exec(await readFile(new URL('../supabase/search-engine/ids-performance.sql',import.meta.url),'utf8'));
-  if(partialSearch)await db.exec(await readFile(new URL('../supabase/migrations/20290802100000_fatture_ricerca_parziale.sql',import.meta.url),'utf8'));
+  if(partialSearch)await db.exec(await readFile(new URL('../supabase/migrations/20290810110100_fatture_ricerca_parziale.sql',import.meta.url),'utf8'));
   if(demoFixture) {
    if(demoFixture===true) demoFixture=await(await import('./load-search-demo.mjs')).loadSearchDemo();
    const mapping={ricevute:'fatture_ricevute',emesse:'documenti_fiscali',importate:'invoices',righe_importate:'invoice_lines',oda:'purchase_orders',righe_oda:'purchase_order_items',ddt:'ddt_ricezione',righe_ddt:'ddt_righe',link_ddt:'fattura_ddt',link_oda:'fattura_ricevuta_ordini',allegati:'fattura_allegati',analisi:'document_analysis_results',rate_fornitori:'rate_fornitori',saldi_ricevute:'fixture_receipt_balances',emesse_operative:'fixture_emitted_balances'};

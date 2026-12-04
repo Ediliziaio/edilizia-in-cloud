@@ -1,4 +1,6 @@
 -- Creata con Supabase CLI il 04/12/2026, ordinata dopo le dipendenze del motore.
+set local lock_timeout = '3s';
+set local statement_timeout = '60s';
 -- La ricerca libera confronta sottostringhe letterali; le frasi fra virgolette
 -- conservano la semantica esatta. Restano invariati RLS, filtri e paginazione.
 create or replace function search_private.contains_terms(actual text[], wanted text[], partial_numbers boolean default false)

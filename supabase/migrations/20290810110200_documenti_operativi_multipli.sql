@@ -1,5 +1,6 @@
 -- Creata con Supabase CLI il 04/12/2026, ordinata dopo le dipendenze operative.
 set local lock_timeout = '3s';
+set local statement_timeout = '60s';
 
 -- La data non identifica un documento. Restano ID, numero e ricevuta di invio.
 drop index if exists public.rendiconti_giornalieri_un_giorno;
@@ -60,7 +61,8 @@ begin
      'rendiconto_giornaliero_salva','rendiconto_giornaliero_conferma','rendiconto_giornaliero_riapri',
      'rendiconto_giornaliero_annulla','rendiconto_giornaliero_da_rapportino','rendiconti_giornalieri_da_rapportini',
      'rendiconto_giornaliero_del_giorno','rendiconto_giornaliero_copia','rendiconto_giornaliero_riprendi',
-     'rendiconto_voci_predefinite','rendiconto_listino_committente','rendiconto_giornaliero_rapportini_dentro') loop
+     'rendiconto_voci_predefinite','rendiconto_listino_committente','rendiconto_giornaliero_rapportini_dentro')
+   and not (p.proname in ('rendiconto_giornaliero_del_giorno','rendiconto_giornaliero_copia') and p.pronargs=3) loop
    definition:=pg_get_functiondef(proc.oid);
    raw_name:=(regexp_match(definition,'commercial_(?:guard|raw)_rpc_([0-9]+)'))[1];
    if raw_name is null then raise exception 'Wrapper operativo inatteso: %',proc.proname;end if;

@@ -73,7 +73,8 @@ try {
  const payload={order_id:order,data:'2026-12-01',descrizione_lavori:'Prova',righe:[]};
  const saveDoc=async p=>(await db.query('select public.rendiconto_giornaliero_salva($1) id',[JSON.stringify(p)])).rows[0].id;
  await assert.rejects(saveDoc(payload),/permission denied for function rendiconto_giornaliero_puo_scrivere/);checks++;
- await db.exec('reset role');await db.exec(await readFile(new URL('../supabase/migrations/20290802100100_documenti_operativi_multipli.sql',import.meta.url),'utf8'));
+ await db.exec('reset role');await db.exec(await readFile(new URL('../supabase/migrations/20290810110200_documenti_operativi_multipli.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20290810110200_documenti_operativi_multipli.sql',import.meta.url),'utf8'));checks++; // Una ripetizione del rilascio deve essere idempotente.
  await db.exec(`set role authenticated`);
  const a=await saveDoc({...payload,richiesta_id:id(20)}),b=await saveDoc({...payload,richiesta_id:id(21)});assert.notEqual(a,b);checks++;
  assert.equal(await saveDoc({...payload,richiesta_id:id(20)}),a);checks++;

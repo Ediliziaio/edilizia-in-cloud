@@ -6,7 +6,8 @@ const id=n=>`00000000-0000-4000-9000-${String(n).padStart(12,'0')}`;
 const q=(terms,mode)=>({version:1,raw:terms.join(' '),terms,phrases:[],excluded:[],filters:[],errors:[],...(mode?{mode}:{})});
 let checks=0;
 try {
- await db.exec(await readFile(new URL('../supabase/migrations/20290802100000_fatture_ricerca_parziale.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20290810110100_fatture_ricerca_parziale.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20290810110100_fatture_ricerca_parziale.sql',import.meta.url),'utf8'));checks++; // Una ripetizione del rilascio deve essere idempotente.
  for (const [n,company,numero] of [[1,COMPANY_A,'FT-2026-00123'],[2,COMPANY_A,'FT-2026-00456'],[3,COMPANY_B,'FT-2026-00123']]) {
   await db.query(`insert into fatture_ricevute(id,company_id,numero_fattura,data_fattura,cedente_ragione_sociale,righe) values($1,$2,$3,'2026-12-01','Rossi Materiali',$4)`,[id(n),company,numero,JSON.stringify([{descrizione:n===2?'Vite M80 DN500':'Tubo zincato Vite M8 DN50'}])]);
  }

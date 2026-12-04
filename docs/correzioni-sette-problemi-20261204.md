@@ -89,9 +89,9 @@ La compilazione finale è stata eseguita sul codice fermo del commit `bda1af77b`
 
 Applicare, nell'ordine e dopo le migrazioni già presenti:
 
-1. `supabase/migrations/20290802100000_fatture_ricerca_parziale.sql`
-2. `supabase/migrations/20290802100100_documenti_operativi_multipli.sql`
-3. `supabase/migrations/20290802100200_nota_credito_fattura_riferimento.sql`
+1. `supabase/migrations/20290810110100_fatture_ricerca_parziale.sql`
+2. `supabase/migrations/20290810110200_documenti_operativi_multipli.sql`
+3. `supabase/migrations/20290810110300_nota_credito_fattura_riferimento.sql`
 
 I prefissi seguono la sequenza futura già presente nel repository; i file sono stati inizialmente generati con Supabase CLI e poi ordinati dopo le dipendenze esistenti. La migrazione operativa ricava i nomi dei core dai wrapper e interrompe l'applicazione se non riconosce le definizioni attese.
 
