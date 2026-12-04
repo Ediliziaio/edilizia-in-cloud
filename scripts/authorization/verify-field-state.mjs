@@ -8,7 +8,8 @@ export async function verifyFieldStateConcurrency(db, make) {
     O = "90000000-0000-4000-8000-000000000002",
     F = "90000000-0000-4000-8000-000000000003",
     S = "90000000-0000-4000-8000-000000000004",
-    E = "90000000-0000-4000-8000-000000000005";
+    E = "90000000-0000-4000-8000-000000000005",
+    O2 = "90000000-0000-4000-8000-000000000006";
   const policy = {
     version: 1,
     actions: {
@@ -59,7 +60,11 @@ export async function verifyFieldStateConcurrency(db, make) {
     await db.query(
       "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.4','trasversale.5.7')",
     );
-    await db.query("INSERT INTO orders(id,company_id) VALUES($1,$2)", [O, A]);
+    await db.query("INSERT INTO orders(id,company_id) VALUES($1,$3),($2,$3)", [
+      O,
+      O2,
+      A,
+    ]);
     await db.query(
       "INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",
       [F, A, O],
@@ -143,6 +148,44 @@ export async function verifyFieldStateConcurrency(db, make) {
       ).rows[0].fatta,
       true,
     );
+    // A structural change while waiting is an application conflict (HTTP409),
+    // not SQL40001: PostgREST must not retry a stale application intent.
+    policy.actions["trasversale.5.4"].decision = "allow";
+    policy.actions["trasversale.5.7"].decision = "allow";
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [JSON.stringify(policy), U, A],
+    );
+    await one.query("BEGIN");
+    await one.query(
+      "SELECT id FROM order_work_subphases WHERE id=$1 FOR UPDATE",
+      [S],
+    );
+    await begin(two);
+    const moved = command(two).then(
+      (value) => ({ value }),
+      (error) => ({ error }),
+    );
+    await waitForLock(pid);
+    await one.query("UPDATE order_work_phases SET order_id=$1 WHERE id=$2", [
+      O2,
+      F,
+    ]);
+    await one.query("COMMIT");
+    assert.equal(
+      (await moved).error?.code,
+      "PT409",
+      "A stale parent must return a bounded application conflict without gateway retry",
+    );
+    await two.query("ROLLBACK");
+    assert.equal(
+      (
+        await db.query("SELECT fatta FROM order_work_subphases WHERE id=$1", [
+          S,
+        ])
+      ).rows[0].fatta,
+      true,
+    );
     const modes = (
       await db.query(
         "SELECT prosecdef,has_function_privilege('anon',oid,'EXECUTE') AS anonymous,has_function_privilege('service_role',oid,'EXECUTE') AS service FROM pg_proc WHERE oid='public.authorization_field_state_command(text,uuid,boolean)'::regprocedure",
@@ -153,7 +196,7 @@ export async function verifyFieldStateConcurrency(db, make) {
       anonymous: false,
       service: false,
     });
-    return 3;
+    return 4;
   } finally {
     await one.query("ROLLBACK");
     await two.query("ROLLBACK");
@@ -164,7 +207,7 @@ export async function verifyFieldStateConcurrency(db, make) {
     ]);
     await db.query("DELETE FROM order_employees WHERE order_id=$1", [O]);
     await db.query("DELETE FROM employees WHERE id=$1", [E]);
-    await db.query("DELETE FROM orders WHERE id=$1", [O]);
+    await db.query("DELETE FROM orders WHERE id IN($1,$2)", [O, O2]);
     await db.query("DELETE FROM staff_permissions WHERE user_id=$1", [U]);
     await db.query("DELETE FROM user_roles WHERE user_id=$1", [U]);
     await db.query("DELETE FROM profiles WHERE id=$1", [U]);

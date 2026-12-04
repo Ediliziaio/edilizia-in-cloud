@@ -37,10 +37,10 @@ BEGIN
  -- the value read before waiting for a competing writer's row lock.
  IF _kind='subphase' THEN
   SELECT s.fatta INTO was_complete FROM public.order_work_subphases s WHERE s.id=_id AND s.phase_id=target_phase FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'La fase è cambiata. Rileggi il cantiere.' USING ERRCODE='40001';END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La fase è cambiata. Rileggi il cantiere.' USING ERRCODE='PT409';END IF;
  END IF;
  PERFORM 1 FROM public.order_work_phases f WHERE f.id=target_phase AND f.company_id=company AND f.order_id=target_order FOR UPDATE;
- IF NOT FOUND THEN RAISE EXCEPTION 'La fase è cambiata. Rileggi il cantiere.' USING ERRCODE='40001';END IF;
+ IF NOT FOUND THEN RAISE EXCEPTION 'La fase è cambiata. Rileggi il cantiere.' USING ERRCODE='PT409';END IF;
  IF _kind='phase' THEN SELECT f.status='completata' INTO was_complete FROM public.order_work_phases f WHERE f.id=target_phase;END IF;
  IF was_complete AND NOT _complete THEN required:=required||ARRAY['trasversale.5.7'];END IF;
  all_explicit:=true;

@@ -1,0 +1,122 @@
+-- Disposable full-history replay ONLY. All identifiers/data are synthetic.
+-- Replica mode seeds identity/domain rows; every tested call executes normal
+-- RLS, guards, material callbacks, rollups and audit triggers. Always rollback.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='40s';
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode)
+ VALUES('af160000-0000-4000-a000-000000000001','Field chain laboratory','field-chain@example.test','active','comped','native');
+INSERT INTO auth.users(id,email)
+ SELECT ('af160000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'field-chain-'||n||'@example.test' FROM generate_series(10,12)n;
+INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
+ SELECT id,'af160000-0000-4000-a000-000000000001','Synthetic','Actor',email,false FROM auth.users WHERE id::text LIKE 'af160000-%';
+INSERT INTO public.user_roles(user_id,role)
+ SELECT id,CASE WHEN id='af160000-0000-4000-a000-000000000010' THEN 'company_admin'::public.app_role
+ WHEN id='af160000-0000-4000-a000-000000000011' THEN 'employee'::public.app_role ELSE 'company_staff'::public.app_role END
+ FROM public.profiles WHERE id::text LIKE 'af160000-%';
+INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati,can_view_orders,can_edit_orders,can_view_costs,can_view_order_amounts,can_view_margins,can_manage_purchasing)
+ SELECT id,company_id,false,true,id='af160000-0000-4000-a000-000000000012',id='af160000-0000-4000-a000-000000000012',false,false,false,false
+ FROM public.profiles WHERE id IN('af160000-0000-4000-a000-000000000011','af160000-0000-4000-a000-000000000012');
+INSERT INTO public.marketing_pipelines(id,company_id,name)
+ VALUES('af160000-0000-4000-a000-000000000020','af160000-0000-4000-a000-000000000001','Private source');
+INSERT INTO public.commercial_resource_policies(company_id,resource_type,resource_id,mode)
+ VALUES('af160000-0000-4000-a000-000000000001','pipeline','af160000-0000-4000-a000-000000000020','admin');
+INSERT INTO public.orders(id,company_id,description,total_amount,commercial_pipeline_id)
+ VALUES('af160000-0000-4000-a000-000000000030','af160000-0000-4000-a000-000000000001','Assigned private-source work',100,'af160000-0000-4000-a000-000000000020'),
+ ('af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000001','Office inherited work',200,NULL);
+INSERT INTO public.order_work_phases(id,company_id,order_id,name,position,status,percentuale)
+ SELECT ('af160000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af160000-0000-4000-a000-000000000001',
+ CASE WHEN n=42 THEN 'af160000-0000-4000-a000-000000000031'::uuid ELSE 'af160000-0000-4000-a000-000000000030'::uuid END,
+ 'Synthetic phase '||n,n,'in_corso',0 FROM generate_series(40,42)n;
+INSERT INTO public.order_work_subphases(id,phase_id,name,position,peso,fatta,percentuale)
+ SELECT ('af160000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,('af160000-0000-4000-a000-'||lpad((n-10)::text,12,'0'))::uuid,
+ 'Synthetic child '||n,0,1,false,0 FROM generate_series(50,52)n;
+INSERT INTO public.employees(id,company_id,user_id,first_name,last_name,is_active)
+ VALUES('af160000-0000-4000-a000-000000000060','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011','Synthetic','Worker',true);
+INSERT INTO public.order_employees(order_id,employee_id,phase_id)
+ VALUES('af160000-0000-4000-a000-000000000030','af160000-0000-4000-a000-000000000060','af160000-0000-4000-a000-000000000040');
+INSERT INTO public.order_campo_assignments(company_id,order_id,user_id,role_type,da_lavori)
+ VALUES('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000030','af160000-0000-4000-a000-000000000011','employee',true);
+INSERT INTO public.company_fasi_settings(company_id,chi_spunta)
+ VALUES('af160000-0000-4000-a000-000000000001','tutti');
+SET LOCAL session_replication_role=origin;
+
+-- Test-only readiness inside a rolled-back transaction. Never a migration or
+-- permission-helper replacement. Both physical relations retain every trigger.
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned']
+ WHERE action_id IN('trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7');
+DO $chain_catalog$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid IN('public.order_work_phases'::regclass,'public.order_work_subphases'::regclass)
+ AND NOT tgisinternal AND tgenabled NOT IN('O','A')) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_TRIGGER_DISABLED';END IF;
+ IF (SELECT count(*) FROM pg_trigger WHERE tgrelid IN('public.order_work_phases'::regclass,'public.order_work_subphases'::regclass) AND NOT tgisinternal)<20 THEN
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_CHAIN_MISSING';END IF;
+END $chain_catalog$;
+
+-- Office inheritance: a metadata-only save must not revoke a real native edit.
+SET LOCAL request.headers='{"x-azienda-scheda":"af160000-0000-4000-a000-000000000001"}';
+SET LOCAL request.jwt.claim.role='authenticated';
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000012';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000012","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $office_before$
+BEGIN
+ IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
+ OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE';END IF;
+ PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',true);
+END $office_before$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_cruscotto.1":{"decision":"deny","scope":"legacy"}}}'
+ WHERE user_id='af160000-0000-4000-a000-000000000012' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $office_after$
+BEGIN
+ IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
+ OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION';END IF;
+ PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',false);
+END $office_after$;
+RESET ROLE;
+
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.2":{"decision":"allow","scope":"assigned"},"trasversale.5.3":{"decision":"allow","scope":"assigned"},"trasversale.5.4":{"decision":"allow","scope":"assigned"},"trasversale.5.7":{"decision":"deny","scope":"assigned"}}}'
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $worker_complete$
+DECLARE phases jsonb;result jsonb;
+BEGIN
+ IF public.commercial_can_access('af160000-0000-4000-a000-000000000001','pipeline','af160000-0000-4000-a000-000000000020','view') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PRIVATE_SOURCE_VISIBLE';END IF;
+ phases:=public.authorization_field_phases('af160000-0000-4000-a000-000000000030');
+ IF jsonb_array_length(phases)<>1 OR phases->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_PHASE_BOUNDARY';END IF;
+ result:=public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',true);
+ IF result->>'complete'<>'true' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_STATE_NOT_CONFIRMED';END IF;
+ BEGIN
+  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',false);
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_REOPEN_DENIAL_BYPASSED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN
+  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000051',true);
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_FOREIGN_ASSIGNMENT_WRITTEN';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $worker_complete$;
+RESET ROLE;
+DO $stored_complete$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_work_subphases WHERE id='af160000-0000-4000-a000-000000000050' AND fatta AND percentuale=100 AND fatta_da='af160000-0000-4000-a000-000000000011')
+ OR NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000040' AND status='completata' AND percentuale=100)
+ THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_ROLLUP_OR_STAMP';END IF;
+END $stored_complete$;
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.7,decision}','"allow"')
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+SELECT public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',false);
+RESET ROLE;
+DO $stored_reopen$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_work_subphases WHERE id='af160000-0000-4000-a000-000000000050' AND NOT fatta AND percentuale=0 AND fatta_da IS NULL AND fatta_il IS NULL)
+ OR NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000040' AND status<>'completata' AND percentuale=0)
+ THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_REOPEN_ROLLUP';END IF;
+ IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>10 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
+END $stored_reopen$;
+ROLLBACK;
