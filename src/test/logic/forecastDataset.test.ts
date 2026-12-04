@@ -159,7 +159,7 @@ describe("forecast sources", () => {
   it("suspends the VAT estimate if purchases or fiscal sources fail, even when external sales are available", async () => {
     const { client } = fakeClient(
       {
-        invoices: [
+        documenti_fiscali_elenco_operativo: [
           {
             id: "i",
             total: 12200,

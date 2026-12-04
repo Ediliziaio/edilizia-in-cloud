@@ -73,9 +73,52 @@ it('ogni dipendenza alterata blocca la migrazione prima della modifica',async()=
   // Inserisce un commento nel corpo mantenendo una definizione valida.
   const at=row.definition.lastIndexOf('$function$');
   await db.exec(actualSql(row.definition.slice(0,at)+'\n-- dependency altered\n'+row.definition.slice(at)));
-  await expect(db.exec(migration)).rejects.toThrow(/Revisionare dipendenza/);await db.exec('rollback');
+  await expect(db.exec(migration)).rejects.toThrow(/EIC_SALDI_GUARD signature=.* attribute=body normalized_md5=[a-f0-9]{32}/);await db.exec('rollback');
   await db.exec(actualSql(row.definition));await db.exec(migration);
  }
+});
+it('owner privilegiato diverso e OID locali conservano hash e tutti gli accessi client',async()=>{
+ const signatures=metadata.map(row=>actualSql(row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature));
+ const projection='private.fatture_ricevute_netto_originario(uuid,integer,uuid)';
+ const access=async()=>Promise.all(signatures.map(async signature=>(await db.query('select has_function_privilege(\'anon\',$1,\'EXECUTE\') a,has_function_privilege(\'authenticated\',$1,\'EXECUTE\') u,has_function_privilege(\'service_role\',$1,\'EXECUTE\') s',[signature])).rows[0]));
+ const before=await access();
+ await db.exec('create role eic_saldi_qa_owner nologin bypassrls;grant usage,create on schema public,private to eic_saldi_qa_owner');
+ try{
+  for(const signature of[...signatures,projection])await db.exec(`alter function ${signature} owner to eic_saldi_qa_owner`);
+  await db.exec(migration);await db.exec(migration);
+  expect(await access()).toEqual(before);
+  expect((await db.query<{owner:string}>('select pg_get_userbyid(proowner) owner from pg_proc where oid=$1::regprocedure',[projection])).rows[0].owner).toBe('eic_saldi_qa_owner');
+  // Bypass-RLS is not sufficient if a client can become that owner.
+  await db.exec('grant eic_saldi_qa_owner to authenticated');
+  await expect(db.exec(migration)).rejects.toThrow(/attribute=owner_privileges/);await db.exec('rollback');
+  await db.exec('revoke eic_saldi_qa_owner from authenticated');
+  // A new helper must remain owner-only under either technical owner.
+  await db.exec(`grant execute on function ${projection} to authenticated`);
+  await expect(db.exec(migration)).rejects.toThrow(/netto_originario.* attribute=acl/);await db.exec('rollback');
+  await db.exec(`revoke all on function ${projection} from authenticated`);
+  await db.exec(migration);
+ }finally{
+  await db.exec('rollback;revoke eic_saldi_qa_owner from authenticated');
+  for(const signature of[...signatures,projection])await db.exec(`alter function ${signature} owner to postgres`);
+  await db.exec('drop owned by eic_saldi_qa_owner;drop role eic_saldi_qa_owner');
+ }
+ expect(await access()).toEqual(before);
+});
+it('owner non privilegiato e accessi client aggiunti restano rifiutati con diagnostica finita',async()=>{
+ const authoritative='public.fatture_ricevute_saldi(uuid,integer)';
+ await db.exec('create role eic_saldi_qa_untrusted nologin;grant usage,create on schema public to eic_saldi_qa_untrusted');
+ try{
+  await db.exec(`alter function ${authoritative} owner to eic_saldi_qa_untrusted`);
+  await expect(db.exec(migration)).rejects.toThrow(/signature=public.fatture_ricevute_saldi.* attribute=owner_privileges/);await db.exec('rollback');
+ }finally{
+  await db.exec('rollback');await db.exec(`alter function ${authoritative} owner to postgres`);
+  await db.exec('drop owned by eic_saldi_qa_untrusted;drop role eic_saldi_qa_untrusted');
+ }
+ const helper='private.fornitore_quote_banca(uuid,uuid,uuid)';
+ await db.exec(`grant execute on function ${helper} to authenticated`);
+ try{await expect(db.exec(migration)).rejects.toThrow(/fornitore_quote_banca.* attribute=acl/);await db.exec('rollback');}
+ finally{await db.exec('rollback');await db.exec(`revoke all on function ${helper} from authenticated`);}
+ await db.exec(migration);
 });
 it('scadenza marcata pagata senza paid_amount o scrittura non è denaro versato',async()=>{await db.query("insert into scadenze values($1,$2,$3,'uscita','pagata',1000,0)",[id(88),C,K]);expect(await query()).toMatchObject({pagato:0,residuo:1000});expect(await publicQuery()).toEqual(await query());});
 it('rollback ripristina i corpi originali e consente una nuova applicazione verificata',async()=>{await db.exec(readFileSync('src/test/fixtures/incassi-importati/saldi-prove-rollback.sql','utf8'));for(const row of metadata){const signature=row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature;expect(createHash('md5').update(actualSql((await db.query<{body:string}>('select prosrc body from pg_proc where oid=$1::regprocedure',[actualSql(signature)])).rows[0].body,true)).digest('hex')).toBe((row as unknown as{body_md5:string}).body_md5);}await db.exec(migration);expect(await query()).toMatchObject({pagato:0,residuo:1000});});

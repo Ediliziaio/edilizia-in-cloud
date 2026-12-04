@@ -22,6 +22,16 @@ class SafeMigrationDiagnostics(unittest.TestCase):
         ]:
             self.assertEqual(final_contract_diagnostics(text), {})
 
+    def test_saldi_diagnostics_are_catalog_metadata_only(self):
+        line = "ERROR: EIC_SALDI_GUARD signature=private.commercial_raw_rpc_123(uuid,integer) attribute=acl normalized_md5=" + "a" * 32
+        self.assertEqual(guard_diagnostics(line), {"reason":"saldi_dependency_drift",
+            "function":"private.commercial_raw_rpc_123(uuid,integer)","attribute":"acl","normalized_md5":"a"*32})
+        for bad in ["CONTEXT: "+line, "QUERY: "+line, line+" secret-DO-NOT-PRINT",
+                    line.replace("attribute=acl","attribute=password"),
+                    line.replace("uuid,integer","text"),
+                    line.replace("private.","secret_schema.")]:
+            self.assertEqual(guard_diagnostics(bad), {})
+
     def test_only_guard_identifier_pairs_are_reported(self):
         stderr = (
             "psql:/tmp/migration.sql:85: ERROR:  Funzioni che nominano cose inesistenti: "

@@ -274,6 +274,7 @@ export default function DettaglioFatturaImportata() {
           <Card className="max-sm:hidden">
             <CardHeader className="pb-3"><CardTitle className="text-sm">{t("Pagamenti")}</CardTitle></CardHeader>
             <CardContent className="space-y-3">
+              {doc.incasso_esterno_da_verificare && <p role="status" className="text-sm text-amber-800">{t("Da verificare")} · Fatture in Cloud</p>}
               {importataSaldoDaVerificare(doc) && <p role="status" className="text-sm text-amber-800">{t("Ci sono registrazioni storiche da confrontare prima di aggiungere un pagamento.")}</p>}
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div><p className="text-xs text-muted-foreground">{t("Totale")}</p><p className="font-semibold">{formatCurrency(doc.totale_documento)}</p></div>

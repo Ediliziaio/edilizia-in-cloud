@@ -6,7 +6,14 @@ set local statement_timeout='60s';
 -- Dispatcher, RLS, ACL e quote contabili non vengono riscritti.
 do $guard$
 declare r record;p record;m record;target text;actual_oid text;normalized text;
+ authoritative_owner oid;owner_privileged boolean;attribute text;actual_acl text[];expected_acl text[];
 begin
+ select proowner into authoritative_owner from pg_proc where oid=to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)');
+ if authoritative_owner is null then raise exception 'EIC_SALDI_GUARD signature=public.fatture_ricevute_saldi(uuid,integer) attribute=missing normalized_md5=00000000000000000000000000000000' using errcode='55000';end if;
+ select rolsuper or rolbypassrls into owner_privileged from pg_roles where oid=authoritative_owner;
+ if owner_privileged is not true or exists(select 1 from pg_roles client where client.rolname in('anon','authenticated','service_role')
+   and (client.oid=authoritative_owner or pg_has_role(client.oid,authoritative_owner,'MEMBER'))) then
+  raise exception 'EIC_SALDI_GUARD signature=public.fatture_ricevute_saldi(uuid,integer) attribute=owner_privileges normalized_md5=00000000000000000000000000000000' using errcode='55000';end if;
  for r in select * from(values
 ('private.fornitore_quote_banca(uuid,uuid,uuid)','64e84c2e2dc3b75fac5fcd2d5665c081','64e84c2e2dc3b75fac5fcd2d5665c081',false,'{postgres=X/postgres}'),
 ('private.fatture_ricevute_calcola_saldi(uuid,integer,uuid)','26ae9f94fcf1c468fd514b11b0ee4e72','ac397fa46b7d089efc870fc3eca55c6e',true,'{postgres=X/postgres}'),
@@ -23,14 +30,14 @@ begin
   target:=r.signature;
   for m in select * from(values('1436620','public.fatture_ricevute_saldi(uuid,integer)'),('1025040','public.dettaglio_pagamento_costo(uuid)'),('1376976','public.fornitore_quote_per_scadenze(uuid)'))v(live_oid,public_signature)loop
    actual_oid:=to_regprocedure(m.public_signature)::oid::text;
-   if actual_oid is null then raise exception 'Missing saldi public identity: %',m.public_signature;end if;
+   if actual_oid is null then raise exception 'EIC_SALDI_GUARD signature=% attribute=missing normalized_md5=00000000000000000000000000000000',m.public_signature using errcode='55000';end if;
    foreach normalized in array array['guard','raw','rls'] loop
     target:=replace(target,'commercial_'||normalized||'_rpc_'||m.live_oid||'(','commercial_'||normalized||'_rpc_'||actual_oid||'(');
    end loop;
   end loop;
-  select f.prosrc,f.prosecdef,f.proacl::text acl,rol.rolname owner,f.proconfig into p
+  select f.prosrc,f.prosecdef,f.proacl acl,f.proowner owner_oid,f.proconfig into p
    from pg_proc f join pg_roles rol on rol.oid=f.proowner where f.oid=to_regprocedure(target);
-  if not found then raise exception 'Missing saldi dependency: %',target;end if;
+  if not found then raise exception 'EIC_SALDI_GUARD signature=% attribute=missing normalized_md5=00000000000000000000000000000000',target using errcode='55000';end if;
   normalized:=p.prosrc;
   for m in select * from(values('1436620','public.fatture_ricevute_saldi(uuid,integer)'),('1025040','public.dettaglio_pagamento_costo(uuid)'),('1376976','public.fornitore_quote_per_scadenze(uuid)'))v(live_oid,public_signature)loop
    actual_oid:=to_regprocedure(m.public_signature)::oid::text;
@@ -38,13 +45,37 @@ begin
    normalized:=replace(normalized,'commercial_raw_rpc_'||actual_oid||'(','commercial_raw_rpc_'||m.live_oid||'(');
    normalized:=replace(normalized,'commercial_rls_rpc_'||actual_oid||'(','commercial_rls_rpc_'||m.live_oid||'(');
   end loop;
-  if md5(normalized) not in(r.before_hash,r.after_hash)
-    or p.prosecdef is distinct from r.definer or p.acl is distinct from r.acl
-    or p.owner<>'postgres' or p.proconfig is distinct from array['search_path=""']::text[] then
-   raise exception 'Revisionare dipendenza saldi ricevute: %',r.signature;end if;
+  -- Compare the reviewed logical privileges, not the environment's owner name
+  -- or aclitem textual ordering. No client/grant option/grantor is added.
+  expected_acl:=array['@owner:EXECUTE:false'];
+  if strpos(r.acl,'authenticated=')>0 then expected_acl:=array_append(expected_acl,'authenticated:EXECUTE:false');end if;
+  if strpos(r.acl,'service_role=')>0 then expected_acl:=array_append(expected_acl,'service_role:EXECUTE:false');end if;
+  select array_agg(v order by v collate "C") into expected_acl from unnest(expected_acl)v;
+  select array_agg(case when a.grantee=authoritative_owner then '@owner' else coalesce(g.rolname,'PUBLIC') end||':'||a.privilege_type||':'||a.is_grantable::text
+    order by (case when a.grantee=authoritative_owner then '@owner' else coalesce(g.rolname,'PUBLIC') end||':'||a.privilege_type||':'||a.is_grantable::text) collate "C")
+    into actual_acl from aclexplode(coalesce(p.acl,acldefault('f',p.owner_oid)))a left join pg_roles g on g.oid=a.grantee;
+  attribute:=case when md5(normalized) not in(r.before_hash,r.after_hash) then 'body'
+    when p.prosecdef is distinct from r.definer then 'security_mode'
+    when p.owner_oid is distinct from authoritative_owner then 'owner'
+    when p.proconfig is distinct from array['search_path=""']::text[] then 'search_path'
+    when actual_acl is distinct from expected_acl or exists(select 1 from aclexplode(coalesce(p.acl,acldefault('f',p.owner_oid)))a where a.grantor<>authoritative_owner) then 'acl' end;
+  if attribute is not null then raise exception 'EIC_SALDI_GUARD signature=% attribute=% normalized_md5=%',target,attribute,md5(normalized) using errcode='55000';end if;
  end loop;
 end $guard$;
-do $new_guard$ declare p record;begin select prosrc,proacl::text acl,prosecdef,proowner,proconfig into p from pg_proc where oid=to_regprocedure('private.fatture_ricevute_netto_originario(uuid,integer,uuid)');if found and(md5(p.prosrc)<>'efe45634097365f9457146cae05d7f34' or p.acl<>'{postgres=X/postgres}' or p.prosecdef is not true or p.proowner<>'postgres'::regrole or p.proconfig is distinct from array['search_path=""']::text[])then raise exception 'Unexpected netto projection';end if;end $new_guard$;
+do $new_guard$
+declare p record;authoritative_owner oid;attribute text;
+begin
+ select proowner into authoritative_owner from pg_proc where oid='public.fatture_ricevute_saldi(uuid,integer)'::regprocedure;
+ select prosrc,proacl acl,prosecdef,proowner,proconfig into p from pg_proc where oid=to_regprocedure('private.fatture_ricevute_netto_originario(uuid,integer,uuid)');
+ if found then
+  attribute:=case when md5(p.prosrc)<>'efe45634097365f9457146cae05d7f34' then 'body'
+    when p.prosecdef is not true then 'security_mode' when p.proowner is distinct from authoritative_owner then 'owner'
+    when p.proconfig is distinct from array['search_path=""']::text[] then 'search_path'
+    when (select count(*) from aclexplode(coalesce(p.acl,acldefault('f',p.proowner))))<>1
+      or not exists(select 1 from aclexplode(coalesce(p.acl,acldefault('f',p.proowner)))a where a.grantee=authoritative_owner and a.grantor=authoritative_owner and a.privilege_type='EXECUTE' and not a.is_grantable) then 'acl' end;
+  if attribute is not null then raise exception 'EIC_SALDI_GUARD signature=private.fatture_ricevute_netto_originario(uuid,integer,uuid) attribute=% normalized_md5=%',attribute,md5(p.prosrc) using errcode='55000';end if;
+ end if;
+end $new_guard$;
 create or replace function private.fatture_ricevute_netto_originario(p_company_id uuid,p_anno integer,p_fattura uuid)returns table(id uuid,dovuto numeric)language sql stable security definer set search_path='' as $netto$
   with fatture as materialized (
     select f.id, f.company_cost_id, f.pagata_il, f.netto_a_pagare, f.totale_documento,
@@ -150,6 +181,12 @@ create or replace function private.fatture_ricevute_netto_originario(p_company_i
   ) select n.id, round(n.netto,2) from netti n;
 $netto$;
 revoke all on function private.fatture_ricevute_netto_originario(uuid,integer,uuid)from public,anon,authenticated,service_role;
+do $projection_owner$
+declare authoritative_owner name;
+begin
+ select r.rolname into authoritative_owner from pg_proc p join pg_roles r on r.oid=p.proowner where p.oid='public.fatture_ricevute_saldi(uuid,integer)'::regprocedure;
+ execute format('alter function private.fatture_ricevute_netto_originario(uuid,integer,uuid) owner to %I',authoritative_owner);
+end $projection_owner$;
 do $patch$
 declare d text;
 begin

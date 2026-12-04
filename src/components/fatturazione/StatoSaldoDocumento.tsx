@@ -8,5 +8,5 @@ export function StatoSaldoDocumento({documento,className}:{documento:DocumentoFi
  const t=useT();
  return importataSaldoDaVerificare(documento)
   ? <Badge variant="outline" className={className}>{t('Da verificare')}</Badge>
-  : <StatoBadge stato={documento.stato} className={className}/>;
+  : <><StatoBadge stato={documento.stato} className={className}/>{documento.incasso_esterno_da_verificare && <Badge variant="outline" className={className}>{t("Da verificare")} · Fatture in Cloud</Badge>}</>;
 }

@@ -1,3 +1,4 @@
+import { fatturaCanonicaForecast } from "./fatturaCanonicaForecast.ts";
 /**
  * Il caricamento del Previsionale di cassa: le diciotto fonti lette a pagine e
  * messe insieme da buildForecastLedger (08/11/2026).
@@ -24,6 +25,7 @@ import {
   resolveOpeningBalance,
   portaSaldoAOggi,
   toCents,
+  type InvoiceRow,
   type BankRow,
   type CostPaymentRow,
   type EffettoRow,
@@ -197,12 +199,13 @@ export async function loadForecastDataset(
       label: "Fatture",
       build: () =>
         scoped(
-          "invoices",
-          "id,total,paid_amount,due_date,status,invoice_number,client_company_name,order_id,document_type,payment_date,deleted_at,issue_date,tax_amount,credited_invoice_id",
+          "documenti_fiscali_elenco_operativo",
+          "id,total:totale_documento,paid_amount:importo_pagato,due_date:data_scadenza,status:stato,invoice_number:numero,client_company_name:elenco_cliente,order_id:ordine_id,document_type:tipo,payment_date:pagato_at,deleted_at,issue_date:data_emissione,tax_amount:iva_totale,credited_invoice_id:documento_correlato_id",
         )
+          .eq("origine", "importata")
           .is("deleted_at", null)
-          .neq("status", "draft")
-          .neq("status", "cancelled"),
+          .neq("stato", "bozza")
+          .neq("stato", "annullata"),
     },
     {
       key: "costs",
@@ -257,7 +260,7 @@ export async function loadForecastDataset(
       label: "Scadenzario",
       build: () =>
         scoped(
-          "scadenze",
+          "scadenze_incassi_canonici",
           "id,description,amount,paid_amount,due_date,direction,status,cost_id,invoice_id,order_item_id,order_id,notes,is_previsionale,rata_numero",
         ).neq("status", "annullata"),
     },
@@ -426,8 +429,9 @@ export async function loadForecastDataset(
     })(),
     ...sources.map(async (source) => {
       try {
+        const rows = await readForecastPages(source.build);
         Object.assign(s, {
-          [source.key]: await readForecastPages(source.build),
+          [source.key]: source.key === "invoices" ? (rows as InvoiceRow[]).map(fatturaCanonicaForecast) : rows,
         });
       } catch {
         issues.push(source.label);

@@ -22,7 +22,7 @@ create function private.incasso_importato_ricevuta(p_company uuid,p_invoice uuid
  p_payload jsonb default null,p_pagamento uuid default null,p_sigilla boolean default false)
 returns jsonb language plpgsql security definer set search_path='' as $f$
 declare precedente private.incassi_importati_richieste; pagamento public.invoice_payments;
- fattura_budget public.invoices; pagamenti_locali numeric; note_credito numeric; budget numeric;
+ fattura_budget public.invoices; pagamenti_locali numeric; note_credito numeric; budget numeric; banca_certificata numeric;
 begin
  if auth.uid() is null or p_key is null or p_company is null or p_invoice is null
   or public.user_can_access_company(p_company) is not true
@@ -84,7 +84,17 @@ begin
  -- gli incassi locali: né la somma né il massimo possono attestare la realtà.
  -- Nessuna riattivazione del push e nessun dato esterno viene riscritto.
  if fattura_budget.external_provider is distinct from 'xml_import' and coalesce(fattura_budget.paid_amount,0)>0 then
-  raise exception 'Saldo esterno e incassi locali senza provenienza certa: verifica la riconciliazione prima di aggiungere un incasso.' using errcode='PT409';end if;
+  -- Eccezione stretta: soltanto la baseline bancaria privata, ancora collegata
+  -- alla riconciliazione e al suo pagamento locale, ha provenienza dimostrata.
+  select coalesce(sum(a.amount),0) into banca_certificata from private.bank_imported_allocations a
+   join public.bank_reconciliations r on r.id=a.reconciliation_id and r.company_id=a.company_id
+    and r.invoice_id=a.invoice_id and r.unmatched_at is null and r.matched_amount=a.amount
+   where a.company_id=p_company and a.invoice_id=p_invoice and a.reversed_at is null
+    and exists(select 1 from public.invoice_payments p where p.company_id=a.company_id and p.invoice_id=a.invoice_id
+      and p.reference='recon:'||a.reconciliation_id::text and p.amount=a.amount);
+  if abs(coalesce(fattura_budget.paid_amount,0)-banca_certificata)>0.004 then
+   raise exception 'Saldo esterno e incassi locali senza provenienza certa: verifica la riconciliazione prima di aggiungere un incasso.' using errcode='PT409';end if;
+ end if;
  if note_credito::text in ('NaN','Infinity','-Infinity') then raise exception 'Note di credito da verificare.' using errcode='23514';end if;
  budget:=greatest(0,round(fattura_budget.total-note_credito,2));
  if greatest(coalesce(fattura_budget.paid_amount,0),pagamenti_locali,0)>budget then

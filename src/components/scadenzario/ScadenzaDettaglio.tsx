@@ -30,7 +30,7 @@ interface Abbinamento {
  * commessa, gli incassi o pagamenti registrati e il bonifico abbinato. Ogni
  * voce porta alla sua scheda; il bonifico si apre in Tesoreria.
  */
-export function ScadenzaDettaglio({ scadenza: s, onClose, onMarkPaid, onAnnullaIncasso, onNota, onModifica, onAnnullaScadenza, pagaSulPosto, effetti }: {
+export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, onAnnullaIncasso, onNota, onModifica, onAnnullaScadenza, pagaSulPosto, effetti }: {
   scadenza: Scadenza;
   onClose: () => void;
   onMarkPaid: (s: Scadenza) => void;
@@ -45,6 +45,18 @@ export function ScadenzaDettaglio({ scadenza: s, onClose, onMarkPaid, onAnnullaI
   effetti?: Effetto[];
 }) {
   const tr = useT();
+  const richiedeSaldo = !scadenzaDaFonte(originale) && !!originale.invoice_id && originale.direction === "entrata";
+  const saldoCanonico = useQuery({
+    queryKey: ["scadenza-dettaglio", "saldo-canonico", originale.company_id, originale.id],
+    enabled: richiedeSaldo,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("scadenze_incassi_canonici" as never).select("*").eq("company_id", originale.company_id).eq("id", originale.id).maybeSingle();
+      if (error) throw error;
+      return data as unknown as Partial<Scadenza> | null;
+    },
+  });
+  const s = saldoCanonico.data?.id === originale.id && saldoCanonico.data?.company_id === originale.company_id ? { ...originale, ...saldoCanonico.data } : originale;
+  const saldoNonDisponibile = richiedeSaldo && (saldoCanonico.isPending || saldoCanonico.isError || !saldoCanonico.data);
   const daFonte = scadenzaDaFonte(s);
   const entrata = s.direction === "entrata";
   const residuo = Math.max(0, Math.round((s.amount - s.paid_amount) * 100) / 100);
@@ -94,7 +106,7 @@ export function ScadenzaDettaglio({ scadenza: s, onClose, onMarkPaid, onAnnullaI
     queryKey: ["scadenza-dettaglio", "altre", s.id, s.invoice_id, s.cost_id],
     enabled: !daFonte && !!(s.invoice_id || s.cost_id),
     queryFn: async () => {
-      let q = supabase.from("scadenze").select("id, due_date, amount, paid_amount, status, direction")
+      let q = supabase.from("scadenze_incassi_canonici" as never).select("id, due_date, amount, paid_amount, status, direction")
         .eq("company_id", s.company_id).neq("id", s.id).neq("status", "annullata");
       q = s.invoice_id ? q.eq("invoice_id", s.invoice_id) : q.eq("cost_id", s.cost_id!);
       const { data, error } = await q.order("due_date", { ascending: true }).limit(24);
@@ -148,6 +160,7 @@ export function ScadenzaDettaglio({ scadenza: s, onClose, onMarkPaid, onAnnullaI
                 <Badge variant="outline" className={CLASSE_TONO[stato.tono]}>{tr(stato.label)}</Badge>
               </div>
             </div>
+            {saldoNonDisponibile && <p role="status" className="text-xs text-amber-800">{tr("Da verificare")}</p>}
             {s.status !== "annullata" && (
               <div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={entrata ? tr("Quanto è incassato") : tr("Quanto è pagato")}>
@@ -260,7 +273,7 @@ export function ScadenzaDettaglio({ scadenza: s, onClose, onMarkPaid, onAnnullaI
             {onAnnullaScadenza && !percheScadenzaNonModificabile(s) && <Button variant="outline" onClick={() => onAnnullaScadenza(s)}>{tr("Annulla scadenza")}</Button>}
             {/* Per le scadenze da fonte la frase sopra dice già dove si modifica: niente doppione. */}
             {percheScadenzaNonModificabile(s) && !daFonte && <p className="w-full text-xs text-muted-foreground">{percheScadenzaNonModificabile(s)}</p>}
-            {(aperta || daFonte) && <Button onClick={() => onMarkPaid(s)}><CreditCard className="mr-1 h-4 w-4" />{pagaSulPosto?.(s) ? tr("Paga") : daFonte ? tr("Apri fonte") : entrata ? tr("Incassa") : tr("Paga")}</Button>}
+            {(aperta || daFonte) && <Button disabled={saldoNonDisponibile} onClick={() => onMarkPaid(s)}><CreditCard className="mr-1 h-4 w-4" />{pagaSulPosto?.(s) ? tr("Paga") : daFonte ? tr("Apri fonte") : entrata ? tr("Incassa") : tr("Paga")}</Button>}
             {onAnnullaIncasso && siAnnullaIncasso(s) && <Button variant="outline" onClick={() => onAnnullaIncasso(s)}><Undo2 className="mr-1 h-4 w-4" />{tr("Annulla incasso")}</Button>}
             {s.invoice_id && !nativa.isPending && <Button variant="outline" asChild><Link to={linkFattura(s.invoice_id, !!nativa.data)}>{tr("Apri la fattura")}</Link></Button>}
             {s.order_id && <Button variant="outline" asChild><Link to={linkCommessa(s.order_id)}>{tr("Apri la commessa")}</Link></Button>}
