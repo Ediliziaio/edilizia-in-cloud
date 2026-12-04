@@ -83,6 +83,8 @@ export interface InstallmentRow {
   order?: OrderRow | null;
 }
 export interface InvoiceRow {
+  /** Canonical deadline source cannot prove a complete net payment plan. */
+  payment_plan_review_required?: boolean;
   id: string;
   total: Money;
   paid_amount: Money;
@@ -150,6 +152,13 @@ export interface SupplierInstallmentRow {
   stato: string;
 }
 export interface DeadlineRow {
+  /** Set exclusively by the canonical-source adapter after exact net quadrature. */
+  credit_note_applied?: boolean;
+  piano_nc_da_verificare?: boolean;
+  financial_review_required?: boolean;
+  /** Minimal authorized values from scadenze_saldi_operativi, not invoice raw access. */
+  fattura_netto_canonico?: Money;
+  fattura_incassato_canonico?: Money;
   id: string;
   description: string;
   amount: Money;
@@ -772,7 +781,7 @@ export function buildForecastLedger(
   const invoiceDeadlines = new Set(
     s.deadlines
       .filter(
-        (d) => d.invoice_id && (!closed(d.status) || d.rata_numero != null),
+        (d) => d.invoice_id && !d.financial_review_required && (!closed(d.status) || d.rata_numero != null),
       )
       .map((d) => d.invoice_id),
   );
@@ -783,7 +792,7 @@ export function buildForecastLedger(
   for (const d of [...s.deadlines].sort((a, b) =>
     (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
   )) {
-    if (closed(d.status) || !d.invoice_id) continue;
+    if (closed(d.status) || !d.invoice_id || d.credit_note_applied || d.financial_review_required) continue;
     const quota = Math.min(
       notaResidua.get(d.invoice_id) ?? 0,
       Math.max(0, toCents(d.amount) - toCents(d.paid_amount)),
@@ -887,7 +896,7 @@ export function buildForecastLedger(
     linked: boolean,
   ): boolean => !!orderId && !linked && ordersWithOpenRate.has(orderId);
   for (const d of s.deadlines) {
-    if (closed(d.status)) continue;
+    if (closed(d.status) || d.financial_review_required) continue;
     // The actual invoice state takes precedence over a stale automatic deadline.
     const invoice = d.invoice_id ? invoices.get(d.invoice_id) : undefined;
     if (invoice && (closed(invoice.status) || invoice.deleted_at)) continue;
@@ -901,7 +910,7 @@ export function buildForecastLedger(
       continue;
     // Il dovuto della fattura è al netto delle note di credito collegate.
     const noteFattura =
-      invoice && !creditNote(invoice.document_type)
+      invoice && !creditNote(invoice.document_type) && !d.credit_note_applied
         ? (notaSuScadenza.get(d.id) ?? 0)
         : 0;
     const amount = Math.max(
@@ -941,9 +950,23 @@ export function buildForecastLedger(
       ...(duplicate ? { possibleDuplicate: true, note: duplicateNote } : {}),
     });
   }
+  // Scadenzario-only readers may legitimately have no InvoiceRow at all.
+  // The finite authorized DTO supplies the two financial facts, without a
+  // fabricated invoice, gross amount or date. Prefer the visible invoice source.
+  const reviewedWithoutInvoice = new Map<string, DeadlineRow[]>();
+  for (const d of s.deadlines) if (d.financial_review_required && d.invoice_id && !invoices.has(d.invoice_id)) reviewedWithoutInvoice.set(d.invoice_id, [...(reviewedWithoutInvoice.get(d.invoice_id) ?? []), d]);
+  for (const [invoiceId, group] of reviewedWithoutInvoice) {
+    const valid = (value: Money | undefined): value is number | string => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+    const first = group[0];
+    const reliable = group.every(d => valid(d.fattura_netto_canonico) && valid(d.fattura_incassato_canonico) && toCents(d.fattura_netto_canonico) === toCents(first.fattura_netto_canonico ?? null) && toCents(d.fattura_incassato_canonico) === toCents(first.fattura_incassato_canonico ?? null));
+    warnings.add("Piano rate con nota di credito da verificare: residuo della fattura conservato senza assegnare date non dimostrate.");
+    if (!reliable) { warnings.add("Saldo della fattura non disponibile: verifica il documento prima di usare questa previsione."); continue; }
+    add({ id: `scadenza-fonte:${invoiceId}`, description: `${first.description} – piano scadenze da verificare`, counterparty: '', category: 'clienti', direction: 'in', cents: Math.max(0, toCents(first.fattura_netto_canonico ?? null) - toCents(first.fattura_incassato_canonico ?? null)), date: null, source: 'Scadenzario', href: '/azienda/scadenzario', estimated: false, note: 'Piano rate con nota di credito da verificare.' });
+  }
   for (const i of s.invoices) {
     if (i.deleted_at || ["cancelled", "draft"].includes(i.status)) continue;
     const isCredit = creditNote(i.document_type);
+    if (i.payment_plan_review_required) warnings.add("Piano rate con nota di credito da verificare: residuo della fattura conservato senza assegnare date non dimostrate.");
     // Nota di credito collegata a una fattura: pesa come riduzione del credito
     // (tolta dalla fattura), non come documento a sé — né in uscita né altro.
     if (isCredit && i.credited_invoice_id) continue;
@@ -961,7 +984,8 @@ export function buildForecastLedger(
         ...(isCredit
           ? { cents: Math.max(0, toCents(i.total) - toCents(i.paid_amount)) }
           : incomeCash(residuoCents, i.order_id)),
-        date: i.due_date,
+        date: i.payment_plan_review_required ? null : i.due_date,
+        ...(i.payment_plan_review_required ? { note: "Piano rate con nota di credito da verificare." } : {}),
         source: "Fattura",
         href: `/azienda/documenti/importata/${i.id}`,
         orderId: i.order_id,

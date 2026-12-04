@@ -5,6 +5,7 @@ All containers use network none; fixtures are synthetic and rolled back.
 """
 from pathlib import Path
 import hashlib,json,os,re,subprocess,sys
+from migration_history_diagnostics import received_policy_diagnostics
 ROOT=Path(__file__).resolve().parents[1]
 CANONICAL=ROOT/'scripts/test-migration-history.py'
 FIXTURE=ROOT/'scripts/fixtures/commercial-financial-activation.sql'
@@ -13,6 +14,8 @@ if subprocess.run(['docker','info','--format','{{.ServerVersion}}'],text=True,ca
  raise SystemExit(2)
 def arcore_diagnostics(stderr):
  # Only controlled contract codes and catalog identifiers, never SQL/context.
+ policy = received_policy_diagnostics(stderr)
+ if policy:return policy
  for line in stderr.splitlines():
   if not re.search(r'(?:^|\s)ERROR:\s',line):continue
   code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION|INSTALLMENT)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
@@ -86,7 +89,7 @@ if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
 hook=r"""        stage = 'post_replay_arcore_real_activation'
         try:
-            for contract_fixture in [Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql']:
+            for contract_fixture in [Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql']:
                 sql('\\set VERBOSITY verbose\n'+contract_fixture.read_text())
         except subprocess.CalledProcessError as exc:
             import re as _re

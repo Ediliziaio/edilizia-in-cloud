@@ -1,3 +1,4 @@
+import { scadenzeCanonicheForecast } from './scadenzeCanonicheForecast.ts';
 import { fatturaCanonicaForecast } from "./fatturaCanonicaForecast.ts";
 /**
  * Il caricamento del Previsionale di cassa: le diciotto fonti lette a pagine e
@@ -260,8 +261,8 @@ export async function loadForecastDataset(
       label: "Scadenzario",
       build: () =>
         scoped(
-          "scadenze_incassi_canonici",
-          "id,description,amount,paid_amount,due_date,direction,status,cost_id,invoice_id,order_item_id,order_id,notes,is_previsionale,rata_numero",
+          "scadenze_saldi_operativi",
+          "id,description,amount,paid_amount,due_date,direction,status,cost_id,invoice_id,order_item_id,order_id,notes,is_previsionale,rata_numero,piano_nc_da_verificare,credit_note_applied,fattura_netto_canonico,fattura_incassato_canonico",
         ).neq("status", "annullata"),
     },
     {
@@ -497,6 +498,7 @@ export async function loadForecastDataset(
       }
     })(),
   ]);
+  Object.assign(s, scadenzeCanonicheForecast(s.deadlines, s.invoices));
   // Le righe della funzione sono piatte: la commessa torna nell'oggetto `order` come prima.
   s.installments = (s.installments as unknown as Array<Record<string, unknown>>).map((r) =>
     r.order

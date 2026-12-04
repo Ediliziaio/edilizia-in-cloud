@@ -38,9 +38,10 @@ do $dependencies$declare d record;p record;o oid;target text;actual text[];begin
  end loop;
 end $dependencies$;
 do $new$declare d text:=$ddl$create or replace function private.ricevute_reader_policy_contract() returns void language plpgsql stable security definer set search_path=pg_catalog,public as $body$
-declare e record;p record;t record;roles text[];
+declare e record;p record;t record;roles text[];policy_id integer:=0;attribute text;actual text;expected text;
 begin
- if(select count(*)from pg_catalog.pg_policy where polrelid in('public.fatture_ricevute'::regclass,'public.company_costs'::regclass,'public.rate_fornitori'::regclass)and polcmd in('r','*'))<>14 then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT count';end if;
+ select count(*)::text into actual from pg_catalog.pg_policy where polrelid in('public.fatture_ricevute'::regclass,'public.company_costs'::regclass,'public.rate_fornitori'::regclass)and polcmd in('r','*');
+ if actual<>'14'then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT relation=all policy=0 attribute=count actual_md5=% expected_md5=%',md5(actual),md5('14');end if;
  for e in select *from(values
 ('company_costs','Company admins can manage their costs','*',true,array['PUBLIC']::text[],'(( SELECT has_role(( SELECT auth.uid() AS uid), ''company_admin''::app_role) AS has_role) AND (company_id = ( SELECT get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id)))'),
 ('company_costs','Permesso costi: legge','r',true,array['authenticated']::text[],'(company_id IN ( SELECT unnest((aziende_con_permesso(''can_view_costs''::text) || aziende_con_permesso(''can_manage_purchasing''::text))) AS unnest))'),
@@ -58,17 +59,23 @@ begin
 ('rate_fornitori','rate_fornitori_lettura','r',true,array['authenticated']::text[],'(EXISTS ( SELECT 1
    FROM company_costs c
   WHERE (c.id = rate_fornitori.company_cost_id)))'))v(relation,policy,command,perm_flag,role_names,qual)loop
+  policy_id:=policy_id+1;
   select *into t from pg_catalog.pg_class where oid=to_regclass('public.'||e.relation);
-  if t.relrowsecurity is not true or t.relforcerowsecurity is not false then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT rls';end if;
+  if t.relrowsecurity is not true or t.relforcerowsecurity is not false then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT relation=% policy=% attribute=rls actual_md5=% expected_md5=%',e.relation,policy_id,md5(coalesce(t.relrowsecurity::text,'null')||':'||coalesce(t.relforcerowsecurity::text,'null')),md5('true:false');end if;
   select *into p from pg_catalog.pg_policy where polrelid=t.oid and polname=e.policy;
-  if not found then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT missing';end if;
+  if not found then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT relation=% policy=% attribute=missing actual_md5=% expected_md5=%',e.relation,policy_id,md5('missing'),md5('present');end if;
   select array_agg(coalesce(pr.rolname,'PUBLIC')order by coalesce(pr.rolname,'PUBLIC')collate "C")into roles from unnest(p.polroles)rr(id)left join pg_catalog.pg_roles pr on pr.oid=rr.id;
-  if p.polcmd::text is distinct from e.command or p.polpermissive is distinct from e.perm_flag or roles is distinct from e.role_names or pg_catalog.pg_get_expr(p.polqual,p.polrelid)is distinct from e.qual then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT definition';end if;
+  attribute:=null;
+  if p.polcmd::text is distinct from e.command then attribute:='command';actual:=p.polcmd::text;expected:=e.command;
+  elsif p.polpermissive is distinct from e.perm_flag then attribute:='permissive';actual:=p.polpermissive::text;expected:=e.perm_flag::text;
+  elsif roles is distinct from e.role_names then attribute:='roles';actual:=roles::text;expected:=e.role_names::text;
+  elsif pg_catalog.pg_get_expr(p.polqual,p.polrelid)is distinct from e.qual then attribute:='qual';actual:=pg_catalog.pg_get_expr(p.polqual,p.polrelid);expected:=e.qual;end if;
+  if attribute is not null then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT relation=% policy=% attribute=% actual_md5=% expected_md5=%',e.relation,policy_id,attribute,md5(coalesce(actual,'<null>')),md5(coalesce(expected,'<null>'));end if;
  end loop;
 end
 $body$;$ddl$;o oid;p record;a record;normalized text;actual text[];expected text[];begin
  select proowner into o from pg_proc where oid='public.fatture_ricevute_saldi(uuid,integer)'::regprocedure;
- select *into p from pg_proc where oid=to_regprocedure('private.ricevute_reader_policy_contract()');if found then normalized:=p.prosrc;normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid||'(','commercial_raw_rpc_1436620(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid||'(','commercial_raw_rpc_1025040(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid||'(','commercial_raw_rpc_1376976(');if md5(normalized)<>'2887bf0071bbc91e490c5b6cdaff92ea' or not p.prosecdef or p.proowner<>o or p.provolatile<>'s' or (select lanname from pg_language where oid=p.prolang)<>'plpgsql' or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]then raise exception 'EIC_RECEIVED_FINITE_GUARD helper';end if;
+ select *into p from pg_proc where oid=to_regprocedure('private.ricevute_reader_policy_contract()');if found then normalized:=p.prosrc;normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid||'(','commercial_raw_rpc_1436620(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid||'(','commercial_raw_rpc_1025040(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid||'(','commercial_raw_rpc_1376976(');if md5(normalized)<>'84810be63b2c74dfe1667a8ec1628c8d' or not p.prosecdef or p.proowner<>o or p.provolatile<>'s' or (select lanname from pg_language where oid=p.prolang)<>'plpgsql' or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]then raise exception 'EIC_RECEIVED_FINITE_GUARD helper';end if;
 expected:=array['@owner:EXECUTE:false'];select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into actual from aclexplode(coalesce(p.proacl,acldefault('f',o)))x left join pg_roles g on g.oid=x.grantee;if actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',o)))x where x.grantor<>o)then raise exception 'EIC_RECEIVED_FINITE_GUARD helper_acl';end if;end if;
  d:=replace(d,'commercial_raw_rpc_1436620(','commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid||'(');
  d:=replace(d,'commercial_raw_rpc_1025040(','commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid||'(');

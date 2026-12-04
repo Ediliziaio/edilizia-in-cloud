@@ -918,6 +918,9 @@ function ScadenzarioContenuto() {
       {scadenzaAperta && (
         <ScadenzaDettaglio
           scadenza={scadenzaAperta}
+          solaLettura={permessi.solaLettura}
+          puoAprireFatture={permessi.canViewBilling}
+          fonteAccessibile={scadenzaAperta.auto_source === "fonte_costo" ? permessi.canViewCosts : scadenzaAperta.auto_source === "fonte_commessa" ? permessi.canViewOrders : permessi.canViewBilling}
           effetti={effettiRiga.get(scadenzaAperta.id)}
           onClose={() => setDettaglio(null)}
           onMarkPaid={(x) => { setDettaglio(null); apriPagamento(x); }}

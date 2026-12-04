@@ -16,7 +16,7 @@ Sono stati estesi i moduli esistenti. Non sono stati aggiunti un secondo gestion
 - Richiesta idempotente, recupero dell'esito incerto e protezione dopo l'annullo. Uno stesso identificativo con dati diversi viene respinto.
 - Budget comune per incasso manuale e bancario, sotto lock della fattura. I movimenti bancari verificano riconciliazione, azienda, documento e importo effettivi. Una provenienza esterna ambigua non autorizza nuovo denaro.
 - Scadenze e previsionale leggono i pagamenti canonici con ripartizione FIFO: non attribuiscono due volte un pagamento alle rate, e una nota di credito totale certa annulla la proiezione delle rate senza inventare un rimborso.
-- In corso di validazione: convergenza del comando scadenzario sullo stesso ledger, annullo e ordine uniforme dei lock; facade minime per leggere saldi autorizzati senza aprire accesso a prima nota, banca o costi riservati.
+- Implementata nel candidato, in attesa del replay integrale: convergenza del comando scadenzario sullo stesso ledger, annullo e ordine uniforme dei lock; facade minime per leggere saldi autorizzati senza aprire accesso a prima nota, banca o costi riservati. Il lock finanziario dedicato evita di richiedere il permesso generale di modifica della fattura a chi possiede già quello di incasso.
 - Invalidazione mirata delle query collegate. Corretto l'autosalvataggio delle note: un flush vuoto non avvia refetch; una scrittura già accettata viene pubblicata anche se quella successiva fallisce.
 
 ## Ordini e costi
@@ -38,7 +38,7 @@ Il matching esistente tra fattura, DDT e ODA è stato preservato. I prezzi ODA v
 
 ## Database e API
 
-Migrazioni candidate del giorno `20290811`: 100000 incassi importati; 110000 economia ODA; 111000 costo netto ricezione; 120000 importazione atomica; 130000 saldi ricevute; 140000 lettori prezzi; 150000 proiezione importate; 160000 budget bancario; 170000 proiezione scadenze; 180000 raccordo writer scadenze; 190000 lettori finanziari finiti; 200000 lock annullo.
+Migrazioni candidate del giorno `20290811`: 100000 incassi importati; 110000 economia ODA; 111000 costo netto ricezione; 120000 importazione atomica; 130000 saldi ricevute; 140000 lettori prezzi; 150000 proiezione importate; 160000 budget bancario; 170000 proiezione scadenze; 180000 raccordo writer scadenze; 190000 lettori finanziari finiti; 200000 lock annullo; 210000 lock finanziario con autorizzazione circoscritta.
 
 Tabelle coinvolte: invoices, invoice_payments, prima_nota_entries, scadenze, purchase_orders, purchase_order_items, fatture_ricevute, rate_fornitori, company_costs e riconciliazioni esistenti. Le nuove ricevute sono private e circoscritte alle richieste. Nessuna migrazione di utenti, ruoli reali o permessi globali.
 
@@ -50,7 +50,7 @@ L'audit aggregato READ ONLY ha trovato 298 fatture importate storicamente «paid
 
 ## Verifiche e misure
 
-La matrice aggiornata è in `validazione.md`. Sono obbligatori replay integrale della storia con Auth/Storage/RLS/trigger reali, fixture contabili con utenti sintetici, prove concorrenti PostgreSQL, unit/UI, TypeScript, lint e build sull'esatto candidato integrato. Una fixture ridotta con PN simulata non viene presentata come prova della catena completa.
+La matrice aggiornata è in `validazione.md`. Il file `file-modificati.txt` elenca le differenze del candidato rispetto al main integrato. Sono obbligatori replay integrale della storia con Auth/Storage/RLS/trigger reali, fixture contabili con utenti sintetici, prove concorrenti PostgreSQL, unit/UI, TypeScript, lint e build sull'esatto candidato integrato. Una fixture ridotta con PN simulata non viene presentata come prova della catena completa.
 
 Benchmark sintetico locale: ricalcolo sconto su 200 righe 362 ms nel primo campione, 238 ms in una ripetizione; un campione CI ha impiegato 416 ms. Non sono misure di produzione né un confronto prima/dopo su carico reale. Nessun test di carico è stato lanciato sulle aziende.
 
@@ -66,4 +66,4 @@ Benchmark sintetico locale: ricalcolo sconto su 200 righe 362 ms nel primo campi
 
 ## Rilascio e recupero
 
-Procedura dettagliata in `rilascio-e-rollback.md`. L'ultimo stato di main, CI, ledger e sito dovrà essere aggiunto solo dopo verifica effettiva. Un errore in un controllo critico impedisce il rilascio del candidato.
+Procedura dettagliata in `rilascio-e-rollback.md`. L'ultimo stato di main, CI, ledger e sito dovrà essere aggiunto solo dopo verifica effettiva. Un workflow di solo replay accelera la diagnostica su tag separati e non contiene deploy o credenziali; non sostituisce la CI completa. Un errore in un controllo critico impedisce il rilascio del candidato.

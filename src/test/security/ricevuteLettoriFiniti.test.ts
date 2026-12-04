@@ -104,7 +104,7 @@ it('costi autorizzati conservano dettaglio e quote, restrizione nativa si applic
 });
 it('deriva RLS futura blocca le facade prima di elevare',async()=>{
  await db.exec('alter policy "Permesso costi: legge"on company_costs using(true);set role authenticated');
- await expect(publicQuery()).rejects.toThrow(/POLICY_DRIFT/);await db.exec('reset role');
+ await expect(publicQuery()).rejects.toThrow(/EIC_RECEIVED_READER_POLICY_DRIFT relation=company_costs policy=2 attribute=qual actual_md5=[a-f0-9]{32} expected_md5=6fc7fd0f5922d2c10989b604b4004847/);await db.exec('reset role');
  const p=JSON.parse(readFileSync('src/test/fixtures/incassi-importati/received-native-policies.json','utf8')).find((p:{polname:string})=>p.polname==='Permesso costi: legge');await db.exec(`alter policy "Permesso costi: legge"on company_costs using(${p.qual})`);
 });
 it('reapply preserva ACL dei helper storici e rifiuta grant aggiuntivi',async()=>{

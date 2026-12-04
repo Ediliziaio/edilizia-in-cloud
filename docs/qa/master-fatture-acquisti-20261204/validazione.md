@@ -19,3 +19,14 @@ Il candidato viene verificato prima su un riferimento Git di collaudo; la CI esc
 ## Dati e servizi esterni
 
 Nessun test locale usa dati reali di azienda. Le interrogazioni storiche di produzione sono READ ONLY, aggregate e limitate a 3 secondi. Nessun documento viene trasmesso allo SDI, nessun pagamento viene effettuato e nessuna AI a pagamento viene invocata dai test. Gli effetti FIC restano separati: una ricevuta locale non certifica un esito esterno e non giustifica un nuovo invio alla cieca.
+
+## Aggiornamento del candidato riallineato
+
+- Browser reale del componente ODA e dell'originale PDF: 12 controlli PASS; hash del sorgente nel report esterno `browser-preview/report.json`. Verificati pixel del documento, paginazione, larghezza stretta, assenza di chiamate esterne, sconto e conflitto di versione. Il PDF è canvas locale, non un iframe dato per funzionante dal solo DOM.
+- Ultima integrazione con main/scadenzario completo: 66 test in 5 file PASS.
+- UI importatore, anteprima, scadenze e lettori autorizzati: 46 test in 4 file PASS.
+- Scadenzario nativo: 13 prove, annulli: 6, lock con permesso di incasso: 13. Provati due collegamenti PostgreSQL reali. Lo schema sintetico di queste prove è dichiarato: il replay completo rimane obbligatorio per i trigger contabili nativi.
+- Lettori prezzi ODA: ora 12 prove native, comprese ricostruzioni esatte della storia. Per 14/17/20 le differenze fra fonte online e storia sono commenti SQL o righe vuote: ammesse soltanto le pre/postimmagini esatte verificate, non normalizzazioni permissive.
+- CI del checkpoint 7: controllo TypeScript PASS senza aumentare la baseline. L'ultimo candidato deve comunque superare il proprio controllo completo dopo gli ulteriori allineamenti.
+
+La lista iniziale dei gate necessari resta vincolante. Il superamento di un checkpoint precedente non certifica un candidato successivo, una migrazione non raggiunta dal replay o un deploy non eseguito.

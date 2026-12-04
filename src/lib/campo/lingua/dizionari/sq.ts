@@ -71671,5 +71671,8 @@ const dizionario: Dizionario = {
   "Anteprima del documento originale": "Parapamja e dokumentit origjinal",
   "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Rreshtat Excel ose CSV shfaqen në fushat e kontrollit. Kontrollo sasitë, çmimet dhe totalet para konfirmimit.",
   "Revisione dei dati dell'ordine": "Kontrolli i të dhënave të porosisë",
+  "Piano scadenze da verificare": "Plani i afateve për t’u verifikuar",
+  "Il saldo include incassi non elencati in questa vista.": "Gjendja përfshin arkëtime që nuk shfaqen në këtë pamje.",
+  "Nessun abbinamento bancario visibile in questa vista.": "Në këtë pamje nuk shfaqen rakordime bankare.",
 };
 export default dizionario;

@@ -71621,5 +71621,8 @@ const dizionario: Dizionario = {
   "Anteprima del documento originale": "معاينة الوثيقة الأصلية",
   "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "سطور Excel أو CSV كيبانو فخانات المراجعة. تأكد من الكميات والأثمنة والمجاميع قبل التأكيد.",
   "Revisione dei dati dell'ordine": "مراجعة بيانات الطلبية",
+  "Piano scadenze da verificare": "جدول الاستحقاقات خاصو المراجعة",
+  "Il saldo include incassi non elencati in questa vista.": "الرصيد كيشمل تحصيلات ما بايناش فهاد العرض.",
+  "Nessun abbinamento bancario visibile in questa vista.": "ما كايناش مطابقات بنكية باينة فهاد العرض.",
 };
 export default dizionario;

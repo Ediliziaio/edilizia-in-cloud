@@ -21,6 +21,9 @@ export interface Scadenza {
   due_date: string | null;
   status: "da_pagare" | "pagata" | "parziale" | "annullata";
   paid_amount: number;
+  /** Metadata della proiezione: nessuna modifica al piano fisico. */
+  piano_nc_da_verificare?: boolean;
+  credit_note_applied?: boolean;
   paid_date: string | null;
   payment_method: string | null;
   invoice_id: string | null;

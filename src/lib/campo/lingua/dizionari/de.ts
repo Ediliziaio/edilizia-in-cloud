@@ -71622,5 +71622,8 @@ const dizionario: Dizionario = {
   "Anteprima del documento originale": "Vorschau des Originaldokuments",
   "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Die Excel- oder CSV-Zeilen stehen in den Prüffeldern. Prüfen Sie Mengen, Preise und Summen vor dem Bestätigen.",
   "Revisione dei dati dell'ordine": "Bestelldaten prüfen",
+  "Piano scadenze da verificare": "Fälligkeitsplan prüfen",
+  "Il saldo include incassi non elencati in questa vista.": "Der Saldo enthält Zahlungseingänge, die in dieser Ansicht nicht aufgeführt sind.",
+  "Nessun abbinamento bancario visibile in questa vista.": "In dieser Ansicht sind keine Bankzuordnungen sichtbar.",
 };
 export default dizionario;

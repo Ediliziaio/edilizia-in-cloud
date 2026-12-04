@@ -71756,5 +71756,8 @@ const dizionario: Dizionario = {
   "Anteprima del documento originale": "Previzualizarea documentului original",
   "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "Rândurile Excel sau CSV apar în câmpurile de verificare. Verifică cantitățile, prețurile și totalurile înainte de confirmare.",
   "Revisione dei dati dell'ordine": "Verificarea datelor comenzii",
+  "Piano scadenze da verificare": "Scadențar de verificat",
+  "Il saldo include incassi non elencati in questa vista.": "Soldul include încasări care nu sunt afișate în această vedere.",
+  "Nessun abbinamento bancario visibile in questa vista.": "Nu sunt vizibile asocieri bancare în această vedere.",
 };
 export default dizionario;

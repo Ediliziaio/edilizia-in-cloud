@@ -71622,5 +71622,8 @@ const dizionario: Dizionario = {
   "Anteprima del documento originale": "Original document preview",
   "Le righe del file Excel o CSV sono riportate nei campi di revisione. Controlla quantità, prezzi e totali prima di confermare.": "The Excel or CSV rows appear in the review fields. Check quantities, prices and totals before confirming.",
   "Revisione dei dati dell'ordine": "Order data review",
+  "Piano scadenze da verificare": "Payment schedule to review",
+  "Il saldo include incassi non elencati in questa vista.": "The balance includes collections not listed in this view.",
+  "Nessun abbinamento bancario visibile in questa vista.": "No bank matches are visible in this view.",
 };
 export default dizionario;

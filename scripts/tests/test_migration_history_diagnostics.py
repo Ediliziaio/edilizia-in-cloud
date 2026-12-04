@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics
+from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
@@ -117,6 +117,14 @@ class SafeMigrationDiagnostics(unittest.TestCase):
             self.assertEqual(guard_diagnostics(line),{"reason":"oda_reader_dependency_drift","function":signature,"body_md5":"b"*32})
             for bad in ("CONTEXT: "+line,"QUERY: "+line,line+" secret-DO-NOT-PRINT",line.replace(signature,"public.other(uuid)")):
                 self.assertEqual(guard_diagnostics(bad),{})
+
+    def test_received_policy_diagnostics_reveal_only_reviewed_catalog_ids_and_hashes(self):
+        line="ERROR: P0001: EIC_RECEIVED_READER_POLICY_DRIFT relation=company_costs policy=2 attribute=qual actual_md5="+"a"*32+" expected_md5="+"b"*32
+        expected={"reason":"received_reader_policy_drift","relation":"company_costs","policy_id":2,"attribute":"qual","actual_md5":"a"*32,"expected_md5":"b"*32}
+        self.assertEqual(received_policy_diagnostics(line),expected)
+        self.assertEqual(guard_diagnostics(line),expected)
+        for bad in ("CONTEXT: "+line,"QUERY: "+line,line+" secret-DO-NOT-PRINT",line.replace("policy=2","policy=14"),line.replace("attribute=qual","attribute=count"),line.replace("company_costs","private_customers")):
+            self.assertEqual(received_policy_diagnostics(bad),{})
 
     def test_saldi_diagnostics_are_catalog_metadata_only(self):
         line = "ERROR: EIC_SALDI_GUARD signature=private.commercial_raw_rpc_123(uuid,integer) attribute=acl normalized_md5=" + "a" * 32
