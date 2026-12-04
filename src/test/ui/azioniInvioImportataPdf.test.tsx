@@ -18,7 +18,7 @@ it("apre la finestra nel clic, prima della richiesta asincrona",async()=>{
 });
 it("un popup bloccato mostra come riprovare e non avvia la generazione",()=>{
  vi.spyOn(window,"open").mockReturnValue(null);render(<AzioniInvioImportata fattura={f}/>);fireEvent.click(screen.getByRole("button",{name:"Stampa PDF"}));
- expect(m.error).toHaveBeenCalledWith("PDF non aperto",expect.objectContaining({description:expect.stringContaining("popup")}));expect(m.invoke).not.toHaveBeenCalled();
+ expect(m.error).toHaveBeenCalledWith("PDF non preparato",expect.objectContaining({description:expect.stringContaining("popup")}));expect(m.invoke).not.toHaveBeenCalled();
 });
 it.each(["errore","vuoto"])("chiude la pagina vuota quando il server restituisce %s",async(tipo)=>{
  const w=finestra();vi.spyOn(window,"open").mockReturnValue(w as unknown as Window);m.invoke.mockResolvedValue({data:null,error:tipo==="errore"?new Error("Rete assente"):null});

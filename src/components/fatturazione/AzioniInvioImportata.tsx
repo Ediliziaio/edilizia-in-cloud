@@ -76,7 +76,7 @@ export function AzioniInvioImportata(
     // L'apertura deve appartenere al clic: dopo l'attesa Safari può bloccarla.
     const finestra = window.open("", "_blank");
     if (!finestra) {
-      toast.error(t("PDF non aperto"), { description: t("Consenti l'apertura dei popup per questo sito e riprova.") });
+      toast.error(t("PDF non preparato"), { description: t("Abilita i popup per questo sito nelle impostazioni del browser e riprova.") });
       return;
     }
     finestra.opener = null;
