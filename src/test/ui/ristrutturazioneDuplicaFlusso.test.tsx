@@ -98,7 +98,7 @@ describe('duplicazione degli altri moduli nell’elenco realmente usato', () => 
   it('desktop: il menu della tabella permette di duplicare il computo', async () => {
     mocks.mobile = false; mocks.extra = 'computo'; setup();
     fireEvent.keyDown(await screen.findByRole('button',{name:'Azioni per Computo'},{timeout:4000}),{key:'Enter'});
-    fireEvent.click(await screen.findByRole('menuitem',{name:'Duplica',exact:true}));
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Duplica'}));
     await waitFor(()=>expect(screen.getByTestId('path')).toHaveTextContent('/azienda/marketing/preventivi/computo?bozza=nuova-bozza'));
     expect(mocks.copia).toHaveBeenCalledTimes(1);
   });
