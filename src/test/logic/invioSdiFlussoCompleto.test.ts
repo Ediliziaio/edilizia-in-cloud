@@ -294,7 +294,7 @@ describe('note di credito TD04 dalla fattura vera (A, B, C; split acceso e spent
   ['C PA split acceso con ritenuta',{cliente:ENTE,anagraficaId:'ana-ente',righeCommessa:RIGHE_COMMESSA,split:true,ritenuta:true}],
  ];
  for(const [nome,sc] of casi)it(nome,async()=>{
-  const fattura={...fatturaDaCommessa(sc),id:'originale'};m.fatturaPerNota={...fattura,numero:'FT 100/26'};
+  const fattura:Riga={...fatturaDaCommessa(sc),id:'originale'};m.fatturaPerNota={...fattura,numero:'FT 100/26'};
   m.db.tabelle.documenti_fiscali[1]=m.fatturaPerNota;
   const nc=await creaNotaCredito('originale','totale');
   const doc={...nc,id:'d1',company_id:'c1',stato:'emessa',numero:'NC 7/26',data_emissione:'2026-11-15',documento_correlato_id:'originale',scadenze_pagamento:[{data_scadenza:'2026-12-15',importo:nc.totale_da_pagare,metodo_pagamento:'MP05'}]};
