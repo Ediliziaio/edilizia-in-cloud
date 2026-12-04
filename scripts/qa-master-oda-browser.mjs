@@ -64,5 +64,5 @@ try{
  report.sourceSha256=createHash('sha256').update(await readFile(path.join(root,'src/components/orders/OdaScontoFinale.tsx'))).digest('hex');
  report.pass=true;
 } catch(e){const page=browser?.contexts()[0]?.pages()[0];if(page){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true});report.body=await page.locator('body').innerText();}report.pass=false;report.failure=String(e.stack||e);process.exitCode=1;}
-finally{await browser?.close();await server?.close();await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));await rm(temporary,{recursive:true,force:true});}
+finally{await browser?.close();server?.httpServer?.closeAllConnections();await server?.close();await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));await rm(temporary,{recursive:true,force:true});}
 console.log(JSON.stringify({output,...report}));

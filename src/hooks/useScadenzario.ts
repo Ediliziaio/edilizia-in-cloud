@@ -221,7 +221,7 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
       queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.scadenze(companyId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(companyId) });
     },
-    onError: (e) => toast.error("Errore", { description: String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErroreOperazione(e) }),
   });
 
   const createMutation = useMutation({

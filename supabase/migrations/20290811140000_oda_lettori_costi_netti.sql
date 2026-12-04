@@ -2,9 +2,11 @@ begin;
 set local lock_timeout='3s';
 create temporary table oda_lettori_attributi on commit drop as select oid,proowner,proacl,proconfig,prosecdef,proargtypes,prorettype from pg_proc where oid in ('public.materiali_prezzo_da_ordine()'::regprocedure,'private.pagamento_fornitore_controllo(uuid)'::regprocedure);
 -- Solo lettori e raccordo del costo corrente, senza ricalcolo degli storici.
+-- 04d85d... è la history ricostruita: differisce da cf8b4c... soltanto
+-- per il commento sul riordino presente nella migrazione 20290103100000.
 do $verifica$ declare p record; begin
  select * into p from pg_proc where oid=to_regprocedure('public.materiali_prezzo_da_ordine()');
- if p.oid is null or md5(p.prosrc) not in ('cf8b4c286110b1d3f23e6fbfd9c9d265','e1f1ffb5ea45de8749df063571ba7155') then raise exception 'Fonte costo ODA diversa dalla versione verificata: public.materiali_prezzo_da_ordine()' using errcode='55000';end if;
+ if p.oid is null or md5(p.prosrc) not in ('cf8b4c286110b1d3f23e6fbfd9c9d265','04d85d41e825b544d5a254dd53a82821','e1f1ffb5ea45de8749df063571ba7155') then raise exception 'EIC_ODA_READER_GUARD signature=public.materiali_prezzo_da_ordine() body_md5=%',coalesce(md5(p.prosrc),repeat('0',32)) using errcode='55000';end if;
 end $verifica$;
 CREATE OR REPLACE FUNCTION public.materiali_prezzo_da_ordine()
  RETURNS trigger
@@ -53,7 +55,7 @@ $function$;
 
 do $verifica$ declare p record; begin
  select * into p from pg_proc where oid=to_regprocedure('private.pagamento_fornitore_controllo(uuid)');
- if p.oid is null or md5(p.prosrc) not in ('c87618656cd6b87f625c8137183c63d5','aaf42d60b982fb958daf70d3233caaa0') then raise exception 'Fonte costo ODA diversa dalla versione verificata: private.pagamento_fornitore_controllo(uuid)' using errcode='55000';end if;
+ if p.oid is null or md5(p.prosrc) not in ('c87618656cd6b87f625c8137183c63d5','aaf42d60b982fb958daf70d3233caaa0') then raise exception 'EIC_ODA_READER_GUARD signature=private.pagamento_fornitore_controllo(uuid) body_md5=%',coalesce(md5(p.prosrc),repeat('0',32)) using errcode='55000';end if;
 end $verifica$;
 CREATE OR REPLACE FUNCTION private.pagamento_fornitore_controllo(p_fattura uuid)
  RETURNS jsonb

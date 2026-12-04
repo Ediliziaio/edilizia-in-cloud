@@ -64,8 +64,13 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
     queryFn: async () => {
       const { data, error } = await supabase.rpc("scadenza_incassi_registrati" as never, { p_scadenza_id: originale.id } as never);
       if (error) throw error;
-      if (!Array.isArray(data) || data.some(p => !p || typeof p !== "object" || typeof p.id !== "string" || typeof p.data !== "string" || !Number.isFinite(Number(p.importo)) || Number(p.importo) <= 0)) throw new Error("Risposta incassi non valida");
-      return data as Array<{ id: string; data: string; importo: number }>;
+      const righe = data as unknown;
+      if (!Array.isArray(righe) || righe.some((item: unknown) => {
+        if (!item || typeof item !== "object") return true;
+        const p = item as Record<string, unknown>;
+        return typeof p.id !== "string" || typeof p.data !== "string" || !Number.isFinite(Number(p.importo)) || Number(p.importo) <= 0;
+      })) throw new Error("Risposta incassi non valida");
+      return righe as Array<{ id: string; data: string; importo: number }>;
     },
     retry: false,
   });
@@ -128,7 +133,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
   });
   const pagamentiVisibili = [
     ...(pagamenti.data ?? []),
-    ...(incassiDaScadenza.data ?? []).map(p => ({ id: p.id, entry_date: p.data, amount: Number(p.importo), payment_method: null, description: "", reversal_of: null })),
+    ...(incassiDaScadenza.data ?? []).map<Pagamento>(p => ({ id: p.id, entry_date: p.data, amount: Number(p.importo), payment_method: null, description: "", reversal_of: null })),
   ];
   const tempo = tempoScadenza(s);
   const pct = s.amount > 0 ? Math.min(100, Math.max(0, (Number(s.paid_amount || 0) / s.amount) * 100)) : 0;
