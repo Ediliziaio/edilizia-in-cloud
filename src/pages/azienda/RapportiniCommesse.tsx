@@ -59,6 +59,7 @@ import type { StatoRapportino } from "@/lib/campo/rapportinoStato";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RendicontiAzienda = lazy(() => import("@/components/orders/RendicontiAzienda"));
+const DiarioAssistenzeAzienda = lazy(() => import("@/components/orders/DiarioAssistenzeAzienda").then((m) => ({ default: m.DiarioAssistenzeAzienda })));
 /* Il giornale dei lavori era una pagina a sé nel menu: le tre cose dello stesso cantiere
    (documenti, rendiconti, giornale) stanno ora nella stessa scheda, una pillola per una. */
 const GiornaleLavoriContenuto = lazy(() => import("@/pages/azienda/GiornaleLavori").then((m) => ({ default: m.GiornaleLavoriContenuto })));
@@ -120,7 +121,7 @@ type Sezione = "rapportini" | "rendiconti" | "giornale";
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const { canViewOrderAmounts, canViewGiornaleLavori } = usePermissions();
+  const { canViewOrderAmounts, canViewGiornaleLavori, canViewTickets, canViewCosts } = usePermissions();
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
   const { isScopriPlan } = useSubscriptionLimits();
@@ -134,7 +135,7 @@ export default function RapportiniCommesse() {
     "rapportini",
     [
       "rap_sezione", "rap_vista", "rap_periodo", "rap_mese", "rap_da", "rap_a",
-      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato",
+      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato", "rap_origine",
     ],
     { nonRipristinare: { rap_arretrato: ["1"] } },
   );
@@ -163,10 +164,16 @@ export default function RapportiniCommesse() {
   ) : null;
   // Cambiando azienda non resta niente della precedente.
   const chiave = effectiveCompany?.id ?? "nessuna-azienda";
+  const puoAssistenze = canViewTickets && sezione !== "giornale" && (sezione !== "rendiconti" || canViewCosts);
+  const assistenze = puoAssistenze && params.get("rap_origine") === "assistenze";
   return (
     <div className="space-y-3">
       {selettore}
-      {sezione === "rendiconti" ? (
+      {puoAssistenze && <div role="group" aria-label={t("Origine dei documenti")} className={RIGA_PILLOLE}>
+        {([[false, t("Commesse")], [true, t("Assistenze")]] as const).map(([v, label]) => <button key={label} type="button" aria-pressed={assistenze === v} className={cn(PILLOLA, assistenze === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setParams((prev) => { const next = new URLSearchParams(prev); if (v) next.set("rap_origine", "assistenze"); else next.delete("rap_origine"); return next; }, { replace: true })}>{label}</button>)}
+      </div>}
+      {assistenze ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}`} rendiconti={sezione === "rendiconti"} /></Suspense>
+      : sezione === "rendiconti" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
       ) : sezione === "giornale" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
