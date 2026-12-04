@@ -294,11 +294,11 @@ export default function CampoAvanzamento() {
     // Solo le foto REALMENTE caricate finiscono in lista: niente anteprime
     // fantasma che fanno credere di aver allegato una foto inesistente.
     if (nuove.length > 0) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("order_work_phases")
         .update({ foto_urls: [...toPhotoList(fase.foto_urls), ...nuove] })
-        .eq("id", fase.id);
-      if (error) {
+        .eq("id", fase.id).select("id").single();
+      if (error || data?.id !== fase.id) {
         toast.error(t("Foto caricate ma non collegate alla fase"));
       } else {
         void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
@@ -311,11 +311,11 @@ export default function CampoAvanzamento() {
 
   async function removePhoto(fase: Fase, url: string) {
     const rimaste = toPhotoList(fase.foto_urls).filter((u) => u !== url);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("order_work_phases")
       .update({ foto_urls: rimaste })
-      .eq("id", fase.id);
-    if (error) toast.error(t("Non riesco a rimuovere la foto"));
+      .eq("id", fase.id).select("id").single();
+    if (error || data?.id !== fase.id) toast.error(t("Non riesco a rimuovere la foto"));
     else void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
   }
 

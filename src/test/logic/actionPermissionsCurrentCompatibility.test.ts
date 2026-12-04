@@ -42,7 +42,7 @@ describe("current permission compatibility, read-only cohort 4 December", () => 
         ),
       );
       expect(
-        mapDbRowToPermissions(next),
+        mapDbRowToPermissions({ ...next }),
         `detailed-mode shape ${sample.sample}`,
       ).toEqual(sample.expected);
     }

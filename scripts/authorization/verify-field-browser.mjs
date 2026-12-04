@@ -101,6 +101,15 @@ export async function verifyFieldBrowser(db, token, root) {
       "UPDATE private.authorization_test_field_source SET visible=false,children_visible=false WHERE company_id=$1",
       [A],
     );
+    await db.query(
+      "UPDATE order_work_phases SET foto_urls=$1::jsonb WHERE id=$2",
+      [
+        JSON.stringify([
+          "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+        ]),
+        F,
+      ],
+    );
     writeFileSync(
       join(directory, "client.ts"),
       `import{createClient}from'@supabase/supabase-js';const token=${JSON.stringify(token(U))};export const supabase=createClient(window.location.origin,token,{accessToken:async()=>token,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});`,
@@ -287,6 +296,56 @@ export async function verifyFieldBrowser(db, token, root) {
         (await page
           .getByText("Fase non assegnata", { exact: true })
           .count()) === 0,
+    );
+    const removePhoto = page.getByRole("button", { name: "Rimuovi foto" });
+    await removePhoto.waitFor();
+    const deniedPhotoResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        new URL(response.url()).pathname.endsWith("/rest/v1/order_work_phases"),
+    );
+    await removePhoto.click();
+    const deniedPhoto = await deniedPhotoResponse;
+    await page
+      .getByText("Non riesco a rimuovere la foto", { exact: true })
+      .waitFor();
+    check(
+      "A zero-row native photo write produces a visible denial instead of success",
+      deniedPhoto.status() === 406,
+    );
+    check(
+      "The denied photo removal retains its reference and mounted row",
+      (
+        await db.query("SELECT foto_urls FROM order_work_phases WHERE id=$1", [
+          F,
+        ])
+      ).rows[0].foto_urls.length === 1 && (await removePhoto.isVisible()),
+    );
+    await db.query(
+      "UPDATE private.authorization_test_field_source SET visible=true WHERE company_id=$1",
+      [A],
+    );
+    const confirmedPhotoResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        new URL(response.url()).pathname.endsWith("/rest/v1/order_work_phases"),
+    );
+    await removePhoto.click();
+    const confirmedPhoto = await confirmedPhotoResponse;
+    await removePhoto.waitFor({ state: "detached" });
+    check(
+      "A legitimately editable native photo still removes with a returned row",
+      confirmedPhoto.status() === 200 &&
+        (
+          await db.query(
+            "SELECT foto_urls FROM order_work_phases WHERE id=$1",
+            [F],
+          )
+        ).rows[0].foto_urls.length === 0,
+    );
+    await db.query(
+      "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+      [A],
     );
     const submit = async (label) => {
       const pending = page.waitForResponse(

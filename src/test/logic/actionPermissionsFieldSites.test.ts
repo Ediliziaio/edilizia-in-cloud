@@ -31,7 +31,8 @@ const O = "af190000-0000-4000-8000-000000000001",
   SHEET = "af190000-0000-4000-8000-000000000007",
   TEAM = "af190000-0000-4000-8000-000000000008";
 let db: PGlite;
-const q = (sql: string, args: unknown[] = []) => db.query(sql, args);
+const q = (sql: string, args: unknown[] = []) =>
+  db.query<Record<string, unknown>>(sql, args);
 const val = async <T = unknown>(
   sql: string,
   args: unknown[] = [],
@@ -176,6 +177,65 @@ afterAll(async () => {
   await db?.close();
 });
 describe("bounded operational site headers", () => {
+  it(
+    "keeps an explicit secondary-company assignment bounded by its live access role and expiry",
+    isolated(async () => {
+      await policy();
+      await owner();
+      const employee = "af190000-0000-4000-8000-000000000009";
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,access_role,status) VALUES($1,$2,'employee','active')",
+        [U, B],
+      );
+      await q("INSERT INTO employees(id,company_id,user_id) VALUES($1,$2,$3)", [
+        employee,
+        B,
+        U,
+      ]);
+      await q(
+        "INSERT INTO order_employees(order_id,employee_id) VALUES($1,$2)",
+        [OB, employee],
+      );
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,action_permissions) VALUES($1,$2,$3::jsonb)",
+        [
+          U,
+          B,
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "trasversale.5.1": { decision: "allow", scope: "assigned" },
+            },
+          }),
+        ],
+      );
+      await actor();
+      const secondary = () =>
+        val<SitePage>("SELECT public.authorization_field_sites($1)", [B]);
+      expect((await secondary()).rows.map((r) => r.id)).toEqual([OB]);
+      await owner();
+      await q(
+        "UPDATE multi_company_access SET access_role='company_staff' WHERE user_id=$1 AND company_id=$2",
+        [U, B],
+      );
+      await actor();
+      await deny(secondary);
+      await owner();
+      await q(
+        "UPDATE multi_company_access SET access_role='employee',expires_at=now()-interval '1 hour' WHERE user_id=$1 AND company_id=$2",
+        [U, B],
+      );
+      await actor();
+      await deny(secondary);
+      await owner();
+      await q(
+        "UPDATE multi_company_access SET expires_at=NULL,status='suspended' WHERE user_id=$1 AND company_id=$2",
+        [U, B],
+      );
+      await actor();
+      await deny(secondary);
+    }),
+  );
   it(
     "keeps physical order reads native in inheritance and narrows only the operational alternative",
     isolated(async () => {

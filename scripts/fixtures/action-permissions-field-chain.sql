@@ -72,11 +72,13 @@ SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000012';
 SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000012","role":"authenticated"}';
 SET LOCAL ROLE authenticated;
 DO $office_before$
-DECLARE diagnostic_context text;
+DECLARE diagnostic_context text;affected integer;
 BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE';END IF;
  IF public.authorization_field_sites('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031')->'rows'->0->>'id' IS DISTINCT FROM 'af160000-0000-4000-a000-000000000031' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE_SITE_HEADER';END IF;
+ UPDATE public.order_work_phases SET foto_urls=jsonb_build_array('data:image/gif;base64,synthetic') WHERE id='af160000-0000-4000-a000-000000000042';
+ GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>1 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_PHOTO_CONFIRMATION';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',true);
 EXCEPTION WHEN OTHERS THEN
  GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
@@ -87,11 +89,13 @@ UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{
  WHERE user_id='af160000-0000-4000-a000-000000000012' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $office_after$
-DECLARE diagnostic_context text;
+DECLARE diagnostic_context text;affected integer;
 BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION';END IF;
  IF public.authorization_field_sites('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031')->'rows'->0->>'id' IS DISTINCT FROM 'af160000-0000-4000-a000-000000000031' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION_SITE_HEADER';END IF;
+ UPDATE public.order_work_phases SET foto_urls=jsonb_build_array('data:image/gif;base64,synthetic') WHERE id='af160000-0000-4000-a000-000000000042';
+ GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>1 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_PHOTO_CONFIRMATION';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',false);
 EXCEPTION WHEN OTHERS THEN
  GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
@@ -105,9 +109,11 @@ SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
 SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
 SET LOCAL ROLE authenticated;
 DO $worker_complete$
-DECLARE phases jsonb;result jsonb;diagnostic_context text;
+DECLARE phases jsonb;result jsonb;diagnostic_context text;affected integer;
 BEGIN
  IF public.commercial_can_access('af160000-0000-4000-a000-000000000001','pipeline','af160000-0000-4000-a000-000000000020','view') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PRIVATE_SOURCE_VISIBLE';END IF;
+ UPDATE public.order_work_phases SET foto_urls='[]'::jsonb WHERE id='af160000-0000-4000-a000-000000000041';
+ GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>0 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_FOREIGN_PHOTO_RAW_WRITE';END IF;
  result:=public.programmazione_miei_cantieri();
  IF jsonb_array_length(result)<>1 OR result->0->>'id'<>'af160000-0000-4000-a000-000000000030' OR result->0 ? 'total_amount' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_SITE_RPC';END IF;
  result:=public.authorization_field_sites('af160000-0000-4000-a000-000000000001');

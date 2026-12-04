@@ -14,6 +14,7 @@ const dati = vi.hoisted(() => ({
   scritture: [] as Array<{ tabella: string; patch: Record<string, unknown>; id: unknown }>,
   comandi:[] as Array<Record<string,unknown>>,
   rifiuto: null as { message: string } | null,
+  rigaConfermata:true,
   errore: vi.fn(),
   sync: vi.fn(),
   errorePermessi: false,
@@ -43,7 +44,7 @@ vi.mock("@/integrations/supabase/client", () => {
     return {
       ...lettura,
       update: (patch: Record<string, unknown>) => ({
-        eq: (_colonna: string, id: unknown) => { dati.scritture.push({ tabella, patch, id }); return Promise.resolve({ error: dati.rifiuto }); },
+        eq: (_colonna: string, id: unknown) => { dati.scritture.push({ tabella, patch, id }); return {select:()=>({single:()=>Promise.resolve({data:dati.rigaConfermata?{id}:null,error:dati.rifiuto})})}; },
       }),
     };
   };
@@ -110,10 +111,18 @@ const disegna = (url = "/campo/avanzamento") =>
       <MemoryRouter initialEntries={[url]}><CampoAvanzamento /></MemoryRouter>
     </QueryClientProvider>,
   );
-beforeEach(() => { dati.fasi = []; dati.paginaSuccessiva=null;dati.errorePaginaSuccessiva=false;dati.tentativiPaginaSuccessiva=0;dati.sottofasi = []; dati.scritture = []; dati.comandi=[]; dati.rifiuto = null; dati.errore.mockClear(); dati.sync.mockClear(); dati.errorePermessi=false; dati.regola='tutti'; dati.ruolo={capocantiere:false,esiste_capo:true,caposquadra:false}; dati.mieFasi=[];dati.filtri=[]; });
+beforeEach(() => { dati.fasi = []; dati.paginaSuccessiva=null;dati.errorePaginaSuccessiva=false;dati.tentativiPaginaSuccessiva=0;dati.sottofasi = []; dati.scritture = []; dati.comandi=[]; dati.rifiuto = null; dati.rigaConfermata=true; dati.errore.mockClear(); dati.sync.mockClear(); dati.errorePermessi=false; dati.regola='tutti'; dati.ruolo={capocantiere:false,esiste_capo:true,caposquadra:false}; dati.mieFasi=[];dati.filtri=[]; });
 afterEach(cleanup);
 
 describe("Avanzamento lavori con le sottofasi", () => {
+  it("non conferma la rimozione di una foto quando il server non restituisce la fase aggiornata",async()=>{
+    dati.fasi=[fase({foto_urls:['campo-rapportini/photo.jpg']})];dati.rigaConfermata=false;
+    try{
+      disegna();fireEvent.click(await screen.findByRole('button',{name:'Rimuovi foto'}));
+      await waitFor(()=>expect(dati.errore).toHaveBeenCalledWith('Non riesco a rimuovere la foto'));
+      expect(screen.getByRole('button',{name:'Rimuovi foto'})).toBeInTheDocument();
+    }finally{dati.rigaConfermata=true;}
+  });
   it("carica la pagina successiva mantenendo le fasi e includendo i suoi figli", async () => {
     dati.fasi = [fase({})];
     dati.paginaSuccessiva = [
