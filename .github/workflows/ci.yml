@@ -1366,6 +1366,8 @@ jobs:
           src/test/logic/actionPermissionsDelegation.test.ts
           src/test/logic/actionPermissionsLocations.test.ts
           src/test/logic/actionPermissionsField.test.ts
+          src/test/logic/actionPermissionsFieldReads.test.ts
+          src/test/logic/actionPermissionsFieldClient.test.ts
           src/test/logic/actionPermissionsInheritedTrigger.test.ts
           src/test/logic/actionPermissionsBaselineEditor.test.ts
           src/test/logic/actionPermissionsEditor.test.ts
@@ -1383,7 +1385,7 @@ jobs:
         run: |
           npm ci --prefix scripts/fixtures/authorization-runtime --ignore-scripts --no-audit --no-fund
           mkdir -p work
-          bun -e 'import {authorizationDatabaseFixture} from "./src/test/fixtures/authorizationDatabase.ts"; import {authorizationLocationsFixture} from "./src/test/fixtures/authorizationLocations.ts"; import {authorizationFieldFixture} from "./src/test/fixtures/authorizationField.ts"; import {authorizationLegacyTriggerFixture} from "./src/test/fixtures/authorizationLegacyTrigger.ts"; process.stdout.write(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationFieldFixture+authorizationLegacyTriggerFixture())' > work/authorization-fixture.sql
+          bun -e 'import {authorizationDatabaseFixture} from "./src/test/fixtures/authorizationDatabase.ts"; import {authorizationLocationsFixture} from "./src/test/fixtures/authorizationLocations.ts"; import {authorizationFieldFixture,authorizationFieldReadFixture} from "./src/test/fixtures/authorizationField.ts"; import {authorizationLegacyTriggerFixture} from "./src/test/fixtures/authorizationLegacyTrigger.ts"; process.stdout.write(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationFieldFixture+authorizationFieldReadFixture+authorizationLegacyTriggerFixture())' > work/authorization-fixture.sql
           docker run --rm --network none --user postgres \
             -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
             -e EIC_QA_CLUSTER_ROOT=/tmp \

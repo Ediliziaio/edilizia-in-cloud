@@ -94,6 +94,8 @@ describe("server action permissions persistence", () => {
     await expect(save(0, {}, policy())).rejects.toThrow(/Non puoi/);
   });
   it('preserves the existing platform administrator path without widening tenant admins',async()=>{
+    await actor(AUTH_ADMIN);
+    await expect(scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,AUTH_ADMIN,JSON.stringify({can_view_order_amounts:false}),'{}'])).rejects.toThrow(/mantiene l’accesso completo/);
     await owner();await sql("INSERT INTO user_roles(user_id,role) VALUES($1,'super_admin')",[AUTH_OTHER_ADMIN]);
     await actor(AUTH_OTHER_ADMIN);expect((await save(0)).changed).toBe(false);
     await expect(scalar('SELECT public.authorization_user_workspace($1,$2)',[AUTH_COMPANY_A,AUTH_STAFF])).resolves.toBeTruthy();

@@ -13,6 +13,7 @@ import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type { OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
+  authorization_field_phases: { Args: { _order: string }; Returns: Json };
   authorization_can_manage_team: {
     Args: { _company: string };
     Returns: boolean;
@@ -62,6 +63,33 @@ type AuthorizationDatabase = Database & {
 // Reuse the authenticated client, session, abort and impersonation handling.
 // These migration contracts are kept separate from generated business types.
 const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+export async function fetchAuthorizationFieldPhases(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>[]> {
+  let request = client.rpc("authorization_field_phases", { _order: orderId });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  if (!Array.isArray(data))
+    throw new Error(
+      "Risposta delle fasi operative non valida. Riprova il caricamento.",
+    );
+  const rows: unknown[] = data;
+  if (!rows.every(isPlainRecord))
+    throw new Error(
+      "Risposta delle fasi operative non valida. Riprova il caricamento.",
+    );
+  if (
+    rows.some((row) => typeof row.id !== "string") ||
+    new Set(rows.map((row) => row.id)).size !== rows.length
+  )
+    throw new Error(
+      "Risposta delle fasi operative non valida. Riprova il caricamento.",
+    );
+  return rows;
+}
 
 export interface AuthorizationUserWorkspace {
   companyId: string;

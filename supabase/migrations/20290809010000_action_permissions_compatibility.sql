@@ -243,7 +243,7 @@ BEGIN
    OR NOT private.authorization_can_manage_changes(_company,_target,_legacy_patch,_action_changes) THEN
   RAISE EXCEPTION 'Non puoi modificare le autorizzazioni di questa persona.' USING ERRCODE='42501';
  END IF;
- IF _action_changes<>'{}'::jsonb AND private.authorization_target_is_administrator(_company,_target) THEN
+ IF (_action_changes<>'{}'::jsonb OR _legacy_patch<>'{}'::jsonb) AND private.authorization_target_is_administrator(_company,_target) THEN
   RAISE EXCEPTION 'L’amministratore mantiene l’accesso completo. Per configurare attività limitate scegli prima un tipo di accesso operativo.' USING ERRCODE='42501';
  END IF;
  SELECT * INTO existing FROM public.staff_permissions p WHERE p.user_id=_target AND p.company_id=_company FOR UPDATE;

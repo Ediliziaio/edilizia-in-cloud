@@ -25,3 +25,11 @@ Il risultato contiene soltanto booleani e ID delle fasi, non clienti, prezzi, co
 6. Inizializzare il contesto una volta per richiesta/query; non aggiungere una query HR o uno snapshot completo per ogni fase.
 
 26 casi isolati sul vero SQL del primitivo e 8 controlli nativi aggiuntivi passano. Questo certifica il contesto delle assegnazioni; non dimostra l’enforcement completo dei percorsi applicativi elencati sopra.
+
+## Proiezione delle fasi in sviluppo (070000)
+
+La lettura condivisa `leggiFasiCommessa` passa ora dalla RPC `authorization_field_phases`, conservando i cinque campi e la chiave di cache precedenti. Il percorso ereditato è SECURITY INVOKER e legge con le RLS già presenti; non ha fallback definer se una fonte è nascosta. La concessione operativa esplicita, quando il binding sarà completo, usa invece le assegnazioni autorevoli e restituisce soltanto id, nome, stato, percentuale e fine prevista. L’attore viene dall’identità verificata, senza parametro di impersonazione.
+
+Undici casi SQL e nove controlli HTTP aggiuntivi verificano questa proiezione. Nei soli test la readiness viene temporaneamente abilitata per provare il ramo positivo: la migrazione non la abilita. Le policy della fixture simulano un confine di fonte controllato, non sono una ricostruzione delle policy commerciali di produzione.
+
+Restano aperte le letture raw e le RPC precedenti, tra cui `campo_mie_fasi`, `campo_quantita_sottofasi`, le sottofasi del rapportino e l’avanzamento. La proiezione sicura non impedisce da sola altri percorsi ancora autorizzati dal vecchio sistema. Non certificare il contratto Campo né attivarlo prima di chiudere quelle superfici e le scritture/offline. Nessuna modifica alle vecchie routine commerciali è stata eseguita.

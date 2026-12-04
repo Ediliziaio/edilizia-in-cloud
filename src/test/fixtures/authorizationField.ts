@@ -3,6 +3,7 @@ export const authorizationFieldFixture = `
 CREATE TABLE IF NOT EXISTS public.orders(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id));
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS deleted_at timestamptz,ADD COLUMN IF NOT EXISTS status text DEFAULT 'confermato',ADD COLUMN IF NOT EXISTS current_status_id uuid,ADD COLUMN IF NOT EXISTS fulfillment_status text;
 CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY,order_id uuid REFERENCES orders(id),company_id uuid REFERENCES companies(id),end_date date);
+ALTER TABLE public.order_work_phases ADD COLUMN name text NOT NULL DEFAULT 'Fase operativa',ADD COLUMN status text NOT NULL DEFAULT 'da_iniziare',ADD COLUMN percentuale integer NOT NULL DEFAULT 0,ADD COLUMN position integer NOT NULL DEFAULT 0,ADD COLUMN importo_venduto numeric;
 CREATE TABLE public.employees(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id),user_id uuid REFERENCES profiles(id),is_active boolean DEFAULT true);
 CREATE TABLE public.order_campo_assignments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,user_id uuid,is_capocantiere boolean DEFAULT false,da_lavori boolean DEFAULT false,da_squadra_id uuid,da_programmazione boolean DEFAULT false,data_inizio date,data_fine_prevista date);
 CREATE TABLE public.order_employees(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid,employee_id uuid,phase_id uuid);
@@ -18,4 +19,15 @@ CREATE TABLE public.programmazione_interventi(id uuid PRIMARY KEY,company_id uui
 CREATE TABLE public.programmazione_persone(intervento_id uuid,company_id uuid,hr_profilo_id uuid);
 CREATE FUNCTION public.commessa_aperta(uuid,uuid,text,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT coalesce($3 NOT IN ('completato','archiviato'),true)$$;
 CREATE FUNCTION private.programmazione_ruolo_base(uuid,text) RETURNS text LANGUAGE sql STABLE AS $$SELECT CASE $2 WHEN 'responsabile_personalizzato' THEN 'responsabile' ELSE $2 END$$;
+`;
+
+/** A controlled RLS source boundary for projection/role tests, not live policies. */
+export const authorizationFieldReadFixture = `
+CREATE TABLE private.authorization_test_field_source(company_id uuid PRIMARY KEY,visible boolean);
+CREATE FUNCTION public.authorization_test_source_visible(uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT coalesce((SELECT s.visible FROM private.authorization_test_field_source s WHERE s.company_id=$1),false)$$;
+ALTER TABLE public.order_work_phases ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.order_work_phases TO authenticated;
+CREATE POLICY field_legacy_read ON public.order_work_phases FOR SELECT TO authenticated USING(company_id=public.get_my_company_id() AND NOT public.utente_bloccato() AND(public.has_permission_for_company(auth.uid(),'can_view_orders',company_id) OR EXISTS(SELECT 1 FROM public.order_campo_assignments a WHERE a.order_id=order_work_phases.order_id AND a.user_id=auth.uid())));
+GRANT SELECT ON public.order_campo_assignments TO authenticated;
+CREATE POLICY field_legacy_source ON public.order_work_phases AS RESTRICTIVE FOR SELECT TO authenticated USING(public.authorization_test_source_visible(company_id));
 `;

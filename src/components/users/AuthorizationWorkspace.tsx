@@ -212,6 +212,19 @@ export function AuthorizationWorkspace({
     (management?.editableActions == null ||
       management.editableActions.includes(id));
   const canEditBaseline = canEdit && management?.mode === "administrator";
+  const availablePanels = PANELS.filter(
+    ([id]) => id !== "commercial" || commercial,
+  )
+    .filter(([id]) => id !== "delegation" || management?.mode !== "delegate")
+    .filter(
+      ([id]) =>
+        id !== "baseline" ||
+        (management?.mode === "administrator" && !targetIsAdministrator),
+    );
+  const activePanel = availablePanels.some(([id]) => id === panel)
+    ? panel
+    : "activities";
+
   const positiveScopes = (id: string) =>
     management
       ? (management.allowedScopes[id] ?? [])
@@ -444,27 +457,20 @@ export function AuthorizationWorkspace({
         className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
         aria-label={t("Sezioni dei permessi")}
       >
-        {PANELS.filter(([id]) => id !== "commercial" || commercial)
-          .filter(
-            ([id]) => id !== "baseline" || management?.mode === "administrator",
-          )
-          .filter(
-            ([id]) => id !== "delegation" || management?.mode !== "delegate",
-          )
-          .map(([id, label, Icon]) => (
-            <Button
-              key={id}
-              size="sm"
-              variant={panel === id ? "secondary" : "ghost"}
-              className="shrink-0 gap-2"
-              onClick={() => setPanel(id)}
-            >
-              <Icon className="h-4 w-4" />
-              {t(label)}
-            </Button>
-          ))}
+        {availablePanels.map(([id, label, Icon]) => (
+          <Button
+            key={id}
+            size="sm"
+            variant={activePanel === id ? "secondary" : "ghost"}
+            className="shrink-0 gap-2"
+            onClick={() => setPanel(id)}
+          >
+            <Icon className="h-4 w-4" />
+            {t(label)}
+          </Button>
+        ))}
       </nav>
-      {panel === "baseline" && management?.mode === "administrator" && (
+      {activePanel === "baseline" && management?.mode === "administrator" && (
         <AuthorizationBaselinePanel
           source={draft.source.permissions}
           patch={draft.legacyPatch}
@@ -478,7 +484,7 @@ export function AuthorizationWorkspace({
           }}
         />
       )}
-      {panel === "activities" && (
+      {activePanel === "activities" && (
         <div className="grid items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)]">
           <aside className="hidden rounded-xl border bg-card p-2 xl:sticky xl:top-4 xl:block">
             <div className="max-h-[70vh] space-y-3 overflow-y-auto">
@@ -797,21 +803,25 @@ export function AuthorizationWorkspace({
           </div>
         </div>
       )}
-      <div hidden={panel !== "organization" && panel !== "delegation"}>
+      <div
+        hidden={activePanel !== "organization" && activePanel !== "delegation"}
+      >
         <AuthorizationOrganizationPanel
           companyId={companyId}
           userId={userId}
           workspace={draft.source}
-          enabled={panel === "organization" || panel === "delegation"}
-          mode={panel === "delegation" ? "delegation" : "organization"}
+          enabled={
+            activePanel === "organization" || activePanel === "delegation"
+          }
+          mode={activePanel === "delegation" ? "delegation" : "organization"}
           bindings={bindings.data ?? {}}
           readOnly={!canEdit || management?.canManageAreas === false}
           onDirtyChange={setOrganizationDirty}
           onOpenPerson={onOpenPerson}
         />
       </div>
-      {panel === "commercial" && commercial}
-      {panel === "review" && (
+      {activePanel === "commercial" && commercial}
+      {activePanel === "review" && (
         <Card>
           <CardContent className="space-y-4 p-5">
             <h3 className="font-semibold">
