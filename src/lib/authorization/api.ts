@@ -13,6 +13,10 @@ import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type { OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
+  authorization_field_site_headers: {
+    Args: { _company: string; _orders: string[] };
+    Returns: Json;
+  };
   authorization_field_phases: { Args: { _order: string }; Returns: Json };
   authorization_field_subphases: { Args: { _order: string }; Returns: Json };
   authorization_field_quantities: { Args: { _order: string }; Returns: Json };
@@ -89,6 +93,63 @@ type AuthorizationDatabase = Database & {
 // Reuse the authenticated client, session, abort and impersonation handling.
 // These migration contracts are kept separate from generated business types.
 const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+export interface FieldSiteHeader {
+  id: string;
+  order_code: string | null;
+  description: string | null;
+  indirizzo_lavori: string | null;
+}
+/** One bounded query per batch, no client identity or per-order permission calls.
+ * Header permission is independent of phase reads; a denial never retries raw. */
+export async function fetchAuthorizationFieldSiteHeaders(
+  companyId: string,
+  orderIds: readonly string[],
+  signal?: AbortSignal,
+): Promise<FieldSiteHeader[]> {
+  if (!companyId || orderIds.some((id) => typeof id !== "string" || !id))
+    throw new Error("Elenco intestazioni non valido.");
+  const ids = [...new Set(orderIds)].sort();
+  const result: FieldSiteHeader[] = [];
+  for (let offset = 0; offset < ids.length; offset += 1000) {
+    const batch = ids.slice(offset, offset + 1000),
+      wanted = new Set(batch);
+    let request = client.rpc("authorization_field_site_headers", {
+      _company: companyId,
+      _orders: batch,
+    });
+    if (signal) request = request.abortSignal(signal);
+    const { data, error } = await request;
+    if (error) throw error;
+    if (
+      !Array.isArray(data) ||
+      data.length > batch.length ||
+      !data.every(isPlainRecord)
+    )
+      throw new Error("Intestazioni dei cantieri non verificate.");
+    const rows: Record<string, unknown>[] = data;
+    if (
+      rows.some(
+        (row) =>
+          typeof row.id !== "string" ||
+          !wanted.has(row.id) ||
+          Object.keys(row).some(
+            (key) =>
+              !["id", "order_code", "description", "indirizzo_lavori"].includes(
+                key,
+              ),
+          ) ||
+          ["order_code", "description", "indirizzo_lavori"].some(
+            (key) => row[key] !== null && typeof row[key] !== "string",
+          ),
+      ) ||
+      new Set(rows.map((row) => row.id)).size !== rows.length
+    )
+      throw new Error("Intestazioni dei cantieri non verificate.");
+    result.push(...(rows as unknown as FieldSiteHeader[]));
+  }
+  return result;
+}
 
 /** Minimal selector data, under the actor's existing pipeline RLS. */
 export async function fetchAuthorizationPipelines(

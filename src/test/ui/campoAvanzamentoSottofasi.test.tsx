@@ -53,6 +53,11 @@ vi.mock("@/integrations/supabase/client", () => {
       dati.comandi.push(args??{});
       return Promise.resolve({data:{id:args?._id,kind:args?._kind,complete:args?._complete},error:dati.rifiuto});
     }
+    if(nome==='authorization_field_site_headers'){
+      dati.filtri.push(['_header_orders',args?._orders]);
+      const promise=Promise.resolve({data:[{id:'o1',order_code:'C-1',description:'Bagno',indirizzo_lavori:'Via Roma 1'}],error:null});
+      return Object.assign(promise,{abortSignal:()=>promise});
+    }
     if(nome==='authorization_field_progress')dati.filtri.push(['_order',args?._order]);
     if(nome==='authorization_field_progress_subphases')dati.filtri.push(['_phases',args?._phases]);
     const operationalRead=nome==='authorization_field_progress'||nome==='authorization_field_progress_subphases';

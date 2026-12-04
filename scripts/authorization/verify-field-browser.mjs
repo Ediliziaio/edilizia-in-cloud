@@ -298,6 +298,10 @@ export async function verifyFieldBrowser(db, token, root) {
           .getByText("Fase non assegnata", { exact: true })
           .count()) === 0,
     );
+    check(
+      "The progress page displays the permitted operational site title without a CRM grant",
+      await page.getByText("QA-CAMPO", { exact: true }).isVisible(),
+    );
     const removePhoto = page.getByRole("button", { name: "Rimuovi foto" });
     await removePhoto.waitFor();
     const deniedPhotoResponse = page.waitForResponse(

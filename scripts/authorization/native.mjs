@@ -104,6 +104,7 @@ try {
     ["190000", "field_sites"],
     ["200000", "field_existing_sites"],
     ["210000", "field_report_preflight"],
+    ["220000", "field_site_headers"],
   ])
     await setup.query(
       readFileSync(

@@ -93,6 +93,20 @@ export async function verifyFieldHttp(db, rpc, check, api) {
       identity,
     );
   const inheritedSites = await sitePage();
+  const headers = (extra = {}, identity = { subject: U }) =>
+    rpc(
+      "authorization_field_site_headers",
+      { _company: A, _orders: [O], ...extra },
+      identity,
+    );
+  const inheritedHeaders = await headers();
+  check(
+    "Inherited progress headers keep the original four-field protected projection",
+    inheritedHeaders.status === 200 &&
+      inheritedHeaders.data.length === 1 &&
+      inheritedHeaders.data[0].id === O &&
+      Object.keys(inheritedHeaders.data[0]).length === 4,
+  );
   check(
     "Unified site headers retain the native assignment sources and omit amounts",
     inheritedSites.status === 200 &&
@@ -138,6 +152,14 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     [A],
   );
   const assignedSites = await sitePage();
+  const assignedHeaders = await headers();
+  check(
+    "Assigned progress headers remain operational without opening the private commercial source",
+    assignedHeaders.status === 200 &&
+      assignedHeaders.data.length === 1 &&
+      assignedHeaders.data[0].id === O &&
+      Object.keys(assignedHeaders.data[0]).length === 4,
+  );
   const nativeAssignedSites = await rpc(
     "programmazione_miei_cantieri",
     {},
@@ -175,6 +197,16 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     [U, A],
   );
   const deniedSites = await sitePage();
+  const deniedHeaders = await headers();
+  check(
+    "A direct progress-header read cannot bypass a saved site denial",
+    deniedHeaders.status === 403 && deniedHeaders.data.code === "42501",
+  );
+  const boundedHeaders = await headers({ _orders: null });
+  check(
+    "Progress headers reject an unbounded identifier set",
+    boundedHeaders.status === 400 && boundedHeaders.data.code === "22023",
+  );
   const reportPreflight = await rpc(
     "authorization_field_report_preflight",
     { _company: A, _order: O },

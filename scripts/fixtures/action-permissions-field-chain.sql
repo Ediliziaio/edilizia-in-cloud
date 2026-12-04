@@ -81,6 +81,7 @@ BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE';END IF;
  IF public.authorization_field_sites('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031')->'rows'->0->>'id' IS DISTINCT FROM 'af160000-0000-4000-a000-000000000031' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE_SITE_HEADER';END IF;
+ IF public.authorization_field_site_headers('af160000-0000-4000-a000-000000000001',ARRAY['af160000-0000-4000-a000-000000000031']::uuid[])->0->>'description' IS DISTINCT FROM 'Office inherited work' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_HEADER_LABEL';END IF;
  UPDATE public.order_work_phases SET foto_urls=jsonb_build_array('data:image/gif;base64,synthetic') WHERE id='af160000-0000-4000-a000-000000000042';
  GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>1 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_PHOTO_CONFIRMATION';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',true);
@@ -98,6 +99,7 @@ BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION';END IF;
  IF public.authorization_field_sites('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031')->'rows'->0->>'id' IS DISTINCT FROM 'af160000-0000-4000-a000-000000000031' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION_SITE_HEADER';END IF;
+ IF public.authorization_field_site_headers('af160000-0000-4000-a000-000000000001',ARRAY['af160000-0000-4000-a000-000000000031']::uuid[])->0->>'description' IS DISTINCT FROM 'Office inherited work' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_HEADER_LABEL';END IF;
  UPDATE public.order_work_phases SET foto_urls=jsonb_build_array('data:image/gif;base64,synthetic') WHERE id='af160000-0000-4000-a000-000000000042';
  GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>1 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_PHOTO_CONFIRMATION';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',false);
@@ -123,6 +125,8 @@ BEGIN
  result:=public.authorization_field_sites('af160000-0000-4000-a000-000000000001');
  IF result->>'mode'<>'assigned' OR jsonb_array_length(result->'rows')<>2 OR result->'rows'->0->>'id'<>'af160000-0000-4000-a000-000000000030'
  OR result->'rows'->0->'order' ?| ARRAY['total_amount','commercial_pipeline_id','customer_id','total_cost'] THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_SITE_HEADER';END IF;
+ result:=public.authorization_field_site_headers('af160000-0000-4000-a000-000000000001',ARRAY['af160000-0000-4000-a000-000000000030']::uuid[]);
+ IF jsonb_array_length(result)<>1 OR result->0->>'description' IS DISTINCT FROM 'Assigned private-source work' OR(SELECT count(*) FROM jsonb_object_keys(result->0))<>4 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_HEADER_LABEL';END IF;
  phases:=public.authorization_field_phases('af160000-0000-4000-a000-000000000030');
  IF jsonb_array_length(phases)<>1 OR phases->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_PHASE_BOUNDARY';END IF;
  result:=public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',true);
@@ -182,6 +186,9 @@ DECLARE result jsonb;affected integer;diagnostic_context text;
 BEGIN
  BEGIN
   PERFORM public.programmazione_miei_cantieri();RAISE EXCEPTION 'EIC_AUTH_FIELD_OLD_SITE_DENY_BYPASSED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN
+  PERFORM public.authorization_field_site_headers('af160000-0000-4000-a000-000000000001',ARRAY['af160000-0000-4000-a000-000000000030']::uuid[]);RAISE EXCEPTION 'EIC_AUTH_FIELD_HEADER_LABEL_DENY_BYPASSED';
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  IF EXISTS(SELECT 1 FROM public.orders WHERE id='af160000-0000-4000-a000-000000000030') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_RAW_SITE_DENY_BYPASSED';END IF;
  result:=public.authorization_field_report_preflight('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031');

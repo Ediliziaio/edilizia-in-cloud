@@ -140,6 +140,7 @@ beforeAll(async () => {
     ["190000", "field_sites"],
     ["200000", "field_existing_sites"],
     ["210000", "field_report_preflight"],
+    ["220000", "field_site_headers"],
   ])
     await db.exec(
       readFileSync(
@@ -178,6 +179,107 @@ afterAll(async () => {
   await db?.close();
 });
 describe("bounded operational site headers", () => {
+  const headers = (ids: string[] | null = [O, O2, OB]) =>
+    val<Record<string, unknown>[]>(
+      "SELECT public.authorization_field_site_headers($1,$2)",
+      [A, ids],
+    );
+  it(
+    "preserves inherited protected headers even without a field assignment",
+    isolated(async () => {
+      await actor();
+      expect((await headers()).map((row) => row.id)).toEqual([O, O2]);
+      expect(await headers([])).toEqual([]);
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+        [A],
+      );
+      await actor();
+      expect(await headers()).toEqual([]);
+    }),
+  );
+  it(
+    "projects only the assigned four-field header without granting the private CRM source",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+        [A],
+      );
+      await policy();
+      expect(await headers()).toEqual([
+        {
+          id: O,
+          order_code: "10",
+          description: "Assigned operational title",
+          indirizzo_lavori: "Site address",
+        },
+      ]);
+      expect((await q("SELECT id FROM orders WHERE id=$1", [O])).rows).toEqual(
+        [],
+      );
+    }),
+  );
+  it(
+    "rechecks header grants against revocation, source readiness and account blocks",
+    isolated(async () => {
+      await policy("allow", false);
+      await deny(() => headers());
+      await policy();
+      await owner();
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await actor();
+      expect(await headers()).toEqual([]);
+      await owner();
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await deny(() => headers());
+    }),
+  );
+  it(
+    "enforces an explicit header denial on the public reader and its directly callable helper",
+    isolated(async () => {
+      await policy("deny");
+      await deny(() => headers());
+      await deny(() =>
+        val("SELECT public.authorization_field_site_headers_override($1,$2)", [
+          A,
+          [O],
+        ]),
+      );
+    }),
+  );
+  it(
+    "rejects unbounded header input on both entry points",
+    isolated(async () => {
+      await actor();
+      await deny(() => headers(null), "22023");
+      await deny(() => headers(Array(1001).fill(O)), "22023");
+      await deny(
+        () =>
+          val(
+            "SELECT public.authorization_field_site_headers_override($1,NULL)",
+            [A],
+          ),
+        "22023",
+      );
+      await deny(
+        () =>
+          val("SELECT public.authorization_field_site_headers($1,$2)", [
+            A,
+            [O, null],
+          ]),
+        "22023",
+      );
+      for (const role of ["anon", "service_role"])
+        expect(
+          await val(
+            "SELECT has_function_privilege($1,'public.authorization_field_site_headers(uuid,uuid[])','EXECUTE')",
+            [role],
+          ),
+        ).toBe(false);
+    }),
+  );
   const preflight = (order: string | null = O, company: string | null = A) =>
     val<{ actor: string; company: string; order: string; assigned: boolean }>(
       "SELECT public.authorization_field_report_preflight($1,$2)",

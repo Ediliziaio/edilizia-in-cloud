@@ -1382,6 +1382,7 @@ jobs:
           src/test/logic/actionPermissionsFieldSites.test.ts
           src/test/logic/actionPermissionsFieldSitesClient.test.ts
           src/test/logic/actionPermissionsReportPreflightClient.test.ts
+          src/test/logic/actionPermissionsFieldHeadersClient.test.ts
           src/test/logic/actionPermissionsFieldClient.test.ts
           src/test/ui/campoAvanzamentoSottofasi.test.tsx
           src/test/logic/sottofasiLetturaDalleFasi.test.ts

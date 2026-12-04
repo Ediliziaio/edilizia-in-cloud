@@ -1,4 +1,4 @@
-import { fetchAuthorizationFieldProgress, updateAuthorizationFieldState, type FieldProgressCursor } from "@/lib/authorization/api";
+import { fetchAuthorizationFieldProgress, fetchAuthorizationFieldSiteHeaders, updateAuthorizationFieldState, type FieldProgressCursor } from "@/lib/authorization/api";
 import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
@@ -148,15 +148,7 @@ export default function CampoAvanzamento() {
 
   const cantieriQuery = useQuery({
     queryKey: ["campo-avanzamento-cantieri", companyId, user?.id, orderIds.join(",")],
-    queryFn: async (): Promise<Cantiere[]> => {
-      if (orderIds.length === 0) return [];
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, order_code, description, indirizzo_lavori")
-        .in("id", orderIds).eq("company_id", companyId!);
-      if (error) throw error;
-      return (data ?? []) as Cantiere[];
-    },
+    queryFn: ({signal}): Promise<Cantiere[]> => fetchAuthorizationFieldSiteHeaders(companyId!,orderIds,signal),
     enabled: orderIds.length > 0,
     staleTime: 60_000,
   });
@@ -241,11 +233,11 @@ export default function CampoAvanzamento() {
       else byOrder.set(fase.order_id, [fase]);
     }
     return Array.from(byOrder.entries()).map(([orderId, fasi]) => ({
-      cantiere: (cantieriQuery.data ?? []).find((c) => c.id === orderId) ?? null,
+      cantiere: (cantieriQuery.isError?[]:cantieriQuery.data ?? []).find((c) => c.id === orderId) ?? null,
       orderId,
       fasi: [...fasi].sort((a, b) => a.position - b.position),
     }));
-  }, [fasiQuery.data, cantieriQuery.data]);
+  }, [fasiQuery.data, cantieriQuery.data,cantieriQuery.isError]);
 
   const toggleFase = useMutation({
     mutationFn: async (fase: Fase) => {
