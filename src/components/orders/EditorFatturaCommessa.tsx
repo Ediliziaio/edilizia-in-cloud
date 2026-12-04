@@ -11,7 +11,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const EditorDocumento = lazy(() => import("@/pages/azienda/fatturazione/EditorDocumento"));
 
-export function EditorFatturaCommessa({ id, onChiudi }: { id: string; onChiudi: () => void }) {
+export function EditorFatturaCommessa({ id, onChiudi, titolo = "Bozza fattura della commessa" }: { id: string; onChiudi: () => void; titolo?: string }) {
   const t = useT();
   const uscitaEditor = useRef<(() => void) | null>(null);
   const registraUscita = useCallback((gestore: (() => void) | null) => { uscitaEditor.current = gestore; }, []);
@@ -32,7 +32,7 @@ export function EditorFatturaCommessa({ id, onChiudi }: { id: string; onChiudi: 
     <Dialog open onOpenChange={(aperto) => { if (!aperto) chiediChiusura(); }}>
       <DialogContentOperativo ampiezza="spazio" struttura="contenuta" className="h-[92dvh] gap-0 p-0">
         <DialogHeader className="border-b px-4 py-3 pr-12">
-          <DialogTitle className="text-base">{t("Bozza fattura della commessa")}</DialogTitle>
+          <DialogTitle className="text-base">{t(titolo)}</DialogTitle>
           <DialogDescription className="sr-only">{t("Editor della fattura")}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-hidden">

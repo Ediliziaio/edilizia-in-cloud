@@ -175,6 +175,12 @@ jobs:
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/logic/scadenzarioFontiDatabase.test.ts
+          src/test/logic/scadenzarioRateScope.test.ts
+          src/test/logic/scadenzeDateConcordateDatabase.test.ts
+          src/test/logic/documentoPopup.test.ts
+          src/test/ui/scadenzarioColonne.test.tsx
+          src/test/logic/computoEconomia.test.ts
+          src/test/ui/computoPagamentiLiberi.test.tsx
           src/test/logic/commesseScadenza.test.ts
           src/test/logic/primaNotaEliminaCostoDatabase.test.ts
           src/test/logic/pagamentoCostoPermessiDatabase.test.ts
