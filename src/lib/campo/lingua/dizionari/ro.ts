@@ -71652,5 +71652,8 @@ const dizionario: Dizionario = {
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, fotografii, Word sau Excel: maximum 15 MB pe fișier. Poți selecta mai multe documente.",
   "Contratto e saldi": "Contract și solduri",
   "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Referințele salvate la pipeline-urile care nu apar în această listă sunt păstrate. Alege „Toate pipeline-urile” numai dacă vrei să elimini explicit filtrul.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Dovezi bancare asociate: nicio încasare nouă",
+  "Importo ancora da documentare in banca": "Sumă rămasă de justificat prin bancă",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Pentru facturile deschise se înregistrează plata; pentru cele deja încasate se asociază doar dovada bancară. Pentru alte plăți din registrul de casă, folosește «Leagă plăți deja înregistrate».",
 };
 export default dizionario;

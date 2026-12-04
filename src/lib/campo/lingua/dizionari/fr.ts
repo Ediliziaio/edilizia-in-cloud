@@ -71518,5 +71518,8 @@ const dizionario: Dizionario = {
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, photos, Word ou Excel : 15 Mo maximum par fichier. Vous pouvez sélectionner plusieurs documents.",
   "Contratto e saldi": "Contrat et soldes",
   "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Les références enregistrées aux pipelines absentes de cette liste sont conservées. Choisis « Toutes les pipelines » uniquement pour supprimer explicitement le filtre.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Justificatifs bancaires liés : aucun nouvel encaissement",
+  "Importo ancora da documentare in banca": "Montant restant à justifier par la banque",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Pour les factures ouvertes, le paiement est enregistré ; pour les factures déjà encaissées, seul le justificatif bancaire est lié. Pour les autres paiements du journal, utilise «Lier des paiements déjà enregistrés».",
 };
 export default dizionario;

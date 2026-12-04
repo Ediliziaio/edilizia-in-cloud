@@ -13370,5 +13370,8 @@ const dizionario: Dizionario = {
   "Verifica il movimento precedente": "Verificá el movimiento anterior",
   "Protocollo da verificare: la fonte del documento non è univoca.": "Protocolo por verificar: la fuente del documento es ambigua.",
   "numero non disponibile": "número no disponible",
+  "Prove bancarie collegate: nessun nuovo incasso": "Justificantes bancarios vinculados: ningún cobro nuevo",
+  "Importo ancora da documentare in banca": "Importe pendiente de justificar con el banco",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "En las facturas abiertas se registra el pago; en las ya cobradas solo se vincula el justificante bancario. Para otros pagos del libro de caja, usa «Vincular pagos ya registrados».",
 };
 export default dizionario;

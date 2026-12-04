@@ -71518,5 +71518,8 @@ const dizionario: Dizionario = {
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, Fotos, Word oder Excel: maximal 15 MB pro Datei. Mehrere Dokumente sind auswählbar.",
   "Contratto e saldi": "Vertrag und Zeitkonten",
   "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Gespeicherte Verweise auf Pipelines, die in dieser Liste fehlen, bleiben erhalten. Wähle „Alle Pipelines“ nur, wenn du den Filter ausdrücklich entfernen möchtest.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Banknachweise verknüpft: kein neuer Zahlungseingang",
+  "Importo ancora da documentare in banca": "Noch durch Banknachweise zu belegender Betrag",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Bei offenen Rechnungen wird die Zahlung gebucht; bei bereits bezahlten Rechnungen wird nur der Banknachweis verknüpft. Für andere Zahlungen im Kassenbuch nutze «Schon gebuchte Zahlungen verknüpfen».",
 };
 export default dizionario;

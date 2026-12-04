@@ -88,6 +88,28 @@ afterEach(async () => {
   await ctx.db.close();
 });
 describe("Company WhatsApp: actual database and HTTP handler", () => {
+  it("reads the queue for an authenticated legacy UUID without RFC variant bits", async () => {
+    const actor = "93000000-0000-8000-7000-000000000099";
+    const legacyHandler = createCompanyOpenWaHandler({
+      authenticate: async () => ({ admin: ctx.admin, userId: actor }),
+      superAdmin: async () => {},
+      authorize: async (_admin, user, company) => {
+        expect(user).toBe(actor);
+        if (company !== A) throw new Response(null, { status: 403 });
+      },
+      remote,
+      webhook: async () => ({ url: "https://test/webhook", secret: "test-secret" }),
+    });
+    const request = (company: string) => legacyHandler(new Request("https://test", {
+      method: "POST",
+      body: JSON.stringify({ action: "list_queue", company_id: company }),
+    }));
+    const response = await request(A);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ jobs: [] });
+    expect((await request(B)).status).toBe(403);
+    expect(remote).not.toHaveBeenCalled();
+  });
   it.each([false, true])("registers gateway v0.23.3-compatible webhook events and method (existing=%s)", async (existing) => {
     await ctx.db.query("UPDATE company_openwa_capacity SET max_sessions=2");
     await ctx.db.query("INSERT INTO company_openwa_access(company_id,enabled) VALUES($1,true)", [A]);

@@ -71518,5 +71518,8 @@ const dizionario: Dizionario = {
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, photos, Word or Excel: up to 15 MB per file. You can select multiple documents.",
   "Contratto e saldi": "Contract and balances",
   "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Saved references to pipelines missing from this list are retained. Choose “All pipelines” only to explicitly remove the filter.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Bank evidence linked: no new receipt",
+  "Importo ancora da documentare in banca": "Amount still to be supported by bank evidence",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "For open invoices, the payment is recorded; for invoices already paid, only the bank evidence is linked. For other payments already in the cash book, use “Link existing payments”.",
 };
 export default dizionario;
