@@ -84,3 +84,6 @@ Bozza locale 110000, nessun apply: la checklist usa soltanto le fasi mostrate e 
 
 
 CI 47274237887 del candidato 74b60c286 terminata: tutti i 16 job ordinari PASS, inclusi core/OCR dopo le traduzioni, TypeScript, lint, build e replay fino alla 100000. Il solo gate di copertura 6/402 impedisce il rilascio; aggregate fallito per quel gate, due deploy saltati. La 110000 locale richiede un successivo replay. Il primo TypeScript della 110000 ha rilevato soltanto due tipi mancanti nelle fixture: resi espliciti il risultato nullable e l’array degli ID, senza toccare soglie. 47 test client/UI PASS dopo il fix; secondo TypeScript completo in corso.
+
+
+Il controllo completo locale della 110000 è PASS zero (`typecheck-progress-children-v2.log`), con 52 HTTP e 14 browser PASS sulla copia definitiva. La rifinitura successiva distingue internamente assegnazione generale di lavoro e sola visibilità di coordinamento, senza attivare scritture o cambiare i cinque fatti precedenti. 354 test/26 file PASS e native 33 PASS; i controlli statici dei tre lettori Campo sono raccordati alle nuove facade e aggiunti alla CI. Le modifiche 050000/090000 sono a file di questa implementazione mai applicati, non a migrazioni live.

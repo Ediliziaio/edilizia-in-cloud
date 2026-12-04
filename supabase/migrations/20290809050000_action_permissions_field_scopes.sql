@@ -96,6 +96,8 @@ AS $function$
  )
  SELECT jsonb_build_object('assigned',EXISTS(SELECT 1 FROM valid_sources),
   'whole_order',coalesce(bool_or(phase_id IS NULL OR coordinator OR team_leader),false),
+  -- Read coordination is distinct from personally executing every phase.
+  'execution_whole_order',coalesce(bool_or(phase_id IS NULL AND source<>'capocantiere'),false),
   'coordinator',coalesce(bool_or(coordinator),false),'team_leader',coalesce(bool_or(team_leader),false),
   'phase_ids',coalesce(jsonb_agg(DISTINCT phase_id ORDER BY phase_id) FILTER(WHERE phase_id IS NOT NULL),'[]'::jsonb))
  FROM valid_sources;

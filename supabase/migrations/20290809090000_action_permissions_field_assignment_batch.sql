@@ -98,6 +98,7 @@ AS $function$
  )
  SELECT o.id,jsonb_build_object('assigned',count(s.order_id)>0,
   'whole_order',coalesce(bool_or(s.order_id IS NOT NULL AND(phase_id IS NULL OR coordinator OR team_leader)),false),
+  'execution_whole_order',coalesce(bool_or(s.order_id IS NOT NULL AND phase_id IS NULL AND source<>'capocantiere'),false),
   'coordinator',coalesce(bool_or(coordinator),false),'team_leader',coalesce(bool_or(team_leader),false),
   'phase_ids',coalesce(jsonb_agg(DISTINCT phase_id ORDER BY phase_id) FILTER(WHERE phase_id IS NOT NULL),'[]'::jsonb))
  FROM scoped_order o LEFT JOIN valid_sources s ON s.order_id=o.id GROUP BY o.id ORDER BY o.id;

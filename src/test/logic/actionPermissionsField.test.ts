@@ -22,6 +22,7 @@ const val = async (sql: string, args: unknown[] = []) =>
 type Context = {
   assigned: boolean;
   whole_order: boolean;
+  execution_whole_order: boolean;
   coordinator: boolean;
   team_leader: boolean;
   phase_ids: string[];
@@ -55,6 +56,7 @@ const isolated = (fn: () => Promise<void>) => async () => {
 const noAccess: Context = {
   assigned: false,
   whole_order: false,
+  execution_whole_order: false,
   coordinator: false,
   team_leader: false,
   phase_ids: [],
@@ -150,6 +152,7 @@ describe("operational assignment facts without changing inherited authorization"
         ...noAccess,
         assigned: true,
         whole_order: true,
+        execution_whole_order: true,
       });
     }),
   );
@@ -239,6 +242,7 @@ describe("operational assignment facts without changing inherited authorization"
       await addTeamMember();
       await addTeamAssignment(null);
       expect((await context()).whole_order).toBe(true);
+      expect((await context()).execution_whole_order).toBe(true);
     }),
   );
   it(
@@ -248,6 +252,7 @@ describe("operational assignment facts without changing inherited authorization"
       await addTeamAssignment();
       expect((await context()).team_leader).toBe(true);
       expect((await context()).whole_order).toBe(true);
+      expect((await context()).execution_whole_order).toBe(false);
       await q("UPDATE external_teams SET responsabile_hr_profilo_id=$1", [H2]);
       expect(await context()).toEqual(noAccess);
     }),
@@ -276,6 +281,29 @@ describe("operational assignment facts without changing inherited authorization"
         [A, O, U, T],
       );
       expect((await context()).whole_order).toBe(false);
+    }),
+  );
+  it(
+    "keeps a true general work assignment when the same person also coordinates the site",
+    isolated(async () => {
+      await addManual("is_capocantiere=true");
+      const assigned = await context();
+      expect(assigned.coordinator).toBe(true);
+      expect(assigned.whole_order).toBe(true);
+      expect(assigned.execution_whole_order).toBe(true);
+    }),
+  );
+  it(
+    "does not turn leadership visibility into execution of unassigned phases",
+    isolated(async () => {
+      await addTeam(true);
+      await addTeamAssignment(F);
+      const assigned = await context();
+      expect(assigned.whole_order).toBe(true);
+      expect(assigned.execution_whole_order).toBe(false);
+      expect(assigned.phase_ids).toEqual([F]);
+      await addManual();
+      expect((await context()).execution_whole_order).toBe(true);
     }),
   );
   it(
@@ -344,6 +372,7 @@ describe("operational assignment facts without changing inherited authorization"
         ...noAccess,
         assigned: true,
         whole_order: true,
+        execution_whole_order: true,
         coordinator: true,
       });
     }),
@@ -358,6 +387,7 @@ describe("operational assignment facts without changing inherited authorization"
         ...noAccess,
         assigned: true,
         whole_order: true,
+        execution_whole_order: true,
       });
     }),
   );
@@ -498,7 +528,12 @@ describe("operational assignment facts without changing inherited authorization"
         },
         {
           order_id: O2,
-          context: { ...noAccess, assigned: true, whole_order: true },
+          context: {
+            ...noAccess,
+            assigned: true,
+            whole_order: true,
+            execution_whole_order: true,
+          },
         },
       ]);
       await db.exec(

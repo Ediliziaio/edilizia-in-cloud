@@ -1,10 +1,9 @@
 // src/test/logic/sottofasiLetturaDalleFasi.test.ts
 /**
  * Come l'app legge le sottofasi (12/10/2026): partendo dalle fasi della
- * commessa (o dell'azienda), con le sottofasi annidate. Le regole di accesso si
- * valutano così solo sulle fasi richieste. Qui si tiene ferma la forma: una
- * lettura nuova che parte da order_work_subphases in join con la fase va
- * riportata a SOTTOFASI_NELLA_FASE.
+ * commessa (o dell'azienda), con le sottofasi annidate per l'ufficio. Campo
+ * usa le facade operative: le proiezioni e la paginazione sono verificate
+ * eseguendo il vero SQL in actionPermissionsFieldReads e nel collaudo HTTP.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -27,23 +26,21 @@ describe("lettura delle sottofasi", () => {
     expect(file.filter((p) => join.test(readFileSync(p, "utf8"))).map(relativo)).toEqual([]);
   });
 
-  it("i punti che leggono le sottofasi partono dalle fasi", () => {
+  it("le letture annidate residue dell'ufficio partono dalle fasi", () => {
     const leggono = file.filter((p) => readFileSync(p, "utf8").includes("SOTTOFASI_NELLA_FASE}")).map(relativo).sort();
     expect(leggono).toEqual([
       "src/components/orders/AvanzamentoDaApprovare.tsx",
       "src/hooks/useSottofasi.ts",
-      "src/pages/campo/CampoAvanzamento.tsx",
-      "src/pages/campo/CampoLavoroDetail.tsx",
-      "src/pages/campo/CampoRapportino.tsx",
     ]);
     for (const p of leggono) {
       expect(readFileSync(resolve(process.cwd(), p), "utf8"), p).toMatch(/\.from\(\s*["']order_work_phases["']\s*\)\s*\.select\(`[^`]*\$\{SOTTOFASI_NELLA_FASE\}`\)/);
     }
   });
 
-  it("nel cantiere fasi e sottofasi si leggono con lo stesso ordine completo (stesse righe oltre il massimo per lettura)", () => {
-    const pagina = readFileSync(resolve(process.cwd(), "src/pages/campo/CampoAvanzamento.tsx"), "utf8");
-    const ordine = /\.eq\("company_id", companyId!\);\s*if \(orderFilter\) query = query\.eq\("order_id", orderFilter\);\s*const \{ data, error \} = await query\s*(?:\/\/[^\n]*\s*)*\.order\("position", \{ ascending: true \}\)\s*\.order\("id", \{ ascending: true \}\)/g;
-    expect(pagina.match(ordine)).toHaveLength(2);
+  it("i tre percorsi Campo mantengono le proiezioni server senza rileggere le fasi raw", () => {
+    for (const name of ["CampoAvanzamento","CampoLavoroDetail","CampoRapportino"]) {
+      const pagina = readFileSync(resolve(process.cwd(), `src/pages/campo/${name}.tsx`), "utf8");
+      expect(pagina,name).not.toMatch(/\.from\(\s*["']order_work_phases["']\s*\)\s*\.select\(/);
+    }
   });
 });
