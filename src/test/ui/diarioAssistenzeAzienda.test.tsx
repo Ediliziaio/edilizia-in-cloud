@@ -10,9 +10,9 @@ const m = vi.hoisted(() => ({
   canEdit: true,
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewTickets: true, canViewCosts: true, canEditTickets: m.canEdit }) }));
-vi.mock("@/components/orders/ScriviRendicontoScegliCommessa", () => ({ ScriviRendicontoScegliCommessa: (): null => null }));
-vi.mock("@/components/orders/ScriviRapportiniScegliCommessa", () => ({ ScriviRapportiniScegliCommessa: (): null => null }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewTickets: true, canViewCosts: true, canViewManutenzione: true, canEditOrders: true, canEditTickets: m.canEdit }) }));
+vi.mock("@/components/orders/ScriviRendicontoScegliCommessa", () => ({ ScriviRendicontoScegliCommessa: ({ contestoIniziale }: { contestoIniziale: string }) => <span>Avvio {contestoIniziale}</span> }));
+vi.mock("@/components/orders/ScriviRapportiniScegliCommessa", () => ({ ScriviRapportiniScegliCommessa: ({ contestoIniziale }: { contestoIniziale: string }) => <span>Avvio {contestoIniziale}</span> }));
 vi.mock("@/components/tickets/RendicontoAssistenza", () => ({ RendicontoAssistenza: ({ ticketId, canEdit }: { ticketId: string; canEdit: boolean }) => <div>Rendiconto {ticketId} {canEdit ? "modificabile" : "lettura"}</div> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => {
   const q = {
@@ -20,15 +20,15 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: s
     eq: (c: string, v: string) => { m.filtri.push([tabella, c, v]); return q; },
     then: (resolve: (v: unknown) => unknown) => Promise.resolve({
       error: m.errore ? new Error("offline") : null,
-      data: tabella === "tickets" ? [{ id: "t1", subject: "Riparazione impianto" }]
-        : tabella === "rendiconti_assistenza" ? [{ id: "r1", ticket_id: "t1", data: "2026-12-03" }, { id: "r2", ticket_id: "non-visibile", data: "2026-12-03" }]
-        : [{ id: "rp1", ticket_id: "t1", data_intervento: "2026-12-03T10:00:00Z", numero: 2, descrizione: "Guarnizione sostituita", stato: "firmato" }],
+      data: tabella === "tickets" ? [{ id: "t1", subject: "Riparazione impianto", impianto_id: null }, { id: "tm1", subject: "Visita periodica", impianto_id: "im1" }]
+        : tabella === "rendiconti_assistenza" ? [{ id: "r1", ticket_id: "t1", data: "2026-12-03" }, { id: "r2", ticket_id: "non-visibile", data: "2026-12-03" }, { id: "rm1", ticket_id: "tm1", data: "2026-12-03" }]
+        : [{ id: "rp1", ticket_id: "t1", data_intervento: "2026-12-03T10:00:00Z", numero: 2, descrizione: "Guarnizione sostituita", stato: "firmato" }, { id: "rpm1", ticket_id: "tm1", data_intervento: "2026-12-03T10:00:00Z", numero: 1, descrizione: "Controllo caldaia", stato: "firmato" }],
     }).then(resolve),
   }; return q;
 } } }));
 beforeEach(() => { m.errore = false; m.filtri = []; m.canEdit = true; });
 afterEach(cleanup);
-const draw = (rendiconti = true) => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DiarioAssistenzeAzienda rendiconti={rendiconti} /></QueryClientProvider></MemoryRouter>);
+const draw = (rendiconti = true, manutenzioni = false) => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DiarioAssistenzeAzienda rendiconti={rendiconti} manutenzioni={manutenzioni} /></QueryClientProvider></MemoryRouter>);
 it("rende raggiungibile il rendiconto da elenco generale e scarta ticket non visibili", async () => {
   draw(); expect(await screen.findByText("Riparazione impianto")).toBeVisible();
   expect(screen.getAllByRole("button", { name: "Apri rendiconto" })).toHaveLength(1);
@@ -51,4 +51,14 @@ it("distingue errore da elenco vuoto e consente di riprovare", async () => {
 it("chi può leggere apre il documento senza modificarlo", async () => {
   m.canEdit = false; draw(); fireEvent.click(await screen.findByRole("button", { name: "Apri rendiconto" }));
   expect(screen.getByText("Rendiconto t1 lettura")).toBeVisible();
+});
+it("la vista manutenzioni non mescola le assistenze e apre la corretta scheda rapportini", async () => {
+  draw(false, true); expect(await screen.findByText("Controllo caldaia")).toBeVisible();
+  expect(screen.queryByText("Guarnizione sostituita")).toBeNull();
+  expect(screen.getByRole("link", { name: "Apri manutenzione" })).toHaveAttribute("href", "/azienda/manutenzione/impianto/im1?scheda=lavoro&vista_lavoro=rapportini");
+  expect(screen.getByText("Avvio manutenzione")).toBeVisible();
+});
+it("dall'elenco manutenzioni riapre il rendiconto del suo intervento", async () => {
+  draw(true, true); fireEvent.click(await screen.findByRole("button", { name: "Apri rendiconto" }));
+  expect(screen.getByText("Rendiconto tm1 modificabile")).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ const db = supabase as any;
 const vuota = (): Riga => ({ id: crypto.randomUUID(), descrizione: "", unita: "pz", quantita: "1", prezzo: "" });
 const euro = (v: number) => v.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 
-type Props = { ticketId: string; companyId: string; titolo: string; canEdit: boolean; giornoIniziale?: string };
+type Props = { ticketId: string; companyId: string; titolo: string; canEdit: boolean; giornoIniziale?: string; onPendingChange?: (pending: boolean) => void };
 export function RendicontoAssistenza(props: Props) {
   const { companyId, ticketId } = props;
   const documento = useQuery({ queryKey: ["rendiconto-assistenza", companyId, ticketId], queryFn: async () => {
@@ -28,7 +28,7 @@ export function RendicontoAssistenza(props: Props) {
   return <EditorRendiconto key={`${companyId}:${ticketId}`} {...props} iniziale={documento.data ?? null} />;
 }
 
-function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale, giornoIniziale }: Props & { iniziale: Documento | null }) {
+function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale, giornoIniziale, onPendingChange }: Props & { iniziale: Documento | null }) {
   const qc = useQueryClient();
   const chiave = ["rendiconto-assistenza", companyId, ticketId];
   const [righe, setRighe] = useState<Riga[]>(() => Array.isArray(iniziale?.righe) ? iniziale.righe : []);
@@ -58,6 +58,8 @@ function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale, gior
     if (!record) throw new Error("Il rendiconto è stato modificato da un'altra persona oppure non hai accesso. Copia le modifiche e ricarica prima di riprovare.");
     return record.versione as number;
   }, onSuccess: (v) => { setVersione(v); void qc.invalidateQueries({ queryKey: chiave }); void qc.invalidateQueries({ queryKey: ["rendiconti-assistenza-azienda"] }); toast.success("Rendiconto salvato in bozza"); }, onError: (e: Error) => toast.error("Rendiconto non salvato", { description: e.message }) });
+  useEffect(() => { onPendingChange?.(salva.isPending); }, [salva.isPending, onPendingChange]);
+  useEffect(() => () => { onPendingChange?.(false); }, [onPendingChange]);
   const importa = () => {
     setRighe((attuali) => {
       const presenti = new Set(attuali.map((r) => r.fonte).filter(Boolean));
@@ -104,7 +106,7 @@ function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale, gior
   };
   return <Card><CardContent className="space-y-3 p-4">
     <div><h3 className="font-semibold">Rendiconto autonomo · bozza</h3><p className="text-sm text-muted-foreground">Documento per il cliente: inserisci i prezzi di vendita IVA esclusa. Non registra incassi o fatture.</p></div>
-    <fieldset disabled={!canEdit} className="space-y-3">
+    <fieldset disabled={!canEdit || salva.isPending} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3"><div><Label htmlFor="rendiconto-data">Data</Label><Input id="rendiconto-data" type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
         <Button type="button" variant="outline" onClick={() => setRighe((x) => [...x, vuota()])}>Aggiungi voce</Button>
         <Button type="button" variant="outline" disabled={rapportini.isLoading || rapportini.isError} onClick={importa}>Importa dai rapportini</Button></div>

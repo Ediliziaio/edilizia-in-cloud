@@ -98,6 +98,7 @@ it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi
   expect(frasiSenzaTraduzione([
     "src/components/orders/ScegliLavoroDocumento.tsx",
     "src/components/orders/AssistenzaCombobox.tsx",
+    "src/components/orders/ManutenzioneCombobox.tsx",
     "src/components/orders/DiarioAssistenzeAzienda.tsx",
     "src/components/orders/ScriviRapportiniScegliCommessa.tsx",
     "src/components/orders/ScriviRendicontoScegliCommessa.tsx",
