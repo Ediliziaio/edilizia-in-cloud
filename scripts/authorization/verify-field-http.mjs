@@ -208,6 +208,47 @@ export async function verifyFieldHttp(db, rpc, check, api) {
       !("importo_venduto" in assignedProgress.data.rows[0]),
   );
   const assigned = await read();
+  const report = (id, phases) =>
+    api("campo_rapportini", {
+      subject: U,
+      method: "POST",
+      body: {
+        id,
+        company_id: A,
+        order_id: O,
+        user_id: U,
+        fasi_lavorate: phases,
+      },
+    });
+  const goodReport = await report("70000000-0000-4000-8000-000000000090", [
+    { phase_id: F, percentuale: 0, sottofasi_lavorate: [S] },
+  ]);
+  check(
+    "Report payload accepts the authoritative assigned phase and child",
+    goodReport.status === 201,
+  );
+  const staleReport = await report("70000000-0000-4000-8000-000000000091", [
+    { phase_id: F2, percentuale: 0 },
+  ]);
+  check(
+    "A queued report cannot write an unassigned phase through raw REST",
+    staleReport.status === 403 && staleReport.data.code === "42501",
+  );
+  const forgedChild = await report("70000000-0000-4000-8000-000000000092", [
+    { phase_id: F, percentuale: 0, sottofasi_lavorate: [S2] },
+  ]);
+  check(
+    "Raw report write cannot borrow another phase’s child",
+    forgedChild.status === 403 && forgedChild.data.code === "42501",
+  );
+  const storedReports = (
+    await db.query("SELECT id FROM campo_rapportini WHERE user_id=$1", [U])
+  ).rows;
+  check(
+    "Rejected queued reports leave no partial rows",
+    storedReports.length === 1 &&
+      storedReports[0].id === "70000000-0000-4000-8000-000000000090",
+  );
   const oldAssigned = await existingPhases();
   await db.query(
     "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",

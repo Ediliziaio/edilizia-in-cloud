@@ -148,6 +148,7 @@ try {
     ["140000", "field_existing_role_rpc"],
     ["150000", "field_raw_reads"],
     ["160000", "field_state_commands"],
+    ["170000", "field_report_scope"],
   ])
     await setup.query(
       readFileSync(

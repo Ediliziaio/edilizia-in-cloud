@@ -10,8 +10,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 export async function prepareFieldBrowserFixture(db) {
-  await db.query(`ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS order_code text,ADD COLUMN IF NOT EXISTS description text,ADD COLUMN IF NOT EXISTS indirizzo_lavori text;
+  await db.query(`ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS order_code text,ADD COLUMN IF NOT EXISTS description text,ADD COLUMN IF NOT EXISTS indirizzo_lavori text,ADD COLUMN IF NOT EXISTS percentuale_avanzamento integer,ADD COLUMN IF NOT EXISTS work_start_date date,ADD COLUMN IF NOT EXISTS work_end_date date,ADD COLUMN IF NOT EXISTS work_start_time time,ADD COLUMN IF NOT EXISTS work_end_time time,ADD COLUMN IF NOT EXISTS work_address text,ADD COLUMN IF NOT EXISTS work_lat numeric,ADD COLUMN IF NOT EXISTS work_lng numeric;
    ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;GRANT SELECT ON public.orders TO authenticated;
+   ALTER TABLE public.order_campo_assignments ADD FOREIGN KEY(order_id) REFERENCES public.orders(id);
+   ALTER TABLE public.order_employees ADD FOREIGN KEY(order_id) REFERENCES public.orders(id);
+   GRANT SELECT ON public.employees,public.subappaltatori,public.order_employees TO authenticated;
    CREATE POLICY field_browser_order_read ON public.orders FOR SELECT TO authenticated USING(company_id=public.get_my_company_id() AND NOT public.utente_bloccato() AND(public.user_assigned_to_order(id) OR public.has_permission_for_company(auth.uid(),'can_view_orders',company_id)));`);
 }
 
@@ -125,7 +128,7 @@ export async function verifyFieldBrowser(db, token, root) {
     );
     writeFileSync(
       join(directory, "entry.js"),
-      `import React from'react';import{createRoot}from'react-dom/client';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{MemoryRouter}from'react-router-dom';import{Toaster}from'sonner';import CampoAvanzamento from${JSON.stringify(join(root, "src/pages/campo/CampoAvanzamento.tsx"))};import{updateAuthorizationFieldState}from${JSON.stringify(join(root, "src/lib/authorization/api.ts"))};import${JSON.stringify(join(root, "src/index.css"))};window.qaFieldCommand=updateAuthorizationFieldState;const client=new QueryClient({defaultOptions:{queries:{retry:false}}});const h=React.createElement;createRoot(document.getElementById('root')).render(h(MemoryRouter,{initialEntries:[${JSON.stringify("/campo/avanzamento?order_id=" + O)}]},h(QueryClientProvider,{client},h('main',{style:{maxWidth:1000,margin:'auto',padding:16},'data-testid':'campo-frame'},h('p',null,'Collaudo locale con dati sintetici'),h(CampoAvanzamento)),h(Toaster))));`,
+      `import React from'react';import{createRoot}from'react-dom/client';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{MemoryRouter}from'react-router-dom';import{Toaster}from'sonner';import CampoAvanzamento from${JSON.stringify(join(root, "src/pages/campo/CampoAvanzamento.tsx"))};import{updateAuthorizationFieldState}from${JSON.stringify(join(root, "src/lib/authorization/api.ts"))};import{syncQueue}from${JSON.stringify(join(root, "src/lib/campo/sync-queue.ts"))};import{inviaRapportoInCoda}from${JSON.stringify(join(root, "src/lib/campo/rapportoInCoda.ts"))};import${JSON.stringify(join(root, "src/index.css"))};window.qaFieldCommand=updateAuthorizationFieldState;window.qaQueue=syncQueue;syncQueue.registerProcessor(item=>inviaRapportoInCoda(item.payload,item.operationId));const client=new QueryClient({defaultOptions:{queries:{retry:false}}});const h=React.createElement;createRoot(document.getElementById('root')).render(h(MemoryRouter,{initialEntries:[${JSON.stringify("/campo/avanzamento?order_id=" + O)}]},h(QueryClientProvider,{client},h('main',{style:{maxWidth:1000,margin:'auto',padding:16},'data-testid':'campo-frame'},h('p',null,'Collaudo locale con dati sintetici'),h(CampoAvanzamento)),h(Toaster))));`,
     );
     vite = await createServer({
       configFile: false,
@@ -323,6 +326,62 @@ export async function verifyFieldBrowser(db, token, root) {
     check(
       "A direct browser call cannot complete another person’s phase",
       foreign === "42501",
+    );
+    let reportPosts = 0;
+    page.on("request", (request) => {
+      if (
+        new URL(request.url()).pathname.endsWith("/rest/v1/campo_rapportini") &&
+        request.method() === "POST"
+      )
+        reportPosts++;
+    });
+    const operation = "91000000-0000-4000-8000-000000000008";
+    const queued = await page.evaluate(
+      async ({ company, user, order, phase, operation }) => {
+        await window.qaQueue.enqueue({
+          type: "rapportino",
+          operationId: operation,
+          payload: {
+            company_id: company,
+            user_id: user,
+            order_id: order,
+            giorno: "2026-12-04",
+            roleType: "employee",
+            campi: {
+              descrizione_lavori: "Bozza da conservare",
+              fasi_lavorate: [{ phase_id: phase, percentuale: 0 }],
+            },
+            allegati: [],
+            mezzi: [],
+            bozzaCompilata: { descrizione: "Bozza da conservare" },
+          },
+        });
+        await window.qaQueue.processQueue();
+        await window.qaQueue.processQueue();
+        return (await window.qaQueue.getAll("rapportino"))[0];
+      },
+      { company: A, user: U, order: O, phase: F2, operation },
+    );
+    check(
+      "The real report sender classifies the fresh scope denial as a permanent queued failure",
+      queued.status === "failed" &&
+        queued.retryCount === 5 &&
+        queued.lastError?.includes("fase non più autorizzata"),
+    );
+    check(
+      "IndexedDB retains the report draft and stable operation identity after denial",
+      queued.operationId === operation &&
+        queued.payload.bozzaCompilata.descrizione === "Bozza da conservare" &&
+        queued.payload.campi.fasi_lavorate[0].phase_id === F2,
+    );
+    check(
+      "The denied queue item does not retry automatically or create a partial report",
+      reportPosts === 1 &&
+        (
+          await db.query("SELECT id FROM campo_rapportini WHERE id=$1", [
+            operation,
+          ])
+        ).rowCount === 0,
     );
     check(
       "Saves and denials retain the mounted Campo frame",
