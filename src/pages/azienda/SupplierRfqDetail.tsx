@@ -99,7 +99,7 @@ export default function SupplierRfqDetail() {
       return data ?? [];
     },
   });
-  const { suppliers } = useOperationalSuppliers();
+  const { suppliers, isLoading: suppliersLoading, isError: suppliersError, refetch: refetchSuppliers } = useOperationalSuppliers();
 
   const supplierIds=fornitori.map(f=>f.supplier_id);
   const {data:anagrafiche=[],isFetching:loadingAnagrafiche,isError:erroreAnagrafiche,refetch:ricaricaAnagrafiche}=useQuery({
@@ -882,7 +882,7 @@ export default function SupplierRfqDetail() {
 
               {!chiusa && (
                 <div className="flex gap-2 pt-1">
-                  <FornitoreCombobox value={nuovoFornitore} onChange={setNuovoFornitore} fornitori={suppliers.filter(s=>s.is_active && !fornitori.some(f=>f.supplier_id===s.id))}/>
+                  <FornitoreCombobox value={nuovoFornitore} onChange={setNuovoFornitore} fornitori={suppliers.filter(s=>s.is_active && !fornitori.some(f=>f.supplier_id===s.id))} isLoading={suppliersLoading} isError={suppliersError} onRetry={() => void refetchSuppliers()}/>
 
                   <Button
                     size="sm"
