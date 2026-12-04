@@ -21,7 +21,9 @@ export function AssistenzaCombobox({ value, onChange }: { value: AssistenzaScelt
     queryFn: async () => {
       let q = supabase.from("tickets").select("id,subject,order_id")
         .eq("company_id", effectiveCompany!.id).order("created_at", { ascending: false }).limit(50);
-      const testo = ricerca.trim().replace(/[,()%_*\\"]/g, " ").trim();
+      // È un filtro singolo, non una clausola .or(): virgole e parentesi fanno
+      // parte del titolo e non vanno cancellate. Si proteggono solo i jolly SQL.
+      const testo = ricerca.trim().replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
       if (testo) q = q.ilike("subject", `%${testo}%`);
       const { data, error } = await q;
       if (error) throw error;
@@ -33,7 +35,7 @@ export function AssistenzaCombobox({ value, onChange }: { value: AssistenzaScelt
       <span className="truncate">{value?.subject ?? t("Scegli l’assistenza")}</span><ChevronsUpDown className="ml-2 h-4 w-4 shrink-0" />
     </Button></PopoverTrigger>
     <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-      <Command shouldFilter={false}><CommandInput aria-label={t("Cerca assistenza")} placeholder={t("Cerca assistenza…")} value={ricerca} onValueChange={setRicerca} />
+      <Command label={t("Cerca assistenza")} shouldFilter={false}><CommandInput aria-label={t("Cerca assistenza")} placeholder={t("Cerca assistenza…")} value={ricerca} onValueChange={setRicerca} />
         <CommandList>
           {lettura.isFetching ? <p role="status" className="p-3 text-sm">{t("Caricamento assistenze…")}</p>
             : lettura.isError ? <div role="alert" className="p-3 text-sm">{t("Assistenze non caricate.")} <Button type="button" variant="link" onKeyDown={(e) => { if (e.key === "Enter") e.stopPropagation(); }} onClick={() => void lettura.refetch()}>{t("Riprova")}</Button></div>
