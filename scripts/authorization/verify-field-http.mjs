@@ -563,6 +563,42 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
     [JSON.stringify(commandPolicy), U, A],
   );
+  commandPolicy.actions["trasversale.5.4"].decision = "deny";
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [JSON.stringify(commandPolicy), U, A],
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",
+    [A],
+  );
+  const rawStateDenied = await api("order_work_phases?id=eq." + F, {
+    subject: U,
+    method: "PATCH",
+    body: { status: "completata", percentuale: 100 },
+  });
+  check(
+    "Raw phase REST writes respect the saved state denial",
+    rawStateDenied.status === 403 && rawStateDenied.data.code === "42501",
+  );
+  const rawChildWriteDenied = await api("order_work_subphases?id=eq." + S, {
+    subject: U,
+    method: "PATCH",
+    body: { fatta: true },
+  });
+  check(
+    "Raw child REST writes cannot bypass the state command denial",
+    rawChildWriteDenied.status === 403 && rawChildWriteDenied.data.code === "42501",
+  );
+  commandPolicy.actions["trasversale.5.4"].decision = "allow";
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [JSON.stringify(commandPolicy), U, A],
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=false,children_visible=false WHERE company_id=$1",
+    [A],
+  );
   const state = (complete, name = "authorization_field_state_command") =>
     rpc(
       name,

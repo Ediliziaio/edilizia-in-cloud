@@ -348,6 +348,26 @@ export async function verifyFieldBrowser(db, token, root) {
           )
         ).rows[0].foto_urls.length === 0,
     );
+    policy.actions["trasversale.5.4"] = { decision: "deny", scope: "assigned" };
+    await savePolicy();
+    const rawState = await page.evaluate(async (phase) => {
+      const { supabase } = await import("/client.ts");
+      return await supabase
+        .from("order_work_phases")
+        .update({ status: "completata", percentuale: 100 })
+        .eq("id", phase)
+        .select("id")
+        .single();
+    }, F);
+    check(
+      "A direct browser state write cannot bypass a saved state denial",
+      rawState.error?.code === "42501",
+    );
+    policy.actions["trasversale.5.4"] = {
+      decision: "allow",
+      scope: "assigned",
+    };
+    await savePolicy();
     await db.query(
       "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
       [A],

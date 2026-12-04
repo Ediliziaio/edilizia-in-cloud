@@ -154,6 +154,7 @@ try {
     ["200000", "field_existing_sites"],
     ["210000", "field_report_preflight"],
     ["220000", "field_site_headers"],
+    ["230000", "field_mutation_fence"],
   ])
     await setup.query(
       readFileSync(

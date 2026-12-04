@@ -148,6 +148,63 @@ export async function verifyFieldStateConcurrency(db, make) {
       ).rows[0].fatta,
       true,
     );
+    // The physical statement producer must also read a permission revocation
+    // committed while it waits on the company lock, rather than cache the old
+    // policy from the statement's initial snapshot.
+    policy.actions["trasversale.5.4"].decision = "allow";
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [JSON.stringify(policy), U, A],
+    );
+    await db.query(
+      "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",
+      [A],
+    );
+    await one.query("BEGIN");
+    await one.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('authorization-company:'||$1,0))",
+      [A],
+    );
+    policy.actions["trasversale.5.4"].decision = "deny";
+    await one.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [JSON.stringify(policy), U, A],
+    );
+    await begin(two);
+    const rawRevoked = two
+      .query("UPDATE order_work_subphases SET fatta=false WHERE id=$1", [S])
+      .then(
+        (value) => ({ value }),
+        (error) => ({ error }),
+      );
+    await waitForLock(pid);
+    await one.query("COMMIT");
+    assert.equal(
+      (await rawRevoked).error?.code,
+      "42501",
+      "A direct writer must recheck the committed action after the lock wait",
+    );
+    await two.query("ROLLBACK");
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int AS n FROM private.authorization_field_mutation_frames",
+        )
+      ).rows[0].n,
+      0,
+    );
+    assert.equal(
+      (
+        await db.query("SELECT fatta FROM order_work_subphases WHERE id=$1", [
+          S,
+        ])
+      ).rows[0].fatta,
+      true,
+    );
+    await db.query(
+      "UPDATE private.authorization_test_field_source SET visible=false,children_visible=false WHERE company_id=$1",
+      [A],
+    );
     // A structural change while waiting is an application conflict (HTTP409),
     // not SQL40001: PostgREST must not retry a stale application intent.
     policy.actions["trasversale.5.4"].decision = "allow";
@@ -196,7 +253,7 @@ export async function verifyFieldStateConcurrency(db, make) {
       anonymous: false,
       service: false,
     });
-    return 4;
+    return 5;
   } finally {
     await one.query("ROLLBACK");
     await two.query("ROLLBACK");

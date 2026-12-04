@@ -19,7 +19,10 @@ import {
 } from "../fixtures/authorizationField";
 import { authorizationFieldStateFixture } from "../fixtures/authorizationFieldState";
 import { authorizationFieldReportFixture } from "../fixtures/authorizationFieldReports";
-import { authorizationFieldRollupFenceFixture } from "../fixtures/authorizationFieldRollup";
+import {
+  authorizationFieldRollupFenceFixture,
+  authorizationFieldNativeRollupFixture,
+} from "../fixtures/authorizationFieldRollup";
 import { authorizationFieldSitesFixture } from "../fixtures/authorizationFieldSites";
 
 const O = "af190000-0000-4000-8000-000000000001",
@@ -174,9 +177,448 @@ beforeAll(async () => {
     "INSERT INTO private.authorization_test_field_source(company_id,visible,children_visible) VALUES($1,true,true),($2,true,true)",
     [A, B],
   );
+  // Reproduce the original gap before installing the physical mutation fence:
+  // the command rejects the saved state denial, while native raw UPDATE accepts.
+  await db.exec("BEGIN");
+  try {
+    await q(
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.2'",
+    );
+    await q(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "trasversale.5.2": { decision: "allow", scope: "assigned" },
+            "trasversale.5.4": { decision: "deny", scope: "assigned" },
+          },
+        }),
+        U,
+        A,
+      ],
+    );
+    await actor();
+    await deny(() =>
+      val("SELECT public.authorization_field_state_command('phase',$1,true)", [
+        F,
+      ]),
+    );
+    expect(
+      (
+        await q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+          [F],
+        )
+      ).rows.map((r) => r.id),
+    ).toEqual([F]);
+  } finally {
+    await db.exec("ROLLBACK");
+    await owner();
+  }
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290809230000_action_permissions_field_mutation_fence.sql",
+      "utf8",
+    ),
+  );
 }, 30000);
 afterAll(async () => {
   await db?.close();
+});
+describe("physical field state updates", () => {
+  const child = "af230000-0000-4000-8000-000000000001";
+  const rule = (decision = "allow") => ({ decision, scope: "assigned" });
+  const mutationPolicy = async (
+    changes: Record<string, { decision: string; scope: string }> = {},
+  ) => {
+    await owner();
+    await q(
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id=ANY($1)",
+      [
+        [
+          "trasversale.5.2",
+          "trasversale.5.3",
+          "trasversale.5.4",
+          "trasversale.5.7",
+          "trasversale.5.8",
+        ],
+      ],
+    );
+    await q(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "trasversale.5.2": rule(),
+            "trasversale.5.3": rule(),
+            "trasversale.5.4": rule(),
+            "trasversale.5.7": rule(),
+            ...changes,
+          },
+        }),
+        U,
+        A,
+      ],
+    );
+    await actor();
+  };
+  const noFrames = async () => {
+    await owner();
+    expect(
+      await val(
+        "SELECT count(*)::integer FROM private.authorization_field_mutation_frames",
+      ),
+    ).toBe(0);
+  };
+  it(
+    "rejects a denied state no-op before native update side effects",
+    isolated(async () => {
+      await q(
+        "UPDATE order_work_phases SET status='in_corso',percentuale=10 WHERE id=$1",
+        [F],
+      );
+      await mutationPolicy({ "trasversale.5.4": rule("deny") });
+      await deny(() =>
+        q("UPDATE order_work_phases SET status='in_corso' WHERE id=$1", [F]),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "does not borrow a broad native UPDATE to cross the explicit readable phase scope",
+    isolated(async () => {
+      const other = "af230000-0000-4000-8000-000000000003";
+      await q(
+        "INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",
+        [other, A, O],
+      );
+      const previous = await val(
+        "SELECT status FROM order_work_phases WHERE id=$1",
+        [F],
+      );
+      await mutationPolicy({ "trasversale.5.4": rule("inherit") });
+      await deny(() =>
+        q("UPDATE order_work_phases SET status='completata',percentuale=100"),
+      );
+      await noFrames();
+      expect(
+        await val("SELECT status FROM order_work_phases WHERE id=$1", [F]),
+      ).toBe(previous);
+    }),
+  );
+  it(
+    "keeps actual coordination distinct from a denied coordination action on raw state changes",
+    isolated(async () => {
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await q(
+        "UPDATE order_campo_assignments SET is_capocantiere=true WHERE order_id=$1 AND user_id=$2",
+        [O, U],
+      );
+      await mutationPolicy({ "trasversale.5.8": rule("deny") });
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [F],
+        ),
+      );
+      await noFrames();
+      await mutationPolicy({ "trasversale.5.8": rule("inherit") });
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows,
+      ).toHaveLength(1);
+      await noFrames();
+    }),
+  );
+  it(
+    "enforces a state denial on raw phase UPDATE while keeping native photo edits independent",
+    isolated(async () => {
+      await q(
+        "UPDATE order_work_phases SET status='in_corso',percentuale=10 WHERE id=$1",
+        [F],
+      );
+      await mutationPolicy({ "trasversale.5.4": rule("deny") });
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [F],
+        ),
+      );
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET foto_urls='[\"synthetic-photo\"]' WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows.map((r) => r.id),
+      ).toEqual([F]);
+      await noFrames();
+      expect(
+        await val("SELECT status FROM order_work_phases WHERE id=$1", [F]),
+      ).toBe("in_corso");
+    }),
+  );
+  it(
+    "keeps an explicitly allowed raw native state update and cleans its context",
+    isolated(async () => {
+      await mutationPolicy();
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows.map((r) => r.id),
+      ).toEqual([F]);
+      await noFrames();
+    }),
+  );
+  it(
+    "does not turn a positive field rule into a raw grant past native RLS",
+    isolated(async () => {
+      await db.exec(
+        "CREATE POLICY test_update_denied ON order_work_phases AS RESTRICTIVE FOR UPDATE TO authenticated USING(false)",
+      );
+      await mutationPolicy();
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows,
+      ).toEqual([]);
+      await noFrames();
+    }),
+  );
+  it(
+    "rejects raw state updates to another phase even when the inherited read is broad",
+    isolated(async () => {
+      const other = "af230000-0000-4000-8000-000000000002";
+      await q(
+        "INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",
+        [other, A, O],
+      );
+      await mutationPolicy({ "trasversale.5.2": rule("inherit") });
+      expect(
+        (await q("SELECT id FROM order_work_phases WHERE id=$1", [other])).rows,
+      ).toHaveLength(1);
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [other],
+        ),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "rechecks revoked authoritative work despite a stale materialized site assignment",
+    isolated(async () => {
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await mutationPolicy({ "trasversale.5.2": rule("inherit") });
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [F],
+        ),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "enforces reopen denial without implicitly denying a previously incomplete state",
+    isolated(async () => {
+      await mutationPolicy({ "trasversale.5.7": rule("deny") });
+      await q(
+        "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+        [F],
+      );
+      await deny(() =>
+        q("UPDATE order_work_phases SET status='in_corso' WHERE id=$1", [F]),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "preserves independent inherited state changes with only an explicit reopen denial",
+    isolated(async () => {
+      await mutationPolicy({
+        "trasversale.5.4": rule("inherit"),
+        "trasversale.5.7": rule("deny"),
+      });
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows,
+      ).toHaveLength(1);
+      await deny(() =>
+        q("UPDATE order_work_phases SET status='in_corso' WHERE id=$1", [F]),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "checks read-only and unready action contexts before a raw state write",
+    isolated(async () => {
+      await mutationPolicy();
+      await owner();
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=true WHERE user_id=$1 AND company_id=$2",
+        [U, A],
+      );
+      await actor();
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [F],
+        ),
+      );
+      await owner();
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=false WHERE user_id=$1 AND company_id=$2",
+        [U, A],
+      );
+      await q(
+        "UPDATE private.authorization_actions SET binding_ready=false WHERE action_id='trasversale.5.4'",
+      );
+      await actor();
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [F],
+        ),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "preserves native office edit authority after a field-only denial",
+    isolated(async () => {
+      await q("UPDATE user_roles SET role='company_staff' WHERE user_id=$1", [
+        U,
+      ]);
+      await mutationPolicy({
+        "trasversale.5.2": rule("deny"),
+        "trasversale.5.4": rule("deny"),
+      });
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows.map((r) => r.id),
+      ).toEqual([F]);
+      await noFrames();
+    }),
+  );
+  it(
+    "a read-only office alternative cannot bypass the assigned worker state denial",
+    isolated(async () => {
+      await q("UPDATE user_roles SET role='company_staff' WHERE user_id=$1", [
+        U,
+      ]);
+      await q("INSERT INTO user_roles(user_id,role) VALUES($1,'employee')", [
+        U,
+      ]);
+      await q(
+        "UPDATE staff_permissions SET permessi_dettagliati=true,can_edit_orders=false WHERE user_id=$1 AND company_id=$2",
+        [U, A],
+      );
+      await mutationPolicy({ "trasversale.5.4": rule("deny") });
+      await deny(() =>
+        q(
+          "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1",
+          [F],
+        ),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "covers child state and nested native parent rollup without leaving frames",
+    isolated(async () => {
+      await db.exec(authorizationFieldNativeRollupFixture);
+      await q(
+        "INSERT INTO order_work_subphases(id,phase_id,name,peso) VALUES($1,$2,'Synthetic child',1)",
+        [child, F],
+      );
+      await mutationPolicy();
+      expect(
+        await val(
+          "SELECT public.authorization_field_state_command('subphase',$1,true)->>'complete'",
+          [child],
+        ),
+      ).toBe("true");
+      await noFrames();
+      expect(
+        await val("SELECT status FROM order_work_phases WHERE id=$1", [F]),
+      ).toBe("completata");
+      await mutationPolicy({ "trasversale.5.7": rule("deny") });
+      await deny(() =>
+        q("UPDATE order_work_subphases SET fatta=false WHERE id=$1", [child]),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "rejects a raw child state update after a saved denial",
+    isolated(async () => {
+      await q(
+        "INSERT INTO order_work_subphases(id,phase_id,name,peso) VALUES($1,$2,'Synthetic child',1)",
+        [child, F],
+      );
+      await mutationPolicy({ "trasversale.5.4": rule("deny") });
+      await deny(() =>
+        q("UPDATE order_work_subphases SET fatta=true WHERE id=$1", [child]),
+      );
+      await noFrames();
+    }),
+  );
+  it(
+    "retains the unchanged native state path after unrelated metadata and has no API context grants",
+    isolated(async () => {
+      await q(
+        'UPDATE staff_permissions SET action_permissions=\'{"version":1,"actions":{"can_view_cruscotto.1":{"decision":"deny","scope":"legacy"}}}\' WHERE user_id=$1 AND company_id=$2',
+        [U, A],
+      );
+      await actor();
+      expect(
+        (
+          await q(
+            "UPDATE order_work_phases SET status='completata',percentuale=100 WHERE id=$1 RETURNING id",
+            [F],
+          )
+        ).rows,
+      ).toHaveLength(1);
+      await noFrames();
+      for (const role of ["anon", "authenticated", "service_role"]) {
+        expect(
+          await val(
+            "SELECT has_table_privilege($1,'private.authorization_field_mutation_frames','SELECT,INSERT,UPDATE,DELETE')",
+            [role],
+          ),
+        ).toBe(false);
+        for (const fn of ["begin", "guard", "end"])
+          expect(
+            await val("SELECT has_function_privilege($1,$2,'EXECUTE')", [
+              role,
+              "private.authorization_field_mutation_" + fn + "()",
+            ]),
+          ).toBe(false);
+      }
+    }),
+  );
 });
 describe("bounded operational site headers", () => {
   const headers = (ids: string[] | null = [O, O2, OB]) =>

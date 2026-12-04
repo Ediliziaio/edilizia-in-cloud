@@ -9,6 +9,7 @@ import { verifyFieldBatch } from "./verify-field-batch.mjs";
 import { verifyFieldAssignment } from "./verify-field.mjs";
 import { verifyInheritedTrigger } from "./verify-inherited.mjs";
 import { verifyFieldStateConcurrency } from "./verify-field-state.mjs";
+import { verifyFieldMutations } from "./verify-field-mutations.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { Client } = createRequire(import.meta.url)(
   process.env.EIC_AUTH_PG_CLIENT ||
@@ -105,6 +106,7 @@ try {
     ["200000", "field_existing_sites"],
     ["210000", "field_report_preflight"],
     ["220000", "field_site_headers"],
+    ["230000", "field_mutation_fence"],
   ])
     await setup.query(
       readFileSync(
@@ -123,6 +125,14 @@ try {
   );
   checks += await verifyInheritedTrigger(setup);
   checks += await verifyFieldStateConcurrency(setup, make);
+  const fieldMutations = await verifyFieldMutations(setup);
+  checks += fieldMutations.checks;
+  console.log(
+    JSON.stringify({
+      field_mutations: fieldMutations,
+      production_access: false,
+    }),
+  );
   await setup.query("INSERT INTO profiles(id,company_id) VALUES($1,$2);", [
     otherAdmin,
     A,

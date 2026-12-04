@@ -155,6 +155,7 @@ BEGIN
   AND trigger_event='site_phase_completed' AND payload->>'phase_id'='af160000-0000-4000-a000-000000000040')<>1 THEN
   RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_EVENT_DUPLICATED';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
+ IF EXISTS(SELECT 1 FROM private.authorization_field_mutation_frames) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_MUTATION_CONTEXT_LEAKED';END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='private.commercial_scope_guard()'::regprocedure)<>'918c5409374176d8e2e1c8fbf9e12052' THEN
   RAISE EXCEPTION 'EIC_AUTH_FIELD_GLOBAL_GUARD_CHANGED';END IF;
 END $stored_complete$;
@@ -174,6 +175,28 @@ EXCEPTION WHEN OTHERS THEN
  RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('REPORT_BASELINE',SQLSTATE,diagnostic_context);
 END $report_before_header_deny$;
 RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.4,decision}','"deny"')
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $raw_state_deny$
+DECLARE diagnostic_context text;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000042') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_RAW_STATE_BASELINE_NOT_VISIBLE';END IF;
+ BEGIN
+  UPDATE public.order_work_phases SET status='completata',percentuale=100 WHERE id='af160000-0000-4000-a000-000000000042';
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_RAW_STATE_DENY_BYPASSED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN
+  UPDATE public.order_work_phases SET status=status WHERE id='af160000-0000-4000-a000-000000000042';
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_RAW_STATE_NOOP_DENY_BYPASSED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('RAW_STATE_DENY',SQLSTATE,diagnostic_context);
+END $raw_state_deny$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.4,decision}','"allow"')
+ WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.7,decision}','"allow"')
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
@@ -208,6 +231,7 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000040' AND status<>'completata' AND percentuale=0)
  THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_REOPEN_ROLLUP';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
+ IF EXISTS(SELECT 1 FROM private.authorization_field_mutation_frames) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_MUTATION_CONTEXT_LEAKED';END IF;
  IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>11 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
 END $stored_reopen$;
 ROLLBACK;
