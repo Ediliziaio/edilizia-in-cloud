@@ -24,6 +24,33 @@ class SafeMigrationDiagnostics(unittest.TestCase):
         info = metadata or {"reason":"saldi_dependency_drift","function":"public.fatture_ricevute_saldi(uuid,integer)","attribute":"acl"}
         return namespace["saldi_acl_metadata"](info), queries
 
+    def scadenze_probe(self,row,metadata=None):
+        source=Path(__file__).resolve().parents[1]/"test-migration-history.py"
+        node=next(n for n in ast.parse(source.read_text()).body if isinstance(n,ast.FunctionDef)and n.name=="scadenze_projection_metadata")
+        queries=[]
+        def sql(query):
+            queries.append(query)
+            return SimpleNamespace(stdout=json.dumps(row))
+        ns={"json":json,"re":re,"subprocess":subprocess,"sql":sql}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),str(source),"exec"),ns)
+        return ns["scadenze_projection_metadata"](metadata or {"file":"20290811170000_scadenze_incassi_canonici.sql"}),queries
+
+    def test_scadenze_guard_is_finite_and_never_leaks_source(self):
+        for suffix,signature in [("","public.scadenzario_fonti(uuid)"),("_VIEW","public.scadenze_incassi_canonici")]:
+            line=f"ERROR: EIC_SCADENZE_PROJECTION{suffix}_GUARD signature={signature} attribute=body body_md5="+"b"*32
+            self.assertEqual(guard_diagnostics(line),{"reason":"scadenze_projection_drift","function":signature,"attribute":"body","body_md5":"b"*32})
+            for bad in ["CONTEXT: "+line,"QUERY: "+line,line+" DO-NOT-PRINT",line.replace(signature,"public.other(uuid)"),line.replace("attribute=body","attribute=password")]:
+                self.assertEqual(guard_diagnostics(bad),{})
+
+    def test_scadenze_catalog_probe_bounded_exact_file_and_safe_fields(self):
+        row={"owner":"supabase_admin","superuser":True,"bypassrls":True,"definer":False,"config":["search_path=public, pg_temp"],"body_md5":"a"*32,"acl":[{"grantee":"authenticated","grantor":"supabase_admin","privilege":"EXECUTE","grantable":False,"secret":"DO-NOT-PRINT"}],"columns":[{"name":"invoice_id","type":"uuid","value":"DO-NOT-PRINT"}],"source":"DO-NOT-PRINT"}
+        result,queries=self.scadenze_probe(row)
+        self.assertNotIn("DO-NOT-PRINT",json.dumps(result));self.assertIn("scadenze_projection_catalog",result)
+        self.assertEqual(len(queries),1);self.assertIn("limit 32",queries[0]);self.assertIn("limit 64",queries[0]);self.assertIn("md5(p.prosrc)",queries[0]);self.assertNotIn("pg_get_functiondef",queries[0])
+        for altered in [dict(row,body_md5="DO-NOT-PRINT"),dict(row,columns=[{"name":"secret;DO-NOT-PRINT","type":"uuid"}]),dict(row,columns=[{"name":"invoice_id","type":"DO-NOT-PRINT"}]),dict(row,acl=row['acl']*33)]:
+            self.assertEqual(self.scadenze_probe(altered)[0],{})
+        self.assertEqual(self.scadenze_probe(row,{"file":"other.sql"}),({},[]))
+
     def test_saldi_acl_probe_is_bounded_and_discards_extra_payloads(self):
         acl = {"grantee":"postgres","grantor":"supabase_admin","privilege":"EXECUTE","grantable":False,"source":"DO-NOT-PRINT"}
         row = {"owner":"supabase_admin","superuser":True,"bypassrls":True,"acl":[acl],"defaults":[dict(acl,schema="public")],"sql":"DO-NOT-PRINT"}

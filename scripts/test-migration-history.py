@@ -84,6 +84,61 @@ select json_build_object('owner',t.owner,'superuser',t.rolsuper,'bypassrls',t.ro
     except (subprocess.CalledProcessError,ValueError,TypeError):
         return {}
 
+def scadenze_projection_metadata(metadata):
+    """Only the source function and source-table catalog of reviewed migration17."""
+    if metadata.get('file') != '20290811170000_scadenze_incassi_canonici.sql':
+        return {}
+    query = r"""\pset format unaligned
+\pset tuples_only on
+set statement_timeout='3s';
+with target as (
+ select p.proowner,p.proacl,p.prosecdef,p.proconfig,md5(p.prosrc) body_md5,
+ r.rolname owner,r.rolsuper,r.rolbypassrls
+ from pg_catalog.pg_proc p join pg_catalog.pg_roles r on r.oid=p.proowner
+ where p.oid=to_regprocedure('public.scadenzario_fonti(uuid)')
+), privileges as (
+ select coalesce(g.rolname,'PUBLIC') grantee,coalesce(o.rolname,'PUBLIC') grantor,
+ a.privilege_type privilege,a.is_grantable grantable
+ from target t cross join lateral pg_catalog.aclexplode(coalesce(t.proacl,pg_catalog.acldefault('f',t.proowner)))a
+ left join pg_catalog.pg_roles g on g.oid=a.grantee left join pg_catalog.pg_roles o on o.oid=a.grantor
+ order by grantee,grantor,privilege limit 32
+), columns as (
+ select a.attname name,pg_catalog.format_type(a.atttypid,a.atttypmod) type
+ from pg_catalog.pg_attribute a where a.attrelid='public.scadenze'::regclass and a.attnum>0 and not a.attisdropped
+ order by a.attnum limit 64
+)
+select json_build_object('owner',t.owner,'superuser',t.rolsuper,'bypassrls',t.rolbypassrls,
+ 'body_md5',t.body_md5,'definer',t.prosecdef,'config',t.proconfig,
+ 'acl',coalesce((select json_agg(p)from privileges p),'[]'),
+ 'columns',coalesce((select json_agg(c)from columns c),'[]'))from target t;
+"""
+    try:
+        row = json.loads(sql(query).stdout.strip())
+        role = lambda v:isinstance(v,str) and re.fullmatch(r'[a-z_][a-z0-9_]{0,62}|PUBLIC',v,flags=re.ASCII)
+        if not isinstance(row,dict) or not role(row.get('owner')) or not re.fullmatch(r'[a-f0-9]{32}',str(row.get('body_md5'))):
+            return {}
+        if any(type(row.get(k))is not bool for k in ('superuser','bypassrls','definer')) or row.get('config') not in (None,['search_path=public, pg_temp']):
+            return {}
+        safe = {k:row[k]for k in ('owner','superuser','bypassrls','definer','config','body_md5')}
+        safe['acl'] = []
+        if not isinstance(row.get('acl'),list)or len(row['acl'])>32:
+            return {}
+        for a in row['acl']:
+            if not isinstance(a,dict)or not role(a.get('grantee'))or not role(a.get('grantor'))or a.get('privilege')!='EXECUTE'or type(a.get('grantable'))is not bool:
+                return {}
+            safe['acl'].append({k:a[k]for k in ('grantee','grantor','privilege','grantable')})
+        safe['columns'] = []
+        if not isinstance(row.get('columns'),list)or len(row['columns'])>64:
+            return {}
+        for c in row['columns']:
+            if not isinstance(c,dict)or not isinstance(c.get('name'),str)or not re.fullmatch(r'[a-z_][a-z0-9_]{0,62}',c['name'],flags=re.ASCII)or c.get('type')not in('uuid','text','numeric','numeric(12,2)','numeric(15,2)','date','timestamp with time zone','integer','boolean','jsonb'):
+                return {}
+            safe['columns'].append({k:c[k]for k in ('name','type')})
+        return {'scadenze_projection_catalog':safe}
+    except (subprocess.CalledProcessError,ValueError,TypeError):
+        return {}
+
+
 try:
     for image in [PG, STORAGE, AUTH]:
         if subprocess.run(['docker','image','inspect',image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
@@ -150,6 +205,7 @@ try:
             # Read only extension namespace metadata; never print SQL/error context.
             metadata.update(guard_diagnostics(result.stderr))
             metadata.update(saldi_acl_metadata(metadata))
+            metadata.update(scadenze_projection_metadata(metadata))
             metadata.update(extension_metadata())
             # Identify the failed guard without exposing SQL bodies or legacy credentials.
             policy = re.search(r'Policy "([^"\r\n]{1,160})" su ([a-zA-Z_][a-zA-Z0-9_]*) cambiata dopo il censimento', result.stderr)

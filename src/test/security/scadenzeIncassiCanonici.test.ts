@@ -58,9 +58,9 @@ it('default ACL Supabase distingue EXECUTE della fonte e otto privilegi tecnici 
   await db.exec(`grant execute on function ${fun} to postgres with grant option`);await rejects(/attribute=acl/);await db.exec(`revoke grant option for execute on function ${fun} from postgres`);
   await db.exec('alter role supabase_admin nosuperuser nobypassrls');await rejects(/owner_privileges/);await db.exec('alter role supabase_admin superuser bypassrls');
   await db.query('update pg_proc set proacl=$2::aclitem[]where oid=$1::regprocedure',[fun,acl.replaceAll('/supabase_admin','/qa_extra_grantor')]);await rejects(/attribute=acl/);await db.query('update pg_proc set proacl=$2::aclitem[]where oid=$1::regprocedure',[fun,acl]);
-  await db.exec(`grant select on ${view} to anon`);await rejects(/VIEW_GUARD attribute=acl/);await db.exec(`revoke select on ${view} from anon`);
-  await db.exec('alter default privileges for role supabase_admin in schema public revoke execute on functions from postgres');await rejects(/PROJECTION_GUARD attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant execute on functions to postgres');
-  await db.exec('alter default privileges for role supabase_admin in schema public revoke maintain on tables from postgres');await rejects(/VIEW_GUARD attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant all on tables to postgres');
+  await db.exec(`grant select on ${view} to anon`);await rejects(/VIEW_GUARD .*attribute=acl/);await db.exec(`revoke select on ${view} from anon`);
+  await db.exec('alter default privileges for role supabase_admin in schema public revoke execute on functions from postgres');await rejects(/PROJECTION_GUARD .*attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant execute on functions to postgres');
+  await db.exec('alter default privileges for role supabase_admin in schema public revoke maintain on tables from postgres');await rejects(/VIEW_GUARD .*attribute=acl/);await db.exec('alter default privileges for role supabase_admin in schema public grant all on tables to postgres');
   await db.exec(migration);
  }finally{
   await db.exec('rollback;revoke postgres from authenticated;alter role supabase_admin superuser bypassrls');
@@ -69,4 +69,15 @@ it('default ACL Supabase distingue EXECUTE della fonte e otto privilegi tecnici 
   await db.exec('drop owned by supabase_admin;drop role supabase_admin;drop owned by qa_extra_grantor;drop role qa_extra_grantor');
  }
  await db.exec(migration);
+});
+it('storia ricostruita esatta differisce dal live solo per commenti e resta idempotente',async()=>{
+ const history=JSON.parse(readFileSync('src/test/fixtures/incassi-importati/scadenzario-history-source.json','utf8'))as{body:string;body_md5:string;after_md5:string};
+ const native=snapshot.function.definition.split('$function$')[1];
+ const executable=(s:string)=>s.split('\n').filter(l=>!l.trimStart().startsWith('--')).join('\n');
+ expect(executable(history.body)).toBe(executable(native));
+ const definition=snapshot.function.definition.replace(native,()=>history.body);await db.exec(definition);
+ expect((await db.query<{h:string}>('select md5(prosrc)h from pg_proc where oid=\'public.scadenzario_fonti(uuid)\'::regprocedure')).rows[0].h).toBe(history.body_md5);
+ await db.exec(migration);await db.exec(migration);expect((await db.query<{h:string}>('select md5(prosrc)h from pg_proc where oid=\'public.scadenzario_fonti(uuid)\'::regprocedure')).rows[0].h).toBe(history.after_md5);
+ // No generic comment stripping in the guard: an unreviewed body still fails.
+ await db.exec(definition.replace(history.body,()=>history.body+'\n-- unreviewed variation\n'));await expect(db.exec(migration)).rejects.toThrow(/attribute=body body_md5=[a-f0-9]{32}/);await db.exec('rollback');await db.exec(snapshot.function.definition);await db.exec(migration);
 });

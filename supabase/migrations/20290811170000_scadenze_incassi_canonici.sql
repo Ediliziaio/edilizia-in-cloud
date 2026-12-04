@@ -7,7 +7,7 @@ do $guard$
 declare p record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select proowner into owner_oid from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
- if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_SCADENZE_PROJECTION_GUARD attribute=owner_privileges';end if;
+ if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_SCADENZE_PROJECTION_GUARD signature=public.scadenzario_fonti(uuid) attribute=owner_privileges';end if;
  select prosrc,prosecdef,proacl,proowner,proconfig into p from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  expected:=array['@owner:EXECUTE:false','authenticated:EXECUTE:false','service_role:EXECUTE:false'];
  -- Solo il grant tecnico ereditato dai default ACL ufficiali public.
@@ -25,8 +25,8 @@ begin
   select array_agg(x order by x collate "C")into expected from unnest(expected)x;
  end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))a left join pg_roles g on g.oid=a.grantee;
- attribute:=case when md5(p.prosrc)not in('25068778ae4ae182cd9d53e610b44a79','bd8eb92b28131927294efd1793fa32f1')then 'body'when p.prosecdef is distinct from false then 'security_mode'when p.proconfig is distinct from array['search_path=public, pg_temp']::text[]then 'search_path'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))a where a.grantor<>owner_oid)then 'acl'end;
- if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_GUARD attribute=%',attribute;end if;
+ attribute:=case when md5(p.prosrc)not in('25068778ae4ae182cd9d53e610b44a79','bd8eb92b28131927294efd1793fa32f1','8de9ba6a0a05ddc87e212e752bb2d4c0','b03d3c04f51bf6b6358351db139533d2')then 'body'when p.prosecdef is distinct from false then 'security_mode'when p.proconfig is distinct from array['search_path=public, pg_temp']::text[]then 'search_path'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))a where a.grantor<>owner_oid)then 'acl'end;
+ if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_GUARD signature=public.scadenzario_fonti(uuid) attribute=% body_md5=%',attribute,md5(p.prosrc);end if;
 end $guard$;
 do $view_guard$
 declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
@@ -52,7 +52,7 @@ begin
  end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(v.definition)<>'3898255669419bd1121fd40897c927cd'then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
- if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_VIEW_GUARD attribute=%',attribute;end if;
+ if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_VIEW_GUARD signature=public.scadenze_incassi_canonici attribute=% body_md5=%',attribute,md5(v.definition);end if;
 end $view_guard$;
 create or replace view public.scadenze_incassi_canonici with(security_invoker=true)as
 with rate as materialized (
@@ -115,10 +115,10 @@ begin
  end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
  attribute:=case when md5(v.definition)<>'3898255669419bd1121fd40897c927cd'then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
- if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_VIEW_GUARD attribute=%',attribute;end if;
+ if attribute is not null then raise exception 'EIC_SCADENZE_PROJECTION_VIEW_GUARD signature=public.scadenze_incassi_canonici attribute=% body_md5=%',attribute,md5(v.definition);end if;
 end $view_guard$;
 
-do $patch$declare d text;begin if(select md5(prosrc)from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure)='bd8eb92b28131927294efd1793fa32f1'then return;end if;d:=pg_get_functiondef('public.scadenzario_fonti(uuid)'::regprocedure);d:=replace(d,'    from public.scadenze s
+do $patch$declare d text;begin if(select md5(prosrc)from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure)in('bd8eb92b28131927294efd1793fa32f1','b03d3c04f51bf6b6358351db139533d2')then return;end if;d:=pg_get_functiondef('public.scadenzario_fonti(uuid)'::regprocedure);d:=replace(d,'    from public.scadenze s
     cross join lateral','    from public.scadenze_incassi_canonici s
     cross join lateral');execute d;end $patch$;
 notify pgrst,'reload schema';
