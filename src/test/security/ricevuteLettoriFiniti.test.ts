@@ -144,3 +144,37 @@ it('grant postgres di piattaforma richiede esattamente defaultACL e owner dimost
   await db.exec(`grant execute on function ${target}to postgres with grant option`);await expect(db.exec(migration19)).rejects.toThrow(/acl/);await db.exec(`rollback;revoke grant option for execute on function ${target}from postgres`);
  }finally{await db.exec('rollback;reset role');for(const s of funcs)await db.exec(`alter function ${s}owner to postgres`);await db.exec('drop owned by supabase_admin;drop role supabase_admin');}
 });
+
+it('history senza promozione InitPlan è verificata puntualmente e vincola tutte le14 policy presenti',async()=>{
+ const history=JSON.parse(readFileSync('src/test/fixtures/incassi-importati/received-three-history-policies.json','utf8'))as{polname:string;qual:string;hash:string}[];
+ const live=JSON.parse(readFileSync('src/test/fixtures/incassi-importati/received-native-policies.json','utf8'))as{polname:string;qual:string}[];
+ const legacy=readFileSync('supabase/migrations/20260213173519_be5a6b01-674d-4564-9006-180473c20899.sql','utf8');
+ const bulk=readFileSync('supabase/migrations/20270527100000_rls_perf_initplan_bulk_wrap_auth_uid.sql','utf8');
+ try{
+  // DDL originale e trasformazione UID originali; nessun qual inventato nel test.
+  await db.exec(legacy.slice(legacy.indexOf('-- RLS Policies'),legacy.indexOf('-- Trigger for updated_at')));
+  const at=bulk.indexOf('DO $migration$');await db.exec(bulk.slice(at,bulk.indexOf('$migration$;',at)+12));
+  for(const p of history){const actual=(await db.query<{qual:string;hash:string}>('select pg_get_expr(polqual,polrelid)qual,md5(pg_get_expr(polqual,polrelid))hash from pg_policy where polrelid=\'public.company_costs\'::regclass and polname=$1',[p.polname])).rows[0];expect(actual).toEqual({qual:p.qual,hash:p.hash});}
+  const initplan=readFileSync('supabase/migrations/20280906110000_policy_che_chiamavano_una_funzione_per_ogni_riga.sql','utf8');
+  const initAt=initplan.indexOf('create or replace function public.espressione_initplan');await db.exec(initplan.slice(initAt,initplan.indexOf('$fn$;',initAt)+5));
+  for(const h of history){
+   const promoted=(await db.query<{qual:string}>('select public.espressione_initplan($1)qual',[h.qual])).rows[0].qual;
+   await db.exec(`alter policy "${h.polname}"on company_costs using(${promoted})`);
+   expect((await db.query<{qual:string}>('select pg_get_expr(polqual,polrelid)qual from pg_policy where polrelid=\'public.company_costs\'::regclass and polname=$1',[h.polname])).rows[0].qual).toBe(live.find(p=>p.polname===h.polname)!.qual);
+   await db.exec(`alter policy "${h.polname}"on company_costs using(${h.qual})`);
+  }
+  // Il vecchio corpo non è sufficiente: si installa la nuova guardia sulla
+  // precisa variante storica, mantenendo le altre undici policy invariate.
+  await db.exec('drop function private.ricevute_reader_policy_contract()');
+  await db.exec(migration19);await db.exec(migration19);
+  await db.exec('select private.ricevute_reader_policy_contract()');
+  await pn(300);await db.exec('set role authenticated');expect(await publicQuery()).toEqual({pagato:300,residuo:700,pagata_il:null});await db.exec('reset role');
+  const first=live.find(p=>p.polname===history[0].polname)!;
+  await db.exec(`alter policy "${first.polname}"on company_costs using(${first.qual})`);
+  await expect(db.exec('select private.ricevute_reader_policy_contract()')).rejects.toThrow(/relation=company_costs policy=1 attribute=qual actual_md5=7c89da2c463e5eec48bc4b2c835df2d3 expected_md5=aa901c4c3abdf56a924e34002ecd68ed/);
+ }finally{
+  await db.exec('reset role;drop function private.ricevute_reader_policy_contract()');
+  for(const h of history){const p=live.find(p=>p.polname===h.polname)!;await db.exec(`alter policy "${p.polname}"on company_costs using(${p.qual})`);}
+  await db.exec(migration19);
+ }
+});

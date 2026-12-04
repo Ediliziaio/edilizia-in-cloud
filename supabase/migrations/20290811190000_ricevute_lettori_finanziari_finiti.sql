@@ -73,9 +73,25 @@ begin
   if attribute is not null then raise exception 'EIC_RECEIVED_READER_POLICY_DRIFT relation=% policy=% attribute=% actual_md5=% expected_md5=%',e.relation,policy_id,attribute,md5(coalesce(actual,'<null>')),md5(coalesce(expected,'<null>'));end if;
  end loop;
 end
-$body$;$ddl$;o oid;p record;a record;normalized text;actual text[];expected text[];begin
+$body$;$ddl$;o oid;p record;a record;normalized text;actual text[];expected text[];policy_variant record;policy_qual text;expected_body text;begin
  select proowner into o from pg_proc where oid='public.fatture_ricevute_saldi(uuid,integer)'::regprocedure;
- select *into p from pg_proc where oid=to_regprocedure('private.ricevute_reader_policy_contract()');if found then normalized:=p.prosrc;normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid||'(','commercial_raw_rpc_1436620(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid||'(','commercial_raw_rpc_1025040(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid||'(','commercial_raw_rpc_1376976(');if md5(normalized)<>'84810be63b2c74dfe1667a8ec1628c8d' or not p.prosecdef or p.proowner<>o or p.provolatile<>'s' or (select lanname from pg_language where oid=p.prolang)<>'plpgsql' or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]then raise exception 'EIC_RECEIVED_FINITE_GUARD helper';end if;
+ -- Tre policy storiche hanno la stessa decisione ma non l'InitPlan applicato
+ -- manualmente online: il trasformatore20280906110000 produce esattamente il
+ -- qual live. Si vincola il corpo della guardia alla variante ESATTA presente,
+ -- senza OR di autorizzazione né normalizzazioni di espressioni arbitrarie.
+ for policy_variant in select *from(values
+('Company admins can manage their costs','(( SELECT has_role(( SELECT auth.uid() AS uid), ''company_admin''::app_role) AS has_role) AND (company_id = ( SELECT get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id)))','(has_role(( SELECT auth.uid() AS uid), ''company_admin''::app_role) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))'),
+('Staff can view costs if permitted','(( SELECT has_permission(( SELECT auth.uid() AS uid), ''can_view_forecast''::text) AS has_permission) AND (company_id = ( SELECT get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id)))','(has_permission(( SELECT auth.uid() AS uid), ''can_view_forecast''::text) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))'),
+('Super admins can manage all costs','( SELECT has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role) AS has_role)','has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role)'))v(policy,live_qual,history_qual)loop
+  select pg_get_expr(polqual,polrelid)into policy_qual from pg_policy
+   where polrelid='public.company_costs'::regclass and polname=policy_variant.policy;
+  if policy_qual=policy_variant.history_qual then
+   if cardinality(string_to_array(d,quote_literal(policy_variant.live_qual)))<>2 then raise exception 'EIC_RECEIVED_FINITE_GUARD policy_template';end if;
+   d:=replace(d,quote_literal(policy_variant.live_qual),quote_literal(policy_variant.history_qual));
+  end if;
+ end loop;
+ expected_body:=split_part(split_part(d,'as $body$',2),'$body$;',1);
+ select *into p from pg_proc where oid=to_regprocedure('private.ricevute_reader_policy_contract()');if found then normalized:=p.prosrc;normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid||'(','commercial_raw_rpc_1436620(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid||'(','commercial_raw_rpc_1025040(');normalized:=replace(normalized,'commercial_raw_rpc_'||to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid||'(','commercial_raw_rpc_1376976(');if md5(normalized)<>md5(expected_body) or not p.prosecdef or p.proowner<>o or p.provolatile<>'s' or (select lanname from pg_language where oid=p.prolang)<>'plpgsql' or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]then raise exception 'EIC_RECEIVED_FINITE_GUARD helper';end if;
 expected:=array['@owner:EXECUTE:false'];select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into actual from aclexplode(coalesce(p.proacl,acldefault('f',o)))x left join pg_roles g on g.oid=x.grantee;if actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',o)))x where x.grantor<>o)then raise exception 'EIC_RECEIVED_FINITE_GUARD helper_acl';end if;end if;
  d:=replace(d,'commercial_raw_rpc_1436620(','commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid||'(');
  d:=replace(d,'commercial_raw_rpc_1025040(','commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid||'(');
