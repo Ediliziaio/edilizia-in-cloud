@@ -71581,5 +71581,8 @@ const dizionario: Dizionario = {
   "Scadenza concordata: {rata}": "Afati i rënë dakord: {rata}",
   "La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.": "Data e re përditëson kalendarin e afateve. Dokumenti fiskal origjinal mbetet i pandryshuar.",
   "Data non modificata. Riapri la fattura e riprova.": "Data nuk u ndryshua. Rihap faturën dhe provo përsëri.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Provat bankare u lidhën: asnjë arkëtim i ri",
+  "Importo ancora da documentare in banca": "Shuma që duhet ende të provohet në bankë",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Për faturat e hapura regjistrohet pagesa; për ato të arkëtuara lidhet vetëm prova bankare. Për pagesa të tjera në regjistrin e arkës, përdor «Lidh pagesa të regjistruara tashmë».",
 };
 export default dizionario;

@@ -71532,5 +71532,8 @@ const dizionario: Dizionario = {
   "Scadenza concordata: {rata}": "Vereinbarte Fälligkeit: {rata}",
   "La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.": "Das neue Datum aktualisiert den Fälligkeitsplan. Der ursprüngliche Steuerbeleg bleibt unverändert.",
   "Data non modificata. Riapri la fattura e riprova.": "Datum nicht geändert. Rechnung erneut öffnen und versuchen.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Banknachweise verknüpft: kein neuer Zahlungseingang",
+  "Importo ancora da documentare in banca": "Noch durch Banknachweise zu belegender Betrag",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Bei offenen Rechnungen wird die Zahlung gebucht; bei bereits bezahlten Rechnungen wird nur der Banknachweis verknüpft. Für andere Zahlungen im Kassenbuch nutze «Schon gebuchte Zahlungen verknüpfen».",
 };
 export default dizionario;

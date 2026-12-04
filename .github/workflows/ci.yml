@@ -888,6 +888,7 @@ jobs:
           node scripts/test-riconciliazione-fatture-ai.mjs
           node scripts/test-riconciliazione-completa.mjs
           node scripts/test-riconciliazione-concorrenza.mjs
+          node scripts/test-banca-prove-quote-native.mjs
 
       - name: Run computo persistence, tenant isolation and PDF regressions
         if: matrix.group == 'economics'
@@ -903,6 +904,8 @@ jobs:
           src/test/security/computoVisibilitaPuntuale.test.ts
           src/test/security/computoImportazioneAtomicaSql.test.ts
           src/test/security/contabilitaCronIdentita.test.ts
+          src/test/security/bancaProveQuoteContabili.test.ts
+          src/test/ui/ripartizioneMovimento.test.tsx
           src/test/ui/pianoAcquistiSelezioneDialog.test.tsx
           src/test/ui/calcoloEDataPiano.test.tsx
           src/test/logic/bankStatementIdempotency.test.ts

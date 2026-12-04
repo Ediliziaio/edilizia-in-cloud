@@ -71531,5 +71531,8 @@ const dizionario: Dizionario = {
   "Scadenza concordata: {rata}": "موعد الاستحقاق المتفق عليه: {rata}",
   "La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.": "التاريخ الجديد يحدّث جدول الاستحقاقات. المستند الضريبي الأصلي لا يتغير.",
   "Data non modificata. Riapri la fattura e riprova.": "لم يتغير التاريخ. افتح الفاتورة مجدداً وحاول مرة أخرى.",
+  "Prove bancarie collegate: nessun nuovo incasso": "اتربطت إثباتات البنك: من غير تحصيل جديد",
+  "Importo ancora da documentare in banca": "المبلغ اللي لسه محتاج إثبات بنكي",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "للفواتير المفتوحة بتتسجل الدفعة؛ وللفواتير اللي اتحصلت بيتربط إثبات البنك بس. للدفعات التانية الموجودة في اليومية، استخدم «اربط مدفوعات متسجلة».",
 };
 export default dizionario;

@@ -71532,5 +71532,8 @@ const dizionario: Dizionario = {
   "Scadenza concordata: {rata}": "Échéance convenue : {rata}",
   "La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.": "La nouvelle date met à jour l’échéancier. Le document fiscal original reste inchangé.",
   "Data non modificata. Riapri la fattura e riprova.": "Date non modifiée. Rouvrez la facture et réessayez.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Justificatifs bancaires liés : aucun nouvel encaissement",
+  "Importo ancora da documentare in banca": "Montant restant à justifier par la banque",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Pour les factures ouvertes, le paiement est enregistré ; pour les factures déjà encaissées, seul le justificatif bancaire est lié. Pour les autres paiements du journal, utilise «Lier des paiements déjà enregistrés».",
 };
 export default dizionario;

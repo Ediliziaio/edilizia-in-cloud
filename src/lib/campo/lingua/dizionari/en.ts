@@ -71532,5 +71532,8 @@ const dizionario: Dizionario = {
   "Scadenza concordata: {rata}": "Agreed due date: {rata}",
   "La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.": "The new date updates the due-date schedule. The original tax document is unchanged.",
   "Data non modificata. Riapri la fattura e riprova.": "Date not changed. Reopen the invoice and try again.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Bank evidence linked: no new receipt",
+  "Importo ancora da documentare in banca": "Amount still to be supported by bank evidence",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "For open invoices, the payment is recorded; for invoices already paid, only the bank evidence is linked. For other payments already in the cash book, use “Link existing payments”.",
 };
 export default dizionario;

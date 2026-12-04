@@ -71666,5 +71666,8 @@ const dizionario: Dizionario = {
   "Scadenza concordata: {rata}": "Scadență convenită: {rata}",
   "La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.": "Noua dată actualizează scadențarul. Documentul fiscal original rămâne neschimbat.",
   "Data non modificata. Riapri la fattura e riprova.": "Data nu a fost modificată. Redeschide factura și încearcă din nou.",
+  "Prove bancarie collegate: nessun nuovo incasso": "Dovezi bancare asociate: nicio încasare nouă",
+  "Importo ancora da documentare in banca": "Sumă rămasă de justificat prin bancă",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Pentru facturile deschise se înregistrează plata; pentru cele deja încasate se asociază doar dovada bancară. Pentru alte plăți din registrul de casă, folosește «Leagă plăți deja înregistrate».",
 };
 export default dizionario;
