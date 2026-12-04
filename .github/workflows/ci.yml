@@ -1421,6 +1421,18 @@ jobs:
             -w /workspace postgres:17-bookworm \
             node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
 
+      - name: Verify native daily quantity concurrency
+        if: matrix.group == 'access'
+        run: |
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -e EIC_AUTH_QUANTITY_PG=1 \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
       - name: Verify native HTTP, JWT and RPC authorization
         if: matrix.group == 'access'
         run: |

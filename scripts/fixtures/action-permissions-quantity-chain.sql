@@ -26,7 +26,11 @@ INSERT INTO public.order_work_phases(id,company_id,order_id,name,position,status
  ('af260000-0000-4000-a000-000000000041','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','Child quantity phase',1,'in_corso',0),
  ('af260000-0000-4000-a000-000000000042','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000031','Private phase',0,'in_corso',0);
 INSERT INTO public.order_work_subphases(id,phase_id,name,position,peso,fatta,percentuale,quantita_fatta,a_movimenti,modo_avanzamento,quantita_contratto,unita_contratto)
- VALUES('af260000-0000-4000-a000-000000000050','af260000-0000-4000-a000-000000000041','Measured work',0,1,false,0,0,true,'quantita',100,'m');
+ VALUES('af260000-0000-4000-a000-000000000050','af260000-0000-4000-a000-000000000041','Measured work',0,1,false,0,0,true,'quantita',100,'m'),
+ ('af260000-0000-4000-a000-000000000051','af260000-0000-4000-a000-000000000041','Unfrozen work',1,1,false,0,0,false,NULL,NULL,NULL),
+ ('af260000-0000-4000-a000-000000000052','af260000-0000-4000-a000-000000000042','Private work',0,1,false,0,0,false,NULL,NULL,NULL);
+INSERT INTO public.order_work_phase_voci(id,company_id,order_id,phase_id,subphase_id,descrizione,quantita,unita,origine,origine_id)
+ VALUES('af260000-0000-4000-a000-000000000060','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','af260000-0000-4000-a000-000000000041','af260000-0000-4000-a000-000000000051','Technical quantity',50,'m','piano','af260000-0000-4000-a000-000000000051');
 INSERT INTO public.company_fasi_settings(company_id,chi_spunta) VALUES('af260000-0000-4000-a000-000000000001','tutti');
 INSERT INTO public.rendiconti_giornalieri(id,company_id,order_id,data,numero,stato,created_by) VALUES
  ('af260000-0000-4000-a000-000000000090','af260000-0000-4000-a000-000000000001','af260000-0000-4000-a000-000000000030','2026-12-04',1,'bozza','af260000-0000-4000-a000-000000000010'),
@@ -48,6 +52,45 @@ EXCEPTION WHEN OTHERS THEN
  RAISE EXCEPTION 'EIC_AUTH_QUANTITY_% code=% routines=%',_stage,SQLSTATE,coalesce(names,'none');
 END;
 $test$;
+
+CREATE FUNCTION pg_temp.quantity_native_grid(_stage text) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER AS $test$
+DECLARE result jsonb;diagnostic_context text;names text;
+BEGIN
+ SELECT coalesce(jsonb_agg(to_jsonb(r)),'[]'::jsonb) INTO result FROM public.rendiconto_lavorazioni_del_giorno('af260000-0000-4000-a000-000000000030','rendiconto','af260000-0000-4000-a000-000000000090','2026-12-04') r;
+ RETURN result;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ SELECT string_agg(DISTINCT m[1],',' ORDER BY m[1]) INTO names FROM regexp_matches(diagnostic_context,'(?:PL/pgSQL|SQL) function ([a-z_][a-z_0-9]*(?:\.[a-z_][a-z_0-9]*)?)','g')m;
+ RAISE EXCEPTION 'EIC_AUTH_QUANTITY_READ_% code=% routines=%',_stage,SQLSTATE,coalesce(names,'none');
+END;
+$test$;
+
+SAVEPOINT original_quantity_reader;
+DO $restore_original_reader_only_in_fixture$
+DECLARE entry_oid oid:='public.rendiconto_lavorazioni_del_giorno(uuid,text,uuid,date)'::regprocedure;raw record;definition text;
+BEGIN
+ SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||entry_oid;
+ IF raw.oid IS NULL OR NOT raw.prosecdef THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_READER_MISSING';END IF;
+ definition:=replace(pg_get_functiondef(raw.oid),format('FUNCTION private.%I(',raw.proname),format('FUNCTION private.commercial_rls_rpc_%s(',entry_oid));
+ definition:=regexp_replace(definition,'\mSECURITY[[:space:]]+DEFINER\M','SECURITY INVOKER','i');EXECUTE definition;
+END;
+$restore_original_reader_only_in_fixture$;
+SET LOCAL ROLE authenticated;
+DO $prove_original_reader_failure$
+DECLARE rejected boolean:=false;
+BEGIN
+ BEGIN
+  PERFORM 1 FROM public.rendiconto_lavorazioni_del_giorno('af260000-0000-4000-a000-000000000030','rendiconto','af260000-0000-4000-a000-000000000090','2026-12-04');
+ EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM !~ 'permission denied for function sottofase_quantita_totale' THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_READER_FAILURE_CLASS';END IF;
+  rejected:=true;
+ END;
+ IF NOT rejected THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_READER_NOT_REPRODUCED';END IF;
+END;
+$prove_original_reader_failure$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT original_quantity_reader;
+RELEASE SAVEPOINT original_quantity_reader;
 
 SAVEPOINT original_invoker;
 DO $restore_original_only_in_fixture$
@@ -84,6 +127,9 @@ SET LOCAL ROLE authenticated;
 DO $office_native_quantity$
 DECLARE result jsonb;
 BEGIN
+ result:=pg_temp.quantity_native_grid('BEFORE_FIRST');
+ IF jsonb_array_length(result)<>3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result) r WHERE r->>'sottofase_id'='af260000-0000-4000-a000-000000000051' AND r->>'quantita_contratto'='50' AND r->>'unita'='m') THEN
+  RAISE EXCEPTION 'EIC_AUTH_QUANTITY_GRID_INITIAL';END IF;
  result:=pg_temp.quantity_native_call('OFFICE_FIRST','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":25},{"sottofase_id":"af260000-0000-4000-a000-000000000050","quantita":12.5}]');
  IF (result->>'scritti')::integer<>2 OR (result->>'fermi')::integer<>0 THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_FIRST_RESULT';END IF;
 END;
@@ -106,11 +152,18 @@ DECLARE result jsonb;
 BEGIN
  IF public.has_permission_for_company(auth.uid(),'can_view_costs','af260000-0000-4000-a000-000000000001')
   OR public.has_permission_for_company(auth.uid(),'can_view_order_amounts','af260000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_FINANCIAL_FIXTURE';END IF;
+ result:=pg_temp.quantity_native_grid('WITHOUT_FINANCIAL');
+ IF jsonb_array_length(result)<>3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result) r WHERE r->>'sottofase_id'='af260000-0000-4000-a000-000000000051' AND r->>'quantita_contratto'='50' AND r->>'unita'='m') THEN
+  RAISE EXCEPTION 'EIC_AUTH_QUANTITY_GRID_FINANCIAL';END IF;
  result:=pg_temp.quantity_native_call('WITHOUT_FINANCIAL','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":20},{"sottofase_id":"af260000-0000-4000-a000-000000000050","quantita":10}]');
  IF (result->>'scritti')::integer<>2 THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_REPLACEMENT_RESULT';END IF;
  BEGIN
   PERFORM public.avanzamento_del_giorno_salva('af260000-0000-4000-a000-000000000031','2026-12-04','rendiconto','af260000-0000-4000-a000-000000000090','[{"fase_id":"af260000-0000-4000-a000-000000000042","percentuale":25}]');
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_PRIVATE_SOURCE_OPENED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN
+  PERFORM private.authorization_native_quantity_total('af260000-0000-4000-a000-000000000052');
+  RAISE EXCEPTION 'EIC_AUTH_QUANTITY_PRIVATE_SCALAR_OPENED';
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN
   PERFORM public.avanzamento_del_giorno_salva('af260000-0000-4000-a000-000000000032','2026-12-04','rendiconto','af260000-0000-4000-a000-000000000090','[]');
@@ -128,6 +181,18 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END;
 $without_financial_read$;
+RESET ROLE;
+UPDATE public.staff_permissions SET sola_lettura=true WHERE user_id='af260000-0000-4000-a000-000000000010';
+SET LOCAL ROLE authenticated;
+DO $quantity_read_only$
+BEGIN
+ IF jsonb_array_length(pg_temp.quantity_native_grid('READ_ONLY'))<>3 THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_READ_ONLY_GRID';END IF;
+ BEGIN
+  PERFORM public.avanzamento_del_giorno_salva('af260000-0000-4000-a000-000000000030','2026-12-04','rendiconto','af260000-0000-4000-a000-000000000090','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":25}]');
+  RAISE EXCEPTION 'EIC_AUTH_QUANTITY_READ_ONLY_MUTATED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END;
+$quantity_read_only$;
 RESET ROLE;
 DO $quantity_final_checks$
 BEGIN

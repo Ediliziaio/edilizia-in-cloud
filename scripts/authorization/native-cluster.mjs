@@ -8,6 +8,9 @@ import { spawnSync } from "node:child_process";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixture = process.argv[2];
 if (!fixture) throw new Error("Provide the synthetic fixture file.");
+const quantityTest = process.env.EIC_AUTH_QUANTITY_PG === "1";
+if (quantityTest && process.env.EIC_AUTH_HTTP_TEST === "1")
+  throw Error("Choose one isolated native quantity or HTTP contract.");
 const directory = mkdtempSync(
   join(process.env.EIC_QA_CLUSTER_ROOT || tmpdir(), "eic-action-permissions-"),
 );
@@ -51,13 +54,28 @@ try {
   const result = spawnSync(
     process.execPath,
     [
-      join(
-        root,
-        process.env.EIC_AUTH_HTTP_TEST === "1"
-          ? "scripts/authorization/postgrest.mjs"
-          : "scripts/authorization/native.mjs",
-      ),
-      resolve(fixture),
+      ...(quantityTest
+        ? [
+            join(root, "node_modules/vitest/vitest.mjs"),
+            "run",
+            "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+            "--maxWorkers=1",
+            // CI mounts the checkout read-only inside the isolated database
+            // container: keep config transformation and results in memory.
+            "--config",
+            join(root, "scripts/authorization/quantity.vitest.config.mjs"),
+            "--configLoader=native",
+            "--cache=false",
+          ]
+        : [
+            join(
+              root,
+              process.env.EIC_AUTH_HTTP_TEST === "1"
+                ? "scripts/authorization/postgrest.mjs"
+                : "scripts/authorization/native.mjs",
+            ),
+            resolve(fixture),
+          ]),
     ],
     {
       cwd: root,

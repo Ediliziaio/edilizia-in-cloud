@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import dispatcher from "../fixtures/authorization-quantity-dispatch.json";
+import readerDispatcher from "../fixtures/authorization-quantity-reader-dispatch.json";
 
 /** Real native bodies/ACL and dispatcher frame; controlled identity/source
  * predicates. This is not the full native RLS/rollup replay. */
@@ -18,7 +21,12 @@ const migration =
   "supabase/migrations/20290810020000_action_permissions_native_quantity_command.sql";
 function native(file: string, name: string) {
   const text = readFileSync(file, "utf8"),
-    start = text.indexOf(`create or replace function ${name}(`);
+    start = text.search(
+      new RegExp(
+        `create or replace function ${name.replaceAll(".", "\\.")}\\(`,
+        "i",
+      ),
+    );
   if (start < 0) throw Error(`Missing native quantity function ${name}`);
   const tail = text.slice(start),
     delimiter = tail.match(/\bas\s+(\$\w*\$)/i);
@@ -28,10 +36,46 @@ function native(file: string, name: string) {
   if (end < 0) throw Error("Unterminated native quantity body");
   return tail.slice(0, end + delimiter[1].length + 1);
 }
-let db: PGlite;
+type FixtureResult = { rows: Record<string, unknown>[] };
+interface FixtureDatabase {
+  exec(sql: string): Promise<unknown>;
+  query(sql: string, args?: unknown[]): Promise<FixtureResult>;
+  close(): Promise<void>;
+}
+interface NativeClient {
+  connect(): Promise<void>;
+  query(sql: string, args?: unknown[]): Promise<FixtureResult>;
+  end(): Promise<void>;
+}
+const nativeRequested = process.env.EIC_AUTH_QUANTITY_PG === "1";
+let db: FixtureDatabase;
+let nativeControl: NativeClient | undefined;
+let nativeCreated = false;
+let nativeConstructor:
+  | (new (config: Record<string, unknown>) => NativeClient)
+  | undefined;
+const nativeConfig = {
+  host: "127.0.0.1",
+  port: 6546,
+  user: "postgres",
+  password: "local-fixture-only",
+  ssl: false,
+  connectionTimeoutMillis: 3000,
+};
+async function newNativeClient() {
+  if (!nativeConstructor)
+    throw Error("Native quantity fixture is not initialized");
+  const c = new nativeConstructor({
+    ...nativeConfig,
+    database: "authorization_quantity_fixture",
+  });
+  await c.connect();
+  await c.query("SET statement_timeout='8s'");
+  return c;
+}
 let originalBoundary: unknown;
-const query = (sql: string, args: unknown[] = []) =>
-  db.query<Record<string, unknown>>(sql, args);
+let originalReaderBoundary: unknown;
+const query = (sql: string, args: unknown[] = []) => db.query(sql, args);
 const scalar = async <T = unknown>(
   sql: string,
   args: unknown[] = [],
@@ -59,14 +103,38 @@ const denied = async (fn: () => Promise<unknown>, code = "42501") => {
   await db.exec("ROLLBACK TO SAVEPOINT denied;RELEASE SAVEPOINT denied");
 };
 beforeAll(async () => {
-  db = new PGlite();
+  if (nativeRequested) {
+    if (process.env.EIC_AUTH_LOCAL_TEST !== "1")
+      throw Error("Native quantity tests require the isolated local cluster");
+    const sdk = createRequire(import.meta.url)(
+      resolve("scripts/fixtures/authorization-runtime/node_modules/pg"),
+    ) as { Client: new (config: Record<string, unknown>) => NativeClient };
+    nativeConstructor = sdk.Client;
+    nativeControl = new sdk.Client({ ...nativeConfig, database: "postgres" });
+    await nativeControl.connect();
+    await nativeControl.query("CREATE DATABASE authorization_quantity_fixture");
+    nativeCreated = true;
+    const c = await newNativeClient();
+    db = {
+      exec: (sql) => c.query(sql),
+      query: (sql, args) => c.query(sql, args),
+      close: () => c.end(),
+    };
+  } else {
+    const memory = new PGlite();
+    db = {
+      exec: (sql) => memory.exec(sql),
+      query: (sql, args) => memory.query<Record<string, unknown>>(sql, args),
+      close: () => memory.close(),
+    };
+  }
   await db.exec(`
   CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;CREATE SCHEMA private;
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
   CREATE TABLE public.quantity_test_rights(actor uuid PRIMARY KEY,company uuid,active boolean DEFAULT true,blocked boolean DEFAULT false,can_edit boolean DEFAULT true,read_only boolean DEFAULT false,source_view boolean DEFAULT true,source_edit boolean DEFAULT true,source_create boolean DEFAULT true,source_delete boolean DEFAULT true);
   INSERT INTO public.quantity_test_rights(actor,company) VALUES('${U}','${C}');
   CREATE TABLE public.orders(id uuid PRIMARY KEY,company_id uuid,deleted_at timestamptz);
-  CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY,company_id uuid,order_id uuid,percentuale numeric DEFAULT 0,status text DEFAULT 'in_corso',completata_il timestamptz,updated_at timestamptz DEFAULT now(),created_at timestamptz DEFAULT now());
+  CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY,company_id uuid,order_id uuid,name text DEFAULT 'Work',position integer DEFAULT 0,percentuale integer DEFAULT 0,status text DEFAULT 'in_corso',completata_il timestamptz,updated_at timestamptz DEFAULT now(),created_at timestamptz DEFAULT now());
   CREATE TABLE public.order_work_subphases(id uuid PRIMARY KEY,phase_id uuid,a_movimenti boolean,modo_avanzamento text,quantita_contratto numeric,unita_contratto text);
   CREATE TABLE public.order_work_phase_voci(id uuid,subphase_id uuid,unita text);
   CREATE TABLE public.rendiconti_giornalieri(id uuid,company_id uuid,order_id uuid,stato text);
@@ -86,8 +154,8 @@ beforeAll(async () => {
   INSERT INTO public.orders VALUES('${O}','${C}',NULL);
   INSERT INTO public.order_work_phases(id,company_id,order_id) VALUES('${F}','${C}','${O}');
   INSERT INTO public.order_work_phases(id,company_id,order_id) VALUES('${CHILD_PHASE}','${C}','${O}');
-  ALTER TABLE public.order_work_subphases ADD COLUMN percentuale numeric DEFAULT 0,ADD COLUMN quantita_fatta numeric DEFAULT 0,ADD COLUMN fatta boolean DEFAULT false,ADD COLUMN fatta_il timestamptz,ADD COLUMN updated_at timestamptz DEFAULT now(),ADD COLUMN created_at timestamptz DEFAULT now();
-  ALTER TABLE public.order_work_phase_voci ADD COLUMN quantita numeric;
+  ALTER TABLE public.order_work_subphases ADD COLUMN percentuale integer DEFAULT 0,ADD COLUMN quantita_fatta numeric DEFAULT 0,ADD COLUMN fatta boolean DEFAULT false,ADD COLUMN fatta_il timestamptz,ADD COLUMN updated_at timestamptz DEFAULT now(),ADD COLUMN created_at timestamptz DEFAULT now(),ADD COLUMN name text DEFAULT 'Measured work',ADD COLUMN position integer DEFAULT 0;
+  ALTER TABLE public.order_work_phase_voci ADD COLUMN quantita numeric,ADD COLUMN phase_id uuid;
   INSERT INTO public.order_work_subphases(id,phase_id) VALUES('${S}','${CHILD_PHASE}');
   INSERT INTO public.order_work_phase_voci(id,subphase_id,quantita,unita) VALUES('${D}','${S}',100,'m');
   `);
@@ -158,11 +226,368 @@ beforeAll(async () => {
     "SELECT jsonb_build_object('entry_hash',md5(e.prosrc),'entry_acl',e.proacl,'entry_definer',e.prosecdef,'raw_hash',md5(r.prosrc),'raw_acl',r.proacl,'raw_definer',r.prosecdef) FROM pg_proc e JOIN pg_proc r ON r.pronamespace='private'::regnamespace AND r.proname='commercial_raw_rpc_'||e.oid WHERE e.oid='public.avanzamento_del_giorno_salva(uuid,date,text,uuid,jsonb)'::regprocedure",
   );
   await db.exec(readFileSync(migration, "utf8"));
+  // Native office reader, kept invoker. Only its inaccessible scalar helper is
+  // adapted; source/identity/field predicates here are controlled fixtures.
+  await db.exec(`
+    ALTER TABLE quantity_test_rights ADD COLUMN can_view boolean DEFAULT true,ADD COLUMN office_class boolean DEFAULT true,ADD COLUMN overlay_denied boolean DEFAULT false;
+    CREATE TABLE public.employees(id uuid,user_id uuid);CREATE TABLE public.order_employees(order_id uuid,employee_id uuid);
+    CREATE FUNCTION public.user_assigned_to_order(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
+    CREATE FUNCTION public.has_permission_for_company(uuid,text,uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT coalesce((SELECT CASE $2 WHEN 'can_view_orders' THEN can_view WHEN 'can_edit_orders' THEN can_edit ELSE false END FROM public.quantity_test_rights WHERE actor=$1 AND company=$3 AND active AND NOT blocked),false)$$;
+    CREATE FUNCTION public.puo_vedere_commessa(uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.orders o JOIN public.quantity_test_rights r ON r.company=o.company_id WHERE o.id=$1 AND r.actor=auth.uid() AND r.active AND NOT r.blocked AND r.can_view)$$;
+    CREATE FUNCTION private.authorization_field_office_reader(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT coalesce((SELECT office_class AND can_view FROM public.quantity_test_rights WHERE actor=$2 AND company=$1 AND active AND NOT blocked),false)$$;
+    CREATE FUNCTION public.authorization_field_table_context() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT coalesce((SELECT CASE WHEN overlay_denied THEN jsonb_build_object(company::text,jsonb_build_object('parent_active',true,'parent_allowed',false,'child_active',true,'child_allowed',false,'phases','{}'::jsonb)) ELSE '{}'::jsonb END FROM public.quantity_test_rights WHERE actor=auth.uid()),'{}'::jsonb)$$;
+    GRANT SELECT ON public.employees,public.order_employees TO authenticated;
+  `);
+  await db.exec(
+    native(
+      "supabase/migrations/20290809150000_action_permissions_field_raw_reads.sql",
+      "public.authorization_field_table_overlay",
+    ),
+  );
+  await db.exec(
+    native(
+      "supabase/migrations/20290704200100_avanzamento_a_corpo_a_percentuale.sql",
+      "public.avanzamento_a_corpo",
+    ),
+  );
+  const nativeReader = native(
+    "supabase/migrations/20290704200200_avanzamento_dichiarato_altrove_nello_stesso_giorno.sql",
+    "public.rendiconto_lavorazioni_del_giorno",
+  );
+  await db.exec(nativeReader);
+  const readerOid = await scalar<number>(
+    "SELECT 'public.rendiconto_lavorazioni_del_giorno(uuid,text,uuid,date)'::regprocedure::oid",
+  );
+  await db.exec(
+    nativeReader.replace(
+      "function public.rendiconto_lavorazioni_del_giorno(",
+      `function private.commercial_raw_rpc_${readerOid}(`,
+    ),
+  );
+  await db.exec(
+    nativeReader
+      .replace(
+        "function public.rendiconto_lavorazioni_del_giorno(",
+        `function private.commercial_rls_rpc_${readerOid}(`,
+      )
+      .replace(/security\s+definer/i, "security invoker"),
+  );
+  const readDelimiter = nativeReader.match(/\bas\s+(\$\w*\$)/i)!;
+  const readBegin =
+      nativeReader.indexOf(readDelimiter[0]) + readDelimiter[0].length,
+    readEnd = nativeReader.indexOf(readDelimiter[1], readBegin);
+  const readFrame = readerDispatcher.normalizedBody
+    .replaceAll("commercial_guard_rpc_OID", `commercial_guard_rpc_${readerOid}`)
+    .replaceAll("commercial_rls_rpc_OID", `commercial_rls_rpc_${readerOid}`);
+  await db.exec(
+    (
+      nativeReader.slice(0, readBegin) +
+      readFrame +
+      nativeReader.slice(readEnd)
+    ).replace(/security\s+definer/i, "security invoker"),
+  );
+  await db.exec(`REVOKE ALL ON FUNCTION private.commercial_raw_rpc_${readerOid}(uuid,text,uuid,date) FROM PUBLIC,anon,authenticated,service_role;
+    REVOKE ALL ON FUNCTION public.rendiconto_lavorazioni_del_giorno(uuid,text,uuid,date),private.commercial_rls_rpc_${readerOid}(uuid,text,uuid,date) FROM PUBLIC,anon,service_role;
+    GRANT EXECUTE ON FUNCTION public.rendiconto_lavorazioni_del_giorno(uuid,text,uuid,date),private.commercial_rls_rpc_${readerOid}(uuid,text,uuid,date) TO authenticated;`);
+  originalReaderBoundary = await scalar(
+    "SELECT jsonb_build_object('entry_hash',md5(e.prosrc),'entry_acl',e.proacl,'entry_definer',e.prosecdef,'raw_hash',md5(r.prosrc),'raw_acl',r.proacl,'raw_definer',r.prosecdef) FROM pg_proc e JOIN pg_proc r ON r.pronamespace='private'::regnamespace AND r.proname='commercial_raw_rpc_'||e.oid WHERE e.oid='public.rendiconto_lavorazioni_del_giorno(uuid,text,uuid,date)'::regprocedure",
+  );
+  await db.exec("BEGIN");
+  await actor();
+  await expect(
+    query(
+      "SELECT * FROM public.rendiconto_lavorazioni_del_giorno($1,'rendiconto',NULL,'2026-12-04')",
+      [O],
+    ),
+  ).rejects.toMatchObject({
+    code: "42501",
+    message: "permission denied for function sottofase_quantita_totale",
+  });
+  await db.exec("ROLLBACK;RESET ROLE");
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810030000_action_permissions_native_quantity_total.sql",
+      "utf8",
+    ),
+  );
 }, 30_000);
 afterAll(async () => {
-  await db?.close();
+  try {
+    await db?.close();
+  } finally {
+    if (nativeControl) {
+      try {
+        if (nativeCreated)
+          await nativeControl.query(
+            "DROP DATABASE authorization_quantity_fixture WITH (FORCE)",
+          );
+      } finally {
+        await nativeControl.end();
+      }
+    }
+  }
 });
+
+if (nativeRequested)
+  describe("native concurrent quantity commands", () => {
+    const concurrent = async (
+      fn: (
+        one: NativeClient,
+        two: NativeClient,
+        wait: () => Promise<void>,
+      ) => Promise<void>,
+    ) => {
+      const one = await newNativeClient(),
+        two = await newNativeClient();
+      const pid = (await two.query("SELECT pg_backend_pid() AS pid")).rows[0]
+        .pid;
+      const wait = async () => {
+        for (let n = 0; n < 100; n++) {
+          if (
+            (
+              await query(
+                "SELECT wait_event_type FROM pg_stat_activity WHERE pid=$1",
+                [pid],
+              )
+            ).rows[0]?.wait_event_type === "Lock"
+          )
+            return;
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        throw Error("Quantity command did not reach its expected lock");
+      };
+      try {
+        await fn(one, two, wait);
+      } finally {
+        await one.query("ROLLBACK");
+        await two.query("ROLLBACK");
+        await one.end();
+        await two.end();
+        await query("DELETE FROM avanzamento_movimenti WHERE documento_id=$1", [
+          D,
+        ]);
+        await query("DELETE FROM rendiconti_giornalieri WHERE id=$1", [D]);
+        await query("UPDATE order_work_subphases SET phase_id=$1 WHERE id=$2", [
+          CHILD_PHASE,
+          S,
+        ]);
+        await query(
+          "UPDATE quantity_test_rights SET active=true,blocked=false,can_edit=true,can_view=true,read_only=false,source_view=true,source_edit=true,source_create=true,source_delete=true,office_class=true,overlay_denied=false",
+        );
+      }
+    };
+    const begin = async (c: NativeClient) => {
+      await c.query("BEGIN");
+      await c.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [U]);
+      await c.query("SET LOCAL ROLE authenticated");
+    };
+    const command = (c: NativeClient, payload: unknown, origin = "campo") =>
+      c
+        .query(
+          "SELECT public.avanzamento_del_giorno_salva($1,'2026-12-04',$2,$3,$4::jsonb) AS result",
+          [O, origin, D, JSON.stringify(payload)],
+        )
+        .then(
+          (value) => ({ value, error: undefined }),
+          (error) => ({ value: undefined, error: error as { code: string } }),
+        );
+    it("serializes repeated declarations without duplicate movements", async () => {
+      await concurrent(async (one, two, wait) => {
+        await begin(one);
+        expect(
+          (await command(one, [{ fase_id: F, percentuale: 25 }])).error,
+        ).toBeUndefined();
+        await begin(two);
+        const pending = command(two, [{ fase_id: F, percentuale: 50 }]);
+        await wait();
+        await one.query("COMMIT");
+        expect((await pending).error).toBeUndefined();
+        await two.query("COMMIT");
+        expect(
+          (
+            await query(
+              "SELECT percentuale,created_by FROM avanzamento_movimenti WHERE documento_id=$1",
+              [D],
+            )
+          ).rows,
+        ).toEqual([{ percentuale: "50", created_by: U }]);
+      });
+    });
+    it("rechecks mutable native authority after a row-lock wait", async () => {
+      await concurrent(async (one, two, wait) => {
+        await one.query("BEGIN");
+        await one.query(
+          "SELECT 1 FROM order_work_phases WHERE id=$1 FOR UPDATE",
+          [F],
+        );
+        await begin(two);
+        const pending = command(two, [{ fase_id: F, percentuale: 25 }]);
+        await wait();
+        await query("UPDATE quantity_test_rights SET can_edit=false");
+        await one.query("COMMIT");
+        expect((await pending).error?.code).toBe("42501");
+        await two.query("ROLLBACK");
+        expect(
+          await scalar(
+            "SELECT count(*)::int FROM avanzamento_movimenti WHERE documento_id=$1",
+            [D],
+          ),
+        ).toBe(0);
+      });
+    });
+    it("rejects a child whose parent changes while waiting", async () => {
+      await concurrent(async (one, two, wait) => {
+        await one.query("BEGIN");
+        await one.query(
+          "SELECT 1 FROM order_work_subphases WHERE id=$1 FOR UPDATE",
+          [S],
+        );
+        await begin(two);
+        const pending = command(two, [{ sottofase_id: S, quantita: 10 }]);
+        await wait();
+        await one.query(
+          "UPDATE order_work_subphases SET phase_id=$1 WHERE id=$2",
+          [F, S],
+        );
+        await one.query("COMMIT");
+        expect((await pending).error?.code).toBe("PT409");
+        await two.query("ROLLBACK");
+        expect(
+          await scalar(
+            "SELECT count(*)::int FROM avanzamento_movimenti WHERE documento_id=$1",
+            [D],
+          ),
+        ).toBe(0);
+      });
+    });
+    it("does not write through a document confirmed before its lock is acquired", async () => {
+      await query(
+        "INSERT INTO rendiconti_giornalieri(id,company_id,order_id,stato) VALUES($1,$2,$3,'bozza')",
+        [D, C, O],
+      );
+      await concurrent(async (one, two, wait) => {
+        await one.query("BEGIN");
+        await one.query(
+          "UPDATE rendiconti_giornalieri SET stato='confermato' WHERE id=$1",
+          [D],
+        );
+        await begin(two);
+        const pending = command(
+          two,
+          [{ fase_id: F, percentuale: 25 }],
+          "rendiconto",
+        );
+        await wait();
+        await one.query("COMMIT");
+        expect((await pending).error?.code).toBe("42501");
+        await two.query("ROLLBACK");
+        expect(
+          await scalar(
+            "SELECT count(*)::int FROM avanzamento_movimenti WHERE documento_id=$1",
+            [D],
+          ),
+        ).toBe(0);
+      });
+    });
+  });
 describe("bounded native quantity compatibility writer", () => {
+  const grid = () =>
+    query(
+      "SELECT * FROM public.rendiconto_lavorazioni_del_giorno($1,'rendiconto',NULL,'2026-12-04')",
+      [O],
+    );
+  it(
+    "repairs the actual grid read before the first contract freeze",
+    isolated(async () => {
+      await actor();
+      const rows = (await grid()).rows;
+      expect(rows).toHaveLength(2);
+      expect(rows.find((r) => r.sottofase_id === S)).toMatchObject({
+        quantita_contratto: "100",
+        unita: "m",
+        modo: "quantita",
+      });
+      expect(Object.keys(rows[0])).not.toContain("importo");
+    }),
+  );
+  it(
+    "keeps the existing read-only office grid available",
+    isolated(async () => {
+      await query(
+        "UPDATE quantity_test_rights SET read_only=true,can_edit=false",
+      );
+      await actor();
+      expect((await grid()).rows).toHaveLength(2);
+      await denied(() => save());
+    }),
+  );
+  it(
+    "the new total is not an unassigned-field or membership-only grant",
+    isolated(async () => {
+      await query("UPDATE quantity_test_rights SET can_view=false");
+      await actor();
+      await denied(() =>
+        scalar("SELECT private.authorization_native_quantity_total($1)", [S]),
+      );
+    }),
+  );
+  it(
+    "keeps private source reads closed through the scalar too",
+    isolated(async () => {
+      await query("UPDATE quantity_test_rights SET source_view=false");
+      await actor();
+      await denied(() =>
+        scalar("SELECT private.authorization_native_quantity_total($1)", [S]),
+      );
+    }),
+  );
+  it(
+    "does not bypass a field intersection without a native office alternative",
+    isolated(async () => {
+      await query(
+        "UPDATE quantity_test_rights SET office_class=false,overlay_denied=true",
+      );
+      await actor();
+      await denied(() =>
+        scalar("SELECT private.authorization_native_quantity_total($1)", [S]),
+      );
+    }),
+  );
+  it(
+    "preserves the independent native office read alternative",
+    isolated(async () => {
+      await query(
+        "UPDATE quantity_test_rights SET office_class=true,overlay_denied=true",
+      );
+      await actor();
+      expect(
+        await scalar("SELECT private.authorization_native_quantity_total($1)", [
+          S,
+        ]),
+      ).toBe("100");
+    }),
+  );
+  it("keeps the original scalar closed and the reader dispatch/raw intact", async () => {
+    expect(
+      await scalar(
+        "SELECT jsonb_build_object('entry_hash',md5(e.prosrc),'entry_acl',e.proacl,'entry_definer',e.prosecdef,'raw_hash',md5(r.prosrc),'raw_acl',r.proacl,'raw_definer',r.prosecdef) FROM pg_proc e JOIN pg_proc r ON r.pronamespace='private'::regnamespace AND r.proname='commercial_raw_rpc_'||e.oid WHERE e.oid='public.rendiconto_lavorazioni_del_giorno(uuid,text,uuid,date)'::regprocedure",
+      ),
+    ).toEqual(originalReaderBoundary);
+    for (const role of ["anon", "authenticated", "service_role"])
+      expect(
+        await scalar(
+          "SELECT has_function_privilege($1,'public.sottofase_quantita_totale(uuid)','EXECUTE')",
+          [role],
+        ),
+      ).toBe(false);
+    for (const role of ["anon", "service_role"])
+      expect(
+        await scalar(
+          "SELECT has_function_privilege($1,'private.authorization_native_quantity_total(uuid)','EXECUTE')",
+          [role],
+        ),
+      ).toBe(false);
+  });
   const savedDocument = () =>
     scalar(
       "SELECT public.avanzamento_del_giorno_salva($1,'2026-12-04','rendiconto',$2,$3::jsonb)",
