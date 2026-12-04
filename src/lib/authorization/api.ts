@@ -121,13 +121,11 @@ export async function fetchAuthorizationFieldSiteHeaders(
     if (signal) request = request.abortSignal(signal);
     const { data, error } = await request;
     if (error) throw error;
-    if (
-      !Array.isArray(data) ||
-      data.length > batch.length ||
-      !data.every(isPlainRecord)
-    )
+    if (!Array.isArray(data) || data.length > batch.length)
       throw new Error("Intestazioni dei cantieri non verificate.");
-    const rows: Record<string, unknown>[] = data;
+    const rows: unknown[] = data;
+    if (!rows.every(isPlainRecord))
+      throw new Error("Intestazioni dei cantieri non verificate.");
     if (
       rows.some(
         (row) =>

@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchAuthorizationFieldSiteHeaders } from "@/lib/authorization/api";
+import {
+  fetchAuthorizationFieldSiteHeaders,
+  type FieldSiteHeader,
+} from "@/lib/authorization/api";
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   from: vi.fn(),
   abort: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks }));
-const row = (id = "order") => ({
+const row = (id = "order"): FieldSiteHeader => ({
   id,
   order_code: "C-1",
   description: "Work",
