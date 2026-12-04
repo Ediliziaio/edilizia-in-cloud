@@ -71517,5 +71517,6 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Original und Versionen bleiben erhalten und können wiederhergestellt werden.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, Fotos, Word oder Excel: maximal 15 MB pro Datei. Mehrere Dokumente sind auswählbar.",
   "Contratto e saldi": "Vertrag und Zeitkonten",
+  "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Gespeicherte Verweise auf Pipelines, die in dieser Liste fehlen, bleiben erhalten. Wähle „Alle Pipelines“ nur, wenn du den Filter ausdrücklich entfernen möchtest.",
 };
 export default dizionario;

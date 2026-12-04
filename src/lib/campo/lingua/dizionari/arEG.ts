@@ -71516,5 +71516,6 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. يُحفظ الأصل والإصدارات ويمكنك استعادته.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF أو صور أو Word أو Excel: بحد أقصى 15 ميغابايت لكل ملف. يمكنك اختيار عدة مستندات.",
   "Contratto e saldi": "العقد والأرصدة",
+  "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "المراجع المحفوظة للبايبلاين اللي مش موجودة في القائمة دي بتفضل محفوظة. اختار «كل البايبلاين» بس لو عايز تشيل الفلتر بشكل صريح.",
 };
 export default dizionario;

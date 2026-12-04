@@ -71651,5 +71651,6 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Originalul și versiunile sunt păstrate și îl poți restaura.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, fotografii, Word sau Excel: maximum 15 MB pe fișier. Poți selecta mai multe documente.",
   "Contratto e saldi": "Contract și solduri",
+  "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Referințele salvate la pipeline-urile care nu apar în această listă sunt păstrate. Alege „Toate pipeline-urile” numai dacă vrei să elimini explicit filtrul.",
 };
 export default dizionario;

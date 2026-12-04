@@ -71566,5 +71566,6 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Origjinali dhe versionet ruhen dhe mund ta rikthesh.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, foto, Word ose Excel: deri në 15 MB për skedar. Mund të zgjedhësh disa dokumente.",
   "Contratto e saldi": "Kontrata dhe gjendjet",
+  "I riferimenti salvati a pipeline non presenti in questo elenco vengono conservati. Scegli “Tutte le pipeline” solo se vuoi rimuovere esplicitamente il filtro.": "Referencat e ruajtura për pipeline-t që mungojnë në këtë listë ruhen. Zgjidh “Të gjitha pipeline-t” vetëm nëse dëshiron ta heqësh shprehimisht filtrin.",
 };
 export default dizionario;
