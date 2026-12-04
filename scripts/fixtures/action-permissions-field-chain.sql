@@ -54,6 +54,15 @@ BEGIN
   RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_CHAIN_MISSING';END IF;
 END $chain_catalog$;
 
+-- Bounded failure diagnostics: routine names and original entrypoint metadata
+-- only. Never print SQL definitions, arguments, CONTEXT lines or row payloads.
+CREATE FUNCTION pg_temp.field_chain_diagnostic(stage text,code text,context text) RETURNS text LANGUAGE sql AS $diag$
+ WITH frames AS (SELECT DISTINCT m[1] AS routine FROM regexp_matches(context,'(?:PL/pgSQL|SQL) function ([a-z_][a-z_0-9]*(?:\.[a-z_][a-z_0-9]*)?)','g')m),
+ names AS(SELECT f.routine,substring(f.routine from 'commercial_(?:rls|raw|guard)_rpc_([0-9]+)$') AS original_oid FROM frames f)
+ SELECT 'EIC_AUTH_FIELD_'||stage||' code='||code||' routines='||coalesce(string_agg(n.routine||coalesce(':'||p.oid::regprocedure::text,''),',' ORDER BY n.routine),'none')
+ FROM names n LEFT JOIN pg_proc p ON p.oid=CASE WHEN n.original_oid IS NOT NULL THEN n.original_oid::oid END;
+$diag$;
+
 -- Office inheritance: a metadata-only save must not revoke a real native edit.
 SET LOCAL request.headers='{"x-azienda-scheda":"af160000-0000-4000-a000-000000000001"}';
 SET LOCAL request.jwt.claim.role='authenticated';
@@ -61,20 +70,28 @@ SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000012';
 SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000012","role":"authenticated"}';
 SET LOCAL ROLE authenticated;
 DO $office_before$
+DECLARE diagnostic_context text;
 BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',true);
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('OFFICE_BEFORE',SQLSTATE,diagnostic_context);
 END $office_before$;
 RESET ROLE;
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_cruscotto.1":{"decision":"deny","scope":"legacy"}}}'
  WHERE user_id='af160000-0000-4000-a000-000000000012' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $office_after$
+DECLARE diagnostic_context text;
 BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',false);
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('OFFICE_AFTER',SQLSTATE,diagnostic_context);
 END $office_after$;
 RESET ROLE;
 
@@ -84,7 +101,7 @@ SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
 SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
 SET LOCAL ROLE authenticated;
 DO $worker_complete$
-DECLARE phases jsonb;result jsonb;
+DECLARE phases jsonb;result jsonb;diagnostic_context text;
 BEGIN
  IF public.commercial_can_access('af160000-0000-4000-a000-000000000001','pipeline','af160000-0000-4000-a000-000000000020','view') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PRIVATE_SOURCE_VISIBLE';END IF;
  phases:=public.authorization_field_phases('af160000-0000-4000-a000-000000000030');
@@ -99,6 +116,9 @@ BEGIN
   PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000051',true);
   RAISE EXCEPTION 'EIC_AUTH_FIELD_FOREIGN_ASSIGNMENT_WRITTEN';
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+EXCEPTION WHEN OTHERS THEN
+ GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
+ RAISE EXCEPTION '%',pg_temp.field_chain_diagnostic('WORKER_COMPLETE',SQLSTATE,diagnostic_context);
 END $worker_complete$;
 RESET ROLE;
 DO $stored_complete$
