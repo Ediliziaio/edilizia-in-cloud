@@ -3,6 +3,12 @@ import type { Dizionario } from "../LinguaCampo";
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "تحميل مراحل أخرى",
+  "Scadenze calcolate dalla data fattura: {data}": "مواعيد الاستحقاق محسوبة من تاريخ الفاتورة: {data}",
+  "Data scadenza rata {numero}": "تاريخ استحقاق القسط {numero}",
+  "Importo rata {numero}": "مبلغ القسط {numero}",
+  "Giorni dalla fattura per la rata {numero}": "الأيام من تاريخ الفاتورة للقسط {numero}",
+  "Giorni dalla data fattura": "الأيام من تاريخ الفاتورة",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "عدّل تاريخ كل قسط في قسم الدفع.",
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "افتح جدول الكميات واحفظه في النظام قبل نسخه.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "تم إنشاء النسخة بدون {numero} مرفقات. الملفات موجودة في عرض السعر الأصلي.",
 

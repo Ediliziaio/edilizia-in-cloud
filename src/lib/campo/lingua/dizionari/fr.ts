@@ -3,6 +3,12 @@ import type { Dizionario } from "../LinguaCampo";
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "Charger d’autres phases",
+  "Scadenze calcolate dalla data fattura: {data}": "Échéances calculées à partir de la date de facture : {data}",
+  "Data scadenza rata {numero}": "Date d’échéance de la mensualité {numero}",
+  "Importo rata {numero}": "Montant de la mensualité {numero}",
+  "Giorni dalla fattura per la rata {numero}": "Jours depuis la facture pour la mensualité {numero}",
+  "Giorni dalla data fattura": "Jours depuis la date de facture",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "Modifiez les dates de chaque échéance dans la section Paiement.",
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Ouvrez le métré et enregistrez-le dans le logiciel avant de le dupliquer.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "La copie a été créée sans {numero} pièces jointes. Les fichiers restent dans le devis original.",
 

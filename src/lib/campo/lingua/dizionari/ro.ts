@@ -3,6 +3,12 @@ import type { Dizionario } from "../LinguaCampo";
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "Încarcă alte faze",
+  "Scadenze calcolate dalla data fattura: {data}": "Scadențe calculate de la data facturii: {data}",
+  "Data scadenza rata {numero}": "Data scadenței pentru rata {numero}",
+  "Importo rata {numero}": "Suma ratei {numero}",
+  "Giorni dalla fattura per la rata {numero}": "Zile de la factură pentru rata {numero}",
+  "Giorni dalla data fattura": "Zile de la data facturii",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "Modifică datele fiecărei rate în secțiunea Plată.",
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Deschide devizul și salvează-l în sistem înainte de a-l duplica.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "Copia a fost creată fără {numero} atașamente. Fișierele rămân în devizul original.",
 

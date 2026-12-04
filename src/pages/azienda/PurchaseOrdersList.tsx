@@ -303,7 +303,7 @@ export default function PurchaseOrdersList() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { orders, isLoading, isError, create } = usePurchaseOrders();
-  const { suppliers } = useOperationalSuppliers();
+  const { suppliers, isLoading: suppliersLoading, isError: suppliersError, refetch: refetchSuppliers } = useOperationalSuppliers();
   const { effectiveCompany } = useAuth();
   const perm = usePermissions();
   const { rfqs, contatori, isLoading: rfqInCaricamento } = useSupplierRfqs();
@@ -1807,7 +1807,7 @@ export default function PurchaseOrdersList() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="nuovo-oda-fornitore">{tTesto("Fornitore")} <span className="font-normal text-slate-400">{tTesto("· obbligatorio")}</span></Label>
-              <FornitoreCombobox fornitori={suppliers} value={newSupplierId} onChange={setNewSupplierId}/>
+              <FornitoreCombobox fornitori={suppliers} value={newSupplierId} onChange={setNewSupplierId} isLoading={suppliersLoading} isError={suppliersError} onRetry={() => void refetchSuppliers()}/>
 
             </div>
             </div>

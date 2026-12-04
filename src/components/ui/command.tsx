@@ -1,19 +1,21 @@
 import * as React from "react";
 import { type DialogProps } from "@radix-ui/react-dialog";
-import { Command as CommandPrimitive } from "cmdk";
+import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { filtroRicercaComando } from "@/lib/search/commandFilter";
 
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive>
->(({ className, ...props }, ref) => (
+>(({ className, filter = filtroRicercaComando, ...props }, ref) => (
   <CommandPrimitive
     ref={ref}
+    filter={filter}
     className={cn(
       "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
       className,
@@ -71,13 +73,38 @@ CommandInput.displayName = CommandPrimitive.Input.displayName;
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => (
-  <CommandPrimitive.List
-    ref={ref}
-    className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden", className)}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const listRef = React.useRef<HTMLDivElement | null>(null);
+  const search = useCommandState((state) => state.search);
+  const previousSearch = React.useRef(search);
+  const mergedRef = React.useCallback((node: HTMLDivElement | null) => {
+    listRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  }, [ref]);
+
+  React.useLayoutEffect(() => {
+    if (previousSearch.current === search) return;
+    previousSearch.current = search;
+    if (listRef.current) listRef.current.scrollTop = 0;
+    // cmdk seleziona e scorre in altri layout effect: il vecchio risultato può
+    // ancora spostare la lista dopo il nostro primo reset. Aspettiamo il commit.
+    const frame = requestAnimationFrame(() => {
+      if (listRef.current) listRef.current.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [search]);
+
+  return (
+    <CommandPrimitive.List
+      ref={mergedRef}
+      // L'ancoraggio automatico conservava la posizione di una vecchia voce
+      // mentre i risultati cambiavano: il primo risultato finiva sopra il menu.
+      className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden [overflow-anchor:none]", className)}
+      {...props}
+    />
+  );
+});
 
 CommandList.displayName = CommandPrimitive.List.displayName;
 

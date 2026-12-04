@@ -3,6 +3,12 @@ import type { Dizionario } from "../LinguaCampo";
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "Ngarko faza të tjera",
+  "Scadenze calcolate dalla data fattura: {data}": "Afatet llogariten nga data e faturës: {data}",
+  "Data scadenza rata {numero}": "Data e afatit për këstin {numero}",
+  "Importo rata {numero}": "Shuma e këstit {numero}",
+  "Giorni dalla fattura per la rata {numero}": "Ditë nga fatura për këstin {numero}",
+  "Giorni dalla data fattura": "Ditë nga data e faturës",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "Ndryshoni datat e çdo kësti në seksionin Pagesa.",
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Hap preventivin dhe ruaje në sistem përpara se ta dublikosh.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "Kopja u krijua pa {numero} bashkëngjitje. Skedarët mbeten në preventivin origjinal.",
 
