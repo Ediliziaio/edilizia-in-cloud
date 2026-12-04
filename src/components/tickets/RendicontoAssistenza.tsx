@@ -15,7 +15,7 @@ const db = supabase as any;
 const vuota = (): Riga => ({ id: crypto.randomUUID(), descrizione: "", unita: "pz", quantita: "1", prezzo: "" });
 const euro = (v: number) => v.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 
-type Props = { ticketId: string; companyId: string; titolo: string; canEdit: boolean };
+type Props = { ticketId: string; companyId: string; titolo: string; canEdit: boolean; giornoIniziale?: string };
 export function RendicontoAssistenza(props: Props) {
   const { companyId, ticketId } = props;
   const documento = useQuery({ queryKey: ["rendiconto-assistenza", companyId, ticketId], queryFn: async () => {
@@ -28,12 +28,12 @@ export function RendicontoAssistenza(props: Props) {
   return <EditorRendiconto key={`${companyId}:${ticketId}`} {...props} iniziale={documento.data ?? null} />;
 }
 
-function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale }: Props & { iniziale: Documento | null }) {
+function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale, giornoIniziale }: Props & { iniziale: Documento | null }) {
   const qc = useQueryClient();
   const chiave = ["rendiconto-assistenza", companyId, ticketId];
   const [righe, setRighe] = useState<Riga[]>(() => Array.isArray(iniziale?.righe) ? iniziale.righe : []);
   const [note, setNote] = useState(iniziale?.note ?? "");
-  const [data, setData] = useState(() => iniziale?.data ?? new Date().toLocaleDateString("en-CA"));
+  const [data, setData] = useState(() => iniziale?.data ?? giornoIniziale ?? new Date().toLocaleDateString("en-CA"));
   const [versione, setVersione] = useState<number | null>(iniziale?.versione ?? null);
   const rapportini = useQuery({ queryKey: ["rendiconto-assistenza-rapportini", companyId, ticketId], queryFn: async () => {
     const { data: records, error } = await db.from("rapportini_intervento").select("id,ore_lavoro_effettive,ore_lavoro,materiali_usati").eq("company_id", companyId).eq("ticket_id", ticketId).order("data_intervento");
@@ -57,7 +57,7 @@ function EditorRendiconto({ ticketId, companyId, titolo, canEdit, iniziale }: Pr
     if (error) throw error;
     if (!record) throw new Error("Il rendiconto è stato modificato da un'altra persona oppure non hai accesso. Copia le modifiche e ricarica prima di riprovare.");
     return record.versione as number;
-  }, onSuccess: (v) => { setVersione(v); void qc.invalidateQueries({ queryKey: chiave }); toast.success("Rendiconto salvato in bozza"); }, onError: (e: Error) => toast.error("Rendiconto non salvato", { description: e.message }) });
+  }, onSuccess: (v) => { setVersione(v); void qc.invalidateQueries({ queryKey: chiave }); void qc.invalidateQueries({ queryKey: ["rendiconti-assistenza-azienda"] }); toast.success("Rendiconto salvato in bozza"); }, onError: (e: Error) => toast.error("Rendiconto non salvato", { description: e.message }) });
   const importa = () => {
     setRighe((attuali) => {
       const presenti = new Set(attuali.map((r) => r.fonte).filter(Boolean));

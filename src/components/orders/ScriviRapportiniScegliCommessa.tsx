@@ -2,16 +2,16 @@
  * «Scrivi rapportini» dalla scheda Commesse → Rapportini (25/11/2026, richiesta di Florin).
  *
  * Dentro la commessa il bottone c'era già (RapportiniUfficio); dall'elenco di tutti i rapportini no,
- * e per scriverne uno bisognava aprire la commessa. Qui si sceglie prima la commessa, poi si apre la
- * stessa finestra della commessa: il rapportino finisce lì, entra da approvare e compare nell'elenco
+ * e per scriverne uno bisognava aprire la commessa. Ora si sceglie anche un'assistenza o un lavoro
+ * nuovo: sulla commessa si apre la stessa finestra, il rapportino entra da approvare e compare nell'elenco
  * (RapportiniUfficio invalida le liste dei rapportini al salvataggio).
  */
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Hammer, NotebookPen, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
+import { ScegliLavoroDocumento, type DestinazioneDocumento } from "./ScegliLavoroDocumento";
 import { RapportiniUfficio } from "@/components/orders/RapportiniUfficio";
 import type { TipoRapportinoUfficio } from "@/lib/campo/rapportiniUfficio";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -22,17 +22,23 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function ScriviRapportiniScegliCommessa({ className }: { className?: string }) {
   const t = useT();
+  const navigate = useNavigate();
   const { canViewCosts } = usePermissions();
   const [scelta, setScelta] = useState(false);
   /** La scelta che decide tutto sta per prima, come nel rendiconto: lavori o solo trasporti. */
   const [tipo, setTipo] = useState<TipoRapportinoUfficio>("lavori");
   const [commessa, setCommessa] = useState<string | null>(null);
   const [scrivi, setScrivi] = useState(false);
+  const [giorno, setGiorno] = useState<string>();
 
   const apri = () => { setCommessa(null); setTipo("lavori"); setScelta(true); };
-  const continua = () => {
-    if (!commessa) return;
-    setScelta(false);
+  const continua = (v: DestinazioneDocumento) => {
+    if (v.tipo === "assistenza") {
+      navigate(`/azienda/assistenza/${v.assistenza.id}/chiudi`);
+      return;
+    }
+    setCommessa(v.orderId);
+    setGiorno(v.giorno);
     setScrivi(true);
   };
 
@@ -41,11 +47,7 @@ export function ScriviRapportiniScegliCommessa({ className }: { className?: stri
       <Button size="sm" className={cn(BOTTONE_NUOVO, className)} onClick={apri}>
         <NotebookPen className="h-3.5 w-3.5" />{t("Scrivi rapportini")}
       </Button>
-      <Dialog open={scelta} onOpenChange={setScelta}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("Scrivi rapportini")}</DialogTitle>
-          </DialogHeader>
+      <ScegliLavoroDocumento open={scelta} onOpenChange={setScelta} titolo={t("Scrivi rapportini")} trasporti={tipo === "trasporti"} onContinua={continua}>
           <div className="space-y-1.5">
             <Label>{t("Che cosa scrivi")}</Label>
             <div role="radiogroup" aria-label={t("Tipo di rapportino")} className={RIGA_PILLOLE}>
@@ -68,22 +70,14 @@ export function ScriviRapportiniScegliCommessa({ className }: { className?: stri
               {!canViewCosts && tipo !== "trasporti" && <span className="ml-1 text-amber-700">{t("I trasporti servono il permesso Costi o Acquisti.")}</span>}
             </p>
           </div>
-          <div className="space-y-1.5">
-            <Label>{t("Commessa")}</Label>
-            <CommessaCombobox value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} className="w-full" />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setScelta(false)}>{t("Annulla")}</Button>
-            <Button disabled={!commessa} onClick={continua}>{t("Continua")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </ScegliLavoroDocumento>
       {/* La finestra della commessa, col suo bottone nascosto: si apre da qui. */}
       {commessa && (
         <RapportiniUfficio
           key={`${commessa}-${tipo}`}
           orderId={commessa}
           tipo={tipo}
+          giornoIniziale={giorno}
           nascondiScelta
           className="hidden"
           aperta={scrivi}

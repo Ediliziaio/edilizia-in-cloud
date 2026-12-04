@@ -1415,6 +1415,17 @@ jobs:
           src/test/logic/rapportinoFasiCollegamenti.test.ts
           src/test/security/mezziCostiConfermati.test.ts
 
+      - name: Run report creation from customers, worksites and assistance regressions
+        if: matrix.group == 'worksite'
+        run: >-
+          TZ=Europe/Rome bunx vitest run --maxWorkers=2 --testTimeout=30000
+          src/test/ui/avvioDocumentiLavoro.test.tsx
+          src/test/ui/assistenzaCombobox.test.tsx
+          src/test/ui/diarioAssistenzeAzienda.test.tsx
+          src/test/ui/scriviRapportiniScegliCommessa.test.tsx
+          src/test/ui/rendicontoAssistenza.test.tsx
+          src/test/logic/creazioneAppaltatoreDatabase.test.ts
+
       - name: Run offline worker queue regressions
         if: matrix.group == 'worksite'
         run: >-
