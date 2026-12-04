@@ -50,7 +50,15 @@ try {
   started = true;
   const result = spawnSync(
     process.execPath,
-    [join(root, "scripts/authorization/native.mjs"), resolve(fixture)],
+    [
+      join(
+        root,
+        process.env.EIC_AUTH_HTTP_TEST === "1"
+          ? "scripts/authorization/postgrest.mjs"
+          : "scripts/authorization/native.mjs",
+      ),
+      resolve(fixture),
+    ],
     {
       cwd: root,
       encoding: "utf8",

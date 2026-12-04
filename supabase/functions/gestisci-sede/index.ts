@@ -150,8 +150,8 @@ Deno.serve(async (req) => {
     if (error) {
       const message = error.message || 'Errore nel salvataggio della sede'
       if (message === 'LIMITE_PIANO') return json({ error: 'LIMITE_PIANO', message: 'Upgrade a Pro per aggiungere più sedi' }, 403, corsH)
-      const status = error.code === '42501' ? 403 : error.code === 'P0002' ? 404
-        : error.code === '23503' || error.code === '23505' || error.code === '40001' ? 409
+      const status = error.code === '42501' || error.code === 'PT403' ? 403 : error.code === 'P0002' || error.code === 'PT404' ? 404
+        : error.code === '23503' || error.code === '23505' || error.code === '40001' || error.code === 'PT409' ? 409
         : error.code === '22023' || error.code === '22P02' ? 400 : 500
       return json({ error: message }, status, corsH)
     }

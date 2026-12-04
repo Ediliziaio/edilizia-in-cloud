@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { verifyFieldAssignment } from "./verify-field.mjs";
+import { verifyInheritedTrigger } from "./verify-inherited.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { Client } = createRequire(import.meta.url)(
   process.env.EIC_AUTH_PG_CLIENT ||
@@ -78,6 +80,8 @@ try {
     ["020000", "runtime"],
     ["030000", "delegation"],
     ["040000", "resource_bindings"],
+    ["050000", "field_scopes"],
+    ["060000", "preserve_inherited"],
   ])
     await setup.query(
       readFileSync(
@@ -88,6 +92,8 @@ try {
         "utf8",
       ),
     );
+  checks += await verifyFieldAssignment(setup);
+  checks += await verifyInheritedTrigger(setup);
   await setup.query("INSERT INTO profiles(id,company_id) VALUES($1,$2);", [
     otherAdmin,
     A,
@@ -149,7 +155,7 @@ try {
   await first.query("COMMIT");
   const conflict = await stale;
   assert.equal(conflict.ok, false);
-  assert.equal(conflict.error.code, "40001");
+  assert.equal(conflict.error.code, "PT409");
   checks++;
   await second.query("ROLLBACK");
   assert.equal(

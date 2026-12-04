@@ -6,7 +6,11 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AuthorizationWorkspace } from "@/components/users/AuthorizationWorkspace";
 import {
@@ -53,7 +57,7 @@ const source = (): AuthorizationUserWorkspace => ({
     action_permissions: null,
   },
 });
-function fixture(readOnly = false) {
+function fixture(readOnly = false, onDirtyChange?: (dirty: boolean) => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -66,6 +70,7 @@ function fixture(readOnly = false) {
           userName="Collega Test"
           role="company_staff"
           readOnly={readOnly}
+          onDirtyChange={onDirtyChange}
         />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -106,24 +111,158 @@ const ready = () =>
   screen.findByLabelText("Modificare commessa · Autorizzazione");
 
 describe("official authorization workspace", () => {
-  it('shows only delegated activities and only the permitted positive scopes',async()=>{
-    const delegated={...source(),management:{mode:'delegate' as const,editableActions:[edit],allowedScopes:{[edit]:['branch' as const]},canRestoreInheritance:false,canManageAreas:false}};
+  it("keeps the role editor guarded until the parent user detail has refreshed after a save", async () => {
+    const dirty = vi.fn();
+    const { client } = fixture(false, dirty);
+    await ready();
+    let resolveRefresh!: (value: unknown) => void;
+    const refresh = new Promise((resolve) => {
+      resolveRefresh = resolve;
+    });
+    const observer = new QueryObserver(client, {
+      queryKey: ["user-detail", "person", "company"],
+      initialData: { permissions: source().permissions },
+      staleTime: Infinity,
+      queryFn: () => refresh,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      fireEvent.change(await ready(), { target: { value: "deny" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+      await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());
+      await screen.findByRole("button", { name: "Salvataggio…" });
+      expect(dirty.mock.calls.at(-1)?.[0]).toBe(true);
+      resolveRefresh({ permissions: source().permissions });
+      await waitFor(() => expect(dirty.mock.calls.at(-1)?.[0]).toBe(false));
+    } finally {
+      resolveRefresh({});
+      unsubscribe();
+    }
+  });
+  const adminSource = (): AuthorizationUserWorkspace => ({
+    ...source(),
+    management: {
+      mode: "administrator",
+      editableActions: null,
+      allowedScopes: {
+        [read]: ["legacy", "company"],
+        [edit]: ["legacy", "company"],
+        [remove]: ["legacy", "company"],
+      },
+      canRestoreInheritance: true,
+      canManageAreas: true,
+    },
+  });
+  it("keeps common changes and activity changes in one sparse, confirmed save", async () => {
+    const initial = adminSource();
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Solo il portafoglio CRM assegnato" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        initial,
+        { only_assigned: true },
+        { [edit]: { decision: "deny", scope: "legacy" } },
+      ),
+    );
+  });
+  it("can undo a common choice independently from the previous activity choice", async () => {
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(adminSource());
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Solo il portafoglio CRM assegnato" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima" }));
+    expect(
+      screen.getByRole("switch", { name: "Solo il portafoglio CRM assegnato" }),
+    ).not.toBeChecked();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Attività e permessi" }),
+    );
+    expect(await ready()).toHaveValue("deny");
+  });
+  it("does not silently rebase a dirty common draft over a concurrent coarse update", async () => {
+    const initial = adminSource();
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    const { client } = fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Solo il portafoglio CRM assegnato" }),
+    );
+    client.setQueryData(["authorization-user", "company", "person"], {
+      ...initial,
+      revision: 1,
+      permissions: { ...initial.permissions, can_view_orders: false },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Salva permessi" }),
+      ).toBeDisabled(),
+    );
+    expect(
+      screen.getByRole("switch", { name: "Solo il portafoglio CRM assegnato" }),
+    ).toBeChecked();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("shows only delegated activities and only the permitted positive scopes", async () => {
+    const delegated = {
+      ...source(),
+      management: {
+        mode: "delegate" as const,
+        editableActions: [edit],
+        allowedScopes: { [edit]: ["branch" as const] },
+        canRestoreInheritance: false,
+        canManageAreas: false,
+      },
+    };
     vi.mocked(fetchAuthorizationUser).mockResolvedValue(delegated);
-    vi.mocked(fetchAuthorizationBindings).mockResolvedValue({[edit]:{...binding,scopes:['legacy','company','branch']}});
-    fixture();const control=await ready();
-    expect(screen.queryByLabelText('Consultare elenco e dettaglio · Autorizzazione')).toBeNull();
-    expect(screen.queryByRole('button',{name:'Deleghe'})).toBeNull();
-    fireEvent.change(control,{target:{value:'allow'}});
-    expect(screen.getByLabelText('Modificare commessa · Ambito')).toHaveValue('branch');
-    expect(screen.getByRole('button',{name:'Ripristina eredità'})).toBeDisabled();
-    fireEvent.click(screen.getByRole('button',{name:'Salva attività'}));
-    await waitFor(()=>expect(saveAuthorizationUser).toHaveBeenCalledWith(delegated,{}, {[edit]:{decision:'allow',scope:'branch'}}));
+    vi.mocked(fetchAuthorizationBindings).mockResolvedValue({
+      [edit]: { ...binding, scopes: ["legacy", "company", "branch"] },
+    });
+    fixture();
+    const control = await ready();
+    expect(
+      screen.queryByLabelText("Consultare elenco e dettaglio · Autorizzazione"),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deleghe" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Dati, limiti e modelli" }),
+    ).toBeNull();
+    fireEvent.change(control, { target: { value: "allow" } });
+    expect(screen.getByLabelText("Modificare commessa · Ambito")).toHaveValue(
+      "branch",
+    );
+    expect(
+      screen.getByRole("button", { name: "Ripristina eredità" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        delegated,
+        {},
+        { [edit]: { decision: "allow", scope: "branch" } },
+      ),
+    );
   });
   it("opens without rewriting any existing access or emitting a save", async () => {
     fixture();
     await ready();
     expect(
-      screen.getByRole("button", { name: "Salva attività" }),
+      screen.getByRole("button", { name: "Salva permessi" }),
     ).toBeDisabled();
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
     expect(
@@ -133,7 +272,7 @@ describe("official authorization workspace", () => {
   it("saves only the changed action with its original expected revision", async () => {
     fixture();
     fireEvent.change(await ready(), { target: { value: "allow" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salva attività" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
     await waitFor(() =>
       expect(saveAuthorizationUser).toHaveBeenCalledWith(
         source(),
@@ -143,7 +282,7 @@ describe("official authorization workspace", () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Salva attività" }),
+        screen.getByRole("button", { name: "Salva permessi" }),
       ).toBeDisabled(),
     );
   });
@@ -171,7 +310,7 @@ describe("official authorization workspace", () => {
     expect(screen.getByText("Eliminazione")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Seleziona letture" }));
     fireEvent.click(screen.getByRole("button", { name: "Consenti" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salva attività" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
     await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());
     expect(vi.mocked(saveAuthorizationUser).mock.calls[0][2]).toEqual({
       [read]: { decision: "allow", scope: "legacy" },
@@ -181,14 +320,14 @@ describe("official authorization workspace", () => {
     fixture();
     fireEvent.change(await ready(), { target: { value: "deny" } });
     expect(
-      screen.getByRole("button", { name: "Salva attività" }),
+      screen.getByRole("button", { name: "Salva permessi" }),
     ).not.toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Annulla ultima" }));
     expect(
       screen.getByLabelText("Modificare commessa · Autorizzazione"),
     ).toHaveValue("inherit");
     expect(
-      screen.getByRole("button", { name: "Salva attività" }),
+      screen.getByRole("button", { name: "Salva permessi" }),
     ).toBeDisabled();
   });
   it("keeps the existing purchasing-derived visibility of costs", async () => {
@@ -222,7 +361,7 @@ describe("official authorization workspace", () => {
       ).toBeInTheDocument(),
     );
     expect(
-      screen.getByRole("button", { name: "Salva attività" }),
+      screen.getByRole("button", { name: "Salva permessi" }),
     ).toBeDisabled();
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
   });
@@ -236,10 +375,10 @@ describe("official authorization workspace", () => {
     });
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Salva attività" }),
+        screen.getByRole("button", { name: "Salva permessi" }),
       ).not.toBeDisabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Salva attività" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
     await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());
     expect(vi.mocked(saveAuthorizationUser).mock.calls[0][0].revision).toBe(1);
     expect(
@@ -251,7 +390,7 @@ describe("official authorization workspace", () => {
     fixture(true);
     expect(await ready()).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Salva attività" }),
+      screen.getByRole("button", { name: "Salva permessi" }),
     ).toBeDisabled();
   });
   it("does not interpret an empty selected-area draft as all areas", async () => {

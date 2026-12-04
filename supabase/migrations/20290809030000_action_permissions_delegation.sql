@@ -197,7 +197,7 @@ BEGIN
  SELECT * INTO previous FROM private.authorization_delegations d
   WHERE d.company_id=_company AND d.delegate_user_id=_delegate FOR UPDATE;
  IF coalesce(previous.revision,0)<>_expected_revision THEN
-  RAISE EXCEPTION 'La delega è cambiata. Ricarica e confronta le modifiche.' USING ERRCODE='40001';
+  RAISE EXCEPTION 'La delega è cambiata. Ricarica e confronta le modifiche.' USING ERRCODE='PT409';
  END IF;
  IF previous.company_id IS NOT NULL AND previous.action_ids=actions AND previous.expires_at IS NOT DISTINCT FROM _expires_at AND previous.active=_active
    AND previous.max_scope=_max_scope AND previous.recipient_mode=_recipient_mode AND previous.recipient_user_ids=recipients THEN
@@ -228,10 +228,18 @@ BEGIN
  WHERE key ~ '^can_[a-z_]+$' OR key IN ('action_permissions','action_permissions_revision','only_assigned','only_my_warehouse',
   'sola_lettura','permessi_dettagliati','visible_areas','pipeline_visibili','office_profile','magazzino_campo');
  delegate:=NOT admin AND private.authorization_can_manage_changes(_company,_target,'{}','{}');
+ IF admin THEN
+  FOR id IN SELECT a.action_id FROM private.authorization_actions a WHERE a.binding_ready LOOP
+   SELECT coalesce(array_agg(scope ORDER BY array_position(a.scope_options,scope)),'{}'::text[]) INTO scopes
+   FROM private.authorization_actions a CROSS JOIN LATERAL unnest(a.scope_options) scope
+   WHERE a.action_id=id AND private.authorization_can_receive_action(_company,_target,id,scope);
+   allowed_scopes:=allowed_scopes||jsonb_build_object(id,to_jsonb(scopes));
+  END LOOP;
+ END IF;
  IF delegate THEN
   SELECT d.action_ids INTO ids FROM private.authorization_delegations d WHERE d.company_id=_company AND d.delegate_user_id=auth.uid();
   FOREACH id IN ARRAY coalesce(ids,'{}'::text[]) LOOP
-   SELECT coalesce(array_agg(scope ORDER BY scope),'{}'::text[]) INTO scopes
+   SELECT coalesce(array_agg(scope ORDER BY array_position(a.scope_options,scope)),'{}'::text[]) INTO scopes
    FROM private.authorization_actions a CROSS JOIN LATERAL unnest(a.scope_options) scope
    WHERE a.action_id=id AND scope<>'legacy' AND private.authorization_can_manage_changes(_company,_target,'{}',jsonb_build_object(id,jsonb_build_object('decision','allow','scope',scope)))
     AND private.authorization_can_receive_action(_company,_target,id,scope);

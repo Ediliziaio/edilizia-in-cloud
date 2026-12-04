@@ -217,7 +217,7 @@ CREATE OR REPLACE FUNCTION public.authorization_save_user(
 AS $function$
 DECLARE existing public.staff_permissions;before_data jsonb;after_data jsonb;
  policy jsonb;merged jsonb;entry record;patch_entry record;column_type oid;updates text;
- changed_keys text[];actor uuid:=auth.uid();
+ changed_keys text[];actor uuid:=auth.uid();initial_columns text;initial_values text;
 BEGIN
  IF actor IS NULL OR public.utente_bloccato() OR _company IS NULL OR _target IS NULL
     OR NOT private.authorization_can_manage_changes(_company,_target,_legacy_patch,_action_changes)
@@ -248,14 +248,34 @@ BEGIN
  END IF;
  SELECT * INTO existing FROM public.staff_permissions p WHERE p.user_id=_target AND p.company_id=_company FOR UPDATE;
  IF NOT FOUND THEN
-  IF _expected_revision<>0 THEN RAISE EXCEPTION 'I permessi sono cambiati. Ricarica e confronta le modifiche.' USING ERRCODE='40001'; END IF;
-  IF _legacy_patch='{}'::jsonb AND _action_changes='{}'::jsonb THEN
+  IF _expected_revision<>0 THEN RAISE EXCEPTION 'I permessi sono cambiati. Ricarica e confronta le modifiche.' USING ERRCODE='PT409'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM jsonb_each(_action_changes) e WHERE e.value->>'decision'<>'inherit')
+   AND NOT EXISTS(
+    SELECT 1 FROM jsonb_each(_legacy_patch) e LEFT JOIN pg_attribute a
+     ON a.attrelid='public.staff_permissions'::regclass AND a.attname=e.key AND a.attnum>0 AND NOT a.attisdropped
+    WHERE NOT coalesce(
+      (a.atttypid='boolean'::regtype AND(e.key ~ '^can_[a-z_]+$' OR e.key IN('only_assigned','only_my_warehouse','sola_lettura','permessi_dettagliati')) AND e.value='false'::jsonb)
+      OR(e.key IN('visible_areas','pipeline_visibili') AND a.atttypid IN('text[]'::regtype,'uuid[]'::regtype) AND e.value='[]'::jsonb)
+      OR(e.key IN('office_profile','magazzino_campo') AND a.atttypid='text'::regtype AND e.value='null'::jsonb),false)
+   ) THEN
    RETURN jsonb_build_object('changed',false,'revision',0)||private.authorization_workspace_payload(_company,_target,NULL);
   END IF;
-  INSERT INTO public.staff_permissions(user_id,company_id) VALUES(_target,_company) RETURNING * INTO existing;
+  -- A person without a row has no coarse module capabilities. Do not let
+  -- permissive column defaults (amounts/courses) grant unrelated features
+  -- when saving the first isolated action or an explicit coarse choice.
+  SELECT string_agg(format('%I',a.attname),',' ORDER BY a.attnum),string_agg('false',',' ORDER BY a.attnum)
+  INTO initial_columns,initial_values FROM pg_attribute a
+  WHERE a.attrelid='public.staff_permissions'::regclass AND a.attnum>0 AND NOT a.attisdropped
+   AND a.attname ~ '^can_[a-z_]+$' AND a.atttypid='boolean'::regtype;
+  IF initial_columns IS NULL THEN RAISE EXCEPTION 'Schema dei permessi non riconosciuto.' USING ERRCODE='22023';END IF;
+  -- Login treats a missing row as must_change_password=false. This endpoint
+  -- configures existing accounts, so creating metadata must not force a new
+  -- password change. Existing flags are never patched by this API.
+  EXECUTE format('INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,%s) VALUES($1,$2,false,%s) RETURNING *',initial_columns,initial_values)
+   INTO existing USING _target,_company;
  END IF;
  IF existing.action_permissions_revision<>_expected_revision THEN
-  RAISE EXCEPTION 'I permessi sono cambiati. Ricarica e confronta le modifiche.' USING ERRCODE='40001';
+  RAISE EXCEPTION 'I permessi sono cambiati. Ricarica e confronta le modifiche.' USING ERRCODE='PT409';
  END IF;
  before_data:=to_jsonb(existing);
  policy:=coalesce(existing.action_permissions,'{"version":1,"actions":{}}'::jsonb);

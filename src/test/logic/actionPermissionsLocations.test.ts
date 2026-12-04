@@ -88,6 +88,159 @@ afterAll(async () => {
 });
 
 describe("semantic location authorization with the actual migration", () => {
+  it(
+    "keeps real administrator operations working after promotion and reapplies saved staff rules after demotion",
+    transactional(async () => {
+      await actor(AUTH_ADMIN);
+      const result = await command("crea", null, {
+        nome: "Sede del team",
+        tipo: "ufficio",
+      });
+      await rules({
+        "trasversale.1.1": rule("deny"),
+        "trasversale.1.3": rule("deny"),
+      });
+      await actor(AUTH_STAFF);
+      expect(await value("SELECT count(*)::int FROM sedi")).toBe(0);
+      await owner();
+      await query(
+        "UPDATE user_roles SET role='company_admin' WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor(AUTH_STAFF);
+      expect(await value("SELECT count(*)::int FROM sedi")).toBe(1);
+      expect(
+        (
+          await command("aggiorna", result.sede!.id, {
+            nome: "Sede aggiornata",
+          })
+        ).ok,
+      ).toBe(true);
+      await owner();
+      await query(
+        "UPDATE user_roles SET role='company_staff' WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor(AUTH_STAFF);
+      expect(await value("SELECT count(*)::int FROM sedi")).toBe(0);
+      await owner();
+      expect(
+        await value(
+          "SELECT action_permissions->'actions'->'trasversale.1.3'->>'decision' FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+          [AUTH_STAFF, A],
+        ),
+      ).toBe("deny");
+    }),
+  );
+  it(
+    "delegates read-only location access to an actual collaborator in the scoped company",
+    transactional(async () => {
+      await actor(AUTH_ADMIN);
+      await command("crea", null, { nome: "Sede condivisa", tipo: "ufficio" });
+      await owner();
+      await query(
+        "INSERT INTO multi_company_access VALUES($1,$2,'company_staff','active',NULL)",
+        [AUTH_OTHER_ADMIN, A],
+      );
+      const root = "30000000-0000-4000-8000-000000000001";
+      const child = "30000000-0000-4000-8000-000000000002";
+      await query(
+        "INSERT INTO hr_profili(id,company_id,user_id,nome,cognome) VALUES($1,$2,$3,'Responsabile','Test')",
+        [root, A, AUTH_STAFF],
+      );
+      await query(
+        "INSERT INTO hr_profili(id,company_id,user_id,responsabile_id,nome,cognome) VALUES($1,$2,$3,$4,'Collega','Test')",
+        [child, A, AUTH_OTHER_ADMIN, root],
+      );
+      await actor(AUTH_ADMIN);
+      await value(
+        "SELECT public.authorization_save_delegation($1,$2,0,$3::text[],NULL,true,$4,$5,$6::uuid[])",
+        [A, AUTH_STAFF, ["trasversale.1.1"], "company", "branch", []],
+      );
+      await actor(AUTH_STAFF);
+      const result = (await value(
+        "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+        [
+          A,
+          AUTH_OTHER_ADMIN,
+          "{}",
+          JSON.stringify({ "trasversale.1.1": rule() }),
+        ],
+      )) as { changed: boolean };
+      expect(result.changed).toBe(true);
+      await actor(AUTH_OTHER_ADMIN);
+      expect(
+        await value("SELECT count(*)::int FROM sedi WHERE company_id=$1", [A]),
+      ).toBe(1);
+      await owner();
+      expect(
+        await value(
+          "SELECT can_view_settings_people OR can_edit_settings_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+          [AUTH_OTHER_ADMIN, A],
+        ),
+      ).toBe(false);
+      await query(
+        "UPDATE multi_company_access SET status='suspended' WHERE user_id=$1 AND company_id=$2",
+        [AUTH_OTHER_ADMIN, A],
+      );
+      await actor(AUTH_OTHER_ADMIN);
+      expect(
+        await value("SELECT count(*)::int FROM sedi WHERE company_id=$1", [A]),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "prevents an unusable office grant to a field-only worker without removing legacy address reads",
+    transactional(async () => {
+      await actor(AUTH_ADMIN);
+      await command("crea", null, { nome: "Sede del lavoro", tipo: "ufficio" });
+      await owner();
+      await query("UPDATE user_roles SET role='employee' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await actor(AUTH_ADMIN);
+      const workspace = (await value(
+        "SELECT public.authorization_user_workspace($1,$2)",
+        [A, AUTH_STAFF],
+      )) as { management: { allowed_scopes: Record<string, string[]> } };
+      expect(workspace.management.allowed_scopes["trasversale.1.2"]).toEqual(
+        [],
+      );
+      await rejects(
+        () =>
+          value(
+            "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+            [
+              A,
+              AUTH_STAFF,
+              "{}",
+              JSON.stringify({ "trasversale.1.2": rule() }),
+            ],
+          ),
+        /tipo di accesso/,
+      );
+      await actor(AUTH_STAFF);
+      expect(await value("SELECT count(*)::int FROM sedi")).toBe(1);
+    }),
+  );
+  it(
+    "rechecks the entry role after a previously authorized user moves to field-only access",
+    transactional(async () => {
+      await rules({ "trasversale.1.2": rule() });
+      await query("UPDATE user_roles SET role='employee' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await actor(AUTH_STAFF);
+      await rejects(
+        () =>
+          command("crea", null, {
+            nome: "Sede dopo cambio ruolo",
+            tipo: "ufficio",
+          }),
+        /tipo di accesso/,
+      );
+    }),
+  );
   it("registers only six completed contracts without opening the other activities", async () => {
     expect(
       await value(

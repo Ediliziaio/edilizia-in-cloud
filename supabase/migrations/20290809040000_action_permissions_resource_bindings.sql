@@ -14,10 +14,26 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION private.authorization_sedi_eligible(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
 
-CREATE OR REPLACE FUNCTION private.authorization_sedi_write_eligible(_company uuid,_actor uuid,_scope text)
+-- A grant must be usable by the actual company-area entry role. Field-only
+-- workers and firm-accountant sessions have separate layouts/permission
+-- sources; a location grant must not silently promote them into the office.
+CREATE OR REPLACE FUNCTION private.authorization_sedi_grant_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $function$
  SELECT private.authorization_sedi_eligible(_company,_actor,_scope)
+ AND CASE WHEN EXISTS(SELECT 1 FROM public.multi_company_access m WHERE m.user_id=_actor AND m.company_id=_company
+  AND m.status='active' AND(m.expires_at IS NULL OR m.expires_at>now()))
+ THEN EXISTS(SELECT 1 FROM public.multi_company_access m WHERE m.user_id=_actor AND m.company_id=_company
+  AND m.status='active' AND(m.expires_at IS NULL OR m.expires_at>now()) AND m.access_role::text IN ('company_admin','company_staff','salesperson','call_center'))
+ ELSE EXISTS(SELECT 1 FROM public.profiles p JOIN public.user_roles r ON r.user_id=p.id
+  WHERE p.id=_actor AND (r.role::text='super_admin' OR p.company_id=_company AND r.role::text IN ('company_admin','company_staff','salesperson','call_center'))) END;
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_sedi_grant_eligible(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION private.authorization_sedi_write_eligible(_company uuid,_actor uuid,_scope text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+ SELECT private.authorization_sedi_grant_eligible(_company,_actor,_scope)
  AND NOT coalesce((SELECT s.sola_lettura FROM public.staff_permissions s WHERE s.user_id=_actor AND s.company_id=_company),false);
 $function$;
 REVOKE ALL ON FUNCTION private.authorization_sedi_write_eligible(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
@@ -37,6 +53,14 @@ AS $function$
    'legacy_allowed',private.authorization_sedi_legacy_write(_company,auth.uid()));
 $function$;
 REVOKE ALL ON FUNCTION private.authorization_sedi_delegation_capacity(uuid,text) FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION private.authorization_sedi_read_delegation_capacity(_company uuid,_scope text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
+AS $function$
+ SELECT jsonb_build_object('domain_allowed',private.authorization_sedi_grant_eligible(_company,auth.uid(),_scope),
+  'legacy_allowed',private.authorization_sedi_eligible(_company,auth.uid(),_scope));
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_sedi_read_delegation_capacity(uuid,text) FROM PUBLIC,anon,authenticated;
 
 -- Metadata only, computed once by initplans in the policies below. It contains
 -- no other person's permissions and cannot be used to impersonate an actor.
@@ -121,9 +145,13 @@ DECLARE actor uuid:=private.authorization_request_actor();snapshot jsonb;legacy 
  'responsabile_sede','orari_apertura','note_interne','lat','lng','colore','attiva','principale'];
  required text[];a text;active_count bigint;free_plan boolean;first_site boolean;primary_id uuid;linked text;
 BEGIN
- IF actor IS NULL OR _company IS NULL OR _command NOT IN ('crea','aggiorna','disattiva','elimina')
+ IF actor IS NULL THEN RAISE EXCEPTION 'Non autorizzato: identità non verificata.' USING ERRCODE='42501'; END IF;
+ IF _company IS NULL OR _command NOT IN ('crea','aggiorna','disattiva','elimina')
   OR jsonb_typeof(_payload) IS DISTINCT FROM 'object' THEN
   RAISE EXCEPTION 'Richiesta sede non valida.' USING ERRCODE='22023';
+ END IF;
+ IF NOT private.authorization_sedi_eligible(_company,actor,'company') THEN
+  RAISE EXCEPTION 'Non autorizzato: accesso alla sede.' USING ERRCODE='42501';
  END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('authorization-sedi:'||_company::text,0));
  PERFORM private.authorization_lock_authority(_company,actor,actor);
@@ -152,7 +180,7 @@ BEGIN
   required:=ARRAY['trasversale.1.2'];
  ELSE
   SELECT * INTO old_row FROM public.sedi WHERE id=_id AND company_id=_company FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Sede non disponibile.' USING ERRCODE='P0002'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Sede non disponibile.' USING ERRCODE='PT404'; END IF;
   next_row:=jsonb_populate_record(old_row,data);
   required:=CASE _command WHEN 'elimina' THEN ARRAY['trasversale.1.6'] WHEN 'disattiva' THEN ARRAY['trasversale.1.4'] ELSE '{}'::text[] END;
   IF _command IN ('elimina','disattiva') AND data<>'{}'::jsonb THEN RAISE EXCEPTION 'Campi non previsti per questa operazione.' USING ERRCODE='22023'; END IF;
@@ -170,6 +198,11 @@ BEGIN
  IF _command='crea' AND NOT next_row.attiva THEN required:=required||ARRAY['trasversale.1.4']; END IF;
  IF _command='crea' AND next_row.principale THEN required:=required||ARRAY['trasversale.1.5']; END IF;
  FOREACH a IN ARRAY required LOOP
+  IF snapshot->'companies'->_company::text->'policy'->'actions'->a->>'decision'='allow'
+   AND NOT private.authorization_can_receive_action(_company,actor,a,
+    snapshot->'companies'->_company::text->'policy'->'actions'->a->>'scope') THEN
+   RAISE EXCEPTION 'Non autorizzato: tipo di accesso non compatibile con questa operazione.' USING ERRCODE='42501';
+  END IF;
   IF NOT public.authorization_allowed(snapshot,a,_company,legacy,domain,true) THEN
    RAISE EXCEPTION 'Non autorizzato: operazione sulla sede.' USING ERRCODE='42501';
   END IF;
@@ -195,7 +228,7 @@ BEGIN
   -- entitlements or limiting reactivation is a separate business change.
   SELECT count(*)<>1 OR coalesce(bool_or(s.plan_id IS NULL OR s.plan_id::text='free'),true) INTO free_plan
   FROM public.company_subscriptions s WHERE s.company_id=_company AND s.status='active';
-  IF free_plan AND active_count>=1 THEN RAISE EXCEPTION 'LIMITE_PIANO' USING ERRCODE='P0001'; END IF;
+  IF free_plan AND active_count>=1 THEN RAISE EXCEPTION 'LIMITE_PIANO' USING ERRCODE='PT403'; END IF;
   first_site:=active_count=0;next_row.principale:=first_site OR next_row.principale;
   IF next_row.principale THEN UPDATE public.sedi SET principale=false WHERE company_id=_company; END IF;
   INSERT INTO public.sedi(company_id,nome,tipo,indirizzo,citta,cap,provincia,colore,attiva,principale,regione,nazione,telefono,email,responsabile_sede,orari_apertura,note_interne,lat,lng)
@@ -249,8 +282,9 @@ REVOKE ALL ON FUNCTION public.authorization_service_manage_sede(uuid,uuid,text,j
 GRANT EXECUTE ON FUNCTION public.authorization_service_manage_sede(uuid,uuid,text,jsonb) TO service_role;
 
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],
- grant_check='private.authorization_sedi_eligible(uuid,uuid,text)'::regprocedure,
- delegable=false WHERE action_id='trasversale.1.1';
+ grant_check='private.authorization_sedi_grant_eligible(uuid,uuid,text)'::regprocedure,
+ delegable=true,delegation_check='private.authorization_sedi_read_delegation_capacity(uuid,text)'::regprocedure
+ WHERE action_id='trasversale.1.1';
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],
  grant_check='private.authorization_sedi_write_eligible(uuid,uuid,text)'::regprocedure,
  delegable=true,delegation_check='private.authorization_sedi_delegation_capacity(uuid,text)'::regprocedure

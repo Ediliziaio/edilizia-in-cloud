@@ -9,6 +9,7 @@ import {
   ListChecks,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { queryKeys } from "@/lib/queryKeys";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import { mapDbRowToPermissions, ALL_PERMISSIONS } from "@/hooks/usePermissions";
 import {
@@ -50,6 +52,16 @@ import type {
   AuthorizationScope,
 } from "../../../shared/authorization/types";
 import { AuthorizationOrganizationPanel } from "./AuthorizationOrganizationPanel";
+import { AuthorizationBaselinePanel } from "./AuthorizationBaselinePanel";
+import {
+  patchBaseline,
+  baselinePermissions,
+  type BaselinePatch,
+} from "@/lib/authorization/baselineEditor";
+import {
+  permissionLabel,
+  permissionValue,
+} from "@/lib/users/permissionChanges";
 
 const SCOPE_LABELS: Record<AuthorizationScope, string> = {
   legacy: "Ambito attuale",
@@ -65,6 +77,7 @@ const DECISION_LABELS: Record<AuthorizationDecision, string> = {
 };
 const PANELS = [
   ["activities", "Attività e permessi", ListChecks],
+  ["baseline", "Dati, limiti e modelli", SlidersHorizontal],
   ["organization", "Aree e organigramma", GitBranch],
   ["delegation", "Deleghe", ShieldCheck],
   ["review", "Confronto", Eye],
@@ -74,8 +87,15 @@ type Panel = (typeof PANELS)[number][0];
 interface Draft {
   source: AuthorizationUserWorkspace;
   policy: ActionPolicy;
-  history: ActionPolicy[];
+  legacyPatch: BaselinePatch;
+  history: { policy: ActionPolicy; legacyPatch: BaselinePatch }[];
 }
+const newDraft = (source: AuthorizationUserWorkspace): Draft => ({
+  source,
+  policy: parseActionPolicy(source.permissions?.action_permissions),
+  legacyPatch: {},
+  history: [],
+});
 const text = (value: string) =>
   value
     .toLocaleLowerCase("it-IT")
@@ -134,11 +154,7 @@ export function AuthorizationWorkspace({
       draft.source.userId !== userId ||
       draft.source.companyId !== companyId)
   ) {
-    setDraft({
-      source: workspace.data,
-      policy: parseActionPolicy(workspace.data.permissions?.action_permissions),
-      history: [],
-    });
+    setDraft(newDraft(workspace.data));
   } else if (
     workspace.data &&
     draft &&
@@ -150,9 +166,15 @@ export function AuthorizationWorkspace({
     const remote = parseActionPolicy(
       workspace.data.permissions?.action_permissions,
     );
-    if (!Object.keys(diffActionPolicies(original, draft.policy)).length) {
-      setDraft({ source: workspace.data, policy: remote, history: [] });
-    } else if (!Object.keys(diffActionPolicies(original, remote)).length) {
+    if (
+      !Object.keys(diffActionPolicies(original, draft.policy)).length &&
+      !Object.keys(draft.legacyPatch).length
+    ) {
+      setDraft(newDraft(workspace.data));
+    } else if (
+      !Object.keys(diffActionPolicies(original, remote)).length &&
+      !Object.keys(draft.legacyPatch).length
+    ) {
       // A concurrent area/coarse change is retained without dropping this action draft.
       setDraft({ ...draft, source: workspace.data, history: [] });
     }
@@ -170,35 +192,38 @@ export function AuthorizationWorkspace({
     [baseline, draft],
   );
   const changedIds = useMemo(() => Object.keys(changes), [changes]);
-  const dirty = changedIds.length > 0;
+  const baselineChangedIds = Object.keys(draft?.legacyPatch ?? {});
+  const changeCount = changedIds.length + baselineChangedIds.length;
+  const dirty = changeCount > 0;
   const concurrent =
     !!draft &&
     !!workspace.data &&
     draft.source.revision !== workspace.data.revision;
   const management = workspace.data?.management;
+  const targetIsAdministrator =
+    role === "company_admin" || management?.targetIsAdministrator === true;
   const canEdit =
     !readOnly &&
-    role !== "company_admin" &&
+    !targetIsAdministrator &&
     management?.mode !== "viewer" &&
     !management?.targetIsAdministrator;
   const canEditAction = (id: string) =>
     canEdit &&
     (management?.editableActions == null ||
       management.editableActions.includes(id));
+  const canEditBaseline = canEdit && management?.mode === "administrator";
   const positiveScopes = (id: string) =>
-    management?.mode === "delegate"
+    management
       ? (management.allowedScopes[id] ?? [])
       : (bindings.data?.[id]?.scopes ?? []);
-  useEffect(() => {
-    onDirtyChange?.(dirty || organizationDirty);
-    return () => onDirtyChange?.(false);
-  }, [dirty, organizationDirty, onDirtyChange]);
   const runtime = useMemo(
     () =>
-      role === "company_admin"
+      targetIsAdministrator
         ? ALL_PERMISSIONS
-        : mapDbRowToPermissions(draft?.source.permissions),
-    [draft?.source, role],
+        : mapDbRowToPermissions({
+            ...baselinePermissions(draft?.source.permissions ?? null),
+          }),
+    [draft?.source, targetIsAdministrator],
   );
   const currentModule = (action: ActionDefinition) => {
     if (management?.mode === "delegate") return undefined;
@@ -270,7 +295,10 @@ export function AuthorizationWorkspace({
       setDraft({
         ...draft,
         policy: next,
-        history: [...draft.history, draft.policy].slice(-30),
+        history: [
+          ...draft.history,
+          { policy: draft.policy, legacyPatch: draft.legacyPatch },
+        ].slice(-30),
       });
     } catch (error) {
       toast({
@@ -283,23 +311,34 @@ export function AuthorizationWorkspace({
       });
     }
   };
+  const applyBaseline = (values: BaselinePatch) => {
+    if (!canEditBaseline || !draft) return;
+    const next = patchBaseline(
+      draft.source.permissions,
+      draft.legacyPatch,
+      values,
+    );
+    if (JSON.stringify(next) === JSON.stringify(draft.legacyPatch)) return;
+    setDraft({
+      ...draft,
+      legacyPatch: next,
+      history: [
+        ...draft.history,
+        { policy: draft.policy, legacyPatch: draft.legacyPatch },
+      ].slice(-30),
+    });
+  };
   const save = useMutation({
     mutationFn: async () => {
       if (!draft || concurrent)
         throw new Error(
           "I permessi sono cambiati. Ricarica e confronta le modifiche.",
         );
-      return saveAuthorizationUser(draft.source, {}, changes);
+      return saveAuthorizationUser(draft.source, draft.legacyPatch, changes);
     },
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       cache.setQueryData(queryKey, result.workspace);
-      setDraft({
-        source: result.workspace,
-        policy: parseActionPolicy(
-          result.workspace.permissions?.action_permissions,
-        ),
-        history: [],
-      });
+      setDraft(newDraft(result.workspace));
       void cache.invalidateQueries({
         queryKey: ["staff-permissions", userId, companyId],
       });
@@ -309,6 +348,12 @@ export function AuthorizationWorkspace({
           result.changed ? "Permessi salvati" : "Nessuna modifica da salvare",
         ),
       });
+      // Keep the role/preset editor's source current as well. Invalidation
+      // retains the mounted page and the busy guard lasts until it settles.
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: queryKeys.users.detail(userId) }),
+        cache.invalidateQueries({ queryKey: queryKeys.users.companyUsers }),
+      ]);
     },
     onError: (error) =>
       toast({
@@ -320,6 +365,10 @@ export function AuthorizationWorkspace({
         variant: "destructive",
       }),
   });
+  useEffect(() => {
+    onDirtyChange?.(dirty || organizationDirty || save.isPending);
+    return () => onDirtyChange?.(false);
+  }, [dirty, organizationDirty, save.isPending, onDirtyChange]);
   if (workspace.isError && !draft)
     return (
       <Alert variant="destructive">
@@ -367,7 +416,7 @@ export function AuthorizationWorkspace({
           </p>
         </div>
         <Badge variant="outline">
-          {changedIds.length} {t("modifiche in bozza")}
+          {changeCount} {t("modifiche in bozza")}
         </Badge>
       </div>
       {concurrent && (
@@ -382,7 +431,7 @@ export function AuthorizationWorkspace({
           </AlertDescription>
         </Alert>
       )}
-      {role === "company_admin" && (
+      {targetIsAdministrator && (
         <Alert>
           <AlertDescription>
             {t(
@@ -396,6 +445,9 @@ export function AuthorizationWorkspace({
         aria-label={t("Sezioni dei permessi")}
       >
         {PANELS.filter(([id]) => id !== "commercial" || commercial)
+          .filter(
+            ([id]) => id !== "baseline" || management?.mode === "administrator",
+          )
           .filter(
             ([id]) => id !== "delegation" || management?.mode !== "delegate",
           )
@@ -412,6 +464,20 @@ export function AuthorizationWorkspace({
             </Button>
           ))}
       </nav>
+      {panel === "baseline" && management?.mode === "administrator" && (
+        <AuthorizationBaselinePanel
+          source={draft.source.permissions}
+          patch={draft.legacyPatch}
+          role={role}
+          disabled={!canEditBaseline || save.isPending}
+          onChange={applyBaseline}
+          onFindPurchasing={() => {
+            setGroup("acquisti");
+            setSearch("");
+            setPanel("activities");
+          }}
+        />
+      )}
       {panel === "activities" && (
         <div className="grid items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)]">
           <aside className="hidden rounded-xl border bg-card p-2 xl:sticky xl:top-4 xl:block">
@@ -643,6 +709,15 @@ export function AuthorizationWorkspace({
                                       : "Modulo attualmente non abilitato",
                                 )}
                               </span>
+                              {binding?.ready &&
+                                canEditAction(action.id) &&
+                                !positiveScopes(action.id).length && (
+                                  <span className="mt-1 block text-xs text-amber-800">
+                                    {t(
+                                      "La concessione non è disponibile con il tipo di accesso o i limiti attuali della persona.",
+                                    )}
+                                  </span>
+                                )}
                             </span>
                           </label>
                           <select
@@ -744,7 +819,7 @@ export function AuthorizationWorkspace({
             </h3>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Vengono salvate soltanto le attività elencate qui. Gli altri accessi conservano la configurazione attuale.",
+                "Vengono salvate soltanto le modifiche elencate qui. Gli altri accessi conservano la configurazione attuale.",
               )}
             </p>
             {!changedIds.length && (
@@ -773,6 +848,35 @@ export function AuthorizationWorkspace({
                 )}
               </div>
             ))}
+            {baselineChangedIds.map((key) => (
+              <div
+                key={key}
+                className="space-y-1 rounded-lg border p-3 text-sm"
+              >
+                <strong>{t(permissionLabel(key))}</strong>
+                <p>
+                  {t(
+                    permissionValue(
+                      key,
+                      (
+                        baselinePermissions(
+                          draft.source.permissions,
+                        ) as unknown as Record<string, unknown>
+                      )[key],
+                    ),
+                  )}{" "}
+                  → {t(permissionValue(key, draft.legacyPatch[key]))}
+                </p>
+                {concurrent && (
+                  <p className="text-red-800">
+                    {t("Ultima configurazione salvata")}:{" "}
+                    {t(
+                      permissionValue(key, workspace.data?.permissions?.[key]),
+                    )}
+                  </p>
+                )}
+              </div>
+            ))}
             {concurrent && (
               <div className="space-y-3 rounded-lg border border-red-200 p-4">
                 <h4 className="font-medium">
@@ -786,14 +890,7 @@ export function AuthorizationWorkspace({
                 <Button
                   variant="outline"
                   onClick={() => {
-                    if (workspace.data)
-                      setDraft({
-                        source: workspace.data,
-                        policy: parseActionPolicy(
-                          workspace.data.permissions?.action_permissions,
-                        ),
-                        history: [],
-                      });
+                    if (workspace.data) setDraft(newDraft(workspace.data));
                   }}
                 >
                   {t("Scarta la bozza e carica gli aggiornamenti")}
@@ -805,7 +902,8 @@ export function AuthorizationWorkspace({
       )}
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur">
         <p className="text-sm">
-          <strong>{changedIds.length}</strong> {t("attività modificate")}
+          <strong>{changeCount}</strong>{" "}
+          {t("attività e impostazioni modificate")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -815,7 +913,7 @@ export function AuthorizationWorkspace({
             onClick={() =>
               setDraft({
                 ...draft,
-                policy: draft.history.at(-1)!,
+                ...draft.history.at(-1)!,
                 history: draft.history.slice(0, -1),
               })
             }
@@ -836,7 +934,7 @@ export function AuthorizationWorkspace({
             onClick={() => save.mutate()}
           >
             <Check className="mr-1 h-4 w-4" />
-            {t(save.isPending ? "Salvataggio…" : "Salva attività")}
+            {t(save.isPending ? "Salvataggio…" : "Salva permessi")}
           </Button>
         </div>
       </div>

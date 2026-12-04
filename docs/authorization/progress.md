@@ -13,21 +13,28 @@ La registrazione di 402 attività non dimostra l’enforcement di 402 attività.
 - Pagina delegata con roster HR minimo, separata dalla scheda completa delle persone; collegamento contestuale nelle impostazioni solo quando il server conferma una delega attiva.
 - Pagina ufficiale nuova con gruppi, email operative/caselle/campagne, ricerca, modifiche multiple, annullamento, confronto e protezione bozze. Le attività senza contratto restano indisponibili al salvataggio.
 - Sedi: comandi semantici atomici, identità verificata per edge/service, RLS diretta restrittiva, risposta senza dati nascosti, conferma client obbligatoria e cache di lettura separata. Il nuovo permesso non concede Persone/Utenti. Limiti piano, nomi duplicati e collegamenti mantengono le regole precedenti.
+- Dati economici, limiti e modelli sono nella stessa bozza e nello stesso salvataggio CAS delle attività, con annullamento condiviso. L’editor dei ruoli resta protetto fino all’aggiornamento della sua sorgente dopo il salvataggio; nessun refreshAuth o rimontaggio della pagina.
+- Il trigger storico di normalizzazione è usato nelle fixture reali, senza eseguirne il vecchio backfill. La migrazione 060000 riconosce l’hash precedente e inserisce soltanto l’uscita per modifiche dei soli nuovi metadati: ACL/invoker invariati, INSERT e vere modifiche generali mantengono il comportamento precedente. Provate tutte le 120 forme anonimizzate dopo un vero salvataggio SQL.
+- Alla prima concessione su un account senza riga, tutti i can_* partono da false; le scelte esplicite vengono poi applicate. `must_change_password` nasce false come nella precedente semantica di riga assente del login, senza aggiornare quel flag su righe esistenti o accettarlo nel payload. La fixture usa ora il vero default DB true per rilevare questa regressione.
+- Le regole operative salvate non vengono cancellate dopo una promozione ad amministratore: lo snapshot eredita i poteri amministrativi nell’azienda corretta. La demozione riapplica le regole conservate. Nessun nuovo accesso quando il predicato di dominio/legacy lo nega.
+- Il contesto privato delle assegnazioni (050000) distingue commessa, fase, squadra, ditta, incarico continuativo e programmazione pubblicata, con 26 casi di prova. Non concede ancora accesso e non rende ready le attività Campo: restano da chiudere proiezioni, RPC, RLS, rapportini e offline.
 
 ## Evidenze dell’ultimo checkpoint
 
-- 172 test in 15 file: PASS (`test-integrated-current.log`). Altri controlli dei contratti legacy server: 85 test PASS, in parte sovrapposti; non sommare i conteggi.
-- PostgreSQL 17 nativo: 14 verifiche PASS, inclusi conflitti CAS, revoca durante attesa, doppia creazione concorrente, RLS effettiva e ACL.
-- Confronto locale RLS su 201 sedi sintetiche: stesso numero di righe; 1,331 ms precedente / 1,597 ms nuovo; 3 initplan eseguiti al massimo una volta. È una misura locale, non una previsione di latenza produzione.
-- Browser locale: 15 verifiche PASS, nessuna eccezione JS o richiesta esterna, nessun overflow a 375/768/1600 px, salvataggio senza rimontare la pagina. Tutti i dati e i salvataggi del browser sono sintetici/in memoria.
+- 211 test in 17 file: PASS (`test-checkpoint-2-v2.log`); ulteriore corsa sul checkpoint aggiornato in `test-checkpoint-2-v3.log`. Altri controlli dei contratti legacy server: 85 test PASS, in parte sovrapposti; non sommare i conteggi.
+- PostgreSQL 17 nativo: 26 verifiche PASS, inclusi conflitti CAS, revoca durante attesa, doppia creazione concorrente, RLS effettiva, ACL e composizione con il trigger storico (`test-nativo-checkpoint-2.log`).
+- Confronto locale RLS su 201 sedi sintetiche: stesso numero di righe; ultima misura 1,709 ms precedente / 2,020 ms nuovo; 3 initplan eseguiti al massimo una volta. È una misura locale, non una previsione di latenza produzione.
+- PostgREST 16.6 reale su PostgreSQL isolato: 24 verifiche HTTP PASS (`test-http-insert-defaults-v1.log`), incluse identità JWT, privacy delle risposte, tenant, transizioni di ruolo, prima concessione senza effetti collaterali, quota 403, risorsa assente 404 e conflitto CAS 409. Il test ha rilevato che SQLSTATE 40001 diventava HTTP 500: le nuove RPC usano PT409 per il conflitto applicativo. Nessuna vecchia routine di produzione cambiata.
+- Browser locale: 18 verifiche PASS (`browser-workspace-v4.log`), nessuna eccezione JS o richiesta esterna, nessun overflow a 375/768/1600 px, costi derivati conservati e salvataggio senza rimontare la pagina. Tutti i dati e i salvataggi del browser sono sintetici/in memoria.
 - Deno check delle due edge modificate: PASS. Lint mirato dei nuovi moduli: PASS; resta l’avviso FastRefresh del provider (non un errore).
-- Due esecuzioni TypeScript complete hanno individuato solo errori nei nuovi test: prima l’inferenza di un null nella fixture, poi un’opzione Playwright usata nel selettore Testing Library. Entrambi corretti. Occorre la conferma di un’ulteriore esecuzione completa sul codice finale; non dichiarare questo controllo verde prima del risultato.
+- TypeScript completo PASS, zero errori (`typecheck-baseline-v2.log`). La prima corsa aveva rilevato solo un array vuoto senza annotazione nella nuova fixture Campo, corretto. Servirà una nuova conferma sul commit finale dopo l’integrazione con main.
+- Build completa PASS, 59,4 secondi, picco RSS circa 8,72 GiB (`build-integrated-v2.log`). La prima esecuzione aveva superato il limite locale di 8 GiB; il tentativo riuscito ha usato il limite per-comando di 10 GiB previsto dal runner su un computer con 24 GiB. Nessuna impostazione di produzione/CI o default del repository modificata.
 
 ## Ancora necessario prima di pubblicare
 
 - Completare i contratti server/UI per tutti gli altri moduli, proiezioni, file/storage, RPC ed edge. Caselle private e outbox devono mantenere privacy della fonte e attribuzione dell’attore anche nei lavori automatici.
 - Collegare i controlli legacy/economici/modelli alla nuova pagina e verificare tutte le dipendenze operative, inclusi i percorsi minimi del cliente e le fasi dei rapportini.
-- Completare prove delle pagine delegate, matrice PostgREST reale in ambiente isolato, replay completo delle migrazioni e regressioni dei flussi trasversali.
+- Completare la matrice PostgREST degli altri moduli, unire browser e server reale in un’unica prova, eseguire il replay completo delle migrazioni e le regressioni dei flussi trasversali. Il browser locale attuale usa ancora API sintetiche; non confondere queste prove distinte con un E2E completo.
 - Rileggere la baseline di tutte le aziende prima del rilascio, incluso il caso Federica/Vulcano, e confrontare capacità/ambiti effettivi prima/dopo. Non dedurre questo controllo dai soli mock.
 - Build, TypeScript, lint e CI verdi sull’esatto commit da pubblicare; controllo collisioni delle versioni e rollout coordinato dei soli file verificati. Niente db push globale.
 

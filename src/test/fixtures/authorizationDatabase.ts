@@ -19,6 +19,8 @@ export function authorizationDatabaseFixture() {
       const raw = (DEFAULT_PERMISSIONS as unknown as Record<string, unknown>)[
         key
       ];
+      if (key === "must_change_password")
+        return ident(key) + " boolean DEFAULT true";
       if (c.data_type === "boolean")
         return (
           ident(key) +
@@ -32,7 +34,7 @@ export function authorizationDatabaseFixture() {
   return `
  CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
  CREATE SCHEMA auth;CREATE SCHEMA private;
- CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$$;
  CREATE TABLE public.companies(id uuid PRIMARY KEY);
  CREATE TABLE public.profiles(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id),is_blocked boolean NOT NULL DEFAULT false);
  CREATE TABLE public.user_roles(user_id uuid REFERENCES profiles(id),role text);

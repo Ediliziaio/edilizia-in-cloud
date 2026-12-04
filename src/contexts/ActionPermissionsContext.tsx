@@ -50,12 +50,14 @@ export function ActionPermissionsProvider({
   permissions: Pick<
     Permissions,
     "actionPolicy" | "actionPolicyInvalid" | "actionPermissionsRevision"
-  >;
+  > &
+    Partial<Pick<Permissions, "isAdmin">>;
   companyId: string | null;
   userId: string | null;
   previewUserId?: string | null;
 }) {
   const hasRules =
+    !permissions.isAdmin &&
     permissions.actionPolicy !== undefined &&
     Object.values(permissions.actionPolicy.actions).some(
       (rule) => rule.decision === "allow",
@@ -84,10 +86,12 @@ export function ActionPermissionsProvider({
   const value = useMemo<ActionPermissionContextValue>(
     () => ({
       decide: (id, legacyAllowed, resource = {}) => {
-        if (permissions.actionPolicyInvalid)
-          return { allowed: false, reason: "unavailable-action" };
         if (resource.domainAllowed === false)
           return { allowed: false, reason: "domain-constraint" };
+        if (permissions.isAdmin)
+          return legacyDecision(id, legacyAllowed, resource);
+        if (permissions.actionPolicyInvalid)
+          return { allowed: false, reason: "unavailable-action" };
         const rule = permissions.actionPolicy?.actions[id];
         if (!rule || rule.decision === "inherit")
           return legacyDecision(id, legacyAllowed, resource);
@@ -110,6 +114,7 @@ export function ActionPermissionsProvider({
     }),
     [
       permissions.actionPolicy,
+      permissions.isAdmin,
       permissions.actionPolicyInvalid,
       companyId,
       query.data,

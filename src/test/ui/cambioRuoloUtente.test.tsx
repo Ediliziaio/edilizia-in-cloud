@@ -329,7 +329,7 @@ describe("Scheda utente — i permessi si salvano anche per chi non ha ancora la
     fireEvent.change(await screen.findByRole('searchbox',{name:'Cerca un permesso'}),{target:{value:'magazzino'}});
     fireEvent.change(screen.getByLabelText('Consultare giacenze · Autorizzazione'),{target:{value:'allow'}});
     registro.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: 'Salva attività' }));
+    fireEvent.click(screen.getByRole("button", { name: 'Salva permessi' }));
   }
 
   it("senza riga (i venditori importati di Ener): la riga si crea, non un aggiornamento a vuoto", async () => {

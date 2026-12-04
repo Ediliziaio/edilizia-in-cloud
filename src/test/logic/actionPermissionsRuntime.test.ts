@@ -89,6 +89,74 @@ afterAll(async () => {
 });
 
 describe("server per-action runtime and trusted scopes", () => {
+  it("keeps stale operational rules stored while inheriting a later administrator role only in that company", async () => {
+    await owner();
+    await db.exec("BEGIN");
+    try {
+      const rule = JSON.stringify({
+        version: 1,
+        actions: { [read]: { decision: "deny", scope: "company" } },
+      });
+      await sql(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
+        [rule, AUTH_STAFF],
+      );
+      await sql(
+        "INSERT INTO multi_company_access VALUES($1,$2,'company_admin','active',NULL)",
+        [AUTH_STAFF, AUTH_COMPANY_B],
+      );
+      await sql(
+        "INSERT INTO staff_permissions(user_id,company_id,action_permissions,sola_lettura) VALUES($1,$2,$3::jsonb,true)",
+        [AUTH_STAFF, AUTH_COMPANY_B, rule],
+      );
+      await actor(AUTH_STAFF);
+      expect(await decide(read)).toMatchObject({
+        allowed: false,
+        reason: "explicit-deny",
+      });
+      expect(await decide(read, AUTH_COMPANY_B)).toEqual({
+        allowed: true,
+        reason: "legacy",
+      });
+      expect(await decide(read, AUTH_COMPANY_B, false)).toEqual({
+        allowed: false,
+        reason: "legacy",
+      });
+      await owner();
+      await sql("UPDATE user_roles SET role='company_admin' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await actor(AUTH_STAFF);
+      expect(await decide(read)).toEqual({ allowed: true, reason: "legacy" });
+      await owner();
+      expect(
+        await scalar(
+          "SELECT action_permissions FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+          [AUTH_STAFF, AUTH_COMPANY_A],
+        ),
+      ).toEqual(JSON.parse(rule));
+      await sql("UPDATE user_roles SET role='company_staff' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await sql(
+        "UPDATE multi_company_access SET access_role='company_staff' WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, AUTH_COMPANY_B],
+      );
+      await actor(AUTH_STAFF);
+      expect(await decide(read)).toMatchObject({
+        allowed: false,
+        reason: "explicit-deny",
+      });
+      expect(await decide(read, AUTH_COMPANY_B)).toMatchObject({
+        allowed: false,
+        reason: "explicit-deny",
+      });
+    } finally {
+      await owner();
+      await db.exec("ROLLBACK");
+      await actor(AUTH_STAFF);
+    }
+  });
   it("inherits every old allow/deny and scope result, including read-only field work", async () => {
     await actor(AUTH_STAFF);
     const rows = (
@@ -215,19 +283,59 @@ describe("server per-action runtime and trusted scopes", () => {
     });
     expect(await decide(read)).toEqual({ allowed: true, reason: "legacy" });
   });
-  it('preserves active accountant delegations and rechecks their status and operating mode',async()=>{
-    const firm='30000000-0000-4000-8000-000000000001';
-    await owner();await sql("INSERT INTO accountant_firm_members(firm_id,user_id,status) VALUES($1,$2,'active')",[firm,AUTH_STAFF]);
-    await sql("INSERT INTO accountant_company_access(firm_id,company_id,status,access_mode) VALUES($1,$2,'active','read_only')",[firm,AUTH_COMPANY_B]);await actor(AUTH_STAFF);
-    const current=await scalar('SELECT public.authorization_snapshot()') as {companies:Record<string,{read_only:boolean}>};
+  it("preserves active accountant delegations and rechecks their status and operating mode", async () => {
+    const firm = "30000000-0000-4000-8000-000000000001";
+    await owner();
+    await sql(
+      "INSERT INTO accountant_firm_members(firm_id,user_id,status) VALUES($1,$2,'active')",
+      [firm, AUTH_STAFF],
+    );
+    await sql(
+      "INSERT INTO accountant_company_access(firm_id,company_id,status,access_mode) VALUES($1,$2,'active','read_only')",
+      [firm, AUTH_COMPANY_B],
+    );
+    await actor(AUTH_STAFF);
+    const current = (await scalar(
+      "SELECT public.authorization_snapshot()",
+    )) as { companies: Record<string, { read_only: boolean }> };
     expect(current.companies[AUTH_COMPANY_B].read_only).toBe(true);
-    expect(await decide(read,AUTH_COMPANY_B,true)).toEqual({allowed:true,reason:'legacy'});
-    await owner();await sql("UPDATE accountant_company_access SET access_mode='operational' WHERE firm_id=$1",[firm]);await actor(AUTH_STAFF);
-    expect((await scalar('SELECT public.authorization_snapshot()') as typeof current).companies[AUTH_COMPANY_B].read_only).toBe(false);
-    await owner();await sql("UPDATE accountant_company_access SET status='suspended' WHERE firm_id=$1",[firm]);await actor(AUTH_STAFF);
-    expect((await scalar('SELECT public.authorization_snapshot()') as typeof current).companies[AUTH_COMPANY_B]).toBeUndefined();
-    expect((await decide(read,AUTH_COMPANY_B) as {allowed:boolean}).allowed).toBe(false);
-    await owner();await sql('DELETE FROM accountant_company_access WHERE firm_id=$1',[firm]);await sql('DELETE FROM accountant_firm_members WHERE firm_id=$1',[firm]);await actor(AUTH_STAFF);
+    expect(await decide(read, AUTH_COMPANY_B, true)).toEqual({
+      allowed: true,
+      reason: "legacy",
+    });
+    await owner();
+    await sql(
+      "UPDATE accountant_company_access SET access_mode='operational' WHERE firm_id=$1",
+      [firm],
+    );
+    await actor(AUTH_STAFF);
+    expect(
+      (
+        (await scalar(
+          "SELECT public.authorization_snapshot()",
+        )) as typeof current
+      ).companies[AUTH_COMPANY_B].read_only,
+    ).toBe(false);
+    await owner();
+    await sql(
+      "UPDATE accountant_company_access SET status='suspended' WHERE firm_id=$1",
+      [firm],
+    );
+    await actor(AUTH_STAFF);
+    expect(
+      (
+        (await scalar(
+          "SELECT public.authorization_snapshot()",
+        )) as typeof current
+      ).companies[AUTH_COMPANY_B],
+    ).toBeUndefined();
+    expect(
+      ((await decide(read, AUTH_COMPANY_B)) as { allowed: boolean }).allowed,
+    ).toBe(false);
+    await owner();
+    await sql("DELETE FROM accountant_company_access WHERE firm_id=$1", [firm]);
+    await sql("DELETE FROM accountant_firm_members WHERE firm_id=$1", [firm]);
+    await actor(AUTH_STAFF);
   });
   it("refuses positive rules before their domain binding is ready", async () => {
     await setRule(read, "allow", "company");

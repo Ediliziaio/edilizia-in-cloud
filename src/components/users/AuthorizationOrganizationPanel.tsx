@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { OrgTreeView } from "@/components/hr/OrgTreeView";
 import { buildOrgTree } from "@/lib/personale/organizzazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { queryKeys } from "@/lib/queryKeys";
 import { useToast } from "@/hooks/use-toast";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import {
@@ -206,14 +207,10 @@ function AreasEditor({
     setAreas(savedAreas(workspace));
     setMode(savedAreas(workspace).length ? "selected" : "all");
   }
-  useEffect(() => {
-    onDirtyChange(dirty);
-    return () => onDirtyChange(false);
-  }, [dirty, onDirtyChange]);
   const save = useMutation({
     mutationFn: () =>
       saveAuthorizationUser(source, { visible_areas: payload }, {}),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       setSource(result.workspace);
       setAreas(savedAreas(result.workspace));
       setMode(savedAreas(result.workspace).length ? "selected" : "all");
@@ -225,6 +222,9 @@ function AreasEditor({
         queryKey: ["staff-permissions", source.userId, source.companyId],
       });
       toast({ title: t("Aree aggiornate") });
+      await cache.invalidateQueries({
+        queryKey: queryKeys.users.detail(source.userId),
+      });
     },
     onError: (error) =>
       toast({
@@ -236,6 +236,10 @@ function AreasEditor({
         variant: "destructive",
       }),
   });
+  useEffect(() => {
+    onDirtyChange(dirty || save.isPending);
+    return () => onDirtyChange(false);
+  }, [dirty, save.isPending, onDirtyChange]);
   const options = [
     ...AREAS.map(([id, label]) => ({ id, label })),
     ...areas

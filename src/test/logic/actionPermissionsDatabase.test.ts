@@ -210,8 +210,14 @@ describe("server action permissions persistence", () => {
     await actor(AUTH_ADMIN);
     const unchanged=await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$3::jsonb)',[AUTH_COMPANY_A,imported,'{}']) as {changed:boolean};
     expect(unchanged.changed).toBe(false);await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(0);
+    await actor(AUTH_ADMIN);expect(await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,'{}',JSON.stringify({'can_view_orders.3':{decision:'inherit',scope:'legacy'}})])).toMatchObject({changed:false});
+    await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(0);
+    await actor(AUTH_ADMIN);expect(await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,JSON.stringify({can_view_order_amounts:false,can_view_formazione:false}), '{}'])).toMatchObject({changed:false});
+    await expect(scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,JSON.stringify({must_change_password:false}), '{}'])).rejects.toThrow(/Campo dei permessi/);
+    await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(0);
     await actor(AUTH_ADMIN);await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,'{}',JSON.stringify(policy())]);
     await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(1);
     expect(await scalar('SELECT NOT can_view_orders AND NOT can_edit_orders AND action_permissions_revision=1 FROM staff_permissions WHERE user_id=$1',[imported])).toBe(true);
+    expect(await scalar('SELECT NOT can_view_formazione AND NOT can_view_order_amounts AND NOT can_view_order_payment_status AND NOT can_view_settings_people AND NOT must_change_password FROM staff_permissions WHERE user_id=$1',[imported])).toBe(true);
   });
 });

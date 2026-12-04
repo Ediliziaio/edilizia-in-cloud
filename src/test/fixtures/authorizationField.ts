@@ -1,0 +1,21 @@
+/** Only synthetic operational tables; no payroll, real accounts or CRM rows. */
+export const authorizationFieldFixture = `
+CREATE TABLE IF NOT EXISTS public.orders(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id));
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS deleted_at timestamptz,ADD COLUMN IF NOT EXISTS status text DEFAULT 'confermato',ADD COLUMN IF NOT EXISTS current_status_id uuid,ADD COLUMN IF NOT EXISTS fulfillment_status text;
+CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY,order_id uuid REFERENCES orders(id),company_id uuid REFERENCES companies(id),end_date date);
+CREATE TABLE public.employees(id uuid PRIMARY KEY,company_id uuid REFERENCES companies(id),user_id uuid REFERENCES profiles(id),is_active boolean DEFAULT true);
+CREATE TABLE public.order_campo_assignments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,user_id uuid,is_capocantiere boolean DEFAULT false,da_lavori boolean DEFAULT false,da_squadra_id uuid,da_programmazione boolean DEFAULT false,data_inizio date,data_fine_prevista date);
+CREATE TABLE public.order_employees(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid,employee_id uuid,phase_id uuid);
+CREATE TABLE public.order_phase_assignments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,phase_id uuid,employee_id uuid,external_team_id uuid);
+CREATE TABLE public.external_teams(id uuid PRIMARY KEY,company_id uuid,is_active boolean DEFAULT true,kind text,leader_user_id uuid,subappaltatore_id uuid,responsabile_hr_profilo_id uuid);
+CREATE TABLE public.squadre_componenti(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,squadra_id uuid,hr_profilo_id uuid);
+CREATE TABLE public.squadre_commesse(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,squadra_id uuid,order_id uuid,phase_id uuid,dal date,al date,capocantiere boolean DEFAULT false);
+CREATE TABLE public.subappaltatori(id uuid PRIMARY KEY,company_id uuid,user_id uuid,is_active boolean DEFAULT true);
+CREATE TABLE public.order_external_teams(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_id uuid,external_team_id uuid,phase_id uuid);
+CREATE TABLE public.programmazione_incarichi_cantiere(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,hr_profilo_id uuid,squadra_id uuid,ruolo text,dal date,al date,attivo boolean DEFAULT true,fino_chiusura boolean DEFAULT false);
+CREATE TABLE public.programmazione_giornate(id uuid PRIMARY KEY,company_id uuid,giorno date,stato text DEFAULT 'bozza');
+CREATE TABLE public.programmazione_interventi(id uuid PRIMARY KEY,company_id uuid,giornata_id uuid,order_id uuid,fase_id uuid,capo_hr_profilo_id uuid);
+CREATE TABLE public.programmazione_persone(intervento_id uuid,company_id uuid,hr_profilo_id uuid);
+CREATE FUNCTION public.commessa_aperta(uuid,uuid,text,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT coalesce($3 NOT IN ('completato','archiviato'),true)$$;
+CREATE FUNCTION private.programmazione_ruolo_base(uuid,text) RETURNS text LANGUAGE sql STABLE AS $$SELECT CASE $2 WHEN 'responsabile_personalizzato' THEN 'responsabile' ELSE $2 END$$;
+`;

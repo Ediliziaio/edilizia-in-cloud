@@ -54,14 +54,22 @@ function Consumer() {
     </div>
   );
 }
-function fixture(actionPolicy?: ActionPolicy, previewUserId?: string) {
+function fixture(
+  actionPolicy?: ActionPolicy,
+  previewUserId?: string,
+  isAdmin = false,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const ui = (next = actionPolicy) => (
     <QueryClientProvider client={client}>
       <ActionPermissionsProvider
-        permissions={{ actionPolicy: next, actionPermissionsRevision: 1 }}
+        permissions={{
+          actionPolicy: next,
+          actionPermissionsRevision: 1,
+          isAdmin,
+        }}
         companyId="company"
         userId="staff"
         previewUserId={previewUserId}
@@ -79,6 +87,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("shared action context without loading regressions", () => {
+  it("inherits the administrator capability after promotion without querying or applying an old operational denial", () => {
+    const { ui } = fixture(policy("deny"), undefined, true);
+    render(ui());
+    expect(screen.getByRole("button")).not.toBeDisabled();
+    expect(fetchAuthorizationSnapshot).not.toHaveBeenCalled();
+  });
   it("adds no request for an unchanged legacy user and keeps its working edit button", () => {
     const { ui } = fixture();
     const { rerender } = render(ui());

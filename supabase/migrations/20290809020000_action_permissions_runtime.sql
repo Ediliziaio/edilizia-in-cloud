@@ -81,6 +81,13 @@ BEGIN
   FROM public.staff_permissions p WHERE p.user_id=actor AND p.company_id=company_row.company_id;
   policy:=staff.action_permissions;
   read_only:=coalesce(staff.read_only,false);
+  -- An operational policy can survive a later promotion. Keep the saved
+  -- policy for a possible return to that role, but administrators inherit
+  -- their actual existing company authority instead of stale staff denials.
+  IF private.authorization_target_is_administrator(company_row.company_id,actor) THEN
+   policy:=NULL;
+   read_only:=false;
+  END IF;
   IF NOT private.authorization_target_in_company(company_row.company_id,actor) THEN
    read_only:=read_only OR NOT EXISTS(SELECT 1 FROM public.accountant_company_access a
      JOIN public.accountant_firm_members m ON m.firm_id=a.firm_id
