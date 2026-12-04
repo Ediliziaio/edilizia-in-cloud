@@ -13,6 +13,10 @@ import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type { OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
+  authorization_field_photo_command: {
+    Args: { _id: string; _add: string[]; _remove: string[] };
+    Returns: Json;
+  };
   authorization_field_site_headers: {
     Args: { _company: string; _orders: string[] };
     Returns: Json;
@@ -279,6 +283,43 @@ export async function updateAuthorizationFieldState(
       "Conferma dello stato non valida. Rileggi il cantiere prima di riprovare.",
     );
   return data.complete;
+}
+
+export interface FieldPhotoConfirmation {
+  id: string;
+  added: number;
+  removed: number;
+  photo_count: number;
+}
+export async function updateAuthorizationFieldPhotos(
+  id: string,
+  add: readonly string[],
+  remove: readonly string[],
+): Promise<FieldPhotoConfirmation> {
+  const { data, error } = await client.rpc(
+    "authorization_field_photo_command",
+    {
+      _id: id,
+      _add: [...new Set(add)],
+      _remove: [...new Set(remove)],
+    },
+  );
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.id !== id ||
+    Object.keys(data).some(
+      (key) => !["id", "added", "removed", "photo_count"].includes(key),
+    ) ||
+    ![data.added, data.removed, data.photo_count].every(
+      (value) =>
+        typeof value === "number" && Number.isSafeInteger(value) && value >= 0,
+    )
+  )
+    throw Error(
+      "Conferma delle foto non valida. Rileggi il cantiere prima di riprovare.",
+    );
+  return data as unknown as FieldPhotoConfirmation;
 }
 
 export interface FieldProgressCursor {

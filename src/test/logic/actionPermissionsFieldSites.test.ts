@@ -222,9 +222,203 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810010000_action_permissions_field_atomic_photos.sql",
+      "utf8",
+    ),
+  );
 }, 30000);
 afterAll(async () => {
   await db?.close();
+});
+describe("atomic inherited field photo commands", () => {
+  const photo = (add: string[] = [], remove: string[] = [], id = F) =>
+    val("SELECT public.authorization_field_photo_command($1,$2,$3)", [
+      id,
+      add,
+      remove,
+    ]);
+  it(
+    "appends without replacing photos added since the client read",
+    isolated(async () => {
+      await q(
+        'UPDATE order_work_phases SET foto_urls=\'["original","other-person"]\' WHERE id=$1',
+        [F],
+      );
+      await actor();
+      expect(await photo(["new", "new"])).toEqual({
+        id: F,
+        added: 1,
+        removed: 0,
+        photo_count: 3,
+      });
+      expect(
+        await val("SELECT foto_urls FROM order_work_phases WHERE id=$1", [F]),
+      ).toEqual(["original", "other-person", "new"]);
+    }),
+  );
+  it(
+    "retries an append without duplicating an existing reference",
+    isolated(async () => {
+      await actor();
+      await photo(["new"]);
+      expect(await photo(["new"])).toEqual({
+        id: F,
+        added: 0,
+        removed: 0,
+        photo_count: 1,
+      });
+    }),
+  );
+  it(
+    "removes only the requested reference and keeps later additions",
+    isolated(async () => {
+      await q(
+        'UPDATE order_work_phases SET foto_urls=\'["old","other-person"]\' WHERE id=$1',
+        [F],
+      );
+      await actor();
+      expect(await photo([], ["old"])).toEqual({
+        id: F,
+        added: 0,
+        removed: 1,
+        photo_count: 1,
+      });
+      expect(
+        await val("SELECT foto_urls FROM order_work_phases WHERE id=$1", [F]),
+      ).toEqual(["other-person"]);
+      expect(await photo([], ["old"])).toMatchObject({
+        removed: 0,
+        photo_count: 1,
+      });
+    }),
+  );
+  it(
+    "normalizes historical non-string array values like the existing client",
+    isolated(async () => {
+      await q(
+        "UPDATE order_work_phases SET foto_urls='[\"old\",null,12,{},false]' WHERE id=$1",
+        [F],
+      );
+      await actor();
+      await photo(["new"]);
+      expect(
+        await val("SELECT foto_urls FROM order_work_phases WHERE id=$1", [F]),
+      ).toEqual(["old", "new"]);
+    }),
+  );
+  it(
+    "retains the native source read denial",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+        [A],
+      );
+      await actor();
+      await deny(() => photo(["no"]));
+      await owner();
+      expect(
+        await val("SELECT foto_urls FROM order_work_phases WHERE id=$1", [F]),
+      ).toEqual([]);
+    }),
+  );
+  it(
+    "does not turn a phase read into write permission",
+    isolated(async () => {
+      await q(
+        "UPDATE staff_permissions SET can_edit_orders=false WHERE user_id=$1",
+        [U],
+      );
+      await q("DELETE FROM order_campo_assignments WHERE user_id=$1", [U]);
+      await actor();
+      await deny(() => photo(["no"]));
+      await owner();
+      expect(
+        await val("SELECT foto_urls FROM order_work_phases WHERE id=$1", [F]),
+      ).toEqual([]);
+    }),
+  );
+  it(
+    "rejects blocked accounts even for repeated and empty commands",
+    isolated(async () => {
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await deny(() => photo());
+    }),
+  );
+  it(
+    "returns an authorization failure for an absent phase",
+    isolated(async () => {
+      await actor();
+      await deny(() => photo(["no"], [], OB));
+    }),
+  );
+  it(
+    "rejects ambiguous/null elements before any mutation",
+    isolated(async () => {
+      await actor();
+      await deny(() => photo(["same"], ["same"]), "22023");
+      await deny(() => photo([""]), "22023");
+      await deny(
+        () =>
+          val("SELECT public.authorization_field_photo_command($1,NULL,'{}')", [
+            F,
+          ]),
+        "22023",
+      );
+      await deny(
+        () =>
+          val(
+            "SELECT public.authorization_field_photo_command($1,ARRAY[NULL]::text[],'{}')",
+            [F],
+          ),
+        "22023",
+      );
+      await deny(
+        () =>
+          val(
+            "SELECT public.authorization_field_photo_command($1,ARRAY[['one','two']],'{}')",
+            [F],
+          ),
+        "22023",
+      );
+      await deny(
+        () =>
+          val(
+            "SELECT public.authorization_field_photo_command(NULL,'{}','{}')",
+          ),
+        "22023",
+      );
+    }),
+  );
+  it(
+    "keeps invoker execution and closes anonymous/service entrypoints",
+    isolated(async () => {
+      expect(
+        await val(
+          "SELECT NOT prosecdef FROM pg_proc WHERE oid='public.authorization_field_photo_command(uuid,text[],text[])'::regprocedure",
+        ),
+      ).toBe(true);
+      for (const role of ["anon", "service_role"])
+        expect(
+          await val(
+            "SELECT has_function_privilege($1,'public.authorization_field_photo_command(uuid,text[],text[])','EXECUTE')",
+            [role],
+          ),
+        ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('authenticated','public.authorization_field_photo_command(uuid,text[],text[])','EXECUTE')",
+        ),
+      ).toBe(true);
+      expect(
+        await val(
+          "SELECT binding_ready FROM private.authorization_actions WHERE action_id='trasversale.5.6'",
+        ),
+      ).toBe(false);
+    }),
+  );
 });
 describe("physical field state updates", () => {
   const child = "af230000-0000-4000-8000-000000000001";

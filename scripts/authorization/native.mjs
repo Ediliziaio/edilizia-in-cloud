@@ -10,6 +10,7 @@ import { verifyFieldAssignment } from "./verify-field.mjs";
 import { verifyInheritedTrigger } from "./verify-inherited.mjs";
 import { verifyFieldStateConcurrency } from "./verify-field-state.mjs";
 import { verifyFieldMutations } from "./verify-field-mutations.mjs";
+import { verifyFieldPhotos } from "./verify-field-photos.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { Client } = createRequire(import.meta.url)(
   process.env.EIC_AUTH_PG_CLIENT ||
@@ -117,6 +118,15 @@ try {
         "utf8",
       ),
     );
+  await setup.query(
+    readFileSync(
+      resolve(
+        root,
+        "supabase/migrations/20290810010000_action_permissions_field_atomic_photos.sql",
+      ),
+      "utf8",
+    ),
+  );
   checks += await verifyFieldAssignment(setup);
   const fieldBatch = await verifyFieldBatch(setup);
   checks += fieldBatch.checks;
@@ -124,6 +134,7 @@ try {
     JSON.stringify({ field_batch: fieldBatch, production_access: false }),
   );
   checks += await verifyInheritedTrigger(setup);
+  checks += await verifyFieldPhotos(setup, make);
   checks += await verifyFieldStateConcurrency(setup, make);
   const fieldMutations = await verifyFieldMutations(setup);
   checks += fieldMutations.checks;

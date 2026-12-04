@@ -306,8 +306,10 @@ export async function verifyFieldBrowser(db, token, root) {
     await removePhoto.waitFor();
     const deniedPhotoResponse = page.waitForResponse(
       (response) =>
-        response.request().method() === "PATCH" &&
-        new URL(response.url()).pathname.endsWith("/rest/v1/order_work_phases"),
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith(
+          "/rest/v1/rpc/authorization_field_photo_command",
+        ),
     );
     await removePhoto.click();
     const deniedPhoto = await deniedPhotoResponse;
@@ -315,8 +317,8 @@ export async function verifyFieldBrowser(db, token, root) {
       .getByText("Non riesco a rimuovere la foto", { exact: true })
       .waitFor();
     check(
-      "A zero-row native photo write produces a visible denial instead of success",
-      deniedPhoto.status() === 406,
+      "An unavailable native photo row produces an explicit denial instead of success",
+      deniedPhoto.status() === 403,
     );
     check(
       "The denied photo removal retains its reference and mounted row",
@@ -332,8 +334,10 @@ export async function verifyFieldBrowser(db, token, root) {
     );
     const confirmedPhotoResponse = page.waitForResponse(
       (response) =>
-        response.request().method() === "PATCH" &&
-        new URL(response.url()).pathname.endsWith("/rest/v1/order_work_phases"),
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith(
+          "/rest/v1/rpc/authorization_field_photo_command",
+        ),
     );
     await removePhoto.click();
     const confirmedPhoto = await confirmedPhotoResponse;

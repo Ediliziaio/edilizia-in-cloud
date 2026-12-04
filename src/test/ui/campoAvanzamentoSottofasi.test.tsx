@@ -49,6 +49,10 @@ vi.mock("@/integrations/supabase/client", () => {
     };
   };
   return { supabase: { from: costruisci, rpc: (nome:string,args?:Record<string,unknown>) => {
+    if(nome==='authorization_field_photo_command'){
+      dati.comandi.push(args??{});
+      return Promise.resolve({data:dati.rigaConfermata?{id:args?._id,added:0,removed:1,photo_count:0}:null,error:dati.rifiuto});
+    }
     if(nome==='authorization_field_state_command'){
       dati.comandi.push(args??{});
       return Promise.resolve({data:{id:args?._id,kind:args?._kind,complete:args?._complete},error:dati.rifiuto});

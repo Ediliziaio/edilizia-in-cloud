@@ -84,6 +84,8 @@ BEGIN
  IF public.authorization_field_site_headers('af160000-0000-4000-a000-000000000001',ARRAY['af160000-0000-4000-a000-000000000031']::uuid[])->0->>'description' IS DISTINCT FROM 'Office inherited work' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_HEADER_LABEL';END IF;
  UPDATE public.order_work_phases SET foto_urls=jsonb_build_array('data:image/gif;base64,synthetic') WHERE id='af160000-0000-4000-a000-000000000042';
  GET DIAGNOSTICS affected=ROW_COUNT;IF affected<>1 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_PHOTO_CONFIRMATION';END IF;
+ IF public.authorization_field_photo_command('af160000-0000-4000-a000-000000000042',ARRAY['data:image/gif;base64,atomic'],ARRAY['data:image/gif;base64,synthetic'])->>'photo_count' IS DISTINCT FROM '1' THEN
+  RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_ATOMIC_PHOTO';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',true);
 EXCEPTION WHEN OTHERS THEN
  GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;

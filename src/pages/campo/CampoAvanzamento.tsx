@@ -1,4 +1,4 @@
-import { fetchAuthorizationFieldProgress, fetchAuthorizationFieldSiteHeaders, updateAuthorizationFieldState, type FieldProgressCursor } from "@/lib/authorization/api";
+import { fetchAuthorizationFieldProgress, fetchAuthorizationFieldSiteHeaders, updateAuthorizationFieldState, updateAuthorizationFieldPhotos, type FieldProgressCursor } from "@/lib/authorization/api";
 import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
@@ -286,15 +286,12 @@ export default function CampoAvanzamento() {
     // Solo le foto REALMENTE caricate finiscono in lista: niente anteprime
     // fantasma che fanno credere di aver allegato una foto inesistente.
     if (nuove.length > 0) {
-      const { data, error } = await supabase
-        .from("order_work_phases")
-        .update({ foto_urls: [...toPhotoList(fase.foto_urls), ...nuove] })
-        .eq("id", fase.id).select("id").single();
-      if (error || data?.id !== fase.id) {
-        toast.error(t("Foto caricate ma non collegate alla fase"));
-      } else {
+      try {
+        await updateAuthorizationFieldPhotos(fase.id, nuove, []);
         void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
         toast.success(nuove.length === 1 ? t("Foto aggiunta") : t("{n} foto aggiunte", { n: nuove.length }));
+      } catch {
+        toast.error(t("Foto caricate ma non collegate alla fase"));
       }
     }
     if (falliti > 0) toast.error(t("{n} foto non caricate (max {mb}MB)", { n: falliti, mb: MAX_PHOTO_MB }));
@@ -302,13 +299,10 @@ export default function CampoAvanzamento() {
   }
 
   async function removePhoto(fase: Fase, url: string) {
-    const rimaste = toPhotoList(fase.foto_urls).filter((u) => u !== url);
-    const { data, error } = await supabase
-      .from("order_work_phases")
-      .update({ foto_urls: rimaste })
-      .eq("id", fase.id).select("id").single();
-    if (error || data?.id !== fase.id) toast.error(t("Non riesco a rimuovere la foto"));
-    else void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
+    try {
+      await updateAuthorizationFieldPhotos(fase.id, [], [url]);
+      void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
+    } catch { toast.error(t("Non riesco a rimuovere la foto")); }
   }
 
   const isLoading = fasiQuery.isLoading;

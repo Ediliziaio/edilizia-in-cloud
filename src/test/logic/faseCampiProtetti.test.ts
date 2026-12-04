@@ -134,7 +134,7 @@ describe("convive col trigger del venduto", () => {
   });
 });
 
-describe("nell'app le fasi le scrivono tre file, e il cantiere solo le sue colonne", () => {
+describe("le scritture dirette delle fasi restano limitate all'ufficio", () => {
   const file: string[] = [];
   const cammina = (cartella: string) => {
     for (const voce of readdirSync(cartella, { withFileTypes: true })) {
@@ -168,19 +168,18 @@ describe("nell'app le fasi le scrivono tre file, e il cantiere solo le sue colon
       "src/components/orders/materiali/MaterialiDaConfermare.tsx",
       "src/hooks/useOrderWorkPhases.ts",
       "src/pages/azienda/CreateOrder.tsx",
-      "src/pages/campo/CampoAvanzamento.tsx",
     ]);
   });
 
-  it("l'app di cantiere scrive solo colonne del cantiere", () => {
+  it("il cantiere usa comandi delimitati senza inviare un record arbitrario della fase", () => {
     const pagina = leggi("src/pages/campo/CampoAvanzamento.tsx");
     const re = /\.from\(\s*["']order_work_phases["']\s*\)\s*\.update\(([\s\S]*?)\)\s*\.eq\(/g;
     const scritture = [...pagina.matchAll(re)].map((m) => m[1]);
-    // State changes now use the bounded SQL command, covered by native/HTTP
-    // tests. The remaining raw phase writes only add/remove photos.
-    expect(scritture).toHaveLength(2);
-    const colonne = new Set(scritture.flatMap((s) => [...s.matchAll(/(\w+)\s*:/g)].map((m) => m[1])));
-    expect([...colonne].sort()).toEqual(["foto_urls"]);
+    // State and photo commands traverse the native policies/guards in the SQL
+    // and HTTP suites. No stale full-photo list is replaced by the browser.
+    expect(scritture).toHaveLength(0);
+    expect(pagina).toContain("updateAuthorizationFieldPhotos(fase.id, nuove, [])");
+    expect(pagina).toContain("updateAuthorizationFieldPhotos(fase.id, [], [url])");
     expect(pagina).not.toMatch(/\.from\(\s*["']order_work_phases["']\s*\)\s*\.(insert|upsert|delete)\(/);
   });
 
