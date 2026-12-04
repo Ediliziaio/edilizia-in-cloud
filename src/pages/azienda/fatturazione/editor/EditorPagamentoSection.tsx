@@ -55,7 +55,7 @@ function GiorniScadenza({ base, data, numero, disabled, cambia }: {
   base: string; data: string; numero: number; disabled?: boolean; cambia: (data: string) => void;
 }) {
   const t = useT();
-  const calcolati = isMatch(base, "yyyy-MM-dd") && isMatch(data, "yyyy-MM-dd")
+  const calcolati = typeof base === "string" && typeof data === "string" && isMatch(base, "yyyy-MM-dd") && isMatch(data, "yyyy-MM-dd")
     ? String(differenceInCalendarDays(parseISO(data), parseISO(base))) : "";
   const fonte = `${base}|${data}`;
   const [bozza, setBozza] = useState<{ fonte: string; valore: string } | null>(null);

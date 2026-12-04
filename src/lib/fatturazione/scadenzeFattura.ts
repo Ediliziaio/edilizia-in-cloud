@@ -5,7 +5,7 @@ export const QUOTE_30_30_40 = [30, 30, 40] as const;
 export const GIORNI_30_30_40 = [30, 60, 90] as const;
 
 export function primaScadenzaPiano(scadenze: ScadenzaPagamento[]): string | undefined {
-  const valide = scadenze.filter(r => isMatch(r.data_scadenza, "yyyy-MM-dd"));
+  const valide = scadenze.filter(r => typeof r?.data_scadenza === "string" && isMatch(r.data_scadenza, "yyyy-MM-dd"));
   const aperte = valide.filter(r => !r.pagato);
   return (aperte.length ? aperte : valide).map(r => r.data_scadenza).sort()[0];
 }

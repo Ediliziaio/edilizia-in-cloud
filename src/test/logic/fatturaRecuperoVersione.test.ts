@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { documentoInvariatoPerSalvataggio } from '@/lib/fatturazione/salvataggioVersionato';
-import { dataScadenzaDaGiorni } from '@/lib/fatturazione/scadenzeFattura';
+import { dataScadenzaDaGiorni, primaScadenzaPiano } from '@/lib/fatturazione/scadenzeFattura';
 
 describe('recupero conservativo del salvataggio',()=>{
  const doc: Record<string, unknown> = {id:'d',company_id:'a',version:32,stato:'emessa',data_emissione:'2026-11-30',data_scadenza:null,
@@ -27,4 +27,10 @@ describe('giorni di calendario dalla fattura',()=>{
  ['2028-02-28',1,'2028-02-29'],['2026-03-28',2,'2026-03-30'],['2026-10-24',2,'2026-10-26'],
  ])('%s + %s giorni = %s',(base,giorni,attesa)=>expect(dataScadenzaDaGiorni(base,giorni)).toBe(attesa));
  it.each([['',30],['2026-02-31',30],['2026-12-04',-1],['2026-12-04',1.5],['2026-12-04',NaN],['2026-12-04',3651]])('rifiuta base o giorni invalidi %s %s',(base,giorni)=>expect(dataScadenzaDaGiorni(base as string,giorni as number)).toBeNull());
+});
+
+it('un piano storico con date mancanti non blocca il riepilogo',()=>{
+ const piano: Record<string, string | boolean | null>[] = [{data_scadenza:null},{},{data_scadenza:'2027-01-03',pagato:false}];
+ expect(primaScadenzaPiano(piano as never)).toBe('2027-01-03');
+ expect(primaScadenzaPiano(piano.slice(0,2) as never)).toBeUndefined();
 });
