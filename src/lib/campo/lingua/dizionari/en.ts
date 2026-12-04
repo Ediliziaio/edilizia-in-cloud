@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scadenze calcolate dalla data fattura: {data}": "Due dates calculated from invoice date: {data}",
+  "Data scadenza rata {numero}": "Due date for installment {numero}",
+  "Importo rata {numero}": "Amount for installment {numero}",
+  "Giorni dalla fattura per la rata {numero}": "Days from invoice for installment {numero}",
+  "Giorni dalla data fattura": "Days from invoice date",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "Edit individual installment dates in the Payment section.",
+
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Open the bill of quantities and save it in the system before duplicating it.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "The copy was created without {numero} attachments. The files remain in the original quote.",
 

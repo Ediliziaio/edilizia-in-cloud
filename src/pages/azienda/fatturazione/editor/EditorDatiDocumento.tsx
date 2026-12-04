@@ -24,6 +24,7 @@ import type { EditorState, Action } from "./useEditorState";
 import { NumeroDocumentoField } from "./NumeroDocumentoField";
 import { emissioneConDataOdierna, TIPI_BOZZA_SENZA_NUMERO, haSegnapostoBozza } from "@/lib/fatturazione/emissioneBozza";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { primaScadenzaPiano } from "@/lib/fatturazione/scadenzeFattura";
 
 interface Props {
   state: EditorState;
@@ -39,7 +40,9 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
     dispatch({ type: "SET_FIELD", field, value });
   }
 
-  const dataScadenzaParsed = state.data_scadenza ? parseISO(state.data_scadenza) : undefined;
+  const piuRate = (state.scadenze_pagamento?.length ?? 0) > 1;
+  const dataScadenza = piuRate ? primaScadenzaPiano(state.scadenze_pagamento ?? []) : state.data_scadenza;
+  const dataScadenzaParsed = dataScadenza ? parseISO(dataScadenza) : undefined;
   const isScaduta = dataScadenzaParsed && isBefore(dataScadenzaParsed, startOfDay(new Date()));
   const dataAutomatica = emissioneConDataOdierna(state);
 
@@ -123,13 +126,16 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
                 className={cn(
                   "h-7 w-full justify-start text-left text-xs font-normal",
                   isScaduta && "border-destructive text-destructive",
-                  !state.data_scadenza && "text-muted-foreground"
+                  !dataScadenza && "text-muted-foreground"
                 )}
-                disabled={disabled}
+                type="button"
+                aria-label={t("Scadenza")}
+                disabled={disabled || piuRate}
+                title={piuRate ? t("Modifica le date delle singole rate nella sezione Pagamento.") : undefined}
               >
                 <CalendarIcon className="mr-1 h-3 w-3" />
-                {state.data_scadenza
-                  ? format(parseISO(state.data_scadenza), "dd/MM/yyyy", { locale: dateFnsCampo() })
+                {dataScadenza
+                  ? format(parseISO(dataScadenza), "dd/MM/yyyy", { locale: dateFnsCampo() })
                   : t("Seleziona")}
               </Button>
             </PopoverTrigger>
@@ -143,6 +149,7 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
               />
             </PopoverContent>
           </Popover>
+          {piuRate && <p className="text-[10px] text-muted-foreground">{t("Modifica le date delle singole rate nella sezione Pagamento.")}</p>}
         </div>
         <div>
           <Label className="text-[10px] text-muted-foreground">{t("Serie")}</Label>

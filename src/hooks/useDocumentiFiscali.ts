@@ -10,7 +10,7 @@ import { giornoItaliano, ricercaDocumenti } from "@/lib/fatturazione/filtriDocum
 import { stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
 import { emessaMaiUscita, TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import type { RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
-import { ConflittoDocumento } from "@/lib/fatturazione/salvataggioVersionato";
+import { ConflittoDocumento, documentoInvariatoPerSalvataggio } from "@/lib/fatturazione/salvataggioVersionato";
 
 const DOCUMENTI_QUERY_TIMEOUT_MS = 12_000;
 // Nel listato bastano conteggi e prossima rata: gli eventuali allegati
@@ -515,20 +515,34 @@ export function useUpdateDocumento() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: { id: string; [key: string]: unknown }) => {
+    mutationFn: async ({ id, originale, ...updates }: { id: string; originale?: DocumentoFiscale; [key: string]: unknown }) => {
       if (!companyId) throw new Error("Nessuna azienda selezionata");
       const version = updates.version;
       if (!Number.isSafeInteger(version) || Number(version) < 1) throw new ConflittoDocumento("Riapri il documento per leggere la versione aggiornata prima di salvare.");
 
-      const { data, error } = await supabase
+      const scrivi = (versione: number) => supabase
         .from("documenti_fiscali" as never)
-        .update({ ...updates, updated_at: new Date().toISOString() } as never)
+        .update({ ...updates, version: versione, updated_at: new Date().toISOString() } as never)
         .eq("id", id)
         .eq("company_id", companyId)
-        .eq("version", version)
+        .eq("version", versione)
         .is("deleted_at", null)
         .select()
-        .maybeSingle();
+        .maybeSingle<Record<string, unknown>>();
+
+      let { data, error } = await scrivi(Number(version));
+
+      if (!data && !error && originale?.id === id && originale.company_id === companyId) {
+        const lettura = await supabase.from("documenti_fiscali" as never).select("*")
+          .eq("id", id).eq("company_id", companyId).is("deleted_at", null).maybeSingle<Record<string, unknown>>();
+        if (lettura.error) throw lettura.error;
+        const attuale = lettura.data && mapRow(lettura.data as Record<string, unknown>);
+        if (!attuale || !Number.isSafeInteger(attuale.version) || Number(attuale.version) <= Number(version)
+          || !documentoInvariatoPerSalvataggio(originale, attuale)) throw new ConflittoDocumento();
+        // Un solo tentativo, ancora vincolato alla versione appena letta e
+        // alle stesse policy. Una seconda modifica concorrente resta un conflitto.
+        ({ data, error } = await scrivi(Number(attuale.version)));
+      }
 
       if (error) {
         if (error.code === "40001" || error.code === "PT409") throw new ConflittoDocumento();

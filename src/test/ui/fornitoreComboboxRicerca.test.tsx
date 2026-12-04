@@ -72,6 +72,7 @@ describe("ricerca fornitore nella creazione OdA e nelle RdO", () => {
     fireEvent.change(screen.getByPlaceholderText("Cerca nome, email o partita IVA…"), { target: { value: "Bianchi" } });
     expect(screen.getByRole("alert")).toHaveTextContent("Elenco fornitori non disponibile.");
     expect(screen.queryByText("Nessun fornitore trovato.")).not.toBeInTheDocument();
+    expect(fireEvent.keyDown(screen.getByRole("button", { name: "Riprova fornitori" }), { key: "Enter", code: "Enter" })).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Riprova fornitori" }));
     expect(onRetry).toHaveBeenCalledOnce();
     view.rerender(<FornitoreCombobox fornitori={fornitori} value="" onChange={onChange} />);

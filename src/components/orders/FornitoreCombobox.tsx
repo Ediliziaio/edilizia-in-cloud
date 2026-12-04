@@ -85,7 +85,10 @@ export function FornitoreCombobox({
             ) : isError ? (
               <div role="alert" className="p-3 text-sm">
                 {t("Elenco fornitori non disponibile.")}
-                {onRetry && <Button type="button" variant="link" size="sm" onClick={onRetry}>{t("Riprova fornitori")}</Button>}
+                {onRetry && <Button type="button" variant="link" size="sm" onClick={onRetry} onKeyDown={(event) => {
+                  // Invio deve attivare il bottone, non la selezione delle voci di cmdk.
+                  if (event.key === "Enter") event.stopPropagation();
+                }}>{t("Riprova fornitori")}</Button>}
               </div>
             ) : risultati.length === 0 ? (
               <p role="status" className="py-6 text-center text-sm">{t("Nessun fornitore trovato.")}</p>
