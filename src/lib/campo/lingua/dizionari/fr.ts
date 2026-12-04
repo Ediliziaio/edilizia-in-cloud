@@ -3,6 +3,9 @@ import type { Dizionario } from "../LinguaCampo";
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "Charger d’autres phases",
+  "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Ouvrez le métré et enregistrez-le dans le logiciel avant de le dupliquer.",
+  "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "La copie a été créée sans {numero} pièces jointes. Les fichiers restent dans le devis original.",
+
 
   "Riepilogo economico": "Récapitulatif financier",
   "Composizione aggiunta: completa quantità e costi.": "Décomposition ajoutée : complétez les quantités et les coûts.",

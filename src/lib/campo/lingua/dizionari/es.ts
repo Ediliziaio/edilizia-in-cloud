@@ -3,6 +3,9 @@ import type { Dizionario } from "../LinguaCampo";
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "Cargar más fases",
+  "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Abre el cómputo y guárdalo en el sistema antes de duplicarlo.",
+  "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "La copia se ha creado sin {numero} archivos adjuntos. Los archivos permanecen en el presupuesto original.",
+
 
   "Riepilogo economico": "Resumen económico",
   "Composizione aggiunta: completa quantità e costi.": "Desglose añadido: completa las cantidades y los costes.",

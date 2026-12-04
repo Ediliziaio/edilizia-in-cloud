@@ -3,6 +3,9 @@ import type { Dizionario } from "../LinguaCampo";
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
   "Carica altre fasi": "Load more phases",
+  "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Open the bill of quantities and save it in the system before duplicating it.",
+  "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "The copy was created without {numero} attachments. The files remain in the original quote.",
+
 
   "Riepilogo economico": "Financial summary",
   "Composizione aggiunta: completa quantità e costi.": "Breakdown added: complete quantities and costs.",

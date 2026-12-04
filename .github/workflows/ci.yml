@@ -1220,6 +1220,7 @@ jobs:
           src/test/logic/taskActivityPayload.test.ts
           src/test/logic/duplicaPreventivo.test.ts
           src/test/logic/duplicaPreventivoNumeroEFirma.test.ts
+          src/test/logic/duplicaPreventivoDaElenco.test.ts
           src/test/logic/bundleMutationSenzaDoppioAvviso.test.tsx
           src/test/logic/applyBundleIvaCosti.test.tsx
           src/test/ui/addressAutocompleteCommessa.test.tsx
