@@ -3,6 +3,7 @@ import es from "./es";
 
 /** Spagnolo peruviano: lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "Cargar más fases",
 
   ...es,
   "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",

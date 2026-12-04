@@ -3,6 +3,7 @@ import es from "./es";
 
 /** Spagnolo argentino (voseo): lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "Cargar más fases",
 
   ...es,
   "Trasferisci proposte nella bozza da completare": "Pasá las propuestas al borrador para completarlo",

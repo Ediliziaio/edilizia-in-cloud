@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "تحميل مراحل أخرى",
   "Riepilogo economico": "الملخص المالي",
   "Composizione aggiunta: completa quantità e costi.": "تمت إضافة التركيبة: أكمل الكميات والتكاليف.",
   "I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.": "تغيّرت البيانات. أنشئ تركيبة جديدة للبند المحدّث.",

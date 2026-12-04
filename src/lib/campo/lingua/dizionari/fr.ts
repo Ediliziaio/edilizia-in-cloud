@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "Charger d’autres phases",
 
   "Riepilogo economico": "Récapitulatif financier",
   "Composizione aggiunta: completa quantità e costi.": "Décomposition ajoutée : complétez les quantités et les coûts.",

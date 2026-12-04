@@ -38,36 +38,42 @@ export async function leggiSottofasiAvanzamento(
   phaseIds: string[],
   signal?: AbortSignal,
 ): Promise<Sottofase[]> {
-  let cursor: FieldProgressCursor | null = null;
   const rows: Record<string, unknown>[] = [],
     seen = new Set<string>();
   const after = (left: FieldProgressCursor, right: FieldProgressCursor) =>
     left.position > right.position ||
     (left.position === right.position && left.id > right.id);
-  do {
-    const page = await fetchAuthorizationFieldProgressSubphases(
-      companyId,
-      phaseIds,
-      cursor,
-      signal,
-    );
-    if (cursor && !page.rows.length)
-      throw new Error("Elenco sottofasi non coerente. Riprova il caricamento.");
-    let previous = cursor;
-    for (const row of page.rows) {
-      const current = {
-        id: row.id as string,
-        position: row.position as number,
-      };
-      if (seen.has(current.id) || (previous && !after(current, previous)))
+  const phases = [...new Set(phaseIds)];
+  // Read shown parents in bounded batches, without a query for each row.
+  for (let offset = 0; offset < phases.length; offset += 1000) {
+    let cursor: FieldProgressCursor | null = null;
+    do {
+      const page = await fetchAuthorizationFieldProgressSubphases(
+        companyId,
+        phases.slice(offset, offset + 1000),
+        cursor,
+        signal,
+      );
+      if (cursor && !page.rows.length)
         throw new Error(
           "Elenco sottofasi non coerente. Riprova il caricamento.",
         );
-      seen.add(current.id);
-      rows.push(row);
-      previous = current;
-    }
-    cursor = page.next;
-  } while (cursor);
+      let previous = cursor;
+      for (const row of page.rows) {
+        const current = {
+          id: row.id as string,
+          position: row.position as number,
+        };
+        if (seen.has(current.id) || (previous && !after(current, previous)))
+          throw new Error(
+            "Elenco sottofasi non coerente. Riprova il caricamento.",
+          );
+        seen.add(current.id);
+        rows.push(row);
+        previous = current;
+      }
+      cursor = page.next;
+    } while (cursor);
+  }
   return rows.map(sottofaseDaRiga).sort((a, b) => a.position - b.position);
 }

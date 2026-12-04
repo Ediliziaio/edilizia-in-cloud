@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "Încarcă alte faze",
   "Riepilogo economico": "Rezumat financiar",
   "Composizione aggiunta: completa quantità e costi.": "Compoziție adăugată: completează cantitățile și costurile.",
   "I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.": "Datele s-au schimbat. Generează o compoziție nouă pentru poziția actualizată.",

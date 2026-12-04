@@ -7,6 +7,9 @@ import CampoAvanzamento from "@/pages/campo/CampoAvanzamento";
 
 const dati = vi.hoisted(() => ({
   fasi: [] as Array<Record<string, unknown>>,
+  paginaSuccessiva: null as null | Array<Record<string, unknown>>,
+  errorePaginaSuccessiva: false,
+  tentativiPaginaSuccessiva: 0,
   sottofasi: [] as Array<Record<string, unknown>>,
   scritture: [] as Array<{ tabella: string; patch: Record<string, unknown>; id: unknown }>,
   rifiuto: null as { message: string } | null,
@@ -47,7 +50,43 @@ vi.mock("@/integrations/supabase/client", () => {
     if(nome==='authorization_field_progress')dati.filtri.push(['_order',args?._order]);
     if(nome==='authorization_field_progress_subphases')dati.filtri.push(['_phases',args?._phases]);
     const operationalRead=nome==='authorization_field_progress'||nome==='authorization_field_progress_subphases';
-    const result={data:nome==='authorization_field_progress'?{rows:dati.fasi,next:null}:nome==='authorization_field_progress_subphases'?{rows:dati.sottofasi.filter(s=>Array.isArray(args?._phases)&&args._phases.includes(s.phase_id)),next:null}:nome === 'fasi_regola_chi_spunta' ? dati.regola : nome === 'campo_mio_ruolo' ? dati.ruolo : dati.mieFasi,error:!operationalRead&&dati.errorePermessi ? {message:'offline'} : null};
+      const successiva =
+          nome === "authorization_field_progress" && args?._after_id != null;
+        if (successiva) dati.tentativiPaginaSuccessiva++;
+        const ultima = dati.fasi.at(-1);
+        const result = {
+          data:
+            nome === "authorization_field_progress"
+              ? successiva
+                ? { rows: dati.paginaSuccessiva ?? [], next: null }
+                : {
+                    rows: dati.fasi,
+                    next:
+                      dati.paginaSuccessiva && ultima
+                        ? { id: ultima.id, position: ultima.position }
+                        : null,
+                  }
+              : nome === "authorization_field_progress_subphases"
+                ? {
+                    rows: dati.sottofasi.filter(
+                      (s) =>
+                        Array.isArray(args?._phases) &&
+                        args._phases.includes(s.phase_id),
+                    ),
+                    next: null,
+                  }
+                : nome === "fasi_regola_chi_spunta"
+                  ? dati.regola
+                  : nome === "campo_mio_ruolo"
+                    ? dati.ruolo
+                    : dati.mieFasi,
+          error:
+            successiva && dati.errorePaginaSuccessiva
+              ? { message: "offline" }
+              : !operationalRead && dati.errorePermessi
+                ? { message: "offline" }
+                : null,
+        };
     const promise=Promise.resolve(result);
     return Object.assign(promise,{abortSignal:()=>promise});
   }, storage: { from: () => ({ upload: vi.fn(), getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } } };
@@ -66,10 +105,61 @@ const disegna = (url = "/campo/avanzamento") =>
       <MemoryRouter initialEntries={[url]}><CampoAvanzamento /></MemoryRouter>
     </QueryClientProvider>,
   );
-beforeEach(() => { dati.fasi = []; dati.sottofasi = []; dati.scritture = []; dati.rifiuto = null; dati.errore.mockClear(); dati.sync.mockClear(); dati.errorePermessi=false; dati.regola='tutti'; dati.ruolo={capocantiere:false,esiste_capo:true,caposquadra:false}; dati.mieFasi=[];dati.filtri=[]; });
+beforeEach(() => { dati.fasi = []; dati.paginaSuccessiva=null;dati.errorePaginaSuccessiva=false;dati.tentativiPaginaSuccessiva=0;dati.sottofasi = []; dati.scritture = []; dati.rifiuto = null; dati.errore.mockClear(); dati.sync.mockClear(); dati.errorePermessi=false; dati.regola='tutti'; dati.ruolo={capocantiere:false,esiste_capo:true,caposquadra:false}; dati.mieFasi=[];dati.filtri=[]; });
 afterEach(cleanup);
 
 describe("Avanzamento lavori con le sottofasi", () => {
+  it("carica la pagina successiva mantenendo le fasi e includendo i suoi figli", async () => {
+    dati.fasi = [fase({})];
+    dati.paginaSuccessiva = [
+      fase({ id: "f2", name: "Copertura", position: 1 }),
+    ];
+    dati.sottofasi = [
+      sotto({}),
+      sotto({ id: "s2", phase_id: "f2", name: "Tegole" }),
+    ];
+    disegna();
+    expect(await screen.findByText("Impianto elettrico")).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Carica altre fasi" }),
+    );
+    expect(await screen.findByText("Copertura")).toBeInTheDocument();
+    expect(screen.getByText("Impianto elettrico")).toBeInTheDocument();
+    const tegole = await screen.findByRole("checkbox", {
+      name: "Tegole: da fare",
+    });
+    await waitFor(() => expect(tegole).toBeEnabled());
+    expect(dati.tentativiPaginaSuccessiva).toBe(1);
+    expect(dati.filtri).toContainEqual(["_phases", ["f1", "f2"]]);
+    expect(
+      screen.queryByRole("button", { name: "Carica altre fasi" }),
+    ).toBeNull();
+  });
+  it("mantiene le righe ma blocca le spunte quando la continuazione fallisce", async () => {
+    dati.fasi = [fase({})];
+    dati.paginaSuccessiva = [fase({ id: "f2", position: 1 })];
+    dati.sottofasi = [sotto({})];
+    dati.errorePaginaSuccessiva = true;
+    disegna();
+    const spunta = await screen.findByRole("checkbox", {
+      name: "Tracce: da fare",
+    });
+    await waitFor(() => expect(spunta).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Carica altre fasi" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Non riesco a caricare le fasi",
+    );
+    expect(screen.getByText("Impianto elettrico")).toBeInTheDocument();
+    expect(spunta).toBeDisabled();
+    expect(dati.tentativiPaginaSuccessiva).toBe(1);
+    expect(dati.scritture).toEqual([]);
+    dati.errorePaginaSuccessiva = false;
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(
+      await screen.findByRole("button", { name: "Carica altre fasi" }),
+    ).toBeEnabled();
+  });
   it("una fase con sottofasi mostra la checklist: spuntare scrive solo «fatta» sulla sottofase", async () => {
     dati.fasi = [fase({})];
     dati.sottofasi = [sotto({ fatta: true }), sotto({ id: "s2", name: "Cavi", position: 1 }), sotto({ id: "s3", name: "Quadro", position: 2 })];

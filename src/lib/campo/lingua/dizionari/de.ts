@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "Weitere Phasen laden",
 
   "Riepilogo economico": "Finanzübersicht",
   "Composizione aggiunta: completa quantità e costi.": "Aufschlüsselung hinzugefügt: Mengen und Kosten vervollständigen.",

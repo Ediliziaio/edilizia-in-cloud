@@ -108,3 +108,12 @@ Nuova 130000, mai applicata: adattatore finito della sola campo_quantita_sottofa
 CI 47284685768 su 1d0258521 terminata: 16 job ordinari PASS, TypeScript/lint/build e replay fino alla 130000 (6.734 migrazioni applicative + 74 storage, network none, cron non eseguito). Copertura intenzionale 6/402 ancora blocca access/aggregate, entrambi i deploy saltati.
 
 140000 locale chiude il vecchio nome campo_mio_ruolo per le regole operative esplicite, mantenendo eredità/ACL/invoker. Raccordo dei ruoli manuali, squadra, continuativi e giornalieri; responsabile senza login conservato nel conteggio, nessuna autorità operativa derivata dal solo organigramma. Il rapportino rifiuta flag incompleti con il parser esistente e conserva l'errore/riprova. 379 test/26 file PASS, 173 regressioni mirate/7 file PASS, 69 HTTP + 14 browser e 34 native PASS. Lint zero errori, un warning preesistente nel rapportino documentato. Non è completato il contratto Campo; nessuna readiness attivata e nessun dato/permissi reali aggiornato.
+
+
+## Continuazione delle fasi di Avanzamento
+
+Il checkpoint 993ac5062 ha superato tutti i 16 job ordinari della CI 47288455222: TypeScript, lint, build e replay fino alla 140000 (6.735 migrazioni + 74 storage). Restano il solo gate intenzionale 6/402, aggregate conseguente e i due deploy saltati.
+
+La bozza successiva completa la continuazione della prima pagina delle fasi con useInfiniteQuery e cache distinta per il nuovo formato. Le righe già visualizzate restano durante la lettura; un errore successivo lascia un avviso riprovabile e impedisce spunte su dati parziali. Controlli su ordine/cursore/duplicati e pagina successiva vuota per revoca. Le sottofasi dei genitori mostrati vengono lette in batch sequenziali di massimo 1.000 ID, senza una query per riga; un errore nel batch successivo non restituisce la checklist parziale. Nuovo comando tradotto nelle 10 lingue Campo.
+
+388 test/26 file PASS; 135 test/5 file per continuazione, checklist e coerenza cache PASS; 91 test/5 file per flussi e lingue PASS (sovrapposti). Lint mirato zero. TypeScript completo locale PASS zero (`typecheck-phase-pagination-v1.log`). Nessun cambiamento SQL aggiuntivo o readiness. Origin/main ha ricevuto nel frattempo otto commit su banca/scadenze/pagamenti: l'integrazione successiva richiede nuovo replay e CI, senza attribuire a questa copia gli esiti di quella unita.

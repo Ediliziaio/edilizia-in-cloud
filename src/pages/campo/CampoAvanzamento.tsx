@@ -1,4 +1,4 @@
-import { fetchAuthorizationFieldProgress } from "@/lib/authorization/api";
+import { fetchAuthorizationFieldProgress, type FieldProgressCursor } from "@/lib/authorization/api";
 import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
@@ -29,7 +29,7 @@ import { useMemo, useState } from "react";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2, Camera, Loader2, RefreshCcw, MapPin,
   ImageIcon, X, ChevronDown, ChevronUp,
@@ -125,16 +125,19 @@ export default function CampoAvanzamento() {
   // subappaltatore (order_campo_assignments) sia l'operaio (order_employees).
   // Query separate invece dell'embed annidato: gli embed PostgREST su tabelle
   // con RLS pesanti fanno esplodere il planning.
-  const fasiQuery = useQuery({
-    queryKey: ["campo-avanzamento-fasi", companyId, user?.id, orderFilter],
-    queryFn: async ({signal}): Promise<Fase[]> => {
-      const page=await fetchAuthorizationFieldProgress(companyId!,orderFilter,null,signal);
-      // Keep the existing first-page size. Load-more and the matching child
-      // pagination must be completed together before activating field bindings.
-      return page.rows;
+  const fasiQuery = useInfiniteQuery({
+    queryKey: ["campo-avanzamento-fasi", companyId, user?.id, orderFilter,"pagine"],
+    initialPageParam:null as FieldProgressCursor|null,
+    queryFn: ({signal,pageParam}) => fetchAuthorizationFieldProgress(companyId!,orderFilter,pageParam,signal),
+    getNextPageParam:page=>page.next??undefined,
+    select:({pages}):Fase[]=>{
+      const rows=pages.flatMap(page=>page.rows);
+      if(new Set(rows.map(row=>row.id)).size!==rows.length)throw Error("Elenco fasi non coerente. Riprova il caricamento.");
+      return rows;
     },
     enabled: !!user?.id && !!companyId,
     staleTime: 30_000,
+    retry:false,
   });
 
   const orderIds = useMemo(
@@ -203,6 +206,7 @@ export default function CampoAvanzamento() {
     retry: false,
   });
   const puoSpuntare = (fase: Fase): boolean => {
+    if(fasiQuery.isError||fasiQuery.isFetching)return false;
     const p = permessiQuery.data;
     if (!p || permessiQuery.isError) return false;
     if (p.regola === "tutti") return true;
@@ -360,7 +364,7 @@ export default function CampoAvanzamento() {
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-28 w-full" />
         </div>
-      ) : fasiQuery.isError ? (
+      ) : fasiQuery.isError && !totali ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-border py-10 text-center">
           <p className="text-sm font-medium">{t("Non riesco a caricare le fasi")}</p>
           <p className="text-xs text-muted-foreground">{t("Controlla la connessione e riprova.")}</p>
@@ -551,6 +555,13 @@ export default function CampoAvanzamento() {
           </section>
         ))
       )}
+      {!isLoading && totali>0 && fasiQuery.isError && <div role="alert" className="rounded-xl border p-3 text-sm">
+        <p>{t("Non riesco a caricare le fasi")}</p>
+        <Button variant="outline" disabled={fasiQuery.isFetching} onClick={()=>void fasiQuery.refetch()}>{t("Riprova")}</Button>
+      </div>}
+      {fasiQuery.hasNextPage && !fasiQuery.isError && <Button className="w-full" variant="outline" disabled={fasiQuery.isFetching} onClick={()=>void fasiQuery.fetchNextPage()}>
+        {fasiQuery.isFetchingNextPage&&<Loader2 aria-hidden="true" className="mr-2 size-4 animate-spin"/>}{t("Carica altre fasi")}
+      </Button>}
     </div>
   );
 }

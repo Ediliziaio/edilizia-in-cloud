@@ -207,7 +207,7 @@ it("preserves the progress DTO and sends only bounded company/order/cursor param
     },
     error: null,
   });
-  const page = await fetchAuthorizationFieldProgress("company", "order");
+  const page = await fetchAuthorizationFieldProgress("company", "o");
   expect(page.rows[0]).toMatchObject({
     id: "p",
     order_id: "o",
@@ -219,7 +219,7 @@ it("preserves the progress DTO and sends only bounded company/order/cursor param
   expect(page.next).toEqual({ id: "p", position: 0 });
   expect(rpc).toHaveBeenCalledWith("authorization_field_progress", {
     _company: "company",
-    _order: "order",
+    _order: "o",
     _after_position: null,
     _after_id: null,
     _limit: 1000,
@@ -231,6 +231,52 @@ it("propagates progress read denials without querying raw phases", async () => {
   rpc.mockResolvedValue({ data: null, error: denied });
   await expect(fetchAuthorizationFieldProgress("company")).rejects.toBe(denied);
   expect(from).not.toHaveBeenCalled();
+});
+it.each([
+  { rows: [{ id: "p", order_id: "foreign", position: 1 }], next: null },
+  { rows: [{ id: "p", order_id: "o", position: 0 }], next: null },
+  { rows: [], next: null },
+  {
+    rows: [
+      { id: "r", order_id: "o", position: 2 },
+      { id: "q", order_id: "o", position: 1 },
+    ],
+    next: null,
+  },
+])(
+  "rejects stale, foreign or non-advancing continuation pages %j",
+  async (data) => {
+    rpc.mockResolvedValue({ data, error: null });
+    await expect(
+      fetchAuthorizationFieldProgress("company", "o", { id: "p", position: 0 }),
+    ).rejects.toThrow(/Risposta dell’avanzamento/);
+    expect(from).not.toHaveBeenCalled();
+  },
+);
+it("keeps abort and the bounded cursor on a valid phase continuation", async () => {
+  const signal = new AbortController().signal;
+  const abortSignal = vi
+    .fn()
+    .mockResolvedValue({
+      data: { rows: [{ id: "q", order_id: "o", position: 0 }], next: null },
+      error: null,
+    });
+  rpc.mockReturnValue({ abortSignal });
+  const page = await fetchAuthorizationFieldProgress(
+    "company",
+    "o",
+    { id: "p", position: 0 },
+    signal,
+  );
+  expect(page.rows.map((row) => row.id)).toEqual(["q"]);
+  expect(abortSignal).toHaveBeenCalledWith(signal);
+  expect(rpc).toHaveBeenCalledWith("authorization_field_progress", {
+    _company: "company",
+    _order: "o",
+    _after_id: "p",
+    _after_position: 0,
+    _limit: 1000,
+  });
 });
 it.each(
   [
@@ -291,6 +337,47 @@ it("does not replace a failed pipeline selector with an unrestricted empty list"
 });
 
 import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
+it("reads more than a thousand shown parents in sequential bounded batches", async () => {
+  const phaseIds = Array.from({ length: 1001 }, (_, i) => "p" + i);
+  rpc
+    .mockResolvedValueOnce({
+      data: {
+        rows: [{ id: "s-first", phase_id: "p0", position: 0 }],
+        next: null,
+      },
+      error: null,
+    })
+    .mockResolvedValueOnce({
+      data: {
+        rows: [{ id: "s-last", phase_id: "p1000", position: 0 }],
+        next: null,
+      },
+      error: null,
+    });
+  expect(
+    (await leggiSottofasiAvanzamento("company", phaseIds)).map((row) => row.id),
+  ).toEqual(["s-first", "s-last"]);
+  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc.mock.calls[0][1]._phases).toEqual(phaseIds.slice(0, 1000));
+  expect(rpc.mock.calls[1][1]._phases).toEqual(["p1000"]);
+  expect(rpc.mock.calls[1][1]._after_id).toBeNull();
+});
+it("does not return a partial checklist when a later parent batch is denied", async () => {
+  const denied = { code: "42501", message: "revoked" };
+  rpc
+    .mockResolvedValueOnce({
+      data: { rows: [{ id: "s", phase_id: "p0", position: 0 }], next: null },
+      error: null,
+    })
+    .mockResolvedValueOnce({ data: null, error: denied });
+  await expect(
+    leggiSottofasiAvanzamento(
+      "company",
+      Array.from({ length: 1001 }, (_, i) => "p" + i),
+    ),
+  ).rejects.toBe(denied);
+  expect(from).not.toHaveBeenCalled();
+});
 it("loads every progress child page without raw fallbacks or changing the normalized checklist", async () => {
   rpc
     .mockResolvedValueOnce({

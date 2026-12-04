@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Carica altre fasi": "Ngarko faza të tjera",
   "Riepilogo economico": "Përmbledhje financiare",
   "Composizione aggiunta: completa quantità e costi.": "Përbërja u shtua: plotëso sasitë dhe kostot.",
   "I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.": "Të dhënat kanë ndryshuar. Gjenero një përbërje të re për zërin e përditësuar.",

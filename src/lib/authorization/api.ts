@@ -235,6 +235,7 @@ export async function fetchAuthorizationFieldProgress(
   const rows: unknown[] = data.rows;
   if (
     !rows.every(isPlainRecord) ||
+    rows.length > 1000 ||
     rows.some(
       (row) =>
         typeof row.id !== "string" ||
@@ -244,6 +245,20 @@ export async function fetchAuthorizationFieldProgress(
     new Set(rows.map((row) => row.id)).size !== rows.length
   )
     throw malformed();
+  if (cursor && !rows.length) throw malformed();
+  let previous = cursor;
+  for (const row of rows) {
+    const current = { id: row.id as string, position: row.position as number };
+    if (
+      (orderId && row.order_id !== orderId) ||
+      (previous &&
+        (current.position < previous.position ||
+          (current.position === previous.position &&
+            current.id <= previous.id)))
+    )
+      throw malformed();
+    previous = current;
+  }
   const next = data.next;
   let parsedCursor: FieldProgressCursor | null = null;
   if (next !== null) {
