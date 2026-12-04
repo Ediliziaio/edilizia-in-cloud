@@ -1,4 +1,5 @@
 import { chiaveSottofasiCommessa, leggiSottofasiCommessa, leggiQuantitaSottofasi } from "@/lib/campo/sottofasiCommessa";
+import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Rapportino giornaliero, diverso per chi lo compila:
@@ -271,7 +272,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       // Capocantiere della commessa, caposquadra di una squadra che ci lavora.
       const { data, error } = await supabase.rpc("campo_mio_ruolo", { p_order_id: orderId! });
       if (error) throw error;
-      const r = (data ?? {}) as { capocantiere?: boolean; esiste_capo?: boolean; caposquadra?: boolean };
+      const r = leggiRuoloOperativoCampo(data);
       return {
         isCapocantiere: !!r.capocantiere,
         esisteCapo: !!r.esiste_capo,

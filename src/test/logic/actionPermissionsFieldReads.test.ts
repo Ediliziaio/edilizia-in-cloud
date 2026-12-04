@@ -14,6 +14,7 @@ import {
   authorizationFieldReadFixture,
   authorizationFieldLegacyPhaseReaderFixture,
   authorizationFieldLegacyQuantityReaderFixture,
+  authorizationFieldLegacyRoleReaderFixture,
 } from "../fixtures/authorizationField";
 let db: PGlite;
 const O = "60000000-0000-4000-8000-000000000001",
@@ -153,9 +154,16 @@ beforeAll(async () => {
   );
   await db.exec(authorizationFieldReadFixture);
   await db.exec(authorizationFieldLegacyQuantityReaderFixture);
+  await db.exec(authorizationFieldLegacyRoleReaderFixture);
   await db.exec(
     readFileSync(
       "supabase/migrations/20290809130000_action_permissions_field_existing_quantities_rpc.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290809140000_action_permissions_field_existing_role_rpc.sql",
       "utf8",
     ),
   );
@@ -1039,6 +1047,309 @@ describe("existing public quantity RPC", () => {
       ).rejects.toThrow(/source changed/);
       await db.exec(
         "ROLLBACK TO SAVEPOINT changed_quantity_source;RELEASE SAVEPOINT changed_quantity_source",
+      );
+    }),
+  );
+});
+
+describe("existing public field role RPC", () => {
+  const H = "60000000-0000-4000-8000-000000000010",
+    H2 = "60000000-0000-4000-8000-000000000011",
+    T = "60000000-0000-4000-8000-000000000012",
+    G = "60000000-0000-4000-8000-000000000013",
+    I = "60000000-0000-4000-8000-000000000014";
+  const role = () =>
+    val("SELECT public.campo_mio_ruolo($1)", [O]) as Promise<
+      Record<string, unknown>
+    >;
+  const nobody = {
+    capocantiere: false,
+    esiste_capo: false,
+    caposquadra: false,
+  };
+  const people = async () =>
+    q(
+      "INSERT INTO hr_profili(id,company_id,user_id) VALUES($1,$2,$3),($4,$2,NULL)",
+      [H, A, U, H2],
+    );
+  it(
+    "retains the inherited role source and its RLS denial",
+    isolated(async () => {
+      await actor();
+      expect(await role()).toEqual(
+        await val("SELECT public.commercial_guard_rpc_770003($1)", [O]),
+      );
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await actor();
+      expect(await role()).toBeNull();
+    }),
+  );
+  it(
+    "reads only operational booleans independently from CRM visibility",
+    isolated(async () => {
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await override();
+      expect(await role()).toEqual(nobody);
+      expect(
+        await val("SELECT public.authorization_field_role_override($1)", [O]),
+      ).toEqual(nobody);
+    }),
+  );
+  it(
+    "distinguishes a named coordinator from an ordinary phase worker",
+    isolated(async () => {
+      await q(
+        "INSERT INTO order_campo_assignments(company_id,order_id,user_id,is_capocantiere) VALUES($1,$2,$3,true)",
+        [A, O, AUTH_ADMIN],
+      );
+      await override();
+      expect(await role()).toEqual({ ...nobody, esiste_capo: true });
+      await owner();
+      await q(
+        "UPDATE order_campo_assignments SET is_capocantiere=true WHERE user_id=$1",
+        [U],
+      );
+      await actor();
+      expect(await role()).toEqual({
+        ...nobody,
+        capocantiere: true,
+        esiste_capo: true,
+      });
+    }),
+  );
+  it(
+    "rechecks an ongoing custom responsibility and its revocation",
+    isolated(async () => {
+      await people();
+      await q(
+        "INSERT INTO programmazione_incarichi_cantiere(company_id,order_id,hr_profilo_id,ruolo) VALUES($1,$2,$3,'responsabile_personalizzato')",
+        [A, O, H],
+      );
+      await override();
+      expect(await role()).toEqual({
+        ...nobody,
+        capocantiere: true,
+        esiste_capo: true,
+      });
+      await owner();
+      await q("UPDATE programmazione_incarichi_cantiere SET attivo=false");
+      await actor();
+      expect(await role()).toEqual(nobody);
+    }),
+  );
+  it(
+    "does not mistake a responsible person without a login for an absent coordinator",
+    isolated(async () => {
+      await people();
+      await q(
+        "INSERT INTO programmazione_incarichi_cantiere(company_id,order_id,hr_profilo_id,ruolo,fino_chiusura) VALUES($1,$2,$3,'responsabile',true)",
+        [A, O, H2],
+      );
+      await override();
+      expect(await role()).toEqual({ ...nobody, esiste_capo: true });
+      await owner();
+      await q("UPDATE orders SET status='chiuso' WHERE id=$1", [O]);
+      await actor();
+      expect(await role()).toEqual(nobody);
+      await owner();
+      await q(
+        "UPDATE programmazione_incarichi_cantiere SET fino_chiusura=false,dal=(now() AT TIME ZONE 'Europe/Rome')::date+1",
+      );
+      await actor();
+      expect(await role()).toEqual(nobody);
+      await owner();
+      await q(
+        "UPDATE programmazione_incarichi_cantiere SET dal=NULL,al=(now() AT TIME ZONE 'Europe/Rome')::date-1",
+      );
+      await actor();
+      expect(await role()).toEqual(nobody);
+    }),
+  );
+  it(
+    "recognizes the team coordinator without promoting all team members",
+    isolated(async () => {
+      await people();
+      await q(
+        "INSERT INTO external_teams(id,company_id,kind,responsabile_hr_profilo_id) VALUES($1,$2,'interna',$3)",
+        [T, A, H2],
+      );
+      await q(
+        "INSERT INTO squadre_componenti(company_id,squadra_id,hr_profilo_id) VALUES($1,$2,$3)",
+        [A, T, H],
+      );
+      await q(
+        "INSERT INTO squadre_commesse(company_id,squadra_id,order_id,phase_id,capocantiere) VALUES($1,$2,$3,$4,true)",
+        [A, T, O, F],
+      );
+      await override();
+      expect(await role()).toEqual({ ...nobody, esiste_capo: true });
+      await owner();
+      await q(
+        "UPDATE external_teams SET responsabile_hr_profilo_id=$1 WHERE id=$2",
+        [H, T],
+      );
+      await actor();
+      expect(await role()).toEqual({
+        capocantiere: true,
+        esiste_capo: true,
+        caposquadra: true,
+      });
+      await owner();
+      await q("UPDATE external_teams SET is_active=false");
+      await actor();
+      expect(await role()).toEqual(nobody);
+    }),
+  );
+  it(
+    "counts only today's published daily coordinator on the actual intervention",
+    isolated(async () => {
+      await people();
+      await q(
+        "INSERT INTO programmazione_giornate(id,company_id,giorno,stato) VALUES($1,$2,(now() AT TIME ZONE 'Europe/Rome')::date,'bozza')",
+        [G, A],
+      );
+      await q(
+        "INSERT INTO programmazione_interventi(id,company_id,giornata_id,order_id,fase_id,capo_hr_profilo_id) VALUES($1,$2,$3,$4,$5,$6)",
+        [I, A, G, O, F, H2],
+      );
+      await q(
+        "INSERT INTO programmazione_persone(intervento_id,company_id,hr_profilo_id) VALUES($1,$2,$3)",
+        [I, A, H2],
+      );
+      await override();
+      expect(await role()).toEqual(nobody);
+      await owner();
+      await q("UPDATE programmazione_giornate SET stato='pubblicata'");
+      await actor();
+      expect(await role()).toEqual({ ...nobody, esiste_capo: true });
+      await owner();
+      await q("DELETE FROM programmazione_persone");
+      await actor();
+      expect(await role()).toEqual(nobody);
+      await owner();
+      await q(
+        "INSERT INTO programmazione_persone(intervento_id,company_id,hr_profilo_id) VALUES($1,$2,$3)",
+        [I, A, H2],
+      );
+      await q("UPDATE programmazione_giornate SET giorno=giorno+1");
+      await actor();
+      expect(await role()).toEqual(nobody);
+    }),
+  );
+  it(
+    "retains explicit denial, readiness and assignment checks at the old name",
+    isolated(async () => {
+      await override("deny");
+      await rejectsRead(role);
+      await override("allow", "assigned", false);
+      await rejectsRead(role);
+      await override();
+      await owner();
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await actor();
+      await rejectsRead(role);
+    }),
+  );
+  it(
+    "does not derive operational authority from an HR hierarchy alone",
+    isolated(async () => {
+      await people();
+      await q("UPDATE hr_profili SET responsabile_id=$1 WHERE id=$2", [H2, H]);
+      await override();
+      expect(await role()).toEqual(nobody);
+    }),
+  );
+  it(
+    "ignores foreign-company, ceased and expired coordinator sources",
+    isolated(async () => {
+      await people();
+      await q(
+        "INSERT INTO programmazione_incarichi_cantiere(company_id,order_id,hr_profilo_id,ruolo) VALUES($1,$2,$3,'responsabile')",
+        [B, O, H2],
+      );
+      await override();
+      expect(await role()).toEqual(nobody);
+      await owner();
+      await q("UPDATE programmazione_incarichi_cantiere SET company_id=$1", [
+        A,
+      ]);
+      await q(
+        "UPDATE hr_profili SET data_cessazione=(now() AT TIME ZONE 'Europe/Rome')::date-1 WHERE id=$1",
+        [H2],
+      );
+      await actor();
+      expect(await role()).toEqual(nobody);
+      await owner();
+      await q("UPDATE hr_profili SET data_cessazione=NULL WHERE id=$1", [H2]);
+      await q(
+        "UPDATE programmazione_incarichi_cantiere SET al=(now() AT TIME ZONE 'Europe/Rome')::date-1",
+      );
+      await actor();
+      expect(await role()).toEqual(nobody);
+    }),
+  );
+  it(
+    "leaves trusted service, source guards and ACL intact",
+    isolated(async () => {
+      await override("deny");
+      await owner();
+      await db.exec("SET ROLE service_role");
+      expect(await role()).toEqual(
+        await val("SELECT public.commercial_guard_rpc_770003($1)", [O]),
+      );
+      await owner();
+      expect(
+        await val(
+          "SELECT prosecdef FROM pg_proc WHERE oid='public.campo_mio_ruolo(uuid)'::regprocedure",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('anon','public.campo_mio_ruolo(uuid)','EXECUTE')",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('authenticated','private.authorization_field_has_coordinator(uuid,uuid,date)','EXECUTE')",
+        ),
+      ).toBe(false);
+      await q("SELECT set_config('authorization.test_restricted','true',true)");
+      await db.exec(
+        "SET ROLE service_role;SAVEPOINT original_field_role_guard",
+      );
+      await expect(role()).rejects.toMatchObject({
+        code: "42501",
+        message: "Authenticated resource-aware reader required",
+      });
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT original_field_role_guard;RELEASE SAVEPOINT original_field_role_guard",
+      );
+    }),
+  );
+  it(
+    "refuses an unknown role dispatcher source",
+    isolated(async () => {
+      await db.exec("SAVEPOINT changed_field_role_source");
+      await db.exec(
+        "CREATE OR REPLACE FUNCTION public.campo_mio_ruolo(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE AS 'BEGIN RETURN NULL;END'",
+      );
+      const sql = readFileSync(
+        "supabase/migrations/20290809140000_action_permissions_field_existing_role_rpc.sql",
+        "utf8",
+      );
+      await expect(
+        db.exec(
+          sql.slice(sql.indexOf("DO $guard$"), sql.lastIndexOf("COMMIT;")),
+        ),
+      ).rejects.toThrow(/source changed/);
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT changed_field_role_source;RELEASE SAVEPOINT changed_field_role_source",
       );
     }),
   );

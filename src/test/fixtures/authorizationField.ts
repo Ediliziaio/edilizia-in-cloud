@@ -97,3 +97,17 @@ CREATE OR REPLACE FUNCTION public.campo_quantita_sottofasi(p_order_id uuid) RETU
 REVOKE ALL ON FUNCTION public.campo_quantita_sottofasi(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.campo_quantita_sottofasi(uuid) TO authenticated,service_role;
 `;
+
+/** Controlled inherited role source, keeping the real public dispatcher frame. */
+export const authorizationFieldLegacyRoleReaderFixture = String.raw`
+CREATE FUNCTION public.commercial_guard_rpc_770003(p_order_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER AS $$
+ SELECT jsonb_build_object('capocantiere',false,'esiste_capo',true,'caposquadra',false) WHERE EXISTS(SELECT 1 FROM public.order_work_phases f WHERE f.order_id=p_order_id)
+$$;
+REVOKE ALL ON FUNCTION public.commercial_guard_rpc_770003(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.commercial_guard_rpc_770003(uuid) TO authenticated,service_role;
+CREATE FUNCTION private.commercial_rls_rpc_770003(p_order_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER AS $$SELECT public.commercial_guard_rpc_770003(p_order_id)$$;
+GRANT EXECUTE ON FUNCTION private.commercial_rls_rpc_770003(uuid) TO authenticated,service_role;
+CREATE FUNCTION public.campo_mio_ruolo(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path='' AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_770003($1); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_770003($1); ELSE RETURN public.commercial_guard_rpc_770003($1); END IF;END $function$;
+REVOKE ALL ON FUNCTION public.campo_mio_ruolo(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.campo_mio_ruolo(uuid) TO authenticated,service_role;
+`;

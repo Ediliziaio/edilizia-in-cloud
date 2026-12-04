@@ -58,6 +58,8 @@ export async function verifyFieldHttp(db, rpc, check) {
     rpc("campo_mie_fasi", { p_order_id: O }, { subject: U });
   const existingQuantities = () =>
     rpc("campo_quantita_sottofasi", { p_order_id: O }, { subject: U });
+  const existingRole = () =>
+    rpc("campo_mio_ruolo", { p_order_id: O }, { subject: U });
   const quantitySignature = (rows) =>
     rows
       .map((row) => JSON.stringify([row.subphase_id, row.quantita, row.unita]))
@@ -85,6 +87,13 @@ export async function verifyFieldHttp(db, rpc, check) {
     });
   const inherited = await read();
   const oldInherited = await existingPhases();
+  const roleInherited = await existingRole();
+  check(
+    "Existing role RPC retains the inherited responsibility source",
+    roleInherited.status === 200 &&
+      roleInherited.data.esiste_capo === true &&
+      roleInherited.data.capocantiere === false,
+  );
   check(
     "Existing phase timeline retains its inherited rows and team metadata",
     oldInherited.status === 200 &&
@@ -200,6 +209,16 @@ export async function verifyFieldHttp(db, rpc, check) {
   );
   const assigned = await read();
   const oldAssigned = await existingPhases();
+  const assignedRole = await existingRole();
+  check(
+    "Explicit field role projects only the three actual responsibility booleans",
+    assignedRole.status === 200 &&
+      assignedRole.data.capocantiere === false &&
+      assignedRole.data.esiste_capo === false &&
+      assignedRole.data.caposquadra === false &&
+      Object.keys(assignedRole.data).sort().join(",") ===
+        "capocantiere,caposquadra,esiste_capo",
+  );
   check(
     "Existing public phase RPC honors the explicit assignment scope",
     oldAssigned.status === 200 &&
@@ -213,6 +232,13 @@ export async function verifyFieldHttp(db, rpc, check) {
     [O, U],
   );
   const coordinator = await existingPhases();
+  const coordinatorRole = await existingRole();
+  check(
+    "Named operational coordination is still recognized with hidden CRM sources",
+    coordinatorRole.status === 200 &&
+      coordinatorRole.data.capocantiere === true &&
+      coordinatorRole.data.esiste_capo === true,
+  );
   check(
     "Coordination visibility does not mark unassigned work as personal execution",
     coordinator.status === 200 &&
@@ -302,6 +328,11 @@ export async function verifyFieldHttp(db, rpc, check) {
     );
   }
   const oldParentDenied = await existingQuantities();
+  const oldRoleDenied = await existingRole();
+  check(
+    "Old responsibility entry cannot bypass an explicit phase denial",
+    oldRoleDenied.status === 403 && oldRoleDenied.data.code === "42501",
+  );
   check(
     "Existing quantity entry cannot bypass an explicit parent denial",
     oldParentDenied.status === 403 && oldParentDenied.data.code === "42501",
@@ -333,6 +364,11 @@ export async function verifyFieldHttp(db, rpc, check) {
   const emptyProgress = await progress();
   const oldRevoked = await existingPhases();
   const oldQuantityRevoked = await existingQuantities();
+  const oldRoleRevoked = await existingRole();
+  check(
+    "Old responsibility entry rechecks removed assignments",
+    oldRoleRevoked.status === 403,
+  );
   check(
     "Existing quantity entry rechecks removed assignments",
     oldQuantityRevoked.status === 403,

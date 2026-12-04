@@ -101,3 +101,10 @@ Main bac443687 (banca/WhatsApp) integrata soltanto nel candidato e0e11008b. Cons
 Nuova 130000, mai applicata: adattatore finito della sola campo_quantita_sottofasi. Il dispatcher resta invoker, ACL e ramo ereditato invariati; la concessione esplicita segue le assegnazioni e i divieti del padre/figlio, mentre una regola solo sul padre conserva la RLS originale dei figli. Il contesto privato 080000 ora verifica il padre anche per chiamate dirette ai due helper positivi pubblici: prima il raccordo era nella sola facade, lasciando scoperto quel percorso diretto.
 
 49 test SQL read PASS, 357 test/25 file del gruppo permessi PASS; il test pipeline è verificato a parte. PostgreSQL nativo 34 controlli PASS; API reale 64 controlli HTTP e browser reale 14 PASS (`test-http-browser-quantity-rpc-v2.log`). Il primo confronto HTTP falliva per l'ordine delle chiavi JSON, non per i valori: corretto confrontando ID/quantità/unità e documentato nel log v1. Lint mirato zero. La 130000 richiede ancora il replay completo; nessuna readiness anticipata, nessun accesso/dato live modificato.
+
+
+## Quantità verificate in CI e ruolo operativo locale
+
+CI 47284685768 su 1d0258521 terminata: 16 job ordinari PASS, TypeScript/lint/build e replay fino alla 130000 (6.734 migrazioni applicative + 74 storage, network none, cron non eseguito). Copertura intenzionale 6/402 ancora blocca access/aggregate, entrambi i deploy saltati.
+
+140000 locale chiude il vecchio nome campo_mio_ruolo per le regole operative esplicite, mantenendo eredità/ACL/invoker. Raccordo dei ruoli manuali, squadra, continuativi e giornalieri; responsabile senza login conservato nel conteggio, nessuna autorità operativa derivata dal solo organigramma. Il rapportino rifiuta flag incompleti con il parser esistente e conserva l'errore/riprova. 379 test/26 file PASS, 173 regressioni mirate/7 file PASS, 69 HTTP + 14 browser e 34 native PASS. Lint zero errori, un warning preesistente nel rapportino documentato. Non è completato il contratto Campo; nessuna readiness attivata e nessun dato/permissi reali aggiornato.
