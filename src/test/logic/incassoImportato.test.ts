@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { preparaIncassoImportato } from '@/lib/fatturazione/incassoImportato';
 const dati={importo:30,data:'2026-01-03',metodo:'cash'};
-const ok={data:{esito:'registrato',pagamento_id:'payment',replayed:false},error:null};
+const ok={data:{esito:'registrato',pagamento_id:'payment',replayed:false},error:null as null};
 beforeEach(()=>sessionStorage.clear());
 describe('incasso importato: esiti incerti e separazione richieste',()=>{
  it('retry e reload conservano la chiave fino alla conferma del chiamante',async()=>{

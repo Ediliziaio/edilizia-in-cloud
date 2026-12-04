@@ -293,7 +293,7 @@ describe("Nuovo ordine d'acquisto dalla commessa", () => {
     await waitFor(() => expect(state.richieste).toHaveLength(1));
   });
   it("riaprendo il dialog recupera il payload persistito senza nuovi dati o upload", async () => {
-    const payload={p_company_id:"co",p_order_id:"o1",p_supplier_id:"s1",p_request_id:"persistita",p_testata:{origine:"telefono"},p_righe:[{description:"Originale",quantity:1,unit_price:10,vat_rate:22}],p_source_sha256:null};
+    const payload={p_company_id:"co",p_order_id:"o1",p_supplier_id:"s1",p_request_id:"persistita",p_testata:{origine:"telefono"},p_righe:[{description:"Originale",quantity:1,unit_price:10,vat_rate:22}],p_source_sha256:null as string|null};
     sessionStorage.setItem("oda-creazione-v1:co:u:o1",JSON.stringify(payload));
     disegna();
     await waitFor(() => expect(screen.getByRole("button",{name:"Recupera esito"})).toBeEnabled());
