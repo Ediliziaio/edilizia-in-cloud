@@ -86,6 +86,92 @@ export async function verifyFieldHttp(db, rpc, check, api) {
       },
     });
   const inherited = await read();
+  const sitePage = (extra = {}, identity = { subject: U }) =>
+    rpc(
+      "authorization_field_sites",
+      { _company: A, _limit: 1, ...extra },
+      identity,
+    );
+  const inheritedSites = await sitePage();
+  check(
+    "Unified site headers retain the native assignment sources and omit amounts",
+    inheritedSites.status === 200 &&
+      inheritedSites.data.mode === "inherit" &&
+      inheritedSites.data.rows.length === 1 &&
+      inheritedSites.data.rows[0].id === O &&
+      inheritedSites.data.rows[0].sources.length === 2 &&
+      !("reserved_amount" in inheritedSites.data.rows[0].order) &&
+      !("commercial_pipeline_id" in inheritedSites.data.rows[0].order),
+  );
+  const anonymousSites = await sitePage({}, { anonymous: true });
+  check(
+    "Anonymous callers cannot request operational site headers",
+    anonymousSites.status === 401 || anonymousSites.status === 403,
+  );
+  const unboundedSites = await rpc(
+    "authorization_field_sites_override",
+    { _company: A, _order: null, _after: null, _limit: null },
+    { subject: U },
+  );
+  check(
+    "The directly callable site helper also rejects an unbounded page",
+    unboundedSites.status === 400 && unboundedSites.data.code === "22023",
+  );
+  await db.query(
+    "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.1'",
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [
+      JSON.stringify({
+        version: 1,
+        actions: {
+          "trasversale.5.1": { decision: "allow", scope: "assigned" },
+        },
+      }),
+      U,
+      A,
+    ],
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
+    [A],
+  );
+  const assignedSites = await sitePage();
+  check(
+    "An explicit operational site header does not require the private CRM source",
+    assignedSites.status === 200 &&
+      assignedSites.data.mode === "assigned" &&
+      assignedSites.data.rows.length === 1 &&
+      assignedSites.data.rows[0].id === O &&
+      assignedSites.data.rows[0].sources[0].kind === "operational" &&
+      assignedSites.data.rows[0].is_capocantiere === false,
+  );
+  const foreignSite = await sitePage({ _company: B });
+  check(
+    "A foreign tenant cannot receive a site header from a persisted company rule",
+    foreignSite.status === 200 && foreignSite.data.rows.length === 0,
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,trasversale.5.1,decision}','\"deny\"') WHERE user_id=$1 AND company_id=$2",
+    [U, A],
+  );
+  const deniedSites = await sitePage();
+  check(
+    "An explicit site denial is an authorization error without a legacy projection",
+    deniedSites.status === 403 && deniedSites.data.code === "42501",
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=NULL WHERE user_id=$1 AND company_id=$2",
+    [U, A],
+  );
+  await db.query(
+    "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id='trasversale.5.1'",
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET visible=true WHERE company_id=$1",
+    [A],
+  );
   const oldInherited = await existingPhases();
   const roleInherited = await existingRole();
   check(

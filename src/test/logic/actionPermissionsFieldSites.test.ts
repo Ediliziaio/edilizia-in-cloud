@@ -1,0 +1,434 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import {
+  authorizationDatabaseFixture,
+  AUTH_COMPANY_A as A,
+  AUTH_COMPANY_B as B,
+  AUTH_STAFF as U,
+  AUTH_ADMIN,
+} from "../fixtures/authorizationDatabase";
+import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
+import { authorizationLegacyTriggerFixture } from "../fixtures/authorizationLegacyTrigger";
+import {
+  authorizationFieldFixture,
+  authorizationFieldReadFixture,
+  authorizationFieldLegacyPhaseReaderFixture,
+  authorizationFieldLegacyQuantityReaderFixture,
+  authorizationFieldLegacyRoleReaderFixture,
+} from "../fixtures/authorizationField";
+import { authorizationFieldStateFixture } from "../fixtures/authorizationFieldState";
+import { authorizationFieldReportFixture } from "../fixtures/authorizationFieldReports";
+import { authorizationFieldRollupFenceFixture } from "../fixtures/authorizationFieldRollup";
+import { authorizationFieldSitesFixture } from "../fixtures/authorizationFieldSites";
+
+const O = "af190000-0000-4000-8000-000000000001",
+  O2 = "af190000-0000-4000-8000-000000000002",
+  OB = "af190000-0000-4000-8000-000000000003",
+  F = "af190000-0000-4000-8000-000000000004",
+  E = "af190000-0000-4000-8000-000000000005",
+  SUB = "af190000-0000-4000-8000-000000000006",
+  SHEET = "af190000-0000-4000-8000-000000000007",
+  TEAM = "af190000-0000-4000-8000-000000000008";
+let db: PGlite;
+const q = (sql: string, args: unknown[] = []) => db.query(sql, args);
+const val = async <T = unknown>(
+  sql: string,
+  args: unknown[] = [],
+): Promise<T> =>
+  Object.values((await q(sql, args)).rows[0] as Record<string, T>)[0];
+const owner = () => db.exec("RESET ROLE");
+const actor = async (id = U) => {
+  await owner();
+  await q("SELECT set_config('request.jwt.claim.sub',$1,true)", [id]);
+  await db.exec("SET LOCAL ROLE authenticated");
+};
+const isolated = (fn: () => Promise<void>) => async () => {
+  await owner();
+  await db.exec("BEGIN");
+  try {
+    await fn();
+  } finally {
+    await db.exec("ROLLBACK");
+    await owner();
+  }
+};
+interface SitePage {
+  mode: string;
+  actor: string;
+  company: string;
+  rows: {
+    id: string;
+    order_id: string;
+    is_capocantiere: boolean;
+    sources: { kind: string; id: string }[];
+    order: Record<string, unknown>;
+  }[];
+  next: string | null;
+}
+const sites = (
+  order: string | null = null,
+  after: string | null = null,
+  limit: number | null = 200,
+) =>
+  val<SitePage>("SELECT public.authorization_field_sites($1,$2,$3,$4)", [
+    A,
+    order,
+    after,
+    limit,
+  ]);
+const deny = async (fn: () => Promise<unknown>, code = "42501") => {
+  await db.exec("SAVEPOINT rejected");
+  await expect(fn()).rejects.toMatchObject({ code });
+  await db.exec("ROLLBACK TO SAVEPOINT rejected;RELEASE SAVEPOINT rejected");
+};
+const policy = async (decision = "allow", ready = true, scope = "assigned") => {
+  await owner();
+  await q(
+    "UPDATE private.authorization_actions SET binding_ready=$1,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.1'",
+    [ready],
+  );
+  await q(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [
+      JSON.stringify({
+        version: 1,
+        actions: { "trasversale.5.1": { decision, scope } },
+      }),
+      U,
+      A,
+    ],
+  );
+  await actor();
+};
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(
+    authorizationDatabaseFixture() +
+      authorizationLocationsFixture +
+      authorizationFieldFixture +
+      authorizationFieldReadFixture +
+      authorizationLegacyTriggerFixture() +
+      authorizationFieldLegacyPhaseReaderFixture +
+      authorizationFieldLegacyQuantityReaderFixture +
+      authorizationFieldLegacyRoleReaderFixture +
+      authorizationFieldStateFixture +
+      authorizationFieldReportFixture +
+      authorizationFieldRollupFenceFixture +
+      authorizationFieldSitesFixture,
+  );
+  for (const [v, n] of [
+    ["010000", "compatibility"],
+    ["020000", "runtime"],
+    ["030000", "delegation"],
+    ["040000", "resource_bindings"],
+    ["050000", "field_scopes"],
+    ["060000", "preserve_inherited"],
+    ["070000", "field_reads"],
+    ["080000", "field_children"],
+    ["090000", "field_assignment_batch"],
+    ["100000", "field_progress_reads"],
+    ["110000", "field_progress_children"],
+    ["120000", "field_existing_phase_rpc"],
+    ["130000", "field_existing_quantities_rpc"],
+    ["140000", "field_existing_role_rpc"],
+    ["150000", "field_raw_reads"],
+    ["160000", "field_state_commands"],
+    ["170000", "field_report_scope"],
+    ["180000", "field_progress_rollup"],
+    ["190000", "field_sites"],
+  ])
+    await db.exec(
+      readFileSync(
+        `supabase/migrations/20290809${v}_action_permissions_${n}.sql`,
+        "utf8",
+      ),
+    );
+  await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [U]);
+  await q(
+    "INSERT INTO orders(id,company_id,order_code,description,status,indirizzo_lavori,work_lat,work_lng) VALUES($1,$4,'10','Assigned operational title','in_corso','Site address',45,9),($2,$4,'2','Other site','in_corso',NULL,NULL,NULL),($3,$5,'B','Other company','in_corso',NULL,NULL,NULL)",
+    [O, O2, OB, A, B],
+  );
+  await q(
+    "INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",
+    [F, A, O],
+  );
+  await q("INSERT INTO employees(id,company_id,user_id) VALUES($1,$2,$3)", [
+    E,
+    A,
+    U,
+  ]);
+  await q(
+    "INSERT INTO order_employees(order_id,employee_id,phase_id) VALUES($1,$2,$3)",
+    [O, E, F],
+  );
+  await q(
+    "INSERT INTO order_campo_assignments(company_id,order_id,user_id,da_lavori) VALUES($1,$2,$3,true)",
+    [A, O, U],
+  );
+  await q(
+    "INSERT INTO private.authorization_test_field_source(company_id,visible,children_visible) VALUES($1,true,true),($2,true,true)",
+    [A, B],
+  );
+}, 30000);
+afterAll(async () => {
+  await db?.close();
+});
+describe("bounded operational site headers", () => {
+  it(
+    "keeps native RLS, all source IDs and operational columns for unchanged users",
+    isolated(async () => {
+      await actor();
+      const p = await sites();
+      expect(p.mode).toBe("inherit");
+      expect(p.actor).toBe(U);
+      expect(p.rows.map((r) => r.id)).toEqual([O]);
+      expect(p.rows[0].sources.map((s) => s.kind).sort()).toEqual([
+        "direct",
+        "employee",
+      ]);
+      expect(p.rows[0].order.description).toBe("Assigned operational title");
+      expect(p.rows[0].order).not.toHaveProperty("reserved_amount");
+      expect(p.rows[0].order).not.toHaveProperty("commercial_pipeline_id");
+    }),
+  );
+  it(
+    "does not turn a hidden legacy order into an owned fallback",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await actor();
+      expect((await sites()).rows).toEqual([]);
+    }),
+  );
+  it(
+    "keeps legacy inactive employee rows if the existing RLS permits them",
+    isolated(async () => {
+      await q("UPDATE employees SET is_active=false WHERE id=$1", [E]);
+      await q("DELETE FROM order_campo_assignments WHERE order_id=$1", [O]);
+      await actor();
+      expect((await sites()).rows.map((r) => r.id)).toEqual([O]);
+    }),
+  );
+  it(
+    "keeps active contracts and team sources independently, without a chief promotion",
+    isolated(async () => {
+      await q(
+        "INSERT INTO subappaltatori(id,company_id,user_id) VALUES($1,$2,$3)",
+        [SUB, A, U],
+      );
+      await q(
+        "INSERT INTO subappaltatori_sicurezza(id,company_id,campo_subappaltatore_id) VALUES($1,$2,$3)",
+        [SHEET, A, SUB],
+      );
+      await q(
+        "INSERT INTO contratti_subappalto(id,company_id,order_id,subappaltatore_id) VALUES(gen_random_uuid(),$1,$2,$3)",
+        [A, O2, SHEET],
+      );
+      await q(
+        "INSERT INTO external_teams(id,company_id,subappaltatore_id) VALUES($1,$2,$3)",
+        [TEAM, A, SUB],
+      );
+      await q(
+        "INSERT INTO order_external_teams(order_id,external_team_id) VALUES($1,$2)",
+        [O2, TEAM],
+      );
+      await actor();
+      const r = (await sites()).rows[1];
+      expect(r.id).toBe(O2);
+      expect(r.sources.map((s) => s.kind).sort()).toEqual([
+        "contract",
+        "subcontractor_team",
+      ]);
+      expect(r.is_capocantiere).toBe(false);
+    }),
+  );
+  it(
+    "preserves source-aware scheduling headers when ordinary orders are hidden",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await q(
+        "INSERT INTO private.authorization_test_site_ongoing VALUES($1,$2,$3::jsonb)",
+        [
+          U,
+          A,
+          JSON.stringify([
+            {
+              id: O2,
+              company_id: A,
+              user_id: U,
+              description: "Scheduling header",
+              is_capocantiere: true,
+              secret: "must not leak",
+            },
+          ]),
+        ],
+      );
+      await actor();
+      const r = (await sites()).rows[0];
+      expect(r.id).toBe(O2);
+      expect(r.is_capocantiere).toBe(true);
+      expect(r.order.description).toBe("Scheduling header");
+      expect(r.order).not.toHaveProperty("secret");
+    }),
+  );
+  it(
+    "pages by authorized IDs only, with no duplicate header or source loss",
+    isolated(async () => {
+      await q(
+        "INSERT INTO order_campo_assignments(company_id,order_id,user_id) VALUES($1,$2,$3)",
+        [A, O2, U],
+      );
+      await actor();
+      const p = await sites(null, null, 1);
+      expect(p.rows.map((r) => r.id)).toEqual([O]);
+      expect(p.next).toBe(O);
+      const p2 = await sites(null, p.next, 1);
+      expect(p2.rows.map((r) => r.id)).toEqual([O2]);
+      expect(p2.next).toBeNull();
+      expect((await sites(O2)).rows.map((r) => r.id)).toEqual([O2]);
+    }),
+  );
+  it(
+    "explicit assigned access works without CRM while returning no financial columns",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await policy();
+      const p = await sites();
+      expect(p.mode).toBe("assigned");
+      expect(p.rows.map((r) => r.id)).toEqual([O]);
+      expect(p.rows[0].sources).toEqual([{ kind: "operational", id: O }]);
+      expect(p.rows[0].order).not.toHaveProperty("reserved_amount");
+      expect(p.rows[0].is_capocantiere).toBe(false);
+    }),
+  );
+  it(
+    "a derived access row alone cannot keep an explicitly revoked phase assignment",
+    isolated(async () => {
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await policy();
+      expect((await sites()).rows).toEqual([]);
+    }),
+  );
+  it(
+    "rejects an explicit denial, wrong scope, unready binding and blocked identity",
+    isolated(async () => {
+      await policy("deny");
+      await deny(() => sites());
+      await policy("allow", false);
+      await deny(() => sites());
+      await policy("allow", true, "company");
+      await deny(() => sites());
+      await policy();
+      await owner();
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await deny(() => sites());
+    }),
+  );
+  it(
+    "leaves unrelated metadata and explicit inherit on the native path",
+    isolated(async () => {
+      await policy("inherit");
+      expect((await sites()).mode).toBe("inherit");
+    }),
+  );
+  it(
+    "never discovers a foreign tenant or an arbitrary actor",
+    isolated(async () => {
+      await policy();
+      expect(
+        (
+          await val<SitePage>("SELECT public.authorization_field_sites($1)", [
+            B,
+          ])
+        ).rows,
+      ).toEqual([]);
+      await deny(() =>
+        val(
+          "SELECT private.authorization_field_assignment_rows($1,$2,NULL,current_date,true)",
+          [A, AUTH_ADMIN],
+        ),
+      );
+      expect((await sites(OB)).rows).toEqual([]);
+    }),
+  );
+  it(
+    "actual administrators keep their native alternative despite a stored field deny",
+    isolated(async () => {
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,action_permissions) VALUES($1,$2,$3::jsonb) ON CONFLICT(user_id,company_id) DO UPDATE SET action_permissions=EXCLUDED.action_permissions",
+        [
+          AUTH_ADMIN,
+          A,
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "trasversale.5.1": { decision: "deny", scope: "assigned" },
+            },
+          }),
+        ],
+      );
+      await q(
+        "INSERT INTO order_campo_assignments(company_id,order_id,user_id) VALUES($1,$2,$3)",
+        [A, O, AUTH_ADMIN],
+      );
+      await actor(AUTH_ADMIN);
+      expect((await sites()).mode).toBe("inherit");
+      expect((await sites()).rows.map((r) => r.id)).toEqual([O]);
+    }),
+  );
+  it(
+    "enforces bounded parameters even on the directly callable override",
+    isolated(async () => {
+      await policy();
+      await deny(() => sites(null, null, 0), "22023");
+      await deny(() => sites(null, null, 1001), "22023");
+      await deny(() => sites(null, null, null), "22023");
+      await deny(
+        () =>
+          val(
+            "SELECT public.authorization_field_sites_override($1,NULL,NULL,NULL)",
+            [A],
+          ),
+        "22023",
+      );
+    }),
+  );
+  it(
+    "keeps the existing null/empty assignment batch semantics and private discovery ACL",
+    isolated(async () => {
+      expect(
+        await val(
+          "SELECT count(*)::integer FROM private.authorization_field_assignments($1,$2,NULL)",
+          [A, U],
+        ),
+      ).toBe(0);
+      expect(
+        await val(
+          "SELECT count(*)::integer FROM private.authorization_field_assignments($1,$2,'{}')",
+          [A, U],
+        ),
+      ).toBe(0);
+      for (const role of ["anon", "authenticated", "service_role"])
+        expect(
+          await val(
+            "SELECT has_function_privilege($1,'private.authorization_field_assignment_rows(uuid,uuid,uuid[],date,boolean)','EXECUTE')",
+            [role],
+          ),
+        ).toBe(false);
+      for (const role of ["anon", "service_role"])
+        expect(
+          await val(
+            "SELECT has_function_privilege($1,'public.authorization_field_sites(uuid,uuid,uuid,integer)','EXECUTE')",
+            [role],
+          ),
+        ).toBe(false);
+    }),
+  );
+});

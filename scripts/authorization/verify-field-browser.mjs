@@ -41,7 +41,7 @@ export async function verifyFieldBrowser(db, token, root) {
   const policy = {
     version: 1,
     actions: Object.fromEntries(
-      ["2", "3", "4"].map((n) => [
+      ["1", "2", "3", "4"].map((n) => [
         "trasversale.5." + n,
         { decision: "allow", scope: "assigned" },
       ]),
@@ -71,7 +71,7 @@ export async function verifyFieldBrowser(db, token, root) {
       [U, A, JSON.stringify(policy)],
     );
     await db.query(
-      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7')",
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7')",
     );
     await db.query(
       "INSERT INTO orders(id,company_id,order_code,description) VALUES($1,$2,'QA-CAMPO','Commessa sintetica')",
@@ -128,7 +128,7 @@ export async function verifyFieldBrowser(db, token, root) {
     );
     writeFileSync(
       join(directory, "entry.js"),
-      `import React from'react';import{createRoot}from'react-dom/client';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{MemoryRouter}from'react-router-dom';import{Toaster}from'sonner';import CampoAvanzamento from${JSON.stringify(join(root, "src/pages/campo/CampoAvanzamento.tsx"))};import{updateAuthorizationFieldState}from${JSON.stringify(join(root, "src/lib/authorization/api.ts"))};import{syncQueue}from${JSON.stringify(join(root, "src/lib/campo/sync-queue.ts"))};import{inviaRapportoInCoda}from${JSON.stringify(join(root, "src/lib/campo/rapportoInCoda.ts"))};import${JSON.stringify(join(root, "src/index.css"))};window.qaFieldCommand=updateAuthorizationFieldState;window.qaQueue=syncQueue;syncQueue.registerProcessor(item=>inviaRapportoInCoda(item.payload,item.operationId));const client=new QueryClient({defaultOptions:{queries:{retry:false}}});const h=React.createElement;createRoot(document.getElementById('root')).render(h(MemoryRouter,{initialEntries:[${JSON.stringify("/campo/avanzamento?order_id=" + O)}]},h(QueryClientProvider,{client},h('main',{style:{maxWidth:1000,margin:'auto',padding:16},'data-testid':'campo-frame'},h('p',null,'Collaudo locale con dati sintetici'),h(CampoAvanzamento)),h(Toaster))));`,
+      `import React from'react';import{createRoot}from'react-dom/client';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{MemoryRouter}from'react-router-dom';import{Toaster}from'sonner';import CampoAvanzamento from${JSON.stringify(join(root, "src/pages/campo/CampoAvanzamento.tsx"))};import{updateAuthorizationFieldState}from${JSON.stringify(join(root, "src/lib/authorization/api.ts"))};import{syncQueue}from${JSON.stringify(join(root, "src/lib/campo/sync-queue.ts"))};import{loadCampoAssignments}from${JSON.stringify(join(root, "src/lib/campo/assignments.ts"))};import{inviaRapportoInCoda}from${JSON.stringify(join(root, "src/lib/campo/rapportoInCoda.ts"))};import${JSON.stringify(join(root, "src/index.css"))};window.qaFieldCommand=updateAuthorizationFieldState;window.qaSites=loadCampoAssignments;window.qaQueue=syncQueue;syncQueue.registerProcessor(item=>inviaRapportoInCoda(item.payload,item.operationId));const client=new QueryClient({defaultOptions:{queries:{retry:false}}});const h=React.createElement;createRoot(document.getElementById('root')).render(h(MemoryRouter,{initialEntries:[${JSON.stringify("/campo/avanzamento?order_id=" + O)}]},h(QueryClientProvider,{client},h('main',{style:{maxWidth:1000,margin:'auto',padding:16},'data-testid':'campo-frame'},h('p',null,'Collaudo locale con dati sintetici'),h(CampoAvanzamento)),h(Toaster))));`,
     );
     vite = await createServer({
       configFile: false,
@@ -248,6 +248,29 @@ export async function verifyFieldBrowser(db, token, root) {
     });
     await page.goto(url, { waitUntil: "networkidle" });
     const frame = page.getByTestId("campo-frame");
+    const siteRequests = [];
+    const captureSites = (request) => {
+      if (new URL(request.url()).pathname.startsWith("/rest/v1/"))
+        siteRequests.push(new URL(request.url()).pathname);
+    };
+    page.on("request", captureSites);
+    const sites = await page.evaluate(
+      async ({ user, company }) => window.qaSites(user, company),
+      { user: U, company: A },
+    );
+    page.off("request", captureSites);
+    check(
+      "The official assignment client reads the operational header without private CRM",
+      sites.length === 1 &&
+        sites[0].id === O &&
+        sites[0].sources[0].kind === "operational",
+    );
+    check(
+      "A normal assignment read uses one RPC and no legacy table fanout",
+      siteRequests.length === 1 &&
+        siteRequests[0].endsWith("/rpc/authorization_field_sites"),
+    );
+
     await frame.waitFor({ timeout: 5000 });
     await frame.evaluate((element) => (element.dataset.qaMounted = "retained"));
     const checkbox = page.getByRole("checkbox", {
@@ -418,7 +441,7 @@ export async function verifyFieldBrowser(db, token, root) {
     await vite?.close();
     rmSync(directory, { recursive: true, force: true });
     await db.query(
-      "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id IN('trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7')",
+      "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id IN('trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7')",
     );
   }
 }

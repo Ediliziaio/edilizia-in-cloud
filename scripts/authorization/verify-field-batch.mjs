@@ -276,8 +276,99 @@ export async function verifyFieldBatch(db) {
       rawInitializations.authorization_field_assignments <=
         rawInitializations.authorization_field_table_context * 2,
     );
+    // The unified site reader preserves old materialized sources in inherit
+    // mode, but an explicitly assigned grant rechecks authoritative sources.
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=NULL WHERE user_id=$1 AND company_id=$2",
+      [U, A],
+    );
+    const siteCounters = async () =>
+      Object.fromEntries(
+        (
+          await db.query(
+            "SELECT p.proname,coalesce(s.calls,0)::int AS calls FROM pg_proc p LEFT JOIN pg_stat_xact_user_functions s ON s.funcid=p.oid WHERE p.proname IN('authorization_build_snapshot','authorization_field_assignment_rows')",
+          )
+        ).rows.map((r) => [r.proname, r.calls]),
+      );
+    const sitePages = async () => {
+      const ids = new Set();
+      let after = null,
+        n = 0;
+      await db.query("SET LOCAL ROLE authenticated");
+      try {
+        do {
+          const page = (
+            await db.query(
+              "SELECT public.authorization_field_sites($1,NULL,$2,50) AS page",
+              [A, after],
+            )
+          ).rows[0].page;
+          for (const row of page.rows) {
+            assert(!ids.has(row.id));
+            assert.equal(row.order.company_id, A);
+            assert(!("reserved_amount" in row.order));
+            ids.add(row.id);
+          }
+          after = page.next;
+          n++;
+        } while (after);
+      } finally {
+        await db.query("RESET ROLE");
+      }
+      return { ids, pages: n };
+    };
+    const siteBefore = await siteCounters(),
+      siteInherited = await sitePages(),
+      siteAfterInherited = await siteCounters();
+    assert.equal(siteInherited.ids.size, 201);
+    assert.equal(
+      siteAfterInherited.authorization_build_snapshot -
+        siteBefore.authorization_build_snapshot,
+      0,
+    );
+    assert.equal(
+      siteAfterInherited.authorization_field_assignment_rows -
+        siteBefore.authorization_field_assignment_rows,
+      0,
+    );
+    await db.query(
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.1'",
+    );
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "trasversale.5.1": { decision: "allow", scope: "assigned" },
+          },
+        }),
+        U,
+        A,
+      ],
+    );
+    const siteExplicit = await sitePages(),
+      siteAfterExplicit = await siteCounters();
+    assert.equal(siteExplicit.ids.size, 133);
+    assert.equal(siteExplicit.pages, 3);
+    const siteInitializations = Object.fromEntries(
+      Object.keys(siteAfterExplicit).map((name) => [
+        name,
+        siteAfterExplicit[name] - siteAfterInherited[name],
+      ]),
+    );
+    for (const count of Object.values(siteInitializations))
+      assert.equal(count, siteExplicit.pages);
+    await db.query("SET LOCAL ROLE authenticated");
+    const sitePlan = (
+      await db.query(
+        "EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) SELECT public.authorization_field_sites($1,NULL,NULL,50)",
+        [A],
+      )
+    ).rows[0]["QUERY PLAN"][0];
+    await db.query("RESET ROLE");
     return {
-      checks: 10,
+      checks: 15,
       orders: 200,
       execution_ms: plan["Execution Time"],
       context_initializations: contexts.map((node) => ({
@@ -297,6 +388,13 @@ export async function verifyFieldBatch(db) {
         inherited: rawInherited,
         explicit: rawExplicit,
         initializations: rawInitializations,
+      },
+      operational_sites: {
+        inherited_rows: siteInherited.ids.size,
+        assigned_rows: siteExplicit.ids.size,
+        pages: siteExplicit.pages,
+        first_page_ms: sitePlan["Execution Time"],
+        initializations: siteInitializations,
       },
     };
   } finally {

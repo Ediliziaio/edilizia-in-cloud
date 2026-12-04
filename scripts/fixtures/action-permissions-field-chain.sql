@@ -38,6 +38,8 @@ INSERT INTO public.order_employees(order_id,employee_id,phase_id)
  VALUES('af160000-0000-4000-a000-000000000030','af160000-0000-4000-a000-000000000060','af160000-0000-4000-a000-000000000040');
 INSERT INTO public.order_campo_assignments(company_id,order_id,user_id,role_type,da_lavori)
  VALUES('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000030','af160000-0000-4000-a000-000000000011','employee',true);
+INSERT INTO public.order_campo_assignments(company_id,order_id,user_id,role_type)
+ VALUES('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000012','employee');
 INSERT INTO public.company_fasi_settings(company_id,chi_spunta)
  VALUES('af160000-0000-4000-a000-000000000001','tutti');
 SET LOCAL session_replication_role=origin;
@@ -45,7 +47,7 @@ SET LOCAL session_replication_role=origin;
 -- Test-only readiness inside a rolled-back transaction. Never a migration or
 -- permission-helper replacement. Both physical relations retain every trigger.
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned']
- WHERE action_id IN('trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7');
+ WHERE action_id IN('trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7');
 DO $chain_catalog$
 BEGIN
  IF EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid IN('public.order_work_phases'::regclass,'public.order_work_subphases'::regclass)
@@ -74,6 +76,7 @@ DECLARE diagnostic_context text;
 BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE';END IF;
+ IF public.authorization_field_sites('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031')->'rows'->0->>'id' IS DISTINCT FROM 'af160000-0000-4000-a000-000000000031' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_BASELINE_SITE_HEADER';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',true);
 EXCEPTION WHEN OTHERS THEN
  GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
@@ -88,6 +91,7 @@ DECLARE diagnostic_context text;
 BEGIN
  IF NOT public.has_permission_for_company(auth.uid(),'can_view_orders','af160000-0000-4000-a000-000000000001')
  OR NOT public.has_permission_for_company(auth.uid(),'can_edit_orders','af160000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION';END IF;
+ IF public.authorization_field_sites('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031')->'rows'->0->>'id' IS DISTINCT FROM 'af160000-0000-4000-a000-000000000031' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_OFFICE_METADATA_REGRESSION_SITE_HEADER';END IF;
  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000052',false);
 EXCEPTION WHEN OTHERS THEN
  GET STACKED DIAGNOSTICS diagnostic_context=PG_EXCEPTION_CONTEXT;
@@ -95,7 +99,7 @@ EXCEPTION WHEN OTHERS THEN
 END $office_after$;
 RESET ROLE;
 
-UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.2":{"decision":"allow","scope":"assigned"},"trasversale.5.3":{"decision":"allow","scope":"assigned"},"trasversale.5.4":{"decision":"allow","scope":"assigned"},"trasversale.5.7":{"decision":"deny","scope":"assigned"}}}'
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.1":{"decision":"allow","scope":"assigned"},"trasversale.5.2":{"decision":"allow","scope":"assigned"},"trasversale.5.3":{"decision":"allow","scope":"assigned"},"trasversale.5.4":{"decision":"allow","scope":"assigned"},"trasversale.5.7":{"decision":"deny","scope":"assigned"}}}'
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
 SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
@@ -104,6 +108,9 @@ DO $worker_complete$
 DECLARE phases jsonb;result jsonb;diagnostic_context text;
 BEGIN
  IF public.commercial_can_access('af160000-0000-4000-a000-000000000001','pipeline','af160000-0000-4000-a000-000000000020','view') THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PRIVATE_SOURCE_VISIBLE';END IF;
+ result:=public.authorization_field_sites('af160000-0000-4000-a000-000000000001');
+ IF result->>'mode'<>'assigned' OR jsonb_array_length(result->'rows')<>1 OR result->'rows'->0->>'id'<>'af160000-0000-4000-a000-000000000030'
+ OR result->'rows'->0->'order' ?| ARRAY['total_amount','commercial_pipeline_id','customer_id','total_cost'] THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_SITE_HEADER';END IF;
  phases:=public.authorization_field_phases('af160000-0000-4000-a000-000000000030');
  IF jsonb_array_length(phases)<>1 OR phases->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_ASSIGNED_PHASE_BOUNDARY';END IF;
  result:=public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000050',true);
@@ -146,6 +153,6 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af160000-0000-4000-a000-000000000040' AND status<>'completata' AND percentuale=0)
  THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_REOPEN_ROLLUP';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
- IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>10 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
+ IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>11 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
 END $stored_reopen$;
 ROLLBACK;

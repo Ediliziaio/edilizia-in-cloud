@@ -101,6 +101,7 @@ try {
     ["160000", "field_state_commands"],
     ["170000", "field_report_scope"],
     ["180000", "field_progress_rollup"],
+    ["190000", "field_sites"],
   ])
     await setup.query(
       readFileSync(

@@ -180,6 +180,68 @@ afterAll(async () => {
   await db?.close();
 });
 describe("owned field state and the native order rollup", () => {
+  it.each([true, false])(
+    "preserves the native checkbox behavior and protected measurement basis when complete=%s",
+    async (complete) => {
+      await isolated(async () => {
+        // The new state grant is not a measurement/ledger command. Preserve the
+        // native checkbox contract; do not silently invent movements, change
+        // the frozen contract basis or add a new denial to inherited workflows.
+        await q("UPDATE orders SET commercial_pipeline_id=NULL WHERE id=$1", [
+          O,
+        ]);
+        await q(
+          "UPDATE private.authorization_test_field_source SET visible=true,children_visible=true WHERE company_id=$1",
+          [A],
+        );
+        const outcomes = [];
+        for (const explicit of [false, true]) {
+          await owner();
+          await q(
+            "UPDATE order_work_subphases SET a_movimenti=true,modo_avanzamento='quantita',quantita_contratto=10,unita_contratto='m²',quantita_fatta=4,fatta=$2,percentuale=$3 WHERE id=$1",
+            [S, !complete, complete ? 40 : 100],
+          );
+          await q(
+            "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+            [
+              explicit
+                ? JSON.stringify({
+                    version: 1,
+                    actions: Object.fromEntries(
+                      ["2", "3", "4", "7"].map((n) => [
+                        "trasversale.5." + n,
+                        { decision: "allow", scope: "assigned" },
+                      ]),
+                    ),
+                  })
+                : null,
+              U,
+              A,
+            ],
+          );
+          await actor();
+          await state(complete);
+          await owner();
+          outcomes.push(
+            (
+              await q(
+                "SELECT fatta,percentuale,quantita_fatta,a_movimenti,modo_avanzamento,quantita_contratto,unita_contratto,fatta_da FROM order_work_subphases WHERE id=$1",
+                [S],
+              )
+            ).rows[0],
+          );
+        }
+        expect(outcomes[1]).toEqual(outcomes[0]);
+        expect(outcomes[1]).toMatchObject({
+          a_movimenti: true,
+          modo_avanzamento: "quantita",
+          quantita_contratto: "10",
+          quantita_fatta: "4",
+          unita_contratto: "m²",
+        });
+      })();
+    },
+  );
   it("reproduces the original internal CRM source denial before the fix", () => {
     expect(reproduced).toEqual({
       code: "42501",
