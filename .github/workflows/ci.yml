@@ -1368,6 +1368,7 @@ jobs:
           src/test/logic/saldoDocumento.test.ts
           src/test/security/ricevuteSaldoPubblicoPrivato.test.ts
           src/test/security/ricevuteSaldoProveEffettive.test.ts
+          src/test/security/ricevuteLettoriFiniti.test.ts
           src/test/security/importateIncassiProiezione.test.ts
           src/test/security/scadenzeIncassiCanonici.test.ts
           src/test/ui/scadenzaSaldoCanonico.test.tsx
@@ -1382,7 +1383,7 @@ jobs:
       - name: Verify atomic payments and supplier orders with PostgreSQL locks
         if: matrix.group == 'economics'
         run: |
-          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native; do
+          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \

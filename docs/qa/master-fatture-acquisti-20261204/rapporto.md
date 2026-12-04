@@ -1,0 +1,69 @@
+# Fatture, pagamenti e ordini — rapporto del candidato
+
+Stato: collaudo integrato in corso. Questo documento non attesta ancora una pubblicazione in produzione. Nessuna bonifica dei dati storici è stata eseguita.
+
+## Architettura e cause
+
+Il gestionale possiede già documenti fiscali nativi, importazioni XML/FIC, prima nota, rate, banca, acquisti e motore di matching. I problemi attraversavano confini diversi: flag storici di pagamento interpretati come denaro, incassi FIC locali non riflessi nell'header, stato calcolato separatamente dal dettaglio, cache non invalidata, writer dello scadenzario separato dal ledger delle fatture e formule ODA limitate allo sconto percentuale di riga.
+
+Sono stati estesi i moduli esistenti. Non sono stati aggiunti un secondo gestionale, un servizio OCR parallelo o un agente AI obbligatorio. Le nuove ricevute private conservano l'identità delle operazioni che il modello precedente non poteva rappresentare.
+
+## Correzioni finanziarie
+
+- Calcolo condiviso di pagato, residuo, percentuale ed eccedenza, distinto da scadenza, SDI e riconciliazione. Elenco e dettaglio delle ricevute leggono lo stesso saldo autorevole.
+- Per le ricevute, un segno manuale «pagata» privo di prova non viene convertito in un versamento. Note di credito e quota esigibile sono considerate una sola volta.
+- Per le importate, il totale dei movimenti locali e l'importo esterno si confrontano senza sommare due rappresentazioni dello stesso incasso. Una divergenza FIC viene segnalata; la ricevuta locale non certifica l'aggiornamento del provider.
+- Richiesta idempotente, recupero dell'esito incerto e protezione dopo l'annullo. Uno stesso identificativo con dati diversi viene respinto.
+- Budget comune per incasso manuale e bancario, sotto lock della fattura. I movimenti bancari verificano riconciliazione, azienda, documento e importo effettivi. Una provenienza esterna ambigua non autorizza nuovo denaro.
+- Scadenze e previsionale leggono i pagamenti canonici con ripartizione FIFO: non attribuiscono due volte un pagamento alle rate, e una nota di credito totale certa annulla la proiezione delle rate senza inventare un rimborso.
+- In corso di validazione: convergenza del comando scadenzario sullo stesso ledger, annullo e ordine uniforme dei lock; facade minime per leggere saldi autorizzati senza aprire accesso a prima nota, banca o costi riservati.
+- Invalidazione mirata delle query collegate. Corretto l'autosalvataggio delle note: un flush vuoto non avvia refetch; una scrittura già accettata viene pubblicata anche se quella successiva fallisce.
+
+## Ordini e costi
+
+Motore economico condiviso con aritmetica decimale esatta: sconto percentuale/fisso di riga, sconto percentuale/fisso sull'ordine, sconti consecutivi, righe escluse, IVA miste e ripartizione al centesimo. Totali e risparmio si aggiornano durante la compilazione. Le spese sono righe distinte, escludibili dallo sconto.
+
+Il netto canonico alimenta PDF, costo unitario di ricezione, valorizzazioni, suggerimenti di approvvigionamento, analisi acquisti e controllo prima del pagamento. Le righe già ricevute non possono subire una redistribuzione retroattiva dello sconto cambiando altre righe. Le quantità ordinate, ricevute e fatturate rimangono concetti distinti.
+
+Il matching esistente tra fattura, DDT e ODA è stato preservato. I prezzi ODA vengono confrontati anche quando il DDT è senza prezzo; le unità incompatibili non vengono combinate per dedurre equivalenze non dimostrate.
+
+## Importazione e interfaccia
+
+- Parsing locale XLSX/XLSM, CSV/TSV e PDF tabellari nativi riconosciuti; OCR/AI esistenti per le eccezioni. Un file non riconosciuto non diventa un ordine confermato.
+- Revisione modificabile, quadratura tra importi dichiarati e calcolati e conferma esplicita degli scarti. Quantità/prezzi assenti non sono inventati; un risultato oltre il limite di righe viene dichiarato incompleto.
+- Creazione atomica di testata, righe e collegamento alla commessa. Identità della richiesta e hash del documento impediscono il retry come nuovo ordine. Il sigillo server verifica i dati reali, non un fingerprint arbitrario del browser.
+- Riconoscimento fornitori e recupero dopo risposta persa, senza upsert che sovrascriva anagrafiche valide. Riutilizzata la memoria delle correzioni fornitore con conferma esplicita.
+- Originale affiancato ai campi su desktop. PDF disegnato su canvas locale, una pagina per volta, con navigazione e cancellazione delle risorse; immagini locali con URL revocati alla chiusura. HTML/SVG camuffati non vengono incorporati come documenti attivi.
+- Prova browser reale con file sintetico, pixel renderizzati, cambio pagina, versione obsoleta dell'ordine, sconto live, sola lettura e larghezza stretta. Nessuna richiesta a servizi esterni.
+
+## Database e API
+
+Migrazioni candidate del giorno `20290811`: 100000 incassi importati; 110000 economia ODA; 111000 costo netto ricezione; 120000 importazione atomica; 130000 saldi ricevute; 140000 lettori prezzi; 150000 proiezione importate; 160000 budget bancario; 170000 proiezione scadenze; 180000 raccordo writer scadenze; 190000 lettori finanziari finiti; 200000 lock annullo.
+
+Tabelle coinvolte: invoices, invoice_payments, prima_nota_entries, scadenze, purchase_orders, purchase_order_items, fatture_ricevute, rate_fornitori, company_costs e riconciliazioni esistenti. Le nuove ricevute sono private e circoscritte alle richieste. Nessuna migrazione di utenti, ruoli reali o permessi globali.
+
+Le migrazioni usano guardie di firma/hash/owner/ACL. Gli OID dei cloni commerciali sono risolti nell'ambiente. Il grant tecnico della piattaforma viene accettato soltanto quando il catalogo dimostra il medesimo owner privilegiato e la provenienza esatta dai default ACL; non vengono ampliati i grant per far passare il replay.
+
+## Storico e dati delle aziende
+
+L'audit aggregato READ ONLY ha trovato 298 fatture importate storicamente «paid» senza dettaglio locale, 48 importi sopra il lordo, 7 differenze fra header e movimenti (3 con note di credito), 5 date discordanti. Questi conteggi non dimostrano da soli un errore contabile: richiedono provenienza e confronto analitico. Nessuno di questi casi è stato cancellato, trasformato in nuovo debito o rettificato automaticamente. SQL e risultati sono in `audit-storico.md` e `audit-aggregato-readonly.sql`.
+
+## Verifiche e misure
+
+La matrice aggiornata è in `validazione.md`. Sono obbligatori replay integrale della storia con Auth/Storage/RLS/trigger reali, fixture contabili con utenti sintetici, prove concorrenti PostgreSQL, unit/UI, TypeScript, lint e build sull'esatto candidato integrato. Una fixture ridotta con PN simulata non viene presentata come prova della catena completa.
+
+Benchmark sintetico locale: ricalcolo sconto su 200 righe 362 ms nel primo campione, 238 ms in una ripetizione; un campione CI ha impiegato 416 ms. Non sono misure di produzione né un confronto prima/dopo su carico reale. Nessun test di carico è stato lanciato sulle aziende.
+
+## Limiti da mantenere espliciti
+
+- XLS binario storico richiede conversione in XLSX o CSV; il parser non finge di supportare BIFF senza lettore.
+- PDF non tabellari, scansioni e foto complesse dipendono dai servizi OCR configurati; gli scenari di errore/timeout sono simulati, senza consumo di crediti o chiamate a pagamento.
+- La memoria delle correzioni riguarda testi/codici/unità confermati, non un template geometrico completo dei layout di ogni fornitore. Il confronto storico di tutti gli articoli non costituisce un nuovo motore universale di catalogazione.
+- Fornitori con identità ambigua richiedono conferma. Il recupero del retry protegge l'operazione corrente; non crea una nuova garanzia globale di unicità della partita IVA in tutti i vecchi canali di inserimento.
+- Gli importi esterni ambigui e gli stati storici privi di prove richiedono verifica; nessuna correzione automatica senza evidenza. La banca non genera pagamenti esterni reali dai test.
+- Le rate importate vengono coperte in ordine di scadenza. La scelta libera di saltare una rata non è simulata con paid_amount artificiali.
+- La pagina acquisti e il sistema di associazioni preesistenti restano utilizzati; non si dichiara completato un nuovo cruscotto universale con ogni indicatore ipotizzato dal master o il matching automatico di ogni eccezione documentale.
+
+## Rilascio e recupero
+
+Procedura dettagliata in `rilascio-e-rollback.md`. L'ultimo stato di main, CI, ledger e sito dovrà essere aggiunto solo dopo verifica effettiva. Un errore in un controllo critico impedisce il rilascio del candidato.

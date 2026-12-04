@@ -32,6 +32,11 @@ INSERT INTO public.fatture_ricevute(id,company_id,company_cost_id,cedente_ragion
 INSERT INTO public.rate_fornitori(id,company_id,company_cost_id,fattura_ricevuta_id,numero,origine,importo,stato,pagata_il,scadenza)VALUES
  ('fa130000-0000-4000-a000-000000000060','fa130000-0000-4000-a000-000000000001','fa130000-0000-4000-a000-000000000040','fa130000-0000-4000-a000-000000000050',1,'fattura',1000,'pagata','2026-12-01','2026-12-01'),
  ('fa130000-0000-4000-a000-000000000061','fa130000-0000-4000-a000-000000000002','fa130000-0000-4000-a000-000000000041','fa130000-0000-4000-a000-000000000051',1,'fattura',1000,'pagata','2026-12-01','2026-12-01');
+-- Real evidence is deliberately invisible to billing-only actors, but must
+-- still count in the minimal authorized balance DTO.
+INSERT INTO public.prima_nota_entries(company_id,cost_id,direction,description,amount,entry_date)VALUES
+ ('fa130000-0000-4000-a000-000000000001','fa130000-0000-4000-a000-000000000040','uscita','Synthetic evidence only',300,'2026-12-01'),
+ ('fa130000-0000-4000-a000-000000000002','fa130000-0000-4000-a000-000000000041','uscita','Synthetic evidence only',300,'2026-12-01');
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa130000-0000-4000-a000-000000000010"}';
 SET LOCAL request.jwt.claim.sub='fa130000-0000-4000-a000-000000000010';SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated;
@@ -43,7 +48,7 @@ DO $activate$DECLARE result jsonb;BEGIN
 END $activate$;
 DO $cost_contract$DECLARE d jsonb;BEGIN
  d:=public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');
- IF (d->>'pagato')::numeric IS DISTINCT FROM 0::numeric OR (d->>'residuo')::numeric IS DISTINCT FROM 1000::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COST_DETAIL_VALUE';END IF;
+ IF (d->>'pagato')::numeric IS DISTINCT FROM 300::numeric OR (d->>'residuo')::numeric IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COST_DETAIL_VALUE';END IF;
 END $cost_contract$;RESET ROLE;
 -- Normal billing reader, explicitly WITHOUT Costi. No helper is mocked.
 SET LOCAL request.jwt.claim.sub='fa130000-0000-4000-a000-000000000011';
@@ -51,8 +56,9 @@ SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa130000-0000-4000-
 DO $normal$DECLARE p numeric;r numeric;BEGIN
  IF NOT public.puo_vedere_documenti_fornitore()OR public.has_permission(auth.uid(),'can_view_costs')THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_NORMAL_PRECONDITION';END IF;
  SELECT pagato,residuo INTO p,r FROM public.fatture_ricevute_saldi('fa130000-0000-4000-a000-000000000002',2026)WHERE id='fa130000-0000-4000-a000-000000000051';
- IF p IS DISTINCT FROM 0::numeric OR r IS DISTINCT FROM 1000::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_NORMAL_VALUE';END IF;
+ IF p IS DISTINCT FROM 300::numeric OR r IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_NORMAL_VALUE';END IF;
  BEGIN PERFORM * FROM public.fatture_ricevute_saldi('fa130000-0000-4000-a000-000000000001',2026);RAISE EXCEPTION'EIC_ARCORE_SALDI_FOREIGN_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000041');RAISE EXCEPTION'EIC_ARCORE_SALDI_COSTS_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $normal$;RESET ROLE;
 SET LOCAL request.jwt.claim.sub='fa130000-0000-4000-a000-000000000012';
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa130000-0000-4000-a000-000000000012"}';SET LOCAL ROLE authenticated;
@@ -62,6 +68,21 @@ DO $commercial$DECLARE p numeric;r numeric;BEGIN
  IF NOT private.commercial_rpc_restricted('fa130000-0000-4000-a000-000000000001',ARRAY['fa130000-0000-4000-a000-000000000001'::uuid])THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_RESTRICTED_NOT_EXERCISED';END IF;
  BEGIN SELECT pagato,residuo INTO p,r FROM public.fatture_ricevute_saldi('fa130000-0000-4000-a000-000000000001',2026)WHERE id='fa130000-0000-4000-a000-000000000050';
  EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_READ_DENIED';END;
- IF p IS DISTINCT FROM 0::numeric OR r IS DISTINCT FROM 1000::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_VALUE';END IF;
+ IF p IS DISTINCT FROM 300::numeric OR r IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_VALUE';END IF;
+ BEGIN PERFORM public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_COSTS_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM *FROM private.fatture_ricevute_calcola_saldi('fa130000-0000-4000-a000-000000000001',2026,null);RAISE EXCEPTION'EIC_ARCORE_SALDI_RAW_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $commercial$;RESET ROLE;
+-- Upgrade only this invented actor in this rollback fixture to exercise the
+-- legitimate restricted Costi path, never grant raw functions or mock RLS.
+SET LOCAL session_replication_role=replica;
+UPDATE public.staff_permissions SET can_view_costs=true WHERE user_id='fa130000-0000-4000-a000-000000000012';
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+DO $restricted_cost$DECLARE d jsonb;BEGIN
+ IF NOT private.commercial_rpc_restricted('fa130000-0000-4000-a000-000000000001',ARRAY['fa130000-0000-4000-a000-000000000001'::uuid])THEN RAISE EXCEPTION'EIC_ARCORE_COST_NOT_RESTRICTED';END IF;
+ d:=public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');
+ IF(d->>'pagato')::numeric IS DISTINCT FROM 300::numeric OR(d->>'residuo')::numeric IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_RESTRICTED_COST_VALUE';END IF;
+ -- An empty bank quote set is still a valid readable result, not a 42501.
+ PERFORM *FROM public.fornitore_quote_per_scadenze('fa130000-0000-4000-a000-000000000001');
+END $restricted_cost$;RESET ROLE;
 ROLLBACK;
