@@ -85,14 +85,96 @@ export async function verifyFieldBatch(db) {
     assert.equal(contexts.length, 3);
     assert(contexts.every((node) => node["Actual Loops"] <= 1));
     assert.equal(plan.Plan["Actual Rows"], 200);
+    // Exercise the paged child endpoint with enough rows to require three
+    // requests. Count real function calls: snapshot/assignment setup belongs
+    // to the request, never to each of the 4,000 child rows.
+    await db.query("SET LOCAL track_functions='all'");
+    await db.query(
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3')",
+    );
+    await db.query(
+      "INSERT INTO staff_permissions(user_id,company_id,action_permissions) VALUES($1,$2,$3::jsonb)",
+      [
+        U,
+        A,
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "trasversale.5.2": { decision: "allow", scope: "assigned" },
+            "trasversale.5.3": { decision: "allow", scope: "assigned" },
+          },
+        }),
+      ],
+    );
+    await db.query(
+      "INSERT INTO order_work_subphases(id,phase_id,name,position) SELECT gen_random_uuid(),f.phase_id,'Child '||n,n FROM field_batch_fixture f CROSS JOIN generate_series(1,20)n",
+    );
+    const phaseIds = (
+      await db.query(
+        "SELECT array_agg(phase_id) AS ids FROM field_batch_fixture",
+      )
+    ).rows[0].ids;
+    const counters = async () =>
+      Object.fromEntries(
+        (
+          await db.query(
+            "SELECT p.proname,coalesce(s.calls,0)::int AS calls FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace LEFT JOIN pg_stat_xact_user_functions s ON s.funcid=p.oid WHERE n.nspname='private' AND p.proname IN('authorization_build_snapshot','authorization_field_assignments','authorization_field_progress_child_context')",
+          )
+        ).rows.map((row) => [row.proname, row.calls]),
+      );
+    const before = await counters();
+    await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [U]);
+    await db.query("SET LOCAL ROLE authenticated");
+    const found = new Set();
+    let cursor = null,
+      pages = 0;
+    do {
+      const page = (
+        await db.query(
+          "SELECT public.authorization_field_progress_subphases($1,$2::uuid[],$3,$4,1000) AS page",
+          [A, phaseIds, cursor?.position ?? null, cursor?.id ?? null],
+        )
+      ).rows[0].page;
+      for (const row of page.rows) {
+        assert(!found.has(row.id));
+        found.add(row.id);
+      }
+      cursor = page.next;
+      pages++;
+    } while (cursor);
+    assert.equal(pages, 3);
+    assert.equal(found.size, 2660);
+    const childPlan = (
+      await db.query(
+        "EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) SELECT public.authorization_field_progress_subphases($1,$2::uuid[],NULL,NULL,1000)",
+        [A, phaseIds],
+      )
+    ).rows[0]["QUERY PLAN"][0];
+    await db.query("RESET ROLE");
+    const after = await counters();
+    for (const name of Object.keys(before))
+      assert.equal(
+        after[name] - before[name],
+        pages + 1,
+        `${name} must initialize once per request`,
+      );
     return {
-      checks: 4,
+      checks: 7,
       orders: 200,
       execution_ms: plan["Execution Time"],
       context_initializations: contexts.map((node) => ({
         name: node["Subplan Name"],
         loops: node["Actual Loops"],
       })),
+      progress_children: {
+        fixture_rows: 4000,
+        visible_rows: found.size,
+        pages,
+        first_page_ms: childPlan["Execution Time"],
+        initializations: Object.fromEntries(
+          Object.keys(before).map((name) => [name, after[name] - before[name]]),
+        ),
+      },
     };
   } finally {
     await db.query("ROLLBACK");

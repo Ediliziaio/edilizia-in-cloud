@@ -1,6 +1,8 @@
 import {
   fetchAuthorizationFieldQuantities,
   fetchAuthorizationFieldSubphases,
+  fetchAuthorizationFieldProgressSubphases,
+  type FieldProgressCursor,
 } from "@/lib/authorization/api";
 import { sottofaseDaRiga, type Sottofase } from "@/lib/orders/sottofasi";
 
@@ -27,4 +29,45 @@ export async function leggiQuantitaSottofasi(orderId: string) {
       },
     ]),
   );
+}
+
+/** Load every child page of the phases actually shown by progress. A missing
+ * continuation must not turn a phase with children into a manual close button. */
+export async function leggiSottofasiAvanzamento(
+  companyId: string,
+  phaseIds: string[],
+  signal?: AbortSignal,
+): Promise<Sottofase[]> {
+  let cursor: FieldProgressCursor | null = null;
+  const rows: Record<string, unknown>[] = [],
+    seen = new Set<string>();
+  const after = (left: FieldProgressCursor, right: FieldProgressCursor) =>
+    left.position > right.position ||
+    (left.position === right.position && left.id > right.id);
+  do {
+    const page = await fetchAuthorizationFieldProgressSubphases(
+      companyId,
+      phaseIds,
+      cursor,
+      signal,
+    );
+    if (cursor && !page.rows.length)
+      throw new Error("Elenco sottofasi non coerente. Riprova il caricamento.");
+    let previous = cursor;
+    for (const row of page.rows) {
+      const current = {
+        id: row.id as string,
+        position: row.position as number,
+      };
+      if (seen.has(current.id) || (previous && !after(current, previous)))
+        throw new Error(
+          "Elenco sottofasi non coerente. Riprova il caricamento.",
+        );
+      seen.add(current.id);
+      rows.push(row);
+      previous = current;
+    }
+    cursor = page.next;
+  } while (cursor);
+  return rows.map(sottofaseDaRiga).sort((a, b) => a.position - b.position);
 }

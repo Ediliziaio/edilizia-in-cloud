@@ -76,3 +76,11 @@ Core e OCR hanno fallito per la stessa unica frase nuova del selettore pipeline 
 Il controllo TypeScript del commit esatto a2c7f72ea in CI è PASS; il precedente processo locale aveva già letto la copia con il nome del cursore duplicato, successivamente corretto e verificato dal commit CI. I log locali falliti restano conservati come evidenza, senza attribuirli al commit finale. Dopo la correzione del tipo: 71 test client/read/baseline PASS (`test-type-fixes-checkpoint-7-v2.log`).
 
 Ulteriore metadata RLS riletta in produzione con transazione READ ONLY e timeout 3s: la tabella fisica delle fasi contiene importo_venduto; il lettore operativo non deve concedere SELECT * per rendere visibili le lavorazioni. Le alternative ufficio (view/edit orders) e le regole Campo vanno conservate separatamente. Le nuove policy non devono trasformare una lettura lecita dell’ufficio in un diniego causato dal solo permesso Campo. Nessuna policy o routine live è stata modificata.
+
+
+## Sottofasi di Avanzamento collegate al lettore paginato
+
+Bozza locale 110000, nessun apply: la checklist usa soltanto le fasi mostrate e segue tutte le pagine. Errori o revoche durante la continuazione non lasciano una lista parziale utilizzabile. 325 test/22 file PASS, 36 SQL read PASS, 33 verifiche native PASS. Fixture locale di 4.000 figli: tre pagine autorizzate, un solo snapshot/contesto/assegnazioni per richiesta, confermato dai contatori PostgreSQL. HTTP/browser aggiornato e TypeScript sono in verifica finale della bozza. Copertura release ancora 6/402; non confondere queste letture con la chiusura dell’intero contratto Campo.
+
+
+CI 47274237887 del candidato 74b60c286 terminata: tutti i 16 job ordinari PASS, inclusi core/OCR dopo le traduzioni, TypeScript, lint, build e replay fino alla 100000. Il solo gate di copertura 6/402 impedisce il rilascio; aggregate fallito per quel gate, due deploy saltati. La 110000 locale richiede un successivo replay. Il primo TypeScript della 110000 ha rilevato soltanto due tipi mancanti nelle fixture: resi espliciti il risultato nullable e l’array degli ID, senza toccare soglie. 47 test client/UI PASS dopo il fix; secondo TypeScript completo in corso.

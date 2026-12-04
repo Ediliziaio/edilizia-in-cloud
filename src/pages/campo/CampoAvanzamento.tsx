@@ -1,4 +1,5 @@
 import { fetchAuthorizationFieldProgress } from "@/lib/authorization/api";
+import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
 import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
@@ -44,7 +45,7 @@ import { useCampoWorkDay } from "@/hooks/campo/useCampoWorkDay";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { puoSpuntareInCantiere, chiSpuntaValido, type ChiSpunta } from "@/lib/orders/chiSpunta";
-import { faseHaSottofasi, messaggioErrore, SOTTOFASI_NELLA_FASE, sottofasiDalleFasi, sottofasiPerFase, type Sottofase } from "@/lib/orders/sottofasi";
+import { faseHaSottofasi, messaggioErrore, sottofasiPerFase, type Sottofase } from "@/lib/orders/sottofasi";
 import { percorsoCantiereTecnico } from "@/lib/campo/schedaCantiere";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -140,6 +141,7 @@ export default function CampoAvanzamento() {
     () => Array.from(new Set((fasiQuery.data ?? []).map((f) => f.order_id))),
     [fasiQuery.data],
   );
+  const phaseIds=useMemo(()=>(fasiQuery.data??[]).map(phase=>phase.id),[fasiQuery.data]);
 
   const cantieriQuery = useQuery({
     queryKey: ["campo-avanzamento-cantieri", companyId, user?.id, orderIds.join(",")],
@@ -160,17 +162,9 @@ export default function CampoAvanzamento() {
   // dell'azienda (la RLS è la stessa delle fasi). Se la lettura fallisce le fasi
   // restano come sempre.
   const sottofasiQuery = useQuery({
-    queryKey: ["campo-sottofasi", companyId, user?.id, orderFilter],
-    queryFn: async (): Promise<Sottofase[]> => {
-      let query = db.from("order_work_phases").select(`id, ${SOTTOFASI_NELLA_FASE}`).eq("company_id", companyId!);
-      if (orderFilter) query = query.eq("order_id", orderFilter);
-      const { data, error } = await query
-        .order("position", { ascending: true })
-        .order("id", { ascending: true });
-      if (error) throw error;
-      return sottofasiDalleFasi(data as Record<string, unknown>[] | null);
-    },
-    enabled: !!user?.id && !!companyId,
+    queryKey: ["campo-sottofasi", companyId, user?.id, orderFilter,phaseIds],
+    queryFn: ({signal}): Promise<Sottofase[]> => leggiSottofasiAvanzamento(companyId!,phaseIds,signal),
+    enabled: !!user?.id && !!companyId && phaseIds.length>0,
     staleTime: 30_000,
     retry: false,
   });

@@ -60,6 +60,12 @@ export async function verifyFieldHttp(db, rpc, check) {
       { _company: A, _limit: 1, ...extra },
       { subject: U },
     );
+  const progressChildren = (extra = {}) =>
+    rpc(
+      "authorization_field_progress_subphases",
+      { _company: A, _phases: [F, F2], _limit: 1, ...extra },
+      { subject: U },
+    );
   const policy = (decision) =>
     JSON.stringify({
       version: 1,
@@ -92,6 +98,31 @@ export async function verifyFieldHttp(db, rpc, check) {
     invalidProgress.status === 400 && invalidProgress.data.code === "22023",
   );
   const childInherited = await child("subphases");
+  const firstChildren = await progressChildren();
+  const secondChildren = await progressChildren({
+    _after_position: firstChildren.data.next.position,
+    _after_id: firstChildren.data.next.id,
+  });
+  check(
+    "Progress children retain native RLS and deterministic continuation",
+    firstChildren.status === 200 &&
+      firstChildren.data.rows[0].id === S &&
+      secondChildren.status === 200 &&
+      secondChildren.data.rows[0].id === S2 &&
+      secondChildren.data.next === null,
+  );
+  const emptyChildren = await progressChildren({ _phases: [] });
+  check(
+    "Empty progress parent lists never mean all company phases",
+    emptyChildren.status === 200 &&
+      emptyChildren.data.rows.length === 0 &&
+      emptyChildren.data.next === null,
+  );
+  const invalidChildren = await progressChildren({ _phases: null });
+  check(
+    "Null progress parent bounds are rejected explicitly",
+    invalidChildren.status === 400 && invalidChildren.data.code === "22023",
+  );
   check(
     "Child facade inherits parent/child RLS",
     childInherited.status === 200 && childInherited.data.length === 2,
@@ -157,6 +188,15 @@ export async function verifyFieldHttp(db, rpc, check) {
       ["id", "name", "status", "percentuale", "end_date"].sort().join(","),
   );
   const childAssigned = await child("subphases");
+  const assignedChildren = await progressChildren();
+  check(
+    "Progress children project only the authoritative assigned parent",
+    assignedChildren.status === 200 &&
+      assignedChildren.data.rows.length === 1 &&
+      assignedChildren.data.rows[0].id === S &&
+      assignedChildren.data.next === null &&
+      !("internal_secret" in assignedChildren.data.rows[0]),
+  );
   check(
     "Positive child projection follows its assigned parent",
     childAssigned.status === 200 &&
@@ -183,6 +223,11 @@ export async function verifyFieldHttp(db, rpc, check) {
   );
   const phaseStillAllowed = await read();
   const deniedChild = await child("subphases");
+  const deniedProgressChild = await progressChildren();
+  check(
+    "Explicit child denial covers the progress page endpoint",
+    deniedProgressChild.status === 403,
+  );
   check(
     "Subphase denial does not revoke the allowed parent phase",
     phaseStillAllowed.status === 200 &&
@@ -209,6 +254,13 @@ export async function verifyFieldHttp(db, rpc, check) {
   await db.query("UPDATE profiles SET is_blocked=false WHERE id=$1", [U]);
   await db.query("DELETE FROM order_employees WHERE order_id=$1", [O]);
   const emptyProgress = await progress();
+  const revokedChildren = await progressChildren();
+  check(
+    "Progress child continuation rechecks removed assignments",
+    revokedChildren.status === 200 &&
+      revokedChildren.data.rows.length === 0 &&
+      revokedChildren.data.next === null,
+  );
   check(
     "Revoked assignments disappear from the next progress page",
     emptyProgress.status === 200 &&

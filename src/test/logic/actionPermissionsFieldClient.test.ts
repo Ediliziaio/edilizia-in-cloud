@@ -187,6 +187,7 @@ it.each(
 
 import {
   fetchAuthorizationFieldProgress,
+  fetchAuthorizationFieldProgressSubphases,
   fetchAuthorizationPipelines,
 } from "@/lib/authorization/api";
 it("preserves the progress DTO and sends only bounded company/order/cursor parameters", async () => {
@@ -287,4 +288,125 @@ it("does not replace a failed pipeline selector with an unrestricted empty list"
   query.order.mockResolvedValue({ data: null, error: denied });
   from.mockReturnValue(query);
   await expect(fetchAuthorizationPipelines("company")).rejects.toBe(denied);
+});
+
+import { leggiSottofasiAvanzamento } from "@/lib/campo/sottofasiCommessa";
+it("loads every progress child page without raw fallbacks or changing the normalized checklist", async () => {
+  rpc
+    .mockResolvedValueOnce({
+      data: {
+        rows: [
+          { id: "s-a", phase_id: "p", position: 0, name: "Posa", fatta: true },
+        ],
+        next: { id: "s-a", position: 0 },
+      },
+      error: null,
+    })
+    .mockResolvedValueOnce({
+      data: {
+        rows: [
+          {
+            id: "s-b",
+            phase_id: "p",
+            position: 1,
+            name: "Finitura",
+            fatta: false,
+          },
+        ],
+        next: null,
+      },
+      error: null,
+    });
+  const rows = await leggiSottofasiAvanzamento("company", ["p"]);
+  expect(rows.map((row) => ({ id: row.id, fatta: row.fatta }))).toEqual([
+    { id: "s-a", fatta: true },
+    { id: "s-b", fatta: false },
+  ]);
+  expect(rpc).toHaveBeenNthCalledWith(
+    2,
+    "authorization_field_progress_subphases",
+    {
+      _company: "company",
+      _phases: ["p"],
+      _after_position: 0,
+      _after_id: "s-a",
+      _limit: 1000,
+    },
+  );
+  expect(from).not.toHaveBeenCalled();
+});
+it("rejects a repeated continuation instead of creating an incomplete or duplicated checklist", async () => {
+  const response: { data: unknown; error: null } = {
+    data: {
+      rows: [{ id: "s", phase_id: "p", position: 0 }],
+      next: { id: "s", position: 0 },
+    },
+    error: null,
+  };
+  rpc.mockResolvedValue(response);
+  await expect(leggiSottofasiAvanzamento("company", ["p"])).rejects.toThrow(
+    /non coerente/,
+  );
+  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(from).not.toHaveBeenCalled();
+});
+it("discards a continued checklist if its remaining rows disappear after a revocation", async () => {
+  rpc
+    .mockResolvedValueOnce({
+      data: {
+        rows: [{ id: "s", phase_id: "p", position: 0 }],
+        next: { id: "s", position: 0 },
+      },
+      error: null,
+    })
+    .mockResolvedValueOnce({ data: { rows: [], next: null }, error: null });
+  await expect(leggiSottofasiAvanzamento("company", ["p"])).rejects.toThrow(
+    /non coerente/,
+  );
+  expect(from).not.toHaveBeenCalled();
+});
+it("rejects children outside the requested parents and a failed later page without retaining partial rows", async () => {
+  rpc.mockResolvedValueOnce({
+    data: { rows: [{ id: "s", phase_id: "other", position: 0 }], next: null },
+    error: null,
+  });
+  await expect(
+    fetchAuthorizationFieldProgressSubphases("company", ["p"]),
+  ).rejects.toThrow(/Risposta delle sottofasi/);
+  rpc.mockResolvedValueOnce({
+    data: {
+      rows: [{ id: "s", phase_id: "p", position: 0 }],
+      next: { id: "s", position: 0 },
+    },
+    error: null,
+  });
+  const denied = { code: "42501", message: "revoked" };
+  rpc.mockResolvedValueOnce({ data: null, error: denied });
+  await expect(leggiSottofasiAvanzamento("company", ["p"])).rejects.toBe(
+    denied,
+  );
+  expect(from).not.toHaveBeenCalled();
+});
+it("does not turn empty parent lists into a company-wide query and propagates abort signals", async () => {
+  expect(await leggiSottofasiAvanzamento("company", [])).toEqual([]);
+  expect(rpc).not.toHaveBeenCalled();
+  const signal = new AbortController().signal,
+    abortSignal = vi
+      .fn()
+      .mockResolvedValue({ data: { rows: [], next: null }, error: null });
+  rpc.mockReturnValue({ abortSignal });
+  await fetchAuthorizationFieldProgressSubphases(
+    "company",
+    ["p", "p"],
+    null,
+    signal,
+  );
+  expect(abortSignal).toHaveBeenCalledWith(signal);
+  expect(rpc).toHaveBeenCalledWith("authorization_field_progress_subphases", {
+    _company: "company",
+    _phases: ["p"],
+    _after_position: null,
+    _after_id: null,
+    _limit: 1000,
+  });
 });

@@ -102,6 +102,7 @@ beforeAll(async () => {
     ["080000", "field_children"],
     ["090000", "field_assignment_batch"],
     ["100000", "field_progress_reads"],
+    ["110000", "field_progress_children"],
   ])
     await db.exec(
       readFileSync(
@@ -593,4 +594,159 @@ describe("paged operational progress projection", () => {
         ]),
       ).toBe(false);
   });
+});
+
+const progressChildren = (
+  phases: (string | null)[] | null = [F, F2],
+  limit = 1000,
+  position: number | null = null,
+  id: string | null = null,
+  company = A,
+) =>
+  val(
+    "SELECT public.authorization_field_progress_subphases($1,$2::uuid[],$3,$4,$5)",
+    [company, phases, position, id, limit],
+  ) as Promise<{
+    rows: Record<string, unknown>[];
+    next: { position: number; id: string } | null;
+  }>;
+describe("bounded progress child projection", () => {
+  it(
+    "keeps native RLS and pages all children deterministically, without an embedded row limit",
+    isolated(async () => {
+      await actor();
+      const first = await progressChildren([F, F2], 1);
+      expect(first.rows.map((row) => row.id)).toEqual([S]);
+      expect(first.next).toEqual({ position: 0, id: S });
+      const second = await progressChildren(
+        [F, F2],
+        1,
+        first.next!.position,
+        first.next!.id,
+      );
+      expect(second.rows.map((row) => row.id)).toEqual([S2]);
+      const third = await progressChildren(
+        [F, F2],
+        1,
+        second.next!.position,
+        second.next!.id,
+      );
+      expect(third.rows.map((row) => row.id)).toEqual([S3]);
+      expect(third.next).toBeNull();
+      expect(first.rows[0]).not.toHaveProperty("internal_secret");
+    }),
+  );
+  it(
+    "does not reinterpret an empty phase list as all phases",
+    isolated(async () => {
+      await actor();
+      expect(await progressChildren([])).toEqual({ rows: [], next: null });
+      expect(await progressChildren([F, F2], 1000, null, null, B)).toEqual({
+        rows: [],
+        next: null,
+      });
+    }),
+  );
+  it(
+    "retains child and parent source fences while inherited",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=false",
+      );
+      await actor();
+      expect(await progressChildren()).toEqual({ rows: [], next: null });
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=true,visible=false",
+      );
+      await actor();
+      expect(await progressChildren()).toEqual({ rows: [], next: null });
+    }),
+  );
+  it(
+    "applies both explicit grants only to the authoritative assigned phases",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false,children_visible=false",
+      );
+      await override("allow", "assigned", true, "allow");
+      const first = await progressChildren([F, F2, F], 1);
+      expect(first.rows.map((row) => row.id)).toEqual([S]);
+      expect(first.next).toEqual({ position: 0, id: S });
+      const second = await progressChildren(
+        [F, F2],
+        1,
+        first.next!.position,
+        first.next!.id,
+      );
+      expect(second.rows.map((row) => row.id)).toEqual([S3]);
+      expect(second.next).toBeNull();
+      expect(Object.keys(first.rows[0]).sort()).toEqual(
+        Object.keys((await children())[0]).sort(),
+      );
+    }),
+  );
+  it(
+    "does not invent a child grant from its parent and retains explicit child denials",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=false",
+      );
+      await override();
+      expect(await progressChildren()).toEqual({ rows: [], next: null });
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=true",
+      );
+      await actor();
+      expect((await progressChildren()).rows.map((row) => row.id)).toEqual([
+        S,
+        S3,
+      ]);
+      await override("allow", "assigned", true, "deny");
+      await rejectsRead(() => progressChildren());
+    }),
+  );
+  it(
+    "rechecks assignment revocation and blocked membership before continuation",
+    isolated(async () => {
+      await override("allow", "assigned", true, "allow");
+      const first = await progressChildren([F], 1);
+      await owner();
+      await q("DELETE FROM order_employees");
+      await actor();
+      expect(
+        await progressChildren([F], 1, first.next!.position, first.next!.id),
+      ).toEqual({ rows: [], next: null });
+      await owner();
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await rejectsRead(() => progressChildren());
+    }),
+  );
+  it(
+    "fails closed on unready rules and malformed, null or oversized bounds",
+    isolated(async () => {
+      await override("allow", "assigned", false, "allow");
+      await rejectsRead(() => progressChildren());
+      await owner();
+      await q(
+        "UPDATE staff_permissions SET action_permissions=NULL WHERE user_id=$1",
+        [U],
+      );
+      await actor();
+      for (const phases of [null, [null], Array(1001).fill(F)] as (
+        | (string | null)[]
+        | null
+      )[]) {
+        await db.exec("SAVEPOINT invalid_children");
+        await expect(progressChildren(phases)).rejects.toMatchObject({
+          code: "22023",
+        });
+        await db.exec(
+          "ROLLBACK TO SAVEPOINT invalid_children;RELEASE SAVEPOINT invalid_children",
+        );
+      }
+    }),
+  );
 });

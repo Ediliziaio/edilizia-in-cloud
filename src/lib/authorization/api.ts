@@ -26,6 +26,16 @@ type AuthorizationFunctions = {
     };
     Returns: Json;
   };
+  authorization_field_progress_subphases: {
+    Args: {
+      _company: string;
+      _phases: string[];
+      _after_position: number | null;
+      _after_id: string | null;
+      _limit: number;
+    };
+    Returns: Json;
+  };
   authorization_can_manage_team: {
     Args: { _company: string };
     Returns: boolean;
@@ -266,6 +276,68 @@ export async function fetchAuthorizationFieldProgress(
     })),
     next: parsedCursor,
   };
+}
+
+export async function fetchAuthorizationFieldProgressSubphases(
+  companyId: string,
+  phaseIds: string[],
+  cursor: FieldProgressCursor | null = null,
+  signal?: AbortSignal,
+): Promise<{
+  rows: Record<string, unknown>[];
+  next: FieldProgressCursor | null;
+}> {
+  const phases = [...new Set(phaseIds)];
+  if (
+    phases.length > 1000 ||
+    phases.some((id) => typeof id !== "string" || !id)
+  )
+    throw new Error("Elenco fasi operative non valido.");
+  if (!phases.length) return { rows: [], next: null };
+  let request = client.rpc("authorization_field_progress_subphases", {
+    _company: companyId,
+    _phases: phases,
+    _after_position: cursor?.position ?? null,
+    _after_id: cursor?.id ?? null,
+    _limit: 1000,
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  const malformed = () =>
+    new Error(
+      "Risposta delle sottofasi di avanzamento non valida. Riprova il caricamento.",
+    );
+  if (!isPlainRecord(data) || !Array.isArray(data.rows)) throw malformed();
+  const rows: unknown[] = data.rows;
+  if (
+    !rows.every(isPlainRecord) ||
+    rows.some(
+      (row) =>
+        typeof row.id !== "string" ||
+        typeof row.phase_id !== "string" ||
+        !phases.includes(row.phase_id) ||
+        typeof row.position !== "number" ||
+        !Number.isInteger(row.position),
+    ) ||
+    new Set(rows.map((row) => row.id)).size !== rows.length
+  )
+    throw malformed();
+  const next = data.next;
+  let parsedCursor: FieldProgressCursor | null = null;
+  if (next !== null) {
+    if (
+      !isPlainRecord(next) ||
+      typeof next.id !== "string" ||
+      typeof next.position !== "number" ||
+      !Number.isInteger(next.position) ||
+      next.id !== rows.at(-1)?.id ||
+      next.position !== rows.at(-1)?.position
+    )
+      throw malformed();
+    parsedCursor = { id: next.id, position: next.position };
+  }
+  return { rows, next: parsedCursor };
 }
 
 export interface AuthorizationUserWorkspace {

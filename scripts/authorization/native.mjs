@@ -87,6 +87,7 @@ try {
     ["080000", "field_children"],
     ["090000", "field_assignment_batch"],
     ["100000", "field_progress_reads"],
+    ["110000", "field_progress_children"],
   ])
     await setup.query(
       readFileSync(

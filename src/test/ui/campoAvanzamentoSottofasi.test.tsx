@@ -45,7 +45,9 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return { supabase: { from: costruisci, rpc: (nome:string,args?:Record<string,unknown>) => {
     if(nome==='authorization_field_progress')dati.filtri.push(['_order',args?._order]);
-    const result={data:nome==='authorization_field_progress'?{rows:dati.fasi,next:null}:nome === 'fasi_regola_chi_spunta' ? dati.regola : nome === 'campo_mio_ruolo' ? dati.ruolo : dati.mieFasi,error:nome!=='authorization_field_progress'&&dati.errorePermessi ? {message:'offline'} : null};
+    if(nome==='authorization_field_progress_subphases')dati.filtri.push(['_phases',args?._phases]);
+    const operationalRead=nome==='authorization_field_progress'||nome==='authorization_field_progress_subphases';
+    const result={data:nome==='authorization_field_progress'?{rows:dati.fasi,next:null}:nome==='authorization_field_progress_subphases'?{rows:dati.sottofasi.filter(s=>Array.isArray(args?._phases)&&args._phases.includes(s.phase_id)),next:null}:nome === 'fasi_regola_chi_spunta' ? dati.regola : nome === 'campo_mio_ruolo' ? dati.ruolo : dati.mieFasi,error:!operationalRead&&dati.errorePermessi ? {message:'offline'} : null};
     const promise=Promise.resolve(result);
     return Object.assign(promise,{abortSignal:()=>promise});
   }, storage: { from: () => ({ upload: vi.fn(), getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } } };
@@ -135,7 +137,7 @@ describe("Avanzamento lavori con le sottofasi", () => {
     dati.fasi=[fase({})];disegna('/campo/avanzamento?order_id=o1');
     expect(await screen.findByRole('link',{name:/Torna al cantiere/})).toHaveAttribute('href','/campo/lavoro/o1');
     await waitFor(()=>expect(dati.filtri).toContainEqual(['_order','o1']));
-    expect(dati.filtri).toContainEqual(['order_id','o1']);
+    await waitFor(()=>expect(dati.filtri).toContainEqual(['_phases',dati.fasi.map(f=>f.id)]));
   });
 });
 
