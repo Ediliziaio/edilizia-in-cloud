@@ -71517,5 +71517,8 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Original und Versionen bleiben erhalten und können wiederhergestellt werden.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, Fotos, Word oder Excel: maximal 15 MB pro Datei. Mehrere Dokumente sind auswählbar.",
   "Contratto e saldi": "Vertrag und Zeitkonten",
+  "Prove bancarie collegate: nessun nuovo incasso": "Banknachweise verknüpft: kein neuer Zahlungseingang",
+  "Importo ancora da documentare in banca": "Noch durch Banknachweise zu belegender Betrag",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Bei offenen Rechnungen wird die Zahlung gebucht; bei bereits bezahlten Rechnungen wird nur der Banknachweis verknüpft. Für andere Zahlungen im Kassenbuch nutze «Schon gebuchte Zahlungen verknüpfen».",
 };
 export default dizionario;

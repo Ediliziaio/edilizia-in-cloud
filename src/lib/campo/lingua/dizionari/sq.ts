@@ -71566,5 +71566,8 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Origjinali dhe versionet ruhen dhe mund ta rikthesh.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, foto, Word ose Excel: deri në 15 MB për skedar. Mund të zgjedhësh disa dokumente.",
   "Contratto e saldi": "Kontrata dhe gjendjet",
+  "Prove bancarie collegate: nessun nuovo incasso": "Provat bankare u lidhën: asnjë arkëtim i ri",
+  "Importo ancora da documentare in banca": "Shuma që duhet ende të provohet në bankë",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Për faturat e hapura regjistrohet pagesa; për ato të arkëtuara lidhet vetëm prova bankare. Për pagesa të tjera në regjistrin e arkës, përdor «Lidh pagesa të regjistruara tashmë».",
 };
 export default dizionario;

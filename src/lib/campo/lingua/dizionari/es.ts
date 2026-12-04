@@ -71517,5 +71517,8 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. Se conservan el original y las versiones y puedes restaurarlo.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF, fotos, Word o Excel: máximo 15 MB por archivo. Puedes elegir varios documentos.",
   "Contratto e saldi": "Contrato y saldos",
+  "Prove bancarie collegate: nessun nuovo incasso": "Justificantes bancarios vinculados: ningún cobro nuevo",
+  "Importo ancora da documentare in banca": "Importe pendiente de justificar con el banco",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "En las facturas abiertas se registra el pago; en las ya cobradas solo se vincula el justificante bancario. Para otros pagos del libro de caja, usa «Vincular pagos ya registrados».",
 };
 export default dizionario;

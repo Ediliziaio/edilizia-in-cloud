@@ -12,7 +12,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CandidatoRipartizione {
   key: string;
-  tipo: "documento" | "invoice" | "scadenza" | "rata_fornitore" | "ricevuta";
+  tipo: "documento" | "invoice" | "scadenza" | "rata_fornitore" | "ricevuta" | "prova_fattura";
   id: string;
   titolo: string;
   sottotitolo?: string;
@@ -163,6 +163,7 @@ export function RipartizioneMovimento({
                 </button>
                 <div className="shrink-0 text-right">
                   <p className="text-sm font-semibold tabular-nums">{fmtEur(c.residuo)}</p>
+                  {c.tipo === "prova_fattura" && <p className="text-[10px] text-muted-foreground">{tr("Importo ancora da documentare in banca")}</p>}
                   {scelto && (
                     <Input
                       value={importi[c.key]}

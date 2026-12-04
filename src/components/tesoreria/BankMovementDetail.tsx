@@ -821,7 +821,7 @@ function FinancialPicker({
       });
       committed = true;
       const failed = await syncBankExternalPayments([{ id: m.id, booking_date: m.booking_date, result }]);
-      toast.success(t("Abbinamenti e pagamenti registrati"));
+      toast.success(rows.every((r) => r.tipo === "prova_fattura") ? t("Prove bancarie collegate: nessun nuovo incasso") : t("Abbinamenti e pagamenti registrati"));
       if (failed.length)
         toast.warning(
           t("Pagamenti salvati, aggiornamento esterno da riprovare: {elenco}", { elenco: failed.join(", ") }),
@@ -847,7 +847,7 @@ function FinancialPicker({
       <p className="text-sm text-muted-foreground">
         {m.transaction_type === "credit"
           ? t("Questa conferma registra nuovi incassi. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")
-          : t("Questa conferma registra nuovi pagamenti. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")}
+          : t("Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».")}
       </p>
       {/* L'errore sta sopra, senza smontare la ripartizione: le scadenze già spuntate e
           gli importi scritti vivono lì dentro, e un timeout della ricerca li cancellava

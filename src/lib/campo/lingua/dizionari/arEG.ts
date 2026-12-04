@@ -71516,5 +71516,8 @@ const dizionario: Dizionario = {
   "{documento}. Originale e versioni restano conservati e puoi ripristinarlo.": "{documento}. يُحفظ الأصل والإصدارات ويمكنك استعادته.",
   "PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.": "PDF أو صور أو Word أو Excel: بحد أقصى 15 ميغابايت لكل ملف. يمكنك اختيار عدة مستندات.",
   "Contratto e saldi": "العقد والأرصدة",
+  "Prove bancarie collegate: nessun nuovo incasso": "اتربطت إثباتات البنك: من غير تحصيل جديد",
+  "Importo ancora da documentare in banca": "المبلغ اللي لسه محتاج إثبات بنكي",
+  "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "للفواتير المفتوحة بتتسجل الدفعة؛ وللفواتير اللي اتحصلت بيتربط إثبات البنك بس. للدفعات التانية الموجودة في اليومية، استخدم «اربط مدفوعات متسجلة».",
 };
 export default dizionario;
