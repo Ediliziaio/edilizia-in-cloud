@@ -27,6 +27,63 @@ def extension_metadata():
         return extension_diagnostics(result.stdout)
     except subprocess.CalledProcessError:
         return {}
+
+def saldi_acl_metadata(metadata):
+    """Bounded catalog only, for the one reviewed public saldi dependency."""
+    signature = 'public.fatture_ricevute_saldi(uuid,integer)'
+    if metadata.get('reason') != 'saldi_dependency_drift' or metadata.get('attribute') != 'acl' or metadata.get('function') != signature:
+        return {}
+    query = r"""\pset format unaligned
+\pset tuples_only on
+with target as (
+ select p.proowner,p.proacl,p.pronamespace,r.rolname owner,r.rolsuper,r.rolbypassrls
+ from pg_catalog.pg_proc p join pg_catalog.pg_roles r on r.oid=p.proowner
+ where p.oid=to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')
+), privileges as (
+ select coalesce(g.rolname,'PUBLIC') grantee,coalesce(o.rolname,'PUBLIC') grantor,
+  a.privilege_type privilege,a.is_grantable grantable
+ from target t cross join lateral pg_catalog.aclexplode(coalesce(t.proacl,pg_catalog.acldefault('f',t.proowner)))a
+ left join pg_catalog.pg_roles g on g.oid=a.grantee left join pg_catalog.pg_roles o on o.oid=a.grantor
+ order by grantee,grantor,privilege limit 32
+), defaults as (
+ select case when d.defaclnamespace=0 then 'global' else 'public' end schema,
+  coalesce(g.rolname,'PUBLIC') grantee,coalesce(o.rolname,'PUBLIC') grantor,
+  a.privilege_type privilege,a.is_grantable grantable
+ from target t join pg_catalog.pg_default_acl d on d.defaclrole=t.proowner
+  and d.defaclnamespace in(0,t.pronamespace) and d.defaclobjtype='f'
+ cross join lateral pg_catalog.aclexplode(d.defaclacl)a
+ left join pg_catalog.pg_roles g on g.oid=a.grantee left join pg_catalog.pg_roles o on o.oid=a.grantor
+ order by schema,grantee,grantor,privilege limit 32
+)
+select json_build_object('owner',t.owner,'superuser',t.rolsuper,'bypassrls',t.rolbypassrls,
+ 'acl',coalesce((select json_agg(p) from privileges p),'[]'),
+ 'defaults',coalesce((select json_agg(d) from defaults d),'[]')) from target t;
+"""
+    try:
+        result = sql(query)
+        row = json.loads(result.stdout.strip())
+        role = lambda value: isinstance(value,str) and re.fullmatch(r'[a-z_][a-z0-9_]{0,62}|PUBLIC',value,flags=re.ASCII)
+        if not isinstance(row,dict) or not role(row.get('owner')) or type(row.get('superuser')) is not bool or type(row.get('bypassrls')) is not bool:
+            return {}
+        safe = {'signature':signature,'owner':row['owner'],'superuser':row['superuser'],'bypassrls':row['bypassrls']}
+        for field in ('acl','defaults'):
+            entries = row.get(field)
+            if not isinstance(entries,list) or len(entries)>32:
+                return {}
+            safe[field] = []
+            for entry in entries:
+                if not isinstance(entry,dict) or not role(entry.get('grantee')) or not role(entry.get('grantor')) or entry.get('privilege')!='EXECUTE' or type(entry.get('grantable')) is not bool:
+                    return {}
+                item = {key:entry[key] for key in ('grantee','grantor','privilege','grantable')}
+                if field=='defaults':
+                    if entry.get('schema') not in ('global','public'):
+                        return {}
+                    item['schema']=entry['schema']
+                safe[field].append(item)
+        return {'saldi_acl_catalog':safe}
+    except (subprocess.CalledProcessError,ValueError,TypeError):
+        return {}
+
 try:
     for image in [PG, STORAGE, AUTH]:
         if subprocess.run(['docker','image','inspect',image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
@@ -92,6 +149,7 @@ try:
             # The failed psql session has closed and its migration rolled back.
             # Read only extension namespace metadata; never print SQL/error context.
             metadata.update(guard_diagnostics(result.stderr))
+            metadata.update(saldi_acl_metadata(metadata))
             metadata.update(extension_metadata())
             # Identify the failed guard without exposing SQL bodies or legacy credentials.
             policy = re.search(r'Policy "([^"\r\n]{1,160})" su ([a-zA-Z_][a-zA-Z0-9_]*) cambiata dopo il censimento', result.stderr)

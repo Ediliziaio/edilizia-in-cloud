@@ -1,9 +1,58 @@
 import unittest
+import ast
+import json
+import re
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
 
 from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
+    def saldi_acl_probe(self, row, metadata=None, failure=None):
+        source = Path(__file__).resolve().parents[1] / "test-migration-history.py"
+        node = next(n for n in ast.parse(source.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=="saldi_acl_metadata")
+        queries = []
+        def sql(query):
+            queries.append(query)
+            if failure:
+                raise failure
+            return SimpleNamespace(stdout=json.dumps(row))
+        namespace = {"json":json,"re":re,"subprocess":subprocess,"sql":sql}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),str(source),"exec"),namespace)
+        info = metadata or {"reason":"saldi_dependency_drift","function":"public.fatture_ricevute_saldi(uuid,integer)","attribute":"acl"}
+        return namespace["saldi_acl_metadata"](info), queries
+
+    def test_saldi_acl_probe_is_bounded_and_discards_extra_payloads(self):
+        acl = {"grantee":"postgres","grantor":"supabase_admin","privilege":"EXECUTE","grantable":False,"source":"DO-NOT-PRINT"}
+        row = {"owner":"supabase_admin","superuser":True,"bypassrls":True,"acl":[acl],"defaults":[dict(acl,schema="public")],"sql":"DO-NOT-PRINT"}
+        result, queries = self.saldi_acl_probe(row)
+        self.assertEqual(result["saldi_acl_catalog"]["owner"],"supabase_admin")
+        self.assertEqual(result["saldi_acl_catalog"]["acl"],[{k:acl[k] for k in ("grantee","grantor","privilege","grantable")}])
+        self.assertNotIn("DO-NOT-PRINT",json.dumps(result))
+        self.assertEqual(len(queries),1)
+        self.assertIn("limit 32",queries[0])
+        self.assertIn("pg_catalog.pg_default_acl",queries[0])
+        self.assertNotIn("prosrc",queries[0])
+        self.assertNotIn("get_functiondef",queries[0])
+
+    def test_saldi_acl_probe_runs_only_for_exact_allowlisted_catalog_failure(self):
+        for metadata in [
+            {"reason":"migration_error"},
+            {"reason":"saldi_dependency_drift","function":"public.fatture_ricevute_saldi(uuid,integer)","attribute":"body"},
+            {"reason":"saldi_dependency_drift","function":"private.secret(uuid)","attribute":"acl"},
+        ]:
+            self.assertEqual(self.saldi_acl_probe({},metadata),({},[]))
+
+    def test_saldi_acl_probe_rejects_unexpected_roles_privileges_or_excess(self):
+        base = {"owner":"supabase_admin","superuser":True,"bypassrls":True,"acl":[],"defaults":[]}
+        grant = {"grantee":"postgres","grantor":"supabase_admin","privilege":"EXECUTE","grantable":False}
+        for row in [dict(base,owner="DO-NOT-PRINT"),dict(base,acl=[dict(grant,privilege="SELECT")]),dict(base,acl=[grant]*33),dict(base,defaults=[dict(grant,schema="secret")])]:
+            self.assertEqual(self.saldi_acl_probe(row)[0],{})
+        error = subprocess.CalledProcessError(1,"sql",stderr="password-DO-NOT-PRINT")
+        self.assertEqual(self.saldi_acl_probe(base,failure=error)[0],{})
+
     def test_final_contract_codes_never_include_source_or_context(self):
         self.assertEqual(final_contract_diagnostics(
             "psql:/tmp/contracts.sql:12: ERROR:  EIC_FINAL_ROUTINE_INVALID public.fish_assistance_ticket\n"
