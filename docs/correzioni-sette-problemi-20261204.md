@@ -1,5 +1,7 @@
 # Correzione dei sette problemi documentali — 4 dicembre 2026
 
+> Aggiornamento delle 20:43 Europe/Rome: la verifica diretta ha confermato che queste correzioni non sono online. Nel frattempo un prefisso di migrazione è stato usato da un altro modulo: prima del rilascio occorre riallineare e rinumerare i tre file. Vedere [verifica online](verifica-online-sette-correzioni-20261204.md).
+
 ## Consegna e perimetro
 
 Le sette correzioni sono implementate nel ramo `codex/sette-correzioni-documenti-20261204`, commit del codice `bda1af77b`, derivato da `origin/main` al commit `2d7b22cb51f760afb0af15fa2114f741f3345d7e`.
