@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "PDF non aperto": "PDF-ja nuk u hap",
+  "Consenti l'apertura dei popup per questo sito e riprova.": "Lejo dritaret kërcyese për këtë faqe dhe provo përsëri.",
   "Apri manutenzione": "Hap mirëmbajtjen",
   "Caricamento manutenzioni…": "Duke ngarkuar mirëmbajtjet…",
   "Cerca intervento": "Kërko ndërhyrjen",

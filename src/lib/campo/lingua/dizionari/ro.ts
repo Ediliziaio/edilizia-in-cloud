@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "PDF non aperto": "PDF-ul nu a fost deschis",
+  "Consenti l'apertura dei popup per questo sito e riprova.": "Permite ferestrele pop-up pentru acest site și încearcă din nou.",
   "Apri manutenzione": "Deschide mentenanța",
   "Caricamento manutenzioni…": "Se încarcă mentenanțele…",
   "Cerca intervento": "Caută intervenția",

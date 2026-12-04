@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "PDF non aperto": "Le PDF n’a pas pu être ouvert",
+  "Consenti l'apertura dei popup per questo sito e riprova.": "Autorisez les fenêtres contextuelles pour ce site et réessayez.",
   "Apri manutenzione": "Ouvrir la maintenance",
   "Caricamento manutenzioni…": "Chargement des maintenances…",
   "Cerca intervento": "Rechercher une intervention",

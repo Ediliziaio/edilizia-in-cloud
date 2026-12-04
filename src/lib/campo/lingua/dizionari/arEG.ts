@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "PDF non aperto": "ملف PDF ما اتفتحش",
+  "Consenti l'apertura dei popup per questo sito e riprova.": "اسمح بالنوافذ المنبثقة للموقع ده وجرّب تاني.",
   "Apri manutenzione": "افتح الصيانة",
   "Caricamento manutenzioni…": "جاري تحميل الصيانات…",
   "Cerca intervento": "ابحث عن تدخل",

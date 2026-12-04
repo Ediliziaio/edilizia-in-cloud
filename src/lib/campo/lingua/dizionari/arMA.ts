@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "PDF non aperto": "ما تحلش ملف PDF",
+  "Consenti l'apertura dei popup per questo sito e riprova.": "سمح بالنوافذ المنبثقة لهاد الموقع وعاود جرّب.",
   "Apri manutenzione": "حل الصيانة",
   "Caricamento manutenzioni…": "كتتحمّل الصيانات…",
   "Cerca intervento": "قلب على التدخل",

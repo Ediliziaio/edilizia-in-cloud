@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "PDF non aperto": "No se ha abierto el PDF",
+  "Consenti l'apertura dei popup per questo sito e riprova.": "Permite las ventanas emergentes para este sitio y vuelve a intentarlo.",
   "Apri manutenzione": "Abrir mantenimiento",
   "Caricamento manutenzioni…": "Cargando mantenimientos…",
   "Cerca intervento": "Buscar intervención",
