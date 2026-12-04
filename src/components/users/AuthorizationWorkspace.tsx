@@ -1,3 +1,7 @@
+import {
+  authorizationAreas,
+  type AuthorizationAreaSelection,
+} from "@/lib/authorization/areas";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -88,12 +92,18 @@ interface Draft {
   source: AuthorizationUserWorkspace;
   policy: ActionPolicy;
   legacyPatch: BaselinePatch;
-  history: { policy: ActionPolicy; legacyPatch: BaselinePatch }[];
+  areas: AuthorizationAreaSelection;
+  history: {
+    policy: ActionPolicy;
+    legacyPatch: BaselinePatch;
+    areas: AuthorizationAreaSelection;
+  }[];
 }
 const newDraft = (source: AuthorizationUserWorkspace): Draft => ({
   source,
   policy: parseActionPolicy(source.permissions?.action_permissions),
   legacyPatch: {},
+  areas: authorizationAreas(source.permissions),
   history: [],
 });
 const text = (value: string) =>
@@ -168,15 +178,22 @@ export function AuthorizationWorkspace({
     );
     if (
       !Object.keys(diffActionPolicies(original, draft.policy)).length &&
-      !Object.keys(draft.legacyPatch).length
+      !Object.keys(draft.legacyPatch).length &&
+      !(draft.areas.mode === "selected" && !draft.areas.ids.length)
     ) {
       setDraft(newDraft(workspace.data));
     } else if (
       !Object.keys(diffActionPolicies(original, remote)).length &&
-      !Object.keys(draft.legacyPatch).length
+      !Object.keys(draft.legacyPatch).length &&
+      !(draft.areas.mode === "selected" && !draft.areas.ids.length)
     ) {
       // A concurrent area/coarse change is retained without dropping this action draft.
-      setDraft({ ...draft, source: workspace.data, history: [] });
+      setDraft({
+        ...draft,
+        source: workspace.data,
+        areas: authorizationAreas(workspace.data.permissions),
+        history: [],
+      });
     }
   }
   const baseline = useMemo(
@@ -193,7 +210,12 @@ export function AuthorizationWorkspace({
   );
   const changedIds = useMemo(() => Object.keys(changes), [changes]);
   const baselineChangedIds = Object.keys(draft?.legacyPatch ?? {});
-  const changeCount = changedIds.length + baselineChangedIds.length;
+  const areasIncomplete =
+    draft?.areas.mode === "selected" && !draft.areas.ids.length;
+  const changeCount =
+    changedIds.length +
+    baselineChangedIds.length +
+    (areasIncomplete && !baselineChangedIds.includes("visible_areas") ? 1 : 0);
   const dirty = changeCount > 0;
   const concurrent =
     !!draft &&
@@ -310,7 +332,11 @@ export function AuthorizationWorkspace({
         policy: next,
         history: [
           ...draft.history,
-          { policy: draft.policy, legacyPatch: draft.legacyPatch },
+          {
+            policy: draft.policy,
+            legacyPatch: draft.legacyPatch,
+            areas: draft.areas,
+          },
         ].slice(-30),
       });
     } catch (error) {
@@ -335,15 +361,42 @@ export function AuthorizationWorkspace({
     setDraft({
       ...draft,
       legacyPatch: next,
+      areas: Object.hasOwn(values, "visible_areas")
+        ? authorizationAreas({ ...draft.source.permissions, ...next })
+        : draft.areas,
       history: [
         ...draft.history,
-        { policy: draft.policy, legacyPatch: draft.legacyPatch },
+        {
+          policy: draft.policy,
+          legacyPatch: draft.legacyPatch,
+          areas: draft.areas,
+        },
+      ].slice(-30),
+    });
+  };
+  const applyAreas = (areas: AuthorizationAreaSelection) => {
+    if (!canEdit || management?.canManageAreas === false || !draft) return;
+    if (JSON.stringify(areas) === JSON.stringify(draft.areas)) return;
+    const next = patchBaseline(draft.source.permissions, draft.legacyPatch, {
+      visible_areas: areas.mode === "all" ? [] : [...areas.ids].sort(),
+    });
+    setDraft({
+      ...draft,
+      areas,
+      legacyPatch: next,
+      history: [
+        ...draft.history,
+        {
+          policy: draft.policy,
+          legacyPatch: draft.legacyPatch,
+          areas: draft.areas,
+        },
       ].slice(-30),
     });
   };
   const save = useMutation({
     mutationFn: async () => {
-      if (!draft || concurrent)
+      if (!draft || concurrent || areasIncomplete)
         throw new Error(
           "I permessi sono cambiati. Ricarica e confronta le modifiche.",
         );
@@ -809,13 +862,16 @@ export function AuthorizationWorkspace({
         <AuthorizationOrganizationPanel
           companyId={companyId}
           userId={userId}
-          workspace={draft.source}
+          areas={draft.areas}
+          onAreasChange={applyAreas}
           enabled={
             activePanel === "organization" || activePanel === "delegation"
           }
           mode={activePanel === "delegation" ? "delegation" : "organization"}
           bindings={bindings.data ?? {}}
-          readOnly={!canEdit || management?.canManageAreas === false}
+          readOnly={
+            !canEdit || management?.canManageAreas === false || save.isPending
+          }
           onDirtyChange={setOrganizationDirty}
           onOpenPerson={onOpenPerson}
         />
@@ -832,6 +888,13 @@ export function AuthorizationWorkspace({
                 "Vengono salvate soltanto le modifiche elencate qui. Gli altri accessi conservano la configurazione attuale.",
               )}
             </p>
+            {areasIncomplete && (
+              <p role="alert" className="text-sm text-amber-800">
+                {t(
+                  "Seleziona almeno un’area oppure scegli esplicitamente tutte le aree prima di salvare.",
+                )}
+              </p>
+            )}
             {!changedIds.length && (
               <p>{t("Nessuna modifica alle attività.")}</p>
             )}
@@ -940,7 +1003,13 @@ export function AuthorizationWorkspace({
           </Button>
           <Button
             size="sm"
-            disabled={!canEdit || !dirty || concurrent || save.isPending}
+            disabled={
+              !canEdit ||
+              !dirty ||
+              concurrent ||
+              !!areasIncomplete ||
+              save.isPending
+            }
             onClick={() => save.mutate()}
           >
             <Check className="mr-1 h-4 w-4" />

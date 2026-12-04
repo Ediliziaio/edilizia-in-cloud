@@ -1,3 +1,4 @@
+import type { AuthorizationAreaSelection } from "@/lib/authorization/areas";
 import { descendantAccountPeople } from "@/lib/authorization/organization";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,15 +10,12 @@ import { Badge } from "@/components/ui/badge";
 import { OrgTreeView } from "@/components/hr/OrgTreeView";
 import { buildOrgTree } from "@/lib/personale/organizzazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { queryKeys } from "@/lib/queryKeys";
 import { useToast } from "@/hooks/use-toast";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import {
   fetchAuthorizationOrganization,
   saveAuthorizationDelegation,
-  saveAuthorizationUser,
   type AuthorizationDelegation,
-  type AuthorizationUserWorkspace,
   type AuthorizationOrganization,
   type AuthorizationOrgPerson,
 } from "@/lib/authorization/api";
@@ -35,16 +33,6 @@ const AREAS = [
   ["amministrazione", "Amministrazione"],
   ["tecnico", "Tecnico"],
 ] as const;
-const savedAreas = (workspace: AuthorizationUserWorkspace) =>
-  Array.from(
-    new Set(
-      Array.isArray(workspace.permissions?.visible_areas)
-        ? workspace.permissions.visible_areas.filter(
-            (area): area is string => typeof area === "string",
-          )
-        : [],
-    ),
-  ).sort();
 const localDate = (iso: string | null) => {
   if (!iso) return "";
   const date = new Date(iso);
@@ -56,7 +44,8 @@ const localDate = (iso: string | null) => {
 export function AuthorizationOrganizationPanel({
   companyId,
   userId,
-  workspace,
+  areas,
+  onAreasChange,
   enabled,
   mode,
   bindings,
@@ -66,7 +55,8 @@ export function AuthorizationOrganizationPanel({
 }: {
   companyId: string;
   userId: string;
-  workspace: AuthorizationUserWorkspace;
+  areas: AuthorizationAreaSelection;
+  onAreasChange: (selection: AuthorizationAreaSelection) => void;
   enabled: boolean;
   mode: "organization" | "delegation";
   bindings: Record<string, ActionBinding>;
@@ -75,7 +65,6 @@ export function AuthorizationOrganizationPanel({
   onOpenPerson?: (id: string) => void;
 }) {
   const t = useT();
-  const [areasDirty, setAreasDirty] = useState(false);
   const [delegationDirty, setDelegationDirty] = useState(false);
   const organization = useQuery({
     queryKey: ["authorization-organization", companyId],
@@ -89,9 +78,9 @@ export function AuthorizationOrganizationPanel({
     [organization.data?.people],
   );
   useEffect(() => {
-    onDirtyChange(areasDirty || delegationDirty);
+    onDirtyChange(delegationDirty);
     return () => onDirtyChange(false);
-  }, [areasDirty, delegationDirty, onDirtyChange]);
+  }, [delegationDirty, onDirtyChange]);
   const target = organization.data?.people.find(
     (person) => person.user_id === userId,
   );
@@ -103,9 +92,10 @@ export function AuthorizationOrganizationPanel({
     <div className="space-y-4">
       <div hidden={mode !== "organization"} className="space-y-4">
         <AreasEditor
-          workspace={workspace}
+          userId={userId}
+          selection={areas}
           readOnly={readOnly}
-          onDirtyChange={setAreasDirty}
+          onChange={onAreasChange}
         />
         <Card>
           <CardContent className="space-y-4 p-5">
@@ -181,65 +171,19 @@ export function AuthorizationOrganizationPanel({
 }
 
 function AreasEditor({
-  workspace,
+  userId,
+  selection,
   readOnly,
-  onDirtyChange,
+  onChange,
 }: {
-  workspace: AuthorizationUserWorkspace;
+  userId: string;
+  selection: AuthorizationAreaSelection;
   readOnly: boolean;
-  onDirtyChange: (dirty: boolean) => void;
+  onChange: (selection: AuthorizationAreaSelection) => void;
 }) {
   const t = useT();
-  const cache = useQueryClient();
-  const { toast } = useToast();
-  const [source, setSource] = useState(workspace);
-  const [areas, setAreas] = useState(() => savedAreas(workspace));
-  const [mode, setMode] = useState<"all" | "selected">(() =>
-    savedAreas(workspace).length ? "selected" : "all",
-  );
-  const payload = mode === "all" ? [] : [...areas].sort();
+  const { mode, ids: areas } = selection;
   const incomplete = mode === "selected" && !areas.length;
-  const dirty =
-    incomplete ||
-    JSON.stringify(payload) !== JSON.stringify(savedAreas(source));
-  if (workspace.revision !== source.revision && !dirty) {
-    setSource(workspace);
-    setAreas(savedAreas(workspace));
-    setMode(savedAreas(workspace).length ? "selected" : "all");
-  }
-  const save = useMutation({
-    mutationFn: () =>
-      saveAuthorizationUser(source, { visible_areas: payload }, {}),
-    onSuccess: async (result) => {
-      setSource(result.workspace);
-      setAreas(savedAreas(result.workspace));
-      setMode(savedAreas(result.workspace).length ? "selected" : "all");
-      cache.setQueryData(
-        ["authorization-user", source.companyId, source.userId],
-        result.workspace,
-      );
-      void cache.invalidateQueries({
-        queryKey: ["staff-permissions", source.userId, source.companyId],
-      });
-      toast({ title: t("Aree aggiornate") });
-      await cache.invalidateQueries({
-        queryKey: queryKeys.users.detail(source.userId),
-      });
-    },
-    onError: (error) =>
-      toast({
-        title: t("Aree non salvate"),
-        description: messaggioErrorePersone(
-          error,
-          t("Ricarica e confronta le modifiche."),
-        ),
-        variant: "destructive",
-      }),
-  });
-  useEffect(() => {
-    onDirtyChange(dirty || save.isPending);
-    return () => onDirtyChange(false);
-  }, [dirty, save.isPending, onDirtyChange]);
   const options = [
     ...AREAS.map(([id, label]) => ({ id, label })),
     ...areas
@@ -265,10 +209,12 @@ function AreasEditor({
             <label key={value} className="flex items-center gap-2 text-sm">
               <input
                 type="radio"
-                name={`areas-${source.userId}`}
+                name={`areas-${userId}`}
                 checked={mode === value}
                 disabled={readOnly}
-                onChange={() => setMode(value as "all" | "selected")}
+                onChange={() =>
+                  onChange({ ...selection, mode: value as "all" | "selected" })
+                }
               />
               {t(label)}
             </label>
@@ -285,11 +231,12 @@ function AreasEditor({
                   checked={areas.includes(area.id)}
                   disabled={readOnly}
                   onCheckedChange={(checked) =>
-                    setAreas((current) =>
-                      checked
-                        ? [...new Set([...current, area.id])]
-                        : current.filter((id) => id !== area.id),
-                    )
+                    onChange({
+                      mode,
+                      ids: checked
+                        ? [...new Set([...areas, area.id])].sort()
+                        : areas.filter((id) => id !== area.id),
+                    })
                   }
                 />
                 {t(area.label)}
@@ -304,27 +251,11 @@ function AreasEditor({
             )}
           </p>
         )}
-        {dirty && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              disabled={readOnly || incomplete || save.isPending}
-              onClick={() => save.mutate()}
-            >
-              {t("Salva aree")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setAreas(savedAreas(source));
-                setMode(savedAreas(source).length ? "selected" : "all");
-              }}
-            >
-              {t("Annulla")}
-            </Button>
-          </div>
-        )}
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Le aree seguono la stessa bozza degli altri permessi. Usa Salva permessi per confermare insieme le modifiche.",
+          )}
+        </p>
       </CardContent>
     </Card>
   );

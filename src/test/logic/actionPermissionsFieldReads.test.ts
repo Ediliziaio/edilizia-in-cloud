@@ -17,7 +17,10 @@ let db: PGlite;
 const O = "60000000-0000-4000-8000-000000000001",
   F = "60000000-0000-4000-8000-000000000002",
   F2 = "60000000-0000-4000-8000-000000000003",
-  E = "60000000-0000-4000-8000-000000000004";
+  E = "60000000-0000-4000-8000-000000000004",
+  S = "60000000-0000-4000-8000-000000000005",
+  S2 = "60000000-0000-4000-8000-000000000006",
+  S3 = "60000000-0000-4000-8000-000000000007";
 const q = (sql: string, args: unknown[] = []) => db.query(sql, args);
 const val = async (sql: string, args: unknown[] = []) =>
   Object.values((await q(sql, args)).rows[0] as Record<string, unknown>)[0];
@@ -31,9 +34,17 @@ const read = () =>
   val("SELECT public.authorization_field_phases($1)", [O]) as Promise<
     Record<string, unknown>[]
   >;
-const rejectsRead = async () => {
+const children = () =>
+  val("SELECT public.authorization_field_subphases($1)", [O]) as Promise<
+    Record<string, unknown>[]
+  >;
+const quantities = () =>
+  val("SELECT public.authorization_field_quantities($1)", [O]) as Promise<
+    Record<string, unknown>[]
+  >;
+const rejectsRead = async (reader = read) => {
   await db.exec("SAVEPOINT field_rejection");
-  await expect(read()).rejects.toMatchObject({
+  await expect(reader()).rejects.toMatchObject({
     code: "42501",
     message: expect.stringMatching(/Non puoi consultare/),
   });
@@ -55,10 +66,11 @@ const override = async (
   decision = "allow",
   scope = "assigned",
   ready = true,
+  child?: string,
 ) => {
   await owner();
   await q(
-    "UPDATE private.authorization_actions SET binding_ready=$1,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.2'",
+    "UPDATE private.authorization_actions SET binding_ready=$1,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3')",
     [ready],
   );
   await q(
@@ -66,7 +78,10 @@ const override = async (
     [
       JSON.stringify({
         version: 1,
-        actions: { "trasversale.5.2": { decision, scope } },
+        actions: {
+          "trasversale.5.2": { decision, scope },
+          ...(child ? { "trasversale.5.3": { decision: child, scope } } : {}),
+        },
       }),
       U,
       A,
@@ -84,6 +99,7 @@ beforeAll(async () => {
     ["020000", "runtime"],
     ["050000", "field_scopes"],
     ["070000", "field_reads"],
+    ["080000", "field_children"],
   ])
     await db.exec(
       readFileSync(
@@ -110,9 +126,17 @@ beforeAll(async () => {
     "INSERT INTO order_campo_assignments(company_id,order_id,user_id,da_lavori) VALUES($1,$2,$3,true)",
     [A, O, U],
   );
+  await q(
+    "INSERT INTO order_work_subphases(id,phase_id,name,position) VALUES($1,$4,'Posa',0),($2,$5,'Altra lavorazione',1),($3,$4,'Unità miste',2)",
+    [S, S2, S3, F, F2],
+  );
+  await q(
+    "INSERT INTO order_work_phase_voci(company_id,order_id,phase_id,subphase_id,quantita,unita) VALUES($1,$2,$3,$5,2,'m²'),($1,$2,$3,$5,3,'m²'),($1,$2,$4,$6,7,'kg'),($1,$2,$3,$7,1,'m'),($1,$2,$3,$7,1,'kg')",
+    [A, O, F, F2, S, S2, S3],
+  );
   await db.exec(authorizationFieldReadFixture);
   await q(
-    "INSERT INTO private.authorization_test_field_source VALUES($1,true),($2,true)",
+    "INSERT INTO private.authorization_test_field_source(company_id,visible) VALUES($1,true),($2,true)",
     [A, B],
   );
 }, 60000);
@@ -255,5 +279,170 @@ describe("minimal field read facade before complete binding activation", () => {
         "SELECT binding_ready FROM private.authorization_actions WHERE action_id='trasversale.5.2'",
       ),
     ).toBe(false);
+  });
+});
+
+describe("operational children and quantity contracts", () => {
+  it(
+    "inherits both parent and child RLS without substituting a phase-only check",
+    isolated(async () => {
+      await actor();
+      expect((await children()).map((s) => s.id)).toEqual([S, S3, S2]);
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=false",
+      );
+      await actor();
+      expect(await children()).toEqual([]);
+      expect(await read()).toHaveLength(2);
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false,children_visible=true",
+      );
+      await actor();
+      expect(await children()).toEqual([]);
+    }),
+  );
+  it(
+    "inherits the native quantity RPC including its separate access and same-unit rules",
+    isolated(async () => {
+      await actor();
+      const old = await val(
+        "SELECT jsonb_agg(to_jsonb(q) ORDER BY q.subphase_id) FROM public.campo_quantita_sottofasi($1) q",
+        [O],
+      );
+      expect(await quantities()).toEqual(old);
+      expect((await quantities()).map((s) => s.subphase_id)).toEqual([S, S2]);
+      await owner();
+      await db.exec(
+        "DELETE FROM order_campo_assignments;DELETE FROM order_employees",
+      );
+      await actor();
+      expect(await quantities()).toEqual([]);
+    }),
+  );
+  it(
+    "returns only children of the assigned phase with an explicit field whitelist",
+    isolated(async () => {
+      await override("allow", "assigned", true, "allow");
+      const rows = await children();
+      expect(rows.map((s) => s.id)).toEqual([S, S3]);
+      expect(Object.keys(rows[0]).sort()).toEqual(
+        [
+          "id",
+          "phase_id",
+          "name",
+          "position",
+          "peso",
+          "fatta",
+          "fatta_il",
+          "percentuale",
+          "quantita_fatta",
+          "data_inizio",
+          "data_fine",
+          "giorni",
+          "in_parallelo",
+          "risorse",
+          "iniziata_il",
+          "giorni_lavorati",
+        ].sort(),
+      );
+      expect(rows.every((s) => !("internal_secret" in s))).toBe(true);
+      expect(await quantities()).toEqual([
+        { subphase_id: S, quantita: 5, unita: "m²" },
+      ]);
+    }),
+  );
+  it(
+    "includes all operational children for a whole-order assignment",
+    isolated(async () => {
+      await q("UPDATE order_campo_assignments SET da_lavori=false");
+      await override("allow", "assigned", true, "allow");
+      expect(await children()).toHaveLength(3);
+      expect(await quantities()).toHaveLength(2);
+    }),
+  );
+  it(
+    "does not leak quantities from corrupted phase, order or company references",
+    isolated(async () => {
+      await q(
+        "INSERT INTO order_work_phase_voci(company_id,order_id,phase_id,subphase_id,quantita,unita) VALUES($1,$2,$4,$5,1000,'m²'),($6,$2,$3,$5,2000,'m²'),($1,$7,$3,$5,3000,'m²')",
+        [A, O, F, F2, S, B, AUTH_ADMIN],
+      );
+      await override("allow", "assigned", true, "allow");
+      expect(await quantities()).toEqual([
+        { subphase_id: S, quantita: 5, unita: "m²" },
+      ]);
+    }),
+  );
+  it(
+    "rechecks assignment revocation and denial for both child entry points",
+    isolated(async () => {
+      await override("allow", "assigned", true, "allow");
+      await owner();
+      await q("DELETE FROM order_employees");
+      await actor();
+      await rejectsRead(children);
+      await rejectsRead(quantities);
+      await override("deny");
+      await rejectsRead(children);
+      await rejectsRead(quantities);
+    }),
+  );
+  it(
+    "keeps subphase denial separate from an allowed phase read",
+    isolated(async () => {
+      await override("allow", "assigned", true, "deny");
+      expect(await read()).toHaveLength(1);
+      await rejectsRead(children);
+      await rejectsRead(quantities);
+    }),
+  );
+  it(
+    "does not derive an unrelated positive subphase grant from a phase grant",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=false",
+      );
+      await override();
+      expect(await read()).toHaveLength(1);
+      expect(await children()).toEqual([]);
+      expect(await quantities()).toEqual([]);
+    }),
+  );
+  it(
+    "supports an explicit assigned subphase read while preserving an inherited parent read",
+    isolated(async () => {
+      await override("inherit", "assigned", true, "allow");
+      expect(await read()).toHaveLength(2);
+      expect((await children()).map((s) => s.id)).toEqual([S, S3]);
+      expect(await quantities()).toEqual([
+        { subphase_id: S, quantita: 5, unita: "m²" },
+      ]);
+      await override("deny", "assigned", true, "allow");
+      await rejectsRead(children);
+      await rejectsRead(quantities);
+    }),
+  );
+  it("does not expose child context internals to authenticated, anonymous or service callers", async () => {
+    await owner();
+    expect(
+      await val(
+        "SELECT has_function_privilege('authenticated','private.authorization_field_read_context(uuid,text)','EXECUTE')",
+      ),
+    ).toBe(false);
+    for (const name of ["subphases", "quantities"]) {
+      expect(
+        await val(
+          `SELECT prosecdef FROM pg_proc WHERE oid='public.authorization_field_${name}(uuid)'::regprocedure`,
+        ),
+      ).toBe(false);
+      for (const role of ["anon", "service_role"])
+        expect(
+          await val(
+            `SELECT has_function_privilege('${role}','public.authorization_field_${name}(uuid)','EXECUTE')`,
+          ),
+        ).toBe(false);
+    }
   });
 });

@@ -7,7 +7,9 @@ export async function verifyFieldHttp(db, rpc, check) {
     F = "70000000-0000-4000-8000-000000000003",
     F2 = "70000000-0000-4000-8000-000000000004",
     E = "70000000-0000-4000-8000-000000000005",
-    OB = "70000000-0000-4000-8000-000000000006";
+    OB = "70000000-0000-4000-8000-000000000006",
+    S = "70000000-0000-4000-8000-000000000007",
+    S2 = "70000000-0000-4000-8000-000000000008";
   await db.query("INSERT INTO profiles(id,company_id) VALUES($1,$2)", [U, A]);
   await db.query("INSERT INTO user_roles VALUES($1,'employee')", [U]);
   await db.query(
@@ -37,20 +39,54 @@ export async function verifyFieldHttp(db, rpc, check) {
     [A, O, U],
   );
   await db.query(
-    "INSERT INTO private.authorization_test_field_source VALUES($1,true),($2,true)",
+    "INSERT INTO private.authorization_test_field_source(company_id,visible) VALUES($1,true),($2,true)",
     [A, B],
   );
+  await db.query(
+    "INSERT INTO order_work_subphases(id,phase_id,name) VALUES($1,$3,'Posa'),($2,$4,'Finitura')",
+    [S, S2, F, F2],
+  );
+  await db.query(
+    "INSERT INTO order_work_phase_voci(company_id,order_id,phase_id,subphase_id,quantita,unita) VALUES($1,$2,$3,$5,2,'m²'),($1,$2,$3,$5,3,'m²'),($1,$2,$4,$6,7,'kg')",
+    [A, O, F, F2, S, S2],
+  );
+  const child = (name) =>
+    rpc(`authorization_field_${name}`, { _order: O }, { subject: U });
   const read = (order = O) =>
     rpc("authorization_field_phases", { _order: order }, { subject: U });
   const policy = (decision) =>
     JSON.stringify({
       version: 1,
-      actions: { "trasversale.5.2": { decision, scope: "assigned" } },
+      actions: {
+        "trasversale.5.2": { decision, scope: "assigned" },
+        "trasversale.5.3": { decision, scope: "assigned" },
+      },
     });
   const inherited = await read();
   check(
     "Field facade inherits native RLS-visible phases",
     inherited.status === 200 && inherited.data.length === 2,
+  );
+  const childInherited = await child("subphases");
+  check(
+    "Child facade inherits parent/child RLS",
+    childInherited.status === 200 && childInherited.data.length === 2,
+  );
+  await db.query(
+    "UPDATE private.authorization_test_field_source SET children_visible=false WHERE company_id=$1",
+    [A],
+  );
+  const hiddenChild = await child("subphases");
+  check(
+    "Child-only RLS denial is preserved",
+    hiddenChild.status === 200 && hiddenChild.data.length === 0,
+  );
+  const quantityInherited = await child("quantities");
+  check(
+    "Quantity facade preserves the native quantity RPC",
+    quantityInherited.status === 200 &&
+      quantityInherited.data.length === 2 &&
+      quantityInherited.data[0].quantita === 5,
   );
   await db.query(
     "UPDATE private.authorization_test_field_source SET visible=false WHERE company_id=$1",
@@ -73,7 +109,7 @@ export async function verifyFieldHttp(db, rpc, check) {
   // Test the projection in isolation; production binding stays unready until
   // the complete field contract (old readers/report/storage) has passed.
   await db.query(
-    "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id='trasversale.5.2'",
+    "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3')",
   );
   const assigned = await read();
   check(
@@ -87,6 +123,53 @@ export async function verifyFieldHttp(db, rpc, check) {
     Object.keys(assigned.data[0]).sort().join(",") ===
       ["id", "name", "status", "percentuale", "end_date"].sort().join(","),
   );
+  const childAssigned = await child("subphases");
+  check(
+    "Positive child projection follows its assigned parent",
+    childAssigned.status === 200 &&
+      childAssigned.data.length === 1 &&
+      childAssigned.data[0].id === S &&
+      !("internal_secret" in childAssigned.data[0]),
+  );
+  const quantityAssigned = await child("quantities");
+  check(
+    "Quantity projection has only assigned operational totals",
+    quantityAssigned.status === 200 &&
+      quantityAssigned.data.length === 1 &&
+      quantityAssigned.data[0].subphase_id === S &&
+      quantityAssigned.data[0].quantita === 5 &&
+      quantityAssigned.data[0].unita === "m²" &&
+      Object.keys(quantityAssigned.data[0]).sort().join(",") ===
+        "quantita,subphase_id,unita",
+  );
+  const separated = JSON.parse(policy("allow"));
+  separated.actions["trasversale.5.3"].decision = "deny";
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
+    [JSON.stringify(separated), U],
+  );
+  const phaseStillAllowed = await read();
+  const deniedChild = await child("subphases");
+  check(
+    "Subphase denial does not revoke the allowed parent phase",
+    phaseStillAllowed.status === 200 &&
+      phaseStillAllowed.data.length === 1 &&
+      deniedChild.status === 403,
+  );
+  delete separated.actions["trasversale.5.3"];
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
+    [JSON.stringify(separated), U],
+  );
+  const inheritedChild = await child("subphases");
+  check(
+    "Parent phase grant does not invent an unrelated child grant",
+    inheritedChild.status === 200 && inheritedChild.data.length === 0,
+  );
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
+    [policy("allow"), U],
+  );
   await db.query("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
   const blocked = await read();
   check("Field projection rechecks blocked identities", blocked.status === 403);
@@ -97,6 +180,13 @@ export async function verifyFieldHttp(db, rpc, check) {
     "Stale derived site access cannot replace a removed phase assignment",
     removed.status === 403,
   );
+  for (const name of ["subphases", "quantities"]) {
+    const revoked = await child(name);
+    check(
+      `Revoked assignment blocks ${name} without fallback`,
+      revoked.status === 403 && revoked.data.code === "42501",
+    );
+  }
   await db.query(
     "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
     [policy("deny"), U],
@@ -116,6 +206,6 @@ export async function verifyFieldHttp(db, rpc, check) {
     foreign.status === 403,
   );
   await db.query(
-    "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id='trasversale.5.2'",
+    "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id IN('trasversale.5.2','trasversale.5.3')",
   );
 }

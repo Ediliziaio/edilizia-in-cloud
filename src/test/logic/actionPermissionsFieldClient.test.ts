@@ -78,3 +78,109 @@ it.each(
     /Risposta delle fasi/,
   );
 });
+
+import {
+  chiaveSottofasiCommessa,
+  leggiSottofasiCommessa,
+  leggiQuantitaSottofasi,
+} from "@/lib/campo/sottofasiCommessa";
+
+it("normalizes the shared subphase DTO without widening to a raw table", async () => {
+  rpc.mockResolvedValue({
+    data: [
+      {
+        id: "s",
+        phase_id: "p",
+        name: "Posa",
+        position: 2,
+        peso: 0,
+        fatta: false,
+        percentuale: 35,
+      },
+    ],
+    error: null,
+  });
+  const rows = await leggiSottofasiCommessa("order");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    id: "s",
+    phase_id: "p",
+    name: "Posa",
+    position: 2,
+    peso: 1,
+    percentuale: 35,
+    quantita_fatta: null,
+  });
+  expect(rpc).toHaveBeenCalledWith("authorization_field_subphases", {
+    _order: "order",
+  });
+  expect(chiaveSottofasiCommessa("order")).toEqual([
+    "campo-sottofasi",
+    "commessa",
+    "order",
+  ]);
+  expect(from).not.toHaveBeenCalled();
+});
+it("preserves quantities and units in the report map without financial fields", async () => {
+  rpc.mockResolvedValue({
+    data: [{ subphase_id: "s", quantita: 2.5, unita: "m²" }],
+    error: null,
+  });
+  expect(await leggiQuantitaSottofasi("order")).toEqual(
+    new Map([["s", { quantita: 2.5, unita: "m²" }]]),
+  );
+  expect(rpc).toHaveBeenCalledWith("authorization_field_quantities", {
+    _order: "order",
+  });
+  expect(from).not.toHaveBeenCalled();
+});
+it.each([
+  { name: "subphases", read: leggiSottofasiCommessa },
+  { name: "quantities", read: leggiQuantitaSottofasi },
+])(
+  "propagates $name denials and transport errors instead of showing an empty success",
+  async ({ read }) => {
+    const denied = { code: "42501", message: "Assegnazione revocata" };
+    rpc.mockResolvedValueOnce({ data: null, error: denied });
+    await expect(read("order")).rejects.toBe(denied);
+    const disconnected = new Error("Connessione interrotta");
+    rpc.mockRejectedValueOnce(disconnected);
+    await expect(read("order")).rejects.toBe(disconnected);
+    expect(from).not.toHaveBeenCalled();
+  },
+);
+it.each(
+  [
+    null,
+    {},
+    [{}],
+    [{ id: "s", phase_id: null }],
+    [
+      { id: "s", phase_id: "p" },
+      { id: "s", phase_id: "q" },
+    ],
+  ].map((data) => ({ data })),
+)("rejects malformed or duplicate subphase responses %j", async ({ data }) => {
+  rpc.mockResolvedValue({ data, error: null });
+  await expect(leggiSottofasiCommessa("order")).rejects.toThrow(
+    /Risposta delle sottofasi/,
+  );
+});
+it.each(
+  [
+    null,
+    {},
+    [{ subphase_id: "s", quantita: "5", unita: "m" }],
+    [{ subphase_id: "s", quantita: -1, unita: "m" }],
+    [{ subphase_id: "s", quantita: 1, unita: 4 }],
+    [
+      { subphase_id: "s", quantita: 1, unita: null },
+      { subphase_id: "s", quantita: 2, unita: null },
+    ],
+  ].map((data) => ({ data })),
+)("rejects malformed quantity responses %j", async ({ data }) => {
+  rpc.mockResolvedValue({ data, error: null });
+  await expect(leggiQuantitaSottofasi("order")).rejects.toThrow(
+    /Risposta delle quantità/,
+  );
+});

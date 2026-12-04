@@ -1,3 +1,4 @@
+import { chiaveSottofasiCommessa, leggiSottofasiCommessa, leggiQuantitaSottofasi } from "@/lib/campo/sottofasiCommessa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Rapportino giornaliero, diverso per chi lo compila:
@@ -75,7 +76,7 @@ import { MAX_FOTO_PER_RAPPORTINO, avvisiPreparazione, postiLiberi, preparaFoto }
 import { useCampoDayTime } from "@/hooks/campo/useCampoDayTime";
 import { campoReportHours } from "@/lib/campo/timeSummary";
 import { SottofasiRapportino } from "@/components/campo/SottofasiRapportino";
-import { avanzateDelRapportino, fasiLavorateDelRapportino, SOTTOFASI_NELLA_FASE, sottofasiDalleFasi, sottofasiPerFase, sottofasiSpuntate, type Sottofase } from "@/lib/orders/sottofasi";
+import { avanzateDelRapportino, fasiLavorateDelRapportino, sottofasiPerFase, sottofasiSpuntate } from "@/lib/orders/sottofasi";
 import { correggiPresenzeRapportino, presenzeRapportino, stessaPresenza, validateRapportinoHours, type CampoHoursDraft, type RapportinoPresenza } from "@/lib/campo/rapportinoHours";
 import { useRegoleCampoOrdine } from "@/hooks/useRegoleCampo";
 import { REGOLE_COME_OGGI, flussoPersona, giaCoperto, oreInTesto, proponiOre, scostamento } from "@/lib/campo/regoleCampo";
@@ -231,21 +232,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   });
 
   // Le sottofasi della commessa: il capocantiere le spunta al posto dello slider.
-  // Non hanno la commessa: si filtra per quella della loro fase. Se la lettura
-  // fallisce (tabella non ancora creata) si lavora come sempre.
+  // Il server applica lo stesso ambito della fase anche alle sottofasi.
   const { data: sottofasiCommessa = [] } = useQuery({
-    queryKey: ["campo-sottofasi", "commessa", orderId],
+    queryKey: chiaveSottofasiCommessa(orderId),
     enabled: !!orderId,
     staleTime: 60_000,
-    queryFn: async (): Promise<Sottofase[]> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
-        .from("order_work_phases")
-        .select(`id, ${SOTTOFASI_NELLA_FASE}`)
-        .eq("order_id", orderId);
-      if (error) return [];
-      return sottofasiDalleFasi(data as Record<string, unknown>[] | null);
-    },
+    retry: false,
+    queryFn: () => leggiSottofasiCommessa(orderId!),
   });
   const sottofasiDi = useMemo(() => sottofasiPerFase(sottofasiCommessa), [sottofasiCommessa]);
   // Le sottofasi spuntate in QUESTO rapportino (valgono quando viene approvato).
@@ -259,12 +252,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     enabled: !!orderId,
     staleTime: 300_000,
     retry: false,
-    queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).rpc("campo_quantita_sottofasi", { p_order_id: orderId });
-      if (error) return new Map<string, { quantita: number; unita: string | null }>();
-      return new Map(((data ?? []) as Array<{ subphase_id: string; quantita: number; unita: string | null }>).map((r) => [r.subphase_id, { quantita: Number(r.quantita), unita: r.unita }]));
-    },
+    queryFn: () => leggiQuantitaSottofasi(orderId!),
   });
   // Cosa direbbe il rapportino per ogni fase dichiarata, sottofasi comprese (anche per il riepilogo).
   const percentualiFinali = useMemo(

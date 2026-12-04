@@ -83,6 +83,7 @@ try {
     ["050000", "field_scopes"],
     ["060000", "preserve_inherited"],
     ["070000", "field_reads"],
+    ["080000", "field_children"],
   ])
     await setup.query(
       readFileSync(

@@ -402,9 +402,117 @@ describe("official authorization workspace", () => {
     fireEvent.click(
       screen.getByRole("radio", { name: "Solo aree selezionate" }),
     );
-    expect(screen.getByRole("button", { name: "Salva aree" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
     expect(screen.getByText(/Seleziona almeno un’area/)).toBeInTheDocument();
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("saves areas and actions atomically with the same original revision", async () => {
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Aree e organigramma" }),
+    );
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Solo aree selezionate" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tecnico" }));
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Salva aree" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        source(),
+        { visible_areas: ["tecnico"] },
+        { [edit]: { decision: "deny", scope: "legacy" } },
+      ),
+    );
+    expect(saveAuthorizationUser).toHaveBeenCalledTimes(1);
+  });
+  it("undoes area selection and mode in the same history without dropping action edits", async () => {
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Aree e organigramma" }),
+    );
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Solo aree selezionate" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tecnico" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima" }));
+    expect(
+      screen.getByRole("radio", { name: "Solo aree selezionate" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima" }));
+    expect(screen.getByRole("radio", { name: "Tutte le aree" })).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        source(),
+        {},
+        { [edit]: { decision: "deny", scope: "legacy" } },
+      ),
+    );
+  });
+  it("retains unknown existing areas and conflicts with a concurrent area change", async () => {
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+      ...source(),
+      permissions: {
+        ...source().permissions,
+        visible_areas: ["reparto-storico"],
+      },
+    });
+    const { client } = fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Aree e organigramma" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "reparto-storico" }),
+    ).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tecnico" }));
+    client.setQueryData(["authorization-user", "company", "person"], {
+      ...source(),
+      revision: 1,
+      permissions: { ...source().permissions, visible_areas: ["commerciale"] },
+    });
+    await screen.findByText(/Un’altra persona ha aggiornato/);
+    expect(
+      screen.getByRole("checkbox", { name: "reparto-storico" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("shows independently refreshed areas when safely retaining an untouched action draft", async () => {
+    const { client } = fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    client.setQueryData(["authorization-user", "company", "person"], {
+      ...source(),
+      revision: 1,
+      permissions: { ...source().permissions, visible_areas: ["tecnico"] },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Aree e organigramma" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radio", { name: "Solo aree selezionate" }),
+      ).toBeChecked(),
+    );
+    expect(screen.getByRole("checkbox", { name: "Tecnico" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][1]).toEqual({});
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][0].revision).toBe(1);
   });
   it("reports an initial read error instead of showing an endless loading state", async () => {
     vi.mocked(fetchAuthorizationUser).mockRejectedValue(new Error("timeout"));

@@ -138,6 +138,7 @@ try {
     ["050000", "field_scopes"],
     ["060000", "preserve_inherited"],
     ["070000", "field_reads"],
+    ["080000", "field_children"],
   ])
     await setup.query(
       readFileSync(
@@ -377,7 +378,7 @@ try {
     "Creating permission metadata does not force an existing account to change its password",
     passwordFlag.must_change_password === false,
   );
-  await verifyFieldHttp(setup,rpc,check);
+  await verifyFieldHttp(setup, rpc, check);
   process.stdout.write(
     JSON.stringify({
       result: "PASS",

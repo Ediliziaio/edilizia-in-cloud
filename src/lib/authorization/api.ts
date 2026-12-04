@@ -14,6 +14,8 @@ import type { OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
   authorization_field_phases: { Args: { _order: string }; Returns: Json };
+  authorization_field_subphases: { Args: { _order: string }; Returns: Json };
+  authorization_field_quantities: { Args: { _order: string }; Returns: Json };
   authorization_can_manage_team: {
     Args: { _company: string };
     Returns: boolean;
@@ -89,6 +91,60 @@ export async function fetchAuthorizationFieldPhases(
       "Risposta delle fasi operative non valida. Riprova il caricamento.",
     );
   return rows;
+}
+
+export async function fetchAuthorizationFieldSubphases(
+  orderId: string,
+): Promise<Record<string, unknown>[]> {
+  const { data, error } = await client.rpc("authorization_field_subphases", {
+    _order: orderId,
+  });
+  if (error) throw error;
+  const rows: unknown[] = Array.isArray(data) ? data : [];
+  if (
+    !Array.isArray(data) ||
+    !rows.every(isPlainRecord) ||
+    rows.some(
+      (row) => typeof row.id !== "string" || typeof row.phase_id !== "string",
+    ) ||
+    new Set(rows.map((row) => row.id)).size !== rows.length
+  )
+    throw new Error(
+      "Risposta delle sottofasi operative non valida. Riprova il caricamento.",
+    );
+  return rows;
+}
+
+export interface FieldSubphaseQuantity {
+  subphase_id: string;
+  quantita: number;
+  unita: string | null;
+}
+export async function fetchAuthorizationFieldQuantities(
+  orderId: string,
+): Promise<FieldSubphaseQuantity[]> {
+  const { data, error } = await client.rpc("authorization_field_quantities", {
+    _order: orderId,
+  });
+  if (error) throw error;
+  const rows: unknown[] = Array.isArray(data) ? data : [];
+  if (
+    !Array.isArray(data) ||
+    !rows.every(isPlainRecord) ||
+    rows.some(
+      (row) =>
+        typeof row.subphase_id !== "string" ||
+        typeof row.quantita !== "number" ||
+        !Number.isFinite(row.quantita) ||
+        row.quantita <= 0 ||
+        !(row.unita === null || typeof row.unita === "string"),
+    ) ||
+    new Set(rows.map((row) => row.subphase_id)).size !== rows.length
+  )
+    throw new Error(
+      "Risposta delle quantità operative non valida. Riprova il caricamento.",
+    );
+  return rows as unknown as FieldSubphaseQuantity[];
 }
 
 export interface AuthorizationUserWorkspace {

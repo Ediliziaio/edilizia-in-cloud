@@ -1,3 +1,4 @@
+import { chiaveSottofasiCommessa, leggiSottofasiCommessa } from "@/lib/campo/sottofasiCommessa";
 import { COLONNE_RAPPORTINO, COLONNE_RAPPORTINO_CON_AUTORE } from "@/lib/campo/colonneRapportino";
 import { useVedoTelefonoClienti } from "@/lib/campo/interventi";
 import { AZIONE_CANTIERE, AZIONE_ICONA } from "@/components/campo/stileAzioneCantiere";
@@ -21,7 +22,7 @@ import { ChiLavoraCampo } from "@/components/campo/ChiLavoraCampo";
 import { CampoMaterialiCantiere } from "@/components/campo/CampoMaterialiCantiere";
 import { commessaChiusa } from "@/lib/campo/cantieriAperti";
 import { SottofasiContate } from "@/components/campo/SottofasiContate";
-import { SOTTOFASI_NELLA_FASE, sottofasiDalleFasi, sottofasiPerFase, type Sottofase } from "@/lib/orders/sottofasi";
+import { sottofasiPerFase } from "@/lib/orders/sottofasi";
 import { format, parseISO } from "date-fns";
 import {
   ArrowLeft, MapPin, Phone, AlertCircle,
@@ -527,21 +528,13 @@ export default function CampoLavoroDetail() {
   const nomiFasi = useMemo(() => new Map(fasiCommessa.map((f) => [f.id, f.name] as const)), [fasiCommessa]);
 
   // Le sottofasi delle fasi di questo cantiere (sola lettura qui: si spuntano da «Avanzamento lavori» o dal rapportino).
-  // Non hanno la commessa: si filtra per quella della loro fase. Se la lettura fallisce si va come sempre.
+  // Il server applica lo stesso ambito della fase anche alle sottofasi.
   const { data: sottofasiLavoro = [] } = useQuery({
-    queryKey: ["campo-sottofasi", "lavoro", orderId],
+    queryKey: chiaveSottofasiCommessa(orderId),
     enabled: !!orderId && activeTab === "descrizione",
     staleTime: 60_000,
     retry: false,
-    queryFn: async (): Promise<Sottofase[]> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
-        .from("order_work_phases")
-        .select(`id, ${SOTTOFASI_NELLA_FASE}`)
-        .eq("order_id", orderId);
-      if (error) return [];
-      return sottofasiDalleFasi(data as Record<string, unknown>[] | null);
-    },
+    queryFn: () => leggiSottofasiCommessa(orderId!),
   });
   const sottofasiDi = useMemo(() => sottofasiPerFase(sottofasiLavoro), [sottofasiLavoro]);
 
