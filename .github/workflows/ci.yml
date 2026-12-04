@@ -1458,6 +1458,7 @@ jobs:
         run: |
           bun scripts/test-sette-correzioni-search.mjs
           bun scripts/test-sette-correzioni-operativi.mjs
+          bun scripts/test-rapportino-correzione-accesso.mjs
           bun scripts/test-sette-correzioni-note-credito.mjs
           bunx vitest run src/test/logic/autosalvaNota.test.ts src/test/logic/rapportiniUfficio.test.ts src/test/ui/campoRapportinoRegole.test.tsx --maxWorkers=2
 
