@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import textwrap
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = ROOT / 'scripts/test-commercial-financial-activation.py'
@@ -24,9 +25,12 @@ def prepare_runner():
     )
     ast.fix_missing_locations(tree)
     namespace = {'__file__': str(RUNNER), '__name__': 'wrapper_contract'}
-    with patch('subprocess.run', return_value=SimpleNamespace(returncode=0)):
-        with contextlib.redirect_stdout(io.StringIO()):
-            exec(compile(tree, str(RUNNER), 'exec'), namespace)
+    # Match `python scripts/test-commercial-financial-activation.py`: the
+    # script directory is on sys.path even though this test executes its AST.
+    with patch.object(sys, 'path', [str(RUNNER.parent), *sys.path]):
+        with patch('subprocess.run', return_value=SimpleNamespace(returncode=0)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                exec(compile(tree, str(RUNNER), 'exec'), namespace)
     return namespace
 
 
