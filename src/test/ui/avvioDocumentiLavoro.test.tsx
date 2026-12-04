@@ -10,7 +10,8 @@ import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRappor
 const m = vi.hoisted(() => ({
   rpc: vi.fn(), continua: vi.fn(), chiudi: vi.fn(), errore: vi.fn(),
   limiti: { canCreateOrder: true, isLoading: false },
-  permessi: { canEditOrders: true, canEditCustomers: true, canViewTickets: true, canEditTickets: true, canViewCosts: true },
+  permessi: { canEditOrders: true, canEditCustomers: true, canViewTickets: true, canEditTickets: true, canViewCosts: true, canViewManutenzione: true },
+  creaIntervento: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda1" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.permessi }));
@@ -21,15 +22,21 @@ vi.mock("sonner", () => ({ toast: { error: (...args: unknown[]) => m.errore(...a
 vi.mock("@/components/orders/CommessaCombobox", () => ({ CommessaCombobox: ({ onChange }: { onChange: (id: string) => void }) => <button onClick={() => onChange("commessa1")}>Scegli commessa1</button> }));
 vi.mock("@/components/orders/ClienteCombobox", () => ({ ClienteCombobox: ({ clienti, value, onChange }: { clienti: { id: string; first_name: string }[]; value: string; onChange: (id: string) => void }) => <select aria-label="Committente" value={value} onChange={(e) => onChange(e.target.value)}><option value="">Scegli</option>{clienti.map((c) => <option key={c.id} value={c.id}>{c.first_name}</option>)}</select> }));
 vi.mock("@/components/orders/CreateCustomerDialog", () => ({ CreateCustomerDialog: ({ onCustomerCreated, defaultCreatePortalAccount }: { onCustomerCreated: (id: string, nome: string) => void; defaultCreatePortalAccount: boolean }) => <div role="dialog" aria-label="Nuovo cliente"><span>{defaultCreatePortalAccount ? "con portale" : "solo anagrafica"}</span><button onClick={() => onCustomerCreated("nuovo1", "Nuovo committente")}>Salva cliente</button></div> }));
-vi.mock("@/components/orders/AssistenzaCombobox", () => ({ AssistenzaCombobox: ({ onChange }: { onChange: (a: object) => void }) => <><button onClick={() => onChange({ id: "ticket1", subject: "Guasto", order_id: null })}>Scegli assistenza autonoma</button><button onClick={() => onChange({ id: "ticket2", subject: "Manutenzione", order_id: "commessa2" })}>Scegli assistenza collegata</button></> }));
+vi.mock("@/components/orders/AssistenzaCombobox", () => ({ AssistenzaCombobox: ({ onChange, impiantoId }: { onChange: (a: object) => void; impiantoId?: string }) => impiantoId
+  ? <button onClick={() => onChange({ id: "ticket-manutenzione", subject: "Visita periodica", order_id: null, impianto_id: impiantoId })}>Intervento di {impiantoId}</button>
+  : <><button onClick={() => onChange({ id: "ticket1", subject: "Guasto", order_id: null })}>Scegli assistenza autonoma</button><button onClick={() => onChange({ id: "ticket2", subject: "Manutenzione", order_id: "commessa2" })}>Scegli assistenza collegata</button></> }));
+vi.mock("@/components/orders/ManutenzioneCombobox", () => ({ ManutenzioneCombobox: ({ onChange }: { onChange: (a: object) => void }) => <>{["im1", "im2"].map((id) => <button key={id} onClick={() => onChange({ id, customer_id: "cliente1", attivo: true })}>Manutenzione {id}</button>)}</> }));
+vi.mock("@/lib/orders/interventoDocumento", async (originale) => ({ ...await originale<object>(), creaInterventoDocumento: (...args: unknown[]) => m.creaIntervento(...args) }));
 vi.mock("@/components/orders/RendicontoGiornalieroEditor", () => ({ RendicontoGiornalieroEditor: ({ orderId }: { orderId: string }) => <div>Editor rendiconto {orderId}</div> }));
 vi.mock("@/components/orders/RapportiniUfficio", () => ({ RapportiniUfficio: (): null => null }));
-vi.mock("@/components/tickets/RendicontoAssistenza", () => ({ RendicontoAssistenza: ({ ticketId, giornoIniziale }: { ticketId: string; giornoIniziale: string }) => <div>Editor assistenza {ticketId} {giornoIniziale}</div> }));
+vi.mock("@/components/tickets/RendicontoAssistenza", () => ({ RendicontoAssistenza: ({ ticketId, giornoIniziale, onPendingChange }: { ticketId: string; giornoIniziale: string; onPendingChange?: (v: boolean) => void }) => <><div>Editor assistenza {ticketId} {giornoIniziale}</div><button onClick={() => onPendingChange?.(true)}>Avvia salvataggio simulato</button><button onClick={() => onPendingChange?.(false)}>Completa salvataggio simulato</button></> }));
 
 beforeEach(() => {
   vi.clearAllMocks(); m.continua.mockResolvedValue(undefined);
   m.rpc.mockResolvedValue({ data: { id: "nuova-commessa" }, error: null });
   m.limiti.canCreateOrder = true; m.permessi.canEditCustomers = true; m.permessi.canEditTickets = true;
+  m.permessi.canViewManutenzione = true;
+  m.creaIntervento.mockResolvedValue({ id: "ticket-nuovo", subject: "Visita periodica", order_id: null, impianto_id: "im1" });
 });
 afterEach(cleanup);
 const draw = (child: React.ReactNode) => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{child}</QueryClientProvider></MemoryRouter>);
@@ -130,4 +137,44 @@ it("per un rapportino di assistenza apre il modulo dell'intervento senza creare 
   expect(screen.queryByLabelText("Giorno")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Continua" }));
   expect(await screen.findByText("/azienda/assistenza/ticket1/chiudi")).toBeVisible(); expect(m.rpc).not.toHaveBeenCalled();
+});
+it("apre il rendiconto della manutenzione sull'intervento scelto, senza creare una commessa", async () => {
+  draw(<ScriviRendicontoScegliCommessa contestoIniziale="manutenzione" daRapportini={false} onDaRapportiniChange={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Scrivi rendiconto" }));
+  expect(screen.getByRole("button", { name: "Manutenzione" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByText("Manutenzione im1")); fireEvent.click(screen.getByText("Intervento di im1"));
+  fireEvent.change(screen.getByLabelText("Giorno"), { target: { value: "2026-12-01" } }); fireEvent.click(screen.getByRole("button", { name: "Continua" }));
+  expect(await screen.findByText("Editor assistenza ticket-manutenzione 2026-12-01")).toBeVisible();
+  expect(m.rpc).not.toHaveBeenCalled(); expect(m.creaIntervento).not.toHaveBeenCalled();
+});
+it("cambiando manutenzione richiede di scegliere un intervento della nuova scheda", () => {
+  scelta(); fireEvent.click(screen.getByRole("button", { name: "Manutenzione" }));
+  fireEvent.click(screen.getByText("Manutenzione im1")); fireEvent.click(screen.getByText("Intervento di im1"));
+  expect(screen.getByRole("button", { name: "Continua" })).toBeEnabled();
+  fireEvent.click(screen.getByText("Manutenzione im2")); expect(screen.getByRole("button", { name: "Continua" })).toBeDisabled();
+});
+it("crea un intervento inline e conserva lo stesso identificativo dopo una risposta persa", async () => {
+  m.creaIntervento.mockRejectedValueOnce(new Error("Risposta persa")); scelta();
+  fireEvent.click(screen.getByRole("button", { name: "Manutenzione" })); fireEvent.click(screen.getByText("Manutenzione im1"));
+  fireEvent.click(screen.getByRole("button", { name: "Nuovo intervento" }));
+  fireEvent.change(screen.getByLabelText("Lavoro da eseguire o eseguito"), { target: { value: "Controllo annuale" } });
+  fireEvent.click(screen.getByRole("button", { name: "Crea intervento e continua" }));
+  await screen.findByText(/recupero l’intervento del tentativo precedente/);
+  expect(screen.getByLabelText("Lavoro da eseguire o eseguito")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Continua" }));
+  await waitFor(() => expect(m.continua).toHaveBeenCalledWith(expect.objectContaining({ tipo: "assistenza", assistenza: expect.objectContaining({ id: "ticket-nuovo", impianto_id: "im1" }) })));
+  expect(m.creaIntervento.mock.calls[0]).toEqual(m.creaIntervento.mock.calls[1]); expect(m.rpc).not.toHaveBeenCalled();
+});
+it("offre manutenzione solo con il permesso e per documenti lavori", () => {
+  m.permessi.canViewManutenzione = false; scelta(); expect(screen.queryByRole("button", { name: "Manutenzione" })).toBeNull();
+  cleanup(); m.permessi.canViewManutenzione = true; scelta(true); expect(screen.getByRole("button", { name: "Manutenzione" })).toBeDisabled();
+});
+it("il rendiconto aperto dal selettore rimane aperto durante il salvataggio", async () => {
+  draw(<ScriviRendicontoScegliCommessa daRapportini={false} onDaRapportiniChange={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "Scrivi rendiconto" })); fireEvent.click(screen.getByRole("button", { name: "Assistenza" })); fireEvent.click(screen.getByText("Scegli assistenza autonoma")); fireEvent.click(screen.getByRole("button", { name: "Continua" }));
+  await screen.findByText(/Editor assistenza ticket1/);
+  fireEvent.click(screen.getByText("Avvia salvataggio simulato")); fireEvent.click(screen.getByRole("button", { name: "Chiudi" }));
+  expect(screen.getByText(/Editor assistenza ticket1/)).toBeVisible();
+  fireEvent.click(screen.getByText("Completa salvataggio simulato")); fireEvent.click(screen.getByRole("button", { name: "Chiudi" }));
+  await waitFor(() => expect(screen.queryByText(/Editor assistenza ticket1/)).toBeNull());
 });

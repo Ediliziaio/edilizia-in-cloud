@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { Hammer, NotebookPen, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ScegliLavoroDocumento, type DestinazioneDocumento } from "./ScegliLavoroDocumento";
+import { ScegliLavoroDocumento, type DestinazioneDocumento, type ContestoDocumento } from "./ScegliLavoroDocumento";
 import { RapportiniUfficio } from "@/components/orders/RapportiniUfficio";
 import type { TipoRapportinoUfficio } from "@/lib/campo/rapportiniUfficio";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -20,7 +20,7 @@ import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function ScriviRapportiniScegliCommessa({ className }: { className?: string }) {
+export function ScriviRapportiniScegliCommessa({ className, contestoIniziale }: { className?: string; contestoIniziale?: ContestoDocumento }) {
   const t = useT();
   const navigate = useNavigate();
   const { canViewCosts } = usePermissions();
@@ -47,7 +47,7 @@ export function ScriviRapportiniScegliCommessa({ className }: { className?: stri
       <Button size="sm" className={cn(BOTTONE_NUOVO, className)} onClick={apri}>
         <NotebookPen className="h-3.5 w-3.5" />{t("Scrivi rapportini")}
       </Button>
-      <ScegliLavoroDocumento open={scelta} onOpenChange={setScelta} titolo={t("Scrivi rapportini")} trasporti={tipo === "trasporti"} onContinua={continua}>
+      <ScegliLavoroDocumento open={scelta} onOpenChange={setScelta} titolo={t("Scrivi rapportini")} trasporti={tipo === "trasporti"} contestoIniziale={contestoIniziale} onContinua={continua}>
           <div className="space-y-1.5">
             <Label>{t("Che cosa scrivi")}</Label>
             <div role="radiogroup" aria-label={t("Tipo di rapportino")} className={RIGA_PILLOLE}>

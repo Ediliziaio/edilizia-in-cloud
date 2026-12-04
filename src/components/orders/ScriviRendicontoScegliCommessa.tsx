@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
-import { ScegliLavoroDocumento, type DestinazioneDocumento } from "./ScegliLavoroDocumento";
+import { ScegliLavoroDocumento, type DestinazioneDocumento, type ContestoDocumento } from "./ScegliLavoroDocumento";
 import { RendicontoAssistenza } from "@/components/tickets/RendicontoAssistenza";
 import type { AssistenzaScelta } from "./AssistenzaCombobox";
 import { useAuth } from "@/contexts/AuthContext";
@@ -26,11 +26,12 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
 import { rendicontiDaRapportini, rendicontoDelGiorno, type EsitoDaRapportini } from "@/lib/rendiconti/rendicontiGiornalieri";
 
-export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRapportiniChange }: {
+export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRapportiniChange, contestoIniziale }: {
   className?: string;
   /** «Crea dai rapportini» aperto dal menu «⋯» della testata. */
   daRapportini: boolean;
   onDaRapportiniChange: (v: boolean) => void;
+  contestoIniziale?: ContestoDocumento;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -39,6 +40,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   const [sceltaAperta, setSceltaAperta] = useState(false);
   const [commessa, setCommessa] = useState<string | null>(null);
   const [assistenzaAperta, setAssistenzaAperta] = useState<(AssistenzaScelta & { giorno: string }) | null>(null);
+  const [salvataggioAssistenza, setSalvataggioAssistenza] = useState(false);
   const [aperto, setAperto] = useState<{ id: string; orderId: string; trasporti: boolean } | null>(null);
   /** Lavori o solo trasporti, come nella commessa: il foglio dei trasporti nasce con un viaggio pronto. */
   const [trasporti, setTrasporti] = useState(false);
@@ -106,12 +108,12 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
         <NotebookPen className="h-3.5 w-3.5" />{t("Scrivi rendiconto")}
       </Button>
 
-      <ScegliLavoroDocumento open={sceltaAperta} onOpenChange={setSceltaAperta} titolo={trasporti ? t("Scrivi rendiconto trasporti") : t("Scrivi rendiconto")} trasporti={trasporti} rendiconto onContinua={apriGiorno}>{tipo}</ScegliLavoroDocumento>
+      <ScegliLavoroDocumento open={sceltaAperta} onOpenChange={setSceltaAperta} titolo={trasporti ? t("Scrivi rendiconto trasporti") : t("Scrivi rendiconto")} trasporti={trasporti} rendiconto contestoIniziale={contestoIniziale} onContinua={apriGiorno}>{tipo}</ScegliLavoroDocumento>
 
-      <Dialog open={!!assistenzaAperta} onOpenChange={(v) => { if (!v) { setAssistenzaAperta(null); void qc.invalidateQueries({ queryKey: ["rendiconti-assistenza-azienda"] }); } }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
-          <DialogHeader><DialogTitle>{t("Rendiconto assistenza")}</DialogTitle><DialogDescription>{assistenzaAperta?.subject}</DialogDescription></DialogHeader>
-          {assistenzaAperta && effectiveCompany?.id && <RendicontoAssistenza ticketId={assistenzaAperta.id} companyId={effectiveCompany.id} titolo={assistenzaAperta.subject} giornoIniziale={assistenzaAperta.giorno} canEdit={canEditTickets && canViewCosts} />}
+      <Dialog open={!!assistenzaAperta} onOpenChange={(v) => { if (!v && !salvataggioAssistenza) { setAssistenzaAperta(null); void qc.invalidateQueries({ queryKey: ["rendiconti-assistenza-azienda"] }); } }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl" onInteractOutside={(e) => { if (salvataggioAssistenza) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (salvataggioAssistenza) e.preventDefault(); }}>
+          <DialogHeader><DialogTitle>{assistenzaAperta?.impianto_id ? t("Rendiconto manutenzione") : t("Rendiconto assistenza")}</DialogTitle><DialogDescription>{assistenzaAperta?.subject}</DialogDescription></DialogHeader>
+          {assistenzaAperta && effectiveCompany?.id && <RendicontoAssistenza ticketId={assistenzaAperta.id} companyId={effectiveCompany.id} titolo={assistenzaAperta.subject} giornoIniziale={assistenzaAperta.giorno} canEdit={canEditTickets && canViewCosts} onPendingChange={setSalvataggioAssistenza} />}
         </DialogContent>
       </Dialog>
 

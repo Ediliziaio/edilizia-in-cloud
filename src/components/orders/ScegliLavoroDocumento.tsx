@@ -14,6 +14,8 @@ import { CommessaCombobox } from "./CommessaCombobox";
 import { ClienteCombobox } from "./ClienteCombobox";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { AssistenzaCombobox, type AssistenzaScelta } from "./AssistenzaCombobox";
+import { ManutenzioneCombobox, type ManutenzioneScelta } from "./ManutenzioneCombobox";
+import { creaInterventoDocumento, InterventoDocumentoRifiutato, type NuovoInterventoDocumento } from "@/lib/orders/interventoDocumento";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { creaLavoroRapido, LavoroRapidoRifiutato, type NuovoLavoroRapido } from "@/lib/orders/lavoroRapido";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -23,21 +25,30 @@ import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/
 
 export type DestinazioneDocumento = { tipo: "commessa"; orderId: string; giorno: string }
   | { tipo: "assistenza"; assistenza: AssistenzaScelta; giorno: string };
+export type ContestoDocumento = "commessa" | "assistenza" | "manutenzione" | "nuovo";
 
 /** Avvio comune: la scelta del lavoro non obbliga più a creare prima una commessa altrove. */
-export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, trasporti, rendiconto, onContinua }: {
+export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, trasporti, rendiconto, onContinua, contestoIniziale = "commessa" }: {
   open: boolean; onOpenChange: (v: boolean) => void; titolo: string; children: ReactNode;
   trasporti: boolean; rendiconto?: boolean;
   onContinua: (v: DestinazioneDocumento) => Promise<void> | void;
+  contestoIniziale?: ContestoDocumento;
 }) {
   const t = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const limiti = useSubscriptionLimits();
-  const [contesto, setContesto] = useState<"commessa" | "assistenza" | "nuovo">("commessa");
+  const [contesto, setContesto] = useState<ContestoDocumento>(contestoIniziale);
   const [commessa, setCommessa] = useState<string | null>(null);
   const [assistenza, setAssistenza] = useState<AssistenzaScelta | null>(null);
+  const [manutenzione, setManutenzione] = useState<ManutenzioneScelta | null>(null);
+  const [intervento, setIntervento] = useState<AssistenzaScelta | null>(null);
+  const [nuovoIntervento, setNuovoIntervento] = useState(false);
+  const [lavoroIntervento, setLavoroIntervento] = useState("");
+  const [tentativoIntervento, setTentativoIntervento] = useState<NuovoInterventoDocumento | null>(null);
+  const tentativoInterventoRef = useRef<NuovoInterventoDocumento | null>(null);
+  const interventoCreato = useRef<AssistenzaScelta | null>(null);
   const [cliente, setCliente] = useState("");
   const [extraClienti, setExtraClienti] = useState<CompanyCustomer[]>([]);
   const [nuovoCliente, setNuovoCliente] = useState<string | null>(null);
@@ -52,6 +63,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
   const clienti = useCompanyCustomers(effectiveCompany?.id, open && contesto === "nuovo");
   const opzioniClienti = [...(clienti.data ?? []), ...extraClienti.filter((c) => !clienti.data?.some((x) => x.id === c.id))];
   const puoAssistenza = permessi.canViewTickets && permessi.canEditTickets && (!rendiconto || permessi.canViewCosts);
+  const puoManutenzione = puoAssistenza && permessi.canViewManutenzione;
   const scegliCliente = (c: CompanyCustomer) => { setExtraClienti((prev) => [...prev.filter((x) => x.id !== c.id), c]); setCliente(c.id); setNuovoCliente(null); };
   const continua = useMutation({
     mutationFn: async () => {
@@ -59,6 +71,20 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
       if (contesto === "assistenza") {
         if (!assistenza || !puoAssistenza || trasporti) throw new Error(t("Scegli l’assistenza per il documento lavori."));
         await onContinua({ tipo: "assistenza", assistenza, giorno });
+      } else if (contesto === "manutenzione") {
+        if (!manutenzione || !puoManutenzione || trasporti || !effectiveCompany?.id) throw new Error(t("Scegli la manutenzione per il documento lavori."));
+        let scelto = intervento;
+        if (nuovoIntervento) {
+          const dati = tentativoInterventoRef.current ?? { companyId: effectiveCompany.id, customerId: manutenzione.customer_id, impiantoId: manutenzione.id, descrizione: lavoroIntervento, requestId: crypto.randomUUID() };
+          tentativoInterventoRef.current = dati; setTentativoIntervento(dati);
+          scelto = interventoCreato.current ?? await creaInterventoDocumento(dati);
+          interventoCreato.current = scelto;
+          void qc.invalidateQueries({ queryKey: ["interventi-impianto"] });
+          void qc.invalidateQueries({ queryKey: ["assistenza-documento-scelta"] });
+          void qc.invalidateQueries({ queryKey: ["company-tickets"] });
+        }
+        if (!scelto || scelto.impianto_id !== manutenzione.id) throw new Error(t("Scegli l’intervento della manutenzione."));
+        await onContinua({ tipo: "assistenza", assistenza: scelto, giorno });
       } else {
         let orderId = commessa;
         if (contesto === "nuovo") {
@@ -80,36 +106,57 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
     },
     onSuccess: () => {
       onOpenChange(false);
-      setContesto("commessa"); setCommessa(null); setAssistenza(null); setCliente("");
+      setContesto(contestoIniziale); setCommessa(null); setAssistenza(null); setCliente("");
       setDescrizione(""); setIndirizzo(""); setGiorno(campoWorkDay()); setTentativo(null);
       commessaCreata.current = null;
       tentativoRef.current = null;
+      setManutenzione(null); setIntervento(null); setNuovoIntervento(false); setLavoroIntervento("");
+      setTentativoIntervento(null); tentativoInterventoRef.current = null; interventoCreato.current = null;
     },
     onError: (e) => {
       if (e instanceof LavoroRapidoRifiutato && !commessaCreata.current) {
         setTentativo(null); tentativoRef.current = null;
       }
+      if (e instanceof InterventoDocumentoRifiutato && !interventoCreato.current) {
+        setTentativoIntervento(null); tentativoInterventoRef.current = null;
+      }
       toast.error(messaggioErrore(e, t("Documento non aperto. Riprova.")));
     },
   });
-  const bloccato = continua.isPending || !!tentativo;
+  const bloccato = continua.isPending || !!tentativo || !!tentativoIntervento;
   const valido = !!giorno && (contesto === "commessa" ? !!commessa
     : contesto === "assistenza" ? !!assistenza && puoAssistenza && !trasporti
+    : contesto === "manutenzione" ? !!manutenzione && puoManutenzione && !trasporti && (nuovoIntervento
+      ? !!lavoroIntervento.trim() && lavoroIntervento.trim().length <= 500 && (manutenzione.attivo !== false || !!tentativoIntervento)
+      : !!intervento && intervento.impianto_id === manutenzione.id)
     : !!cliente && !!descrizione.trim() && descrizione.trim().length <= 500 && (tentativo || (!limiti.isLoading && limiti.canCreateOrder)));
+  const interventoScelto = contesto === "assistenza" ? assistenza : contesto === "manutenzione" && !nuovoIntervento ? intervento : null;
 
   return <>
     <Dialog open={open} onOpenChange={(v) => { if (!continua.isPending) onOpenChange(v); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
         <DialogHeader><DialogTitle>{titolo}</DialogTitle><DialogDescription>{t("Scegli un lavoro esistente oppure parti da cliente e lavorazione.")}</DialogDescription></DialogHeader>
         <fieldset disabled={bloccato} className="min-w-0 space-y-4">
           {children}
-          {!rendiconto && contesto === "assistenza" && <p className="text-sm text-muted-foreground">{t("Aprirai il modulo dell’intervento, con firma del tecnico e scelta dello stato finale.")}</p>}
+          {!rendiconto && (contesto === "assistenza" || contesto === "manutenzione") && <p className="text-sm text-muted-foreground">{t("Aprirai il modulo dell’intervento, con firma del tecnico e scelta dello stato finale.")}</p>}
           <div className="space-y-2"><Label>{t("A cosa si riferisce")}</Label><div role="group" aria-label={t("A cosa si riferisce")} className={cn(RIGA_PILLOLE, "flex-wrap overflow-x-visible")}>
-            {([["commessa", t("Commessa esistente")], ["assistenza", t("Assistenza")], ["nuovo", t("Nuovo lavoro")]] as const).map(([v, label]) =>
-              (v !== "assistenza" || puoAssistenza) && <button type="button" key={v} disabled={v === "assistenza" && trasporti} aria-pressed={contesto === v} className={cn(PILLOLA, "disabled:opacity-50", contesto === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setContesto(v)}>{label}</button>)}
+            {([["commessa", t("Commessa esistente")], ["assistenza", t("Assistenza")], ["manutenzione", t("Manutenzione")], ["nuovo", t("Nuovo lavoro")]] as const).map(([v, label]) =>
+              (v !== "assistenza" || puoAssistenza) && (v !== "manutenzione" || puoManutenzione) && <button type="button" key={v} disabled={(v === "assistenza" || v === "manutenzione") && trasporti} aria-pressed={contesto === v} className={cn(PILLOLA, "disabled:opacity-50", contesto === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setContesto(v)}>{label}</button>)}
           </div></div>
           {contesto === "commessa" ? <div className="space-y-1.5"><Label>{t("Commessa")}</Label><CommessaCombobox value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} /></div>
             : contesto === "assistenza" ? <div className="space-y-1.5"><Label>{t("Assistenza")}</Label><AssistenzaCombobox value={assistenza} onChange={setAssistenza} />{trasporti && <p role="alert" className="text-sm">{t("Per un’assistenza scegli Lavori.")}</p>}</div>
+            : contesto === "manutenzione" ? <div className="space-y-3">
+              <div className="space-y-1.5"><Label>{t("Manutenzione")}</Label><ManutenzioneCombobox value={manutenzione} onChange={(v) => { setManutenzione(v); setIntervento(null); if (v.attivo === false) setNuovoIntervento(false); }} /></div>
+              {manutenzione && <>
+                <div role="group" aria-label={t("Intervento di manutenzione")} className={cn(RIGA_PILLOLE, "flex-wrap overflow-x-visible")}>
+                  <button type="button" aria-pressed={!nuovoIntervento} className={cn(PILLOLA, !nuovoIntervento ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setNuovoIntervento(false)}>{t("Intervento esistente")}</button>
+                  <button type="button" disabled={manutenzione.attivo === false} aria-pressed={nuovoIntervento} className={cn(PILLOLA, "disabled:opacity-50", nuovoIntervento ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setNuovoIntervento(true)}>{t("Nuovo intervento")}</button>
+                </div>
+                {nuovoIntervento ? <div className="space-y-1.5"><Label htmlFor="documento-intervento">{t("Lavoro da eseguire o eseguito")}</Label><Input id="documento-intervento" value={lavoroIntervento} maxLength={500} onChange={(e) => setLavoroIntervento(e.target.value)} placeholder={t("Es. Manutenzione annuale della caldaia")} /><p className="text-sm text-muted-foreground">{t("Creo l’intervento su questa manutenzione e apro il documento.")}</p></div>
+                  : <div className="space-y-1.5"><Label>{t("Intervento di manutenzione")}</Label><AssistenzaCombobox key={manutenzione.id} impiantoId={manutenzione.id} value={intervento} onChange={setIntervento} /></div>}
+                {manutenzione.attivo === false && <p role="status" className="text-sm text-muted-foreground">{t("Manutenzione archiviata: puoi usare un intervento esistente.")}</p>}
+              </>}
+            </div>
             : <div className="space-y-3">
               <div className="space-y-1.5"><Label htmlFor="documento-committente">{t("Committente")}</Label><div className="flex min-w-0 gap-2"><ClienteCombobox id="documento-committente" clienti={opzioniClienti} value={cliente} onChange={setCliente} onNuovo={permessi.canEditCustomers ? setNuovoCliente : undefined} />
                 {permessi.canEditCustomers && <Button type="button" variant="outline" onClick={() => setNuovoCliente("")}><Plus className="mr-1 h-4 w-4" />{t("Nuovo cliente")}</Button>}</div>
@@ -121,11 +168,14 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
               <p className="text-sm text-muted-foreground">{t("Creo la commessa collegata al documento. Potrai completarla e chiuderla dalla sezione Commesse.")}</p>
               {!limiti.isLoading && !limiti.canCreateOrder && !tentativo && <p role="alert" className="text-sm text-amber-800">{t("Hai raggiunto il limite di commesse del piano. Puoi usare una commessa o un’assistenza esistente.")}</p>}
             </div>}
-          {(rendiconto || contesto !== "assistenza") && <div className="space-y-1.5"><Label htmlFor="documento-giorno">{t("Giorno")}</Label><Input id="documento-giorno" type="date" value={giorno} onChange={(e) => setGiorno(e.target.value)} /></div>}
+          {rendiconto && interventoScelto?.order_id && <p className="text-sm text-muted-foreground">{t("Questo intervento è collegato a una commessa: il rendiconto verrà aperto lì.")}</p>}
+          {rendiconto && interventoScelto && !interventoScelto.order_id && <p className="text-sm text-muted-foreground">{t("Se l’intervento ha già un rendiconto, apro quello esistente.")}</p>}
+          {(rendiconto || (contesto !== "assistenza" && contesto !== "manutenzione")) && <div className="space-y-1.5"><Label htmlFor="documento-giorno">{t("Giorno")}</Label><Input id="documento-giorno" type="date" value={giorno} onChange={(e) => setGiorno(e.target.value)} /></div>}
         </fieldset>
         {continua.isError && tentativo && <p role="status" className="text-sm">{t("Riprova l’apertura con gli stessi dati: recupero la commessa del tentativo precedente.")}</p>}
-        <DialogFooter><Button type="button" variant="outline" disabled={continua.isPending} onClick={() => onOpenChange(false)}>{t("Annulla")}</Button><Button type="button" disabled={!valido || continua.isPending} onClick={() => continua.mutate()}>
-          {continua.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{contesto === "nuovo" && !tentativo ? t("Crea commessa e continua") : t("Continua")}
+        {continua.isError && tentativoIntervento && <p role="status" className="text-sm">{t("Riprova con gli stessi dati: recupero l’intervento del tentativo precedente.")}</p>}
+        <DialogFooter><Button type="button" variant="outline" disabled={continua.isPending} onClick={() => onOpenChange(false)}>{t("Annulla")}</Button><Button type="button" className="max-sm:h-auto max-sm:whitespace-normal" disabled={!valido || continua.isPending} onClick={() => continua.mutate()}>
+          {continua.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{contesto === "manutenzione" && nuovoIntervento && !tentativoIntervento ? t("Crea intervento e continua") : contesto === "nuovo" && !tentativo ? t("Crea commessa e continua") : t("Continua")}
         </Button></DialogFooter>
       </DialogContent>
     </Dialog>
