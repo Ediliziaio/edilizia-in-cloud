@@ -282,7 +282,7 @@ function ContenutoPurchaseOrderDetail() {
   const documentoInvio: DocumentoOperativo = documentoDaOrdineAcquisto({...order,suppliers:supplier},items);
   // Chi non vede i prezzi non modifica le righe: salverebbe un prezzo vuoto al posto di quello vero.
   const senzaPrezzi = letturaSenzaPrezzi();
-  const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale"].includes(order.status);
+  const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale", "ricevuto"].includes(order.status);
   const isEditable = canEdit && (order.status === "bozza" || editingOrderId === order.id);
   const mostraRicezione = !isEditable && order.status !== "annullato";
   const soloResidui = mostraRicezione && ordineFiltroResidui === order.id;
@@ -563,7 +563,7 @@ function ContenutoPurchaseOrderDetail() {
                 onClick={() => setOrdineFiltroResidui(soloResidui ? null : order.id)}>
                 {t("Solo righe da ricevere")}
               </Button>}
-              {isEditable && (
+              {isEditable && order.status !== "ricevuto" && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -669,6 +669,7 @@ function ContenutoPurchaseOrderDetail() {
                           item={item}
                           residuiDestinazioni={residuiDestinazioni?.[item.id]}
                           isEditable={isEditable}
+                          quantitaBloccata={order.status === "ricevuto"}
                           inversioneContabile={!!documentoInvio.inversioneContabile}
                           showReceived={mostraRicezione}
                           onUpdate={(updates) => updateItem.mutateAsync({ id: item.id, updates })}
