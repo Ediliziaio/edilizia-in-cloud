@@ -35,12 +35,14 @@ export function OdaScontoFinale({order,items,editable}:{order:PurchaseOrder;item
   <div className="grid gap-2 text-sm sm:grid-cols-3">
    <p>{t('Totale lordo righe')}: <strong>{formatCurrency(economia.lordo)}</strong></p>
    <p>{t('Sconti sulle righe')}: <strong>{formatCurrency(economia.scontiRiga)}</strong></p>
+   <p>{t('Subtotale')}: <strong>{formatCurrency(economia.subtotale)}</strong></p>
    <p>{t('Sconto complessivo ordine')}: <strong>{formatCurrency(economia.scontoFinale)}</strong></p>
    <p>{t('Imponibile')}: <strong>{formatCurrency(economia.imponibile)}</strong></p>
    <p>{t('IVA')}: <strong>{formatCurrency(economia.iva)}</strong></p>
-   <p>{t('Totale ordine')}: <strong>{formatCurrency(economia.totale)}</strong></p>
+   <p>{economia.daConfermare?t('Totale parziale'):t('Totale ordine')}: <strong>{formatCurrency(economia.totale)}</strong></p>
    <p>{t('Risparmio complessivo')}: <strong>{formatCurrency(economia.risparmio)}</strong></p>
   </div>
+  {economia.daConfermare>0&&<p role="status" className="text-xs text-amber-800">{t('Da confermare')}: {economia.daConfermare}</p>}
   {editable&&!merceRicevuta&&<div className="flex flex-wrap items-end gap-3">
    <div><Label htmlFor={`sconto-tipo-${order.id}`}>{t('Sconto finale')}</Label><select id={`sconto-tipo-${order.id}`} value={tipo} disabled={busy} onChange={e=>setTipo(e.target.value)} className="block h-9 rounded border bg-background px-2">
     <option value="none">{t('Nessuno')}</option><option value="percent">%</option><option value="amount">€</option>

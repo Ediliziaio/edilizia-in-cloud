@@ -139,7 +139,7 @@ begin
   from calcolati c;
 end $function$
 $definition$;end $restore$;
-do $restore$ begin if (select md5(prosrc) from pg_proc where oid='private.commercial_raw_rpc_1436620(uuid,integer)'::regprocedure) not in('c22014491e5c285844783a58c1e506a4','a06b047705b42e071a045f5d8e501805') then raise exception 'Unexpected rollback source';end if;execute $definition$CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1436620(p_company_id uuid, p_anno integer DEFAULT NULL::integer)
+do $restore$ begin if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid,'uuid,integer'))) not in('c22014491e5c285844783a58c1e506a4','a06b047705b42e071a045f5d8e501805') then raise exception 'Unexpected rollback source';end if;execute replace($definition$CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1436620(p_company_id uuid, p_anno integer DEFAULT NULL::integer)
  RETURNS TABLE(id uuid, dovuto numeric, pagato numeric, residuo numeric, iva_split numeric, pagata_il date, data_saldo date, rate_pagate integer, rate_totali integer, stornata boolean, segnata_non_registrata numeric)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -189,8 +189,8 @@ begin
     v.rate_pagate, v.rate_totali, v.stornata, v.scoperto
   from vere v;
 end $function$
-$definition$;end $restore$;
-do $restore$ begin if (select md5(prosrc) from pg_proc where oid='private.commercial_rls_rpc_1436620(uuid,integer)'::regprocedure) not in('c22014491e5c285844783a58c1e506a4','a06b047705b42e071a045f5d8e501805') then raise exception 'Unexpected rollback source';end if;execute $definition$CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1436620(p_company_id uuid, p_anno integer DEFAULT NULL::integer)
+$definition$,'commercial_raw_rpc_1436620(','commercial_raw_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid::text||'(');end $restore$;
+do $restore$ begin if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid,'uuid,integer'))) not in('c22014491e5c285844783a58c1e506a4','a06b047705b42e071a045f5d8e501805') then raise exception 'Unexpected rollback source';end if;execute replace($definition$CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1436620(p_company_id uuid, p_anno integer DEFAULT NULL::integer)
  RETURNS TABLE(id uuid, dovuto numeric, pagato numeric, residuo numeric, iva_split numeric, pagata_il date, data_saldo date, rate_pagate integer, rate_totali integer, stornata boolean, segnata_non_registrata numeric)
  LANGUAGE plpgsql
  STABLE
@@ -240,8 +240,8 @@ begin
     v.rate_pagate, v.rate_totali, v.stornata, v.scoperto
   from vere v;
 end $function$
-$definition$;end $restore$;
-do $restore$ begin if (select md5(prosrc) from pg_proc where oid='private.commercial_raw_rpc_1025040(uuid)'::regprocedure) not in('f5cd3840e7ac8f1e97da05c6788d4fd6','52e91001d2a63ee0979f7e744bbecee5') then raise exception 'Unexpected rollback source';end if;execute $definition$CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1025040(p_costo uuid)
+$definition$,'commercial_rls_rpc_1436620(','commercial_rls_rpc_'||to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid::text||'(');end $restore$;
+do $restore$ begin if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid,'uuid'))) not in('f5cd3840e7ac8f1e97da05c6788d4fd6','52e91001d2a63ee0979f7e744bbecee5') then raise exception 'Unexpected rollback source';end if;execute replace($definition$CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1025040(p_costo uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -363,8 +363,8 @@ begin
    c.supplier_id IS NOT NULL AND c.annullato_il IS NULL AND public.contabilita_puo_scrivere(c.company_id)
      AND EXISTS(SELECT 1 FROM public.companies co WHERE co.id=c.company_id AND co.contabilita_generale_attiva));
 end $function$
-$definition$;end $restore$;
-do $restore$ begin if (select md5(prosrc) from pg_proc where oid='private.commercial_rls_rpc_1025040(uuid)'::regprocedure) not in('f5cd3840e7ac8f1e97da05c6788d4fd6','52e91001d2a63ee0979f7e744bbecee5') then raise exception 'Unexpected rollback source';end if;execute $definition$CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1025040(p_costo uuid)
+$definition$,'commercial_raw_rpc_1025040(','commercial_raw_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid::text||'(');end $restore$;
+do $restore$ begin if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid,'uuid'))) not in('f5cd3840e7ac8f1e97da05c6788d4fd6','52e91001d2a63ee0979f7e744bbecee5') then raise exception 'Unexpected rollback source';end if;execute replace($definition$CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1025040(p_costo uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO ''
@@ -485,8 +485,8 @@ begin
    c.supplier_id IS NOT NULL AND c.annullato_il IS NULL AND public.contabilita_puo_scrivere(c.company_id)
      AND EXISTS(SELECT 1 FROM public.companies co WHERE co.id=c.company_id AND co.contabilita_generale_attiva));
 end $function$
-$definition$;end $restore$;
-do $restore$ begin if (select md5(prosrc) from pg_proc where oid='private.commercial_raw_rpc_1376976(uuid)'::regprocedure) not in('ff4e8e78284eb5483e804d66661947b9','f8d965648a24a40369464416b11ee6b4') then raise exception 'Unexpected rollback source';end if;execute $definition$CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1376976(p_company uuid)
+$definition$,'commercial_rls_rpc_1025040(','commercial_rls_rpc_'||to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid::text||'(');end $restore$;
+do $restore$ begin if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid,'uuid'))) not in('ff4e8e78284eb5483e804d66661947b9','f8d965648a24a40369464416b11ee6b4') then raise exception 'Unexpected rollback source';end if;execute replace($definition$CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_1376976(p_company uuid)
  RETURNS TABLE(costo_id uuid, rata_id uuid, importo numeric, rettifica_totale numeric)
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -521,8 +521,8 @@ AS $function$
   ) s on true
   group by 1,2
 $function$
-$definition$;end $restore$;
-do $restore$ begin if (select md5(prosrc) from pg_proc where oid='private.commercial_rls_rpc_1376976(uuid)'::regprocedure) not in('ff4e8e78284eb5483e804d66661947b9','f8d965648a24a40369464416b11ee6b4') then raise exception 'Unexpected rollback source';end if;execute $definition$CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1376976(p_company uuid)
+$definition$,'commercial_raw_rpc_1376976(','commercial_raw_rpc_'||to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid::text||'(');end $restore$;
+do $restore$ begin if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid,'uuid'))) not in('ff4e8e78284eb5483e804d66661947b9','f8d965648a24a40369464416b11ee6b4') then raise exception 'Unexpected rollback source';end if;execute replace($definition$CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_1376976(p_company uuid)
  RETURNS TABLE(costo_id uuid, rata_id uuid, importo numeric, rettifica_totale numeric)
  LANGUAGE sql
  STABLE
@@ -557,7 +557,7 @@ AS $function$
   ) s on true
   group by 1,2
 $function$
-$definition$;end $restore$;
+$definition$,'commercial_rls_rpc_1376976(','commercial_rls_rpc_'||to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid::text||'(');end $restore$;
 drop function if exists private.fatture_ricevute_netto_originario(uuid,integer,uuid);
 notify pgrst,'reload schema';
 commit;

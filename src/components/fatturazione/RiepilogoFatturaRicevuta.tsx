@@ -425,6 +425,7 @@ function ContenutoRiepilogo({
   // vuota. Il residuo lo dà per pagato, quindi la fattura sparisce dallo scadenzario senza che
   // nessuno l'abbia pagata: qui si dice, e si toglie senza passare dall'elenco.
   const saldoSenzaMovimenti = Number(saldoFattura?.segnata_non_registrata) > 0.005
+    && !!statoPagamento && statoPagamento.movimenti.length === 0
     && !nonSiPaga(String(f?.tipo_documento ?? ""));
   const puoTogliereSaldo = saldoSenzaMovimenti && permessi.canViewCosts && !permessi.solaLettura;
   const datate = scadenze.filter(r => r.data && (saldata || !r.pagata)).sort((a,b) => a.data!.localeCompare(b.data!));

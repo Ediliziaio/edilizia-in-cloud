@@ -21,7 +21,7 @@ describe('sconto finale ordine',()=>{
   await waitFor(()=>expect(mocks.refresh).toHaveBeenCalled());
  });
  it('un conflitto non mostra successo e conserva il valore digitato',async()=>{
-  mocks.rpc.mockResolvedValue({error:{code:'40001',message:'Ordine modificato'}});draw();
+  mocks.rpc.mockResolvedValue({error:{code:'PT409',message:'Ordine modificato'}});draw();
   fireEvent.change(screen.getByLabelText('Sconto finale'),{target:{value:'amount'}});fireEvent.change(screen.getByLabelText('Valore sconto'),{target:{value:'10'}});
   fireEvent.click(screen.getByRole('button',{name:'Applica sconto'}));await waitFor(()=>expect(mocks.error).toHaveBeenCalled());
   expect(mocks.refresh).not.toHaveBeenCalled();expect(screen.getByLabelText('Valore sconto')).toHaveValue('10');
@@ -31,6 +31,7 @@ describe('sconto finale ordine',()=>{
   expect(screen.getByRole('alert')).toBeInTheDocument();expect(screen.getByRole('button',{name:'Applica sconto'})).toBeDisabled();expect(mocks.rpc).not.toHaveBeenCalled();
  });
  it('non permette modifiche quando la merce è già ricevuta',()=>{draw(true,[{...items[0],quantity_received:1}]);expect(screen.queryByLabelText('Sconto finale')).not.toBeInTheDocument();});
+ it('con prezzi pendenti non presenta un totale definitivo',()=>{draw(false,[{...items[0],price_pending:true,unit_price:0}]);expect(screen.getByText('Totale parziale:',{exact:false})).toBeInTheDocument();expect(screen.getByRole('status')).toHaveTextContent('Da confermare: 1');});
  it('rispetta la modalità sola lettura',()=>{draw(false);expect(screen.queryByRole('button')).not.toBeInTheDocument();});
  it('disabilita i campi durante invio per evitare effetti simultanei',()=>{
   mocks.rpc.mockReturnValue(new Promise(()=>{}));draw();fireEvent.click(screen.getByRole('button',{name:'Applica sconto'}));

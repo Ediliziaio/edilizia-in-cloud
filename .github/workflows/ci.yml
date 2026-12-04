@@ -551,6 +551,16 @@ jobs:
           retention-days: 7
       - name: Verify prerendered routes
         run: npm run prerender:verify
+      - name: Verify actual purchase-order summary in desktop browser
+        run: node scripts/qa-master-oda-browser.mjs work/master-oda-browser
+      - name: Save desktop browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-oda-browser-${{ github.sha }}
+          path: work/master-oda-browser
+          if-no-files-found: warn
+          retention-days: 7
       - name: Save build output
         uses: actions/upload-artifact@v4
         with:

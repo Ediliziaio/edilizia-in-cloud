@@ -5,7 +5,7 @@ set local statement_timeout='60s';
 -- non diventano denaro versato. La correzione è nella fonte dei saldi condivisa.
 -- Dispatcher, RLS, ACL e quote contabili non vengono riscritti.
 do $guard$
-declare r record;p record;
+declare r record;p record;m record;target text;actual_oid text;normalized text;
 begin
  for r in select * from(values
 ('private.fornitore_quote_banca(uuid,uuid,uuid)','64e84c2e2dc3b75fac5fcd2d5665c081','64e84c2e2dc3b75fac5fcd2d5665c081',false,'{postgres=X/postgres}'),
@@ -20,9 +20,25 @@ begin
 ('private.commercial_rls_rpc_1025040(uuid)','f5cd3840e7ac8f1e97da05c6788d4fd6','52e91001d2a63ee0979f7e744bbecee5',false,'{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
 ('private.commercial_raw_rpc_1376976(uuid)','ff4e8e78284eb5483e804d66661947b9','f8d965648a24a40369464416b11ee6b4',true,'{postgres=X/postgres}'),
 ('private.commercial_rls_rpc_1376976(uuid)','ff4e8e78284eb5483e804d66661947b9','f8d965648a24a40369464416b11ee6b4',false,'{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'))v(signature,before_hash,after_hash,definer,acl) loop
+  target:=r.signature;
+  for m in select * from(values('1436620','public.fatture_ricevute_saldi(uuid,integer)'),('1025040','public.dettaglio_pagamento_costo(uuid)'),('1376976','public.fornitore_quote_per_scadenze(uuid)'))v(live_oid,public_signature)loop
+   actual_oid:=to_regprocedure(m.public_signature)::oid::text;
+   if actual_oid is null then raise exception 'Missing saldi public identity: %',m.public_signature;end if;
+   foreach normalized in array array['guard','raw','rls'] loop
+    target:=replace(target,'commercial_'||normalized||'_rpc_'||m.live_oid||'(','commercial_'||normalized||'_rpc_'||actual_oid||'(');
+   end loop;
+  end loop;
   select f.prosrc,f.prosecdef,f.proacl::text acl,rol.rolname owner,f.proconfig into p
-   from pg_proc f join pg_roles rol on rol.oid=f.proowner where f.oid=to_regprocedure(r.signature);
-  if not found or md5(p.prosrc) not in(r.before_hash,r.after_hash)
+   from pg_proc f join pg_roles rol on rol.oid=f.proowner where f.oid=to_regprocedure(target);
+  if not found then raise exception 'Missing saldi dependency: %',target;end if;
+  normalized:=p.prosrc;
+  for m in select * from(values('1436620','public.fatture_ricevute_saldi(uuid,integer)'),('1025040','public.dettaglio_pagamento_costo(uuid)'),('1376976','public.fornitore_quote_per_scadenze(uuid)'))v(live_oid,public_signature)loop
+   actual_oid:=to_regprocedure(m.public_signature)::oid::text;
+   normalized:=replace(normalized,'commercial_guard_rpc_'||actual_oid||'(','commercial_guard_rpc_'||m.live_oid||'(');
+   normalized:=replace(normalized,'commercial_raw_rpc_'||actual_oid||'(','commercial_raw_rpc_'||m.live_oid||'(');
+   normalized:=replace(normalized,'commercial_rls_rpc_'||actual_oid||'(','commercial_rls_rpc_'||m.live_oid||'(');
+  end loop;
+  if md5(normalized) not in(r.before_hash,r.after_hash)
     or p.prosecdef is distinct from r.definer or p.acl is distinct from r.acl
     or p.owner<>'postgres' or p.proconfig is distinct from array['search_path=""']::text[] then
    raise exception 'Revisionare dipendenza saldi ricevute: %',r.signature;end if;
@@ -404,8 +420,8 @@ end $patch$;
 do $patch$
 declare d text;
 begin
- if (select md5(prosrc) from pg_proc where oid='private.commercial_raw_rpc_1436620(uuid,integer)'::regprocedure)='a06b047705b42e071a045f5d8e501805' then return;end if;
- d:=pg_get_functiondef('private.commercial_raw_rpc_1436620(uuid,integer)'::regprocedure);
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid,'uuid,integer')))='a06b047705b42e071a045f5d8e501805' then return;end if;
+ d:=pg_get_functiondef(to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid,'uuid,integer')));
  d:=replace(d,$before$
 #variable_conflict use_column
 begin
@@ -498,8 +514,8 @@ end $patch$;
 do $patch$
 declare d text;
 begin
- if (select md5(prosrc) from pg_proc where oid='private.commercial_rls_rpc_1436620(uuid,integer)'::regprocedure)='a06b047705b42e071a045f5d8e501805' then return;end if;
- d:=pg_get_functiondef('private.commercial_rls_rpc_1436620(uuid,integer)'::regprocedure);
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid,'uuid,integer')))='a06b047705b42e071a045f5d8e501805' then return;end if;
+ d:=pg_get_functiondef(to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.fatture_ricevute_saldi(uuid,integer)')::oid,'uuid,integer')));
  d:=replace(d,$before$
 #variable_conflict use_column
 begin
@@ -592,8 +608,8 @@ end $patch$;
 do $patch$
 declare d text;
 begin
- if (select md5(prosrc) from pg_proc where oid='private.commercial_raw_rpc_1025040(uuid)'::regprocedure)='52e91001d2a63ee0979f7e744bbecee5' then return;end if;
- d:=pg_get_functiondef('private.commercial_raw_rpc_1025040(uuid)'::regprocedure);
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid,'uuid')))='52e91001d2a63ee0979f7e744bbecee5' then return;end if;
+ d:=pg_get_functiondef(to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid,'uuid')));
  d:=replace(d,$before$
 declare
   c public.company_costs;
@@ -829,8 +845,8 @@ end $patch$;
 do $patch$
 declare d text;
 begin
- if (select md5(prosrc) from pg_proc where oid='private.commercial_rls_rpc_1025040(uuid)'::regprocedure)='52e91001d2a63ee0979f7e744bbecee5' then return;end if;
- d:=pg_get_functiondef('private.commercial_rls_rpc_1025040(uuid)'::regprocedure);
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid,'uuid')))='52e91001d2a63ee0979f7e744bbecee5' then return;end if;
+ d:=pg_get_functiondef(to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.dettaglio_pagamento_costo(uuid)')::oid,'uuid')));
  d:=replace(d,$before$
 declare
   c public.company_costs;
@@ -1066,8 +1082,8 @@ end $patch$;
 do $patch$
 declare d text;
 begin
- if (select md5(prosrc) from pg_proc where oid='private.commercial_raw_rpc_1376976(uuid)'::regprocedure)='f8d965648a24a40369464416b11ee6b4' then return;end if;
- d:=pg_get_functiondef('private.commercial_raw_rpc_1376976(uuid)'::regprocedure);
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid,'uuid')))='f8d965648a24a40369464416b11ee6b4' then return;end if;
+ d:=pg_get_functiondef(to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','raw',to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid,'uuid')));
  d:=replace(d,$before$
   with quote as materialized (
     select coalesce(r.company_cost_id,f.company_cost_id) costo,b.rata_fornitore_id rata,
@@ -1132,8 +1148,8 @@ end $patch$;
 do $patch$
 declare d text;
 begin
- if (select md5(prosrc) from pg_proc where oid='private.commercial_rls_rpc_1376976(uuid)'::regprocedure)='f8d965648a24a40369464416b11ee6b4' then return;end if;
- d:=pg_get_functiondef('private.commercial_rls_rpc_1376976(uuid)'::regprocedure);
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid,'uuid')))='f8d965648a24a40369464416b11ee6b4' then return;end if;
+ d:=pg_get_functiondef(to_regprocedure(format('private.commercial_%s_rpc_%s(%s)','rls',to_regprocedure('public.fornitore_quote_per_scadenze(uuid)')::oid,'uuid')));
  d:=replace(d,$before$
   with quote as materialized (
     select coalesce(r.company_cost_id,f.company_cost_id) costo,b.rata_fornitore_id rata,

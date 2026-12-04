@@ -34,7 +34,7 @@ returns trigger language plpgsql security invoker set search_path='' as $$
 declare id_ordine uuid:=coalesce(new.purchase_order_id,old.purchase_order_id);
 begin
  if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended('oda-economia:'||id_ordine::text,0)) then
-  raise exception 'Ordine in aggiornamento: riprova mantenendo le modifiche' using errcode='40001';end if;
+  raise exception 'Ordine in aggiornamento: riprova mantenendo le modifiche' using errcode='PT409';end if;
  if tg_op='UPDATE' and old.quantity_received>0 and (old.discount_fixed>0 or old.global_discount_amount>0 or new.discount_fixed>0 or new.global_discount_amount>0) and row(new.quantity,new.unit_price,new.discount_percent,new.discount_fixed,new.discount_excluded) is distinct from row(old.quantity,old.unit_price,old.discount_percent,old.discount_fixed,old.discount_excluded) then
   raise exception 'Riga già ricevuta: lo sconto richiede una rettifica documentata' using errcode='22023';end if;
  return coalesce(new,old);
@@ -123,7 +123,7 @@ begin
  if auth.uid() is null or p_tipo not in ('none','percent','amount') or p_valore is null or p_valore<0 or p_valore='NaN'::numeric then raise exception 'Sconto non valido' using errcode='22023';end if;
  select * into o from public.purchase_orders where id=p_id for update;
  if not found then raise exception 'Ordine non disponibile' using errcode='42501';end if;
- if o.updated_at is distinct from p_updated_at then raise exception 'Ordine aggiornato: riaprilo prima di salvare lo sconto' using errcode='40001';end if;
+ if o.updated_at is distinct from p_updated_at then raise exception 'Ordine aggiornato: riaprilo prima di salvare lo sconto' using errcode='PT409';end if;
  if o.status not in ('bozza','inviato','confermato') then raise exception 'Ordine non modificabile in questo stato' using errcode='22023';end if;
  update public.purchase_orders set order_discount_type=p_tipo,order_discount_value=case when p_tipo='none' then 0 else p_valore end where id=o.id and company_id=o.company_id;
  if not found then raise exception 'Non hai il permesso di modificare questo ordine' using errcode='42501';end if;

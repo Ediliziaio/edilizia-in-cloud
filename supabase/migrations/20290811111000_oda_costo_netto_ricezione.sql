@@ -3,11 +3,13 @@ set local lock_timeout='3s';
 -- I carichi nuovi e le matricole usano lo stesso costo netto della riga.
 -- Nessun movimento precedente viene ricalcolato.
 do $costo$
-declare p record;d record;target text; attuale text;
+declare p record;d record;target text; attuale text; ingresso oid;
  vecchio text := 'item.unit_price*(1-item.discount_percent/100)';
  nuovo text := '(item.line_total/nullif(item.quantity,0))';
 begin
- foreach target in array array['private.commercial_raw_rpc_86453(uuid,uuid,jsonb,text,uuid)','private.commercial_rls_rpc_86453(uuid,uuid,jsonb,text,uuid)']loop
+ ingresso:=to_regprocedure('public.receive_from_oda_via_scans(uuid,uuid,jsonb,text,uuid)');
+ if ingresso is null then raise exception 'Writer ricezione pubblico assente' using errcode='55000';end if;
+ foreach target in array array[format('private.commercial_raw_rpc_%s(uuid,uuid,jsonb,text,uuid)',ingresso::oid),format('private.commercial_rls_rpc_%s(uuid,uuid,jsonb,text,uuid)',ingresso::oid)]loop
   select * into p from pg_proc where oid=to_regprocedure(target);
   if p.oid is null then raise exception 'Writer ricezione assente: %',target;end if;
   attuale:=replace(p.prosrc,nuovo,vecchio);

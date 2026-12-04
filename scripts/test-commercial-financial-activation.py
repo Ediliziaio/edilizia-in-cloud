@@ -17,7 +17,7 @@ def arcore_diagnostics(stderr):
   if not re.search(r'(?:^|\s)ERROR:\s',line):continue
   code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION|INSTALLMENT)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
   if code:return {'financial_contract':code[1],**({'function':code[2]} if code[2] else {})}
-  for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','cannot change return type','permission denied','does not exist'):
+  for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','Writer ricezione pubblico assente','Writer ricezione assente','Writer ricezione diverso dalla versione verificata','Fonte costo ODA diversa dalla versione verificata','cannot change return type','permission denied','does not exist'):
    if phrase in line:return {'financial_error_class':phrase}
  return {}
 def arcore_catalog_diagnostics(sql):

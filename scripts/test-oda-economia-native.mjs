@@ -46,13 +46,13 @@ try{
  const primaRicevuta=(await db.query('select subtotal,vat_total,total from purchase_orders where id=$1',[order])).rows[0];
  await assert.rejects(db.query('insert into purchase_order_items(id,company_id,purchase_order_id,quantity,unit_price,vat_rate,sort_order)values($1,$2,$3,1,100,22,4)',[id(14),company,order]),/ricevut/);
  assert.deepEqual((await db.query('select subtotal,vat_total,total from purchase_orders where id=$1',[order])).rows[0],primaRicevuta);checks++;
- // Un vero secondo writer non resta in attesa circolare: rollback serializzabile.
+ // Un vero secondo writer non resta in attesa circolare: conflitto applicativo senza retry del gateway.
  await db.exec('begin');await db.query('update purchase_order_items set quantity=quantity where id=$1',[id(11)]);
  await other.exec(`select set_config('app.company','${company}',false),set_config('app.actor','${id(7)}',false);set role authenticated`);
- await assert.rejects(other.query('update purchase_order_items set unit_price=3001 where id=$1',[id(12)]),e=>e.code==='40001');await db.exec('rollback');checks++;
+ await assert.rejects(other.query('update purchase_order_items set unit_price=3001 where id=$1',[id(12)]),e=>e.code==='PT409');await db.exec('rollback');checks++;
  await db.exec('reset role');await db.query('update purchase_order_items set quantity_received=0 where id=$1',[id(11)]);await db.exec('set role authenticated');await save('none',0);
  const stale=(await db.query('select updated_at::text t from purchase_orders where id=$1',[order])).rows[0].t;await save('percent',3);
- await assert.rejects(db.query('select public.oda_sconto_finale_salva($1,$2,$3,$4)',[order,'percent',2,stale]),e=>e.code==='40001');checks++;
+ await assert.rejects(db.query('select public.oda_sconto_finale_salva($1,$2,$3,$4)',[order,'percent',2,stale]),e=>e.code==='PT409');checks++;
  await save('none',0);
  await db.query('insert into purchase_order_items(id,company_id,purchase_order_id,quantity,unit_price,vat_rate,sort_order)values($1,$2,$3,1,10.075,22,4)',[id(15),company,order]);
  const precision=(await db.query('select line_total,vat_amount from purchase_order_items where id=$1',[id(15)])).rows[0];

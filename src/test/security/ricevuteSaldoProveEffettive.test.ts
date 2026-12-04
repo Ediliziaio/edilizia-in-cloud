@@ -1,10 +1,14 @@
 // Corpi reali e attributi catturati in sola lettura; tabelle/ruoli/dati sintetici.
+import{createHash}from'node:crypto';
 import{PGlite}from'@electric-sql/pglite';import{readFileSync}from'node:fs';
 import{beforeAll,beforeEach,afterAll,it,expect}from'vitest';
 const id=(n:number)=>`00000000-0000-4000-a000-${String(n).padStart(12,'0')}`;
 const C=id(1),I=id(3),K=id(4),R=id(10);let db:PGlite;
 const migration=readFileSync('supabase/migrations/20290811130000_ricevute_saldo_prove_effettive.sql','utf8');
 const metadata=JSON.parse(readFileSync('src/test/fixtures/incassi-importati/saldi-prove-live-definitions.json','utf8'))as{signature:string;definition:string;acl:string}[];
+const identities=[['1436620','public.fatture_ricevute_saldi(uuid,integer)'],['1025040','public.dettaglio_pagamento_costo(uuid)'],['1376976','public.fornitore_quote_per_scadenze(uuid)']]as const;
+const oids=new Map<string,string>();
+function actualSql(sql:string,reverse=false){for(const [live]of identities)for(const mode of['guard','raw','rls']){const actual=oids.get(live);if(actual)sql=sql.replaceAll(`commercial_${mode}_rpc_${reverse?actual:live}(`,`commercial_${mode}_rpc_${reverse?live:actual}(`);}return sql;}
 beforeAll(async()=>{
  db=new PGlite();const old=readFileSync('src/test/security/fattureRicevuteSaldi.test.ts','utf8');
  await db.exec(old.slice(old.indexOf('await db.exec(`')+15,old.indexOf('`);',old.indexOf('await db.exec(`'))).replaceAll('${id(100)}',id(100)).replaceAll('${azienda}',C));
@@ -37,9 +41,12 @@ beforeAll(async()=>{
  create table bank_accounts(id uuid,company_id uuid,display_name text);
  create table bank_transactions(id uuid,company_id uuid,account_id uuid,booking_date date,description text);
  `);
- for(const row of metadata.filter(r=>!r.signature.startsWith('fatture_ricevute_saldi'))){await db.exec(row.definition);await db.exec(`revoke all on function ${row.signature} from public,anon,authenticated,service_role`);if(row.acl.includes('authenticated='))await db.exec(`grant execute on function ${row.signature} to authenticated,service_role`);}
- await db.exec(`create function public.commercial_guard_rpc_1436620(uuid,integer)returns table(id uuid,dovuto numeric,pagato numeric,residuo numeric,iva_split numeric,pagata_il date,data_saldo date,rate_pagate integer,rate_totali integer,stornata boolean,segnata_non_registrata numeric)language sql security definer as $$select * from private.commercial_raw_rpc_1436620($1,$2)$$;`);
- const dispatcher=metadata.find(r=>r.signature.startsWith('fatture_ricevute_saldi'))!;await db.exec(dispatcher.definition);await db.exec('revoke all on function public.fatture_ricevute_saldi(uuid,integer) from public,anon;grant execute on function public.fatture_ricevute_saldi(uuid,integer)to authenticated,service_role');
+ // Public OIDs deliberately differ from production. Discover them before creating clones.
+ for(const row of metadata.filter(r=>!r.signature.startsWith('private.')))await db.exec(row.definition);
+ for(const[live,signature]of identities)oids.set(live,String((await db.query<{oid:number}>('select $1::regprocedure::oid oid',[signature])).rows[0].oid));
+ expect(oids.get('1436620')).not.toBe('1436620');
+ for(const row of metadata){await db.exec(actualSql(row.definition));const signature=actualSql(row.signature);await db.exec(`revoke all on function ${signature} from public,anon,authenticated,service_role`);if(row.acl.includes('authenticated='))await db.exec(`grant execute on function ${signature} to authenticated,service_role`);}
+ await db.exec(actualSql(`create function public.commercial_guard_rpc_1436620(uuid,integer)returns table(id uuid,dovuto numeric,pagato numeric,residuo numeric,iva_split numeric,pagata_il date,data_saldo date,rate_pagate integer,rate_totali integer,stornata boolean,segnata_non_registrata numeric)language sql security definer as $$select * from private.commercial_raw_rpc_1436620($1,$2)$$;`));
  // Baseline sul corpo esatto: la spunta viene inizialmente considerata denaro.
  await seed();expect((await query()).pagato).toBe(1000);
  await db.exec(migration);
@@ -58,26 +65,26 @@ it('saldo reale confermato e storno riaprono senza dipendere dalla spunta',async
 it('quota bancaria vera viene contata una volta e annullandola si riapre',async()=>{await db.query("insert into bank_reconciliations(company_id,matched_amount,payment_source,rata_fornitore_id,fattura_ricevuta_id)values($1,300,'{\"tipo\":\"quota_fornitore\"}',$2,$3)",[C,R,I]);expect(await query()).toMatchObject({pagato:300,residuo:700});expect(await publicQuery()).toEqual(await query());await db.exec('update bank_reconciliations set unmatched_at=now()');expect(await query()).toMatchObject({pagato:0,residuo:1000});});
 it('utente reale autorizzato mantiene il percorso e quello ristretto resta protetto senza grant aggiuntivi',async()=>{await db.exec('set role authenticated');expect(await publicQuery()).toMatchObject({pagato:0,residuo:1000});await expect(db.query('select * from private.fatture_ricevute_calcola_saldi($1,2026,$2)',[C,I])).rejects.toThrow(/permission denied/);await db.exec("set test.restricted='true'");await expect(publicQuery()).rejects.toThrow(/permission denied/);});
 it('azienda estranea e permesso revocato non vedono i saldi',async()=>{await db.exec('set role authenticated');await expect(db.query('select * from public.fatture_ricevute_saldi($1,2026)',[id(99)])).rejects.toThrow(/Non puoi/);await db.exec("set test.legge='no'");await expect(publicQuery()).rejects.toThrow(/Non puoi/);});
-it('ACL restano identiche e doppia applicazione è innocua',async()=>{await db.exec(migration);for(const row of metadata){const signature=row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature;expect((await db.query<{acl:string}>('select proacl::text acl from pg_proc where oid=$1::regprocedure',[signature])).rows[0].acl).toBe(row.acl);}});
+it('ACL restano identiche e doppia applicazione è innocua',async()=>{await db.exec(migration);for(const row of metadata){const signature=row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature;expect((await db.query<{acl:string}>('select proacl::text acl from pg_proc where oid=$1::regprocedure',[actualSql(signature)])).rows[0].acl).toBe(row.acl);}});
 it('un costo condiviso o annullato resta indeterminato e non genera pagamenti',async()=>{await db.query('insert into fatture_ricevute(id,company_id,company_cost_id,totale_documento,netto_a_pagare)values($1,$2,$3,500,500)',[id(99),C,K]);await pn(200);expect(await query()).toMatchObject({pagato:null,residuo:null});await db.exec('update company_costs set annullato_il=now()');expect(await query()).toMatchObject({pagato:null,residuo:null});});
 it('eccedenze reali restano visibili e non sono tagliate al dovuto',async()=>{await pn(1200);expect(await query()).toMatchObject({pagato:1200,residuo:0});expect(await publicQuery()).toEqual(await query());});
 it('ogni dipendenza alterata blocca la migrazione prima della modifica',async()=>{
  for(const row of metadata){
   // Inserisce un commento nel corpo mantenendo una definizione valida.
   const at=row.definition.lastIndexOf('$function$');
-  await db.exec(row.definition.slice(0,at)+'\n-- dependency altered\n'+row.definition.slice(at));
+  await db.exec(actualSql(row.definition.slice(0,at)+'\n-- dependency altered\n'+row.definition.slice(at)));
   await expect(db.exec(migration)).rejects.toThrow(/Revisionare dipendenza/);await db.exec('rollback');
-  await db.exec(row.definition);await db.exec(migration);
+  await db.exec(actualSql(row.definition));await db.exec(migration);
  }
 });
 it('scadenza marcata pagata senza paid_amount o scrittura non è denaro versato',async()=>{await db.query("insert into scadenze values($1,$2,$3,'uscita','pagata',1000,0)",[id(88),C,K]);expect(await query()).toMatchObject({pagato:0,residuo:1000});expect(await publicQuery()).toEqual(await query());});
-it('rollback ripristina i corpi originali e consente una nuova applicazione verificata',async()=>{await db.exec(readFileSync('src/test/fixtures/incassi-importati/saldi-prove-rollback.sql','utf8'));for(const row of metadata){const signature=row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature;expect((await db.query<{hash:string}>('select md5(prosrc) hash from pg_proc where oid=$1::regprocedure',[signature])).rows[0].hash).toBe((row as unknown as{body_md5:string}).body_md5);}await db.exec(migration);expect(await query()).toMatchObject({pagato:0,residuo:1000});});
+it('rollback ripristina i corpi originali e consente una nuova applicazione verificata',async()=>{await db.exec(readFileSync('src/test/fixtures/incassi-importati/saldi-prove-rollback.sql','utf8'));for(const row of metadata){const signature=row.signature.startsWith('fatture_ricevute')?'public.'+row.signature:row.signature;expect(createHash('md5').update(actualSql((await db.query<{body:string}>('select prosrc body from pg_proc where oid=$1::regprocedure',[actualSql(signature)])).rows[0].body,true)).digest('hex')).toBe((row as unknown as{body_md5:string}).body_md5);}await db.exec(migration);expect(await query()).toMatchObject({pagato:0,residuo:1000});});
 it('dovuto è netto della nota di credito anche quando il pagamento reale eccede',async()=>{await pn(900);await db.query('insert into note_credito_storni values($1,$2,200)',[C,I]);const p=(await db.query<{dovuto:number;pagato:number;residuo:number}>('select dovuto::float8,pagato::float8,residuo::float8 from private.fatture_ricevute_calcola_saldi($1,2026,$2)',[C,I])).rows[0];expect(p).toEqual({dovuto:800,pagato:900,residuo:0});expect((await db.query<{dovuto:number}>('select dovuto::float8 from public.fatture_ricevute_saldi($1,2026)',[C])).rows[0].dovuto).toBe(800);});
 
-it('dettaglio costo conserva lo stesso parziale con NC senza sottrarre due volte',async()=>{await pn(200);await db.query('insert into note_credito_storni values($1,$2,200)',[C,I]);const d=(await db.query<{x:{totale:number;pagato:number;residuo:number}}>('select private.commercial_raw_rpc_1025040($1)x',[K])).rows[0].x;expect(d).toMatchObject({totale:800,pagato:200,residuo:600});});
+it('dettaglio costo conserva lo stesso parziale con NC senza sottrarre due volte',async()=>{await pn(200);await db.query('insert into note_credito_storni values($1,$2,200)',[C,I]);const d=(await db.query<{x:{totale:number;pagato:number;residuo:number}}>(actualSql('select private.commercial_raw_rpc_1025040($1)x'),[K])).rows[0].x;expect(d).toMatchObject({totale:800,pagato:200,residuo:600});});
 it('rettifica scadenzario conserva il netto prima NC, anche se la NC supera il totale',async()=>{
  for(const nc of[200,1200]){await db.exec('truncate note_credito_storni,bank_reconciliations');await db.query('insert into note_credito_storni values($1,$2,$3)',[C,I,nc]);await db.query("insert into bank_reconciliations(company_id,matched_amount,payment_source,fattura_ricevuta_id)values($1,100,'{\"tipo\":\"quota_fornitore\"}',$2)",[C,I]);
- const q=(await db.query<{delta:number}>('select rettifica_totale::float8 delta from private.commercial_raw_rpc_1376976($1)',[C])).rows[0];expect(q.delta).toBe(0);
+ const q=(await db.query<{delta:number}>(actualSql('select rettifica_totale::float8 delta from private.commercial_raw_rpc_1376976($1)'),[C])).rows[0];expect(q.delta).toBe(0);
  const source=(await db.query<{dovuto:number}>('select dovuto::float8 from private.fatture_ricevute_netto_originario($1,2026,$2)',[C,I])).rows[0];expect(source.dovuto).toBe(1000);
  }
 });
