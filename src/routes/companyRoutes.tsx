@@ -14,6 +14,7 @@ import { LegacyPlanimetrieRedirect } from "./company/LegacyPlanimetrieRedirect";
 import { CommessaClienteGuard } from "./company/CommessaClienteGuard";
 import { SopralluoghiListRedirect } from "./company/SopralluoghiListRedirect";
 import type { Permissions } from "@/hooks/usePermissions";
+import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useAuth, COMPANY_CHOSEN_KEY } from "@/contexts/AuthContext";
 
@@ -188,6 +189,7 @@ const SettingsQrCodici = lazy(() => import("@/pages/azienda/settings/SettingsQrC
 // SettingsSecurity, SettingsSecurityDashboard, SettingsActivityLog, SettingsPrivacy → rimpiazzati da SettingsSecurityHub
 const SettingsUserDetail = lazy(() => import("@/pages/azienda/settings/SettingsUserDetail"));
 const SettingsSedi = lazy(() => import("@/pages/azienda/settings/SettingsSedi"));
+const SettingsDelegatedPermissions = lazy(() => import("@/pages/azienda/settings/SettingsDelegatedPermissions"));
 const SettingsDocumentiAzienda = lazy(() => import("@/pages/azienda/settings/SettingsDocumentiAzienda"));
 const SettingsPeople = lazy(() => import("@/pages/azienda/settings/SettingsPeople"));
 const SettingsSecurityHub = lazy(() => import("@/pages/azienda/settings/SettingsSecurityHub"));
@@ -1346,6 +1348,7 @@ export default function CompanyRoutesContainer() {
         <Route path="impostazioni" element={<SettingsLayout />}>
           {/* v8.6.70 — Mobile: hub griglia icone; Desktop: redirect a mio-profilo */}
           <Route index element={<SettingsIndexRoute />} />
+          <Route path="permessi-team/:userId?" element={<SettingsDelegatedPermissions />} />
           {/* ── Il mio account (accessibile a tutti) ── */}
           <Route path="mio-profilo" element={<MioProfilo />} />
           {/* ── AI Personas Hub: Chat + Memoria + Sessioni in unica pagina ── */}
@@ -1440,7 +1443,7 @@ export default function CompanyRoutesContainer() {
           <Route path="utenti/:userId" element={withCompanyPermission("canViewSettingsPeople", <SettingsUserDetail />)} />
           <Route path="venditori" element={<Navigate to="/azienda/impostazioni/persone?tab=venditori" replace />} />
           <Route path="staff" element={<Navigate to="/azienda/impostazioni/persone?tab=staff" replace />} />
-          <Route path="sedi" element={withCompanyPermission("canViewSettingsPeople", <SettingsSedi />)} />
+          <Route path="sedi" element={withCompanyPermission("canViewSettingsPeople", <SettingsSedi />, canEnterLocationSettings)} />
           <Route path="documenti-azienda" element={withCompanyPermission("canViewSettingsProfile", <SettingsDocumentiAzienda />)} />
           <Route path="team" element={<Navigate to="/azienda/impostazioni/persone?tab=team" replace />} />
           {/* IMP4: Sicurezza & Privacy — privacy, dashboard e registro; password/2FA in Mio Profilo */}

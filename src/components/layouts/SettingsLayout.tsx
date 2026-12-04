@@ -18,6 +18,9 @@ import {
 } from "@/lib/impostazioni/gruppiImpostazioni";
 import { titoloDaPercorso } from "@/lib/impostazioni/titoliImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useAuth } from '@/contexts/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import { fetchAuthorizationTeamEntry } from '@/lib/authorization/api';
 
 // Il titolo e la frase di ogni pagina stanno in titoliImpostazioni.ts (con un test che li controlla);
 // le pagine con le schede hanno il titolo del loro gruppo.
@@ -31,6 +34,10 @@ export function SettingsLayout() {
   const { pathname } = useLocation();
   const t = useT();
   const permissions = usePermissions();
+  const {effectiveCompany,user}=useAuth();
+  const teamEntry=useQuery({queryKey:['authorization-team-entry',user?.id,effectiveCompany?.id],
+    queryFn:({signal})=>fetchAuthorizationTeamEntry(effectiveCompany!.id,signal),
+    enabled:!!user?.id&&!!effectiveCompany?.id&&!permissions.isAdmin,staleTime:30_000,retry:1});
   const { stato: piano } = useStatoPiano();
   // Pagine raggruppate (Listino, Modelli preventivi e contratti, Firma e condizioni): titolo
   // del gruppo e schede per passare da una pagina all'altra. Le schede fuori
@@ -80,6 +87,7 @@ export function SettingsLayout() {
               {/* 25/11/2026: anche da computer la frase resta solo per i lettori di schermo, come nelle
                   testate di tutte le altre pagine. */}
               <p className="sr-only">{t(description)}</p>
+              {teamEntry.data===true&&<Link className="mt-1 inline-block text-sm text-primary underline" to="/azienda/impostazioni/permessi-team">{t('Permessi del mio team')}</Link>}
             </div>
             {/* v8.6.71 — Search settings: nascosta su mobile (richiesto), resta su desktop */}
             <div className="hidden md:block">

@@ -7,6 +7,8 @@ import { logger } from "@/utils/logger";
 import { withClientTimeout } from "@/lib/query-timeout";
 import { resolveSelectedAccessRole } from "@/lib/auth/multiCompany";
 import { useCurrentCommercialistaAccessMode } from "@/hooks/accountant/useAccountantPortalData";
+import {parseStoredActionPolicy} from '../../shared/authorization/policy';
+import type {ActionPolicy} from '../../shared/authorization/types';
 
 export interface Permissions {
   canViewDashboard: boolean;
@@ -177,6 +179,10 @@ export interface Permissions {
    *  Serve anche dove non c'è una colonna di modifica: appuntamenti, attività,
    *  sopralluoghi (in DB policy RESTRICTIVE con utente_sola_lettura). */
   solaLettura: boolean;
+  /** Nullable additive configuration; absent on every unchanged legacy user. */
+  actionPolicy?: ActionPolicy;
+  actionPolicyInvalid?: boolean;
+  actionPermissionsRevision?: number;
 }
 
 // Esportato per il test contratto permissionsRegistryParity: ogni permesso
@@ -294,9 +300,12 @@ export const STAFF_PERMISSIONS_SELECT_KEYS = [
   "visible_areas",
   "pipeline_visibili",
 ];
-const STAFF_PERMISSIONS_SELECT = STAFF_PERMISSIONS_SELECT_KEYS.join(",");
+// Metadata is deliberately outside presets/default writes: an old editor must
+// never reset the action policy by sending a complete legacy record.
+export const STAFF_AUTHORIZATION_METADATA_KEYS = ['action_permissions','action_permissions_revision'] as const;
+const STAFF_PERMISSIONS_SELECT = [...STAFF_PERMISSIONS_SELECT_KEYS,...STAFF_AUTHORIZATION_METADATA_KEYS].join(",");
 
-const ALL_PERMISSIONS: Permissions = {
+export const ALL_PERMISSIONS: Permissions = {
   canViewDashboard: true, canViewOrders: true, canEditOrders: true, canApproveVariations:true,
   canViewOrderAmounts: true,
   canViewOrderPaymentStatus: true,
@@ -661,12 +670,24 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     visibleAreas:  Array.isArray(r["visible_areas"]) ? (r["visible_areas"] as string[]) : [],
     pipelineVisibili: Array.isArray(r["pipeline_visibili"]) ? (r["pipeline_visibili"] as string[]) : [],
     solaLettura,
+    ...readActionMetadata(r),
   };
 
   // Il trigger in DB spegne già le colonne; qui anche i permessi derivati
   // (es. Scontistica da Listino, corsi da Portale) e le righe lette prima
   // della migrazione, così nessun bottone di scrittura resta acceso.
   return solaLettura ? senzaScritture(mapped) : mapped;
+}
+
+export function readActionMetadata(row:Record<string,unknown>):Pick<Permissions,'actionPolicy'|'actionPolicyInvalid'|'actionPermissionsRevision'> {
+  if(row.action_permissions===null||row.action_permissions===undefined)return {};
+  const revision=Number(row.action_permissions_revision??0);
+  try{
+    if(!Number.isSafeInteger(revision)||revision<0)throw new Error('Invalid revision');
+    return {actionPolicy:parseStoredActionPolicy(row.action_permissions),actionPermissionsRevision:revision};
+  }catch{
+    return {actionPolicyInvalid:true};
+  }
 }
 
 /** Ruoli che leggono staff_permissions ma che il database non lascia scrivere come ufficio. */

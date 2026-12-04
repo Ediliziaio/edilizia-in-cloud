@@ -1,0 +1,121 @@
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Permissions } from "@/hooks/usePermissions";
+import {
+  fetchAuthorizationSnapshot,
+  fetchAuthorizationPreview,
+} from "@/lib/authorization/api";
+import { AUTHORIZATION_ACTION_BY_ID } from "../../shared/authorization/catalog";
+import { decideFromSnapshot } from "../../shared/authorization/snapshot";
+import type {
+  AuthorizationResource,
+  AuthorizationResult,
+} from "../../shared/authorization/types";
+
+export type ActionContextResource = Partial<
+  Omit<AuthorizationResource, "companyId">
+>;
+interface ActionPermissionContextValue {
+  decide: (
+    id: string,
+    legacyAllowed: boolean,
+    resource?: ActionContextResource,
+  ) => AuthorizationResult;
+}
+const legacyDecision = (
+  id: string,
+  allowed: boolean,
+  resource: ActionContextResource = {},
+): AuthorizationResult => ({
+  allowed:
+    AUTHORIZATION_ACTION_BY_ID.has(id) &&
+    allowed &&
+    resource.domainAllowed !== false &&
+    resource.legacyScopeAllowed !== false,
+  reason: AUTHORIZATION_ACTION_BY_ID.has(id) ? "legacy" : "unknown-action",
+});
+const Context = createContext<ActionPermissionContextValue>({
+  decide: legacyDecision,
+});
+
+/** One cache consumer per company layout. Unchanged users make no new request. */
+export function ActionPermissionsProvider({
+  children,
+  permissions,
+  companyId,
+  userId,
+  previewUserId,
+}: {
+  children: ReactNode;
+  permissions: Pick<
+    Permissions,
+    "actionPolicy" | "actionPolicyInvalid" | "actionPermissionsRevision"
+  >;
+  companyId: string | null;
+  userId: string | null;
+  previewUserId?: string | null;
+}) {
+  const hasRules =
+    permissions.actionPolicy !== undefined &&
+    Object.values(permissions.actionPolicy.actions).some(
+      (rule) => rule.decision === "allow",
+    );
+  const query = useQuery({
+    queryKey: [
+      "authorization-snapshot",
+      userId,
+      companyId,
+      previewUserId ?? null,
+      permissions.actionPermissionsRevision ?? 0,
+    ],
+    enabled:
+      hasRules && !!companyId && !!userId && !permissions.actionPolicyInvalid,
+    queryFn: ({ signal }) =>
+      previewUserId
+        ? fetchAuthorizationPreview(companyId!, previewUserId, signal)
+        : fetchAuthorizationSnapshot(signal),
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    gcTime: 5 * 60_000,
+    retry: 1,
+  });
+  const value = useMemo<ActionPermissionContextValue>(
+    () => ({
+      decide: (id, legacyAllowed, resource = {}) => {
+        if (permissions.actionPolicyInvalid)
+          return { allowed: false, reason: "unavailable-action" };
+        if (resource.domainAllowed === false)
+          return { allowed: false, reason: "domain-constraint" };
+        const rule = permissions.actionPolicy?.actions[id];
+        if (!rule || rule.decision === "inherit")
+          return legacyDecision(id, legacyAllowed, resource);
+        if (rule.decision === "deny")
+          return { allowed: false, reason: "explicit-deny" };
+        if (!companyId || !query.data || query.isError)
+          return { allowed: false, reason: "unavailable-action" };
+        return decideFromSnapshot(
+          query.data,
+          id,
+          {
+            companyId,
+            domainAllowed: true,
+            legacyScopeAllowed: true,
+            ...resource,
+          },
+          legacyAllowed,
+        );
+      },
+    }),
+    [
+      permissions.actionPolicy,
+      permissions.actionPolicyInvalid,
+      companyId,
+      query.data,
+      query.isError,
+    ],
+  );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+export const useActionPermissions = () => useContext(Context);

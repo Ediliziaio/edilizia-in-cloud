@@ -283,7 +283,13 @@ describe("5. sedi e catalogo render si modificano col permesso", () => {
       const testo = leggi(file);
       expect(testo, file).not.toMatch(/\.from\(\s*["']sedi["']\s*\)\s*\.(insert|update|upsert|delete)\(/);
     }
-    expect(leggi("supabase/functions/gestisci-sede/index.ts")).toContain("verificaPermessoAzienda(supabase, userId, companyId, ['can_edit_settings', 'can_edit_settings_orders']");
+    const endpoint=leggi("supabase/functions/gestisci-sede/index.ts");
+    expect(endpoint).toContain("await verifyCompanyAccess(supabase, userId, company_id)");
+    expect(endpoint).toContain("supabase.rpc('authorization_service_manage_sede'");
+    expect(endpoint).not.toContain(".from('sedi')");
+    const binding=leggi("supabase/migrations/20290809040000_action_permissions_resource_bindings.sql");
+    expect(binding).toContain("public.has_permission_for_company(_actor,'can_edit_settings',_company)");
+    expect(binding).toContain("public.has_permission_for_company(_actor,'can_edit_settings_orders',_company)");
   });
 
   it("catalogo render: legge ogni interno, scrive «Personalizzazione» in modifica; il cliente del portale non tocca nemmeno i file", () => {

@@ -14,6 +14,8 @@ import { useSediList, useSediAnalytics, type SedeAnalyticsData } from '@/hooks/u
 import { useSedeFilter } from '@/store/sedeFilterStore'
 import { formatCurrencyCompact } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
+import { useActionPermissions } from '@/contexts/ActionPermissionsContext'
+import { assertLocationAcknowledgement } from '@/lib/authorization/locationCommand'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
@@ -204,7 +206,14 @@ export default function SettingsSedi() {
   const company_id = effectiveCompany?.id
   const qc = useQueryClient()
   const { data: sedi = [], isLoading } = useSediList()
-  const canEditSedi = permissions.isAdmin || permissions.canEditSettingsOrders
+  const legacyEditSedi = permissions.isAdmin || permissions.canEditSettingsOrders
+  const { decide } = useActionPermissions()
+  const canCreateSedi = decide('trasversale.1.2', legacyEditSedi).allowed
+  const canEditSedi = decide('trasversale.1.3', legacyEditSedi).allowed
+  const canToggleSedi = decide('trasversale.1.4', legacyEditSedi).allowed
+  const canSetPrimary = decide('trasversale.1.5', legacyEditSedi).allowed
+  const canDeleteSedi = decide('trasversale.1.6', legacyEditSedi).allowed
+  const canManageSedi = canCreateSedi || canEditSedi || canToggleSedi || canSetPrimary || canDeleteSedi
 
   // Attività reale per sede (ricavi/margine/lead/preventivi) — già calcolata da
   // get-sede-analytics e usata in Cruscotto/Marginalità: la portiamo qui così la
@@ -292,6 +301,7 @@ export default function SettingsSedi() {
         throw new Error(msg)
       }
       if (data?.error) throw new Error(data.error === 'LIMITE_PIANO' ? 'LIMITE_PIANO' : (data.message ?? data.error))
+      assertLocationAcknowledgement(data,true)
       return data
     },
     onSuccess: () => {
@@ -313,12 +323,13 @@ export default function SettingsSedi() {
   const toggleMutation = useMutation({
     mutationFn: async ({ id, attiva }: { id: string; attiva: boolean }) => {
       if (!company_id) throw new Error(t("Azienda non disponibile"))
-      const { error } = await supabase.functions.invoke('gestisci-sede', {
+      const { data,error } = await supabase.functions.invoke('gestisci-sede', {
         body: { action: 'aggiorna', company_id, sede_id: id, attiva },
       })
       if (error) {
         throw new Error(await parseFunctionError(error, t("Errore nell'aggiornamento")))
       }
+      assertLocationAcknowledgement(data,true)
     },
     onSuccess: () => { invalidate() },
     onError: (err: Error) => toast.error(err.message),
@@ -327,12 +338,13 @@ export default function SettingsSedi() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!company_id) throw new Error(t("Azienda non disponibile"))
-      const { error } = await supabase.functions.invoke('gestisci-sede', {
+      const { data,error } = await supabase.functions.invoke('gestisci-sede', {
         body: { action: 'elimina', company_id, sede_id: id },
       })
       if (error) {
         throw new Error(await parseFunctionError(error, t("Errore nell'eliminazione")))
       }
+      assertLocationAcknowledgement(data,false)
     },
     onSuccess: () => {
       toast.success(t("Sede eliminata"))
@@ -345,12 +357,13 @@ export default function SettingsSedi() {
   const setPrincipaleMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!company_id) throw new Error(t("Azienda non disponibile"))
-      const { error } = await supabase.functions.invoke('gestisci-sede', {
+      const { data,error } = await supabase.functions.invoke('gestisci-sede', {
         body: { action: 'aggiorna', company_id, sede_id: id, principale: true },
       })
       if (error) {
         throw new Error(await parseFunctionError(error, t("Errore")))
       }
+      assertLocationAcknowledgement(data,true)
     },
     onSuccess: () => { toast.success(t("Sede principale aggiornata")); invalidate() },
     onError: (err: Error) => toast.error(err.message),
@@ -358,7 +371,7 @@ export default function SettingsSedi() {
 
   // ── Dialog ────────────────────────────────────────────────
   function openCreate() {
-    if (!canEditSedi) {
+    if (!canCreateSedi) {
       toast.error(t("Non hai il permesso di modificare le sedi."))
       return
     }
@@ -397,7 +410,7 @@ export default function SettingsSedi() {
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Niente titolo qui: il titolo della pagina (un solo h1) lo mette il layout delle impostazioni. */}
-      {!canEditSedi && (
+      {!canManageSedi && (
         <Alert>
           <AlertDescription>
             {t("Stai consultando le sedi: puoi vederle ma non modificarle. Per cambiarle chiedi a un amministratore.")}
@@ -409,7 +422,7 @@ export default function SettingsSedi() {
           {t("Showroom, magazzini e uffici dell'azienda. Servono a dividere lead, preventivi e costi per sede e a scegliere il luogo di timbratura. Il controllo GPS delle timbrature si imposta in")}{" "}
           <Link to="/azienda/personale?tab=sedi" className="font-medium underline">{t("Personale → Sedi")}</Link>.
         </p>
-        <Button onClick={openCreate} size="sm" className="shrink-0" disabled={!canEditSedi}>
+        <Button onClick={openCreate} size="sm" className="shrink-0" disabled={!canCreateSedi}>
           <Plus className="h-4 w-4 mr-1.5" />
           {t("Nuova sede")}
         </Button>
@@ -535,7 +548,7 @@ export default function SettingsSedi() {
                     key={key}
                     type="button"
                     onClick={() => {
-                      if (!canEditSedi) {
+                      if (!canCreateSedi) {
                         toast.error(t("Non hai il permesso di modificare le sedi."))
                         return
                       }
@@ -543,7 +556,7 @@ export default function SettingsSedi() {
                       form.reset({ nome: '', tipo: key as SedeFormData['tipo'], colore: '#1E3A5F', nazione: 'Italia' })
                       setDialogOpen(true)
                     }}
-                    disabled={!canEditSedi}
+                    disabled={!canCreateSedi}
                     className="flex flex-col items-center gap-1.5 rounded-lg border p-3 hover:bg-muted/40 transition-colors disabled:opacity-50"
                   >
                     <div className={`h-8 w-8 rounded-md flex items-center justify-center ${meta.iconBg}`}>
@@ -655,7 +668,7 @@ export default function SettingsSedi() {
                           checked={Boolean(sede.attiva)}
                           aria-label={t("Sede {nome} attiva", { nome: String(sede.nome ?? "") })}
                           onCheckedChange={(v) => toggleMutation.mutate({ id: sede.id, attiva: v })}
-                          disabled={!canEditSedi || toggleMutation.isPending}
+                          disabled={!canToggleSedi || toggleMutation.isPending}
                         />
                         <span className="text-[11px] text-muted-foreground">
                           {sede.attiva ? t("Attiva") : t("Non attiva")}
@@ -669,7 +682,7 @@ export default function SettingsSedi() {
                             className="h-7 px-2 text-[11px] text-amber-600 hover:text-amber-700 hover:bg-amber-50"
                             aria-label={t("Imposta {nome} come sede principale", { nome: String(sede.nome ?? "") })}
                             onClick={() => setPrincipaleMutation.mutate(sede.id)}
-                            disabled={!canEditSedi || setPrincipaleMutation.isPending}
+                            disabled={!canSetPrimary || setPrincipaleMutation.isPending}
                           >
                             <Star className="h-3 w-3 mr-1" />
                             {t("Rendi principale")}
@@ -689,7 +702,7 @@ export default function SettingsSedi() {
                           size="icon" aria-label={t("Elimina sede {nome}", { nome: String(sede.nome ?? "") })}
                           className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
                           onClick={() => setDeleteId(sede.id)}
-                          disabled={!canEditSedi}
+                          disabled={!canDeleteSedi}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -782,7 +795,7 @@ export default function SettingsSedi() {
                         className="h-7 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50"
                         aria-label={t("Imposta {nome} come sede principale", { nome: String(sede.nome ?? "") })}
                         onClick={() => setPrincipaleMutation.mutate(sede.id)}
-                        disabled={!canEditSedi || setPrincipaleMutation.isPending}
+                        disabled={!canSetPrimary || setPrincipaleMutation.isPending}
                       >
                         <Star className="h-3 w-3 mr-1" />
                         {t("Rendi principale")}
@@ -792,7 +805,7 @@ export default function SettingsSedi() {
                       checked={Boolean(sede.attiva)}
                       aria-label={t("Sede {nome} attiva", { nome: String(sede.nome ?? "") })}
                       onCheckedChange={(v) => toggleMutation.mutate({ id: sede.id, attiva: v })}
-                      disabled={!canEditSedi || toggleMutation.isPending}
+                      disabled={!canToggleSedi || toggleMutation.isPending}
                     />
                     <Button
                       variant="ghost"
@@ -810,7 +823,7 @@ export default function SettingsSedi() {
                       className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                       aria-label={t("Elimina sede {nome}", { nome: String(sede.nome ?? "") })}
                       onClick={() => setDeleteId(sede.id)}
-                      disabled={!canEditSedi}
+                      disabled={!canDeleteSedi}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -975,7 +988,7 @@ export default function SettingsSedi() {
               <Button
                 type="submit"
                 className=""
-                disabled={saveMutation.isPending}
+                disabled={saveMutation.isPending || (editSede ? !canEditSedi : !canCreateSedi)}
               >
                 {saveMutation.isPending ? t("Salvataggio…") : editSede ? t("Salva modifiche") : t("Crea sede")}
               </Button>
@@ -1009,7 +1022,7 @@ export default function SettingsSedi() {
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => deleteId && deleteMutation.mutate(deleteId)}
-              disabled={!canEditSedi || deleteMutation.isPending}
+              disabled={!canDeleteSedi || deleteMutation.isPending}
             >
               {t("Elimina")}
             </AlertDialogAction>

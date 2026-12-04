@@ -1,7 +1,6 @@
 import { getCorsHeaders } from '../_shared/headers.ts'
 import { requireAuth } from '../_shared/auth.ts'
 import { verifyCompanyAccess } from '../_shared/companyAuth.ts'
-import { verificaPermessoAzienda } from '../_shared/permessoAzienda.ts'
 
 // v8.6.42 — Rimosso 'cantiere': i cantieri sono `orders`, non sedi. La
 // migration di safety (UPDATE+CHECK) downgrade i record esistenti a 'altro'
@@ -124,264 +123,44 @@ function sanitizePayload(raw: Record<string, unknown>, isCreate: boolean): SedeP
   return payload
 }
 
-async function ensureUniqueName(
-  supabase: any,
-  companyId: string,
-  nome: string | undefined,
-  sedeId?: string,
-) {
-  if (!nome) return
-  const { data, error } = await supabase
-    .from('sedi')
-    .select('id,nome')
-    .eq('company_id', companyId)
-
-  if (error) throw new Error('Impossibile verificare duplicati sede')
-
-  const normalized = nome.toLocaleLowerCase('it-IT')
-  const duplicate = (data ?? []).find((sede: { id: string; nome: string }) =>
-    sede.id !== sedeId && sede.nome.trim().replace(/\s+/g, ' ').toLocaleLowerCase('it-IT') === normalized
-  )
-  if (duplicate) throw new Error('Esiste già una sede con questo nome')
-}
-
-async function ensureSinglePrimary(supabase: any, companyId: string) {
-  const { data: activePrimary = [] } = await supabase
-    .from('sedi')
-    .select('id')
-    .eq('company_id', companyId)
-    .eq('attiva', true)
-    .eq('principale', true)
-    .order('created_at', { ascending: true })
-
-  if (activePrimary.length > 0) {
-    const keepId = activePrimary[0].id
-    if (activePrimary.length > 1) {
-      await supabase
-        .from('sedi')
-        .update({ principale: false })
-        .eq('company_id', companyId)
-        .eq('attiva', true)
-        .neq('id', keepId)
-    }
-    return
-  }
-
-  const { data: next } = await supabase
-    .from('sedi')
-    .select('id')
-    .eq('company_id', companyId)
-    .eq('attiva', true)
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle()
-
-  if (!next?.id) return
-
-  await supabase
-    .from('sedi')
-    .update({ principale: true })
-    .eq('company_id', companyId)
-    .eq('id', next.id)
-}
-
-async function ensureCanManageSedi(supabase: any, userId: string, companyId: string) {
-  // Chi può modificare le sedi di QUESTA azienda: l'amministratore della sua
-  // azienda o da accesso multi-azienda attivo, o lo staff con le impostazioni.
-  // Fino al 26/09/2026 bastava essere amministratore di un'azienda qualsiasi:
-  // chi lo era nella propria entrava da staff in un'altra e passava anche lì.
-  try {
-    await verificaPermessoAzienda(supabase, userId, companyId, ['can_edit_settings', 'can_edit_settings_orders'], 'modificare le sedi')
-  } catch {
-    throw new Error('Permesso insufficiente per modificare le sedi')
-  }
-}
-
-async function ensureSedeIsNotLinked(supabase: any, companyId: string, sedeId: string) {
-  const checks = [
-    { table: 'quotes', label: 'preventivi' },
-    { table: 'orders', label: 'ordini' },
-    { table: 'marketing_contacts', label: 'contatti' },
-    { table: 'company_costs', label: 'costi' },
-    { table: 'invoices', label: 'fatture' },
-  ]
-
-  for (const check of checks) {
-    const { count, error } = await supabase
-      .from(check.table)
-      .select('id', { count: 'exact', head: true })
-      .eq('company_id', companyId)
-      .eq('sede_id', sedeId)
-
-    if (error) throw new Error('Impossibile verificare i collegamenti della sede')
-    if ((count ?? 0) > 0) {
-      throw new Error(`Sede collegata a ${check.label}: disattivala invece di eliminarla`)
-    }
-  }
-}
-
+// The database RPC rechecks the verified actor and exact semantic actions in
+// one transaction. No service-key table writes occur in this endpoint.
 Deno.serve(async (req) => {
   const corsH = getCorsHeaders(req)
-
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsH })
-  }
-
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsH })
+  if (req.method !== 'POST') return json({ error: 'Metodo non supportato' }, 405, corsH)
   try {
-    // ── AUTH: verifica JWT e appartenenza all'azienda ─────────
     const { userId, supabaseAdmin: supabase } = await requireAuth(req, corsH)
-
     const body = await req.json()
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Richiesta non valida' }, 400, corsH)
     const { action, company_id, sede_id, ...payload } = body
-
-    if (!action || !company_id) {
-      return json({ error: 'action e company_id richiesti' }, 400, corsH)
+    if (!['crea', 'aggiorna', 'disattiva', 'elimina'].includes(action) || typeof company_id !== 'string') {
+      return json({ error: 'action e company_id validi richiesti' }, 400, corsH)
     }
-
-    // Verifica che l'utente autenticato appartenga alla company richiesta
+    if (action !== 'crea' && typeof sede_id !== 'string') return json({ error: 'sede_id richiesto' }, 400, corsH)
     await verifyCompanyAccess(supabase, userId, company_id)
-    await ensureCanManageSedi(supabase, userId, company_id)
-
-    // ── CREA SEDE ────────────────────────────────────────────
-    if (action === 'crea') {
-      const sedePayload = sanitizePayload(payload, true)
-      await ensureUniqueName(supabase, company_id, sedePayload.nome)
-
-      // Verifica limite sedi per piano (Free = max 1, Pro = illimitato)
-      const { count } = await supabase
-        .from('sedi')
-        .select('id', { count: 'exact', head: true })
-        .eq('company_id', company_id)
-        .eq('attiva', true)
-
-      const { data: subscription } = await supabase
-        .from('company_subscriptions')
-        .select('plan_id')
-        .eq('company_id', company_id)
-        .eq('status', 'active')
-        .maybeSingle()
-
-      const isFree = !subscription || subscription.plan_id === 'free' || subscription.plan_id === null
-      if (isFree && (count ?? 0) >= 1) {
-        return json({
-          error:   'LIMITE_PIANO',
-          message: 'Upgrade a Pro per aggiungere più sedi',
-        }, 403, corsH)
-      }
-
-      // Se è la prima sede, la rendiamo principale automaticamente
-      const isPrima = (count ?? 0) === 0
-      const principale = isPrima || sedePayload.principale === true
-      if (principale) {
-        await supabase
-          .from('sedi')
-          .update({ principale: false })
-          .eq('company_id', company_id)
-      }
-
-      const { data, error } = await supabase
-        .from('sedi')
-        .insert({ company_id, attiva: true, ...sedePayload, principale })
-        .select()
-        .single()
-
-      if (!error) await ensureSinglePrimary(supabase, company_id)
-
-      return json({ sede: data, error }, error ? 500 : 200, corsH)
+    const sedePayload = action === 'crea' || action === 'aggiorna'
+      ? sanitizePayload(payload, action === 'crea') : {}
+    const { data, error } = await supabase.rpc('authorization_service_manage_sede', {
+      _company: company_id,
+      _id: action === 'crea' ? null : sede_id,
+      _command: action,
+      _payload: sedePayload,
+    })
+    if (error) {
+      const message = error.message || 'Errore nel salvataggio della sede'
+      if (message === 'LIMITE_PIANO') return json({ error: 'LIMITE_PIANO', message: 'Upgrade a Pro per aggiungere più sedi' }, 403, corsH)
+      const status = error.code === '42501' ? 403 : error.code === 'P0002' ? 404
+        : error.code === '23503' || error.code === '23505' || error.code === '40001' ? 409
+        : error.code === '22023' || error.code === '22P02' ? 400 : 500
+      return json({ error: message }, status, corsH)
     }
-
-    // ── AGGIORNA SEDE ────────────────────────────────────────
-    if (action === 'aggiorna') {
-      if (!sede_id) {
-        return json({ error: 'sede_id richiesto per aggiornamento' }, 400, corsH)
-      }
-
-      const sedePayload = sanitizePayload(payload, false)
-      await ensureUniqueName(supabase, company_id, sedePayload.nome, sede_id)
-
-      // Se si imposta come principale, de-imposta le altre
-      if (sedePayload.principale === true) {
-        await supabase
-          .from('sedi')
-          .update({ principale: false })
-          .eq('company_id', company_id)
-          .neq('id', sede_id)
-        sedePayload.attiva = true
-      }
-
-      const { data, error } = await supabase
-        .from('sedi')
-        .update(sedePayload)
-        .eq('id', sede_id)
-        .eq('company_id', company_id)
-        .select()
-        .single()
-
-      if (!error && sedePayload.attiva === false) {
-        await supabase
-          .from('sedi')
-          .update({ principale: false })
-          .eq('company_id', company_id)
-          .eq('id', sede_id)
-          .eq('attiva', false)
-        await ensureSinglePrimary(supabase, company_id)
-      }
-      if (!error && sedePayload.attiva !== false) {
-        await ensureSinglePrimary(supabase, company_id)
-      }
-
-      return json({ sede: data, error }, error ? 500 : 200, corsH)
-    }
-
-    // ── DISATTIVA SEDE ───────────────────────────────────────
-    if (action === 'disattiva') {
-      if (!sede_id) {
-        return json({ error: 'sede_id richiesto per disattivazione' }, 400, corsH)
-      }
-
-      const { error } = await supabase
-        .from('sedi')
-        .update({ attiva: false, principale: false })
-        .eq('id', sede_id)
-        .eq('company_id', company_id)
-
-      if (!error) await ensureSinglePrimary(supabase, company_id)
-
-      return json({ ok: !error, error }, error ? 500 : 200, corsH)
-    }
-
-    // ── ELIMINA SEDE ─────────────────────────────────────────
-    if (action === 'elimina') {
-      if (!sede_id) {
-        return json({ error: 'sede_id richiesto per eliminazione' }, 400, corsH)
-      }
-
-      await ensureSedeIsNotLinked(supabase, company_id, sede_id)
-
-      const { error } = await supabase
-        .from('sedi')
-        .delete()
-        .eq('id', sede_id)
-        .eq('company_id', company_id)
-
-      if (!error) await ensureSinglePrimary(supabase, company_id)
-
-      return json({ ok: !error, error }, error ? 500 : 200, corsH)
-    }
-
-    return json({ error: `Azione non riconosciuta: ${action}` }, 400, corsH)
-
+    if (!data || typeof data !== 'object' || data.ok !== true) return json({ error: 'Il server non ha confermato il salvataggio della sede.' }, 502, corsH)
+    return json(data, 200, corsH)
   } catch (err) {
-    // requireAuth lancia Response direttamente
     if (err instanceof Response) return err
-    // verifyCompanyAccess lancia Error
     const message = err instanceof Error ? err.message : 'Errore interno del server'
     console.error('[gestisci-sede] error:', message)
-    const status = message.includes('Non autorizzato') || message.includes('Permesso insufficiente')
-      ? 403
-      : message.includes('Sede collegata')
-        ? 409
-        : 500
-    return json({ error: message }, status, corsH)
+    return json({ error: message }, message.includes('Non autorizzato') ? 403 : 400, corsH)
   }
 })

@@ -11,7 +11,7 @@ import { captureVelocityError } from "@/lib/velocity/sentry";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // solaLettura è un limite, non un permesso: non deve poter aprire una rotta.
-type NonPermissionKeys = "isLoading" | "isAdmin" | "onlyAssigned" | "visibleAreas" | "loadError" | "solaLettura";
+type NonPermissionKeys = "isLoading" | "isAdmin" | "onlyAssigned" | "visibleAreas" | "loadError" | "solaLettura" | "actionPolicy" | "actionPolicyInvalid" | "actionPermissionsRevision";
 export type CompanyPermissionKey = Exclude<keyof Permissions, NonPermissionKeys>;
 
 interface RequireCompanyPermissionProps {

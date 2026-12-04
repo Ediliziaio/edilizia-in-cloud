@@ -24,7 +24,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "admin" }, effectiveCompany: { id: "azienda" } }),
 }));
-vi.mock("@/hooks/usePermissions", () => ({
+vi.mock("@/hooks/usePermissions", async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/hooks/usePermissions')>(),
   usePermissions: () => ({ isAdmin: true, isLoading: false }),
 }));
 

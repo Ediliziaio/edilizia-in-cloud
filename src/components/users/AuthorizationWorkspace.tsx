@@ -1,0 +1,845 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Check,
+  ChevronRight,
+  Eye,
+  GitBranch,
+  Layers,
+  ListChecks,
+  Search,
+  ShieldCheck,
+  Undo2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useToast } from "@/hooks/use-toast";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
+import { mapDbRowToPermissions, ALL_PERMISSIONS } from "@/hooks/usePermissions";
+import {
+  fetchAuthorizationBindings,
+  fetchAuthorizationUser,
+  saveAuthorizationUser,
+  type AuthorizationUserWorkspace,
+} from "@/lib/authorization/api";
+import {
+  AUTHORIZATION_ACTIONS,
+  AUTHORIZATION_ACTION_BY_ID,
+} from "../../../shared/authorization/catalog";
+import {
+  ACTION_GROUPS,
+  actionGroup,
+  actionSection,
+  type ActionGroupId,
+} from "../../../shared/authorization/groups";
+import {
+  diffActionPolicies,
+  editActions,
+} from "../../../shared/authorization/editor";
+import { parseActionPolicy } from "../../../shared/authorization/policy";
+import type {
+  ActionDefinition,
+  ActionPolicy,
+  ActionRule,
+  AuthorizationDecision,
+  AuthorizationScope,
+} from "../../../shared/authorization/types";
+import { AuthorizationOrganizationPanel } from "./AuthorizationOrganizationPanel";
+
+const SCOPE_LABELS: Record<AuthorizationScope, string> = {
+  legacy: "Ambito attuale",
+  company: "Intera azienda",
+  branch: "Proprio ramo",
+  assigned: "Risorse assegnate",
+  own: "Risorse proprie",
+};
+const DECISION_LABELS: Record<AuthorizationDecision, string> = {
+  inherit: "Eredita configurazione attuale",
+  allow: "Consenti",
+  deny: "Non consentire",
+};
+const PANELS = [
+  ["activities", "Attività e permessi", ListChecks],
+  ["organization", "Aree e organigramma", GitBranch],
+  ["delegation", "Deleghe", ShieldCheck],
+  ["review", "Confronto", Eye],
+  ["commercial", "Risorse commerciali", Layers],
+] as const;
+type Panel = (typeof PANELS)[number][0];
+interface Draft {
+  source: AuthorizationUserWorkspace;
+  policy: ActionPolicy;
+  history: ActionPolicy[];
+}
+const text = (value: string) =>
+  value
+    .toLocaleLowerCase("it-IT")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "");
+const ruleLabel = (rule?: ActionRule) =>
+  rule && rule.decision !== "inherit"
+    ? `${DECISION_LABELS[rule.decision]} · ${SCOPE_LABELS[rule.scope]}`
+    : DECISION_LABELS.inherit;
+
+export function AuthorizationWorkspace({
+  companyId,
+  userId,
+  userName,
+  role,
+  readOnly = false,
+  onDirtyChange,
+  commercial,
+  onOpenPerson,
+}: {
+  companyId: string;
+  userId: string;
+  userName: string;
+  role?: string;
+  readOnly?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  commercial?: ReactNode;
+  onOpenPerson?: (id: string) => void;
+}) {
+  const t = useT();
+  const { toast } = useToast();
+  const cache = useQueryClient();
+  const [panel, setPanel] = useState<Panel>("activities");
+  const [group, setGroup] = useState<ActionGroupId>("commesse");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [selection, setSelection] = useState<string[]>([]);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [organizationDirty, setOrganizationDirty] = useState(false);
+  const queryKey = ["authorization-user", companyId, userId];
+  const workspace = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => fetchAuthorizationUser(companyId, userId, signal),
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const bindings = useQuery({
+    queryKey: ["authorization-catalog"],
+    queryFn: ({ signal }) => fetchAuthorizationBindings(signal),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  if (
+    workspace.data &&
+    (!draft ||
+      draft.source.userId !== userId ||
+      draft.source.companyId !== companyId)
+  ) {
+    setDraft({
+      source: workspace.data,
+      policy: parseActionPolicy(workspace.data.permissions?.action_permissions),
+      history: [],
+    });
+  } else if (
+    workspace.data &&
+    draft &&
+    workspace.data.revision !== draft.source.revision
+  ) {
+    const original = parseActionPolicy(
+      draft.source.permissions?.action_permissions,
+    );
+    const remote = parseActionPolicy(
+      workspace.data.permissions?.action_permissions,
+    );
+    if (!Object.keys(diffActionPolicies(original, draft.policy)).length) {
+      setDraft({ source: workspace.data, policy: remote, history: [] });
+    } else if (!Object.keys(diffActionPolicies(original, remote)).length) {
+      // A concurrent area/coarse change is retained without dropping this action draft.
+      setDraft({ ...draft, source: workspace.data, history: [] });
+    }
+  }
+  const baseline = useMemo(
+    () => parseActionPolicy(draft?.source.permissions?.action_permissions),
+    [draft?.source],
+  );
+  const remotePolicy = useMemo(
+    () => parseActionPolicy(workspace.data?.permissions?.action_permissions),
+    [workspace.data],
+  );
+  const changes = useMemo(
+    () => (draft ? diffActionPolicies(baseline, draft.policy) : {}),
+    [baseline, draft],
+  );
+  const changedIds = useMemo(() => Object.keys(changes), [changes]);
+  const dirty = changedIds.length > 0;
+  const concurrent =
+    !!draft &&
+    !!workspace.data &&
+    draft.source.revision !== workspace.data.revision;
+  const management = workspace.data?.management;
+  const canEdit =
+    !readOnly &&
+    role !== "company_admin" &&
+    management?.mode !== "viewer" &&
+    !management?.targetIsAdministrator;
+  const canEditAction = (id: string) =>
+    canEdit &&
+    (management?.editableActions == null ||
+      management.editableActions.includes(id));
+  const positiveScopes = (id: string) =>
+    management?.mode === "delegate"
+      ? (management.allowedScopes[id] ?? [])
+      : (bindings.data?.[id]?.scopes ?? []);
+  useEffect(() => {
+    onDirtyChange?.(dirty || organizationDirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, organizationDirty, onDirtyChange]);
+  const runtime = useMemo(
+    () =>
+      role === "company_admin"
+        ? ALL_PERMISSIONS
+        : mapDbRowToPermissions(draft?.source.permissions),
+    [draft?.source, role],
+  );
+  const currentModule = (action: ActionDefinition) => {
+    if (management?.mode === "delegate") return undefined;
+    if (!action.legacyView) return undefined;
+    const permissions = runtime as unknown as Record<string, unknown>;
+    let allowed = permissions[action.legacyView] === true;
+    if (action.mutation && action.legacyEdit)
+      allowed = allowed && permissions[action.legacyEdit] === true;
+    if (action.readOnlyBlocked && runtime.solaLettura) allowed = false;
+    return allowed;
+  };
+  const rows = useMemo(
+    () =>
+      AUTHORIZATION_ACTIONS.filter(
+        (action) =>
+          (management?.editableActions == null ||
+            management.editableActions.includes(action.id)) &&
+          (search
+            ? text(
+                `${action.label} ${action.resource} ${ACTION_GROUPS.find((row) => row[0] === actionGroup(action))?.[1]}`,
+              ).includes(text(search))
+            : actionGroup(action) === group) &&
+          (filter === "all" ||
+            (filter === "read" && !action.mutation) ||
+            (filter === "write" && action.mutation) ||
+            (filter === "changed" && changedIds.includes(action.id))),
+      ),
+    [group, search, filter, changedIds, management],
+  );
+  const sections = useMemo(
+    () => Array.from(new Set(rows.map((action) => action.resource))),
+    [rows],
+  );
+  const apply = (
+    ids: readonly string[],
+    decision: AuthorizationDecision,
+    scope?: AuthorizationScope,
+  ) => {
+    if (!canEdit || !draft || !bindings.data) return;
+    try {
+      if (decision === "inherit" && management?.canRestoreInheritance === false)
+        throw new Error(
+          t("Il ripristino dei permessi ereditati richiede un amministratore."),
+        );
+      let next = draft.policy;
+      for (const id of ids) {
+        if (!canEditAction(id))
+          throw new Error(
+            t("La selezione contiene un’attività fuori dalla delega."),
+          );
+        const scopes = positiveScopes(id);
+        const previousScope = next.actions[id]?.scope;
+        const selectedScope =
+          decision === "allow"
+            ? (scope ??
+              (previousScope && scopes.includes(previousScope)
+                ? previousScope
+                : scopes[0]))
+            : scope;
+        if (
+          decision === "allow" &&
+          (!selectedScope || !scopes.includes(selectedScope))
+        )
+          throw new Error(
+            t("Non puoi concedere questa attività in questo ambito."),
+          );
+        next = editActions(next, [id], decision, bindings.data, selectedScope);
+      }
+      setDraft({
+        ...draft,
+        policy: next,
+        history: [...draft.history, draft.policy].slice(-30),
+      });
+    } catch (error) {
+      toast({
+        title: t("Operazione non disponibile"),
+        description: messaggioErrorePersone(
+          error,
+          t("Controlla la selezione delle attività."),
+        ),
+        variant: "destructive",
+      });
+    }
+  };
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!draft || concurrent)
+        throw new Error(
+          "I permessi sono cambiati. Ricarica e confronta le modifiche.",
+        );
+      return saveAuthorizationUser(draft.source, {}, changes);
+    },
+    onSuccess: (result) => {
+      cache.setQueryData(queryKey, result.workspace);
+      setDraft({
+        source: result.workspace,
+        policy: parseActionPolicy(
+          result.workspace.permissions?.action_permissions,
+        ),
+        history: [],
+      });
+      void cache.invalidateQueries({
+        queryKey: ["staff-permissions", userId, companyId],
+      });
+      void cache.invalidateQueries({ queryKey: ["authorization-snapshot"] });
+      toast({
+        title: t(
+          result.changed ? "Permessi salvati" : "Nessuna modifica da salvare",
+        ),
+      });
+    },
+    onError: (error) =>
+      toast({
+        title: t("Permessi non salvati"),
+        description: messaggioErrorePersone(
+          error,
+          t("Ricarica e confronta le modifiche."),
+        ),
+        variant: "destructive",
+      }),
+  });
+  if (workspace.isError && !draft)
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {t("Non è stato possibile caricare i permessi della persona.")}{" "}
+          <Button variant="link" onClick={() => void workspace.refetch()}>
+            {t("Riprova")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  if (!draft || bindings.isPending)
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-5">
+          <p role="status">{t("Caricamento delle autorizzazioni…")}</p>
+        </CardContent>
+      </Card>
+    );
+  if (bindings.isError)
+    return (
+      <Alert>
+        <AlertDescription>
+          {t("Non è stato possibile verificare le attività disponibili.")}{" "}
+          <Button variant="link" onClick={() => void bindings.refetch()}>
+            {t("Riprova")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  return (
+    <section
+      className="space-y-4"
+      aria-label={t("Autorizzazioni di {nome}", { nome: userName })}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">
+            {t("Attività e ambiti di accesso")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Ogni attività conserva la configurazione attuale finché scegli una modifica.",
+            )}
+          </p>
+        </div>
+        <Badge variant="outline">
+          {changedIds.length} {t("modifiche in bozza")}
+        </Badge>
+      </div>
+      {concurrent && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t(
+              "Un’altra persona ha aggiornato questi permessi. La bozza è conservata: confronta gli aggiornamenti prima di salvare.",
+            )}{" "}
+            <Button variant="link" onClick={() => setPanel("review")}>
+              {t("Confronta")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {role === "company_admin" && (
+        <Alert>
+          <AlertDescription>
+            {t(
+              "Questo tipo di accesso mantiene pieni poteri nell’azienda. Per configurare attività limitate, scegli un tipo di accesso diverso.",
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      <nav
+        className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
+        aria-label={t("Sezioni dei permessi")}
+      >
+        {PANELS.filter(([id]) => id !== "commercial" || commercial)
+          .filter(
+            ([id]) => id !== "delegation" || management?.mode !== "delegate",
+          )
+          .map(([id, label, Icon]) => (
+            <Button
+              key={id}
+              size="sm"
+              variant={panel === id ? "secondary" : "ghost"}
+              className="shrink-0 gap-2"
+              onClick={() => setPanel(id)}
+            >
+              <Icon className="h-4 w-4" />
+              {t(label)}
+            </Button>
+          ))}
+      </nav>
+      {panel === "activities" && (
+        <div className="grid items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)]">
+          <aside className="hidden rounded-xl border bg-card p-2 xl:sticky xl:top-4 xl:block">
+            <div className="max-h-[70vh] space-y-3 overflow-y-auto">
+              {Array.from(new Set(ACTION_GROUPS.map((row) => row[2]))).map(
+                (category) => (
+                  <div key={category}>
+                    <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {t(category)}
+                    </p>
+                    {ACTION_GROUPS.filter((row) => row[2] === category).map(
+                      ([id, label]) => (
+                        <button
+                          type="button"
+                          key={id}
+                          onClick={() => {
+                            setGroup(id);
+                            setSearch("");
+                            setSelection([]);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm ${group === id ? "bg-orange-50 font-semibold text-orange-900" : "hover:bg-muted"}`}
+                        >
+                          <span>{t(label)}</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      ),
+                    )}
+                  </div>
+                ),
+              )}
+            </div>
+          </aside>
+          <div className="min-w-0 space-y-3">
+            <select
+              aria-label={t("Gruppo di attività")}
+              value={group}
+              onChange={(event) => {
+                setGroup(event.target.value as ActionGroupId);
+                setSearch("");
+                setSelection([]);
+              }}
+              className="h-10 w-full rounded-lg border bg-background px-3 xl:hidden"
+            >
+              {ACTION_GROUPS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {t(label)}
+                </option>
+              ))}
+            </select>
+            <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-48 flex-1">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="search"
+                  aria-label={t("Cerca un permesso")}
+                  className="pl-9"
+                  placeholder={t("Cerca un’attività, un modulo o email…")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
+              <select
+                aria-label={t("Filtra attività")}
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                className="h-10 rounded-lg border bg-background px-3 text-sm"
+              >
+                {[
+                  ["all", "Tutte"],
+                  ["read", "Visualizzazione"],
+                  ["write", "Operazioni"],
+                  ["changed", "Modificate"],
+                ].map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {t(label)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
+              <span className="mr-auto text-sm">
+                {selection.length} {t("selezionate")}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canEdit}
+                onClick={() =>
+                  setSelection(
+                    rows
+                      .filter(
+                        (action) =>
+                          !action.mutation &&
+                          bindings.data?.[action.id]?.ready &&
+                          canEditAction(action.id),
+                      )
+                      .map((action) => action.id),
+                  )
+                }
+              >
+                {t("Seleziona letture")}
+              </Button>
+              {(["allow", "deny", "inherit"] as const).map((decision) => (
+                <Button
+                  key={decision}
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    !canEdit ||
+                    !selection.length ||
+                    (decision === "inherit" &&
+                      management?.canRestoreInheritance === false)
+                  }
+                  onClick={() => apply(selection, decision)}
+                >
+                  {t(
+                    decision === "inherit"
+                      ? "Ripristina eredità"
+                      : DECISION_LABELS[decision],
+                  )}
+                </Button>
+              ))}
+            </div>
+            {sections.map((resource) => (
+              <Card key={resource}>
+                <CardContent className="p-0">
+                  <div className="flex items-center justify-between gap-3 border-b bg-muted/25 px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Checkbox
+                        aria-label={t(
+                          "Seleziona le attività visibili di {gruppo}",
+                          { gruppo: t(actionSection(resource)) },
+                        )}
+                        disabled={
+                          !rows.some(
+                            (action) =>
+                              action.resource === resource &&
+                              bindings.data?.[action.id]?.ready &&
+                              canEditAction(action.id),
+                          )
+                        }
+                        checked={(() => {
+                          const ids = rows
+                            .filter(
+                              (action) =>
+                                action.resource === resource &&
+                                bindings.data?.[action.id]?.ready &&
+                                canEditAction(action.id),
+                            )
+                            .map((action) => action.id);
+                          return ids.length &&
+                            ids.every((id) => selection.includes(id))
+                            ? true
+                            : ids.some((id) => selection.includes(id))
+                              ? "indeterminate"
+                              : false;
+                        })()}
+                        onCheckedChange={(checked) => {
+                          const ids = rows
+                            .filter(
+                              (action) =>
+                                action.resource === resource &&
+                                bindings.data?.[action.id]?.ready &&
+                                canEditAction(action.id),
+                            )
+                            .map((action) => action.id);
+                          setSelection((previous) =>
+                            checked
+                              ? [...new Set([...previous, ...ids])]
+                              : previous.filter((id) => !ids.includes(id)),
+                          );
+                        }}
+                      />
+                      <h3 className="font-semibold">
+                        {t(actionSection(resource))}
+                      </h3>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {
+                        rows.filter((action) => action.resource === resource)
+                          .length
+                      }{" "}
+                      {t("attività")}
+                    </span>
+                  </div>
+                  {rows
+                    .filter((action) => action.resource === resource)
+                    .map((action) => {
+                      const rule = draft.policy.actions[action.id];
+                      const binding = bindings.data?.[action.id];
+                      const moduleAllowed = currentModule(action);
+                      const changed = changedIds.includes(action.id);
+                      return (
+                        <div
+                          key={action.id}
+                          className={`grid items-center gap-3 border-b p-4 last:border-b-0 md:grid-cols-[minmax(0,1fr)_190px_170px] ${changed ? "bg-amber-50/60" : ""}`}
+                        >
+                          <label className="flex items-start gap-3">
+                            <Checkbox
+                              className="mt-0.5"
+                              checked={selection.includes(action.id)}
+                              disabled={
+                                !canEditAction(action.id) || !binding?.ready
+                              }
+                              onCheckedChange={(checked) =>
+                                setSelection((current) =>
+                                  checked
+                                    ? [...new Set([...current, action.id])]
+                                    : current.filter((id) => id !== action.id),
+                                )
+                              }
+                            />
+                            <span>
+                              <span className="block text-sm font-medium">
+                                {t(action.label)}
+                              </span>
+                              <span className="mt-1 block text-xs text-muted-foreground">
+                                {t(
+                                  action.mutation
+                                    ? "Operazione"
+                                    : "Visualizzazione",
+                                )}{" "}
+                                ·{" "}
+                                {t(
+                                  moduleAllowed === undefined
+                                    ? "Secondo incarichi e risorse autorizzate"
+                                    : moduleAllowed
+                                      ? "Modulo attualmente abilitato"
+                                      : "Modulo attualmente non abilitato",
+                                )}
+                              </span>
+                            </span>
+                          </label>
+                          <select
+                            aria-label={`${t(action.label)} · ${t("Autorizzazione")}`}
+                            value={rule?.decision ?? "inherit"}
+                            disabled={
+                              !canEditAction(action.id) || !binding?.ready
+                            }
+                            onChange={(event) =>
+                              apply(
+                                [action.id],
+                                event.target.value as AuthorizationDecision,
+                              )
+                            }
+                            className="h-10 min-w-0 rounded-lg border bg-background px-2 text-sm"
+                          >
+                            {Object.entries(DECISION_LABELS).map(
+                              ([value, label]) => (
+                                <option
+                                  key={value}
+                                  value={value}
+                                  disabled={
+                                    (value === "inherit" &&
+                                      management?.canRestoreInheritance ===
+                                        false) ||
+                                    (value === "allow" &&
+                                      !positiveScopes(action.id).length)
+                                  }
+                                >
+                                  {t(label)}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                          {rule?.decision === "allow" ? (
+                            <select
+                              aria-label={`${t(action.label)} · ${t("Ambito")}`}
+                              value={rule.scope}
+                              disabled={
+                                !canEditAction(action.id) || !binding?.ready
+                              }
+                              onChange={(event) =>
+                                apply(
+                                  [action.id],
+                                  "allow",
+                                  event.target.value as AuthorizationScope,
+                                )
+                              }
+                              className="h-10 min-w-0 rounded-lg border bg-background px-2 text-sm"
+                            >
+                              {positiveScopes(action.id).map((scope) => (
+                                <option key={scope} value={scope}>
+                                  {t(SCOPE_LABELS[scope])}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              {t(
+                                rule?.decision === "deny"
+                                  ? "Accesso negato a questa attività"
+                                  : "Mantiene diritti e ambiti attuali",
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                </CardContent>
+              </Card>
+            ))}
+            {!rows.length && (
+              <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground">
+                {t("Nessuna attività corrisponde alla ricerca.")}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      <div hidden={panel !== "organization" && panel !== "delegation"}>
+        <AuthorizationOrganizationPanel
+          companyId={companyId}
+          userId={userId}
+          workspace={draft.source}
+          enabled={panel === "organization" || panel === "delegation"}
+          mode={panel === "delegation" ? "delegation" : "organization"}
+          bindings={bindings.data ?? {}}
+          readOnly={!canEdit || management?.canManageAreas === false}
+          onDirtyChange={setOrganizationDirty}
+          onOpenPerson={onOpenPerson}
+        />
+      </div>
+      {panel === "commercial" && commercial}
+      {panel === "review" && (
+        <Card>
+          <CardContent className="space-y-4 p-5">
+            <h3 className="font-semibold">
+              {t("Confronto prima del salvataggio")}
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Vengono salvate soltanto le attività elencate qui. Gli altri accessi conservano la configurazione attuale.",
+              )}
+            </p>
+            {!changedIds.length && (
+              <p>{t("Nessuna modifica alle attività.")}</p>
+            )}
+            {changedIds.map((id) => (
+              <div
+                key={id}
+                className="grid gap-2 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_1fr]"
+              >
+                <strong className="text-sm">
+                  {t(
+                    actionSection(AUTHORIZATION_ACTION_BY_ID.get(id)!.resource),
+                  )}{" "}
+                  · {t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label)}
+                </strong>
+                <p className="text-sm">
+                  {t(ruleLabel(baseline.actions[id]))} →{" "}
+                  {t(ruleLabel(draft.policy.actions[id]))}
+                </p>
+                {concurrent && (
+                  <p className="text-sm text-red-800 md:col-span-2">
+                    {t("Ultima configurazione salvata")}:{" "}
+                    {t(ruleLabel(remotePolicy.actions[id]))}
+                  </p>
+                )}
+              </div>
+            ))}
+            {concurrent && (
+              <div className="space-y-3 rounded-lg border border-red-200 p-4">
+                <h4 className="font-medium">
+                  {t("Configurazione aggiornata da un’altra persona")}
+                </h4>
+                <p className="text-sm">
+                  {t(
+                    "La tua bozza non è stata applicata. Per ripartire dall’ultima configurazione, scarta esplicitamente le modifiche in bozza.",
+                  )}
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (workspace.data)
+                      setDraft({
+                        source: workspace.data,
+                        policy: parseActionPolicy(
+                          workspace.data.permissions?.action_permissions,
+                        ),
+                        history: [],
+                      });
+                  }}
+                >
+                  {t("Scarta la bozza e carica gli aggiornamenti")}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur">
+        <p className="text-sm">
+          <strong>{changedIds.length}</strong> {t("attività modificate")}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!draft.history.length || save.isPending}
+            onClick={() =>
+              setDraft({
+                ...draft,
+                policy: draft.history.at(-1)!,
+                history: draft.history.slice(0, -1),
+              })
+            }
+          >
+            <Undo2 className="mr-1 h-4 w-4" />
+            {t("Annulla ultima")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPanel("review")}
+          >
+            {t("Rivedi modifiche")}
+          </Button>
+          <Button
+            size="sm"
+            disabled={!canEdit || !dirty || concurrent || save.isPending}
+            onClick={() => save.mutate()}
+          >
+            <Check className="mr-1 h-4 w-4" />
+            {t(save.isPending ? "Salvataggio…" : "Salva attività")}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}

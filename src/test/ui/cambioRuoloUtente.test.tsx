@@ -33,6 +33,9 @@ const rpc = vi.fn(async (_nome: string, _args: unknown): Promise<Risposta> => ({
 let negaLettureCommerciali = false;
 // Keep the real feature resolver/workspace; this legacy company has advanced access disabled.
 const lettureCommerciali = vi.fn(async (nome: string, _args: unknown): Promise<Risposta> => {
+  if(nome==='authorization_catalog')return {data:{version:1,actions:{'can_view_warehouse.1':{ready:true,read_only_blocked:false,scopes:['legacy','company']}}},error:null};
+  if(nome==='authorization_user_workspace')return {data:{company_id:ENER,user_id:ELENA,revision:0,permissions:rigaPermessi?{}:null,catalog_version:1},error:null};
+  if(nome==='authorization_organization_workspace')return {data:{company_id:ENER,people:[],delegations:[],can_manage_delegations:true},error:null};
   if (nome === "resolve_company_features") return { data: [{ feature_key: "crm_advanced_access", is_enabled: false, access_level: "disabled", source: "default" }], error: null };
   if (nome === "commercial_email_uncertain" || nome === "commercial_sms_uncertain") return negaLettureCommerciali
     ? { data: null, error: { code: "42501", message: "Access denied" } }
@@ -82,7 +85,7 @@ function builder(tabella: string) {
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: (t: string) => builder(t), rpc: (nome: string, args: unknown) => {
-    const read = ["resolve_company_features", "commercial_email_uncertain", "commercial_sms_uncertain"].includes(nome);
+    const read = ["resolve_company_features", "commercial_email_uncertain", "commercial_sms_uncertain","authorization_catalog","authorization_user_workspace","authorization_organization_workspace"].includes(nome);
     const result = read ? lettureCommerciali(nome, args) : rpc(nome, args);
     return Object.assign(result, { abortSignal: () => result });
   } },
@@ -90,7 +93,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ isLoading: false, user: { id: FLORIN }, isImpersonating: true, effectiveCompany: { id: ENER } }),
 }));
-vi.mock("@/hooks/usePermissions", () => ({
+vi.mock("@/hooks/usePermissions", async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/hooks/usePermissions')>(),
   usePermissions: () => ({ isLoading: false, isAdmin: true, canEditSettingsPeople: true }),
 }));
 vi.mock("@/hooks/useOpportunitiesData", () => ({ usePipelines: () => ({ data: [] as { id: string; name: string }[] }) }));
@@ -254,14 +258,18 @@ describe("Scheda utente — il cambio lo fa il database", () => {
     });
     // Nessuna scrittura diretta: né sui ruoli né sul registro (lo scrive la funzione).
     expect(registro.filter((r) => !r.startsWith("SELECT"))).toEqual([]);
-    expect(lettureCommerciali).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER });
-    expect(await screen.findByText("Nessun SMS da verificare")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button',{name:'Risorse commerciali'}));
+    await waitFor(()=>expect(lettureCommerciali).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER }));
+    expect(await screen.findByText(/Il controllo dettagliato sulle risorse commerciali non è attivo/)).toBeInTheDocument();
+    expect(lettureCommerciali.mock.calls.some(([name])=>name.includes('_uncertain'))).toBe(false);
   }, 60_000);
 
-  it("il diniego delle letture commerciali resta visibile senza impedire il cambio ruolo", async () => {
+  it("le letture operative sugli invii sono separate dai permessi e non impediscono il cambio ruolo", async () => {
     negaLettureCommerciali = true;
     pagina();
-    expect((await screen.findAllByRole("alert")).some(alert => alert.textContent?.includes("Impossibile verificare le autorizzazioni"))).toBe(true);
+    fireEvent.click(await screen.findByRole('button',{name:'Risorse commerciali'}));
+    expect(await screen.findByText(/Il controllo dettagliato sulle risorse commerciali non è attivo/)).toBeInTheDocument();
+    expect(lettureCommerciali.mock.calls.some(([name])=>name.includes('_uncertain'))).toBe(false);
     await scegli(/Amministratore/);
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
     await waitFor(() => expect(toasts.some(t => t.title === "Ruolo aggiornato")).toBe(true));
@@ -318,33 +326,32 @@ describe("Scheda utente — i permessi si salvano anche per chi non ha ancora la
 
   async function salvaTutti() {
     await screen.findByRole("combobox", {name:"Ruolo principale"}, { timeout: 15_000 });
-    // «Tutti»: basta un qualunque cambio perché «Salva permessi» si accenda.
-    fireEvent.click(screen.getAllByRole("button", { name: "Attiva tutti i moduli" })[0]);
+    fireEvent.change(await screen.findByRole('searchbox',{name:'Cerca un permesso'}),{target:{value:'magazzino'}});
+    fireEvent.change(screen.getByLabelText('Consultare giacenze · Autorizzazione'),{target:{value:'allow'}});
     registro.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: /Salva permessi/ }));
+    fireEvent.click(screen.getByRole("button", { name: 'Salva attività' }));
   }
 
   it("senza riga (i venditori importati di Ener): la riga si crea, non un aggiornamento a vuoto", async () => {
     rigaPermessi = false;
+    rpc.mockResolvedValueOnce({data:{changed:true,revision:1,permissions:{action_permissions:{version:1,actions:{'can_view_warehouse.1':{decision:'allow',scope:'legacy'}}}}},error:null});
     pagina();
     await salvaTutti();
 
     await waitFor(() => expect(toasts.some((t) => t.title === "Permessi salvati")).toBe(true));
-    const scritture = registro.filter((r) => r.includes("staff_permissions") && !r.startsWith("SELECT"));
-    expect(scritture).toHaveLength(1);
-    expect(scritture[0]).toMatch(/^UPSERT staff_permissions /);
-    expect(scritture[0]).toContain(`"user_id":"${ELENA}"`);
-    expect(scritture[0]).toContain(`"company_id":"${ENER}"`);
+    expect(rpc).toHaveBeenCalledWith('authorization_save_user',{_company:ENER,_target:ELENA,_expected_revision:0,_legacy_patch:{},_action_changes:{'can_view_warehouse.1':{decision:'allow',scope:'legacy'}}});
+    expect(registro.filter(r=>r.includes('staff_permissions')&&!r.startsWith('SELECT'))).toEqual([]);
   }, 60_000);
 
   it("se il database non conferma, si dice che non è salvato: mai «Permessi salvati» a vuoto", async () => {
     confermaPermessi = [];
+    rpc.mockResolvedValueOnce({data:null,error:null});
     pagina();
     await salvaTutti();
 
-    await waitFor(() => expect(toasts.some((t) => t.title === "Errore salvataggio permessi")).toBe(true));
+    await waitFor(() => expect(toasts.some((t) => t.title === "Permessi non salvati")).toBe(true));
     expect(toasts.some((t) => t.title === "Permessi salvati")).toBe(false);
-    expect(toasts.find((t) => t.title === "Errore salvataggio permessi")?.description).toMatch(/non sono stati salvati/);
+    expect(toasts.find((t) => t.title === "Permessi non salvati")?.description).toMatch(/non ha confermato/);
   }, 60_000);
 });
 

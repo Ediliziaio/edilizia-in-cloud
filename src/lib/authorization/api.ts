@@ -1,0 +1,355 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database, Json } from "@/integrations/supabase/types";
+import type {
+  ActionRule,
+  AuthorizationScope,
+} from "../../../shared/authorization/types";
+import {
+  parseAuthorizationSnapshot,
+  isPlainRecord,
+} from "../../../shared/authorization/snapshot";
+import { parseActionPolicy } from "../../../shared/authorization/policy";
+import type { OrgPerson } from "@/types/hr";
+
+type AuthorizationFunctions = {
+  authorization_can_manage_team: {
+    Args: { _company: string };
+    Returns: boolean;
+  };
+  authorization_catalog: { Args: Record<never, never>; Returns: Json };
+  authorization_snapshot: { Args: Record<never, never>; Returns: Json };
+  authorization_preview_snapshot: {
+    Args: { _company: string; _target: string };
+    Returns: Json;
+  };
+  authorization_user_workspace: {
+    Args: { _company: string; _target: string };
+    Returns: Json;
+  };
+  authorization_save_user: {
+    Args: {
+      _company: string;
+      _target: string;
+      _expected_revision: number;
+      _legacy_patch: Json;
+      _action_changes: Json;
+    };
+    Returns: Json;
+  };
+  authorization_organization_workspace: {
+    Args: { _company: string };
+    Returns: Json;
+  };
+  authorization_save_delegation: {
+    Args: {
+      _company: string;
+      _delegate: string;
+      _expected_revision: number;
+      _actions: string[];
+      _expires_at: string | null;
+      _active: boolean;
+      _max_scope?: string;
+      _recipient_mode?: string;
+      _recipient_users?: string[];
+    };
+    Returns: Json;
+  };
+};
+type AuthorizationDatabase = Database & {
+  public: { Functions: AuthorizationFunctions };
+};
+// Reuse the authenticated client, session, abort and impersonation handling.
+// These migration contracts are kept separate from generated business types.
+const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+export interface AuthorizationUserWorkspace {
+  companyId: string;
+  userId: string;
+  permissions: Record<string, unknown> | null;
+  revision: number;
+  management?: {
+    mode: "administrator" | "delegate" | "viewer";
+    editableActions: string[] | null;
+    allowedScopes: Record<string, AuthorizationScope[]>;
+    canRestoreInheritance: boolean;
+    canManageAreas: boolean;
+    targetIsAdministrator?: boolean;
+  };
+}
+function parseWorkspace(
+  data: unknown,
+  companyId: string,
+  userId: string,
+): AuthorizationUserWorkspace {
+  if (
+    !isPlainRecord(data) ||
+    data.company_id !== companyId ||
+    data.user_id !== userId ||
+    !Number.isSafeInteger(data.revision) ||
+    Number(data.revision) < 0 ||
+    !(data.permissions === null || isPlainRecord(data.permissions))
+  )
+    throw new Error("Risposta dei permessi non valida. Ricarica la scheda.");
+  if (isPlainRecord(data.permissions))
+    parseActionPolicy(data.permissions.action_permissions);
+  let management: AuthorizationUserWorkspace["management"];
+  if (data.management !== undefined) {
+    const m = data.management;
+    if (
+      !isPlainRecord(m) ||
+      !["administrator", "delegate", "viewer"].includes(String(m.mode)) ||
+      !(
+        m.editable_actions === null ||
+        (Array.isArray(m.editable_actions) &&
+          m.editable_actions.every((id) => typeof id === "string"))
+      ) ||
+      !isPlainRecord(m.allowed_scopes) ||
+      typeof m.can_restore_inheritance !== "boolean" ||
+      typeof m.can_manage_areas !== "boolean"
+    )
+      throw new Error("Risposta degli ambiti di gestione non valida.");
+    const allowedScopes: Record<string, AuthorizationScope[]> = {};
+    for (const [id, scopes] of Object.entries(m.allowed_scopes)) {
+      if (
+        !Array.isArray(scopes) ||
+        !scopes.every((scope) =>
+          ["legacy", "company", "branch", "assigned", "own"].includes(scope),
+        )
+      )
+        throw new Error("Risposta degli ambiti di gestione non valida.");
+      allowedScopes[id] = scopes as AuthorizationScope[];
+    }
+    management = {
+      mode: m.mode as "administrator" | "delegate" | "viewer",
+      editableActions: m.editable_actions as string[] | null,
+      allowedScopes,
+      canRestoreInheritance: m.can_restore_inheritance,
+      canManageAreas: m.can_manage_areas,
+      targetIsAdministrator: m.target_is_administrator === true,
+    };
+  }
+  return {
+    companyId,
+    userId,
+    permissions: data.permissions as Record<string, unknown> | null,
+    revision: Number(data.revision),
+    ...(management ? { management } : {}),
+  };
+}
+export async function fetchAuthorizationSnapshot(signal?: AbortSignal) {
+  let request = client.rpc("authorization_snapshot", {});
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return parseAuthorizationSnapshot(data);
+}
+export async function fetchAuthorizationPreview(
+  companyId: string,
+  userId: string,
+  signal?: AbortSignal,
+) {
+  let request = client.rpc("authorization_preview_snapshot", {
+    _company: companyId,
+    _target: userId,
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return parseAuthorizationSnapshot(data);
+}
+export async function fetchAuthorizationUser(
+  companyId: string,
+  userId: string,
+  signal?: AbortSignal,
+) {
+  let request = client.rpc("authorization_user_workspace", {
+    _company: companyId,
+    _target: userId,
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return parseWorkspace(data, companyId, userId);
+}
+export async function saveAuthorizationUser(
+  workspace: AuthorizationUserWorkspace,
+  legacyPatch: Record<string, Json | undefined>,
+  actionChanges: Record<string, ActionRule>,
+) {
+  // Validate shape without dropping explicit inherit edits, which remove rules.
+  parseActionPolicy({ version: 1, actions: actionChanges });
+  const { data, error } = await client.rpc("authorization_save_user", {
+    _company: workspace.companyId,
+    _target: workspace.userId,
+    _expected_revision: workspace.revision,
+    _legacy_patch: legacyPatch,
+    _action_changes: actionChanges as unknown as Json,
+  });
+  if (error) throw error;
+  if (!isPlainRecord(data) || typeof data.changed !== "boolean")
+    throw new Error("Il server non ha confermato il salvataggio dei permessi.");
+  return {
+    changed: data.changed,
+    workspace: parseWorkspace(
+      { ...data, company_id: workspace.companyId, user_id: workspace.userId },
+      workspace.companyId,
+      workspace.userId,
+    ),
+  };
+}
+
+export { client as authorizationClient };
+
+export async function fetchAuthorizationBindings(signal?: AbortSignal) {
+  let request = client.rpc("authorization_catalog", {});
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  if (!isPlainRecord(data) || data.version !== 1)
+    throw new Error(
+      "Aggiorna la pagina per caricare il catalogo dei permessi.",
+    );
+  return parseAuthorizationSnapshot({
+    user_id: null,
+    blocked: false,
+    companies: {},
+    actions: data.actions,
+  }).actions;
+}
+export interface AuthorizationOrgPerson extends OrgPerson {
+  user_id: string | null;
+}
+export interface AuthorizationDelegation {
+  delegate_user_id: string;
+  action_ids: string[];
+  expires_at: string | null;
+  active: boolean;
+  revision: number;
+  max_scope: Exclude<AuthorizationScope, "legacy">;
+  recipient_mode: "direct" | "branch" | "selected";
+  recipient_user_ids: string[];
+}
+export interface AuthorizationOrganization {
+  companyId: string;
+  people: AuthorizationOrgPerson[];
+  delegations: AuthorizationDelegation[];
+  canManageDelegations: boolean;
+  manageableUserIds?: string[];
+}
+function parseDelegation(value: unknown): AuthorizationDelegation {
+  if (
+    !isPlainRecord(value) ||
+    typeof value.delegate_user_id !== "string" ||
+    !Array.isArray(value.action_ids) ||
+    value.action_ids.some((id) => typeof id !== "string") ||
+    !(value.expires_at === null || typeof value.expires_at === "string") ||
+    typeof value.active !== "boolean" ||
+    !Number.isSafeInteger(value.revision) ||
+    !["company", "branch", "assigned", "own"].includes(
+      String(value.max_scope),
+    ) ||
+    !["direct", "branch", "selected"].includes(String(value.recipient_mode)) ||
+    !Array.isArray(value.recipient_user_ids) ||
+    value.recipient_user_ids.some((id) => typeof id !== "string")
+  )
+    throw new Error("Dati della delega non validi.");
+  return value as unknown as AuthorizationDelegation;
+}
+export async function fetchAuthorizationOrganization(
+  companyId: string,
+  signal?: AbortSignal,
+): Promise<AuthorizationOrganization> {
+  let request = client.rpc("authorization_organization_workspace", {
+    _company: companyId,
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.company_id !== companyId ||
+    !Array.isArray(data.people) ||
+    !Array.isArray(data.delegations) ||
+    typeof data.can_manage_delegations !== "boolean"
+  )
+    throw new Error("Risposta dell’organizzazione non valida.");
+  const nullableString = (value: unknown) =>
+    value === null || typeof value === "string";
+  const people: AuthorizationOrgPerson[] = data.people.map((value) => {
+    if (
+      !isPlainRecord(value) ||
+      typeof value.id !== "string" ||
+      typeof value.nome !== "string" ||
+      typeof value.cognome !== "string" ||
+      !["user_id", "responsabile_id", "mansione", "reparto", "sede_id"].every(
+        (key) => nullableString(value[key]),
+      )
+    )
+      throw new Error("Dati dell’organigramma non validi.");
+    return value as unknown as AuthorizationOrgPerson;
+  });
+  const delegations = data.delegations.map(parseDelegation);
+  return {
+    companyId,
+    people,
+    delegations,
+    canManageDelegations: data.can_manage_delegations,
+    manageableUserIds:
+      Array.isArray(data.manageable_user_ids) &&
+      data.manageable_user_ids.every((id) => typeof id === "string")
+        ? data.manageable_user_ids
+        : [],
+  };
+}
+
+export async function fetchAuthorizationTeamEntry(
+  companyId: string,
+  signal?: AbortSignal,
+) {
+  let request = client.rpc("authorization_can_manage_team", {
+    _company: companyId,
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  if (typeof data !== "boolean")
+    throw new Error("Risposta della delega non valida.");
+  return data;
+}
+export async function saveAuthorizationDelegation(
+  companyId: string,
+  delegateId: string,
+  revision: number,
+  actions: string[],
+  expiresAt: string | null,
+  active: boolean,
+  options: {
+    maxScope?: Exclude<AuthorizationScope, "legacy">;
+    recipientMode?: "direct" | "branch" | "selected";
+    recipientUsers?: string[];
+  } = {},
+) {
+  const { data, error } = await client.rpc("authorization_save_delegation", {
+    _company: companyId,
+    _delegate: delegateId,
+    _expected_revision: revision,
+    _actions: actions,
+    _expires_at: expiresAt,
+    _active: active,
+    _max_scope: options.maxScope ?? "branch",
+    _recipient_mode: options.recipientMode ?? "branch",
+    _recipient_users: options.recipientUsers ?? [],
+  });
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    typeof data.changed !== "boolean" ||
+    !isPlainRecord(data.delegation)
+  )
+    throw new Error("Il server non ha confermato il salvataggio della delega.");
+  return {
+    changed: data.changed,
+    delegation: parseDelegation(data.delegation),
+  };
+}

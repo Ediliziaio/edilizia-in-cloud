@@ -53,7 +53,12 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (t: string) => builder(t),
-      rpc: async () => ({ data: { ok: true }, error: null as unknown }),
+      rpc: (nome:string) => {
+        const data=nome==='authorization_catalog'?{version:1,actions:{'can_view_warehouse.1':{ready:true,read_only_blocked:false,scopes:['legacy','company']}}}
+          :nome==='authorization_user_workspace'?{company_id:AZ,user_id:ELENA,revision:0,permissions:stato.permessi,catalog_version:1}
+          :{ok:true};
+        const result=Promise.resolve({data,error:null as unknown});return Object.assign(result,{abortSignal:()=>result});
+      },
       functions: {
         invoke: async (nome: string, opzioni: { body: Record<string, unknown> }) => {
           stato.invocazioni.push({ nome, body: opzioni.body });
@@ -72,7 +77,7 @@ vi.mock("@/integrations/supabase/client", () => {
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ isLoading: false, user: { id: ADMIN }, isImpersonating: false, effectiveCompany: { id: AZ } }),
 }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessiUtente }));
+vi.mock("@/hooks/usePermissions", async (importOriginal) => ({...await importOriginal<typeof import('@/hooks/usePermissions')>(), usePermissions: () => stato.permessiUtente }));
 vi.mock("@/hooks/useOpportunitiesData", () => ({ usePipelines: () => ({ data: [] as { id: string; name: string }[] }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: (t: { title?: string; description?: string }) => stato.toasts.push(t) }) }));
 // Le schede che non c'entrano con questa prova.
@@ -194,7 +199,7 @@ describe("Modifiche non salvate", () => {
     const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
     pagina("permissions");
     fireEvent.change(await screen.findByRole("searchbox", { name: "Cerca un permesso" }), { target: { value: "magazz" } });
-    fireEvent.click(screen.getByRole("switch", { name: "Magazzino" }));
+    fireEvent.change(screen.getByLabelText('Consultare giacenze · Autorizzazione'),{target:{value:'allow'}});
 
     fireEvent.click(scheda("Sicurezza"));
     expect(conferma).toHaveBeenCalledTimes(1);

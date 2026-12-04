@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+/** Dedicated synthetic PostgreSQL cluster; never accepts a remote connection. */
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const fixture = process.argv[2];
+if (!fixture) throw new Error("Provide the synthetic fixture file.");
+const directory = mkdtempSync(
+  join(process.env.EIC_QA_CLUSTER_ROOT || tmpdir(), "eic-action-permissions-"),
+);
+const binaries = process.env.EIC_QA_PG_BIN || "/opt/homebrew/bin";
+const run = (bin, args) => {
+  const result = spawnSync(bin, args, {
+    encoding: "utf8",
+    timeout: 90_000,
+    env: process.env,
+  });
+  if (result.status !== 0)
+    throw new Error(
+      `${bin} failed: ${result.error?.message || result.stderr || result.stdout}`,
+    );
+  return result;
+};
+let started = false;
+try {
+  run(join(binaries, "initdb"), [
+    "-D",
+    join(directory, "data"),
+    "-U",
+    "postgres",
+    "--no-locale",
+    "-E",
+    "UTF8",
+    "--auth-local=trust",
+    "--auth-host=trust",
+  ]);
+  run(join(binaries, "pg_ctl"), [
+    "-D",
+    join(directory, "data"),
+    "-l",
+    join(directory, "server.log"),
+    "-o",
+    `-h 127.0.0.1 -p 6546 -k ${directory}`,
+    "-w",
+    "start",
+  ]);
+  started = true;
+  const result = spawnSync(
+    process.execPath,
+    [join(root, "scripts/authorization/native.mjs"), resolve(fixture)],
+    {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { ...process.env, EIC_AUTH_LOCAL_TEST: "1" },
+    },
+  );
+  process.stdout.write(result.stdout || "");
+  process.stderr.write(result.stderr || "");
+  if (result.status !== 0)
+    throw new Error(
+      result.error?.message || "Native authorization checks failed.",
+    );
+} catch (error) {
+  try {
+    process.stderr.write(readFileSync(join(directory, "server.log"), "utf8"));
+  } catch {}
+  throw error;
+} finally {
+  if (started)
+    run(join(binaries, "pg_ctl"), [
+      "-D",
+      join(directory, "data"),
+      "-m",
+      "immediate",
+      "-w",
+      "stop",
+    ]);
+}

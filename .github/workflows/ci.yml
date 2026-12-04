@@ -1356,6 +1356,43 @@ jobs:
           src/test/ui/officeProfileSelector.test.tsx
           src/test/ui/employeeIndividualCosts.test.tsx
 
+      - name: Verify action permission compatibility, delegation and official UI
+        if: matrix.group == 'access'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/actionPolicy.test.ts
+          src/test/logic/actionPermissionsDatabase.test.ts
+          src/test/logic/actionPermissionsRuntime.test.ts
+          src/test/logic/actionPermissionsDelegation.test.ts
+          src/test/logic/actionPermissionsLocations.test.ts
+          src/test/logic/actionPermissionsEditor.test.ts
+          src/test/logic/actionPermissionsLegacyCompatibility.test.ts
+          src/test/logic/actionPermissionsContext.test.tsx
+          src/test/ui/authorizationWorkspace.test.tsx
+          src/test/ui/delegatedPermissionsPage.test.tsx
+          src/test/ui/schedaUtente.test.tsx
+          src/test/ui/cambioRuoloUtente.test.tsx
+          src/test/ui/caricamentoSchedaUtente.test.tsx
+          src/test/ui/sediPagina.test.tsx
+
+      - name: Verify action permission concurrency with native PostgreSQL
+        if: matrix.group == 'access'
+        run: |
+          npm ci --prefix scripts/fixtures/authorization-runtime --ignore-scripts --no-audit --no-fund
+          mkdir -p work
+          bun -e 'import {authorizationDatabaseFixture} from "./src/test/fixtures/authorizationDatabase.ts"; import {authorizationLocationsFixture} from "./src/test/fixtures/authorizationLocations.ts"; process.stdout.write(authorizationDatabaseFixture()+authorizationLocationsFixture)' > work/authorization-fixture.sql
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Require complete server and UI permission contracts before release
+        if: matrix.group == 'access'
+        run: node scripts/authorization/coverage.mjs --release
+
       - name: Run subcontract phases, variations, costs and SAL regressions
         if: matrix.group == 'economics'
         run: >-

@@ -1,6 +1,7 @@
 /** Fonte condivisa del menu impostazioni: sidebar, hub e ricerca. Non sostituisce le guardie delle rotte. */
 import type React from "react";
 import type { Permissions } from "@/hooks/usePermissions";
+import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
 import { GRUPPI_IMPOSTAZIONI, percorsoNelGruppo, schedeVisibili, sezioneDaPercorso, type GruppoImpostazioni } from "./gruppiImpostazioni";
 import { impostazioneNelPiano, type StatoPiano } from "./pianoImpostazioni";
@@ -138,7 +139,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
       label: "La mia azienda",
       items: [
         { to: "/azienda/impostazioni/profilo",      label: "Profilo aziendale", icon: <Building2 className="h-4 w-4" />,    visible: isAdmin || permissions.canViewSettingsProfile },
-        { to: "/azienda/impostazioni/sedi",          label: "Sedi",              icon: <MapPin className="h-4 w-4" />,       visible: isAdmin || permissions.canViewSettingsPeople },
+        { to: "/azienda/impostazioni/sedi",          label: "Sedi",              icon: <MapPin className="h-4 w-4" />,       visible: canEnterLocationSettings(permissions) },
         { to: "/azienda/impostazioni/documenti-azienda", label: "Documenti e scadenze", icon: <FileCheck className="h-4 w-4" />, visible: isAdmin || permissions.canViewSettingsProfile },
         { to: "/azienda/impostazioni/branding",      label: "Marchio e colori",    icon: <Paintbrush className="h-4 w-4" />,   visible: isAdmin },
         // Un solo ingresso. Da telefono e per chi ha solo Fatturazione si apre

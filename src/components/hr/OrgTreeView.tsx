@@ -1,5 +1,5 @@
 import { useRef, useState, useMemo, useLayoutEffect } from "react";
-import type { OrgTreeNode } from "@/types/hr";
+import type { HrProfilo, OrgPerson, OrgTreeNode } from "@/types/hr";
 import { OrgNode } from "@/components/hr/OrgNode";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,13 +17,13 @@ import {
 } from "@/lib/personale/organizzazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-interface Props {
-  tree: OrgTreeNode[];
-  onNodeClick: (node: OrgTreeNode) => void;
+interface Props<T extends OrgPerson> {
+  tree: OrgTreeNode<T>[];
+  onNodeClick: (node: OrgTreeNode<T>) => void;
   siteNames?: Map<string, string>;
 }
 
-export function OrgTreeView({ tree, onNodeClick, siteNames }: Props) {
+export function OrgTreeView<T extends OrgPerson = HrProfilo>({ tree, onNodeClick, siteNames }: Props<T>) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());

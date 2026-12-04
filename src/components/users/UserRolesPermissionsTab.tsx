@@ -173,6 +173,9 @@ interface UserRolesPermissionsTabProps {
   readOnly?: boolean;
   /** Dice alla pagina se ci sono modifiche non salvate (per avvisare prima di cambiare scheda). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** The complete action workspace owns the permission draft in the new page. */
+  roleOnly?: boolean;
+  externalDirty?:boolean;
 }
 
 // ─── Preset permessi per ruolo ────────────────────────────────────────
@@ -250,6 +253,8 @@ export function UserRolesPermissionsTab({
   isCurrentUser = false,
   readOnly = false,
   onDirtyChange,
+  roleOnly=false,
+  externalDirty=false,
 }: UserRolesPermissionsTabProps) {
   const t = useT();
   const [permissions, setPermissions] = useState<StaffPermissions>(user.permissions || DEFAULT_PERMISSIONS);
@@ -444,10 +449,10 @@ export function UserRolesPermissionsTab({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="space-y-5 pb-24 max-md:space-y-3 max-md:pb-40">
+      <div className={cn('space-y-5 max-md:space-y-3',!roleOnly&&'pb-24 max-md:pb-40')}>
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">{t("Accesso e autorizzazioni")}</h2>
-          <p className="text-sm text-muted-foreground">{t("Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.")}</p>
+          <p className="text-sm text-muted-foreground">{t(roleOnly?'Scegli le aree di ingresso della persona. Le singole attività si configurano qui sotto.':"Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.")}</p>
         </div>
         {/* Il riquadro «Ruolo attuale» è stato tolto (25/09/2026): ripeteva il
             ruolo del menu qui sotto e il conteggio dei permessi, che ora sta
@@ -482,7 +487,7 @@ export function UserRolesPermissionsTab({
                 <Select
                   value={pendingRoleChange ?? selectedRole}
                   onValueChange={handleRoleChange}
-                  disabled={readOnly || isChangingRole || isDirty || (isCurrentUser && selectedRole === "company_admin")}
+                  disabled={readOnly || isChangingRole || isDirty || externalDirty || (isCurrentUser && selectedRole === "company_admin")}
                 >
                   <SelectTrigger
                     aria-label={t("Ruolo principale")}
@@ -552,7 +557,7 @@ export function UserRolesPermissionsTab({
             </div>
 
             <p className="text-xs text-muted-foreground">{t(roleMeta.description)}</p>
-            {isDirty && <p className="text-xs text-amber-800 dark:text-amber-300">{t("Salva o annulla prima i permessi in bozza per cambiare il tipo di accesso o le funzioni aggiuntive.")}</p>}
+            {(isDirty||externalDirty) && <p className="text-xs text-amber-800 dark:text-amber-300">{t("Salva o annulla prima i permessi in bozza per cambiare il tipo di accesso o le funzioni aggiuntive.")}</p>}
 
             {/* Ruoli aggiuntivi (21/09/2026): per qualunque ruolo principale,
                 amministratore compreso, tranne il Subappaltatore. Nascosti
@@ -588,7 +593,7 @@ export function UserRolesPermissionsTab({
                             onCheckedChange={(checked) =>
                               onToggleAdditionalRole?.(r, checked === true)
                             }
-                            disabled={readOnly || isChangingRole || isDirty}
+                            disabled={readOnly || isChangingRole || isDirty || externalDirty}
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
@@ -610,6 +615,7 @@ export function UserRolesPermissionsTab({
           </CardContent>
         </Card>
 
+        {!roleOnly&&<>
         {!isAdmin && selectedRole === "company_staff" && <OfficeProfileSelector permissions={permissions} onChange={setPermissions} disabled={readOnly || isChangingRole || !!pendingRoleChange} />}
         {pendingRoleChange && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("Conferma o annulla il cambio di accesso prima di modificare i permessi.")}</p>}
         <fieldset disabled={!!pendingRoleChange || isChangingRole} className="min-w-0 space-y-5 disabled:opacity-60">
@@ -1011,6 +1017,7 @@ export function UserRolesPermissionsTab({
             </div>
           </div>
         )}
+        </>}
       </div>
     </TooltipProvider>
   );

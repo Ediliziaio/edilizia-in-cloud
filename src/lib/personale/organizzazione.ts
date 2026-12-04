@@ -1,9 +1,9 @@
-import type { HrProfilo, HrSede, OrgTreeNode } from "@/types/hr";
+import type { HrSede, OrgPerson, OrgTreeNode } from "@/types/hr";
 
 /** Legacy cycles must not make people disappear. Stored relationships stay untouched. */
-export function buildOrgTree(profili: HrProfilo[]): OrgTreeNode[] {
+export function buildOrgTree<T extends OrgPerson>(profili: T[]): OrgTreeNode<T>[] {
   const nodes = new Map(
-    profili.map((p) => [p.id, { ...p, children: [], depth: 0 } as OrgTreeNode]),
+    profili.map((p) => [p.id, { ...p, children: [], depth: 0 } as OrgTreeNode<T>]),
   );
   const parents = new Map<string, string>();
   for (const p of profili)
@@ -27,13 +27,13 @@ export function buildOrgTree(profili: HrProfilo[]): OrgTreeNode[] {
     }
     path.forEach((visited) => done.add(visited));
   }
-  const roots: OrgTreeNode[] = [];
+  const roots: OrgTreeNode<T>[] = [];
   for (const node of nodes.values()) {
     const parent = parents.get(node.id);
     if (parent) nodes.get(parent)!.children.push(node);
     else roots.push(node);
   }
-  const visit = (node: OrgTreeNode, depth: number) => {
+  const visit = (node: OrgTreeNode<T>, depth: number) => {
     node.depth = depth;
     node.children.forEach((child) => visit(child, depth + 1));
   };
@@ -41,10 +41,10 @@ export function buildOrgTree(profili: HrProfilo[]): OrgTreeNode[] {
   return roots;
 }
 
-export function filterOrgTree(
-  tree: OrgTreeNode[],
-  matches: (p: HrProfilo) => boolean,
-): OrgTreeNode[] {
+export function filterOrgTree<T extends OrgPerson>(
+  tree: OrgTreeNode<T>[],
+  matches: (p: T) => boolean,
+): OrgTreeNode<T>[] {
   return tree.flatMap((node) => {
     const children = filterOrgTree(node.children, matches);
     return matches(node) || children.length ? [{ ...node, children }] : [];
@@ -52,9 +52,9 @@ export function filterOrgTree(
 }
 
 /** Explain repairs made only for visualization (cycles, missing/inactive managers). */
-export function orgLinksToReview(profili: HrProfilo[], tree: OrgTreeNode[]) {
+export function orgLinksToReview<T extends OrgPerson>(profili: T[], tree: OrgTreeNode<T>[]) {
   const attached = new Set<string>();
-  const visit = (node: OrgTreeNode) =>
+  const visit = (node: OrgTreeNode<T>) =>
     node.children.forEach((child) => {
       attached.add(child.id);
       visit(child);
@@ -67,14 +67,14 @@ export const ORG_CARD_WIDTH = 228;
 export const ORG_CARD_HEIGHT = 116;
 const GAP = 28;
 const LEVEL = 188;
-export function layoutOrgTree(
-  tree: OrgTreeNode[],
+export function layoutOrgTree<T extends OrgPerson>(
+  tree: OrgTreeNode<T>[],
   collapsed: ReadonlySet<string>,
 ) {
   const widths = new Map<string, number>();
-  const children = (node: OrgTreeNode) =>
+  const children = (node: OrgTreeNode<T>) =>
     collapsed.has(node.id) ? [] : node.children;
-  function measure(node: OrgTreeNode): number {
+  function measure(node: OrgTreeNode<T>): number {
     const branches = children(node);
     const width = Math.max(
       ORG_CARD_WIDTH,
@@ -85,9 +85,9 @@ export function layoutOrgTree(
     return width;
   }
   tree.forEach(measure);
-  const nodes: { node: OrgTreeNode; x: number; y: number }[] = [];
+  const nodes: { node: OrgTreeNode<T>; x: number; y: number }[] = [];
   const edges: { id: string; path: string }[] = [];
-  function place(node: OrgTreeNode, left: number, depth: number) {
+  function place(node: OrgTreeNode<T>, left: number, depth: number) {
     const x = left + widths.get(node.id)! / 2;
     const y = 24 + depth * LEVEL;
     nodes.push({ node, x: x - ORG_CARD_WIDTH / 2, y });

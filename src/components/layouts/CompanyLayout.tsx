@@ -1,4 +1,5 @@
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
+import { ActionPermissionsProvider } from '@/contexts/ActionPermissionsContext';
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
@@ -1599,6 +1600,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const {
     user,
     effectiveCompany,
+    viewAsUserId,viewAsRole,isImpersonating,role,
   } = useAuth();
   const permissions = usePermissions();
   const t = useT();
@@ -1694,7 +1696,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     : <CompanyPageOutlet />;
   
   return (
-    <>
+    <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     <SidebarProvider pannelloSotto={1280}>
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
@@ -1921,6 +1923,6 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         mostraPulsante={deferredRealtimeReady && !isMobile}
       />
     </SidebarProvider>
-    </>
+    </ActionPermissionsProvider>
   );
 }

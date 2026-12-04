@@ -1,16 +1,16 @@
-import type { OrgTreeNode } from "@/types/hr";
+import type { HrProfilo, OrgPerson, OrgTreeNode } from "@/types/hr";
 import { MapPin } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function OrgNode({
+export function OrgNode<T extends OrgPerson = HrProfilo>({
   node,
   isRoot,
   onClick,
   siteName,
 }: {
-  node: OrgTreeNode;
+  node: OrgTreeNode<T>;
   isRoot?: boolean;
-  onClick: (node: OrgTreeNode) => void;
+  onClick: (node: OrgTreeNode<T>) => void;
   siteName?: string;
 }) {
   const t = useT();

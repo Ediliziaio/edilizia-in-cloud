@@ -107,10 +107,12 @@ export interface HrProfilo {
   employee_phone?: string;
 }
 
-export interface OrgTreeNode extends HrProfilo {
-  children: OrgTreeNode[];
+/** Minimal organizational identity; displaying a hierarchy needs no payroll data. */
+export type OrgPerson = Pick<HrProfilo, "id" | "nome" | "cognome" | "responsabile_id" | "mansione" | "reparto" | "sede_id">;
+export type OrgTreeNode<T extends OrgPerson = HrProfilo> = T & {
+  children: OrgTreeNode<T>[];
   depth: number;
-}
+};
 
 // ── Ruolo, Task e KPI per persona ──────────────────────────────────────────
 export type KpiUnita = "num" | "%" | "ore" | "€";

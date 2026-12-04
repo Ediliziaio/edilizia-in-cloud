@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { AuthorizationWorkspace } from "@/components/users/AuthorizationWorkspace";
+import {
+  fetchAuthorizationBindings,
+  fetchAuthorizationUser,
+  fetchAuthorizationOrganization,
+  saveAuthorizationUser,
+} from "@/lib/authorization/api";
+import type { AuthorizationUserWorkspace } from "@/lib/authorization/api";
+import type { ActionBinding } from "../../../shared/authorization/types";
+
+vi.mock("@/lib/authorization/api", () => ({
+  fetchAuthorizationBindings: vi.fn(),
+  fetchAuthorizationUser: vi.fn(),
+  fetchAuthorizationOrganization: vi.fn(),
+  saveAuthorizationUser: vi.fn(),
+  saveAuthorizationDelegation: vi.fn(),
+}));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({
+  useT:
+    () =>
+    (text: string, values: Record<string, string> = {}) =>
+      text.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? ""),
+}));
+const read = "can_view_orders.1",
+  edit = "can_view_orders.3",
+  remove = "can_delete_orders.1";
+const binding: ActionBinding = {
+  ready: true,
+  read_only_blocked: true,
+  scopes: ["legacy", "company"],
+};
+const source = (): AuthorizationUserWorkspace => ({
+  companyId: "company",
+  userId: "person",
+  revision: 0,
+  permissions: {
+    can_view_orders: true,
+    can_edit_orders: true,
+    can_manage_purchasing: true,
+    can_view_costs: false,
+    visible_areas: [],
+    action_permissions: null,
+  },
+});
+function fixture(readOnly = false) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  const result = render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <AuthorizationWorkspace
+          companyId="company"
+          userId="person"
+          userName="Collega Test"
+          role="company_staff"
+          readOnly={readOnly}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  return { ...result, client };
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchAuthorizationUser).mockResolvedValue(source());
+  vi.mocked(fetchAuthorizationBindings).mockResolvedValue({
+    [read]: binding,
+    [edit]: binding,
+    [remove]: binding,
+  });
+  vi.mocked(fetchAuthorizationOrganization).mockResolvedValue({
+    companyId: "company",
+    people: [],
+    delegations: [],
+    canManageDelegations: false,
+  });
+  vi.mocked(saveAuthorizationUser).mockImplementation(
+    async (workspace, legacy, actions) => ({
+      changed: true,
+      workspace: {
+        ...workspace,
+        revision: workspace.revision + 1,
+        permissions: {
+          ...workspace.permissions,
+          ...legacy,
+          action_permissions: { version: 1, actions },
+        },
+      },
+    }),
+  );
+});
+afterEach(cleanup);
+const ready = () =>
+  screen.findByLabelText("Modificare commessa · Autorizzazione");
+
+describe("official authorization workspace", () => {
+  it('shows only delegated activities and only the permitted positive scopes',async()=>{
+    const delegated={...source(),management:{mode:'delegate' as const,editableActions:[edit],allowedScopes:{[edit]:['branch' as const]},canRestoreInheritance:false,canManageAreas:false}};
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(delegated);
+    vi.mocked(fetchAuthorizationBindings).mockResolvedValue({[edit]:{...binding,scopes:['legacy','company','branch']}});
+    fixture();const control=await ready();
+    expect(screen.queryByLabelText('Consultare elenco e dettaglio · Autorizzazione')).toBeNull();
+    expect(screen.queryByRole('button',{name:'Deleghe'})).toBeNull();
+    fireEvent.change(control,{target:{value:'allow'}});
+    expect(screen.getByLabelText('Modificare commessa · Ambito')).toHaveValue('branch');
+    expect(screen.getByRole('button',{name:'Ripristina eredità'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('button',{name:'Salva attività'}));
+    await waitFor(()=>expect(saveAuthorizationUser).toHaveBeenCalledWith(delegated,{}, {[edit]:{decision:'allow',scope:'branch'}}));
+  });
+  it("opens without rewriting any existing access or emitting a save", async () => {
+    fixture();
+    await ready();
+    expect(
+      screen.getByRole("button", { name: "Salva attività" }),
+    ).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+    expect(
+      screen.getByLabelText("Modificare commessa · Autorizzazione"),
+    ).toHaveValue("inherit");
+  });
+  it("saves only the changed action with its original expected revision", async () => {
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "allow" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva attività" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        source(),
+        {},
+        { [edit]: { decision: "allow", scope: "legacy" } },
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Salva attività" }),
+      ).toBeDisabled(),
+    );
+  });
+  it("includes operative email, mailbox connections and campaigns in search", async () => {
+    fixture();
+    await ready();
+    fireEvent.change(
+      screen.getByPlaceholderText("Cerca un’attività, un modulo o email…"),
+      { target: { value: "caselle" } },
+    );
+    expect(
+      screen.getByText("Consultare le proprie connessioni email"),
+    ).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByPlaceholderText("Cerca un’attività, un modulo o email…"),
+      { target: { value: "Posta operativa" } },
+    );
+    expect(
+      screen.getByText("Inviare da una casella autorizzata"),
+    ).toBeInTheDocument();
+  });
+  it("keeps delete rights inside commesse but changes no destructive action from a read selection", async () => {
+    fixture();
+    await ready();
+    expect(screen.getByText("Eliminazione")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Seleziona letture" }));
+    fireEvent.click(screen.getByRole("button", { name: "Consenti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva attività" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][2]).toEqual({
+      [read]: { decision: "allow", scope: "legacy" },
+    });
+  });
+  it("supports undo without resetting the baseline permissions", async () => {
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    expect(
+      screen.getByRole("button", { name: "Salva attività" }),
+    ).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima" }));
+    expect(
+      screen.getByLabelText("Modificare commessa · Autorizzazione"),
+    ).toHaveValue("inherit");
+    expect(
+      screen.getByRole("button", { name: "Salva attività" }),
+    ).toBeDisabled();
+  });
+  it("keeps the existing purchasing-derived visibility of costs", async () => {
+    fixture();
+    await ready();
+    fireEvent.change(screen.getByLabelText("Gruppo di attività"), {
+      target: { value: "analisi" },
+    });
+    const label = screen.getByText("Consultare costi aggregati");
+    expect(label.closest("label")).toHaveTextContent(
+      "Modulo attualmente abilitato",
+    );
+  });
+  it("does not silently overwrite a policy changed by another editor", async () => {
+    const { client } = fixture();
+    fireEvent.change(await ready(), { target: { value: "allow" } });
+    client.setQueryData(["authorization-user", "company", "person"], {
+      ...source(),
+      revision: 1,
+      permissions: {
+        ...source().permissions,
+        action_permissions: {
+          version: 1,
+          actions: { [edit]: { decision: "deny", scope: "legacy" } },
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByText(/Un’altra persona ha aggiornato/),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Salva attività" }),
+    ).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("retains the local action draft after an independent area update", async () => {
+    const { client } = fixture();
+    fireEvent.change(await ready(), { target: { value: "allow" } });
+    client.setQueryData(["authorization-user", "company", "person"], {
+      ...source(),
+      revision: 1,
+      permissions: { ...source().permissions, visible_areas: ["tecnico"] },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Salva attività" }),
+      ).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva attività" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][0].revision).toBe(1);
+    expect(
+      vi.mocked(saveAuthorizationUser).mock.calls[0][0].permissions
+        ?.visible_areas,
+    ).toEqual(["tecnico"]);
+  });
+  it("offers no writable controls to a read-only inspector", async () => {
+    fixture(true);
+    expect(await ready()).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Salva attività" }),
+    ).toBeDisabled();
+  });
+  it("does not interpret an empty selected-area draft as all areas", async () => {
+    fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Aree e organigramma" }),
+    );
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Solo aree selezionate" }),
+    );
+    expect(screen.getByRole("button", { name: "Salva aree" })).toBeDisabled();
+    expect(screen.getByText(/Seleziona almeno un’area/)).toBeInTheDocument();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("reports an initial read error instead of showing an endless loading state", async () => {
+    vi.mocked(fetchAuthorizationUser).mockRejectedValue(new Error("timeout"));
+    fixture();
+    expect(
+      await screen.findByText(
+        "Non è stato possibile caricare i permessi della persona.",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Caricamento delle autorizzazioni…"),
+    ).not.toBeInTheDocument();
+  });
+});

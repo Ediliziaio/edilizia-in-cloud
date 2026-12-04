@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "id": "company_locations",
+      "actions": [
+        "trasversale.1.1",
+        "trasversale.1.2",
+        "trasversale.1.3",
+        "trasversale.1.4",
+        "trasversale.1.5",
+        "trasversale.1.6"
+      ],
+      "migration": "supabase/migrations/20290809040000_action_permissions_resource_bindings.sql",
+      "surfaces": [
+        "supabase/functions/gestisci-sede/index.ts",
+        "supabase/functions/get-sede-analytics/index.ts",
+        "src/pages/azienda/settings/SettingsSedi.tsx",
+        "src/hooks/useSediAnalytics.ts",
+        "src/lib/authorization/locationAccess.ts",
+        "src/lib/impostazioni/navigazioneImpostazioni.tsx",
+        "src/routes/companyRoutes.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsLocations.test.ts",
+        "src/test/ui/sediPagina.test.tsx",
+        "scripts/authorization/native.mjs"
+      ]
+    }
+  ]
+}
