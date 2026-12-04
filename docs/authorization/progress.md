@@ -92,3 +92,12 @@ Il controllo completo locale della 110000 è PASS zero (`typecheck-progress-chil
 ## RPC legacy delle fasi in verifica
 
 120000 solo locale: adattamento mirato del frame pubblico campo_mie_fasi, con hash sorgente normalizzato, ACL e invoker invariati; ramo ereditato e servizio conservati. 360 test/26 file PASS, 42 test read, 57 HTTP, 14 browser e 34 verifiche native PASS. Nessuna readiness modificata. TypeScript completo ancora in corso e replay successivo necessario. Ramo remoto e4426f2ea in CI 47279100692; ultimi tre commit upstream di banca/WhatsApp da integrare dopo il checkpoint locale.
+
+
+## Integrazione upstream e vecchia RPC delle quantità
+
+Main bac443687 (banca/WhatsApp) integrata soltanto nel candidato e0e11008b. Conservate le traduzioni di entrambe le modifiche, senza sovrascrivere routine di altre chat. CI 47281347115 terminata: tutti i 16 job ordinari PASS, compresi TypeScript completo, lint, build e replay di 6.733 migrazioni applicative più 74 fondazioni storage, zero patch differite, nessuna rete/cron. Il gate di copertura 6/402 rimane l'unico errore previsto del gruppo access; aggregate fallito per quel gate, entrambi i deploy saltati. Anche il controllo TypeScript locale precedente della 120000 è PASS zero.
+
+Nuova 130000, mai applicata: adattatore finito della sola campo_quantita_sottofasi. Il dispatcher resta invoker, ACL e ramo ereditato invariati; la concessione esplicita segue le assegnazioni e i divieti del padre/figlio, mentre una regola solo sul padre conserva la RLS originale dei figli. Il contesto privato 080000 ora verifica il padre anche per chiamate dirette ai due helper positivi pubblici: prima il raccordo era nella sola facade, lasciando scoperto quel percorso diretto.
+
+49 test SQL read PASS, 357 test/25 file del gruppo permessi PASS; il test pipeline è verificato a parte. PostgreSQL nativo 34 controlli PASS; API reale 64 controlli HTTP e browser reale 14 PASS (`test-http-browser-quantity-rpc-v2.log`). Il primo confronto HTTP falliva per l'ordine delle chiavi JSON, non per i valori: corretto confrontando ID/quantità/unità e documentato nel log v1. Lint mirato zero. La 130000 richiede ancora il replay completo; nessuna readiness anticipata, nessun accesso/dato live modificato.

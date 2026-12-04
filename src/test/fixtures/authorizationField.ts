@@ -86,3 +86,14 @@ CREATE FUNCTION public.campo_mie_fasi(p_order_id uuid) RETURNS jsonb LANGUAGE pl
 REVOKE ALL ON FUNCTION public.campo_mie_fasi(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.campo_mie_fasi(uuid) TO authenticated,service_role;
 `;
+
+/** Same normalized public quantity frame as production; native aggregation is
+ * extracted from history and confined to this synthetic database. */
+export const authorizationFieldLegacyQuantityReaderFixture = String.raw`
+${historicalQuantityReader().replaceAll("public.campo_quantita_sottofasi", "public.commercial_guard_rpc_770002")}
+CREATE FUNCTION private.commercial_rls_rpc_770002(p_order_id uuid) RETURNS TABLE(subphase_id uuid,quantita numeric,unita text) LANGUAGE sql STABLE SECURITY INVOKER AS $$SELECT * FROM public.commercial_guard_rpc_770002(p_order_id)$$;
+GRANT EXECUTE ON FUNCTION private.commercial_rls_rpc_770002(uuid) TO authenticated,service_role;
+CREATE OR REPLACE FUNCTION public.campo_quantita_sottofasi(p_order_id uuid) RETURNS TABLE(subphase_id uuid,quantita numeric,unita text) LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN QUERY SELECT * FROM public.commercial_guard_rpc_770002($1);RETURN; END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN QUERY SELECT * FROM private.commercial_rls_rpc_770002($1); RETURN; ELSE RETURN QUERY SELECT * FROM public.commercial_guard_rpc_770002($1);RETURN; END IF;END $function$;
+REVOKE ALL ON FUNCTION public.campo_quantita_sottofasi(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.campo_quantita_sottofasi(uuid) TO authenticated,service_role;
+`;

@@ -94,6 +94,7 @@ try {
     ["100000", "field_progress_reads"],
     ["110000", "field_progress_children"],
     ["120000", "field_existing_phase_rpc"],
+    ["130000", "field_existing_quantities_rpc"],
   ])
     await setup.query(
       readFileSync(

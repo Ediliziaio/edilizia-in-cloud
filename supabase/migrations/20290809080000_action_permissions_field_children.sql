@@ -5,7 +5,7 @@ BEGIN;
 CREATE OR REPLACE FUNCTION private.authorization_field_read_context(_order uuid,_action text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $function$
-DECLARE actor uuid:=auth.uid();company uuid;rule jsonb;snapshot jsonb;assignment jsonb;
+DECLARE actor uuid:=auth.uid();company uuid;rule jsonb;parent_rule jsonb;snapshot jsonb;assignment jsonb;
 BEGIN
  IF _action NOT IN('trasversale.5.2','trasversale.5.3') OR _action IS NULL THEN RAISE EXCEPTION 'Attività operativa non valida.' USING ERRCODE='22023';END IF;
  IF actor IS NULL THEN RAISE EXCEPTION 'Identità non verificata.' USING ERRCODE='42501';END IF;
@@ -18,8 +18,17 @@ BEGIN
  FROM public.staff_permissions s WHERE s.user_id=actor AND s.company_id=company;
  IF rule IS NULL OR rule->>'decision'='inherit' THEN RETURN NULL;END IF;
  IF rule->>'decision'='deny' THEN RAISE EXCEPTION 'Non puoi consultare queste fasi operative.' USING ERRCODE='42501';END IF;
+ IF _action='trasversale.5.3' THEN
+  SELECT s.action_permissions->'actions'->'trasversale.5.2' INTO parent_rule FROM public.staff_permissions s WHERE s.user_id=actor AND s.company_id=company;
+  IF parent_rule IS NOT NULL AND parent_rule->>'decision' IS DISTINCT FROM 'inherit' AND parent_rule->>'decision' IS DISTINCT FROM 'allow' THEN
+   RAISE EXCEPTION 'Non puoi consultare queste fasi operative.' USING ERRCODE='42501';END IF;
+ END IF;
  snapshot:=private.authorization_build_snapshot(actor,company);
  assignment:=private.authorization_field_assignment(company,actor,_order);
+ IF parent_rule->>'decision'='allow' AND NOT public.authorization_allowed(snapshot,'trasversale.5.2',company,false,
+   private.authorization_field_entry_eligible(company,actor,parent_rule->>'scope'),false,NULL,
+   CASE WHEN coalesce((assignment->>'assigned')::boolean,false) THEN ARRAY[actor] ELSE '{}'::uuid[] END) THEN
+  RAISE EXCEPTION 'Non puoi consultare queste fasi operative.' USING ERRCODE='42501';END IF;
  IF NOT public.authorization_allowed(snapshot,_action,company,false,
    private.authorization_field_entry_eligible(company,actor,rule->>'scope'),false,NULL,
    CASE WHEN coalesce((assignment->>'assigned')::boolean,false) THEN ARRAY[actor] ELSE '{}'::uuid[] END) THEN

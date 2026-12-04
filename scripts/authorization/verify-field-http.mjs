@@ -56,6 +56,13 @@ export async function verifyFieldHttp(db, rpc, check) {
     rpc("authorization_field_phases", { _order: order }, { subject: U });
   const existingPhases = () =>
     rpc("campo_mie_fasi", { p_order_id: O }, { subject: U });
+  const existingQuantities = () =>
+    rpc("campo_quantita_sottofasi", { p_order_id: O }, { subject: U });
+  const quantitySignature = (rows) =>
+    rows
+      .map((row) => JSON.stringify([row.subphase_id, row.quantita, row.unita]))
+      .sort()
+      .join("\n");
   const progress = (extra = {}) =>
     rpc(
       "authorization_field_progress",
@@ -146,6 +153,13 @@ export async function verifyFieldHttp(db, rpc, check) {
     hiddenChild.status === 200 && hiddenChild.data.length === 0,
   );
   const quantityInherited = await child("quantities");
+  const oldQuantityInherited = await existingQuantities();
+  check(
+    "Existing quantity RPC retains native inherited totals",
+    oldQuantityInherited.status === 200 &&
+      quantitySignature(oldQuantityInherited.data) ===
+        quantitySignature(quantityInherited.data),
+  );
   check(
     "Quantity facade preserves the native quantity RPC",
     quantityInherited.status === 200 &&
@@ -238,6 +252,13 @@ export async function verifyFieldHttp(db, rpc, check) {
       !("internal_secret" in childAssigned.data[0]),
   );
   const quantityAssigned = await child("quantities");
+  const oldQuantityAssigned = await existingQuantities();
+  check(
+    "Existing public quantity RPC honors the explicit assignment scope",
+    oldQuantityAssigned.status === 200 &&
+      quantitySignature(oldQuantityAssigned.data) ===
+        quantitySignature(quantityAssigned.data),
+  );
   check(
     "Quantity projection has only assigned operational totals",
     quantityAssigned.status === 200 &&
@@ -267,12 +288,35 @@ export async function verifyFieldHttp(db, rpc, check) {
       phaseStillAllowed.data.length === 1 &&
       deniedChild.status === 403,
   );
+  const parentDenied = JSON.parse(policy("allow"));
+  parentDenied.actions["trasversale.5.2"].decision = "deny";
+  await db.query(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
+    [JSON.stringify(parentDenied), U],
+  );
+  for (const name of ["subphase", "quantity"]) {
+    const direct = await child(`${name}_override`);
+    check(
+      `Direct ${name} helper cannot bypass an explicit parent denial`,
+      direct.status === 403 && direct.data.code === "42501",
+    );
+  }
+  const oldParentDenied = await existingQuantities();
+  check(
+    "Existing quantity entry cannot bypass an explicit parent denial",
+    oldParentDenied.status === 403 && oldParentDenied.data.code === "42501",
+  );
   delete separated.actions["trasversale.5.3"];
   await db.query(
     "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2",
     [JSON.stringify(separated), U],
   );
   const inheritedChild = await child("subphases");
+  const oldInheritedChild = await existingQuantities();
+  check(
+    "Parent-only quantity scope preserves the original child RLS",
+    oldInheritedChild.status === 200 && oldInheritedChild.data.length === 0,
+  );
   check(
     "Parent phase grant does not invent an unrelated child grant",
     inheritedChild.status === 200 && inheritedChild.data.length === 0,
@@ -288,6 +332,11 @@ export async function verifyFieldHttp(db, rpc, check) {
   await db.query("DELETE FROM order_employees WHERE order_id=$1", [O]);
   const emptyProgress = await progress();
   const oldRevoked = await existingPhases();
+  const oldQuantityRevoked = await existingQuantities();
+  check(
+    "Existing quantity entry rechecks removed assignments",
+    oldQuantityRevoked.status === 403,
+  );
   check(
     "Existing phase RPC rechecks removed assignments",
     oldRevoked.status === 403,

@@ -13,6 +13,7 @@ import {
   authorizationFieldFixture,
   authorizationFieldReadFixture,
   authorizationFieldLegacyPhaseReaderFixture,
+  authorizationFieldLegacyQuantityReaderFixture,
 } from "../fixtures/authorizationField";
 let db: PGlite;
 const O = "60000000-0000-4000-8000-000000000001",
@@ -43,6 +44,11 @@ const quantities = () =>
   val("SELECT public.authorization_field_quantities($1)", [O]) as Promise<
     Record<string, unknown>[]
   >;
+const existingQuantities = () =>
+  val(
+    "SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.subphase_id),'[]'::jsonb) FROM public.campo_quantita_sottofasi($1) q",
+    [O],
+  ) as Promise<Record<string, unknown>[]>;
 const rejectsRead = async (reader: () => Promise<unknown> = read) => {
   await db.exec("SAVEPOINT field_rejection");
   await expect(reader()).rejects.toMatchObject({
@@ -146,6 +152,13 @@ beforeAll(async () => {
     [A, O, F, F2, S, S2, S3],
   );
   await db.exec(authorizationFieldReadFixture);
+  await db.exec(authorizationFieldLegacyQuantityReaderFixture);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290809130000_action_permissions_field_existing_quantities_rpc.sql",
+      "utf8",
+    ),
+  );
   await q(
     "INSERT INTO private.authorization_test_field_source(company_id,visible) VALUES($1,true),($2,true)",
     [A, B],
@@ -903,6 +916,130 @@ describe("finite adapter on the existing phase timeline RPC", () => {
           "SELECT prosrc FROM pg_proc WHERE oid='public.campo_mie_fasi(uuid)'::regprocedure",
         ),
       ).toBe(original);
+    }),
+  );
+});
+
+it(
+  "keeps parent denials on directly invoked positive child and quantity helpers",
+  isolated(async () => {
+    await override("deny", "assigned", true, "allow");
+    for (const name of ["subphase", "quantity"])
+      await rejectsRead(() =>
+        val(`SELECT public.authorization_field_${name}_override($1)`, [O]),
+      );
+  }),
+);
+
+describe("existing public quantity RPC", () => {
+  it(
+    "retains inherited native totals and mixed-unit exclusion",
+    isolated(async () => {
+      await actor();
+      const native = await val(
+        "SELECT jsonb_agg(to_jsonb(q) ORDER BY q.subphase_id) FROM public.commercial_guard_rpc_770002($1) q",
+        [O],
+      );
+      expect(await existingQuantities()).toEqual(native);
+      expect(
+        (await existingQuantities()).map((row) => row.subphase_id),
+      ).toEqual([S, S2]);
+    }),
+  );
+  it(
+    "applies explicit scope and rechecks assignment revocation",
+    isolated(async () => {
+      await override("allow", "assigned", true, "allow");
+      expect(await existingQuantities()).toEqual([
+        { subphase_id: S, quantita: 5, unita: "m²" },
+      ]);
+      await owner();
+      await q("DELETE FROM order_employees WHERE order_id=$1", [O]);
+      await actor();
+      await rejectsRead(existingQuantities);
+    }),
+  );
+  it(
+    "blocks both parent and child denials without native fallback",
+    isolated(async () => {
+      await override("deny", "assigned", true, "allow");
+      await rejectsRead(existingQuantities);
+      await override("allow", "assigned", true, "deny");
+      await rejectsRead(existingQuantities);
+    }),
+  );
+  it(
+    "bounds parent-only grants while retaining child RLS",
+    isolated(async () => {
+      await override();
+      expect(await existingQuantities()).toEqual([
+        { subphase_id: S, quantita: 5, unita: "m²" },
+      ]);
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET children_visible=false",
+      );
+      await actor();
+      expect(await existingQuantities()).toEqual([]);
+    }),
+  );
+  it(
+    "preserves service dispatch and public ACL without definer conversion",
+    isolated(async () => {
+      await override("deny", "assigned", true, "deny");
+      await owner();
+      await db.exec("SET ROLE service_role");
+      const native = await val(
+        "SELECT jsonb_agg(to_jsonb(q) ORDER BY q.subphase_id) FROM public.commercial_guard_rpc_770002($1) q",
+        [O],
+      );
+      expect(await existingQuantities()).toEqual(native);
+      await owner();
+      expect(
+        await val(
+          "SELECT prosecdef FROM pg_proc WHERE oid='public.campo_quantita_sottofasi(uuid)'::regprocedure",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('anon','public.campo_quantita_sottofasi(uuid)','EXECUTE')",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('authenticated','public.campo_quantita_sottofasi(uuid)','EXECUTE')",
+        ),
+      ).toBe(true);
+      await q("SELECT set_config('authorization.test_restricted','true',true)");
+      await db.exec("SET ROLE service_role;SAVEPOINT original_quantity_guard");
+      await expect(existingQuantities()).rejects.toMatchObject({
+        code: "42501",
+        message: "Authenticated resource-aware reader required",
+      });
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT original_quantity_guard;RELEASE SAVEPOINT original_quantity_guard",
+      );
+    }),
+  );
+  it(
+    "rejects an unknown quantity dispatcher before replacing its body",
+    isolated(async () => {
+      await db.exec("SAVEPOINT changed_quantity_source");
+      await db.exec(
+        "CREATE OR REPLACE FUNCTION public.campo_quantita_sottofasi(p_order_id uuid) RETURNS TABLE(subphase_id uuid,quantita numeric,unita text) LANGUAGE plpgsql STABLE SECURITY INVOKER AS 'BEGIN RETURN;END'",
+      );
+      const sql = readFileSync(
+        "supabase/migrations/20290809130000_action_permissions_field_existing_quantities_rpc.sql",
+        "utf8",
+      );
+      await expect(
+        db.exec(
+          sql.slice(sql.indexOf("DO $guard$"), sql.lastIndexOf("COMMIT;")),
+        ),
+      ).rejects.toThrow(/source changed/);
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT changed_quantity_source;RELEASE SAVEPOINT changed_quantity_source",
+      );
     }),
   );
 });
