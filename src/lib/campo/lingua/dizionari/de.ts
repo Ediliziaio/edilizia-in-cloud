@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scadenze calcolate dalla data fattura: {data}": "Fälligkeiten ab Rechnungsdatum berechnet: {data}",
+  "Data scadenza rata {numero}": "Fälligkeit der Rate {numero}",
+  "Importo rata {numero}": "Betrag der Rate {numero}",
+  "Giorni dalla fattura per la rata {numero}": "Tage ab Rechnung für Rate {numero}",
+  "Giorni dalla data fattura": "Tage ab Rechnungsdatum",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "Ändern Sie die einzelnen Fälligkeiten im Bereich Zahlung.",
+
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Öffne das Leistungsverzeichnis und speichere es im System, bevor du es duplizierst.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "Die Kopie wurde ohne {numero} Anhänge erstellt. Die Dateien bleiben im ursprünglichen Angebot.",
 

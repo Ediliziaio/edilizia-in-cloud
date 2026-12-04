@@ -1,8 +1,20 @@
-import { addDays, format, isMatch } from "date-fns";
+import { addDays, format, isMatch, parseISO } from "date-fns";
 import type { ScadenzaPagamento } from "@/types/fatturazione";
 
 export const QUOTE_30_30_40 = [30, 30, 40] as const;
 export const GIORNI_30_30_40 = [30, 60, 90] as const;
+
+export function primaScadenzaPiano(scadenze: ScadenzaPagamento[]): string | undefined {
+  const valide = scadenze.filter(r => isMatch(r.data_scadenza, "yyyy-MM-dd"));
+  const aperte = valide.filter(r => !r.pagato);
+  return (aperte.length ? aperte : valide).map(r => r.data_scadenza).sort()[0];
+}
+
+/** Giorni di calendario dalla data del documento, senza conversioni UTC. */
+export function dataScadenzaDaGiorni(dataFattura: string, giorni: number): string | null {
+  if (!isMatch(dataFattura, "yyyy-MM-dd") || !Number.isInteger(giorni) || giorni < 0 || giorni > 3650) return null;
+  return format(addDays(parseISO(dataFattura), giorni), "yyyy-MM-dd");
+}
 
 /** Ripartisce il totale ai centesimi facendo coincidere la somma con il documento. */
 export function scadenze30_30_40(

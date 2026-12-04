@@ -13,6 +13,7 @@ import { ConflittoDocumento, eConflittoDocumento } from "@/lib/fatturazione/salv
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
+import { primaScadenzaPiano } from "@/lib/fatturazione/scadenzeFattura";
 import type { UfficioPaFattura } from "@/types/fatturazione";
 import {
   allineaRighe, cigValido, colonneCompatibili, cupValido, normalizzaRiferimenti, proponiDallaCommessa,
@@ -233,6 +234,11 @@ function recalculate(state: EditorState): EditorState {
   };
 }
 
+/** Il piano rate e la data mostrata in testata devono descrivere lo stesso pagamento. */
+function conScadenze(state: EditorState, scadenze: ScadenzaPagamento[]): EditorState {
+  return { ...state, scadenze_pagamento: scadenze, data_scadenza: primaScadenzaPiano(scadenze) };
+}
+
 // ─── Cambio cliente ──────────────────────────────────────────
 
 const DICITURA_SPLIT = /scissione dei pagamenti|17-ter/i;
@@ -325,11 +331,22 @@ function conRiferimentiAnagrafica(state: EditorState, anagraficaId: string | und
 export function editorReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "INIT":
-      return recalculate({ ...action.payload, _initialized: true });
+      // Un documento emesso conserva i valori salvati. Aprire il calendario
+      // non deve ricalcolare importi storici o cambiare i campi fiscali.
+      return action.payload.stato === "bozza"
+        ? recalculate({ ...action.payload, _initialized: true })
+        : { ...action.payload, _initialized: true };
     case "VERSIONE_SALVATA":
       return { ...state, version: action.version };
 
     case "SET_FIELD":
+      if (action.field === "data_scadenza") {
+        const data = typeof action.value === "string" ? action.value : "";
+        const rate = state.scadenze_pagamento ?? [];
+        return rate.length === 1
+          ? conScadenze(state, [{ ...rate[0], data_scadenza: data }])
+          : { ...state, data_scadenza: data };
+      }
       return recalculate({
         ...state,
         // Split tolto: la sua dicitura in causale non è più vera.
@@ -462,22 +479,23 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
 
     case "ADD_SCADENZA": {
       const scadenze = [...(state.scadenze_pagamento ?? []), action.scadenza];
-      return { ...state, scadenze_pagamento: scadenze };
+      return conScadenze(state, scadenze);
     }
 
     case "UPDATE_SCADENZA": {
       const scadenze = [...(state.scadenze_pagamento ?? [])];
       scadenze[action.index] = { ...scadenze[action.index], ...action.scadenza };
-      return { ...state, scadenze_pagamento: scadenze };
+      return conScadenze(state, scadenze);
     }
 
     case "REMOVE_SCADENZA": {
-      const scadenze = (state.scadenze_pagamento ?? []).filter((_, i) => i !== action.index);
-      return { ...state, scadenze_pagamento: scadenze };
+      const scadenze = (state.scadenze_pagamento ?? []).filter((_, i) => i !== action.index)
+        .map((r, i) => ({ ...r, numero_rata: i + 1 }));
+      return conScadenze(state, scadenze);
     }
 
     case "SET_SCADENZE":
-      return { ...state, scadenze_pagamento: action.scadenze };
+      return conScadenze(state, action.scadenze);
 
     default:
       return state;
@@ -493,6 +511,8 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initializedRef = useRef(false);
   const versioneRef = useRef<number | undefined>(undefined);
+  const persistitoRef = useRef<ReturnType<typeof buildSavePayload> | null>(null);
+  const originaleRef = useRef<DocumentoFiscale | undefined>(undefined);
   const conflittoRef = useRef(false);
   const [conflitto, setConflitto] = useState(false);
   const letturaRef = useRef(0);
@@ -509,6 +529,8 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
     if (azione.type === "INIT") {
       annullaAutosave();
       versioneRef.current = azione.payload.version;
+      persistitoRef.current = buildSavePayload(azione.payload);
+      originaleRef.current = azione.payload;
       conflittoRef.current = false;
       setConflitto(false);
       letturaRef.current += 1;
@@ -535,8 +557,16 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
       if (lettura !== letturaRef.current) throw new Error("Il documento è stato ricaricato. Riprova a salvare.");
       if (conflittoRef.current) throw new ConflittoDocumento();
       try {
-        const salvato = await mutateAsync({ ...buildSavePayload(documento), version: versioneRef.current });
+        const completo = buildSavePayload(documento);
+        // UPDATE OF attiva i trigger anche se il valore inviato è identico.
+        // Per una scadenza non reinviamo totali/serie/righe non modificati.
+        const prima = persistitoRef.current;
+        const modifiche = Object.fromEntries(Object.entries(completo).filter(([campo, valore]) =>
+          campo === "id" || !prima || JSON.stringify(valore) !== JSON.stringify(prima[campo as keyof typeof prima])));
+        const salvato = await mutateAsync({ ...modifiche, id: documento.id!, version: versioneRef.current, originale: originaleRef.current });
         if (lettura === letturaRef.current) {
+          persistitoRef.current = completo;
+          if (salvato?.id) originaleRef.current = salvato;
           if (salvato?.version != null) {
             versioneRef.current = salvato.version;
             aggiorna({ type: "VERSIONE_SALVATA", version: salvato.version });

@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Scadenze calcolate dalla data fattura: {data}": "Vencimientos calculados desde la fecha de factura: {data}",
+  "Data scadenza rata {numero}": "Fecha de vencimiento de la cuota {numero}",
+  "Importo rata {numero}": "Importe de la cuota {numero}",
+  "Giorni dalla fattura per la rata {numero}": "Días desde la factura para la cuota {numero}",
+  "Giorni dalla data fattura": "Días desde la fecha de factura",
+  "Modifica le date delle singole rate nella sezione Pagamento.": "Modifica las fechas de cada cuota en la sección Pago.",
+
   "Apri il computo e salvalo nel gestionale prima di duplicarlo.": "Abre el cómputo y guárdalo en el sistema antes de duplicarlo.",
   "La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.": "La copia se ha creado sin {numero} archivos adjuntos. Los archivos permanecen en el presupuesto original.",
 
