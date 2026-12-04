@@ -76,6 +76,11 @@ try {
   created = true;
   const setup = await make();
   await setup.query(readFileSync(fixture, "utf8"));
+  const inheritedPrivateUsage = (
+    await setup.query(
+      "SELECT has_schema_privilege('authenticated','private','USAGE') AS allowed",
+    )
+  ).rows[0].allowed;
   for (const [v, name] of [
     ["010000", "compatibility"],
     ["020000", "runtime"],
@@ -88,6 +93,7 @@ try {
     ["090000", "field_assignment_batch"],
     ["100000", "field_progress_reads"],
     ["110000", "field_progress_children"],
+    ["120000", "field_existing_phase_rpc"],
   ])
     await setup.query(
       readFileSync(
@@ -204,9 +210,19 @@ try {
   );
   assert.deepEqual(privileges.rows[0], {
     anonymous: false,
-    private_schema: false,
+    private_schema: inheritedPrivateUsage,
     authenticated: true,
   });
+  checks++;
+
+  assert.deepEqual(
+    (
+      await setup.query(
+        "SELECT has_table_privilege('authenticated','private.authorization_actions','SELECT') AS catalog,has_function_privilege('authenticated','private.authorization_build_snapshot(uuid,uuid)','EXECUTE') AS snapshot",
+      )
+    ).rows[0],
+    { catalog: false, snapshot: false },
+  );
   checks++;
 
   // Two simultaneous creates on a free plan cannot both pass the count.

@@ -87,3 +87,8 @@ CI 47274237887 del candidato 74b60c286 terminata: tutti i 16 job ordinari PASS, 
 
 
 Il controllo completo locale della 110000 è PASS zero (`typecheck-progress-children-v2.log`), con 52 HTTP e 14 browser PASS sulla copia definitiva. La rifinitura successiva distingue internamente assegnazione generale di lavoro e sola visibilità di coordinamento, senza attivare scritture o cambiare i cinque fatti precedenti. 354 test/26 file PASS e native 33 PASS; i controlli statici dei tre lettori Campo sono raccordati alle nuove facade e aggiunti alla CI. Le modifiche 050000/090000 sono a file di questa implementazione mai applicati, non a migrazioni live.
+
+
+## RPC legacy delle fasi in verifica
+
+120000 solo locale: adattamento mirato del frame pubblico campo_mie_fasi, con hash sorgente normalizzato, ACL e invoker invariati; ramo ereditato e servizio conservati. 360 test/26 file PASS, 42 test read, 57 HTTP, 14 browser e 34 verifiche native PASS. Nessuna readiness modificata. TypeScript completo ancora in corso e replay successivo necessario. Ramo remoto e4426f2ea in CI 47279100692; ultimi tre commit upstream di banca/WhatsApp da integrare dopo il checkpoint locale.

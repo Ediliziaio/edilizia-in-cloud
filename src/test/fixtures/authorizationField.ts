@@ -64,3 +64,25 @@ function historicalQuantityReader(): string {
     "grant execute on function public.campo_quantita_sottofasi(uuid) to authenticated, service_role;"
   );
 }
+/** Exact normalized public dispatcher frame; controlled legacy readers keep
+ * the fixture's native RLS. No production raw function is invoked here. */
+export const authorizationFieldLegacyPhaseReaderFixture = String.raw`
+GRANT USAGE ON SCHEMA private TO authenticated,service_role;
+-- Matches the live role metadata; this is only the isolated fixture.
+GRANT USAGE ON SCHEMA auth TO service_role;
+GRANT SELECT ON public.order_work_phases TO service_role;
+CREATE FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT coalesce(nullif(current_setting('authorization.test_restricted',true),'')::boolean,false)
+$$;
+GRANT EXECUTE ON FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) TO authenticated,service_role;
+CREATE FUNCTION public.commercial_guard_rpc_770001(p_order_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER AS $$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',f.id,'nome',f.name,'dal',f.start_date,'al',f.end_date,'tu',false,'squadra','Legacy team') ORDER BY f.position,f.id),'[]'::jsonb) FROM public.order_work_phases f WHERE f.order_id=p_order_id
+$$;
+REVOKE ALL ON FUNCTION public.commercial_guard_rpc_770001(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.commercial_guard_rpc_770001(uuid) TO authenticated,service_role;
+CREATE FUNCTION private.commercial_rls_rpc_770001(p_order_id uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER AS $$SELECT public.commercial_guard_rpc_770001(p_order_id)$$;
+GRANT EXECUTE ON FUNCTION private.commercial_rls_rpc_770001(uuid) TO authenticated,service_role;
+CREATE FUNCTION public.campo_mie_fasi(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path='' AS $function$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_770001($1); END IF;IF private.commercial_rpc_restricted(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_770001($1); ELSE RETURN public.commercial_guard_rpc_770001($1); END IF;END $function$;
+REVOKE ALL ON FUNCTION public.campo_mie_fasi(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.campo_mie_fasi(uuid) TO authenticated,service_role;
+`;

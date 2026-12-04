@@ -54,6 +54,8 @@ export async function verifyFieldHttp(db, rpc, check) {
     rpc(`authorization_field_${name}`, { _order: O }, { subject: U });
   const read = (order = O) =>
     rpc("authorization_field_phases", { _order: order }, { subject: U });
+  const existingPhases = () =>
+    rpc("campo_mie_fasi", { p_order_id: O }, { subject: U });
   const progress = (extra = {}) =>
     rpc(
       "authorization_field_progress",
@@ -75,6 +77,13 @@ export async function verifyFieldHttp(db, rpc, check) {
       },
     });
   const inherited = await read();
+  const oldInherited = await existingPhases();
+  check(
+    "Existing phase timeline retains its inherited rows and team metadata",
+    oldInherited.status === 200 &&
+      oldInherited.data.length === 2 &&
+      oldInherited.data.every((row) => row.squadra === "Legacy team"),
+  );
   check(
     "Field facade inherits native RLS-visible phases",
     inherited.status === 200 && inherited.data.length === 2,
@@ -176,6 +185,30 @@ export async function verifyFieldHttp(db, rpc, check) {
       !("importo_venduto" in assignedProgress.data.rows[0]),
   );
   const assigned = await read();
+  const oldAssigned = await existingPhases();
+  check(
+    "Existing public phase RPC honors the explicit assignment scope",
+    oldAssigned.status === 200 &&
+      oldAssigned.data.length === 1 &&
+      oldAssigned.data[0].id === F &&
+      oldAssigned.data[0].tu === true &&
+      !("importo_venduto" in oldAssigned.data[0]),
+  );
+  await db.query(
+    "UPDATE order_campo_assignments SET is_capocantiere=true WHERE order_id=$1 AND user_id=$2",
+    [O, U],
+  );
+  const coordinator = await existingPhases();
+  check(
+    "Coordination visibility does not mark unassigned work as personal execution",
+    coordinator.status === 200 &&
+      coordinator.data.length === 2 &&
+      coordinator.data.find((row) => row.id === F2)?.tu === false,
+  );
+  await db.query(
+    "UPDATE order_campo_assignments SET is_capocantiere=false WHERE order_id=$1 AND user_id=$2",
+    [O, U],
+  );
   check(
     "Verified operational projection contains only the assigned phase",
     assigned.status === 200 &&
@@ -254,6 +287,11 @@ export async function verifyFieldHttp(db, rpc, check) {
   await db.query("UPDATE profiles SET is_blocked=false WHERE id=$1", [U]);
   await db.query("DELETE FROM order_employees WHERE order_id=$1", [O]);
   const emptyProgress = await progress();
+  const oldRevoked = await existingPhases();
+  check(
+    "Existing phase RPC rechecks removed assignments",
+    oldRevoked.status === 403,
+  );
   const revokedChildren = await progressChildren();
   check(
     "Progress child continuation rechecks removed assignments",
@@ -284,6 +322,11 @@ export async function verifyFieldHttp(db, rpc, check) {
     [policy("deny"), U],
   );
   const denied = await read();
+  const oldDenied = await existingPhases();
+  check(
+    "Explicit phase denial closes the old timeline RPC too",
+    oldDenied.status === 403,
+  );
   check(
     "Explicit field denial is an HTTP authorization error",
     denied.status === 403 && denied.data.code === "42501",

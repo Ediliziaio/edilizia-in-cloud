@@ -12,6 +12,7 @@ import { authorizationLocationsFixture } from "../fixtures/authorizationLocation
 import {
   authorizationFieldFixture,
   authorizationFieldReadFixture,
+  authorizationFieldLegacyPhaseReaderFixture,
 } from "../fixtures/authorizationField";
 let db: PGlite;
 const O = "60000000-0000-4000-8000-000000000001",
@@ -110,6 +111,13 @@ beforeAll(async () => {
         "utf8",
       ),
     );
+  await db.exec(authorizationFieldLegacyPhaseReaderFixture);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290809120000_action_permissions_field_existing_phase_rpc.sql",
+      "utf8",
+    ),
+  );
   await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [U]);
   await q("INSERT INTO orders(id,company_id) VALUES($1,$2)", [O, A]);
   await q(
@@ -747,6 +755,154 @@ describe("bounded progress child projection", () => {
           "ROLLBACK TO SAVEPOINT invalid_children;RELEASE SAVEPOINT invalid_children",
         );
       }
+    }),
+  );
+});
+
+const existingPhases = () =>
+  val("SELECT public.campo_mie_fasi($1)", [O]) as Promise<
+    Record<string, unknown>[]
+  >;
+describe("finite adapter on the existing phase timeline RPC", () => {
+  it(
+    "keeps inherited data and native source denial on the original endpoint",
+    isolated(async () => {
+      await actor();
+      const rows = await existingPhases();
+      expect(rows.map((row) => row.id)).toEqual([F, F2]);
+      expect(
+        rows.every((row) => row.squadra === "Legacy team" && row.tu === false),
+      ).toBe(true);
+      await owner();
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await actor();
+      expect(await existingPhases()).toEqual([]);
+    }),
+  );
+  it(
+    "enforces positive phase scope and explicit denial on the old public name",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await override();
+      const rows = await existingPhases();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id: F,
+        nome: "Fase assegnata",
+        tu: true,
+        squadra: null,
+      });
+      expect(Object.keys(rows[0]).sort()).toEqual(
+        ["id", "nome", "dal", "al", "tu", "squadra"].sort(),
+      );
+      await override("deny");
+      await rejectsRead(existingPhases);
+    }),
+  );
+  it(
+    "does not mark coordination-only visibility as personal execution of every phase",
+    isolated(async () => {
+      await q("UPDATE order_campo_assignments SET is_capocantiere=true");
+      await override();
+      expect(
+        (await existingPhases()).map((row) => ({ id: row.id, tu: row.tu })),
+      ).toEqual([
+        { id: F, tu: true },
+        { id: F2, tu: false },
+      ]);
+      await owner();
+      await q("UPDATE order_campo_assignments SET da_lavori=false");
+      await actor();
+      expect((await existingPhases()).every((row) => row.tu === true)).toBe(
+        true,
+      );
+    }),
+  );
+  it(
+    "preserves trusted service dispatch and the original ACL/invoker boundary",
+    isolated(async () => {
+      await override("deny");
+      await owner();
+      await db.exec("SET ROLE service_role");
+      const legacy = await val(
+        "SELECT public.commercial_guard_rpc_770001($1)",
+        [O],
+      );
+      expect(await existingPhases()).toEqual(legacy);
+      await owner();
+      expect(
+        await val(
+          "SELECT prosecdef FROM pg_proc WHERE oid='public.campo_mie_fasi(uuid)'::regprocedure",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('anon','public.campo_mie_fasi(uuid)','EXECUTE')",
+        ),
+      ).toBe(false);
+      expect(
+        await val(
+          "SELECT has_function_privilege('authenticated','public.campo_mie_fasi(uuid)','EXECUTE')",
+        ),
+      ).toBe(true);
+      await q("SELECT set_config('authorization.test_restricted','true',true)");
+      await db.exec("SET ROLE service_role;SAVEPOINT original_role_guard");
+      await expect(existingPhases()).rejects.toMatchObject({
+        code: "42501",
+        message: "Authenticated resource-aware reader required",
+      });
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT original_role_guard;RELEASE SAVEPOINT original_role_guard",
+      );
+    }),
+  );
+  it(
+    "keeps positive field scope inside an owner call without entering the invoker dispatcher",
+    isolated(async () => {
+      await db.exec(
+        "CREATE FUNCTION private.authorization_test_owner_phases(uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS 'SELECT public.campo_mie_fasi($1)';REVOKE ALL ON FUNCTION private.authorization_test_owner_phases(uuid) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.authorization_test_owner_phases(uuid) TO authenticated",
+      );
+      await q("SELECT set_config('authorization.test_restricted','true',true)");
+      await override();
+      const rows = (await val(
+        "SELECT private.authorization_test_owner_phases($1)",
+        [O],
+      )) as Record<string, unknown>[];
+      expect(rows.map((row) => row.id)).toEqual([F]);
+      expect(rows[0].tu).toBe(true);
+    }),
+  );
+  it(
+    "refuses an unknown dispatcher body rather than replacing it with a generic wrapper",
+    isolated(async () => {
+      const original = await val(
+        "SELECT prosrc FROM pg_proc WHERE oid='public.campo_mie_fasi(uuid)'::regprocedure",
+      );
+      await db.exec("SAVEPOINT changed_source");
+      await db.exec(
+        "CREATE OR REPLACE FUNCTION public.campo_mie_fasi(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path='' AS 'BEGIN RETURN ''[]''::jsonb;END'",
+      );
+      const sql = readFileSync(
+        "supabase/migrations/20290809120000_action_permissions_field_existing_phase_rpc.sql",
+        "utf8",
+      );
+      await expect(
+        db.exec(
+          sql.slice(sql.indexOf("DO $guard$"), sql.lastIndexOf("COMMIT;")),
+        ),
+      ).rejects.toThrow(/source changed/);
+      await db.exec(
+        "ROLLBACK TO SAVEPOINT changed_source;RELEASE SAVEPOINT changed_source",
+      );
+      expect(
+        await val(
+          "SELECT prosrc FROM pg_proc WHERE oid='public.campo_mie_fasi(uuid)'::regprocedure",
+        ),
+      ).toBe(original);
     }),
   );
 });
