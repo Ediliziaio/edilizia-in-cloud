@@ -66,10 +66,12 @@ export class AutosalvaNota {
     return this.richiesta;
   };
   private async esegui() {
+    let tentata = false;
     try {
       while (this.snapshot.testo !== (this.base ?? "") && this.snapshot.stato !== "conflitto") {
         const testo = this.snapshot.testo;
         this.aggiorna({ stato: "salvataggio" });
+        tentata = true;
         if (!await this.scrivi({ base: this.base, testo })) {
           this.aggiorna({ stato: "conflitto" });
           return;
@@ -81,7 +83,7 @@ export class AutosalvaNota {
     } catch {
       this.aggiorna({ stato: "errore" });
     } finally {
-      if (this.snapshot.stato !== "errore") this.terminata();
+      if (tentata && this.snapshot.stato !== "errore") this.terminata();
     }
   }
 }
