@@ -11,6 +11,7 @@
   line-height: 1.5;
 }
 [role="dialog"].dialog-readable[data-ampiezza="spazio"] { width: min(1280px, calc(100vw - 48px)); }
+[role="dialog"].dialog-readable.scadenzario-documento-completo { width: min(1440px, calc(100vw - 48px)); }
 [role="dialog"].dialog-readable[data-ampiezza="conferma"] { width: min(640px, calc(100vw - 48px)); }
 .dialog-readable > *,
 .dialog-readable :is(form, [role="tabpanel"], fieldset) { min-width: 0; max-width: 100%; }
