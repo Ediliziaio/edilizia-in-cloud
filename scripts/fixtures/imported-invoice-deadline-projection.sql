@@ -10,9 +10,9 @@ INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,iss
  ('fa170000-0000-4000-a000-000000000030','fa170000-0000-4000-a000-000000000001','Synthetic customer','QA-FIC','2026-01-01','2026-01-31',1000,1000,0,0,'issued','invoice','fattureincloud',null),
  ('fa170000-0000-4000-a000-000000000031','fa170000-0000-4000-a000-000000000001','Synthetic customer','QA-XML','2026-01-01','2026-01-31',1000,1000,0,0,'issued','invoice','xml_import',null),
  ('fa170000-0000-4000-a000-000000000032','fa170000-0000-4000-a000-000000000001','Synthetic customer','QA-HISTORY','2026-01-01','2026-01-31',1000,1000,0,0,'paid','invoice','xml_import','2026-01-01');
-INSERT INTO public.scadenze(id,company_id,tipo,direction,description,invoice_id,amount,paid_amount,status,due_date,rata_numero)VALUES
- ('fa170000-0000-4000-a000-000000000070','fa170000-0000-4000-a000-000000000001','incasso_cliente','entrata','Synthetic FIFO first','fa170000-0000-4000-a000-000000000030',300,0,'pagata','2026-01-31',1),
- ('fa170000-0000-4000-a000-000000000071','fa170000-0000-4000-a000-000000000001','incasso_cliente','entrata','Synthetic FIFO next','fa170000-0000-4000-a000-000000000030',700,0,'da_pagare','2026-02-28',2);
+INSERT INTO public.scadenze(id,company_id,tipo,description,invoice_id,amount,paid_amount,status,due_date,rata_numero)VALUES
+ ('fa170000-0000-4000-a000-000000000070','fa170000-0000-4000-a000-000000000001','incasso_cliente','Synthetic FIFO first','fa170000-0000-4000-a000-000000000030',300,0,'pagata','2026-01-31',1),
+ ('fa170000-0000-4000-a000-000000000071','fa170000-0000-4000-a000-000000000001','incasso_cliente','Synthetic FIFO next','fa170000-0000-4000-a000-000000000030',700,0,'da_pagare','2026-02-28',2);
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL request.jwt.claim.sub='fa170000-0000-4000-a000-000000000010';
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa170000-0000-4000-a000-000000000010"}';SET LOCAL ROLE authenticated;
