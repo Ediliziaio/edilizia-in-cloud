@@ -184,6 +184,15 @@ try {
     ),
   );
   await setup.query(
+    readFileSync(
+      join(
+        root,
+        "supabase/migrations/20290810060000_action_permissions_field_progress_permissions.sql",
+      ),
+      "utf8",
+    ),
+  );
+  await setup.query(
     "CREATE ROLE authenticator LOGIN NOINHERIT;GRANT anon,authenticated,service_role TO authenticator",
   );
   if (process.env.EIC_AUTH_BROWSER_TEST === "1") {

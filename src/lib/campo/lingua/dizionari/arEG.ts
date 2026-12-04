@@ -71545,5 +71545,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "اتربطت إثباتات البنك: من غير تحصيل جديد",
   "Importo ancora da documentare in banca": "المبلغ اللي لسه محتاج إثبات بنكي",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "للفواتير المفتوحة بتتسجل الدفعة؛ وللفواتير اللي اتحصلت بيتربط إثبات البنك بس. للدفعات التانية الموجودة في اليومية، استخدم «اربط مدفوعات متسجلة».",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "تحديث التقدم بيكون حسب صلاحيات كل مرحلة. تقدر تكمل تسجيل ساعاتك.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "احذف الكميات والنسب بس من المسودة",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "المسودة فيها تقدم مش مسموح لك تسجله. تقدر تحتفظ بيها أو تحذف التقدم بس وتبعت ساعاتك.",
 };
 export default dizionario;

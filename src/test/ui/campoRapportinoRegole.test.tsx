@@ -24,7 +24,15 @@ const state = vi.hoisted(() => ({
   fasi: [] as unknown[], sottofasi: [] as unknown[],
   verificaErrore: false, verificaCaricamento: false,
   params: "", proposta: null as RapportinoVocaleDraft | null, modulo: undefined as ModuloSchema | undefined,
+  progressExplicit: false, progressPhases: {} as Record<string,boolean>, progressOrder:false,
 }));
+vi.mock('@/hooks/campo/useFieldProgressPermissions',()=>({useFieldProgressPermissions:()=>({
+  guardRequired:state.progressExplicit,
+  phaseAllowed:(id:string,native:boolean)=>state.progressExplicit?state.progressPhases[id]===true:native,
+  orderAllowed:(native:boolean)=>state.progressExplicit?state.progressOrder:native,
+  defaultPercentage:(id:string,current:number)=>state.progressExplicit&&state.progressPhases[id]!==true?0:current,
+  unavailable:false,checking:false,retry:vi.fn(),
+})}));
 vi.mock("@/lib/campo/sync-queue", async (importOriginal) => {
   const originale = await importOriginal<typeof import("@/lib/campo/sync-queue")>();
   return { ...originale, syncQueue: { ...originale.syncQueue, enqueue: async (voce: { payload: RapportoInCoda; operationId: string }) => {
@@ -96,6 +104,7 @@ beforeEach(() => {
   state.fasi = []; state.sottofasi = [];
   state.verificaErrore = false; state.verificaCaricamento = false;
   state.params = ""; state.proposta = null; state.modulo = undefined;
+  state.progressExplicit=false;state.progressPhases={};state.progressOrder=false;
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-09-24T15:00:00+02:00"));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -610,6 +619,50 @@ describe("Le sottofasi nel rapportino del capocantiere", () => {
     await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
       fasi_lavorate: [{ phase_id: "f1", percentuale: 67, sottofasi_fatte: ["s2"], sottofasi_lavorate: ["s3"], nome: "Impianto elettrico" }],
     })));
+  });
+});
+
+describe('Permesso di avanzamento distinto da ore e bozze',()=>{
+  const phases=()=>{
+    state.fasi=[{id:'f1',name:'Massetti',status:'in_corso',percentuale:40},{id:'f2',name:'Infissi',status:'in_corso',percentuale:10}];
+  };
+  const start=()=>{
+    const view=render(<CampoRapportino/>);
+    fireEvent.change(ore()!,{target:{value:'8'}});
+    fireEvent.change(screen.getByLabelText('Lavori svolti nella giornata'),{target:{value:'Descrizione da conservare'}});
+    avanti();return view;
+  };
+  it('un diniego non blocca le ore o i riferimenti alle fasi',async()=>{
+    phases();state.progressExplicit=true;start();
+    fireEvent.click(screen.getByRole('button',{name:'Massetti'}));
+    expect(screen.getByRole('slider')).toBeDisabled();
+    invia();await waitFor(()=>expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ore_lavorate:8,descrizione_lavori:'Descrizione da conservare',fasi_lavorate:[{phase_id:'f1',percentuale:0,nome:'Massetti'}]})));
+  });
+  it('abilita solo la fase effettivamente autorizzata',async()=>{
+    phases();state.progressExplicit=true;state.progressPhases={f1:true};start();
+    fireEvent.click(screen.getByRole('button',{name:'Massetti'}));fireEvent.click(screen.getByRole('button',{name:'Infissi'}));
+    const sliders=screen.getAllByRole('slider');expect(sliders[0]).toBeEnabled();expect(sliders[1]).toBeDisabled();
+    fireEvent.change(sliders[0],{target:{value:'55'}});invia();
+    await waitFor(()=>expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({fasi_lavorate:[{phase_id:'f1',percentuale:55,nome:'Massetti'},{phase_id:'f2',percentuale:0,nome:'Infissi'}]})));
+  });
+  it('la revoca conserva la bozza e richiede un gesto esplicito per togliere solo gli avanzamenti',async()=>{
+    phases();const view=start();fireEvent.click(screen.getByRole('button',{name:'Massetti'}));fireEvent.change(screen.getByRole('slider'),{target:{value:'65'}});
+    state.progressExplicit=true;view.rerender(<CampoRapportino/>);
+    expect(screen.getByRole('slider')).toBeDisabled();invia();
+    const {toast}=await import('sonner');await waitFor(()=>expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('bozza contiene un avanzamento non autorizzato')));
+    expect(state.insert).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Massetti'})).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(screen.getByRole('button',{name:'Rimuovi solo quantità e percentuali dalla bozza'}));invia();
+    await waitFor(()=>expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ore_lavorate:8,descrizione_lavori:'Descrizione da conservare',fasi_lavorate:[{phase_id:'f1',percentuale:0,nome:'Massetti'}]})));
+  });
+  it('un permesso quantitativo non concede la conferma firmata del cliente',()=>{
+    phases();state.role={isCapocantiere:false,esisteCapo:true};state.progressExplicit=true;state.progressPhases={f1:true};render(<CampoRapportino tipo="client"/>);
+    expect(screen.getByRole('alert')).toHaveTextContent('gestita dal capocantiere');expect(screen.getByRole('button',{name:'Avanti'})).toBeDisabled();
+  });
+  it('il diniego delle quantità lascia separate le spunte di completamento',async()=>{
+    state.fasi=[{id:'f1',name:'Massetti',status:'in_corso',percentuale:0}];state.sottofasi=[{id:'s1',phase_id:'f1',name:'Posa',position:0,peso:1,fatta:false,fatta_il:null,percentuale:0}];
+    state.progressExplicit=true;start();fireEvent.click(screen.getByRole('button',{name:'Massetti'}));
+    const done=screen.getByRole('button',{name:'Posa: finita'});expect(done).toBeEnabled();fireEvent.click(done);invia();
+    await waitFor(()=>expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({fasi_lavorate:[{phase_id:'f1',percentuale:100,sottofasi_fatte:['s1'],nome:'Massetti'}]})));
   });
 });
 

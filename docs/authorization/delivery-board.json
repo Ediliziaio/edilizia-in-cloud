@@ -1,0 +1,3499 @@
+{
+  "version": 1,
+  "activeBlock": "checkpoint",
+  "totalActions": 402,
+  "totalResources": 92,
+  "verifiedActions": 6,
+  "pendingActions": 396,
+  "blocks": [
+    {
+      "id": "checkpoint",
+      "order": 0,
+      "label": "Congelare e verificare il candidato attuale",
+      "groups": [],
+      "deliverable": "Checkpoint riproducibile, tipi corretti e limiti espliciti; nessuna nuova funzionalità durante la chiusura.",
+      "total": 0,
+      "verified": 0
+    },
+    {
+      "id": "organization",
+      "order": 1,
+      "label": "Organizzazione, configurazioni e accessi",
+      "groups": [
+        "struttura",
+        "impostazioni",
+        "personale",
+        "formazione",
+        "agenda"
+      ],
+      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
+      "total": 99,
+      "verified": 6
+    },
+    {
+      "id": "operations",
+      "order": 2,
+      "label": "Operatività cantieri",
+      "groups": [
+        "commesse",
+        "lavori",
+        "acquisti",
+        "magazzino",
+        "assistenza",
+        "sicurezza"
+      ],
+      "deliverable": "Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti.",
+      "total": 97,
+      "verified": 0
+    },
+    {
+      "id": "finance",
+      "order": 3,
+      "label": "Finanza e amministrazione",
+      "groups": [
+        "fatture",
+        "contabilita",
+        "analisi"
+      ],
+      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati.",
+      "total": 53,
+      "verified": 0
+    },
+    {
+      "id": "communications",
+      "order": 4,
+      "label": "Comunicazioni e documenti",
+      "groups": [
+        "email",
+        "chat",
+        "comunicazioni",
+        "documenti"
+      ],
+      "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria.",
+      "total": 57,
+      "verified": 0
+    },
+    {
+      "id": "sales",
+      "order": 5,
+      "label": "Clienti, vendite e listini",
+      "groups": [
+        "clienti",
+        "vendite",
+        "listino"
+      ],
+      "deliverable": "Clienti, pipeline e opportunità, preventivi/contratti, listini, sconti e provvigioni con ambiti distinti.",
+      "total": 78,
+      "verified": 0
+    },
+    {
+      "id": "automation",
+      "order": 6,
+      "label": "Automazioni e AI",
+      "groups": [
+        "automazioni"
+      ],
+      "deliverable": "Operazioni manuali, lavori accodati, attori dei servizi e processi interni verificati separatamente.",
+      "total": 18,
+      "verified": 0
+    }
+  ],
+  "groups": [
+    {
+      "id": "commesse",
+      "label": "Commesse",
+      "block": "operations",
+      "total": 15,
+      "verified": 0
+    },
+    {
+      "id": "lavori",
+      "label": "Fasi e rapportini",
+      "block": "operations",
+      "total": 20,
+      "verified": 0
+    },
+    {
+      "id": "acquisti",
+      "label": "Materiali e acquisti",
+      "block": "operations",
+      "total": 19,
+      "verified": 0
+    },
+    {
+      "id": "magazzino",
+      "label": "Magazzino e mezzi",
+      "block": "operations",
+      "total": 15,
+      "verified": 0
+    },
+    {
+      "id": "assistenza",
+      "label": "Assistenza e manutenzione",
+      "block": "operations",
+      "total": 15,
+      "verified": 0
+    },
+    {
+      "id": "sicurezza",
+      "label": "Sicurezza e subappalti",
+      "block": "operations",
+      "total": 13,
+      "verified": 0
+    },
+    {
+      "id": "clienti",
+      "label": "Clienti e contatti",
+      "block": "sales",
+      "total": 15,
+      "verified": 0
+    },
+    {
+      "id": "vendite",
+      "label": "Opportunità e preventivi",
+      "block": "sales",
+      "total": 42,
+      "verified": 0
+    },
+    {
+      "id": "comunicazioni",
+      "label": "SMS, WhatsApp e reputazione",
+      "block": "communications",
+      "total": 11,
+      "verified": 0
+    },
+    {
+      "id": "email",
+      "label": "Email, caselle e mittenti",
+      "block": "communications",
+      "total": 21,
+      "verified": 0
+    },
+    {
+      "id": "chat",
+      "label": "Chat del team e Silvio",
+      "block": "communications",
+      "total": 10,
+      "verified": 0
+    },
+    {
+      "id": "fatture",
+      "label": "Fatturazione",
+      "block": "finance",
+      "total": 9,
+      "verified": 0
+    },
+    {
+      "id": "contabilita",
+      "label": "Pagamenti e contabilità",
+      "block": "finance",
+      "total": 22,
+      "verified": 0
+    },
+    {
+      "id": "analisi",
+      "label": "Costi, margini e report",
+      "block": "finance",
+      "total": 22,
+      "verified": 0
+    },
+    {
+      "id": "personale",
+      "label": "Personale",
+      "block": "organization",
+      "total": 13,
+      "verified": 0
+    },
+    {
+      "id": "struttura",
+      "label": "Sedi, utenti e accessi",
+      "block": "organization",
+      "total": 33,
+      "verified": 6
+    },
+    {
+      "id": "formazione",
+      "label": "Formazione",
+      "block": "organization",
+      "total": 11,
+      "verified": 0
+    },
+    {
+      "id": "agenda",
+      "label": "Attività e calendari",
+      "block": "organization",
+      "total": 14,
+      "verified": 0
+    },
+    {
+      "id": "listino",
+      "label": "Listini e condizioni",
+      "block": "sales",
+      "total": 21,
+      "verified": 0
+    },
+    {
+      "id": "documenti",
+      "label": "Documenti e firme",
+      "block": "communications",
+      "total": 15,
+      "verified": 0
+    },
+    {
+      "id": "impostazioni",
+      "label": "Configurazioni",
+      "block": "organization",
+      "total": 28,
+      "verified": 0
+    },
+    {
+      "id": "automazioni",
+      "label": "Automazioni e AI",
+      "block": "automation",
+      "total": 18,
+      "verified": 0
+    }
+  ],
+  "resources": [
+    {
+      "resource": "Cruscotto Economico",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_cruscotto.1",
+          "label": "Consultare indicatori",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_cruscotto.2",
+          "label": "Filtrare indicatori",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_cruscotto.3",
+          "label": "Consultare dettagli autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Controllo di Gestione",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_controllo_gestione.1",
+          "label": "Consultare conto economico",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_controllo_gestione.2",
+          "label": "Consultare KPI",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_controllo_gestione.3",
+          "label": "Consultare dettaglio economico autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Registra approvazioni varianti",
+      "group": "commesse",
+      "block": "operations",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_approve_variations.1",
+          "label": "Registrare copia firmata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_approve_variations.2",
+          "label": "Confermare approvazione variante",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Dashboard",
+      "group": "analisi",
+      "block": "finance",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_dashboard.1",
+          "label": "Consultare pagina iniziale",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_dashboard.2",
+          "label": "Consultare riepiloghi autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Ordini e Commesse",
+      "group": "commesse",
+      "block": "operations",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_orders.1",
+          "label": "Consultare elenco e dettaglio",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_orders.2",
+          "label": "Creare commessa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_orders.3",
+          "label": "Modificare commessa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_orders.4",
+          "label": "Archiviare commessa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_orders.5",
+          "label": "Gestire anagrafica minima necessaria",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_orders.6",
+          "label": "Assegnare responsabili",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Importi di vendita",
+      "group": "commesse",
+      "block": "operations",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_order_amounts.1",
+          "label": "Consultare prezzi di vendita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_order_amounts.2",
+          "label": "Consultare importi contrattuali",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_order_amounts.3",
+          "label": "Consultare totali autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Solo stato degli incassi",
+      "group": "commesse",
+      "block": "operations",
+      "total": 1,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_order_payment_status.1",
+          "label": "Consultare stato incassi senza importi",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Elimina Ordini",
+      "group": "commesse",
+      "block": "operations",
+      "total": 1,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_delete_orders.1",
+          "label": "Eliminare commessa nel rispetto dei vincoli",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Magazzino",
+      "group": "magazzino",
+      "block": "operations",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_warehouse.1",
+          "label": "Consultare giacenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_warehouse.2",
+          "label": "Registrare carico",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_warehouse.3",
+          "label": "Registrare scarico",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_warehouse.4",
+          "label": "Trasferire materiali",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_warehouse.5",
+          "label": "Rettificare giacenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_warehouse.6",
+          "label": "Gestire catalogo articoli",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Operai",
+      "group": "personale",
+      "block": "organization",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_operai.1",
+          "label": "Consultare rubrica operativa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_operai.2",
+          "label": "Consultare impiego nei cantieri",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_operai.3",
+          "label": "Gestire dati operativi del lavoratore",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Mezzi e attrezzature",
+      "group": "magazzino",
+      "block": "operations",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_mezzi.1",
+          "label": "Consultare mezzi",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_mezzi.2",
+          "label": "Creare mezzo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_mezzi.3",
+          "label": "Modificare mezzo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_mezzi.4",
+          "label": "Assegnare mezzo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_mezzi.5",
+          "label": "Registrare manutenzione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_mezzi.6",
+          "label": "Archiviare mezzo",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Calendario lavori",
+      "group": "lavori",
+      "block": "operations",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_calendar.1",
+          "label": "Consultare calendario lavori",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_calendar.2",
+          "label": "Pianificare lavoro",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_calendar.3",
+          "label": "Spostare lavoro",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_calendar.4",
+          "label": "Assegnare persone",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_calendar.5",
+          "label": "Rimuovere pianificazione",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Clienti",
+      "group": "clienti",
+      "block": "sales",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_customers.1",
+          "label": "Consultare clienti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_customers.2",
+          "label": "Creare cliente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_customers.3",
+          "label": "Modificare cliente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_customers.4",
+          "label": "Archiviare cliente",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Esporta Clienti",
+      "group": "clienti",
+      "block": "sales",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_export_clients.1",
+          "label": "Esportare clienti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_export_clients.2",
+          "label": "Esportare contatti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_export_clients.3",
+          "label": "Esportare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_export_clients.4",
+          "label": "Esportare preventivi",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Ticket Assistenza",
+      "group": "assistenza",
+      "block": "operations",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_tickets.1",
+          "label": "Consultare ticket",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tickets.2",
+          "label": "Aprire ticket",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tickets.3",
+          "label": "Modificare ticket",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tickets.4",
+          "label": "Assegnare ticket",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tickets.5",
+          "label": "Chiudere ticket",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Interventi",
+      "group": "assistenza",
+      "block": "operations",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_interventi.1",
+          "label": "Consultare interventi",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_interventi.2",
+          "label": "Programmare intervento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_interventi.3",
+          "label": "Assegnare intervento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_interventi.4",
+          "label": "Eseguire intervento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_interventi.5",
+          "label": "Chiudere intervento",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Manutenzione",
+      "group": "assistenza",
+      "block": "operations",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_manutenzione.1",
+          "label": "Consultare piani",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_manutenzione.2",
+          "label": "Creare piano",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_manutenzione.3",
+          "label": "Modificare piano",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_manutenzione.4",
+          "label": "Programmare manutenzione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_manutenzione.5",
+          "label": "Archiviare piano",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Sicurezza Cantiere",
+      "group": "sicurezza",
+      "block": "operations",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_sicurezza_cantiere.1",
+          "label": "Consultare documenti sicurezza",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sicurezza_cantiere.2",
+          "label": "Caricare documenti sicurezza",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sicurezza_cantiere.3",
+          "label": "Gestire scadenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sicurezza_cantiere.4",
+          "label": "Gestire PSC nei limiti del ruolo",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Subappaltatori",
+      "group": "sicurezza",
+      "block": "operations",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_subappaltatori.1",
+          "label": "Consultare scheda tecnica",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori.2",
+          "label": "Consultare contratto autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori.3",
+          "label": "Consultare SAL",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori.4",
+          "label": "Consultare verbali",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Firma Elettronica (FEA)",
+      "group": "documenti",
+      "block": "communications",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_firma_elettronica.1",
+          "label": "Consultare pratiche firma",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_firma_elettronica.2",
+          "label": "Preparare richiesta firma",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_firma_elettronica.3",
+          "label": "Inviare richiesta firma",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_firma_elettronica.4",
+          "label": "Consultare esito e documento firmato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_firma_elettronica.5",
+          "label": "Annullare richiesta dove consentito",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Validare i materiali",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_validate_bom.1",
+          "label": "Consultare materiali",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_validate_bom.2",
+          "label": "Correggere quantità e specifiche",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_validate_bom.3",
+          "label": "Validare materiali",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_validate_bom.4",
+          "label": "Rifiutare con nota",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_validate_bom.5",
+          "label": "Approvare scomposizione proposta",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Ufficio acquisti",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 8,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_manage_purchasing.1",
+          "label": "Consultare materiali validati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.2",
+          "label": "Richiedere offerte",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.3",
+          "label": "Confrontare offerte",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.4",
+          "label": "Scegliere fornitore",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.5",
+          "label": "Creare ordine acquisto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.6",
+          "label": "Modificare ordine acquisto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.7",
+          "label": "Confermare ordine",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_purchasing.8",
+          "label": "Registrare ricezione",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Documenti mensili subappaltatori",
+      "group": "sicurezza",
+      "block": "operations",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_subappaltatori_amministrazione.1",
+          "label": "Consultare fascicolo mensile",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.2",
+          "label": "Caricare documento amministrativo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.3",
+          "label": "Verificare documento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.4",
+          "label": "Sostituire documento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_subappaltatori_amministrazione.5",
+          "label": "Consultare stato adempimenti",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Fatturazione",
+      "group": "fatture",
+      "block": "finance",
+      "total": 9,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_billing.1",
+          "label": "Consultare fatture",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.2",
+          "label": "Creare bozza fattura",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.3",
+          "label": "Modificare fattura nei limiti dello stato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.4",
+          "label": "Emettere fattura",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.5",
+          "label": "Inviare a SDI",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.6",
+          "label": "Recuperare invio consentito",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.7",
+          "label": "Creare nota di credito",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.8",
+          "label": "Eliminare solo bozza consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_billing.9",
+          "label": "Esportare documento fiscale",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Scadenzario",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_scadenzario.1",
+          "label": "Consultare scadenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_scadenzario.2",
+          "label": "Creare scadenza autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_scadenzario.3",
+          "label": "Modificare scadenza autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_scadenzario.4",
+          "label": "Consultare dettaglio collegato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Tesoreria: conti e movimenti",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_tesoreria.1",
+          "label": "Consultare conti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tesoreria.2",
+          "label": "Consultare movimenti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tesoreria.3",
+          "label": "Registrare movimento autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_tesoreria.4",
+          "label": "Collegare movimento autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Saldi bancari e liquidità",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_bank_balances.1",
+          "label": "Consultare saldo conto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_bank_balances.2",
+          "label": "Consultare liquidità aggregata",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Riconciliazione bancaria",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_reconcile_bank_transactions.1",
+          "label": "Associare movimento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_reconcile_bank_transactions.2",
+          "label": "Scollegare movimento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_reconcile_bank_transactions.3",
+          "label": "Confermare riconciliazione",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Prima Nota e Contabilità",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_prima_nota.1",
+          "label": "Consultare prima nota",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_prima_nota.2",
+          "label": "Registrare movimento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_prima_nota.3",
+          "label": "Modificare registrazione consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_prima_nota.4",
+          "label": "Stornare registrazione consentita",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Costi",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_costs.1",
+          "label": "Consultare costi aggregati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_costs.2",
+          "label": "Consultare dettaglio costi autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_costs.3",
+          "label": "Consultare costo del personale aggregato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Previsionale",
+      "group": "analisi",
+      "block": "finance",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_forecast.1",
+          "label": "Consultare previsione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_forecast.2",
+          "label": "Consultare scenari autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Report Finanziari",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_financial_reports.1",
+          "label": "Consultare report del dominio autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_financial_reports.2",
+          "label": "Consultare dettagli autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_financial_reports.3",
+          "label": "Esportare report se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Visualizza Margini",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_margins.1",
+          "label": "Consultare margine aggregato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_margins.2",
+          "label": "Consultare margine per commessa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_margins.3",
+          "label": "Consultare dettaglio autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Gestione Pagamenti",
+      "group": "contabilita",
+      "block": "finance",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_manage_payments.1",
+          "label": "Registrare incasso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_payments.2",
+          "label": "Registrare pagamento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_payments.3",
+          "label": "Stornare incasso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_payments.4",
+          "label": "Stornare pagamento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_payments.5",
+          "label": "Collegare documento e movimento",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Gestione Fornitori",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_manage_suppliers.1",
+          "label": "Consultare fornitore",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_suppliers.2",
+          "label": "Creare fornitore",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_suppliers.3",
+          "label": "Modificare fornitore",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_suppliers.4",
+          "label": "Archiviare fornitore",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Personale & HR",
+      "group": "personale",
+      "block": "organization",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_persone.1",
+          "label": "Consultare rubrica organizzativa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_persone.2",
+          "label": "Gestire presenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_persone.3",
+          "label": "Gestire richieste e assenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_persone.4",
+          "label": "Consultare documenti individuali autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_persone.5",
+          "label": "Gestire documenti individuali autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_persone.6",
+          "label": "Gestire candidati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_persone.7",
+          "label": "Gestire assegnazioni organizzative",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Schede dei dipendenti",
+      "group": "personale",
+      "block": "organization",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_employees.1",
+          "label": "Consultare scheda dipendente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_employees.2",
+          "label": "Consultare tariffe individuali se autorizzate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_employees.3",
+          "label": "Consultare dati retributivi se autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Elenco utenti",
+      "group": "struttura",
+      "block": "organization",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_users.1",
+          "label": "Consultare elenco utenti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_users.2",
+          "label": "Consultare stato account autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Giornale Lavori",
+      "group": "lavori",
+      "block": "operations",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_giornale_lavori.1",
+          "label": "Consultare giornale",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.2",
+          "label": "Compilare rapportino proprio",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.3",
+          "label": "Modificare bozza propria",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.4",
+          "label": "Inviare rapportino",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.5",
+          "label": "Consultare rapportini altrui autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.6",
+          "label": "Approvare rapportino se autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.7",
+          "label": "Rifiutare con motivazione",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Formazione (fruizione corsi)",
+      "group": "formazione",
+      "block": "organization",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_formazione.1",
+          "label": "Consultare corsi assegnati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_formazione.2",
+          "label": "Fruire corso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_formazione.3",
+          "label": "Consultare proprio avanzamento",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Portale corsi (gestione)",
+      "group": "formazione",
+      "block": "organization",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_manage_portal.1",
+          "label": "Creare corso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_portal.2",
+          "label": "Modificare corso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_portal.3",
+          "label": "Pubblicare corso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_portal.4",
+          "label": "Assegnare corso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_portal.5",
+          "label": "Gestire portale formativo",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Dashboard Call Center",
+      "group": "vendite",
+      "block": "sales",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_callcenter_dashboard.1",
+          "label": "Consultare coda propria",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_callcenter_dashboard.2",
+          "label": "Consultare indicatori autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_callcenter_dashboard.3",
+          "label": "Aprire contatto autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Dashboard Marketing",
+      "group": "vendite",
+      "block": "sales",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_dashboard.1",
+          "label": "Consultare indicatori marketing",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_dashboard.2",
+          "label": "Consultare dettaglio autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Contatti CRM",
+      "group": "clienti",
+      "block": "sales",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_contacts.1",
+          "label": "Consultare contatti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_contacts.2",
+          "label": "Creare contatto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_contacts.3",
+          "label": "Modificare contatto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_contacts.4",
+          "label": "Assegnare contatto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_contacts.5",
+          "label": "Importare contatti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_contacts.6",
+          "label": "Archiviare contatto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_contacts.7",
+          "label": "Eliminare contatto consentito",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Opportunità",
+      "group": "vendite",
+      "block": "sales",
+      "total": 8,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_opportunities.1",
+          "label": "Consultare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.2",
+          "label": "Creare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.3",
+          "label": "Modificare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.4",
+          "label": "Spostare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.5",
+          "label": "Assegnare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.6",
+          "label": "Archiviare opportunità",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.7",
+          "label": "Eliminare opportunità consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_opportunities.8",
+          "label": "Usare simulatore autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Preventivi",
+      "group": "vendite",
+      "block": "sales",
+      "total": 9,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_preventivi.1",
+          "label": "Consultare preventivo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.2",
+          "label": "Creare preventivo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.3",
+          "label": "Modificare bozza",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.4",
+          "label": "Inviare preventivo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.5",
+          "label": "Richiedere firma",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.6",
+          "label": "Registrare accettazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.7",
+          "label": "Revisionare preventivo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.8",
+          "label": "Convertire secondo autorizzazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_preventivi.9",
+          "label": "Consultare contratto autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Approva Sconti",
+      "group": "vendite",
+      "block": "sales",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_approve_discounts.1",
+          "label": "Approvare sconto oltre soglia",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_approve_discounts.2",
+          "label": "Impostare sconto nei limiti autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Sopralluoghi",
+      "group": "vendite",
+      "block": "sales",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_sopralluoghi.1",
+          "label": "Consultare sopralluogo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sopralluoghi.2",
+          "label": "Creare sopralluogo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sopralluoghi.3",
+          "label": "Modificare sopralluogo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sopralluoghi.4",
+          "label": "Assegnare tecnico",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sopralluoghi.5",
+          "label": "Compilare rilievo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sopralluoghi.6",
+          "label": "Confermare esito",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Attività",
+      "group": "agenda",
+      "block": "organization",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_activities.1",
+          "label": "Consultare proprie attività",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_activities.2",
+          "label": "Creare attività",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_activities.3",
+          "label": "Modificare attività",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_activities.4",
+          "label": "Assegnare attività",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_activities.5",
+          "label": "Completare attività",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Appuntamenti",
+      "group": "agenda",
+      "block": "organization",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_appointments.1",
+          "label": "Consultare appuntamenti autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_appointments.2",
+          "label": "Creare appuntamento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_appointments.3",
+          "label": "Modificare appuntamento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_appointments.4",
+          "label": "Assegnare appuntamento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_appointments.5",
+          "label": "Annullare appuntamento",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Email Marketing",
+      "group": "email",
+      "block": "communications",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_email.1",
+          "label": "Consultare campagne ed esiti autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_email.2",
+          "label": "Creare e modificare una campagna email",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_email.3",
+          "label": "Inviare una campagna autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_email.4",
+          "label": "Consultare esiti e disiscrizioni",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "SMS Marketing",
+      "group": "comunicazioni",
+      "block": "communications",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_sms_marketing.1",
+          "label": "Preparare campagna SMS",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sms_marketing.2",
+          "label": "Inviare SMS autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sms_marketing.3",
+          "label": "Consultare esiti SMS",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "WhatsApp",
+      "group": "comunicazioni",
+      "block": "communications",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_whatsapp.1",
+          "label": "Consultare conversazioni autorizzate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_whatsapp.2",
+          "label": "Inviare messaggio autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_whatsapp.3",
+          "label": "Gestire coda autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_whatsapp.4",
+          "label": "Configurare canale se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Sales OS",
+      "group": "vendite",
+      "block": "sales",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_sales_os.1",
+          "label": "Consultare analisi vendite autorizzate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_sales_os.2",
+          "label": "Gestire elementi del modulo autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Reportistica Marketing",
+      "group": "analisi",
+      "block": "finance",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_reports.1",
+          "label": "Consultare report marketing",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_reports.2",
+          "label": "Consultare statistiche autorizzate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_reports.3",
+          "label": "Esportare report se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Reputazione",
+      "group": "comunicazioni",
+      "block": "communications",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_reputazione.1",
+          "label": "Consultare recensioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_reputazione.2",
+          "label": "Preparare risposta",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_reputazione.3",
+          "label": "Pubblicare risposta autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_reputazione.4",
+          "label": "Gestire richieste recensione",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Automazioni",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_automazioni.1",
+          "label": "Consultare automazioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_automazioni.2",
+          "label": "Creare flusso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_automazioni.3",
+          "label": "Modificare flusso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_automazioni.4",
+          "label": "Attivare o sospendere flusso",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_automazioni.5",
+          "label": "Consultare esecuzioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_automazioni.6",
+          "label": "Ritentare esecuzione autorizzata",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Agenti AI",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_marketing_ai_agent.1",
+          "label": "Consultare agenti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_ai_agent.2",
+          "label": "Configurare agente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_ai_agent.3",
+          "label": "Attivare agente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_marketing_ai_agent.4",
+          "label": "Consultare risultati autorizzati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Render AI",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_render_ai.1",
+          "label": "Consultare render autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_render_ai.2",
+          "label": "Generare render",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_render_ai.3",
+          "label": "Gestire propri risultati",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Profilo Aziendale",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_profile.1",
+          "label": "Consultare anagrafica azienda",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_profile.2",
+          "label": "Modificare anagrafica",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_profile.3",
+          "label": "Modificare branding",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_profile.4",
+          "label": "Modificare dati fiscali autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_profile.5",
+          "label": "Configurare portale clienti",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Listino & Prezzi (tutto)",
+      "group": "listino",
+      "block": "sales",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_pricing.1",
+          "label": "Consultare listino",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_pricing.2",
+          "label": "Creare voce",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_pricing.3",
+          "label": "Modificare voce",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_pricing.4",
+          "label": "Importare listino",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_pricing.5",
+          "label": "Archiviare voce",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_pricing.6",
+          "label": "Gestire modelli di preventivo",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Contratti e condizioni",
+      "group": "listino",
+      "block": "sales",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_condizioni.1",
+          "label": "Consultare modelli condizioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_condizioni.2",
+          "label": "Creare modello",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_condizioni.3",
+          "label": "Modificare modello",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_condizioni.4",
+          "label": "Archiviare modello",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Riscrivere le condizioni su un documento",
+      "group": "listino",
+      "block": "sales",
+      "total": 1,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_riscrivere_condizioni.1",
+          "label": "Riscrivere condizioni del singolo documento autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Modelli preventivi e contratti · Sconti",
+      "group": "listino",
+      "block": "sales",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_scontistica.1",
+          "label": "Consultare fasce sconto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_scontistica.2",
+          "label": "Modificare fasce sconto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_scontistica.3",
+          "label": "Gestire limiti dei venditori",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Finanziamenti",
+      "group": "listino",
+      "block": "sales",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_finanziamenti.1",
+          "label": "Consultare finanziamenti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_finanziamenti.2",
+          "label": "Gestire finanziarie",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_finanziamenti.3",
+          "label": "Gestire tassi e piani",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Listino · Kit e pacchetti",
+      "group": "listino",
+      "block": "sales",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_bundle.1",
+          "label": "Consultare kit",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_bundle.2",
+          "label": "Creare kit",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_bundle.3",
+          "label": "Modificare kit",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_bundle.4",
+          "label": "Archiviare kit",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Personalizzazione",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_customization.1",
+          "label": "Gestire tag",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_customization.2",
+          "label": "Gestire campi personalizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_customization.3",
+          "label": "Gestire form",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_customization.4",
+          "label": "Gestire sequenze",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_customization.5",
+          "label": "Configurare calendari CRM",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_customization.6",
+          "label": "Gestire personalizzazione AI",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Configurazione Ordini",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_orders.1",
+          "label": "Configurare stati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_orders.2",
+          "label": "Gestire modelli fasi",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_orders.3",
+          "label": "Gestire modelli pagamenti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_orders.4",
+          "label": "Configurare cartelle",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_orders.5",
+          "label": "Configurare rapportini",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_orders.6",
+          "label": "Configurare squadre e calendari",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_orders.7",
+          "label": "Gestire codici QR",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Fornitori",
+      "group": "acquisti",
+      "block": "operations",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_suppliers.1",
+          "label": "Consultare configurazione fornitori",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_suppliers.2",
+          "label": "Modificare configurazione fornitori",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Persone & Accessi",
+      "group": "struttura",
+      "block": "organization",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_people.1",
+          "label": "Consultare organizzazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_people.2",
+          "label": "Gestire team",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_people.3",
+          "label": "Gestire notifiche dei colleghi",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Integrazioni & Canali",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_integrations.1",
+          "label": "Consultare stato integrazioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_integrations.2",
+          "label": "Configurare integrazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_integrations.3",
+          "label": "Gestire webhook",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_integrations.4",
+          "label": "Gestire credenziali autorizzate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_integrations.5",
+          "label": "Configurare telefonia",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_integrations.6",
+          "label": "Configurare firma elettronica",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Sicurezza & Privacy",
+      "group": "struttura",
+      "block": "organization",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_settings_security.1",
+          "label": "Consultare propria privacy",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_security.2",
+          "label": "Gestire propri consensi",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_security.3",
+          "label": "Richiedere esportazione personale consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_settings_security.4",
+          "label": "Esportare archivio aziendale se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Attività del team",
+      "group": "agenda",
+      "block": "organization",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_team_tasks.1",
+          "label": "Consultare attività della squadra",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_team_tasks.2",
+          "label": "Consultare attività aziendali se autorizzate",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Calendario del team",
+      "group": "agenda",
+      "block": "organization",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_view_all_team_calendar.1",
+          "label": "Consultare calendario della squadra",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_all_team_calendar.2",
+          "label": "Consultare calendario aziendale se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Sedi aziendali",
+      "group": "struttura",
+      "block": "organization",
+      "total": 6,
+      "verified": 6,
+      "actions": [
+        {
+          "id": "trasversale.1.1",
+          "label": "Consultare sedi",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.2",
+          "label": "Creare sede",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.3",
+          "label": "Modificare sede",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.4",
+          "label": "Attivare o disattivare sede",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.5",
+          "label": "Impostare sede principale",
+          "state": "verified",
+          "contract": "company_locations"
+        },
+        {
+          "id": "trasversale.1.6",
+          "label": "Eliminare sede non collegata",
+          "state": "verified",
+          "contract": "company_locations"
+        }
+      ]
+    },
+    {
+      "resource": "Sedi HR e GPS",
+      "group": "struttura",
+      "block": "organization",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.2.1",
+          "label": "Consultare sede operativa",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.2.2",
+          "label": "Gestire coordinate e raggio",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.2.3",
+          "label": "Assegnare personale",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.2.4",
+          "label": "Importare sede aziendale consentita",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Gestione account",
+      "group": "struttura",
+      "block": "organization",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.3.1",
+          "label": "Creare o invitare utente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.3.2",
+          "label": "Modificare account",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.3.3",
+          "label": "Bloccare account",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.3.4",
+          "label": "Sbloccare account",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.3.5",
+          "label": "Revocare sessioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.3.6",
+          "label": "Eliminare account atomicamente",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Ruoli e autorizzazioni",
+      "group": "struttura",
+      "block": "organization",
+      "total": 8,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.4.1",
+          "label": "Consultare diritti effettivi",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.2",
+          "label": "Modificare permessi personali",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.3",
+          "label": "Cambiare ruolo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.4",
+          "label": "Gestire ruolo aggiuntivo",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.5",
+          "label": "Gestire modelli",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.6",
+          "label": "Gestire accesso multi-azienda",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.7",
+          "label": "Consultare registro accessi",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.4.8",
+          "label": "Consultare registro modifiche",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Incarico operativo",
+      "group": "lavori",
+      "block": "operations",
+      "total": 8,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.5.1",
+          "label": "Consultare commesse assegnate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.2",
+          "label": "Consultare fasi assegnate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.3",
+          "label": "Consultare sottofasi assegnate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.4",
+          "label": "Aggiornare stato consentito",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.5",
+          "label": "Aggiornare avanzamento consentito",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.6",
+          "label": "Aggiungere foto operative",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.7",
+          "label": "Riaprire fase se autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.5.8",
+          "label": "Coordinare intera commessa assegnata",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Documenti collegati",
+      "group": "documenti",
+      "block": "communications",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.6.1",
+          "label": "Consultare documento classificato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.6.2",
+          "label": "Scaricare documento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.6.3",
+          "label": "Caricare documento",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.6.4",
+          "label": "Sostituire file",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.6.5",
+          "label": "Eliminare allegato consentito",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.6.6",
+          "label": "Condividere con destinatario autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.6.7",
+          "label": "Generare PDF autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Processi interni",
+      "group": "automazioni",
+      "block": "automation",
+      "total": 5,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.7.1",
+          "label": "Eseguire importazione autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.7.2",
+          "label": "Eseguire processo programmato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.7.3",
+          "label": "Generare documento per servizio",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.7.4",
+          "label": "Ritentare operazione idempotente",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.7.5",
+          "label": "Eseguire azione AI per conto della persona",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Risorse commerciali",
+      "group": "vendite",
+      "block": "sales",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.8.1",
+          "label": "Configurare accesso pipeline",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.8.2",
+          "label": "Configurare accesso calendario",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.8.3",
+          "label": "Configurare accesso campagna",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.8.4",
+          "label": "Configurare accesso report",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.8.5",
+          "label": "Configurare accesso automazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.8.6",
+          "label": "Escludere soggetto con confronto impatto",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.8.7",
+          "label": "Verificare accesso persona su risorsa",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Provvigioni",
+      "group": "vendite",
+      "block": "sales",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.9.1",
+          "label": "Consultare proprie provvigioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.9.2",
+          "label": "Consultare provvigioni autorizzate della squadra",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.9.3",
+          "label": "Gestire regole provvigionali se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Impostazioni economiche e abbonamento",
+      "group": "impostazioni",
+      "block": "organization",
+      "total": 4,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "trasversale.10.1",
+          "label": "Consultare piano e limiti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.10.2",
+          "label": "Gestire abbonamento se autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.10.3",
+          "label": "Consultare consumi e crediti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "trasversale.10.4",
+          "label": "Gestire ricariche se autorizzato",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Posta operativa",
+      "group": "email",
+      "block": "communications",
+      "total": 11,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "email_operativa.1",
+          "label": "Consultare caselle autorizzate",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.2",
+          "label": "Leggere messaggi e allegati autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.3",
+          "label": "Cercare e filtrare conversazioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.4",
+          "label": "Preparare e modificare bozze proprie",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.5",
+          "label": "Inviare da una casella autorizzata",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.6",
+          "label": "Rispondere e inoltrare messaggi autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.7",
+          "label": "Gestire cartelle, etichette e stato di lettura",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.8",
+          "label": "Archiviare o eliminare messaggi consentiti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.9",
+          "label": "Sincronizzare le proprie caselle",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.10",
+          "label": "Confermare documenti ricevuti per i moduli consentiti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_operativa.11",
+          "label": "Gestire regole e assistente email",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Caselle e mittenti",
+      "group": "email",
+      "block": "communications",
+      "total": 6,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "email_caselle.1",
+          "label": "Consultare le proprie connessioni email",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_caselle.2",
+          "label": "Collegare una casella personale",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_caselle.3",
+          "label": "Aggiornare o scollegare una propria connessione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_caselle.4",
+          "label": "Gestire mittente e firma aziendale",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_caselle.5",
+          "label": "Gestire dominio e autenticazione DNS",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_caselle.6",
+          "label": "Consultare esiti di consegna consentiti",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Chat interna del team",
+      "group": "chat",
+      "block": "communications",
+      "total": 7,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "chat_team.1",
+          "label": "Consultare le conversazioni di cui si è partecipanti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "chat_team.2",
+          "label": "Avviare una conversazione interna consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "chat_team.3",
+          "label": "Inviare messaggi nelle proprie conversazioni",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "chat_team.4",
+          "label": "Condividere allegati autorizzati nella conversazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "chat_team.5",
+          "label": "Gestire un gruppo secondo il proprio incarico",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "chat_team.6",
+          "label": "Cercare messaggi e allegati visibili",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "chat_team.7",
+          "label": "Gestire preferenze e notifiche personali",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Silvio · assistente interno",
+      "group": "chat",
+      "block": "communications",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "silvio_interno.1",
+          "label": "Aprire il proprio assistente interno",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "silvio_interno.2",
+          "label": "Conversare e consultare il proprio storico",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "silvio_interno.3",
+          "label": "Richiedere azioni entro i propri permessi",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Invii email dai documenti",
+      "group": "documenti",
+      "block": "communications",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "email_documenti.1",
+          "label": "Preparare email da un documento autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_documenti.2",
+          "label": "Inviare copia o richiesta dal documento consentito",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "email_documenti.3",
+          "label": "Consultare esiti del documento visibile",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Approvazione commesse",
+      "group": "commesse",
+      "block": "operations",
+      "total": 2,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_approve_orders.1",
+          "label": "Consultare richieste di approvazione consentite",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_approve_orders.2",
+          "label": "Approvare commessa nei limiti del proprio incarico",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Articoli di magazzino",
+      "group": "magazzino",
+      "block": "operations",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "can_manage_warehouse_items.1",
+          "label": "Consultare articoli autorizzati",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_warehouse_items.2",
+          "label": "Creare e modificare articoli consentiti",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_manage_warehouse_items.3",
+          "label": "Eliminare articolo nel rispetto dei vincoli",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    },
+    {
+      "resource": "Creazione corsi",
+      "group": "formazione",
+      "block": "organization",
+      "total": 3,
+      "verified": 0,
+      "actions": [
+        {
+          "id": "creazione_corsi.1",
+          "label": "Creare un corso nel builder",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "creazione_corsi.2",
+          "label": "Modificare un corso autorizzato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "creazione_corsi.3",
+          "label": "Pubblicare un corso consentito",
+          "state": "pending",
+          "contract": null
+        }
+      ]
+    }
+  ]
+}

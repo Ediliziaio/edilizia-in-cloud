@@ -49,4 +49,10 @@ describe("Sottofasi nel rapportino", () => {
     expect(azioni.onLavorata).toHaveBeenCalledWith("a", false);
     expect(azioni.onAvanzata).toHaveBeenCalledWith("a", null);
   });
+  it('una concessione quantitativa non abilita automaticamente le spunte',()=>{
+    render(<SottofasiRapportino nomeFase="F" sottofasi={[sf('a')]} spunte={[]} spunteConsentite={false} lavorate={['a']} {...azioni}/>);
+    expect(screen.getByRole('button',{name:'Lavorazione a: finita'})).toBeDisabled();
+    fireEvent.click(screen.getByRole('button',{name:'Lavorazione a: finita'}));expect(azioni.onSpunta).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'50%'}));expect(azioni.onAvanzata).toHaveBeenCalledWith('a',{percentuale:50});
+  });
 });

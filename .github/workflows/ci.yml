@@ -1390,6 +1390,11 @@ jobs:
           src/test/logic/actionPermissionsReportPreflightClient.test.ts
           src/test/logic/actionPermissionsFieldHeadersClient.test.ts
           src/test/logic/actionPermissionsFieldPhotosClient.test.ts
+          src/test/logic/actionPermissionsFieldProgressPermissionsClient.test.ts
+          src/test/logic/rapportinoProgressPermissions.test.ts
+          src/test/logic/useFieldProgressPermissions.test.tsx
+          src/test/ui/campoRapportinoRegole.test.tsx
+          src/test/ui/sottofasiRapportino.test.tsx
           src/test/logic/actionPermissionsQuantityBoundaryAudit.test.ts
           src/test/logic/actionPermissionsNativeQuantity.test.ts
           src/test/logic/actionPermissionsFieldClient.test.ts
@@ -1454,7 +1459,9 @@ jobs:
 
       - name: Require complete server and UI permission contracts before release
         if: matrix.group == 'access'
-        run: node scripts/authorization/coverage.mjs --release
+        run: |
+          bun scripts/authorization/delivery-board.ts --check
+          node scripts/authorization/coverage.mjs --release
 
       - name: Run subcontract phases, variations, costs and SAL regressions
         if: matrix.group == 'economics'

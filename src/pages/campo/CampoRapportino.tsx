@@ -1,5 +1,7 @@
 import { chiaveSottofasiCommessa, leggiSottofasiCommessa, leggiQuantitaSottofasi } from "@/lib/campo/sottofasiCommessa";
 import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
+import { useFieldProgressPermissions } from "@/hooks/campo/useFieldProgressPermissions";
+import { assertReportProgressPermissions } from "@/lib/campo/rapportinoProgressPermissions";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Rapportino giornaliero, diverso per chi lo compila:
@@ -295,6 +297,11 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   // vale il comportamento storico (chiunque dichiara le %) — le commesse
   // esistenti non si bloccano; il rigore scatta con la nomina.
   const puoDichiararePercentuali = !!ruoloCampo && (isCapocantiere || !ruoloCampo.esisteCapo);
+  // Keep the customer-signature/domain role separate from the new permission
+  // to declare measured progress on individual assigned phases.
+  const progressPermissions = useFieldProgressPermissions(orderId, [...fasiCommessa.map(f => f.id), ...Object.keys(fasiDichiarate)]);
+  const puoAggiornareFase = (id: string) => progressPermissions.phaseAllowed(id, puoDichiararePercentuali);
+  const puoAggiornareOrdine = progressPermissions.orderAllowed(puoDichiararePercentuali);
   // Flusso «ore_proprie»: l'operaio semplice manda SOLO le sue ore; il racconto
   // del cantiere (cosa fatto, foto, materiali, avanzamento) lo fa il capocantiere.
   const soloOreAllOperaio = flusso.soloOre;
@@ -593,6 +600,11 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   }, [meteoMap, coordCantiere, rapportinoGiaOggi, workDay]);
   // Solo le fasi non completate sono dichiarabili
   const fasiDichiarabili = fasiCommessa.filter(f => f.status !== "completata");
+  const rimuoviAvanzamentiDallaBozza = () => {
+    setPercentuale(0);
+    setFasiDichiarate(prev => Object.fromEntries(Object.keys(prev).map(id => [id, 0])));
+    setSottofasiAvanzate({});
+  };
   const [cercaFase, setCercaFase] = useState("");
   // La lavorazione che l'ufficio ha programmato per oggi (Commesse → Programmazione): si segna con un tocco.
   const programmaOggi = useMioProgramma(workDay);
@@ -740,7 +752,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     setFasiDichiarate(prev => {
       const next = { ...prev };
       if (fase.id in next) delete next[fase.id];
-      else next[fase.id] = fase.percentuale; // slider precompilato con l'attuale
+      else next[fase.id] = progressPermissions.defaultPercentage(fase.id, fase.percentuale);
       return next;
     });
   };
@@ -955,6 +967,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         fotoFase,
         base: fasiLavorateDelRapportino(fasiDichiarate, sottofasiDi, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate),
       });
+      const progressDaInviare = confermaCliente || !(parti.avanzamento || daRifare) ? 0 : percentuale;
+      if (!confermaCliente && progressPermissions.guardRequired) {
+        assertReportProgressPermissions({ phases: fasiLavorate, orderPercentage: progressDaInviare,
+          phasesWithChildren: new Set([...sottofasiDi].filter(([, children]) => children.length > 0).map(([id]) => id)),
+          phaseAllowed: puoAggiornareFase, orderAllowed: puoAggiornareOrdine,
+          previous: daRifare && rapportinoGiaOggi ? { phases: rapportinoGiaOggi.fasi_lavorate ?? [], orderPercentage: Number(rapportinoGiaOggi.percentuale_avanzamento ?? 0) } : undefined });
+      }
       const puoScriverePresenze = !confermaCliente && registraSquadra;
       const presenzeDaInviare = puoScriverePresenze ? presenzeRapportino(squadra, presenzeSel) : [];
       const campiPrecedenti = daRifare ? leggiValori(rapportinoGiaOggi?.campi_extra) : [];
@@ -978,7 +997,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           descrizione_lavori: descrizione || null,
           foto_urls: fotoAllegate,
           lavoro_completato,
-          percentuale_avanzamento: confermaCliente || !(parti.avanzamento || daRifare) ? 0 : percentuale,
+          percentuale_avanzamento: progressDaInviare,
           gps_lat: lat || null,
           gps_lng: lng || null,
           gps_accuracy: accuracy || null,
@@ -1109,7 +1128,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     <>
             {/* Avanzamento generale SOLO senza fasi: con le fasi la % commessa
                 è derivata dal DB, chiederla di nuovo qui confonde. */}
-            {fasiCommessa.length === 0 && puoDichiararePercentuali && (
+            {fasiCommessa.length === 0 && puoAggiornareOrdine && (
               <div className="rounded-2xl border bg-background p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-sm text-muted-foreground">{t("Avanzamento lavori")}</p>
@@ -1383,7 +1402,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   <div className="my-2 flex items-center justify-between gap-2 rounded-xl bg-orange-50 px-3 py-2 text-xs text-orange-900 ring-1 ring-orange-200">
                     <span>{t("Dal programma: {fase}", { fase: fasiDichiarabili.find(f => f.id === faseProgrammata)?.name ?? "" })}</span>
                     <button type="button" className="rounded-full bg-orange-500 px-3 py-1 font-semibold text-white"
-                      onClick={() => setFasiDichiarate(p => ({ ...p, [faseProgrammata]: fasiDichiarabili.find(f => f.id === faseProgrammata)!.percentuale }))}>
+                      onClick={() => setFasiDichiarate(p => ({ ...p, [faseProgrammata]: progressPermissions.defaultPercentage(faseProgrammata, fasiDichiarabili.find(f => f.id === faseProgrammata)!.percentuale) }))}>
                       {t("Segna")}
                     </button>
                   </div>
@@ -1391,7 +1410,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 <p className="mb-3 text-xs text-muted-foreground">
                   {t(!ruoloCampo
                     ? "Ruolo Campo non ancora verificato. Puoi indicare le fasi lavorate; la modifica delle percentuali resta disabilitata."
-                    : puoDichiararePercentuali
+                    : fasiDichiarabili.some(f => puoAggiornareFase(f.id))
                     ? "Tocca le fasi e indica l'avanzamento raggiunto (facoltativo)"
                     : "Tocca le fasi su cui hai lavorato: servono ad attribuire le tue ore. L'avanzamento lo dichiara il capocantiere.")}
                 </p>
@@ -1433,7 +1452,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   </p>
                 )}
 
-                {puoDichiararePercentuali && fasiDichiarabili.filter(f => f.id in fasiDichiarate).map(fase => {
+                {fasiDichiarabili.filter(f => f.id in fasiDichiarate && (puoDichiararePercentuali || puoAggiornareFase(f.id))).map(fase => {
                   const sotto = sottofasiDi.get(fase.id) ?? [];
                   if (sotto.length > 0) {
                     return (
@@ -1442,6 +1461,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                         nomeFase={fase.name}
                         sottofasi={sotto}
                         spunte={sottofasiSpunte}
+                        spunteConsentite={puoDichiararePercentuali}
                         onSpunta={(id, spuntata) =>
                           setSottofasiSpunte(prev => (spuntata ? [...new Set([...prev, id])] : prev.filter(x => x !== id)))
                         }
@@ -1451,7 +1471,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                         }
                         quantitaDi={quantitaSottofasi.data}
                         avanzate={sottofasiAvanzate}
-                        onAvanzata={(id, dato) => setSottofasiAvanzate(prev => {
+                        onAvanzata={!puoAggiornareFase(fase.id) ? undefined : (id, dato) => setSottofasiAvanzate(prev => {
                           const { [id]: _via, ...resto } = prev;
                           return dato ? { ...resto, [id]: dato } : resto;
                         })}
@@ -1462,15 +1482,16 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     <div key={fase.id} className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
                       <div className="mb-1 flex items-center justify-between">
                         <p className="min-w-0 truncate text-sm font-medium text-foreground">{fase.name}</p>
-                        <span className="shrink-0 text-primary font-bold">{fasiDichiarate[fase.id]}%</span>
+                        <span className="shrink-0 text-primary font-bold">{puoAggiornareFase(fase.id) ? fasiDichiarate[fase.id] : fase.percentuale}%</span>
                       </div>
                       <input
                         type="range"
+                        disabled={!puoAggiornareFase(fase.id)}
                         // L'avanzamento non scende da qui: chi deve correggerlo lo fa dalle fasi della commessa.
                         min={fase.percentuale}
                         max={100}
                         step={5}
-                        value={fasiDichiarate[fase.id]}
+                        value={puoAggiornareFase(fase.id) ? fasiDichiarate[fase.id] : fase.percentuale}
                         onChange={e =>
                           setFasiDichiarate(prev => ({ ...prev, [fase.id]: Number(e.target.value) }))
                         }
@@ -1484,6 +1505,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                         ) : <span />}
                         <button
                           type="button"
+                          disabled={!puoAggiornareFase(fase.id)}
                           onClick={() =>
                             setFasiDichiarate(prev => ({
                               ...prev,
@@ -1787,7 +1809,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     for (const id of vociDette) fasiDette.add(vociComputo.find(v => v.key === id)!.fase);
     const fasiNuoveVoce = [...fasiDette].filter(id => !(id in fasiDichiarate));
     if (fasiNuoveVoce.length) {
-      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuoveVoce.map(id => [id, fasiDichiarabili.find(f => f.id === id)!.percentuale])) }));
+      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuoveVoce.map(id => [id, progressPermissions.defaultPercentage(id, fasiDichiarabili.find(f => f.id === id)!.percentuale)])) }));
       voci.push(t(fasiNuoveVoce.length === 1 ? "{n} fase" : "{n} fasi", { n: fasiNuoveVoce.length }));
     }
     if (vociDette.length) setSottofasiLavorate(p => [...new Set([...p, ...vociDette])]);
@@ -1807,7 +1829,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     if (r.descrizione) { setDescrizione(d => accodaTesto(d, r.descrizione)); voci.push(t("descrizione")); }
     const fasiNuove = r.fasi.filter(id => fasiDichiarabili.some(f => f.id === id) && !(id in fasiDichiarate));
     if (fasiNuove.length) {
-      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuove.map(id => [id, fasiDichiarabili.find(f => f.id === id)!.percentuale])) }));
+      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(fasiNuove.map(id => [id, progressPermissions.defaultPercentage(id, fasiDichiarabili.find(f => f.id === id)!.percentuale)])) }));
       voci.push(t(fasiNuove.length === 1 ? "{n} fase" : "{n} fasi", { n: fasiNuove.length }));
     }
     if (registraSquadra) {
@@ -1877,7 +1899,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       modificaOre(copia.ore); voci.push(t("{ore} ordinarie", { ore: oreInTesto(copia.ore) }));
     }
     if (copia.fasi.length) {
-      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(copia.fasi.filter(id => !(id in p)).map(id => [id, fasiDichiarabili.find(f => f.id === id)!.percentuale])) }));
+      setFasiDichiarate(p => ({ ...p, ...Object.fromEntries(copia.fasi.filter(id => !(id in p)).map(id => [id, progressPermissions.defaultPercentage(id, fasiDichiarabili.find(f => f.id === id)!.percentuale)])) }));
       setSottofasiLavorate(p => [...new Set([...p, ...copia.sottofasiLavorate])]);
       voci.push(t(copia.fasi.length === 1 ? "{n} fase" : "{n} fasi", { n: copia.fasi.length }));
     }
@@ -1989,6 +2011,14 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
       {/* Contenuto — spacing denso su mobile (regola no-spazio-vuoto) */}
       <div className="space-y-3 px-3 py-3 md:space-y-4 md:px-4 md:py-5">
+        {!lavoro_completato && progressPermissions.guardRequired && (
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+            <p>{t("L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.")}</p>
+            {progressPermissions.unavailable && <button type="button" className="underline" onClick={() => void progressPermissions.retry()}>{t("Riprova")}</button>}
+            <button type="button" className="block rounded-lg border border-amber-300 px-3 py-2 font-medium"
+              onClick={rimuoviAvanzamentiDallaBozza}>{t("Rimuovi solo quantità e percentuali dalla bozza")}</button>
+          </div>
+        )}
         {lavoro_completato && <p className="rounded-xl bg-primary/5 px-3 py-2 text-sm text-muted-foreground">{t("Documento da mostrare al cliente prima della firma. Non è il normale riepilogo di fine giornata.")}</p>}
         {verificaInCorso && <p role="status" className="text-sm text-muted-foreground">{t("Verifico cantiere e rapporti già inviati…")}</p>}
         {!ripresaDecisa && !daRifare && !bloccatoDaEsistente && <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
@@ -2253,7 +2283,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 <div className="space-y-3 pb-3">
                   {compilaArrivo && arrivoInAltro && bloccoArrivo}
                   {!oreNonMie && parti.straordinario && bloccoStraordinario}
-                  {parti.avanzamento && puoDichiararePercentuali && bloccoAvanzamento}
+                  {parti.avanzamento && puoAggiornareOrdine && bloccoAvanzamento}
                   {parti.fasi && bloccoFasi}
                   {parti.materiali && bloccoMateriali}
                   {parti.mezzi && !rilevazioniMezziInVista && bloccoMezzi}

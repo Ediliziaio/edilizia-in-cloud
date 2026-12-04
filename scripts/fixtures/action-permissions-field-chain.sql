@@ -243,8 +243,10 @@ UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissi
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $report_progress_deny$
-DECLARE diagnostic_context text;
+DECLARE diagnostic_context text;receipt jsonb;
 BEGIN
+ receipt:=public.authorization_field_progress_permissions('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031',ARRAY['af160000-0000-4000-a000-000000000042']::uuid[]);
+ IF receipt->>'mode'<>'explicit' OR receipt->>'order_progress'<>'false' OR receipt->'phases'->0->>'progress'<>'false' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_DENY_EXPLANATION';END IF;
  BEGIN
   UPDATE public.campo_rapportini_visibili SET fasi_lavorate='[{"phase_id":"af160000-0000-4000-a000-000000000042","sottofasi_avanzate":[{"id":"af160000-0000-4000-a000-000000000052","quantita":2}]}]'
    WHERE id='af160000-0000-4000-a000-000000000070';
@@ -266,8 +268,10 @@ UPDATE public.staff_permissions SET action_permissions=jsonb_set(action_permissi
  WHERE user_id='af160000-0000-4000-a000-000000000011' AND company_id='af160000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $report_progress_allow$
-DECLARE diagnostic_context text;
+DECLARE diagnostic_context text;receipt jsonb;
 BEGIN
+ receipt:=public.authorization_field_progress_permissions('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031',ARRAY['af160000-0000-4000-a000-000000000042']::uuid[]);
+ IF receipt->>'mode'<>'explicit' OR receipt->>'order_progress'<>'true' OR receipt->'phases'->0->>'progress'<>'true' THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_ALLOW_EXPLANATION';END IF;
  UPDATE public.campo_rapportini_visibili SET fasi_lavorate='[{"phase_id":"af160000-0000-4000-a000-000000000042","sottofasi_avanzate":[{"id":"af160000-0000-4000-a000-000000000052","quantita":2}]}]'
   WHERE id='af160000-0000-4000-a000-000000000070';
  IF NOT FOUND THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_REPORT_PROGRESS_ALLOW_BLOCKED';END IF;

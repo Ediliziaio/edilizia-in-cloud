@@ -71546,5 +71546,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Justificatifs bancaires liés : aucun nouvel encaissement",
   "Importo ancora da documentare in banca": "Montant restant à justifier par la banque",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Pour les factures ouvertes, le paiement est enregistré ; pour les factures déjà encaissées, seul le justificatif bancaire est lié. Pour les autres paiements du journal, utilise «Lier des paiements déjà enregistrés».",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "L’avancement suit les autorisations de chaque phase. Vous pouvez continuer à saisir vos heures.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "Retirer uniquement les quantités et pourcentages du brouillon",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Le brouillon contient un avancement que vous ne pouvez pas déclarer. Vous pouvez le conserver ou retirer uniquement l’avancement et envoyer les heures.",
 };
 export default dizionario;

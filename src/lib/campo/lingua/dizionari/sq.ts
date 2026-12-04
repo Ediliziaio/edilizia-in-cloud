@@ -71595,5 +71595,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Provat bankare u lidhën: asnjë arkëtim i ri",
   "Importo ancora da documentare in banca": "Shuma që duhet ende të provohet në bankë",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Për faturat e hapura regjistrohet pagesa; për ato të arkëtuara lidhet vetëm prova bankare. Për pagesa të tjera në regjistrin e arkës, përdor «Lidh pagesa të regjistruara tashmë».",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Ecuria ndjek lejet për çdo fazë. Mund të vazhdosh të plotësosh orët.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "Hiq nga drafti vetëm sasitë dhe përqindjet",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Drafti përmban ecuri që nuk ke leje ta deklarosh. Mund ta ruash ose të heqësh vetëm ecurinë dhe të dërgosh orët.",
 };
 export default dizionario;

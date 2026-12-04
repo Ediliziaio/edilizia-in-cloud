@@ -71546,5 +71546,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Bank evidence linked: no new receipt",
   "Importo ancora da documentare in banca": "Amount still to be supported by bank evidence",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "For open invoices, the payment is recorded; for invoices already paid, only the bank evidence is linked. For other payments already in the cash book, use “Link existing payments”.",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Progress follows the permissions for each phase. You can continue entering your hours.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "Remove only quantities and percentages from the draft",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "The draft contains progress you are not allowed to declare. You can keep it or remove only the progress and send your hours.",
 };
 export default dizionario;

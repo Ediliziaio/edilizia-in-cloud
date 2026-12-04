@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database, Json } from "@/integrations/supabase/types";
+import type { Json } from "@/integrations/supabase/types";
 import type {
   ActionRule,
   AuthorizationScope,
@@ -13,6 +13,10 @@ import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type { OrgPerson } from "@/types/hr";
 
 type AuthorizationFunctions = {
+  authorization_field_progress_permissions: {
+    Args: { _company: string; _order: string; _phases: string[] };
+    Returns: Json;
+  };
   authorization_field_photo_command: {
     Args: { _id: string; _add: string[]; _remove: string[] };
     Returns: Json;
@@ -91,12 +95,123 @@ type AuthorizationFunctions = {
     Returns: Json;
   };
 };
-type AuthorizationDatabase = Database & {
-  public: { Functions: AuthorizationFunctions };
+type AuthorizationDatabase = {
+  public: {
+    Tables: Record<never, never>;
+    Views: Record<never, never>;
+    Functions: AuthorizationFunctions;
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
 };
-// Reuse the authenticated client, session, abort and impersonation handling.
-// These migration contracts are kept separate from generated business types.
+// Reuse the authenticated runtime client. This RPC-only type surface avoids
+// intersecting the entire generated business schema for every new command.
 const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+export interface FieldProgressPermissions {
+  actorId: string;
+  companyId: string;
+  orderId: string;
+  revision: number;
+  mode: "inherit" | "explicit";
+  orderProgress: boolean | null;
+  phases: Record<string, boolean | null>;
+}
+/** UI explanation only: no caller identity is sent to SQL. No broader fallback
+ * after an error and no partial result if a later batch or revision fails. */
+export async function fetchAuthorizationFieldProgressPermissions(
+  companyId: string,
+  orderId: string,
+  actorId: string,
+  phaseIds: readonly string[],
+  signal?: AbortSignal,
+): Promise<FieldProgressPermissions> {
+  if (
+    !companyId ||
+    !orderId ||
+    !actorId ||
+    phaseIds.some((id) => typeof id !== "string" || !id)
+  )
+    throw new Error("Contesto dell’avanzamento non valido.");
+  const ids = [...new Set(phaseIds)].sort();
+  let result: FieldProgressPermissions | undefined;
+  for (let offset = 0; offset < Math.max(ids.length, 1); offset += 1000) {
+    const batch = ids.slice(offset, offset + 1000),
+      wanted = new Set(batch);
+    let request = client.rpc("authorization_field_progress_permissions", {
+      _company: companyId,
+      _order: orderId,
+      _phases: batch,
+    });
+    if (signal) request = request.abortSignal(signal);
+    const { data, error } = await request;
+    if (error) throw error;
+    if (
+      !isPlainRecord(data) ||
+      data.actor !== actorId ||
+      data.company !== companyId ||
+      data.order !== orderId ||
+      !Number.isSafeInteger(data.revision) ||
+      Number(data.revision) < 0 ||
+      !["inherit", "explicit"].includes(String(data.mode)) ||
+      !Array.isArray(data.phases) ||
+      data.phases.length !== batch.length ||
+      Object.keys(data).some(
+        (key) =>
+          ![
+            "actor",
+            "company",
+            "order",
+            "revision",
+            "mode",
+            "order_progress",
+            "phases",
+          ].includes(key),
+      )
+    )
+      throw new Error("Permessi di avanzamento non verificati.");
+    const inherit = data.mode === "inherit";
+    if (
+      inherit
+        ? data.order_progress !== null
+        : typeof data.order_progress !== "boolean"
+    )
+      throw new Error("Permessi di avanzamento non verificati.");
+    const rows: unknown[] = data.phases;
+    if (
+      !rows.every(isPlainRecord) ||
+      rows.some(
+        (row) =>
+          typeof row.id !== "string" ||
+          !wanted.has(row.id) ||
+          Object.keys(row).some((key) => !["id", "progress"].includes(key)) ||
+          (inherit ? row.progress !== null : typeof row.progress !== "boolean"),
+      ) ||
+      new Set(rows.map((row) => row.id)).size !== batch.length
+    )
+      throw new Error("Permessi di avanzamento non verificati.");
+    if (
+      result &&
+      (result.revision !== data.revision ||
+        result.mode !== data.mode ||
+        result.orderProgress !== data.order_progress)
+    )
+      throw new Error("I permessi sono cambiati durante la verifica. Riprova.");
+    const phases = Object.fromEntries(
+      rows.map((row) => [String(row.id), row.progress as boolean | null]),
+    );
+    result = {
+      actorId,
+      companyId,
+      orderId,
+      revision: Number(data.revision),
+      mode: inherit ? "inherit" : "explicit",
+      orderProgress: data.order_progress as boolean | null,
+      phases: { ...result?.phases, ...phases },
+    };
+  }
+  return result!;
+}
 
 export interface FieldSiteHeader {
   id: string;

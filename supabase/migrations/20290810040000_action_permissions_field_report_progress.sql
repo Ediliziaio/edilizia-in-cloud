@@ -18,7 +18,7 @@ BEGIN
  -- has its own native office authority, not a new identity borrowed from author.
  IF TG_OP='UPDATE' AND NEW.company_id IS NOT DISTINCT FROM OLD.company_id AND NEW.order_id IS NOT DISTINCT FROM OLD.order_id
   AND NEW.user_id IS NOT DISTINCT FROM OLD.user_id AND NEW.fasi_lavorate IS NOT DISTINCT FROM OLD.fasi_lavorate
-  AND NEW.percentuale_avanzamento IS NOT DISTINCT FROM OLD.percentuale_avanzamento THEN RETURN NEW;END IF;
+  AND coalesce(NEW.percentuale_avanzamento,0)=coalesce(OLD.percentuale_avanzamento,0) THEN RETURN NEW;END IF;
  PERFORM pg_advisory_xact_lock_shared(hashtextextended('authorization-company:'||NEW.company_id::text,0));
  SELECT s.action_permissions->'actions' INTO policy FROM public.staff_permissions s WHERE s.user_id=actor AND s.company_id=NEW.company_id;
  rule:=policy->'trasversale.5.5';

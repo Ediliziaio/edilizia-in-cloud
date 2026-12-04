@@ -42,7 +42,7 @@ type Payload = {
   percentuale_avanzamento?: number;
 };
 const insert = (payload: Payload = {}, user = U, company = A) =>
-  q(
+  db.query<{ id: string }>(
     "INSERT INTO campo_rapportini(id,company_id,order_id,user_id,fasi_lavorate,materiali_usati,campi_extra,percentuale_avanzamento) VALUES(gen_random_uuid(),$1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7) RETURNING id",
     [
       company,
@@ -107,6 +107,12 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810060000_action_permissions_field_progress_permissions.sql",
+      "utf8",
+    ),
+  );
   await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [U]);
   await q("INSERT INTO orders(id,company_id) VALUES($1,$2)", [O, A]);
   await q(
@@ -136,6 +142,29 @@ afterAll(async () => {
 });
 
 describe("report progress permission without blocking hours or state ticks", () => {
+  it(
+    "treats a historical null and zero as the same absent global declaration",
+    isolated(async () => {
+      await actor();
+      const id = (
+        await insert(phase(F, { sottofasi_avanzate: [{ id: S, quantita: 2 }] }))
+      ).rows[0].id;
+      await owner();
+      await q(
+        "UPDATE campo_rapportini SET percentuale_avanzamento=NULL WHERE id=$1",
+        [id],
+      );
+      await policy({ "5": "deny" });
+      expect(
+        (
+          await q(
+            "UPDATE campo_rapportini SET ore_lavorate=8,percentuale_avanzamento=0,fasi_lavorate=fasi_lavorate WHERE id=$1 RETURNING id",
+            [id],
+          )
+        ).rows,
+      ).toHaveLength(1);
+    }),
+  );
   it(
     "keeps inherited progress declarations unchanged",
     isolated(async () => {
@@ -292,6 +321,203 @@ describe("report progress permission without blocking hours or state ticks", () 
       ).rejects.toMatchObject({ code: "42501" });
     }),
   );
+});
+
+describe("bounded progress explanation for the current actor", () => {
+  type Receipt = {
+    actor: string;
+    company: string;
+    order: string;
+    revision: number;
+    mode: "inherit" | "explicit";
+    order_progress: boolean | null;
+    phases: { id: string; progress: boolean | null }[];
+  };
+  const permissions = async (phases = [F, F2]) =>
+    (
+      await db.query<{ receipt: Receipt }>(
+        "SELECT public.authorization_field_progress_permissions($1,$2,$3::uuid[]) AS receipt",
+        [A, O, phases],
+      )
+    ).rows[0].receipt;
+  it(
+    "keeps inheritance distinct from an explicit grant",
+    isolated(async () => {
+      await actor();
+      expect(await permissions()).toEqual({
+        actor: U,
+        company: A,
+        order: O,
+        revision: 0,
+        mode: "inherit",
+        order_progress: null,
+        phases: [
+          { id: F, progress: null },
+          { id: F2, progress: null },
+        ],
+      });
+    }),
+  );
+  it(
+    "returns only requested IDs and their verified progress decisions",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      expect(await permissions([F2, F, F])).toMatchObject({
+        mode: "explicit",
+        order_progress: false,
+        phases: [
+          { id: F, progress: true },
+          { id: F2, progress: false },
+        ],
+      });
+    }),
+  );
+  it(
+    "does not open a positive binding before its complete contract is ready",
+    isolated(async () => {
+      await policy({ "5": "allow" }, false);
+      expect((await permissions()).phases).toEqual([
+        { id: F, progress: false },
+        { id: F2, progress: false },
+      ]);
+    }),
+  );
+  it(
+    "separates a progress denial from hours and native report authority",
+    isolated(async () => {
+      await policy({ "5": "deny" });
+      expect(await permissions()).toMatchObject({
+        mode: "explicit",
+        order_progress: false,
+        phases: [
+          { id: F, progress: false },
+          { id: F2, progress: false },
+        ],
+      });
+      expect((await insert()).rows).toHaveLength(1);
+    }),
+  );
+  it(
+    "intersects an explicit parent read denial",
+    isolated(async () => {
+      await policy({ "5": "allow", "2": "deny" });
+      expect((await permissions()).phases[0].progress).toBe(false);
+    }),
+  );
+  it(
+    "intersects an explicit child read denial for measured children",
+    isolated(async () => {
+      await policy({ "5": "allow", "3": "deny" });
+      expect((await permissions()).phases[0].progress).toBe(false);
+    }),
+  );
+  it(
+    "rechecks removal of the actual phase assignment",
+    isolated(async () => {
+      await owner();
+      await q("DELETE FROM order_employees WHERE employee_id=$1", [E]);
+      await policy({ "5": "allow" });
+      expect((await permissions()).phases[0].progress).toBe(false);
+    }),
+  );
+  it(
+    "does not infer whole-order execution from one assigned phase",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      expect((await permissions([])).order_progress).toBe(false);
+    }),
+  );
+  it(
+    "permits whole-order execution only from the actual general assignment",
+    isolated(async () => {
+      await owner();
+      await q(
+        "UPDATE order_campo_assignments SET da_lavori=false WHERE user_id=$1",
+        [U],
+      );
+      await policy({ "5": "allow" });
+      expect((await permissions()).order_progress).toBe(true);
+    }),
+  );
+  it(
+    "keeps coordination separate from personal phase execution",
+    isolated(async () => {
+      await owner();
+      await q(
+        "UPDATE order_campo_assignments SET is_capocantiere=true WHERE user_id=$1",
+        [U],
+      );
+      await policy({ "5": "allow" });
+      expect((await permissions()).phases[1].progress).toBe(true);
+      await policy({ "5": "allow", "8": "deny" });
+      expect((await permissions()).phases).toEqual([
+        { id: F, progress: true },
+        { id: F2, progress: false },
+      ]);
+    }),
+  );
+  it(
+    "does not turn a foreign phase ID into a new row projection",
+    isolated(async () => {
+      await policy({ "5": "allow" });
+      expect((await permissions([B])).phases).toEqual([
+        { id: B, progress: false },
+      ]);
+    }),
+  );
+  it(
+    "rejects null, multidimensional and oversized requests",
+    isolated(async () => {
+      await actor();
+      for (const expression of [
+        "NULL::uuid[]",
+        `ARRAY[ARRAY['${F}'::uuid]]`,
+        `array_fill('${F}'::uuid,ARRAY[1001])`,
+      ]) {
+        await db.exec("SAVEPOINT bounded");
+        await expect(
+          q(
+            `SELECT public.authorization_field_progress_permissions($1,$2,${expression})`,
+            [A, O],
+          ),
+        ).rejects.toMatchObject({ code: "22023" });
+        await db.exec(
+          "ROLLBACK TO SAVEPOINT bounded;RELEASE SAVEPOINT bounded",
+        );
+      }
+    }),
+  );
+  it(
+    "rejects a foreign company despite caller-supplied policy bounds",
+    isolated(async () => {
+      await actor();
+      await expect(
+        q(
+          "SELECT public.authorization_field_progress_permissions($1,$2,$3::uuid[])",
+          [B, O, [F]],
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+    }),
+  );
+  it("has no caller identity argument and excludes anonymous/service entry", async () => {
+    await owner();
+    expect(
+      (
+        await q(
+          "SELECT proargnames FROM pg_proc WHERE oid='public.authorization_field_progress_permissions(uuid,uuid,uuid[])'::regprocedure",
+        )
+      ).rows,
+    ).toEqual([{ proargnames: ["_company", "_order", "_phases"] }]);
+    for (const role of ["anon", "service_role"])
+      expect(
+        (
+          await q(
+            "SELECT has_function_privilege($1,'public.authorization_field_progress_permissions(uuid,uuid,uuid[])','EXECUTE') AS callable",
+            [role],
+          )
+        ).rows,
+      ).toEqual([{ callable: false }]);
+  });
 });
 describe("restrictive report payload scope, without a new report grant", () => {
   it(

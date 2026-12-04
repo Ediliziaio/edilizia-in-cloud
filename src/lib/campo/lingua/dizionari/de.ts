@@ -71546,5 +71546,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Banknachweise verknüpft: kein neuer Zahlungseingang",
   "Importo ancora da documentare in banca": "Noch durch Banknachweise zu belegender Betrag",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Bei offenen Rechnungen wird die Zahlung gebucht; bei bereits bezahlten Rechnungen wird nur der Banknachweis verknüpft. Für andere Zahlungen im Kassenbuch nutze «Schon gebuchte Zahlungen verknüpfen».",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Der Fortschritt richtet sich nach den Berechtigungen jeder Phase. Sie können weiterhin Ihre Stunden eintragen.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "Nur Mengen und Prozentsätze aus dem Entwurf entfernen",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Der Entwurf enthält einen Fortschritt, den Sie nicht melden dürfen. Sie können ihn behalten oder nur den Fortschritt entfernen und die Stunden senden.",
 };
 export default dizionario;

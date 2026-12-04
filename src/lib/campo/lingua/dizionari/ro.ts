@@ -71680,5 +71680,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Dovezi bancare asociate: nicio încasare nouă",
   "Importo ancora da documentare in banca": "Sumă rămasă de justificat prin bancă",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "Pentru facturile deschise se înregistrează plata; pentru cele deja încasate se asociază doar dovada bancară. Pentru alte plăți din registrul de casă, folosește «Leagă plăți deja înregistrate».",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "Progresul respectă permisiunile fiecărei faze. Poți continua să completezi orele.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "Elimină din ciornă doar cantitățile și procentele",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "Ciorna conține un progres pe care nu ai permisiunea să îl declari. O poți păstra sau poți elimina doar progresul și trimite orele.",
 };
 export default dizionario;

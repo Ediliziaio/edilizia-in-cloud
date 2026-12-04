@@ -15,6 +15,8 @@ interface SottofasiRapportinoProps {
   /** Id delle sottofasi finite in questo rapportino. */
   spunte: string[];
   onSpunta: (id: string, spuntata: boolean) => void;
+  /** A quantity permission does not itself grant completion/state changes. */
+  spunteConsentite?: boolean;
   /** Id delle sottofasi su cui si è lavorato oggi senza finirle (31/10/2026). */
   lavorate?: string[];
   onLavorata?: (id: string, lavorata: boolean) => void;
@@ -34,7 +36,7 @@ const IN_VISTA = 5;
  * Nel rapportino del capocantiere: le sottofasi di una fase, al posto dello slider.
  * Per ognuna, a un tocco, «Ci ho lavorato» (dà l'inizio reale) e «Finita»; e se ci ha lavorato, quanto.
  */
-export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, lavorate = [], onLavorata, quantitaDi, avanzate = {}, onAvanzata }: SottofasiRapportinoProps) {
+export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, spunteConsentite = true, lavorate = [], onLavorata, quantitaDi, avanzate = {}, onAvanzata }: SottofasiRapportinoProps) {
   const t = useT();
   const [cerca, setCerca] = useState("");
   const [tutte, setTutte] = useState(false);
@@ -56,6 +58,7 @@ export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, lav
   const oggi = giornoLocale(new Date().toISOString());
   const inRitardo = (s: Sottofase) => { const i = intervalloSottofase(s); return !fatta(s) && !!i && i[1] < oggi; };
   const scegli = (s: Sottofase, cosa: "lavorata" | "finita") => {
+    if (!spunteConsentite && (cosa === "finita" || spunte.includes(s.id))) return;
     if (cosa === "finita") {
       const si = !spunte.includes(s.id);
       onSpunta(s.id, si);
@@ -131,6 +134,7 @@ export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, lav
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
                     {onLavorata && (
                       <button type="button" aria-pressed={lavorate.includes(s.id)} aria-label={t("{nome}: ci ho lavorato oggi", { nome: s.name })}
+                        disabled={!spunteConsentite && spunte.includes(s.id)}
                         onClick={() => scegli(s, "lavorata")}
                         className={cn("flex min-h-11 items-center justify-center gap-1.5 rounded-lg border text-sm",
                           lavorate.includes(s.id) ? "border-sky-600 bg-sky-50 font-medium text-sky-900" : "border-border text-muted-foreground")}>
@@ -138,6 +142,7 @@ export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, lav
                       </button>
                     )}
                     <button type="button" aria-pressed={spunte.includes(s.id)} aria-label={t("{nome}: finita", { nome: s.name })}
+                      disabled={!spunteConsentite}
                       onClick={() => scegli(s, "finita")}
                       className={cn("flex min-h-11 items-center justify-center gap-1.5 rounded-lg border text-sm", !onLavorata && "col-span-2",
                         spunte.includes(s.id) ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-900" : "border-border text-muted-foreground")}>

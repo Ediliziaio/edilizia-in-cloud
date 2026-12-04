@@ -473,6 +473,36 @@ export async function verifyFieldHttp(db, rpc, check, api) {
   ];
   const ticks = [{ phase_id: F, percentuale: 100, sottofasi_fatte: [S] }];
   await progressRule("deny");
+  const progressExplanation = (args = {}, options = {}) =>
+    rpc(
+      "authorization_field_progress_permissions",
+      { _company: A, _order: O, _phases: [F, F2], ...args },
+      { subject: U, ...options },
+    );
+  const deniedProgressExplanation = await progressExplanation();
+  check(
+    "Progress explanation distinguishes a denial without changing report authority",
+    deniedProgressExplanation.status === 200 &&
+      deniedProgressExplanation.data.mode === "explicit" &&
+      deniedProgressExplanation.data.actor === U &&
+      deniedProgressExplanation.data.phases.every(
+        (row) => row.progress === false,
+      ),
+  );
+  const foreignProgressExplanation = await progressExplanation({ _company: B });
+  check(
+    "Progress explanation rejects another company",
+    foreignProgressExplanation.status === 403 &&
+      foreignProgressExplanation.data.code === "42501",
+  );
+  const excessiveProgressExplanation = await progressExplanation({
+    _phases: Array(1001).fill(F),
+  });
+  check(
+    "Progress explanation bounds the requested phase set",
+    excessiveProgressExplanation.status === 400 &&
+      excessiveProgressExplanation.data.code === "22023",
+  );
   const measuredDenied = await report(
     "70000000-0000-4000-8000-000000000093",
     measured,
@@ -506,6 +536,25 @@ export async function verifyFieldHttp(db, rpc, check, api) {
     hoursAllowed.status === 204,
   );
   await progressRule("allow");
+  const allowedProgressExplanation = await progressExplanation();
+  check(
+    "Progress explanation verifies the assigned phase separately from other visible phases",
+    allowedProgressExplanation.status === 200 &&
+      allowedProgressExplanation.data.order_progress === false &&
+      allowedProgressExplanation.data.phases.length === 2 &&
+      allowedProgressExplanation.data.phases.find((row) => row.id === F)
+        ?.progress === true &&
+      allowedProgressExplanation.data.phases.find((row) => row.id === F2)
+        ?.progress === false,
+  );
+  check(
+    "Progress explanation contains no personnel, commercial or financial row payload",
+    Object.keys(allowedProgressExplanation.data).sort().join(",") ===
+      "actor,company,mode,order,order_progress,phases,revision" &&
+      allowedProgressExplanation.data.phases.every(
+        (row) => Object.keys(row).sort().join(",") === "id,progress",
+      ),
+  );
   const measuredAllowed = await report(
     "70000000-0000-4000-8000-000000000095",
     measured,
@@ -545,6 +594,16 @@ export async function verifyFieldHttp(db, rpc, check, api) {
   );
   await db.query(
     "UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy'] WHERE action_id='trasversale.5.5'",
+  );
+  const inheritedProgressExplanation = await progressExplanation();
+  check(
+    "Removing an explicit progress rule returns to inheritance without inventing a grant",
+    inheritedProgressExplanation.status === 200 &&
+      inheritedProgressExplanation.data.mode === "inherit" &&
+      inheritedProgressExplanation.data.order_progress === null &&
+      inheritedProgressExplanation.data.phases.every(
+        (row) => row.progress === null,
+      ),
   );
   await db.query(
     "DELETE FROM campo_rapportini WHERE id IN('70000000-0000-4000-8000-000000000094','70000000-0000-4000-8000-000000000095')",

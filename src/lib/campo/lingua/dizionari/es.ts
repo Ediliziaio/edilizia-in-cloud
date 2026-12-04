@@ -71546,5 +71546,8 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Justificantes bancarios vinculados: ningún cobro nuevo",
   "Importo ancora da documentare in banca": "Importe pendiente de justificar con el banco",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "En las facturas abiertas se registra el pago; en las ya cobradas solo se vincula el justificante bancario. Para otros pagos del libro de caja, usa «Vincular pagos ya registrados».",
+  "L’avanzamento segue i permessi delle singole fasi. Puoi continuare a compilare le ore.": "El avance sigue los permisos de cada fase. Puedes seguir indicando las horas.",
+  "Rimuovi solo quantità e percentuali dalla bozza": "Quitar solo cantidades y porcentajes del borrador",
+  "La bozza contiene un avanzamento non autorizzato. Puoi conservarla o rimuovere soltanto l’avanzamento e inviare le ore.": "El borrador contiene un avance que no tienes permiso para declarar. Puedes conservarlo o quitar solo el avance y enviar las horas.",
 };
 export default dizionario;
