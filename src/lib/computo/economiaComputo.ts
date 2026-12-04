@@ -34,7 +34,7 @@ const rata = (descrizione: string, percentuale: string, evento: MomentoRata, ext
     fasi: [], giorno: null, termineGiorni: 0, termineFineMese: false, ...extra });
 
 /** Una rata nuova, da riempire: il momento più comune è un SAL. */
-export const rataVuota = (descrizione: string): Rata => rata(descrizione, "", "sal_numero");
+export const rataVuota = (descrizione: string): Rata => rata(descrizione, "", "accordo");
 
 /** Una rata a misura: nessuna percentuale, l'importo lo dice il SAL. */
 const salAMisura = (descrizione: string, numero: number): Rata =>
@@ -120,6 +120,7 @@ export function giornoIncasso(r: Rata, durata: number, fasi: { nome: string; ini
 /** Come si legge il momento della rata in un documento: «Al SAL 2», «Al raggiungimento del 30% dei lavori». */
 export function testoQuando(r: Rata, rate: readonly Rata[]): string {
   switch (r.evento) {
+    case "accordo": return r.condizione?.trim() || "Come concordato tra le parti";
     case "sal_numero": return `Al SAL ${numeroSal(rate, r)}`;
     case "sal_percentuale": return r.soglia != null ? `Al raggiungimento del ${r.soglia.toLocaleString("it-IT")}% dei lavori` : "Al raggiungimento della percentuale di lavori concordata";
     case "fase_completata": return r.fasi.length ? `A completamento di: ${r.fasi.join(", ")}` : "A completamento della fase concordata";
@@ -139,6 +140,7 @@ export function eventoPerCommessa(r: Rata, rate: readonly Rata[]): {
 } {
   const vuoto: { numero: number | null; soglia: number | null; fase: string | null } = { numero: null, soglia: null, fase: null };
   switch (r.evento) {
+    case "accordo": return { ...vuoto, evento: "data_fissa" };
     case "sal_numero": return { ...vuoto, evento: "sal_numero", numero: numeroSal(rate, r) };
     case "sal_percentuale": return { ...vuoto, evento: "sal_percentuale", soglia: r.soglia ?? null };
     case "fase_completata": return { ...vuoto, evento: "fase_completata", fase: r.fasi[0]?.trim() || null };
@@ -248,8 +250,12 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
   const siTrattiene = (r: Rata) => ritenutaPerc > 0 && (ritenutaPiano.su === "tutte" || MOMENTI_SAL.includes(r.evento));
   const rate: RataCalcolata[] = pianoRate.map(r => {
     const aMisura = r.base === "avanzamento";
-    const p = aMisura ? null : perc(r.percentuale);
-    const importo = p == null || totaleCliente == null ? null : arrotondaDecimale(totaleCliente * p / 100);
+    const cifra = r.base === "importo" ? numeroEditor(r.importo ?? "") : null;
+    const importoFisso = cifra != null && cifra >= 0 ? arrotondaDecimale(cifra) : null;
+    const p = aMisura ? null : r.base === "importo"
+      ? importoFisso != null && totaleCliente != null && totaleCliente > 0 ? importoFisso / totaleCliente * 100 : null
+      : perc(r.percentuale);
+    const importo = r.base === "importo" ? importoFisso : p == null || totaleCliente == null ? null : arrotondaDecimale(totaleCliente * p / 100);
     const importoNetto = p == null ? 0 : arrotondaDecimale(netto * p / 100);
     const trattenuta = siTrattiene(r) ? arrotondaDecimale(importoNetto * ritenutaPerc / 100) : 0;
     const calcolata: RataCalcolata = { rata: r, percentuale: p, importo, importoNetto, trattenuta, stima: null,
@@ -261,7 +267,9 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
   const quotaAMisura = arrotondaDecimale(Math.max(0, 100 - sommaPercentuali), 2);
   const errorePiano = ritenutaInvalida ? "Scrivi una ritenuta valida tra 0 e 100%."
     : !pianoRate.length ? ""
-    : rate.some(r => r.rata.base !== "avanzamento" && r.percentuale == null) ? "Scrivi la percentuale di ogni rata che non è a misura, tra 0 e 100%."
+    : rate.some(r => r.rata.base === "importo" && r.importo == null) ? "Scrivi un importo concordato valido, pari o superiore a zero."
+    : rate.some(r => r.rata.base === "percentuale" && r.percentuale == null) ? "Scrivi la percentuale di ogni rata che non è a misura, tra 0 e 100%."
+    : totaleCliente != null && rate.every(r => r.rata.base === "importo") && Math.abs(rate.reduce((s, r) => s + (r.importo ?? 0), 0) - totaleCliente) > 0.004 ? "Gli importi del piano devono corrispondere al totale: completa o correggi le rate, senza cambiare gli importi concordati."
     : sommaPercentuali - 100 > 0.01 ? `Le rate fisse sommano il ${sommaPercentuali.toLocaleString("it-IT")}%: non possono superare il 100%.`
     : !aMisura.length && Math.abs(sommaPercentuali - 100) > 0.01 ? `Le rate sommano il ${sommaPercentuali.toLocaleString("it-IT")}%: devono fare 100%.`
     : aMisura.length && quotaAMisura <= 0 ? "Le rate fisse si prendono tutto il contratto: alle rate a misura non resta niente."
@@ -270,9 +278,9 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
   const fisse = rate.filter(r => r.rata.base !== "avanzamento");
   // Mantiene il conguaglio sulla rata finale positiva, senza attribuire denaro a
   // una rata allo 0%. Se i centesimi la renderebbero negativa, si ripartisce tutto.
-  const conguaglia = (totale: number, leggi: (r: RataCalcolata) => number, scrivi: (r: RataCalcolata, n: number) => void) => {
+  const conguaglia = (totale: number, leggi: (r: RataCalcolata) => number, scrivi: (r: RataCalcolata, n: number) => void, preservaImporti = false) => {
     const somma = fisse.reduce((t, r) => t + centesimiCosto(leggi(r)), 0);
-    const ultima = fisse.filter(r => (r.percentuale ?? 0) > 0).at(-1);
+    const ultima = fisse.filter(r => (!preservaImporti || r.rata.base === "percentuale") && (r.percentuale ?? 0) > 0).at(-1);
     const residuo = centesimiCosto(totale) - somma;
     if (!aMisura.length && ultima && centesimiCosto(leggi(ultima)) + residuo >= 0) {
       scrivi(ultima, soldi(centesimiCosto(leggi(ultima)) + residuo));
@@ -283,7 +291,7 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
   };
   if (!errorePiano && rate.length) {
     conguaglia(netto, r => r.importoNetto, (r, n) => { r.importoNetto = n; });
-    if (totaleCliente != null) conguaglia(totaleCliente, r => r.importo ?? 0, (r, n) => { r.importo = n; });
+    if (totaleCliente != null) conguaglia(totaleCliente, r => r.importo ?? 0, (r, n) => { r.importo = n; }, true);
   }
 
   // I SAL si dividono il residuo in centesimi: arrotondarli tutti alla stessa quota

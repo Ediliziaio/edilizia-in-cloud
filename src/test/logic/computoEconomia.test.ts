@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bozzaVuota, voceVuota } from "@/lib/computo/editorNativo";
+import { bozzaVuota, voceVuota, bozzaComputoSchema } from "@/lib/computo/editorNativo";
+import { testoPianoPagamenti } from "@/lib/computo/pianoPagamentiPdf";
 import { analizzaEconomia, eventoPerCommessa, giornoIncasso, pianiPredefiniti } from "@/lib/computo/economiaComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
 import { generaComputoPdf } from "@/lib/computo/esportaComputo";
@@ -126,4 +127,45 @@ describe("piano dei pagamenti e cassa", () => {
     expect(pdf).toContain("Sconto commerciale 5%");
     expect(pdf).toContain("1.140,00");
   }, 30_000);
+});
+
+describe("pagamenti concordati senza acconto obbligatorio", () => {
+  it("conserva cifre e condizioni nel salvataggio e le riporta nel PDF senza imporre percentuali", () => {
+    const rate=pianiPredefiniti(20)[0].rate().slice(0,2).map((r,i)=>({...r,base:"importo" as const,importo:i ? "2880" : "2000",evento:"accordo" as const,condizione:"45 giorni dopo la consegna"}));
+    const salvata=bozzaComputoSchema.parse(JSON.parse(JSON.stringify({...base(),ivaModalita:"applicata",ivaAliquota:"22",pagamenti:"Nessun acconto alla firma",pianoPagamenti:{rate,ritenuta:senzaRitenuta}})));
+    expect(salvata.pianoPagamenti.rate).toEqual(rate);
+    const a=analizzaEconomia(salvata);
+    expect(a.errorePiano).toBe("");
+    const testo=testoPianoPagamenti(a.rate.map(r=>({descrizione:r.rata.descrizione,quando:r.rata.condizione!,termine:"",percentuale:r.percentuale,importo:r.importo,importoConcordato:true})),true);
+    expect(testo).toContain("45 giorni dopo la consegna");
+    expect(testo).toContain("2.000,00 € IVA inclusa");
+    expect(testo).not.toContain("% =");
+    expect(salvata.pagamenti).toBe("Nessun acconto alla firma");
+  });
+  it.each([0,4,10,22])("conserva importi concordati e IVA %s senza spostare i centesimi", (iva) => {
+    const b={...base(),ivaModalita:"applicata" as const,ivaAliquota:String(iva)};
+    const totale=4000*(1+iva/100);
+    const rate=pianiPredefiniti(20)[0].rate().slice(0,2).map((r,i)=>({...r,base:"importo" as const,importo:String(i===0?1234.56:totale-1234.56),evento:"accordo" as const,condizione:i===0?"Dopo la consegna":"Come concordato",termineGiorni:45}));
+    const a=analizzaEconomia({...b,pianoPagamenti:{rate,ritenuta:senzaRitenuta}});
+    expect(a.errorePiano).toBe("");
+    expect(a.rate.map(r=>r.importo)).toEqual([1234.56,Math.round((totale-1234.56)*100)/100]);
+    expect(Math.round(a.rate.reduce((s,r)=>s+r.importoNetto,0)*100)/100).toBeCloseTo(4000,2);
+    expect(eventoPerCommessa(rate[0],rate).evento).toBe("data_fissa");
+  });
+  it("combina una cifra libera e una percentuale senza imporre la firma",()=>{
+    const rate=pianiPredefiniti(20)[0].rate().slice(0,2);
+    rate[0]={...rate[0],base:"importo",importo:"2928",evento:"inizio_lavori"};
+    rate[1]={...rate[1],percentuale:"40",evento:"fine_lavori",termineGiorni:60};
+    const a=analizzaEconomia({...base(),ivaModalita:"applicata",ivaAliquota:"22",pianoPagamenti:{rate,ritenuta:senzaRitenuta}});
+    expect(a.errorePiano).toBe("");expect(a.rate.map(r=>r.importo)).toEqual([2928,1952]);
+  });
+  it("segnala importi incoerenti senza correggere le cifre concordate",()=>{
+    const rate=pianiPredefiniti(20)[0].rate().slice(0,2).map(r=>({...r,base:"importo" as const,importo:"3000"}));
+    const a=analizzaEconomia({...base(),ivaModalita:"applicata",ivaAliquota:"22",pianoPagamenti:{rate,ritenuta:senzaRitenuta}});
+    expect(a.errorePiano).toMatch(/importi del piano/);expect(a.rate.map(r=>r.importo)).toEqual([3000,3000]);
+  });
+  it("consente solo condizioni libere senza rate o anticipo",()=>{
+    const b={...base(),pagamenti:"Nessun acconto. Importi e termini concordati prima del SAL."};
+    expect(analizzaEconomia(b).errorePiano).toBe("");expect(analizzaEconomia(b).rate).toEqual([]);
+  });
 });
