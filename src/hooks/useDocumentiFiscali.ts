@@ -134,6 +134,7 @@ export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
     nome_banca: row.nome_banca as string | undefined,
     intestatario_conto: row.intestatario_conto as string | undefined,
     documento_correlato_id: row.documento_correlato_id as string | undefined,
+    fattura_riferimento: row.fattura_riferimento as DocumentoFiscale["fattura_riferimento"],
     ordine_id: row.ordine_id as string | undefined,
     riferimenti_ordine: (row.riferimenti_ordine ?? []) as unknown[],
     riferimenti_ddt: (row.riferimenti_ddt ?? []) as unknown[],

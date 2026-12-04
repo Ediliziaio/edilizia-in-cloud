@@ -1,3 +1,4 @@
+import { erroriFatturaRiferimento } from "../../../supabase/functions/_shared/fatturaRiferimento";
 // src/lib/fatturazione/calcoli.ts
 // Centralized calculation engine for native billing documents
 
@@ -320,6 +321,11 @@ export function validateDocumento(
   const errors: ValidationError[] = [];
   const tipo = doc.tipo ?? "fattura";
   const isNC = tipo === "nota_credito";
+  // Le note storiche hanno {} dopo la migrazione: il collegamento esistente
+  // viene risolto e verificato dal server prima di generare l'XML.
+  if (isNC && (Object.keys(doc.fattura_riferimento ?? {}).length > 0 || !doc.documento_correlato_id)) {
+    for (const message of erroriFatturaRiferimento(doc.fattura_riferimento, doc.data_emissione)) errors.push({ field: "fattura_riferimento", message, severity: "error" });
+  }
 
   // Cliente required (except proforma/preventivo)
   if (!["proforma", "preventivo"].includes(tipo)) {

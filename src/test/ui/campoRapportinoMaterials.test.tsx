@@ -139,11 +139,18 @@ describe("Giornata e invio entro il giorno successivo", () => {
     expect(state.insert).not.toHaveBeenCalled();
     expect(screen.getByText("4h")).toBeInTheDocument();
   });
-  it("non propone un doppione del rapportino giornaliero", () => {
+  it("invia un altro rapportino della stessa giornata con una ricevuta distinta", async () => {
     state.existing = { id: "old-report", created_at: "2026-09-24T08:00:00Z" };
     render(<CampoRapportino />);
-    expect(screen.getByText(/Esiste già un rapportino/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
+    expect(screen.queryByText(/Esiste già un rapportino/)).not.toBeInTheDocument();
+    changeFormControl(screen.getByLabelText("Ore ordinarie su questo cantiere"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
+    await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ data_lavoro: "2026-09-24", ore_lavorate: 1 })));
+    const rapporto = state.insert.mock.calls[0][0] as { id: string; invio_operazione_id: string };
+    expect(rapporto.id).not.toBe(state.existing.id);
+    expect(rapporto.id).toBe(rapporto.invio_operazione_id);
+    expect(rapporto.id).toMatch(/^[0-9a-f-]{36}$/i);
   });
   it("con questo cantiere ancora aperto l'invio chiude anche la giornata: prima l'uscita, poi il rapportino", async () => {
     state.punches = [punch("entrata", "08:00")]; render(<CampoRapportino />);

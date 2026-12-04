@@ -60,7 +60,6 @@ import { useModuloRapportino } from "@/hooks/useModuliCantiere";
 import { campiPerContesto, chiaveValore, componiValori, fasiDelRapportino, leggiValori, mancanti, valoreInTesto, valoriInBozza } from "../../../supabase/functions/_shared/moduliCantiere";
 import { useWeatherForecast } from "@/hooks/useWeatherForecast";
 import { TOAST_INVIO_RAPPORTINO, testoRapportinoAccodato } from "@/lib/campo/avvisoInvio";
-import { linkChiediCorrezione } from "@/lib/campo/chiediCorrezione";
 import { oreBrevi } from "@/lib/campo/numeriItaliani";
 import { chiaveFasiCommessa, leggiFasiCommessa, type FaseCommessaCampo } from "@/lib/campo/fasiCommessa";
 import { inviaRapportoInCoda, rapportoGiaRicevuto, riferimentoAllegatoRapportino, type AllegatoRapportino, type RapportoInCoda } from "@/lib/campo/rapportoInCoda";
@@ -416,9 +415,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       return (tipiSeparati ? rows.find(r => isClientReport(r) === (tipo === "client")) : rows[0]) ?? null;
     },
   });
-  // Un rapportino RESPINTO (o rimasto in bozza) si corregge e si rimanda; uno inviato o approvato no.
+  // Le bozze e i respinti si riprendono; dopo un invio si può creare un altro documento autonomo.
   const daRifare = !!rapportinoGiaOggi && (rapportinoGiaOggi.stato === "rifiutato" || rapportinoGiaOggi.stato === "bozza");
-  const bloccatoDaEsistente = !!rapportinoGiaOggi && !daRifare;
   // A correction must keep the original document's kind. A rejected signed
   // report used to silently become a daily report on resubmission.
   const lavoro_completato = daRifare && rapportinoGiaOggi
@@ -450,7 +448,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const dayAllowed = dayAllowedBase || daRifare;
   // Anche un link diretto alla voce attende le regole, la verifica del ruolo e della giornata.
   const puoCompilareAVoce = !!ruoloCampo && !!orderId && !verificaInCorso && !verificaFallita && dayAllowed
-    && !lavoro_completato && !soloOreAllOperaio && !flusso.soloTimbratura && !bloccatoDaEsistente
+    && !lavoro_completato && !soloOreAllOperaio && !flusso.soloTimbratura
     && (ripresaDecisa || daRifare);
   // 24/11/2026: la voce non apre più un riquadro che nasconde il modulo (vedi «RegistraGiornata»): compila e basta.
   // Anche il link con ?input=voce mostra il modulo, col bottone della voce in cima.
@@ -925,7 +923,6 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       if (lavoro_completato && (!firmaCliente || !firmaClienteNome.trim())) throw new Error(t("Per il collaudo servono nome e cognome del cliente e la sua firma."));
       if (campiMancanti.length > 0) throw new Error(t("Compila: {campi}", { campi: campiMancanti.join(", ") }));
       controllaGiorno();
-      if (bloccatoDaEsistente) throw new Error(t("Esiste già un rapportino per questo cantiere e questa giornata. Per correggerlo contatta l’ufficio."));
       if (!companyId || !orderId || !user?.id) throw new Error(t("Sessione non pronta, ricarica la pagina"));
 
       const operationId = modificaCoda ? await syncOperationId(modificaCoda)
@@ -1940,7 +1937,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
   const titoloRapportino = t(lavoro_completato ? "Collaudo col cliente" : registraSquadra ? "Rapportino di squadra" : soloOreAllOperaio ? "Rapportino ore" : "Rapportino giornaliero");
   const titoloPasso = t(step === 1 ? (parti.foto ? "Lavoro e foto" : "Dati della giornata") : step === 2 ? "Controlla i dati" : "Firma del cliente");
-  const bloccaFoto = !fotoPronte || uploadingFoto || fotoAlCompleto || !dayAllowed || bloccatoDaEsistente;
+  const bloccaFoto = !fotoPronte || uploadingFoto || fotoAlCompleto || !dayAllowed;
   const presenzeIndicate = registraSquadra ? Object.keys(presenzeSel).length : 0;
   const riepilogoRapido = [
     presenzeIndicate ? t(presenzeIndicate === 1 ? "{n} presenza" : "{n} presenze", { n: presenzeIndicate })
@@ -2021,7 +2018,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         )}
         {lavoro_completato && <p className="rounded-xl bg-primary/5 px-3 py-2 text-sm text-muted-foreground">{t("Documento da mostrare al cliente prima della firma. Non è il normale riepilogo di fine giornata.")}</p>}
         {verificaInCorso && <p role="status" className="text-sm text-muted-foreground">{t("Verifico cantiere e rapporti già inviati…")}</p>}
-        {!ripresaDecisa && !daRifare && !bloccatoDaEsistente && <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+        {!ripresaDecisa && !daRifare && <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
           <p role="status"><strong>{t("Bozza sul telefono.")}</strong> {t("Puoi riprendere il rapportino di questa giornata.")}</p>
           <div className="flex flex-wrap gap-x-3">
             <button type="button" className="min-h-11 rounded-full bg-primary px-4 font-semibold text-primary-foreground" onClick={riprendiBozza}>{t("Riprendi la bozza")}</button>
@@ -2052,12 +2049,6 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           {rapportinoGiaOggi?.motivo_rifiuto?.trim() && <p dir="auto">{t("Motivo: {motivo}", { motivo: rapportinoGiaOggi.motivo_rifiuto.trim() })}</p>}
           <p>{t(rapportinoGiaOggi?.stato === "bozza" ? "È già compilato: correggi quello che serve e invialo." : "È già compilato: correggi quello che serve e rimandalo.")}</p>
         </div>}
-        {bloccatoDaEsistente && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {t("Esiste già un rapportino per questa giornata: lo trovi nel cantiere. Per un altro giorno cambia la giornata qui sotto.")}
-          {orderId && !lavoro_completato && <button type="button" onClick={() => navigate(linkChiediCorrezione(orderId, workDay))}
-            className="mt-1 flex min-h-11 items-center font-semibold text-amber-900 underline">{t("Chiedi una correzione all’ufficio")}</button>}
-          {lavoro_completato && !tipiSeparati && " " + t("Per separare i due documenti nello stesso giorno occorre aggiornare il database: non sostituiamo quello già inviato.")}
-        </p>}
 
         {/* ── Step 1: Descrizione ── */}
         <fieldset disabled={saving || (!ripresaDecisa && !daRifare)} className="min-w-0 space-y-3 border-0 p-0 md:space-y-4">
@@ -2083,10 +2074,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
             </div>
             {/* La scadenza si dice solo quando conta: oggi per oggi non serve leggerla. */}
             {(daRifare || workDay !== today) && <p className="text-xs text-muted-foreground">{daRifare ? t("Correzione richiesta dall’ufficio: puoi rimandarla anche dopo la scadenza originale.") : dayAllowed ? ultimoGiornoInvio === today ? t("Da inviare entro oggi alle 23:59.") : ultimoGiornoInvio === shiftWorkDay(today, 1) ? t("Da inviare entro domani alle 23:59.") : t("Da inviare entro il {data} alle 23:59.", { data: format(new Date(`${ultimoGiornoInvio}T12:00:00`), "dd/MM") }) : t("Giornata fuori termine.")}</p>}
-            {/* Già inviato: resta solo la scelta della giornata. Prima il modulo restava scrivibile e l'operaio
-                lo riempiva per scoprire solo all'invio che non partiva (collaudo 23/11). */}
-            <fieldset disabled={bloccatoDaEsistente} aria-hidden={bloccatoDaEsistente || undefined}
-              className={cn("min-w-0 space-y-3 border-0 p-0 md:space-y-4", bloccatoDaEsistente && "hidden")}>
+            {/* Ogni nuovo invio ha una propria ricevuta, anche nella stessa giornata. */}
+            <fieldset className="min-w-0 space-y-3 border-0 p-0 md:space-y-4">
             {/* Titolo e «Compila parlando» su una riga: la descrizione sotto non ripete il titolo (collaudo 23/11). */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[15px] font-bold text-foreground md:text-xl">
@@ -2146,7 +2135,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   onChange={e => setDescrizione(e.target.value)}
                 />
                 {/* Un microfono solo: se c'è «Compila parlando» (riempie anche ore e materiali), il dettato semplice è un doppione. */}
-                {!bloccatoDaEsistente && !puoCompilareAVoce && <DettaTesto value={descrizione} onChange={setDescrizione} companyId={companyId} contesto="rapportino" campo="descrizione" etichetta={t("Descrizione dei lavori")} disabled={saving || verificaInCorso || verificaFallita || !dayAllowed} />}
+                {!puoCompilareAVoce && <DettaTesto value={descrizione} onChange={setDescrizione} companyId={companyId} contesto="rapportino" campo="descrizione" etichetta={t("Descrizione dei lavori")} disabled={saving || verificaInCorso || verificaFallita || !dayAllowed} />}
               </div>
             )}
             {!confermaCliente && registraSquadra && squadraLoading && <p role="status" className="text-sm text-muted-foreground">{t("Carico chi c’era in cantiere…")}</p>}
@@ -2484,7 +2473,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           keeps the last field visible; CampoLayout hides the app bottom nav. */}
       <div ref={barraInBasso} className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] md:sticky md:inset-x-auto md:z-20 md:px-4 md:pb-3">
         {/* Avanti grigio senza spiegazione (collaudo 24/11): ora si dice cosa manca. */}
-        {!saving && !ripresaDecisa && !daRifare && !bloccatoDaEsistente && (
+        {!saving && !ripresaDecisa && !daRifare && (
           <p role="status" className="mb-1.5 text-xs font-semibold text-primary">{t("Prima scegli in alto: riprendi la bozza o parti da un modulo vuoto.")}</p>
         )}
         {!saving && ripresaDecisa && !dayAllowed && (
@@ -2507,7 +2496,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <button
             type="button"
             onClick={goNext}
-            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || bloccatoDaEsistente || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (firmeMancanti || (lavoro_completato && !online)))}
+            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (firmeMancanti || (lavoro_completato && !online)))}
             className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-2 py-2.5 text-center text-sm font-bold text-primary-foreground disabled:opacity-60 motion-safe:transition-transform motion-safe:active:scale-[0.98] sm:text-base"
           >
             {saving ? (
@@ -2522,7 +2511,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
             ) : (
               <>
                 <Send className="w-5 h-5" />
-                {t(bloccatoDaEsistente ? "Già inviato" : lavoro_completato ? "Invia il collaudo" : daRifare ? "Rimanda il rapportino" : chiudeGiornata ? "Invia e chiudi la giornata" : "Invia rapportino")}
+                {t(lavoro_completato ? "Invia il collaudo" : daRifare ? "Rimanda il rapportino" : chiudeGiornata ? "Invia e chiudi la giornata" : "Invia rapportino")}
               </>
             )}
           </button>

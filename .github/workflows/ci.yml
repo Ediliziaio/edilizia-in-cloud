@@ -317,6 +317,7 @@ jobs:
           src/test/ui/contestoFornitoreRicevuta.test.tsx
           src/test/ui/contestoFornitoreFetch.test.tsx
           src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/ui/fatturaRicevutaOperativa.test.tsx
           src/test/ui/collegamentiFattura.test.tsx
           src/test/ui/riepilogoDdtFattura.test.tsx
           src/test/security/fatturaDdtCommesse.test.ts
@@ -336,7 +337,7 @@ jobs:
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
 
       - name: Fiscal XML notes, contributions and original XML PDF
-        run: bunx vitest run src/test/logic/fatturaPaLotti45.test.ts src/test/logic/editorRiferimentiPa.test.ts src/test/ui/riferimentiPaFatturaEditor.test.tsx src/test/logic/fatturaPaLotto0.test.ts src/test/logic/noteCreditoXmlPa.test.ts src/test/logic/fatturaPaXml.test.ts src/test/logic/fatturaXmlTabellare.test.ts src/test/logic/originaleXmlFattura.test.ts src/test/ui/fatturaPdfXml.test.tsx src/test/ui/emettiBozzaDalDettaglio.test.tsx src/test/logic/contributiFiscaliSdi.test.ts src/test/logic/verificaFormale.test.ts src/test/logic/generateXmlEstero.test.ts src/test/logic/regoleFiscaliFattura.test.ts src/test/logic/allegatiFatturaSdi.test.ts src/test/logic/fatturaRicevutaHtml.test.ts src/test/logic/fatturaRicevutaDettagliXml.test.ts src/test/logic/noteCreditoImporti.test.ts src/test/logic/duplicaDocumento.test.ts --maxWorkers=2
+        run: bunx vitest run src/test/logic/fatturaPaLotti45.test.ts src/test/logic/editorRiferimentiPa.test.ts src/test/ui/riferimentiPaFatturaEditor.test.tsx src/test/logic/fatturaPaLotto0.test.ts src/test/logic/noteCreditoXmlPa.test.ts src/test/logic/notaCreditoRiferimento.test.ts src/test/ui/notaCreditoFatturaRiferimento.test.tsx src/test/logic/fatturaPaXml.test.ts src/test/logic/fatturaXmlTabellare.test.ts src/test/logic/originaleXmlFattura.test.ts src/test/ui/fatturaPdfXml.test.tsx src/test/ui/emettiBozzaDalDettaglio.test.tsx src/test/logic/contributiFiscaliSdi.test.ts src/test/logic/verificaFormale.test.ts src/test/logic/generateXmlEstero.test.ts src/test/logic/regoleFiscaliFattura.test.ts src/test/logic/allegatiFatturaSdi.test.ts src/test/logic/fatturaRicevutaHtml.test.ts src/test/logic/fatturaRicevutaDettagliXml.test.ts src/test/logic/noteCreditoImporti.test.ts src/test/logic/duplicaDocumento.test.ts --maxWorkers=2
 
       - name: Complete received invoice representation and original attachments
         run: bunx vitest run src/test/logic/fatturaRicevutaCompleta.test.ts src/test/ui/fatturaRicevutaCompleta.test.tsx src/test/logic/downloadAllegatoXml.test.ts --maxWorkers=2
@@ -1518,6 +1519,17 @@ jobs:
           src/test/logic/rapportinoFasiCollegamenti.test.ts
           src/test/security/mezziCostiConfermati.test.ts
 
+      - name: Run report creation from customers, worksites and assistance regressions
+        if: matrix.group == 'worksite'
+        run: >-
+          TZ=Europe/Rome bunx vitest run --maxWorkers=2 --testTimeout=30000
+          src/test/ui/avvioDocumentiLavoro.test.tsx
+          src/test/ui/assistenzaCombobox.test.tsx
+          src/test/ui/diarioAssistenzeAzienda.test.tsx
+          src/test/ui/scriviRapportiniScegliCommessa.test.tsx
+          src/test/ui/rendicontoAssistenza.test.tsx
+          src/test/logic/creazioneAppaltatoreDatabase.test.ts
+
       - name: Run offline worker queue regressions
         if: matrix.group == 'worksite'
         run: >-
@@ -1543,6 +1555,8 @@ jobs:
   document-search:
     name: Document search and invoice index regression
     runs-on: ubuntu-latest
+    env:
+      SEARCH_TEST_PARTIAL: "1"
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -1555,6 +1569,13 @@ jobs:
       - run: bun run test:search-sql
       - run: bun run test:search-extensions-sql
       - run: bun run test:search-ids-sql
+      - name: Seven document corrections and repeatable migrations
+        run: |
+          bun scripts/test-sette-correzioni-search.mjs
+          bun scripts/test-sette-correzioni-operativi.mjs
+          bun scripts/test-rapportino-correzione-accesso.mjs
+          bun scripts/test-sette-correzioni-note-credito.mjs
+          bunx vitest run src/test/logic/autosalvaNota.test.ts src/test/logic/rapportiniUfficio.test.ts src/test/ui/campoRapportinoRegole.test.tsx --maxWorkers=2
 
   test:
     name: Critical tests

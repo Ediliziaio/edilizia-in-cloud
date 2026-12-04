@@ -373,6 +373,7 @@ export interface DocumentoFiscale {
   riferimenti_ordine?: unknown[];
   riferimenti_ddt?: unknown[];
   documento_correlato_id?: string;
+  fattura_riferimento?: { fonte: "native" | "importate" | "manuale"; id?: string; numero: string; data: string } | null;
   ordine_id?: string;
 
   // PA

@@ -510,9 +510,9 @@ describe("Giornaliero e conferma del cliente sono percorsi diversi", () => {
   it("non sostituisce il giornaliero già inviato con un fine lavori", () => {
     state.gia = { id: "giornaliero", stato: "inviato", lavoro_completato: false };
     render(<CampoRapportino tipo="client" />);
-    expect(screen.getByText(/non sostituiamo quello già inviato/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
-    expect(state.insert).not.toHaveBeenCalled();
+    expect(screen.queryByText(/non sostituiamo quello già inviato/)).toBeNull();
+    expect(screen.getByLabelText("Lavori da confermare con il cliente")).toBeEnabled();
+    expect(state.update).not.toHaveBeenCalled();
   });
 
   it("sospende l'invio se non riesce a controllare i doppioni", () => {
@@ -568,14 +568,14 @@ describe("Il rapportino respinto si corregge e si rimanda", () => {
     expect(state.insert).not.toHaveBeenCalled();
   });
 
-  it("un rapportino già inviato o approvato resta bloccato: si corregge dall'ufficio", () => {
-    state.gia = { ...respinto, stato: "inviato" };
+  it.each(["inviato", "approvato"])("dopo un rapportino %s permette un altro invio nella stessa giornata", stato => {
+    state.gia = { ...respinto, stato };
     render(<CampoRapportino />);
-    expect(screen.getByText(/Esiste già un rapportino per questa giornata/)).toBeInTheDocument();
+    expect(screen.queryByText(/Esiste già un rapportino per questa giornata/)).toBeNull();
     expect(screen.queryByText("L’ufficio ha respinto questo rapportino")).toBeNull();
-    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
-    // Collaudo 23/11: il modulo vuoto restava scrivibile e l'operaio lo riempiva per niente.
-    expect(screen.getByLabelText("Lavori svolti nella giornata")).toBeDisabled();
+    expect(screen.getByLabelText("Lavori svolti nella giornata")).toBeEnabled();
+    expect(screen.getByLabelText("Lavori svolti nella giornata")).toHaveValue("");
+    expect(state.update).not.toHaveBeenCalled();
   });
 });
 

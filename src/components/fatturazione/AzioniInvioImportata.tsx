@@ -108,8 +108,8 @@ export function AzioniInvioImportata(
 
   return (
     <>
-      {/* Niente stampa da telefono. */}
-      <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={stampa} onClick={() => void stampaPdf()}>
+      {/* Il PDF resta accessibile anche dal dettaglio degli incassi su telefono. */}
+      <Button size="sm" variant="secondary" className="gap-1.5" disabled={stampa} onClick={() => void stampaPdf()}>
         {stampa ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}{t("Stampa PDF")}
       </Button>
       <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setAperto(true)}>
