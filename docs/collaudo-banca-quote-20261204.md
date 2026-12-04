@@ -18,6 +18,8 @@ Le quote nuove ricevono `payment_source.contabilita_quote_versione=1`. Il recupe
 
 Gli indici esistenti su azienda, documento e movimento vengono riutilizzati. Nessun nuovo servizio, tabella, permesso, ruolo o invio alla banca/SDI.
 
+Il controllo sul browser reale ha riprodotto anche un titolo mancante per le prove delle fatture importate: il riferimento comune `documento_id` faceva scegliere il ramo fiscale nativo anche quando la fattura esisteva soltanto nell'archivio importato. La successiva migrazione `20290810110000_banca_etichette_fatture_importate.sql` risolve il titolo dall'entità effettivamente trovata, conservando integralmente i controlli di visibilità e i privilegi. Tre test PostgreSQL riproducono il difetto, verificano il ripristino del titolo e negano informazioni senza permessi o su fatture di altre aziende.
+
 ## Verifiche
 
 - Test PostgreSQL/PGlite sulle definizioni native effettivamente in esercizio: riproduzione del diniego prima del fix; prove multiple, limite aggregato, retry, compensazione, annullamento, isolamento, assenza utente/sola lettura, selettore del residuo; acconti, saldo, date, ritenute al centesimo, storni e periodi stampati; rifiuto di fonti inattese e idempotenza sui rami del dispatcher.
