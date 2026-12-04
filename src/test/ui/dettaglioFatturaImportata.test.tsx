@@ -81,3 +81,12 @@ describe("Ora dell'ultima sincronizzazione", () => {
     expect(oraSincronizzazione(new Date(2026, 9, 20, 18, 0).toISOString(), adesso)).toBe("il 20/10 alle 18:00");
   });
 });
+
+it('una importata dichiarata pagata con residuo mostra verifica senza riaprire un insoluto',async()=>{
+ const precedente=riga.stato;riga.stato='pagata';
+ try{
+ render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/azienda/documenti/importata/inv-1']}><Routes><Route path="/azienda/documenti/importata/:id"element={<DettaglioFatturaImportata/>}/></Routes></MemoryRouter></QueryClientProvider>);
+ expect(await screen.findByText('Da verificare')).toBeVisible();expect(screen.getByRole('status')).toHaveTextContent('registrazioni storiche');
+ expect(screen.queryByRole('button',{name:'Registra incasso'})).toBeNull();expect(riga.stato).toBe('pagata');expect(riga.importo_pagato).toBe(200);
+ }finally{riga.stato=precedente;}
+});

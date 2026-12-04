@@ -1,3 +1,4 @@
+import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useParams, Link } from "react-router-dom";
@@ -127,7 +128,7 @@ export default function DocumentoDetail() {
   const residuo = residuoDaIncassare(doc);
   const credito = creditoCliente(doc);
   const dovuto = doc.totale_da_pagare - (doc.stornato ?? 0);
-  const paymentProgress = dovuto > 0 ? Math.min(100, (doc.importo_pagato / dovuto) * 100) : 0;
+  const paymentProgress = proiezioneSaldoDocumento(dovuto, doc.importo_pagato)?.progresso ?? 0;
   // Emessa ma mai uscita (16/11/2026): niente SDI, niente incassi. Per l'Agenzia non esiste
   // ancora, quindi si corregge come una scartata — numero e data restano quelli.
   const maiUscita = emessaMaiUscita(doc);

@@ -1,3 +1,5 @@
+import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
+import { proiezioneSaldoDocumento, importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -11,7 +13,6 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { pagamentoDaMostrare } from "@/lib/fatturazione/pagamentoFatturaRicevuta";
 import { leggiOriginaleEmessa, scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
-import { StatoBadge } from "@/components/fatturazione/StatoBadge";
 import { EmessaImportataDettaglio } from "@/components/fatturazione/EmessaImportataDettaglio";
 import { CollegamentiEmessaImportata } from "@/components/fatturazione/CollegamentiEmessaImportata";
 import { PROVIDER_LABELS, SegnaPagataImportataDialog, importataPagabile, residuoImportata } from "@/components/fatturazione/GestionaleEsterno";
@@ -24,7 +25,7 @@ import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import type { DocumentoFiscale, RigaDocumento, RiepilogoIVA, StatoDocumento, TipoDocumento } from "@/types/fatturazione";
+import type { DocumentoFiscale, RigaDocumento, RiepilogoIVA, TipoDocumento } from "@/types/fatturazione";
 import type { EditorState } from "./editor/useEditorState";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -148,7 +149,8 @@ export default function DettaglioFatturaImportata() {
   const tipoLabel = t(TIPO_LABELS[doc.tipo] ?? "Fattura");
   const residuo = residuoImportata(doc);
   const rateFattura = pagamentoDaMostrare(f as unknown as Record<string, unknown>)?.rate ?? [];
-  const progresso = doc.totale_da_pagare > 0 ? Math.min(100, (doc.importo_pagato / doc.totale_da_pagare) * 100) : 0;
+  const saldoEconomico = proiezioneSaldoDocumento(doc.totale_da_pagare, doc.importo_pagato);
+  const progresso = saldoEconomico?.progresso ?? 0;
   const gestionale = f.external_provider ? (PROVIDER_LABELS[f.external_provider] ?? f.external_provider) : t("un altro programma");
 
   const scaricaOriginale = async () => {
@@ -174,7 +176,7 @@ export default function DettaglioFatturaImportata() {
         <div className="sm:text-right">
           <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
             <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
-            <StatoBadge stato={doc.stato as StatoDocumento} />
+            <StatoSaldoDocumento documento={doc} />
           </div>
           <p className="text-sm text-muted-foreground max-sm:text-xs">
             {doc.cliente_snapshot?.ragione_sociale} — {formatDateShort(doc.data_emissione)}
@@ -272,12 +274,14 @@ export default function DettaglioFatturaImportata() {
           <Card className="max-sm:hidden">
             <CardHeader className="pb-3"><CardTitle className="text-sm">{t("Pagamenti")}</CardTitle></CardHeader>
             <CardContent className="space-y-3">
+              {importataSaldoDaVerificare(doc) && <p role="status" className="text-sm text-amber-800">{t("Ci sono registrazioni storiche da confrontare prima di aggiungere un pagamento.")}</p>}
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div><p className="text-xs text-muted-foreground">{t("Totale")}</p><p className="font-semibold">{formatCurrency(doc.totale_documento)}</p></div>
                 <div><p className="text-xs text-muted-foreground">{t("Da pagare")}</p><p className="font-semibold">{formatCurrency(doc.totale_da_pagare)}</p></div>
                 <div><p className="text-xs text-muted-foreground">{t("Incassato")}</p><p className="font-semibold text-emerald-600">{formatCurrency(doc.importo_pagato)}</p></div>
                 <div><p className="text-xs text-muted-foreground">{t("Residuo")}</p><p className={`font-semibold ${residuo > 0 ? "text-destructive" : ""}`}>{formatCurrency(residuo)}</p></div>
               </div>
+              {(saldoEconomico?.eccedenza ?? 0) > 0.005 && <p className="text-sm">{t("Credito cliente")} · {formatCurrency(saldoEconomico!.eccedenza)}</p>}
               <Progress value={progresso} className="h-2" />
               <p className="text-xs text-muted-foreground text-center">{t("{valore}% incassato", { valore: Math.round(progresso) })}</p>
               {/* Lo storico degli incassi registrati qui, con «Annulla»: lo stesso pannello delle native. */}

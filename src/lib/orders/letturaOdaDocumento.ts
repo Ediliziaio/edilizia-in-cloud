@@ -6,6 +6,9 @@
  * crea la bozza vede tutto nei campi e corregge.
  */
 import { supabase } from "@/integrations/supabase/client";
+import type { RigaImportazioneOda } from "./memoriaCorrezioniOda";
+import { withAbortableClientTimeout } from "@/lib/query-timeout";
+import { leggiTabellaOda, tabellareOda } from "./importaTabellaOda";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { preparaDocumento, mimeDocumento } from "@/lib/ddt/preparaDocumento";
 import { abbinaFornitore, type AbbinamentoFornitore, type FornitoreInRubrica } from "@/lib/ddt/abbinaFornitore";
@@ -24,14 +27,28 @@ function inBase64(blob: Blob): Promise<string> {
 }
 
 /** Il file al lettore. Lancia con un messaggio da mostrare se la lettura non riesce. */
-export async function leggiDocumentoOda(file: File, companyId: string): Promise<OrdineFornitoreLetto> {
-  const { lettura } = await preparaDocumento(file);
-  const { data, error } = await supabase.functions.invoke("oda-leggi-documento", {
-    body: { company_id: companyId, document_base64: await inBase64(lettura), file_name: file.name, mime_type: mimeDocumento(lettura) },
-  });
-  if (error) throw new Error(await edgeErrorMessage(error, "Lettura non riuscita"));
-  if (!data?.success || !data.ordine) throw new Error(data?.error ?? "Lettura non riuscita");
-  return data.ordine as OrdineFornitoreLetto;
+export async function leggiDocumentoOda(file: File, companyId: string, parentSignal?: AbortSignal): Promise<OrdineFornitoreLetto> {
+  return withAbortableClientTimeout(async signal => {
+    if (tabellareOda(file)) return leggiTabellaOda(file);
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      try {
+        const { leggiPdfTabellareOda } = await import("./leggiPdfTabellareOda");
+        const native = await leggiPdfTabellareOda(file, signal);
+        if (native) return native;
+      } catch (e) { if (signal.aborted) throw e; /* PDF non strutturato: stesso lettore assistito esistente. */ }
+    }
+    const { lettura } = await preparaDocumento(file);
+    if (signal.aborted) throw signal.reason;
+    const document_base64 = await inBase64(lettura);
+    if (signal.aborted) throw signal.reason;
+    const { data, error } = await supabase.functions.invoke("oda-leggi-documento", {
+      body: { company_id: companyId, document_base64, file_name: file.name, mime_type: mimeDocumento(lettura) }, signal,
+    });
+    if (error) throw new Error(await edgeErrorMessage(error, "Lettura non riuscita"));
+    if (!data?.success || !data.ordine) throw new Error(data?.error ?? "Lettura non riuscita");
+    if (!Array.isArray(data.ordine.righe) || data.ordine.righe.length > 1000 || data.ordine.lettura?.incompleta === true) throw new Error("Lettura incompleta o limite di 1.000 righe superato: dividi il documento o inserisci e verifica le righe manualmente.");
+    return data.ordine as OrdineFornitoreLetto;
+  }, "Lettura ordine", 145_000, parentSignal);
 }
 
 export interface PropostaDaDocumento {
@@ -41,9 +58,9 @@ export interface PropostaDaDocumento {
   consegna: string | null;
   riferimento: string | null;
   /** Per gli articoli della commessa: spunta, quantità e prezzo dal documento. */
-  modificheArticoli: Record<string, Partial<RigaNuovoOda>>;
+  modificheArticoli: Record<string, Partial<RigaImportazioneOda>>;
   /** Le righe del documento senza un articolo della commessa corrispondente (chiave da assegnare). */
-  libere: Omit<RigaNuovoOda, "key">[];
+  libere: Omit<RigaImportazioneOda, "key">[];
   abbinate: number;
   avvisi: string[];
 }
@@ -81,13 +98,16 @@ export function propostaDaLettura(
     rubrica,
   );
   const disponibili = [...articoli];
-  const modificheArticoli: Record<string, Partial<RigaNuovoOda>> = {};
-  const libere: Omit<RigaNuovoOda, "key">[] = [];
+  const modificheArticoli: Record<string, Partial<RigaImportazioneOda>> = {};
+  const libere: Omit<RigaImportazioneOda, "key">[] = [];
   const avvisi = [...letto.avvisi];
   for (const r of letto.righe) {
     const art = articoloPer(r.descrizione, r.codice, disponibili);
     const prezzo = r.prezzo_unitario;
-    const comune: Partial<RigaNuovoOda> = {
+    const comune: Partial<RigaImportazioneOda> = {
+      sku: r.codice,
+      ...(r.sconto_percentuale !== undefined ? {discount_percent:r.sconto_percentuale} : {}),
+      ...(r.sconto_fisso !== undefined ? {discount_fixed:r.sconto_fisso} : {}),
       ...(r.quantita ? { quantity: r.quantita } : {}),
       ...(prezzo !== null ? { unit_price: prezzo, price_pending: false } : {}),
       ...(r.iva !== null ? { vat_rate: r.iva } : {}),

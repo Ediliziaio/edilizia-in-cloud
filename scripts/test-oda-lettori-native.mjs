@@ -1,0 +1,33 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {startQaCluster} from './test-ciclo-passivo-pg-driver.mjs';
+const cluster=startQaCluster(),db=cluster.connect();let checks=0;
+try{
+ await db.exec(`create role authenticated;create role service_role;create schema private;
+ create table public.fatture_ricevute(id uuid);create table public.company_governance_settings(company_id uuid);
+ create table public.orders(id uuid primary key,company_id uuid);
+ create table public.purchase_orders(id uuid primary key,status text);
+ create table public.order_items(id uuid primary key,order_id uuid,purchase_price numeric,prezzo_fonte text,prezzo_prima_ordine jsonb,prezzo_da_definire boolean default false,prezzo_aggiornato_il timestamptz,origine_materiale text,gruppo_id uuid);
+ create table public.purchase_order_items(id uuid primary key,company_id uuid,purchase_order_id uuid,order_item_id uuid,unit_price numeric,discount_percent numeric default 0,quantity numeric,line_total numeric,price_pending boolean default false,riordino_motivo text,rfq_item_id uuid,discount_fixed numeric default 0,global_discount_amount numeric default 0);
+ insert into orders values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002');
+ insert into purchase_orders values('00000000-0000-4000-8000-000000000003','bozza');
+ insert into order_items(id,order_id,purchase_price,origine_materiale)values('00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001',100,'fornitore');`);
+ await db.exec(readFileSync('src/test/fixtures/oda-economia/lettori-originali.sql','utf8'));
+ await db.exec(`revoke all on function public.materiali_prezzo_da_ordine() from public;grant execute on function public.materiali_prezzo_da_ordine() to service_role;
+ revoke all on function private.pagamento_fornitore_controllo(uuid) from public;`);
+ const migration=readFileSync('supabase/migrations/20290811140000_oda_lettori_costi_netti.sql','utf8');
+ await db.exec(migration);await db.exec(migration);checks++;
+ await db.exec(`insert into purchase_order_items(id,company_id,purchase_order_id,order_item_id,unit_price,quantity,line_total)values('00000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004',100,2,160);`);
+ const price=async()=>Number((await db.exec('select purchase_price from order_items')).rows[0].purchase_price);
+ assert.equal(await price(),80);checks++;
+ await db.exec('update purchase_order_items set global_discount_amount=160,line_total=0');assert.equal(await price(),0);checks++;
+ await db.exec('update purchase_order_items set price_pending=true,unit_price=100,global_discount_amount=20,line_total=80');assert.equal(await price(),0);checks++;
+ await db.exec('update purchase_order_items set price_pending=false,global_discount_amount=0,line_total=0');assert.equal(await price(),0);checks++;
+ await db.exec("update order_items set prezzo_fonte='fattura',purchase_price=72;update purchase_order_items set global_discount_amount=0,line_total=200");assert.equal(await price(),72);checks++;
+ await db.exec("update order_items set prezzo_fonte='ordine';update purchase_order_items set price_pending=true,unit_price=0,line_total=0");assert.equal(await price(),72);checks++;
+ const native=(await db.exec("select prosrc from pg_proc where oid='private.pagamento_fornitore_controllo(uuid)'::regprocedure")).rows[0].prosrc;
+ assert.ok(native.includes('coalesce(i.line_total/nullif(i.quantity,0),i.unit_price*(1-coalesce(i.discount_percent,0)/100))'));checks++;
+ await db.exec("create or replace function public.materiali_prezzo_da_ordine() returns trigger language plpgsql as $$begin return null;end$$;");
+ await assert.rejects(db.exec(migration),/Fonte costo ODA diversa/);checks++;
+ console.log(JSON.stringify({pass:true,checks,productionAccess:false}));
+}finally{await db.close();cluster.stop();}

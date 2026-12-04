@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // 30/10/2026 — Il riepilogo della fattura ricevuta funziona senza XML (righe e totali
 // dal database), dice a cosa è collegata e collega fornitore e commessa da lì.
 
-const finto = vi.hoisted(() => ({ dati: {} as Record<string, unknown>, rpc: vi.fn(), contesto: [] as unknown[] }));
+const finto = vi.hoisted(() => ({ dati: {} as Record<string, unknown>, rpc: vi.fn(), contesto: [] as unknown[], canViewCosts:true }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): any => {
     const c: any = {};
@@ -37,11 +37,12 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: catena, rpc: (...a: unknown[]) => finto.rpc(...a) } };
 });
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, solaLettura: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: finto.canViewCosts, solaLettura: false }) }));
 vi.mock("@/hooks/useFattureFornitoreContestuali", () => ({
   filtriFornitore: () => ["fornitore_id.eq.test"],
   useFattureFornitoreContestuali: () => ({ data: finto.contesto, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock("@/hooks/useSaldiRicevute", () => ({ useSaldiRicevute: () => ({ data: new Map(finto.dati.saldoFattura ? [['f1', finto.dati.saldoFattura]] : []), isError:false,refetch:vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 import { RiepilogoFatturaRicevuta } from "@/components/fatturazione/RiepilogoFatturaRicevuta";
 
@@ -71,6 +72,7 @@ const XML_DETTAGLI = '<FatturaElettronica versione="FPR12"><FatturaElettronicaHe
 const conXml = () => ({...FIC,xml_raw:XML_DETTAGLI,indice_corpo:0,righe:(FIC.righe as object[]).map((r,i)=>({...r,numero_linea:i===0?10:2}))});
 
 beforeEach(() => {
+  finto.canViewCosts=true;
   finto.rpc.mockReset().mockResolvedValue({ data: { esito: "collegata" }, error: null as null });
   finto.contesto = [];
   finto.dati = {
@@ -224,8 +226,9 @@ describe("riepilogo della fattura ricevuta", () => {
     finto.dati.company_costs={id:'c1',amount:356};
     finto.dati['rate_fornitori[]']=[{id:'r1',numero:1,stato:'da_pagare',importo:434.32,scadenza:'2026-11-30'}];
     finto.rpc.mockImplementation(async(name:string)=>({data:name==='dettaglio_pagamento_costo'?{id:'c1',company_id:'co',totale:434.32,pagato:100,residuo:334.32,da_verificare:false,movimenti:[]}:null,error:null}));
+    finto.dati.saldoFattura={id:'f1',dovuto:434.32,pagato:100,residuo:334.32};
     apri();
-    expect(await screen.findByText('Pagamento parziale')).toBeVisible();
+    expect(await screen.findByText('Parziale')).toBeVisible();
     const stato=within(screen.getByLabelText('Situazione dei pagamenti'));
     expect(stato.getByText('100,00 €')).toBeVisible();
     expect(stato.getByText('334,32 €')).toBeVisible();
@@ -382,4 +385,17 @@ describe("stato di lettura all’apertura", () => {
     view.unmount();apri();await screen.findByRole("button",{name:"Segna come non letta"});
     expect(finto.rpc.mock.calls.filter(c=>c[0]==="fattura_ricevuta_lettura").map(c=>c[1].p_da_leggere)).toEqual([false,true,false]);
   });
+});
+
+it('senza accesso ai costi mostra il medesimo saldo corretto della lista e non conferma le spunte',async()=>{
+ finto.canViewCosts=false;finto.dati.fatture_ricevute={...FIC,pagata_il:'2026-11-30'};
+ finto.dati.saldoFattura={id:'f1',dovuto:434.32,pagato:0,residuo:434.32,segnata_non_registrata:434.32};
+ apri();expect(await screen.findByText('Segnata, non registrata')).toBeVisible();
+ expect(within(screen.getByLabelText('Situazione dei pagamenti')).getAllByText('434,32 €')).toHaveLength(2);
+ expect(finto.rpc.mock.calls.some(c=>c[0]==='dettaglio_pagamento_costo')).toBe(false);
+ expect(screen.queryByText('Pagata il 30/11/2026')).toBeNull();
+});
+it('senza saldo autorizzato non inventa un pagamento dal flag della fattura',async()=>{
+ finto.canViewCosts=false;finto.dati.fatture_ricevute={...FIC,pagata_il:'2026-11-30'};
+ apri();expect((await screen.findAllByText('Da verificare')).length).toBeGreaterThan(0);expect(screen.queryByText('Pagata il 30/11/2026')).toBeNull();
 });

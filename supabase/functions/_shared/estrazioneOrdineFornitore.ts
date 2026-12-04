@@ -36,9 +36,12 @@ export interface RigaOrdineLetta {
   descrizione: string;
   quantita: number | null;
   unita: string | null;
-  /** Senza IVA, al netto dello sconto di riga. */
+  /** Senza IVA. Netto salvo gli sconti espliciti del parser strutturato. */
   prezzo_unitario: number | null;
   iva: number | null;
+  /** Solo fonti strutturate certe; il lettore AI storico restituisce il netto. */
+  sconto_percentuale?: number;
+  sconto_fisso?: number;
 }
 
 export interface OrdineFornitoreLetto {
@@ -110,7 +113,10 @@ export function normalizzaOrdineFornitore(v: unknown): OrdineFornitoreLetto {
   }
   if (Array.isArray(revisione.proposte) && revisione.proposte.length) avvisi.push("La rilettura propone valori diversi: confronta le proposte con l'originale prima di registrare l'ordine.");
   const righe: RigaOrdineLetta[] = [];
-  for (const x of (Array.isArray(r.righe) ? r.righe : []).slice(0, 300)) {
+  const righeOriginali = Array.isArray(r.righe) ? r.righe : [];
+  const incompleta = righeOriginali.length > 1000;
+  if (incompleta) avvisi.push(`Documento con ${righeOriginali.length} righe: limite di 1.000 superato, lettura incompleta. Dividi il documento prima di importare.`);
+  for (const x of righeOriginali.slice(0, 1000)) {
     const l = rec(x);
     const descrizione = testo(l.descrizione) ?? testo(l.codice_articolo);
     if (!descrizione) continue;
@@ -151,7 +157,7 @@ export function normalizzaOrdineFornitore(v: unknown): OrdineFornitoreLetto {
     note: testo(r.note, 1000),
     avvisi,
     evidenze: normalizzaEvidenze(r.evidenze),
-    lettura: rec(r.lettura),
+    lettura: { ...rec(r.lettura), ...(incompleta ? { incompleta: true, righe_totali: righeOriginali.length } : {}) },
     revisione,
   };
 }

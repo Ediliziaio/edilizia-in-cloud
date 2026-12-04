@@ -86,7 +86,8 @@ if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
 hook=r"""        stage = 'post_replay_arcore_real_activation'
         try:
-            sql('\\set VERBOSITY verbose\n'+Path(ARCORE_ACTIVATION_FIXTURE).read_text())
+            for contract_fixture in [Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql']:
+                sql('\\set VERBOSITY verbose\n'+contract_fixture.read_text())
         except subprocess.CalledProcessError as exc:
             import re as _re
             code = _re.search(r'EIC_ARCORE_[A-Z0-9_]+', exc.stderr or '')

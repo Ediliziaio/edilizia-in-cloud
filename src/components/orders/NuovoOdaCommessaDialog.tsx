@@ -5,7 +5,7 @@ import { condizioniPagamentoFornitore } from "@/lib/documentiOperativi/fornitore
  * comprare e righe libere), quando arriva. Nasce in bozza: l'invio al
  * fornitore resta un gesto della pagina dell'ordine.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, FileText, Loader2, Package, Plus, ScanText, Trash2, Upload } from "lucide-react";
@@ -30,26 +30,32 @@ import { formatCurrency } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/fatturazione/quoteOrdini";
 import {
   chiaveVoce, erroreNuovoOda, rigaLibera, righeDaElenco, righeDagliArticoli, righeInOrdine, righePerDatabase, totaliNuovoOda,
-  type RigaNuovoOda,
 } from "@/lib/orders/nuovoOdaCommessa";
-import { logger } from "@/utils/logger";
 import { ArticleCombobox, type ArticleTemplateData } from "./ArticleCombobox";
 import { caricaArticoliCatalogo } from "@/lib/listino/catalogoArticoli";
 import { caricaVociListino } from "@/lib/listino/vociListino";
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
+import { abbinaFornitore, normalizzaNome, normalizzaPiva, type FornitoreInRubrica } from "@/lib/ddt/abbinaFornitore";
 import { valoriArticoloAcquisto } from "@/lib/orders/articoloAcquisto";
 import {
   confrontoTotaleDocumento, fornitoreDaDocumento, leggiDocumentoOda, propostaDaLettura, type OrdineFornitoreLetto,
 } from "@/lib/orders/letturaOdaDocumento";
 import { invalidaFornitori } from "@/lib/suppliers/cacheFornitori";
-import { ACCEPT_DOCUMENTI_DDT, erroreDocumento } from "@/lib/ddt/preparaDocumento";
-import { caricaDocumentoOda, eliminaDocumentoOda, registraDocumentoOda } from "@/lib/orders/documentoOda";
+import { mimeDocumento } from "@/lib/ddt/preparaDocumento";
+import { ACCEPT_DOCUMENTI_ODA, erroreDocumentoOda } from "@/lib/orders/importaTabellaOda";
+import { chiaveRichiestaOda, leggiRichiestaOda, conservaRichiestaOda, completaRichiestaOda, improntaFileOda, creaOdaDocumentoAtomica, caricaDocumentoOdaGenerico, type RichiestaOdaDocumento } from "@/lib/orders/creaOdaDocumentoAtomica";
+import { caricaDocumentoOda } from "@/lib/orders/documentoOda";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { MemoriaCorrezioniBolla } from "@/components/ddt/MemoriaCorrezioniBolla";
+import { economiaOda } from "@/lib/orders/economiaOda";
+import { originaleRigaOda, rigaPerMemoriaOda, campiDaMemoriaOda, type OriginaleRigaOda, type RigaImportazioneOda } from "@/lib/orders/memoriaCorrezioniOda";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  orderId: string;
+  orderId: string | null;
+  initialOrigine?: OdaOrigine;
   orderCode?: string | null;
   /** Gli articoli materiali della commessa. */
   items: ProcurementItem[];
@@ -57,7 +63,7 @@ interface Props {
 
 const numeroTesto = (v: number) => (Number.isFinite(v) ? String(v).replace(".", ",") : "");
 
-export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode, items }: Props) {
+export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode, items, initialOrigine }: Props) {
   const tr = useT();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -67,12 +73,12 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
   const coverage = useMaterialProcurement(items);
   const daComprare = useMemo(() => pendingMaterials(items, coverage.data ?? []), [items, coverage.data]);
 
-  const [origine, setOrigine] = useState<OdaOrigine | null>(null);
+  const [origine, setOrigine] = useState<OdaOrigine | null>(initialOrigine ?? null);
   const [fornitore, setFornitore] = useState<string | null>(null);
   // Le righe degli articoli si ricavano da cosa resta da comprare; qui solo
   // quello che la persona ha cambiato (spunta, quantità, prezzo).
-  const [modifiche, setModifiche] = useState<Record<string, Partial<RigaNuovoOda>>>({});
-  const [libere, setLibere] = useState<RigaNuovoOda[]>([]);
+  const [modifiche, setModifiche] = useState<Record<string, Partial<RigaImportazioneOda>>>({});
+  const [libere, setLibere] = useState<RigaImportazioneOda[]>([]);
   const [consegna, setConsegna] = useState("");
   const [riferimento, setRiferimento] = useState("");
   const [note, setNote] = useState("");
@@ -90,10 +96,30 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
   const [versione, setVersione] = useState(0);
   // La lettura intera: serve al confronto dei totali e a creare il fornitore che non c'è.
   const [documentoLetto, setDocumentoLetto] = useState<OrdineFornitoreLetto | null>(null);
+  const [originali, setOriginali] = useState<Record<string, OriginaleRigaOda>>({});
   const [creoFornitore, setCreoFornitore] = useState(false);
+  const creazioneFornitore = useRef<{ identita: string; id: string } | null>(null);
+  const creazioneFornitoreInCorso = useRef(false);
   const inputDocumento = useRef<HTMLInputElement>(null);
   // Una lettura che arriva dopo «Togli», un altro file o la chiusura non tocca più il popup.
   const letturaInCorso = useRef(0);
+  const abortLettura = useRef<AbortController | null>(null);
+  const inInvio = useRef(false);
+  const [richiestaPend, setRichiestaPend] = useState<RichiestaOdaDocumento | null>(null);
+  const [erroreRecupero, setErroreRecupero] = useState<string | null>(null);
+  const [revisione, setRevisione] = useState<string | null>(null);
+  const storageKey = companyId && user?.id ? chiaveRichiestaOda(companyId, user.id, orderId) : null;
+  useEffect(() => {
+    if (!open || !storageKey) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try { setRichiestaPend(leggiRichiestaOda(sessionStorage, storageKey)); setErroreRecupero(null); }
+      catch (e) { setErroreRecupero(messaggioErrore(e)); }
+    });
+    return () => { active = false; };
+  }, [open, storageKey]);
+  useEffect(() => () => { abortLettura.current?.abort(); letturaInCorso.current++; }, [open, companyId, user?.id, orderId]);
 
   // Catalogo e listino prodotti, con le stesse chiavi di cache del menu delle righe:
   // servono a riconoscere le voci dell'elenco incollato.
@@ -143,34 +169,46 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
     if (!v) {
       setOrigine(null); setFornitore(null); setModifiche({}); setLibere([]); setConsegna(""); setRiferimento(""); setNote("");
       setElenco(""); setElencoAperto(false);
-      setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++;
+      abortLettura.current?.abort(); setRevisione(null); setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++;
     }
     onOpenChange(v);
   };
 
-  const cambia = (key: string, patch: Partial<RigaNuovoOda>) => {
+  const cambia = (key: string, patch: Partial<RigaImportazioneOda>) => {
     if (key.startsWith("art:")) setModifiche((m) => ({ ...m, [key]: { ...m[key], ...patch } }));
     else setLibere((rr) => rr.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   };
 
   const leggi = async (file: File) => {
     if (!companyId) return;
+    abortLettura.current?.abort();
+    const controller = new AbortController(); abortLettura.current = controller;
     const turno = ++letturaInCorso.current;
+    setRevisione(null); setOriginali({}); setFornitore(null); setConsegna(""); setRiferimento(""); setNote(""); setModifiche({});
+    setLibere(rr => rr.filter(r => !r.key.startsWith("doc:")));
     setLettura("leggo");
     setEsitoLettura(null);
     setDocumentoLetto(null);
     try {
-      const letto = await leggiDocumentoOda(file, companyId);
+      const letto = await leggiDocumentoOda(file, companyId, controller.signal);
       if (turno !== letturaInCorso.current) return;
       const p = propostaDaLettura(letto, attivi, righeDagliArticoli(daComprare, null));
       if (p.fornitore) setFornitore(p.fornitore.id);
       if (p.consegna) setConsegna(p.consegna);
       if (p.riferimento) setRiferimento(p.riferimento);
+      if (letto.note) setNote(letto.note);
       setModifiche(p.modificheArticoli);
       // Una seconda lettura sostituisce le righe della prima, non le raddoppia.
       const nuove = p.libere.map((r, i) => ({ ...r, key: `doc:${contatore + i}` }));
       setLibere((rr) => [...rr.filter((r) => !r.key.startsWith("doc:")), ...nuove]);
       setContatore((c) => c + nuove.length);
+      const originaliLetti: Record<string, OriginaleRigaOda> = {};
+      for (const r of righeDagliArticoli(daComprare, null)) {
+        const patch = p.modificheArticoli[r.key];
+        if (patch?.scelta) originaliLetti[r.key] = originaleRigaOda({ ...r, ...patch });
+      }
+      for (const r of nuove) originaliLetti[r.key] = originaleRigaOda(r);
+      setOriginali(originaliLetti);
       setVersione((v) => v + 1);
       setDocumentoLetto(letto);
       setEsitoLettura({ righe: letto.righe.length, abbinate: p.abbinate, fornitoreLetto: p.fornitoreLetto, fornitoreTrovato: !!p.fornitore, avvisi: p.avvisi });
@@ -185,7 +223,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
   const scegliDocumento = (file: File | undefined) => {
     if (inputDocumento.current) inputDocumento.current.value = "";
     if (!file) return;
-    const problema = erroreDocumento(file);
+    const problema = erroreDocumentoOda(file);
     if (problema) { toast.error(tr("Documento non caricato"), { description: problema }); return; }
     setDocumento(file);
     void leggi(file);
@@ -193,99 +231,135 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 
   const aggiungiFornitore = async () => {
     const nuovo = documentoLetto && companyId ? fornitoreDaDocumento(documentoLetto, companyId) : null;
-    if (!nuovo || creoFornitore) return;
+    if (!nuovo || creoFornitore || creazioneFornitoreInCorso.current) return;
+    const identita = JSON.stringify([user?.id, nuovo]);
+    if (creazioneFornitore.current?.identita !== identita) creazioneFornitore.current = { identita, id: crypto.randomUUID() };
+    const id = creazioneFornitore.current.id;
+    creazioneFornitoreInCorso.current = true;
     setCreoFornitore(true);
     try {
-      const { data, error } = await supabase.from("suppliers").insert(nuovo as never).select("id").single();
-      if (error) {
-        if (error.code === "42501") throw new Error(tr("Non hai il permesso di aggiungere fornitori: chiedi all'amministratore."));
-        throw error;
+      const rileggi = async () => {
+        let rubrica: FornitoreInRubrica[];
+        try {
+          rubrica = await loadCatalogPages<FornitoreInRubrica>((da, a) => supabase.from("suppliers")
+            .select("id,name,vat_number,fiscal_code").eq("company_id", nuovo.company_id).order("id").range(da, a));
+        } catch { throw new Error(tr("Verifica dei fornitori non disponibile. Riprova: nessuna nuova anagrafica verrà creata senza verifica.")); }
+        const trovato = abbinaFornitore({ fornitoreNome: nuovo.name, fornitorePiva: nuovo.vat_number, fornitoreCodiceFiscale: nuovo.fiscal_code }, rubrica);
+        if (trovato) return trovato.id;
+        const piva = normalizzaPiva(nuovo.vat_number);
+        const cf = nuovo.fiscal_code?.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (rubrica.some(f => f.id === id || normalizzaNome(f.name) === normalizzaNome(nuovo.name)
+          || (piva && normalizzaPiva(f.vat_number) === piva)
+          || (cf && f.fiscal_code?.toUpperCase().replace(/[^A-Z0-9]/g, "") === cf))) {
+          throw new Error(tr("Fornitori omonimi o dati fiscali in conflitto. Seleziona l'anagrafica corretta dalla rubrica."));
+        }
+        return null;
+      };
+      let scelto = await rileggi();
+      let creato = false;
+      if (!scelto) {
+        // Il PK resta uguale nel retry: una risposta persa non crea una seconda
+        // anagrafica. Prima si recupera sempre l'esito con una lettura fresca.
+        try {
+          const { data, error } = await supabase.from("suppliers").insert({ ...nuovo, id } as never).select("id").single();
+          if (error) throw error;
+          if (!data || typeof (data as { id?: unknown }).id !== "string") throw new Error("Esito creazione non confermato");
+          scelto = (data as { id: string }).id;
+          creato = true;
+        } catch (e) {
+          if ((e as { code?: string })?.code === "42501") throw new Error(tr("Non hai il permesso di aggiungere fornitori: chiedi all'amministratore."), { cause: e });
+          scelto = await rileggi();
+          if (!scelto) throw new Error(tr("Esito della creazione non confermato. Riprova per recuperare la stessa anagrafica."), { cause: e });
+        }
       }
       await invalidaFornitori(qc);
-      setFornitore(String((data as { id: string }).id));
+      setFornitore(scelto);
       setEsitoLettura((e) => (e ? { ...e, fornitoreTrovato: true } : e));
-      toast.success(tr("{nome} aggiunto ai fornitori", { nome: nuovo.name }), { description: tr("Completa la scheda (indirizzo, pagamento) dalla rubrica quando serve.") });
+      toast.success(creato ? tr("{nome} aggiunto ai fornitori", { nome: nuovo.name }) : tr("Fornitore già presente: selezionata l'anagrafica esistente."), { description: tr("Completa la scheda (indirizzo, pagamento) dalla rubrica quando serve.") });
     } catch (e) {
       toast.error(tr("Fornitore non aggiunto"), { description: messaggioErrore(e) });
     } finally {
+      creazioneFornitoreInCorso.current = false;
       setCreoFornitore(false);
     }
   };
 
-  const errore = erroreNuovoOda({ fornitore, origine, righe });
-  const totali = totaliNuovoOda(righe);
+  let errore = erroreNuovoOda({ fornitore, origine, righe });
+  const fuoriPrecisione = righeInOrdine(righe).some(row => {
+    const r = row as RigaImportazioneOda;
+    const esatto = (n: number, scale: number) => Number.isFinite(n) && Math.abs(n * scale - Math.round(n * scale)) < 0.000001;
+    return !esatto(r.unit_price,10000) || !esatto(r.vat_rate,100) || !esatto(r.discount_percent ?? 0,100) || !esatto(r.discount_fixed ?? 0,100)
+      || (r.discount_percent ?? 0) < 0 || (r.discount_percent ?? 0) > 100 || (r.discount_fixed ?? 0) < 0;
+  });
+  if (fuoriPrecisione) errore = errore || tr("Controlla le righe: prezzi fino a 4 decimali; IVA, sconti percentuali e sconti in euro fino a 2 decimali. Gli sconti devono essere validi e non negativi.");
+  let totali = totaliNuovoOda(righe);
+  try { totali = economiaOda(righeInOrdine(righe)); }
+  catch (e) { errore = errore || messaggioErrore(e); }
   const confronto = documentoLetto ? confrontoTotaleDocumento(documentoLetto, totali) : null;
   const quante = righeInOrdine(righe).length;
+  const perMemoria = righe.filter(r => r.scelta && originali[r.key]);
 
+  // L'approvazione vale per i dati attualmente visibili, non per una lettura precedente.
+  const revisioneKey = JSON.stringify({ fornitore, consegna, riferimento, note, righe: righeInOrdine(righe), documento: documento?.name });
+  const richiedeRevisione = !!documento;
+  const revisioneConfermata = !richiedeRevisione || revisione === revisioneKey;
+  const invia = async (request: RichiestaOdaDocumento, key: string) => {
+    const nuovo = await creaOdaDocumentoAtomica(request);
+    completaRichiestaOda(sessionStorage, key, request.p_request_id);
+    setRichiestaPend(null);
+    setOrigine(null); setFornitore(null); setModifiche({}); setLibere([]); setConsegna(""); setRiferimento(""); setNote("");
+    setElenco(""); setElencoAperto(false); setDocumento(null); setDocumentoLetto(null); setEsitoLettura(null); setLettura("no"); setRevisione(null);
+    toast.success(nuovo.riutilizzata ? tr("Documento già importato: apri l'ordine esistente") : tr("Bozza d'ordine creata"), {
+      action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ordini-acquisto/${nuovo.poId}`) },
+    });
+    refreshMaterialQueries(qc);
+    qc.invalidateQueries({ queryKey: ["linked-purchase-orders", request.p_order_id] });
+    qc.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
+    return nuovo;
+  };
+  const recupera = async () => {
+    if (!richiestaPend || !storageKey || inInvio.current || richiestaPend.p_company_id !== companyId || richiestaPend.p_order_id !== orderId) return;
+    inInvio.current = true; setSalvando(true);
+    try { await invia(richiestaPend, storageKey); onOpenChange(false); }
+    catch (e) { toast.error(tr("Esito ancora da verificare"), { description: messaggioErrore(e) }); }
+    finally { inInvio.current = false; setSalvando(false); }
+  };
   const crea = async () => {
-    if (errore || !companyId || !fornitore || !origine || salvando) return;
-    setSalvando(true);
-    let caricato: string | null = null;
+    if (errore || !companyId || !user?.id || !fornitore || !origine || inInvio.current || !storageKey || richiestaPend || erroreRecupero || !revisioneConfermata || lettura === "leggo") return;
+    inInvio.current = true; setSalvando(true);
+    let persisted: RichiestaOdaDocumento | null = null;
     try {
-      // Prima il file, così il percorso entra nell'ordine già alla creazione.
-      if (documento) {
-        // Un file che non sale non ferma l'ordine: si dice, e si allega poi dalla pagina dell'ordine.
-        try { caricato = await caricaDocumentoOda(orderId, documento); }
-        catch (e) { toast.warning(tr("Il documento non è stato caricato: l'ordine nasce senza allegato"), { description: messaggioErrore(e) }); }
-      }
+      if (leggiRichiestaOda(sessionStorage, storageKey)) throw new Error("Recupera l'esito del tentativo precedente prima di creare un nuovo ordine.");
+      // Upload fallito: non creare una bozza senza il documento che si sta importando.
+      const hash = documento ? await improntaFileOda(documento) : null;
+      const requestId = crypto.randomUUID();
+      const caricato = documento ? (orderId ? await caricaDocumentoOda(orderId, documento) : await caricaDocumentoOdaGenerico(companyId, requestId, documento)) : null;
       const datiFornitore = suppliers.find(s => s.id === fornitore);
-      const condizioni = condizioniPagamentoFornitore(datiFornitore || {});
-      const { data: po, error } = await supabase.from("purchase_orders").insert({
-        company_id: companyId,
-        supplier_id: fornitore,
-        payment_terms: condizioni === "Da definire con il fornitore" ? null : condizioni,
-        payment_method: datiFornitore?.payment_method || null,
-        order_id: orderId,
-        status: "bozza",
-        // Il numero lo dà il trigger, unico per azienda.
-        oda_number: "",
-        origine,
-        expected_delivery_date: consegna || null,
-        supplier_reference: riferimento.trim() || null,
-        attachment_url: caricato,
-        notes: [note.trim(), `Generato da commessa ${orderCode || ""}`.trim()].filter(Boolean).join(" · "),
-        created_by: user?.id,
-      } as never).select("id, oda_number").single();
-      if (error) {
-        if (caricato) await eliminaDocumentoOda(caricato);
-        throw error;
-      }
-      const nuovo = po as unknown as { id: string; oda_number: string };
-      const { error: errRighe } = await supabase.from("purchase_order_items")
-        .insert(righePerDatabase(righe, companyId, nuovo.id) as never);
-      if (errRighe) {
-        // Mai cancellare un ordine forse salvato: si apre e si controlla.
-        toast.error(tr("Ordine creato, ma le righe non sono confermate"), {
-          description: tr("Apri la bozza e controlla le righe prima di inviarla."),
-          action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ordini-acquisto/${nuovo.id}`) },
-        });
-      } else {
-        toast.success(nuovo.oda_number ? tr("Bozza {numero} creata", { numero: nuovo.oda_number }) : tr("Bozza d'ordine creata"), {
-          description: tr(quante === 1 ? "{n} riga · {importo} + IVA. Inviala dalla pagina dell'ordine." : "{n} righe · {importo} + IVA. Inviala dalla pagina dell'ordine.", { n: quante, importo: formatCurrency(totali.imponibile) }),
-          action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ordini-acquisto/${nuovo.id}`) },
-        });
-      }
-      if (caricato && documento && user?.id) {
-        // Tra i documenti della commessa, visibile a chi vede i costi: ha i prezzi d'acquisto.
-        const errAllegato = await registraDocumentoOda({ commessaId: orderId, percorso: caricato, file: documento, userId: user.id });
-        if (errAllegato) toast.warning(tr("Ordine creato, ma il documento non è registrato tra quelli della commessa"), { description: errAllegato });
-      }
-      try {
-        const { error: diario } = await supabase.from("order_events" as never).insert({
-          company_id: companyId, order_id: orderId, event_type: "ordine_fornitore_creato",
-          payload: { po_id: nuovo.id, supplier_id: fornitore, order_code: orderCode, status: "bozza" },
-        } as never);
-        if (diario) logger.error("[NuovoOdaCommessaDialog] diario non salvato", diario);
-      } catch (e) { logger.error("[NuovoOdaCommessaDialog] diario non disponibile", e); }
-      refreshMaterialQueries(qc);
-      qc.invalidateQueries({ queryKey: ["linked-purchase-orders", orderId] });
-      qc.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
-      setSalvando(false);
-      chiudi(false);
+      const condizioni = documentoLetto?.pagamento || condizioniPagamentoFornitore(datiFornitore || {});
+      const request: RichiestaOdaDocumento = {
+        p_company_id: companyId, p_order_id: orderId, p_supplier_id: fornitore, p_request_id: requestId, p_source_sha256: hash,
+        p_testata: { origine, payment_terms: condizioni === "Da definire con il fornitore" ? null : condizioni,
+          payment_method: datiFornitore?.payment_method || null, expected_delivery_date: consegna || null,
+          supplier_reference: riferimento.trim() || null, attachment_url: caricato,
+          notes: [note.trim(), `Generato da commessa ${orderCode || ""}`.trim()].filter(Boolean).join(" · "),
+          ...(documento ? { file_name: documento.name, file_size: documento.size, file_type: mimeDocumento(documento) || documento.type || "application/octet-stream" } : {}) },
+        p_righe: righePerDatabase(righe, companyId, "").map(({ company_id: _company, purchase_order_id: _po, ...r }, i) => ({...r, sku: (righeInOrdine(righe)[i] as RigaImportazioneOda).sku ?? null,
+          discount_percent:(righeInOrdine(righe)[i] as RigaImportazioneOda).discount_percent ?? 0,
+          discount_fixed:(righeInOrdine(righe)[i] as RigaImportazioneOda).discount_fixed ?? 0,
+          discount_excluded:(righeInOrdine(righe)[i] as RigaImportazioneOda).discount_excluded ?? false})),
+      };
+      conservaRichiestaOda(sessionStorage, storageKey, request);
+      persisted = request; setRichiestaPend(request);
+      await invia(request, storageKey);
+      onOpenChange(false);
     } catch (e) {
-      toast.error(tr("Ordine non creato"), { description: messaggioErrore(e) });
-      setSalvando(false);
-    }
+      // Errori SQL espliciti implicano rollback; rete, timeout e risposte malformate restano recuperabili.
+      const code = e && typeof e === "object" && "code" in e ? String(e.code) : "";
+      if (persisted && /^(22|23|42|PT)/.test(code)) {
+        completaRichiestaOda(sessionStorage, storageKey, persisted.p_request_id); setRichiestaPend(null);
+      }
+      toast.error(tr(persisted ? "Creazione da verificare" : "Ordine non creato"), { description: messaggioErrore(e) });
+    } finally { inInvio.current = false; setSalvando(false); }
   };
 
   return (
@@ -297,10 +371,15 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
             {tr("Nuovo ordine d'acquisto")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Per la commessa {codice}. Nasce in bozza: lo invii al fornitore dalla pagina dell'ordine.", { codice: orderCode || "" })}
+            {orderId ? tr("Per la commessa {codice}. Nasce in bozza: lo invii al fornitore dalla pagina dell'ordine.", { codice: orderCode || "selezionata" }) : tr("Acquisto generico. Controlla il documento e crea la bozza, poi imposta le destinazioni dalla pagina dell'ordine.")}
           </DialogDescription>
         </DialogHeader>
 
+        {(richiestaPend || erroreRecupero) && <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+          <p>{erroreRecupero || tr("Un tentativo precedente non ha un esito confermato. Recuperalo prima di creare un altro ordine.")}</p>
+          {richiestaPend && <Button variant="outline" disabled={salvando} onClick={() => void recupera()}>{tr("Recupera esito")}</Button>}
+        </div>}
+        <fieldset disabled={salvando || !!richiestaPend || !!erroreRecupero} className="contents">
         <section className="space-y-2">
           <Label>{tr("Come lo ordini")}</Label>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -336,11 +415,11 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                   </Button>
                 )}
                 <Button type="button" size="sm" variant="outline" disabled={lettura === "leggo" || salvando} onClick={() => inputDocumento.current?.click()}>
-                  <Upload className="h-3.5 w-3.5 mr-1" /> {documento ? tr("Cambia file") : tr("Carica PDF o foto")}
+                  <Upload className="h-3.5 w-3.5 mr-1" /> {documento ? tr("Cambia file") : tr("Carica PDF, foto o Excel / CSV")}
                 </Button>
               </div>
             </div>
-            <input ref={inputDocumento} type="file" accept={ACCEPT_DOCUMENTI_DDT} className="hidden" aria-label={tr("File del documento d'ordine")}
+            <input ref={inputDocumento} type="file" accept={ACCEPT_DOCUMENTI_ODA} className="hidden" aria-label={tr("File del documento d'ordine")}
               onChange={(e) => scegliDocumento(e.target.files?.[0])} />
             {!documento ? (
               <p className="text-xs text-muted-foreground">
@@ -351,8 +430,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                 <p className="flex items-center gap-1.5 min-w-0">
                   <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                   <span className="truncate">{documento.name}</span>
-                  <button type="button" className="ml-auto text-xs text-muted-foreground underline" disabled={lettura === "leggo"}
-                    onClick={() => { setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++; }}>{tr("Togli")}</button>
+                  <button type="button" className="ml-auto text-xs text-muted-foreground underline" onClick={() => { abortLettura.current?.abort(); setRevisione(null); setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++; }}>{tr("Togli")}</button>
                 </p>
                 {lettura === "leggo" && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {tr("Leggo il documento…")}</p>}
                 {lettura === "errore" && esitoLettura?.errore && (
@@ -399,7 +477,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 
         <section className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <Label>{tr("Articoli della commessa da comprare")}</Label>
+            <Label>{tr(orderId ? "Articoli della commessa da comprare" : "Articoli da acquistare")}</Label>
             <span className="text-xs text-muted-foreground">
               {coverage.isPending ? tr("Controllo cosa è già ordinato…") : tr("{n} da comprare", { n: articoli.length })}
             </span>
@@ -495,11 +573,19 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                 { documento: formatCurrency(confronto.documento), righe: formatCurrency(confronto.righe) })}
           </p>
         )}
+        {documentoLetto && !!perMemoria.length && <MemoriaCorrezioniBolla documento="ordine" companyId={companyId} supplierId={fornitore}
+          disabled={salvando || !!richiestaPend} righe={perMemoria.map((r,i) => rigaPerMemoriaOda(r, originali[r.key], i + 1))}
+          onRigheChange={nuove => nuove.forEach((r,i) => { if(perMemoria[i]) cambia(perMemoria[i].key,campiDaMemoriaOda(r)); })} />}
+        {documento && <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
+          <Checkbox checked={revisioneConfermata} onCheckedChange={v => setRevisione(v === true ? revisioneKey : null)} />
+          <span>{tr("Ho confrontato fornitore, quantità, prezzi, IVA e totale con il documento originale, comprese le differenze segnalate.")}</span>
+        </label>}
+        </fieldset>
         {errore && (fornitore || origine || quante > 0) && <p role="alert" className="text-sm text-red-600">{errore}</p>}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => chiudi(false)} disabled={salvando}>{tr("Annulla")}</Button>
-          <Button onClick={() => void crea()} disabled={!!errore || salvando || lettura === "leggo"}>
+          <Button onClick={() => void crea()} disabled={!!errore || salvando || lettura === "leggo" || !!richiestaPend || !!erroreRecupero || !revisioneConfermata}>
             {salvando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             {tr("Crea la bozza")}
           </Button>
@@ -512,12 +598,12 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 function RigaModificabile({
   riga, conSpunta, nota, fornitore, onCambia, onTogli,
 }: {
-  riga: RigaNuovoOda;
+  riga: RigaImportazioneOda;
   conSpunta?: boolean;
   nota?: string | null;
   /** Per le righe libere: il fornitore scelto, i suoi articoli in cima al menu. */
   fornitore?: string | null;
-  onCambia: (p: Partial<RigaNuovoOda>) => void;
+  onCambia: (p: Partial<RigaImportazioneOda>) => void;
   onTogli?: () => void;
 }) {
   const tr = useT();
@@ -534,6 +620,9 @@ function RigaModificabile({
   };
   const campi = (
     <>
+      {riga.sku !== undefined && <Input aria-label={tr("Codice fornitore di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-28" placeholder={tr("Codice fornitore")} value={riga.sku ?? ""} onChange={e => onCambia({sku:e.target.value || null})} />}
+      {riga.discount_percent !== undefined && <label className="text-xs">{tr("Sconto %")}<Input aria-label={tr("Sconto percentuale di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-20 text-right" value={numeroTesto(riga.discount_percent)} onChange={e=>onCambia({discount_percent:leggiImporto(e.target.value)})} /></label>}
+      {riga.discount_fixed !== undefined && <label className="text-xs">{tr("Sconto €")}<Input aria-label={tr("Sconto fisso di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-24 text-right" value={numeroTesto(riga.discount_fixed)} onChange={e=>onCambia({discount_fixed:leggiImporto(e.target.value)})} /></label>}
       <Input
         aria-label={tr("Quantità di {voce}", { voce: riga.description || tr("riga") })}
         inputMode="decimal"
@@ -557,6 +646,7 @@ function RigaModificabile({
         onChange={(e) => { setPrezzo(e.target.value); onCambia({ unit_price: leggiImporto(e.target.value), price_pending: e.target.value.trim() === "" }); }}
       />
       <span className="text-xs text-muted-foreground">€</span>
+      <label className="text-xs">{tr("IVA %")}<Input aria-label={tr("IVA di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-16 text-right" value={numeroTesto(riga.vat_rate)} onChange={e => onCambia({vat_rate:leggiImporto(e.target.value)})} /></label>
       {onTogli && (
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Togli la riga")} onClick={onTogli}>
           <Trash2 className="h-3.5 w-3.5" />

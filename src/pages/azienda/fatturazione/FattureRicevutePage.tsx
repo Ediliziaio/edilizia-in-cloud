@@ -1,3 +1,4 @@
+import { statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
 import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
 import { InvoiceSearchError, useInvoiceSearchIds } from "@/hooks/useInvoiceSearch";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
@@ -24,7 +25,7 @@ import { AzioniInBloccoRicevute } from "@/components/fatturazione/AzioniInBlocco
 import type { RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 import { PagamentoRicevutaCella, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 import { useSaldiRicevute, type SaldoRicevuta } from "@/hooks/useSaldiRicevute";
-import { imponibileIvaFornitori, importoFornitori, nonSiPaga, testoRatePagate } from "@/lib/fatturazione/noteDiCredito";
+import { imponibileIvaFornitori, importoFornitori, nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
 import { importoNotaCredito } from "@/lib/fatturazione/notaCreditoStorno";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { COLONNE_RICEVUTE, metodiPagamento, prossimaScadenza } from "@/lib/fatturazione/colonneRicevute";
@@ -247,15 +248,7 @@ const segnataNonRegistrata = (saldo: SaldoRicevuta | undefined) => (saldo?.segna
 
 function testoSaldo(saldo: SaldoRicevuta | undefined, t: ReturnType<typeof useT>) {
   if (!saldo) return "—";
-  if (saldo.stornata) return t("Stornata");
-  if (segnataNonRegistrata(saldo)) return t("Segnata, non registrata");
-  if (saldo.pagata_il || saldo.data_saldo) return t("Pagata");
-  if (saldo.residuo == null) return t("Da verificare");
-  if (saldo.residuo === 0) return saldo.pagato ? t("Pagata") : t("Nessun residuo");
-  if (saldo.rate_pagate > 0 && saldo.rate_pagate < saldo.rate_totali) {
-    return testoRatePagate(saldo.rate_pagate, saldo.rate_totali);
-  }
-  return saldo.pagato ? t("Parziale") : t("Da pagare");
+  return t(statoSaldoRicevuta(saldo));
 }
 
 function ImportoRicevuta({ valore, titolo }: { valore?: number | null; titolo?: string }) {

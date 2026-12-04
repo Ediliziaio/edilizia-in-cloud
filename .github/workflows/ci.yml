@@ -1341,6 +1341,42 @@ jobs:
           src/test/security/fatturaImmutabile.test.ts
           src/test/security/fatturaScartataSiCorregge.test.ts
 
+      - name: Verify invoice payments and procurement master contracts
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=1 --testTimeout=20000
+          src/test/logic/economiaOda.test.ts
+          src/test/ui/odaScontoFinale.test.tsx
+          src/test/logic/importaTabellaOda.test.ts
+          src/test/logic/pdfTabellareOda.test.ts
+          src/test/logic/odaDocumentoAtomicaSql.test.ts
+          src/test/logic/richiestaOdaDocumento.test.ts
+          src/test/ui/nuovoOdaCommessaDialog.test.tsx
+          src/test/logic/incassoImportato.test.ts
+          src/test/security/incassiImportatiIdempotenti.test.ts
+          src/test/ui/incassoImportatoRetry.test.tsx
+          src/test/logic/saldoDocumento.test.ts
+          src/test/security/ricevuteSaldoPubblicoPrivato.test.ts
+          src/test/security/ricevuteSaldoProveEffettive.test.ts
+          src/test/logic/financialPaymentPropagation.test.ts
+          src/test/ui/fatturaSalvataggiVersionati.test.tsx
+          src/test/ui/dettaglioFatturaImportata.test.tsx
+          src/test/ui/hubFattureEsterne.test.tsx
+          src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/logic/riconciliazioneRegole.test.ts
+
+      - name: Verify atomic payments and supplier orders with PostgreSQL locks
+        if: matrix.group == 'economics'
+        run: |
+          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+          done
+
       - name: Verify cumulative DDT invoicing with real PostgreSQL locks
         if: matrix.group == 'economics'
         run: >-

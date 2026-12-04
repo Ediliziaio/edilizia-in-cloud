@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 // Un commit finanziario aggiorna tutti i lettori dello stesso fatto economico.
 const prefixes = new Set([
+  'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
   'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
   'rate-fatture-disponibili', 'rate-fattura-quote', 'rate-piano-da-verificare', 'ritenute-attive-commessa', 'ritenute-garanzia', 'commessa-iva', 'ordine-fatture', 'fattura-ordini', 'order-ritenute-for-invoice', 'order-documenti-for-invoice', 'order-sal-for-invoice',
   'incassi-fattura', 'incassi-importate', 'movimenti-cassa', 'ritenute-bonifici',

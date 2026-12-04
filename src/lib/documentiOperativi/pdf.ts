@@ -730,6 +730,12 @@ export function creaPdfOperativo(
             ["Imponibile", euro(t.imponibile)],
             [nomeIva, d.inversioneContabile ? "-" : euro(t.iva)],
           ];
+    if (d.riepilogoSconti) voci.unshift(
+      ["Totale lordo righe", euro(d.riepilogoSconti.lordo)],
+      ["Sconti sulle righe", euro(d.riepilogoSconti.scontiRiga)],
+      ["Subtotale", euro(d.riepilogoSconti.subtotale)],
+      ["Sconto complessivo", euro(d.riepilogoSconti.scontoFinale)],
+    );
     const passoTotale = passo(stileRiquadro.numeroCorpo, 1.2);
     const hTot = 2 * pad + voci.length * passoValore + (voci.length ? 3 : 0) + passoTotale;
     disegnaRiquadro(tx, ty, tw, hTot);

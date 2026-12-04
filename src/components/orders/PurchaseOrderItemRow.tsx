@@ -7,6 +7,7 @@ import { ArticleCombobox, type ArticleTemplateData } from "./ArticleCombobox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/formatters";
+import { economiaOda } from "@/lib/orders/economiaOda";
 import { valoriArticoloAcquisto } from "@/lib/orders/articoloAcquisto";
 import {
   trovaVoce,
@@ -83,6 +84,7 @@ export function PurchaseOrderItemRow({
     item.price_pending ? "" : String(item.unit_price),
   );
   const [disc, setDisc] = useInputDraft(String(item.discount_percent));
+  const [fixed,setFixed] = useInputDraft(String(item.discount_fixed ?? 0));
   const [vat, setVat] = useInputDraft(aliquotaNormalizzata(item.vat_rate));
   const [savingCount, setSavingCount] = useState(0);
   const saving = savingCount > 0;
@@ -196,13 +198,11 @@ export function PurchaseOrderItemRow({
     if (n !== item[campo])
       void save({ [campo]: n }, () => set(String(item[campo])));
   };
-  const netto =
-    qty.trim() !== "" && price.trim() !== ""
-      ? Math.round(
-          Number(qty) * Number(price) * (1 - Number(disc) / 100) * 100,
-        ) / 100
-      : null;
-  const totaleMostrato = isEditable ? netto : item.line_total;
+  let totaleMostrato=item.line_total;
+  if(isEditable&&qty.trim()!==""&&price.trim()!==""){
+    try{totaleMostrato=economiaOda([{...item,quantity:Number(qty),unit_price:Number(price),discount_percent:Number(disc),discount_fixed:Number(fixed)}]).righe[0].line_total;}
+    catch{/* Un valore incompleto non sostituisce l'importo salvato. */}
+  }
   const prezzoInAttesa = isEditable ? pending : !!item.price_pending;
   return (
     <tr className="border-b align-top" aria-label={tr("Articolo {nome}", { nome: desc })}>
@@ -368,6 +368,17 @@ export function PurchaseOrderItemRow({
         ) : (
           "—"
         )}
+        {isEditable && !(item.quantity_received > 0) && <div className="mt-1 space-y-1">
+          <Input aria-label={tr("Sconto riga in euro")} title={tr("Sconto riga in euro")} inputMode="decimal" value={fixed} className="h-8 w-20 text-right text-xs" disabled={pending || saving}
+            onChange={e=>setFixed(e.target.value)} onBlur={()=>{
+              const n=Number(fixed.replace(',','.'));
+              if(!Number.isFinite(n)||n<0){setFixed(String(item.discount_fixed ?? 0));return;}
+              if(n!==Number(item.discount_fixed ?? 0))void save({discount_fixed:n},()=>setFixed(String(item.discount_fixed ?? 0)));
+            }}/>
+          <label className="block text-xs"><input type="checkbox" checked={!!item.discount_excluded} disabled={saving} onChange={e=>void save({discount_excluded:e.target.checked},()=>{})}/>{tr("Escludi dallo sconto finale")}</label>
+        </div>}
+        {!isEditable && Number(item.discount_fixed)>0 && <span className="block text-xs">−{formatCurrency(Number(item.discount_fixed))}</span>}
+        {Number(item.global_discount_amount)>0 && <span className="block text-xs text-muted-foreground">{tr("Sconto finale")}: −{formatCurrency(Number(item.global_discount_amount))}</span>}
       </td>
       <td className="p-1">
         {inversioneContabile ? (
