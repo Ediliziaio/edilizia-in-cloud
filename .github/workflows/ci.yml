@@ -899,6 +899,7 @@ jobs:
           src/test/security/computoImportazioneAtomicaSql.test.ts
           src/test/security/contabilitaCronIdentita.test.ts
           src/test/security/bancaProveQuoteContabili.test.ts
+          src/test/security/bancaEtichetteImportate.test.ts
           src/test/ui/ripartizioneMovimento.test.tsx
           src/test/ui/pianoAcquistiSelezioneDialog.test.tsx
           src/test/ui/calcoloEDataPiano.test.tsx
