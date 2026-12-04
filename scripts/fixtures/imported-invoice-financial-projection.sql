@@ -6,10 +6,10 @@ INSERT INTO public.companies(id,name,email,status,payment_method)VALUES('fa15000
 INSERT INTO auth.users(id)VALUES('fa150000-0000-4000-a000-000000000010');
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email)VALUES('fa150000-0000-4000-a000-000000000010','fa150000-0000-4000-a000-000000000001','Synthetic','Projection','projection-actor@example.test');
 INSERT INTO public.user_roles(user_id,role)VALUES('fa150000-0000-4000-a000-000000000010','company_admin');
-INSERT INTO public.invoices(id,company_id,invoice_number,issue_date,due_date,total,subtotal,tax_amount,paid_amount,status,document_type,external_provider,payment_date)VALUES
- ('fa150000-0000-4000-a000-000000000030','fa150000-0000-4000-a000-000000000001','QA-FIC','2026-01-01','2026-01-31',1000,1000,0,0,'issued','invoice','fattureincloud',null),
- ('fa150000-0000-4000-a000-000000000031','fa150000-0000-4000-a000-000000000001','QA-XML','2026-01-01','2026-01-31',1000,1000,0,0,'issued','invoice','xml_import',null),
- ('fa150000-0000-4000-a000-000000000032','fa150000-0000-4000-a000-000000000001','QA-HISTORY','2026-01-01','2026-01-31',1000,1000,0,0,'paid','invoice','xml_import','2026-01-01');
+INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,issue_date,due_date,total,subtotal,tax_amount,paid_amount,status,document_type,external_provider,payment_date)VALUES
+ ('fa150000-0000-4000-a000-000000000030','fa150000-0000-4000-a000-000000000001','Synthetic customer','QA-FIC','2026-01-01','2026-01-31',1000,1000,0,0,'issued','invoice','fattureincloud',null),
+ ('fa150000-0000-4000-a000-000000000031','fa150000-0000-4000-a000-000000000001','Synthetic customer','QA-XML','2026-01-01','2026-01-31',1000,1000,0,0,'issued','invoice','xml_import',null),
+ ('fa150000-0000-4000-a000-000000000032','fa150000-0000-4000-a000-000000000001','Synthetic customer','QA-HISTORY','2026-01-01','2026-01-31',1000,1000,0,0,'paid','invoice','xml_import','2026-01-01');
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL request.jwt.claim.sub='fa150000-0000-4000-a000-000000000010';
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa150000-0000-4000-a000-000000000010"}';SET LOCAL ROLE authenticated;
