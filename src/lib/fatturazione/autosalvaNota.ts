@@ -57,7 +57,12 @@ export class AutosalvaNota {
     clearTimeout(this.timer);
     if (this.richiesta) return this.richiesta;
     if (this.snapshot.stato === "conflitto") return Promise.resolve();
-    this.richiesta = this.esegui().finally(() => { this.richiesta = undefined; });
+    this.richiesta = this.esegui().finally(() => {
+      this.richiesta = undefined;
+      // Una modifica può arrivare mentre si chiude un flush iniziale vuoto.
+      // Anche chi sta aspettando la coda deve attendere questa scrittura.
+      if (this.snapshot.stato === "attesa") return this.flush();
+    });
     return this.richiesta;
   };
   private async esegui() {

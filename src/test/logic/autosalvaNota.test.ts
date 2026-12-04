@@ -1,6 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { AutosalvaNota } from "@/lib/fatturazione/autosalvaNota";
 afterEach(() => vi.useRealTimers());
+it("salva anche una modifica immediata mentre termina il flush iniziale vuoto", async () => {
+  const scrivi = vi.fn().mockResolvedValue(true);
+  const e = new AutosalvaNota(null, scrivi);
+  const iniziale = e.flush();
+  e.modifica("Digitato all'apertura");
+  const inUscita = e.flush();
+  await Promise.all([iniziale, inUscita]);
+  expect(scrivi).toHaveBeenCalledExactlyOnceWith({ base: null, testo: "Digitato all'apertura" });
+  expect(e.getSnapshot().stato).toBe("salvato");
+});
 it("salva automaticamente l'ultima digitazione, conservando il testo esatto", async () => {
   vi.useFakeTimers(); const scrivi = vi.fn().mockResolvedValue(true); const e = new AutosalvaNota(null, scrivi);
   e.modifica("bozza"); await vi.advanceTimersByTimeAsync(200); e.modifica("Nota finale \n");
