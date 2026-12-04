@@ -42,7 +42,7 @@ const quantities = () =>
   val("SELECT public.authorization_field_quantities($1)", [O]) as Promise<
     Record<string, unknown>[]
   >;
-const rejectsRead = async (reader = read) => {
+const rejectsRead = async (reader: () => Promise<unknown> = read) => {
   await db.exec("SAVEPOINT field_rejection");
   await expect(reader()).rejects.toMatchObject({
     code: "42501",
@@ -100,6 +100,8 @@ beforeAll(async () => {
     ["050000", "field_scopes"],
     ["070000", "field_reads"],
     ["080000", "field_children"],
+    ["090000", "field_assignment_batch"],
+    ["100000", "field_progress_reads"],
   ])
     await db.exec(
       readFileSync(
@@ -444,5 +446,151 @@ describe("operational children and quantity contracts", () => {
           ),
         ).toBe(false);
     }
+  });
+});
+
+interface ProgressPage {
+  rows: Record<string, unknown>[];
+  next: { position: number; id: string } | null;
+}
+const progress = (
+  limit = 1000,
+  position: number | null = null,
+  id: string | null = null,
+  company = A,
+  order: string | null = null,
+) =>
+  val("SELECT public.authorization_field_progress($1,$2,$3,$4,$5)", [
+    company,
+    order,
+    position,
+    id,
+    limit,
+  ]) as Promise<ProgressPage>;
+describe("paged operational progress projection", () => {
+  it(
+    "preserves inherited RLS and deterministic pagination without duplicates",
+    isolated(async () => {
+      await q("UPDATE order_work_phases SET position=0");
+      await actor();
+      const first = await progress(1);
+      expect(first.rows.map((r) => r.id)).toEqual([F]);
+      expect(first.next).toEqual({ position: 0, id: F });
+      const second = await progress(1, first.next!.position, first.next!.id);
+      expect(second.rows.map((r) => r.id)).toEqual([F2]);
+      expect(second.next).toBeNull();
+      expect(Object.keys(first.rows[0]).sort()).toEqual(
+        [
+          "id",
+          "order_id",
+          "name",
+          "position",
+          "status",
+          "percentuale",
+          "notes",
+          "foto_urls",
+          "completata_il",
+          "start_date",
+          "end_date",
+        ].sort(),
+      );
+    }),
+  );
+  it(
+    "does not replace an inherited source denial with broad office rights",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await actor();
+      expect(await progress()).toEqual({ rows: [], next: null });
+    }),
+  );
+  it(
+    "uses the batched authoritative assignment and exposes no hidden cursor",
+    isolated(async () => {
+      await q(
+        "UPDATE private.authorization_test_field_source SET visible=false",
+      );
+      await override();
+      const page = await progress(1);
+      expect(page.rows.map((r) => r.id)).toEqual([F]);
+      expect(page.next).toBeNull();
+      expect(page.rows[0]).not.toHaveProperty("importo_venduto");
+    }),
+  );
+  it(
+    "supports real whole-order assignments while keeping company/order filters",
+    isolated(async () => {
+      await q("UPDATE order_campo_assignments SET da_lavori=false");
+      await override();
+      expect((await progress()).rows).toHaveLength(2);
+      expect((await progress(1000, null, null, A, AUTH_ADMIN)).rows).toEqual(
+        [],
+      );
+      expect((await progress(1000, null, null, B)).rows).toEqual([]);
+    }),
+  );
+  it(
+    "does not let an unready or denied action open the progress projection",
+    isolated(async () => {
+      await override("allow", "assigned", false);
+      await rejectsRead(() => progress());
+      await override("deny");
+      await rejectsRead(() => progress());
+    }),
+  );
+  it(
+    "rechecks assignment removal and blocked accounts between pages",
+    isolated(async () => {
+      await override();
+      await owner();
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [U]);
+      await actor();
+      await rejectsRead(() => progress());
+      await owner();
+      await q("UPDATE profiles SET is_blocked=false WHERE id=$1", [U]);
+      await q("DELETE FROM order_employees");
+      await actor();
+      expect(await progress()).toEqual({ rows: [], next: null });
+    }),
+  );
+  it(
+    "rejects malformed or oversized pages without broad fallback",
+    isolated(async () => {
+      await actor();
+      const invalidPages: [number, number | null, string | null][] = [
+        [0, null, null],
+        [1001, null, null],
+        [1, 0, null],
+        [1, null, F],
+      ];
+      for (const args of invalidPages) {
+        await db.exec("SAVEPOINT invalid_page");
+        await expect(progress(args[0], args[1], args[2])).rejects.toMatchObject(
+          { code: "22023" },
+        );
+        await db.exec(
+          "ROLLBACK TO SAVEPOINT invalid_page;RELEASE SAVEPOINT invalid_page",
+        );
+      }
+    }),
+  );
+  it("keeps the inherited wrapper invoker and denies anonymous/service execution", async () => {
+    await owner();
+    const signature =
+      "public.authorization_field_progress(uuid,uuid,integer,uuid,integer)";
+    expect(
+      await val("SELECT prosecdef FROM pg_proc WHERE oid=$1::regprocedure", [
+        signature,
+      ]),
+    ).toBe(false);
+    for (const role of ["anon", "service_role"])
+      expect(
+        await val("SELECT has_function_privilege($1,$2,'EXECUTE')", [
+          role,
+          signature,
+        ]),
+      ).toBe(false);
   });
 });

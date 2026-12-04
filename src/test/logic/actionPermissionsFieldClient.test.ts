@@ -184,3 +184,107 @@ it.each(
     /Risposta delle quantità/,
   );
 });
+
+import {
+  fetchAuthorizationFieldProgress,
+  fetchAuthorizationPipelines,
+} from "@/lib/authorization/api";
+it("preserves the progress DTO and sends only bounded company/order/cursor parameters", async () => {
+  rpc.mockResolvedValue({
+    data: {
+      rows: [
+        {
+          id: "p",
+          order_id: "o",
+          position: 0,
+          name: "Posa",
+          status: "in_corso",
+          percentuale: 42,
+        },
+      ],
+      next: { id: "p", position: 0 },
+    },
+    error: null,
+  });
+  const page = await fetchAuthorizationFieldProgress("company", "order");
+  expect(page.rows[0]).toMatchObject({
+    id: "p",
+    order_id: "o",
+    name: "Posa",
+    status: "in_corso",
+    percentuale: 42,
+    notes: null,
+  });
+  expect(page.next).toEqual({ id: "p", position: 0 });
+  expect(rpc).toHaveBeenCalledWith("authorization_field_progress", {
+    _company: "company",
+    _order: "order",
+    _after_position: null,
+    _after_id: null,
+    _limit: 1000,
+  });
+  expect(from).not.toHaveBeenCalled();
+});
+it("propagates progress read denials without querying raw phases", async () => {
+  const denied = { code: "42501", message: "Assegnazione revocata" };
+  rpc.mockResolvedValue({ data: null, error: denied });
+  await expect(fetchAuthorizationFieldProgress("company")).rejects.toBe(denied);
+  expect(from).not.toHaveBeenCalled();
+});
+it.each(
+  [
+    null,
+    { rows: [], next: { id: "p", position: 0 } },
+    {
+      rows: [{ id: "p", order_id: "o", position: 0 }],
+      next: { id: "other", position: 0 },
+    },
+    {
+      rows: [
+        { id: "p", order_id: "o", position: 0 },
+        { id: "p", order_id: "o", position: 0 },
+      ],
+      next: null,
+    },
+    { rows: [{ id: "p", order_id: "o", position: "0" }], next: null },
+  ].map((data) => ({ data })),
+)("rejects malformed or inconsistent progress pages %j", async ({ data }) => {
+  rpc.mockResolvedValue({ data, error: null });
+  await expect(fetchAuthorizationFieldProgress("company")).rejects.toThrow(
+    /Risposta dell’avanzamento/,
+  );
+});
+it("loads only pipeline selector metadata for the chosen company and preserves cancellation", async () => {
+  const signal = new AbortController().signal;
+  const query = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    order: vi.fn(),
+    abortSignal: vi.fn(),
+  };
+  query.select.mockReturnValue(query);
+  query.eq.mockReturnValue(query);
+  query.order.mockReturnValue(query);
+  query.abortSignal.mockResolvedValue({
+    data: [{ id: "pipeline", name: "Vendite", secret: "not projected" }],
+    error: null,
+  });
+  from.mockReturnValue(query);
+  expect(await fetchAuthorizationPipelines("company", signal)).toEqual([
+    { id: "pipeline", name: "Vendite" },
+  ]);
+  expect(from).toHaveBeenCalledWith("marketing_pipelines");
+  expect(query.select).toHaveBeenCalledWith("id,name");
+  expect(query.eq).toHaveBeenCalledWith("company_id", "company");
+  expect(query.abortSignal).toHaveBeenCalledWith(signal);
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("does not replace a failed pipeline selector with an unrestricted empty list", async () => {
+  const denied = { code: "42501", message: "denied" };
+  const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn() };
+  query.select.mockReturnValue(query);
+  query.eq.mockReturnValue(query);
+  query.order.mockResolvedValue({ data: null, error: denied });
+  from.mockReturnValue(query);
+  await expect(fetchAuthorizationPipelines("company")).rejects.toBe(denied);
+});

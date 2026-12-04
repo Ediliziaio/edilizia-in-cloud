@@ -54,6 +54,12 @@ export async function verifyFieldHttp(db, rpc, check) {
     rpc(`authorization_field_${name}`, { _order: O }, { subject: U });
   const read = (order = O) =>
     rpc("authorization_field_phases", { _order: order }, { subject: U });
+  const progress = (extra = {}) =>
+    rpc(
+      "authorization_field_progress",
+      { _company: A, _limit: 1, ...extra },
+      { subject: U },
+    );
   const policy = (decision) =>
     JSON.stringify({
       version: 1,
@@ -66,6 +72,24 @@ export async function verifyFieldHttp(db, rpc, check) {
   check(
     "Field facade inherits native RLS-visible phases",
     inherited.status === 200 && inherited.data.length === 2,
+  );
+  const firstProgress = await progress();
+  const nextProgress = await progress({
+    _after_position: firstProgress.data.next.position,
+    _after_id: firstProgress.data.next.id,
+  });
+  check(
+    "Progress pagination inherits ordered native RLS without duplicate rows",
+    firstProgress.status === 200 &&
+      firstProgress.data.rows[0].id === F &&
+      nextProgress.status === 200 &&
+      nextProgress.data.rows[0].id === F2 &&
+      nextProgress.data.next === null,
+  );
+  const invalidProgress = await progress({ _limit: 1001 });
+  check(
+    "Oversized progress pages are rejected before reading data",
+    invalidProgress.status === 400 && invalidProgress.data.code === "22023",
   );
   const childInherited = await child("subphases");
   check(
@@ -110,6 +134,15 @@ export async function verifyFieldHttp(db, rpc, check) {
   // the complete field contract (old readers/report/storage) has passed.
   await db.query(
     "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned'] WHERE action_id IN('trasversale.5.2','trasversale.5.3')",
+  );
+  const assignedProgress = await progress();
+  check(
+    "Paged progress reads expose only the authoritative assigned phase",
+    assignedProgress.status === 200 &&
+      assignedProgress.data.rows.length === 1 &&
+      assignedProgress.data.rows[0].id === F &&
+      assignedProgress.data.next === null &&
+      !("importo_venduto" in assignedProgress.data.rows[0]),
   );
   const assigned = await read();
   check(
@@ -175,6 +208,13 @@ export async function verifyFieldHttp(db, rpc, check) {
   check("Field projection rechecks blocked identities", blocked.status === 403);
   await db.query("UPDATE profiles SET is_blocked=false WHERE id=$1", [U]);
   await db.query("DELETE FROM order_employees WHERE order_id=$1", [O]);
+  const emptyProgress = await progress();
+  check(
+    "Revoked assignments disappear from the next progress page",
+    emptyProgress.status === 200 &&
+      emptyProgress.data.rows.length === 0 &&
+      emptyProgress.data.next === null,
+  );
   const removed = await read();
   check(
     "Stale derived site access cannot replace a removed phase assignment",

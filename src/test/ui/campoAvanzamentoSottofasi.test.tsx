@@ -43,7 +43,12 @@ vi.mock("@/integrations/supabase/client", () => {
       }),
     };
   };
-  return { supabase: { from: costruisci, rpc: async (nome:string) => ({data:nome === 'fasi_regola_chi_spunta' ? dati.regola : nome === 'campo_mio_ruolo' ? dati.ruolo : dati.mieFasi, error:dati.errorePermessi ? {message:'offline'} : null}), storage: { from: () => ({ upload: vi.fn(), getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } } };
+  return { supabase: { from: costruisci, rpc: (nome:string,args?:Record<string,unknown>) => {
+    if(nome==='authorization_field_progress')dati.filtri.push(['_order',args?._order]);
+    const result={data:nome==='authorization_field_progress'?{rows:dati.fasi,next:null}:nome === 'fasi_regola_chi_spunta' ? dati.regola : nome === 'campo_mio_ruolo' ? dati.ruolo : dati.mieFasi,error:nome!=='authorization_field_progress'&&dati.errorePermessi ? {message:'offline'} : null};
+    const promise=Promise.resolve(result);
+    return Object.assign(promise,{abortSignal:()=>promise});
+  }, storage: { from: () => ({ upload: vi.fn(), getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } } };
 });
 
 const fase = (patch: Record<string, unknown>) => ({
@@ -129,7 +134,8 @@ describe("Avanzamento lavori con le sottofasi", () => {
   it("la commessa di provenienza filtra entrambe le letture delle fasi e conserva il ritorno", async () => {
     dati.fasi=[fase({})];disegna('/campo/avanzamento?order_id=o1');
     expect(await screen.findByRole('link',{name:/Torna al cantiere/})).toHaveAttribute('href','/campo/lavoro/o1');
-    await waitFor(()=>expect(dati.filtri.filter(([k,v])=>k==='order_id'&&v==='o1').length).toBeGreaterThanOrEqual(2));
+    await waitFor(()=>expect(dati.filtri).toContainEqual(['_order','o1']));
+    expect(dati.filtri).toContainEqual(['order_id','o1']);
   });
 });
 

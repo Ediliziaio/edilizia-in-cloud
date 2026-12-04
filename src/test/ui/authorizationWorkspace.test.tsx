@@ -17,6 +17,7 @@ import {
   fetchAuthorizationBindings,
   fetchAuthorizationUser,
   fetchAuthorizationOrganization,
+  fetchAuthorizationPipelines,
   saveAuthorizationUser,
 } from "@/lib/authorization/api";
 import type { AuthorizationUserWorkspace } from "@/lib/authorization/api";
@@ -26,6 +27,7 @@ vi.mock("@/lib/authorization/api", () => ({
   fetchAuthorizationBindings: vi.fn(),
   fetchAuthorizationUser: vi.fn(),
   fetchAuthorizationOrganization: vi.fn(),
+  fetchAuthorizationPipelines: vi.fn(),
   saveAuthorizationUser: vi.fn(),
   saveAuthorizationDelegation: vi.fn(),
 }));
@@ -79,6 +81,10 @@ function fixture(readOnly = false, onDirtyChange?: (dirty: boolean) => void) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(fetchAuthorizationPipelines).mockResolvedValue([
+    { id: "pipeline-a", name: "Vendite" },
+    { id: "pipeline-b", name: "Assistenza" },
+  ]);
   vi.mocked(fetchAuthorizationUser).mockResolvedValue(source());
   vi.mocked(fetchAuthorizationBindings).mockResolvedValue({
     [read]: binding,
@@ -170,6 +176,157 @@ describe("official authorization workspace", () => {
         initial,
         { only_assigned: true },
         { [edit]: { decision: "deny", scope: "legacy" } },
+      ),
+    );
+  });
+  it("keeps existing module edits in the same atomic draft and supports undo", async () => {
+    const initial = adminSource();
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Cerca un modulo attuale" }),
+      { target: { value: "Ordini e Commesse" } },
+    );
+    const view = screen.getByRole("switch", { name: "Ordini e Commesse" });
+    expect(view).toBeChecked();
+    fireEvent.click(view);
+    expect(view).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima" }));
+    expect(view).toBeChecked();
+    fireEvent.click(view);
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        initial,
+        { can_view_orders: false, can_edit_orders: false },
+        {},
+      ),
+    );
+  });
+  it("separates inherited edits without silently switching off existing rights", async () => {
+    const initial = adminSource();
+    initial.permissions = {
+      ...initial.permissions,
+      can_view_billing: true,
+      permessi_dettagliati: false,
+    };
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    fireEvent.click(
+      screen.getByRole("switch", {
+        name: "Distingui visualizzazione e modifica",
+      }),
+    );
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Cerca un modulo attuale" }),
+      { target: { value: "Ordini e Commesse" } },
+    );
+    expect(
+      screen.getByRole("switch", { name: "Ordini e Commesse · Modifica" }),
+    ).toBeChecked();
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Ordini e Commesse · Modifica" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        initial,
+        {
+          permessi_dettagliati: true,
+          can_view_controllo_gestione: true,
+          can_edit_orders: false,
+        },
+        {},
+      ),
+    );
+  });
+  it("keeps email discoverable and readonly company writes disabled in the legacy controls", async () => {
+    const initial = adminSource();
+    initial.permissions = {
+      ...initial.permissions,
+      sola_lettura: true,
+      can_view_marketing_email: true,
+      can_delete_orders: false,
+    };
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    const search = screen.getByRole("textbox", {
+      name: "Cerca un modulo attuale",
+    });
+    fireEvent.change(search, { target: { value: "email" } });
+    expect(
+      screen.getByRole("switch", { name: "Email Marketing" }),
+    ).toBeChecked();
+    fireEvent.change(search, { target: { value: "Elimina Ordini" } });
+    expect(
+      screen.getByRole("switch", { name: "Elimina Ordini" }),
+    ).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+  it("preserves unavailable saved pipeline references while editing a known pipeline and compares names", async () => {
+    const initial = adminSource();
+    initial.permissions = {
+      ...initial.permissions,
+      pipeline_visibili: ["not-in-list", "pipeline-a"],
+    };
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Assistenza" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confronto" }));
+    expect(screen.getByText(/Vendite, Assistenza/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        initial,
+        { pipeline_visibili: ["not-in-list", "pipeline-a", "pipeline-b"] },
+        {},
+      ),
+    );
+  });
+  it("keeps the saved pipeline scope when its selector cannot load and saves an independent change", async () => {
+    const initial = adminSource();
+    initial.permissions = {
+      ...initial.permissions,
+      pipeline_visibili: ["not-in-list"],
+    };
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(initial);
+    vi.mocked(fetchAuthorizationPipelines).mockRejectedValue(
+      new Error("offline"),
+    );
+    fixture();
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dati, limiti e modelli" }),
+    );
+    await screen.findByText(/Impossibile caricare le pipeline/);
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Solo il portafoglio CRM assegnato" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() =>
+      expect(saveAuthorizationUser).toHaveBeenCalledWith(
+        initial,
+        { only_assigned: true },
+        {},
       ),
     );
   });

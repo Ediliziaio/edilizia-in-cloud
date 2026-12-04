@@ -141,6 +141,7 @@ try {
     ["070000", "field_reads"],
     ["080000", "field_children"],
     ["090000", "field_assignment_batch"],
+    ["100000", "field_progress_reads"],
   ])
     await setup.query(
       readFileSync(
@@ -154,6 +155,12 @@ try {
   await setup.query(
     "CREATE ROLE authenticator LOGIN NOINHERIT;GRANT anon,authenticated,service_role TO authenticator",
   );
+  if (process.env.EIC_AUTH_BROWSER_TEST === "1") {
+    const { prepareWorkspaceBrowserFixture } = await import(
+      "./verify-workspace-browser.mjs"
+    );
+    await prepareWorkspaceBrowserFixture(setup);
+  }
   await setup.query(
     "INSERT INTO company_subscriptions VALUES($1,gen_random_uuid(),'active')",
     [A],

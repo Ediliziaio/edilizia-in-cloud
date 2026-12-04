@@ -16,6 +16,16 @@ type AuthorizationFunctions = {
   authorization_field_phases: { Args: { _order: string }; Returns: Json };
   authorization_field_subphases: { Args: { _order: string }; Returns: Json };
   authorization_field_quantities: { Args: { _order: string }; Returns: Json };
+  authorization_field_progress: {
+    Args: {
+      _company: string;
+      _order: string | null;
+      _after_position: number | null;
+      _after_id: string | null;
+      _limit: number;
+    };
+    Returns: Json;
+  };
   authorization_can_manage_team: {
     Args: { _company: string };
     Returns: boolean;
@@ -65,6 +75,35 @@ type AuthorizationDatabase = Database & {
 // Reuse the authenticated client, session, abort and impersonation handling.
 // These migration contracts are kept separate from generated business types.
 const client = supabase as unknown as SupabaseClient<AuthorizationDatabase>;
+
+/** Minimal selector data, under the actor's existing pipeline RLS. */
+export async function fetchAuthorizationPipelines(
+  companyId: string,
+  signal?: AbortSignal,
+): Promise<{ id: string; name: string }[]> {
+  let request = supabase
+    .from("marketing_pipelines")
+    .select("id,name")
+    .eq("company_id", companyId)
+    .order("name");
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  if (
+    !Array.isArray(data) ||
+    !data.every(
+      (row) =>
+        isPlainRecord(row) &&
+        typeof row.id === "string" &&
+        typeof row.name === "string",
+    ) ||
+    new Set(data.map((row) => row.id)).size !== data.length
+  )
+    throw new Error(
+      "Elenco delle pipeline non valido. Riprova il caricamento.",
+    );
+  return data.map((row) => ({ id: row.id, name: row.name }));
+}
 
 export async function fetchAuthorizationFieldPhases(
   orderId: string,
@@ -145,6 +184,88 @@ export async function fetchAuthorizationFieldQuantities(
       "Risposta delle quantità operative non valida. Riprova il caricamento.",
     );
   return rows as unknown as FieldSubphaseQuantity[];
+}
+
+export interface FieldProgressCursor {
+  position: number;
+  id: string;
+}
+export interface FieldProgressPhase {
+  id: string;
+  order_id: string;
+  name: string;
+  position: number;
+  status: string;
+  percentuale: number;
+  notes: string | null;
+  foto_urls: unknown;
+  completata_il: string | null;
+  start_date: string | null;
+  end_date: string | null;
+}
+export async function fetchAuthorizationFieldProgress(
+  companyId: string,
+  orderId: string | null = null,
+  cursor: FieldProgressCursor | null = null,
+  signal?: AbortSignal,
+): Promise<{ rows: FieldProgressPhase[]; next: FieldProgressCursor | null }> {
+  let request = client.rpc("authorization_field_progress", {
+    _company: companyId,
+    _order: orderId,
+    _after_position: cursor?.position ?? null,
+    _after_id: cursor?.id ?? null,
+    _limit: 1000,
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  const malformed = () =>
+    new Error("Risposta dell’avanzamento non valida. Riprova il caricamento.");
+  if (!isPlainRecord(data) || !Array.isArray(data.rows)) throw malformed();
+  const rows: unknown[] = data.rows;
+  if (
+    !rows.every(isPlainRecord) ||
+    rows.some(
+      (row) =>
+        typeof row.id !== "string" ||
+        typeof row.order_id !== "string" ||
+        !Number.isInteger(row.position),
+    ) ||
+    new Set(rows.map((row) => row.id)).size !== rows.length
+  )
+    throw malformed();
+  const next = data.next;
+  let parsedCursor: FieldProgressCursor | null = null;
+  if (next !== null) {
+    if (
+      !isPlainRecord(next) ||
+      typeof next.id !== "string" ||
+      typeof next.position !== "number" ||
+      !Number.isInteger(next.position) ||
+      next.id !== rows.at(-1)?.id ||
+      next.position !== rows.at(-1)?.position
+    )
+      throw malformed();
+    parsedCursor = { id: next.id, position: next.position };
+  }
+  const nullable = (value: unknown) =>
+    typeof value === "string" ? value : null;
+  return {
+    rows: rows.map((row) => ({
+      id: row.id as string,
+      order_id: row.order_id as string,
+      name: typeof row.name === "string" ? row.name : "",
+      position: row.position as number,
+      status: typeof row.status === "string" ? row.status : "da_iniziare",
+      percentuale: Number(row.percentuale) || 0,
+      notes: nullable(row.notes),
+      foto_urls: row.foto_urls,
+      completata_il: nullable(row.completata_il),
+      start_date: nullable(row.start_date),
+      end_date: nullable(row.end_date),
+    })),
+    next: parsedCursor,
+  };
 }
 
 export interface AuthorizationUserWorkspace {

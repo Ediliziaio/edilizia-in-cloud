@@ -60,6 +60,7 @@ import { AuthorizationBaselinePanel } from "./AuthorizationBaselinePanel";
 import {
   patchBaseline,
   baselinePermissions,
+  baselineReviewChanges,
   type BaselinePatch,
 } from "@/lib/authorization/baselineEditor";
 import {
@@ -210,6 +211,15 @@ export function AuthorizationWorkspace({
   );
   const changedIds = useMemo(() => Object.keys(changes), [changes]);
   const baselineChangedIds = Object.keys(draft?.legacyPatch ?? {});
+  const baselineReview = draft
+    ? baselineReviewChanges(draft.source.permissions, draft.legacyPatch)
+    : [];
+  const pipelineNames =
+    cache.getQueryData<{ id: string; name: string }[]>([
+      "authorization-pipelines",
+      companyId,
+      userId,
+    ]) ?? [];
   const areasIncomplete =
     draft?.areas.mode === "selected" && !draft.areas.ids.length;
   const changeCount =
@@ -525,6 +535,8 @@ export function AuthorizationWorkspace({
       </nav>
       {activePanel === "baseline" && management?.mode === "administrator" && (
         <AuthorizationBaselinePanel
+          companyId={companyId}
+          userId={userId}
           source={draft.source.permissions}
           patch={draft.legacyPatch}
           role={role}
@@ -921,30 +933,33 @@ export function AuthorizationWorkspace({
                 )}
               </div>
             ))}
-            {baselineChangedIds.map((key) => (
+            {baselineReview.map(({ key, before, after, preservesAccess }) => (
               <div
                 key={key}
                 className="space-y-1 rounded-lg border p-3 text-sm"
               >
                 <strong>{t(permissionLabel(key))}</strong>
-                <p>
-                  {t(
-                    permissionValue(
-                      key,
-                      (
-                        baselinePermissions(
-                          draft.source.permissions,
-                        ) as unknown as Record<string, unknown>
-                      )[key],
-                    ),
-                  )}{" "}
-                  → {t(permissionValue(key, draft.legacyPatch[key]))}
-                </p>
+                {preservesAccess ? (
+                  <p>
+                    {t(
+                      "Accesso già ereditato: viene conservato esplicitamente separando visualizzazione e modifica.",
+                    )}
+                  </p>
+                ) : (
+                  <p>
+                    {t(permissionValue(key, before, pipelineNames))} →{" "}
+                    {t(permissionValue(key, after, pipelineNames))}
+                  </p>
+                )}
                 {concurrent && (
                   <p className="text-red-800">
                     {t("Ultima configurazione salvata")}:{" "}
                     {t(
-                      permissionValue(key, workspace.data?.permissions?.[key]),
+                      permissionValue(
+                        key,
+                        workspace.data?.permissions?.[key],
+                        pipelineNames,
+                      ),
                     )}
                   </p>
                 )}

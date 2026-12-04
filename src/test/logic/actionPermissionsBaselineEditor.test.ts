@@ -4,7 +4,11 @@ import {
   patchBaseline,
   previewBaseline,
   baselineModelChanges,
+  baselineDetailedModeChanges,
+  baselineModuleChanges,
+  baselineReviewChanges,
 } from "@/lib/authorization/baselineEditor";
+import { mapDbRowToPermissions } from "@/hooks/usePermissions";
 import { applyOfficeProfile } from "@/lib/users/officeProfiles";
 import snapshots from "../fixtures/authorization-legacy-snapshots.json";
 describe("common permission draft and model compatibility", () => {
@@ -86,5 +90,112 @@ describe("common permission draft and model compatibility", () => {
     expect(() => patchBaseline(null, {}, { can_view_orders: "true" })).toThrow(
       /non valido/,
     );
+  });
+  it("keeps all 115 effective capabilities when separating view and edit on existing shapes", () => {
+    for (const sample of snapshots.cases) {
+      const current = baselinePermissions(sample.permissions);
+      const changes = baselineDetailedModeChanges(current, true);
+      expect(
+        mapDbRowToPermissions({
+          ...previewBaseline(sample.permissions, changes),
+        }),
+      ).toEqual(sample.expected);
+      expect(changes).not.toHaveProperty("can_view_costs");
+      expect(changes).not.toHaveProperty("visible_areas");
+      expect(changes).not.toHaveProperty("pipeline_visibili");
+    }
+  });
+  it("keeps the purchasing cost projection separate from a generic cost grant", () => {
+    const source = {
+      can_view_orders: true,
+      can_edit_orders: true,
+      can_manage_purchasing: true,
+      can_view_costs: false,
+    };
+    const patch = baselineDetailedModeChanges(
+      baselinePermissions(source),
+      true,
+    );
+    expect(patch.can_edit_orders).toBeUndefined();
+    expect(patch.can_view_costs).toBeUndefined();
+    expect(patch.can_view_controllo_gestione).toBeUndefined();
+    expect(
+      mapDbRowToPermissions({ ...previewBaseline(source, patch) }),
+    ).toEqual(mapDbRowToPermissions(source));
+    const billing = {
+      can_view_billing: true,
+      can_view_controllo_gestione: false,
+      permessi_dettagliati: false,
+    };
+    expect(
+      baselineReviewChanges(
+        billing,
+        baselineDetailedModeChanges(baselinePermissions(billing), true),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "can_view_controllo_gestione",
+          preservesAccess: true,
+        }),
+      ]),
+    );
+  });
+  it("shows restored edit rights before leaving detailed mode and all readonly effects", () => {
+    const source = {
+      permessi_dettagliati: true,
+      can_view_orders: true,
+      can_edit_orders: false,
+      can_manage_payments: true,
+    };
+    const patch = baselineDetailedModeChanges(
+      baselinePermissions(source),
+      false,
+    );
+    expect(baselineReviewChanges(source, patch)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "can_edit_orders",
+          before: false,
+          after: true,
+        }),
+        expect.objectContaining({
+          key: "permessi_dettagliati",
+          before: true,
+          after: false,
+        }),
+      ]),
+    );
+    expect(
+      baselineReviewChanges(
+        { ...source, can_edit_orders: true },
+        { sola_lettura: true },
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "can_edit_orders",
+          before: true,
+          after: false,
+        }),
+        expect.objectContaining({
+          key: "can_manage_payments",
+          before: true,
+          after: false,
+        }),
+      ]),
+    );
+  });
+  it("removes a paired edit when hiding a module, and never enables unrelated actions", () => {
+    expect(
+      baselineModuleChanges("can_view_orders", "can_edit_orders", false),
+    ).toEqual({ can_view_orders: false, can_edit_orders: false });
+    expect(
+      baselineModuleChanges("can_view_orders", "can_edit_orders", true),
+    ).toEqual({ can_view_orders: true });
+    expect(baselineModuleChanges("can_delete_orders", null, true)).toEqual({
+      can_delete_orders: true,
+    });
+    expect(baselineReviewChanges({ can_edit_orders: true }, {})).toEqual([]);
   });
 });

@@ -1368,6 +1368,7 @@ jobs:
           src/test/logic/actionPermissionsField.test.ts
           src/test/logic/actionPermissionsFieldReads.test.ts
           src/test/logic/actionPermissionsFieldClient.test.ts
+          src/test/ui/campoAvanzamentoSottofasi.test.tsx
           src/test/logic/actionPermissionsInheritedTrigger.test.ts
           src/test/logic/actionPermissionsBaselineEditor.test.ts
           src/test/logic/actionPermissionsEditor.test.ts

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -6,6 +7,10 @@ import { OfficeProfileSelector } from "./OfficeProfileSelector";
 import { OrderDataPermissions } from "./OrderDataPermissions";
 import { OfficeAccessSummary } from "./OfficeAccessSummary";
 import { MagazzinoCampoPermission } from "./MagazzinoCampoPermission";
+import { AuthorizationLegacyModules } from "./AuthorizationLegacyModules";
+import { PipelineVisibilitySelector } from "./PipelineVisibilitySelector";
+import { fetchAuthorizationPipelines } from "@/lib/authorization/api";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   baselinePermissions,
@@ -16,6 +21,8 @@ import {
 
 export function AuthorizationBaselinePanel({
   source,
+  companyId,
+  userId,
   patch,
   role,
   disabled,
@@ -23,6 +30,8 @@ export function AuthorizationBaselinePanel({
   onFindPurchasing,
 }: {
   source: Record<string, unknown> | null;
+  companyId: string;
+  userId: string;
   patch: BaselinePatch;
   role?: string;
   disabled: boolean;
@@ -33,6 +42,12 @@ export function AuthorizationBaselinePanel({
     id = useId();
   const permissions = baselinePermissions(source, patch);
   const effective = previewBaseline(source, patch);
+  const pipelines = useQuery({
+    queryKey: ["authorization-pipelines", companyId, userId],
+    queryFn: ({ signal }) => fetchAuthorizationPipelines(companyId, signal),
+    staleTime: 30_000,
+    retry: false,
+  });
   const field = role === "employee" || role === "subcontractor";
   const toggles = [
     [
@@ -101,6 +116,37 @@ export function AuthorizationBaselinePanel({
           <OfficeAccessSummary permissions={effective} fieldAccess={field} />
         </CardContent>
       </Card>
+      <AuthorizationLegacyModules
+        permissions={permissions}
+        effective={effective}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {pipelines.isError ? (
+        <div role="status" className="space-y-2 rounded-lg border p-4 text-sm">
+          <p>
+            {t(
+              "Impossibile caricare le pipeline. Il filtro salvato resta invariato; puoi continuare a modificare gli altri permessi.",
+            )}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pipelines.isFetching}
+            onClick={() => void pipelines.refetch()}
+          >
+            {t("Riprova elenco pipeline")}
+          </Button>
+        </div>
+      ) : (
+        <PipelineVisibilitySelector
+          preserveUnavailable
+          pipelines={pipelines.data ?? []}
+          selected={permissions.pipeline_visibili ?? []}
+          disabled={disabled || pipelines.isPending}
+          onChange={(ids) => onChange({ pipeline_visibili: ids })}
+        />
+      )}
       {role === "company_staff" && (
         <OfficeProfileSelector
           permissions={permissions}

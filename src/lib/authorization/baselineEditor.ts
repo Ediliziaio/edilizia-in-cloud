@@ -2,7 +2,9 @@ import type { StaffPermissions } from "@/components/users/PermissionsDialog";
 import {
   DEFAULT_PERMISSIONS,
   applyEditFollowsView,
+  type BooleanPermissionKey,
 } from "@/components/users/permissionsDefaults";
+import { permissionChanges } from "@/lib/users/permissionChanges";
 
 export type BaselinePatch = Record<string, boolean | string | null | string[]>;
 const same = (a: unknown, b: unknown) =>
@@ -73,4 +75,72 @@ export function baselineModelChanges(
     if (value !== undefined && !same(current[key], value)) changes[key] = value;
   }
   return changes;
+}
+
+/** Switching the editor mode is not a request to revoke inherited writes. */
+export function baselineDetailedModeChanges(
+  current: StaffPermissions,
+  enabled: boolean,
+): BaselinePatch {
+  if (!!current.permessi_dettagliati === enabled) return {};
+  const next = {
+    ...applyEditFollowsView(current),
+    permessi_dettagliati: enabled,
+  };
+  if (enabled && !current.permessi_dettagliati) {
+    // This is the one view derived from the old editor mode in the runtime
+    // mapper. Use raw costs: purchasing must not become a generic cost grant.
+    next.can_view_controllo_gestione = !!(
+      current.can_view_controllo_gestione ||
+      current.can_view_cruscotto ||
+      current.can_view_billing ||
+      current.can_view_costs
+    );
+  }
+  return baselineModelChanges(current, next);
+}
+
+export function baselineModuleChanges(
+  viewKey: BooleanPermissionKey,
+  editKey: BooleanPermissionKey | null,
+  value: boolean,
+): BaselinePatch {
+  return {
+    [viewKey]: value,
+    ...(!value && editKey ? { [editKey]: false } : {}),
+  };
+}
+
+/** Include the effects of readonly/editor mode, not only the clicked switch. */
+export function baselineReviewChanges(
+  source: Record<string, unknown> | null,
+  patch: BaselinePatch,
+) {
+  if (!Object.keys(patch).length) return [];
+  const before = baselinePermissions(source),
+    after = previewBaseline(source, patch);
+  const effects = permissionChanges(before, after);
+  const keys = new Set(effects.map((change) => change.key));
+  return [
+    ...effects,
+    ...Object.keys(patch)
+      .filter((key) => !keys.has(key))
+      .map((key) => ({
+        key,
+        before: (before as unknown as Record<string, unknown>)[key],
+        after: (after as unknown as Record<string, unknown>)[key],
+      })),
+  ].map((change) => ({
+    ...change,
+    preservesAccess:
+      change.key === "can_view_controllo_gestione" &&
+      !before.permessi_dettagliati &&
+      !!after.permessi_dettagliati &&
+      !!after.can_view_controllo_gestione &&
+      !!(
+        before.can_view_cruscotto ||
+        before.can_view_billing ||
+        before.can_view_costs
+      ),
+  }));
 }

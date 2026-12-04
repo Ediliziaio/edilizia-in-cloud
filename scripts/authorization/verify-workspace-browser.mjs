@@ -9,6 +9,15 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
+export async function prepareWorkspaceBrowserFixture(db) {
+  // Create selector metadata before PostgREST builds its schema cache.
+  await db.query(`CREATE TABLE public.marketing_pipelines(id uuid PRIMARY KEY,company_id uuid NOT NULL,name text NOT NULL);
+    ALTER TABLE public.marketing_pipelines ENABLE ROW LEVEL SECURITY;
+    GRANT SELECT ON public.marketing_pipelines TO authenticated;
+    CREATE POLICY pipeline_fixture_admin ON public.marketing_pipelines FOR SELECT TO authenticated
+      USING(public.authorization_is_administrator(company_id));`);
+}
+
 /** Official workspace + official RPC client + real local PostgREST/PostgreSQL.
  * Only translation/auth shell values are synthetic; authorization API calls,
  * save conflicts, SQL triggers and permission rows are real in the fixture DB.
@@ -34,6 +43,13 @@ export async function verifyWorkspaceBrowser(db, token, root) {
     checks.push(name);
   };
   try {
+    // Selector fixture only: existing business RLS remains authoritative.
+    const salesPipeline = "ba000000-0000-4000-8000-000000000001";
+    const servicePipeline = "ba000000-0000-4000-8000-000000000002";
+    await db.query(
+      "INSERT INTO public.marketing_pipelines(id,company_id,name) VALUES($1,$3,'Vendite'),($2,$3,'Assistenza'),('ba000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000002','Altra azienda')",
+      [salesPipeline, servicePipeline, A],
+    );
     await db.query(
       "UPDATE staff_permissions SET can_view_orders=true,can_edit_orders=true,can_manage_purchasing=true,can_view_costs=false,can_view_order_amounts=true WHERE user_id=$1 AND company_id=$2",
       [staff, A],
@@ -238,6 +254,62 @@ export async function verifyWorkspaceBrowser(db, token, root) {
     check(
       "Shared browser save preserves all other inherited fields",
       final.action_permissions.actions["trasversale.1.1"].decision === "allow",
+    );
+    await first
+      .getByRole("button", { name: "Dati, limiti e modelli", exact: true })
+      .click();
+    await first
+      .getByRole("radio", { name: "Solo le pipeline selezionate", exact: true })
+      .check();
+    await first
+      .getByRole("checkbox", { name: "Assistenza", exact: true })
+      .uncheck();
+    await first
+      .getByRole("switch", {
+        name: "Distingui visualizzazione e modifica",
+        exact: true,
+      })
+      .check();
+    await first
+      .getByRole("textbox", { name: "Cerca un modulo attuale", exact: true })
+      .fill("Ordini e Commesse");
+    const inheritedEdit = first.getByRole("switch", {
+      name: "Ordini e Commesse · Modifica",
+      exact: true,
+    });
+    check(
+      "Separating view and edit keeps the existing edit enabled",
+      await inheritedEdit.isChecked(),
+    );
+    await inheritedEdit.uncheck();
+    await first
+      .getByRole("button", { name: "Annulla ultima", exact: true })
+      .click();
+    check(
+      "Undo restores a legacy module edit in the shared draft",
+      await inheritedEdit.isChecked(),
+    );
+    const baselineSave = await submit(first);
+    check(
+      "Pipeline and editor-mode choices save through real HTTP",
+      baselineSave.status() === 200,
+    );
+    const baselineFinal = (
+      await db.query(
+        "SELECT to_jsonb(s)-'action_permissions'-'action_permissions_revision'-'updated_at' AS row FROM staff_permissions s WHERE user_id=$1 AND company_id=$2",
+        [staff, A],
+      )
+    ).rows[0].row;
+    assert.deepEqual(baselineFinal, {
+      ...baseline,
+      visible_areas: ["tecnico"],
+      permessi_dettagliati: true,
+      pipeline_visibili: [salesPipeline],
+    });
+    check(
+      "The real trigger preserves edit and purchasing cost semantics",
+      baselineFinal.can_edit_orders === true &&
+        baselineFinal.can_view_costs === false,
     );
     check(
       "Successful saves retain the mounted workspace",

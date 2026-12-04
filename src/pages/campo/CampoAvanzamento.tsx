@@ -1,3 +1,4 @@
+import { fetchAuthorizationFieldProgress } from "@/lib/authorization/api";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCommessaCampoSync } from "@/hooks/useCommessaCampoSync";
 import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
@@ -125,17 +126,11 @@ export default function CampoAvanzamento() {
   // con RLS pesanti fanno esplodere il planning.
   const fasiQuery = useQuery({
     queryKey: ["campo-avanzamento-fasi", companyId, user?.id, orderFilter],
-    queryFn: async (): Promise<Fase[]> => {
-      // La chiave della query aveva già l'azienda, la query no.
-      let query = supabase.from("order_work_phases").select("id, order_id, name, position, status, percentuale, notes, foto_urls, completata_il, start_date, end_date").eq("company_id", companyId!);
-      if (orderFilter) query = query.eq("order_id", orderFilter);
-      const { data, error } = await query
-        // Stesso ordine completo della lettura delle sottofasi: oltre il
-        // massimo di righe per lettura le due prendono le stesse fasi.
-        .order("position", { ascending: true })
-        .order("id", { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as unknown as Fase[];
+    queryFn: async ({signal}): Promise<Fase[]> => {
+      const page=await fetchAuthorizationFieldProgress(companyId!,orderFilter,null,signal);
+      // Keep the existing first-page size. Load-more and the matching child
+      // pagination must be completed together before activating field bindings.
+      return page.rows;
     },
     enabled: !!user?.id && !!companyId,
     staleTime: 30_000,
