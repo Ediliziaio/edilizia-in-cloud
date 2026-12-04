@@ -1,6 +1,6 @@
 # Implementazione autorizzazioni per azione — contratto di lavoro
 
-Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`; base di audit de6a0225f, ultimo upstream main integrato 1d713621e. Tutti i checkpoint e le CI successive restano sul solo candidato.
+Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`; base di audit de6a0225f, ultimo upstream main integrato 2d7b22cb5. Tutti i checkpoint e le CI successive restano sul solo candidato.
 
 ## Invarianti
 
