@@ -71672,5 +71672,6 @@ const dizionario: Dizionario = {
   "Stessa bozza della conversazione": "Same conversation draft",
   "Torna alla conversazione": "Back to conversation",
   "Conto di costo salvato": "Cost account saved",
+
 };
 export default dizionario;
