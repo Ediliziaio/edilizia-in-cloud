@@ -49,6 +49,12 @@ class ActivationRunnerContract(unittest.TestCase):
         call = next(node for node in ast.walk(suite) if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='sql')
         self.assertEqual(call.args[0].left.value, '\\set VERBOSITY verbose\n')
 
+    def test_required_column_diagnostics_never_include_row_values(self):
+        diagnose=prepare_runner()['fixture_schema_diagnostics']
+        value='ERROR: 23502: null value in column "due_date" of relation "company_costs" violates not-null constraint\nDETAIL: Failing row contains (private customer text, 99999).'
+        self.assertEqual(diagnose(value),{'fixture_schema':{'table':'company_costs','column':'due_date'}})
+        self.assertEqual(diagnose('DETAIL: Failing row contains (private customer text).'),{})
+
     def test_all_actual_financial_fixtures_are_isolated_and_the_psql_adapter_is_fresh(self):
         namespace=prepare_runner()
         namespace['assert_isolated_psql_runner'](namespace['CANONICAL'].read_text())

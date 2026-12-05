@@ -140,6 +140,11 @@ def financial_fixture_name(fixture):
  allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql','master-conto-generale-contracts.sql'}
  return fixture.name if fixture.name in allowed else 'custom_activation_contract'
 
+def fixture_schema_diagnostics(stderr):
+ # Required-column failures expose catalog identifiers only, never failing rows.
+ match=re.search(r'null value in column "([a-z_][a-z_0-9]{0,62})" of relation "([a-z_][a-z_0-9]{0,62})"',stderr)
+ return {'fixture_schema':{'table':match[2],'column':match[1]}} if match else {}
+
 def run_financial_contracts(sql,fixtures):
  # Read and validate every fixture BEFORE executing any of them. A malformed
  # future fixture cannot commit shared state and contaminate another contract.
@@ -172,7 +177,7 @@ def run_financial_contracts(sql,fixtures):
       entry=result.stdout.strip()
       if re.fullmatch(r'(?:public\.|private\.)?[a-z_][a-z_0-9]{0,62}\([a-z_0-9,. ()\[\]]{0,300}\)',entry):rpc_sources.append({'routine':routine,'entrypoint':entry})
      except subprocess.CalledProcessError:pass
-   print(json.dumps({'ok':False,'stage':'post_replay_arcore_real_activation','fixture':financial_fixture_name(fixture),'contract':code[1]if code else 'fixture_sql_failure','context_withheld':True,'sqlstate':state[1]if state else None,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**arcore_diagnostics(exc.stderr or '')}),flush=True)
+   print(json.dumps({'ok':False,'stage':'post_replay_arcore_real_activation','fixture':financial_fixture_name(fixture),'contract':code[1]if code else 'fixture_sql_failure','context_withheld':True,'sqlstate':state[1]if state else None,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**fixture_schema_diagnostics(exc.stderr or ''),**arcore_diagnostics(exc.stderr or '')}),flush=True)
  if failures:
   raise RuntimeError('Financial contracts failed: '+str(failures)+' of '+str(len(prepared))+' fixtures; SQL context withheld')from None
 
