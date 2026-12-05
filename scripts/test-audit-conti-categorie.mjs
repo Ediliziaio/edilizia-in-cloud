@@ -17,6 +17,7 @@ try {
   for(const table of [...new Set(columns.map(c=>c.table))])await db.exec(`create table public.${table}(${columns.filter(c=>c.table===table).map(c=>`\"${c.name}\" ${c.type}`).join(',')})`);
   await db.exec('alter table public.fatture_ricevute add column if not exists conto_generale_id uuid');
   for(const f of snapshot.functions)await db.exec(f.prefix+'AS $native$'+snapshot.bodies[f.corpo]+'$native$;');
+  await db.exec("create function public.contabilita_genera_da_documenti(uuid,integer,uuid)returns jsonb language plpgsql as $$begin perform public.commercial_guard_rpc_1159044();return '{}'::jsonb;end$$");
   await db.exec(legacy.definizione.replace('public.contabilita_conto_da_categoria', 'private.categoria_precedente'));
   assert.equal((await db.query("select public.contabilita_conto_da_categoria('manutenzioni') valore")).rows[0].valore, '30.04'); passed++;
   await db.exec(migration);

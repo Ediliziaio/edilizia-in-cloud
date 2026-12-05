@@ -20,9 +20,9 @@ try{
  const preview=async()=> (await db.query('select public.fattura_conto_fornitore_anteprima($1,$2,$3,false)r',[c,f,a])).rows[0].r;
  let p=await preview();assert.equal(p.righe.length,1);tests++;
  await assert.rejects(()=>db.query('select public.fattura_conto_fornitore_salva($1,$2,$3,$4,$5)',[c,f,a,'future','wrong']),e=>e.code==='PT409');tests++;
- assert.equal((await db.query('select count(*)n from fornitori_conti_generali')).rows[0].n,0);tests++;
+ assert.equal(Number((await db.query('select count(*)n from fornitori_conti_generali')).rows[0].n),0);tests++;
  await db.exec("set qa.reject_save='yes'");await assert.rejects(()=>db.query('select public.fattura_conto_fornitore_salva($1,$2,$3,$4,$5)',[c,f,a,'future',p.token]),e=>e.code==='22023');tests++;
- assert.equal((await db.query('select count(*)n from fornitori_conti_generali')).rows[0].n,0);tests++;await db.exec("set qa.reject_save='no'");
+ assert.equal(Number((await db.query('select count(*)n from fornitori_conti_generali')).rows[0].n),0);tests++;await db.exec("set qa.reject_save='no'");
  await db.query('select public.fattura_conto_fornitore_salva($1,$2,$3,$4,$5)',[c,f,a,'future',p.token]);tests++;
  p=await preview();assert.equal(p.regola_conto,a);tests++;
  const second='ae130200-0000-4000-a000-000000000021';
