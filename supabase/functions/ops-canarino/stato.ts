@@ -227,6 +227,25 @@ export async function statoPiattaforma(
     ];
   }
 
+  // La contabilità generale che non sta in piedi (30/11/2026). Impresa Vulcano
+  // aveva l'interruttore acceso, 1.977 movimenti di prima nota e zero
+  // scritture: il giro ogni 15 minuti filtra le aziende per «ha il piano dei
+  // conti», e senza piano la saltava in silenzio. Nessun errore, solo una
+  // pagina vuota che nessuno apriva. Qui le tre forme del guasto — piano
+  // mancante, generazione ferma da due giorni, scritture congelate con
+  // l'interruttore spento — sono una riga per azienda nel rapporto.
+  try {
+    const { data: contabilita, error: errContabilita } = await supabase.rpc("ops_contabilita_salute");
+    if (errContabilita) throw new Error(errContabilita.message);
+    if (Array.isArray(contabilita) && contabilita.length > 0) {
+      (vitali as Record<string, unknown>)["contabilita_da_sistemare"] = contabilita;
+    }
+  } catch (errContabilita) {
+    (vitali as Record<string, unknown>)["contabilita_da_sistemare"] = [
+      { problema: "impossibile controllare la contabilità generale", dettaglio: (errContabilita as Error).message },
+    ];
+  }
+
   // Allarmi AI ancora aperti (credito esaurito o in calo, chiave rifiutata):
   // li apre il controllo ogni 5 minuti e le funzioni che vedono l'errore. Qui si
   // ripetono nel rapporto del mattino, con da quando e quante chiamate: chi ha
