@@ -681,19 +681,6 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               placeholder={tr("Oggetto del messaggio")}
               className="h-9"
             />
-            {/* Mobile: niente riga dei modelli («Nessun template — crea il primo»). */}
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
-              <EmailTemplatePicker defaultOpen={!!context.openTemplates} companyIdOverride={companyId} hasContent={!!(subject.trim()||bodyText.trim()||bodyHtml.trim())}
-                onApply={(t,mode) => {
-                  setBeforeTemplate({subject,bodyHtml,bodyText});
-                  setSubject(mode==='append'&&subject.trim()?subject:t.subject);
-                  const nextText=mode==='append'&&bodyText?`${bodyText}\n\n${t.body_text}`:t.body_text;
-                  setBodyHtml(mode==='append'&&haFormattazioneEmail(bodyHtml)?`${bodyHtml}${htmlDaTestoEmail('\n'+t.body_text)}`:htmlDaTestoEmail(nextText));
-                  setBodyText(nextText);
-                }}
-              />
-              {beforeTemplate&&<Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={()=>{setSubject(beforeTemplate.subject);setBodyHtml(beforeTemplate.bodyHtml);setBodyText(beforeTemplate.bodyText);setBeforeTemplate(null);}}>{tr('Annulla applicazione template')}</Button>}
-            </div>
           </div>
 
           <div>
@@ -801,6 +788,19 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
           >
             <Paperclip className="h-4 w-4" />
           </Button>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <EmailTemplatePicker defaultOpen={!!context.openTemplates} companyIdOverride={companyId} hasContent={!!(subject.trim()||bodyText.trim()||bodyHtml.trim())}
+              onApply={(t,mode) => {
+                setBeforeTemplate({subject,bodyHtml,bodyText});
+                setSubject(mode==='append'&&subject.trim()?subject:t.subject);
+                const nextText=mode==='append'&&bodyText?`${bodyText}\n\n${t.body_text}`:t.body_text;
+                setBodyHtml(mode==='append'&&haFormattazioneEmail(bodyHtml)?`${bodyHtml}${htmlDaTestoEmail('\n'+t.body_text)}`:htmlDaTestoEmail(nextText));
+                setBodyText(nextText);
+              }}
+            />
+            {beforeTemplate&&<Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={()=>{setSubject(beforeTemplate.subject);setBodyHtml(beforeTemplate.bodyHtml);setBodyText(beforeTemplate.bodyText);setBeforeTemplate(null);}}>{tr('Annulla applicazione template')}</Button>}
+          </div>
 
           <span className={cn(
             "ml-auto inline-flex items-center gap-1 text-[11px]",
