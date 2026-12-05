@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di modificare le foto di questa fase.": "You do not have permission to change photos for this phase.",
+  "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Unable to verify photo permissions. Try again.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "These permissions require that ‘{attivita}’ is not denied. Inherit keeps the current rules.",
   "Consenti sulle lavorazioni assegnate": "Allow for assigned work",
   "Importi contrattuali": "Contract amounts",

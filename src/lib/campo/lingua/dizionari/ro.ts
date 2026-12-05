@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di modificare le foto di questa fase.": "Nu ai permisiunea de a modifica fotografiile acestei faze.",
+  "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Permisiunea pentru fotografii nu poate fi verificată. Încearcă din nou.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Aceste permisiuni cer ca „{attivita}” să nu fie refuzată. Moștenirea păstrează regulile actuale.",
   "Consenti sulle lavorazioni assegnate": "Permite pentru lucrările atribuite",
   "Importi contrattuali": "Sume contractuale",

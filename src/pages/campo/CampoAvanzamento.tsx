@@ -42,6 +42,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { faseInRitardo, periodoFase, testoRitardo } from "@/components/campo/PianoSchedaCantiere";
 import { useCampoWorkDay } from "@/hooks/campo/useCampoWorkDay";
+import { useFieldPhotoAuthorization } from "@/hooks/campo/useFieldPhotoAuthorization";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { puoSpuntareInCantiere, chiSpuntaValido, type ChiSpunta } from "@/lib/orders/chiSpunta";
@@ -145,6 +146,7 @@ export default function CampoAvanzamento() {
     [fasiQuery.data],
   );
   const phaseIds=useMemo(()=>(fasiQuery.data??[]).map(phase=>phase.id),[fasiQuery.data]);
+  const photoAuthorization = useFieldPhotoAuthorization(phaseIds);
 
   const cantieriQuery = useQuery({
     queryKey: ["campo-avanzamento-cantieri", companyId, user?.id, orderIds.join(",")],
@@ -257,6 +259,7 @@ export default function CampoAvanzamento() {
 
   async function handlePhoto(fase: Fase, files: FileList | null) {
     if (!files?.length) return;
+    if (!photoAuthorization.allowed(fase.id)) { toast.error(t("Non hai il permesso di modificare le foto di questa fase."));return; }
     if (!companyId) {
       toast.error(t("Profilo in caricamento, riprova tra un istante"));
       return;
@@ -299,6 +302,7 @@ export default function CampoAvanzamento() {
   }
 
   async function removePhoto(fase: Fase, url: string) {
+    if (!photoAuthorization.allowed(fase.id)) { toast.error(t("Non hai il permesso di modificare le foto di questa fase."));return; }
     try {
       await updateAuthorizationFieldPhotos(fase.id, [], [url]);
       void refreshCommessaCampoQueries(queryClient, fase.order_id, companyId);
@@ -399,11 +403,12 @@ export default function CampoAvanzamento() {
                 const chiusa = done && !finiteAperte.has(fase.id);
                 const fineIl = fase.completata_il ? new Date(fase.completata_il).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" }) : null;
                 const pulsanteFoto = (
-                  <label className={cn("relative flex size-11 cursor-pointer items-center justify-center rounded-full border bg-background text-primary active:bg-muted", busy && "pointer-events-none opacity-60")}
+                  <label className={cn("relative flex size-11 cursor-pointer items-center justify-center rounded-full border bg-background text-primary active:bg-muted", (busy || !photoAuthorization.allowed(fase.id)) && "pointer-events-none opacity-60")}
+                    title={photoAuthorization.checking ? t("Caricamento…") : !photoAuthorization.allowed(fase.id) ? t("Non hai il permesso di modificare le foto di questa fase.") : undefined}
                     aria-label={t("Aggiungi foto a {fase}", { fase: fase.name })}>
                     {busy ? <Loader2 className="size-[18px] animate-spin" aria-hidden="true" /> : <Camera className="size-[18px]" aria-hidden="true" />}
                     {foto.length > 0 && <span className="absolute -right-1 -top-1 flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-[18px] text-primary-foreground tabular-nums">{foto.length}</span>}
-                    <input type="file" accept="image/*" multiple className="hidden" disabled={busy}
+                    <input type="file" accept="image/*" multiple className="hidden" disabled={busy || !photoAuthorization.allowed(fase.id)}
                       onChange={(e) => { void handlePhoto(fase, e.target.files); e.target.value = ""; }} />
                   </label>
                 );
@@ -511,7 +516,7 @@ export default function CampoAvanzamento() {
                                 <ImgRiservata src={url} alt={t("Foto avanzamento fase")} loading="lazy" className="h-14 w-14 rounded-md border border-border object-cover" />
                               </a>
                               {/* tap-compact: senza, sotto i 768 px il bottone diventa 44x44 e copre quasi tutta la miniatura */}
-                              <button type="button" onClick={() => removePhoto(fase, url)} aria-label={t("Rimuovi foto")}
+                              <button type="button" disabled={!photoAuthorization.allowed(fase.id)} onClick={() => removePhoto(fase, url)} aria-label={t("Rimuovi foto")}
                                 className="tap-compact absolute -right-2.5 -top-2.5 flex h-8 w-8 items-center justify-center">
                                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background shadow ring-1 ring-border">
                                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -531,6 +536,7 @@ export default function CampoAvanzamento() {
           </section>
         ))
       )}
+      {photoAuthorization.unavailable && <div role="alert" className="rounded-xl border p-3 text-sm"><p>{t("Impossibile verificare l’autorizzazione per le foto. Riprova.")}</p><Button variant="outline" onClick={() => void photoAuthorization.retry()}>{t("Riprova")}</Button></div>}
       {!isLoading && totali>0 && fasiQuery.isError && <div role="alert" className="rounded-xl border p-3 text-sm">
         <p>{t("Non riesco a caricare le fasi")}</p>
         <Button variant="outline" disabled={fasiQuery.isFetching} onClick={()=>void fasiQuery.refetch()}>{t("Riprova")}</Button>

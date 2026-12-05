@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di modificare le foto di questa fase.": "No tienes permiso para modificar las fotos de esta fase.",
+  "Impossibile verificare l’autorizzazione per le foto. Riprova.": "No se puede verificar el permiso para las fotos. Vuelve a intentarlo.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Estos permisos requieren que «{attivita}» no esté denegado. Heredar conserva las reglas actuales.",
   "Consenti sulle lavorazioni assegnate": "Permitir en los trabajos asignados",
   "Importi contrattuali": "Importes contractuales",

@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di modificare le foto di questa fase.": "Du darfst die Fotos dieser Phase nicht ändern.",
+  "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Die Fotoberechtigung kann nicht überprüft werden. Versuche es erneut.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Für diese Berechtigungen darf „{attivita}“ nicht verweigert werden. Vererben behält die aktuellen Regeln bei.",
   "Consenti sulle lavorazioni assegnate": "Für zugewiesene Arbeiten erlauben",
   "Importi contrattuali": "Vertragsbeträge",

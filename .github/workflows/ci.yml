@@ -1512,6 +1512,8 @@ jobs:
           src/test/logic/actionPermissionsDelegation.test.ts
           src/test/logic/actionPermissionsLocations.test.ts
           src/test/logic/actionPermissionsField.test.ts
+          src/test/logic/actionPermissionsFieldAdministration.test.ts
+          src/test/ui/campoPhotoAuthorization.test.tsx
           src/test/logic/actionPermissionsFieldReads.test.ts
           src/test/logic/actionPermissionsFieldReports.test.ts
           src/test/logic/actionPermissionsFieldRollup.test.ts

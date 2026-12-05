@@ -294,4 +294,89 @@ UPDATE public.campo_rapportini_visibili SET ore_lavorate=3,fasi_lavorate=fasi_la
 RESET ROLE;
 ROLLBACK TO SAVEPOINT report_progress_rules;
 RELEASE SAVEPOINT report_progress_rules;
+
+-- Final administrative contract: the real permission API, native Storage
+-- policies, photo metadata command and existing whole-order coordinator.
+SAVEPOINT field_administrative_contract;
+UPDATE private.authorization_actions SET binding_ready=true WHERE action_id=ANY(ARRAY[
+ 'trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4',
+ 'trasversale.5.5','trasversale.5.6','trasversale.5.7','trasversale.5.8']);
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000010","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $field_administrative_grants$
+DECLARE revision bigint;changes jsonb;
+BEGIN
+ SELECT action_permissions_revision INTO revision FROM public.staff_permissions WHERE user_id='af160000-0000-4000-a000-000000000011';
+ SELECT jsonb_object_agg('trasversale.5.'||n,jsonb_build_object('decision','allow','scope','assigned')) INTO changes FROM generate_series(1,8)n;
+ PERFORM public.authorization_save_user('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011',revision,'{}',changes);
+END $field_administrative_grants$;
+RESET ROLE;
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $field_photo_upload$
+DECLARE receipt jsonb;path text:='af160000-0000-4000-a000-000000000001/af160000-0000-4000-a000-000000000031/fasi/af160000-0000-4000-a000-000000000042/1700000000000_native.jpg';
+BEGIN
+ receipt:=public.authorization_field_photo_permissions('af160000-0000-4000-a000-000000000001',ARRAY['af160000-0000-4000-a000-000000000042'::uuid]);
+ IF receipt->'phases'->0->>'allowed'<>'true' THEN RAISE EXCEPTION 'Native assigned photo was not explained as writable';END IF;
+ INSERT INTO storage.objects(bucket_id,name) VALUES('campo-rapportini',path);
+ receipt:=public.authorization_field_photo_command('af160000-0000-4000-a000-000000000042',ARRAY['https://local.example.test/storage/v1/object/public/campo-rapportini/'||path],'{}');
+ IF receipt->>'added'<>'1' THEN RAISE EXCEPTION 'Native assigned photo metadata not confirmed';END IF;
+ BEGIN
+  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000051',true);
+  RAISE EXCEPTION 'Whole-order grant invented a coordinator role';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $field_photo_upload$;
+RESET ROLE;
+UPDATE public.order_campo_assignments SET is_capocantiere=true
+ WHERE order_id='af160000-0000-4000-a000-000000000030' AND user_id='af160000-0000-4000-a000-000000000011';
+SET LOCAL ROLE authenticated;
+DO $field_coordinator_native$
+DECLARE receipt jsonb;
+BEGIN
+ receipt:=public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000051',true);
+ IF receipt->>'complete'<>'true' THEN RAISE EXCEPTION 'Native coordinator did not reach sibling phase';END IF;
+END $field_coordinator_native$;
+RESET ROLE;
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000010","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $field_revoke_photos_coordination$
+DECLARE revision bigint;
+BEGIN
+ SELECT action_permissions_revision INTO revision FROM public.staff_permissions WHERE user_id='af160000-0000-4000-a000-000000000011';
+ PERFORM public.authorization_save_user('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011',revision,'{}',
+  '{"trasversale.5.6":{"decision":"deny","scope":"assigned"},"trasversale.5.8":{"decision":"deny","scope":"assigned"}}');
+END $field_revoke_photos_coordination$;
+RESET ROLE;
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $field_photo_storage_denied$
+BEGIN
+ BEGIN
+  INSERT INTO storage.objects(bucket_id,name) VALUES('campo-rapportini','af160000-0000-4000-a000-000000000001/af160000-0000-4000-a000-000000000031/fasi/af160000-0000-4000-a000-000000000042/1700000000001_denied.jpg');
+  RAISE EXCEPTION 'Photo denial reached Storage only after upload';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN
+  PERFORM public.authorization_field_photo_command('af160000-0000-4000-a000-000000000042',ARRAY['denied'],'{}');
+  RAISE EXCEPTION 'Photo denial was bypassed through metadata';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN
+  PERFORM public.authorization_field_state_command('subphase','af160000-0000-4000-a000-000000000051',false);
+  RAISE EXCEPTION 'Coordinator denial left sibling reopening available';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $field_photo_storage_denied$;
+RESET ROLE;
+DO $field_contract_preserved$
+BEGIN
+ IF EXISTS(SELECT 1 FROM storage.objects WHERE name LIKE 'af160000-%denied.jpg') THEN RAISE EXCEPTION 'Denied field upload persisted';END IF;
+ IF EXISTS(SELECT 1 FROM public.staff_permissions WHERE user_id='af160000-0000-4000-a000-000000000011' AND(can_edit_orders OR can_view_order_amounts OR can_view_costs)) THEN
+  RAISE EXCEPTION 'Field controls promoted office capabilities';END IF;
+END $field_contract_preserved$;
+ROLLBACK TO field_administrative_contract;
+RELEASE field_administrative_contract;
+SELECT 'field_administrative_contract PASS' AS result;
+
 ROLLBACK;

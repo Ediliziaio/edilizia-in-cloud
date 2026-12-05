@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di modificare le foto di questa fase.": "Nuk ke leje të ndryshosh fotot e kësaj faze.",
+  "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Nuk mund të verifikohet leja për fotot. Provo përsëri.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Këto leje kërkojnë që «{attivita}» të mos jetë e ndaluar. Trashëgimi ruan rregullat aktuale.",
   "Consenti sulle lavorazioni assegnate": "Lejo për punimet e caktuara",
   "Importi contrattuali": "Shumat kontraktuale",

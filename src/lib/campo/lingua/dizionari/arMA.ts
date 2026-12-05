@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di modificare le foto di questa fase.": "ما عندكش الصلاحية تبدّل تصاور هاد المرحلة.",
+  "Impossibile verificare l’autorizzazione per le foto. Riprova.": "ما قدرناش نتحققو من صلاحية التصاور. عاود حاول.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "هاد الصلاحيات كتطلب أن «{attivita}» ما تكونش ممنوعة. الوراثة كتحافظ على القواعد الحالية.",
   "Consenti sulle lavorazioni assegnate": "السماح فالأشغال المعيّنة",
   "Importi contrattuali": "مبالغ العقد",
