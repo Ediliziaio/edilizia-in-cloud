@@ -110,5 +110,5 @@ BEGIN
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Candidate policy allowed removal of a required native dependency';END IF;
 END $preserved$;
-ROLLBACK;
 SELECT 'order_related_canonical PASS' AS result;
+ROLLBACK;

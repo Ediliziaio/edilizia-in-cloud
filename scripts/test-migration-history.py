@@ -11,6 +11,7 @@ from authorization.migration_diagnostics import FILES as ORDER_RPC_FILES, order_
 from authorization.migration_diagnostics import READ_FILE as ORDER_READ_FILE, order_read_catalog_query, order_read_catalog_diagnostics
 from authorization.migration_diagnostics import ECONOMIC_FILE as ORDER_ECONOMIC_FILE, order_economic_catalog_query, order_economic_catalog_diagnostics
 from migration_history_diagnostics import synthetic_fixture_diagnostics
+from rollback_fixture import run_rollback_fixtures
 from authorization.ledger_migration_diagnostics import FILES as LEDGER_COMMAND_FILES, catalog_query as ledger_command_catalog_query, catalog_diagnostics as ledger_command_catalog_diagnostics
 from authorization.email_migration_diagnostics import FILES as EMAIL_COMMAND_FILES, catalog_query as email_command_catalog_query, catalog_diagnostics as email_command_catalog_diagnostics
 ROOT = Path(__file__).resolve().parents[1]
@@ -357,8 +358,7 @@ try:
         sql((ROOT/'scripts/fixtures/office-area-tasks.sql').read_text())
         # Controllo di gestione: numeri fissi di CE e Stato patrimoniale (TFR, patrimonio, crediti, debiti).
         # Le prove usano solo dati inventati: il messaggio d'errore si può stampare (le migrazioni no).
-        for prova in ('controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'action-permissions-field-chain.sql', 'action-permissions-quantity-chain.sql', 'action-permissions-hr-sites-chain.sql', 'action-permissions-qr-settings-chain.sql', 'action-permissions-orders-chain.sql', 'action-permissions-order-related-chain.sql', 'action-permissions-ledger-chain.sql', 'action-permissions-ledger-sources-chain.sql', 'action-permissions-ledger-groups-chain.sql', 'action-permissions-ledger-final-chain.sql', 'action-permissions-ledger-policy-chain.sql', 'action-permissions-ledger-grants-chain.sql', 'action-permissions-email-chain.sql', 'action-permissions-email-grants-chain.sql', 'action-permissions-email-document-sources-chain.sql', 'action-permissions-email-receipts-chain.sql', 'public-qr-compatibility.sql'):
-            fixture_body=(ROOT/'scripts/fixtures'/prova).read_text()
+        def execute_application_fixture(prova, fixture_body):
             if prova.startswith('action-permissions-'):
                 fixture_body=re.sub(r'(?m)^DO \$([a-z][a-z_0-9]{0,62})\$',lambda match:'\\echo EIC_FIXTURE_STAGE_'+match[1]+'\n'+match[0],fixture_body)
             esito=subprocess.run(['docker','exec','-i',name,'psql','-X','-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-q'],
@@ -366,7 +366,8 @@ try:
             if esito.returncode:
                 errore=next((r.strip() for r in esito.stderr.splitlines() if 'ERROR:' in r), 'errore senza messaggio')
                 print(json.dumps({'ok':False,'prova':prova,'errore':errore[:600],**synthetic_fixture_diagnostics(esito.stderr,esito.stdout)}),flush=True)
-                raise RuntimeError('Prova del controllo di gestione fallita: '+prova)
+            return esito.returncode
+        run_rollback_fixtures([(prova,(ROOT/'scripts/fixtures'/prova).read_text()) for prova in ('controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'action-permissions-field-chain.sql', 'action-permissions-quantity-chain.sql', 'action-permissions-hr-sites-chain.sql', 'action-permissions-qr-settings-chain.sql', 'action-permissions-orders-chain.sql', 'action-permissions-order-related-chain.sql', 'action-permissions-ledger-chain.sql', 'action-permissions-ledger-sources-chain.sql', 'action-permissions-ledger-groups-chain.sql', 'action-permissions-ledger-final-chain.sql', 'action-permissions-ledger-policy-chain.sql', 'action-permissions-ledger-grants-chain.sql', 'action-permissions-email-chain.sql', 'action-permissions-email-grants-chain.sql', 'action-permissions-email-document-sources-chain.sql', 'action-permissions-email-receipts-chain.sql', 'public-qr-compatibility.sql')], execute_application_fixture)
         print(json.dumps({'ok':True,'application_migrations':len(applied),'storage_foundations':len(platform),'deferred_patches':0,'network':'none','cron_execution':False}),flush=True)
 except subprocess.CalledProcessError as exc:
     if os.getenv('EIC_LOCAL_PRIVATE_ERROR'): Path(os.environ['EIC_LOCAL_PRIVATE_ERROR']).write_text(exc.stderr or '')
