@@ -53,3 +53,10 @@ Dettaglio scadenze: 27 prove PostgreSQL native e 9 UI PASS. La prova della vista
 Fonti opzionali: 6 nuove prove PostgreSQL native e 4 di migrazione PASS con i dispatcher commerciali reali, configurazione attiva/inattiva, utente SCAD-only e utente commesse con RLS. Verificata anche la priorità dei valori canonici su piano completo: 5 test del file dedicato PASS, nessuna duplicazione del fallback. Il replay integrale del candidato aggiornato rimane vincolante.
 
 Guardia bancaria prima dei lock: 20 prove native con due connessioni PASS. La prova precedente mostrava attesa per utenti privi di accesso; ora azienda estranea, assenza del permesso d’incasso, sola lettura, privacy e identità nulla vengono respinti prima del lock. I writer autorizzati restano serializzati; i documenti nativi non ricevono un lock aggiuntivo dalla guardia riservata alle importate. Formule e callback invariati.
+
+## Esito integrato prima del rilascio
+
+- CI completa del checkpoint13, run47462343454: tutti i 18 controlli ordinari PASS; i due deploy sono esclusi per il tag.
+- Replay finale della protezione bancaria anticipata, run47463786343: PASS della storia completa con Auth/Storage e di tutte le 10 fixture finanziarie reali. Nessun errore viene ignorato o convertito in verde parziale.
+- Il precedente checkpoint comprende già il nuovo raccordo PN, le fonti autorizzate e main48703b021. L’ultimo cambiamento riguarda soltanto autorizzazione prima dei lock nella guardia16, verificata anche con20 prove native.
+- Il commit di consegna deve superare nuovamente tutti i controlli richiesti da main prima del push. L’attestazione esterna di rilascio registra poi SHA, CI main, versioni e verifica online effettivi.
