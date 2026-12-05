@@ -41,9 +41,9 @@ it("la sola chiusura offre solo la destinazione autorizzata senza il collegament
       {id:"chiuso",name:"Chiuso",color:"#777777",position:2}]} /></MemoryRouter>);
   expect(screen.queryByRole("link",{name:/Modifica commessa/})).not.toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole("button",{name:"Sposta commessa DEMO-27"}),{key:"Enter"});
-  expect(await screen.findByRole("menuitem",{name:"Chiuso",exact:true})).toBeInTheDocument();
-  expect(screen.queryByRole("menuitem",{name:"In lavorazione",exact:true})).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("menuitem",{name:"Chiuso",exact:true}));
+  expect(await screen.findByRole("menuitem",{name:"Chiuso"})).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem",{name:"In lavorazione"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("menuitem",{name:"Chiuso"}));
   expect(sposta).toHaveBeenCalledExactlyOnceWith("commessa","chiuso");
 });
 

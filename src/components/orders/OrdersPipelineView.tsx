@@ -161,7 +161,7 @@ export function OrdersPipelineView({ orders, statuses, onStatusChange, canChange
   const destinazioni = statuses.map((status) => ({ id: status.id, label: status.name }));
   const spostaInFase = onStatusChange ? (orderId: string, faseId: string) => {
     if (!destinazioni.some((fase) => fase.id === faseId)) return;
-    if(canChangeStatus && !canChangeStatus(orderId,faseId)){toast.error(t("Non hai il permesso di cambiare questo stato della commessa."));return;}
+    if(canChangeStatus && !canChangeStatus(orderId,faseId)){toast.error(t("Non hai il permesso di modificare questa commessa."));return;}
     // Il salvataggio della fase mostra già il proprio errore all’utente.
     void onStatusChange(orderId, faseId).catch(() => {});
   } : undefined;

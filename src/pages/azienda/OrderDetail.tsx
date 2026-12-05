@@ -837,7 +837,7 @@ function OrderDetailInner() {
   // Update status mutation
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatusId: string) => {
-      if (!orderAccess[orderStatusAction(statuses,order??{},newStatusId)]) throw new Error(t("Non hai il permesso di cambiare questo stato della commessa."));
+      if (!orderAccess[orderStatusAction(statuses,order??{},newStatusId)]) throw new Error(t("Non hai il permesso di modificare questa commessa."));
       if (orderAccess.scoped) {
         await changeAuthorizedOrderStatus({ companyId: effectiveCompany!.id, orderId: id!, statusId: newStatusId, version: order?.version });
         return;

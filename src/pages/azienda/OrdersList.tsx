@@ -859,7 +859,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const { mutateAsync: updateOrderStatus } = useMutation({
     mutationFn: async ({ orderId, statusId }: { orderId: string; statusId: string }) => {
       const current=visibleOrders.find(o=>o.id===orderId);
-      if (!orderAccess[orderStatusAction(statuses,{current_status_id:current?.current_status_id},statusId)]) throw new Error(t("Non hai il permesso di cambiare questo stato della commessa."));
+      if (!orderAccess[orderStatusAction(statuses,{current_status_id:current?.current_status_id},statusId)]) throw new Error(t("Non hai il permesso di modificare questa commessa."));
       if (orderAccess.scoped) {
         if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
         await changeAuthorizedOrderStatus({ companyId: effectiveCompany.id, orderId, statusId });
