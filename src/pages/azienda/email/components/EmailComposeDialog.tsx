@@ -129,7 +129,13 @@ function buildQuoteText(src: ComposeContext["source"]): string {
 
 export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverride, orderId, onSent, documentSummary, onDraftChange }: EmailComposeDialogProps) {
   const tr = useT();
-  const emailAccess = useEmailActions();
+  const nativeAccess = useEmailActions();
+  const emailAccess = {
+    ...nativeAccess,
+    draft: useNativeEmailAction("email_operativa.4", nativeAccess.draft),
+    send: useNativeEmailAction("email_operativa.5", nativeAccess.send),
+    reply: useNativeEmailAction("email_operativa.6", nativeAccess.reply),
+  };
   const canPrepareDocument = useNativeEmailAction("email_documenti.1");
   const canSendDocument = useNativeEmailAction("email_documenti.2", canPrepareDocument);
   const canDraftDocument = !(context.procurement || documentSummary) || canPrepareDocument;

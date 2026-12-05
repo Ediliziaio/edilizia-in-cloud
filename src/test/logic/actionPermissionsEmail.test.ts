@@ -11,6 +11,8 @@ import { authorizationLocationsFixture } from "../fixtures/authorizationLocation
 import native from "../fixtures/authorization-email-native.json";
 import mailbox from "../fixtures/authorization-personal-mailbox-native.json";
 import { authorizationEmailDependencies } from "../fixtures/authorizationEmailDependencies";
+import dependencyNative from "../fixtures/authorization-email-dependencies-native.json";
+import canonicalNative from "../fixtures/authorization-email-canonical-native.json";
 
 let db: PGlite;
 const M = "ef500000-0000-4000-8000-000000000001",
@@ -239,6 +241,10 @@ beforeAll(async () => {
     ),
   );
   await db.exec(authorizationEmailDependencies(A, U, M));
+  await db.exec(readFileSync("src/test/fixtures/authorization-email-historical-patches.sql","utf8"));
+  for(const entry of canonicalNative.entries) {
+    expect(await value("SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=$1",[entry.name])).toBe(entry.hash);
+  }
   for (const table of [
     "company_email_preferences", "company_email_domains", "email_regole", "mittenti_noti", "sequenze", "sequenze_esecuzioni", "sequenze_invii",
     "email_documento_estratto", "email_ddt_carico", "email_scadenza_bozza", "email_opportunita_bozza",
@@ -256,6 +262,7 @@ beforeAll(async () => {
     CREATE POLICY native_label ON public.email_inbox_labels FOR ALL TO authenticated USING(true) WITH CHECK(true);`);
   await db.exec(readFileSync("supabase/migrations/20290810180000_action_permissions_email_boundaries.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290810182000_action_permissions_email_settings_commands.sql", "utf8"));
   await db.exec(`CREATE TABLE private.email_snapshot_probe(n integer);
    ALTER FUNCTION private.authorization_build_snapshot(uuid,uuid) RENAME TO email_snapshot_original;
    CREATE FUNCTION private.authorization_build_snapshot(_user uuid,_company uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN INSERT INTO private.email_snapshot_probe VALUES(1);RETURN private.email_snapshot_original(_user,_company);END$$;
@@ -265,6 +272,90 @@ afterAll(async () => {
   await db?.close();
 });
 describe("personal email permission overlays", () => {
+  it("delegates only the bounded sender action through the real HR branch and recipient checks", run(async () => {
+    const child="10000000-0000-4000-8000-000000000004";
+    const rootNode="20000000-0000-4000-8000-000000000001", childNode="20000000-0000-4000-8000-000000000002";
+    await query("INSERT INTO public.profiles(id,company_id) VALUES($1,$2)",[child,A]);
+    await query("INSERT INTO public.user_roles VALUES($1,'company_staff')",[child]);
+    await query("INSERT INTO public.staff_permissions(user_id,company_id,can_view_marketing_email) VALUES($1,$2,false)",[child,A]);
+    await query("INSERT INTO public.hr_profili(id,company_id,user_id,responsabile_id,nome,cognome) VALUES($1,$3,$4,NULL,'Root','Synthetic'),($2,$3,$5,$1,'Child','Synthetic')",[rootNode,childNode,A,U,child]);
+    await db.exec(`UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],delegable=true,
+      delegation_check='private.authorization_email_sender_delegation_capacity(uuid,text)'::regprocedure,
+      grant_check='private.authorization_email_settings_eligible(uuid,uuid,text)'::regprocedure WHERE action_id='email_caselle.4';`);
+    await query("INSERT INTO private.authorization_delegations(company_id,delegate_user_id,granted_by,action_ids,max_scope,recipient_mode) VALUES($1,$2,$2,ARRAY['email_caselle.4'],'company','branch')",[A,U]);
+    await rule({"email_caselle.4":"allow"});
+    const result=await value("SELECT public.authorization_save_user($1,$2,0,'{}',$3::jsonb)",[A,child,JSON.stringify({"email_caselle.4":{decision:"allow",scope:"company"}})]);
+    expect(result).toMatchObject({changed:true});
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT can_view_marketing_email FROM public.staff_permissions WHERE user_id=$1 AND company_id=$2",[child,A])).toBe(false);
+    await query("SELECT set_config('request.jwt.claim.sub',$1,true)",[child]);
+    await db.exec("SET LOCAL ROLE authenticated");
+    await query("SELECT public.authorization_email_preferences_save($1,$2::jsonb)",[A,JSON.stringify({sender_name:"Delegated sender",reply_to_email:"reply@example.test"})]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT sender_name FROM public.company_email_preferences WHERE company_id=$1",[A])).toBe("Delegated sender");
+  }));
+  it("patches both exact native factory clones for all 21 dependencies and keeps their ACLs", run(async () => {
+    const captures: Array<{oid: number; acl: unknown; definer: unknown}> = [];
+    for (const entry of dependencyNative.entries) {
+      const {rows:[publicEntry]} = await query("SELECT oid::int,pg_get_function_identity_arguments(oid) args FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=$1",[entry.name]);
+      for (const kind of ["raw","rls"]) {
+        const name = `commercial_${kind}_rpc_${publicEntry.oid}`;
+        const canonical = canonicalNative.entries.find(e=>e.name===entry.name);
+        let definition = (canonical?.definition ?? entry.definition).replace("vector(1536)","vector").replace(new RegExp("(FUNCTION\\s+)public[.]"+entry.name+"\\s*\\(","i"),`$1private.${name}(`);
+        if (kind === "rls") definition = definition.replace(/SECURITY\s+DEFINER/i,"SECURITY INVOKER");
+        await db.exec(definition);
+        await db.exec(`REVOKE ALL ON FUNCTION private.${name}(${publicEntry.args}) FROM PUBLIC,anon,authenticated,service_role`);
+        if (kind === "rls") await db.exec(`GRANT EXECUTE ON FUNCTION private.${name}(${publicEntry.args}) TO authenticated`);
+        const {rows:[clone]} = await query("SELECT oid::int,proacl::text acl,prosecdef definer FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname=$1",[name]);
+        captures.push({oid:clone.oid as number,acl:clone.acl,definer:clone.definer});
+      }
+    }
+    const source=readFileSync("supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql","utf8");
+    await db.exec(source.match(/DO \$native\$[\s\S]+?END \$native\$;/)![0]);
+    for(const clone of captures) {
+      const {rows:[after]}=await query("SELECT proacl::text acl,prosecdef definer FROM pg_proc WHERE oid=$1",[clone.oid]);
+      expect(after).toEqual({acl:clone.acl,definer:clone.definer});
+    }
+    expect(captures).toHaveLength(42);
+  }));
+  it("grants only the semantic sender command without a coarse marketing permission or direct table write", run(async () => {
+    await db.exec(`UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='email_caselle.4';
+      ALTER POLICY native_company ON public.company_email_preferences USING(public.has_permission_for_company(auth.uid(),'can_view_marketing_email',company_id)) WITH CHECK(public.has_permission_for_company(auth.uid(),'can_view_marketing_email',company_id));
+      CREATE POLICY native_sender_read ON public.company_email_preferences FOR SELECT TO authenticated USING(company_id=public.get_my_company_id());`);
+    await query("UPDATE public.staff_permissions SET can_view_marketing_email=false WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await rule({"email_caselle.4":"allow"});
+    await db.exec("SAVEPOINT native_sender");
+    await expect(query("INSERT INTO public.company_email_preferences(company_id,sender_name) VALUES($1,'raw bypass')",[A])).rejects.toMatchObject({code:"42501"});
+    await db.exec("ROLLBACK TO native_sender;RELEASE native_sender");
+    await query("SELECT public.authorization_email_preferences_save($1,$2::jsonb)",[A,JSON.stringify({sender_name:"Bounded sender",reply_to_email:"reply@example.test"})]);
+    expect(await value("SELECT sender_name FROM public.company_email_preferences WHERE company_id=$1",[A])).toBe("Bounded sender");
+    expect(await value("SELECT can_view_marketing_email FROM public.staff_permissions WHERE user_id=$1 AND company_id=$2",[U,A])).toBe(false);
+  }));
+  it("bounds sender grants by tenant, read-only state, fields and domain ownership", run(async () => {
+    await db.exec("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='email_caselle.4'");
+    await query("INSERT INTO public.company_email_domains(id,company_id,domain) VALUES($1,$2,'foreign.example.test')",[M,B]);
+    await rule({"email_caselle.4":"allow"});
+    for (const [company,patch,code] of [[B,{sender_name:"foreign"},"42501"],[A,{company_id:B},"22023"],[A,{marketing_domain_id:M,reply_to_email:"reply@example.test"},"42501"]] as const) {
+      await db.exec("SAVEPOINT bounded_sender");
+      await expect(query("SELECT public.authorization_email_preferences_save($1,$2::jsonb)",[company,JSON.stringify(patch)])).rejects.toMatchObject({code});
+      await db.exec("ROLLBACK TO bounded_sender;RELEASE bounded_sender");
+    }
+    await db.exec("RESET ROLE");
+    await query("UPDATE public.staff_permissions SET sola_lettura=true WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await actor();
+    await db.exec("SAVEPOINT readonly_sender");
+    await expect(query("SELECT public.authorization_email_preferences_save($1,'{}')",[A])).rejects.toMatchObject({code:"42501"});
+    await db.exec("ROLLBACK TO readonly_sender;RELEASE readonly_sender");
+  }));
+  it("makes the semantic DNS grant independent of sender management and of marketing visibility", run(async () => {
+    await db.exec("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='email_caselle.5'");
+    await query("UPDATE public.staff_permissions SET can_view_marketing_email=false WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await rule({"email_caselle.5":"allow"});
+    await db.exec("RESET ROLE;SET LOCAL ROLE service_role");
+    expect(await value("SELECT public.authorization_email_settings_check($1,$2,'email_caselle.5')",[A,U])).toBe(true);
+    expect(await value("SELECT public.authorization_email_settings_check($1,$2,'email_caselle.4')",[A,U])).toBe(false);
+    expect(await value("SELECT public.authorization_email_settings_check($1,$2,'email_caselle.5')",[B,U])).toBe(false);
+  }));
   it("keeps existing label reading independent from the permission to edit labels", run(async () => {
     await query("INSERT INTO public.email_labels(id,company_id,user_id) VALUES($1,$2,$3)",[M,A,U]);
     await query("INSERT INTO public.email_inbox_labels(inbox_id,label_id) VALUES($1,$1)",[M]);

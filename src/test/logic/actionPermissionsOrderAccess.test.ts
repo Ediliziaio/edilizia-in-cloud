@@ -26,6 +26,16 @@ const permissions = () => ({
   isLoading: false,
 });
 describe("effective company order actions", () => {
+  it("blocks inherited header commands under an explicit consultation denial while creation remains independent", () => {
+    const p = { ...permissions(), actionPolicy: { version: 1 as const, actions: {
+      [ORDER_ACTIONS.read]: { decision: "deny" as const, scope: "company" as const },
+    } } };
+    expect(orderAuthorization(p, (id, legacy) => ({ allowed: id !== ORDER_ACTIONS.read && legacy, reason: "legacy" }))).toEqual({
+      read: false, create: true, edit: false, archive: false, customer: false, assign: false, trash: false,
+    });
+    expect(canEnterOrderEditing(p)).toBe(false);
+    expect(canEnterOrderCreation(p)).toBe(true);
+  });
   it.each([current, currentDecember5])("finds no current edit/delete grant without independent consultation in either live cohort", (cohort) => {
     expect(cohort.cases.filter(sample => sample.expected.canEditOrders && !sample.expected.canViewOrders)).toEqual([]);
     expect(cohort.cases.filter(sample => sample.expected.canDeleteOrders && !sample.expected.canViewOrders)).toEqual([]);

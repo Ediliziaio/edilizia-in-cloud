@@ -138,8 +138,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const { user, effectiveCompany } = useAuth();
   const { vertical } = useVertical();
   const queryClient = useQueryClient();
-  const { onlyAssignedWork: onlyAssigned, canViewCosts } = usePermissions();
+  const { onlyAssignedWork: onlyAssigned, canViewCosts, canEditOrders, canEditCustomers } = usePermissions();
   const orderAccess = useOrderAuthorization();
+  const creationOnly = orderAccess.scoped && (!canEditOrders || !orderAccess.edit);
   const { canCreateOrder, isScopriPlan, currentPlan, remainingOrders } = useSubscriptionLimits();
   const track = useTrack();
 
@@ -1141,6 +1142,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const createOrderMutation = useMutation({
     mutationFn: async (options?: {contractDraft?: boolean}) => {
       if (!orderAccess.create) throw new Error(t("Non hai il permesso di creare commesse."));
+      if (creationOnly && (contractSource || contrattoImportato || pendingFiles.length || (computoDaCollegare?.id && !computoDaCollegare.dalPreventivo))) {
+        throw new Error(t("Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa."));
+      }
       if (createdOrderIdRef.current) {
         const id = createdOrderIdRef.current;
         if (contractSource && effectiveCompany?.id) await collegaAnalisiAllaCommessa(effectiveCompany.id, id, contractSource);
@@ -1156,6 +1160,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
       if (contrattoImportato && !workflowProfilo.data) throw new Error(t("Attendi il caricamento della configurazione aziendale prima di salvare."));
       const values = getValues();
+      if (creationOnly && (!principale || values.pipeline_id !== PIPELINE_PRINCIPALE)) {
+        throw new Error(t("Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale."));
+      }
       const sceltaPipeline={pipelineId:values.pipeline_id,faseId:values.pipeline_id===PIPELINE_PRINCIPALE?values.status_id:values.pipeline_stage_id};
       if (!principale && sceltaPipeline.pipelineId === PIPELINE_PRINCIPALE) throw new Error(t("Scegli la tipologia della commessa prima di salvare."));
       if(sceltaPipeline.pipelineId!==PIPELINE_PRINCIPALE){
@@ -1263,6 +1270,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           initial_phases: fasiDalModello ? fasiColPiano(fasiDaCreare, pianoFasi) : [],
           initial_pa: pianoSalvataggio(bozzeRiferimentiPa, []).inserire,
           riferimenti_pa_attivi: riferimentiPaAttivi,
+          initial_pipeline_id: values.pipeline_id,
           ...(selectedQuoteId && !fasiDalModello ? { initial_quote_calendar: {
             saturday: settimanaLavorativa === 6, closures: [...chiusure],
           } } : {}),
@@ -1646,7 +1654,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       }
 
       // Upload pending files
-      if (pendingFiles.length > 0) {
+      if (!creationOnly && pendingFiles.length > 0) {
         let uploaded = 0;
         const originaleInCommessa = order.originaleInCommessa ?? null;
         for (const pf of pendingFiles) {
@@ -1701,7 +1709,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       if ("fasiDaVerificare" in order && order.fasiDaVerificare) return;
       if (computoDaCollegare) {
         // Il computo si aggancia alla commessa appena nata e si apre l'anteprima dei materiali.
-        if (computoDaCollegare.id) {
+        if (!creationOnly && computoDaCollegare.id) {
           const { error: erroreComputo } = await supabase.from("computo_uploads").update({ order_id: order.id }).eq("id", computoDaCollegare.id).is("order_id", null);
           if (erroreComputo) toast.warning(t("Commessa creata, ma il computo non si è collegato"), { description: t("Lo ricarichi dal dettaglio della commessa.") });
         }
@@ -1893,13 +1901,13 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               size="sm"
               className="h-11 gap-1.5 text-xs md:h-9"
               onClick={() => setShowContractImport(true)}
-              disabled={createOrderMutation.isPending || !!createdOrderId}
+              disabled={creationOnly || createOrderMutation.isPending || !!createdOrderId}
             >
               <Sparkles className="h-3.5 w-3.5 text-orange-600" />
               {t("Carica contratto (AI)")}
             </Button>
             {/* Lotto 1.5: lo stesso lavoro con Silvio, che legge le fonti. Il modulo classico resta qui sotto. */}
-            {!createdOrderId && (
+            {!creationOnly && !createdOrderId && (
               <PulsanteCreaConSilvio size="sm" className="h-11 text-xs md:h-9" apriSubito={!!fontiSilvio}
                 iniziale={fontiSilvio?.length ? fontiDaLink(fontiSilvio) : selectedQuoteId ? { tipo: "preventivo", id: selectedQuoteId } : null} />
             )}
@@ -1935,7 +1943,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             finally{setAssegnazioneInCorso(false);}
           }}>{assegnazioneInCorso?t("Assegnazione…"):t("Riprova assegnazione pipeline")}</Button>}
           <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" disabled={!orderAccess.read} onClick={() => navigate(`/azienda/ordini/${createdOrderId}?tab=cantiere&vista_cantiere=lavorazioni`)}>{t("Apri commessa")}</Button>
-          {contrattoImportato && <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" disabled={createOrderMutation.isPending} onClick={() => createOrderMutation.mutate({})}>{t("Completa collegamenti")}</Button>}
+          {!creationOnly && contrattoImportato && <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" disabled={createOrderMutation.isPending} onClick={() => createOrderMutation.mutate({})}>{t("Completa collegamenti")}</Button>}
           </div>
 
         </AlertDescription>
@@ -1966,7 +1974,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       <form onSubmit={rhfHandleSubmit(onSubmit, onFormError)} className="space-y-6 md:pb-20">
         {contrattoImportato && !workflowProfilo.data && <p role="status">{workflowProfilo.isError ? t("Configurazione aziendale non disponibile: riprova prima di salvare il contratto.") : t("Caricamento configurazione aziendale…")}</p>}
         {pianoContratto && <ContractPreparationCard piano={pianoContratto} confermati={{ cliente: !!customerId, importo: total > 0, iva: !!vatRate?.trim(), rate: installments.length > 0 }} nascondi={["cliente", "importo", "iva", "rate"]} />}
-        {pianoContratto?.organizzazione === "interventi_su_ordine" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><p>{t("Puoi salvare il contratto in bozza e completare cliente, quota economica, IVA e pagamenti dopo la conferma. La bozza non genera ricavi o rate.")}</p><Button type="button" className="mt-3" variant="outline" disabled={createOrderMutation.isPending || !!createdOrderId} onClick={()=>createOrderMutation.mutate({contractDraft:true})}>{t("Salva bozza del contratto da verificare")}</Button></div>}
+        {!creationOnly && pianoContratto?.organizzazione === "interventi_su_ordine" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><p>{t("Puoi salvare il contratto in bozza e completare cliente, quota economica, IVA e pagamenti dopo la conferma. La bozza non genera ricavi o rate.")}</p><Button type="button" className="mt-3" variant="outline" disabled={createOrderMutation.isPending || !!createdOrderId} onClick={()=>createOrderMutation.mutate({contractDraft:true})}>{t("Salva bozza del contratto da verificare")}</Button></div>}
         {pianoContratto?.ufficio.length ? <ContractOfficeAssignments companyId={effectiveCompany?.id} steps={pianoContratto.ufficio} value={officeAssignments} onChange={setOfficeAssignments} /> : null}
         <fieldset disabled={!orderAccess.create || createOrderMutation.isPending || !!createdOrderId} className="min-w-0 space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
@@ -2003,7 +2011,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                         clienti={customerOptions}
                         value={field.value || ""}
                         onChange={field.onChange}
-                        onNuovo={(testo) => {
+                        onNuovo={canEditOrders || canEditCustomers ? (testo) => {
                           setNuovoDaRicerca(
                             !testo ? undefined
                               : testo.includes("@") ? { email: testo }
@@ -2011,7 +2019,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                               : { fullName: testo },
                           );
                           setShowCreateCustomer(true);
-                        }}
+                        } : undefined}
                       />
                     )}
                   />
@@ -2021,6 +2029,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                     size="icon"
                     onClick={() => { setNuovoDaRicerca(undefined); setShowCreateCustomer(true); }}
                     title={t("Nuovo cliente")}
+                    disabled={!canEditOrders && !canEditCustomers}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
@@ -2090,7 +2099,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
               {/* La fase locale non viene mai usata come FK dello stato principale. */}
               <StatoPipelineIniziale
-                pipeline={pipelineCommessa.pipeline}
+                pipeline={creationOnly ? [] : pipelineCommessa.pipeline}
                 principale={principale}
                 statiPrincipali={statuses}
                 statiPrincipaliInCaricamento={statiInCaricamento}
@@ -2107,6 +2116,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                   else {setValue("pipeline_stage_id",scelta.faseId,{shouldDirty:true,shouldValidate:true});if(!statuses.some(s=>s.id===getValues("status_id")))setValue("status_id",statoDiPartenza(statuses));}
                 }}
               />
+              {creationOnly && <p className="text-sm text-muted-foreground" role={!principale ? "alert" : undefined}>{t("Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.")}</p>}
               {(errors.pipeline_stage_id||errors.status_id)&&<p role="alert" className="text-sm text-destructive">{errors.pipeline_stage_id?.message||errors.status_id?.message}</p>}
 
               {/* Internal Notes */}
@@ -2298,22 +2308,24 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           showStatusControls={false}
           vista="compatta"
           canViewCosts={canViewCosts}
-          azioneTestata={!computoDaCollegare ? (
+          azioneTestata={!creationOnly && !computoDaCollegare ? (
             <PulsanteMaterialiAI quoteNumber={quotePrefill?.quoteNumber} conComputo={!!quotePrefill?.computoDraftId} onScegli={setComputoDaCollegare} />
           ) : undefined}
-          altreFonti={
+          altreFonti={!creationOnly ? (
             <>
               <span className="text-xs text-muted-foreground">{t("Oppure")}</span>
               <PulsanteMaterialiAI quoteNumber={quotePrefill?.quoteNumber} conComputo={!!quotePrefill?.computoDraftId} onScegli={setComputoDaCollegare} />
               <PulsanteDalComputo companyId={effectiveCompany?.id} onScegli={setComputoDaCollegare} />
               <PulsanteCreaConSilvio size="sm" variant="outline" etichetta={t("Chiedi a Silvio")} iniziale={selectedQuoteId ? { tipo: "preventivo", id: selectedQuoteId } : null} />
             </>
-          }
+          ) : undefined}
         />
 
         </fieldset>
         {/* Order Attachments */}
-        {createdOrderId && !createOrderMutation.isPending ? (
+        {creationOnly ? (
+          <Alert><AlertDescription>{t("Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.")}</AlertDescription></Alert>
+        ) : createdOrderId && !createOrderMutation.isPending ? (
           <OrderAttachments orderId={createdOrderId} editable={true} />
         ) : (
           <fieldset disabled={createOrderMutation.isPending} className="min-w-0"><PendingFilesUpload files={pendingFiles} onFilesChange={setPendingFiles} disabled={createOrderMutation.isPending} /></fieldset>
@@ -2335,7 +2347,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       {/* Create Customer Dialog */}
       {/* Montaggio condizionale: il dialog nasce SOLO all'apertura (quando i dati
           del preventivo sono già caricati) → niente remount che cancella l'input. */}
-      {showCreateCustomer && (
+      {(canEditOrders || canEditCustomers) && showCreateCustomer && (
         <CreateCustomerDialog
           key={aiCustomerInitial ? "ai-contract" : nuovoDaRicerca ? "ricerca" : (selectedQuoteId ?? "new")}
           open
@@ -2347,7 +2359,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         />
       )}
 
-      {showContractImport && (
+      {!creationOnly && showContractImport && (
         <ContractImportDialog
           open
           onOpenChange={setShowContractImport}

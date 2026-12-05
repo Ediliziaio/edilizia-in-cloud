@@ -70,6 +70,27 @@ export async function assertEmailConnection(
   });
 }
 
+/** This is an authoritative semantic settings decision. The overlay helper
+ * assumes that a native operation was already allowed and cannot grant it. */
+export async function emailSettingsAllowed(
+  db: EmailAuthorizationDb,
+  companyId: string,
+  actorId: string,
+  action: "email_caselle.4" | "email_caselle.5",
+): Promise<boolean> {
+  try {
+    await verified(db, "authorization_email_settings_check", {
+      _company: companyId,
+      _actor: actorId,
+      _action: action,
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof EmailActionDenied) return false;
+    throw error;
+  }
+}
+
 export function emailAuthorizationResponse(
   error: unknown,
   headers: HeadersInit,

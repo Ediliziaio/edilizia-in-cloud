@@ -23,15 +23,22 @@ const db = vi.hoisted(() => ({
   domini: [] as Array<Record<string, unknown>>,
   upserts: [] as Array<Record<string, unknown>>,
   erroreSalvataggio: false,
+  actions: {} as Record<string,boolean>,
 }));
 const permessi = vi.hoisted(() => ({ isAdmin: true, canViewMarketingEmail: true, solaLettura: false, isLoading: false }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
+vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({ decide: (id:string,legacy:boolean) => ({allowed:db.actions[id]??legacy,reason:"legacy"}) }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: async (name:string,args:{_company:string;_patch:Riga}) => {
+      expect(name).toBe("authorization_email_preferences_save");
+      db.upserts.push({company_id:args._company,...args._patch});
+      return {data:null as null,error:db.erroreSalvataggio?{message:"new row violates row-level security policy"}:null};
+    },
     from: (tabella: string) => {
       const b = {
         select: () => b,
@@ -88,6 +95,7 @@ beforeEach(() => {
   db.domini = [];
   db.upserts.length = 0;
   db.erroreSalvataggio = false;
+  db.actions = {};
   Object.assign(permessi, { isAdmin: true, canViewMarketingEmail: true, solaLettura: false, isLoading: false });
   Object.values(toast).forEach((f) => f.mockReset());
 });
@@ -95,6 +103,18 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("chi può cambiarle", () => {
+  it("il grant mirato del mittente abilita solo il comando dedicato anche senza marketing", async () => {
+    Object.assign(permessi,{isAdmin:false,canViewMarketingEmail:false});
+    db.actions["email_caselle.4"]=true;
+    monta();
+    const nome=await screen.findByLabelText("Nome che vede il cliente");
+    expect(nome).not.toBeDisabled();
+    fireEvent.change(nome,{target:{value:"Mittente consentito"}});
+    fireEvent.click(salva());
+    await waitFor(()=>expect(db.upserts).toHaveLength(1));
+    expect(db.upserts[0]).toMatchObject({company_id:"azienda-1",sender_name:"Mittente consentito"});
+    expect(permessi.canViewMarketingEmail).toBe(false);
+  });
   it("chi amministra: i campi sono attivi, la barra «Salva» compare solo con una modifica", async () => {
     monta();
     const nome = await screen.findByLabelText("Nome che vede il cliente");

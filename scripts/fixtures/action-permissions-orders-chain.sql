@@ -220,6 +220,20 @@ END $consultation_native_scope$;
 RESET ROLE;
 ROLLBACK TO consultation_keeps_native_resource_scope;
 RELEASE consultation_keeps_native_resource_scope;
+SAVEPOINT consultation_denial_fences_inherited_header;
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"deny","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $inherited_header_read_denied$
+DECLARE denied boolean:=false;
+BEGIN
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',0,'{"internal_notes":"Hidden inherited API write"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Explicit consultation denial left inherited header editing open';END IF;
+END $inherited_header_read_denied$;
+RESET ROLE;
+ROLLBACK TO consultation_denial_fences_inherited_header;
+RELEASE consultation_denial_fences_inherited_header;
 -- Exercise the copied save body with the real stock and commission engines,
 -- not callbacks returning a fixed receipt. This savepoint preserves baseline.
 SAVEPOINT independent_stock_commission;
@@ -250,6 +264,10 @@ BEGIN
  result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,items,NULL);
  IF result->'result'->>'voci_aggiornate'<>'1' OR result->'result'->>'movimenti_magazzino'<>'1' THEN
   RAISE EXCEPTION 'Native stock delta did not follow edited quantity';END IF;
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',
+  (result->>'version')::integer,'{"internal_notes":"Header preserves native child data"}',NULL,NULL,NULL,NULL);
+ IF result->'result'->>'voci_rimosse'<>'0' OR result->'result'->>'movimenti_magazzino'<>'0' THEN
+  RAISE EXCEPTION 'Omitted child payload changed materials or stock';END IF;
  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,NULL,
   '{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_amount":999999}');
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
@@ -258,6 +276,8 @@ END $stock_commission$;
 RESET ROLE;
 DO $stock_commission_persisted$
 BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_items WHERE order_id='af210000-0000-4000-a000-000000000030' AND quantity=3) THEN
+  RAISE EXCEPTION 'Header-only native save removed its existing child';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.warehouse_stock WHERE id='af210000-0000-4000-a000-000000000060' AND quantity=17) THEN
   RAISE EXCEPTION 'Stock decremented incorrectly';END IF;
  IF(SELECT count(*) FROM public.warehouse_movements WHERE order_id='af210000-0000-4000-a000-000000000030' AND stock_item_id='af210000-0000-4000-a000-000000000060')<>2 THEN
@@ -279,6 +299,11 @@ SET LOCAL ROLE authenticated;
 DO $creation$
 DECLARE result jsonb;created uuid;denied boolean:=false;
 BEGIN
+ BEGIN PERFORM public.authorization_order_create('af210000-0000-4000-a000-000000000001',
+  '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Unsupported custom pipeline","initial_pipeline_id":"af210000-0000-4000-a000-000000000099"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Creation-only unsupported pipeline was not refused before INSERT';END IF;
+ denied:=false;
  result:=public.authorization_order_create('af210000-0000-4000-a000-000000000001',
  '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040","initial_phases":[{"nome":"Initial native phase","data_inizio":"2026-12-07","data_fine":"2026-12-09","sottofasi":[{"nome":"Initial native child","peso":1,"giorni":3}]}],"initial_pa":[{"tipo":"contratto","numero":"Initial agreement","cig":"Z1A2B3C4D5","cup":"A12345678901234"}]}');
  created:=(result->>'order_id')::uuid;
@@ -463,7 +488,7 @@ UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{
  WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $consultation_denied$
-DECLARE denied boolean:=false;
+DECLARE denied boolean:=false;bootstrap jsonb;
 BEGIN
  IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030')
   OR EXISTS(SELECT 1 FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030') THEN
@@ -471,6 +496,9 @@ BEGIN
  BEGIN PERFORM * FROM public.commesse_importi_finanziari('af210000-0000-4000-a000-000000000001',ARRAY['af210000-0000-4000-a000-000000000030'::uuid]);
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Consultation denial did not cover the financial list supplement';END IF;
+ BEGIN bootstrap:=public.scheda_commessa('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000001',false,false);
+ EXCEPTION WHEN insufficient_privilege THEN bootstrap:=NULL;END;
+ IF bootstrap IS NOT NULL THEN RAISE EXCEPTION 'Consultation denial leaked the native detail bootstrap';END IF;
 END $consultation_denied$;
 RESET ROLE;
 ROLLBACK TO independent_consultation;

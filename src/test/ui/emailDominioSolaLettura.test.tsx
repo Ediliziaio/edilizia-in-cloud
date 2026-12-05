@@ -16,10 +16,12 @@ const { invoke, permessi, toast } = vi.hoisted(() => ({
   permessi: { isAdmin: true, canViewMarketingEmail: true, solaLettura: false, isLoading: false },
   toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), info: vi.fn() },
 }));
+const actions = vi.hoisted(() => ({values:{} as Record<string,boolean>}));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
+vi.mock("@/contexts/ActionPermissionsContext", () => ({useActionPermissions:()=>({decide:(id:string,legacy:boolean)=>({allowed:actions.values[id]??legacy,reason:"legacy"})})}));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     effectiveCompany: { id: "azienda-1" },
@@ -75,6 +77,7 @@ function mostra(domini: unknown[], letturaFallita = false) {
 const SOLO_LETTURA = /Stai solo consultando: per registrare o cambiare il dominio serve il permesso «Email Marketing»/;
 
 beforeEach(() => {
+  actions.values={};
   Object.assign(permessi, { isAdmin: true, canViewMarketingEmail: true, solaLettura: false, isLoading: false });
   Object.values(toast).forEach((f) => f.mockReset());
 });
@@ -85,6 +88,13 @@ afterEach(() => {
 });
 
 describe("senza nessun dominio", () => {
+  it("il grant DNS apre il comando mirato senza marketing",async()=>{
+    Object.assign(permessi,{isAdmin:false,canViewMarketingEmail:false});
+    actions.values["email_caselle.5"]=true;
+    mostra([]);
+    expect(await screen.findByLabelText("Il tuo dominio")).not.toBeDisabled();
+    expect(permessi.canViewMarketingEmail).toBe(false);
+  });
   it("un errore di lettura non mostra il modulo per un dominio inesistente", async () => {
     mostra([],true);
     expect(await screen.findByText("Dominio email non caricato")).toBeTruthy();

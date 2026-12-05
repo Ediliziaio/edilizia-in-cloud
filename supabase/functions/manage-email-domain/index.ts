@@ -1,4 +1,4 @@
-import { assertEmailAction, EmailActionDenied, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
+import { assertEmailAction, emailSettingsAllowed, EmailAuthorizationUnavailable, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 // Dominio email dell'azienda — solo per le campagne (Elastic Email).
 //
 // Dal 07/11/2026 un dominio aziendale serve solo al marketing: i messaggi di
@@ -123,6 +123,9 @@ async function authorize(
     if (!(sp as { sola_lettura?: boolean } | null)?.sola_lettura) {
       return { userId: user.id, isSuperAdmin: false };
     }
+  }
+  if (await emailSettingsAllowed(admin, companyId, user.id, "email_caselle.5")) {
+    return { userId: user.id, isSuperAdmin: false };
   }
   throw new Error("Non autorizzato");
 }
@@ -664,12 +667,9 @@ serveConMetriche("manage-email-domain", async (req) => {
       }
       case "verify_domain": {
         if (!body.domain) return json({ error: "domain is required" }, 400);
-        let manageSender = true;
-        try { await assertEmailAction(admin, body.company_id, actor.userId, "email_caselle.4"); }
-        catch (error) {
-          if (error instanceof EmailActionDenied) manageSender = false;
-          else return emailAuthorizationResponse(error, getCorsHeaders(req));
-        }
+        let manageSender: boolean;
+        try { manageSender = await emailSettingsAllowed(admin, body.company_id, actor.userId, "email_caselle.4"); }
+        catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
         const res = await actionVerifyDomain(admin, body.company_id, body.domain, manageSender);
         return json({ success: true, ...res });
       }
@@ -687,6 +687,7 @@ serveConMetriche("manage-email-domain", async (req) => {
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    if (e instanceof EmailAuthorizationUnavailable) return emailAuthorizationResponse(e, getCorsHeaders(req));
     console.error("manage-email-domain error:", msg);
     return new Response(JSON.stringify({ error: msg }), {
       status: msg === "Unauthorized" ? 401 : msg.startsWith("Non autorizzato") ? 403 : 500,

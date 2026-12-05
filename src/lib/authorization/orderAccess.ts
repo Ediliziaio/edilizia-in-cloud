@@ -17,6 +17,7 @@ export const ORDER_ACTIONS = {
 function canEnterOrderWritePage(p: Permissions, action: string): boolean {
   if (p.actionPolicyInvalid) return false;
   if (p.isAdmin) return p.canEditOrders;
+  if (action !== ORDER_ACTIONS.create && p.actionPolicy?.actions[ORDER_ACTIONS.read]?.decision === "deny") return false;
   const rule = p.actionPolicy?.actions[action];
   if (rule?.decision === "deny") return false;
   if (rule?.decision === "allow")
@@ -71,6 +72,7 @@ export function orderAuthorization(
   const read = allowed(ORDER_ACTIONS.read, p.canViewOrders);
   const writeAllowed = (id: string, legacy: boolean) =>
     allowed(id, legacy, true) &&
+    (p.actionPolicy?.actions[ORDER_ACTIONS.read]?.decision !== "deny" || read) &&
     (p.actionPolicy?.actions[id]?.decision !== "allow" || read);
   const edit = writeAllowed(ORDER_ACTIONS.edit, p.canEditOrders);
   return {

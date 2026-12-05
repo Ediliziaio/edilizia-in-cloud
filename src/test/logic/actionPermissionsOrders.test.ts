@@ -488,6 +488,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20290810161000_action_permissions_order_quote_schedule.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810162000_action_permissions_order_consultation_dependency.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810163000_action_permissions_order_delegation_capacity.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290810164000_action_permissions_order_explicit_consultation_denial.sql", "utf8"));
   const protectedColumns = new Set(
     (
       await q(
@@ -1444,7 +1445,7 @@ describe("independent native quote conversion", () => {
     await rejected("SELECT private.authorization_order_initial_quote_schedule($1,$2,'{}')", [A, receipt.order_id]);
     await db.exec("RESET ROLE");
     const dates = (await q("SELECT start_date::text,end_date::text FROM order_work_phases WHERE order_id=$1 ORDER BY position,id", [receipt.order_id])).rows;
-    const expected = pianificaFasi(Array.from({ length: 3 }, () => ({ sottofasi: [] })), {
+    const expected = pianificaFasi(Array.from({ length: 3 }, () => ({ sottofasi: [] as Array<{ nome: string; peso: number }> })), {
       inizio: "2026-12-04", fine: "2026-12-08", lavorativo: calendarioCantiere({ sabato: saturday, chiusure: new Set(closures) }),
     });
     expect(dates).toEqual(expected.righe.map(r => ({ start_date: r.dal, end_date: r.al })));
@@ -2414,6 +2415,30 @@ const createHeader = (patch: Record<string, unknown> = {}, company = A) =>
     }),
   ]);
 describe("independent native order creation", () => {
+  it("refuses an omitted pipeline in the company whose ordinary pipeline is disabled", run(async () => {
+    const company = "f2a16dd8-36c3-4d92-8d78-267d6374dcb5";
+    await q("INSERT INTO companies(id) VALUES($1)", [company]);
+    await q("INSERT INTO multi_company_access(user_id,company_id,access_role,status) VALUES($1,$2,'company_staff','active')", [AUTH_STAFF, company]);
+    await q("INSERT INTO staff_permissions(user_id,company_id,can_view_orders,can_edit_orders,must_change_password,action_permissions) VALUES($1,$2,false,false,false,$3::jsonb)", [
+      AUTH_STAFF, company, JSON.stringify({ version: 1, actions: { "can_view_orders.2": { decision: "allow", scope: "company" } } }),
+    ]);
+    await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2'");
+    await actor();
+    await db.exec("SAVEPOINT unsupported_company_pipeline");
+    await expect(createHeader({ description: "Omitted pipeline must not create" }, company)).rejects.toMatchObject({ code: "42501", message: expect.stringMatching(/pipeline personalizzate/) });
+    await db.exec("ROLLBACK TO unsupported_company_pipeline;RELEASE unsupported_company_pipeline;RESET ROLE");
+    expect(await value("SELECT count(*)::int FROM orders WHERE company_id=$1", [company])).toBe(0);
+  }));
+  it("refuses an unsupported custom pipeline before creating a creation-only job", run(async () => {
+    await activateHeader({ "can_view_orders.2": "allow" });
+    await rejected("SELECT public.authorization_order_create($1,$2::jsonb)", [A, JSON.stringify({ company_id: A, description: "Unsupported pipeline must not create", initial_pipeline_id: OTHER })]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT count(*)::int FROM orders WHERE description='Unsupported pipeline must not create'")).toBe(0);
+  }));
+  it("keeps ordinary initial pipeline creation independent from consultation", run(async () => {
+    await activateHeader({ "can_view_orders.1": "deny", "can_view_orders.2": "allow" });
+    expect(await createHeader({ initial_pipeline_id: "principale" })).toMatchObject({ success: true });
+  }));
   it(
     "creates native phases, subphases, dates and PA references atomically without consultation or editing",
     run(async () => {
@@ -2689,6 +2714,13 @@ describe("independent native order creation", () => {
   );
 });
 describe("finite independent native header command", () => {
+  it("fences inherited native editing after an explicit consultation denial and restores it on inheritance", run(async () => {
+    await rule({ "can_view_orders.1": "deny" });
+    await rejected("SELECT public.authorization_order_save($1,$2,0,$3::jsonb)", [A, O, JSON.stringify({ internal_notes: "Hidden API write" })]);
+    await rejected("SELECT public.commessa_salva($1,$2::jsonb,NULL,NULL,NULL,NULL,NULL)", [O, JSON.stringify({ internal_notes: "Hidden native write" })]);
+    await rule({ "can_view_orders.1": "inherit" });
+    expect(await saveHeader({ internal_notes: "Visible inherited write" })).toMatchObject({ order_id: O });
+  }));
   it.each([
     ["can_view_orders.3", { internal_notes: "Must remain private" }],
     ["can_view_orders.5", { customer_id: "ff270000-0000-4000-8000-000000000001" }],

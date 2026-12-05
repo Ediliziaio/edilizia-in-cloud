@@ -19,6 +19,11 @@ export function authorizationEmailDependencies(
  CREATE TABLE public.email_logs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid);
  CREATE TABLE public.deliverability_metriche(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid);
  CREATE TABLE public.company_email_preferences(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,sender_name text);
+ ALTER TABLE public.company_email_preferences ADD logo_url text,ADD primary_color text NOT NULL DEFAULT '#1E3A5F',
+ ADD secondary_color text NOT NULL DEFAULT '#F97316',ADD footer_text text,ADD footer_show_powered_by boolean NOT NULL DEFAULT true,
+ ADD sender_prefix text NOT NULL DEFAULT 'no-reply',ADD reply_to_email text NOT NULL DEFAULT 'reply@example.test',
+ ADD transactional_domain_id uuid,ADD marketing_domain_id uuid,ADD unsubscribe_footer_html text;
+ CREATE UNIQUE INDEX email_preferences_fixture_company ON public.company_email_preferences(company_id);
  CREATE TABLE public.company_email_domains(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,domain text);
  CREATE TABLE public.email_regole(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,nome text);
  CREATE TABLE public.mittenti_noti(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid);

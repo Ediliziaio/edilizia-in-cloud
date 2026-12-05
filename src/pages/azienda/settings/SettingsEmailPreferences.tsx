@@ -1,4 +1,4 @@
-import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
+import { useEmailSettingsAction } from "@/hooks/useEmailSettingsAction";
 // ============================================================================
 // SettingsEmailPreferences — Email Dual-Provider FASE 10
 // ============================================================================
@@ -265,7 +265,7 @@ export default function SettingsEmailPreferences({
   const qc = useQueryClient();
   // Scrive chi amministra l'azienda o chi ha «Email Marketing» e non è in «sola lettura»: la regola del database
   // (policy «Permesso email: preferenze» e `cep_write`). Prima i campi erano attivi per tutti e il rifiuto arrivava dopo il clic.
-  const puoModificare = useNativeEmailAction("email_caselle.4", !permissions.isLoading && puoModificareEmail(permissions));
+  const puoModificare = useEmailSettingsAction("email_caselle.4", !permissions.isLoading && puoModificareEmail(permissions));
   // Il dominio e le preferenze sono due pagine sorelle, sia nelle Impostazioni sia nel pannello admin.
   const vaiAlDominio = linkDominio ?? pathname.replace(/\/preferenze-email\/?$/, "/dominio-email");
 
@@ -325,10 +325,9 @@ export default function SettingsEmailPreferences({
     mutationFn: async (payload: EmailPreferencesRow) => {
       if (!puoModificare) throw new Error(t("Per cambiare le preferenze serve il permesso «Email Marketing»."));
       // upsert: crea la riga se non esiste, altrimenti la aggiorna
-      const { error } = await supabase
-        .from("company_email_preferences")
-        .upsert({
-          company_id: payload.company_id,
+      const { error } = await supabase.rpc("authorization_email_preferences_save" as never, {
+          _company: payload.company_id,
+          _patch: {
           logo_url: payload.logo_url,
           primary_color: payload.primary_color.toUpperCase(),
           secondary_color: payload.secondary_color.toUpperCase(),
@@ -340,7 +339,8 @@ export default function SettingsEmailPreferences({
           transactional_domain_id: payload.transactional_domain_id,
           marketing_domain_id: payload.marketing_domain_id,
           unsubscribe_footer_html: payload.unsubscribe_footer_html,
-        }, { onConflict: "company_id" });
+          },
+        } as never);
       if (error) throw error;
     },
     onSuccess: async () => {

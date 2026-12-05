@@ -147,12 +147,13 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   const { user, effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const t = useT();
-  const { onlyAssignedWork: onlyAssigned, canViewCosts, canViewOrderAmounts } = usePermissions();
+  const { onlyAssignedWork: onlyAssigned, canViewCosts, canViewOrderAmounts, canEditOrders, canEditCustomers } = usePermissions();
   const orderAccess = useOrderAuthorization();
+  const headerOnly = orderAccess.scoped && !canEditOrders;
   // Chi modifica la commessa senza «Venduto e importi» riceve totale, IVA e rate vuoti (la vista
   // li nasconde). Rimandarli indietro azzerava il totale e rifaceva il piano con un «Saldo» da 0
   // (14/11/2026): la parte economica per loro non si mostra e non si salva.
-  const puoImporti = canViewOrderAmounts;
+  const puoImporti = canViewOrderAmounts && !headerOnly;
 
   const [customerId, setCustomerId] = useState("");
   const [orderCode, setOrderCode] = useState("");
@@ -207,6 +208,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
   // Order items state
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
+  const hydratedItems = useRef<OrderItemData[] | null>(null);
+  const hydratedSalesperson = useRef<unknown>(undefined);
+  const hydratedFinancial = useRef<{ order: OrderData; installments: (Installment & { id: string })[]; bonus: BonusLine[] } | null>(null);
 
   const [showCreateCustomer, setShowCreateCustomer] = useState(false);
   // Clienti appena creati dal dialog inline: tenuti in stato locale e fusi nella
@@ -326,7 +330,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   // Fetch order installments
   const { data: documentiCollegati = [], isError: erroreDocumentiCollegati } = useFattureByOrdine(id);
 
-  const { data: dbInstallments = EMPTY_DB_INSTALLMENTS } = useQuery({
+  const { data: dbInstallments = EMPTY_DB_INSTALLMENTS, isSuccess: installmentsLoaded } = useQuery({
     queryKey: ["order-installments", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -337,11 +341,11 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       if (error) throw error;
       return (data || []) as unknown as (Installment & { id: string })[];
     },
-    enabled: !!id && !!user,
+    enabled: !!id && !!user && !headerOnly,
   });
 
   // Fetch righe bonus (ripartizione tra agevolazioni)
-  const { data: dbBonusLines = EMPTY_BONUS_LINES } = useQuery({
+  const { data: dbBonusLines = EMPTY_BONUS_LINES, isSuccess: bonusLoaded } = useQuery({
     queryKey: ["order-bonus-lines", id],
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -353,7 +357,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       if (error) throw error;
       return parseBonusLines(data);
     },
-    enabled: !!id && !!user,
+    enabled: !!id && !!user && !headerOnly,
   });
 
   /* Il nome del contratto d'appalto: solo per mostrarlo. Query a parte perche'
@@ -371,7 +375,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch order items
-  const { data: existingItems = EMPTY_ORDER_ITEMS } = useQuery({
+  const { data: existingItems = EMPTY_ORDER_ITEMS, isSuccess: itemsLoaded } = useQuery({
     queryKey: ["order-items", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -382,11 +386,11 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       if (error) throw error;
       return data as OrderItemData[];
     },
-    enabled: !!id && !!user,
+    enabled: !!id && !!user && !headerOnly,
   });
 
   // Fetch existing salesperson
-  const { data: existingSalesperson } = useQuery({
+  const { data: existingSalesperson, isSuccess: salespersonLoaded } = useQuery({
     queryKey: ["order-salesperson", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -400,10 +404,11 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       if (error) throw error;
       return data;
     },
-    enabled: !!id && !!user,
+    enabled: !!id && !!user && !headerOnly,
   });
 
   useEffect(() => {
+    hydratedSalesperson.current = existingSalesperson;
     if (existingSalesperson) {
       setSalespersonId(existingSalesperson.salesperson_id);
       setSalespersonData({
@@ -423,6 +428,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   // Populate form when order data is loaded
   useEffect(() => {
     if (!order) return;
+    hydratedFinancial.current = { order, installments: dbInstallments, bonus: dbBonusLines };
     if (versioneCaricataRef.current === null) {
       versioneCaricataRef.current = order.version ?? null;
     }
@@ -539,6 +545,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
   // Populate order items
   useEffect(() => {
+    hydratedItems.current = existingItems;
     if (existingItems.length > 0 && !draftRestored) {
       setOrderItems(existingItems.map(mapDbItemToOrderItem));
     }
@@ -832,13 +839,21 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           }
         : {};
 
+      // Omission preserves native child data. A confirmed, intentionally empty
+      // array remains meaningful only for an authorized and completed reader.
+      const childCommands = {
+        ...(!headerOnly && puoImporti && installmentsLoaded && hydratedFinancial.current?.installments === dbInstallments ? { rates: rate } : {}),
+        ...(!headerOnly && puoImporti && bonusLoaded && hydratedFinancial.current?.bonus === dbBonusLines ? { bonus: righeBonus } : {}),
+        ...(!headerOnly && itemsLoaded && hydratedItems.current === existingItems ? { items: voci } : {}),
+        ...(!headerOnly && salespersonLoaded && hydratedSalesperson.current === existingSalesperson ? { salesperson: venditore } : {}),
+      };
+
       let error: { code?: string; message?: string } | null = null;
       if (orderAccess.scoped) {
         try {
           await saveAuthorizedOrder({
             companyId: effectiveCompany.id, orderId: id!, version: versioneCaricataRef.current,
-            patch: campi, rates: puoImporti ? rate : null, bonus: puoImporti ? righeBonus : null,
-            items: voci, salesperson: venditore,
+            patch: campi, ...childCommands,
           });
         } catch (failure) { error = failure as { code?: string; message?: string }; }
       } else {
@@ -846,10 +861,10 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         p_commessa: id!,
         p_campi: campi,
         // `null` = rate e righe bonus restano come sono: chi non vede gli importi non le riscrive.
-        p_rate: puoImporti ? rate : null,
-        p_bonus: puoImporti ? righeBonus : null,
-        p_voci: voci,
-        p_venditore: venditore,
+        p_rate: childCommands.rates ?? null,
+        p_bonus: childCommands.bonus ?? null,
+        p_voci: childCommands.items ?? null,
+        p_venditore: childCommands.salesperson ?? null,
         // Guardia sulla modifica concorrente: se un collega ha salvato mentre
         // questa pagina era aperta la versione non combacia, e la funzione si
         // ferma invece di sovrascrivere il suo lavoro.
@@ -873,7 +888,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       }
       // Dati appalto e fatturazione PA: prima di rileggere la versione, perché accendere la
       // sezione aggiorna la riga della commessa.
-      if (bozzeRiferimentiPa && riferimentiPa.data) {
+      if (!headerOnly && bozzeRiferimentiPa && riferimentiPa.data) {
         try {
           await salvaRiferimentiPa(id!, bozzeRiferimentiPa, riferimentiPa.data.righe,
             riferimentiPaAttivi !== riferimentiPa.data.attivi ? !!riferimentiPaAttivi : undefined);
@@ -1001,7 +1016,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       });
       return;
     }
-    if (orderItems.length > 0) {
+    if (!headerOnly && itemsLoaded && orderItems.length > 0) {
       const invalidItems = orderItems.filter(
         (item) => !item.name.trim() || item.quantity < 1 || (item.purchase_price !== undefined && item.purchase_price < 0)
       );
@@ -1011,7 +1026,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       }
     }
 
-    if ((bozzeRiferimentiPa ?? []).some(bozzaHaErrori)) {
+    if (!headerOnly && (bozzeRiferimentiPa ?? []).some(bozzaHaErrori)) {
       toast.error(t("Dati appalto da correggere"), { description: t("Un CIG, un CUP o un codice ufficio non ha il formato giusto: correggilo o svuotalo.") });
       return;
     }
@@ -1148,7 +1163,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button type="button" variant="outline" size="icon" onClick={() => setShowCreateCustomer(true)} title={t("Nuovo cliente")}>
+                  <Button type="button" variant="outline" size="icon" disabled={!canEditOrders && !canEditCustomers} onClick={() => setShowCreateCustomer(true)} title={t("Nuovo cliente")}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -1165,8 +1180,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
                 <Textarea id="notes" value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} placeholder={t("Note visibili solo all'azienda...")} rows={3} />
               </div>
 
-              <SalespersonSelect
+              {!headerOnly && <SalespersonSelect
                 value={salespersonId}
+                disabled={!salespersonLoaded}
                 onChange={(sid, salesperson) => {
                   setSalespersonId(sid);
                   setSalespersonData(salesperson ? {
@@ -1175,7 +1191,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
                     compensation_mode: salesperson.compensation_mode || null,
                   } : null);
                 }}
-              />
+              />}
 
               <AssignedToSelect value={assignedTo} onChange={setAssignedTo} disabled={onlyAssigned || !orderAccess.assign} />
 
@@ -1193,7 +1209,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
             </div>
           </QuoteCard>
 
-          {bozzeRiferimentiPa && (
+          {!headerOnly && bozzeRiferimentiPa && (
             <SezioneRiferimentiPa
               clientePa={!!clientePaModifica}
               attivo={!!riferimentiPaAttivi}
@@ -1262,7 +1278,8 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
             setSalPayment(piano??undefined);setPaymentType("standard");setInstallments(rate);setNumInstallments(rate.length);
           }}/>}
           <FinancialSummary
-            azioniTestata={<Button type="button" variant="outline" size="sm" disabled={erroreDocumentiCollegati || documentiCollegati.length>0 || dbInstallments.some(r=>r.is_paid||!!r.documento_fiscale_id)} onClick={()=>setScegliPagamento(true)}>{t("Cambia come si paga")}</Button>}
+            readOnly={headerOnly || !installmentsLoaded}
+            azioniTestata={<Button type="button" variant="outline" size="sm" disabled={headerOnly || !installmentsLoaded || erroreDocumentiCollegati || documentiCollegati.length>0 || dbInstallments.some(r=>r.is_paid||!!r.documento_fiscale_id)} onClick={()=>setScegliPagamento(true)}>{t("Cambia come si paga")}</Button>}
             hasLinkedInvoices={documentiCollegati.length > 0 || dbInstallments.some(rata => !!rata.documento_fiscale_id)}
             invoiceLinksError={erroreDocumentiCollegati}
             daContratto={order.workflow_kind === "contratto"}
@@ -1480,17 +1497,18 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         )}
 
         {/* Order Items */}
-        <OrderItemsList
+        {!headerOnly && <OrderItemsList
           items={orderItems}
           onItemsChange={setOrderItems}
-          editable={true}
+          editable={itemsLoaded}
           showStatusControls={false}
           vista="compatta"
           canViewCosts={canViewCosts}
-        />
+        />}
 
         {/* Order Attachments */}
-        <OrderAttachments orderId={id!} editable={true} />
+        {!headerOnly && <OrderAttachments orderId={id!} editable={true} />}
+        {headerOnly && <Alert><AlertDescription>{t("Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.")}</AlertDescription></Alert>}
 
         {variazioniInErrore && (
           <Alert variant="destructive" role="alert">
@@ -1515,11 +1533,11 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         </div>
       </form>
 
-      <CreateCustomerDialog
+      {(canEditOrders || canEditCustomers) && <CreateCustomerDialog
         open={showCreateCustomer}
         onOpenChange={setShowCreateCustomer}
         onCustomerCreated={handleCustomerCreated}
-      />
+      />}
     </div>
   );
 }

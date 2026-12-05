@@ -54,6 +54,11 @@ try {
         "email-imap-test",
         () => import("../../../supabase/functions/email-imap-test/index.ts"),
       ],
+      [
+        "manage-email-domain",
+        () =>
+          import("../../../supabase/functions/manage-email-domain/index.ts"),
+      ],
     ] as const
   ) {
     Deno.serve = ((handler: Handler) => {
@@ -113,6 +118,7 @@ interface Scenario {
   delegated?: boolean;
   nativeDocument?: boolean;
   nativeQuote?: boolean;
+  settingsGrant?: boolean;
 }
 function transport(s: Scenario) {
   const calls: Array<
@@ -183,6 +189,18 @@ function transport(s: Scenario) {
         : json(D);
     }
     if (path === "/rest/v1/rpc/email_seed_user_folders") return json(null);
+    if (path === "/rest/v1/rpc/aziende_amministrate") return json([]);
+    if (
+      path === "/rest/v1/rpc/has_role" ||
+      path === "/rest/v1/rpc/has_permission_for_company"
+    ) return json(false);
+    if (path === "/rest/v1/rpc/authorization_email_settings_check") {
+      assert.equal(body?._company, C);
+      assert.equal(body?._actor, U);
+      return json(
+        s.settingsGrant === true && body?._action === "email_caselle.5",
+      );
+    }
     if (path === "/rest/v1/rpc/authorization_email_service_check") {
       assert.equal(body?._company, C);
       assert.equal(body?._actor, U);
@@ -234,6 +252,7 @@ function transport(s: Scenario) {
       return json({ company_id: C, ragione_sociale: "Synthetic" });
     }
     if (path === "/rest/v1/company_email_preferences") return json(null);
+    if (path === "/rest/v1/company_email_domains") return json([]);
     if (path === "/rest/v1/email_oauth_connections") {
       return json(
         url.searchParams.get("select")?.includes("user_id")
@@ -460,6 +479,28 @@ Deno.test("native document permission remains required before an email grant is 
     globalThis.fetch = originalFetch;
   }
 });
+Deno.test("DNS action grant opens its real handler without granting marketing or changing the sender", async () => {
+  const calls = transport({ settingsGrant: true });
+  try {
+    const r = await handlers["manage-email-domain"](
+      request({ company_id: C, action: "get_status" }),
+    );
+    assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+    assert.ok(
+      calls.some((c) => c.path.endsWith("authorization_email_settings_check")),
+    );
+    assert.equal(
+      calls.some((c) =>
+        ["POST", "PATCH", "DELETE"].includes(c.method) &&
+        !c.path.includes("/rpc/")
+      ),
+      false,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 Deno.test("manual fixture restores environment", () => {
   for (const [key, value] of env) {
     if (value === undefined) Deno.env.delete(key);
