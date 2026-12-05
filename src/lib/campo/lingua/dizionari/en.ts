@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "Email delivery results",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Deliveries for your messages and the documents you can view.",
+  "Impossibile caricare gli esiti delle email.": "Unable to load email delivery results.",
+  "Nessun esito email disponibile.": "No email delivery results available.",
   "Consenti la consultazione nell’azienda": "Allow company-wide consultation",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Enable billing consultation before saving these permissions.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Document operations also require billing consultation. Exports and accounting sources retain their own permissions.",

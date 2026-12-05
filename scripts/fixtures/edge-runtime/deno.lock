@@ -13,6 +13,7 @@
     "npm:pdf-lib@1.17.1": "1.17.1",
     "npm:pdfjs-dist@4.0.379": "4.0.379",
     "npm:stripe@14": "14.25.0",
+    "npm:tslib@2.8.1": "2.8.1",
     "npm:xlsx@0.18.5": "0.18.5"
   },
   "jsr": {
@@ -941,6 +942,7 @@
     "https://esm.sh/@pdf-lib/upng@^1.0.1?target=denonext": "https://esm.sh/@pdf-lib/upng@1.0.1?target=denonext",
     "https://esm.sh/@supabase/phoenix@^0.4.1?target=denonext": "https://esm.sh/@supabase/phoenix@0.4.5?target=denonext",
     "https://esm.sh/@supabase/supabase-js@2": "https://esm.sh/@supabase/supabase-js@2.105.3",
+    "https://esm.sh/@types/pako@~1.0.7/index.d.ts": "https://esm.sh/@types/pako@1.0.7/index.d.ts",
     "https://esm.sh/date-fns@3": "https://esm.sh/date-fns@3.6.0",
     "https://esm.sh/iceberg-js@^0.8.1?target=denonext": "https://esm.sh/iceberg-js@0.8.1?target=denonext",
     "https://esm.sh/pako@^1.0.10?target=denonext": "https://esm.sh/pako@1.0.11?target=denonext",
@@ -1049,5 +1051,10 @@
     "https://esm.sh/tslib@1.14.1?target=denonext": "2982231d9e09e6f007540c7a24c12a7cccb0e84ca98df2ad86ff2bdca1c0fa35",
     "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "c38da5dd6da6281964435002ce204cd586634fe3bdfb24a0ee116f48cf3292e9",
     "https://esm.sh/xlsx@0.18.5?bundle": "28b6f3ea3fadd9e078001c5ff5b604e0475c5b5e927bca63052d8c78b60e4f69"
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:tslib@2.8.1"
+    ]
   }
 }

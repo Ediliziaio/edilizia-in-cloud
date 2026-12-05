@@ -1,5 +1,5 @@
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
-import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain } from "@/lib/authorization/emailAccess";
+import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery } from "@/lib/authorization/emailAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
@@ -279,6 +279,7 @@ const SettingsApiKeys = lazy(() => import("@/pages/azienda/settings/SettingsApiK
 const SettingsWebhooks = lazy(() => import("@/pages/azienda/settings/SettingsWebhooks"));
 const SettingsEmailDomain = lazy(() => import("@/pages/azienda/settings/SettingsEmailDomain"));
 const SettingsEmailPreferences = lazy(() => import("@/pages/azienda/settings/SettingsEmailPreferences"));
+const EmailDeliveryPage = lazy(() => import("@/pages/azienda/email/EmailDeliveryPage"));
 const SettingsBranding = lazy(() => import("@/pages/azienda/settings/SettingsBranding"));
 // v8.6.57 — Wrapper unificato Fatturazione (tab provider esterni + nativa SDI)
 const SettingsFatturazioneUnified = lazy(() => import("@/pages/azienda/settings/SettingsFatturazioneUnified"));
@@ -1475,6 +1476,7 @@ export default function CompanyRoutesContainer() {
           <Route path="webhook" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsWebhooks />)} />
           <Route path="dominio-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailDomain />, canEnterEmailDomain)} />
           <Route path="preferenze-email" element={withCompanyPermission("canViewMarketingEmail", <SettingsEmailPreferences />, canEnterEmailPreferences)} />
+          <Route path="esiti-email" element={withCompanyPermission("canViewMarketingEmail", <EmailDeliveryPage />, canEnterEmailDelivery)} />
           <Route path="privacy" element={<Navigate to="/azienda/impostazioni/sicurezza-privacy?tab=privacy" replace />} />
           <Route path="branding" element={withCompanyPermission("canViewSettingsCustomization", <SettingsBranding />)} />
           <Route path="modelli-pdf" element={withCompanyPermission("canViewSettingsOrders", <SoloTabletDesktop avviso="Listini e modelli si gestiscono da tablet o computer."><SettingsModelliPdf /></SoloTabletDesktop>)} />

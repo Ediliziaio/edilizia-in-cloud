@@ -63,6 +63,7 @@ export const TITOLI_IMPOSTAZIONI: Record<string, TitoloImpostazione> = {
   api:                    { title: "Chiavi di accesso",           description: "Per collegare Claude Code, Claude Desktop o un programma ai dati dell'azienda" },
   webhook:                { title: "Webhook",                  description: "Configura gli endpoint, controlla i test e i tentativi di consegna" },
   "dominio-email":        { title: "Dominio di invio email",            description: "Da quale indirizzo partono le email e come appaiono ai clienti" },
+  "esiti-email": { title: "Esiti delle email", description: "Le consegne dei tuoi invii e dei documenti che puoi consultare." },
   "preferenze-email":     { title: "Email dell'azienda",        description: "Nome del mittente, risposte, logo e colori delle email aziendali" },
   "numeri-telefono":      { title: "Telefonia",                description: "Numeri per SMS, chiamate e agenti vocali. Per comprare un numero italiano servono prima i dati dell'azienda, approvati" },
   fatturazione:           { title: "Fatturazione",             description: "Come fatturi: con un altro programma o con Edilizia in Cloud, e i dati che escono sulle fatture" },

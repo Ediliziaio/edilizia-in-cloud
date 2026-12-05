@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "Résultats des envois email",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Les livraisons de vos envois et des documents que vous pouvez consulter.",
+  "Impossibile caricare gli esiti delle email.": "Impossible de charger les résultats des envois email.",
+  "Nessun esito email disponibile.": "Aucun résultat d’envoi email disponible.",
   "Consenti la consultazione nell’azienda": "Autoriser la consultation dans l’entreprise",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Activez la consultation de la facturation avant d’enregistrer ces autorisations.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Les opérations sur les documents nécessitent aussi la consultation de la facturation. Les exports et les sources comptables conservent leurs propres autorisations.",

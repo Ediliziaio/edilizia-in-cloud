@@ -273,4 +273,3 @@ def synthetic_fixture_diagnostics(stderr, stdout):
     if routines:
         out['synthetic_routines'] = list(dict.fromkeys(routines))[:16]
     return out
-

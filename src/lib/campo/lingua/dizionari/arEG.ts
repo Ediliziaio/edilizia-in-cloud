@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "نتائج تسليم الرسائل الإلكترونية",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "تسليم رسايلك والمستندات اللي عندك صلاحية تشوفها.",
+  "Impossibile caricare gli esiti delle email.": "تعذر تحميل نتائج تسليم الرسائل الإلكترونية.",
+  "Nessun esito email disponibile.": "مفيش نتائج متاحة لتسليم الرسائل الإلكترونية.",
   "Consenti la consultazione nell’azienda": "السماح بالاطلاع على مستوى الشركة",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "فعّل الاطلاع على الفواتير قبل حفظ الصلاحيات دي.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "العمليات على المستندات بتحتاج كمان صلاحية الاطلاع على الفواتير. التصدير والمصادر المحاسبية بتحتفظ بصلاحياتها الخاصة.",

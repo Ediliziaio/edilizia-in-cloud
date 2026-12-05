@@ -31,6 +31,12 @@ function canEnterEmailSetting(p: Permissions, action: "email_caselle.4" | "email
 }
 export const canEnterEmailPreferences = (p: Permissions): boolean => canEnterEmailSetting(p,"email_caselle.4");
 export const canEnterEmailDomain = (p: Permissions): boolean => canEnterEmailSetting(p,"email_caselle.5");
+export function canEnterEmailDelivery(p:Permissions):boolean {
+  if(p.actionPolicyInvalid)return false;
+  if(p.isAdmin)return p.canViewMarketingEmail;
+  const rule=p.actionPolicy?.actions["email_caselle.6"];
+  return rule?.decision!=="deny" && (p.canViewMarketingEmail || rule?.decision==="allow");
+}
 /** Personal mail is not disabled by the company's financial read-only switch.
  * Document confirmation has its existing read-only restriction. */
 export function emailAuthorization(

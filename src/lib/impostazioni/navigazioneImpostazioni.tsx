@@ -1,4 +1,4 @@
-import { canEnterEmailPreferences, canEnterEmailDomain } from "@/lib/authorization/emailAccess";
+import { canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery } from "@/lib/authorization/emailAccess";
 import { canEnterQrSettings } from "@/lib/authorization/qrSettingsAccess";
 /** Fonte condivisa del menu impostazioni: sidebar, hub e ricerca. Non sostituisce le guardie delle rotte. */
 import type React from "react";
@@ -80,6 +80,7 @@ export function impostazioneAccessibile(url: string, permissions: Permissions, p
     "ai-automazioni": permissions.isAdmin || permissions.canViewSettingsCustomization,
     "silvio-commesse": permissions.isAdmin || permissions.canViewSettingsOrders,
     "preferenze-email": permissions.isAdmin || canEnterEmailPreferences(permissions),
+    "esiti-email": permissions.isAdmin || canEnterEmailDelivery(permissions),
     "whatsapp-bot": permissions.isAdmin || permissions.canViewSettingsIntegrations,
   };
   if (sezione && sezione in secondarie) return Boolean(secondarie[sezione]);
@@ -245,6 +246,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
         { to: "/azienda/impostazioni/api",            label: "Chiavi di accesso",   icon: <Key className="h-4 w-4" />,    visible: isAdmin || permissions.canViewSettingsIntegrations },
         { to: "/azienda/impostazioni/webhook",        label: "Webhook",        icon: <Globe className="h-4 w-4" />,  visible: isAdmin || permissions.canViewSettingsIntegrations },
         { to: "/azienda/impostazioni/dominio-email",  label: "Dominio di invio email",  icon: <AtSign className="h-4 w-4" />, visible: isAdmin || canEnterEmailDomain(permissions) },
+        { to: "/azienda/impostazioni/esiti-email", label: "Esiti delle email", icon: <AtSign className="h-4 w-4" />, visible: isAdmin || canEnterEmailDelivery(permissions) },
         { to: "/azienda/impostazioni/numeri-telefono",label: "Telefonia",icon: <Phone className="h-4 w-4" />,  visible: isAdmin || permissions.canViewSettingsIntegrations },
       ],
     },
@@ -272,7 +274,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
     { label: "Persone e sicurezza", sezioni: ["persone", "sicurezza-privacy"] },
     { label: "Cantieri", sezioni: ["stati-ordine", "modelli-fasi", "rapportini-cantiere", "calendari-lavori", "commesse-generali", "acquisti-materiali", "cartelle-documenti", "qr-codici"] },
     { label: "Vendite e documenti", sezioni: ["sequenze", "motivi-perdita", "listino", "template-preventivi", "modelli-pdf", "contratti-e-condizioni", "condizioni-firma", "modelli-pagamento", "sopralluoghi", "finanziamenti", "fornitori", "catalogo-render", "tag"] },
-    { label: "Comunicazioni e collegamenti", sezioni: ["ai-memoria", "integrazioni", "dominio-email", "numeri-telefono", "calendari", "form-builder", "lead-forms"] },
+    { label: "Comunicazioni e collegamenti", sezioni: ["ai-memoria", "integrazioni", "dominio-email", "esiti-email", "numeri-telefono", "calendari", "form-builder", "lead-forms"] },
     { label: "Amministrazione", sezioni: ["fatturazione", "banca", "categorie-costi", "automazioni-finanza", "abbonamento"] },
     { label: "Automazioni", sezioni: ["automazioni"] },
     { label: "Avanzate", sezioni: ["campi-personalizzati", "api", "webhook", "esporta-dati"] },

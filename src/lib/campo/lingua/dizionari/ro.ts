@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "Rezultatele livrării emailurilor",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Livrările mesajelor tale și ale documentelor pe care le poți consulta.",
+  "Impossibile caricare gli esiti delle email.": "Rezultatele livrării emailurilor nu pot fi încărcate.",
+  "Nessun esito email disponibile.": "Nu există rezultate de livrare a emailurilor disponibile.",
   "Consenti la consultazione nell’azienda": "Permite consultarea la nivelul companiei",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Activează consultarea facturării înainte de a salva aceste permisiuni.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Operațiunile asupra documentelor necesită și consultarea facturării. Exporturile și sursele contabile își păstrează propriile permisiuni.",

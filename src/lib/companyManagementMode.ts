@@ -11,7 +11,7 @@ const accountingSettings = new Set([
   'persone','utenti','notifiche','sicurezza-privacy','esporta-dati',
   'listino','tariffe','bundle','fornitori','categorie-costi','modelli-pagamento',
   'automazioni-finanza','automazioni','finanziamenti','modelli-pdf','template-preventivi',
-  'contratti-e-condizioni','integrazioni','api','webhook','dominio-email',
+  'contratti-e-condizioni','integrazioni','api','webhook','dominio-email','esiti-email',
   'fatturazione','banca',
 ]);
 

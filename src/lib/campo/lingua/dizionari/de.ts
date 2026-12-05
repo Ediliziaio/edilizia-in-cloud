@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "E-Mail-Zustellstatus",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Zustellungen Ihrer Nachrichten und der Dokumente, die Sie einsehen können.",
+  "Impossibile caricare gli esiti delle email.": "Der E-Mail-Zustellstatus konnte nicht geladen werden.",
+  "Nessun esito email disponibile.": "Kein E-Mail-Zustellstatus verfügbar.",
   "Consenti la consultazione nell’azienda": "Unternehmensweite Einsicht erlauben",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Aktivieren Sie die Einsicht in die Rechnungsstellung, bevor Sie diese Berechtigungen speichern.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Dokumentvorgänge erfordern auch Einsicht in die Rechnungsstellung. Für Exporte und Buchhaltungsquellen gelten weiterhin eigene Berechtigungen.",

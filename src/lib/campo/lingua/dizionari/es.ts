@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "Resultados de entrega de emails",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Las entregas de tus mensajes y de los documentos que puedes consultar.",
+  "Impossibile caricare gli esiti delle email.": "No se pueden cargar los resultados de entrega de emails.",
+  "Nessun esito email disponibile.": "No hay resultados de entrega de emails disponibles.",
   "Consenti la consultazione nell’azienda": "Permitir la consulta en toda la empresa",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Activa la consulta de facturación antes de guardar estos permisos.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Las operaciones sobre documentos también requieren acceso de consulta a facturación. Las exportaciones y las fuentes contables conservan sus propios permisos.",

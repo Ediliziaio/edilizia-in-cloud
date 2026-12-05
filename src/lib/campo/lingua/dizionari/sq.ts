@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "Rezultatet e dërgimit të email-eve",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Dërgesat e mesazheve të tua dhe të dokumenteve që mund të shikosh.",
+  "Impossibile caricare gli esiti delle email.": "Rezultatet e dërgimit të email-eve nuk mund të ngarkohen.",
+  "Nessun esito email disponibile.": "Nuk ka rezultate të disponueshme për dërgimin e email-eve.",
   "Consenti la consultazione nell’azienda": "Lejo shikimin në të gjithë kompaninë",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Aktivizo shikimin e faturimit para se t’i ruash këto leje.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Veprimet mbi dokumentet kërkojnë edhe shikimin e faturimit. Eksportet dhe burimet kontabël ruajnë lejet e tyre.",

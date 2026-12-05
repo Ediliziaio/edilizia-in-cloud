@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Esiti delle email": "نتائج تسليم الرسائل الإلكترونية",
+  "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "تسليم الرسائل ديالك والوثائق اللي عندك صلاحية تشوفها.",
+  "Impossibile caricare gli esiti delle email.": "تعذر تحميل نتائج تسليم الرسائل الإلكترونية.",
+  "Nessun esito email disponibile.": "ما كايناش نتائج تسليم رسائل إلكترونية متاحة.",
   "Consenti la consultazione nell’azienda": "السماح بالاطلاع على مستوى الشركة",
   "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "فعّل الاطلاع على الفواتير قبل حفظ هاد الصلاحيات.",
   "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "العمليات على الوثائق كتحتاج حتى صلاحية الاطلاع على الفواتير. التصدير والمصادر المحاسبية كيبقاو بصلاحياتهم الخاصة.",

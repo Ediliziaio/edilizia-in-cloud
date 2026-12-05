@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { RequireCompanyPermission } from "@/components/auth/RequireCompanyPermission";
-import { canEnterEmailDomain, canEnterEmailPreferences } from "@/lib/authorization/emailAccess";
+import { canEnterEmailDomain, canEnterEmailPreferences, canEnterEmailDelivery } from "@/lib/authorization/emailAccess";
 import { mapDbRowToPermissions, type Permissions } from "@/hooks/usePermissions";
 import current from "../fixtures/authorization-current-snapshots.json";
 import currentToday from "../fixtures/authorization-current-snapshots-20261205.json";
@@ -27,6 +27,7 @@ describe("actual sender and DNS route guards",()=>{
  it.each([
   ["email_caselle.4",canEnterEmailPreferences,canEnterEmailDomain],
   ["email_caselle.5",canEnterEmailDomain,canEnterEmailPreferences],
+  ["email_caselle.6",canEnterEmailDelivery,canEnterEmailDomain],
  ] as const)("opens only the %s destination without marketing",(action,own,other)=>{
   state.permissions={...base(),actionPolicy:{version:1,actions:{[action]:{decision:"allow",scope:"company"}}}};
   page(own);
@@ -51,14 +52,23 @@ describe("actual sender and DNS route guards",()=>{
    const p={...mapDbRowToPermissions(sample.permissions),isLoading:false,isAdmin:false};
    expect(canEnterEmailPreferences(p),String(sample.sample)).toBe(p.canViewMarketingEmail);
    expect(canEnterEmailDomain(p),String(sample.sample)).toBe(p.canViewMarketingEmail);
+   expect(canEnterEmailDelivery(p),String(sample.sample)).toBe(p.canViewMarketingEmail);
   }
  });
- it.each(["email_caselle.4","email_caselle.5"])("keeps menu, hub and search consistent for %s without marketing",(action)=>{
+ it.each(["email_caselle.4","email_caselle.5","email_caselle.6"])("keeps menu, hub and search consistent for %s without marketing",(action)=>{
   const p={...base(),actionPolicy:{version:1 as const,actions:{[action]:{decision:"allow" as const,scope:"company" as const}}}};
   const visible=buildSettingsGroups(false,p,piano,false).flatMap(group=>group.items).filter(item=>item.visible).map(item=>item.to);
   expect(visible.includes("/azienda/impostazioni/dominio-email")).toBe(action==="email_caselle.5");
   expect(impostazioneAccessibile("/azienda/impostazioni/dominio-email",p,piano,false)).toBe(action==="email_caselle.5");
   expect(impostazioneAccessibile("/azienda/impostazioni/preferenze-email",p,piano,false)).toBe(action==="email_caselle.4");
+  expect(visible.includes("/azienda/impostazioni/esiti-email")).toBe(action==="email_caselle.6");
+  expect(impostazioneAccessibile("/azienda/impostazioni/esiti-email",p,piano,false)).toBe(action==="email_caselle.6");
   expect(impostazioneAccessibile("/azienda/impostazioni/integrazioni",p,piano,false)).toBe(false);
+ });
+ it("applies receipt read denial even to a legacy reader and preserves readonly receipt consultation",()=>{
+  state.permissions={...base(),canViewMarketingEmail:true,actionPolicy:{version:1,actions:{"email_caselle.6":{decision:"deny",scope:"company"}}}};
+  page(canEnterEmailDelivery);expect(screen.getByText("Accesso negato")).toBeTruthy();
+  cleanup();state.permissions={...base(),solaLettura:true,actionPolicy:{version:1,actions:{"email_caselle.6":{decision:"allow",scope:"company"}}}};
+  page(canEnterEmailDelivery);expect(screen.getByText("Impostazioni email autorizzate")).toBeTruthy();
  });
 });
