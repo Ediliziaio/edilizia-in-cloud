@@ -1,7 +1,7 @@
 {
   "version": 1,
   "objective": "Completare tutte le autorizzazioni frontend/server conservando gli accessi legittimi esistenti, poi pubblicare dopo il collaudo.",
-  "activeBlock": "organization",
+  "activeBlock": "operations",
   "blocks": [
     {
       "id": "checkpoint",
@@ -11,21 +11,8 @@
       "deliverable": "Checkpoint riproducibile, tipi corretti e limiti espliciti; nessuna nuova funzionalità durante la chiusura."
     },
     {
-      "id": "organization",
-      "order": 1,
-      "label": "Organizzazione, configurazioni e accessi",
-      "groups": [
-        "struttura",
-        "impostazioni",
-        "personale",
-        "formazione",
-        "agenda"
-      ],
-      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda."
-    },
-    {
       "id": "operations",
-      "order": 2,
+      "order": 1,
       "label": "Operatività cantieri",
       "groups": [
         "commesse",
@@ -39,30 +26,58 @@
     },
     {
       "id": "finance",
-      "order": 3,
+      "order": 2,
       "label": "Finanza e amministrazione",
-      "groups": ["fatture", "contabilita", "analisi"],
+      "groups": [
+        "fatture",
+        "contabilita",
+        "analisi"
+      ],
       "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati."
     },
     {
       "id": "communications",
-      "order": 4,
+      "order": 3,
       "label": "Comunicazioni e documenti",
-      "groups": ["email", "chat", "comunicazioni", "documenti"],
+      "groups": [
+        "email",
+        "chat",
+        "comunicazioni",
+        "documenti"
+      ],
       "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria."
+    },
+    {
+      "id": "organization",
+      "order": 4,
+      "label": "Organizzazione, configurazioni e accessi",
+      "groups": [
+        "struttura",
+        "impostazioni",
+        "personale",
+        "formazione",
+        "agenda"
+      ],
+      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda."
     },
     {
       "id": "sales",
       "order": 5,
       "label": "Clienti, vendite e listini",
-      "groups": ["clienti", "vendite", "listino"],
+      "groups": [
+        "clienti",
+        "vendite",
+        "listino"
+      ],
       "deliverable": "Clienti, pipeline e opportunità, preventivi/contratti, listini, sconti e provvigioni con ambiti distinti."
     },
     {
       "id": "automation",
       "order": 6,
       "label": "Automazioni e AI",
-      "groups": ["automazioni"],
+      "groups": [
+        "automazioni"
+      ],
       "deliverable": "Operazioni manuali, lavori accodati, attori dei servizi e processi interni verificati separatamente."
     }
   ],
@@ -75,6 +90,6 @@
     "Casi di lavoro reali rappresentati nei test isolati, compresi Federica e gli altri utenti Vulcano; prove browser e prestazioni pertinenti.",
     "Contratto registrato soltanto quando le prove dell'intera risorsa passano; il numero dei test non determina la copertura."
   ],
-  "testCadence": "Test mirati durante la costruzione; una CI completa al completamento del blocco e una sul candidato finale integrato. Un fallimento si corregge e verifica localmente prima di un nuovo run completo.",
-  "releaseRule": "Pubblicazione solo dopo copertura completa dei contratti, confronto aggiornato senza regressioni non autorizzate e controlli finali del candidato esatto. I diritti esistenti restano ereditati."
+  "testCadence": "Test mirati durante la costruzione del modulo; controllo integrato sul modulo congelato quando cambia un confine condiviso e verifica completa finale del candidato. Nessuna nuova CI completa per soli aggiustamenti locali già coperti.",
+  "releaseRule": "Il modello completo richiede tutti i contratti e la baseline aggiornata senza regressioni. Un modulo finito può essere consegnato separatamente solo isolando codice e dipendenze, verificando il suo commit esatto e preservando i diritti ereditati. Il gate del modello completo resta attivo; nessuna promozione artificiale di azioni incomplete."
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "activeBlock": "organization",
+  "activeBlock": "operations",
   "totalActions": 410,
   "totalResources": 93,
   "verifiedActions": 19,
@@ -16,23 +16,8 @@
       "verified": 0
     },
     {
-      "id": "organization",
-      "order": 1,
-      "label": "Organizzazione, configurazioni e accessi",
-      "groups": [
-        "struttura",
-        "impostazioni",
-        "personale",
-        "formazione",
-        "agenda"
-      ],
-      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
-      "total": 107,
-      "verified": 19
-    },
-    {
       "id": "operations",
-      "order": 2,
+      "order": 1,
       "label": "Operatività cantieri",
       "groups": [
         "commesse",
@@ -48,7 +33,7 @@
     },
     {
       "id": "finance",
-      "order": 3,
+      "order": 2,
       "label": "Finanza e amministrazione",
       "groups": [
         "fatture",
@@ -61,7 +46,7 @@
     },
     {
       "id": "communications",
-      "order": 4,
+      "order": 3,
       "label": "Comunicazioni e documenti",
       "groups": [
         "email",
@@ -72,6 +57,21 @@
       "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria.",
       "total": 57,
       "verified": 0
+    },
+    {
+      "id": "organization",
+      "order": 4,
+      "label": "Organizzazione, configurazioni e accessi",
+      "groups": [
+        "struttura",
+        "impostazioni",
+        "personale",
+        "formazione",
+        "agenda"
+      ],
+      "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
+      "total": 107,
+      "verified": 19
     },
     {
       "id": "sales",

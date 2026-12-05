@@ -6,10 +6,10 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 
 | Blocco | Azioni | Certificate |
 | --- | ---: | ---: |
-| 1. Organizzazione, configurazioni e accessi | 107 | 19 |
-| 2. Operatività cantieri | 97 | 0 |
-| 3. Finanza e amministrazione | 53 | 0 |
-| 4. Comunicazioni e documenti | 57 | 0 |
+| 1. Operatività cantieri | 97 | 0 |
+| 2. Finanza e amministrazione | 53 | 0 |
+| 3. Comunicazioni e documenti | 57 | 0 |
+| 4. Organizzazione, configurazioni e accessi | 107 | 19 |
 | 5. Clienti, vendite e listini | 78 | 0 |
 | 6. Automazioni e AI | 18 | 0 |
 
