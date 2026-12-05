@@ -72,6 +72,55 @@ try {
   const rows = (await db.query('select entry_type,amount_delta::text,balance_after::text from public.order_commission_ledger order by balance_after')).rows;
   assert.deepEqual(rows,[{entry_type:'base',amount_delta:'100.00',balance_after:'100.00'},{entry_type:'base_adjustment',amount_delta:'25.00',balance_after:'125.00'}]); passed++;
   assert.deepEqual((await db.query(catalog)).rows[0].value, before); passed++;
+  // Full adjacent installment block: wrapped date calculator and original
+  // server-only reversal, exactly the catalog combination on an empty preview.
+  const installment = JSON.parse(readFileSync('src/test/fixtures/installmentServerNative.json', 'utf8'));
+  const installmentBlock = migration.match(/DO \$installment_internal_callbacks\$[\s\S]*?END \$installment_internal_callbacks\$;/)?.[0];
+  assert.ok(installmentBlock);
+  await db.exec(`SET check_function_bodies=off;
+    CREATE TABLE public.order_installments(trigger_evento text,trigger_status_id uuid,trigger_numero integer,is_paid boolean,expected_date date,order_id uuid,documento_fiscale_id uuid);
+    ALTER TABLE public.order_installments ENABLE ROW LEVEL SECURITY;`);
+  const dateApi = installment.find(f => f.name === 'data_attesa_rata');
+  await db.exec(dateApi.definition);
+  const dateOid = (await db.query(`select 'public.${dateApi.signature}'::regprocedure::oid id`)).rows[0].id;
+  for (const f of installment) await db.exec(f.definition.replaceAll('commercial_raw_rpc_78361', `commercial_raw_rpc_${dateOid}`).replaceAll('commercial_guard_rpc_78361', `commercial_guard_rpc_${dateOid}`).replaceAll('commercial_rls_rpc_78361', `commercial_rls_rpc_${dateOid}`));
+  for (const f of installment) {
+    const sig = f.signature.replace('commercial_raw_rpc_78361', `commercial_raw_rpc_${dateOid}`);
+    await db.exec(`REVOKE ALL ON FUNCTION ${sig} FROM PUBLIC,authenticated,anon,service_role`);
+    if (['data_attesa_rata', 'storna_incasso_atomico'].includes(f.name)) await db.exec(`GRANT EXECUTE ON FUNCTION ${sig} TO service_role`);
+    if (f.name === 'data_attesa_rata') await db.exec(`GRANT EXECUTE ON FUNCTION ${sig} TO authenticated`);
+  }
+  await db.exec(`CREATE TRIGGER trg_rata_data_da_evento BEFORE INSERT OR UPDATE OF trigger_evento,trigger_status_id,trigger_numero,is_paid,expected_date,order_id ON public.order_installments FOR EACH ROW EXECUTE FUNCTION public.rata_data_da_evento();
+    CREATE TRIGGER trg_allinea_fattura_da_rata AFTER UPDATE OF is_paid,documento_fiscale_id ON public.order_installments FOR EACH ROW EXECUTE FUNCTION public.allinea_fattura_da_rata();`);
+  const reversal = 'public.storna_incasso_atomico(uuid,uuid)';
+  const installmentCatalog = `select jsonb_agg(to_jsonb(p) order by p.oid) value from pg_proc p where p.oid in('${reversal}'::regprocedure,'public.allinea_fattura_da_rata()'::regprocedure,'public.data_attesa_rata${dateApi.signature.slice(dateApi.signature.indexOf('('))}'::regprocedure,'private.commercial_raw_rpc_${dateOid}${dateApi.signature.slice(dateApi.signature.indexOf('('))}'::regprocedure,'private.office_write_allowed(text,text,jsonb,boolean)'::regprocedure)`;
+  const beforeInstallment = (await db.query(installmentCatalog)).rows[0].value;
+  for (const change of [
+    `GRANT EXECUTE ON FUNCTION ${reversal} TO authenticated`,
+    `GRANT EXECUTE ON FUNCTION ${reversal} TO anon`,
+    `GRANT EXECUTE ON FUNCTION ${reversal} TO PUBLIC`,
+    `GRANT EXECUTE ON FUNCTION ${reversal} TO unsafe_owner`,
+    `REVOKE EXECUTE ON FUNCTION ${reversal} FROM service_role`,
+    `ALTER FUNCTION ${reversal} SECURITY INVOKER`,
+    `ALTER FUNCTION ${reversal} SET search_path=public`,
+    `ALTER FUNCTION ${reversal} OWNER TO unsafe_owner`,
+    `CREATE FUNCTION private.commercial_raw_rpc_${(await db.query(`select '${reversal}'::regprocedure::oid id`)).rows[0].id}() RETURNS void LANGUAGE sql AS $$SELECT$$`,
+    `GRANT EXECUTE ON FUNCTION public.allinea_fattura_da_rata() TO authenticated`,
+    `ALTER TABLE public.order_installments DISABLE TRIGGER trg_allinea_fattura_da_rata`,
+    `ALTER TABLE public.order_installments DISABLE ROW LEVEL SECURITY`,
+  ]) await transaction(async () => {
+    await db.exec(change);
+    await assert.rejects(() => db.exec(installmentBlock), e => e.message.includes('EIC_INSTALLMENT_')); passed++;
+  });
+  for (const role of ['authenticated', 'anon']) await transaction(async () => {
+    await db.exec(`SET LOCAL ROLE ${role}`);
+    await assert.rejects(() => db.query('select public.storna_incasso_atomico(gen_random_uuid(),gen_random_uuid())'), e => e.code === '42501'); passed++;
+  });
+  await db.exec(installmentBlock);
+  assert.deepEqual((await db.query(installmentCatalog)).rows[0].value, beforeInstallment); passed++;
+  const adjustedDate = (await db.query("select prosrc from pg_proc where oid='public.rata_data_da_evento()'::regprocedure")).rows[0].prosrc;
+  assert.ok(adjustedDate.includes(`private.commercial_raw_rpc_${dateOid}(`));
+  assert.ok(adjustedDate.includes('private.office_write_allowed')); passed++;
   console.log(JSON.stringify({ result: 'PASS', tests: passed, mode: embedded ? 'PGlite' : 'PostgreSQL17', productionWrites: false }));
 } finally {
   if (pg) await pg.close(); else { await db.close(); cluster.stop(); }
