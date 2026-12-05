@@ -92,3 +92,6 @@ tsconfig.tmp-*.json
 /work/preventivi-completamento-20261201/
 /work/preventivi-simulazioni-20261202/
 /output/search-engine/*.json
+
+# Private snapshots used by the official localhost app.
+/work/ufficio-local-copy/

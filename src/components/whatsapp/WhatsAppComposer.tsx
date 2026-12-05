@@ -10,6 +10,7 @@
 //  - delega l'invio reale al chiamante via `onSend`.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useConversationDraftField } from "@/hooks/useConversationDraftField";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,8 @@ export interface WhatsAppSendArgs {
 }
 
 interface Props {
+  /** Optional tab-local draft scope, including user, company and recipient. */
+  draftKey?: string;
   phone: string | null | undefined;
   onSend: (args: WhatsAppSendArgs) => Promise<void | boolean> | void | boolean;
   isSending?: boolean;
@@ -55,7 +58,7 @@ interface Props {
   compatto?: boolean;
 }
 
-export function WhatsAppComposer({ phone, onSend, isSending, className, contactFields, seedText, seedAt, compatto }: Props) {
+export function WhatsAppComposer({ phone, onSend, isSending, className, contactFields, seedText, seedAt, compatto, draftKey }: Props) {
   const tr = useT();
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const sendLock = useRef(false);
@@ -82,13 +85,12 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   const [chosenMode, setMode] = useState<"text" | "template">("text");
   const mode = isOpen ? chosenMode : "template";
 
-  const [text, setText] = useState("");
+  const [text, setText] = useConversationDraftField(draftKey);
   // Inietta una bozza esterna (es. AI) quando seedAt cambia.
   useEffect(() => {
     // External AI/template drafts arrive asynchronously; apply only the explicit seed event.
     if (seedText) {
       seededDraftVersion.current += 1;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setText(seedText.slice(0, 4096));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

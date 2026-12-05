@@ -1,0 +1,1 @@
+export const NOMI_RATA = ["Acconto", "Avvio lavori", "Rata intermedia", "Primo SAL", "Secondo SAL", "Terzo SAL", "SAL mensile", "SAL successivo", "Completamento fase", "Merce pronta", "Consegna", "Collaudo", "Saldo", "Saldo finale", "Saldo dopo consegna", "Pagamento concordato", "Ritenuta a garanzia", "Svincolo ritenuta"] as const;

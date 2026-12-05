@@ -1,0 +1,33 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+const auth = vi.hoisted(() => ({ user: { id: 'user' }, effectiveCompany: { id: 'company' } }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }), is: async () => ({ data: [], error: null }) }) }) }) } }));
+vi.mock('@/components/whatsapp/WhatsAppComposer', () => ({ WhatsAppComposer: () => <div>Editor WhatsApp</div> }));
+import Composer from '@/pages/azienda/conversazioni/ConversazioneComposer';
+beforeEach(() => { sessionStorage.clear(); auth.effectiveCompany.id = 'company'; });
+afterEach(cleanup);
+it('ripristina solo la bozza email del cliente corretto anche dopo lo smontaggio e separa le aziende', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = (id: string) => <QueryClientProvider client={client}><MemoryRouter><Composer key={`${auth.effectiveCompany.id}:${id}`} entitaTipo="cliente" entitaId={id} email={`${id}@demo.invalid`} telefono={null}/></MemoryRouter></QueryClientProvider>;
+  const view = render(tree('a'));
+  fireEvent.change(screen.getByPlaceholderText('Oggetto…'), { target: { value: 'Bozza cliente A' } });
+  fireEvent.change(screen.getByPlaceholderText("Scrivi l'email…"), { target: { value: 'Testo solo per A' } });
+  view.rerender(tree('b'));
+  expect(screen.getByPlaceholderText("Scrivi l'email…")).toHaveValue('');
+  fireEvent.change(screen.getByPlaceholderText("Scrivi l'email…"), { target: { value: 'Testo solo per B' } });
+  view.rerender(tree('a'));
+  expect(screen.getByPlaceholderText('Oggetto…')).toHaveValue('Bozza cliente A');
+  expect(screen.getByPlaceholderText("Scrivi l'email…")).toHaveValue('Testo solo per A');
+  auth.effectiveCompany.id = 'other-company'; view.rerender(tree('a'));
+  expect(screen.getByPlaceholderText("Scrivi l'email…")).toHaveValue('');
+  auth.effectiveCompany.id = 'company'; view.rerender(tree('b'));
+  expect(screen.getByPlaceholderText("Scrivi l'email…")).toHaveValue('Testo solo per B');
+});
+it('ritorna al canale scelto nella bozza senza applicarlo a un altro cliente',()=>{
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const tree=(id:string)=><QueryClientProvider client={client}><MemoryRouter><Composer key={id} entitaTipo="cliente" entitaId={id} email={`${id}@demo.invalid`} telefono="393400000001"/></MemoryRouter></QueryClientProvider>;
+ const view=render(tree('a'));fireEvent.click(screen.getByRole('button',{name:'WhatsApp',exact:true}));expect(screen.getByText('Editor WhatsApp')).toBeVisible();view.rerender(tree('b'));expect(screen.queryByText('Editor WhatsApp')).toBeNull();view.rerender(tree('a'));expect(screen.getByText('Editor WhatsApp')).toBeVisible();
+});

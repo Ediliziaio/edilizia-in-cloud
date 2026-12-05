@@ -1,3 +1,4 @@
+import { AllegatiMessaggio } from '@/components/conversazioni/AllegatiMessaggio';
 import { refreshCompanyWhatsappConversations } from "@/lib/companyWhatsappRefresh";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ const MESSAGE_STATE: Record<string, string> = {
   delivered: "Consegnato", read: "Letto", failed: "Non inviato", unknown: "Esito da verificare",
 };
 export default function CompanyWhatsappLocaleInbox(
-  { companyId, canSend = false }: { companyId: string; canSend?: boolean },
+  { companyId, canSend = false, initialChat = "" }: { companyId: string; canSend?: boolean; initialChat?:string },
 ) {
   const state = useCompanyWhatsappLocale(companyId);
   const queryClient = useQueryClient();
@@ -49,7 +50,7 @@ export default function CompanyWhatsappLocaleInbox(
     refetchIntervalInBackground: false,
     retry: false,
   });
-  const [chat, setChat] = useState(""),
+  const [chat, setChat] = useState(initialChat),
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
     [file, setFile] = useState<File | null>(null);
@@ -194,7 +195,7 @@ export default function CompanyWhatsappLocaleInbox(
               {history.isError && <p role="alert" className="text-sm text-destructive">Messaggi non disponibili. Aggiorna la conversazione per riprovare.</p>}
               {selected.slice().reverse().map(m => <article key={m.id} className={`w-fit max-w-[90%] rounded-2xl border px-3 py-2 shadow-sm ${m.direction === "outbound" ? "ml-auto rounded-tr-sm border-emerald-100 bg-emerald-50" : "rounded-tl-sm bg-background"}`}>
                 <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
-                {m.media_path && <Button variant="link" size="sm" onClick={async () => { try { const r = await companyWaInvoke<{url:string}>("media", companyId, {message_id:m.id}); window.open(r.url, "_blank", "noopener,noreferrer"); } catch (e) { toast.error((e as Error).message); } }}>Apri allegato</Button>}
+                {m.media_path&&<AllegatiMessaggio companyId={companyId} files={[{id:m.id,nome:m.media_path.split('/').pop()??'Allegato WhatsApp',mime:m.media_type??undefined,companyWaMessageId:m.id}]}/>}
                 <p className="mt-1 text-[10px] text-muted-foreground">{m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp Locale · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}</p>
               </article>)}
               <div ref={bottom} />
