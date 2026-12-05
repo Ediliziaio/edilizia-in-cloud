@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => {
   catena.order = async () => ({ data: m.proprie, error: null as unknown });
   catena.insert = async (v: unknown) => { m.insert(v); return { error: null as unknown }; };
   catena.update = (v: unknown) => { m.update(v); return { eq: () => ({ eq: async () => ({ error: null as unknown }) }) }; };
-  return { supabase: { from: () => catena, rpc: async (name: string) => name === "fattura_conto_generale_leggi" ? ({ data: { contabilita_attiva: false, version: "2026-12-05T08:00:00Z", conto_generale_id: null, conto_effettivo: null, categoria_storica: "materiali", conti: [], modificabile: true }, error: null }) : ({ data: { stornate: 0 }, error: null }) } };
+  return { supabase: { from: () => catena, rpc: async (name: string): Promise<{ data: unknown; error: unknown }> => name === "fattura_conto_generale_leggi" ? ({ data: { contabilita_attiva: false, version: "2026-12-05T08:00:00Z", conto_generale_id: null, conto_effettivo: null, categoria_storica: "materiali", conti: [], modificabile: true }, error: null }) : ({ data: { stornate: 0 }, error: null }) } };
 });
 
 import { CATEGORIE_DI_BASE } from "@/lib/fatturazione/contoPerRiga";
