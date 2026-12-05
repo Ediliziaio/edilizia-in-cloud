@@ -683,7 +683,7 @@ jobs:
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts
 
       - name: Verify email document UI preserves native access and separates read from send
         if: matrix.group == 'access'
@@ -1556,12 +1556,16 @@ jobs:
           src/test/logic/actionPermissionsLedgerStorage.test.ts
           src/test/logic/actionPermissionsLedgerLinks.test.ts
           src/test/logic/actionPermissionsLedgerDependencies.test.ts
+          src/test/logic/actionPermissionsLedgerGrants.test.ts
           src/test/ui/primaNotaModificaAutomatica.test.tsx
           src/test/ui/primaNotaQuoteDelMovimento.test.tsx
           src/test/ui/stornaPagamentiPrimaNota.test.tsx
           src/test/ui/primaNotaMovimentoDiviso.test.tsx
           src/test/ui/primaNotaSourceAuthorization.test.tsx
           src/test/logic/actionPermissionsEmail.test.ts
+          src/test/logic/actionPermissionsEmailPrivacy.test.ts
+          src/test/logic/actionPermissionsEmailGrants.test.ts
+          src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
           src/test/logic/actionPermissionsEmailAccess.test.ts
           src/test/logic/actionPermissionsEmailDelivery.test.ts
           src/test/ui/emailLayoutState.test.tsx
@@ -1662,7 +1666,7 @@ jobs:
       - name: Verify native ledger commands and source readers with separate PostgreSQL sessions
         if: matrix.group == 'access'
         run: |
-          for contract in commands sources groups callbacks storage links; do
+          for contract in commands sources groups callbacks storage links grants; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -v "$PWD:/workspace:ro" \

@@ -22,6 +22,15 @@ export function canEnterEmail(p: Permissions): boolean {
   if (rule?.decision === "deny") return false;
   return rule?.decision === "allow" || p.canViewMarketingEmail;
 }
+/** A specific sender/DNS grant can reach its own bounded settings command.
+ * Existing read access stays available when only its write action is denied. */
+function canEnterEmailSetting(p: Permissions, action: "email_caselle.4" | "email_caselle.5"): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canViewMarketingEmail;
+  return p.canViewMarketingEmail || p.actionPolicy?.actions[action]?.decision === "allow";
+}
+export const canEnterEmailPreferences = (p: Permissions): boolean => canEnterEmailSetting(p,"email_caselle.4");
+export const canEnterEmailDomain = (p: Permissions): boolean => canEnterEmailSetting(p,"email_caselle.5");
 /** Personal mail is not disabled by the company's financial read-only switch.
  * Document confirmation has its existing read-only restriction. */
 export function emailAuthorization(
