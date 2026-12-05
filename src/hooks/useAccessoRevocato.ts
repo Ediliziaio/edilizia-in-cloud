@@ -28,12 +28,20 @@ export function useAccessoRevocato(): void {
       controllo.aggiornaToken(sessione?.access_token ?? null);
     });
 
-    const ferma = avviaIntervalloVisibile(() => {
+    const verifica = () => {
+      // Non inviare richieste destinate a fallire mentre il browser è offline.
+      if (navigator.onLine === false) return;
       void controllo.controlla();
-    }, INTERVALLO_CONTROLLO_ACCESSO_MS);
+    };
+    const alRitornoDellaRete = () => {
+      if (document.visibilityState === "visible") verifica();
+    };
+    const ferma = avviaIntervalloVisibile(verifica, INTERVALLO_CONTROLLO_ACCESSO_MS);
+    window.addEventListener("online", alRitornoDellaRete);
 
     return () => {
       ferma();
+      window.removeEventListener("online", alRitornoDellaRete);
       data.subscription.unsubscribe();
     };
   }, []);

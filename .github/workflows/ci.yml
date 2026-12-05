@@ -1151,8 +1151,11 @@ jobs:
       - name: Run auth session regression tests
         if: matrix.group == 'worksite'
         run: >-
-          bunx vitest run
+          bunx vitest run --maxWorkers=2
           src/test/ui/authSessionRecovery.test.tsx
+          src/test/logic/authFetch.test.ts
+          src/test/security/revocaSessioniAccessoVero.test.ts
+          src/test/ui/rapportiniCommesse.test.tsx
           src/test/logic/authStateUserRoles.test.ts
           src/test/logic/authRoleFilter.test.ts
           src/test/logic/sessionTimeout.test.ts

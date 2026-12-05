@@ -189,6 +189,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
   const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
+  const [statisticheAperte, setStatisticheAperte] = useState(false);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
   const pdf = useScaricaPdf();
@@ -385,7 +386,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                 {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === "inviato")} />)}
               </OperationalSummary>
 
-              <details className="group border-t border-slate-200">
+              <details className="group border-t border-slate-200" onToggle={(e) => setStatisticheAperte(e.currentTarget.open)}>
                 <summary className="cursor-pointer px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}</summary>
                 <div className="grid grid-cols-2 gap-3 px-4 pb-3 sm:grid-cols-4">
                   {numeri.filter((n) => n.soloScrivania).map((n) => <div key={n.label}>
@@ -395,15 +396,15 @@ function Pagina({ companyId }: { companyId?: string }) {
                   </div>)}
                 </div>
               {/* Le statistiche: l'andamento del mese e dove sono andate le ore */}
-              {!isMobile && periodo === "mese" && (
+              {statisticheAperte && !isMobile && periodo === "mese" && (
                 <aside className="grid min-w-0 gap-3 border-t border-slate-200 p-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:border-l xl:border-t-0">
                   <div aria-label={t("Ore per giorno")} className="min-w-0">
                     <div className="mb-1 flex items-baseline justify-between gap-2">
                       <h2 className="text-sm font-semibold text-slate-900">{t("Ore per giorno")}</h2>
                       <span className="truncate text-xs text-slate-400">{t("Clicca un giorno")}</span>
                     </div>
-                    <div className="h-36">
-                      <ResponsiveContainer width="100%" height="100%">
+                    <div className="h-36 min-w-0">
+                      <ResponsiveContainer width="100%" height={144} minWidth={0}>
                         <BarChart data={andamento} margin={{ top: 4, right: 0, bottom: 0, left: -22 }}>
                           <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 3" />
                           <XAxis dataKey="giorno" tickLine={false} axisLine={false} interval={1} tick={{ fontSize: 10, fill: "#64748b" }} />
