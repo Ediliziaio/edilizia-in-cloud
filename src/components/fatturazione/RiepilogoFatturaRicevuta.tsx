@@ -635,13 +635,14 @@ function ContenutoRiepilogo({
 
                 {permessi.canViewCosts && <>
                   <dt className="text-muted-foreground">{t("Conto di costo")}</dt>
-                  <dd>{f.stato !== "rifiutata" && !nota && !permessi.solaLettura ? (<ContoDiCosto
+                  <dd><ContoDiCosto
                         companyId={companyId!}
                         fatturaId={String(f.id)}
                         costoId={d.costo?.id ?? null}
                         attuale={d.costo ? d.costo.category : (f.categoria_ai ? String(f.categoria_ai) : null)}
+                        readOnly={f.stato === "rifiutata" || nota || permessi.solaLettura}
                         onCambiato={aggiorna}
-                      />) : <span>{d.costo?.category || String(f.categoria_ai || t("Non indicato"))}</span>}</dd>
+                      /></dd>
                 </>}
                 <dt className="text-muted-foreground">{riparto.length > 1 ? t("Dove va") : t("Commessa")}</dt>
                 <dd className="min-w-0 space-y-1">

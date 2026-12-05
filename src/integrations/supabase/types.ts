@@ -52082,6 +52082,7 @@ export type Database = {
           condizioni_pagamento: string | null
           conti_righe: Json
           conto_costo_origine: string | null
+          conto_generale_id: string | null
           contratto_subappalto_id: string | null
           created_at: string | null
           da_leggere: boolean | null
@@ -52168,6 +52169,7 @@ export type Database = {
           condizioni_pagamento?: string | null
           conti_righe?: Json
           conto_costo_origine?: string | null
+          conto_generale_id?: string | null
           contratto_subappalto_id?: string | null
           created_at?: string | null
           da_leggere?: boolean | null
@@ -52254,6 +52256,7 @@ export type Database = {
           condizioni_pagamento?: string | null
           conti_righe?: Json
           conto_costo_origine?: string | null
+          conto_generale_id?: string | null
           contratto_subappalto_id?: string | null
           created_at?: string | null
           da_leggere?: boolean | null
