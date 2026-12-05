@@ -16,3 +16,31 @@ lettori, comandi, UI e prove dei singoli contratti. Fatturazione, Marketing emai
 e Giornale sono ancora in integrazione e non contribuiscono alle 65 attività.
 L'attivazione e il rilascio richiedono il collaudo del candidato finale e il
 mantenimento degli accessi legittimi preesistenti di tutte le aziende.
+
+
+## Integrazione locale successiva
+
+Il candidato `85d52e560802e49ab965b9fe05f68d9117d40997` integra i blocchi
+Fatturazione, Giornale lavori e SMS, oltre alla compatibilità storica dei lettori
+Marketing email. Restano esclusi dal conteggio certificato fino alla verifica
+canonica. Nessun binding attivato e nessuna modifica a utenti o database online.
+
+- Navigazione, SMS, compatibilità dei menu e compilatore: 99 test locali riusciti,
+  un caso PostgreSQL già previsto saltato nella modalità PGlite.
+- Endpoint SMS reali, SDK e trasporto provider simulato: 19 test riusciti; nessun
+  messaggio inviato o addebito esterno.
+- Giornale/rapportini su PostgreSQL 17 e PostgREST temporanei: 18 test riusciti,
+  comprese le chiamate HTTP. Fatturazione sul medesimo motore: nove prove dei
+  comandi e sette delle concessioni riuscite. Le fixture circostanti sono
+  sintetiche: questi esiti non sostituiscono la ricostruzione completa di Supabase.
+- Otto endpoint SMS, Giornale e SDI: controllo Deno con lock immutato riuscito.
+- Diagnostica della ricostruzione: 24 prove locali riuscite; vengono esposti
+  soltanto SQLSTATE e identificatori ammessi, mai corpi SQL o dati.
+
+Il compilatore locale riusa facoltativamente la cache semantica di TypeScript;
+il controllo completo in CI continua a partire senza cache e conserva la soglia
+per file. Il test locale verifica anche che un errore introdotto in una dipendenza
+sia rilevato sia con cache sia senza. L'intero codice applicativo viene verificato
+su una copia isolata delle sorgenti, distinta dai file che gli altri agenti stanno
+ancora completando. Una verifica parziale o su una copia intermedia non certifica
+il candidato finale.
