@@ -4,7 +4,7 @@ Obiettivo: completare frontend e server di tutti i permessi, preservando il lavo
 
 ## Correzione del metodo
 
-Il catalogo contiene 405 azioni ma 92 risorse. La lavorazione precedente ha trattato troppi casi singoli come progetti separati, con molte ricostruzioni e CI complete prima di chiudere una risorsa. Il numero elevato di test non ha prodotto una copertura equivalente: al momento della revisione il registro certificava soltanto 6 azioni delle Sedi aziendali. Il 5 dicembre sono state chiuse anche le 7 azioni Sedi HR/GPS: 13/405 complessive.
+Il catalogo corrente contiene 410 azioni e 93 risorse. La lavorazione precedente ha trattato troppi casi singoli come progetti separati, con molte ricostruzioni e CI complete prima di chiudere una risorsa. Il numero elevato di test non ha prodotto una copertura equivalente: al momento della revisione il registro certificava soltanto 6 azioni delle Sedi aziendali. Il 5 dicembre sono state chiuse anche le 7 azioni Sedi HR/GPS: 13/410 complessive.
 
 Da questo punto una risorsa si completa verticalmente: tutte le sue operazioni, superfici server, ambiti, collegamenti UI e regressioni. I componenti comuni già scritti si riusano. Nessuna riscrittura generale delle routine native o della sicurezza commerciale per accelerare artificialmente la copertura.
 
@@ -13,13 +13,13 @@ Da questo punto una risorsa si completa verticalmente: tutte le sue operazioni, 
 | Passo | Consegna concreta | Azioni | Condizione di chiusura |
 | --- | --- | ---: | --- |
 | 0 | Congelare il candidato, correggere i tipi, salvare prove e limiti ancora aperti | — | Checkpoint riproducibile, nessuna aggiunta durante la sua verifica |
-| 1 | Organizzazione e configurazioni: aree, organigramma, deleghe, utenti/sedi/HR, formazione e agenda | 102 | Tutte le risorse del blocco certificate |
+| 1 | Organizzazione e configurazioni: aree, organigramma, deleghe, utenti/sedi/HR, formazione e agenda | 107 | Tutte le risorse del blocco certificate |
 | 2 | Commesse, fasi/rapportini, foto e offline, acquisti, magazzino, assistenza e subappalti | 97 | Tutte le risorse del blocco certificate |
 | 3 | Fatturazione, pagamenti, scadenze, contabilità e dati economici | 53 | Flussi amministrativi Vulcano e delle altre aziende preservati, blocco certificato |
 | 4 | Email/caselle/mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme | 57 | Autorità di invio, privacy dei partecipanti e accesso ai file verificati |
 | 5 | Clienti, CRM, pipeline, preventivi, listini, sconti e provvigioni | 78 | Lettura/azioni/portafoglio e risorse commerciali coerenti, blocco certificato |
 | 6 | Automazioni, AI, servizi e lavori accodati | 18 | Attore autorevole e permessi riesaminati all’esecuzione, blocco certificato |
-| 7 | Integrazione e rilascio del candidato esatto | 405 totali | Confronto aggiornato e tutti i controlli finali superati |
+| 7 | Integrazione e rilascio del candidato esatto | 410 totali | Confronto aggiornato e tutti i controlli finali superati |
 
 Il prossimo blocco funzionale dopo il congelamento è il passo 1. Le bozze Campo/quantità già presenti vengono conservate; non si continua ad ampliarle mentre si lavora al passo 1.
 
@@ -28,7 +28,7 @@ Il prossimo blocco funzionale dopo il congelamento è il passo 1. Le bozze Campo
 | Consegna | Risorse incluse | Azioni censite | Prova di uscita |
 | --- | --- | ---: | --- |
 | 1A | Sedi aziendali; sedi HR e GPS | 13 | Consegna chiusa sul candidato: 13 azioni registrate. Replay HR reale, comandi concorrenti, browser ufficiale e tipi verificati; assegnazione, modifica parziale ed eliminazione indipendenti. Timbrature e nomi nell’organigramma restano operativi con configurazione GPS negata. Nessun apply/deploy. |
-| 1B | Configurazione ordini | 7 | Separare stati, modelli fasi/pagamenti, cartelle, rapportini, squadre e QR; verificare i12 ingressi server censiti e le scritture dirette. Le regole di compilazione dei rapportini devono restare leggibili dagli operai autorizzati. |
+| 1B | Configurazione ordini e QR aziendali | 12 | Separare stati, modelli fasi/pagamenti, cartelle, rapportini, squadre e QR; verificare i12 ingressi server censiti e le scritture dirette. Le regole di compilazione dei rapportini devono restare leggibili dagli operai autorizzati. |
 | 1C | Profilo aziendale, personalizzazione, integrazioni, impostazioni economiche | 21 | Autorizzare soltanto i campi e gli storage pertinenti. Letture necessarie a login, intestazioni dei documenti e processi interni preservate. I controlli riservati alla piattaforma restano tali. |
 | 1D | Operai, personale HR, schede dipendenti | 13 | Separare dati organizzativi, paghe e dati riservati; verificare organigramma, responsabili, assegnazioni e callback account senza privilegi impliciti. |
 | 1E | Elenco utenti, persone/accessi, gestione account, ruoli/autorizzazioni, sicurezza | 23 | Azioni distinte, amministrazione delegata con limiti e revoca; nessuna autoescalation, account orfano o concessione fuori azienda/ramo. Coordinamento con il proprietario delle edge account prima di modificarle. |
@@ -37,7 +37,7 @@ Il prossimo blocco funzionale dopo il congelamento è il passo 1. Le bozze Campo
 
 Ogni consegna termina con codice, prove mirate e limiti registrati. Il checkpoint del blocco esegue la ricostruzione storica e la CI completa. Un test superato non promuove automaticamente la readiness di un’altra risorsa.
 
-Le405 azioni sono il censimento attuale, non un totale da conservare a costo di omettere funzionalità. Se una voce come «gestire modelli» contiene operazioni che devono essere selezionabili separatamente, le si censisce prima del collegamento. I nuovi ID sono additivi e l’eredità dei diritti effettivi rimane la stessa. La completezza richiede anche il confronto con le attività reali della pagina, delle API e dei servizi.
+Le410 azioni sono il censimento attuale, non un totale da conservare a costo di omettere funzionalità. Se una voce come «gestire modelli» contiene operazioni che devono essere selezionabili separatamente, le si censisce prima del collegamento. I nuovi ID sono additivi e l’eredità dei diritti effettivi rimane la stessa. La completezza richiede anche il confronto con le attività reali della pagina, delle API e dei servizi.
 
 ## Cosa deve contenere ogni risorsa completa
 
@@ -69,3 +69,11 @@ Il rilascio richiede copertura completa dei contratti, tipi/lint/build e migrazi
 Fonti verificabili: `delivery-plan.json`, tabellone generato `delivery-board.md`/`delivery-board.json`, registro `shared/authorization/resource-contracts.json`, relazioni dei collaudi in `progress.md`. Comando di aggiornamento: `bun scripts/authorization/delivery-board.ts`.
 
 Il censimento della prima risorsa HR ha rilevato tre operazioni mancanti: creare la sede operativa, modificarne l’anagrafica ed eliminarla. Ora sono distinte dalla configurazione GPS: il catalogo cresce da402 a405 azioni, senza cambiare alcun diritto esistente.
+
+## Checkpoint QR del 5 dicembre
+
+La configurazione QR è stata separata in sei autorizzazioni: gestione predefinita, consultazione, creazione, modifica, archiviazione/ripristino e copia/download. Il catalogo cresce da405 a410 azioni; gli ID precedenti restano validi. Il contratto resta in bozza fino al replay integrato, anche se le prove mirate sono verdi.
+
+Il lettore pubblico richiede un passaggio compatibile prima delle nuove restrizioni della tabella: PR312, ramo `codex/qr-compatibilita-20261205`, commit `9a88521ae`. Aggiunge soltanto la RPC per token e aggiorna la pagina `/qr`. Nessun cambio a grant/RLS della tabella o a utenti e permessi; i vecchi lettori restano funzionanti. Il modello completo non è incluso nella PR. La CI completa deve passare prima di applicare la sola migrazione0750 e pubblicare il lettore. Stato al checkpoint: nessun apply/deploy eseguito.
+
+Prove del contratto configurazione QR: 32 casi su PostgreSQL nativo superati dopo l'estrazione del ponte; 12 verifiche browser precedenti sui componenti ufficiali e database locale. Revoca durante l'attesa, conflitto tra due salvataggi, scansioni concorrenti e callback di eliminazione account verificati senza utenti reali. Queste prove non equivalgono alla certificazione delle altre risorse.

@@ -3433,7 +3433,7 @@
   },
   {
     "id": "can_view_settings_orders.7",
-    "resource": "Configurazione Ordini",
+    "resource": "Codici QR aziendali",
     "label": "Gestire codici QR",
     "area": "Configurazione aziendale",
     "legacyView": "canViewSettingsOrders",
@@ -4858,5 +4858,65 @@
     "legacySource": "canCreateCourses",
     "scopeRule": "Capacità oggi derivata anche da Portale; nessuna SELECT di colonna DB inesistente",
     "readOnlyBlocked": true
+  },
+  {
+    "id": "trasversale.11.1",
+    "resource": "Codici QR aziendali",
+    "label": "Consultare configurazioni QR",
+    "area": "Configurazione aziendale",
+    "legacyView": "canViewSettingsOrders",
+    "legacyEdit": "canEditSettingsOrders",
+    "mutation": false,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": false
+  },
+  {
+    "id": "trasversale.11.2",
+    "resource": "Codici QR aziendali",
+    "label": "Creare QR",
+    "area": "Configurazione aziendale",
+    "legacyView": "canViewSettingsOrders",
+    "legacyEdit": "canEditSettingsOrders",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
+    "id": "trasversale.11.3",
+    "resource": "Codici QR aziendali",
+    "label": "Modificare QR",
+    "area": "Configurazione aziendale",
+    "legacyView": "canViewSettingsOrders",
+    "legacyEdit": "canEditSettingsOrders",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
+    "id": "trasversale.11.4",
+    "resource": "Codici QR aziendali",
+    "label": "Archiviare o ripristinare QR",
+    "area": "Configurazione aziendale",
+    "legacyView": "canViewSettingsOrders",
+    "legacyEdit": "canEditSettingsOrders",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
+    "id": "trasversale.11.5",
+    "resource": "Codici QR aziendali",
+    "label": "Copiare o scaricare QR",
+    "area": "Configurazione aziendale",
+    "legacyView": "canViewSettingsOrders",
+    "legacyEdit": "canEditSettingsOrders",
+    "mutation": false,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": false
   }
 ]

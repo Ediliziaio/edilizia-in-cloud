@@ -16,6 +16,7 @@ import { SopralluoghiListRedirect } from "./company/SopralluoghiListRedirect";
 import type { Permissions } from "@/hooks/usePermissions";
 import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
+import { canEnterQrSettings } from "@/lib/authorization/qrSettingsAccess";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useAuth, COMPANY_CHOSEN_KEY } from "@/contexts/AuthContext";
 
@@ -1423,7 +1424,7 @@ export default function CompanyRoutesContainer() {
           <Route path="stati-ordine" element={withCompanyPermission("canViewSettingsOrders", <SettingsOrderStatus />)} />
           <Route path="cartelle-documenti" element={withCompanyPermission("canViewSettingsOrders", <SettingsCartelleDocumenti />)} />
           <Route path="fornitori" element={withCompanyPermission("canViewSettingsSuppliers", <SettingsSuppliers />)} />
-          <Route path="qr-codici" element={withCompanyPermission("canViewSettingsOrders", <SettingsQrCodici />)} />
+          <Route path="qr-codici" element={withCompanyPermission("canViewSettingsOrders", <SettingsQrCodici />, canEnterQrSettings)} />
           <Route path="categorie-costi" element={withCompanyPermission("canViewCosts", <SettingsCostCategories />)} />
           <Route path="automazioni-finanza" element={withCompanyPermission("canViewCosts", <SettingsFinanceAutomation />)} />
           <Route path="tag" element={withCompanyPermission("canViewSettingsCustomization", <SettingsTags />)} />

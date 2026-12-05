@@ -16,6 +16,8 @@ export type ActionContextResource = Partial<
   Omit<AuthorizationResource, "companyId">
 >;
 interface ActionPermissionContextValue {
+  /** Initial positive-grant verification only; focus revalidation keeps UI. */
+  loading?: boolean;
   decide: (
     id: string,
     legacyAllowed: boolean,
@@ -35,6 +37,7 @@ const legacyDecision = (
   reason: AUTHORIZATION_ACTION_BY_ID.has(id) ? "legacy" : "unknown-action",
 });
 const Context = createContext<ActionPermissionContextValue>({
+  loading: false,
   decide: legacyDecision,
 });
 
@@ -85,6 +88,12 @@ export function ActionPermissionsProvider({
   });
   const value = useMemo<ActionPermissionContextValue>(
     () => ({
+      loading:
+        hasRules &&
+        !!companyId &&
+        !!userId &&
+        !permissions.actionPolicyInvalid &&
+        query.isPending,
       decide: (id, legacyAllowed, resource = {}) => {
         if (resource.domainAllowed === false)
           return { allowed: false, reason: "domain-constraint" };
@@ -119,6 +128,9 @@ export function ActionPermissionsProvider({
       companyId,
       query.data,
       query.isError,
+      query.isPending,
+      hasRules,
+      userId,
     ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;

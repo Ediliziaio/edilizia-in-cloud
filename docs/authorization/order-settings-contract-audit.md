@@ -1,6 +1,6 @@
 # Configurazione ordini — censimento per la consegna 1B
 
-Stato: audit delle superfici e delle routine, senza implementazione del contratto e senza apply/deploy. Non attribuire a questa risorsa la readiness delle Sedi.
+Stato: QR implementati sul candidato e in verifica integrata; le altre configurazioni sono ancora censite senza contratto completo. Nessun apply/deploy. La readiness delle Sedi non si estende alle configurazioni ordini.
 
 | Attività attualmente censita | Ingressi effettivi | Dipendenza da proteggere |
 | --- | --- | --- |
@@ -17,3 +17,5 @@ Le 12 routine sono state lette tramite soli metadati/sorgenti in una transazione
 Conseguenza per l’implementazione: non applicare una trasformazione generale a tutti gli ingressi. I controlli sulle vecchie autorizzazioni non hanno la stessa forma. Un nuovo comando deve conservare verifiche dell’attore, azienda, sola lettura, stato dei documenti e sorgente reale; i percorsi invoker e owner devono essere verificati separatamente. Le letture operative non vanno legate automaticamente al permesso di configurare.
 
 Prossimo lavoro: completare il censimento di operazioni e colonne effettive, fissare il confronto prima/dopo su questi ingressi e collegare server/UI. La risorsa resta non certificata finché le relative prove non sono eseguite.
+
+QR: i cinque nuovi ID `trasversale.11.1..5` distinguono consultazione, creazione, modifica, archiviazione/ripristino e copia/download. `can_view_settings_orders.7` resta la gestione predefinita. Il ponte pubblico0750 è separato nella PR312; le restrizioni1008 restano nel candidato non pubblicato.

@@ -10,10 +10,14 @@ const fixture = process.argv[2];
 if (!fixture) throw new Error("Provide the synthetic fixture file.");
 const quantityTest = process.env.EIC_AUTH_QUANTITY_PG === "1";
 const hrSitesTest = process.env.EIC_AUTH_HR_SITES_PG === "1";
+const qrSettingsTest = process.env.EIC_AUTH_QR_SETTINGS_PG === "1";
 if (
-  [quantityTest, hrSitesTest, process.env.EIC_AUTH_HTTP_TEST === "1"].filter(
-    Boolean,
-  ).length > 1
+  [
+    quantityTest,
+    hrSitesTest,
+    qrSettingsTest,
+    process.env.EIC_AUTH_HTTP_TEST === "1",
+  ].filter(Boolean).length > 1
 )
   throw Error("Choose one isolated native quantity or HTTP contract.");
 const directory = mkdtempSync(
@@ -59,13 +63,15 @@ try {
   const result = spawnSync(
     process.execPath,
     [
-      ...(quantityTest || hrSitesTest
+      ...(quantityTest || hrSitesTest || qrSettingsTest
         ? [
             join(root, "node_modules/vitest/vitest.mjs"),
             "run",
             hrSitesTest
               ? "src/test/logic/actionPermissionsHrSites.test.ts"
-              : "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+              : qrSettingsTest
+                ? "src/test/logic/actionPermissionsQrSettings.test.ts"
+                : "src/test/logic/actionPermissionsNativeQuantity.test.ts",
             "--maxWorkers=1",
             // CI mounts the checkout read-only inside the isolated database
             // container: keep config transformation and results in memory.
@@ -74,7 +80,9 @@ try {
               root,
               hrSitesTest
                 ? "scripts/authorization/hr-sites.vitest.config.mjs"
-                : "scripts/authorization/quantity.vitest.config.mjs",
+                : qrSettingsTest
+                  ? "scripts/authorization/qr-settings.vitest.config.mjs"
+                  : "scripts/authorization/quantity.vitest.config.mjs",
             ),
             "--configLoader=native",
             "--cache=false",
@@ -92,7 +100,11 @@ try {
     {
       cwd: root,
       encoding: "utf8",
-      timeout: process.env.EIC_AUTH_HR_SITES_BROWSER === "1" ? 120_000 : 60_000,
+      timeout:
+        process.env.EIC_AUTH_HR_SITES_BROWSER === "1" ||
+        process.env.EIC_AUTH_QR_SETTINGS_BROWSER === "1"
+          ? 120_000
+          : 60_000,
       env: { ...process.env, EIC_AUTH_LOCAL_TEST: "1" },
     },
   );

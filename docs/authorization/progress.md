@@ -1,6 +1,6 @@
 # Stato verificabile dell’implementazione
 
-Aggiornamento5 dicembre: sistema completo ancora in lavorazione sul solo ramo candidato; nessun apply, modifica main o deploy. Il catalogo conta405 azioni/92 risorse; il registro certifica 13 azioni, 392 restano da chiudere. Il gate di completezza deve continuare a bloccare la pubblicazione incompleta. Le sezioni seguenti conservano la cronologia dei checkpoint con i conteggi osservati in ciascuno, non lo stato corrente.
+Aggiornamento5 dicembre: sistema completo ancora in lavorazione sul solo ramo candidato; nessun apply, modifica main o deploy. Il catalogo conta410 azioni/93 risorse; il registro certifica 13 azioni, 397 restano da chiudere. Il gate di completezza deve continuare a bloccare la pubblicazione incompleta. Le sezioni seguenti conservano la cronologia dei checkpoint con i conteggi osservati in ciascuno, non lo stato corrente.
 
 Il checkpoint a6b24c49c ha superato 14 job ordinari, inclusi ricostruzione completa, build e lint; due errori dei test sono stati corretti localmente, il controllo dei tipi aggiornato è PASS con zero errori. Il gate di copertura previsto resta attivo. La risorsa Sedi HR/GPS è implementata e ha superato la catena HR reale. Stato dettagliato: hr-sites-contract-audit.md. Prossima consegna: Configurazione Ordini nel blocco Organizzazione; Campo rimane congelato.
 
@@ -296,3 +296,10 @@ Riparazioni locali senza modificare le regole del prodotto o le soglie: annotazi
 
 
 Chiusura Sedi HR/GPS: controllo completo dei tipi aggiornato PASS0. Contratto hr_locations registrato con7 azioni; copertura13/405,392 pendenti. Migrazione e test ora verificano la readiness reale, senza abilitazione artificiale della fixture. Confronto aggiornato dei mapper:48 test/5file PASS, comprese le118 configurazioni correnti e tutti i4 staff Vulcano. Nessuna scrittura dei permessi reali, nessun apply/deploy. La successiva ricostruzione integrata deve includere anche il nuovo stato di registrazione.
+
+
+### 5 dicembre — checkpoint QR e ponte pubblico separato
+
+Il catalogo è ora410 azioni/93 risorse. Restano13 azioni certificate (Sedi aziendali e Sedi HR/GPS); le6 QR sono in bozza. Migrazioni0750 e1008 mai applicate alla data di questo checkpoint.
+
+Configurazione QR: 32 prove PostgreSQL native superate nel log `test-native-qr-checkpoint.log`, dopo l'estrazione del lettore pubblico; le12 prove browser del checkpoint precedente restano disponibili. Il controllo completo sul candidato esatto rimane necessario. La PR312 contiene esclusivamente il lettore pubblico compatibile, con20 test mirati verdi; CI47457770660 in corso. Non comprende il modello dei permessi, nessuna migrazione di utenti o privilegi, nessuna scansione aziendale reale durante il collaudo.

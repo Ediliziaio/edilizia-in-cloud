@@ -24,6 +24,10 @@ const state = vi.hoisted(() => ({
   role: "staff",
   edit: false,
   view: true,
+  readonly: false,
+  pending: false,
+  rules: {} as Record<string, "allow" | "deny">,
+  qrPage: null as Record<string, unknown> | null,
   qrs: [] as Record<string, unknown>[],
   scansioni: [] as Record<string, unknown>[],
   fornitori: [] as Record<string, unknown>[],
@@ -49,8 +53,14 @@ vi.mock("@/hooks/usePermissions", () => ({
     isLoading: false,
     canEditSettingsOrders: state.edit,
     canViewSettingsOrders: state.view,
+    solaLettura: state.readonly,
+    actionPolicy: Object.keys(state.rules).length ? { version: 1, actions: Object.fromEntries(Object.entries(state.rules).map(([id, decision]) => [id, { decision, scope: "company" }])) } : undefined,
   }),
 }));
+vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({
+  loading: state.pending,
+  decide: (id: string, legacy: boolean) => ({ allowed: state.rules[id] === "allow" || state.rules[id] !== "deny" && legacy, reason: "fixture" }),
+}) }));
 vi.mock("@/integrations/supabase/client", () => {
   const ok = (dati: unknown) => ({ data: dati, error: null as unknown });
   const conteggio = (n: number) => ({ count: n, error: null as unknown });
@@ -94,7 +104,12 @@ vi.mock("@/integrations/supabase/client", () => {
       from: costruisci,
       rpc: (nome: string, args: unknown) => {
         state.ricerche.push({ nome, args });
-        return Promise.resolve(state.erroreRicerca ? ko(state.erroreRicerca) : ok(state.righeRicerca));
+        const a = args as Record<string, unknown>;
+        const result = nome === "authorization_qr_list" ? ok(state.qrPage)
+          : nome === "authorization_qr_command" ? state.erroreScrittura ? ko(state.erroreScrittura) : ok({ company_id: AZIENDA, id: a._id ?? "ff180000-0000-4000-8000-000000000003", operation: a._operation, version: "b".repeat(32) })
+          : state.erroreRicerca ? ko(state.erroreRicerca) : ok(state.righeRicerca);
+        const promise = Promise.resolve(result);
+        return Object.assign(promise, { abortSignal: () => promise });
       },
       auth: { getUser: async () => ({ data: { user: { id: "utente-1" } } }) },
     },
@@ -181,7 +196,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   Object.assign(state, {
-    role: "staff", edit: false, view: true,
+    role: "staff", edit: false, view: true, readonly: false, pending: false, rules: {}, qrPage: null,
     qrs: [qr()], scansioni: [], fornitori: [], articoli: [], righeRicerca: [],
     erroreLettura: null as unknown, erroreScrittura: null as unknown, erroreRicerca: null as unknown,
   });
@@ -711,5 +726,53 @@ describe("QR & Codici: telefono", () => {
     await screen.findByText("QR riservato");
     expect(screen.getByText("Solo con accesso")).toBeInTheDocument();
     expect(screen.getByText("Richiesta di assistenza")).toBeInTheDocument();
+  });
+});
+
+
+describe("QR: azioni indipendenti senza aprire le altre impostazioni", () => {
+  const id = "ff180000-0000-4000-8000-000000000001", version = "a".repeat(32);
+  const limitedPage = (rows: Record<string, unknown>[] = [], extra: Record<string, unknown> = {}) => ({ company_id: AZIENDA, readable: false, editable: false, archivable: false, exportable: false, rows, ...extra });
+  it("crea con il solo incarico QR senza interrogare o aprire il magazzino", async () => {
+    state.view = false; state.rules = { "trasversale.11.2": "allow" }; state.qrPage = limitedPage();
+    apri(); fireEvent.click(await screen.findByRole("button", { name: "Nuovo QR" }));
+    expect(screen.queryByRole("tab", { name: "Scansioni" })).toBeNull();
+    scrivi(/^Nome del QR/, "QR isolato"); scrivi(/^Destinazione/, "https://esempio.it/lavori");
+    fireEvent.click(screen.getByRole("button", { name: "Crea QR" }));
+    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR creato"));
+    expect(state.ricerche).toEqual(expect.arrayContaining([{ nome: "authorization_qr_command", args: expect.objectContaining({ _company: AZIENDA, _operation: "crea", _id: null }) }]));
+    expect(state.letture).toEqual([]); expect(state.scritture).toEqual([]);
+  });
+  it("modifica i soli campi autorizzati senza contatori, scaricamento o archiviazione", async () => {
+    state.view = false; state.rules = { "trasversale.11.1": "deny", "trasversale.11.3": "allow", "trasversale.11.5": "deny" };
+    state.qrPage = limitedPage([{ id, version, company_id: AZIENDA, name: "QR operativo", destination_url: "https://esempio.it", qr_type: "url", access_level: "public", status: "active" }], { editable: true });
+    apri(); fireEvent.click(await screen.findByRole("button", { name: "Modifica QR operativo" }));
+    expect(screen.queryByRole("button", { name: /Scarica QR/ })).toBeNull(); expect(screen.queryByRole("button", { name: /Archivia/ })).toBeNull();
+    scrivi(/^Nome del QR/, "QR aggiornato"); fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR aggiornato"));
+    expect(state.ricerche).toEqual(expect.arrayContaining([{ nome: "authorization_qr_command", args: expect.objectContaining({ _operation: "modifica", _id: id, _expected_version: version }) }]));
+    expect(state.scritture).toHaveLength(0);
+  });
+  it("archivia dalla proiezione minima senza simulare contatori zero", async () => {
+    state.view = false; state.rules = { "trasversale.11.4": "allow" };
+    state.qrPage = limitedPage([{ id, version, name: "QR minimo", status: "active" }], { archivable: true });
+    apri(); fireEvent.click(await screen.findByRole("button", { name: "Archivia QR minimo" }));
+    await waitFor(() => expect(state.toastOk).toHaveBeenCalledWith("QR archiviato"));
+    expect(screen.queryByRole("columnheader", { name: "Scansioni" })).toBeNull(); expect(screen.queryByRole("columnheader", { name: "Accesso" })).toBeNull();
+    expect(state.ricerche).toEqual(expect.arrayContaining([{ nome: "authorization_qr_command", args: expect.objectContaining({ _operation: "archivia", _payload: {}, _expected_version: version }) }]));
+  });
+  it("conserva il modulo e il testo quando il server rifiuta una sessione obsoleta", async () => {
+    state.view = false; state.rules = { "trasversale.11.2": "allow" }; state.qrPage = limitedPage();
+    state.erroreScrittura = { code: "42501", message: "Operazione QR non autorizzata" };
+    apri(); fireEvent.click(await screen.findByRole("button", { name: "Nuovo QR" }));
+    scrivi(/^Nome del QR/, "Bozza conservata"); scrivi(/^Destinazione/, "https://esempio.it"); fireEvent.click(screen.getByRole("button", { name: "Crea QR" }));
+    await waitFor(() => expect(state.toastErr).toHaveBeenCalled());
+    expect(screen.getByRole("dialog")).toBeInTheDocument(); expect(screen.getByLabelText(/^Nome del QR/)).toHaveValue("Bozza conservata");
+    expect(state.scritture).toHaveLength(0);
+  });
+  it("attende la verifica iniziale senza reindirizzare o concedere una scrittura", async () => {
+    state.view = false; state.rules = { "trasversale.11.2": "allow" }; state.qrPage = limitedPage(); state.pending = true;
+    apri(); expect(screen.getByRole("status")).toBeInTheDocument(); expect(screen.queryByText("Cruscotto")).toBeNull(); expect(state.ricerche).toHaveLength(0);
+    state.pending = false; ricarica(); expect(await screen.findByRole("button", { name: "Nuovo QR" })).toBeInTheDocument();
   });
 });

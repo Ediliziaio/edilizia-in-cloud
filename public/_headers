@@ -205,6 +205,7 @@
 
 /qr/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache, no-store, must-revalidate
 
 /stima/*
   X-Robots-Tag: noindex, nofollow
