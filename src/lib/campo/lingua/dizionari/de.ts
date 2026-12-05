@@ -71661,5 +71661,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(E-Mail, WhatsApp, SMS und soziale Netzwerke), auch mit Lieferanten und Subunternehmern.",
   "Stessa bozza della conversazione": "Derselbe Gesprächsentwurf",
   "Torna alla conversazione": "Zurück zum Gespräch",
+
 };
 export default dizionario;
