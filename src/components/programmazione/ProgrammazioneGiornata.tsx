@@ -43,6 +43,7 @@ import { DettaglioIntervento } from "@/components/programmazione/DettaglioInterv
 import { NuovoInterventoLibero, type GenereLibero } from "@/components/programmazione/NuovoInterventoLibero";
 import type { EsitoCommessaVeloce } from "@/lib/orders/commessaVeloce";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import VistaGiorno from "@/components/programmazione/VistaGiorno";
 import SalvaComeSquadra from "@/components/programmazione/SalvaComeSquadra";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,6 +158,7 @@ export default function ProgrammazioneGiornata() {
   const naviga = useNavigate();
   const { user } = useAuth();
   const permessi = usePermissions();
+  const orderAccess = useOrderAuthorization();
   const dati = useBozzaGiornata(giorno);
   const qc = useQueryClient();
   const { giornata, cambia, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
@@ -463,7 +465,7 @@ export default function ProgrammazioneGiornata() {
     aggiungiCommessa(c);
     toast.success(esito.giaCreata ? "La commessa era già stata creata" : `Commessa ${c.codice ?? ""} creata e aggiunta alla giornata`.replace("  ", " "), {
       description: "Fasi, importi e rate si mettono dalla commessa.",
-      action: { label: "Apri la commessa", onClick: () => window.open(`/azienda/ordini/${esito.orderId}`, "_blank", "noopener") },
+      ...(orderAccess.read ? {action: { label: "Apri la commessa", onClick: () => window.open(`/azienda/ordini/${esito.orderId}`, "_blank", "noopener") }} : {}),
     });
   };
   const aggiungiLibero = (tipo: TipoIntervento, titolo: string, extra?: Partial<Intervento>) => {
@@ -682,7 +684,7 @@ export default function ProgrammazioneGiornata() {
               <Wand2 className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Riempi i buchi</span>
             </Button>
             <NuovoIntervento onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
-              giorno={giorno} puoCreareCommessa={permessi.canEditOrders} onCommessaCreata={aggiungiCommessaCreata} />
+              giorno={giorno} puoCreareCommessa={orderAccess.create} onCommessaCreata={aggiungiCommessaCreata} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Altre azioni"><MoreHorizontal className="h-4 w-4" /></Button>
@@ -846,7 +848,7 @@ export default function ProgrammazioneGiornata() {
                   <p className="text-xs text-slate-500">Aggiungi una commessa, una manutenzione o un sopralluogo e trascinaci le persone.</p>
                 </div>
                 <NuovoIntervento onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi}
-                  giorno={giorno} puoCreareCommessa={permessi.canEditOrders} onCommessaCreata={aggiungiCommessaCreata} />
+                  giorno={giorno} puoCreareCommessa={orderAccess.create} onCommessaCreata={aggiungiCommessaCreata} />
               </div>
             ) : (
               <Copertura scoperti={scoperti} coperti={coperti} scelta={copertura} onScegli={setCopertura} scheda={scheda} />

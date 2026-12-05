@@ -80,6 +80,7 @@ describe("bounded native order creation client", () => {
       id: O,
       version: 1,
       success: true,
+      gia_creata: false,
     });
     expect(m.rpc).toHaveBeenCalledWith("authorization_order_create", {
       _company: A,
@@ -97,6 +98,7 @@ describe("bounded native order creation client", () => {
     { ...acknowledgement(), version: null },
     { ...acknowledgement(), success: false },
     { ...acknowledgement(), total_amount: 100 },
+    { ...acknowledgement(), already_created: "true" },
   ])(
     "rejects an incomplete or excessive creation receipt: %j",
     async (data) => {
@@ -114,6 +116,14 @@ describe("bounded native order creation client", () => {
     await expect(createAuthorizedOrder(createInput())).rejects.toBe(error);
     expect(m.rpc).toHaveBeenCalledOnce();
     expect(m.from).not.toHaveBeenCalled();
+  });
+  it("retains the native retry acknowledgement", async () => {
+    respond({ ...acknowledgement(), already_created: true });
+    expect(await createAuthorizedOrder(createInput())).toMatchObject({
+      id: O,
+      gia_creata: true,
+    });
+    expect(m.rpc).toHaveBeenCalledOnce();
   });
   it("refuses mismatched company data before sending", async () => {
     await expect(

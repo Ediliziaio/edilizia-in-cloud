@@ -10,6 +10,7 @@ import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,Alert
 import {currentManagementScope, orderEconomicsRow, summarizeOrderEconomics, orderYear, previousOrderReasons, orderScopeGroupIds, type OrderScopeGroup} from "@/lib/orders/annualScope";
 import {TICKET_STATI_CHIUSI} from "@/types/tickets";
 import {readOrdersPage, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
+import { createAuthorizedOrder } from "@/lib/authorization/orders";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, Suspense, type ReactNode } from "react";
@@ -1417,6 +1418,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         if ("errore" in esito) { errors.push(t("Riga {n}: {errore}", { n: i + 1, errore: esito.errore })); continue; }
 
         // Stessa creazione del modulo Nuova Commessa: stato, storico, rate e autore.
+        const rate=esito.rate.map((r) => ({ position: r.position, label: r.label, type: r.type, amount: r.amount, is_paid: false }));
+        if(orderAccess.scoped) {
+          await createAuthorizedOrder({companyId:effectiveCompany.id,data:esito.ordine,items:[],installments:rate});
+        } else {
         const { error } = await (supabase as unknown as {
           rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
         }).rpc("create_order_atomic", {
@@ -1424,9 +1429,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           p_items: [],
           p_salesperson: null,
           p_user_id: importUserId,
-          p_installments: esito.rate.map((r) => ({ position: r.position, label: r.label, type: r.type, amount: r.amount, is_paid: false })),
+          p_installments: rate,
         });
         if (error) throw error;
+        }
         if (esito.codice) existingCodeSet.add(esito.codice.toLowerCase());
         success++;
       } catch (err) {
@@ -1436,7 +1442,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
 
     refreshOrderScope();
     return { success, errors };
-  }, [effectiveCompany, importUserId, refreshOrderScope, t, orderAccess.create]);
+  }, [effectiveCompany, importUserId, refreshOrderScope, t, orderAccess.create, orderAccess.scoped]);
 
   const hasStatsError = isStatusesError || (isGlobalStatsError && !globalStats);
   const isEconomicStatsLoading = !!effectiveCompany?.id && !hasStatsError && (

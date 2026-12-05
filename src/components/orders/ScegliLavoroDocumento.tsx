@@ -4,6 +4,7 @@ import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useCompanyCustomers, type CompanyCustomer } from "@/hooks/useCompanyCustomers";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
+  const orderAccess = useOrderAuthorization();
   const limiti = useSubscriptionLimits();
   const [contesto, setContesto] = useState<ContestoDocumento>(contestoIniziale);
   const [commessa, setCommessa] = useState<string | null>(null);
@@ -88,12 +90,12 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
       } else {
         let orderId = commessa;
         if (contesto === "nuovo") {
-          if (!permessi.canEditOrders || (!tentativo && (limiti.isLoading || !limiti.canCreateOrder))) throw new Error(t("Non puoi creare nuove commesse con il piano attuale."));
+          if (!orderAccess.create || (!tentativo && (limiti.isLoading || !limiti.canCreateOrder))) throw new Error(t("Non puoi creare nuove commesse con il piano attuale."));
           if (!effectiveCompany?.id) throw new Error(t("Seleziona un’azienda prima di continuare."));
           const dati = tentativoRef.current ?? { companyId: effectiveCompany.id, customerId: cliente, descrizione, indirizzo, giorno, requestId: crypto.randomUUID() };
           tentativoRef.current = dati;
           setTentativo(dati);
-          orderId = commessaCreata.current ?? await creaLavoroRapido(dati);
+          orderId = commessaCreata.current ?? await creaLavoroRapido(dati,orderAccess.scoped);
           commessaCreata.current = orderId;
           void qc.invalidateQueries({ queryKey: ["commessa-combobox"] });
           void qc.invalidateQueries({ queryKey: ["orders"] });
@@ -129,7 +131,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
     : contesto === "manutenzione" ? !!manutenzione && puoManutenzione && !trasporti && (nuovoIntervento
       ? !!lavoroIntervento.trim() && lavoroIntervento.trim().length <= 500 && (manutenzione.attivo !== false || !!tentativoIntervento)
       : !!intervento && intervento.impianto_id === manutenzione.id)
-    : !!cliente && !!descrizione.trim() && descrizione.trim().length <= 500 && (tentativo || (!limiti.isLoading && limiti.canCreateOrder)));
+    : orderAccess.create && !!cliente && !!descrizione.trim() && descrizione.trim().length <= 500 && (tentativo || (!limiti.isLoading && limiti.canCreateOrder)));
   const interventoScelto = contesto === "assistenza" ? assistenza : contesto === "manutenzione" && !nuovoIntervento ? intervento : null;
 
   return <>

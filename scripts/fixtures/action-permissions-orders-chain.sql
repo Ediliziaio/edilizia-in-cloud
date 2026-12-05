@@ -8,9 +8,11 @@ INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode)
  VALUES('af210000-0000-4000-a000-000000000001','Order permission laboratory','order-lab@example.test','active','comped','native'),
  ('af210000-0000-4000-a000-000000000002','Foreign laboratory','order-other@example.test','active','comped','native');
 INSERT INTO auth.users(id,email)
- VALUES('af210000-0000-4000-a000-000000000010','order-office@example.test');
+ VALUES('af210000-0000-4000-a000-000000000010','order-office@example.test'),
+ ('af210000-0000-4000-a000-000000000011','order-foreign@example.test');
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
- VALUES('af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000001','Synthetic','Office','order-office@example.test',false);
+ VALUES('af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000001','Synthetic','Office','order-office@example.test',false),
+ ('af210000-0000-4000-a000-000000000011','af210000-0000-4000-a000-000000000002','Synthetic','Foreign','order-foreign@example.test',false);
 INSERT INTO public.user_roles(user_id,role)
  VALUES('af210000-0000-4000-a000-000000000010','company_staff');
 INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati,
@@ -81,6 +83,10 @@ BEGIN
  result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',ver,'{"assigned_to":"af210000-0000-4000-a000-000000000010"}');
  IF result->>'order_id'<>'af210000-0000-4000-a000-000000000030' THEN RAISE EXCEPTION 'Independent assignment not confirmed';END IF;
  result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{"assigned_to":"af210000-0000-4000-a000-000000000010"}');
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{"assigned_to":"af210000-0000-4000-a000-000000000011"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Independent assignment linked a foreign tenant';END IF;
+ denied:=false;
  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{"internal_notes":"Not assignment"}');
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Assignment promoted general editing';END IF;
@@ -103,7 +109,7 @@ BEGIN
  created:=(result->>'order_id')::uuid;
  IF result->>'success'<>'true' OR created IS NULL THEN RAISE EXCEPTION 'Independent native creation unconfirmed';END IF;
  IF public.authorization_order_create('af210000-0000-4000-a000-000000000001',
- '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040"}') IS DISTINCT FROM result THEN
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040"}') IS DISTINCT FROM(result||'{"already_created":true}'::jsonb) THEN
   RAISE EXCEPTION 'Native creation retry generated a different acknowledgement';END IF;
  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001',created,(result->>'version')::integer,'{"internal_notes":"Not creation"}');
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;

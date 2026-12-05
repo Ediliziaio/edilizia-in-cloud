@@ -83,7 +83,12 @@ export async function createAuthorizedOrder(
     salesperson?: unknown;
   },
   signal?: AbortSignal,
-): Promise<{ id: string; success: true; version: number }> {
+): Promise<{
+  id: string;
+  success: true;
+  version: number;
+  gia_creata: boolean;
+}> {
   const invalidCreation = () =>
     new Error("Il server non ha confermato la creazione della commessa.");
   // Match JSON transport omission of optional object fields, while rejecting
@@ -131,12 +136,26 @@ export async function createAuthorizedOrder(
     !uuid.test(data.order_id) ||
     !Number.isInteger(data.version) ||
     Number(data.version) < 0 ||
+    (data.already_created !== undefined &&
+      typeof data.already_created !== "boolean") ||
     Object.keys(data).some(
-      (k) => !["company_id", "order_id", "version", "success"].includes(k),
+      (k) =>
+        ![
+          "company_id",
+          "order_id",
+          "version",
+          "success",
+          "already_created",
+        ].includes(k),
     )
   )
     throw invalidCreation();
-  return { id: data.order_id, success: true, version: Number(data.version) };
+  return {
+    id: data.order_id,
+    success: true,
+    version: Number(data.version),
+    gia_creata: data.already_created === true,
+  };
 }
 
 export interface OrderSave {

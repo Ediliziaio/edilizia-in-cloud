@@ -359,9 +359,33 @@ beforeAll(async () => {
   await db.exec(
     `REVOKE ALL ON FUNCTION private.commercial_raw_rpc_${financialOid}(uuid,uuid[]) FROM PUBLIC,anon,authenticated;`,
   );
+  const projectionBefore = (
+    await q(
+      "SELECT pg_get_viewdef(c.oid,true) AS definition,c.relacl::text AS acl,c.reloptions FROM pg_class c WHERE c.oid='public.orders_visibili'::regclass",
+    )
+  ).rows;
   await db.exec(
     readFileSync(
       "supabase/migrations/20290810125000_action_permissions_order_reads.sql",
+      "utf8",
+    ),
+  );
+  expect(
+    (
+      await q(
+        "SELECT pg_get_viewdef(c.oid,true) AS definition,c.relacl::text AS acl,c.reloptions FROM pg_class c WHERE c.oid='public.orders_visibili'::regclass",
+      )
+    ).rows,
+  ).toEqual(projectionBefore);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810126000_action_permissions_order_creation_receipt.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810127000_action_permissions_order_references.sql",
       "utf8",
     ),
   );
@@ -1223,6 +1247,91 @@ const activateRead = async () => {
   );
   await actor();
 };
+describe("independent order reference boundaries", () => {
+  it.each([
+    ["can_view_orders.5", { customer_id: AUTH_OTHER_ADMIN }],
+    ["can_view_orders.6", { assigned_to: AUTH_OTHER_ADMIN }],
+    [
+      "can_view_orders.3",
+      { destination_warehouse_id: "ff250000-0000-4000-8000-000000000002" },
+    ],
+  ] as const)("rejects foreign reference changes through %s", (action, patch) =>
+    run(async () => {
+      await activateHeader({ [action]: "allow" });
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb)",
+        [A, O, JSON.stringify(patch)],
+      );
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT customer_id IS NULL AND assigned_to IS NULL AND destination_warehouse_id IS NULL FROM orders WHERE id=$1",
+          [O],
+        ),
+      ).toBe(true);
+    })(),
+  );
+  it(
+    "applies the same reference boundary to a direct native write with an explicit rule",
+    run(async () => {
+      await activateHeader({ "can_view_orders.5": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_edit_orders=true WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await rejected("UPDATE orders SET customer_id=$1 WHERE id=$2", [
+        AUTH_OTHER_ADMIN,
+        O,
+      ]);
+    }),
+  );
+  it(
+    "keeps unchanged historical links while editing unrelated header fields",
+    run(async () => {
+      await q("UPDATE orders SET customer_id=$1 WHERE id=$2", [
+        AUTH_OTHER_ADMIN,
+        O,
+      ]);
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await saveHeader({ internal_notes: "Unrelated valid edit" });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT customer_id FROM orders WHERE id=$1", [O]),
+      ).toBe(AUTH_OTHER_ADMIN);
+    }),
+  );
+  it(
+    "accepts a currently authorized secondary-company responsible person",
+    run(async () => {
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,access_role,status) VALUES($1,$2,'company_staff','active')",
+        [AUTH_OTHER_ADMIN, A],
+      );
+      await activateHeader({ "can_view_orders.6": "allow" });
+      await saveHeader({ assigned_to: AUTH_OTHER_ADMIN });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT assigned_to FROM orders WHERE id=$1", [O]),
+      ).toBe(AUTH_OTHER_ADMIN);
+    }),
+  );
+  it(
+    "rejects an expired secondary-company responsible person",
+    run(async () => {
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,access_role,status,expires_at) VALUES($1,$2,'company_staff','active',now()-interval '1 minute')",
+        [AUTH_OTHER_ADMIN, A],
+      );
+      await activateHeader({ "can_view_orders.6": "allow" });
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb)",
+        [A, O, JSON.stringify({ assigned_to: AUTH_OTHER_ADMIN })],
+      );
+    }),
+  );
+});
 describe("native order consultation and protected values", () => {
   it(
     "keeps the real list financial supplement available and masked for a positive read grant",
@@ -1839,8 +1948,12 @@ describe("independent native order creation", () => {
       const request = {
         creation_request_id: "ff260000-0000-4000-8000-000000000001",
       };
-      const first = await createHeader(request);
-      expect(await createHeader(request)).toEqual(first);
+      const first = (await createHeader(request)) as Record<string, unknown>;
+      expect(first.already_created).toBe(false);
+      expect(await createHeader(request)).toEqual({
+        ...first,
+        already_created: true,
+      });
       await db.exec("SAVEPOINT reused_creation");
       await expect(
         createHeader({ ...request, description: "Different attempt" }),
