@@ -71802,5 +71802,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Scadențar de verificat",
   "Il saldo include incassi non elencati in questa vista.": "Soldul include încasări care nu sunt afișate în această vedere.",
   "Nessun abbinamento bancario visibile in questa vista.": "Nu sunt vizibile asocieri bancare în această vedere.",
+  "Non hai il permesso di creare commesse.": "Nu ai permisiunea de a crea lucrări.",
+  "Non hai il permesso di modificare questa commessa.": "Nu ai permisiunea de a modifica această lucrare.",
+  "Commessa non trovata o non più modificabile.": "Lucrarea nu a fost găsită sau nu mai poate fi modificată.",
+
 };
 export default dizionario;

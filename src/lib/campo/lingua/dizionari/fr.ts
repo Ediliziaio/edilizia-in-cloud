@@ -71668,5 +71668,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Échéancier à vérifier",
   "Il saldo include incassi non elencati in questa vista.": "Le solde comprend des encaissements non listés dans cette vue.",
   "Nessun abbinamento bancario visibile in questa vista.": "Aucun rapprochement bancaire n’est visible dans cette vue.",
+  "Non hai il permesso di creare commesse.": "Vous n’avez pas l’autorisation de créer des affaires.",
+  "Non hai il permesso di modificare questa commessa.": "Vous n’avez pas l’autorisation de modifier cette affaire.",
+  "Commessa non trovata o non più modificabile.": "Affaire introuvable ou ne pouvant plus être modifiée.",
+
 };
 export default dizionario;

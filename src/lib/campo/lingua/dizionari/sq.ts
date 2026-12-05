@@ -71717,5 +71717,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Plani i afateve për t’u verifikuar",
   "Il saldo include incassi non elencati in questa vista.": "Gjendja përfshin arkëtime që nuk shfaqen në këtë pamje.",
   "Nessun abbinamento bancario visibile in questa vista.": "Në këtë pamje nuk shfaqen rakordime bankare.",
+  "Non hai il permesso di creare commesse.": "Nuk ke leje të krijosh porosi pune.",
+  "Non hai il permesso di modificare questa commessa.": "Nuk ke leje ta ndryshosh këtë porosi pune.",
+  "Commessa non trovata o non più modificabile.": "Porosia e punës nuk u gjet ose nuk mund të ndryshohet më.",
+
 };
 export default dizionario;

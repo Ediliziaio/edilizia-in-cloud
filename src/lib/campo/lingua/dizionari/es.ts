@@ -71668,5 +71668,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Calendario de vencimientos por revisar",
   "Il saldo include incassi non elencati in questa vista.": "El saldo incluye cobros que no aparecen en esta vista.",
   "Nessun abbinamento bancario visibile in questa vista.": "No hay conciliaciones bancarias visibles en esta vista.",
+  "Non hai il permesso di creare commesse.": "No tienes permiso para crear encargos.",
+  "Non hai il permesso di modificare questa commessa.": "No tienes permiso para modificar este encargo.",
+  "Commessa non trovata o non più modificabile.": "Encargo no encontrado o ya no se puede modificar.",
+
 };
 export default dizionario;

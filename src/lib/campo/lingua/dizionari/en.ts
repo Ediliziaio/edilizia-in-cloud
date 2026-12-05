@@ -71668,5 +71668,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Payment schedule to review",
   "Il saldo include incassi non elencati in questa vista.": "The balance includes collections not listed in this view.",
   "Nessun abbinamento bancario visibile in questa vista.": "No bank matches are visible in this view.",
+  "Non hai il permesso di creare commesse.": "You do not have permission to create jobs.",
+  "Non hai il permesso di modificare questa commessa.": "You do not have permission to edit this job.",
+  "Commessa non trovata o non più modificabile.": "Job not found or no longer editable.",
+
 };
 export default dizionario;

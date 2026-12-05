@@ -71668,5 +71668,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Fälligkeitsplan prüfen",
   "Il saldo include incassi non elencati in questa vista.": "Der Saldo enthält Zahlungseingänge, die in dieser Ansicht nicht aufgeführt sind.",
   "Nessun abbinamento bancario visibile in questa vista.": "In dieser Ansicht sind keine Bankzuordnungen sichtbar.",
+  "Non hai il permesso di creare commesse.": "Sie haben keine Berechtigung, Aufträge zu erstellen.",
+  "Non hai il permesso di modificare questa commessa.": "Sie haben keine Berechtigung, diesen Auftrag zu bearbeiten.",
+  "Commessa non trovata o non più modificabile.": "Auftrag nicht gefunden oder nicht mehr bearbeitbar.",
+
 };
 export default dizionario;

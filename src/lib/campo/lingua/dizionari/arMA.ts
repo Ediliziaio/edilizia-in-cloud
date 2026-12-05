@@ -71667,5 +71667,9 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "جدول الاستحقاقات خاصو المراجعة",
   "Il saldo include incassi non elencati in questa vista.": "الرصيد كيشمل تحصيلات ما بايناش فهاد العرض.",
   "Nessun abbinamento bancario visibile in questa vista.": "ما كايناش مطابقات بنكية باينة فهاد العرض.",
+  "Non hai il permesso di creare commesse.": "ما عندكش الصلاحية باش تزيد كوميسات.",
+  "Non hai il permesso di modificare questa commessa.": "ما عندكش الصلاحية باش تبدّل هاد الكوميسا.",
+  "Commessa non trovata o non più modificabile.": "الكوميسا ما تلقاتش أو ما بقاتش قابلة للتعديل.",
+
 };
 export default dizionario;

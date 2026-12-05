@@ -7,6 +7,7 @@ from pathlib import Path
 import json, os, re, subprocess, tempfile, time, uuid
 from migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics, scadenze_finite_error_diagnostics
 from migration_history_images import pull_image
+from authorization.migration_diagnostics import FILES as ORDER_RPC_FILES, order_rpc_catalog_query, order_rpc_catalog_diagnostics
 ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
 STORAGE = 'public.ecr.aws/supabase/storage-api:v1.84.19'
@@ -286,6 +287,9 @@ try:
             # The failed psql session has closed and its migration rolled back.
             # Read only extension namespace metadata; never print SQL/error context.
             metadata.update(guard_diagnostics(result.stderr))
+            if metadata['file'] in ORDER_RPC_FILES:
+                try:metadata.update(order_rpc_catalog_diagnostics(sql(order_rpc_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
             metadata.update(pn_insert_failure_metadata(metadata))
             metadata.update(saldi_acl_metadata(metadata))
             metadata.update(scadenze_projection_metadata(metadata))
