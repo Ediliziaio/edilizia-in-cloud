@@ -20,6 +20,7 @@ const client = supabase as unknown as {
       | "authorization_order_status_context"
       | "authorization_order_status"
       | "authorization_order_create"
+      | "authorization_order_from_quote"
       | "authorization_order_trash",
     args: Record<string, Json>,
   ): {
@@ -81,6 +82,7 @@ export async function createAuthorizedOrder(
     items: unknown[];
     installments: unknown[];
     salesperson?: unknown;
+    quote?: { id: string; version: number };
   },
   signal?: AbortSignal,
 ): Promise<{
@@ -111,17 +113,30 @@ export async function createAuthorizedOrder(
     !isPlainRecord(input.data) ||
     input.data.company_id !== input.companyId ||
     !Array.isArray(input.items) ||
-    !Array.isArray(input.installments)
+    !Array.isArray(input.installments) ||
+    (input.quote !== undefined &&
+      (!isPlainRecord(input.quote) ||
+        !uuid.test(input.quote.id) ||
+        !Number.isInteger(input.quote.version) ||
+        input.quote.version < 0))
   )
     throw invalidCreation();
   const { data, error } = await client
-    .rpc("authorization_order_create", {
-      _company: input.companyId,
-      _data: json(input.data),
-      _items: json(input.items),
-      _installments: json(input.installments),
-      _salesperson: json(input.salesperson ?? null),
-    })
+    .rpc(
+      input.quote
+        ? "authorization_order_from_quote"
+        : "authorization_order_create",
+      {
+        _company: input.companyId,
+        _data: json(input.data),
+        _items: json(input.items),
+        _installments: json(input.installments),
+        _salesperson: json(input.salesperson ?? null),
+        ...(input.quote
+          ? { _quote: input.quote.id, _quote_version: input.quote.version }
+          : {}),
+      },
+    )
     .abortSignal(
       signal
         ? AbortSignal.any([signal, AbortSignal.timeout(20_000)])
@@ -138,15 +153,30 @@ export async function createAuthorizedOrder(
     Number(data.version) < 0 ||
     (data.already_created !== undefined &&
       typeof data.already_created !== "boolean") ||
+    (input.quote &&
+      (data.quote_id !== input.quote.id ||
+        !Number.isInteger(data.phases_created) ||
+        Number(data.phases_created) < 0)) ||
     Object.keys(data).some(
       (k) =>
-        ![
-          "company_id",
-          "order_id",
-          "version",
-          "success",
-          "already_created",
-        ].includes(k),
+        !(
+          input.quote
+            ? [
+                "company_id",
+                "order_id",
+                "quote_id",
+                "version",
+                "success",
+                "phases_created",
+              ]
+            : [
+                "company_id",
+                "order_id",
+                "version",
+                "success",
+                "already_created",
+              ]
+        ).includes(k),
     )
   )
     throw invalidCreation();

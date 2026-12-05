@@ -401,6 +401,35 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(`
+  ALTER TABLE public.quotes ADD COLUMN deleted_at timestamptz,ADD COLUMN status text DEFAULT 'accettata',ADD COLUMN source text,
+   ADD COLUMN version integer DEFAULT 0,ADD COLUMN parent_quote_id uuid,ADD COLUMN quote_number text,ADD COLUMN subtotal numeric DEFAULT 100,
+   ADD COLUMN discount_amount numeric DEFAULT 0,ADD COLUMN total numeric DEFAULT 100,ADD COLUMN vat_amount numeric DEFAULT 22,
+   ADD COLUMN prezzo_manuale numeric DEFAULT 0,ADD COLUMN client_name text,ADD COLUMN client_email text,ADD COLUMN client_phone text,
+   ADD COLUMN client_company text,ADD COLUMN client_address text,ADD COLUMN indirizzo_lavori text,ADD COLUMN tipo_lavoro text,
+   ADD COLUMN opportunity_id uuid,ADD COLUMN updated_at timestamptz;
+  CREATE TABLE public.quote_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),quote_id uuid,name text,description text,item_type text,item_category text,
+   is_optional boolean DEFAULT false,quantity numeric DEFAULT 1,line_total numeric DEFAULT 0,sort_order integer DEFAULT 0,unit_of_measure text,
+   prezzo_acquisto numeric DEFAULT 0,tariffa_id uuid,custom_field_values jsonb,codice_prezzario text);
+  CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,name text,position integer,notes text,importo_venduto numeric);
+  CREATE TABLE public.order_work_subphases(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),phase_id uuid,name text,position integer,peso numeric);
+  CREATE TABLE public.order_work_phase_voci(company_id uuid,order_id uuid,phase_id uuid,position integer,descrizione text,unita text,quantita numeric,
+   costo_manodopera numeric,costo_materiali numeric,importo numeric,tariffa_id uuid,origine text,origine_id uuid,origine_codice text,subphase_id uuid);
+  CREATE TABLE public.tariffe_aziendali(id uuid,company_id uuid,codice text,attiva boolean,created_at timestamptz,prezzo_costo numeric,costo_interno numeric,incidenza_manodopera_pct numeric);
+  CREATE FUNCTION private.budget_analisi_preventivo(uuid,uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT '{}'::jsonb$$;
+  CREATE FUNCTION public.assert_company_access(c uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN IF public.user_can_access_company(c) IS NOT TRUE THEN RAISE EXCEPTION 'Azienda non autorizzata' USING ERRCODE='42501';END IF;END$$;
+  INSERT INTO public.quotes(id,company_id,quote_number,client_name,client_email,indirizzo_lavori) VALUES
+  ('ff280000-0000-4000-8000-000000000001','${A}','LAB-QUOTE','Cliente iniziale','quote@example.test','Sito dal preventivo'),
+  ('ff280000-0000-4000-8000-000000000002','${B}','FOREIGN-QUOTE','Privato','foreign@example.test','Altro sito');
+  INSERT INTO public.quote_items(quote_id,name,item_type,item_category,quantity,line_total,unit_of_measure,prezzo_acquisto) VALUES
+  ('ff280000-0000-4000-8000-000000000001','Posa sintetica','service','posa',1,100,'ore',20);
+  `);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810128000_action_permissions_order_quote_conversion.sql",
+      "utf8",
+    ),
+  );
   const protectedColumns = new Set(
     (
       await q(
@@ -1259,6 +1288,172 @@ const activateRead = async () => {
   );
   await actor();
 };
+const QUOTE = "ff280000-0000-4000-8000-000000000001";
+const convertQuote = (version = 0, quote = QUOTE, company = A) =>
+  value("SELECT public.authorization_order_from_quote($1,$2,$3,$4::jsonb)", [
+    company,
+    quote,
+    version,
+    JSON.stringify({
+      company_id: company,
+      description: "Converted quote",
+      current_status_id: "ff230000-0000-4000-8000-000000000001",
+      customer_id: "ff270000-0000-4000-8000-000000000001",
+    }),
+  ]);
+describe("independent native quote conversion", () => {
+  it(
+    "does not accept quote provenance through ordinary public creation",
+    run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      const result = (await createHeader({
+        quote_id: QUOTE,
+        quote_number: "Spoofed",
+        client_name: "Spoofed",
+      })) as { order_id: string };
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q("SELECT quote_id,quote_number FROM orders WHERE id=$1", [
+            result.order_id,
+          ])
+        ).rows,
+      ).toEqual([{ quote_id: null, quote_number: null }]);
+    }),
+  );
+  it(
+    "does not create another order for a converted quote",
+    run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await convertQuote();
+      await db.exec("SAVEPOINT repeated_quote");
+      await expect(convertQuote()).rejects.toThrow(/accettato|già|associata/);
+      await db.exec("ROLLBACK TO repeated_quote;RELEASE repeated_quote");
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM orders WHERE quote_id=$1", [
+          QUOTE,
+        ]),
+      ).toBe(1);
+    }),
+  );
+  it(
+    "creates initial provenance and native phases without general header editing",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.2": "allow",
+        "can_view_orders.3": "deny",
+      });
+      const result = (await convertQuote()) as {
+        order_id: string;
+        phases_created: number;
+      };
+      expect(result.phases_created).toBe(1);
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q(
+            "SELECT quote_id,quote_number,client_name,client_email,indirizzo_lavori,created_by,total_amount FROM orders WHERE id=$1",
+            [result.order_id],
+          )
+        ).rows,
+      ).toEqual([
+        {
+          quote_id: QUOTE,
+          quote_number: "LAB-QUOTE",
+          client_name: "Cliente iniziale",
+          client_email: "quote@example.test",
+          indirizzo_lavori: "Sito dal preventivo",
+          created_by: AUTH_STAFF,
+          total_amount: "100.00",
+        },
+      ]);
+      expect(
+        await value("SELECT status FROM quotes WHERE id=$1", [QUOTE]),
+      ).toBe("convertita");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM order_work_phases WHERE order_id=$1",
+          [result.order_id],
+        ),
+      ).toBe(1);
+      expect(
+        await value(
+          "SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1",
+          [AUTH_STAFF],
+        ),
+      ).toBe(false);
+      await actor();
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb)",
+        [
+          A,
+          result.order_id,
+          JSON.stringify({ internal_notes: "Not creation" }),
+        ],
+      );
+    }),
+  );
+  it(
+    "keeps acceptance, CAS and duplicate protection atomic",
+    run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await db.exec("SAVEPOINT stale_quote");
+      await expect(convertQuote(1)).rejects.toThrow(/cambiato/);
+      await db.exec("ROLLBACK TO stale_quote;RELEASE stale_quote");
+      await db.exec("RESET ROLE");
+      await q("UPDATE quotes SET status='bozza' WHERE id=$1", [QUOTE]);
+      await actor();
+      await db.exec("SAVEPOINT draft_quote");
+      await expect(convertQuote()).rejects.toThrow(/accettato/);
+      await db.exec("ROLLBACK TO draft_quote;RELEASE draft_quote");
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM orders WHERE description='Converted quote'",
+        ),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "rejects a foreign quote and a saved creation denial",
+    run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await rejected(
+        "SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)",
+        [
+          A,
+          "ff280000-0000-4000-8000-000000000002",
+          JSON.stringify({ company_id: A }),
+        ],
+      );
+      await rule({ "can_view_orders.2": "deny" });
+      await rejected(
+        "SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)",
+        [A, QUOTE, JSON.stringify({ company_id: A })],
+      );
+    }),
+  );
+  it(
+    "preserves restricted-source edit authority and never opens its private initializer",
+    run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "INSERT INTO private.order_commercial_boundary VALUES($1,$2,true,true,false)",
+        [A, QUOTE],
+      );
+      await actor();
+      await rejected(
+        "SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)",
+        [A, QUOTE, JSON.stringify({ company_id: A })],
+      );
+      await rejected(
+        "SELECT private.authorization_order_quote_create_native('{}','[]',NULL,NULL,'[]')",
+      );
+    }),
+  );
+});
 describe("independent order reference boundaries", () => {
   it(
     "keeps the native minimum picker limited to customer-role profiles of the authorized company",

@@ -5,6 +5,9 @@ import { OrdersTrashDialog } from '@/components/orders/OrdersTrashDialog';
 import { queryKeys } from '@/lib/queryKeys';
 
 const database = vi.hoisted(() => ({ rows: [] as Array<{id:string;order_code:string;description:string;deleted_at:string}> }));
+// This fixture verifies cache refresh, using the inherited authenticated
+// deletion capability. Authorization is exercised by native/HTTP contracts.
+vi.mock('@/hooks/useOrderAuthorization',()=>({useOrderAuthorization:()=>({trash:true,scoped:false})}));
 vi.mock('@/integrations/supabase/client', () => ({supabase:{from:()=>({select:()=>({eq:()=>({not:()=>({order:()=>({limit:async()=>({data:database.rows,error:null as null})})})})})})}}));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
 afterEach(cleanup);

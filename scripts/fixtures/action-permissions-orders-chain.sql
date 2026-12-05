@@ -151,6 +151,45 @@ BEGIN
 END $initial_data$;
 ROLLBACK TO independent_creation;
 RELEASE independent_creation;
+SAVEPOINT independent_quote;
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.quotes(id,company_id,quote_number,status,created_by,customer_id,subtotal,total,vat_amount,client_name,client_email,indirizzo_lavori)
+ VALUES('af210000-0000-4000-a000-000000000050','af210000-0000-4000-a000-000000000001','LAB-ACCEPTED','accettata',
+ 'af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000012',100,122,22,'Synthetic Customer','order-customer@example.test','Synthetic quote site');
+INSERT INTO public.quote_items(id,quote_id,company_id,name,item_type,item_category,quantity,line_total,unit_of_measure,prezzo_acquisto)
+ VALUES('af210000-0000-4000-a000-000000000051','af210000-0000-4000-a000-000000000050','af210000-0000-4000-a000-000000000001','Synthetic installation','service','posa',1,100,'ore',20);
+SET LOCAL session_replication_role=origin;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2';
+UPDATE public.staff_permissions SET can_edit_orders=false,can_view_quotes=true,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_view_orders.2":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $quote$
+DECLARE result jsonb;quote_version integer;rejected boolean:=false;
+BEGIN
+ SELECT version INTO quote_version FROM public.quotes WHERE id='af210000-0000-4000-a000-000000000050';
+ IF quote_version IS NULL THEN RAISE EXCEPTION 'Synthetic accepted quote is not visible';END IF;
+ result:=public.authorization_order_from_quote('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000050',quote_version,
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent quote conversion","current_status_id":"af210000-0000-4000-a000-000000000020","customer_id":"af210000-0000-4000-a000-000000000012"}');
+ IF result->>'success'<>'true' OR result->>'quote_id'<>'af210000-0000-4000-a000-000000000050' OR result->>'phases_created'<>'1' THEN
+  RAISE EXCEPTION 'Native quote conversion was not confirmed';END IF;
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001',(result->>'order_id')::uuid,(result->>'version')::integer,'{"internal_notes":"Not creation authority"}');
+ EXCEPTION WHEN insufficient_privilege THEN rejected:=true;END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Quote creation promoted general editing';END IF;
+END $quote$;
+RESET ROLE;
+DO $quote_persisted$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.orders WHERE quote_id='af210000-0000-4000-a000-000000000050' AND company_id='af210000-0000-4000-a000-000000000001'
+  AND quote_number='LAB-ACCEPTED' AND total_amount=100 AND client_email='order-customer@example.test'
+  AND indirizzo_lavori='Synthetic quote site' AND created_by='af210000-0000-4000-a000-000000000010') THEN
+  RAISE EXCEPTION 'Native quote provenance was lost';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_work_phases f JOIN public.orders o ON o.id=f.order_id
+  WHERE o.quote_id='af210000-0000-4000-a000-000000000050' AND f.name='Synthetic installation') THEN
+  RAISE EXCEPTION 'Native quote phase copy was lost';END IF;
+END $quote_persisted$;
+ROLLBACK TO independent_quote;
+RELEASE independent_quote;
 SAVEPOINT independent_trash;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_delete_orders.1';
 UPDATE public.staff_permissions SET can_edit_orders=false,can_delete_orders=false,

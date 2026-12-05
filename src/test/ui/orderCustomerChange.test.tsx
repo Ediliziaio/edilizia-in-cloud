@@ -73,7 +73,7 @@ describe("isolated customer-link action", () => {
     fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "cliente2" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salva", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(base.onSaved).toHaveBeenCalledOnce());
     expect(m.save).toHaveBeenCalledWith({
       companyId: "azienda",
@@ -96,7 +96,7 @@ describe("isolated customer-link action", () => {
       target: { value: "cliente2" },
     });
     view.rerender(ui(4));
-    fireEvent.click(screen.getByRole("button", { name: "Salva", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await screen.findByText("Versione cambiata");
     expect(m.save.mock.calls[0][0].version).toBe(3);
     expect(screen.getByRole("combobox")).toHaveValue("cliente2");
@@ -115,13 +115,9 @@ describe("isolated customer-link action", () => {
       target: { value: "cliente2" },
     });
     view.rerender(ui(false));
-    expect(
-      screen.getByRole("button", { name: "Salva", exact: true }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
     await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "Salva", exact: true }),
-      ),
+      fireEvent.click(screen.getByRole("button", { name: "Salva" })),
     );
     expect(m.save).not.toHaveBeenCalled();
   });
@@ -136,9 +132,7 @@ describe("isolated customer-link action", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Clienti non caricati.",
     );
-    expect(
-      screen.getByRole("button", { name: "Salva", exact: true }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
     expect(m.save).not.toHaveBeenCalled();
   });
   it("keeps the minimum customer context without offering unauthorized CRM navigation", () => {

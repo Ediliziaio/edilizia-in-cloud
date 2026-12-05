@@ -92,6 +92,51 @@ describe("bounded native order creation client", () => {
     expect(m.rpc).toHaveBeenCalledOnce();
     expect(m.from).not.toHaveBeenCalled();
   });
+  it("converts only the requested quote revision through the bounded native command", async () => {
+    const quote = { id: "ff280000-0000-4000-8000-000000000001", version: 3 };
+    respond({ ...acknowledgement(), quote_id: quote.id, phases_created: 2 });
+    expect(
+      await createAuthorizedOrder({ ...createInput(), quote }),
+    ).toMatchObject({ id: O, success: true });
+    expect(m.rpc).toHaveBeenCalledWith("authorization_order_from_quote", {
+      _company: A,
+      _quote: quote.id,
+      _quote_version: 3,
+      _data: createInput().data,
+      _items: [],
+      _installments: [],
+      _salesperson: null,
+    });
+    expect(m.rpc).toHaveBeenCalledOnce();
+    expect(m.from).not.toHaveBeenCalled();
+  });
+  it.each([
+    { quote_id: O, phases_created: 2 },
+    { quote_id: "ff280000-0000-4000-8000-000000000001", phases_created: -1 },
+    {},
+  ])(
+    "rejects an incomplete or mismatched source receipt: %j",
+    async (extra) => {
+      respond({ ...acknowledgement(), ...extra });
+      await expect(
+        createAuthorizedOrder({
+          ...createInput(),
+          quote: { id: "ff280000-0000-4000-8000-000000000001", version: 3 },
+        }),
+      ).rejects.toThrow(/creazione/);
+      expect(m.rpc).toHaveBeenCalledOnce();
+      expect(m.from).not.toHaveBeenCalled();
+    },
+  );
+  it("requires the source revision before sending a conversion", async () => {
+    await expect(
+      createAuthorizedOrder({
+        ...createInput(),
+        quote: { id: "ff280000-0000-4000-8000-000000000001", version: -1 },
+      }),
+    ).rejects.toThrow(/creazione/);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
   it.each([
     { ...acknowledgement(), company_id: O },
     { ...acknowledgement(), order_id: "bad" },

@@ -26,18 +26,31 @@ export async function collegaPreventivoAllaCommessa(params: {
   quoteId: string;
   quoteNumber: string | null;
   customerId: string | null;
+  /** Confirmed by the atomic conversion receipt, including the source id. */
+  linkAlreadyConfirmed?: boolean;
 }): Promise<EsitoCollegamento> {
   const { queryClient, orderId, quoteId, quoteNumber, customerId } = params;
 
-  const { data: righe, error: linkErr } = await supabase
-    .from("orders")
-    .update({ quote_id: quoteId, quote_number: quoteNumber })
-    .eq("id", orderId)
-    .select("id");
-  if (linkErr) console.error("[CreateOrder] collegamento preventivo non riuscito:", linkErr.message);
-  const collegata = !linkErr && (righe?.length ?? 0) > 0;
+  const nativeLink = params.linkAlreadyConfirmed
+    ? null
+    : await supabase
+        .from("orders")
+        .update({ quote_id: quoteId, quote_number: quoteNumber })
+        .eq("id", orderId)
+        .select("id");
+  const linkErr = nativeLink?.error ?? null;
+  if (linkErr)
+    console.error(
+      "[CreateOrder] collegamento preventivo non riuscito:",
+      linkErr.message,
+    );
+  const collegata =
+    params.linkAlreadyConfirmed === true ||
+    (!linkErr && (nativeLink?.data?.length ?? 0) > 0);
   if (!linkErr && !collegata) {
-    console.error("[CreateOrder] collegamento preventivo: nessuna riga aggiornata (la commessa non è visibile a chi l'ha creata?)");
+    console.error(
+      "[CreateOrder] collegamento preventivo: nessuna riga aggiornata (la commessa non è visibile a chi l'ha creata?)",
+    );
   }
 
   // Il blocca prezzo versato sul preventivo segue la commessa: senza questo aggancio resterebbe orfano sul preventivo e
@@ -48,9 +61,15 @@ export async function collegaPreventivoAllaCommessa(params: {
     .update({ order_id: orderId, customer_id: customerId })
     .eq("quote_id", quoteId)
     .is("order_id", null);
-  if (bpErr) console.warn("[CreateOrder] aggancio blocca prezzo alla commessa fallito:", bpErr.message);
+  if (bpErr)
+    console.warn(
+      "[CreateOrder] aggancio blocca prezzo alla commessa fallito:",
+      bpErr.message,
+    );
 
   // La pagina del preventivo rilegge la commessa collegata (anche se in cache è «fresca»).
-  await queryClient.invalidateQueries({ queryKey: queryKeys.quotes.linkedOrder(quoteId) });
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.quotes.linkedOrder(quoteId),
+  });
   return { collegata };
 }

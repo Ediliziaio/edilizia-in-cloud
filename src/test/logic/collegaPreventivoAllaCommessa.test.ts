@@ -53,6 +53,13 @@ beforeEach(() => {
 });
 
 describe("collegaPreventivoAllaCommessa", () => {
+  it('non riscrive il legame già confermato dalla conversione atomica per chi non ha modifica generale',async()=>{
+    finto.righeOrdini=[];finto.erroreOrdini={message:'Denied'};
+    const client=new QueryClient();
+    await expect(collegaPreventivoAllaCommessa({queryClient:client,orderId:'o1',quoteId:'q1',quoteNumber:'PRV-2026-0001',customerId:'cli-7',linkAlreadyConfirmed:true})).resolves.toEqual({collegata:true});
+    expect(finto.scritture.some(s=>s.tabella==='orders')).toBe(false);
+    expect(finto.scritture.find(s=>s.tabella==='blocca_prezzo')?.filtri).toEqual([['quote_id','q1'],['order_id',null]]);
+  });
   it("scrive quote_id e il numero sulla commessa giusta, fa seguire il blocca prezzo e dice che il legame c'è", async () => {
     const esito = await chiama(new QueryClient());
     expect(esito).toEqual({ collegata: true });

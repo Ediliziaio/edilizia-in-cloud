@@ -1224,7 +1224,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       if (rateContrattoIncomplete) throw new Error(rateContrattoIncomplete);
       const legacy = installmentsToLegacyColumns(installmentsForSave);
 
-      const creationIsAtomic = orderAccess.scoped && !selectedQuoteId;
+      const creationIsAtomic = orderAccess.scoped;
       const cantiere = cantiereAddress.trim();
       const coordinateIniziali = coordinateIndirizzoCantiere(cantiereAddressData, cantiere);
       if (!cantiereAddressData && cantiere === suggestedCantiere && selectedCustomerAddr?.site_lat != null && selectedCustomerAddr?.site_lng != null) {
@@ -1353,7 +1353,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         args: Record<string, unknown>
       ) => Promise<{ data: { order_id: string } | null; error: { message: string } | null }>;
       const { data, error } = creationIsAtomic ? {
-        data: await createAuthorizedOrder({companyId:effectiveCompany.id,data:orderData,items:itemsPayload,installments:installmentsPayload,salesperson:salespersonPayload}),error:null,
+        data: await createAuthorizedOrder({companyId:effectiveCompany.id,data:orderData,items:itemsPayload,installments:installmentsPayload,salesperson:salespersonPayload,
+          ...(selectedQuoteId ? {quote:{id:selectedQuoteId,version:quotePrefill?.version}} : {})}),error:null,
       } : await createOrderAtomic(selectedQuoteId ? "crea_commessa_preventivo_atomic" : "create_order_atomic", {
         p_order_data: orderData,
         p_items: itemsPayload,
@@ -1389,6 +1390,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           quoteId: selectedQuoteId,
           quoteNumber: quotePrefill?.quoteNumber ?? null,
           customerId: values.customer_id || null,
+          linkAlreadyConfirmed: creationIsAtomic,
         });
         if (!collegata) {
           toast.warning(t("La commessa è stata creata, ma non risulta collegata al preventivo"), {
