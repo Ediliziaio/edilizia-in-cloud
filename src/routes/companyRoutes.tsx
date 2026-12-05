@@ -1,3 +1,4 @@
+import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
 // Le pagine si caricano col ritentativo: dopo un deploy i chunk vecchi non
@@ -887,7 +888,7 @@ export default function CompanyRoutesContainer() {
         <Route path="documenti/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaDocumentEditorGuard><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaDocumentEditorGuard>)} />
 
         {/* Prima nota — gated: tesoreria (stesso dominio finanziario) */}
-        <Route path="prima-nota" element={withCompanyPermission("canViewPrimaNota", <ErrorBoundary title="Errore nel caricamento prima nota"><FeatureRoute featureKey="tesoreria"><PrimaNota /></FeatureRoute></ErrorBoundary>)} />
+        <Route path="prima-nota" element={withCompanyPermission("canViewPrimaNota", <ErrorBoundary title="Errore nel caricamento prima nota"><FeatureRoute featureKey="tesoreria"><PrimaNota /></FeatureRoute></ErrorBoundary>, canEnterLedger)} />
         <Route path="contabilita-generale" element={withCompanyPermission("canViewPrimaNota", <FeatureRoute featureKey="contabilita_fiscale"><SoloDaTabletOComputer titolo="Contabilità generale" dove={<>la trovi nel menu, sezione <strong>Finanza → Contabilità generale</strong>.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><ErrorBoundary title="Errore nella contabilità generale"><ContabilitaGeneralePagina /></ErrorBoundary></SoloDaTabletOComputer></FeatureRoute>)} />
         {/* Stessa guardia della lista (OrCommercialista): prima il commercialista
             vedeva il tab ODA ma prendeva 403 aprendo un dettaglio. */}

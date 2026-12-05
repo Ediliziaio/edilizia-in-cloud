@@ -151,11 +151,18 @@ export interface PrimaNotaFilters {
   accountLabel?: string;
 }
 
+/** Optional for other native financial readers. The ledger page passes its
+ * verified decisions; the database remains authoritative for every caller. */
+interface LedgerQueryOptions {
+  includeMonthlyChart?: boolean;
+  access?: { read: boolean; create: boolean; edit: boolean; remove: boolean; scoped?: boolean };
+}
+
 export function usePrimaNota(
   filters: PrimaNotaFilters = {},
   page = 1,
   pageSize = 50,
-  { includeMonthlyChart = true }: { includeMonthlyChart?: boolean } = {},
+  { includeMonthlyChart = true, access }: LedgerQueryOptions = {},
 ) {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -228,7 +235,7 @@ export function usePrimaNota(
       }
       return { data: righe.map(r => ({ ...r, stornata: stornate.has(r.id) })), totalCount: count ?? 0 };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access?.read !== false,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -245,7 +252,7 @@ export function usePrimaNota(
       if (error) throw error;
       return data?.[0] ?? { entrate: 0, uscite: 0, saldo: 0, entry_count: 0 };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access?.read !== false,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -272,13 +279,14 @@ export function usePrimaNota(
       }
       return buckets;
     },
-    enabled: !!companyId && includeMonthlyChart && entriesQuery.isSuccess,
+    enabled: !!companyId && access?.read !== false && includeMonthlyChart && entriesQuery.isSuccess,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
 
   /** Tutte le righe filtrate (senza paginazione) per l'export CSV completo. */
   const fetchAllForExport = async (): Promise<PrimaNotaEntry[]> => {
+    if (access?.read === false) throw new Error(t("Accesso non consentito"));
     if (!companyId) return [];
     const { data, error } = await applyFilters(
       supabase
@@ -293,8 +301,9 @@ export function usePrimaNota(
   const createMutation = useMutation({
     retry: false,
     mutationFn: async (richiesta: RichiestaRegistrazioneManuale) => {
+      if (access?.create === false) throw new ErroreRegistrazioneManuale(t("Accesso non consentito"), true, "42501");
       if (!companyId || richiesta.companyId !== companyId) throw new ErroreRegistrazioneManuale("Azienda della richiesta non valida", true, "42501");
-      const esito = await inviaRegistrazioneManuale(richiesta);
+      const esito = access?.scoped ? await inviaRegistrazioneManuale(richiesta, false, true) : await inviaRegistrazioneManuale(richiesta);
       if (!("invoice_id" in esito)) return { ...esito, allineamento: null as null };
       // Una ricevuta recuperata non ripete mai un aggiornamento remoto incrementale.
       let allineamento: "ok" | "non_allineata" | "solo_qui" | "da_verificare" | null = null;
@@ -336,11 +345,22 @@ export function usePrimaNota(
   // Mario», che il movimento di banca non sa.
   const updateNotesMutation = useMutation({
     mutationFn: async ({ id, notes }: { id: string; notes: string | null }) => {
-      const { error } = await supabase
+      if (!companyId || access?.edit === false) throw new Error(t("Accesso non consentito"));
+      if (access?.scoped) {
+        const { data, error } = await rpc.rpc("authorization_ledger_note", { p_id: id, p_notes: notes });
+        if (error) throw error;
+        if (data?.id !== id || data?.company_id !== companyId || data?.saved !== true) throw new Error(t("Nota non salvata: riprova."));
+        return;
+      }
+      const { data, error } = await supabase
         .from("prima_nota_entries")
         .update({ notes })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("company_id", companyId)
+        .select("id")
+        .single();
       if (error) throw error;
+      if (data?.id !== id) throw new Error(t("Nota non salvata: riprova."));
     },
     onSuccess: () => {
       toast.success("Nota salvata");
@@ -372,8 +392,9 @@ export function usePrimaNota(
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, dati, prima }: { id: string; dati: DatiRegistrazione; prima?: Pick<PrimaNotaEntry, "amount" | "entry_date" | "invoice_id" | "updated_at"> }) => {
+      if (access?.edit === false) throw new Error(t("Accesso non consentito"));
       const versione = prima?.updated_at;
-      const { data, error } = await rpc.rpc("prima_nota_modifica", { p_id: id, p_dati: { ...dati, ...(versione ? { versione } : {}) } });
+      const { data, error } = await rpc.rpc(access?.scoped ? "authorization_ledger_edit" : "prima_nota_modifica", { p_id: id, p_dati: { ...dati, ...(versione ? { versione } : {}) } });
       if (error) throw new Error(error.message);
       const esito = (data ?? {}) as { esito?: string; invoice_id?: string | null; invoice_id_prima?: string | null };
       // L'avviso per Fatture in Cloud solo se l'incasso è cambiato davvero (importo, data o fattura).
@@ -398,9 +419,10 @@ export function usePrimaNota(
   // Elimina insieme all'incasso della sua fattura: prima la fattura restava «pagata» senza movimento.
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
+      if (access?.remove === false) throw new Error(t("Accesso non consentito"));
       const riga = entriesQuery.data?.data.find(r => r.id === id);
       if (!riga) throw new Error("Registrazione non trovata. Ricarica la pagina.");
-      const { data, error } = await rpc.rpc("prima_nota_elimina_registrazione", { p_id: id, p_versione: riga.updated_at ?? null });
+      const { data, error } = await rpc.rpc(access?.scoped ? "authorization_ledger_remove" : "prima_nota_elimina_registrazione", { p_id: id, p_versione: riga.updated_at ?? null });
       if (error) throw new Error(error.message);
       const esito = (data ?? {}) as { incassi_tolti?: number; invoice_id?: string | null };
       return { tolti: Number(esito.incassi_tolti ?? 0), fic: (esito.incassi_tolti ?? 0) > 0 && await tocca_fattureincloud([esito.invoice_id]),
@@ -417,6 +439,7 @@ export function usePrimaNota(
 
   const deleteManyMutation = useMutation({
     mutationFn: async (righe: PrimaNotaEntry[]) => {
+      if (access?.remove === false) throw new Error(t("Accesso non consentito"));
       const eliminate = new Set<string>();
       const selezionate = new Set(righe.map(r => r.id));
       // Lo storno è spesso la prima riga visibile: se c'è anche l'originale,
@@ -427,7 +450,7 @@ export function usePrimaNota(
         if (eliminate.has(riga.id)) return;
         const motivo = perchePrimaNotaNonEliminabile(riga);
         if (motivo) throw new Error(motivo);
-        const { data, error } = await rpc.rpc("prima_nota_elimina_registrazione", { p_id: riga.id, p_versione: riga.updated_at ?? null });
+        const { data, error } = await rpc.rpc(access?.scoped ? "authorization_ledger_remove" : "prima_nota_elimina_registrazione", { p_id: riga.id, p_versione: riga.updated_at ?? null });
         if (error) throw error;
         for (const id of Array.isArray(data?.eliminati_ids) ? data.eliminati_ids : [riga.id]) if (typeof id === "string") eliminate.add(id);
       });
@@ -441,23 +464,23 @@ export function usePrimaNota(
     },
   });
 
-  const totalCount = entriesQuery.data?.totalCount ?? 0;
+  const totalCount = access?.read === false ? 0 : entriesQuery.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return {
     updateNotes: (id: string, notes: string | null) =>
       updateNotesMutation.mutateAsync({ id, notes }),
-    entries: entriesQuery.data?.data || [],
+    entries: access?.read === false ? [] : entriesQuery.data?.data || [],
     isLoading: entriesQuery.isLoading,
     erroreElenco: entriesQuery.isError,
     ricaricaElenco: entriesQuery.refetch,
     totalCount,
     totalPages,
-    saldo: saldoQuery.data,
+    saldo: access?.read === false ? undefined : saldoQuery.data,
     isSaldoLoading: saldoQuery.isLoading,
     saldoError: saldoQuery.error,
     ricaricaSaldo: saldoQuery.refetch,
-    monthlyChart: monthlyChartQuery.data,
+    monthlyChart: access?.read === false ? undefined : monthlyChartQuery.data,
     create: createMutation,
     remove: deleteMutation,
     removeMany: deleteManyMutation,

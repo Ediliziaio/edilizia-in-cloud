@@ -82,6 +82,7 @@ interface Props {
   onOpenChange: (o: boolean) => void;
   onConfirm: (params: DatiRegistrazione, richiesta?: RichiestaRegistrazioneManuale) => void | Promise<EsitoRegistrazioneManuale>;
   isPending: boolean;
+  scopedAuthorization?: boolean;
   /** La registrazione da modificare: il modulo si apre già compilato. Assente = nuova registrazione. */
   mostraAllegato?: boolean;
   entry?: PrimaNotaEntry | null;
@@ -101,7 +102,7 @@ export interface MovimentoBancaDaDividere {
   descrizione: string;
 }
 
-export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPending, mostraAllegato = false, entry = null, movimentoBanca = null }: Props) {
+export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPending, mostraAllegato = false, entry = null, movimentoBanca = null, scopedAuthorization = false }: Props) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -431,7 +432,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         richiesta = { companyId, id: preparata.current.id, dati: datiModulo(), impronta: null, conferma: false };
         setControlloInCorso(sessione);
         let verifica: EsitoRegistrazioneManuale;
-        try { verifica = await inviaRegistrazioneManuale(richiesta, true); }
+        try { verifica = scopedAuthorization ? await inviaRegistrazioneManuale(richiesta, true, true) : await inviaRegistrazioneManuale(richiesta, true); }
         catch {
           if (sessioneAttiva.current === sessione) setControllo({ sessione, righe: [], accettate: false, errore: true });
           return;

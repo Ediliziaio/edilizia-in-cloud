@@ -1,3 +1,4 @@
+import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { canEnterOrderList } from "@/lib/authorization/orderAccess";
@@ -1128,6 +1129,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         return false;
       }
       if(item.url==="/azienda/ordini" && !canEnterOrderList(permissions)) return false;
+      if(item.url==="/azienda/prima-nota" && !canEnterLedger(permissions)) return false;
       if (item.demoCompanyOnly && !isDemoBaseline) return false;
       if (item.multiCompanyOnly && !hasMultipleCompanies) return false;
       // Voci con `hideWhenLocked` (es. Assistenza, moduleKey "tickets"): quando
@@ -1169,6 +1171,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         item.permissionKey &&
         permissions[item.permissionKey as keyof typeof permissions] !== true &&
         !(item.url === "/azienda/ordini" && canEnterOrderList(permissions)) &&
+        !(item.url === "/azienda/prima-nota" && canEnterLedger(permissions)) &&
         !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
         !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
       ) {

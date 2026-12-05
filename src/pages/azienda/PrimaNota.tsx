@@ -42,7 +42,7 @@ import { toast } from "sonner";
 import { NumeroVeloce } from "@/components/charts/grafici/NumeroVeloce";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
-import { usePermissions } from "@/hooks/usePermissions";
+import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
 import { perchePrimaNotaNonEliminabile } from "@/hooks/usePrimaNota";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
 import { linkFattura, linkTesoreriaMovimento } from "@/lib/finance/collegamentiFinanza";
@@ -127,7 +127,7 @@ function PrimaNotaInner() {
   });
   const contoFiltro = filtriUrl.valori.conto;
   const setContoFiltro = (v: string) => filtriUrl.imposta("conto", v);
-  const permessi = usePermissions();
+  const ledgerAccess = useLedgerAuthorization();
   const confirm = useConfirm();
   const apriOrigine = (e: PrimaNotaEntry) => navigate(e.bank_transaction_id ? linkTesoreriaMovimento(e.bank_transaction_id) : e.documento_fiscale_id ? linkFattura(e.documento_fiscale_id, true) : e.cost_id ? `/azienda/costi?costo=${encodeURIComponent(e.cost_id)}` : e.scadenza_id ? "/azienda/scadenzario" : e.invoice_id ? linkFattura(e.invoice_id, false) : "/azienda/documenti");
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -195,7 +195,7 @@ function PrimaNotaInner() {
     bankAccountId: contoFiltro.startsWith("banca:") ? contoFiltro.slice(6) : undefined,
     liquiditaId: contoFiltro.startsWith("conto:") ? contoFiltro.slice(6) : undefined,
     accountLabel: contoFiltro === "cassa" ? "cassa" : undefined,
-  }, page, pageSize, { includeMonthlyChart: !vistaCompatta });
+  }, page, pageSize, { includeMonthlyChart: !vistaCompatta, access: ledgerAccess });
   const selezione = useSelezioneRighe(entries, JSON.stringify([effectiveCompany?.id, page, pageSize, fromDate, toDate, direction, search, autoView, contoFiltro]));
   const eliminabili = selezione.selezionate.filter((e) => !perchePrimaNotaNonEliminabile(e));
   const escluse = selezione.selezionate.flatMap((e) => {
@@ -204,7 +204,7 @@ function PrimaNotaInner() {
   });
   const [erroriEliminazione, setErroriEliminazione] = useState<Array<{ nome: string; motivo: string }>>([]);
   const eliminaSelezionate = async () => {
-    if (removeMany.isPending || eliminabili.length === 0) return;
+    if (!ledgerAccess.remove || removeMany.isPending || eliminabili.length === 0) return;
     const righe = [...eliminabili];
     const somma = (verso: string) => righe.filter((r) => r.direction === verso).reduce((n, r) => n + Number(r.amount), 0);
     if (!await confirm({ title: t("Eliminare {n} registrazioni?", { n: righe.length }), description: `${t("Entrate: {entrate}. Uscite: {uscite}.", { entrate: formatCurrency(somma("entrata")), uscite: formatCurrency(somma("uscita")) })} ${escluse.length ? `${t("{n} righe collegate a documenti restano escluse.", { n: escluse.length })} ` : ""}${t("Il saldo dei costi e delle fatture verrà ricalcolato. Eliminando un pagamento si elimina anche l’eventuale storno collegato; eliminando solo uno storno si ripristina l’effetto del pagamento originale. L’eliminazione è definitiva.")}`, confirmLabel: t("Elimina registrazioni"), variant: "destructive" })) return;
@@ -214,7 +214,7 @@ function PrimaNotaInner() {
     setErroriEliminazione(esito.errori.map((e) => ({ nome: e.riga.description, motivo: e.motivo })));
   };
   const eliminaSingola = async (riga: PrimaNotaEntry) => {
-    if (remove.isPending || removeMany.isPending) return;
+    if (!ledgerAccess.remove || remove.isPending || removeMany.isPending) return;
     const effetto = riga.cost_id
       ? riga.reversal_of
         ? t("Eliminando questo storno si ripristina l’effetto del pagamento originale sul costo.")
@@ -395,6 +395,7 @@ function PrimaNotaInner() {
   // come nel pannello navy delle Commesse.
   const eurTondo = (v: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
   const testoSaldo = isSaldoLoading ? "…" : saldoError && !saldo ? "—" : undefined;
+  if (!ledgerAccess.read) return <div role="status" className="p-6">{t("Accesso non consentito")}</div>;
   return (
     <div className="space-y-3">
       <AllineamentoPrimaNota company={effectiveCompany?.id} open={allineaAperto} onOpenChange={setAllineaAperto} />
@@ -453,9 +454,9 @@ function PrimaNotaInner() {
           </DropdownMenu>
           {/* Solo da computer: la tabella con le colonne c'è da lg in su. */}
           <span className="hidden lg:inline-flex"><SceltaColonne colonne={colonnePrimaNota} /></span>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
+          <DropdownMenu><DropdownMenuTrigger asChild><Button disabled={!ledgerAccess.create} size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuItem onSelect={() => setNewOpen(true)}>{t("Movimento di cassa o banca")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { if (ledgerAccess.create) setNewOpen(true); }}>{t("Movimento di cassa o banca")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate(`/azienda/contabilita-generale?vista=scritture&nuova=scrittura&anno=${fromDate.slice(0, 4)}`)}>{t("Scrittura Dare/Avere · stipendi e altri costi")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -600,7 +601,7 @@ function PrimaNotaInner() {
       {/* Sul telefono niente selezione multipla: le eliminazioni in blocco si fanno da computer. */}
       {/* Da computer la casella «tutta la pagina» sta nell'intestazione della tabella (25/11/2026):
           la barra compare quando c'è qualcosa di selezionato. */}
-      {permessi.isAdmin && entries.length > 0 && (selezione.selezionate.length > 0 || (vistaCompatta && !tabella)) && <div className="max-sm:hidden"><BarraSelezioneRighe
+      {ledgerAccess.remove && entries.length > 0 && (selezione.selezionate.length > 0 || (vistaCompatta && !tabella)) && <div className="max-sm:hidden"><BarraSelezioneRighe
         nome={t("i movimenti")} selezionate={selezione.selezionate.length} consentite={eliminabili.length}
         tutte={selezione.tutte} parziale={selezione.parziale}
         entrate={eliminabili.filter((e) => e.direction === "entrata").reduce((n, e) => n + Number(e.amount), 0)}
@@ -608,7 +609,7 @@ function PrimaNotaInner() {
         azione={t("Elimina selezionate")} inCorso={removeMany.isPending} escluse={escluse}
         onPagina={selezione.pagina} onAzione={() => void eliminaSelezionate()} /></div>}
       <ErroriOperazioneRighe errori={erroriEliminazione} />
-      {permessi.isAdmin && selezione.selezionate.length > 0 && <div className="mb-3 space-y-2">
+      {ledgerAccess.remove && selezione.selezionate.length > 0 && <div className="mb-3 space-y-2">
         {eliminabili.length === 0 && <p className="text-sm text-muted-foreground">{t("Le registrazioni selezionate hanno collegamenti da gestire nella schermata di origine.")}</p>}
         <StornaPagamentiCosto righe={selezione.selezionate} />
       </div>}
@@ -657,7 +658,7 @@ function PrimaNotaInner() {
             </li>
           ) : [r.e].map(e => (
             <li key={e.id} className="flex items-center data-[selected=true]:bg-primary/5" data-selected={selezione.ids.has(e.id)}>
-              {permessi.isAdmin && (
+              {ledgerAccess.remove && (
                 <label className="grid size-11 shrink-0 place-items-center max-sm:hidden">
                   <Checkbox aria-label={t("Seleziona {description}", { description: String(e.description ?? "") })} checked={selezione.ids.has(e.id)}
                     disabled={removeMany.isPending} onCheckedChange={() => selezione.alterna(e.id)} />
@@ -686,7 +687,7 @@ function PrimaNotaInner() {
           <table aria-label={t("Movimenti di prima nota")} className="w-full whitespace-nowrap text-sm [&_td]:px-3 [&_td]:py-2">
             <thead>
               <tr className="border-b bg-muted/50">
-                <th className="w-9 px-3">{permessi.isAdmin
+                <th className="w-9 px-3">{ledgerAccess.remove
                   ? <Checkbox aria-label={t("Seleziona {nome} di questa pagina", { nome: t("i movimenti") })} checked={selezione.tutte ? true : selezione.parziale ? "indeterminate" : false}
                     disabled={removeMany.isPending} onCheckedChange={(v) => selezione.pagina(v === true)} />
                   : <span className="sr-only">{t("Selezione")}</span>}</th>
@@ -729,7 +730,7 @@ function PrimaNotaInner() {
                       setDettaglioId(e.id);
                     }
                   }}>
-                  <td className="p-3" onClick={event => event.stopPropagation()}>{permessi.isAdmin && <Checkbox aria-label={t("Seleziona {description}", { description: String(e.description ?? "") })} checked={selezione.ids.has(e.id)} disabled={removeMany.isPending} onCheckedChange={() => selezione.alterna(e.id)} />}</td>
+                  <td className="p-3" onClick={event => event.stopPropagation()}>{ledgerAccess.remove && <Checkbox aria-label={t("Seleziona {description}", { description: String(e.description ?? "") })} checked={selezione.ids.has(e.id)} disabled={removeMany.isPending} onCheckedChange={() => selezione.alterna(e.id)} />}</td>
                   {(() => {
                     const celle: Record<string, React.ReactNode> = {
                       data: <div className="flex items-center gap-1.5">
@@ -782,10 +783,11 @@ function PrimaNotaInner() {
                     <div className="flex items-center justify-end gap-0.5">
                     <NotaRiga
                       nota={e.notes}
+                      solaLettura={!ledgerAccess.edit}
                       titolo={`${format(new Date(e.entry_date), "dd/MM/yyyy", { locale: dateFnsCampo() })} · ${e.description}`}
                       onSalva={(nota) => updateNotes(e.id, nota)}
                     />
-                    {!perchePrimaNotaNonModificabile(e) && (
+                    {ledgerAccess.edit && !perchePrimaNotaNonModificabile(e) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -797,7 +799,7 @@ function PrimaNotaInner() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {permessi.isAdmin && !perchePrimaNotaNonEliminabile(e) && (
+                    {ledgerAccess.remove && !perchePrimaNotaNonEliminabile(e) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -918,7 +920,7 @@ function PrimaNotaInner() {
           </dl>
           {dettaglio.prima_nota_gruppi && <QuoteDelMovimento gruppo={dettaglio.prima_nota_gruppi} correnteId={dettaglio.id} onApri={setDettaglioId}
             apribile={id => entriesWithBalance.some(e => e.id === id)}
-            puoAnnullare={permessi.isAdmin} onAnnullato={() => setDettaglioId(null)} />}
+            puoAnnullare={ledgerAccess.reverse} onAnnullato={() => setDettaglioId(null)} />}
           {dettaglio.notes && <div><p className="text-xs text-muted-foreground">{t("Note")}</p><p className="whitespace-pre-wrap break-words text-sm">{dettaglio.notes}</p></div>}
           <div className="space-y-3 border-y py-3 text-sm">
             <div>
@@ -936,18 +938,19 @@ function PrimaNotaInner() {
             {perchePrimaNotaNonModificabile(dettaglio) && <p className="text-xs text-muted-foreground">{t("Per correggere importo e data, apri la registrazione di origine.")}</p>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 max-lg:[&>button]:min-h-11">
-            {vistaCompatta && !tabella && <NotaRiga nota={dettaglio.notes} titolo={dettaglio.description}
+            {vistaCompatta && !tabella && <NotaRiga solaLettura={!ledgerAccess.edit} nota={dettaglio.notes} titolo={dettaglio.description}
               onSalva={(nota) => updateNotes(dettaglio.id, nota)} />}
-            {permessi.isAdmin && !perchePrimaNotaNonEliminabile(dettaglio) && <Button variant="destructive" disabled={remove.isPending || removeMany.isPending} onClick={() => void eliminaSingola(dettaglio)}>{t("Elimina registrazione")}</Button>}
-            {permessi.isAdmin && <StornaPagamentiCosto righe={[dettaglio]} onFatto={() => setDettaglioId(null)} />}
+            {ledgerAccess.remove && !perchePrimaNotaNonEliminabile(dettaglio) && <Button variant="destructive" disabled={remove.isPending || removeMany.isPending} onClick={() => void eliminaSingola(dettaglio)}>{t("Elimina registrazione")}</Button>}
+            {ledgerAccess.reverse && <StornaPagamentiCosto righe={[dettaglio]} onFatto={() => setDettaglioId(null)} />}
             {perchePrimaNotaNonModificabile(dettaglio) && <Button variant="outline" onClick={() => apriOrigine(dettaglio)}>{t("Apri origine")}</Button>}
             {dettaglio.documenti_fiscali?.id && <Button variant="outline" onClick={() => navigate(linkFattura(dettaglio.documenti_fiscali!.id, true))}>{t("Apri documento")}</Button>}
-            {perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>}
+            {ledgerAccess.edit && (perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>)}
           </div>
         </DialogContent>}
       </Dialog>
       <NewEntryDialog
-        open={newOpen}
+        scopedAuthorization={ledgerAccess.scoped}
+        open={newOpen && ledgerAccess.create}
         onOpenChange={setNewOpen}
         onConfirm={(_p, richiesta) => {
           if (!richiesta) throw new Error("Richiesta di registrazione mancante");
@@ -956,7 +959,7 @@ function PrimaNotaInner() {
         isPending={create.isPending}
       />
       <NewEntryDialog
-        open={!!daModificare}
+        open={!!daModificare && ledgerAccess.edit}
         entry={daModificare}
         mostraAllegato={modificaDalDettaglio}
         onOpenChange={(v) => { if (!v) { if (modificaDalDettaglio) setDettaglioId(daModificare?.id ?? null); setModificaDalDettaglio(false); setDaModificare(null); } }}

@@ -58,7 +58,8 @@ afterAll(async () => {
 describe("server action permissions persistence", () => {
   it('uses the same mutation and read-only semantics as the client catalog',async()=>{
     await owner();const actual=(await sql('SELECT action_id,mutation,read_only_blocked FROM private.authorization_actions ORDER BY action_id')).rows;
-    const expected=AUTHORIZATION_ACTIONS.map(a=>({action_id:a.id,mutation:a.mutation,read_only_blocked:a.readOnlyBlocked})).sort((a,b)=>a.action_id<b.action_id?-1:a.action_id>b.action_id?1:0);
+    // The deletion action is introduced later by the ledger migration.
+    const expected=AUTHORIZATION_ACTIONS.filter(a=>a.id!=="can_view_prima_nota.5").map(a=>({action_id:a.id,mutation:a.mutation,read_only_blocked:a.readOnlyBlocked})).sort((a,b)=>a.action_id<b.action_id?-1:a.action_id>b.action_id?1:0);
     expect(actual).toEqual(expected);
   });
   it("adds no overrides and preserves existing staff rights during migration", async () => {

@@ -72,12 +72,12 @@ interface ArgomentiRpc {
   p_impronta: string | null; p_conferma: boolean; p_anteprima: boolean;
 }
 // Contratto puntuale in attesa dei tipi generati. Il JSON ricevuto viene comunque validato.
-const db = supabase as unknown as { rpc: (nome: "prima_nota_registra_manuale", args: ArgomentiRpc) => PromiseLike<{ data: unknown; error: unknown }> };
+const db = supabase as unknown as { rpc: (nome: "prima_nota_registra_manuale" | "authorization_ledger_register", args: ArgomentiRpc) => PromiseLike<{ data: unknown; error: unknown }> };
 
-export async function inviaRegistrazioneManuale(richiesta: RichiestaRegistrazioneManuale, anteprima = false): Promise<EsitoRegistrazioneManuale> {
+export async function inviaRegistrazioneManuale(richiesta: RichiestaRegistrazioneManuale, anteprima = false, scoped = false): Promise<EsitoRegistrazioneManuale> {
   let risposta: { data: unknown; error: unknown };
   try {
-    risposta = await db.rpc("prima_nota_registra_manuale", {
+    risposta = await db.rpc(scoped ? "authorization_ledger_register" : "prima_nota_registra_manuale", {
       p_company: richiesta.companyId, p_request: richiesta.id, p_dati: richiesta.dati,
       p_impronta: richiesta.impronta, p_conferma: richiesta.conferma, p_anteprima: anteprima,
     });

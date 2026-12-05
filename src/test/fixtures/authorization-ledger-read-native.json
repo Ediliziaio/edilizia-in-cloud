@@ -1,0 +1,98 @@
+{
+  "captured": "2026-12-05",
+  "synthetic_dependencies": true,
+  "summary": "CREATE OR REPLACE FUNCTION public.prima_nota_riepilogo_filtrato(p_company_id uuid, p_from_date date DEFAULT NULL::date, p_to_date date DEFAULT NULL::date, p_direction text DEFAULT NULL::text, p_category text DEFAULT NULL::text, p_is_auto boolean DEFAULT NULL::boolean, p_auto_source text DEFAULT NULL::text, p_description_pattern text DEFAULT NULL::text, p_bank_account_id uuid DEFAULT NULL::uuid, p_conto_liquidita_id uuid DEFAULT NULL::uuid, p_account_label_pattern text DEFAULT NULL::text, p_monthly boolean DEFAULT false)\n RETURNS TABLE(mese date, entrate numeric, uscite numeric, saldo numeric, entry_count bigint)\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select t.mese, t.entrate, t.uscite, t.entrate - t.uscite, t.entry_count\n  from (\n    select\n      case when p_monthly then date_trunc('month', e.entry_date::timestamp)::date end as mese,\n      coalesce(sum(e.amount) filter (where e.direction = 'entrata'), 0) as entrate,\n      coalesce(sum(e.amount) filter (where e.direction = 'uscita'), 0) as uscite,\n      count(*) as entry_count\n    from public.prima_nota_entries e\n    where e.company_id = p_company_id\n      and (p_from_date is null or e.entry_date >= p_from_date)\n      and (p_to_date is null or e.entry_date <= p_to_date)\n      and (p_direction is null or e.direction = p_direction)\n      and (p_category is null or e.category = p_category)\n      and (p_is_auto is null or e.is_auto = p_is_auto)\n      and (p_auto_source is null or e.auto_source = p_auto_source)\n      and (p_description_pattern is null or e.description ilike replace(p_description_pattern, '*', '%'))\n      and (p_bank_account_id is null or e.bank_account_id = p_bank_account_id)\n      and (p_conto_liquidita_id is null or e.conto_liquidita_id = p_conto_liquidita_id)\n      and (p_account_label_pattern is null or e.account_label ilike replace(p_account_label_pattern, '*', '%'))\n    group by 1\n  ) t\n  order by t.mese;\n$function$\n",
+  "policies": [
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_delete",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(prima_nota_entries.*), 'delete'::text)",
+      "check": null,
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_insert",
+      "qual": null,
+      "check": "commercial_ancestor_access(company_id, to_jsonb(prima_nota_entries.*), 'create'::text)",
+      "command": "INSERT",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_select",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(prima_nota_entries.*))",
+      "check": null,
+      "command": "SELECT",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_update",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(prima_nota_entries.*), 'edit'::text)",
+      "check": "commercial_ancestor_access(company_id, to_jsonb(prima_nota_entries.*), 'edit'::text)",
+      "command": "UPDATE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "prima_nota_entries_accountant_delete",
+      "qual": "user_can_write_accountant_company(company_id)",
+      "check": null,
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_entries_accountant_insert",
+      "qual": null,
+      "check": "user_can_write_accountant_company(company_id)",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_entries_accountant_update",
+      "qual": "user_can_write_accountant_company(company_id)",
+      "check": "user_can_write_accountant_company(company_id)",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_entries_lettura_authenticated",
+      "qual": "(user_can_read_accountant_company(company_id) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_prima_nota'::text) AS has_permission))))",
+      "check": null,
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_super_admin",
+      "qual": "( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)",
+      "check": null,
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_tenant_delete",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di)))",
+      "check": null,
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_tenant_insert",
+      "qual": null,
+      "check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_prima_nota'::text) AS has_permission)))",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "prima_nota_tenant_update",
+      "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_prima_nota'::text) AS has_permission)))",
+      "check": null,
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    }
+  ]
+}

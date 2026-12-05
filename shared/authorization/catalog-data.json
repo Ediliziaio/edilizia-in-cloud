@@ -1452,6 +1452,18 @@
     "readOnlyBlocked": true
   },
   {
+    "id": "can_view_prima_nota.5",
+    "resource": "Prima Nota e Contabilità",
+    "label": "Eliminare registrazione consentita",
+    "area": "Finanza e contabilità",
+    "legacyView": null,
+    "legacyEdit": null,
+    "mutation": true,
+    "legacySource": "ledger_delete",
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
     "id": "can_view_costs.1",
     "resource": "Costi",
     "label": "Consultare costi aggregati",
