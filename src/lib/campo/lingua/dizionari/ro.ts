@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Costuri și încasări",
+  "Costi contabilizzati": "Costuri contabilizate",
+  "Ricavi contabilizzati": "Venituri contabilizate",
+  "Entrate registrate": "Intrări înregistrate",
+  "Uscite registrate": "Ieșiri înregistrate",
+  "Cerca conto": "Caută cont",
+  "Nessun conto movimentato nei filtri scelti.": "Niciun cont cu mișcări pentru filtrele alese.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Costurile și veniturile urmează înregistrările contabile; intrările și ieșirile urmează casa și băncile, net de stornări și transferuri interne. Reconcilierea bancară rămâne separată.",
+  "Aggiornamento contabile non riuscito": "Actualizarea contabilității nu a reușit",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Înregistrările existente rămân disponibile; ultima actualizare nu s-a încheiat.",
   "PDF non aperto": "PDF-ul nu a fost deschis",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Permite ferestrele pop-up pentru acest site și încearcă din nou.",
   "Apri manutenzione": "Deschide mentenanța",
@@ -71795,5 +71805,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS și rețele sociale), inclusiv cu furnizori și subcontractanți.",
   "Stessa bozza della conversazione": "Aceeași ciornă a conversației",
   "Torna alla conversazione": "Înapoi la conversație",
+  "Conto di costo salvato": "Contul de cheltuieli a fost salvat",
 };
 export default dizionario;

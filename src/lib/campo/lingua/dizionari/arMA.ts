@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "التكاليف والتحصيلات",
+  "Costi contabilizzati": "التكاليف المرحلة",
+  "Ricavi contabilizzati": "الإيرادات المرحلة",
+  "Entrate registrate": "المقبوضات المسجلة",
+  "Uscite registrate": "المدفوعات المسجلة",
+  "Cerca conto": "البحث عن حساب",
+  "Nessun conto movimentato nei filtri scelti.": "لا توجد حركات حسابات مطابقة للفلاتر المختارة.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "تتبع التكاليف والإيرادات القيود المحاسبية؛ وتتبع المقبوضات والمدفوعات حركة الصندوق والبنوك بعد طرح القيود العكسية والتحويلات الداخلية. تبقى المطابقة البنكية منفصلة.",
+  "Aggiornamento contabile non riuscito": "تعذر تحديث المحاسبة",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "تبقى القيود الحالية متاحة؛ لم يكتمل التحديث الأخير.",
   "PDF non aperto": "ما تحلش ملف PDF",
   "Consenti l'apertura dei popup per questo sito e riprova.": "سمح بالنوافذ المنبثقة لهاد الموقع وعاود جرّب.",
   "Apri manutenzione": "حل الصيانة",
@@ -71660,5 +71670,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(الإيميل، واتساب، SMS والشبكات الاجتماعية)، حتى مع الموردين والمقاولين الفرعيين.",
   "Stessa bozza della conversazione": "نفس المسودة ديال المحادثة",
   "Torna alla conversazione": "رجع للمحادثة",
+  "Conto di costo salvato": "تم حفظ حساب التكلفة",
 };
 export default dizionario;

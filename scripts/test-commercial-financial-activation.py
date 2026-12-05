@@ -137,7 +137,7 @@ def assert_rollback_fixture(body):
   if statement.startswith('ROLLBACK')and not re.match(r'^ROLLBACK TO\b',statement):raise ValueError('Fixture early rollback')
 
 def financial_fixture_name(fixture):
- allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql','master-conto-generale-contracts.sql'}
+ allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql','master-conto-generale-contracts.sql','master-audit-conti-rettifica.sql','master-conti-fornitore-contracts.sql'}
  return fixture.name if fixture.name in allowed else 'custom_activation_contract'
 
 def fixture_schema_diagnostics(stderr):
@@ -151,6 +151,12 @@ def run_financial_contracts(sql,fixtures):
  prepared=[]
  for fixture in fixtures:
   body=fixture.read_text()
+  if fixture.name=='master-audit-conti-rettifica.sql':
+   marker='/* EIC_AUDIT_REPAIR_COMMAND */'
+   if body.count(marker)!=1:raise RuntimeError('Synthetic maintenance fixture marker changed')
+   command=(ROOT/'scripts/sql/audit-conti-rettifica-verificata.sql').read_text()
+   assert_rollback_fixture('BEGIN;'+command+'ROLLBACK;')
+   body=body.replace(marker,command)
   try:assert_rollback_fixture(body)
   except ValueError:
    print(json.dumps({'ok':False,'stage':'post_replay_arcore_real_activation','fixture':financial_fixture_name(fixture),'contract':'fixture_isolation_not_proven','context_withheld':True}),flush=True)
@@ -190,7 +196,7 @@ anchor="        stage = 'post_replay_guards'"
 if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
 hook=r"""        stage = 'post_replay_arcore_real_activation'
-        run_financial_contracts(sql,[Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql', ROOT/'scripts/fixtures/master-imported-pn-provenance-contracts.sql', ROOT/'scripts/fixtures/master-conto-generale-contracts.sql'])
+        run_financial_contracts(sql,[Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql', ROOT/'scripts/fixtures/master-imported-pn-provenance-contracts.sql', ROOT/'scripts/fixtures/master-conto-generale-contracts.sql', ROOT/'scripts/fixtures/master-audit-conti-rettifica.sql', ROOT/'scripts/fixtures/master-conti-fornitore-contracts.sql'])
         print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
 """
 # Original __file__ preserves canonical ROOT and official platform extraction.

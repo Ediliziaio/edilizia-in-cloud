@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Costes y cobros",
+  "Costi contabilizzati": "Costes contabilizados",
+  "Ricavi contabilizzati": "Ingresos contabilizados",
+  "Entrate registrate": "Entradas registradas",
+  "Uscite registrate": "Salidas registradas",
+  "Cerca conto": "Buscar cuenta",
+  "Nessun conto movimentato nei filtri scelti.": "No hay movimientos de cuentas con estos filtros.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Los costes e ingresos siguen los asientos contables; las entradas y salidas siguen la caja y los bancos, netas de anulaciones y transferencias internas. La conciliación bancaria permanece separada.",
+  "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
   "PDF non aperto": "No se ha abierto el PDF",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Permite las ventanas emergentes para este sitio y vuelve a intentarlo.",
   "Apri manutenzione": "Abrir mantenimiento",
@@ -71661,5 +71671,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS y redes sociales), también con proveedores y subcontratistas.",
   "Stessa bozza della conversazione": "El mismo borrador de la conversación",
   "Torna alla conversazione": "Volver a la conversación",
+  "Conto di costo salvato": "Cuenta de gastos guardada",
 };
 export default dizionario;

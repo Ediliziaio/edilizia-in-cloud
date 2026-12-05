@@ -1,3 +1,5 @@
+import type { ContoDocumento } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { scadenzaDaFonte } from "@/lib/finance/fontiScadenzario";
 import { commesseScadenza } from "@/lib/finance/commesseScadenza";
 import { Fragment, useMemo } from "react";
@@ -31,6 +33,7 @@ import { EmailAlCliente } from "@/components/fatturazione/StoricoEmailDocumento"
 
 interface Props {
   scadenze: Scadenza[];
+  contiDocumenti?: { data?: ContoDocumento[]; isFetching: boolean; isError: boolean; refetch: () => unknown };
   /** Elenco vuoto ma altrove ci sono righe: un rimando invece del solo «Nessuna scadenza». */
   rimandoVuoto?: { testo: string; onClick: () => void };
   onMarkPaid: (s: Scadenza) => void;
@@ -80,7 +83,7 @@ const monthLabel = (d: Date | null) => {
 interface TotaliMese { incassi: number; pagamenti: number; apertoIn: number; apertoOut: number }
 
 
-export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti }: Props) {
+export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, contiDocumenti = { data: [], isFetching: false, isError: false, refetch: () => {} } }: Props) {
   const mostrate = colonne ?? colonneVisibili(DEF_SCADENZE);
   const tTesto = useT();
   const azionePagamento = (s: Scadenza) => pagaSulPosto?.(s) ? tTesto("Paga") : scadenzaDaFonte(s) ? tTesto("Apri fonte") : s.direction === "entrata" ? tTesto("Incassa") : tTesto("Paga");
@@ -297,6 +300,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 </td>,
                     controparte: <td key="controparte"><span className="block max-w-[130px] truncate xl:max-w-[160px] min-[1800px]:max-w-[220px]" title={controparte ?? undefined}>{controparte ?? <span className="text-muted-foreground">—</span>}</span></td>,
                     descrizione: <td key="descrizione" className="w-full min-w-[186px] max-w-0"><span className="flex min-w-0 items-center gap-1.5">{onRowClick ? <button type="button" className="block min-w-0 truncate text-left font-medium hover:underline" title={s.description} onClick={e => { e.stopPropagation(); onRowClick(s); }}>{s.description}</button> : <span className="block min-w-0 truncate font-medium" title={s.description}>{s.description}</span>}<BadgeEffetti effetti={effettiRiga} /></span></td>,
+                    conto: <td key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" ? d.id === s.invoice_id : d.id === s.fattura_ricevuta_id || (!!s.cost_id && d.costo_id === s.cost_id))} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></td>,
                     documento: <td key="documento">
                   <span className="block max-w-[150px] truncate font-mono text-xs min-[1800px]:max-w-[260px]" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
                     {[commesse, documento].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}

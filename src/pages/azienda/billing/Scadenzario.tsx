@@ -1,3 +1,4 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
@@ -482,6 +483,7 @@ function ScadenzarioContenuto() {
     pezzoNomeFile(filterFornitore?.label), pezzoNomeFile(filterCommessa?.label.split(" · ")[0])].filter(Boolean).join("_");
 
   const filtered = ricercaInAttesa || dateInvertite ? [] : scadenze;
+  const contiDocumenti = useContiDocumenti(companyId, { ricevute: filtered.flatMap(s => s.fattura_ricevuta_id ? [s.fattura_ricevuta_id] : []), emesse: filtered.flatMap(s => s.invoice_id ? [s.invoice_id] : []), costi: filtered.flatMap(s => s.cost_id ? [s.cost_id] : []) }, colonneScadenze.colonne.some(c => c.chiave === "conto"));
   const selezione = useSelezioneRighe(filtered, JSON.stringify([companyId, page, pageSize, serverFilters, search]));
   const annullabili = selezione.selezionate.filter((s) => !percheScadenzaNonModificabile(s));
   const escluse = selezione.selezionate.flatMap((s) => {
@@ -787,6 +789,7 @@ function ScadenzarioContenuto() {
                 dalle celle del documento. Senza il permesso Fatturazione non torna nulla. */}
             <InviiEmailFatture ids={filtered.map((s) => s.invoice_id ?? null)}>
             <ScadenzarioTable
+              contiDocumenti={contiDocumenti}
               effetti={effettiRiga}
               rimandoVuoto={rimandoVuoto}
               colonne={colonneScadenze.colonne}

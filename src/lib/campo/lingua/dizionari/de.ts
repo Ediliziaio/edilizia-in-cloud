@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Kosten und Zahlungseingänge",
+  "Costi contabilizzati": "Gebuchte Kosten",
+  "Ricavi contabilizzati": "Gebuchte Erlöse",
+  "Entrate registrate": "Erfasste Eingänge",
+  "Uscite registrate": "Erfasste Ausgänge",
+  "Cerca conto": "Konto suchen",
+  "Nessun conto movimentato nei filtri scelti.": "Keine Kontobewegungen für diese Filter.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Kosten und Erlöse folgen den Buchungen; Ein- und Ausgänge folgen den Kassen- und Bankbewegungen, abzüglich Stornos und interner Umbuchungen. Der Bankabgleich bleibt getrennt.",
+  "Aggiornamento contabile non riuscito": "Buchhaltungsaktualisierung fehlgeschlagen",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Bestehende Buchungen bleiben verfügbar; die letzte Aktualisierung wurde nicht abgeschlossen.",
   "PDF non aperto": "PDF konnte nicht geöffnet werden",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Erlauben Sie Pop-ups für diese Website und versuchen Sie es erneut.",
   "Apri manutenzione": "Wartung öffnen",
@@ -71661,5 +71671,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(E-Mail, WhatsApp, SMS und soziale Netzwerke), auch mit Lieferanten und Subunternehmern.",
   "Stessa bozza della conversazione": "Derselbe Gesprächsentwurf",
   "Torna alla conversazione": "Zurück zum Gespräch",
+  "Conto di costo salvato": "Kostenkonto gespeichert",
 };
 export default dizionario;

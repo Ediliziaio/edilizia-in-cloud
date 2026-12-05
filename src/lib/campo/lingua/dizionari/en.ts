@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Costs and receipts",
+  "Costi contabilizzati": "Posted costs",
+  "Ricavi contabilizzati": "Posted revenue",
+  "Entrate registrate": "Recorded inflows",
+  "Uscite registrate": "Recorded outflows",
+  "Cerca conto": "Search account",
+  "Nessun conto movimentato nei filtri scelti.": "No account activity matches these filters.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Costs and revenue follow the accounting entries; inflows and outflows follow cash and bank movements, net of reversals and internal transfers. Bank reconciliation remains separate.",
+  "Aggiornamento contabile non riuscito": "Accounting update failed",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Existing entries remain available; the latest update did not complete.",
   "PDF non aperto": "PDF could not be opened",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Allow popups for this site and try again.",
   "Apri manutenzione": "Open maintenance",
@@ -71661,5 +71671,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS and social), including suppliers and subcontractors.",
   "Stessa bozza della conversazione": "Same conversation draft",
   "Torna alla conversazione": "Back to conversation",
+  "Conto di costo salvato": "Cost account saved",
 };
 export default dizionario;

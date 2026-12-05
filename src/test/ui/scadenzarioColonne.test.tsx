@@ -61,6 +61,7 @@ describe("le colonne dello scadenzario", () => {
       "Scadenza",
       "Cliente / fornitore",
       "Descrizione",
+      "Conto di costo / ricavo",
       "Documento · commessa",
       "Modalità",
       "Importo",
@@ -116,3 +117,8 @@ it("opens desktop rows and keyboard-accessible descriptions without conflating p
   fireEvent.click(desktop.getByRole("button", {name:"Paga"}));expect(pay).toHaveBeenCalledWith(riga);expect(open).toHaveBeenCalledTimes(2);
   fireEvent.click(desktop.getByRole("checkbox",{name:"Seleziona Saldo lavori"}));expect(select).toHaveBeenCalledWith(riga.id);expect(open).toHaveBeenCalledTimes(2);
 });
+
+ it("mostra il conto autorevole della fattura collegata al costo, distinto dalla modalità", () => {
+  render(<ScadenzarioTable scadenze={[{...riga,cost_id:"cost"}]} onMarkPaid={vi.fn()} onCancel={vi.fn()} contiDocumenti={{data:[{id:"received",tipo:"ricevuta",costo_id:"cost",conto:{id:"account",codice:"30.03",descrizione:"Servizi"}}],isFetching:false,isError:false,refetch:vi.fn()}} />);
+  expect(screen.getByText("30.03 · Servizi")).toBeInTheDocument();
+ });

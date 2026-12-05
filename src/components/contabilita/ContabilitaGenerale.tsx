@@ -1,6 +1,7 @@
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { TabellaContabile } from "./TabellaContabile";
+import { RiepilogoConti } from "./RiepilogoConti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { DEF_SCRITTURE, SCRITTURE_A_DESTRA, SCRITTURE_TITOLI } from "@/lib/contabilita/colonneScritture";
@@ -185,7 +186,7 @@ export default function ContabilitaGenerale() {
    */
   useOperationalViewMemory("contabilita", ["vista", "anno", "conto", "iva"]);
   const richiesta = p.params.get("vista");
-  const vista = richiesta === "conti" || richiesta === "giornale" || richiesta === "bilancio" || richiesta === "mastrini" || richiesta === "iva" || richiesta === "fine"
+  const vista = richiesta === "riepilogo" || richiesta === "conti" || richiesta === "giornale" || richiesta === "bilancio" || richiesta === "mastrini" || richiesta === "iva" || richiesta === "fine"
     ? richiesta : "scritture";
   const conti = useConti(companyId);
 
@@ -206,7 +207,7 @@ export default function ContabilitaGenerale() {
       />
       {/* Le viste su una riga sola, come linguette (16/11/2026): prima andavano a capo e sembravano pulsanti d'azione. */}
       <div role="tablist" aria-label={t("Viste della contabilità")} className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1">
-        {([["scritture", "Scritture"], ["giornale", "Libro giornale"], ["mastrini", "Mastrini e partitari"], ["iva", "IVA"], ["bilancio", "Bilancio"], ["fine", "Fine anno e chiusura"], ["conti", "Piano dei conti"]] as const).map(([k, l]) => (
+        {([["riepilogo", "Costi e incassi"], ["scritture", "Scritture"], ["giornale", "Libro giornale"], ["mastrini", "Mastrini e partitari"], ["iva", "IVA"], ["bilancio", "Bilancio"], ["fine", "Fine anno e chiusura"], ["conti", "Piano dei conti"]] as const).map(([k, l]) => (
           <button
             key={k}
             type="button"
@@ -220,10 +221,12 @@ export default function ContabilitaGenerale() {
         ))}
       </div>
       <StatoEsercizio companyId={companyId} anno={p.anno} />
-      {conti.isLoading || conti.isError ? (
+      {!companyId ? <FiscalQueryState loading error={false} onRetry={() => void conti.refetch()} /> : conti.isLoading || conti.isError ? (
         <FiscalQueryState loading={conti.isLoading} error={conti.isError} onRetry={() => void conti.refetch()} />
       ) : (conti.data ?? []).length === 0 ? (
         <PianoVuoto companyId={companyId!} />
+      ) : vista === "riepilogo" ? (
+        <RiepilogoContiCaricato companyId={companyId} anno={p.anno} conti={conti.data!} />
       ) : vista === "conti" ? (
         <PianoDeiConti companyId={companyId!} conti={conti.data!} />
       ) : vista === "mastrini" ? (
@@ -239,6 +242,13 @@ export default function ContabilitaGenerale() {
       )}
     </div>
   );
+}
+
+function RiepilogoContiCaricato({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
+  const scritture = useScritture(companyId, anno);
+  const qc = useQueryClient();
+  if (scritture.isLoading || scritture.isError) return <FiscalQueryState loading={scritture.isLoading} error={scritture.isError} onRetry={() => void scritture.refetch()} />;
+  return <RiepilogoConti key={`${companyId}:${anno}`} scritture={scritture.data ?? []} conti={conti} anno={anno} onRiprova={() => { void scritture.refetch(); void qc.invalidateQueries({ queryKey: chiave(companyId, "conti") }); }} />;
 }
 
 function PianoVuoto({ companyId }: { companyId: string }) {
@@ -397,7 +407,7 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
 const GRUPPI_ORIGINE = [
   ["ricevute", "Fatture ricevute (costi)", ["fattura_ricevuta"]],
   ["emesse", "Fatture emesse (ricavi)", ["fattura_emessa"]],
-  ["movimenti", "Incassi, pagamenti e F24", ["incasso", "incasso_fattura", "incasso_documento", "pagamento", "prima_nota", "f24", "giroconto", "ritenuta_subita"]],
+  ["movimenti", "Incassi, pagamenti e F24", ["incasso", "incasso_fattura", "incasso_documento", "incasso_banca", "pagamento", "pagamento_banca", "prima_nota", "f24", "giroconto", "ritenuta_subita"]],
 ] as const;
 type GruppoOrigine = (typeof GRUPPI_ORIGINE)[number][0] | "tutte" | "altre";
 function gruppoDi(origine: string | null | undefined): Exclude<GruppoOrigine, "tutte"> {
@@ -648,7 +658,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">
           {conFiltri ? tTesto("{anno}: {n} scritture su {totale}", { anno, n: g.scritture, totale: elenco.length }) : tTesto("{anno}: {n} scritture", { anno, n: g.scritture })} · {tTesto("dare {importo}", { importo: euro(g.totaleDare) })} · {tTesto("avere {importo}", { importo: euro(g.totaleAvere) })}
-          {esercizio?.generato_il ? <> · {aggiornataAlle(esercizio.generato_il, tTesto)}</> : null}
+          {esercizio?.generato_il && !esercizio.generato_esito?.errore ? <> · {aggiornataAlle(esercizio.generato_il, tTesto)}</> : null}
         </span>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => apriStampa()}><Printer className="mr-1 h-4 w-4" />{tTesto("Stampa libro giornale · esercizio")}</Button>
@@ -1960,7 +1970,7 @@ interface StatoEsercizioRiga {
   anno: number; chiuso_il: string | null; stampato_fino_al: string | null; generato_il: string | null;
   stampe: Array<{ dal: string; al: string; scritture: number; il: string }>;
   /** L'esito dell'ultima generazione: avvisi (documenti da guardare) ed errori. */
-  generato_esito?: { avvisi?: string[]; errori?: string[]; saltate_solo_testata?: number } | null;
+  generato_esito?: { errore?: string; avvisi?: string[]; errori?: string[]; saltate_solo_testata?: number } | null;
 }
 
 /** «Aggiornata alle 10:15» oggi, «Aggiornata il 09/11 alle 18:52» gli altri giorni (ora italiana). */
@@ -2016,15 +2026,26 @@ function useEsercizio(companyId: string | undefined, anno: number) {
 /** Una riga sopra le viste: l'esercizio è chiuso, o il giornale è stampato in definitivo fino a…. */
 function StatoEsercizio({ companyId, anno }: { companyId: string | undefined; anno: number }) {
   const t = useT();
-  const e = useEsercizio(companyId, anno).data;
-  if (!e || (!e.chiuso_il && !e.stampato_fino_al)) return null;
+  const lettura = useEsercizio(companyId, anno);
+  const [verifica, setVerifica] = useState(false);
+  if (lettura.isError) return <FiscalQueryState loading={false} error onRetry={() => void lettura.refetch()} />;
+  const e = lettura.data;
+  const avviso = e?.generato_esito?.errore ? <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:bg-amber-950/20">
+    <p className="font-medium">{t("Aggiornamento contabile non riuscito")}</p>
+    <p>{t("Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.")}</p>
+    <p>{e.generato_esito.errore}</p>
+    {e.generato_esito.errore.includes("Documenti potenzialmente sovrapposti") && <details onToggle={event => setVerifica(event.currentTarget.open)}><summary className="cursor-pointer font-medium">{t("Documenti da verificare")}</summary>{verifica && <div className="mt-3"><VerificaCollisioniFatture /></div>}</details>}
+  </div> : null;
+  if (!e || (!e.chiuso_il && !e.stampato_fino_al)) return avviso;
   return (
+    <>{avviso}
     <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm">
       <Lock className="h-4 w-4 text-muted-foreground" />
       {e.chiuso_il
         ? t("Esercizio {anno} chiuso il {data}: non si registra più niente con data {anno}.", { anno, data: dataIt(e.chiuso_il.slice(0, 10)) })
         : t("Libro giornale stampato in definitivo fino al {data}: le nuove scritture vanno dopo quel giorno.", { data: dataIt(e.stampato_fino_al!) })}
     </p>
+    </>
   );
 }
 

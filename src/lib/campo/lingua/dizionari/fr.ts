@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Coûts et encaissements",
+  "Costi contabilizzati": "Coûts comptabilisés",
+  "Ricavi contabilizzati": "Produits comptabilisés",
+  "Entrate registrate": "Entrées enregistrées",
+  "Uscite registrate": "Sorties enregistrées",
+  "Cerca conto": "Rechercher un compte",
+  "Nessun conto movimentato nei filtri scelti.": "Aucun mouvement de compte ne correspond aux filtres.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Les coûts et produits suivent les écritures comptables ; les entrées et sorties suivent la caisse et les banques, nettes des contrepassations et virements internes. Le rapprochement bancaire reste séparé.",
+  "Aggiornamento contabile non riuscito": "Échec de la mise à jour comptable",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Les écritures existantes restent consultables ; la dernière mise à jour ne s’est pas terminée.",
   "PDF non aperto": "Le PDF n’a pas pu être ouvert",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Autorisez les fenêtres contextuelles pour ce site et réessayez.",
   "Apri manutenzione": "Ouvrir la maintenance",
@@ -71661,5 +71671,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS et réseaux sociaux), y compris avec les fournisseurs et sous-traitants.",
   "Stessa bozza della conversazione": "Même brouillon de conversation",
   "Torna alla conversazione": "Retour à la conversation",
+  "Conto di costo salvato": "Compte de charges enregistré",
 };
 export default dizionario;

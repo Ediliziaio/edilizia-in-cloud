@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Kostot dhe arkëtimet",
+  "Costi contabilizzati": "Kostot e kontabilizuara",
+  "Ricavi contabilizzati": "Të ardhurat e kontabilizuara",
+  "Entrate registrate": "Hyrjet e regjistruara",
+  "Uscite registrate": "Daljet e regjistruara",
+  "Cerca conto": "Kërko llogari",
+  "Nessun conto movimentato nei filtri scelti.": "Asnjë llogari me lëvizje për filtrat e zgjedhur.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Kostot dhe të ardhurat ndjekin regjistrimet kontabël; hyrjet dhe daljet ndjekin arkën dhe bankat, pas anulimeve dhe transfertave të brendshme. Rakordimi bankar mbetet i veçantë.",
+  "Aggiornamento contabile non riuscito": "Përditësimi i kontabilitetit dështoi",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Regjistrimet ekzistuese mbeten të disponueshme; përditësimi i fundit nuk përfundoi.",
   "PDF non aperto": "PDF-ja nuk u hap",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Lejo dritaret kërcyese për këtë faqe dhe provo përsëri.",
   "Apri manutenzione": "Hap mirëmbajtjen",
@@ -71710,5 +71720,6 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS dhe rrjete sociale), edhe me furnitorë dhe nënkontraktorë.",
   "Stessa bozza della conversazione": "I njëjti draft i bisedës",
   "Torna alla conversazione": "Kthehu te biseda",
+  "Conto di costo salvato": "Llogaria e kostos u ruajt",
 };
 export default dizionario;
