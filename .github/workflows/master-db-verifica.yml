@@ -1,0 +1,22 @@
+name: Master invoices / isolated database verification
+
+# Targeted feedback while developing SQL. The ordinary CI remains mandatory
+# before release. This workflow has no deploy, project keys or hosted database.
+on:
+  push:
+    tags: [verify-master-db-*]
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    name: Complete offline database and financial contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify bounded diagnostics
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner
+      - name: Replay canonical history, Auth, Storage and native financial contracts
+        run: python3 scripts/test-commercial-financial-activation.py

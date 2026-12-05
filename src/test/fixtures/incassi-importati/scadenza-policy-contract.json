@@ -1,0 +1,66 @@
+[
+  {
+    "table_name": "invoices",
+    "polname": "blocco_utente_bloccato",
+    "polcmd": "*",
+    "polpermissive": false,
+    "roles": "{authenticated}",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "table_name": "invoices",
+    "polname": "commercial_ancestor_select",
+    "polcmd": "r",
+    "polpermissive": false,
+    "roles": "{authenticated}",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoices.*))"
+  },
+  {
+    "table_name": "invoices",
+    "polname": "invoices_accountant_select",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": "{authenticated}",
+    "qual": "user_can_read_accountant_company(company_id)"
+  },
+  {
+    "table_name": "invoices",
+    "polname": "invoices_lettura_authenticated",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": "{authenticated}",
+    "qual": "((client_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1\n   FROM orders_visibili o\n  WHERE ((o.id = invoices.order_id) AND (o.customer_id = ( SELECT auth.uid() AS uid))))) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'accountant'::app_role) AS has_role) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_billing'::text) AS has_permission))))"
+  },
+  {
+    "table_name": "scadenze",
+    "polname": "blocco_utente_bloccato",
+    "polcmd": "*",
+    "polpermissive": false,
+    "roles": "{authenticated}",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "table_name": "scadenze",
+    "polname": "commercial_ancestor_select",
+    "polcmd": "r",
+    "polpermissive": false,
+    "roles": "{authenticated}",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(scadenze.*))"
+  },
+  {
+    "table_name": "scadenze",
+    "polname": "scadenze_lettura",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": "{authenticated}",
+    "qual": "(user_can_read_accountant_company(company_id) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND (company_id IN ( SELECT unnest(aziende_con_uno_dei_permessi(ARRAY['can_view_billing'::text, 'can_view_scadenzario'::text, 'can_view_tesoreria'::text, 'can_view_prima_nota'::text, 'can_view_forecast'::text, 'can_view_cruscotto'::text, 'can_view_controllo_gestione'::text, 'can_manage_payments'::text, 'can_view_costs'::text, 'can_view_financial_reports'::text, 'can_view_tickets'::text, 'can_manage_suppliers'::text, 'can_edit_settings_suppliers'::text])) AS unnest))))"
+  },
+  {
+    "table_name": "scadenze",
+    "polname": "scadenze_super_admin",
+    "polcmd": "*",
+    "polpermissive": true,
+    "roles": "{authenticated}",
+    "qual": "( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)"
+  }
+]

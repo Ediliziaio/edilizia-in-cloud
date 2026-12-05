@@ -28,7 +28,7 @@ function documento(cliente:Riga,tipo='fattura'):Riga {
 beforeEach(async()=>{
  m.db=new DbMinimo();m.permesso=true;m.upload.mockReset().mockResolvedValue({data:{},error:null});m.fetch.mockReset().mockResolvedValue(new Response(JSON.stringify({success:true,data:{id:'ID-TRACCIABILE'}}),{status:200}));
  Object.assign(m.db,{auth:{getUser:async():Promise<{data:{user:{id:string}};error:null}>=>({data:{user:{id:'u1'}},error:null})},storage:{from:()=>({upload:m.upload})}});
- m.db.tabelle.anagrafica_azienda=[{...azienda}];m.db.tabelle.documenti_fiscali=[documento(clienti.azienda),{id:'originale',company_id:'c1',numero:'FT 79/26',data_emissione:'2026-11-01'}];
+ m.db.tabelle.anagrafica_azienda=[{...azienda}];m.db.tabelle.documenti_fiscali=[documento(clienti.azienda),{id:'originale',company_id:'c1',tipo:'fattura',stato:'emessa',numero:'FT 79/26',data_emissione:'2026-11-01'}];
  m.db.rpcs.puo_gestire_documento_fiscale=()=>m.permesso;
  m.db.rpcs.claim_documento_per_invio=()=>{const d=m.db.tabelle.documenti_fiscali[0],prev=d.stato;if(!['emessa','rifiutata'].includes(String(prev)))return [{claimed:false,current_stato:prev}];d.stato='in_invio';return [{claimed:true,previous_stato:prev,current_stato:'in_invio'}];};
  m.db.rpcs.incrementa_progressivo_sdi=()=> 'QA00001';
@@ -294,14 +294,15 @@ describe('note di credito TD04 dalla fattura vera (A, B, C; split acceso e spent
   ['C PA split acceso con ritenuta',{cliente:ENTE,anagraficaId:'ana-ente',righeCommessa:RIGHE_COMMESSA,split:true,ritenuta:true}],
  ];
  for(const [nome,sc] of casi)it(nome,async()=>{
-  const fattura:Riga={...fatturaDaCommessa(sc),id:'originale'};m.fatturaPerNota={...fattura,numero:'FT 100/26'};
-  m.db.tabelle.documenti_fiscali[1]=m.fatturaPerNota;
+  const fattura=fatturaDaCommessa(sc);m.fatturaPerNota={...fattura,id:'originale',numero:'FT 100/26'};
+  m.db.tabelle.documenti_fiscali[1]={...m.fatturaPerNota};
   const nc=await creaNotaCredito('originale','totale');
   const doc={...nc,id:'d1',company_id:'c1',stato:'emessa',numero:'NC 7/26',data_emissione:'2026-11-15',documento_correlato_id:'originale',scadenze_pagamento:[{data_scadenza:'2026-12-15',importo:nc.totale_da_pagare,metodo_pagamento:'MP05'}]};
   const {xml,d}=await inviaEControlla(doc as Riga);
   expect(t(d,'TipoDocumento')).toEqual(['TD04']);
   expect(t(d,'FormatoTrasmissione')).toEqual([sc.cliente.tipo_cliente==='PA'?'FPA12':'FPR12']);
-  expect(xml).toContain('<DatiFattureCollegate><IdDocumento>FT 100/26</IdDocumento><Data>2026-11-15</Data>');
+  expect(xml).toContain('<DatiFattureCollegate><IdDocumento>FT 100/26</IdDocumento>');
+  expect(t(d.getElementsByTagName('DatiFattureCollegate')[0],'Data')).toEqual([String(fattura.data_emissione)]);
   expect(t(d,'ImportoTotaleDocumento')).toEqual([Number(fattura.totale_documento).toFixed(2)]);
   expect(Number(t(d,'ImportoPagamento')[0])).toBeCloseTo(Number(fattura.totale_da_pagare),2);
   expect(t(d,'EsigibilitaIVA').every((e)=>e===(sc.split?'S':'I'))).toBe(true);

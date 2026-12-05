@@ -66,16 +66,16 @@ export class AutosalvaNota {
     return this.richiesta;
   };
   private async esegui() {
-    let tentata = false;
+    let scritturaRiuscita = false;
     try {
       while (this.snapshot.testo !== (this.base ?? "") && this.snapshot.stato !== "conflitto") {
         const testo = this.snapshot.testo;
         this.aggiorna({ stato: "salvataggio" });
-        tentata = true;
         if (!await this.scrivi({ base: this.base, testo })) {
           this.aggiorna({ stato: "conflitto" });
           return;
         }
+        scritturaRiuscita = true;
         this.base = testo === "" ? null : testo;
         this.aggiorna({ salvato: this.base });
       }
@@ -83,7 +83,12 @@ export class AutosalvaNota {
     } catch {
       this.aggiorna({ stato: "errore" });
     } finally {
-      if (tentata && this.snapshot.stato !== "errore") this.terminata();
+      // Un flush vuoto (montaggio/cleanup) non ha cambiato il server. Evitare
+      // il refetch impedisce anche di sovrascrivere una mutazione concomitante
+      // con una lettura partita prima di quella mutazione.
+      // Se una prima scrittura è riuscita, va pubblicata anche se la successiva
+      // fallisce o incontra un conflitto: la bozza rimane comunque conservata.
+      if (scritturaRiuscita) this.terminata();
     }
   }
 }

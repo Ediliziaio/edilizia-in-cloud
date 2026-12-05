@@ -92,6 +92,33 @@ describe("fabbisogno della commessa: fornitori proposti con le prove", () => {
     pagina();
     await waitFor(() => expect(stato.chieste.listino_fornitore_voci).toMatch(/prezzo, sconto_pct/));
   });
+  it("lo storico ODA mostra il netto canonico per unità, comprensivo degli sconti finali", async () => {
+    const prima = tabelle.purchase_order_items;
+    tabelle.purchase_order_items = [{ ...(prima[0] as object), quantity: 10, line_total: 25, price_pending: false }];
+    try {
+      pagina();
+      const riga = (await screen.findByTitle(NOME)).closest("li")!;
+      await waitFor(() => expect(riga).toHaveTextContent("+1 altro"));
+      fireEvent.click(within(riga).getByRole("button", { name: /Dettagli di/ }));
+      const elenco = within(riga).getByRole("list", { name: /Fornitori proposti per/ });
+      expect(elenco).toHaveTextContent(/Edilcommerciale.*2,50\s?€\/m/);
+      expect(stato.chieste.purchase_order_items).toContain("line_total, price_pending");
+    } finally { tabelle.purchase_order_items = prima; }
+  });
+  it.each([{ line_total: 0, price_pending: false }, { line_total: 25, price_pending: true }])("netto zero o pendente non ripropone il lordo storico: %j", async valori => {
+    const prima = tabelle.purchase_order_items;
+    tabelle.purchase_order_items = [{ ...(prima[0] as object), quantity: 10, ...valori }];
+    try {
+      pagina();
+      const riga = (await screen.findByTitle(NOME)).closest("li")!;
+      await waitFor(() => expect(riga).toHaveTextContent("+1 altro"));
+      fireEvent.click(within(riga).getByRole("button", { name: /Dettagli di/ }));
+      const elenco = within(riga).getByRole("list", { name: /Fornitori proposti per/ });
+      const voce = within(elenco).getAllByRole("listitem").find(v => v.textContent?.includes("Edilcommerciale"))!;
+      expect(voce).not.toHaveTextContent(/6,00\s?€/);
+      if (valori.price_pending) expect(voce).not.toHaveTextContent(/2,50\s?€/);
+    } finally { tabelle.purchase_order_items = prima; }
+  });
 
   it("se listini o ordini non si leggono lo dice, invece di non proporre niente in silenzio", async () => {
     stato.rotta = "purchase_order_items";

@@ -1,3 +1,5 @@
+import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
+import { importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
@@ -31,7 +33,6 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { MonthlyTimeline } from "@/components/fatturazione/MonthlyTimeline";
 import { RiepilogoFatture } from "@/components/fatturazione/RiepilogoFatture";
 import { CompletezzaFatture } from "@/components/fatturazione/CompletezzaFatture";
-import { StatoBadge } from "@/components/fatturazione/StatoBadge";
 import { useEmesseSenzaIncasso } from "@/components/fatturazione/EmesseSenzaIncasso";
 import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { SegnaPagataDialog } from "@/components/fatturazione/SegnaPagataDialog";
@@ -1120,7 +1121,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                         {doc.ddt_fatturato ? tr("Fatturato") : doc.ddt_fattura_id ? tr("Bozza collegata") : tr("Da fatturare")}
                       </span>
                     ) : (
-                      <StatoBadge stato={doc.stato} className="px-1.5 py-0 text-[10px] [&>svg]:hidden" />
+                      <StatoSaldoDocumento documento={doc} className="px-1.5 py-0 text-[10px] [&>svg]:hidden" />
                     )}
                   </div>
                 </div>
@@ -1224,7 +1225,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                       {/* Stato */}
                       <TableCell>
                         {isDdt && !isTrash ? (
-                          <div className="flex flex-wrap items-center gap-1"><StatoBadge stato={doc.stato} className="text-[10px]"/>
+                          <div className="flex flex-wrap items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
                           <Badge className={cn("text-[10px]", ddtFatturato ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200")}>
                             {ddtFatturato ? tr("✓ Fatturato") : doc.ddt_fattura_id ? tr("Bozza collegata") : tr("⏳ Da fatturare")}
                           </Badge></div>
@@ -1233,13 +1234,13 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                           // quando c'è (una fattura può essere pagata e mai inviata).
                           <div className="flex flex-wrap items-center gap-1">
                             {["pagata", "parzialmente_pagata", "scaduta", "stornata"].includes(doc.stato) && (
-                              <StatoBadge stato={doc.stato} />
+                              <StatoSaldoDocumento documento={doc} />
                             )}
                             <FaseSdiBadge doc={doc} />
                           </div>
                         ) : (
                           <div className="flex flex-wrap items-center gap-1">
-                            <StatoBadge stato={doc.stato} />
+                            <StatoSaldoDocumento documento={doc} />
                             {doc.origine === "importata" && senzaIncasso?.has(doc.id) && (
                               <span className="whitespace-nowrap text-[10px] font-medium text-amber-700 dark:text-amber-400" title={tr("Segnata incassata senza un incasso registrato, una scadenza incassata o un bonifico abbinato")}>{tr("senza incasso")}</span>
                             )}
@@ -1298,7 +1299,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 <><Clock className="h-3 w-3" /> {tr("Scade in {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</>
                               )}
                             </span>
-                          ) : doc.stato === "pagata" ? (
+                          ) : importataSaldoDaVerificare(doc) ? <span className="text-xs text-amber-700">{tr("Da verificare")}</span> : doc.stato === "pagata" ? (
                             <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="h-3 w-3" /> {tr("Pagata")}
                             </span>

@@ -21,7 +21,7 @@ const COLONNE_ELENCO = [
   "sdi_file_xml_url", "trasmissione", "imponibile_totale", "iva_totale", "totale_documento", "totale_da_pagare",
   "importo_pagato", "pagato_at", "documento_correlato_id", "ddt_fattura_id", "ddt_fatturato", "note_documento",
   "deleted_at", "created_at", "updated_at", "note_interne", "metodo_pagamento_nome", "ordine_id", "pdf_url",
-  "stornato", "elenco_allegati", "elenco_incasso", "elenco_prossima_scadenza", "commesse",
+  "stornato", "elenco_allegati", "elenco_incasso", "elenco_prossima_scadenza", "commesse", "incasso_esterno_da_verificare",
 ].join(",");
 
 // ─── Filters ──────────────────────────────────────────────────
@@ -63,6 +63,7 @@ export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
     company_id: row.company_id as string,
     origine: (row.origine as DocumentoFiscale["origine"]) ?? "nativa",
     external_provider: row.external_provider as string | undefined,
+    incasso_esterno_da_verificare: row.incasso_esterno_da_verificare === true,
     commesse: (row.commesse ?? []) as DocumentoFiscale["commesse"],
     elenco_allegati: row.elenco_allegati == null ? undefined : Number(row.elenco_allegati),
     elenco_incasso: row.elenco_incasso as string | undefined,

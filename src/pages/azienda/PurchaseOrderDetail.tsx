@@ -1,3 +1,4 @@
+import { OdaScontoFinale } from "@/components/orders/OdaScontoFinale";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CLASSE_DIALOG_CONFRONTO } from "@/components/acquisti/RiepilogoConfronto";
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
@@ -588,6 +589,7 @@ function ContenutoPurchaseOrderDetail() {
                 {order.status !== "bozza" && ` ${t("Se l’ordine cambia, prepara una nuova email dalle azioni rapide.")}`}
               </p>
             )}
+            {!senzaPrezzi && <OdaScontoFinale order={order} items={items} editable={isEditable} />}
             <div className="border-t border-slate-100">
               {isItemsLoading ? (
                 <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
