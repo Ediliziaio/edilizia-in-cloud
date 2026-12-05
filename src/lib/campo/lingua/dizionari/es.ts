@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Para anular este movimiento también se requieren permisos sobre los registros de origen.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "No tienes permiso para gestionar las reglas y el asistente de correo.",
+  "Operazione email non autorizzata.": "Operación de correo no autorizada.",
+  "Non hai il permesso di modificare questa connessione.": "No tienes permiso para modificar esta conexión.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "No tienes permiso para conectar o actualizar este buzón.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "Activa la consulta de pedidos antes de guardar estos permisos.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "Para modificar, cerrar, cambiar el cliente, asignar o enviar un pedido a la papelera también se requiere «Consultar lista y detalle».",
   "Seleziona operazioni": "Seleccionar operaciones",
   "Tutte le attività visibili": "Todas las actividades visibles",
   "Selezione rapida": "Selección rápida",

@@ -8,6 +8,7 @@ import { parseActionPolicy } from "../../../shared/authorization/policy";
 import {
   diffActionPolicies,
   editActions,
+  orderConsultationIssues,
 } from "../../../shared/authorization/editor";
 import type { ActionBinding } from "../../../shared/authorization/types";
 const binding: ActionBinding = {
@@ -92,5 +93,60 @@ describe("authorization editor batching and comparison", () => {
       [read]: { decision: "inherit", scope: "legacy" },
     });
     expect(after.actions).toEqual({});
+  });
+});
+
+describe("order consultation prerequisites", () => {
+  const empty = () => parseActionPolicy(null);
+  const rules = (
+    actions: Record<string, { decision: string; scope: string }>,
+  ) => parseActionPolicy({ version: 1, actions });
+  const allow = { decision: "allow", scope: "company" };
+  const deny = { decision: "deny", scope: "company" };
+  it("leaves every unchanged configuration intact, including older explicit grants", () => {
+    const old = rules({ [edit]: allow });
+    expect(orderConsultationIssues(old, old, false)).toEqual([]);
+    expect(orderConsultationIssues(empty(), empty(), false)).toEqual([]);
+  });
+  it("blocks a new edit/trash grant without consultation and keeps creation independent", () => {
+    expect(
+      orderConsultationIssues(
+        empty(),
+        rules({ [edit]: allow, [remove]: allow, "can_view_orders.2": allow }),
+        false,
+      ),
+    ).toEqual([edit, remove]);
+    expect(
+      orderConsultationIssues(
+        empty(),
+        rules({ "can_view_orders.2": allow }),
+        false,
+      ),
+    ).toEqual([]);
+  });
+  it("accepts inherited consultation or an explicit consultation grant without rewriting legacy flags", () => {
+    const candidate = rules({ [edit]: allow });
+    expect(orderConsultationIssues(empty(), candidate, true)).toEqual([]);
+    expect(
+      orderConsultationIssues(
+        empty(),
+        rules({ [edit]: allow, [read]: allow }),
+        false,
+      ),
+    ).toEqual([]);
+  });
+  it("reports a read denial that would strand an existing positive command", () => {
+    const old = rules({ [edit]: allow });
+    expect(
+      orderConsultationIssues(
+        old,
+        rules({ [edit]: allow, [read]: deny }),
+        true,
+      ),
+    ).toEqual([edit]);
+    expect(orderConsultationIssues(old, old, false, true)).toEqual([edit]);
+    expect(
+      orderConsultationIssues(old, rules({ [edit]: deny, [read]: deny }), true),
+    ).toEqual([]);
   });
 });

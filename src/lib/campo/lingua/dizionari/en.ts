@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Reversing this transaction also requires permission for the original entries.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "You do not have permission to manage email rules and the assistant.",
+  "Operazione email non autorizzata.": "Email operation not authorized.",
+  "Non hai il permesso di modificare questa connessione.": "You do not have permission to edit this connection.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "You do not have permission to connect or update this mailbox.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "Enable order consultation before saving these permissions.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "Editing, closing, changing the customer, assigning or trashing an order also requires “View list and details”.",
   "Seleziona operazioni": "Select operations",
   "Tutte le attività visibili": "All visible activities",
   "Selezione rapida": "Quick selection",

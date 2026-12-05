@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "L’annulation de ce mouvement nécessite aussi les autorisations relatives aux écritures d’origine.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "Vous n’avez pas l’autorisation de gérer les règles et l’assistant de messagerie.",
+  "Operazione email non autorizzata.": "Opération de messagerie non autorisée.",
+  "Non hai il permesso di modificare questa connessione.": "Vous n’avez pas l’autorisation de modifier cette connexion.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "Vous n’avez pas l’autorisation de connecter ou de mettre à jour cette boîte de messagerie.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "Activez la consultation des commandes avant d’enregistrer ces autorisations.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "Modifier, clôturer, changer le client, attribuer ou mettre une commande à la corbeille nécessite aussi « Consulter la liste et les détails ».",
   "Seleziona operazioni": "Sélectionner les opérations",
   "Tutte le attività visibili": "Toutes les activités visibles",
   "Selezione rapida": "Sélection rapide",

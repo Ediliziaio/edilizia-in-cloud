@@ -121,6 +121,25 @@ const ready = () =>
   screen.findByLabelText("Modificare commessa · Autorizzazione");
 
 describe("official authorization workspace", () => {
+  it("explains an unusable edit grant and accepts consultation in the same draft without changing legacy flags", async () => {
+    const workspace = source();
+    workspace.permissions = { ...workspace.permissions, can_view_orders: false, can_edit_orders: false };
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue(workspace);
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "allow" } });
+    expect(screen.getByText("Completa la consultazione delle commesse prima di salvare queste autorizzazioni.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salva permessi" })).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Consultare elenco e dettaglio · Autorizzazione"), { target: { value: "allow" } });
+    expect(screen.queryByText("Completa la consultazione delle commesse prima di salvare queste autorizzazioni.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][1]).toEqual({});
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][2]).toEqual({
+      [read]: { decision: "allow", scope: "legacy" },
+      [edit]: { decision: "allow", scope: "legacy" },
+    });
+  });
   it("opens the linked email group without changing the saved rights", async () => {
     fixture(
       false,

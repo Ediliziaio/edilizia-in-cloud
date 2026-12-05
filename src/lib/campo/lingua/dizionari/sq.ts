@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Për të anuluar këtë lëvizje duhen edhe lejet për regjistrimet burimore.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "Nuk keni leje të menaxhoni rregullat dhe asistentin e emailit.",
+  "Operazione email non autorizzata.": "Veprimi i emailit nuk lejohet.",
+  "Non hai il permesso di modificare questa connessione.": "Nuk keni leje të ndryshoni këtë lidhje.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "Nuk keni leje të lidhni ose përditësoni këtë kuti postare.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "Aktivizoni shikimin e porosive para se të ruani këto leje.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "Për të ndryshuar, mbyllur, ndryshuar klientin, caktuar ose zhvendosur një porosi në kosh duhet edhe “Shiko listën dhe detajet”.",
   "Seleziona operazioni": "Zgjidh veprimet",
   "Tutte le attività visibili": "Të gjitha aktivitetet e dukshme",
   "Selezione rapida": "Përzgjedhje e shpejtë",

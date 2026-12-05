@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "باش تلغي هاد الحركة، خاصك حتى صلاحيات التسجيلات الأصلية.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "ما عندكش الصلاحية لتدبير قواعد ومساعد البريد الإلكتروني.",
+  "Operazione email non autorizzata.": "عملية البريد الإلكتروني ما مسموحاش.",
+  "Non hai il permesso di modificare questa connessione.": "ما عندكش الصلاحية لتعديل هاد الربط.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "ما عندكش الصلاحية لربط أو تحديث هاد علبة البريد.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "فعّل الاطلاع على الطلبيات قبل حفظ هاد الصلاحيات.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "باش تعدّل أو تسد أو تبدّل الزبون أو تعيّن أو تحط طلبية فالمحذوفات، خاص حتى «الاطلاع على اللائحة والتفاصيل».",
   "Seleziona operazioni": "اختار العمليات",
   "Tutte le attività visibili": "جميع الأنشطة الظاهرة",
   "Selezione rapida": "اختيار سريع",

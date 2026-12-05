@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Stornarea acestei mișcări necesită și permisiuni pentru înregistrările de origine.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "Nu ai permisiunea de a gestiona regulile și asistentul email.",
+  "Operazione email non autorizzata.": "Operațiune email neautorizată.",
+  "Non hai il permesso di modificare questa connessione.": "Nu ai permisiunea de a modifica această conexiune.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "Nu ai permisiunea de a conecta sau actualiza această căsuță poștală.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "Activează consultarea comenzilor înainte de a salva aceste permisiuni.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "Modificarea, închiderea, schimbarea clientului, atribuirea sau mutarea unei comenzi în coș necesită și „Consultarea listei și a detaliilor”.",
   "Seleziona operazioni": "Selectează operațiunile",
   "Tutte le attività visibili": "Toate activitățile vizibile",
   "Selezione rapida": "Selecție rapidă",

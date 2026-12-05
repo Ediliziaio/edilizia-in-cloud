@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { AuthorizationSnapshotError } from "./snapshotError";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import type {
@@ -992,8 +993,8 @@ function parseWorkspace(
 export async function fetchAuthorizationSnapshot(signal?: AbortSignal) {
   let request = client.rpc("authorization_snapshot", {});
   if (signal) request = request.abortSignal(signal);
-  const { data, error } = await request;
-  if (error) throw error;
+  const { data, error, status } = await request;
+  if (error) throw new AuthorizationSnapshotError(error, status);
   return parseAuthorizationSnapshot(data);
 }
 export async function fetchAuthorizationPreview(
@@ -1006,8 +1007,8 @@ export async function fetchAuthorizationPreview(
     _target: userId,
   });
   if (signal) request = request.abortSignal(signal);
-  const { data, error } = await request;
-  if (error) throw error;
+  const { data, error, status } = await request;
+  if (error) throw new AuthorizationSnapshotError(error, status);
   return parseAuthorizationSnapshot(data);
 }
 export async function fetchAuthorizationUser(

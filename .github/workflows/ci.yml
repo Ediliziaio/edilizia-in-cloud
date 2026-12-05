@@ -656,10 +656,38 @@ jobs:
         if: matrix.group == 'core'
         run: bun run check:edge-runtime
 
+      - name: Typecheck all manual email endpoints with frozen dependencies
+        if: matrix.group == 'core'
+        working-directory: scripts/fixtures/edge-runtime
+        run: >-
+          npx --yes deno@2.9.6 check --frozen --lock=deno.lock
+          ../../../supabase/functions/email-ai-assistant/index.ts
+          ../../../supabase/functions/email-ai-ddt-carico/index.ts
+          ../../../supabase/functions/email-ai-deliverability/index.ts
+          ../../../supabase/functions/email-ai-digest/index.ts
+          ../../../supabase/functions/email-ai-estrai-allegato/index.ts
+          ../../../supabase/functions/email-ai-evento/index.ts
+          ../../../supabase/functions/email-ai-l4-draft/index.ts
+          ../../../supabase/functions/email-ai-opportunita/index.ts
+          ../../../supabase/functions/email-ai-scadenza/index.ts
+          ../../../supabase/functions/email-imap-test/index.ts
+          ../../../supabase/functions/email-oauth-callback/index.ts
+          ../../../supabase/functions/email-oauth-start/index.ts
+          ../../../supabase/functions/email-silvio-query/index.ts
+          ../../../supabase/functions/manage-email-domain/index.ts
+          ../../../supabase/functions/send-documento-email/index.ts
+          ../../../supabase/functions/send-invoice-email/index.ts
+          ../../../supabase/functions/send-order-message/index.ts
+          ../../../supabase/functions/send-quote-signature/index.ts
+
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env email-permission-boundary.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts
+
+      - name: Verify email document UI preserves native access and separates read from send
+        if: matrix.group == 'access'
+        run: bunx vitest run --maxWorkers=2 src/test/ui/actionPermissionsEmailDocumentUi.test.tsx
 
       - name: Verify global webhook events, permissions and delivery queue
         if: matrix.group == 'core'

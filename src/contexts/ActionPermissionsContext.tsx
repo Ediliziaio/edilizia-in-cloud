@@ -7,6 +7,7 @@ import {
 } from "@/lib/authorization/api";
 import { AUTHORIZATION_ACTION_BY_ID } from "../../shared/authorization/catalog";
 import { decideFromSnapshot } from "../../shared/authorization/snapshot";
+import { isTemporarySnapshotError } from "@/lib/authorization/snapshotError";
 import type {
   AuthorizationResource,
   AuthorizationResult,
@@ -106,7 +107,16 @@ export function ActionPermissionsProvider({
           return legacyDecision(id, legacyAllowed, resource);
         if (rule.decision === "deny")
           return { allowed: false, reason: "explicit-deny" };
-        if (!companyId || !query.data || query.isError)
+        if (!companyId || !query.data)
+          return { allowed: false, reason: "unavailable-action" };
+        // A temporary background failure must not unmount an authorized page
+        // and erase its draft. Keep only the already verified read; writes
+        // pause and the server independently verifies each subsequent request.
+        if (
+          query.isError &&
+          (AUTHORIZATION_ACTION_BY_ID.get(id)?.mutation !== false ||
+            !isTemporarySnapshotError(query.error))
+        )
           return { allowed: false, reason: "unavailable-action" };
         return decideFromSnapshot(
           query.data,
@@ -128,6 +138,7 @@ export function ActionPermissionsProvider({
       companyId,
       query.data,
       query.isError,
+      query.error,
       query.isPending,
       hasRules,
       userId,

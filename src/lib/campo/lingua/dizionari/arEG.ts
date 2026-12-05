@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "علشان تعكس الحركة دي، لازم كمان صلاحيات القيود الأصلية.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "ما عندكش صلاحية إدارة قواعد البريد الإلكتروني والمساعد.",
+  "Operazione email non autorizzata.": "عملية البريد الإلكتروني مش مسموح بيها.",
+  "Non hai il permesso di modificare questa connessione.": "ما عندكش صلاحية تعديل الاتصال ده.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "ما عندكش صلاحية توصيل أو تحديث صندوق البريد ده.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "فعّل عرض الطلبات قبل حفظ الصلاحيات دي.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "علشان تعدّل أو تقفل أو تغيّر العميل أو تعيّن أو تنقل طلب لسلة المهملات، لازم كمان «عرض القائمة والتفاصيل».",
   "Seleziona operazioni": "اختار العمليات",
   "Tutte le attività visibili": "كل الأنشطة الظاهرة",
   "Selezione rapida": "اختيار سريع",

@@ -61,3 +61,35 @@ export function editActions(
 export function actionDraftFromStored(value: unknown) {
   return parseActionPolicy(value);
 }
+
+/** These commands operate from the order detail. Creation has its own form.
+ * This validates deliberate changes only; opening a legacy configuration is
+ * never a request to normalize or backfill its permissions. */
+export const ORDER_CONSULTATION_DEPENDENTS = new Set([
+  "can_view_orders.3",
+  "can_view_orders.4",
+  "can_view_orders.5",
+  "can_view_orders.6",
+  "can_delete_orders.1",
+]);
+export function orderConsultationIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+  legacyRead: boolean | undefined,
+  legacyReadChanged = false,
+): string[] {
+  const readId = "can_view_orders.1";
+  const read = after.actions[readId];
+  if (
+    read?.decision === "allow" ||
+    ((!read || read.decision === "inherit") && legacyRead !== false)
+  )
+    return [];
+  const readChanged =
+    !sameRule(before.actions[readId], read) || legacyReadChanged;
+  return [...ORDER_CONSULTATION_DEPENDENTS].filter(
+    (id) =>
+      after.actions[id]?.decision === "allow" &&
+      (readChanged || !sameRule(before.actions[id], after.actions[id])),
+  );
+}

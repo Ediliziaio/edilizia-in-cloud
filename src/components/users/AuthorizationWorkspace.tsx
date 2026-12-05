@@ -47,6 +47,7 @@ import {
 import {
   diffActionPolicies,
   editActions,
+  orderConsultationIssues,
 } from "../../../shared/authorization/editor";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type {
@@ -62,6 +63,7 @@ import {
   patchBaseline,
   baselinePermissions,
   baselineReviewChanges,
+  previewBaseline,
   type BaselinePatch,
 } from "@/lib/authorization/baselineEditor";
 import {
@@ -298,6 +300,18 @@ export function AuthorizationWorkspace({
     if (action.readOnlyBlocked && runtime.solaLettura) allowed = false;
     return allowed;
   };
+  const consultationIssues = draft
+    ? orderConsultationIssues(
+        baseline,
+        draft.policy,
+        management?.mode === "delegate"
+          ? undefined
+          : mapDbRowToPermissions(
+              previewBaseline(draft.source.permissions, draft.legacyPatch),
+            ).canViewOrders,
+        Object.hasOwn(draft.legacyPatch, "can_view_orders"),
+      )
+    : [];
   const rows = useMemo(
     () =>
       AUTHORIZATION_ACTIONS.filter(
@@ -428,6 +442,12 @@ export function AuthorizationWorkspace({
         throw new Error(
           "I permessi sono cambiati. Ricarica e confronta le modifiche.",
         );
+      if (consultationIssues.length)
+        throw new Error(
+          t(
+            "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.",
+          ),
+        );
       return saveAuthorizationUser(draft.source, draft.legacyPatch, changes);
     },
     onSuccess: async (result) => {
@@ -522,6 +542,20 @@ export function AuthorizationWorkspace({
             <Button variant="link" onClick={() => setPanel("review")}>
               {t("Confronta")}
             </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {consultationIssues.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t(
+              "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.",
+            )}
+            <span className="mt-1 block text-sm">
+              {consultationIssues
+                .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
+                .join(", ")}
+            </span>
           </AlertDescription>
         </Alert>
       )}
@@ -783,6 +817,14 @@ export function AuthorizationWorkspace({
                     <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
                       {t(
                         "Gestire codici QR imposta le modifiche predefinite: le singole azioni prevalgono. I QR pubblicati restano accessibili dal loro link.",
+                      )}
+                    </p>
+                  )}
+                  {(resource === "Ordini e Commesse" ||
+                    resource === "Elimina Ordini") && (
+                    <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
+                      {t(
+                        "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».",
                       )}
                     </p>
                   )}
@@ -1075,6 +1117,7 @@ export function AuthorizationWorkspace({
               !dirty ||
               concurrent ||
               !!areasIncomplete ||
+              consultationIssues.length > 0 ||
               save.isPending
             }
             onClick={() => save.mutate()}

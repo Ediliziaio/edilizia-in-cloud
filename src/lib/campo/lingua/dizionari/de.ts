@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Zum Stornieren dieser Buchung sind auch Berechtigungen für die ursprünglichen Einträge erforderlich.",
+  "Non hai il permesso di gestire le regole e l’assistente email.": "Sie dürfen die E-Mail-Regeln und den Assistenten nicht verwalten.",
+  "Operazione email non autorizzata.": "E-Mail-Aktion nicht erlaubt.",
+  "Non hai il permesso di modificare questa connessione.": "Sie dürfen diese Verbindung nicht bearbeiten.",
+  "Non hai il permesso di collegare o aggiornare questa casella.": "Sie dürfen dieses Postfach nicht verbinden oder aktualisieren.",
+  "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.": "Aktivieren Sie die Auftragsansicht, bevor Sie diese Berechtigungen speichern.",
+  "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».": "Zum Bearbeiten, Abschließen, Ändern des Kunden, Zuweisen oder Löschen eines Auftrags ist auch „Liste und Details anzeigen“ erforderlich.",
   "Seleziona operazioni": "Aktionen auswählen",
   "Tutte le attività visibili": "Alle sichtbaren Aktivitäten",
   "Selezione rapida": "Schnellauswahl",

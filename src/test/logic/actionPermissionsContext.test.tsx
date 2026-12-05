@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+  cleanup,
+  act,
+  fireEvent,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { AuthorizationSnapshotError } from "@/lib/authorization/snapshotError";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   ActionPermissionsProvider,
@@ -18,6 +27,7 @@ vi.mock("@/lib/authorization/api", () => ({
   fetchAuthorizationPreview: vi.fn(),
 }));
 const id = "can_view_orders.3";
+const readId = "can_view_orders.1";
 const snapshot = () =>
   parseAuthorizationSnapshot({
     user_id: "staff",
@@ -58,6 +68,7 @@ function fixture(
   actionPolicy?: ActionPolicy,
   previewUserId?: string,
   isAdmin = false,
+  children: ReactNode = <Consumer />,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -74,7 +85,7 @@ function fixture(
         userId="staff"
         previewUserId={previewUserId}
       >
-        <Consumer />
+        {children}
       </ActionPermissionsProvider>
     </QueryClientProvider>
   );
@@ -84,6 +95,161 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(snapshot());
   vi.mocked(fetchAuthorizationPreview).mockResolvedValue(snapshot());
+});
+
+const readWritePolicy = () =>
+  parseActionPolicy({
+    version: 1,
+    actions: {
+      [readId]: { decision: "allow", scope: "company" },
+      [id]: { decision: "allow", scope: "company" },
+    },
+  });
+function readWriteSnapshot(read = true) {
+  const result = snapshot();
+  result.companies.company.policy = readWritePolicy();
+  result.companies.company.policy.actions[readId] = {
+    decision: read ? "allow" : "deny",
+    scope: "company",
+  };
+  result.actions[readId] = {
+    ready: true,
+    read_only_blocked: false,
+    scopes: ["legacy", "company"],
+  };
+  return result;
+}
+function ReadGatedEditor() {
+  const { decide } = useActionPermissions();
+  if (!decide(readId, false).allowed) return <p>Accesso non verificato</p>;
+  return (
+    <section aria-label="Commessa aperta">
+      <input aria-label="Bozza" defaultValue="" />
+      <button disabled={!decide(id, false).allowed}>Salva bozza</button>
+    </section>
+  );
+}
+describe("verified read continuity", () => {
+  it("keeps the mounted editor and draft on a temporary background outage, but suspends writes", async () => {
+    vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(
+      readWriteSnapshot(),
+    );
+    const { ui, client } = fixture(
+      readWritePolicy(),
+      undefined,
+      false,
+      <ReadGatedEditor />,
+    );
+    render(ui());
+    const draft = await screen.findByRole("textbox", { name: "Bozza" });
+    fireEvent.change(draft, { target: { value: "Lavoro non ancora salvato" } });
+    vi.mocked(fetchAuthorizationSnapshot).mockRejectedValue(
+      new AuthorizationSnapshotError(
+        { message: "Temporarily unavailable" },
+        503,
+      ),
+    );
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["authorization-snapshot"] });
+    });
+    expect(screen.getByRole("textbox", { name: "Bozza" })).toBe(draft);
+    expect(draft).toHaveValue("Lavoro non ancora salvato");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Salva bozza" }),
+      ).toBeDisabled(),
+    );
+    vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(
+      readWriteSnapshot(),
+    );
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["authorization-snapshot"] });
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Salva bozza" }),
+      ).not.toBeDisabled(),
+    );
+    expect(screen.getByRole("textbox", { name: "Bozza" })).toBe(draft);
+  });
+  it("never admits an initial positive grant without a verified snapshot", async () => {
+    vi.mocked(fetchAuthorizationSnapshot).mockRejectedValue(
+      new AuthorizationSnapshotError({ message: "Offline" }, 0),
+    );
+    const { ui, client } = fixture(
+      readWritePolicy(),
+      undefined,
+      false,
+      <ReadGatedEditor />,
+    );
+    render(ui());
+    await waitFor(
+      () =>
+        expect(client.getQueryCache().getAll()[0].state.status).toBe("error"),
+      { timeout: 3000 },
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Accesso non verificato")).toBeInTheDocument();
+  });
+  it.each([
+    new AuthorizationSnapshotError(
+      { message: "Session expired", code: "PGRST301" },
+      401,
+    ),
+    new AuthorizationSnapshotError(
+      { message: "Access denied", code: "42501" },
+      503,
+    ),
+    new Error("Invalid authorization snapshot"),
+  ])(
+    "fails closed on an authoritative rejection or invalid response: %s",
+    async (error) => {
+      vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(
+        readWriteSnapshot(),
+      );
+      const { ui, client } = fixture(
+        readWritePolicy(),
+        undefined,
+        false,
+        <ReadGatedEditor />,
+      );
+      render(ui());
+      await screen.findByRole("textbox");
+      vi.mocked(fetchAuthorizationSnapshot).mockRejectedValue(error);
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: ["authorization-snapshot"],
+        });
+      });
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox")).not.toBeInTheDocument(),
+      );
+    },
+  );
+  it("immediately applies a confirmed read revocation", async () => {
+    vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(
+      readWriteSnapshot(),
+    );
+    const { ui, client } = fixture(
+      readWritePolicy(),
+      undefined,
+      false,
+      <ReadGatedEditor />,
+    );
+    render(ui());
+    await screen.findByRole("textbox");
+    vi.mocked(fetchAuthorizationSnapshot).mockResolvedValue(
+      readWriteSnapshot(false),
+    );
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["authorization-snapshot"] });
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument(),
+    );
+  });
 });
 afterEach(cleanup);
 describe("shared action context without loading regressions", () => {
