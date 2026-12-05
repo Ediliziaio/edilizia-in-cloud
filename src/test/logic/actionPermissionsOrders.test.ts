@@ -190,10 +190,10 @@ beforeAll(async () => {
  CREATE FUNCTION public.commercial_document_access(c uuid,t text,id uuid,a text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT coalesce((SELECT CASE WHEN a='view' THEN readable ELSE writable END FROM private.order_commercial_boundary WHERE company_id=c AND order_id=id),false)$$;
  GRANT USAGE ON SCHEMA private TO authenticated;
  GRANT EXECUTE ON FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) TO authenticated;
- CREATE TABLE public.order_statuses(id uuid PRIMARY KEY,company_id uuid,name text);
+ CREATE TABLE public.order_statuses(id uuid PRIMARY KEY,company_id uuid,name text,position integer DEFAULT 0,is_support_phase boolean DEFAULT false,is_default boolean DEFAULT false);
  CREATE TABLE public.order_status_history(order_id uuid,status_id uuid,changed_by uuid);
  CREATE TABLE public.order_events(order_id uuid,company_id uuid,event_type text,payload jsonb,actor_id uuid,actor_name text);
- INSERT INTO order_statuses VALUES('ff230000-0000-4000-8000-000000000001','${A}','Da avviare'),('ff230000-0000-4000-8000-000000000002','${A}','In corso'),('ff230000-0000-4000-8000-000000000003','${B}','Stato esterno');
+ INSERT INTO order_statuses(id,company_id,name,position) VALUES('ff230000-0000-4000-8000-000000000001','${A}','Da avviare',0),('ff230000-0000-4000-8000-000000000002','${A}','In corso',1),('ff230000-0000-4000-8000-000000000003','${B}','Stato esterno',0);
  `);
   for (const spec of orderNativeEntrypoints()) {
     const [name, types] = spec.signature.slice(0, -1).split("("),
@@ -424,6 +424,7 @@ beforeAll(async () => {
   ('ff280000-0000-4000-8000-000000000002','${B}','FOREIGN-QUOTE','Privato','foreign@example.test','Altro sito');
   INSERT INTO public.quote_items(quote_id,name,item_type,item_category,quantity,unit_price,unit_of_measure,prezzo_acquisto) VALUES
   ('ff280000-0000-4000-8000-000000000001','Posa sintetica','service','posa',1,100,'ore',20);
+  UPDATE public.staff_permissions SET can_view_preventivi=true WHERE user_id='${AUTH_STAFF}' AND company_id='${A}';
   `);
   await db.exec(
     readFileSync(
@@ -447,6 +448,18 @@ beforeAll(async () => {
   await db.exec(
     readFileSync(
       "supabase/migrations/20290810129500_action_permissions_order_inherited_fastpath.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810130000_action_permissions_order_closure.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810131000_action_permissions_order_quote_source.sql",
       "utf8",
     ),
   );
@@ -1395,6 +1408,40 @@ const convertQuote = (version = 0, quote = QUOTE, company = A) =>
     }),
   ]);
 describe("independent native quote conversion", () => {
+  it(
+    "rejects guessing a quote id with creation authority alone",
+    run(async () => {
+      await q(
+        "UPDATE staff_permissions SET can_view_preventivi=false WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await rejected(
+        "SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)",
+        [A, QUOTE, JSON.stringify({ company_id: A })],
+      );
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM orders WHERE quote_id=$1", [
+          QUOTE,
+        ]),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "preserves the original native source authority when an unrelated override is present",
+    run(async () => {
+      await q(
+        "UPDATE staff_permissions SET can_view_preventivi=false WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await rule({ "can_delete_orders.1": "deny" });
+      expect(await convertQuote()).toMatchObject({
+        success: true,
+        quote_id: QUOTE,
+      });
+    }),
+  );
   it(
     "links only unlinked same-company price locks without changing money or status",
     run(async () => {
@@ -2772,6 +2819,125 @@ const changeHeaderStatus = (
     version,
   ]);
 describe("independent native order status command", () => {
+  it(
+    "keeps independent native activity progression under a manual reopening denial",
+    run(async () => {
+      await q(
+        "UPDATE orders SET current_status_id='ff230000-0000-4000-8000-000000000002' WHERE id=$1",
+        [O],
+      );
+      await rule({ "can_view_orders.4": "deny" });
+      await rejected("SELECT public.authorization_order_status($1,$2,$3,0)", [
+        A,
+        O,
+        "ff230000-0000-4000-8000-000000000001",
+      ]);
+      await q("UPDATE tasks SET status='completed' WHERE order_id=$1", [O]);
+      expect(await value("SELECT status FROM orders WHERE id=$1", [O])).toBe(
+        "completed",
+      );
+    }),
+  );
+  it(
+    "closes and reopens with its own authority while notes, assignments and trash stay denied",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.3": "deny",
+        "can_view_orders.4": "allow",
+      });
+      expect(
+        await value("SELECT public.authorization_order_status_context($1,$2)", [
+          A,
+          O,
+        ]),
+      ).toMatchObject({ order_id: O });
+      await changeHeaderStatus();
+      await changeHeaderStatus("ff230000-0000-4000-8000-000000000001");
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb)",
+        [A, O, JSON.stringify({ internal_notes: "Not closure" })],
+      );
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb)",
+        [A, O, JSON.stringify({ assigned_to: AUTH_STAFF })],
+      );
+      await rejected("SELECT public.authorization_order_trash($1,$2,true)", [
+        A,
+        O,
+      ]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM order_status_history WHERE order_id=$1",
+          [O],
+        ),
+      ).toBe(2);
+    }),
+  );
+  it(
+    "keeps ordinary changes available under a closure denial and fences every final transition",
+    run(async () => {
+      await db.exec(
+        "INSERT INTO order_statuses(id,company_id,name,position) VALUES('ff300000-0000-4000-8000-000000000001','" +
+          A +
+          "','Final',2)",
+      );
+      await activateHeader({
+        "can_view_orders.3": "allow",
+        "can_view_orders.4": "deny",
+      });
+      await changeHeaderStatus();
+      const final = "ff300000-0000-4000-8000-000000000001";
+      await rejected("SELECT public.authorization_order_status($1,$2,$3,0)", [
+        A,
+        O,
+        final,
+      ]);
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb)",
+        [A, O, JSON.stringify({ current_status_id: final })],
+      );
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_edit_orders=true WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await rejected("SELECT public.change_order_status($1,$2,NULL)", [
+        O,
+        final,
+      ]);
+      await rejected("UPDATE orders SET current_status_id=$1 WHERE id=$2", [
+        final,
+        O,
+      ]);
+      expect(
+        await value("SELECT current_status_id FROM orders WHERE id=$1", [O]),
+      ).toBe("ff230000-0000-4000-8000-000000000002");
+    }),
+  );
+  it(
+    "does not turn a closure grant into ordinary workflow authority",
+    run(async () => {
+      await db.exec(
+        "INSERT INTO order_statuses(id,company_id,name,position) VALUES('ff300000-0000-4000-8000-000000000001','" +
+          A +
+          "','Final',2)",
+      );
+      await activateHeader({
+        "can_view_orders.3": "deny",
+        "can_view_orders.4": "allow",
+      });
+      await rejected("SELECT public.authorization_order_status($1,$2,$3,0)", [
+        A,
+        O,
+        "ff230000-0000-4000-8000-000000000002",
+      ]);
+      expect(
+        await changeHeaderStatus("ff300000-0000-4000-8000-000000000001"),
+      ).toMatchObject({ order_id: O });
+    }),
+  );
   it(
     "returns only the current status context for a verified editor",
     run(async () => {

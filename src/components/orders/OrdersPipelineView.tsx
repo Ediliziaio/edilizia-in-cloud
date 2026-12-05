@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChevronsLeft, ChevronsRight, Info } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { type OrderWithDetails, type OrderStatus, getGrossOrderAmount } from "@/lib/orderUtils";
+import {toast} from 'sonner';
 
 interface OrdersPipelineViewProps {
   controls?: React.ReactNode;
@@ -19,6 +20,7 @@ interface OrdersPipelineViewProps {
   orders: OrderWithDetails[];
   statuses: OrderStatus[];
   onStatusChange?: (orderId: string, newStatusId: string) => Promise<void>;
+  canChangeStatus?: (orderId:string,statusId:string)=>boolean;
 }
 
 type Ordinamento = "posa" | "recenti" | "valore";
@@ -88,7 +90,7 @@ const CONFRONTO: Record<Ordinamento, (a: OrderWithDetails, b: OrderWithDetails) 
   valore: perValore,
 };
 
-export function OrdersPipelineView({ orders, statuses, onStatusChange, controls, onMove, onDelete, canEdit, showAmounts }: OrdersPipelineViewProps) {
+export function OrdersPipelineView({ orders, statuses, onStatusChange, canChangeStatus, controls, onMove, onDelete, canEdit, showAmounts }: OrdersPipelineViewProps) {
   const t = useT();
   const [ordinamento, setOrdinamento] = useState<Ordinamento>(leggiOrdinamento);
   const [compresse, setCompresse] = useState<Set<string>>(leggiCompresse);
@@ -159,6 +161,7 @@ export function OrdersPipelineView({ orders, statuses, onStatusChange, controls,
   const destinazioni = statuses.map((status) => ({ id: status.id, label: status.name }));
   const spostaInFase = onStatusChange ? (orderId: string, faseId: string) => {
     if (!destinazioni.some((fase) => fase.id === faseId)) return;
+    if(canChangeStatus && !canChangeStatus(orderId,faseId)){toast.error(t("Non hai il permesso di cambiare questo stato della commessa."));return;}
     // Il salvataggio della fase mostra già il proprio errore all’utente.
     void onStatusChange(orderId, faseId).catch(() => {});
   } : undefined;
@@ -247,6 +250,7 @@ export function OrdersPipelineView({ orders, statuses, onStatusChange, controls,
               status={status}
               orders={ordersByStatus[status.id] || []}
               canDrop={!!spostaInFase}
+              canChangeStatus={canChangeStatus}
               canEdit={canEdit}
               showAmounts={showAmounts}
               destinazioni={destinazioni}
@@ -262,6 +266,7 @@ export function OrdersPipelineView({ orders, statuses, onStatusChange, controls,
               status={{ ...STATO_SENZA, name: t(STATO_SENZA.name) }}
               orders={ordersWithoutStatus}
               canDrop={false}
+              canChangeStatus={canChangeStatus}
               canEdit={canEdit}
               showAmounts={showAmounts}
               destinazioni={destinazioni}

@@ -89,6 +89,8 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditSettingsCustomization: permessi.modifica, isLoading: false }),
 }));
+vi.mock("@/hooks/useFeatureFlags",()=>({useFeatureFlags:()=>({isFeatureEnabled:()=>false})}));
+vi.mock("@/hooks/useCompanyStaffUsers",()=>({useCompanyStaffUsers:()=>({data:[]})}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => db.catena(tabella) } }));
 
 import { PipelineStagesConfig } from "@/components/settings/PipelineStagesConfig";
@@ -282,7 +284,7 @@ describe("le fasi di una pipeline", () => {
     fireEvent.change(screen.getByLabelText("Nome della fase 1"), { target: { value: "Primo contatto" } });
     // (il trascinamento ha una sua zona «status» per i lettori di schermo: si cerca per testo.)
     expect(screen.getByText("Modifiche non salvate").getAttribute("role")).toBe("status");
-    const barra = screen.getByRole("button", { name: "Salva le fasi" }).parentElement as HTMLElement;
+    const barra = screen.getByText("Modifiche non salvate").parentElement as HTMLElement;
     // Resta in vista nello scorrimento: è «sticky» in fondo alla scheda.
     expect(barra.className).toMatch(/sticky/);
     expect(barra.className).toMatch(/bottom-0/);

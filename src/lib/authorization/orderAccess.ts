@@ -1,5 +1,6 @@
 import type { Permissions } from "@/hooks/usePermissions";
 import type { AuthorizationResult } from "../../../shared/authorization/types";
+import type { OrderStatus } from "@/lib/orderUtils";
 
 export const ORDER_ACTIONS = {
   read: "can_view_orders.1",
@@ -70,9 +71,37 @@ export function orderAuthorization(
     read: allowed(ORDER_ACTIONS.read, p.canViewOrders),
     create: allowed(ORDER_ACTIONS.create, p.canEditOrders, true),
     edit,
-    archive: allowed(ORDER_ACTIONS.archive, p.canEditOrders, true),
+    archive: allowed(ORDER_ACTIONS.archive, edit, true),
     customer: allowed(ORDER_ACTIONS.customer, edit, true),
     assign: allowed(ORDER_ACTIONS.assign, edit, true),
     trash: allowed(ORDER_ACTIONS.trash, p.canDeleteOrders, true),
   };
+}
+
+/** Use the same configured final position as the server. Assistance phases
+ * remain outside completion; tied final positions require the same authority. */
+export function orderStatusAction(
+  statuses: Pick<OrderStatus, "id" | "position" | "is_support_phase">[],
+  current: {
+    current_status_id?: string | null;
+    status?: string | null;
+    fulfillment_status?: string | null;
+  },
+  target: string,
+): "edit" | "archive" {
+  const normal = statuses.filter((s) => !s.is_support_phase);
+  const last = normal.length
+    ? Math.max(...normal.map((s) => s.position ?? 0))
+    : null;
+  const before = statuses.find((s) => s.id === current.current_status_id);
+  const after = statuses.find((s) => s.id === target);
+  const closedBefore = before
+    ? !before.is_support_phase && (before.position ?? 0) === last
+    : !["annullato", "cancelled", "canceled"].includes(current.status ?? "") &&
+      (current.fulfillment_status === "completed" ||
+        current.status === "completato");
+  const closedAfter = after
+    ? !after.is_support_phase && (after.position ?? 0) === last
+    : false;
+  return closedBefore || closedAfter ? "archive" : "edit";
 }

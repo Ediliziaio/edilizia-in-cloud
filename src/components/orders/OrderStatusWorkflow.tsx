@@ -16,6 +16,7 @@ interface Props {
   pipelinePhase?: string;
   statusHistory?: VoceStorico[];
   canEdit: boolean;
+  canChangeStatus?: (statusId: string) => boolean;
   onStatusChange?: (statusId: string) => void;
   workProgress?: AvanzamentoLavorazioni;
   /** Chi ha fatto l'ultimo cambio, se si è potuto leggere. */
@@ -29,10 +30,11 @@ const CAMBI_NEL_MENU = 5;
  * Lo stato della commessa nel suo riquadro: si legge il nome, un clic sul nome lo
  * cambia. Sotto, a che fase è arrivata. Chi l'ha cambiato e quando stanno nel menu.
  */
-export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipelineName, pipelinePhase, statusHistory = [], canEdit, onStatusChange, workProgress, ultimoAutore, formatoData }: Props) {
+export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipelineName, pipelinePhase, statusHistory = [], canEdit, canChangeStatus, onStatusChange, workProgress, ultimoAutore, formatoData }: Props) {
   const t = useT();
   const cambia = canEdit ? onStatusChange : undefined;
-  const proposto = cambia ? statoProposto(statuses, currentStatusId, workProgress) : null;
+  const suggerito = cambia ? statoProposto(statuses, currentStatusId, workProgress) : null;
+  const proposto = suggerito && (!canChangeStatus || canChangeStatus(suggerito.id)) ? suggerito : null;
   const ordinati = [...statuses].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const percorso = ordinati.filter((s) => !s.is_support_phase);
   const attuale = ordinati.find((s) => s.id === currentStatusId);
@@ -74,7 +76,7 @@ export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipeli
               const corrente = s.id === currentStatusId;
               const data = visite.get(s.id)?.toLocaleDateString(intlCampo());
               return (
-                <DropdownMenuItem key={s.id} disabled={corrente} onSelect={() => cambia(s.id)} className="gap-2 text-xs">
+                <DropdownMenuItem key={s.id} disabled={corrente || (canChangeStatus && !canChangeStatus(s.id))} onSelect={() => { if (!canChangeStatus || canChangeStatus(s.id)) cambia(s.id); }} className="gap-2 text-xs">
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: s.color || "#64748b" }} aria-hidden="true" />
                   <span className={corrente ? "min-w-0 flex-1 font-semibold" : "min-w-0 flex-1"}>{s.name}{corrente ? ` ${t("(attuale)")}` : ""}</span>
                   {data && <span className="flex shrink-0 items-center gap-0.5 text-[10px] text-muted-foreground"><Check className="h-3 w-3 text-emerald-600" aria-hidden="true" />{data}</span>}

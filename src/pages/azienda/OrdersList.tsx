@@ -31,6 +31,7 @@ import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { orderStatusAction } from "@/lib/authorization/orderAccess";
 import { changeAuthorizedOrderStatus } from "@/lib/authorization/orders";
 import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
@@ -857,7 +858,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
 
   const { mutateAsync: updateOrderStatus } = useMutation({
     mutationFn: async ({ orderId, statusId }: { orderId: string; statusId: string }) => {
-      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      const current=visibleOrders.find(o=>o.id===orderId);
+      if (!orderAccess[orderStatusAction(statuses,{current_status_id:current?.current_status_id},statusId)]) throw new Error(t("Non hai il permesso di cambiare questo stato della commessa."));
       if (orderAccess.scoped) {
         if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
         await changeAuthorizedOrderStatus({ companyId: effectiveCompany.id, orderId, statusId });
@@ -2044,7 +2046,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               orders={allOrdersForPipeline}
               statuses={statuses}
               showAmounts={orderPerms.canViewOrderAmounts}
-              onStatusChange={orderAccess.edit ? handleStatusChange : undefined}
+              canEditPipeline={orderAccess.edit}
+              canChangeStatus={(orderId,target)=>orderAccess[orderStatusAction(statuses,{current_status_id:allOrdersForPipeline.find(o=>o.id===orderId)?.current_status_id},target)]}
+              onStatusChange={orderAccess.edit || orderAccess.archive ? handleStatusChange : undefined}
             />
           ) : (
             <div className="space-y-4 max-sm:space-y-0">
@@ -2062,7 +2066,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 orderCosts={orderCostsMap}
                 costsState={scopeMarginsError || errorePerimetro ? "error" : scopeMarginsPending ? "loading" : "ready"}
                 statuses={statuses}
-                onBulkStatusChange={handleBulkStatusChange}
+                onBulkStatusChange={orderAccess.edit || orderAccess.archive ? handleBulkStatusChange : undefined}
+                canChangeStatus={(orderId,target)=>orderAccess[orderStatusAction(statuses,{current_status_id:visibleOrders.find(o=>o.id===orderId)?.current_status_id},target)]}
                 onBulkDelete={canDeleteOrders ? handleBulkDelete : undefined}
                 isBulkUpdating={isBulkUpdating}
                 visibleColumns={new Set([...visibleColumns].filter(isColumnAllowed))}

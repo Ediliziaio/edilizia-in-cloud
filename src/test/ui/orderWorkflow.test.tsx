@@ -71,6 +71,24 @@ describe("Stato della commessa", () => {
     expect(screen.getByText("In corso")).toBeVisible();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
+  it("il diniego di chiusura disabilita solo lo stato finale e la sua proposta",()=>{
+    const change=draw({workProgress:finite,canChangeStatus:(id:string)=>id!=="c"});
+    expect(screen.queryByRole("button",{name:/Lavorazioni finite/})).not.toBeInTheDocument();
+    apriMenu();
+    const finale=screen.getByRole("menuitem",{name:/Lavori completati/});
+    expect(finale).toHaveAttribute("data-disabled");
+    fireEvent.click(finale);
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("menuitem",{name:/Aperta/}));
+    expect(change).toHaveBeenCalledExactlyOnceWith("a");
+  });
+  it("la sola chiusura consente la proposta finale e lascia disabilitati i cambi intermedi",()=>{
+    const change=draw({workProgress:finite,canChangeStatus:(id:string)=>id==="c"});
+    apriMenu();
+    expect(screen.getByRole("menuitem",{name:/Aperta/})).toHaveAttribute("data-disabled");
+    fireEvent.click(screen.getByRole("menuitem",{name:/Lavori completati/}));
+    expect(change).toHaveBeenCalledExactlyOnceWith("c");
+  });
 
   it("uno stato di assistenza o nessuno stato non hanno la fase", () => {
     draw({ currentStatusId: "h" });

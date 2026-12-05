@@ -209,6 +209,28 @@ BEGIN
 END $quote_persisted$;
 ROLLBACK TO independent_quote;
 RELEASE independent_quote;
+SAVEPOINT independent_closure;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.4';
+UPDATE public.staff_permissions SET can_edit_orders=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_view_orders.4":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $closure$
+DECLARE result jsonb;ver integer;denied boolean:=false;
+BEGIN
+ result:=public.authorization_order_status_context('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030');
+ result:=public.authorization_order_status('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',
+  'af210000-0000-4000-a000-000000000020',(result->>'version')::integer);
+ result:=public.authorization_order_status('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',
+  'af210000-0000-4000-a000-000000000021',(result->>'version')::integer);
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',
+  (result->>'version')::integer,'{"internal_notes":"Not closure authority"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Closure promoted general editing';END IF;
+END $closure$;
+RESET ROLE;
+ROLLBACK TO independent_closure;
+RELEASE independent_closure;
 SAVEPOINT independent_trash;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_delete_orders.1';
 UPDATE public.staff_permissions SET can_edit_orders=false,can_delete_orders=false,

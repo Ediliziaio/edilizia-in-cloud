@@ -56,6 +56,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { orderStatusAction } from "@/lib/authorization/orderAccess";
 import { changeAuthorizedOrderStatus, saveAuthorizedOrder } from "@/lib/authorization/orders";
 import {OrderCustomerChange} from '@/components/orders/OrderCustomerChange';
 import {useCompanyCustomers} from '@/hooks/useCompanyCustomers';
@@ -836,7 +837,7 @@ function OrderDetailInner() {
   // Update status mutation
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatusId: string) => {
-      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (!orderAccess[orderStatusAction(statuses,order??{},newStatusId)]) throw new Error(t("Non hai il permesso di cambiare questo stato della commessa."));
       if (orderAccess.scoped) {
         await changeAuthorizedOrderStatus({ companyId: effectiveCompany!.id, orderId: id!, statusId: newStatusId, version: order?.version });
         return;
@@ -1522,14 +1523,15 @@ function OrderDetailInner() {
     <OrderStatusWorkflow
               key={id}
               orderId={id!}
-              canEdit={orderAccess.edit && !!effectiveCompany?.id}
+              canEdit={(orderAccess.edit || orderAccess.archive) && !!effectiveCompany?.id}
+              canChangeStatus={(target)=>orderAccess[orderStatusAction(statuses,order,target)]}
               workProgress={!phaseProgressLoading && !phaseProgressError ? phaseProgress : undefined}
               statuses={statuses}
               pipelineName={nomePipelineCommessa}
               pipelinePhase={fasePipelineCommessa}
               currentStatusId={order.current_status_id}
               statusHistory={statusHistory}
-              onStatusChange={orderAccess.edit ? handleStatusChange : undefined}
+              onStatusChange={orderAccess.edit || orderAccess.archive ? handleStatusChange : undefined}
               ultimoAutore={ultimoAutoreStato}
               formatoData={formatDateTime}
             />

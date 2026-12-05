@@ -33,6 +33,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("la sola chiusura offre solo la destinazione autorizzata senza il collegamento di modifica",async()=>{
+  const sposta=vi.fn().mockResolvedValue(undefined);
+  render(<MemoryRouter><OrdersPipelineView orders={[ordine]} canEdit={false} showAmounts={false} onStatusChange={sposta}
+    canChangeStatus={(_id,target)=>target==="chiuso"}
+    statuses={[{id:"firmato",name:"Firmato",color:"#2563eb",position:0},{id:"lavori",name:"In lavorazione",color:"#059669",position:1},
+      {id:"chiuso",name:"Chiuso",color:"#777777",position:2}]} /></MemoryRouter>);
+  expect(screen.queryByRole("link",{name:/Modifica commessa/})).not.toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("button",{name:"Sposta commessa DEMO-27"}),{key:"Enter"});
+  expect(await screen.findByRole("menuitem",{name:"Chiuso",exact:true})).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem",{name:"In lavorazione",exact:true})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("menuitem",{name:"Chiuso",exact:true}));
+  expect(sposta).toHaveBeenCalledExactlyOnceWith("commessa","chiuso");
+});
+
 function scheda(order = ordine, showAmounts = true) {
   return render(<MemoryRouter><PipelineDragScope>
     <OrdersPipelineCard order={order} stage="firmato" showAmounts={showAmounts} />

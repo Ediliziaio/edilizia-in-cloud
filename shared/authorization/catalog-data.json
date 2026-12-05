@@ -158,7 +158,7 @@
   {
     "id": "can_view_orders.4",
     "resource": "Ordini e Commesse",
-    "label": "Archiviare commessa",
+    "label": "Chiudere e riaprire commessa",
     "area": "Cantieri e operatività",
     "legacyView": "canViewOrders",
     "legacyEdit": "canEditOrders",

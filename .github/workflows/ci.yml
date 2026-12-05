@@ -1491,6 +1491,9 @@ jobs:
           src/test/ui/orderCustomerChange.test.tsx
           src/test/logic/actionPermissionsOrders.test.ts
           src/test/ui/createOrderActions.test.tsx
+          src/test/ui/orderWorkflow.test.tsx
+          src/test/ui/ordersPipelineCard.test.tsx
+          src/test/ui/pipelineVerita.test.tsx
           src/test/logic/actionPermissionsContext.test.tsx
           src/test/logic/actionPermissionsQrSettings.test.ts
           src/test/logic/actionPermissionsQrClient.test.ts

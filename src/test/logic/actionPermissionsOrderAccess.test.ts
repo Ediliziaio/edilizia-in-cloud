@@ -8,6 +8,7 @@ import {
   canEnterOrderEditing,
   canEnterOrderConsultation,
   canEnterOrderList,
+  orderStatusAction,
 } from "@/lib/authorization/orderAccess";
 import type { AuthorizationResult } from "../../../shared/authorization/types";
 
@@ -24,6 +25,43 @@ const permissions = () => ({
   isLoading: false,
 });
 describe("effective company order actions", () => {
+  it("classifies closure, reopening, assistance and tied configured final positions", () => {
+    const statuses = [
+      { id: "open", position: 0 },
+      { id: "middle", position: 1 },
+      { id: "final", position: 2 },
+      { id: "tied", position: 2 },
+      { id: "support", position: 3, is_support_phase: true },
+    ];
+    expect(
+      orderStatusAction(statuses, { current_status_id: "open" }, "middle"),
+    ).toBe("edit");
+    expect(
+      orderStatusAction(statuses, { current_status_id: "middle" }, "final"),
+    ).toBe("archive");
+    expect(
+      orderStatusAction(statuses, { current_status_id: "final" }, "open"),
+    ).toBe("archive");
+    expect(
+      orderStatusAction(statuses, { current_status_id: "middle" }, "tied"),
+    ).toBe("archive");
+    expect(
+      orderStatusAction(statuses, { current_status_id: "middle" }, "support"),
+    ).toBe("edit");
+    expect(
+      orderStatusAction(statuses, { current_status_id: "support" }, "middle"),
+    ).toBe("edit");
+    expect(orderStatusAction(statuses, { status: "completato" }, "open")).toBe(
+      "archive",
+    );
+    expect(
+      orderStatusAction(
+        statuses,
+        { status: "annullato", fulfillment_status: "completed" },
+        "open",
+      ),
+    ).toBe("edit");
+  });
   it("preserves every inherited capability in all 118 live cohort configurations", () => {
     for (const sample of current.cases) {
       const p = {
