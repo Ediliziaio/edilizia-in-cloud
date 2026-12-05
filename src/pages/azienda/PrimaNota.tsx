@@ -395,7 +395,7 @@ function PrimaNotaInner() {
   // come nel pannello navy delle Commesse.
   const eurTondo = (v: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
   const testoSaldo = isSaldoLoading ? "…" : saldoError && !saldo ? "—" : undefined;
-  if (!ledgerAccess.read) return <div role="status" className="p-6">{t("Accesso non consentito")}</div>;
+  if (!ledgerAccess.read) return <div role="status" className="p-6">{t("Non hai il permesso di consultare questa sezione.")}</div>;
   return (
     <div className="space-y-3">
       <AllineamentoPrimaNota company={effectiveCompany?.id} open={allineaAperto} onOpenChange={setAllineaAperto} />

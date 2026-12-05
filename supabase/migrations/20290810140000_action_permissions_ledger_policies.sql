@@ -8,7 +8,7 @@ GRANT authenticated TO eic_ledger_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_ledger_executor;
 INSERT INTO private.authorization_actions(action_id,resource,label,area,legacy_view,mutation,read_only_blocked)
  VALUES('can_view_prima_nota.5','Prima Nota e Contabilità','Eliminare registrazione consentita',
- 'Finanza e contabilità',NULL,true,true);
+ 'Finanza e contabilità',NULL,true,true) ON CONFLICT(action_id) DO NOTHING;
 
 CREATE FUNCTION private.authorization_ledger_allowed(_snapshot jsonb,_company uuid,_action text)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

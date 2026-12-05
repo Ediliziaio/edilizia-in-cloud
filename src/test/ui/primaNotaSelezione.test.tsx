@@ -106,7 +106,7 @@ it("una restrizione di creazione conserva la modifica esistente", () => {
 });
 it("un rifiuto di lettura non mostra nemmeno dati già presenti nella cache della pagina", () => {
   state.decisions = { "can_view_prima_nota.1": false }; apri();
-  expect(screen.getByRole("status")).toHaveTextContent("Accesso non consentito");
+  expect(screen.getByRole("status")).toHaveTextContent("Non hai il permesso di consultare questa sezione.");
   expect(screen.queryByText("Incasso manuale")).toBeNull();
   expect(screen.queryByRole("button", { name: "Nuova registrazione" })).toBeNull();
 });

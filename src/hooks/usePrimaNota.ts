@@ -286,7 +286,7 @@ export function usePrimaNota(
 
   /** Tutte le righe filtrate (senza paginazione) per l'export CSV completo. */
   const fetchAllForExport = async (): Promise<PrimaNotaEntry[]> => {
-    if (access?.read === false) throw new Error(t("Accesso non consentito"));
+    if (access?.read === false) throw new Error(t("Non hai il permesso di consultare questa sezione."));
     if (!companyId) return [];
     const { data, error } = await applyFilters(
       supabase
@@ -301,7 +301,7 @@ export function usePrimaNota(
   const createMutation = useMutation({
     retry: false,
     mutationFn: async (richiesta: RichiestaRegistrazioneManuale) => {
-      if (access?.create === false) throw new ErroreRegistrazioneManuale(t("Accesso non consentito"), true, "42501");
+      if (access?.create === false) throw new ErroreRegistrazioneManuale(t("Non hai il permesso di consultare questa sezione."), true, "42501");
       if (!companyId || richiesta.companyId !== companyId) throw new ErroreRegistrazioneManuale("Azienda della richiesta non valida", true, "42501");
       const esito = access?.scoped ? await inviaRegistrazioneManuale(richiesta, false, true) : await inviaRegistrazioneManuale(richiesta);
       if (!("invoice_id" in esito)) return { ...esito, allineamento: null as null };
@@ -345,7 +345,7 @@ export function usePrimaNota(
   // Mario», che il movimento di banca non sa.
   const updateNotesMutation = useMutation({
     mutationFn: async ({ id, notes }: { id: string; notes: string | null }) => {
-      if (!companyId || access?.edit === false) throw new Error(t("Accesso non consentito"));
+      if (!companyId || access?.edit === false) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       if (access?.scoped) {
         const { data, error } = await rpc.rpc("authorization_ledger_note", { p_id: id, p_notes: notes });
         if (error) throw error;
@@ -392,7 +392,7 @@ export function usePrimaNota(
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, dati, prima }: { id: string; dati: DatiRegistrazione; prima?: Pick<PrimaNotaEntry, "amount" | "entry_date" | "invoice_id" | "updated_at"> }) => {
-      if (access?.edit === false) throw new Error(t("Accesso non consentito"));
+      if (access?.edit === false) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       const versione = prima?.updated_at;
       const { data, error } = await rpc.rpc(access?.scoped ? "authorization_ledger_edit" : "prima_nota_modifica", { p_id: id, p_dati: { ...dati, ...(versione ? { versione } : {}) } });
       if (error) throw new Error(error.message);
@@ -419,7 +419,7 @@ export function usePrimaNota(
   // Elimina insieme all'incasso della sua fattura: prima la fattura restava «pagata» senza movimento.
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      if (access?.remove === false) throw new Error(t("Accesso non consentito"));
+      if (access?.remove === false) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       const riga = entriesQuery.data?.data.find(r => r.id === id);
       if (!riga) throw new Error("Registrazione non trovata. Ricarica la pagina.");
       const { data, error } = await rpc.rpc(access?.scoped ? "authorization_ledger_remove" : "prima_nota_elimina_registrazione", { p_id: id, p_versione: riga.updated_at ?? null });
@@ -439,7 +439,7 @@ export function usePrimaNota(
 
   const deleteManyMutation = useMutation({
     mutationFn: async (righe: PrimaNotaEntry[]) => {
-      if (access?.remove === false) throw new Error(t("Accesso non consentito"));
+      if (access?.remove === false) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       const eliminate = new Set<string>();
       const selezionate = new Set(righe.map(r => r.id));
       // Lo storno è spesso la prima riga visibile: se c'è anche l'originale,

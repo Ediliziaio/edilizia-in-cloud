@@ -12,7 +12,7 @@ INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
  VALUES('af220000-0000-4000-a000-000000000010','af220000-0000-4000-a000-000000000001','Synthetic','Ledger','ledger-office@example.test',false);
 INSERT INTO public.user_roles(user_id,role) VALUES('af220000-0000-4000-a000-000000000010','company_staff');
 INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati,
- can_view_prima_nota,can_manage_payments,can_view_billing,can_view_order_amounts,can_view_costs,can_view_assigned_only)
+ can_view_prima_nota,can_manage_payments,can_view_billing,can_view_order_amounts,can_view_costs,only_assigned)
  VALUES('af220000-0000-4000-a000-000000000010','af220000-0000-4000-a000-000000000001',false,true,true,true,true,true,true,false);
 INSERT INTO private.commercial_access_serialization(company_id) VALUES('af220000-0000-4000-a000-000000000001'),('af220000-0000-4000-a000-000000000002');
 INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider,created_by)

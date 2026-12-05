@@ -1490,6 +1490,10 @@ jobs:
           src/test/logic/minimumOrderCustomer.test.ts
           src/test/ui/orderCustomerChange.test.tsx
           src/test/logic/actionPermissionsOrders.test.ts
+          src/test/logic/actionPermissionsOrderSourceOrder.test.ts
+          src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
+          src/test/logic/actionPermissionsLedger.test.ts
+          src/test/logic/actionPermissionsLedgerAccess.test.ts
           src/test/ui/createOrderActions.test.tsx
           src/test/ui/orderWorkflow.test.tsx
           src/test/ui/ordersPipelineCard.test.tsx
