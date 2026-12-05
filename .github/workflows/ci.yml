@@ -1374,6 +1374,7 @@ jobs:
           bunx vitest run --maxWorkers=1 --testTimeout=20000
           src/test/ui/contoGeneraleFattura.test.tsx
           src/test/ui/contoDiCostoSalvato.test.tsx
+          src/test/ui/contoDiCostoNuovo.test.tsx
           src/test/logic/economiaOda.test.ts
           src/test/ui/odaScontoFinale.test.tsx
           src/test/logic/importaTabellaOda.test.ts
