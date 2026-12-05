@@ -74,6 +74,25 @@ export function canEnterEmailCleanup(p: Permissions): boolean {
     p.actionPolicy?.actions[EMAIL_ACTIONS.rules]?.decision === "allow"
   );
 }
+export function marketingEmailLanding(
+  p: Permissions,
+): "campagne" | "statistiche" | undefined {
+  if (p.actionPolicyInvalid) return undefined;
+  if (p.isAdmin) return p.canViewMarketingEmail ? "campagne" : undefined;
+  const rules = p.actionPolicy?.actions;
+  const rule = (n: number) =>
+    rules?.[`can_view_marketing_email.${n}`]?.decision;
+  if (
+    rule(1) !== "deny" &&
+    (p.canViewMarketingEmail || [1, 2, 3].some((n) => rule(n) === "allow"))
+  )
+    return "campagne";
+  if (rule(4) !== "deny" && (p.canViewMarketingEmail || rule(4) === "allow"))
+    return "statistiche";
+  return undefined;
+}
+export const canEnterMarketingEmail = (p: Permissions): boolean =>
+  marketingEmailLanding(p) !== undefined;
 /** Personal mail is not disabled by the company's financial read-only switch.
  * Document confirmation has its existing read-only restriction. */
 export function emailAuthorization(

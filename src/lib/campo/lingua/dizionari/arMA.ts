@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تصيفط تقرير الخدمة هادا. المسودة كتبقى فالجهاز.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تعمّر ولا تبدّل تقرير الخدمة هادا. المسودة كتبقى فالجهاز.",
+  "Annullare rapportino nei limiti dello stato": "إلغاء تقرير الخدمة إلا كانت الحالة كتسمح",
+  "Correggere rapportino d’ufficio autorizzato": "تصحيح تقرير خدمة مسموح به من المكتب",
+  "Gli allegati non sono disponibili per questa operazione.": "المرفقات ما متاحاش لهاد العملية.",
   "Non hai il permesso di modificare le foto di questa fase.": "ما عندكش الصلاحية تبدّل تصاور هاد المرحلة.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "ما قدرناش نتحققو من صلاحية التصاور. عاود حاول.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "هاد الصلاحيات كتطلب أن «{attivita}» ما تكونش ممنوعة. الوراثة كتحافظ على القواعد الحالية.",

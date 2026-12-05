@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "You cannot submit this work report. The draft stays on your device.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "You cannot create or edit this work report. The draft stays on your device.",
+  "Annullare rapportino nei limiti dello stato": "Cancel a work report when its status allows",
+  "Correggere rapportino d’ufficio autorizzato": "Correct an authorized work report in the office",
+  "Gli allegati non sono disponibili per questa operazione.": "Attachments are not available for this operation.",
   "Non hai il permesso di modificare le foto di questa fase.": "You do not have permission to change photos for this phase.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Unable to verify photo permissions. Try again.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "These permissions require that ‘{attivita}’ is not denied. Inherit keeps the current rules.",

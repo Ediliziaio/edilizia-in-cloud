@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Du kannst diesen Arbeitsbericht nicht senden. Der Entwurf bleibt auf dem Gerät.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Du kannst diesen Arbeitsbericht nicht erstellen oder bearbeiten. Der Entwurf bleibt auf dem Gerät.",
+  "Annullare rapportino nei limiti dello stato": "Arbeitsbericht bei zulässigem Status stornieren",
+  "Correggere rapportino d’ufficio autorizzato": "Zugelassenen Arbeitsbericht im Büro korrigieren",
+  "Gli allegati non sono disponibili per questa operazione.": "Anhänge sind für diesen Vorgang nicht verfügbar.",
   "Non hai il permesso di modificare le foto di questa fase.": "Du darfst die Fotos dieser Phase nicht ändern.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Die Fotoberechtigung kann nicht überprüft werden. Versuche es erneut.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Für diese Berechtigungen darf „{attivita}“ nicht verweigert werden. Vererben behält die aktuellen Regeln bei.",

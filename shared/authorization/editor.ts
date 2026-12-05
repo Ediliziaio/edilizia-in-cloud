@@ -163,6 +163,34 @@ export function billingConsultationIssues(
     legacyReadChanged,
   );
 }
+export function marketingEmailConsultationIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+): string[] {
+  return consultationDependencyIssues(
+    before,
+    after,
+    "can_view_marketing_email.1",
+    ["can_view_marketing_email.2", "can_view_marketing_email.3"],
+    undefined,
+    false,
+  );
+}
+/** Approval and rejection concern someone else's report. Native cancellation
+ * and office correction can also concern one's own report and stay independent. */
+export function reportDecisionDependencyIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+): string[] {
+  return consultationDependencyIssues(
+    before,
+    after,
+    "can_view_giornale_lavori.5",
+    ["can_view_giornale_lavori.6", "can_view_giornale_lavori.7"],
+    undefined,
+    false,
+  );
+}
 function consultationDependencyIssues(
   before: ActionPolicy,
   after: ActionPolicy,

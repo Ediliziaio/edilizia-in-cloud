@@ -45,13 +45,31 @@ it("keeps inherited navigation decisions and URLs for both independent current c
       expect(actionDestinationAccess("/azienda/email", p)).toBe(
         p.canViewMarketingEmail,
       );
+      expect(actionDestinationAccess("/azienda/marketing/email", p)).toBe(
+        p.canViewMarketingEmail,
+      );
       for (const url of [
         "/azienda/ordini?vista=tabella",
         "/azienda/email?cartella=sent",
         "/azienda/prima-nota#movimenti",
+        "/azienda/marketing/email?tab=modelli",
       ])
         expect(actionDestinationUrl(url, p)).toBe(url);
     }
+});
+it("keeps marketing results separate from the personal inbox and aggregate marketing flags", () => {
+  const p = { ...grant("can_view_marketing_email.4"), canViewMarketing: true };
+  expect(actionDestinationAccess("/azienda/marketing/email", p)).toBe(true);
+  expect(actionDestinationUrl("/azienda/marketing/email", p)).toBe(
+    "/azienda/marketing/email?tab=statistiche",
+  );
+  expect(emailHomeUrl(p)).toBeUndefined();
+  expect(
+    actionDestinationAccess("/azienda/marketing/email", {
+      ...base(),
+      canViewMarketing: true,
+    }),
+  ).toBe(false);
 });
 it.each(["can_view_orders.1", "can_view_prima_nota.1", "email_operativa.1"])(
   "reaches the specific new read grant %s without promoting coarse permissions",

@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تبعت تقرير الشغل ده. المسودة هتفضل على الجهاز.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تملا أو تعدّل تقرير الشغل ده. المسودة هتفضل على الجهاز.",
+  "Annullare rapportino nei limiti dello stato": "إلغاء تقرير الشغل لو حالته تسمح",
+  "Correggere rapportino d’ufficio autorizzato": "تصحيح تقرير شغل مصرح بيه من المكتب",
+  "Gli allegati non sono disponibili per questa operazione.": "المرفقات مش متاحة للعملية دي.",
   "Non hai il permesso di modificare le foto di questa fase.": "ما عندكش صلاحية تغيّر صور المرحلة دي.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "مش قادرين نتحقق من صلاحية الصور. جرّب تاني.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "الصلاحيات دي بتحتاج إن «{attivita}» ما تكونش ممنوعة. التوريث بيحافظ على القواعد الحالية.",

@@ -1,7 +1,8 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, FileText, LayoutTemplate, FolderOpen, Search, Loader2, Palette } from "lucide-react";
+import {
+  FileText, FolderOpen,
+  LayoutTemplate, Loader2, Palette,
+  Plus,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useEmailMarketingBase } from "./useEmailMarketingBase";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -31,6 +37,7 @@ interface CampaignCreateDropdownProps {
 
 export function CampaignCreateDropdown({ variant = "default", size = "sm" }: CampaignCreateDropdownProps) {
   const tr = useT();
+  const access = useMarketingEmailAccess();
   const { effectiveCompany, user } = useAuth();
   const navigate = useNavigate();
   const emailBase = useEmailMarketingBase();
@@ -43,8 +50,10 @@ export function CampaignCreateDropdown({ variant = "default", size = "sm" }: Cam
   const [templateSearch, setTemplateSearch] = useState("");
 
   const { data: templates = [], isLoading: templatesLoading } = useQuery({
-    queryKey: ["email-templates-for-campaign", effectiveCompany?.id],
-    enabled: !!effectiveCompany?.id && templateDialogOpen,
+    queryKey: ["email-templates-for-campaign", effectiveCompany?.id,
+      access.key,
+    ],
+    enabled: !!effectiveCompany?.id && templateDialogOpen && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_templates")
@@ -58,7 +67,10 @@ export function CampaignCreateDropdown({ variant = "default", size = "sm" }: Cam
 
   const createDraftMut = useMutation({
     mutationFn: async (opts?: { htmlContent?: string; navigateTo?: "editor" | "builder" }) => {
-      if (!effectiveCompany?.id || !user?.id) throw new Error("Sessione non disponibile");
+      if (!access.edit) throw new Error("Accesso negato");
+      if (!effectiveCompany?.id || !user?.id) {
+        throw new Error("Sessione non disponibile");
+      }
       const { data, error } = await supabase
         .from("email_campaigns")
         .insert({
@@ -87,7 +99,10 @@ export function CampaignCreateDropdown({ variant = "default", size = "sm" }: Cam
 
   const createFromTemplateMut = useMutation({
     mutationFn: async (template: any) => {
-      if (!effectiveCompany?.id || !user?.id) throw new Error("Sessione non disponibile");
+      if (!access.edit) throw new Error("Accesso negato");
+      if (!effectiveCompany?.id || !user?.id) {
+        throw new Error("Sessione non disponibile");
+      }
       const { data, error } = await supabase
         .from("email_campaigns")
         .insert({
@@ -121,7 +136,7 @@ export function CampaignCreateDropdown({ variant = "default", size = "sm" }: Cam
     <>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant={variant} size={size} disabled={createDraftMut.isPending || !effectiveCompany || !user}>
+          <Button variant={variant} size={size} disabled={!access.edit || createDraftMut.isPending || !effectiveCompany || !user}>
             <Plus className="h-4 w-4 mr-1" />
             {createDraftMut.isPending ? tr("Creazione...") : tr("Crea campagna")}
           </Button>
@@ -181,7 +196,9 @@ export function CampaignCreateDropdown({ variant = "default", size = "sm" }: Cam
                     disabled={createFromTemplateMut.isPending}
                   >
                     <p className="text-sm font-medium">{t.name}</p>
-                    {t.subject && <p className="text-xs text-muted-foreground truncate">{t.subject}</p>}
+                    {t.subject && (
+                        <p className="text-xs text-muted-foreground truncate">{t.subject}</p>
+                      )}
                   </button>
                 ))}
               </div>

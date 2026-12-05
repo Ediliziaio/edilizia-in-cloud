@@ -1,3 +1,4 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -21,9 +22,11 @@ export function useEmailCampaignsPaginated(
   pagination: PaginationParams
 ) {
   const { page, perPage } = pagination;
+  const access = useMarketingEmailAccess();
 
   return useQuery({
-    queryKey: queryKeys.emailCampaigns.paginated(
+    queryKey: [
+      ...queryKeys.emailCampaigns.paginated(
       companyId,
       filters.search,
       filters.category,
@@ -32,6 +35,8 @@ export function useEmailCampaignsPaginated(
       perPage,
       filters.status ?? "all",
     ),
+      access.key,
+    ],
     queryFn: async () => {
       let query = supabase
         .from("email_campaigns")
@@ -61,8 +66,9 @@ export function useEmailCampaignsPaginated(
       // Status filter (chips "Bozze/Pianificate/Inviate/…")
       if (filters.status && filters.status !== "all") {
         // "sent" raggruppa anche "completed" (stesso significato per l'utente)
-        if (filters.status === "sent") query = query.in("status", ["sent", "completed"]);
-        else query = query.eq("status", filters.status);
+        if (filters.status === "sent") {
+          query = query.in("status", ["sent", "completed"]);
+        } else query = query.eq("status", filters.status);
       }
 
       // Search (server-side, cross-cartelle)
@@ -78,10 +84,11 @@ export function useEmailCampaignsPaginated(
       if (error) throw error;
       return { data: data ?? [], total: count ?? 0 };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.list,
     staleTime: 2 * 60 * 1000,
     gcTime: 8 * 60 * 1000,
-    placeholderData: (prev) => prev,
+    placeholderData: (prev, previousQuery) =>
+      previousQuery?.queryKey.at(-1) === access.key ? prev : undefined,
   });
 }
 
@@ -96,15 +103,19 @@ export function useEmailTemplatesPaginated(
   pagination: PaginationParams
 ) {
   const { page, perPage } = pagination;
+  const access = useMarketingEmailAccess();
 
   return useQuery({
-    queryKey: queryKeys.emailTemplates.paginated(
+    queryKey: [
+      ...queryKeys.emailTemplates.paginated(
       companyId,
       filters.search,
       filters.folderId,
       page,
       perPage,
     ),
+      access.key,
+    ],
     queryFn: async () => {
       let query = supabase
         .from("email_templates")
@@ -130,9 +141,10 @@ export function useEmailTemplatesPaginated(
       if (error) throw error;
       return { data: data ?? [], total: count ?? 0 };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.list,
     staleTime: 2 * 60 * 1000,
     gcTime: 8 * 60 * 1000,
-    placeholderData: (prev) => prev,
+    placeholderData: (prev, previousQuery) =>
+      previousQuery?.queryKey.at(-1) === access.key ? prev : undefined,
   });
 }

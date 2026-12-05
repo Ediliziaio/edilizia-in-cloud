@@ -13,6 +13,8 @@ import {
   billingConsultationIssues,
   variationEditIssues,
   fieldDependencyIssues,
+  marketingEmailConsultationIssues,
+  reportDecisionDependencyIssues,
 } from "../../../shared/authorization/editor";
 import type { ActionBinding } from "../../../shared/authorization/types";
 const binding: ActionBinding = {
@@ -192,6 +194,80 @@ it("keeps native assigned execution valid and rejects only deliberately incompat
     fieldDependencyIssues(
       empty,
       policy({ "trasversale.5.2": "deny", "trasversale.5.1": "allow" }),
+    ),
+  ).toEqual([]);
+});
+it("keeps campaign results independent and rejects only a newly incompatible campaign reader denial", () => {
+  const empty = parseActionPolicy(null);
+  const candidate = parseActionPolicy({
+    version: 1,
+    actions: {
+      "can_view_marketing_email.1": { decision: "deny", scope: "company" },
+      "can_view_marketing_email.2": { decision: "allow", scope: "company" },
+      "can_view_marketing_email.4": { decision: "allow", scope: "company" },
+    },
+  });
+  expect(marketingEmailConsultationIssues(empty, candidate)).toEqual([
+    "can_view_marketing_email.2",
+  ]);
+  expect(marketingEmailConsultationIssues(candidate, candidate)).toEqual([]);
+  expect(
+    marketingEmailConsultationIssues(
+      empty,
+      parseActionPolicy({
+        version: 1,
+        actions: {
+          "can_view_marketing_email.2": { decision: "allow", scope: "company" },
+        },
+      }),
+    ),
+  ).toEqual([]);
+});
+
+it("keeps own reporting and office correction separate from approval of other people's reports", () => {
+  const before = parseActionPolicy(null);
+  const policy = (actions: Record<string, "allow" | "deny">) =>
+    parseActionPolicy({
+      version: 1,
+      actions: Object.fromEntries(
+        Object.entries(actions).map(([id, decision]) => [
+          id,
+          { decision, scope: "company" },
+        ]),
+      ),
+    });
+  const after = policy({
+    "can_view_giornale_lavori.5": "deny",
+    "can_view_giornale_lavori.6": "allow",
+    "can_view_giornale_lavori.7": "allow",
+    "can_view_giornale_lavori.8": "allow",
+    "can_view_giornale_lavori.9": "allow",
+  });
+  expect(reportDecisionDependencyIssues(before, after)).toEqual([
+    "can_view_giornale_lavori.6",
+    "can_view_giornale_lavori.7",
+  ]);
+  expect(reportDecisionDependencyIssues(after, after)).toEqual([]);
+  expect(
+    reportDecisionDependencyIssues(
+      before,
+      policy({
+        "can_view_giornale_lavori.1": "deny",
+        "can_view_giornale_lavori.5": "deny",
+        "can_view_giornale_lavori.2": "allow",
+        "can_view_giornale_lavori.3": "allow",
+        "can_view_giornale_lavori.4": "allow",
+        "can_view_giornale_lavori.8": "allow",
+        "can_view_giornale_lavori.9": "allow",
+      }),
+    ),
+  ).toEqual([]);
+  expect(
+    reportDecisionDependencyIssues(
+      before,
+      policy({
+        "can_view_giornale_lavori.6": "allow",
+      }),
     ),
   ).toEqual([]);
 });

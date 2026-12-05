@@ -1,13 +1,23 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useEmailMarketingBase } from "@/components/email-marketing/useEmailMarketingBase";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import { DndContext, DragOverlay, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent, DragOverlay,
+  type DragStartEvent, PointerSensor, useSensor, useSensors,
+} from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { BuilderBlock, createBlock, type BlockType, type ColumnLayout } from "@/components/email-builder/builderTypes";
+import {
+  type BlockType,
+  BuilderBlock,
+  type ColumnLayout, createBlock,
+} from "@/components/email-builder/builderTypes";
 import { generateEmailHtml } from "@/components/email-builder/builderHtmlGenerator";
 import { BuilderSidebar } from "@/components/email-builder/BuilderSidebar";
 import { BuilderCanvas } from "@/components/email-builder/BuilderCanvas";
@@ -17,7 +27,16 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Eye, Send, Pencil, Check, Monitor, Tablet, Smartphone, Loader2, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft,
+  Check, Eye,
+  Loader2,
+  Monitor, Pencil,
+  Redo2,
+  Save,
+  Send,
+  Smartphone, Tablet,
+  Undo2,
+} from "lucide-react";
 import type { Json } from "@/integrations/supabase/types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -31,6 +50,7 @@ const MAX_HISTORY = 50;
 
 export default function DragDropEmailBuilder() {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const emailBase = useEmailMarketingBase();
@@ -64,8 +84,8 @@ export default function DragDropEmailBuilder() {
   }, []);
 
   const { data: campaign, isLoading } = useQuery({
-    queryKey: queryKeys.campaignEditor.builder(id),
-    enabled: !!id && !!company?.id,
+    queryKey: [...queryKeys.campaignEditor.builder(id), access.key],
+    enabled: !!id && !!company?.id && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_campaigns")
@@ -81,7 +101,8 @@ export default function DragDropEmailBuilder() {
   useEffect(() => {
     if (campaign && !initialLoadDone.current) {
       setName(campaign.name);
-      const jsonContent = campaign.json_content as unknown as BuilderBlock[] | null;
+      const jsonContent = campaign.json_content as unknown as
+        | BuilderBlock[] | null;
       if (jsonContent && Array.isArray(jsonContent) && jsonContent.length > 0) {
         setBlocks(jsonContent);
       }
@@ -91,6 +112,7 @@ export default function DragDropEmailBuilder() {
 
   const saveMut = useMutation({
     mutationFn: async (payload: { name?: string; html_content?: string; json_content?: Json }) => {
+      if (!access.edit) throw new Error("Accesso negato");
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase
         .from("email_campaigns")
@@ -359,6 +381,9 @@ export default function DragDropEmailBuilder() {
     ? handleUpdateChildBlockProps
     : handleUpdateBlockProps;
 
+  if (access.loading) return <p>{t("Caricamento...")}</p>;
+  if (!access.list) return <p>{t("Accesso negato")}</p>;
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -425,11 +450,11 @@ export default function DragDropEmailBuilder() {
 
         <div className="flex items-center gap-2">
           <div className="flex items-center border rounded-md">
-            {([
+            {[
               { mode: "desktop" as const, icon: Monitor },
               { mode: "tablet" as const, icon: Tablet },
               { mode: "mobile" as const, icon: Smartphone },
-            ]).map(({ mode, icon: Icon }) => (
+            ].map(({ mode, icon: Icon }) => (
               <Button
                 key={mode}
                 variant={previewMode === mode ? "default" : "ghost"}
@@ -445,7 +470,7 @@ export default function DragDropEmailBuilder() {
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleManualSave} disabled={saveMut.isPending}>
+          <Button variant="outline" size="sm" onClick={handleManualSave} disabled={!access.edit || saveMut.isPending}>
             <Save className="h-4 w-4 mr-1" /> {t("Salva")}
           </Button>
           <Button size="sm" onClick={() => { handleManualSave(); navigate(`${emailBase}/campagna/${id}/impostazioni`); }}>

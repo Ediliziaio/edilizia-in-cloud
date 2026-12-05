@@ -728,11 +728,14 @@ jobs:
           ../../../supabase/functions/send-quote-signature/index.ts
           ../../../supabase/functions/variante-commessa/index.ts
           ../../../supabase/functions/whatsapp-ai-processor/tools/operaio/segna_fase.ts
+          ../../../supabase/functions/send-email-campaign/index.ts
+          ../../../supabase/functions/send-test-email/index.ts
+          ../../../supabase/functions/process-email-outbox/index.ts
 
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts marketing-email-boundaries.test.ts
 
       - name: Verify email document UI preserves native access and separates read from send
         if: matrix.group == 'access'
@@ -1630,6 +1633,9 @@ jobs:
           src/test/logic/actionPermissionsEmailConfirmationReading.test.ts
           src/test/logic/actionPermissionsEmailRules.test.ts
           src/test/logic/actionPermissionsEmailCleanup.test.ts
+          src/test/logic/actionPermissionsMarketingEmail.test.ts
+          src/test/ui/actionPermissionsMarketingEmail.test.tsx
+          src/test/ui/emailCampagneLista.test.tsx
           src/test/logic/emailConfirmationClient.test.ts
           src/test/logic/actionPermissionsNavigation.test.ts
           src/test/logic/emailNativeDraftSource.test.ts

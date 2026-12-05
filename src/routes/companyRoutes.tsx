@@ -1,5 +1,5 @@
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
-import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules, canEnterEmailCleanup } from "@/lib/authorization/emailAccess";
+import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules, canEnterEmailCleanup, canEnterMarketingEmail } from "@/lib/authorization/emailAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
@@ -1029,10 +1029,10 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/automazioni" element={<Navigate to="/azienda/automazioni" replace />} />
         <Route path="marketing/agente-ai/*" element={<Navigate to="/azienda/agenti-ai" replace />} />
         <Route path="agente-interno/*" element={<Navigate to="/azienda/agenti-ai" replace />} />
-        <Route path="marketing/email" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><EmailMarketing /></FeatureRoute>)} />
-        <Route path="marketing/email/campagna/:id/editor" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignEditor /></FeatureRoute>)} />
-        <Route path="marketing/email/campagna/:id/builder" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><DragDropEmailBuilder /></FeatureRoute>)} />
-        <Route path="marketing/email/campagna/:id/impostazioni" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignSendSettings /></FeatureRoute>)} />
+        <Route path="marketing/email" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><EmailMarketing /></FeatureRoute>, canEnterMarketingEmail)} />
+        <Route path="marketing/email/campagna/:id/editor" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignEditor /></FeatureRoute>, canEnterMarketingEmail)} />
+        <Route path="marketing/email/campagna/:id/builder" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><DragDropEmailBuilder /></FeatureRoute>, canEnterMarketingEmail)} />
+        <Route path="marketing/email/campagna/:id/impostazioni" element={withCompanyPermission("canViewMarketingEmail", <FeatureRoute featureKey="email_marketing"><CampaignSendSettings /></FeatureRoute>, canEnterMarketingEmail)} />
         {/* MP04 — redirect legacy marketing/whatsapp → nuovo Hub */}
         <Route path="marketing/whatsapp" element={<Navigate to="/azienda/whatsapp" replace />} />
         {/* MP04 — Hub WhatsApp multi-numero */}

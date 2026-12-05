@@ -1,3 +1,4 @@
+import { assertMarketingCampaign } from "../_shared/authorizationMarketingEmail.ts";
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/emailProvider.ts";
@@ -153,6 +154,20 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      const authorizeCampaign = async () => {
+        if (job.stream === "marketing") {
+          if (!job.company_id || !job.campaign_id) {
+            throw new Error("Campaign source unavailable");
+          }
+          await assertMarketingCampaign(
+            admin,
+            job.company_id,
+            job.campaign_id,
+            null,
+          );
+        }
+      };
+      await authorizeCampaign();
       const settings = await loadProviderSettings(job.stream);
       const result = await sendViaProviderWithFailover(job.stream, settings, {
         from: job.sender_from || settings.fromDefault,
@@ -166,6 +181,7 @@ Deno.serve(async (req) => {
         domain: job.provider_domain ?? settings.domain ?? undefined,
         stream: job.stream,
         disableNativeTracking: job.stream === "marketing",
+        beforeAttempt: authorizeCampaign,
       });
 
       const providerUsed = result.providerUsed ?? settings.provider;
@@ -189,7 +205,7 @@ Deno.serve(async (req) => {
           provider_message_id: result.providerMessageId ?? null,
           stream: "marketing",
           event_timestamp: new Date().toISOString(),
-          error_message: providerError,
+          error_message: providerError ?? undefined,
         });
       }
 
@@ -203,7 +219,7 @@ Deno.serve(async (req) => {
         stream: job.stream,
         campaign_id: job.campaign_id,
         provider_id: result.providerMessageId ?? null,
-        error_message: providerError,
+        error_message: providerError ?? undefined,
         metadata: { ...job.metadata, outbox_id: job.id },
       });
 

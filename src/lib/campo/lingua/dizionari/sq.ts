@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Nuk mund ta dërgosh këtë raport pune. Drafti mbetet në pajisje.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Nuk mund ta plotësosh ose ndryshosh këtë raport pune. Drafti mbetet në pajisje.",
+  "Annullare rapportino nei limiti dello stato": "Anulo raportin e punës kur e lejon statusi",
+  "Correggere rapportino d’ufficio autorizzato": "Korrigjo një raport pune të autorizuar nga zyra",
+  "Gli allegati non sono disponibili per questa operazione.": "Bashkëngjitjet nuk janë të disponueshme për këtë veprim.",
   "Non hai il permesso di modificare le foto di questa fase.": "Nuk ke leje të ndryshosh fotot e kësaj faze.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Nuk mund të verifikohet leja për fotot. Provo përsëri.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Këto leje kërkojnë që «{attivita}» të mos jetë e ndaluar. Trashëgimi ruan rregullat aktuale.",

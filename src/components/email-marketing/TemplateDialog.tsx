@@ -1,12 +1,18 @@
-import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { marketingTemplateCommand } from "@/lib/email-ai/marketingAuthorization";
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TemplateEditor } from "./TemplateEditor";
 import { useAuth } from "@/contexts/AuthContext";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -21,6 +27,7 @@ interface TemplateDialogProps {
 
 export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }: TemplateDialogProps) {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const { user, effectiveCompany: company } = useAuth();
   const qc = useQueryClient();
   const isEdit = !!template;
@@ -31,8 +38,8 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
   const [folderId, setFolderId] = useState<string>("none");
 
   const { data: folders = [] } = useQuery({
-    queryKey: ["email-folders", company?.id, "template"],
-    enabled: !!company?.id && open,
+    queryKey: ["email-folders", company?.id, "template", access.key],
+    enabled: !!company?.id && open && access.list,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_folders")
@@ -57,7 +64,10 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!company?.id || (!isEdit && !user?.id)) throw new Error("Sessione non disponibile");
+      if (!access.edit) throw new Error("Accesso negato");
+      if (!company?.id || (!isEdit && !user?.id)) {
+        throw new Error("Sessione non disponibile");
+      }
       const base = {
         name,
         subject,
@@ -65,21 +75,7 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
         folder_id: folderId === "none" ? null : folderId,
         type: "html" as const,
       };
-      if (isEdit) {
-        const { error } = await supabase
-          .from("email_templates")
-          .update(base)
-          .eq("id", template.id)
-          .eq("company_id", company.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("email_templates").insert({
-          ...base,
-          company_id: company!.id,
-          created_by: user!.id,
-        });
-        if (error) throw error;
-      }
+      await marketingTemplateCommand(company.id,isEdit?"update":"create",isEdit?template.id:null,base);
     },
     onSuccess: () => {
       toast.success(isEdit ? t("Template aggiornato") : t("Template creato"));

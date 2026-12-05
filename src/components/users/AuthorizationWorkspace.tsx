@@ -52,6 +52,8 @@ import {
   billingConsultationIssues,
   variationEditIssues,
   fieldDependencyIssues,
+  marketingEmailConsultationIssues,
+  reportDecisionDependencyIssues,
 } from "../../../shared/authorization/editor";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type {
@@ -356,12 +358,20 @@ export function AuthorizationWorkspace({
   const fieldIssues = draft
     ? fieldDependencyIssues(baseline, draft.policy)
     : [];
+  const marketingIssues = draft
+    ? marketingEmailConsultationIssues(baseline, draft.policy)
+    : [];
+  const reportDecisionIssues = draft
+    ? reportDecisionDependencyIssues(baseline, draft.policy)
+    : [];
   const consultationIssues = [
     ...orderIssues,
     ...ledgerIssues,
     ...variationIssues,
     ...billingIssues,
     ...fieldIssues.map((issue) => issue.actionId),
+    ...marketingIssues,
+    ...reportDecisionIssues,
   ];
   const rows = useMemo(
     () =>
@@ -674,6 +684,35 @@ export function AuthorizationWorkspace({
           </Alert>
         );
       })}
+      {[
+        { requiredId: "can_view_marketing_email.1", issues: marketingIssues },
+        {
+          requiredId: "can_view_giornale_lavori.5",
+          issues: reportDecisionIssues,
+        },
+      ].map(
+        ({ requiredId, issues }) =>
+          issues.length > 0 && (
+            <Alert key={requiredId} variant="destructive">
+              <AlertDescription>
+                {t(
+                  "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.",
+                  {
+                    attivita: t(
+                      AUTHORIZATION_ACTION_BY_ID.get(requiredId)!.label,
+                    ),
+                  },
+                )}
+                <span className="mt-1 block text-sm">
+                  {issues
+                    .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
+                    .join(", ")}
+                </span>
+                {consultationShortcut(requiredId)}
+              </AlertDescription>
+            </Alert>
+          ),
+      )}
       {ledgerIssues.length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>

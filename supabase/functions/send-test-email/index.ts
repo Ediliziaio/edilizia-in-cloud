@@ -1,3 +1,10 @@
+import { assertMarketingCampaign, assertMarketingRecipient } from "../_shared/authorizationMarketingEmail.ts";
+import {
+  EmailActionDenied,
+  emailAuthorizationResponse,
+  emailAuthorizationResultResponse,
+  EmailAuthorizationUnavailable,
+} from "../_shared/authorizationEmail.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
@@ -81,7 +88,9 @@ serveConMetriche("send-test-email", async (req) => {
         const { data: persone, error } = await supabase.rpc("get_internal_chat_profiles", {
           p_company_id: companyId,
         });
-        if (error) console.warn("[send-test-email] colleghi non letti:", error.message);
+        if (error) {
+          console.warn("[send-test-email] colleghi non letti:", error.message);
+        }
         emailColleghi = ((persone ?? []) as Array<{ email?: string | null }>).map((p) => p.email ?? "");
       }
       const esito = destinatarioProvaAmmesso({ destinatario, superAdmin, emailChiamante, emailColleghi });
@@ -169,6 +178,24 @@ serveConMetriche("send-test-email", async (req) => {
 
     // L'HTML della campagna lo scrive l'azienda: verso un indirizzo qualsiasi
     // sarebbe lo stesso relay del testMode.
+    const authorizeCampaign = async () => {
+      return await assertMarketingCampaign(
+        adminClient,
+        campaign.company_id,
+        campaignId,
+        userId,
+        async () => {
+          const { data, error } = await supabase.from("email_campaigns").select(
+            "id",
+          ).eq("id", campaignId).eq("company_id", campaign.company_id)
+            .maybeSingle();
+          if (error) throw error;
+          return data?.id === campaignId;
+        },
+        true,
+      );
+    };
+    await authorizeCampaign();
     const esito = await destinatarioAmmesso(campaign.company_id);
     if (!esito.ammesso) return json({ error: esito.motivo }, 403);
 
@@ -211,6 +238,10 @@ serveConMetriche("send-test-email", async (req) => {
 
     // Dal mittente dell'azienda, come la campagna vera: da quello della
     // piattaforma il marketing lo rifiuta Elastic, e la prova non provava niente.
+    const authorizePreview=async()=>{
+      const authority=await authorizeCampaign();
+      if(authority.sourceRequired&&previewContactId)await assertMarketingRecipient(adminClient,campaign.company_id,campaignId,previewContactId,previewContact.email,userId,true);
+    };
     const result = await sendEmailUnified({
       companyId:    campaign.company_id,
       stream:       providerStream,
@@ -221,10 +252,21 @@ serveConMetriche("send-test-email", async (req) => {
       skipCredits:  true,
       adminClient:  adminClient,
       metadata:     { campaign_id: campaignId, preview_contact_id: previewContactId ?? null, requested_by: userId },
+      beforeAttempt: authorizePreview,
     });
+
+    const denied = emailAuthorizationResultResponse(
+      result,
+      getCorsHeaders(req),
+    );
+    if (denied) return denied;
 
     return json(result.body, result.ok ? 200 : result.status);
   } catch (err) {
+    if (
+      err instanceof EmailActionDenied ||
+      err instanceof EmailAuthorizationUnavailable
+    ) return emailAuthorizationResponse(err, getCorsHeaders(req));
     return json({ error: (err instanceof Error && err.message) || "Errore interno" }, 500);
   }
 });

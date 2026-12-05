@@ -52,6 +52,13 @@ vi.mock("@/contexts/AuthContext", async (importOriginal) => ({
   useAuth: () => ({ effectiveCompany: { id: "az-1" }, user: { id: "u-1" } }),
 }));
 
+// These are native authorized marketing-user regressions, not permission
+// boundary fixtures. Keep the actual new access hook and its legacy decision.
+vi.mock("@/hooks/usePermissions", async (original) => {
+  const actual = await original<typeof import("@/hooks/usePermissions")>();
+  return { ...actual, usePermissions: () => ({ ...actual.mapDbRowToPermissions({can_view_marketing_email:true}),isLoading:false,isAdmin:false }) };
+});
+
 vi.mock("@/hooks/useEmailCampaignsPaginated", () => ({
   useEmailCampaignsPaginated: () => ({ data: { data: stato.righe, total: stato.righe.length }, isLoading: false }),
 }));

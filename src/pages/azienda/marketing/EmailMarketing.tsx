@@ -1,9 +1,10 @@
+import { useMarketingEmailAccess } from "@/hooks/useMarketingEmailAccess";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BarChart3, Send, FileText } from "lucide-react";
+import { BarChart3, FileText, Send } from "lucide-react";
 import { EmailStatsTab } from "@/components/email-marketing/EmailStatsTab";
 import { EmailCampaignsTab } from "@/components/email-marketing/EmailCampaignsTab";
 import { EmailTemplatesTab } from "@/components/email-marketing/EmailTemplatesTab";
@@ -17,6 +18,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const EmailMarketing = () => {
   const t = useT();
+  const access = useMarketingEmailAccess();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   // Default = "campagne" (primo tab): all'apertura si atterra sulla lista
@@ -29,7 +31,10 @@ const EmailMarketing = () => {
   const { isScopriPlan } = useSubscriptionLimits();
   const domainGate = useMarketingDomainGate();
   const isMobile = useIsMobile();
-  const schedaVisibile = isMobile && activeTab === "modelli" ? "campagne" : activeTab;
+  const candidate = isMobile && activeTab === "modelli" ? "campagne" : activeTab;
+  const schedaVisibile = candidate === "statistiche"
+    ? (access.results ? candidate : "campagne")
+    : (access.list ? candidate : "statistiche");
 
   useEffect(() => {
     if (requestedTab === "campagne" || requestedTab === "modelli" || requestedTab === "statistiche") {
@@ -41,6 +46,9 @@ const EmailMarketing = () => {
     setActiveTab(value);
     setSearchParams(value === "campagne" ? {} : { tab: value }, { replace: true });
   };
+
+  if (access.loading) return <p>{t("Caricamento...")}</p>;
+  if (!access.list && !access.results) return <p>{t("Accesso negato")}</p>;
 
   if (isScopriPlan) return <UpgradeScopriWall type="marketing" inline />;
 
@@ -78,30 +86,36 @@ const EmailMarketing = () => {
             Da tablet le schede standard dell'app: prima stavano in una card con
             ombra e la scheda attiva era arancione, diversa da ogni altra pagina. */}
         <TabsList className="gap-1 max-sm:h-auto max-sm:w-full max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:p-1">
-          <TabsTrigger value="campagne" className="gap-1.5 max-sm:flex-1 max-sm:data-[state=active]:bg-orange-50 max-sm:data-[state=active]:text-orange-700 max-sm:dark:data-[state=active]:bg-orange-950/50 max-sm:dark:data-[state=active]:text-orange-300">
+          <TabsTrigger
+            disabled={!access.list}
+            value="campagne" className="gap-1.5 max-sm:flex-1 max-sm:data-[state=active]:bg-orange-50 max-sm:data-[state=active]:text-orange-700 max-sm:dark:data-[state=active]:bg-orange-950/50 max-sm:dark:data-[state=active]:text-orange-300">
             <Send className="h-4 w-4 max-sm:hidden" />
             {t("Campagne")}
           </TabsTrigger>
-          <TabsTrigger value="modelli" className="gap-1.5 max-sm:hidden">
+          <TabsTrigger
+            disabled={!access.list}
+            value="modelli" className="gap-1.5 max-sm:hidden">
             <FileText className="h-4 w-4" />
             {t("Modelli")}
           </TabsTrigger>
-          <TabsTrigger value="statistiche" className="gap-1.5 max-sm:flex-1 max-sm:data-[state=active]:bg-orange-50 max-sm:data-[state=active]:text-orange-700 max-sm:dark:data-[state=active]:bg-orange-950/50 max-sm:dark:data-[state=active]:text-orange-300">
+          <TabsTrigger
+            disabled={!access.results}
+            value="statistiche" className="gap-1.5 max-sm:flex-1 max-sm:data-[state=active]:bg-orange-50 max-sm:data-[state=active]:text-orange-700 max-sm:dark:data-[state=active]:bg-orange-950/50 max-sm:dark:data-[state=active]:text-orange-300">
             <BarChart3 className="h-4 w-4 max-sm:hidden" />
             {t("Statistiche")}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="statistiche">
-          <EmailStatsTab />
+          {access.results && <EmailStatsTab />}
         </TabsContent>
 
         <TabsContent value="campagne">
-          <EmailCampaignsTab />
+          {access.list && <EmailCampaignsTab />}
         </TabsContent>
 
         <TabsContent value="modelli">
-          <EmailTemplatesTab />
+          {access.list && <EmailTemplatesTab />}
         </TabsContent>
       </Tabs>
     </div>

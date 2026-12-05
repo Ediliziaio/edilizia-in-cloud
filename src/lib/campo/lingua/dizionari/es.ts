@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "No puedes enviar este parte de trabajo. El borrador permanece en el dispositivo.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "No puedes completar ni modificar este parte de trabajo. El borrador permanece en el dispositivo.",
+  "Annullare rapportino nei limiti dello stato": "Anular un parte de trabajo si su estado lo permite",
+  "Correggere rapportino d’ufficio autorizzato": "Corregir un parte de trabajo autorizado desde la oficina",
+  "Gli allegati non sono disponibili per questa operazione.": "Los archivos adjuntos no están disponibles para esta operación.",
   "Non hai il permesso di modificare le foto di questa fase.": "No tienes permiso para modificar las fotos de esta fase.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "No se puede verificar el permiso para las fotos. Vuelve a intentarlo.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Estos permisos requieren que «{attivita}» no esté denegado. Heredar conserva las reglas actuales.",

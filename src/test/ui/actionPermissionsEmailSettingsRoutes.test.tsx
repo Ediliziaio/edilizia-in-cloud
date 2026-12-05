@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { RequireCompanyPermission } from "@/components/auth/RequireCompanyPermission";
-import { canEnterEmailDomain, canEnterEmailPreferences, canEnterEmailDelivery, canEnterEmailCleanup, canEnterEmailRules } from "@/lib/authorization/emailAccess";
+import { canEnterEmailDomain, canEnterEmailPreferences, canEnterEmailDelivery, canEnterEmailCleanup, canEnterEmailRules, canEnterMarketingEmail } from "@/lib/authorization/emailAccess";
 import { mapDbRowToPermissions, type Permissions } from "@/hooks/usePermissions";
 import current from "../fixtures/authorization-current-snapshots.json";
 import currentToday from "../fixtures/authorization-current-snapshots-20261205.json";
@@ -24,6 +24,14 @@ function page(consenti:(p:Permissions)=>boolean){
  render(<MemoryRouter><RequireCompanyPermission permission="canViewMarketingEmail" consenti={consenti}><div>Impostazioni email autorizzate</div></RequireCompanyPermission></MemoryRouter>);
 }
 describe("actual sender and DNS route guards",()=>{
+ it("opens campaign results alone without an inbox or aggregate marketing grant",()=>{
+  state.permissions={...base(),canViewMarketing:true,actionPolicy:{version:1,actions:{"can_view_marketing_email.4":{decision:"allow",scope:"company"}}}};
+  page(canEnterMarketingEmail);
+  expect(screen.getByText("Impostazioni email autorizzate")).toBeTruthy();
+  expect(canEnterEmailRules(state.permissions)).toBe(false);
+  cleanup();state.permissions={...base(),canViewMarketing:true};page(canEnterMarketingEmail);
+  expect(screen.getByText("Accesso negato")).toBeTruthy();
+ });
  it("opens cleanup independently of rules without promoting native marketing",()=>{
   state.permissions={...base(),actionPolicy:{version:1,actions:{"email_operativa.8":{decision:"allow",scope:"company"}}}};
   page(canEnterEmailCleanup);

@@ -6,6 +6,8 @@ import {
   canEnterEmailConfirmations,
   canEnterEmailRules,
   canEnterEmailCleanup,
+  canEnterMarketingEmail,
+  marketingEmailLanding,
 } from "./emailAccess";
 
 const pathname = (url: string) => url.split(/[?#]/)[0].replace(/\/$/, "");
@@ -29,11 +31,18 @@ export function actionDestinationAccess(
       return canEnterLedger(p);
     case "/azienda/email":
       return emailHomeUrl(p) !== undefined;
+    case "/azienda/marketing/email":
+      return canEnterMarketingEmail(p);
     default:
       return undefined;
   }
 }
 export function actionDestinationUrl(url: string, p: Permissions): string {
+  if (
+    pathname(url) === "/azienda/marketing/email" &&
+    marketingEmailLanding(p) === "statistiche"
+  )
+    return "/azienda/marketing/email?tab=statistiche";
   if (pathname(url) !== "/azienda/email") return url;
   const home = emailHomeUrl(p);
   return home && home !== "/azienda/email" ? home : url;

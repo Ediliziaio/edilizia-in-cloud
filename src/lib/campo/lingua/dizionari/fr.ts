@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Vous ne pouvez pas envoyer ce rapport de chantier. Le brouillon reste sur votre appareil.",
+  "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Vous ne pouvez pas remplir ou modifier ce rapport de chantier. Le brouillon reste sur votre appareil.",
+  "Annullare rapportino nei limiti dello stato": "Annuler un rapport de chantier si son statut le permet",
+  "Correggere rapportino d’ufficio autorizzato": "Corriger un rapport de chantier autorisé au bureau",
+  "Gli allegati non sono disponibili per questa operazione.": "Les pièces jointes ne sont pas disponibles pour cette opération.",
   "Non hai il permesso di modificare le foto di questa fase.": "Vous n’avez pas l’autorisation de modifier les photos de cette phase.",
   "Impossibile verificare l’autorizzazione per le foto. Riprova.": "Impossible de vérifier l’autorisation pour les photos. Réessayez.",
   "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Ces autorisations exigent que « {attivita} » ne soit pas refusé. Hériter conserve les règles actuelles.",
