@@ -71671,5 +71671,7 @@ const dizionario: Dizionario = {
   "Stessa bozza della conversazione": "نفس مسودة المحادثة",
   "Torna alla conversazione": "ارجع للمحادثة",
   "Conto di costo salvato": "تم حفظ حساب التكلفة",
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "مع دليل الحسابات، اختر الحساب في فاتورة وأكّد تطبيقه على الفواتير القادمة من نفس المورد. يتم الاحتفاظ بالتصنيفات السابقة.",
+  "Regole storiche conservate": "القواعد السابقة محفوظة",
 };
 export default dizionario;

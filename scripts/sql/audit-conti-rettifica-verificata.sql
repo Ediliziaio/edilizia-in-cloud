@@ -106,8 +106,10 @@ BEGIN
     replacement_id:=public.contabilita_inserisci_scrittura(company,s.data_registrazione,s.causale,s.descrizione,
       s.documento_numero,s.documento_data,corrected_lines,s.origine,s.origine_id,NULL);
     IF reversal_id IS NULL OR replacement_id IS NULL THEN RAISE EXCEPTION 'Excluded or incomplete journal repair'; END IF;
-    IF (SELECT to_jsonb(x)-ARRAY['conto_generale_id','categoria_ai','conto_costo_origine','updated_at'] FROM public.fatture_ricevute x WHERE id=invoice)
-       IS DISTINCT FROM (to_jsonb(f)-ARRAY['conto_generale_id','categoria_ai','conto_costo_origine','updated_at']) THEN
+    -- The native XML trigger refreshes only its calculation timestamp on every UPDATE.
+    -- XML bytes, digest and signature classification remain fully compared.
+    IF (SELECT to_jsonb(x)-ARRAY['conto_generale_id','categoria_ai','conto_costo_origine','updated_at','impronta_at'] FROM public.fatture_ricevute x WHERE id=invoice)
+       IS DISTINCT FROM (to_jsonb(f)-ARRAY['conto_generale_id','categoria_ai','conto_costo_origine','updated_at','impronta_at']) THEN
       RAISE EXCEPTION 'Unintended invoice field change';
     END IF;
     IF f.company_cost_id IS NOT NULL AND

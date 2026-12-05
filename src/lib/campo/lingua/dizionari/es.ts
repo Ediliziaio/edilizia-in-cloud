@@ -71672,5 +71672,7 @@ const dizionario: Dizionario = {
   "Stessa bozza della conversazione": "El mismo borrador de la conversación",
   "Torna alla conversazione": "Volver a la conversación",
   "Conto di costo salvato": "Cuenta de gastos guardada",
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "Con el plan de cuentas, elige la cuenta en una factura y confirma que también se aplique a las próximas facturas del proveedor. Las categorías anteriores se conservan.",
+  "Regole storiche conservate": "Reglas históricas conservadas",
 };
 export default dizionario;

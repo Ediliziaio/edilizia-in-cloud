@@ -71673,5 +71673,7 @@ const dizionario: Dizionario = {
   "Torna alla conversazione": "Back to conversation",
   "Conto di costo salvato": "Cost account saved",
 
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "With the chart of accounts, choose an account on an invoice and confirm that it also applies to future invoices from that supplier. Previous categories are retained.",
+  "Regole storiche conservate": "Historical rules retained",
 };
 export default dizionario;

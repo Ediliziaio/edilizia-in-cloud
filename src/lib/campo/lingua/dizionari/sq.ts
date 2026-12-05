@@ -71981,5 +71981,7 @@ const dizionario: Dizionario = {
   "Anteprima della tavola non disponibile.": "Pamja paraprake e vizatimit nuk është e disponueshme.",
   "Tavola originale di {titolo}, pagina {pagina}": "Vizatimi origjinal i {titolo}, faqja {pagina}",
   "Seleziona un piano per registrare le vie d’esodo.": "Zgjidh një kat për të regjistruar rrugët e evakuimit.",
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "Me planin e llogarive, zgjidh llogarinë te një faturë dhe konfirmo që vlen edhe për faturat e ardhshme të furnitorit. Kategoritë e mëparshme ruhen.",
+  "Regole storiche conservate": "Rregullat historike të ruajtura",
 };
 export default dizionario;

@@ -72001,5 +72001,7 @@ const dizionario: Dizionario = {
   "Totale (IVA compresa)": "Total (TVA inclus)",
   "Impossibile aprire il PDF. Riprova.": "Nu se poate deschide PDF-ul. Mai încearcă.",
   "Impossibile salvare il documento. Riprova.": "Nu se poate salva documentul. Mai încearcă.",
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "Cu planul de conturi, alege contul pe o factură și confirmă că se aplică și facturilor viitoare ale furnizorului. Categoriile anterioare se păstrează.",
+  "Regole storiche conservate": "Regulile istorice sunt păstrate",
 };
 export default dizionario;

@@ -71673,5 +71673,7 @@ const dizionario: Dizionario = {
   "Torna alla conversazione": "Zurück zum Gespräch",
   "Conto di costo salvato": "Kostenkonto gespeichert",
 
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "Wähle bei aktiviertem Kontenplan das Konto in einer Rechnung und bestätige, dass es auch für künftige Rechnungen dieses Lieferanten gilt. Bisherige Kategorien bleiben erhalten.",
+  "Regole storiche conservate": "Bisherige Regeln bleiben erhalten",
 };
 export default dizionario;
