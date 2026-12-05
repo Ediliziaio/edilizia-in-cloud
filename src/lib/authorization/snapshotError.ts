@@ -8,6 +8,8 @@ export class AuthorizationSnapshotError extends Error {
     this.name = "AuthorizationSnapshotError";
     const code = error.code ?? "";
     this.temporary =
+      status !== 401 &&
+      status !== 403 &&
       !/^(?:28|42501|PGRST30)/.test(code) &&
       ([0, 408, 429, 502, 503, 504].includes(status) ||
         [

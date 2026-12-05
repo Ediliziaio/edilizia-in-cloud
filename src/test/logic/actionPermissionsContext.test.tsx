@@ -202,6 +202,10 @@ describe("verified read continuity", () => {
       { message: "Access denied", code: "42501" },
       503,
     ),
+    new AuthorizationSnapshotError(
+      { message: "Access denied", code: "57014" },
+      403,
+    ),
     new Error("Invalid authorization snapshot"),
   ])(
     "fails closed on an authoritative rejection or invalid response: %s",

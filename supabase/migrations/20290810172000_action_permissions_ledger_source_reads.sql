@@ -10,13 +10,14 @@ DECLARE spec record;branch record;body text;definition text;acl aclitem[];mode b
         OR public.has_permission(auth.uid(), 'can_view_prima_nota'))))$old$;
 BEGIN
  FOR spec IN SELECT * FROM (VALUES
-  ('public.prima_nota_documenti_aperti(uuid,text)'::regprocedure,'183386399059f4472cbb9ba6715129c1','authorization_ledger_open_documents'),
-  ('public.prima_nota_dipendenti(uuid,integer,integer)'::regprocedure,'5ddbfdbcec31d454eba47671bfd447b8','authorization_ledger_employees')
- ) x(rpc,fingerprint,new_name) LOOP
+  ('public.prima_nota_documenti_aperti(uuid,text)'::regprocedure,ARRAY['183386399059f4472cbb9ba6715129c1','7f5b5fb19a88f931cb50d3d85e273f7e'],'authorization_ledger_open_documents'),
+  ('public.prima_nota_dipendenti(uuid,integer,integer)'::regprocedure,ARRAY['5ddbfdbcec31d454eba47671bfd447b8'],'authorization_ledger_employees')
+ ) x(rpc,fingerprints,new_name) LOOP
   copied:=false;
   FOR branch IN SELECT * FROM private.fattura_rpc_implementazioni(spec.rpc) LOOP
    SELECT prosrc,proacl,prosecdef,proowner INTO body,acl,mode,owner FROM pg_proc WHERE oid=branch.funzione;
-   IF md5(body) IS DISTINCT FROM spec.fingerprint OR strpos(body,old)=0 THEN
+   -- The second document fingerprint retains its two canonical comments.
+   IF md5(body)<>ALL(spec.fingerprints) OR body IS NULL OR strpos(body,old)=0 THEN
     RAISE EXCEPTION 'Ledger selector source drift: % (%)',branch.funzione,md5(body) USING ERRCODE='55000';END IF;
    definition:=replace(pg_get_functiondef(branch.funzione),old,
     'OR NOT public.authorization_ledger_overlay(public.authorization_ledger_context(),p_company,''can_view_prima_nota.1'') '||

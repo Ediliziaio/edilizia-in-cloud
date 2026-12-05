@@ -7,9 +7,17 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics, scadenze_finite_error_diagnostics, pn_insert_guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics
+from scripts.authorization.ledger_migration_diagnostics import SIGNATURES as LEDGER_SIGNATURES, catalog_diagnostics as ledger_command_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
+    def test_split_command_metadata_is_finite_and_never_relays_extra_context(self):
+        record = {'functions': [dict(signature=s,exists=True,body_md5='a'*32,definer=False,owner_kind='postgres',acl_count=2) for s in LEDGER_SIGNATURES], 'executor_exists':False,'update_policy_exists':True}
+        self.assertEqual(ledger_command_diagnostics(json.dumps(record)), {'ledger_split_catalog':record})
+        self.assertEqual(ledger_command_diagnostics(json.dumps({**record,'context':'hidden SQL or credentials'})), {})
+        record['functions'][0]['body_md5']='untrusted SQL'
+        self.assertEqual(ledger_command_diagnostics(json.dumps(record)), {})
+
     def saldi_acl_probe(self, row, metadata=None, failure=None):
         source = Path(__file__).resolve().parents[1] / "test-migration-history.py"
         node = next(n for n in ast.parse(source.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=="saldi_acl_metadata")

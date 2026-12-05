@@ -47,7 +47,9 @@ DECLARE target regprocedure:='private.prima_nota_divisa_scrivi(uuid,jsonb,jsonb)
         OR public.has_permission(auth.uid(), 'can_view_prima_nota'))))$old$;
 BEGIN
  SELECT prosrc,proacl,proowner INTO body,acl,owner FROM pg_proc WHERE oid=target AND NOT prosecdef;
- IF md5(body) IS DISTINCT FROM '422a82f3a6cb1ab0133aa77f891ac59b' OR strpos(body,old)=0 THEN
+ -- Canonical history retains eight source comments omitted in the live copy.
+ -- Both exact bodies execute the same SQL; unknown bodies still stop replay.
+ IF md5(body) NOT IN('422a82f3a6cb1ab0133aa77f891ac59b','89f34f4543219057630f50146a237f61') OR body IS NULL OR strpos(body,old)=0 THEN
   RAISE EXCEPTION 'Split business source drift: %',md5(body) USING ERRCODE='55000';END IF;
  definition:=replace(pg_get_functiondef(target),old,$new$OR NOT coalesce(
        CASE WHEN current_user='eic_ledger_split_executor' THEN

@@ -85,7 +85,7 @@ export function ActionPermissionsProvider({
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     gcTime: 5 * 60_000,
-    retry: 1,
+    retry: (count, error) => count < 1 && isTemporarySnapshotError(error),
   });
   const value = useMemo<ActionPermissionContextValue>(
     () => ({

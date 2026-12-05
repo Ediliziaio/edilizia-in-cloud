@@ -15,7 +15,8 @@ DECLARE branch record;body text;definition text;acl aclitem[];mode boolean;owner
 BEGIN
  FOR branch IN SELECT * FROM private.fattura_rpc_implementazioni('public.prima_nota_annulla_gruppo(uuid,text)'::regprocedure) LOOP
   SELECT prosrc,proacl,prosecdef,proowner INTO body,acl,mode,owner FROM pg_proc WHERE oid=branch.funzione;
-  IF md5(body)<>'091abc95a7b62c7054f129e7058e3122' OR strpos(body,old)=0 THEN
+  -- The canonical body retains three comments omitted from the live copy.
+  IF md5(body) NOT IN('091abc95a7b62c7054f129e7058e3122','8984c597ed46d0186d5367054e567601') OR body IS NULL OR strpos(body,old)=0 THEN
    RAISE EXCEPTION 'Group reversal source drift: % (%)',branch.funzione,md5(body) USING ERRCODE='55000';END IF;
   definition:=replace(pg_get_functiondef(branch.funzione),old,$new$OR public.utente_sola_lettura(g.company_id) OR NOT coalesce(
        CASE WHEN current_user='eic_ledger_reversal_executor' THEN
