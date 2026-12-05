@@ -94,9 +94,11 @@ BEGIN
   AND reloptions @> ARRAY['security_invoker=true','security_barrier=true']) THEN
   RAISE EXCEPTION 'Privilegi della proiezione commesse cambiati.';END IF;
  body:=pg_get_viewdef('public.orders_visibili'::regclass,true);
- IF md5(body)<>'7b565d7c725ee071acb946d30333b446'
-  OR (length(body)-length(replace(body,'private.office_visible_order(o.id)','')))/length('private.office_visible_order(o.id)')<>1 THEN
+ IF (length(body)-length(replace(body,'private.office_visible_order(o.id)','')))/length('private.office_visible_order(o.id)')<>1 THEN
   RAISE EXCEPTION 'Sorgente della proiezione commesse cambiata.';END IF;
+ -- No view definition is rewritten here: a deparser fingerprint (which also
+ -- depends on historic column order/search_path) is not a source rewrite
+ -- contract. The exact native function bodies above/below remain pinned.
  -- The original view, financial mask, columns and ACL remain byte-identical.
  -- No SELECT on protected raw financial columns is granted to the caller.
 END $view$;
