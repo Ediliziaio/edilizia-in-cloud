@@ -55,7 +55,34 @@ DECLARE original record;definition text;
 BEGIN
  SELECT p.prosrc,pg_get_functiondef(p.oid) AS definition INTO original
  FROM pg_proc p WHERE p.oid='private.office_visible_order(uuid)'::regprocedure AND p.prosecdef;
- IF original.prosrc IS NULL OR md5(original.prosrc)<>'c78901e0a2f5840cfcf69447898e5884' THEN
+ -- The native 20290314000002 installer string_agg has no ORDER BY.
+ -- These are exactly the 24 permutations of its four reviewed permissive
+ -- clauses and unchanged restrictive clause; no predicate is added/removed.
+ IF original.prosrc IS NULL OR md5(original.prosrc)<>ALL(ARRAY[
+  '13ff924f75bf244641f6062206c0d43a',
+  '198cff54358977083a98011796b66bbc',
+  '21832f7d7f1e7846e964b8dbab2ea03c',
+  '2db351a420ab3e3d35be3f131814a498',
+  '33d45a0d406d7fa3f7c9975796d267d1',
+  '385a1447239a86b7517723c80436460a',
+  '3b2c7b947769145cfaa70ff468f69367',
+  '47e908e3cb3a025b09672cb8309f7800',
+  '4c7616380df0dcbce0323ce9d1ef006a',
+  '5dd8729e38f1fcb62b2caaaf5be07260',
+  '8e6f154de3af3fa346be036498c2ccb2',
+  '9811851e385671c0a655fa44c8e760e4',
+  '98d66bccba18f200db2ef6823cf51f45',
+  '99911d66a1cb122e705015dc61608df3',
+  'b87c2953c706618e563874a27c800ac6',
+  'c74d03cfcb28474f5eddc5e6030743e5',
+  'c78901e0a2f5840cfcf69447898e5884',
+  'dca0a7b22a5117986dedda68c6dffa2e',
+  'de1139809cd9bee9621f5d6f820d8335',
+  'e3e3e5518911251657e18064605de2f4',
+  'e7143ace35c0bdfb3ee93939a2e76e04',
+  'efcfe7e550ba6c9aad4a665997ad241b',
+  'fdc32ea6aa98acb95bc8cde178dbf9b1',
+  'fe826674594b5d4b1f1e4c6c15b1c7b6']) THEN
   RAISE EXCEPTION 'Sorgente della visibilità nativa commesse cambiata.';END IF;
  definition:=replace(original.definition,'FUNCTION private.office_visible_order(',
   'FUNCTION private.authorization_order_visible_legacy(');
