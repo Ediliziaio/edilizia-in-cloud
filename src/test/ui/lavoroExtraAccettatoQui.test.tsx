@@ -8,8 +8,12 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OdVSection } from "@/components/orders/OdVSection";
 
-const mock = vi.hoisted(() => ({ request: vi.fn(), open: vi.fn(), refresh: vi.fn(), invoke: vi.fn(), puoApprovare: true, session: vi.fn() }));
+const mock = vi.hoisted(() => ({ request: vi.fn(), open: vi.fn(), refresh: vi.fn(), invoke: vi.fn(), puoApprovare: true, session: vi.fn(), approvalOverride: "inherit" as "inherit" | "allow" | "deny" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true }) }));
+vi.mock("@/hooks/useOrderAuthorization", () => ({ useOrderAuthorization: () => ({ read: true }) }));
+vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({ loading: false, decide: (id: string, native: boolean) => ({
+  allowed: id === "can_approve_variations.2" && mock.approvalOverride !== "inherit" ? mock.approvalOverride === "allow" : native, reason: "legacy",
+}) }) }));
 vi.mock("@/hooks/useCondizioniDocumento", () => ({ useCondizioniDocumento: () => ({ disponibile: false, modello: null as null, clausole: [] as unknown[], testo: "", caricamento: false }) }));
 vi.mock("@/hooks/useCompanyAnagraficaForTemplate", () => ({ useCompanyAnagraficaForTemplate: (): null => null }));
 vi.mock("@/hooks/useVariationTemplates", () => ({ useVariationTemplates: () => ({ data: [] as unknown[], isError: false, refetch: vi.fn() }) }));
@@ -35,6 +39,7 @@ const compila = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mock.puoApprovare = true;
+  mock.approvalOverride = "inherit";
   mock.session.mockResolvedValue({ data: { session: { user: { id: "user" } } } });
   mock.request.mockImplementation(async (id: string, action: string, payload: { content?: unknown }) => ({
     success: true,
@@ -77,5 +82,20 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
     await screen.findByLabelText("Titolo *");
     await waitFor(() => expect(screen.getByRole("button", { name: "Avanti: guarda il PDF" })).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /Accettalo tu/ })).not.toBeInTheDocument();
+  });
+  it("il diniego granulare ferma la conferma senza togliere la modifica della bozza", async () => {
+    mock.approvalOverride = "deny";
+    disegna();fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
+    compila();
+    expect(await screen.findByRole("button", { name: "Avanti: guarda il PDF" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Accettalo tu/ })).not.toBeInTheDocument();
+  });
+  it("il permesso granulare verificato permette l'accettazione senza promuovere il flag nativo", async () => {
+    mock.puoApprovare = false;mock.approvalOverride = "allow";
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    disegna();fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));compila();
+    fireEvent.click(await screen.findByRole("button", { name: /Accettalo tu, senza documento/ }));
+    await waitFor(() => expect(mock.request.mock.calls.map(c => c[1])).toEqual(["save", "approve_interno"]));
+    expect(mock.puoApprovare).toBe(false);
   });
 });

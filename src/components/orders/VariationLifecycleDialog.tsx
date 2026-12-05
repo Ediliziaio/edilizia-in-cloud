@@ -34,6 +34,10 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { OfficeSelect } from "./OfficeSelect";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useActionPermissions } from "@/contexts/ActionPermissionsContext";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { ORDER_RELATED_ACTIONS, orderRelatedAllowed } from "@/lib/authorization/orderRelatedAccess";
 
 type Passo = "cosa" | "rivedi" | "manda";
 const PASSI: { id: Passo; titolo: string }[] = [
@@ -45,6 +49,9 @@ const PASSI: { id: Passo; titolo: string }[] = [
 /** `bozzaIniziale`: un lavoro extra nuovo già scritto (dal preventivo accettato): nasce da salvare, chiudere lo salva. */
 interface Props { id: string; existing: boolean; order: string; company: string; context: VariationContext; canEdit: boolean; onClose: () => void; bozzaIniziale?: VariationDraft; inline?: boolean }
 export function VariationLifecycleDialog({ id, existing, order, company, context, canEdit, onClose, bozzaIniziale, inline = false }: Props) {
+  const permissions = usePermissions();
+  const { decide, loading: authorizationPending } = useActionPermissions();
+  const orderAccess = useOrderAuthorization();
   const tr = useT();
   // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
   const chiediConferma = useConfirm();
@@ -165,6 +172,10 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   });
   const approval = useQuery({ queryKey: ["variation-approval-permission", company], enabled: canEdit,
     queryFn: async () => { const {data: session} = await supabase.auth.getSession(); const uid = session.session?.user.id; if(!uid) return false; const {data,error} = await supabase.rpc("has_permission_for_company", {_user_id:uid,_company_id:company,_permission:"can_approve_variations"}); if(error) throw error; return data === true; }, staleTime: 60_000 });
+  const canUploadEvidence = canEdit && orderRelatedAllowed(permissions, decide,
+    ORDER_RELATED_ACTIONS.evidence, canEdit, orderAccess.read, authorizationPending);
+  const canRecordApproval = canEdit && approval.isSuccess && orderRelatedAllowed(permissions, decide,
+    ORDER_RELATED_ACTIONS.approveVariation, approval.data === true, orderAccess.read, authorizationPending);
 
   const run = async (etichetta: string, operation: () => Promise<void>) => {
     if(lock.current) return; lock.current = true; setBusy(true); setAzione(etichetta); setError("");
@@ -431,15 +442,15 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
 
           {receipt?.document && canEdit && <div className="space-y-3 rounded-lg border p-4">
             <p className="text-sm font-medium">{tr("Oppure: l'ha già firmato su carta")}</p>
-            {approval.data === false ? <p className="text-xs text-muted-foreground">{tr("Puoi conservare la copia firmata, ma l'accettazione la registra chi ha il permesso sulle varianti.")}</p>
+            {!canRecordApproval ? <p className="text-xs text-muted-foreground">{tr("Puoi conservare la copia firmata, ma l'accettazione la registra chi ha il permesso sulle varianti.")}</p>
               : <p className="text-xs text-muted-foreground">{tr("Carica la copia firmata: il PDF, o la foto del foglio fatta col telefono (diventa un PDF da sé). Fino a 10 MB. Con nome e data è accettato.")}</p>}
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" disabled={busy || dirty} onClick={() => document.getElementById("variation-evidence")?.click()}><Upload className="mr-1.5 h-3.5 w-3.5" />{tr("Carica la copia firmata o la foto")}</Button>
-              <Input id="variation-evidence" type="file" accept="application/pdf,.pdf,image/*" capture="environment" className="sr-only" aria-label={tr("Copia firmata: PDF o foto, fino a 10 MB")} disabled={busy || dirty}
+              <Button variant="outline" size="sm" disabled={!canUploadEvidence || busy || dirty} onClick={() => document.getElementById("variation-evidence")?.click()}><Upload className="mr-1.5 h-3.5 w-3.5" />{tr("Carica la copia firmata o la foto")}</Button>
+              <Input id="variation-evidence" type="file" accept="application/pdf,.pdf,image/*" capture="environment" className="sr-only" aria-label={tr("Copia firmata: PDF o foto, fino a 10 MB")} disabled={!canUploadEvidence || busy || dirty}
                 onChange={event => { const file = event.target.files?.[0]; event.target.value=""; if (file) caricaFirmata(file); }} />
               {evidenceForDocument.map(item => <Button key={item.id} variant="ghost" size="sm" disabled={busy} onClick={() => void run("Apro…", () => showDocument(item.id))}>{item.file_name}</Button>)}
             </div>
-            {approval.data === true && evidenceForDocument.length > 0 && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+            {canRecordApproval && evidenceForDocument.length > 0 && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
               {evidenceForDocument.length > 1 && <div className="space-y-1 sm:col-span-2">
                 <Label htmlFor="variation-copy">{tr("Quale copia")}</Label>
                 <OfficeSelect id="variation-copy" label={tr("Copia firmata")} value={selectedEvidence} onValueChange={setSelectedEvidence}
@@ -462,7 +473,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       <Button variant="outline" disabled={busy} onClick={close}>
         {dirty && editable ? (inline ? tr("Salva bozza") : tr("Salva bozza e chiudi")) : (inline ? tr("Torna alle varianti") : tr("Chiudi"))}
       </Button>
-      {canEdit && approval.data === true && (!receipt || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="outline" disabled={busy} onClick={accettaQui}>
+      {canRecordApproval && (!receipt || ["bozza","in_attesa"].includes(stato ?? "")) && <Button variant="outline" disabled={busy} onClick={accettaQui}>
         {busy && azione.startsWith("Accetto") ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}{tr("Accettalo tu, senza documento")}
       </Button>}
       {passo === "cosa" && editable && <Button disabled={busy} onClick={vaiARivedi}>{busy ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" />{tr(azione)}</> : tr("Avanti: guarda il PDF")}</Button>}

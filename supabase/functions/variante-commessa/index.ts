@@ -88,9 +88,10 @@ Deno.serve(async req => {
       const {data:canView,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_view_orders",_company_id:order.company_id});
       if (error || canView!==true) return errorResponse("Non hai il permesso di consultare la variante",403,cors);
     }
-    if (body.action==="approve_offline"||body.action==="approve_interno") {
-      const {data:allowed,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_approve_variations",_company_id:order.company_id});
-      if (error || allowed!==true) return errorResponse("Non hai il permesso di registrare approvazioni",403,cors);
+    if (["upload_evidence","approve_offline","approve_interno"].includes(body.action)) {
+      const {data:allowed,error} = await caller.rpc("authorization_variation_permissions",{_company:order.company_id});
+      if (error || typeof allowed?.evidence!=="boolean" || typeof allowed?.approve!=="boolean") return errorResponse("Permessi non verificabili",403,cors);
+      if (body.action==="upload_evidence" ? !allowed.evidence : !allowed.approve) return errorResponse("Non hai il permesso di registrare approvazioni o copie firmate",403,cors);
     }
     const scope={company:order.company_id,order:order.id,id:body.id};
     const getVariation=async()=>{

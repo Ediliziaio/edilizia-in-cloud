@@ -3,12 +3,18 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useActionPermissions } from "@/contexts/ActionPermissionsContext";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { ORDER_RELATED_ACTIONS, orderRelatedAllowed } from "@/lib/authorization/orderRelatedAccess";
 const labels: Record<string, string> = { senza_piano: "Nessun piano rate registrato", rate_incassate: "Tutte le rate registrate risultano incassate", da_incassare: "Rate registrate da incassare", parziale: "Una parte delle rate registrate è stata incassata" };
 export function OrderPaymentStatus({ orderId }: { orderId: string }) {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
-  const { canViewOrderPaymentStatus, canViewOrderAmounts, isLoading } = usePermissions();
-  const allowed = canViewOrderPaymentStatus && !canViewOrderAmounts && !isLoading;
+  const permissions = usePermissions();
+  const { decide, loading } = useActionPermissions();
+  const orderAccess = useOrderAuthorization();
+  const allowed = !permissions.canViewOrderAmounts && orderRelatedAllowed(permissions, decide,
+    ORDER_RELATED_ACTIONS.paymentStatus, permissions.canViewOrderPaymentStatus, orderAccess.read, loading);
   const query = useQuery({ queryKey: ["order-payment-status", orderId, effectiveCompany?.id, user?.id], enabled: allowed,
     queryFn: async () => {
       const client = supabase as unknown as { rpc(name: string, args: object): PromiseLike<{ data: { status: string } | null; error: Error | null }> };

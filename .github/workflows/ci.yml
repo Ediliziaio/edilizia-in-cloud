@@ -679,6 +679,7 @@ jobs:
           ../../../supabase/functions/send-invoice-email/index.ts
           ../../../supabase/functions/send-order-message/index.ts
           ../../../supabase/functions/send-quote-signature/index.ts
+          ../../../supabase/functions/variante-commessa/index.ts
 
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
@@ -1545,6 +1546,9 @@ jobs:
           src/test/logic/actionPermissionsOrderSourceOrder.test.ts
           src/test/logic/actionPermissionsOrderConsultationDependency.test.ts
           src/test/logic/actionPermissionsOrderDelegation.test.ts
+          src/test/logic/actionPermissionsOrderRelated.test.ts
+          src/test/logic/actionPermissionsOrderRelatedAccess.test.ts
+          src/test/ui/orderPaymentStatusAuthorization.test.tsx
           src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
           src/test/logic/actionPermissionsLedger.test.ts
           src/test/logic/actionPermissionsLedgerAccess.test.ts
