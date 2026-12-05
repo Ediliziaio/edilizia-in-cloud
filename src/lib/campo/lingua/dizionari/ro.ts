@@ -71786,5 +71786,14 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Scadențar de verificat",
   "Il saldo include incassi non elencati in questa vista.": "Soldul include încasări care nu sunt afișate în această vedere.",
   "Nessun abbinamento bancario visibile in questa vista.": "Nu sunt vizibile asocieri bancare în această vedere.",
+  "Tipo di rata {k}": "Tipul ratei {k}",
+  "Torna all’ordine": "Înapoi la comandă",
+  "Invia ordine": "Trimite comanda",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Modifică comanda: rândurile se salvează când ieși din câmp. Salvează sau anulează secțiunile deschise înainte de a reveni la comandă.",
+  "Bozza conservata in questa scheda": "Ciornă păstrată în această filă",
+  "Cerca cliente, fornitore o messaggio…": "Caută client, furnizor sau mesaj…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS și rețele sociale), inclusiv cu furnizori și subcontractanți.",
+  "Stessa bozza della conversazione": "Aceeași ciornă a conversației",
+  "Torna alla conversazione": "Înapoi la conversație",
 };
 export default dizionario;

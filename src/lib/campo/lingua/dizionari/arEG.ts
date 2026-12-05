@@ -71651,5 +71651,14 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "جدول الاستحقاقات محتاج مراجعة",
   "Il saldo include incassi non elencati in questa vista.": "الرصيد شامل تحصيلات مش معروضة في الصفحة دي.",
   "Nessun abbinamento bancario visibile in questa vista.": "مفيش مطابقات بنكية ظاهرة في الصفحة دي.",
+  "Tipo di rata {k}": "نوع القسط {k}",
+  "Torna all’ordine": "ارجع للطلب",
+  "Invia ordine": "ابعت الطلب",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "تعديل الطلب: الصفوف بتتحفظ لما تخرج من الخانة. احفظ أو الغي الأقسام المفتوحة قبل ما ترجع للطلب.",
+  "Bozza conservata in questa scheda": "المسودة محفوظة في التبويب ده",
+  "Cerca cliente, fornitore o messaggio…": "دوّر على عميل أو مورد أو رسالة…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(الإيميل وواتساب وSMS والسوشيال)، وكمان مع الموردين ومقاولي الباطن.",
+  "Stessa bozza della conversazione": "نفس مسودة المحادثة",
+  "Torna alla conversazione": "ارجع للمحادثة",
 };
 export default dizionario;

@@ -71652,5 +71652,14 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Calendario de vencimientos por revisar",
   "Il saldo include incassi non elencati in questa vista.": "El saldo incluye cobros que no aparecen en esta vista.",
   "Nessun abbinamento bancario visibile in questa vista.": "No hay conciliaciones bancarias visibles en esta vista.",
+  "Tipo di rata {k}": "Tipo de cuota {k}",
+  "Torna all’ordine": "Volver al pedido",
+  "Invia ordine": "Enviar pedido",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Editar pedido: las filas se guardan al salir del campo. Guarda o cancela las secciones abiertas antes de volver al pedido.",
+  "Bozza conservata in questa scheda": "Borrador conservado en esta pestaña",
+  "Cerca cliente, fornitore o messaggio…": "Buscar cliente, proveedor o mensaje…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS y redes sociales), también con proveedores y subcontratistas.",
+  "Stessa bozza della conversazione": "El mismo borrador de la conversación",
+  "Torna alla conversazione": "Volver a la conversación",
 };
 export default dizionario;
