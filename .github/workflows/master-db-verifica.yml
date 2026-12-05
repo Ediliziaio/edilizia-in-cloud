@@ -21,7 +21,7 @@ jobs:
           node-version: '24'
       - name: Verify native accounting and account selection in isolation
         run: |
-          for script in test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore; do
+          for script in test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \

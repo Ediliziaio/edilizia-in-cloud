@@ -1411,7 +1411,7 @@ jobs:
       - name: Verify atomic payments and supplier orders with PostgreSQL locks
         if: matrix.group == 'economics'
         run: |
-          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore; do
+          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \
