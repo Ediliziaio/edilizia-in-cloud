@@ -1,6 +1,6 @@
 import {beforeAll,afterAll,describe,it,expect} from "vitest";
 import {ledgerTestDatabase,type LedgerTestDatabase} from "../fixtures/authorizationLedgerTestDatabase";
-import {authorizationBillingHistoricalBefore,authorizationBillingHistoricalFollowing,historicalBillingMigration} from "../fixtures/authorizationBillingHistorical";
+import {authorizationBillingHistoricalBefore,authorizationBillingHistoricalFollowing,authorizationBillingHistoricalCompositeRegistry,historicalBillingMigration} from "../fixtures/authorizationBillingHistorical";
 import {AUTH_COMPANY_A as A,AUTH_COMPANY_B as B,AUTH_STAFF as U} from "../fixtures/authorizationDatabase";
 let db:LedgerTestDatabase;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
@@ -11,6 +11,23 @@ describe("canonical fiscal history with direct original definers",()=>{
  it("reproduces2040's rejected public evidence ACL on the actual historical definition",async()=>{
   expect((await q("SELECT md5(prosrc)hash,prosecdef,has_function_privilege('authenticated',oid,'EXECUTE')accessible FROM pg_proc WHERE oid='public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure")).rows).toEqual([{hash:'e7d5793224f32c4f1ca6a923f89a531a',prosecdef:true,accessible:true}]);
   await expect(db.exec("DO $$DECLARE t regprocedure:='public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure;BEGIN IF has_function_privilege('authenticated',t,'EXECUTE')THEN RAISE EXCEPTION 'Fiscal evidence predicate drift' USING ERRCODE='55000';END IF;END$$;")).rejects.toMatchObject({code:'55000'});
+ });
+ it("reproduces the generic composite-registry55000 and checks the finite factory boundary",async()=>{
+  await db.exec('BEGIN');try{
+   await db.exec(authorizationBillingHistoricalCompositeRegistry());
+   await db.exec('CREATE ROLE eic_billing_delete_executor NOLOGIN INHERIT NOBYPASSRLS;GRANT authenticated TO eic_billing_delete_executor');
+   await db.exec('SAVEPOINT generic_discovery');
+   try{await expect(q("SELECT * FROM private.fattura_rpc_implementazioni('public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure)")).rejects.toMatchObject({code:'55000'});}finally{await db.exec('ROLLBACK TO generic_discovery;RELEASE generic_discovery');}
+   const sql=migration();const block=sql.slice(sql.indexOf('DO $never_delivered$'),sql.indexOf('DO $commands$'));
+   // Each accepted serialization maps to the same actual pg_proc boundary.
+   for(const signature of ['documento_fattura_mai_uscita(documenti_fiscali)','public.documento_fattura_mai_uscita(documenti_fiscali)','documento_fattura_mai_uscita(public.documenti_fiscali)','public.documento_fattura_mai_uscita(public.documenti_fiscali)']){
+    await q('UPDATE private.commercial_rpc_versions SET signature=$1',[signature]);await db.exec(block);
+    expect((await q("SELECT md5(prosrc)hash,prosecdef,has_function_privilege('authenticated',oid,'EXECUTE')exposed FROM pg_proc WHERE oid='private.authorization_billing_never_delivered_native(public.documenti_fiscali)'::regprocedure")).rows).toEqual([{hash:'e7d5793224f32c4f1ca6a923f89a531a',prosecdef:true,exposed:false}]);
+    await db.exec('DROP FUNCTION private.authorization_billing_never_delivered_native(public.documenti_fiscali)');
+   }
+   await db.exec('GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_1425278(public.documenti_fiscali)TO authenticated;SAVEPOINT exposed_native');
+   try{await expect(db.exec(block)).rejects.toMatchObject({code:'55000'});}finally{await db.exec('ROLLBACK TO exposed_native;RELEASE exposed_native');}
+  }finally{await db.exec('ROLLBACK;RESET ROLE');}
  });
  it("applies2040 without changing original ACL/mode and keeps every new private body restricted",async()=>{
   const before=(await q("SELECT oid,proacl::text acl,prosecdef,proowner FROM pg_proc WHERE oid IN('public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure,'public.documento_elimina_bozza(uuid)'::regprocedure,'public.documento_ripristina(uuid)'::regprocedure)ORDER BY oid")).rows;

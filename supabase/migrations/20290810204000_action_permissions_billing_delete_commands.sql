@@ -15,23 +15,73 @@ END $fn$;
 REVOKE ALL ON FUNCTION private.authorization_billing_remove_manage(uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION private.authorization_billing_remove_manage(uuid,text,text) TO eic_billing_delete_executor,eic_billing_edit_executor;
 DO $never_delivered$
-DECLARE target regprocedure;body text;definition text;copied boolean:=false;
+DECLARE ingresso regprocedure;entrata record;guardia record;inv record;oggetto record;nativo record;
+ registro_count integer:=0;registro_impl text;registro_originale text;suffissi text[];suffisso text;
+ diretta boolean;definition text;
 BEGIN
- FOR target IN SELECT funzione FROM private.fattura_rpc_implementazioni('public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure) LOOP
-  SELECT prosrc INTO body FROM pg_proc WHERE oid=target AND prosecdef;
-  IF body IS NULL THEN CONTINUE;END IF;
-  -- Canonical history can retain this exact public DEFINER predicate.
-  -- Its existing public ACL is preserved; only a private raw must be closed.
-  IF md5(body)<>'e7d5793224f32c4f1ca6a923f89a531a'
-   OR(target<>'public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure AND has_function_privilege('authenticated',target,'EXECUTE')) THEN
-   RAISE EXCEPTION 'Fiscal evidence predicate drift: %',md5(body) USING ERRCODE='55000';END IF;
-  definition:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.authorization_billing_never_delivered_native');
-  EXECUTE definition;
-  REVOKE ALL ON FUNCTION private.authorization_billing_never_delivered_native(public.documenti_fiscali) FROM PUBLIC,anon,authenticated,service_role;
-  GRANT EXECUTE ON FUNCTION private.authorization_billing_never_delivered_native(public.documenti_fiscali) TO eic_billing_delete_executor,eic_billing_edit_executor;
-  copied:=true;
- END LOOP;
- IF NOT copied THEN RAISE EXCEPTION 'Fiscal evidence owner predicate missing' USING ERRCODE='55000';END IF;
+ ingresso:=to_regprocedure('public.documento_fattura_mai_uscita(public.documenti_fiscali)');
+ if ingresso is null then raise exception 'Guardia fatture emesse mancante'using errcode='55000';end if;
+ select*into strict entrata from pg_proc where oid=ingresso;
+ -- Il registro live serializza il tipo composito senza schema. Non risolvere
+ -- quelle stringhe con search_path vuoto: riconosci solo le quattro grafie
+ -- equivalenti di QUESTA firma, poi verifica l'intero confine del factory.
+ if to_regclass('private.commercial_rpc_versions')is not null then
+  select count(*),min(implementation),min(original_definition)
+  into registro_count,registro_impl,registro_originale from private.commercial_rpc_versions
+  where signature=any(array[
+   'documento_fattura_mai_uscita(documenti_fiscali)',
+   'public.documento_fattura_mai_uscita(documenti_fiscali)',
+   'documento_fattura_mai_uscita(public.documenti_fiscali)',
+   'public.documento_fattura_mai_uscita(public.documenti_fiscali)']);
+ end if;
+ diretta:=registro_count=0 and entrata.prosecdef;
+ if diretta then
+  select p.*,format('%I.%I',n.nspname,p.proname)nome into strict nativo
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.oid=ingresso;
+ else
+  if registro_count<>1 or registro_impl is distinct from 'conditional_invoker' or entrata.prosecdef
+   or coalesce(position('FUNCTION public.documento_fattura_mai_uscita(' in registro_originale),0)=0
+   or position('private.commercial_rpc_restricted(' in entrata.prosrc)=0
+   or position('current_user<>''authenticated''' in entrata.prosrc)=0 then
+   raise exception 'Registro verifica fiscale inatteso'using errcode='55000';end if;
+  select array_agg(distinct m[1])into suffissi
+  from regexp_matches(entrata.prosrc,'public[.]commercial_guard_rpc_([0-9]+)[(]','g')m;
+  if cardinality(suffissi)is distinct from 1 then raise exception 'Delega fiscale ambigua'using errcode='55000';end if;
+  suffisso:=suffissi[1];
+  select array_agg(distinct m[1])into suffissi
+  from regexp_matches(entrata.prosrc,'private[.]commercial_rls_rpc_([0-9]+)[(]','g')m;
+  if cardinality(suffissi)is distinct from 1 or suffissi[1]<>suffisso then
+   raise exception 'Ramo fiscale incompatibile'using errcode='55000';end if;
+  select*into strict guardia from pg_proc where oid=to_regprocedure(format('public.commercial_guard_rpc_%s(public.documenti_fiscali)',suffisso));
+  select*into strict inv from pg_proc where oid=to_regprocedure(format('private.commercial_rls_rpc_%s(public.documenti_fiscali)',suffisso));
+  select p.*,format('%I.%I',n.nspname,p.proname)nome into strict nativo
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where p.oid=to_regprocedure(format('private.commercial_raw_rpc_%s(public.documenti_fiscali)',suffisso));
+  if not guardia.prosecdef or inv.prosecdef or inv.prosrc<>nativo.prosrc
+   or position('private.commercial_rpc_assert_legacy(' in guardia.prosrc)=0 then
+   raise exception 'Confine fiscale non riconosciuto'using errcode='55000';end if;
+  select array_agg(distinct m[1])into suffissi
+  from regexp_matches(guardia.prosrc,'private[.]commercial_raw_rpc_([0-9]+)[(]','g')m;
+  if cardinality(suffissi)is distinct from 1 or suffissi[1]<>suffisso then
+   raise exception 'Guardia fiscale incompatibile'using errcode='55000';end if;
+  for oggetto in select*from pg_proc where oid in(guardia.oid,inv.oid,nativo.oid)loop
+   if row(oggetto.proowner,oggetto.proargtypes,oggetto.proallargtypes,oggetto.proargmodes,oggetto.proargnames,oggetto.prorettype,oggetto.proretset)
+    is distinct from row(entrata.proowner,entrata.proargtypes,entrata.proallargtypes,entrata.proargmodes,entrata.proargnames,entrata.prorettype,entrata.proretset)then
+    raise exception 'Firma fiscale incompatibile'using errcode='55000';end if;
+  end loop;
+  if exists(select 1 from aclexplode(coalesce(nativo.proacl,acldefault('f',nativo.proowner)))a
+    where a.privilege_type='EXECUTE'and a.grantee<>nativo.proowner)then
+   raise exception 'Predicato fiscale privato esposto'using errcode='55000';end if;
+ end if;
+ if not nativo.prosecdef or md5(nativo.prosrc)<>'e7d5793224f32c4f1ca6a923f89a531a'then
+  raise exception 'Regola fiscale nativa non riconosciuta'using errcode='55000';end if;
+ -- This finite composite discovery is the same checked boundary as180000.
+ -- The generic helper resolves registry strings with an empty search_path;
+ -- a historical unqualified composite spelling can hide this registered RPC.
+ definition:=regexp_replace(pg_get_functiondef(nativo.oid),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.authorization_billing_never_delivered_native');
+ EXECUTE definition;
+ REVOKE ALL ON FUNCTION private.authorization_billing_never_delivered_native(public.documenti_fiscali) FROM PUBLIC,anon,authenticated,service_role;
+ GRANT EXECUTE ON FUNCTION private.authorization_billing_never_delivered_native(public.documenti_fiscali) TO eic_billing_delete_executor,eic_billing_edit_executor;
 END $never_delivered$;
 DO $commands$
 DECLARE target regprocedure;body text;definition text;copy_definition text;acl aclitem[];owner oid;mode boolean;copied boolean;spec record;
