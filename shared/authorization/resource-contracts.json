@@ -99,6 +99,392 @@
         "scripts/fixtures/action-permissions-qr-settings-chain.sql",
         "scripts/fixtures/public-qr-compatibility.sql"
       ]
+    },
+    {
+      "id": "order_header",
+      "actions": [
+        "can_view_orders.1",
+        "can_view_orders.2",
+        "can_view_orders.3",
+        "can_view_orders.4",
+        "can_view_orders.5",
+        "can_view_orders.6",
+        "can_delete_orders.1"
+      ],
+      "migration": "supabase/migrations/20290810120000_action_permissions_orders.sql",
+      "surfaces": [
+        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "supabase/migrations/20290810122000_action_permissions_order_save.sql",
+        "supabase/migrations/20290810122500_action_permissions_order_status.sql",
+        "supabase/migrations/20290810123000_action_permissions_order_create.sql",
+        "supabase/migrations/20290810124000_action_permissions_order_trash.sql",
+        "supabase/migrations/20290810125000_action_permissions_order_reads.sql",
+        "supabase/migrations/20290810126000_action_permissions_order_creation_receipt.sql",
+        "supabase/migrations/20290810127000_action_permissions_order_references.sql",
+        "supabase/migrations/20290810128000_action_permissions_order_quote_conversion.sql",
+        "supabase/migrations/20290810129000_action_permissions_order_initial_links.sql",
+        "supabase/migrations/20290810129500_action_permissions_order_inherited_fastpath.sql",
+        "supabase/migrations/20290810130000_action_permissions_order_closure.sql",
+        "supabase/migrations/20290810131000_action_permissions_order_quote_source.sql",
+        "supabase/migrations/20290810140000_action_permissions_ledger_policies.sql",
+        "supabase/migrations/20290810141000_action_permissions_ledger_manual_commands.sql",
+        "supabase/migrations/20290810150000_action_permissions_email_context.sql",
+        "supabase/migrations/20290810151000_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20290810153000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20290810160000_action_permissions_order_initial_setup.sql",
+        "supabase/migrations/20290810161000_action_permissions_order_quote_schedule.sql",
+        "supabase/migrations/20290810162000_action_permissions_order_consultation_dependency.sql",
+        "supabase/migrations/20290810163000_action_permissions_order_delegation_capacity.sql",
+        "supabase/migrations/20290810164000_action_permissions_order_explicit_consultation_denial.sql",
+        "supabase/migrations/20290810166500_action_permissions_order_generic_read_gate.sql",
+        "supabase/migrations/20290810166700_action_permissions_order_commission_callback.sql",
+        "src/lib/authorization/orderAccess.ts",
+        "src/lib/authorization/orders.ts",
+        "src/hooks/useOrderAuthorization.ts",
+        "src/pages/azienda/CreateOrder.tsx",
+        "src/pages/azienda/EditOrder.tsx",
+        "src/pages/azienda/OrderDetail.tsx",
+        "src/components/orders/OrdersTrashDialog.tsx",
+        "src/routes/companyRoutes.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOrders.test.ts",
+        "src/test/logic/actionPermissionsOrderClient.test.ts",
+        "src/test/logic/actionPermissionsOrderAccess.test.ts",
+        "src/test/logic/actionPermissionsOrderConsultationDependency.test.ts",
+        "src/test/logic/actionPermissionsOrderDelegation.test.ts",
+        "src/test/ui/editOrderHeaderAuthorization.test.tsx",
+        "scripts/authorization/verify-order-header-browser.mjs",
+        "scripts/fixtures/action-permissions-orders-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "order_status_and_variations",
+      "actions": [
+        "can_approve_variations.1",
+        "can_approve_variations.2",
+        "can_view_order_payment_status.1"
+      ],
+      "migration": "supabase/migrations/20290810165000_action_permissions_order_payment_status.sql",
+      "surfaces": [
+        "supabase/migrations/20290810166000_action_permissions_variation_approvals.sql",
+        "supabase/migrations/20290810166800_action_permissions_variation_storage_parent.sql",
+        "supabase/migrations/20290810166900_action_permissions_order_related_delegation_contract.sql",
+        "src/lib/authorization/orderRelatedAccess.ts",
+        "src/components/orders/OrderPaymentStatus.tsx",
+        "src/components/orders/VariationLifecycleDialog.tsx",
+        "supabase/functions/variante-commessa/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOrderRelated.test.ts",
+        "src/test/logic/actionPermissionsOrderRelatedAccess.test.ts",
+        "src/test/ui/orderPaymentStatusAuthorization.test.tsx",
+        "src/test/ui/lavoroExtraAccettatoQui.test.tsx",
+        "scripts/fixtures/action-permissions-order-related-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "order_sale_amounts",
+      "actions": [
+        "can_view_order_amounts.1",
+        "can_view_order_amounts.2",
+        "can_view_order_amounts.3"
+      ],
+      "migration": "supabase/migrations/20290810167000_action_permissions_order_money_projection.sql",
+      "surfaces": [
+        "supabase/migrations/20290810168000_action_permissions_order_money_readers.sql",
+        "src/lib/authorization/orderMoneyAccess.ts",
+        "src/hooks/useOrderMoneyAuthorization.ts",
+        "src/components/orders/OrderAuthorizedMoney.tsx",
+        "src/integrations/supabase/client.ts",
+        "src/pages/azienda/EditOrder.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOrderMoney.test.ts",
+        "src/test/logic/actionPermissionsOrderMoneyAccess.test.ts",
+        "scripts/fixtures/action-permissions-order-money-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "assigned_field_work",
+      "actions": [
+        "trasversale.5.1",
+        "trasversale.5.2",
+        "trasversale.5.3",
+        "trasversale.5.4",
+        "trasversale.5.5",
+        "trasversale.5.6",
+        "trasversale.5.7",
+        "trasversale.5.8"
+      ],
+      "migration": "supabase/migrations/20290810010000_action_permissions_field_atomic_photos.sql",
+      "surfaces": [
+        "supabase/migrations/20290810020000_action_permissions_native_quantity_command.sql",
+        "supabase/migrations/20290810030000_action_permissions_native_quantity_total.sql",
+        "supabase/migrations/20290810040000_action_permissions_field_report_progress.sql",
+        "supabase/migrations/20290810050000_action_permissions_native_quantity_basis.sql",
+        "supabase/migrations/20290810060000_action_permissions_field_progress_permissions.sql",
+        "supabase/migrations/20290810169000_action_permissions_field_administration_and_photos.sql",
+        "supabase/migrations/20290810169500_action_permissions_field_insert_and_whatsapp.sql",
+        "src/pages/campo/CampoAvanzamento.tsx",
+        "src/hooks/campo/useFieldPhotoAuthorization.ts",
+        "src/hooks/campo/useFieldProgressPermissions.ts",
+        "supabase/functions/whatsapp-ai-processor/tools/operaio/segna_fase.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsField.test.ts",
+        "src/test/logic/actionPermissionsFieldSites.test.ts",
+        "src/test/logic/actionPermissionsFieldAdministration.test.ts",
+        "src/test/logic/actionPermissionsFieldChannels.test.ts",
+        "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+        "src/test/logic/actionPermissionsFieldClient.test.ts",
+        "src/test/logic/actionPermissionsFieldPhotosClient.test.ts",
+        "scripts/authorization/verify-field-browser.mjs",
+        "scripts/fixtures/action-permissions-field-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "ledger",
+      "actions": [
+        "can_view_prima_nota.1",
+        "can_view_prima_nota.2",
+        "can_view_prima_nota.3",
+        "can_view_prima_nota.4",
+        "can_view_prima_nota.5"
+      ],
+      "migration": "supabase/migrations/20290810140000_action_permissions_ledger_policies.sql",
+      "surfaces": [
+        "supabase/migrations/20290810141000_action_permissions_ledger_manual_commands.sql",
+        "supabase/migrations/20290810170000_action_permissions_ledger_split_commands.sql",
+        "supabase/migrations/20290810171000_action_permissions_ledger_reversal_commands.sql",
+        "supabase/migrations/20290810172000_action_permissions_ledger_source_reads.sql",
+        "supabase/migrations/20290810173000_action_permissions_ledger_group_source_guard.sql",
+        "supabase/migrations/20290810174000_action_permissions_ledger_storage.sql",
+        "supabase/migrations/20290810175000_action_permissions_ledger_links.sql",
+        "supabase/migrations/20290810175500_action_permissions_ledger_delete_lock.sql",
+        "supabase/migrations/20290810176000_action_permissions_ledger_consultation_dependency.sql",
+        "supabase/migrations/20290810177000_action_permissions_ledger_grant_capacity.sql",
+        "supabase/migrations/20290810178000_action_permissions_ledger_bank_callbacks.sql",
+        "src/pages/azienda/PrimaNota.tsx",
+        "src/hooks/useLedgerAuthorization.ts",
+        "src/lib/authorization/ledgerAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsLedger.test.ts",
+        "src/test/logic/actionPermissionsLedgerCommands.test.ts",
+        "src/test/logic/actionPermissionsLedgerSourceReads.test.ts",
+        "src/test/logic/actionPermissionsLedgerGroups.test.ts",
+        "src/test/logic/actionPermissionsLedgerGroupCallbacks.test.ts",
+        "src/test/logic/actionPermissionsLedgerLinks.test.ts",
+        "src/test/logic/actionPermissionsLedgerStorage.test.ts",
+        "src/test/logic/actionPermissionsLedgerGrants.test.ts",
+        "scripts/fixtures/action-permissions-ledger-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-sources-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-groups-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-final-chain.sql",
+        "scripts/fixtures/action-permissions-ledger-grants-chain.sql"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "personal_mail",
+      "actions": [
+        "email_operativa.1",
+        "email_operativa.2",
+        "email_operativa.3",
+        "email_operativa.4",
+        "email_operativa.5",
+        "email_operativa.6",
+        "email_operativa.7",
+        "email_operativa.8",
+        "email_operativa.9",
+        "email_operativa.10",
+        "email_operativa.11"
+      ],
+      "migration": "supabase/migrations/20290810150000_action_permissions_email_context.sql",
+      "surfaces": [
+        "supabase/migrations/20290810151000_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20290810153000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20290810180000_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20290810182000_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20290810183000_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20290810184000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20290810185000_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20290810186000_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20290810187000_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20290810187500_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20290810188000_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20290810189000_action_permissions_email_cleanup_commands.sql",
+        "src/lib/authorization/emailAccess.ts",
+        "src/pages/azienda/email/EmailClientPage.tsx",
+        "src/pages/azienda/email/components/EmailComposeDialog.tsx",
+        "src/pages/azienda/email/components/EmailViewer.tsx",
+        "src/pages/azienda/email/EmailCleanupPage.tsx",
+        "src/components/email-ai/BonificaPanel.tsx",
+        "src/components/email-ai/EmailRulesSettings.tsx",
+        "supabase/functions/_shared/authorizationEmail.ts",
+        "src/routes/companyRoutes.tsx",
+        "supabase/functions/email-send/index.ts",
+        "supabase/functions/email-poll-inbox/index.ts",
+        "supabase/functions/email-sequenze-tick/index.ts",
+        "supabase/functions/email-ai-ddt-carico/index.ts",
+        "supabase/functions/email-ai-scadenza/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEmail.test.ts",
+        "src/test/logic/actionPermissionsEmailPrivacy.test.ts",
+        "src/test/logic/actionPermissionsEmailConfirmations.test.ts",
+        "src/test/logic/actionPermissionsEmailConfirmationReading.test.ts",
+        "src/test/logic/actionPermissionsEmailRules.test.ts",
+        "src/test/logic/actionPermissionsEmailCleanup.test.ts",
+        "src/test/ui/actionPermissionsEmailRules.test.tsx",
+        "src/test/ui/actionPermissionsEmailConfirmations.test.tsx",
+        "src/test/ui/actionPermissionsEmailConfirmationReading.test.tsx",
+        "src/test/ui/actionPermissionsEmailCleanup.test.tsx",
+        "scripts/fixtures/action-permissions-email-chain.sql",
+        "scripts/fixtures/action-permissions-email-confirmations-chain.sql",
+        "scripts/fixtures/action-permissions-email-rules-chain.sql",
+        "scripts/fixtures/action-permissions-email-cleanup-chain.sql",
+        "scripts/fixtures/edge-runtime/email-permission-boundary.test.ts",
+        "scripts/fixtures/edge-runtime/email-positive-boundaries.test.ts",
+        "scripts/fixtures/edge-runtime/email-confirmation-boundary.test.ts",
+        "scripts/fixtures/edge-runtime/email-sequence-boundary.test.ts"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "mail_accounts_and_senders",
+      "actions": [
+        "email_caselle.1",
+        "email_caselle.2",
+        "email_caselle.3",
+        "email_caselle.4",
+        "email_caselle.5",
+        "email_caselle.6"
+      ],
+      "migration": "supabase/migrations/20290810150000_action_permissions_email_context.sql",
+      "surfaces": [
+        "supabase/migrations/20290810151000_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20290810153000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20290810180000_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20290810182000_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20290810183000_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20290810184000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20290810185000_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20290810186000_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20290810187000_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20290810187500_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20290810188000_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20290810189000_action_permissions_email_cleanup_commands.sql",
+        "src/hooks/useEmailSettingsAction.ts",
+        "src/lib/authorization/emailAccess.ts",
+        "src/pages/azienda/email/EmailDeliveryPage.tsx",
+        "src/pages/azienda/email/EmailLayout.tsx",
+        "supabase/functions/_shared/authorizationEmail.ts",
+        "supabase/functions/email-oauth-start/index.ts",
+        "supabase/functions/email-oauth-callback/index.ts",
+        "supabase/functions/email-imap-test/index.ts",
+        "supabase/functions/manage-email-domain/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEmail.test.ts",
+        "src/test/logic/actionPermissionsEmailReceipts.test.ts",
+        "src/test/logic/actionPermissionsEmailGrants.test.ts",
+        "src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx",
+        "src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx",
+        "scripts/fixtures/action-permissions-email-receipts-chain.sql",
+        "scripts/fixtures/action-permissions-email-grants-chain.sql",
+        "scripts/fixtures/edge-runtime/email-manual-boundaries.test.ts"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "document_mail_delivery",
+      "actions": [
+        "email_documenti.1",
+        "email_documenti.2",
+        "email_documenti.3"
+      ],
+      "migration": "supabase/migrations/20290810150000_action_permissions_email_context.sql",
+      "surfaces": [
+        "supabase/migrations/20290810151000_action_permissions_email_rpc_fences.sql",
+        "supabase/migrations/20290810153000_action_permissions_personal_mailboxes.sql",
+        "supabase/migrations/20290810180000_action_permissions_email_boundaries.sql",
+        "supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql",
+        "supabase/migrations/20290810182000_action_permissions_email_settings_commands.sql",
+        "supabase/migrations/20290810183000_action_permissions_email_private_resources.sql",
+        "supabase/migrations/20290810184000_action_permissions_email_personal_grants.sql",
+        "supabase/migrations/20290810185000_action_permissions_email_document_receipts.sql",
+        "supabase/migrations/20290810186000_action_permissions_email_receipt_projection.sql",
+        "supabase/migrations/20290810187000_action_permissions_email_confirmations.sql",
+        "supabase/migrations/20290810187500_action_permissions_email_confirmation_reading.sql",
+        "supabase/migrations/20290810188000_action_permissions_email_rules_commands.sql",
+        "supabase/migrations/20290810189000_action_permissions_email_cleanup_commands.sql",
+        "supabase/functions/_shared/authorizationEmail.ts",
+        "src/hooks/useInviiEmailScheda.ts",
+        "src/components/documentiOperativi/DocumentoEmailDialog.tsx",
+        "src/pages/azienda/fatturazione/editor/EditorSendEmailDialog.tsx",
+        "src/components/marketing/preventivi/SendSignatureDialog.tsx",
+        "src/components/fatturazione/StoricoEmailDocumento.tsx",
+        "supabase/functions/send-order-message/index.ts",
+        "supabase/functions/send-documento-email/index.ts",
+        "supabase/functions/send-invoice-email/index.ts",
+        "supabase/functions/send-quote-signature/index.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsEmailDelivery.test.ts",
+        "src/test/logic/actionPermissionsEmailDocumentSources.test.ts",
+        "src/test/ui/actionPermissionsEmailDocumentUi.test.tsx",
+        "scripts/fixtures/action-permissions-email-document-sources-chain.sql",
+        "scripts/fixtures/edge-runtime/email-manual-boundaries.test.ts"
+      ],
+      "verification": {
+        "commit": "bce0f5c8431f7c67165f118b88e87737b03980c0",
+        "database_run": 47553013072,
+        "general_run": 47551814207,
+        "activation": "deferred"
+      }
     }
   ]
 }

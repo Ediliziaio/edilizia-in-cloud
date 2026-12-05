@@ -1932,6 +1932,30 @@
     "readOnlyBlocked": true
   },
   {
+    "id": "can_view_giornale_lavori.8",
+    "resource": "Giornale Lavori",
+    "label": "Annullare rapportino nei limiti dello stato",
+    "area": "Persone e formazione",
+    "legacyView": "canViewGiornaleLavori",
+    "legacyEdit": "canEditGiornaleLavori",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
+    "id": "can_view_giornale_lavori.9",
+    "resource": "Giornale Lavori",
+    "label": "Correggere rapportino d’ufficio autorizzato",
+    "area": "Persone e formazione",
+    "legacyView": "canViewGiornaleLavori",
+    "legacyEdit": "canEditGiornaleLavori",
+    "mutation": true,
+    "legacySource": null,
+    "scopeRule": null,
+    "readOnlyBlocked": true
+  },
+  {
     "id": "can_view_formazione.1",
     "resource": "Formazione (fruizione corsi)",
     "label": "Consultare corsi assegnati",

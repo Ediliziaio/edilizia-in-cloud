@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import {AUTHORIZATION_ACTIONS} from '../../../shared/authorization/catalog';
+import { AUTHORIZATION_ACTIONS } from "../../../shared/authorization/catalog";
 import {
   authorizationDatabaseFixture,
   AUTH_ADMIN,
@@ -50,15 +50,32 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810219900_action_permissions_work_report_catalog.sql",
+      "utf8",
+    ),
+  );
 }, 60000);
 afterAll(async () => {
   await db?.close();
 });
 
 describe("server action permissions persistence", () => {
-  it('uses the same mutation and read-only semantics as the client catalog',async()=>{
-    await owner();const actual=(await sql('SELECT action_id,mutation,read_only_blocked FROM private.authorization_actions ORDER BY action_id')).rows;
-    const expected=AUTHORIZATION_ACTIONS.map(a=>({action_id:a.id,mutation:a.mutation,read_only_blocked:a.readOnlyBlocked})).sort((a,b)=>a.action_id<b.action_id?-1:a.action_id>b.action_id?1:0);
+  it("uses the same mutation and read-only semantics as the client catalog", async () => {
+    await owner();
+    const actual = (
+      await sql(
+        "SELECT action_id,mutation,read_only_blocked FROM private.authorization_actions ORDER BY action_id",
+      )
+    ).rows;
+    const expected = AUTHORIZATION_ACTIONS.map((a) => ({
+      action_id: a.id,
+      mutation: a.mutation,
+      read_only_blocked: a.readOnlyBlocked,
+    })).sort((a, b) =>
+      a.action_id < b.action_id ? -1 : a.action_id > b.action_id ? 1 : 0,
+    );
     expect(actual).toEqual(expected);
   });
   it("adds no overrides and preserves existing staff rights during migration", async () => {
@@ -71,7 +88,7 @@ describe("server action permissions persistence", () => {
     ).toBe(true);
     expect(
       await scalar("SELECT count(*)::int FROM private.authorization_actions"),
-    ).toBe(409);
+    ).toBe(AUTHORIZATION_ACTIONS.length);
   });
   it("is replayable without backfilling existing accounts", async () => {
     await owner();
@@ -83,9 +100,18 @@ describe("server action permissions persistence", () => {
     );
     expect(await scalar("SELECT count(*)::int FROM staff_permissions")).toBe(1);
   });
-  it('does not turn a password-security update into a conflicting permission revision',async()=>{
-    await owner();await sql('UPDATE staff_permissions SET must_change_password=NOT must_change_password WHERE user_id=$1',[AUTH_STAFF]);
-    expect(await scalar('SELECT action_permissions_revision FROM staff_permissions WHERE user_id=$1',[AUTH_STAFF])).toBe(0);
+  it("does not turn a password-security update into a conflicting permission revision", async () => {
+    await owner();
+    await sql(
+      "UPDATE staff_permissions SET must_change_password=NOT must_change_password WHERE user_id=$1",
+      [AUTH_STAFF],
+    );
+    expect(
+      await scalar(
+        "SELECT action_permissions_revision FROM staff_permissions WHERE user_id=$1",
+        [AUTH_STAFF],
+      ),
+    ).toBe(0);
   });
   it("lets only an administrator of the target company save", async () => {
     await actor(AUTH_OTHER_ADMIN);
@@ -93,13 +119,36 @@ describe("server action permissions persistence", () => {
     await actor(AUTH_STAFF);
     await expect(save(0, {}, policy())).rejects.toThrow(/Non puoi/);
   });
-  it('preserves the existing platform administrator path without widening tenant admins',async()=>{
+  it("preserves the existing platform administrator path without widening tenant admins", async () => {
     await actor(AUTH_ADMIN);
-    await expect(scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,AUTH_ADMIN,JSON.stringify({can_view_order_amounts:false}),'{}'])).rejects.toThrow(/mantiene l’accesso completo/);
-    await owner();await sql("INSERT INTO user_roles(user_id,role) VALUES($1,'super_admin')",[AUTH_OTHER_ADMIN]);
-    await actor(AUTH_OTHER_ADMIN);expect((await save(0)).changed).toBe(false);
-    await expect(scalar('SELECT public.authorization_user_workspace($1,$2)',[AUTH_COMPANY_A,AUTH_STAFF])).resolves.toBeTruthy();
-    await owner();await sql("DELETE FROM user_roles WHERE user_id=$1 AND role='super_admin'",[AUTH_OTHER_ADMIN]);
+    await expect(
+      scalar(
+        "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+        [
+          AUTH_COMPANY_A,
+          AUTH_ADMIN,
+          JSON.stringify({ can_view_order_amounts: false }),
+          "{}",
+        ],
+      ),
+    ).rejects.toThrow(/mantiene l’accesso completo/);
+    await owner();
+    await sql("INSERT INTO user_roles(user_id,role) VALUES($1,'super_admin')", [
+      AUTH_OTHER_ADMIN,
+    ]);
+    await actor(AUTH_OTHER_ADMIN);
+    expect((await save(0)).changed).toBe(false);
+    await expect(
+      scalar("SELECT public.authorization_user_workspace($1,$2)", [
+        AUTH_COMPANY_A,
+        AUTH_STAFF,
+      ]),
+    ).resolves.toBeTruthy();
+    await owner();
+    await sql(
+      "DELETE FROM user_roles WHERE user_id=$1 AND role='super_admin'",
+      [AUTH_OTHER_ADMIN],
+    );
   });
   it("does not rewrite an unchanged configuration or emit audit invalidations", async () => {
     await actor(AUTH_ADMIN);
@@ -206,20 +255,103 @@ describe("server action permissions persistence", () => {
     await owner();
     await sql("UPDATE profiles SET is_blocked=false WHERE id=$1", [AUTH_ADMIN]);
   });
-  it('creates a missing permission row only for an authorized atomic change',async()=>{
-    const imported='10000000-0000-4000-8000-000000000099';
-    await owner();await sql('INSERT INTO profiles(id,company_id) VALUES($1,$2)',[imported,AUTH_COMPANY_A]);
+  it("creates a missing permission row only for an authorized atomic change", async () => {
+    const imported = "10000000-0000-4000-8000-000000000099";
+    await owner();
+    await sql("INSERT INTO profiles(id,company_id) VALUES($1,$2)", [
+      imported,
+      AUTH_COMPANY_A,
+    ]);
     await actor(AUTH_ADMIN);
-    const unchanged=await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$3::jsonb)',[AUTH_COMPANY_A,imported,'{}']) as {changed:boolean};
-    expect(unchanged.changed).toBe(false);await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(0);
-    await actor(AUTH_ADMIN);expect(await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,'{}',JSON.stringify({'can_view_orders.3':{decision:'inherit',scope:'legacy'}})])).toMatchObject({changed:false});
-    await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(0);
-    await actor(AUTH_ADMIN);expect(await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,JSON.stringify({can_view_order_amounts:false,can_view_formazione:false}), '{}'])).toMatchObject({changed:false});
-    await expect(scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,JSON.stringify({must_change_password:false}), '{}'])).rejects.toThrow(/Campo dei permessi/);
-    await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(0);
-    await actor(AUTH_ADMIN);await scalar('SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)',[AUTH_COMPANY_A,imported,'{}',JSON.stringify(policy())]);
-    await owner();expect(await scalar('SELECT count(*)::int FROM staff_permissions WHERE user_id=$1',[imported])).toBe(1);
-    expect(await scalar('SELECT NOT can_view_orders AND NOT can_edit_orders AND action_permissions_revision=1 FROM staff_permissions WHERE user_id=$1',[imported])).toBe(true);
-    expect(await scalar('SELECT NOT can_view_formazione AND NOT can_view_order_amounts AND NOT can_view_order_payment_status AND NOT can_view_settings_people AND NOT must_change_password FROM staff_permissions WHERE user_id=$1',[imported])).toBe(true);
+    const unchanged = (await scalar(
+      "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$3::jsonb)",
+      [AUTH_COMPANY_A, imported, "{}"],
+    )) as { changed: boolean };
+    expect(unchanged.changed).toBe(false);
+    await owner();
+    expect(
+      await scalar(
+        "SELECT count(*)::int FROM staff_permissions WHERE user_id=$1",
+        [imported],
+      ),
+    ).toBe(0);
+    await actor(AUTH_ADMIN);
+    expect(
+      await scalar(
+        "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+        [
+          AUTH_COMPANY_A,
+          imported,
+          "{}",
+          JSON.stringify({
+            "can_view_orders.3": { decision: "inherit", scope: "legacy" },
+          }),
+        ],
+      ),
+    ).toMatchObject({ changed: false });
+    await owner();
+    expect(
+      await scalar(
+        "SELECT count(*)::int FROM staff_permissions WHERE user_id=$1",
+        [imported],
+      ),
+    ).toBe(0);
+    await actor(AUTH_ADMIN);
+    expect(
+      await scalar(
+        "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+        [
+          AUTH_COMPANY_A,
+          imported,
+          JSON.stringify({
+            can_view_order_amounts: false,
+            can_view_formazione: false,
+          }),
+          "{}",
+        ],
+      ),
+    ).toMatchObject({ changed: false });
+    await expect(
+      scalar(
+        "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+        [
+          AUTH_COMPANY_A,
+          imported,
+          JSON.stringify({ must_change_password: false }),
+          "{}",
+        ],
+      ),
+    ).rejects.toThrow(/Campo dei permessi/);
+    await owner();
+    expect(
+      await scalar(
+        "SELECT count(*)::int FROM staff_permissions WHERE user_id=$1",
+        [imported],
+      ),
+    ).toBe(0);
+    await actor(AUTH_ADMIN);
+    await scalar(
+      "SELECT public.authorization_save_user($1,$2,0,$3::jsonb,$4::jsonb)",
+      [AUTH_COMPANY_A, imported, "{}", JSON.stringify(policy())],
+    );
+    await owner();
+    expect(
+      await scalar(
+        "SELECT count(*)::int FROM staff_permissions WHERE user_id=$1",
+        [imported],
+      ),
+    ).toBe(1);
+    expect(
+      await scalar(
+        "SELECT NOT can_view_orders AND NOT can_edit_orders AND action_permissions_revision=1 FROM staff_permissions WHERE user_id=$1",
+        [imported],
+      ),
+    ).toBe(true);
+    expect(
+      await scalar(
+        "SELECT NOT can_view_formazione AND NOT can_view_order_amounts AND NOT can_view_order_payment_status AND NOT can_view_settings_people AND NOT must_change_password FROM staff_permissions WHERE user_id=$1",
+        [imported],
+      ),
+    ).toBe(true);
   });
 });

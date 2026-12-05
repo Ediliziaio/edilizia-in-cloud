@@ -1,10 +1,10 @@
 {
   "version": 1,
   "activeBlock": "operations",
-  "totalActions": 409,
+  "totalActions": 411,
   "totalResources": 92,
-  "verifiedActions": 19,
-  "pendingActions": 390,
+  "verifiedActions": 65,
+  "pendingActions": 346,
   "blocks": [
     {
       "id": "checkpoint",
@@ -28,8 +28,8 @@
         "sicurezza"
       ],
       "deliverable": "Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti.",
-      "total": 95,
-      "verified": 0
+      "total": 97,
+      "verified": 21
     },
     {
       "id": "finance",
@@ -42,7 +42,7 @@
       ],
       "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati.",
       "total": 54,
-      "verified": 0
+      "verified": 5
     },
     {
       "id": "communications",
@@ -56,7 +56,7 @@
       ],
       "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria.",
       "total": 57,
-      "verified": 0
+      "verified": 20
     },
     {
       "id": "organization",
@@ -104,14 +104,14 @@
       "label": "Commesse",
       "block": "operations",
       "total": 13,
-      "verified": 0
+      "verified": 13
     },
     {
       "id": "lavori",
       "label": "Fasi e rapportini",
       "block": "operations",
-      "total": 20,
-      "verified": 0
+      "total": 22,
+      "verified": 8
     },
     {
       "id": "acquisti",
@@ -167,7 +167,7 @@
       "label": "Email, caselle e mittenti",
       "block": "communications",
       "total": 21,
-      "verified": 0
+      "verified": 17
     },
     {
       "id": "chat",
@@ -188,7 +188,7 @@
       "label": "Pagamenti e contabilità",
       "block": "finance",
       "total": 23,
-      "verified": 0
+      "verified": 5
     },
     {
       "id": "analisi",
@@ -237,7 +237,7 @@
       "label": "Documenti e firme",
       "block": "communications",
       "total": 15,
-      "verified": 0
+      "verified": 3
     },
     {
       "id": "impostazioni",
@@ -314,19 +314,19 @@
       "group": "commesse",
       "block": "operations",
       "total": 2,
-      "verified": 0,
+      "verified": 2,
       "actions": [
         {
           "id": "can_approve_variations.1",
           "label": "Registrare copia firmata",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_status_and_variations"
         },
         {
           "id": "can_approve_variations.2",
           "label": "Confermare approvazione variante",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_status_and_variations"
         }
       ]
     },
@@ -356,43 +356,43 @@
       "group": "commesse",
       "block": "operations",
       "total": 6,
-      "verified": 0,
+      "verified": 6,
       "actions": [
         {
           "id": "can_view_orders.1",
           "label": "Consultare elenco e dettaglio",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         },
         {
           "id": "can_view_orders.2",
           "label": "Creare commessa",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         },
         {
           "id": "can_view_orders.3",
           "label": "Modificare commessa",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         },
         {
           "id": "can_view_orders.4",
           "label": "Chiudere e riaprire commessa",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         },
         {
           "id": "can_view_orders.5",
           "label": "Gestire anagrafica minima necessaria",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         },
         {
           "id": "can_view_orders.6",
           "label": "Assegnare responsabili",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         }
       ]
     },
@@ -401,25 +401,25 @@
       "group": "commesse",
       "block": "operations",
       "total": 3,
-      "verified": 0,
+      "verified": 3,
       "actions": [
         {
           "id": "can_view_order_amounts.1",
           "label": "Consultare prezzi di vendita",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_sale_amounts"
         },
         {
           "id": "can_view_order_amounts.2",
           "label": "Consultare importi contrattuali",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_sale_amounts"
         },
         {
           "id": "can_view_order_amounts.3",
           "label": "Consultare totali autorizzati",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_sale_amounts"
         }
       ]
     },
@@ -428,13 +428,13 @@
       "group": "commesse",
       "block": "operations",
       "total": 1,
-      "verified": 0,
+      "verified": 1,
       "actions": [
         {
           "id": "can_view_order_payment_status.1",
           "label": "Consultare stato incassi senza importi",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_status_and_variations"
         }
       ]
     },
@@ -443,13 +443,13 @@
       "group": "commesse",
       "block": "operations",
       "total": 1,
-      "verified": 0,
+      "verified": 1,
       "actions": [
         {
           "id": "can_delete_orders.1",
           "label": "Eliminare commessa nel rispetto dei vincoli",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "order_header"
         }
       ]
     },
@@ -1214,37 +1214,37 @@
       "group": "contabilita",
       "block": "finance",
       "total": 5,
-      "verified": 0,
+      "verified": 5,
       "actions": [
         {
           "id": "can_view_prima_nota.1",
           "label": "Consultare prima nota",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "ledger"
         },
         {
           "id": "can_view_prima_nota.2",
           "label": "Registrare movimento",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "ledger"
         },
         {
           "id": "can_view_prima_nota.3",
           "label": "Modificare registrazione consentita",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "ledger"
         },
         {
           "id": "can_view_prima_nota.4",
           "label": "Stornare registrazione consentita",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "ledger"
         },
         {
           "id": "can_view_prima_nota.5",
           "label": "Eliminare registrazione consentita",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "ledger"
         }
       ]
     },
@@ -1525,7 +1525,7 @@
       "resource": "Giornale Lavori",
       "group": "lavori",
       "block": "operations",
-      "total": 7,
+      "total": 9,
       "verified": 0,
       "actions": [
         {
@@ -1567,6 +1567,18 @@
         {
           "id": "can_view_giornale_lavori.7",
           "label": "Rifiutare con motivazione",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.8",
+          "label": "Annullare rapportino nei limiti dello stato",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_giornale_lavori.9",
+          "label": "Correggere rapportino d’ufficio autorizzato",
           "state": "pending",
           "contract": null
         }
@@ -3005,55 +3017,55 @@
       "group": "lavori",
       "block": "operations",
       "total": 8,
-      "verified": 0,
+      "verified": 8,
       "actions": [
         {
           "id": "trasversale.5.1",
           "label": "Consultare commesse assegnate",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.2",
           "label": "Consultare fasi assegnate",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.3",
           "label": "Consultare sottofasi assegnate",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.4",
           "label": "Aggiornare stato consentito",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.5",
           "label": "Aggiornare avanzamento consentito",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.6",
           "label": "Aggiungere foto operative",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.7",
           "label": "Riaprire fase se autorizzato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         },
         {
           "id": "trasversale.5.8",
           "label": "Coordinare intera commessa assegnata",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "assigned_field_work"
         }
       ]
     },
@@ -3263,73 +3275,73 @@
       "group": "email",
       "block": "communications",
       "total": 11,
-      "verified": 0,
+      "verified": 11,
       "actions": [
         {
           "id": "email_operativa.1",
           "label": "Consultare caselle autorizzate",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.2",
           "label": "Leggere messaggi e allegati autorizzati",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.3",
           "label": "Cercare e filtrare conversazioni",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.4",
           "label": "Preparare e modificare bozze proprie",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.5",
           "label": "Inviare da una casella autorizzata",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.6",
           "label": "Rispondere e inoltrare messaggi autorizzati",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.7",
           "label": "Gestire cartelle, etichette e stato di lettura",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.8",
           "label": "Archiviare o eliminare messaggi consentiti",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.9",
           "label": "Sincronizzare le proprie caselle",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.10",
           "label": "Confermare documenti ricevuti per i moduli consentiti",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         },
         {
           "id": "email_operativa.11",
           "label": "Gestire regole e assistente email",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "personal_mail"
         }
       ]
     },
@@ -3338,43 +3350,43 @@
       "group": "email",
       "block": "communications",
       "total": 6,
-      "verified": 0,
+      "verified": 6,
       "actions": [
         {
           "id": "email_caselle.1",
           "label": "Consultare le proprie connessioni email",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
         },
         {
           "id": "email_caselle.2",
           "label": "Collegare una casella personale",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
         },
         {
           "id": "email_caselle.3",
           "label": "Aggiornare o scollegare una propria connessione",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
         },
         {
           "id": "email_caselle.4",
           "label": "Gestire mittente e firma aziendale",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
         },
         {
           "id": "email_caselle.5",
           "label": "Gestire dominio e autenticazione DNS",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
         },
         {
           "id": "email_caselle.6",
           "label": "Consultare esiti di consegna consentiti",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "mail_accounts_and_senders"
         }
       ]
     },
@@ -3461,25 +3473,25 @@
       "group": "documenti",
       "block": "communications",
       "total": 3,
-      "verified": 0,
+      "verified": 3,
       "actions": [
         {
           "id": "email_documenti.1",
           "label": "Preparare email da un documento autorizzato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "document_mail_delivery"
         },
         {
           "id": "email_documenti.2",
           "label": "Inviare copia o richiesta dal documento consentito",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "document_mail_delivery"
         },
         {
           "id": "email_documenti.3",
           "label": "Consultare esiti del documento visibile",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "document_mail_delivery"
         }
       ]
     },

@@ -1,22 +1,22 @@
 # Stato verificabile del piano permessi
 
-Catalogo: **409 azioni, 92 risorse**. Contratti certificati: **19/409**.
+Catalogo: **411 azioni, 92 risorse**. Contratti certificati: **65/411**.
 
 Generato da catalogo e registro dei contratti. «In bozza» comprende anche codice già scritto e testato ma con superfici ancora aperte.
 
 | Blocco | Azioni | Certificate |
 | --- | ---: | ---: |
-| 1. Operatività cantieri | 95 | 0 |
-| 2. Finanza e amministrazione | 54 | 0 |
-| 3. Comunicazioni e documenti | 57 | 0 |
+| 1. Operatività cantieri | 97 | 21 |
+| 2. Finanza e amministrazione | 54 | 5 |
+| 3. Comunicazioni e documenti | 57 | 20 |
 | 4. Organizzazione, configurazioni e accessi | 107 | 19 |
 | 5. Clienti, vendite e listini | 78 | 0 |
 | 6. Automazioni e AI | 18 | 0 |
 
 | Area | Azioni | Certificate |
 | --- | ---: | ---: |
-| Commesse | 13 | 0 |
-| Fasi e rapportini | 20 | 0 |
+| Commesse | 13 | 13 |
+| Fasi e rapportini | 22 | 8 |
 | Materiali e acquisti | 19 | 0 |
 | Magazzino e mezzi | 15 | 0 |
 | Assistenza e manutenzione | 15 | 0 |
@@ -24,17 +24,17 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Clienti e contatti | 15 | 0 |
 | Opportunità e preventivi | 42 | 0 |
 | SMS, WhatsApp e reputazione | 11 | 0 |
-| Email, caselle e mittenti | 21 | 0 |
+| Email, caselle e mittenti | 21 | 17 |
 | Chat del team e Silvio | 10 | 0 |
 | Fatturazione | 9 | 0 |
-| Pagamenti e contabilità | 23 | 0 |
+| Pagamenti e contabilità | 23 | 5 |
 | Costi, margini e report | 22 | 0 |
 | Personale | 13 | 0 |
 | Sedi, utenti e accessi | 36 | 13 |
 | Formazione | 11 | 0 |
 | Attività e calendari | 14 | 0 |
 | Listini e condizioni | 21 | 0 |
-| Documenti e firme | 15 | 0 |
+| Documenti e firme | 15 | 3 |
 | Configurazioni | 33 | 6 |
 | Automazioni e AI | 18 | 0 |
 
@@ -44,12 +44,12 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | --- | ---: | --- |
 | Cruscotto Economico | 3 | In bozza (0/3) |
 | Controllo di Gestione | 3 | In bozza (0/3) |
-| Registra approvazioni varianti | 2 | In bozza (0/2) |
+| Registra approvazioni varianti | 2 | Certificata |
 | Dashboard | 2 | In bozza (0/2) |
-| Ordini e Commesse | 6 | In bozza (0/6) |
-| Importi di vendita | 3 | In bozza (0/3) |
-| Solo stato degli incassi | 1 | In bozza (0/1) |
-| Elimina Ordini | 1 | In bozza (0/1) |
+| Ordini e Commesse | 6 | Certificata |
+| Importi di vendita | 3 | Certificata |
+| Solo stato degli incassi | 1 | Certificata |
+| Elimina Ordini | 1 | Certificata |
 | Magazzino | 6 | In bozza (0/6) |
 | Operai | 3 | In bozza (0/3) |
 | Mezzi e attrezzature | 6 | In bozza (0/6) |
@@ -70,7 +70,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Tesoreria: conti e movimenti | 4 | In bozza (0/4) |
 | Saldi bancari e liquidità | 2 | In bozza (0/2) |
 | Riconciliazione bancaria | 3 | In bozza (0/3) |
-| Prima Nota e Contabilità | 5 | In bozza (0/5) |
+| Prima Nota e Contabilità | 5 | Certificata |
 | Costi | 3 | In bozza (0/3) |
 | Previsionale | 2 | In bozza (0/2) |
 | Report Finanziari | 3 | In bozza (0/3) |
@@ -80,7 +80,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Personale & HR | 7 | In bozza (0/7) |
 | Schede dei dipendenti | 3 | In bozza (0/3) |
 | Elenco utenti | 2 | In bozza (0/2) |
-| Giornale Lavori | 7 | In bozza (0/7) |
+| Giornale Lavori | 9 | In bozza (0/9) |
 | Formazione (fruizione corsi) | 3 | In bozza (0/3) |
 | Portale corsi (gestione) | 5 | In bozza (0/5) |
 | Dashboard Call Center | 3 | In bozza (0/3) |
@@ -121,16 +121,16 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Sedi HR e GPS | 7 | Certificata |
 | Gestione account | 6 | In bozza (0/6) |
 | Ruoli e autorizzazioni | 8 | In bozza (0/8) |
-| Incarico operativo | 8 | In bozza (0/8) |
+| Incarico operativo | 8 | Certificata |
 | Documenti collegati | 7 | In bozza (0/7) |
 | Processi interni | 5 | In bozza (0/5) |
 | Risorse commerciali | 7 | In bozza (0/7) |
 | Provvigioni | 3 | In bozza (0/3) |
 | Impostazioni economiche e abbonamento | 4 | In bozza (0/4) |
-| Posta operativa | 11 | In bozza (0/11) |
-| Caselle e mittenti | 6 | In bozza (0/6) |
+| Posta operativa | 11 | Certificata |
+| Caselle e mittenti | 6 | Certificata |
 | Chat interna del team | 7 | In bozza (0/7) |
 | Silvio · assistente interno | 3 | In bozza (0/3) |
-| Invii email dai documenti | 3 | In bozza (0/3) |
+| Invii email dai documenti | 3 | Certificata |
 | Articoli di magazzino | 3 | In bozza (0/3) |
 | Creazione corsi | 3 | In bozza (0/3) |
