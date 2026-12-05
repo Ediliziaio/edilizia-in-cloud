@@ -37,5 +37,26 @@ try{
  await reset();await a.query("select set_config('app.uid','',false)");await assert.rejects(()=>bank(a,11,100),/Accesso negato/);await identity(a);assert.deepEqual(await state(),{payments:0,n:0,pn:0,recs:0,paid:0});passed++;
  await reset();await a.query("select set_config('app.hidden',$1,false)",[I]);await assert.rejects(()=>bank(a,12,100),/Accesso negato/);await identity(a);assert.deepEqual(await state(),{payments:0,n:0,pn:0,recs:0,paid:0});passed++;
  const grants=(await a.query("select has_function_privilege('authenticated','private.bank_imported_payment_budget_guard()','execute')authenticated,has_function_privilege('anon','private.bank_imported_payment_budget_guard()','execute')anon,has_function_privilege('service_role','private.bank_imported_payment_budget_guard()','execute')service")).rows[0];assert.deepEqual(grants,{authenticated:false,anon:false,service:false});passed++;
+ // A BEFORE INSERT trigger executes before RLS WITH CHECK. Foreign or
+ // non-collecting actors must fail42501 while the protected row stays locked.
+ await a.exec('reset role');await a.exec(`create or replace function public.user_can_access_company(uuid)returns boolean language sql as $$select $1='${C}'::uuid and auth.uid()='${U}'::uuid$$;
+ alter policy source on public.invoices using(public.user_can_access_company(company_id)and id::text<>coalesce(nullif(current_setting('app.hidden',true),''),'none'));
+ alter policy payments on public.invoice_payments using(public.user_can_access_company(company_id))with check(public.user_can_access_company(company_id)and public.puo_incassare_fatture(company_id)and not public.utente_sola_lettura(company_id));`);
+ for(const actorCase of[{uid:id(901),edit:'on',readonly:'off',hidden:'',visible:0},{uid:U,edit:'off',readonly:'off',hidden:'',visible:1},{uid:U,edit:'on',readonly:'on',hidden:'',visible:1},{uid:U,edit:'on',readonly:'off',hidden:I,visible:0},{uid:'',edit:'on',readonly:'off',hidden:'',visible:0}]){
+  await reset();await a.exec('reset role;begin');await a.query('select 1 from invoices where id=$1 for update',[I]);
+  await b.exec("reset role;set lock_timeout='200ms'");await b.query("select set_config('app.uid',$1,false),set_config('app.edit',$2,false),set_config('app.readonly',$3,false),set_config('app.hidden',$4,false)",[actorCase.uid,actorCase.edit,actorCase.readonly,actorCase.hidden]);await b.exec('set role authenticated');
+  assert.equal((await b.query('select count(*)::int n from invoices where id=$1',[I])).rows[0].n,actorCase.visible);
+  await assert.rejects(()=>b.query("insert into invoice_payments(invoice_id,company_id,amount,payment_date,payment_method,reference)values($1,$2,100,'2026-01-03','cash',$3)",[I,C,'recon:'+id(990)]),e=>e.code==='42501');
+  await a.exec('rollback');assert.deepEqual(await state(),{payments:0,n:0,pn:0,recs:0,paid:0});passed++;
+ }
+ // An authorised imported operation still uses the real row lock.
+ await reset();await a.exec('reset role;begin');await a.query('select 1 from invoices where id=$1 for update',[I]);await identity(b);await b.exec("set lock_timeout='200ms'");
+ await assert.rejects(()=>b.query("insert into invoice_payments(invoice_id,company_id,amount,payment_date,payment_method,reference)values($1,$2,100,'2026-01-03','cash',$3)",[I,C,'recon:'+id(991)]),e=>e.code==='55P03');await a.exec('rollback');passed++;
+ // ProviderNULL is not an imported budget, so this trigger adds no row lock
+ // or new collection-permission rule to the existing native path.
+ await reset(null);await a.exec('reset role;begin');await a.query('select 1 from invoices where id=$1 for update',[I]);await identity(b);await b.exec("set lock_timeout='200ms'");
+ let nativeError;try{await b.query("insert into invoice_payments(invoice_id,company_id,amount,payment_date,payment_method,reference)values($1,$2,100,'2026-01-03','cash',$3)",[I,C,'recon:'+id(992)]);}catch(error){nativeError=error;}
+ assert.equal(nativeError?.code,'55P03');assert.match(nativeError.where,/fn_update_invoice_on_payment/);assert.doesNotMatch(nativeError.where,/bank_imported_payment_budget_guard/);
+ await a.exec('rollback');await b.query("insert into invoice_payments(invoice_id,company_id,amount,payment_date,payment_method,reference)values($1,$2,100,'2026-01-03','cash',$3)",[I,C,'recon:'+id(992)]);assert.deepEqual(await state(),{payments:100,n:1,pn:100,recs:0,paid:100});passed++;
  console.log(JSON.stringify({passed,realConcurrentConnections:2,scope:'Native original XML/FIC payment trigger and bank record helper; synthetic wrapper and schema, no production data'}));
 }finally{await a.close();await b.close();cluster.stop();}

@@ -7,6 +7,7 @@ CREATE FUNCTION private.bank_imported_payment_budget_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $budget$
 DECLARE f public.invoices; br public.bank_reconciliations; locale numeric; credito numeric;
  certificato numeric; precedente numeric:=0;
+ pre_company uuid;pre_provider text;pre_deleted timestamptz;
 BEGIN
  IF TG_OP='UPDATE' AND OLD.reference ~ '^recon:[a-f0-9-]{36}$'
    AND (NEW.reference IS DISTINCT FROM OLD.reference OR NEW.invoice_id IS DISTINCT FROM OLD.invoice_id
@@ -14,6 +15,19 @@ BEGIN
   RAISE EXCEPTION 'Usa lo scollegamento bancario per cambiare la provenienza del pagamento.' USING ERRCODE='23514';
  END IF;
  IF coalesce(NEW.reference,'') !~ '^recon:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' THEN RETURN NEW;END IF;
+ -- BEFORE triggers precede the INSERT RLS WITH CHECK. Do not acquire a
+ -- resource lock on behalf of an actor who cannot collect this invoice.
+ SELECT company_id,external_provider,deleted_at INTO pre_company,pre_provider,pre_deleted
+  FROM public.invoices WHERE id=NEW.invoice_id AND company_id=NEW.company_id;
+ IF NOT FOUND OR pre_deleted IS NOT NULL THEN
+  RAISE EXCEPTION 'Fattura non disponibile per la riconciliazione.' USING ERRCODE='23514';END IF;
+ -- Native invoices are outside this imported-budget guard, including locks.
+ IF pre_provider IS NULL THEN RETURN NEW;END IF;
+ IF auth.uid() IS NULL OR public.user_can_access_company(pre_company) IS NOT TRUE
+  OR public.puo_incassare_fatture(pre_company) IS NOT TRUE OR public.utente_sola_lettura(pre_company)
+  OR public.commercial_document_access(pre_company,'invoices',NEW.invoice_id,'view') IS NOT TRUE THEN
+  RAISE EXCEPTION 'Accesso negato' USING ERRCODE='42501';END IF;
+ -- Re-read under lock and repeat the same current authorization predicates.
  SELECT * INTO f FROM public.invoices WHERE id=NEW.invoice_id AND company_id=NEW.company_id FOR UPDATE;
  IF NOT FOUND OR f.deleted_at IS NOT NULL THEN
   RAISE EXCEPTION 'Fattura non disponibile per la riconciliazione.' USING ERRCODE='23514';END IF;

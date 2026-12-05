@@ -51,3 +51,5 @@ Dettaglio scadenze: 27 prove PostgreSQL native e 9 UI PASS. La prova della vista
 - CI completa del checkpoint11: 17 controlli ordinari PASS, incluso TypeScript e build; il solo database resta rosso per il difetto PN precedente alla24. Nessun deploy dal tag. La nuova migrazione deve superare il proprio replay e la CI integrata prima della pubblicazione.
 
 Fonti opzionali: 6 nuove prove PostgreSQL native e 4 di migrazione PASS con i dispatcher commerciali reali, configurazione attiva/inattiva, utente SCAD-only e utente commesse con RLS. Verificata anche la priorità dei valori canonici su piano completo: 5 test del file dedicato PASS, nessuna duplicazione del fallback. Il replay integrale del candidato aggiornato rimane vincolante.
+
+Guardia bancaria prima dei lock: 20 prove native con due connessioni PASS. La prova precedente mostrava attesa per utenti privi di accesso; ora azienda estranea, assenza del permesso d’incasso, sola lettura, privacy e identità nulla vengono respinti prima del lock. I writer autorizzati restano serializzati; i documenti nativi non ricevono un lock aggiuntivo dalla guardia riservata alle importate. Formule e callback invariati.
