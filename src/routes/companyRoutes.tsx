@@ -17,6 +17,7 @@ import type { Permissions } from "@/hooks/usePermissions";
 import { canEnterLocationSettings } from "@/lib/authorization/locationAccess";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { canEnterQrSettings } from "@/lib/authorization/qrSettingsAccess";
+import { canEnterOrderCreation, canEnterOrderEditing } from "@/lib/authorization/orderAccess";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useAuth, COMPANY_CHOSEN_KEY } from "@/contexts/AuthContext";
 
@@ -711,12 +712,12 @@ export default function CompanyRoutesContainer() {
         <Route path="commesse/:id/modifica" element={<LegacyCommessaEditRedirect />} />
         <Route path="ordini" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel caricamento commesse"><OrdersList /></ErrorBoundary>, vedeOrdiniOAcquisti)} />
         <Route path="cantieri-oggi" element={<Navigate to="/azienda/ordini" replace />} />
-        <Route path="ordini/nuovo" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaWriteGuard fallback="/azienda/ordini"><CommessaClienteGuard fallback="/azienda/ordini"><ErrorBoundary title="Errore nella creazione commessa"><CreateOrder /></ErrorBoundary></CommessaClienteGuard></CommercialistaWriteGuard>)} />
+        <Route path="ordini/nuovo" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaWriteGuard fallback="/azienda/ordini"><CommessaClienteGuard fallback="/azienda/ordini"><ErrorBoundary title="Errore nella creazione commessa"><CreateOrder /></ErrorBoundary></CommessaClienteGuard></CommercialistaWriteGuard>,canEnterOrderCreation)} />
         <Route path="ordini/nuovo-lavoro-appaltatore" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaWriteGuard fallback="/azienda/ordini"><FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nella creazione lavoro appaltatore"><CreateLavoroAppaltatore /></ErrorBoundary></FeatureRoute></CommercialistaWriteGuard>)} />
         <Route path="ordini/simulatore" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nel simulatore"><SimulatoreOperazione /></ErrorBoundary>, (p) => p.isAdmin || p.canViewMargins)} />
         <Route path="ordini/:id" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio commessa"><OrderDetail /></ErrorBoundary>)} />
         <Route path="ordini/:id/diario" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel diario commessa"><OrderDiaryPage /></ErrorBoundary>)} />
-        <Route path="ordini/:id/modifica" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaOrderEditGuard><EditOrder /></CommercialistaOrderEditGuard>)} />
+        <Route path="ordini/:id/modifica" element={withCompanyPermissionOrCommercialista("canEditOrders", <CommercialistaOrderEditGuard><EditOrder /></CommercialistaOrderEditGuard>,canEnterOrderEditing)} />
         <Route path="magazzino" element={withCompanyPermissionOrCommercialista("canViewWarehouse", <ErrorBoundary title="Errore nel caricamento magazzino"><Warehouse /></ErrorBoundary>)} />
         <Route path="magazzino/gestione" element={withCompanyPermissionOrCommercialista("canEditWarehouse", <CommercialistaWriteGuard fallback="/azienda/magazzino"><WarehouseManager /></CommercialistaWriteGuard>)} />
         {/* Manodopera e Mezzi (26/09): Operai, Subappaltatori, Mezzi in schede; le

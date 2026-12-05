@@ -255,6 +255,32 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  // Real native trash body; dependencies are empty synthetic business tables.
+  // Actual detachment and all native table callbacks are covered by replay.
+  await db.exec(`
+ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS parent_contract_id uuid;
+ ALTER TABLE public.invoices ADD COLUMN order_id uuid;
+ ALTER TABLE public.company_costs ADD COLUMN order_id uuid,ADD COLUMN allocations jsonb;
+ CREATE TABLE public.order_installments(order_id uuid,is_paid boolean,invoice_id uuid,documento_fiscale_id uuid);
+ CREATE TABLE public.documenti_fiscali(ordine_id uuid,deleted_at timestamptz);
+ CREATE TABLE public.fattura_ordine(ordine_id uuid);
+ CREATE TABLE public.sal_records(order_id uuid,stato text);
+ CREATE TABLE public.sal_subappaltatori(order_id uuid);
+ CREATE TABLE public.contratti_subappalto(order_id uuid);
+ CREATE TABLE public.purchase_orders(order_id uuid);
+ CREATE TABLE public.stock_units(reserved_order_id uuid,delivered_to_order_id uuid);
+ CREATE TABLE public.order_items(order_id uuid,is_paid boolean,deposit_paid boolean,balance_paid boolean);
+ CREATE TABLE public.order_employees(order_id uuid,hours_worked numeric,total_cost numeric);
+ CREATE TABLE public.order_external_teams(order_id uuid,total_cost numeric,is_paid boolean);
+ CREATE TABLE public.order_salespeople(order_id uuid,is_paid boolean);
+ CREATE TABLE public.campo_rapportini(order_id uuid,stato text);
+ `);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810124000_action_permissions_order_trash.sql",
+      "utf8",
+    ),
+  );
   expect(
     await value(
       "SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'can_view_orders.%' AND binding_ready",
@@ -1087,6 +1113,141 @@ const activateHeader = async (actions: Record<string, string>) => {
   );
   await rule(actions);
 };
+const trashHeader = (trashed = true, order = O, company = A) =>
+  value("SELECT public.authorization_order_trash($1,$2,$3)", [
+    company,
+    order,
+    trashed,
+  ]);
+describe("independent native order trash and restore", () => {
+  it(
+    "retains inherited deletion without physically removing the order",
+    run(async () => {
+      await q(
+        "UPDATE staff_permissions SET can_delete_orders=true WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      expect(await trashHeader()).toEqual({
+        company_id: A,
+        order_id: O,
+        trashed: true,
+        version: 0,
+      });
+      expect(await trashHeader(false)).toEqual({
+        company_id: A,
+        order_id: O,
+        trashed: false,
+        version: 0,
+      });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM orders WHERE id=$1", [O]),
+      ).toBe(1);
+    }),
+  );
+  it(
+    "supports an independent trash grant and idempotent restore without changing any coarse flag",
+    run(async () => {
+      await activateHeader({
+        "can_delete_orders.1": "allow",
+        "can_view_orders.3": "deny",
+      });
+      expect(await trashHeader()).toMatchObject({ trashed: true });
+      expect(await trashHeader()).toMatchObject({ trashed: true });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT deleted_by FROM orders WHERE id=$1", [O]),
+      ).toBe(AUTH_STAFF);
+      expect(
+        (
+          await q(
+            "SELECT can_delete_orders,can_edit_orders FROM staff_permissions WHERE user_id=$1",
+            [AUTH_STAFF],
+          )
+        ).rows[0],
+      ).toEqual({ can_delete_orders: false, can_edit_orders: false });
+      await actor();
+      expect(await trashHeader(false)).toMatchObject({ trashed: false });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT deleted_by FROM orders WHERE id=$1", [O]),
+      ).toBe(null);
+    }),
+  );
+  it(
+    "keeps the native refusal for paid jobs and preserves their stored amounts",
+    run(async () => {
+      await activateHeader({ "can_delete_orders.1": "allow" });
+      await db.exec("RESET ROLE");
+      await q("UPDATE orders SET balance_paid=true WHERE id=$1", [O]);
+      await actor();
+      await db.exec("SAVEPOINT paid_order_trash");
+      await expect(trashHeader()).rejects.toThrow(
+        /rate già incassate o fatturate/,
+      );
+      await db.exec(
+        "ROLLBACK TO paid_order_trash;RELEASE paid_order_trash;RESET ROLE",
+      );
+      expect(
+        (
+          await q(
+            "SELECT balance_paid,total_amount,deleted_at FROM orders WHERE id=$1",
+            [O],
+          )
+        ).rows[0],
+      ).toEqual({
+        balance_paid: true,
+        total_amount: "427000",
+        deleted_at: null,
+      });
+    }),
+  );
+  it(
+    "keeps the native order-child restoration constraints",
+    run(async () => {
+      const parent = "ff220000-0000-4000-8000-000000000001";
+      await db.exec("RESET ROLE");
+      await q("UPDATE orders SET parent_contract_id=$1 WHERE id=$2", [
+        parent,
+        O,
+      ]);
+      await q("UPDATE orders SET deleted_at=now() WHERE id=$1", [parent]);
+      await activateHeader({ "can_delete_orders.1": "allow" });
+      await trashHeader();
+      await db.exec("SAVEPOINT parent_restore");
+      await expect(trashHeader(false)).rejects.toThrow(
+        /Ripristina prima il contratto principale/,
+      );
+      await db.exec("ROLLBACK TO parent_restore;RELEASE parent_restore");
+    }),
+  );
+  it(
+    "rejects foreign tenants, explicit denials and restricted sources",
+    run(async () => {
+      await activateHeader({ "can_delete_orders.1": "allow" });
+      await rejected("SELECT public.authorization_order_trash($1,$2,true)", [
+        B,
+        OTHER,
+      ]);
+      await db.exec("RESET ROLE");
+      await q(
+        "INSERT INTO private.order_commercial_boundary VALUES($1,$2,true,true,false)",
+        [A, O],
+      );
+      await actor();
+      await rejected("SELECT public.authorization_order_trash($1,$2,true)", [
+        A,
+        O,
+      ]);
+      await rule({ "can_delete_orders.1": "deny" });
+      await rejected("SELECT public.authorization_order_trash($1,$2,true)", [
+        A,
+        O,
+      ]);
+    }),
+  );
+});
 const createHeader = (patch: Record<string, unknown> = {}, company = A) =>
   value("SELECT public.authorization_order_create($1,$2::jsonb)", [
     company,

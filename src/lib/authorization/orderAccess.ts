@@ -11,6 +11,21 @@ export const ORDER_ACTIONS = {
   trash: "can_delete_orders.1",
 } as const;
 
+/** Navigation opens the workspace only. The mounted action hook verifies
+ * positive authority with the server; neither helper grants data access. */
+function canEnterOrderWritePage(p: Permissions, action: string): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canEditOrders;
+  const rule = p.actionPolicy?.actions[action];
+  if (rule?.decision === "deny") return false;
+  if (rule?.decision === "allow") return !p.solaLettura;
+  return p.canEditOrders;
+}
+export const canEnterOrderCreation = (p: Permissions) =>
+  canEnterOrderWritePage(p, ORDER_ACTIONS.create);
+export const canEnterOrderEditing = (p: Permissions) =>
+  canEnterOrderWritePage(p, ORDER_ACTIONS.edit);
+
 type Decision = (id: string, legacyAllowed: boolean) => AuthorizationResult;
 
 /** Use the capabilities of the effective company. An account's role in a

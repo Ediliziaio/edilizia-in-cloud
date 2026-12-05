@@ -2,6 +2,7 @@ import { costoTrattenuto, type ModalitaCostoFinanziaria } from "@/lib/finanziame
 import type { Tables } from "@/integrations/supabase/types";
 import type { ImportiFinanziari } from '@/lib/orders/importiFinanziari';
 import { dimenticaCommesseArchiviate } from "@/lib/orders/archivedOrderScope";
+import { trashAuthorizedOrder } from "@/lib/authorization/orders";
 import { indiceSaldoFinale } from "@/lib/orders/saldoFinale";
 import { supabase } from "@/integrations/supabase/client";
 import type { OrderItem, Posizione } from "@/components/orders/OrderItemsList";
@@ -435,7 +436,16 @@ export function mapDbItemToOrderItem(item: OrderItemData): OrderItem {
   };
 }
 
-export async function deleteOrderCascading(orderId: string, companyId: string, scollega = false): Promise<void> {
+export async function deleteOrderCascading(orderId: string, companyId: string, scollega = false, scoped = false): Promise<void> {
+  if(scoped) {
+    try { await trashAuthorizedOrder({companyId,orderId,trashed:true,detach:scollega}); }
+    catch(error) {
+      if(error instanceof Error) throw error;
+      throw new Error(error && typeof error === 'object' && 'message' in error ? String(error.message) : 'Commessa non spostata nel cestino.',{cause:error});
+    }
+    dimenticaCommesseArchiviate(companyId);
+    return;
+  }
   // Nome mantenuto per i chiamanti esistenti: l'azione ora sposta nel cestino.
   // Controlli azienda, permesso e movimenti effettivi sono atomici lato database.
   // Rate previste e righe restano conservate per il ripristino.

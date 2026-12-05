@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changeAuthorizedOrderStatus,
   createAuthorizedOrder,
+  trashAuthorizedOrder,
   saveAuthorizedOrder,
 } from "@/lib/authorization/orders";
 const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
@@ -14,9 +15,54 @@ const input = () => ({
   version: 3,
   patch: { internal_notes: "Draft" },
 });
+describe("bounded native order trash client", () => {
+  const command = () => ({
+    companyId: A,
+    orderId: O,
+    trashed: true,
+    detach: true,
+  });
+  const confirmation = () => ({
+    company_id: A,
+    order_id: O,
+    version: 4,
+    trashed: true,
+  });
+  it("forwards the explicit detachment confirmation and waits for the persisted state", async () => {
+    respond(confirmation());
+    await expect(trashAuthorizedOrder(command())).resolves.toBeUndefined();
+    expect(m.rpc).toHaveBeenCalledWith("authorization_order_trash", {
+      _company: A,
+      _order: O,
+      _trashed: true,
+      _detach: true,
+    });
+    expect(m.from).not.toHaveBeenCalled();
+  });
+  it.each([
+    { ...confirmation(), trashed: false },
+    { ...confirmation(), company_id: O },
+    { ...confirmation(), version: -1 },
+    { ...confirmation(), document_count: 3 },
+  ])("rejects a mismatched or excessive trash receipt: %j", async (data) => {
+    respond(data);
+    await expect(trashAuthorizedOrder(command())).rejects.toThrow();
+    expect(m.rpc).toHaveBeenCalledOnce();
+  });
+  it("retains the native refusal without detaching or retrying through another endpoint", async () => {
+    const error = {
+      code: "P0001",
+      message: "Questa commessa non va nel cestino: ci sono fatture collegate",
+    };
+    respond(null, error);
+    await expect(trashAuthorizedOrder(command())).rejects.toBe(error);
+    expect(m.rpc).toHaveBeenCalledOnce();
+    expect(m.from).not.toHaveBeenCalled();
+  });
+});
 
 describe("bounded native order creation client", () => {
-  const createInput = () => ({
+  const createInput = (): Parameters<typeof createAuthorizedOrder>[0] => ({
     companyId: A,
     data: { company_id: A, description: "Draft", sede_id: null },
     items: [],
@@ -75,6 +121,34 @@ describe("bounded native order creation client", () => {
     ).rejects.toThrow(/creazione/);
     expect(m.rpc).not.toHaveBeenCalled();
   });
+  it("keeps valid nested data and omits optional fields using JSON transport semantics", async () => {
+    respond(acknowledgement());
+    await createAuthorizedOrder({
+      ...createInput(),
+      data: {
+        ...createInput().data,
+        optional: undefined,
+        payment_terms: { phases: [{ value: 12.5, note: undefined }] },
+      },
+      items: [{ name: "One", optional: undefined }],
+    });
+    expect(m.rpc.mock.calls[0][1]._data).toEqual({
+      company_id: A,
+      description: "Draft",
+      sede_id: null,
+      payment_terms: { phases: [{ value: 12.5 }] },
+    });
+    expect(m.rpc.mock.calls[0][1]._items).toEqual([{ name: "One" }]);
+  });
+  it.each([NaN, Infinity, new Date(), () => true])(
+    "rejects values the server cannot receive as JSON: %s",
+    async (value) => {
+      await expect(
+        createAuthorizedOrder({ ...createInput(), items: [{ price: value }] }),
+      ).rejects.toThrow(/creazione/);
+      expect(m.rpc).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("bounded order status client", () => {

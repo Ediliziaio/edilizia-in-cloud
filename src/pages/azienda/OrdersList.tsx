@@ -894,7 +894,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error(t("Nessuna azienda selezionata."));
       if (!canDeleteOrders) throw new Error(t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."));
-      return deleteOrderCascading(orderId, companyId, scollega);
+      return deleteOrderCascading(orderId, companyId, scollega, orderAccess.scoped);
     },
     onSuccess: () => {
       refreshOrderScope();
@@ -965,7 +965,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       return;
     }
     const results = await Promise.allSettled(
-      orderIds.map((orderId) => deleteOrderCascading(orderId, companyId, scollega))
+      orderIds.map((orderId) => deleteOrderCascading(orderId, companyId, scollega, orderAccess.scoped))
     );
     const trattenute = scollega ? [] : orderIds.filter((_, i) => {
       const r = results[i];

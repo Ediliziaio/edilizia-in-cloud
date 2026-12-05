@@ -82,11 +82,11 @@ export async function verifyOrderHeaderBrowser(db, root) {
       "RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false)",
     );
     await db.query(
-      "CREATE VIEW public.orders_visibili WITH(security_invoker=true) AS SELECT id,company_id,internal_notes,assigned_to,version,current_status_id FROM public.orders;GRANT SELECT,UPDATE ON public.orders_visibili TO authenticated",
+      "CREATE VIEW public.orders_visibili WITH(security_invoker=true) AS SELECT id,company_id,internal_notes,assigned_to,version,current_status_id,order_code,description,deleted_at,deleted_by FROM public.orders;GRANT SELECT,UPDATE ON public.orders_visibili TO authenticated",
     );
     originalOrder = (
       await db.query(
-        "SELECT internal_notes,assigned_to,version,current_status_id FROM orders WHERE id=$1",
+        "SELECT internal_notes,assigned_to,version,current_status_id,deleted_at,deleted_by FROM orders WHERE id=$1",
         [O],
       )
     ).rows[0];
@@ -99,7 +99,7 @@ export async function verifyOrderHeaderBrowser(db, root) {
     originalBindings.push(
       ...(
         await db.query(
-          "SELECT action_id,binding_ready,scope_options FROM private.authorization_actions WHERE action_id IN('can_view_orders.2','can_view_orders.3','can_view_orders.6')",
+          "SELECT action_id,binding_ready,scope_options FROM private.authorization_actions WHERE action_id IN('can_view_orders.2','can_view_orders.3','can_view_orders.6','can_delete_orders.1')",
         )
       ).rows,
     );
@@ -165,16 +165,18 @@ export async function verifyOrderHeaderBrowser(db, root) {
        import{OrdineNote}from${JSON.stringify(join(root, "src/components/orders/OrdineNote.tsx"))};
        import{OrderOperationalPanel}from${JSON.stringify(join(root, "src/components/orders/OrderOperationalPanel.tsx"))};
        import{OrderStatusWorkflow}from${JSON.stringify(join(root, "src/components/orders/OrderStatusWorkflow.tsx"))};
+       import{OrdersTrashDialog}from${JSON.stringify(join(root, "src/components/orders/OrdersTrashDialog.tsx"))};
        import{useOrderAuthorization}from${JSON.stringify(join(root, "src/hooks/useOrderAuthorization.ts"))};
-       import{createAuthorizedOrder,changeAuthorizedOrderStatus,saveAuthorizedOrder}from${JSON.stringify(join(root, "src/lib/authorization/orders.ts"))};
+       import{trashAuthorizedOrder,createAuthorizedOrder,changeAuthorizedOrderStatus,saveAuthorizedOrder}from${JSON.stringify(join(root, "src/lib/authorization/orders.ts"))};
        import{ActionPermissionsProvider}from${JSON.stringify(join(root, "src/contexts/ActionPermissionsContext.tsx"))};
        import{usePermissions}from'./permissions';import{supabase}from'./client';import${JSON.stringify(join(root, "src/index.css"))};
        const client=new QueryClient({defaultOptions:{queries:{retry:false}}});window.qaRefresh=()=>client.invalidateQueries({queryKey:['order-browser-rights']});
        window.qaDirectWrite=async(notes)=>{const{error}=await supabase.from('orders').update({internal_notes:notes}).eq('id',${JSON.stringify(O)}).eq('company_id',${JSON.stringify(A)});return error?.code??'success';};
-       function Header(){const a=useOrderAuthorization();window.qaEditAllowed=a.edit;window.qaCreateAllowed=a.create;const q=useQuery({queryKey:['order-browser-detail'],queryFn:async()=>{const{data,error}=await supabase.from('orders').select('internal_notes,assigned_to,version,current_status_id').eq('id',${JSON.stringify(O)}).single();if(error)throw error;return data;}});const[draft,setDraft]=useState(''),[editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState('');
+       window.qaTrashOrder=()=>trashAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},trashed:true});
+       function Header(){const a=useOrderAuthorization();window.qaEditAllowed=a.edit;window.qaCreateAllowed=a.create;window.qaTrashAllowed=a.trash;const q=useQuery({queryKey:['order-browser-detail'],queryFn:async()=>{const{data,error}=await supabase.from('orders').select('internal_notes,assigned_to,version,current_status_id').eq('id',${JSON.stringify(O)}).single();if(error)throw error;return data;}});const[draft,setDraft]=useState(''),[editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState(''),[trashOpen,setTrashOpen]=useState(false);
        if(!q.data)return <p>Caricamento commessa</p>;
        return <main data-testid="order-header-frame" style={{maxWidth:1000,margin:'auto',padding:24}}><p>Collaudo locale con dati sintetici · componenti ufficiali commessa</p>{a.edit?<OrdineNote notes={q.data.internal_notes} editedNotes={draft} isEditing={editing} isSaving={saving} onNotesChange={setDraft} onEdit={()=>{if(a.edit){setDraft(q.data.internal_notes??'');setEditing(true);}}} onCancel={()=>setEditing(false)} onSave={async()=>{if(!a.edit)return;setSaving(true);try{if(a.scoped){await saveAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},version:q.data.version,patch:{internal_notes:draft}});}else{const{error}=await supabase.from('orders').update({internal_notes:draft}).eq('id',${JSON.stringify(O)}).eq('company_id',${JSON.stringify(A)});if(error)throw error;}await client.invalidateQueries({queryKey:['order-browser-detail']});setEditing(false);setMessage('Nota salvata');}catch(e){setMessage(e.message);}finally{setSaving(false);}}}/>:<p>Note in sola lettura</p>}<OrderStatusWorkflow orderId=${JSON.stringify(O)} statuses={[{id:'ff230000-0000-4000-8000-000000000001',name:'Da avviare',position:0,color:'#64748b'},{id:'ff230000-0000-4000-8000-000000000002',name:'In corso',position:1,color:'#f97316'}]} currentStatusId={q.data.current_status_id} canEdit={a.edit} formatoData={v=>v} onStatusChange={async(statusId)=>{try{await changeAuthorizedOrderStatus({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},statusId});await client.invalidateQueries({queryKey:['order-browser-detail']});}catch(e){setMessage(e.message);}}}/>
-       <OrderOperationalPanel orderId=${JSON.stringify(O)} companyId=${JSON.stringify(A)} initialAssignedTo={q.data.assigned_to} canEdit={a.assign} saveAssignment={a.scoped?async(assignedTo)=>{await saveAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},version:q.data.version,patch:{assigned_to:assignedTo}});}:undefined}/><form onSubmit={async e=>{e.preventDefault();if(!a.create)return;try{const created=await createAuthorizedOrder({companyId:${JSON.stringify(A)},data:{company_id:${JSON.stringify(A)},description:'Browser initial order',current_status_id:'ff230000-0000-4000-8000-000000000001',sede_id:'ff240000-0000-4000-8000-000000000001',destination_warehouse_id:'ff250000-0000-4000-8000-000000000001',indirizzo_lavori:'Browser initial address',work_address:'Browser initial address'},items:[],installments:[]});window.qaCreatedOrder=created.id;setMessage('Commessa creata');}catch(e){setMessage(e.message);}}}><CreateOrderActions pending={false} created={false} canCreate={a.create} onCancel={()=>{}} onOpenCreated={()=>{}}/></form><p role="status">{message}</p></main>;}
+       <OrderOperationalPanel orderId=${JSON.stringify(O)} companyId=${JSON.stringify(A)} initialAssignedTo={q.data.assigned_to} canEdit={a.assign} saveAssignment={a.scoped?async(assignedTo)=>{await saveAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},version:q.data.version,patch:{assigned_to:assignedTo}});}:undefined}/><form onSubmit={async e=>{e.preventDefault();if(!a.create)return;try{const created=await createAuthorizedOrder({companyId:${JSON.stringify(A)},data:{company_id:${JSON.stringify(A)},description:'Browser initial order',current_status_id:'ff230000-0000-4000-8000-000000000001',sede_id:'ff240000-0000-4000-8000-000000000001',destination_warehouse_id:'ff250000-0000-4000-8000-000000000001',indirizzo_lavori:'Browser initial address',work_address:'Browser initial address'},items:[],installments:[]});window.qaCreatedOrder=created.id;setMessage('Commessa creata');}catch(e){setMessage(e.message);}}}><CreateOrderActions pending={false} created={false} canCreate={a.create} onCancel={()=>{}} onOpenCreated={()=>{}}/></form><button disabled={!a.trash} onClick={()=>setTrashOpen(true)}>Apri cestino</button><OrdersTrashDialog open={trashOpen} onOpenChange={setTrashOpen} companyId=${JSON.stringify(A)} onChanged={()=>client.invalidateQueries({queryKey:['order-browser-detail']})}/><p role="status">{message}</p></main>;}
        function App(){const p=usePermissions();window.qaCoarseEdit=p.canEditOrders;return <ActionPermissionsProvider permissions={p} companyId=${JSON.stringify(A)} userId=${JSON.stringify(U)}><Header/></ActionPermissionsProvider>;}
        createRoot(document.getElementById('root')).render(<BrowserRouter><QueryClientProvider client={client}><App/><Toaster/></QueryClientProvider></BrowserRouter>);`,
     );
@@ -394,7 +396,7 @@ export async function verifyOrderHeaderBrowser(db, root) {
       await page.getByRole("combobox").isEnabled(),
     );
     await db.query(
-      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('can_view_orders.2','can_view_orders.3','can_view_orders.6')",
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('can_view_orders.2','can_view_orders.3','can_view_orders.6','can_delete_orders.1')",
     );
     actions["can_view_orders.3"] = { decision: "allow", scope: "company" };
     await db.query(
@@ -501,6 +503,42 @@ export async function verifyOrderHeaderBrowser(db, root) {
           )
         ).rows[0].can_edit_orders === false,
     );
+    actions["can_delete_orders.1"] = { decision: "allow", scope: "company" };
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [JSON.stringify({ version: 1, actions }), U, A],
+    );
+    await page.evaluate(() => window.qaRefresh());
+    await page.waitForFunction(() => window.qaTrashAllowed === true);
+    await page.evaluate(() => window.qaTrashOrder());
+    check(
+      "independent trash command persists the actual actor",
+      (
+        await db.query(
+          "SELECT deleted_at IS NOT NULL trashed,deleted_by FROM orders WHERE id=$1",
+          [O],
+        )
+      ).rows[0].deleted_by === U,
+    );
+    await page
+      .getByRole("button", { name: "Apri cestino", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Ripristina", exact: true }).click();
+    await page.getByText("Il cestino è vuoto.", { exact: true }).waitFor();
+    check(
+      "official trash dialog restores through the independent native command",
+      (await db.query("SELECT deleted_at FROM orders WHERE id=$1", [O])).rows[0]
+        .deleted_at === null,
+    );
+    check(
+      "trash and restore never promote the deletion flag",
+      (
+        await db.query(
+          "SELECT can_delete_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+          [U, A],
+        )
+      ).rows[0].can_delete_orders === false,
+    );
     check("no page exception", errors.length === 0);
     check("no external request", external.length === 0);
     if (process.env.EIC_AUTH_BROWSER_OUTPUT) {
@@ -546,13 +584,15 @@ export async function verifyOrderHeaderBrowser(db, root) {
       );
     if (originalOrder)
       await db.query(
-        "UPDATE orders SET internal_notes=$1,assigned_to=$2,version=$3,current_status_id=$5 WHERE id=$4",
+        "UPDATE orders SET internal_notes=$1,assigned_to=$2,version=$3,current_status_id=$5,deleted_at=$6,deleted_by=$7 WHERE id=$4",
         [
           originalOrder.internal_notes,
           originalOrder.assigned_to,
           originalOrder.version,
           O,
           originalOrder.current_status_id,
+          originalOrder.deleted_at,
+          originalOrder.deleted_by,
         ],
       );
     if (createdOrderId) {

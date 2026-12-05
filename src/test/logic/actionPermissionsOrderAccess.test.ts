@@ -4,6 +4,8 @@ import { mapDbRowToPermissions } from "@/hooks/usePermissions";
 import {
   ORDER_ACTIONS,
   orderAuthorization,
+  canEnterOrderCreation,
+  canEnterOrderEditing,
 } from "@/lib/authorization/orderAccess";
 import type { AuthorizationResult } from "../../../shared/authorization/types";
 
@@ -35,6 +37,12 @@ describe("effective company order actions", () => {
         assign: p.canEditOrders && !p.solaLettura,
         trash: p.canDeleteOrders && !p.solaLettura,
       });
+      expect(canEnterOrderCreation(p), String(sample.sample)).toBe(
+        p.canEditOrders,
+      );
+      expect(canEnterOrderEditing(p), String(sample.sample)).toBe(
+        p.canEditOrders,
+      );
     }
   });
   it("retains view/edit/assignment for Federica and the other three Vulcano configurations", () => {
@@ -70,6 +78,27 @@ describe("effective company order actions", () => {
       assign: false,
       create: true,
     });
+  });
+  it("opens a creation-only route without promoting edit navigation", () => {
+    const p = {
+      ...permissions(),
+      canEditOrders: false,
+      actionPolicy: {
+        version: 1 as const,
+        actions: {
+          [ORDER_ACTIONS.create]: {
+            decision: "allow" as const,
+            scope: "company" as const,
+          },
+        },
+      },
+    };
+    expect(canEnterOrderCreation(p)).toBe(true);
+    expect(canEnterOrderEditing(p)).toBe(false);
+    expect(canEnterOrderCreation({ ...p, solaLettura: true })).toBe(false);
+    expect(canEnterOrderCreation({ ...p, actionPolicyInvalid: true })).toBe(
+      false,
+    );
   });
   it("allows an independently verified assignment without allowing header changes", () => {
     const decide = (id: string, legacy: boolean): AuthorizationResult =>

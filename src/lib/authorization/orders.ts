@@ -19,7 +19,8 @@ const client = supabase as unknown as {
       | "authorization_order_save"
       | "authorization_order_status_context"
       | "authorization_order_status"
-      | "authorization_order_create",
+      | "authorization_order_create"
+      | "authorization_order_trash",
     args: Record<string, Json>,
   ): {
     abortSignal(
@@ -28,20 +29,78 @@ const client = supabase as unknown as {
   };
 };
 
+export async function trashAuthorizedOrder(
+  input: {
+    companyId: string;
+    orderId: string;
+    trashed: boolean;
+    detach?: boolean;
+  },
+  signal?: AbortSignal,
+): Promise<void> {
+  if (
+    !uuid.test(input.companyId) ||
+    !uuid.test(input.orderId) ||
+    typeof input.trashed !== "boolean" ||
+    (input.detach !== undefined && typeof input.detach !== "boolean")
+  )
+    throw invalid();
+  const { data, error } = await client
+    .rpc("authorization_order_trash", {
+      _company: input.companyId,
+      _order: input.orderId,
+      _trashed: input.trashed,
+      _detach: input.detach ?? false,
+    })
+    .abortSignal(
+      signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(20_000)])
+        : AbortSignal.timeout(20_000),
+    );
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.company_id !== input.companyId ||
+    data.order_id !== input.orderId ||
+    data.trashed !== input.trashed ||
+    !Number.isInteger(data.version) ||
+    Number(data.version) < 0 ||
+    Object.keys(data).some(
+      (k) => !["company_id", "order_id", "version", "trashed"].includes(k),
+    )
+  )
+    throw invalid();
+}
+
 /** Creation carries its initial header fields in the same native transaction.
  * There is no general edit grant or a follow-up raw table write. */
 export async function createAuthorizedOrder(
   input: {
     companyId: string;
-    data: Record<string, Json>;
-    items: Json[];
-    installments: Json[];
-    salesperson?: Json;
+    data: Record<string, unknown>;
+    items: unknown[];
+    installments: unknown[];
+    salesperson?: unknown;
   },
   signal?: AbortSignal,
 ): Promise<{ id: string; success: true; version: number }> {
   const invalidCreation = () =>
     new Error("Il server non ha confermato la creazione della commessa.");
+  // Match JSON transport omission of optional object fields, while rejecting
+  // non-finite numbers, class instances and other non-JSON input before RPC.
+  const json = (value: unknown): Json => {
+    if (value === null) return null;
+    if (typeof value === "string" || typeof value === "boolean") return value;
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (Array.isArray(value)) return value.map(json);
+    if (isPlainRecord(value)) {
+      const entries: [string, Json][] = [];
+      for (const [key, item] of Object.entries(value))
+        if (item !== undefined) entries.push([key, json(item)]);
+      return Object.fromEntries(entries);
+    }
+    throw invalidCreation();
+  };
   if (
     !uuid.test(input.companyId) ||
     !isPlainRecord(input.data) ||
@@ -53,10 +112,10 @@ export async function createAuthorizedOrder(
   const { data, error } = await client
     .rpc("authorization_order_create", {
       _company: input.companyId,
-      _data: input.data,
-      _items: input.items,
-      _installments: input.installments,
-      _salesperson: input.salesperson ?? null,
+      _data: json(input.data),
+      _items: json(input.items),
+      _installments: json(input.installments),
+      _salesperson: json(input.salesperson ?? null),
     })
     .abortSignal(
       signal

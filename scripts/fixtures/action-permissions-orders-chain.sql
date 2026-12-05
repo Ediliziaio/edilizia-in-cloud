@@ -118,6 +118,43 @@ BEGIN
 END $initial_data$;
 ROLLBACK TO independent_creation;
 RELEASE independent_creation;
+SAVEPOINT independent_trash;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_delete_orders.1';
+UPDATE public.staff_permissions SET can_edit_orders=false,can_delete_orders=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_delete_orders.1":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $trash$
+DECLARE result jsonb;
+BEGIN
+ result:=public.authorization_order_trash('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',true);
+ IF result->>'trashed'<>'true' THEN RAISE EXCEPTION 'Independent trash was not persisted';END IF;
+ result:=public.authorization_order_trash('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',false);
+ IF result->>'trashed'<>'false' THEN RAISE EXCEPTION 'Independent restore was not persisted';END IF;
+END $trash$;
+RESET ROLE;
+UPDATE public.orders SET balance_paid=true WHERE id='af210000-0000-4000-a000-000000000030';
+SET LOCAL ROLE authenticated;
+DO $paid_job$
+DECLARE refused boolean:=false;
+BEGIN
+ BEGIN PERFORM public.authorization_order_trash('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',true);
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM NOT LIKE '%rate già incassate o fatturate%' THEN RAISE;END IF;
+  refused:=true;
+ END;
+ IF NOT refused THEN RAISE EXCEPTION 'Independent trash bypassed native payment protection';END IF;
+END $paid_job$;
+RESET ROLE;
+DO $trash_flags$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.staff_permissions WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001'
+  AND(can_edit_orders OR can_delete_orders)) THEN RAISE EXCEPTION 'Independent trash promoted a coarse permission';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030' AND deleted_at IS NULL AND balance_paid AND total_amount=427000) THEN
+  RAISE EXCEPTION 'Refused trash changed an existing financial fact';END IF;
+END $trash_flags$;
+ROLLBACK TO independent_trash;
+RELEASE independent_trash;
 DO $unchanged$
 BEGIN
  IF (SELECT internal_notes FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'Inherited native save'

@@ -880,7 +880,7 @@ function OrderDetailInner() {
       if (!orderAccess.trash) {
         throw new Error(t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."));
       }
-      return deleteOrderCascading(id!, companyId, scollega);
+      return deleteOrderCascading(id!, companyId, scollega, orderAccess.scoped);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
