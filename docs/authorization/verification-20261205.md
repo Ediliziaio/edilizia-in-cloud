@@ -60,3 +60,12 @@ La ricostruzione completa del candidato 85d52e56 ha invece rilevato una guardia
 storica in `20290810204000_action_permissions_billing_delete_commands.sql`
 (SQLSTATE 55000, dopo 6.826 migrazioni); il caso resta aperto. Il fallimento non
 viene contato come verifica riuscita né aggirato nel gate di rilascio.
+
+
+Il controllo TypeScript completo sul commit isolato e pulito
+`e5932c134261c8695d5263882951a251d505d03c` è terminato con zero errori;
+nessuna modifica della baseline. Il successivo collaudo generale locale del gruppo
+permessi ha superato 1.888 test in 138 file, con 12 casi che richiedono altre
+modalità di esecuzione saltati come previsto. Il gruppo è stato eseguito nel
+worktree di integrazione: il collaudo conclusivo sul candidato finale resta
+obbligatorio e nessuno di questi numeri attiva permessi nel database.
