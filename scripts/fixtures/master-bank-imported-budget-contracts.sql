@@ -43,7 +43,7 @@ SET LOCAL request.method='POST';
 SET LOCAL request.path='/rpc/registra_incasso_importato_idempotente';
 SET LOCAL ROLE authenticated;
 DO $bank$
-DECLARE c constant uuid:='ae110000-0000-4000-a000-000000000001'; i uuid; tx uuid; rec uuid;
+DECLARE c constant uuid:='ae110000-0000-4000-a000-000000000001'; i uuid; tx uuid; rec uuid;bank_tx uuid;
  r jsonb; n integer; before_pn numeric; budget numeric; before_invoice jsonb;
  before_payments jsonb;before_entries jsonb;before_reconciliations jsonb;
 BEGIN
@@ -81,10 +81,20 @@ BEGIN
   tx:=('ae110000-0000-4000-a000-'||lpad((101+(n-20)*3)::text,12,'0'))::uuid;
   r:=public.tesoreria_conferma_alternativa(c,tx,jsonb_build_array(jsonb_build_object('tipo','invoice','id',i,'importo',200)),NULL);
   SELECT id INTO STRICT rec FROM public.bank_reconciliations WHERE transaction_id=tx AND invoice_id=i AND unmatched_at IS NULL;
+  bank_tx:=tx;
   PERFORM public.registra_incasso_importato_idempotente(c,i,('ae110000-0000-4000-a000-'||lpad((n+210)::text,12,'0'))::uuid,500,'2026-01-03','cash');
-  IF (SELECT sum(amount) FROM public.invoice_payments WHERE invoice_id=i)<>1000
-    OR (SELECT sum(amount) FROM public.prima_nota_entries WHERE invoice_id=i AND auto_source='invoice_payment')<>1000 THEN
-   RAISE EXCEPTION 'EIC_MASTER_BANK_MIXED_LEDGER';END IF;
+  -- The native bridge may represent the bank200 as bank_alignment linked
+  -- by transaction, not invoice_payment linked by invoice. Count each PN row
+  -- once (OR, not UNION ALL), including its direction; never add a proof or
+  -- a transfer merely to make the total match.
+  IF (SELECT sum(amount) FROM public.invoice_payments WHERE invoice_id=i)IS DISTINCT FROM 1000::numeric
+    OR (SELECT array_agg(amount ORDER BY amount)FROM public.invoice_payments WHERE invoice_id=i)IS DISTINCT FROM array[200,300,500]::numeric[]
+    OR (SELECT count(*)FROM public.invoice_payments WHERE invoice_id=i)<>3
+    OR (SELECT sum(CASE WHEN direction='entrata'THEN amount ELSE-amount END)FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx))IS DISTINCT FROM 1000::numeric
+    OR (SELECT array_agg(amount ORDER BY amount)FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx))IS DISTINCT FROM array[200,300,500]::numeric[]
+    OR (SELECT count(*)FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx))<>3
+    OR EXISTS(SELECT 1 FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx)AND(direction<>'entrata'OR auto_source IS NULL OR auto_source NOT IN('invoice_payment','bank_alignment')))THEN
+   RAISE EXCEPTION 'EIC_MASTER_BANK_MIXED_LEDGER %',jsonb_build_object('case',n,'ip',(SELECT jsonb_build_array(count(*),sum(amount))FROM public.invoice_payments WHERE invoice_id=i),'pn',(SELECT jsonb_agg(x.row)FROM(SELECT jsonb_build_array(coalesce(auto_source,'null'),direction,invoice_id=i,bank_transaction_id=bank_tx,count(*),sum(amount))row FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx)GROUP BY auto_source,direction,invoice_id=i,bank_transaction_id=bank_tx ORDER BY auto_source,direction LIMIT 8)x));END IF;
   SELECT count(*) INTO before_pn FROM public.prima_nota_entries WHERE company_id=c;
   tx:=('ae110000-0000-4000-a000-'||lpad((102+(n-20)*3)::text,12,'0'))::uuid;
   PERFORM public.tesoreria_conferma_alternativa(c,tx,jsonb_build_array(jsonb_build_object('tipo','prova_fattura','id',i,'importo',300)),NULL);
@@ -93,9 +103,13 @@ BEGIN
    RAISE EXCEPTION 'EIC_MASTER_BANK_PROOF_DUPLICATED_PAYMENT';END IF;
   PERFORM public.scollega_riga_ripartita(rec);
   PERFORM public.scollega_riga_ripartita(rec);
-  IF (SELECT sum(amount) FROM public.invoice_payments WHERE invoice_id=i)<>800
-    OR (SELECT sum(amount) FROM public.prima_nota_entries WHERE invoice_id=i AND auto_source='invoice_payment')<>800 THEN
-   RAISE EXCEPTION 'EIC_MASTER_BANK_UNMATCH_NOT_ALIGNED';END IF;
+  IF (SELECT sum(amount) FROM public.invoice_payments WHERE invoice_id=i)IS DISTINCT FROM 800::numeric
+    OR (SELECT array_agg(amount ORDER BY amount)FROM public.invoice_payments WHERE invoice_id=i)IS DISTINCT FROM array[300,500]::numeric[]
+    OR (SELECT count(*)FROM public.invoice_payments WHERE invoice_id=i)<>2
+    OR (SELECT sum(CASE WHEN direction='entrata'THEN amount ELSE-amount END)FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx))IS DISTINCT FROM 800::numeric
+    OR (SELECT array_agg(amount ORDER BY amount)FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx))IS DISTINCT FROM array[300,500]::numeric[]
+    OR (SELECT count(*)FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx))<>2 THEN
+   RAISE EXCEPTION 'EIC_MASTER_BANK_UNMATCH_NOT_ALIGNED %',jsonb_build_object('case',n,'ip',(SELECT jsonb_build_array(count(*),sum(amount))FROM public.invoice_payments WHERE invoice_id=i),'pn',(SELECT jsonb_agg(x.row)FROM(SELECT jsonb_build_array(coalesce(auto_source,'null'),direction,invoice_id=i,bank_transaction_id=bank_tx,count(*),sum(amount))row FROM public.prima_nota_entries WHERE company_id=c AND(invoice_id=i OR bank_transaction_id=bank_tx)GROUP BY auto_source,direction,invoice_id=i,bank_transaction_id=bank_tx ORDER BY auto_source,direction LIMIT 8)x));END IF;
  END LOOP;
  RAISE NOTICE 'EIC_MASTER_BANK_IMPORTED_BUDGET_PASS';
 END $bank$;
