@@ -10,8 +10,11 @@ import {createHash} from 'node:crypto';
 const root=process.cwd();
 const args=process.argv.slice(2);
 const output=resolve(args[0]??'work/edge-bundle-budget.json');
-const configured=[...readFileSync('supabase/config.toml','utf8').matchAll(/^\[functions\.([a-z0-9_-]+)\]$/gm)].map(m=>m[1]);
-const selected=args.slice(1).length?args.slice(1):configured;
+const configured=[...readFileSync('supabase/config.toml','utf8').matchAll(/^\[functions\.([a-z0-9_-]+)\]$/gm)].map(m=>m[1]).sort();
+const shardArg=args.find(a=>a.startsWith('--shard='));
+const slugs=args.slice(1).filter(a=>!a.startsWith('--shard='));
+let selected=slugs.length?slugs:configured;
+if(shardArg){const m=shardArg.match(/^--shard=(\d+)\/(\d+)$/);if(!m||Number(m[1])>=Number(m[2])||Number(m[2])<1)throw Error('Invalid shard');selected=selected.filter((_,i)=>i%Number(m[2])===Number(m[1]));}
 if(selected.some(s=>!configured.includes(s)||!/^[a-z0-9_-]+$/.test(s)))throw Error('Unknown configured function');
 const image='public.ecr.aws/supabase/edge-runtime:v1.81.0';
 const folder=join(tmpdir(),`eic-edge-bundle-${process.pid}`);

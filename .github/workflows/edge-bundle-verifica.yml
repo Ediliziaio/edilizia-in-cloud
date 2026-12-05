@@ -6,17 +6,13 @@ permissions:
   contents: read
 jobs:
   bundle:
-    name: Real ESZIP / ${{ matrix.group }}
+    name: Real ESZIP / shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - group: documents
-            functions: genera-verbale-sal-sub genera-pos generate-quote-pdf generate-native-pdf
-          - group: other-generators
-            functions: generate-invoice-pdf cad-leggi-commessa fish-webhook
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,12 +21,12 @@ jobs:
         with:
           node-version: '24'
       - name: Bundle only; no Supabase credentials or hosted requests
-        run: node scripts/qa-edge-bundle-budget.mjs work/bundle-${{ matrix.group }}.json ${{ matrix.functions }}
+        run: node scripts/qa-edge-bundle-budget.mjs work/bundle-${{ matrix.shard }}.json --shard=${{ matrix.shard }}/4
       - name: Save controlled bundle measurements
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: edge-bundle-${{ matrix.group }}-${{ github.sha }}
-          path: work/bundle-${{ matrix.group }}.json
+          name: edge-bundle-${{ matrix.shard }}-${{ github.sha }}
+          path: work/bundle-${{ matrix.shard }}.json
           if-no-files-found: error
           retention-days: 7
