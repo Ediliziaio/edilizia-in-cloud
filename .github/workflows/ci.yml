@@ -555,12 +555,16 @@ jobs:
         run: npm run prerender:verify
       - name: Verify actual purchase-order summary in desktop browser
         run: node scripts/qa-master-oda-browser.mjs work/master-oda-browser
+      - name: Verify invoice chart-of-accounts selector in desktop browser
+        run: node scripts/qa-conto-generale-browser.mjs work/conto-generale-browser
       - name: Save desktop browser evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: master-oda-browser-${{ github.sha }}
-          path: work/master-oda-browser
+          path: |
+            work/master-oda-browser
+            work/conto-generale-browser
           if-no-files-found: warn
           retention-days: 7
       - name: Save build output
@@ -1367,6 +1371,8 @@ jobs:
         if: matrix.group == 'economics'
         run: >-
           bunx vitest run --maxWorkers=1 --testTimeout=20000
+          src/test/ui/contoGeneraleFattura.test.tsx
+          src/test/ui/contoDiCostoSalvato.test.tsx
           src/test/logic/economiaOda.test.ts
           src/test/ui/odaScontoFinale.test.tsx
           src/test/logic/importaTabellaOda.test.ts
@@ -1400,7 +1406,7 @@ jobs:
       - name: Verify atomic payments and supplier orders with PostgreSQL locks
         if: matrix.group == 'economics'
         run: |
-          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native; do
+          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \

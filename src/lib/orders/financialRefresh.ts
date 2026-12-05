@@ -8,7 +8,7 @@ const prefixes = new Set([
   'incassi-fattura', 'incassi-importate', 'movimenti-cassa', 'ritenute-bonifici',
   'fatture-emesse-importate', 'emessa-importata-dettaglio', 'fatture-ricevute-pagamento', 'fatture-costi-commesse',
   'billing-doc-counts', 'billing-monthly-timeline', 'riba-fornitori', 'sal-matura', 'uscite-senza-fattura', 'distinte-pagamenti',
-  'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario', 'scadenza-dettaglio',
+  'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario', 'scadenza-dettaglio', 'fattura-conto-generale',
   'orders', 'ordini-variazione', 'order-supplier-payments', 'order-economics-canonical', 'order-subcontract-statistics',
   'orders-registered-payables', 'orders-margin-scope', 'orders-margin-fuori-pagina', 'elenco-commesse-dettagli',
   'oda-contabilita', 'purchase-orders', 'fatture-ricevute', 'fattura-ricevuta-riepilogo', 'sal-sub', 'sal-sub-tutti',

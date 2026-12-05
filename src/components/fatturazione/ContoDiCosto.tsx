@@ -1,20 +1,10 @@
-/**
- * Il conto di costo di una fattura ricevuta, nella sua scheda (10/11/2026).
- *
- * Il programma non ha un piano dei conti: la «contropartita» di una fattura è la
- * categoria del costo. Prima si vedeva solo in Finanza → Costi, dopo la
- * contabilizzazione, e chi controllava la fattura non sapeva dove leggerla né
- * come cambiarla (Scavolo: M-Contract finita in «materiali» senza che nessuno
- * l'avesse scelto).
- *
- * - Già contabilizzata: si cambia la categoria del costo.
- * - Non ancora: si fissa sulla fattura, e `contabilizza_fattura_ricevuta` la
- *   usa al posto di «materiali».
- * - Se la fattura è già nella contabilità generale, la sua scrittura si storna e
- *   si rifà col conto nuovo (`contabilita_riregistra_documento`): prima restava
- *   sul conto vecchio e il bilancio non vedeva il cambio.
- */
+/** Il conto generale usa il piano aziendale; le categorie storiche restano valide senza riscritture. */
 import { useState } from "react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { useContoGeneraleFattura } from "@/hooks/useContoGeneraleFattura";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,7 +25,45 @@ export const CATEGORIA_PREDEFINITA = "materiali";
 // Le categorie di base stanno in lib/fatturazione/contoPerRiga (le usa anche il conto per riga).
 export { CATEGORIE_DI_BASE };
 
-export function ContoDiCosto({ companyId, fatturaId, costoId, attuale, onCambiato }: {
+interface ContoDiCostoProps {
+  companyId: string; fatturaId: string; costoId: string | null; attuale: string | null; onCambiato: () => void; readOnly?: boolean;
+}
+
+export function ContoDiCosto(props: ContoDiCostoProps) {
+  return <ContoDiCostoCorrente key={`${props.companyId}:${props.fatturaId}`} {...props} />;
+}
+
+function ContoDiCostoCorrente(props: ContoDiCostoProps) {
+  const t = useT();
+  const { contesto, salva } = useContoGeneraleFattura(props.companyId, props.fatturaId);
+  const [aperto, setAperto] = useState(false);
+  if (contesto.isPending) return <Button variant="outline" className="h-7 text-xs" disabled>{t("Caricamento…")}</Button>;
+  if (contesto.isError || !contesto.data) return <div className="flex items-center gap-2 text-xs"><span role="alert">{t("Piano dei conti non caricato")}</span><Button variant="link" size="sm" onClick={() => void contesto.refetch()}>{t("Riprova")}</Button></div>;
+  const d = contesto.data;
+  if (!d.contabilita_attiva) return props.readOnly || !d.modificabile ? <span>{props.attuale || t("Non indicato")}</span> : <CategoriaStorica {...props} />;
+  const corrente = d.conto_effettivo;
+  const etichetta = corrente ? `${corrente.codice} · ${corrente.descrizione}` : d.categoria_storica || t("Non indicato");
+  if (props.readOnly) return <span>{etichetta}</span>;
+  const scegli = (id: string) => {
+    setAperto(false);
+    if (id === d.conto_generale_id || id === d.conto_effettivo?.id) return;
+    salva.mutate({ contoId: id, atteso: d.conto_generale_id, version: d.version }, {
+      onSuccess: result => { props.onCambiato(); if (!result.invariata) toast.success(t("Conto di costo cambiato in «{categoria}»", { categoria: d.conti.find(c => c.id === id)?.descrizione ?? etichetta })); },
+      onError: e => toast.error(t("Conto di costo non cambiato"), { description: messaggioErrore(e) }),
+    });
+  };
+  return <div className="space-y-1"><Popover open={aperto} onOpenChange={setAperto}><PopoverTrigger asChild>
+    <Button variant="outline" role="combobox" aria-label={t("Conto di costo")} aria-expanded={aperto} disabled={salva.isPending || !d.modificabile || d.conti.length === 0} title={etichetta} className="h-7 max-w-full justify-between gap-2 text-xs font-normal">
+      <span className="truncate">{etichetta}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+    </Button>
+  </PopoverTrigger><PopoverPrimitive.Content align="start" sideOffset={4} className="z-50 w-[min(30rem,calc(100vw-2rem))] rounded-md border bg-popover p-0 text-popover-foreground shadow-md outline-none">
+    <Command><CommandInput placeholder={t("Cerca codice o descrizione…")} /><CommandList className="max-h-72"><CommandEmpty>{t("Nessun risultato")}</CommandEmpty><CommandGroup>
+      {d.conti.map(c => <CommandItem key={c.id} value={`${c.codice} ${c.descrizione}`} onSelect={() => scegli(c.id)} className="text-xs"><Check className={`mr-2 h-3.5 w-3.5 shrink-0 ${corrente?.id === c.id ? "opacity-100" : "opacity-0"}`} /><span className="mr-2 font-mono text-muted-foreground">{c.codice}</span>{c.descrizione}</CommandItem>)}
+    </CommandGroup></CommandList></Command>
+  </PopoverPrimitive.Content></Popover>{d.conti.length === 0 ? <p className="text-xs text-muted-foreground">{t("Se il conto non c'è, crealo in Piano dei conti (sotto il suo mastro) e torna qui.")}</p> : null}</div>;
+}
+
+function CategoriaStorica({ companyId, fatturaId, costoId, attuale, onCambiato }: {
   companyId: string;
   fatturaId: string;
   costoId: string | null;

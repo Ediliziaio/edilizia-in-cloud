@@ -55,8 +55,8 @@ class ActivationRunnerContract(unittest.TestCase):
         hook=ast.parse(textwrap.dedent(namespace['hook']))
         call=next(n for n in ast.walk(hook)if isinstance(n,ast.Call)and isinstance(n.func,ast.Name)and n.func.id=='run_financial_contracts')
         fixtures=eval(compile(ast.Expression(call.args[1]),'<fixture-list>','eval'),{'Path':Path,'ROOT':ROOT,'ARCORE_ACTIVATION_FIXTURE':str(namespace['FIXTURE'])})
-        self.assertEqual(len(fixtures),10)
-        self.assertEqual(len(set(fixtures)),10)
+        self.assertEqual(len(fixtures),11)
+        self.assertEqual(len(set(fixtures)),11)
         for fixture in fixtures:
             namespace['assert_rollback_fixture'](fixture.read_text())
         with self.assertRaises(RuntimeError):
