@@ -49,9 +49,23 @@ export function QuoteDelMovimento({ gruppo, correnteId, onApri, apribile = () =>
   const cache = useQueryClient();
   const [chiediMotivo, setChiediMotivo] = useState(false);
   const [motivo, setMotivo] = useState("");
+  const reversalAccess = useQuery({
+    queryKey: ["prima-nota-gruppo-storno-access", gruppo.id],
+    enabled: puoAnnullare && ledger.scoped,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("authorization_ledger_group_reversal_access" as never, { p_groups: [gruppo.id] } as never);
+      if (error) throw error;
+      return (data as Record<string, { allowed: boolean; source?: string }> | null)?.[gruppo.id] ?? { allowed: false };
+    },
+  });
+  const canReverse = puoAnnullare && (!ledger.scoped || reversalAccess.data?.allowed === true);
   const annulla = useMutation({
     mutationFn: async () => {
       if (!ledger.reverse) throw new Error(t("Non hai il permesso di consultare questa sezione."));
+      if (ledger.scoped) {
+        const fresh = await reversalAccess.refetch();
+        if (fresh.data?.allowed !== true) throw new Error(t("Per stornare questo movimento servono anche i permessi delle registrazioni di origine."));
+      }
       const { data, error } = await supabase.rpc((ledger.scoped ? "authorization_ledger_reverse_group" : "prima_nota_annulla_gruppo") as never, { p_gruppo: gruppo.id, p_motivo: motivo.trim() } as never);
       if (error) throw error;
       return Number(data ?? 0);
@@ -106,12 +120,15 @@ export function QuoteDelMovimento({ gruppo, correnteId, onApri, apribile = () =>
       {righe.data && Math.abs(somma - Number(gruppo.importo)) > 0.005 && (
         <p className="text-xs text-amber-700 dark:text-amber-400">{t("Le quote attive fanno {somma}: una quota è stata tolta o stornata dopo la registrazione.", { somma: formatCurrency(somma) })}</p>
       )}
-      {puoAnnullare && !chiediMotivo && (
+      {puoAnnullare && ledger.scoped && reversalAccess.data?.source && !canReverse && (
+        <p className="text-xs text-muted-foreground">{t("Per stornare questo movimento servono anche i permessi delle registrazioni di origine.")}</p>
+      )}
+      {canReverse && !chiediMotivo && (
         <Button type="button" variant="outline" size="sm" className="text-destructive" onClick={() => setChiediMotivo(true)}>
           {t("Annulla tutto il movimento")}
         </Button>
       )}
-      {puoAnnullare && chiediMotivo && (
+      {canReverse && chiediMotivo && (
         <div className="space-y-2 rounded-md border border-destructive/40 p-2">
           <p className="text-xs">{t("Si tolgono tutte le quote: fatture e costi tornano da pagare o incassare, i cedolini tornano da pagare e il movimento di banca, se c'era, torna libero.")}</p>
           <Input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder={t("Perché lo annulli")} aria-label={t("Motivo dell'annullamento")} />

@@ -7,7 +7,13 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const mode = process.argv[2] || "commands";
-if (!["commands", "sources"].includes(mode)) throw Error("Choose commands or sources for the isolated ledger tests.");
+const testFile = {
+  commands: "actionPermissionsLedgerCommands.test.ts",
+  sources: "actionPermissionsLedgerSourceReads.test.ts",
+  groups: "actionPermissionsLedgerGroups.test.ts",
+  callbacks: "actionPermissionsLedgerGroupCallbacks.test.ts",
+}[mode];
+if (!testFile) throw Error("Choose commands, sources, groups or callbacks for the isolated ledger tests.");
 const directory = mkdtempSync(join(tmpdir(), "eic-ledger-commands-"));
 const binaries = process.env.EIC_QA_PG_BIN || "/opt/homebrew/opt/postgresql@17/bin";
 const port = "6557";
@@ -22,10 +28,10 @@ try {
   run(join(binaries, "pg_ctl"), ["-D", join(directory, "data"), "-l", join(directory, "server.log"), "-o", `-h 127.0.0.1 -p ${port} -k ${directory}`, "-w", "start"]);
   started = true;
   const result = run(process.execPath, [join(root, "node_modules/vitest/vitest.mjs"), "run",
-    `src/test/logic/actionPermissionsLedger${mode === "sources" ? "SourceReads" : "Commands"}.test.ts`,
+    `src/test/logic/${testFile}`,
     "--maxWorkers=1", "--config", join(root, "scripts/authorization/ledger.vitest.config.mjs"),
     "--configLoader=native", "--cache=false"], {
-    cwd: root, env: { ...process.env, EIC_AUTH_LOCAL_TEST: "1", [mode === "sources" ? "EIC_AUTH_LEDGER_SOURCE_PG" : "EIC_AUTH_LEDGER_PG"]: "1", EIC_AUTH_LEDGER_PG_PORT: port },
+    cwd: root, env: { ...process.env, EIC_AUTH_LOCAL_TEST: "1", [mode === "sources" ? "EIC_AUTH_LEDGER_SOURCE_PG" : mode === "commands" ? "EIC_AUTH_LEDGER_PG" : "EIC_AUTH_LEDGER_GROUPS_PG"]: "1", EIC_AUTH_LEDGER_PG_PORT: port },
   });
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);

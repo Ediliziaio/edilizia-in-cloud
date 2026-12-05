@@ -1,0 +1,23 @@
+[
+  {
+    "signature": "spesa_pagamento_autorizza(uuid)",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "md5": "0cd81d1c78eda121c11b759b7914937e",
+    "definition": "CREATE OR REPLACE FUNCTION public.spesa_pagamento_autorizza(p_company uuid)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n -- JWT service_role verificato da PostgREST: automazione server esistente,\n -- mai user_metadata. Lo stesso ruolo ha già accesso ai registri sottostanti.\n if auth.uid() is null and coalesce(auth.jwt()->>'role','')='service_role' then return; end if;\n if auth.uid() is null or public.utente_bloccato() or public.utente_sola_lettura(p_company)\n or not public.user_can_access_company(p_company)\n or not (coalesce(public.puo_vedere_costi(auth.uid(), p_company),false)\n         or public.user_can_write_accountant_company(p_company)) then\n  raise exception 'Pagamento non autorizzato per questa azienda' using errcode='42501';\n end if;\nend $function$\n"
+  },
+  {
+    "signature": "spesa_pagamento_sincronizza(uuid)",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "md5": "1e43d122d11462db8c272e20663f9179",
+    "definition": "CREATE OR REPLACE FUNCTION public.spesa_pagamento_sincronizza(p_costo uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\ndeclare c public.company_costs; totale numeric; pagato numeric; residuo numeric; quota numeric; s record; ultima date;\nbegin\n select * into c from public.company_costs where id=p_costo for update;\n perform public.spesa_pagamento_autorizza(c.company_id);\n totale:=public.spesa_pagamento_totale(c.id);\n select coalesce(sum(case when p.direction='uscita' then p.amount else -p.amount end),0),max(p.entry_date)\n into pagato,ultima from public.prima_nota_entries p where p.company_id=c.company_id and\n (p.cost_id=c.id or exists(select 1 from public.scadenze d where d.id=p.scadenza_id and d.cost_id=c.id and d.company_id=c.company_id));\n pagato:=pagato+public.anticipi_compensati_costo(c.company_id,c.id,current_date);\n ultima:=greatest(ultima,(select max(a.data) from public.anticipi_compensazioni_costo(c.company_id,c.id,current_date) a));\n if c.is_paid and pagato=0 and not exists(select 1 from public.prima_nota_entries where cost_id=c.id and reversal_of is not null) and not public.anticipo_costo_ha_storico(c.company_id,c.id) then raise exception 'Pagamento storico da riconciliare'; end if;\n if totale is null or totale<=0 or pagato<0 or pagato>totale+0.01 then raise exception 'Importi da riconciliare prima di registrare pagamenti'; end if;\n -- Non cambia il costo imponibile: il pagamento modifica soltanto la cassa.\n update public.company_costs set is_paid=(pagato>=totale),paid_date=case when pagato>=totale then ultima else null end where id=c.id;\n residuo:=pagato;\n for s in select * from public.scadenze where cost_id=c.id and company_id=c.company_id and direction='uscita' and status<>'annullata' order by due_date,id for update loop\n  quota:=least(s.amount,greatest(0,residuo)); residuo:=residuo-quota;\n  update public.scadenze set paid_amount=quota,status=case when quota>=amount then 'pagata' when quota>0 then 'parziale' else 'da_pagare' end,\n   paid_date=case when quota>0 then ultima else null end where id=s.id;\n end loop;\n return jsonb_build_object('totale',totale,'pagato',pagato,'residuo',greatest(0,totale-pagato));\nend $function$\n"
+  },
+  {
+    "signature": "spesa_pagamento_totale(uuid)",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "md5": "aec2bbc9defcb693b5630af2d200dd1f",
+    "definition": "CREATE OR REPLACE FUNCTION public.spesa_pagamento_totale(p_costo uuid)\n RETURNS numeric\n LANGUAGE plpgsql\n STABLE\n SET search_path TO ''\nAS $function$\ndeclare azienda uuid; valore numeric;\nbegin\n select company_id into azienda from public.company_costs where id=p_costo;\n perform public.spesa_pagamento_autorizza(azienda);\n select round(coalesce((select sum(case when f.tipo_documento in ('TD04','TD08','passive_credit_note') then -abs(f.totale_documento) else f.totale_documento end)\n from public.fatture_ricevute f where f.company_cost_id=c.id and f.company_id=c.company_id\n and coalesce(f.stato,'') not in ('annullata','scartata','rifiutata')),\n c.amount*(1+coalesce(c.vat_rate,0)/100))-public.costo_stornato_da_note(c.id),2) into valore from public.company_costs c where c.id=p_costo;\n return valore;\nend $function$\n"
+  }
+]

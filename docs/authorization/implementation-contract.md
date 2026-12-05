@@ -1,6 +1,6 @@
 # Implementazione autorizzazioni per azione — contratto di lavoro
 
-Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`; base di audit de6a0225f, ultimo upstream main integrato b3c38d950. Checkpoint integrato 4d28c3050; CI di verifica 47527972355. Nessuna distribuzione o nuova migrazione applicata alla produzione.
+Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`; base di audit de6a0225f, ultimo upstream main integrato b3c38d950. Checkpoint di integrazione 10cac3cd9; ultima CI completa 47527972355, replay mirati 47531869976 / 47532614049 / 47532995759. Nessuna distribuzione o nuova migrazione applicata alla produzione.
 
 ## Invarianti
 
@@ -36,6 +36,13 @@ Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`;
 - L'Area Campo ha contratti distinti dall'ufficio e dal CRM. Le fasi assegnate, il coordinamento dell'intera commessa e gli incarichi generali non sono la stessa autorizzazione.
 
 ## Baseline/evidenze
+
+- Checkpoint 4d28c3050: tutti i sedici gruppi ordinari della CI 47527972355 superati, TypeScript e build inclusi. Replay di 6.801 migrazioni superato; il solo gate di completamento 19/411 blocca intenzionalmente il rilascio. Nessun deploy.
+- Integrazione successiva: inizializzazione atomica di fasi/date/PA e calendario da preventivo (1600/1610), dipendenza di consultazione per nuovi comandi di testata/cestino (1620), validazione della policy candidata e deleghe effettive (1630). PostgreSQL17 e browser locale hanno verificato i percorsi; i test canonici ampliati rimangono da eseguire sul nuovo candidato finale.
+- PN1700/1710/1720: comandi finiti di movimento diviso, storno e lettori sorgenti. Il primo replay ha individuato differenze di soli commenti tra le definizioni storiche e i corpi catturati: ammessi esclusivamente i due hash esatti per ciascuna funzione, con prova dei corpi estratti dalla storia. Il secondo replay ha applicato tutte e tre le migrazioni e si è fermato sulla successiva email1810.
+- Email1800/1810 e diciotto edge integrate. Il replay diagnostico 47532995759 ha individuato due corpi modificati dinamicamente (DDT/scadenze) e quattro dispatcher di sequenze di famiglia diversa: correzione in corso nella lane email, senza indebolire le guardie o modificare la factory generale.
+- Il contesto condiviso conserva solo letture già verificate durante errori temporanei di trasporto; sospende le modifiche, non concede accessi iniziali e applica revoche/rifiuti autorevoli. Tredici prove del contesto, inclusa conservazione della stessa bozza e sospensione/ripresa del salvataggio, superate. Ultima suite root combinata: 70 casi superati, senza sommarla alle suite sovrapposte degli agenti.
+- Il typecheck comune successivo ha individuato otto errori nuovi: tre attributi JSX duplicati, un parametro Record e quattro tipi di fixture. Correzioni apportate nelle rispettive lane; il controllo completo va ripetuto sul candidato congelato, senza modificare la soglia zero.
 
 - Nuova lettura anonima del 5 dicembre: 250 righe permessi, 194 utenti, 39 aziende, 120 configurazioni, quattro configurazioni Vulcano e una comprendente Federica. I 115 valori attesi per configurazione provengono dal mapper originale de6a0225f. Gli otto test sulle coorti del 4 e 5 dicembre passano: mappa invariata, nuovi metadati nulli equivalenti, distinzione vista/modifica senza regressioni, bozza senza scritture, costi derivati di Federica conservati. Sono confronti su configurazioni e prove sintetiche, non accessi o modifiche agli account reali.
 - Il checkpoint ac07ec64b ha superato la ricostruzione integrale di 6.800 migrazioni e 74 fondazioni Storage, con Auth, RLS e catene native di ordini, prima nota ed email. TypeScript completo e build sono passati. La CI completa ha segnalato anche due adattatori di test email non aggiornati: corretti in 4d28c3050 mantenendo le verifiche di idempotenza e recapito. La copertura delle funzionalità rimane un requisito distinto dal replay riuscito.
