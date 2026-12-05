@@ -21,7 +21,7 @@ function fixture() {
         eq: () => query,
         maybeSingle: async () => ({
           data: table === "company_openwa_sessions"
-            ? { revoked_at: null, revocation_pending: state.revoked }
+            ? { revoked_at: null as string | null, revocation_pending: state.revoked }
             : {
               commercial_actor_id: state.actor,
               actor_id: state.actor,

@@ -60,7 +60,7 @@ beforeEach(async () => {
         ? Promise.resolve({ data: true, error: null as null })
         : x.admin.rpc(name, args),
   };
-  admin.rpc=localWhatsAppRpc({...admin,rpc:admin.rpc.bind(admin)},{rpc:async()=>({data:{allowed:true,granted:false},error:null})},USER,A);
+  admin.rpc=localWhatsAppRpc({...admin,rpc:admin.rpc.bind(admin)},{rpc:async()=>({data:{allowed:true,granted:false},error:null as null})},USER,A);
   ctx = { admin, userId: USER, companyId: A, verifiedAt: Date.now() };
 });
 afterEach(async () => {
@@ -148,7 +148,7 @@ describe("Local persisted automation runner, separate from Meta", () => {
       companyId: B,
       admin: {
         ...ctx.admin,
-        rpc:localWhatsAppRpc(ctx.admin,{rpc:async()=>({data:{allowed:true,granted:false},error:null})},USER,B),
+        rpc:localWhatsAppRpc(ctx.admin,{rpc:async()=>({data:{allowed:true,granted:false},error:null as null})},USER,B),
         from: (table: string) =>
           table === "profiles"
             ? identity({ id: USER, company_id: B, is_blocked: false })
@@ -404,7 +404,7 @@ describe("Local persisted automation runner, separate from Meta", () => {
       companyId: B,
       admin: {
         ...ctx.admin,
-        rpc:localWhatsAppRpc(ctx.admin,{rpc:async()=>({data:{allowed:true,granted:false},error:null})},USER,B),
+        rpc:localWhatsAppRpc(ctx.admin,{rpc:async()=>({data:{allowed:true,granted:false},error:null as null})},USER,B),
         from: (table: string) =>
           table === "profiles"
             ? identity({ id: USER, company_id: B, is_blocked: false })

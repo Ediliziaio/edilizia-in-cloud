@@ -21,8 +21,9 @@ INSERT INTO public.hr_profili(id,company_id,user_id,nome,cognome,attivo,responsa
 INSERT INTO private.commercial_access_serialization(company_id) VALUES('af300000-0000-4000-a000-000000000001'),('af300000-0000-4000-a000-000000000002');
 INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider,created_by)
  VALUES('af300000-0000-4000-a000-000000000030','af300000-0000-4000-a000-000000000001','Synthetic imported invoice','BILLING-XML','2026-01-01','invoice','issued',100,22,122,0,'xml_import','af300000-0000-4000-a000-000000000011');
-INSERT INTO public.invoice_lines(id,invoice_id,company_id,description,quantity,unit_price,tax_rate,line_net,line_tax,line_gross)
- VALUES('af300000-0000-4000-a000-000000000031','af300000-0000-4000-a000-000000000030','af300000-0000-4000-a000-000000000001','Synthetic imported service',1,100,22,100,22,122);
+-- invoice_lines inherits its tenant from the real invoice FK; no company_id column.
+INSERT INTO public.invoice_lines(id,invoice_id,description,quantity,unit_price,tax_rate,line_net,line_tax,line_gross)
+ VALUES('af300000-0000-4000-a000-000000000031','af300000-0000-4000-a000-000000000030','Synthetic imported service',1,100,22,100,22,122);
 UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'can_view_billing.%';
 SET LOCAL session_replication_role=origin;
 CREATE TEMP TABLE billing_chain_receipts(kind text PRIMARY KEY,id uuid,version bigint);

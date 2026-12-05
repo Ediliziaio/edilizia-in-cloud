@@ -91,13 +91,13 @@ vi.mock(
 );
 vi.mock(
   "@/hooks/whatsapp/useWhatsAppNumbers",
-  () => ({ useWhatsAppNumbers: () => ({ data: [] }) }),
+  () => ({ useWhatsAppNumbers: () => ({ data: [] as import("@/hooks/whatsapp/useWhatsAppNumbers").WANumber[] }) }),
 );
 vi.mock(
   "@/hooks/whatsapp/useWhatsAppCompliance",
   () => ({
     useWhatsAppWindow: () => ({ data: { open: true }, isLoading: false }),
-    useApprovedTemplates: () => ({ data: [] }),
+    useApprovedTemplates: () => ({ data: [] as import("@/hooks/whatsapp/useWhatsAppCompliance").ApprovedTemplate[] }),
   }),
 );
 vi.mock("@/hooks/useCompanyWhatsappLocale", async (original) => ({
