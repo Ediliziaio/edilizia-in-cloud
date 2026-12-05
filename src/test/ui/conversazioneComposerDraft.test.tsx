@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 const auth = vi.hoisted(() => ({ user: { id: 'user' }, effectiveCompany: { id: 'company' } }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }), is: async () => ({ data: [], error: null }) }) }) }) } }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ order: async () => ({ data:[] as unknown[], error:null as null }) }) }), is: async () => ({ data:[] as unknown[], error:null as null }) }) }) }) } }));
 vi.mock('@/components/whatsapp/WhatsAppComposer', () => ({ WhatsAppComposer: () => <div>Editor WhatsApp</div> }));
 import Composer from '@/pages/azienda/conversazioni/ConversazioneComposer';
 beforeEach(() => { sessionStorage.clear(); auth.effectiveCompany.id = 'company'; });
@@ -29,5 +29,5 @@ it('ripristina solo la bozza email del cliente corretto anche dopo lo smontaggio
 it('ritorna al canale scelto nella bozza senza applicarlo a un altro cliente',()=>{
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  const tree=(id:string)=><QueryClientProvider client={client}><MemoryRouter><Composer key={id} entitaTipo="cliente" entitaId={id} email={`${id}@demo.invalid`} telefono="393400000001"/></MemoryRouter></QueryClientProvider>;
- const view=render(tree('a'));fireEvent.click(screen.getByRole('button',{name:'WhatsApp',exact:true}));expect(screen.getByText('Editor WhatsApp')).toBeVisible();view.rerender(tree('b'));expect(screen.queryByText('Editor WhatsApp')).toBeNull();view.rerender(tree('a'));expect(screen.getByText('Editor WhatsApp')).toBeVisible();
+ const view=render(tree('a'));fireEvent.click(screen.getByRole('button',{name:'WhatsApp'}));expect(screen.getByText('Editor WhatsApp')).toBeVisible();view.rerender(tree('b'));expect(screen.queryByText('Editor WhatsApp')).toBeNull();view.rerender(tree('a'));expect(screen.getByText('Editor WhatsApp')).toBeVisible();
 });

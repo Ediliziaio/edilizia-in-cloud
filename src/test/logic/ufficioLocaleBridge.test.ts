@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { rmSync } from 'node:fs';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 const company='a1000000-0000-4000-a000-000000000002',userId='00000000-0000-4000-a000-000000000812';
-vi.mock('@supabase/supabase-js',()=>({createClient:()=>({auth:{getUser:async()=>({data:{user:{id:userId}},error:null})},from:()=>({select:()=>({ilike:async()=>({data:[{id:company,name:'Demo Azienda 2 S.r.l.'}],error:null})})})})}));
+vi.mock('@supabase/supabase-js',()=>({createClient:()=>({auth:{getUser:async()=>({data:{user:{id:userId}},error:null as null})},from:()=>({select:()=>({ilike:async()=>({data:[{id:company,name:'Demo Azienda 2 S.r.l.'}],error:null as null})})})})}));
 import { ufficioLocale } from '../../../dev/ufficio-locale/plugin';
 let handler:(req:unknown,res:unknown)=>Promise<void>;
 beforeEach(async()=>{
