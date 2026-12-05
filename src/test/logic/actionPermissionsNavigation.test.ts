@@ -85,6 +85,16 @@ it("routes confirmation/rules-only access to the actual authorized page and neve
     ),
   ).toBe("Documenti da confermare");
   expect(emailHomeUrl(base())).toBeUndefined();
+  expect(emailHomeUrl(grant("email_operativa.8"))).toBe(
+    "/azienda/email/bonifica",
+  );
+  expect(
+    actionDestinationTitle(
+      "/azienda/email",
+      "Email",
+      grant("email_operativa.8"),
+    ),
+  ).toBe("Bonifica");
   expect(
     emailHomeUrl({ ...grant("email_operativa.10"), actionPolicyInvalid: true }),
   ).toBeUndefined();

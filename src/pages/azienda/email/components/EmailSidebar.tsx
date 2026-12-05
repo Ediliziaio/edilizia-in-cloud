@@ -421,6 +421,12 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
           <SyncStatusPanel connections={connections} settingsPath={settingsPath} />
         )}
 
+        {aiSettingsPath?.startsWith("/azienda/email/") && emailAccess.archive && !emailAccess.rules && <Link
+          to="/azienda/email/bonifica"
+          className="flex items-center gap-2 rounded-2xl border p-3 text-xs font-semibold"
+        >
+          <Archive className="h-4 w-4" />{t("Bonifica")}
+        </Link>}
         {aiSettingsPath && emailAccess.rules && <Link
           to={aiSettingsPath}
           className="block rounded-2xl border border-orange-100 bg-orange-50/70 p-3 transition-colors hover:bg-orange-100/70"

@@ -379,4 +379,84 @@ ROLLBACK TO field_administrative_contract;
 RELEASE field_administrative_contract;
 SELECT 'field_administrative_contract PASS' AS result;
 
+
+-- Follow-up 169500: actual native INSERT authority, plus finite service actor
+-- reads/writes. No permissive policy is added and every native trigger stays on.
+SAVEPOINT field_channels_contract;
+UPDATE private.authorization_actions SET binding_ready=true WHERE action_id=ANY(ARRAY[
+ 'trasversale.5.2','trasversale.5.4','trasversale.5.6','trasversale.5.8']);
+INSERT INTO public.user_roles(user_id,role) VALUES('af160000-0000-4000-a000-000000000011','company_staff');
+UPDATE public.staff_permissions SET can_view_orders=true,can_edit_orders=true,can_view_costs=true,can_view_order_amounts=true,can_view_margins=true,
+ action_permissions='{"version":1,"actions":{"trasversale.5.6":{"decision":"deny","scope":"assigned"}}}'
+ WHERE user_id='af160000-0000-4000-a000-000000000011';
+SET LOCAL request.jwt.claim.sub='af160000-0000-4000-a000-000000000011';
+SET LOCAL request.jwt.claims='{"sub":"af160000-0000-4000-a000-000000000011","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $field_insert_photos$
+BEGIN
+ -- This must succeed with the real historical FOR ALL office policy. A
+ -- failed positive control cannot masquerade as proof of the photo denial.
+ INSERT INTO public.order_work_phases(id,company_id,order_id,name,foto_urls)
+ VALUES('af160000-0000-4000-a000-000000000080','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native empty phase',NULL),
+ ('af160000-0000-4000-a000-000000000081','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native JSON null phase','null'),
+ ('af160000-0000-4000-a000-000000000082','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native default phase','[]');
+ BEGIN
+  INSERT INTO public.order_work_phases(id,company_id,order_id,name,foto_urls)
+  VALUES('af160000-0000-4000-a000-000000000083','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Denied valued photos','["forged"]');
+  RAISE EXCEPTION 'Photo INSERT bypassed an explicit field denial';
+ EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM<>'Non puoi inserire foto in questa fase.' THEN RAISE;END IF;
+ END;
+ BEGIN
+  PERFORM public.authorization_field_whatsapp_phases('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000010','af160000-0000-4000-a000-000000000031');
+  RAISE EXCEPTION 'Authenticated caller reached another service actor';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $field_insert_photos$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.6":{"decision":"inherit","scope":"assigned"}}}'
+ WHERE user_id='af160000-0000-4000-a000-000000000011';
+SET LOCAL ROLE authenticated;
+INSERT INTO public.order_work_phases(id,company_id,order_id,name,foto_urls)
+ VALUES('af160000-0000-4000-a000-000000000083','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Inherited photo phase','["native"]');
+RESET ROLE;
+-- Remove all native child work from the plain assigned phase so the same
+-- original service completion can be tested without fabricating a rollup.
+DELETE FROM public.order_work_subphases WHERE phase_id='af160000-0000-4000-a000-000000000042';
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.2":{"decision":"allow","scope":"assigned"},"trasversale.5.4":{"decision":"allow","scope":"assigned"},"trasversale.5.6":{"decision":"deny","scope":"assigned"}}}'
+ WHERE user_id='af160000-0000-4000-a000-000000000011';
+-- Genuine service entry: no impersonation of the actor in auth.uid().
+SET LOCAL request.jwt.claim.sub='';
+SET LOCAL request.jwt.claims='{"role":"service_role"}';
+SET LOCAL request.jwt.claim.role='service_role';
+SET LOCAL ROLE service_role;
+DO $field_service_phase$
+DECLARE receipt jsonb;row jsonb;
+BEGIN
+ receipt:=public.authorization_field_whatsapp_phases('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011','af160000-0000-4000-a000-000000000031');
+ SELECT value INTO row FROM jsonb_array_elements(receipt->'phases') WHERE value->>'id'='af160000-0000-4000-a000-000000000042';
+ IF row IS NULL OR row->>'can_complete'<>'true' OR row->>'can_photo'<>'false' THEN RAISE EXCEPTION 'Service did not separate state and photo authority';END IF;
+ -- Another assigned site has only phase40 assigned. A materialized site row
+ -- must not reveal phase41 in a name-ambiguity list.
+ receipt:=public.authorization_field_whatsapp_phases('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011','af160000-0000-4000-a000-000000000030');
+ IF jsonb_array_length(receipt->'phases')<>1 OR receipt->'phases'->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN
+  RAISE EXCEPTION 'Service phase reader leaked a sibling assignment';END IF;
+ receipt:=public.authorization_field_whatsapp_complete('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000042',NULL);
+ IF receipt->>'id'<>'af160000-0000-4000-a000-000000000042' THEN RAISE EXCEPTION 'Native service completion did not confirm the assigned phase';END IF;
+END $field_service_phase$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.4":{"decision":"deny","scope":"assigned"}}}'
+ WHERE user_id='af160000-0000-4000-a000-000000000011';
+SET LOCAL ROLE service_role;
+DO $field_service_denied$
+BEGIN
+ BEGIN
+  PERFORM public.authorization_field_whatsapp_complete('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000042',NULL);
+  RAISE EXCEPTION 'Service callback retained revoked state authority';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $field_service_denied$;
+RESET ROLE;
+ROLLBACK TO field_channels_contract;
+RELEASE field_channels_contract;
+SELECT 'field_channels_contract PASS' AS result;
+
 ROLLBACK;

@@ -84,6 +84,25 @@ describe("PN group reversal keeps source financial callbacks", () => {
     expect(await value("SELECT unmatched_at IS NOT NULL FROM public.bank_reconciliations WHERE id=$1", [R])).toBe(true);
     expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE id=$1", [P])).toBe(0);
   }));
+  it("observes callback effects after the command instead of pre-evaluating an InitPlan in the same expression", run(async () => {
+    await bankGroup();
+    await q("UPDATE public.staff_permissions SET can_view_tesoreria=true,can_reconcile_bank_transactions=true WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await policy(true);
+    await db.exec("SAVEPOINT old_assertion");
+    try {
+      await expect(db.exec(`DO $$ BEGIN
+        IF public.authorization_ledger_reverse_group('${G}','Old combined assertion')<>1
+          OR NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='${R}' AND unmatched_at IS NOT NULL)
+        THEN RAISE EXCEPTION 'Pre-evaluated callback observation';END IF;
+      END $$;`)).rejects.toMatchObject({code:"P0001",message:"Pre-evaluated callback observation"});
+    } finally {await db.exec("ROLLBACK TO old_assertion;RELEASE old_assertion");}
+    const chain=readFileSync("scripts/fixtures/action-permissions-ledger-groups-chain.sql","utf8");
+    const first=chain.match(/reversed_count:=public\.authorization_ledger_reverse_group\('af240000-0000-4000-a000-000000000050'[\s\S]*?Native bank group callback failed';END IF;/)?.[0];
+    if(!first)throw Error("Sequential canonical bank observation missing");
+    await db.exec(`DO $$ DECLARE reversed_count integer;BEGIN ${first.replaceAll("af240000-0000-4000-a000-000000000050",G).replaceAll("af240000-0000-4000-a000-000000000045",R)} END $$;`);
+    expect(await value("SELECT unmatched_at IS NOT NULL FROM public.bank_reconciliations WHERE id=$1",[R])).toBe(true);
+    expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE id=$1",[P])).toBe(0);
+  }));
   it("closes both nested dispatchers when an unrelated restricted company makes a NULL-company dispatch strict", run(async () => {
     await bankGroup();
     await db.exec("CREATE OR REPLACE FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) RETURNS boolean LANGUAGE sql AS $$SELECT $1 IS NULL$$;");

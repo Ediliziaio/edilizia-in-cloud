@@ -74,29 +74,29 @@ vi.mock(
 );
 vi.mock(
   "@/components/email-ai/EmailLearningDashboard",
-  () => ({ EmailLearningDashboard: () => null }),
+  () => ({ EmailLearningDashboard: (): null => null }),
 );
 vi.mock(
   "@/components/email-ai/EmailRulesSettings",
-  () => ({ EmailRulesSettings: () => null }),
+  () => ({ EmailRulesSettings: (): null => null }),
 );
 vi.mock(
   "@/components/email-ai/BonificaPanel",
-  () => ({ BonificaPanel: () => null }),
+  () => ({ BonificaPanel: (): null => null }),
 );
-vi.mock("@/components/email-ai/DigestCard", () => ({ DigestCard: () => null }));
+vi.mock("@/components/email-ai/DigestCard", () => ({ DigestCard: (): null => null }));
 vi.mock(
   "@/components/email-ai/DeliverabilityPanel",
-  () => ({ DeliverabilityPanel: () => null }),
+  () => ({ DeliverabilityPanel: (): null => null }),
 );
 vi.mock(
   "@/components/email-ai/SequenzeManager",
-  () => ({ SequenzeManager: () => null }),
+  () => ({ SequenzeManager: (): null => null }),
 );
-vi.mock("@/components/silvio/SilvioHub", () => ({ SilvioHub: () => null }));
+vi.mock("@/components/silvio/SilvioHub", () => ({ SilvioHub: (): null => null }));
 vi.mock(
   "@/components/email-ai/EmailPipelineStatus",
-  () => ({ EmailPipelineStatus: () => null }),
+  () => ({ EmailPipelineStatus: (): null => null }),
 );
 const wrapper = (
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),

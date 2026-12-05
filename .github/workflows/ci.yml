@@ -656,7 +656,7 @@ jobs:
         if: matrix.group == 'core'
         run: bun run check:edge-runtime
 
-      - name: Typecheck all manual email endpoints with frozen dependencies
+      - name: Typecheck authorized email and field endpoints with frozen dependencies
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
         run: >-
@@ -681,6 +681,7 @@ jobs:
           ../../../supabase/functions/send-order-message/index.ts
           ../../../supabase/functions/send-quote-signature/index.ts
           ../../../supabase/functions/variante-commessa/index.ts
+          ../../../supabase/functions/whatsapp-ai-processor/tools/operaio/segna_fase.ts
 
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
@@ -1513,6 +1514,7 @@ jobs:
           src/test/logic/actionPermissionsLocations.test.ts
           src/test/logic/actionPermissionsField.test.ts
           src/test/logic/actionPermissionsFieldAdministration.test.ts
+          src/test/logic/actionPermissionsFieldChannels.test.ts
           src/test/ui/campoPhotoAuthorization.test.tsx
           src/test/logic/actionPermissionsFieldReads.test.ts
           src/test/logic/actionPermissionsFieldReports.test.ts
@@ -1661,6 +1663,20 @@ jobs:
             -v "$(command -v node):/usr/local/bin/node:ro" \
             -w /workspace postgres:17-bookworm \
             node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native assigned field grants, photo writes and WhatsApp actor checks
+        if: matrix.group == 'access'
+        run: |
+          for contract in FIELD_ADMIN FIELD_CHANNELS; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -e "EIC_AUTH_${contract}_PG=1" \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+          done
 
       - name: Verify native order permissions, callbacks and policy revocation
         if: matrix.group == 'access'

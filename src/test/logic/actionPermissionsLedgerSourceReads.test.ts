@@ -78,6 +78,32 @@ describe("PN consultation preserves independent source authority", () => {
     await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,numero_progressivo,totale_da_pagare,tipo,stato,documento_correlato_id)
       VALUES($1,$2,'Native credit',1,-30,'nota_credito','emessa',$3)`, [note, A, document]);
   };
+  it("preserves the original source RLS cache and tests revocation as a new request", run(async () => {
+    await nativeDocument();
+    const historicalPolicy = readFileSync("supabase/migrations/20280926041500_documenti_fiscali_col_permesso.sql", "utf8");
+    const companies = readFileSync("supabase/migrations/20290801130400_aziende_con_permesso_una_volta_per_richiesta.sql", "utf8");
+    const permissions = historicalPolicy.match(/create or replace function public\.aziende_con_uno_dei_permessi[\s\S]*?\$function\$;/i)?.[0];
+    const fiscalPolicy = historicalPolicy.match(/create policy documenti_fiscali_lettura[\s\S]*?;/i)?.[0];
+    if (!permissions || !fiscalPolicy) throw Error("Independent historical source policy missing");
+    await db.exec(companies + permissions + `
+      DROP POLICY source_billing ON public.documenti_fiscali;` + fiscalPolicy);
+    await policy("allow");
+    expect((await q("SELECT id FROM public.documenti_fiscali ORDER BY id")).rows).toEqual([{id:document},{id:note}]);
+    expect((await q("SELECT residuo FROM public.authorization_ledger_open_documents($1,'entrata') WHERE id=$2", [A, document])).rows).toEqual([{residuo:"50.00"}]);
+    await db.exec("RESET ROLE");
+    await q("UPDATE public.staff_permissions SET can_view_billing=false,can_view_costs=false,can_manage_payments=false WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await actor();
+    // Both the unmodified native table policy and the new selector see the
+    // same request-local cached billing grant; PN1 adds no source authority.
+    expect((await q("SELECT id FROM public.documenti_fiscali ORDER BY id")).rows).toEqual([{id:document},{id:note}]);
+    expect((await q("SELECT residuo FROM public.authorization_ledger_open_documents($1,'entrata') WHERE id=$2", [A, document])).rows).toEqual([{residuo:"50.00"}]);
+    const chain = readFileSync("scripts/fixtures/action-permissions-ledger-sources-chain.sql", "utf8");
+    const nextRequest = chain.match(/DO \$next_source_request\$[\s\S]*?\$next_source_request\$;/)?.[0];
+    if (!nextRequest) throw Error("Finite next-request cache reset missing");
+    await db.exec(nextRequest);
+    expect((await q("SELECT id FROM public.documenti_fiscali")).rows).toEqual([]);
+    expect((await q("SELECT * FROM public.authorization_ledger_open_documents($1,'entrata')",[A])).rows).toEqual([]);
+  }));
   it("returns only caller-visible invoices and their unchanged residuals", run(async () => {
     await policy("allow");
     expect((await q("SELECT numero,residuo FROM public.authorization_ledger_open_documents($1,'entrata')", [A])).rows).toEqual([{ numero: "Visible", residuo: "80.00" }]);

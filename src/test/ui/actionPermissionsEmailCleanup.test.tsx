@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { BonificaPanel } from "@/components/email-ai/BonificaPanel";
+import EmailCleanupPage from "@/pages/azienda/email/EmailCleanupPage";
+import { RequireCompanyPermission } from "@/components/auth/RequireCompanyPermission";
+import { canEnterEmailCleanup } from "@/lib/authorization/emailAccess";
 import {
   mapDbRowToPermissions,
   type Permissions,
@@ -119,6 +123,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("finite own-mail cleanup UI", () => {
+  it("reaches the real cleanup page with only its grant and preserves native marketing access", async () => {
+    render(
+      <MemoryRouter>
+        <RequireCompanyPermission permission="canViewMarketingEmail" consenti={canEnterEmailCleanup}>
+          <EmailCleanupPage />
+        </RequireCompanyPermission>
+      </MemoryRouter>,
+      { wrapper: wrapper() },
+    );
+    expect(await screen.findByRole("heading", { name: "Bonifica" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Archivia" }));
+    expect(await screen.findByRole("button", { name: "Annulla" })).toBeTruthy();
+    expect(state.p.canViewMarketingEmail).toBe(false);
+    expect(screen.queryByRole("link", { name: "Torna alla casella" })).toBeNull();
+  });
   it("archives through the receiver-safe SDK and retains undo after the last group disappears", async () => {
     render(<BonificaPanel />, { wrapper: wrapper() });
     fireEvent.click(await screen.findByRole("button", { name: "Archivia" }));

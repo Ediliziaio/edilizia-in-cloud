@@ -40,7 +40,14 @@ function db(resolve?: (q: Call) => any) {
 function load(name: string, globals: Record<string, any> = {}, from = source): any {
   const ast = ts.createSourceFile("worker.ts",from,ts.ScriptTarget.Latest,true);
   const declaration = ast.statements.find(n=>ts.isFunctionDeclaration(n) && n.name?.text===name)!;
-  const js = ts.transpileModule(declaration.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  // The provider now closes over its real authorization preflight. Keep that
+  // implementation in this isolated VM rather than substituting a no-op.
+  const dependencies = name === "sendViaProvider"
+    ? ast.statements.filter(n =>
+      (ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) && n.name &&
+      ["checkAttempt", "EmailAttemptStopped"].includes(n.name.text))
+    : [];
+  const js = ts.transpileModule([...dependencies, declaration].map(n => n.getText(ast)).join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   return vm.runInNewContext(`${js};${name}`, { ...email, exports: {}, Date, Set, Map, String, Number, Response, FormData, Blob, console: { log(){}, warn(){}, error(){} },
     fetch: () => { throw new Error("NETWORK FORBIDDEN"); }, UUID_RE: /^[0-9a-f-]{36}$/i,
     resolveAutomationRecord, loadContactCustomFieldResolver, applyContactCustomFields, numeroWhatsApp, nomeSaluto, nomeAzienda, senzaSpazioPrimaDellaVirgola, automationEmailSampleValues, ...globals });
@@ -200,6 +207,16 @@ describe("provider CC payloads without networking",()=>{
     const send=load("sendViaProvider",{extractEmail:(s:string)=>s,extractName:():undefined=>undefined},providerSource);
     const result=await send("elastic_email","test",{from:"sender@example.invalid",to:[contact.email],cc:["copy@example.invalid"],subject:"Test",html:"<p>Test</p>"},{stream:"marketing"});
     expect(result.ok).toBe(false);expect(result.status).toBe(400);
+  });
+  it("keeps the actual SMTP authorization preflight ahead of transport",async()=>{
+    let attempts=0;
+    const send=load("sendViaProvider",{
+      extractEmail:(s:string)=>s,extractName:():undefined=>undefined,
+      smtpSend:async()=>{attempts++;return {messageId:"must-not-send"};},
+    },providerSource);
+    await expect(send("smtp","",{from:"sender@example.invalid",to:[contact.email],subject:"Test",html:"<p>Test</p>"},{smtp:{},beforeAttempt:async()=>{throw Error("permission-revoked");}}))
+      .rejects.toMatchObject({original:{message:"permission-revoked"},uncertain:false});
+    expect(attempts).toBe(0);
   });
 });
 

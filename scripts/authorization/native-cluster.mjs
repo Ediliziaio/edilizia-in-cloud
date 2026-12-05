@@ -8,25 +8,19 @@ import { spawnSync } from "node:child_process";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixture = process.argv[2];
 if (!fixture) throw new Error("Provide the synthetic fixture file.");
-const ordersTest = process.env.EIC_AUTH_ORDERS_PG === "1";
-const orderRelatedTest = process.env.EIC_AUTH_ORDER_RELATED_PG === "1";
-const orderMoneyTest = process.env.EIC_AUTH_ORDER_MONEY_PG === "1";
-const anyOrderTest = ordersTest || orderRelatedTest || orderMoneyTest;
-const quantityTest = process.env.EIC_AUTH_QUANTITY_PG === "1";
-const hrSitesTest = process.env.EIC_AUTH_HR_SITES_PG === "1";
-const qrSettingsTest = process.env.EIC_AUTH_QR_SETTINGS_PG === "1";
-if (
-  [
-    ordersTest,
-    orderRelatedTest,
-    orderMoneyTest,
-    quantityTest,
-    hrSitesTest,
-    qrSettingsTest,
-    process.env.EIC_AUTH_HTTP_TEST === "1",
-  ].filter(Boolean).length > 1
-)
-  throw Error("Choose one isolated native quantity or HTTP contract.");
+const nativeTests = [
+  ["ORDERS", "actionPermissionsOrders", "orders"],
+  ["ORDER_RELATED", "actionPermissionsOrderRelated", "orders"],
+  ["ORDER_MONEY", "actionPermissionsOrderMoney", "orders"],
+  ["QUANTITY", "actionPermissionsNativeQuantity", "quantity"],
+  ["HR_SITES", "actionPermissionsHrSites", "hr-sites"],
+  ["QR_SETTINGS", "actionPermissionsQrSettings", "qr-settings"],
+  ["FIELD_ADMIN", "actionPermissionsFieldAdministration", "field"],
+  ["FIELD_CHANNELS", "actionPermissionsFieldChannels", "field"],
+].filter(([flag]) => process.env[`EIC_AUTH_${flag}_PG`] === "1");
+const nativeTest = nativeTests[0];
+if (nativeTests.length + Number(process.env.EIC_AUTH_HTTP_TEST === "1") > 1)
+  throw Error("Choose one isolated native authorization or HTTP contract.");
 const directory = mkdtempSync(
   join(process.env.EIC_QA_CLUSTER_ROOT || tmpdir(), "eic-action-permissions-"),
 );
@@ -70,34 +64,18 @@ try {
   const result = spawnSync(
     process.execPath,
     [
-      ...(quantityTest || hrSitesTest || qrSettingsTest || anyOrderTest
+      ...(nativeTest
         ? [
             join(root, "node_modules/vitest/vitest.mjs"),
             "run",
-            ordersTest
-              ? "src/test/logic/actionPermissionsOrders.test.ts"
-              : orderRelatedTest
-                ? "src/test/logic/actionPermissionsOrderRelated.test.ts"
-                : orderMoneyTest
-                  ? "src/test/logic/actionPermissionsOrderMoney.test.ts"
-                  : hrSitesTest
-                    ? "src/test/logic/actionPermissionsHrSites.test.ts"
-                    : qrSettingsTest
-                      ? "src/test/logic/actionPermissionsQrSettings.test.ts"
-                      : "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+            `src/test/logic/${nativeTest[1]}.test.ts`,
             "--maxWorkers=1",
             // CI mounts the checkout read-only inside the isolated database
             // container: keep config transformation and results in memory.
             "--config",
             join(
               root,
-              anyOrderTest
-                ? "scripts/authorization/orders.vitest.config.mjs"
-                : hrSitesTest
-                  ? "scripts/authorization/hr-sites.vitest.config.mjs"
-                  : qrSettingsTest
-                    ? "scripts/authorization/qr-settings.vitest.config.mjs"
-                    : "scripts/authorization/quantity.vitest.config.mjs",
+              `scripts/authorization/${nativeTest[2]}.vitest.config.mjs`,
             ),
             "--configLoader=native",
             "--cache=false",
@@ -124,7 +102,7 @@ try {
       env: {
         ...process.env,
         EIC_AUTH_LOCAL_TEST: "1",
-        ...(anyOrderTest ? { EIC_AUTH_ORDERS_PG_PORT: "6546" } : {}),
+        ...(nativeTest ? { EIC_AUTH_ORDERS_PG_PORT: "6546" } : {}),
       },
     },
   );

@@ -1,5 +1,5 @@
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
-import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules } from "@/lib/authorization/emailAccess";
+import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules, canEnterEmailCleanup } from "@/lib/authorization/emailAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
@@ -417,6 +417,7 @@ const EmailTriagePage = lazy(() => import("@/pages/azienda/EmailTriagePage"));
 const EmailClientPage = lazy(() => import("@/pages/azienda/email/EmailClientPage"));
 // 🆕 MP-EMAIL-AI: impostazioni AI casella (apprendimento + regole instradamento)
 const EmailAiSettingsPage = lazy(() => import("@/pages/azienda/email/EmailAiSettingsPage"));
+const EmailCleanupPage = lazy(() => import("@/pages/azienda/email/EmailCleanupPage"));
 const DocumentiDaConfermarePage = lazy(() => import("@/pages/azienda/email/DocumentiDaConfermarePage"));
 // 🆕 Sprint S1: modulo Sopralluoghi (Beta, gate via feature flag surveys_module)
 const NuovoSopralluogo = lazy(() => import("@/pages/azienda/sopralluoghi/NuovoSopralluogo"));
@@ -803,6 +804,7 @@ export default function CompanyRoutesContainer() {
         <Route path="email" element={withCompanyPermission("canViewMarketingEmail", <CompanyEmailActions><EmailClientPage /></CompanyEmailActions>, canEnterEmail)} />
         {/* 🆕 MP-EMAIL-AI: impostazioni AI casella (apprendimento + regole) */}
         <Route path="email/ai" element={withCompanyPermission("canViewMarketingEmail", <EmailAiSettingsPage />, canEnterEmailRules)} />
+        <Route path="email/bonifica" element={withCompanyPermission("canViewMarketingEmail", <EmailCleanupPage />, canEnterEmailCleanup)} />
         <Route path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />, canEnterEmailConfirmations)} />
         {/* 🆕 Sprint S1-S3: Modulo Sopralluoghi (Beta) */}
         <Route path="sopralluoghi" element={withCompanyPermission("canViewSopralluoghi", <SopralluoghiListRedirect />)} />

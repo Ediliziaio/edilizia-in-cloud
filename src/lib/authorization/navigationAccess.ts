@@ -5,6 +5,7 @@ import {
   canEnterEmail,
   canEnterEmailConfirmations,
   canEnterEmailRules,
+  canEnterEmailCleanup,
 } from "./emailAccess";
 
 const pathname = (url: string) => url.split(/[?#]/)[0].replace(/\/$/, "");
@@ -13,6 +14,7 @@ export function emailHomeUrl(p: Permissions): string | undefined {
   if (canEnterEmail(p)) return "/azienda/email";
   if (canEnterEmailConfirmations(p)) return "/azienda/email/documenti";
   if (canEnterEmailRules(p)) return "/azienda/email/ai";
+  if (canEnterEmailCleanup(p)) return "/azienda/email/bonifica";
   return undefined;
 }
 /** Unknown destinations retain their current coarse permission decision. */
@@ -45,5 +47,6 @@ export function actionDestinationTitle(
   const home = emailHomeUrl(p);
   if (home === "/azienda/email/documenti") return "Documenti da confermare";
   if (home === "/azienda/email/ai") return "AI della casella email";
+  if (home === "/azienda/email/bonifica") return "Bonifica";
   return title;
 }

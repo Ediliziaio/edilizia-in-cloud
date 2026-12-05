@@ -65,6 +65,15 @@ export function canEnterEmailRules(p: Permissions): boolean {
     (p.canViewMarketingEmail || rule?.decision === "allow")
   );
 }
+export function canEnterEmailCleanup(p: Permissions): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canViewMarketingEmail;
+  return (
+    p.canViewMarketingEmail ||
+    p.actionPolicy?.actions[EMAIL_ACTIONS.archive]?.decision === "allow" ||
+    p.actionPolicy?.actions[EMAIL_ACTIONS.rules]?.decision === "allow"
+  );
+}
 /** Personal mail is not disabled by the company's financial read-only switch.
  * Document confirmation has its existing read-only restriction. */
 export function emailAuthorization(

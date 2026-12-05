@@ -79,8 +79,30 @@ SET LOCAL session_replication_role=origin;
 UPDATE public.staff_permissions SET can_view_billing=false,can_view_costs=false,can_manage_payments=false
  WHERE user_id='af230000-0000-4000-a000-000000000010' AND company_id='af230000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
+-- The native fiscal policy caches aziende_con_permesso for one transaction
+-- (one HTTP request). This fixture changes rights inside the same transaction;
+-- first compare the still-cached native source, then model the next request by
+-- clearing only this synthetic actor's three changed permission cache entries.
+DO $cached_native_source$
+BEGIN
+ IF EXISTS(
+  SELECT id FROM public.authorization_ledger_open_documents('af230000-0000-4000-a000-000000000001','entrata')
+  EXCEPT (SELECT id FROM public.invoices WHERE company_id='af230000-0000-4000-a000-000000000001'
+   UNION SELECT id FROM public.documenti_fiscali WHERE company_id='af230000-0000-4000-a000-000000000001')
+ ) THEN RAISE EXCEPTION 'PN selector widened its native invoice sources';END IF;
+END $cached_native_source$;
+DO $next_source_request$
+DECLARE permission text;
+BEGIN
+ FOREACH permission IN ARRAY ARRAY['can_view_billing','can_view_costs','can_manage_payments'] LOOP
+  PERFORM set_config('permessi.a'||replace(auth.uid()::text,'-','')||'_'||permission,'',true);
+ END LOOP;
+END $next_source_request$;
 DO $no_source_grant$
 BEGIN
+ IF EXISTS(SELECT 1 FROM public.documenti_fiscali WHERE company_id='af230000-0000-4000-a000-000000000001')
+  OR EXISTS(SELECT 1 FROM public.invoices WHERE company_id='af230000-0000-4000-a000-000000000001') THEN
+  RAISE EXCEPTION 'Synthetic invoice source rights were not revoked in the next request';END IF;
  IF EXISTS(SELECT 1 FROM public.authorization_ledger_open_documents('af230000-0000-4000-a000-000000000001','entrata')) THEN
   RAISE EXCEPTION 'PN consultation granted invoice source access';END IF;
 END $no_source_grant$;

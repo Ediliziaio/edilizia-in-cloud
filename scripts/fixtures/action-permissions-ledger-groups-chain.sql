@@ -71,10 +71,13 @@ SET LOCAL session_replication_role=origin;
 SELECT set_config('request.headers',jsonb_build_object('x-azienda-scheda','af240000-0000-4000-a000-000000000001')::text,true),set_config('request.jwt.claim.role','authenticated',true),set_config('request.jwt.claim.sub','af240000-0000-4000-a000-000000000010',true),set_config('request.jwt.claims','{"sub":"af240000-0000-4000-a000-000000000010","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 DO $real_callbacks$
-DECLARE c constant uuid:='af240000-0000-4000-a000-000000000001';r jsonb;g uuid;denied boolean:=false;
+DECLARE reversed_count integer;denied boolean:=false;
 BEGIN
- IF public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000050','Native bank reversal')<>1
-  OR NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000045' AND unmatched_at IS NOT NULL) THEN RAISE EXCEPTION 'Native bank group callback failed';END IF;
+ -- Observe effects in a later statement: an uncorrelated EXISTS in the same
+ -- expression can be evaluated as an InitPlan before the volatile command.
+ reversed_count:=public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000050','Native bank reversal');
+ IF reversed_count<>1 THEN RAISE EXCEPTION 'Native bank group reversal count differs: %',reversed_count;END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000045' AND unmatched_at IS NOT NULL) THEN RAISE EXCEPTION 'Native bank group callback failed';END IF;
  BEGIN PERFORM public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000051','Late native refusal');
  EXCEPTION WHEN SQLSTATE 'P0001' THEN denied:=true;END;
  IF NOT denied OR NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000046' AND unmatched_at IS NULL)
@@ -84,10 +87,11 @@ END $real_callbacks$;
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 DO $real_bank_difference$
-DECLARE denied boolean:=false;
+DECLARE reversed_count integer;denied boolean:=false;
 BEGIN
- IF public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000052','Actual difference callback')<>1
-  OR EXISTS(SELECT 1 FROM public.company_costs WHERE id='af240000-0000-4000-a000-000000000024' AND is_paid)
+ reversed_count:=public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000052','Actual difference callback');
+ IF reversed_count<>1 THEN RAISE EXCEPTION 'Actual bank difference reversal count differs: %',reversed_count;END IF;
+ IF EXISTS(SELECT 1 FROM public.company_costs WHERE id='af240000-0000-4000-a000-000000000024' AND is_paid)
   OR NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000047' AND unmatched_at IS NOT NULL) THEN RAISE EXCEPTION 'Actual bank difference callback failed';END IF;
  BEGIN PERFORM public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000054','Late actual difference refusal');EXCEPTION WHEN SQLSTATE 'P0001' THEN denied:=true;END;
  IF NOT denied OR NOT EXISTS(SELECT 1 FROM public.company_costs WHERE id='af240000-0000-4000-a000-000000000026' AND is_paid)
