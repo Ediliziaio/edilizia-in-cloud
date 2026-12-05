@@ -1581,12 +1581,14 @@ jobs:
           src/test/logic/actionPermissionsEmailConfirmations.test.ts
           src/test/logic/actionPermissionsEmailConfirmationReading.test.ts
           src/test/logic/actionPermissionsEmailRules.test.ts
+          src/test/logic/actionPermissionsEmailCleanup.test.ts
           src/test/logic/emailConfirmationClient.test.ts
           src/test/logic/actionPermissionsNavigation.test.ts
           src/test/logic/emailNativeDraftSource.test.ts
           src/test/ui/actionPermissionsEmailConfirmations.test.tsx
           src/test/ui/actionPermissionsEmailConfirmationReading.test.tsx
           src/test/ui/actionPermissionsEmailRules.test.tsx
+          src/test/ui/actionPermissionsEmailCleanup.test.tsx
           src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx
           src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
           src/test/logic/actionPermissionsEmailAccess.test.ts

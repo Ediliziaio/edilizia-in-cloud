@@ -271,6 +271,7 @@ describe("finite email assistant UI", () => {
     expect(screen.getByRole("tab", { name: "Regole" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Sequenze" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Apprendimento" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Bonifica" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Silvio" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Recapito" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Sistema" })).toBeNull();

@@ -1,3 +1,5 @@
+import {useEmailCleanupAccess} from "@/hooks/useEmailCleanupAccess";
+import {emailCleanupOverview,emailCleanupCommand} from "./cleanupAuthorization";
 import {useEmailRulesAccess} from "@/hooks/useEmailRulesAccess";
 import {listEmailSequences,commandEmailSequence,emailLearning} from "./sequenceAuthorization";
 import {useEmailConfirmationAccess} from "@/hooks/useEmailConfirmationAccess";
@@ -1232,9 +1234,12 @@ export function useAggiornaStatoEvento() {
 export interface BonificaGruppo { categoria: string; n: number; }
 
 export function useBonificaOverview() {
+  const access=useEmailCleanupAccess();
   return useQuery({
-    queryKey: ["email-bonifica-overview"],
+    queryKey: ["email-bonifica-overview",access.key],
+    enabled:access.allowed,
     queryFn: async (): Promise<BonificaGruppo[]> => {
+      if(access.positive)return emailCleanupOverview(access.company);
       const { data, error } = await (supabase.rpc as any)("bonifica_overview");
       if (error) throw error;
       return ((data as any[]) || []).map((r) => ({ categoria: r.categoria, n: Number(r.n) }));
@@ -1244,11 +1249,13 @@ export function useBonificaOverview() {
 }
 
 export function useBonificaArchivia() {
+  const access=useEmailCleanupAccess();
   const canAct = useNativeEmailAction("email_operativa.8");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { categoria: string }): Promise<{ count: number; azione_id?: string }> => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive)return emailCleanupCommand(access.company,"archive",input.categoria);
       const { data, error } = await (supabase.rpc as any)("bonifica_archivia_categoria", { p_categoria: input.categoria });
       if (error) throw error;
       return data as { count: number; azione_id?: string };
@@ -1263,11 +1270,13 @@ export function useBonificaArchivia() {
 }
 
 export function useBonificaAnnulla() {
+  const access=useEmailCleanupAccess();
   const canAct = useNativeEmailAction("email_operativa.8");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { azione_id: string }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive)return emailCleanupCommand(access.company,"undo",input.azione_id);
       const { data, error } = await (supabase.rpc as any)("bonifica_annulla", { p_azione_id: input.azione_id });
       if (error) throw error;
       return data as { count: number };

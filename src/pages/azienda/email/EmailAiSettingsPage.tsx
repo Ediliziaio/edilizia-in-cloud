@@ -62,7 +62,7 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
           <TabsTrigger value="regole" className="gap-1.5">
             <Filter className="h-4 w-4" /> {t("Regole")}
           </TabsTrigger>
-          {access.nativeExtras&&<TabsTrigger value="bonifica" className="gap-1.5">
+          {(access.nativeExtras||access.positive)&&<TabsTrigger value="bonifica" className="gap-1.5">
             <Inbox className="h-4 w-4" /> {t("Bonifica")}
           </TabsTrigger>}
           {access.nativeExtras&&<TabsTrigger value="recapito" className="gap-1.5">
@@ -93,7 +93,7 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
           <EmailRulesSettings />
         </TabsContent>
 
-        {access.nativeExtras&&<TabsContent value="bonifica" className="mt-0">
+        {(access.nativeExtras||access.positive)&&<TabsContent value="bonifica" className="mt-0">
           <BonificaPanel />
         </TabsContent>}
 
