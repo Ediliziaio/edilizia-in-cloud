@@ -192,6 +192,36 @@ try {
       "utf8",
     ),
   );
+  // The actual queued sender now performs the work-report preflight before
+  // uploading or inserting. Install its exact migration helpers and endpoint;
+  // the existing field assignment, physical guards and HTTP checks stay real.
+  // Full Giornale lifecycle/callbacks have a separate native and canonical suite.
+  const workReports = readFileSync(
+    join(
+      root,
+      "supabase/migrations/20290810220000_action_permissions_work_reports.sql",
+    ),
+    "utf8",
+  );
+  const guard = workReports.indexOf(
+    "CREATE FUNCTION private.authorization_work_report_assert(",
+  );
+  if (guard < 0 || !workReports.startsWith("-- Giornale"))
+    throw Error("Missing real work-report preflight helpers");
+  await setup.query(workReports.slice(0, guard) + "\nCOMMIT;");
+  const surfaces = readFileSync(
+    join(
+      root,
+      "supabase/migrations/20290810221000_action_permissions_work_reports_surfaces.sql",
+    ),
+    "utf8",
+  );
+  const preflight = surfaces.indexOf(
+    "CREATE FUNCTION public.authorization_work_report_preflight(",
+  );
+  if (preflight < 0 || !surfaces.slice(preflight).trimEnd().endsWith("COMMIT;"))
+    throw Error("Missing real work-report preflight endpoint");
+  await setup.query("BEGIN;\n" + surfaces.slice(preflight));
   await setup.query(
     "CREATE ROLE authenticator LOGIN NOINHERIT;GRANT anon,authenticated,service_role TO authenticator",
   );

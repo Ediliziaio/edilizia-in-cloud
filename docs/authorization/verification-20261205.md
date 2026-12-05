@@ -44,3 +44,19 @@ sia rilevato sia con cache sia senza. L'intero codice applicativo viene verifica
 su una copia isolata delle sorgenti, distinta dai file che gli altri agenti stanno
 ancora completando. Una verifica parziale o su una copia intermedia non certifica
 il candidato finale.
+
+
+Il collaudo browser locale del 5 dicembre ha rilevato che il driver sintetico HTTP
+non installava il nuovo preflight usato dal sender. Il driver ora esegue le
+**definizioni reali** dei relativi helper e della RPC dalle migrazioni 2200/2210;
+non sostituisce le decisioni con risposte simulate. Il nuovo giro è riuscito:
+25 controlli Campo, 14 della pagina ufficiale permessi e 113 controlli HTTP/JWT.
+Sono verificati il mantenimento della bozza dopo un rifiuto, il salvataggio senza
+smontare la pagina, i conflitti di versione e la conservazione dei campi ereditati.
+Gli account, il contesto Auth e lo schema circostante restano sintetici; le API e
+le decisioni SQL sono reali su PostgreSQL 17 locale. Nessun accesso di produzione.
+
+La ricostruzione completa del candidato 85d52e56 ha invece rilevato una guardia
+storica in `20290810204000_action_permissions_billing_delete_commands.sql`
+(SQLSTATE 55000, dopo 6.826 migrazioni); il caso resta aperto. Il fallimento non
+viene contato come verifica riuscita né aggirato nel gate di rilascio.
