@@ -10,6 +10,41 @@ permissions:
   contents: read
 
 jobs:
+  permission-types:
+    # A frozen permission module gets the real application compiler alongside
+    # the complete SQL replay. The full release workflow remains mandatory;
+    # unrelated application suites need not be rerun after each local fix.
+    if: startsWith(github.ref, 'refs/tags/verify-master-db-permessi-')
+    name: Permission module / complete application TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: '1.4.4'
+      - name: Install Bun if GitHub download fails
+        if: steps.bun.outcome == 'failure'
+        run: npm install --global bun@1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Compile the complete application against the unchanged baseline
+        env:
+          TYPECHECK_DIAGNOSTICS_FILE: typecheck-diagnostics.log
+        run: bun run typecheck:ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: permission-module-typecheck-${{ github.sha }}
+          path: typecheck-diagnostics.log
+          if-no-files-found: ignore
+          retention-days: 7
   invoice-cost-account:
     name: Invoice cost account / native PostgreSQL
     runs-on: ubuntu-latest
