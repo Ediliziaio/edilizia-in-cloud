@@ -95,3 +95,8 @@ tsconfig.tmp-*.json
 
 # Private snapshots used by the official localhost app.
 /work/ufficio-local-copy/
+
+# Generated local build diagnostics and test bundles.
+/work/build-memory/
+/work/conversazioni-locali/
+/work/local-build-dist/
