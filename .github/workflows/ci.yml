@@ -1650,6 +1650,8 @@ jobs:
           src/test/logic/actionPermissionsBillingAttachments.test.ts
           src/test/logic/actionPermissionsBillingCanonical.test.ts
           src/test/logic/actionPermissionsBillingHistorical.test.ts
+          src/test/logic/actionPermissionsBillingReceiptHistory.test.ts
+          src/test/ui/authorizationBillingReceiptHistory.test.tsx
           src/test/logic/actionPermissionsBillingCommands.test.ts
           src/test/logic/actionPermissionsBillingDelete.test.ts
           src/test/logic/actionPermissionsBillingEdgeDecision.test.ts

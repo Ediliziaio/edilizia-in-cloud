@@ -1,3 +1,4 @@
+import { useInvoiceReceiptHistoryRpc } from "@/hooks/useInvoiceReceiptHistoryRpc";
 import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -34,6 +35,7 @@ function aggiornaDopoIncasso(queryClient: QueryClient, companyId: string | null 
 }
 
 export function useIncassiFattura(documentoId: string | undefined, enabled = true) {
+  const rpc: Rpc = useInvoiceReceiptHistoryRpc();
   return useQuery({
     queryKey: chiaveIncassi(documentoId),
     enabled: Boolean(documentoId) && enabled,
@@ -151,6 +153,7 @@ export function useAbbinaBonifico() {
 // gestionale con billing-payment-push { azione: "annulla" }.
 
 export function usePagamentiFatturaImportata(invoiceId: string | undefined, enabled = true) {
+  const rpc: Rpc = useInvoiceReceiptHistoryRpc();
   return useQuery({
     queryKey: ["incassi-fattura", "importata", invoiceId] as const,
     enabled: Boolean(invoiceId) && enabled,

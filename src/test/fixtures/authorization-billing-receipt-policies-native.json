@@ -1,0 +1,102 @@
+[
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "blocco_utente_bloccato",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "commercial_ancestor_delete",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoice_payments.*), 'delete'::text)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "commercial_ancestor_insert",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "commercial_ancestor_access(company_id, to_jsonb(invoice_payments.*), 'create'::text)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "commercial_ancestor_select",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoice_payments.*))",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "commercial_ancestor_update",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoice_payments.*), 'edit'::text)",
+    "with_check": "commercial_ancestor_access(company_id, to_jsonb(invoice_payments.*), 'edit'::text)"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "invoice_payments_accountant_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "user_can_read_accountant_company(company_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "invoice_payments",
+    "policyname": "invoice_payments_billing",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'accountant'::app_role) AS has_role) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_billing'::text) AS has_permission)))",
+    "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'accountant'::app_role) AS has_role) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_billing'::text) AS has_permission)))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "movimenti_cassa_native",
+    "policyname": "blocco_utente_bloccato",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "schemaname": "public",
+    "tablename": "movimenti_cassa_native",
+    "policyname": "company_isolation",
+    "permissive": "PERMISSIVE",
+    "roles": "{public}",
+    "cmd": "ALL",
+    "qual": "(company_id = get_my_company_id())",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "movimenti_cassa_native",
+    "policyname": "permessi_finanza",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(( SELECT utente_super_admin() AS utente_super_admin) OR (company_id = ANY (( SELECT aziende_area('{can_view_controllo_gestione,can_view_cruscotto,can_view_billing,can_view_costs,can_view_financial_reports,can_view_prima_nota,can_view_tesoreria,can_view_scadenzario,can_manage_payments,can_view_forecast}'::text[]) AS aziende_area)::uuid[])))",
+    "with_check": "(( SELECT utente_super_admin() AS utente_super_admin) OR (company_id = ANY (( SELECT aziende_area('{can_view_controllo_gestione,can_view_cruscotto,can_view_billing,can_view_costs,can_view_financial_reports,can_view_prima_nota,can_view_tesoreria,can_view_scadenzario,can_manage_payments,can_view_forecast}'::text[]) AS aziende_area)::uuid[])))"
+  }
+]
