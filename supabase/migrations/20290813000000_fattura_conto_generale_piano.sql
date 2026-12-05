@@ -16,14 +16,15 @@ BEGIN
   IF actual IS DISTINCT FROM r.acl OR EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',owner_id)))a WHERE a.grantor<>owner_id)THEN RAISE EXCEPTION 'EIC_COA_CONTRACT native ACL %',r.kind;END IF;
  END LOOP;
  FOR r IN SELECT *FROM(VALUES
-('private.fattura_conto_generale_guard()','f27518a51e4fc94dff3120c655d0ffdc','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
-('private.fattura_conto_generale_contesto(uuid,uuid,boolean)','25353da444ca917b6225a533a1318819','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
+('private.fattura_conto_generale_guard()','88efc1812d487e3d3ddf19c2083d1cf5','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
+('private.fattura_conto_generale_contesto(uuid,uuid,boolean)','d0319b9c22fb3359c309cc07f80e20c2','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
 ('public.fattura_conto_generale_leggi(uuid,uuid)','d242a609e35e8d2ca0c84571a2030d0f','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
-('public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,timestamptz)','3a3782222f43bb0c1a6f6461c2e8b99b','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
+('public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','09b3ca80c35783b1851fa34730643583','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','a4e67625d8eea244b0762f26e4260788','boolean'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false','service_role:EXECUTE:false'],array['search_path=""']::text[]),
-('private.fattura_conto_generale_costo_guard()','4b87fdc38df699c1cf098435f4268ca1','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
+('private.fattura_conto_generale_costo_guard()','ec5a350fcc2025453075e1ce27818899','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_genera(uuid,integer,uuid)','cab5acc1f6bb2d684d99139ac9a80765','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=public','statement_timeout=120s']::text[])
  )v(signature,digest,rettype,volatility,definer,acl,config)LOOP
+  IF EXISTS(SELECT 1 FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname=split_part(r.signature,'.',1)AND f.proname=split_part(split_part(r.signature,'.',2),'(',1)AND f.oid IS DISTINCT FROM to_regprocedure(r.signature))THEN RAISE EXCEPTION 'EIC_COA_CONTRACT unexpected overload %',r.signature;END IF;
   SELECT *INTO p FROM pg_proc WHERE oid=to_regprocedure(r.signature);
   IF FOUND THEN
    IF md5(p.prosrc)<>r.digest OR p.proowner<>owner_id OR p.prorettype<>r.rettype OR p.provolatile<>r.volatility OR p.prosecdef IS DISTINCT FROM r.definer OR p.proconfig IS DISTINCT FROM r.config OR p.proisstrict OR p.proleakproof OR p.proparallel<>'u'OR p.prokind<>'f'OR p.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')THEN RAISE EXCEPTION 'EIC_COA_CONTRACT existing helper %',r.signature;END IF;
@@ -41,7 +42,7 @@ DECLARE owner_oid oid;
 BEGIN
  IF TG_OP='UPDATE'AND NEW.conto_generale_id IS NOT DISTINCT FROM OLD.conto_generale_id AND(OLD.conto_generale_id IS NULL OR(NEW.categoria_ai IS NOT DISTINCT FROM OLD.categoria_ai AND NEW.conto_costo_origine IS NOT DISTINCT FROM OLD.conto_costo_origine AND NEW.company_id IS NOT DISTINCT FROM OLD.company_id AND NEW.company_cost_id IS NOT DISTINCT FROM OLD.company_cost_id))THEN RETURN NEW;END IF;
  IF TG_OP='INSERT'AND NEW.conto_generale_id IS NULL THEN RETURN NEW;END IF;
- SELECT proowner INTO owner_oid FROM pg_proc WHERE oid='public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,timestamp with time zone)'::regprocedure;
+ SELECT proowner INTO owner_oid FROM pg_proc WHERE oid='public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)'::regprocedure;
  IF current_user<>pg_get_userbyid(owner_oid)THEN RAISE EXCEPTION 'Modifica il conto tramite il comando della fattura' USING ERRCODE='42501';END IF;
  IF NEW.conto_generale_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.contabilita_conti c WHERE c.id=NEW.conto_generale_id AND c.company_id=NEW.company_id AND c.natura='costo'AND c.attivo AND c.movimentabile)THEN RAISE EXCEPTION 'Conto di costo non valido per questa azienda' USING ERRCODE='22023';END IF;
  IF NEW.conto_generale_id IS NOT NULL AND(TG_OP='INSERT'OR NEW.conto_generale_id IS DISTINCT FROM OLD.conto_generale_id OR NEW.categoria_ai IS DISTINCT FROM OLD.categoria_ai)AND NOT EXISTS(SELECT 1 FROM public.contabilita_conti c WHERE c.id=NEW.conto_generale_id AND lower(btrim(c.descrizione))=lower(btrim(NEW.categoria_ai)))THEN RAISE EXCEPTION 'La categoria deriva dal conto selezionato' USING ERRCODE='22023';END IF;
@@ -50,7 +51,7 @@ END $f$;
 REVOKE ALL ON FUNCTION private.fattura_conto_generale_guard() FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE OR REPLACE FUNCTION private.fattura_conto_generale_contesto(p_company uuid,p_fattura uuid,p_edit boolean DEFAULT false) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $f$
-DECLARE f public.fatture_ricevute;cat text;k jsonb;ruolo text;eff uuid;n6 numeric;is_n6 boolean;account_record public.contabilita_conti;cfg boolean;can_cost boolean;
+DECLARE f public.fatture_ricevute;cat text;k jsonb;ruolo text;eff uuid;n6 numeric;is_n6 boolean;account_record public.contabilita_conti;cfg boolean;can_cost boolean;cc_stamp timestamptz;
 BEGIN
  IF auth.uid()IS NULL OR public.utente_bloccato() OR public.user_can_access_company(p_company)IS NOT TRUE THEN RAISE EXCEPTION 'Accesso negato' USING ERRCODE='42501';END IF;
  SELECT * INTO f FROM public.fatture_ricevute WHERE id=p_fattura AND company_id=p_company;
@@ -59,7 +60,7 @@ BEGIN
  IF NOT can_cost OR NOT coalesce((p_company=public.get_my_company_id()AND public.puo_vedere_documenti_fornitore())OR(not p_edit AND(public.user_can_read_accountant_company(p_company)OR(p_company=ANY(public.aziende_con_permesso('can_view_subappaltatori'))AND NOT public.e_solo_campo()AND(f.contratto_subappalto_id IS NOT NULL OR f.sal_subappaltatore_id IS NOT NULL)))),false) OR(p_edit AND(public.utente_sola_lettura(p_company)OR f.stato='rifiutata'))THEN RAISE EXCEPTION 'Non puoi modificare o leggere il conto di questa fattura' USING ERRCODE='42501';END IF;
  IF NOT private.commercial_actor_scope_allowed(auth.uid(),p_company,private.commercial_uuid(to_jsonb(f)->>'commercial_pipeline_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_calendar_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_opportunity_id'),CASE WHEN p_edit THEN 'edit'ELSE 'view'END)THEN RAISE EXCEPTION 'Commercial source scope denied' USING ERRCODE='42501';END IF;
  SELECT contabilita_generale_attiva INTO cfg FROM public.companies WHERE id=p_company;
- SELECT c.category INTO cat FROM public.company_costs c WHERE c.id=f.company_cost_id AND c.company_id=p_company;cat:=coalesce(cat,f.categoria_ai);
+ SELECT c.category,coalesce(c.updated_at,c.created_at,'epoch'::timestamptz) INTO cat,cc_stamp FROM public.company_costs c WHERE c.id=f.company_cost_id AND c.company_id=p_company;cat:=coalesce(cat,f.categoria_ai);
  k:=public.contabilita_conti_per_ruolo(p_company);
  SELECT coalesce(sum(coalesce(nullif(x->>'imponibile','')::numeric,0)),0)INTO n6 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(f.righe)='array'THEN f.righe ELSE '[]'::jsonb END)x WHERE x->>'natura_iva'LIKE'N6%';
  IF n6=0 THEN SELECT coalesce(sum(coalesce(nullif(x->>'imponibile','')::numeric,0)),0)INTO n6 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(f.riepilogo_iva)='array'THEN f.riepilogo_iva ELSE '[]'::jsonb END)x WHERE x->>'natura'LIKE'N6%';END IF;
@@ -72,7 +73,7 @@ BEGIN
  SELECT r.conto_id INTO eff FROM public.contabilita_righe r JOIN public.contabilita_scritture s ON s.id=r.scrittura_id JOIN public.contabilita_conti a ON a.id=r.conto_id AND a.company_id=p_company AND a.natura='costo'WHERE s.company_id=p_company AND s.origine='fattura_ricevuta'AND s.origine_id=p_fattura AND NOT EXISTS(SELECT 1 FROM public.contabilita_scritture z WHERE z.storno_di=s.id)LIMIT 1;
  END IF;
  SELECT *INTO account_record FROM public.contabilita_conti WHERE id=eff AND company_id=p_company;
- RETURN jsonb_build_object('version',coalesce(f.updated_at,f.created_at,'epoch'::timestamptz),'contabilita_attiva',coalesce(cfg,false),'conto_generale_id',f.conto_generale_id,'conto_effettivo',CASE WHEN account_record.id IS NOT NULL THEN jsonb_build_object('id',account_record.id,'codice',account_record.codice,'descrizione',account_record.descrizione)ELSE NULL END,'categoria_storica',cat,'modificabile',coalesce(can_cost AND p_company=public.get_my_company_id()AND public.puo_vedere_documenti_fornitore()AND NOT public.utente_sola_lettura(p_company)AND f.stato<>'rifiutata'AND private.commercial_actor_scope_allowed(auth.uid(),p_company,private.commercial_uuid(to_jsonb(f)->>'commercial_pipeline_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_calendar_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_opportunity_id'),'edit'),false),'conti',coalesce((SELECT jsonb_agg(jsonb_build_object('id',c.id,'codice',c.codice,'descrizione',c.descrizione)ORDER BY c.codice)FROM public.contabilita_conti c WHERE c.company_id=p_company AND c.attivo AND c.movimentabile AND c.natura='costo'),'[]'::jsonb));
+ RETURN jsonb_build_object('version',md5(jsonb_build_array(extract(epoch from f.updated_at),extract(epoch from f.created_at),f.categoria_ai,f.conto_costo_origine,f.conto_generale_id,f.company_cost_id,f.conti_righe,extract(epoch from cc_stamp),cat,eff)::text),'contabilita_attiva',coalesce(cfg,false),'conto_generale_id',f.conto_generale_id,'conto_effettivo',CASE WHEN account_record.id IS NOT NULL THEN jsonb_build_object('id',account_record.id,'codice',account_record.codice,'descrizione',account_record.descrizione)ELSE NULL END,'categoria_storica',cat,'modificabile',coalesce(can_cost AND p_company=public.get_my_company_id()AND public.puo_vedere_documenti_fornitore()AND NOT public.utente_sola_lettura(p_company)AND f.stato<>'rifiutata'AND private.commercial_actor_scope_allowed(auth.uid(),p_company,private.commercial_uuid(to_jsonb(f)->>'commercial_pipeline_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_calendar_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_opportunity_id'),'edit'),false),'conti',coalesce((SELECT jsonb_agg(jsonb_build_object('id',c.id,'codice',c.codice,'descrizione',c.descrizione)ORDER BY c.codice)FROM public.contabilita_conti c WHERE c.company_id=p_company AND c.attivo AND c.movimentabile AND c.natura='costo'),'[]'::jsonb));
 END $f$;
 REVOKE ALL ON FUNCTION private.fattura_conto_generale_contesto(uuid,uuid,boolean)FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION public.fattura_conto_generale_leggi(p_company uuid,p_fattura uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''AS $f$
@@ -348,7 +349,7 @@ $all$in body)>0 OR position($anchor$FOR e IN SELECT 'ricevuta'$anchor$in body)=0
 END $patch$;
 REVOKE ALL ON FUNCTION private.fattura_conto_generale_genera(uuid,integer,uuid)FROM PUBLIC,anon,authenticated,service_role;
 
-CREATE OR REPLACE FUNCTION public.fattura_conto_generale_salva(p_company uuid,p_fattura uuid,p_conto uuid,p_atteso uuid,p_version timestamptz)
+CREATE OR REPLACE FUNCTION public.fattura_conto_generale_salva(p_company uuid,p_fattura uuid,p_conto uuid,p_atteso uuid,p_version text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $f$
 DECLARE f public.fatture_ricevute;c public.contabilita_conti;ctx jsonb;old_category text;old_ai text;old_account uuid;posting public.contabilita_scritture;n integer;ris jsonb;before_doc jsonb;after_doc jsonb;changed_category text;
 BEGIN
@@ -357,13 +358,16 @@ BEGIN
  IF coalesce((ctx->>'contabilita_attiva')::boolean,false)IS NOT TRUE THEN RAISE EXCEPTION 'Attiva e configura il piano dei conti prima di scegliere un conto' USING ERRCODE='22023';END IF;
  IF current_setting('transaction_isolation')<>'read committed'THEN RAISE EXCEPTION 'Riprova in una nuova transazione' USING ERRCODE='25001';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('contabilita-genera:'||p_company,0));
- SELECT *INTO f FROM public.fatture_ricevute WHERE company_id=p_company AND id=p_fattura FOR UPDATE;
+ BEGIN
+  SELECT *INTO f FROM public.fatture_ricevute WHERE company_id=p_company AND id=p_fattura FOR UPDATE NOWAIT;
+  IF f.company_cost_id IS NOT NULL THEN PERFORM 1 FROM public.company_costs cc WHERE cc.company_id=p_company AND cc.id=f.company_cost_id FOR UPDATE NOWAIT;END IF;
+ EXCEPTION WHEN lock_not_available THEN RAISE EXCEPTION 'Fattura o costo in modifica: ricarica e riprova' USING ERRCODE='PT409';END;
  ctx:=private.fattura_conto_generale_contesto(p_company,p_fattura,true);
  SELECT *INTO c FROM public.contabilita_conti WHERE id=p_conto AND company_id=p_company AND natura='costo'AND attivo AND movimentabile FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Scegli un conto di costo attivo e movimentabile della stessa azienda' USING ERRCODE='22023';END IF;
  -- A completed identical request is safe to retry even with its former CAS value.
  IF f.conto_generale_id=p_conto THEN RETURN ctx||jsonb_build_object('stornate',0,'aggiornate',0,'invariata',true);END IF;
- IF p_version IS NULL OR coalesce(f.updated_at,f.created_at,'epoch'::timestamptz) IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'La classificazione della fattura è stata modificata: ricaricala prima di salvare' USING ERRCODE='PT409';END IF;
+ IF p_version IS NULL OR (ctx->>'version') IS DISTINCT FROM p_version THEN RAISE EXCEPTION 'La classificazione della fattura è stata modificata: ricaricala prima di salvare' USING ERRCODE='PT409';END IF;
  IF f.conto_generale_id IS DISTINCT FROM p_atteso THEN RAISE EXCEPTION 'La fattura è stata modificata: ricaricala prima di salvare il conto' USING ERRCODE='PT409';END IF;
  IF f.conto_generale_id IS NULL AND (ctx->'conto_effettivo'->>'id')::uuid=p_conto THEN RETURN ctx||jsonb_build_object('stornate',0,'aggiornate',0,'invariata',true);END IF;
  SELECT count(*)INTO n FROM public.contabilita_scritture s WHERE s.company_id=p_company AND s.origine='fattura_ricevuta'AND s.origine_id=p_fattura AND NOT EXISTS(SELECT 1 FROM public.contabilita_scritture t WHERE t.storno_di=s.id);
@@ -399,8 +403,8 @@ BEGIN
  PERFORM public.log_activity(p_company,'finance','invoice_cost_account_changed',auth.uid(),'fatture_ricevute',p_fattura::text,f.numero_fattura,'Conto di costo della fattura aggiornato',NULL,before_doc,after_doc,'normal',jsonb_build_object('stornate',n),'fattura_conto_generale_salva',NULL);
  RETURN ctx||jsonb_build_object('stornate',n,'aggiornate',n,'invariata',false);
 END $f$;
-REVOKE ALL ON FUNCTION public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,timestamptz)FROM PUBLIC,anon,service_role;
-GRANT EXECUTE ON FUNCTION public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,timestamptz)TO authenticated;
+REVOKE ALL ON FUNCTION public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)TO authenticated;
 
 
 -- A minimal predicate for an already visible cost. No header or amount is returned.
@@ -419,8 +423,9 @@ DECLARE owner_oid oid;
 BEGIN
  IF NEW.category IS NOT DISTINCT FROM OLD.category AND NEW.company_id IS NOT DISTINCT FROM OLD.company_id AND NEW.id IS NOT DISTINCT FROM OLD.id THEN RETURN NEW;END IF;
  IF(NEW.company_id IS DISTINCT FROM OLD.company_id OR NEW.id IS DISTINCT FROM OLD.id)AND private.fattura_conto_generale_costo_protetto(OLD.company_id,OLD.id,NULL)THEN RAISE EXCEPTION 'Costo collegato a un conto della fattura' USING ERRCODE='42501';END IF;
- SELECT proowner INTO owner_oid FROM pg_proc WHERE oid='public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,timestamp with time zone)'::regprocedure;
+ SELECT proowner INTO owner_oid FROM pg_proc WHERE oid='public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)'::regprocedure;
  IF private.fattura_conto_generale_costo_protetto(OLD.company_id,OLD.id,CASE WHEN current_user=pg_get_userbyid(owner_oid)THEN NEW.category ELSE NULL END)THEN RAISE EXCEPTION 'La categoria deriva dal conto selezionato sulla fattura' USING ERRCODE='42501';END IF;
+ NEW.updated_at:=clock_timestamp();
  RETURN NEW;
 END $f$;
 REVOKE ALL ON FUNCTION private.fattura_conto_generale_costo_guard()FROM PUBLIC,anon,authenticated,service_role;
@@ -429,7 +434,7 @@ DECLARE spec record;t record;expected smallint[];actual smallint[];
 BEGIN
  FOR spec IN SELECT *FROM(VALUES
  ('public.fatture_ricevute','fattura_conto_generale_protetto','private.fattura_conto_generale_guard()',23,ARRAY['conto_generale_id','categoria_ai','conto_costo_origine','company_id','company_cost_id']),
- ('public.company_costs','fattura_conto_generale_costo_protetto','private.fattura_conto_generale_costo_guard()',19,ARRAY['category','company_id','id'])
+ ('public.company_costs','zz_fattura_conto_generale_costo_protetto','private.fattura_conto_generale_costo_guard()',19,ARRAY['category','company_id','id'])
  )v(rel,name,signature,type,columns)LOOP
   SELECT array_agg(attnum ORDER BY attnum)INTO expected FROM pg_attribute WHERE attrelid=to_regclass(spec.rel)AND attname=ANY(spec.columns)AND NOT attisdropped;
   IF cardinality(expected)<>cardinality(spec.columns)THEN RAISE EXCEPTION 'EIC_COA_CONTRACT trigger columns';END IF;
@@ -439,7 +444,7 @@ BEGIN
    IF t.tgfoid<>to_regprocedure(spec.signature)OR t.tgtype<>spec.type OR t.tgenabled<>'O'OR t.tgqual IS NOT NULL OR actual IS DISTINCT FROM expected OR t.tgnargs<>0 OR t.tgconstraint<>0 THEN RAISE EXCEPTION 'EIC_COA_CONTRACT trigger %',spec.name;END IF;
   ELSE
    IF spec.type=23 THEN CREATE TRIGGER fattura_conto_generale_protetto BEFORE INSERT OR UPDATE OF conto_generale_id,categoria_ai,conto_costo_origine,company_id,company_cost_id ON public.fatture_ricevute FOR EACH ROW EXECUTE FUNCTION private.fattura_conto_generale_guard();
-   ELSE CREATE TRIGGER fattura_conto_generale_costo_protetto BEFORE UPDATE OF category,company_id,id ON public.company_costs FOR EACH ROW EXECUTE FUNCTION private.fattura_conto_generale_costo_guard();END IF;
+   ELSE CREATE TRIGGER zz_fattura_conto_generale_costo_protetto BEFORE UPDATE OF category,company_id,id ON public.company_costs FOR EACH ROW EXECUTE FUNCTION private.fattura_conto_generale_costo_guard();END IF;
   END IF;
  END LOOP;
 END $coa_triggers$;

@@ -50,9 +50,10 @@ await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_gene
 
 await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
 const cases=[
+ `create function public.fattura_conto_generale_salva(uuid)returns jsonb language sql as $$select '{}'::jsonb$$`,
  `alter table public.fatture_ricevute drop constraint fatture_ricevute_conto_generale_id_fkey`,
  `alter table public.fatture_ricevute drop constraint fatture_ricevute_conto_generale_id_fkey;alter table public.fatture_ricevute add foreign key(conto_generale_id)references public.companies(id)`,
- `alter table public.company_costs disable trigger fattura_conto_generale_costo_protetto`,
+ `alter table public.company_costs disable trigger zz_fattura_conto_generale_costo_protetto`,
  `grant execute on function private.fattura_conto_generale_costo_guard()to authenticated`,
  `revoke execute on function private.fattura_conto_generale_costo_protetto(uuid,uuid,text)from service_role`,
  `alter function private.commercial_raw_rpc_1159044(uuid,int,uuid)security invoker`,
@@ -62,7 +63,7 @@ const cases=[
  `alter function public.contabilita_genera_da_documenti(uuid,int,uuid)set search_path=public`,
  `alter function private.fattura_conto_generale_contesto(uuid,uuid,boolean)strict`,
  `grant execute on function private.fattura_conto_generale_genera(uuid,int,uuid)to authenticated`,
- `grant execute on function public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,timestamptz)to anon`,
+ `grant execute on function public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)to anon`,
  `alter table public.fatture_ricevute alter conto_generale_id set not null`,
  `alter table public.fatture_ricevute alter conto_generale_id set default gen_random_uuid()`,
  `alter table public.fatture_ricevute disable trigger fattura_conto_generale_protetto`,
@@ -70,5 +71,28 @@ const cases=[
 ];
 for(const sql of cases){await a.exec('begin');await a.exec(sql);let caught=false;try{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));}catch(e){if(!/EIC_COA_CONTRACT/.test(e.message))throw e;caught=true;}await a.exec('rollback');assert.equal(caught,true,sql);passed++;}
 await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+
+// Legacy timestamp emitter must run before the new final category revision.
+await a.exec(`create function public.qa_legacy_cost_timestamp()returns trigger language plpgsql as $$begin NEW.updated_at:=now();return NEW;end$$;create trigger update_company_costs_updated_at before update on public.company_costs for each row execute function public.qa_legacy_cost_timestamp();`);
+// Exercise the classification triggers with an actual linked explicit header.
+await a.exec(`create function private.costo_saldo_native_read(r public.company_costs)returns boolean language sql stable as $$select cost and view and public.user_can_access_company((r).company_id)from public.qa_actor$$;`);
+await a.query('insert into public.companies values($1,true),($2,true)',[C,O]);
+await a.query("insert into public.contabilita_conti(id,company_id,codice,descrizione,natura,attivo,movimentabile)values($1,$2,'SYN-COST','Chosen cost','costo',true,true)",[id(200),C]);
+await a.query("insert into public.company_costs(id,company_id,category)values($1,$2,'Chosen cost'),($3,$2,'Legacy cost')",[id(300),C,id(301)]);
+await a.query("insert into public.fatture_ricevute(id,company_id,company_cost_id,conto_generale_id,categoria_ai,conto_costo_origine)values($1,$2,$3,$4,'Chosen cost','manuale')",[F,C,id(300),id(200)]);
+await a.exec('grant select,update on public.company_costs to authenticated,service_role;grant select,update on public.fatture_ricevute to authenticated;');await identity();
+await denied('update public.company_costs set category=$1 where id=$2',['Wrong category',id(300)]);
+await denied('update public.fatture_ricevute set categoria_ai=$1 where id=$2',['Wrong category',F]);
+await denied('update public.fatture_ricevute set conto_costo_origine=null where id=$1',[F]);
+await a.query('update public.company_costs set category=$1 where id=$2',['Chosen cost',id(300)]);passed++;
+await a.exec('reset role');await denied('update public.company_costs set category=$1 where id=$2',['Wrong category',id(300)]);
+await a.exec("select set_config('qa.uid','',false);set role service_role");
+await a.exec('begin');await new Promise(resolve=>setTimeout(resolve,20));const revision=(await a.query('update public.company_costs set category=$1 where id=$2 returning updated_at>now()as fresh',['Legacy update',id(301)])).rows[0];assert.equal(revision.fresh,true);await a.exec('commit');passed++;
+await denied('update public.company_costs set category=$1 where id=$2',['Wrong category',id(300)]);
+await a.exec("reset role;select set_config('request.jwt.claims','{\"role\":\"service_role\"}',false);set role authenticated");
+await denied('select private.fattura_conto_generale_costo_protetto($1,$2,null)',[C,id(300)]);
+await a.exec("reset role;select set_config('qa.uid',$$c0130000-0000-4000-a000-000000000010$$,false)");await identity();
+await denied('select private.fattura_conto_generale_costo_protetto($1,$2,null)',[O,id(300)]);
+await a.exec('reset role');
 console.log(JSON.stringify({passed,engine:embedded?'PGlite':'native PostgreSQL17',scope:'repeat apply and strict contract tampering',productionAccess:false}));
 }finally{await a.close();cl.stop();}

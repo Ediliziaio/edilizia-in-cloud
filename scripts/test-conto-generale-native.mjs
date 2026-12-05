@@ -59,14 +59,14 @@ let v=await read();assert.equal(v.conto_generale_id,null);assert.equal(v.conto_e
 const save=async(account,expected=null)=>((await a.query('select public.fattura_conto_generale_salva($1,$2,$3,$4,$5)v',[C,F,account,expected,(await read()).version])).rows[0].v);
 await save(id(106));await a.exec('reset role');assert.equal((await a.query('select count(*)::int n from public.qa_audit')).rows[0].n,0);await identity();passed++;
 await denied('update public.fatture_ricevute set conto_generale_id=$1 where id=$2',[id(200),F]);
-await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$)::timestamptz)',[C,F,id(201)],'22023');
-await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$)::timestamptz)',[C,F,id(202)],'22023');
+await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$))',[C,F,id(201)],'22023');
+await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$))',[C,F,id(202)],'22023');
 v=await save(id(200));assert.equal(v.conto_generale_id,id(200));assert.equal(v.categoria_storica,'Custom Cost');passed++;
 v=await save(id(200));assert.equal(v.invariata,true);passed++;
-await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$)::timestamptz)',[C,F,id(107)],'PT409');
-await a.exec('reset role;update public.qa_actor set readonly=true');await identity();assert.equal((await read()).modificabile,false);await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$)::timestamptz)',[C,F,id(107),id(200)]);
+await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$))',[C,F,id(107)],'PT409');
+await a.exec('reset role;update public.qa_actor set readonly=true');await identity();assert.equal((await read()).modificabile,false);await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$))',[C,F,id(107),id(200)]);
 await a.exec('reset role;update public.qa_actor set readonly=false,cost=false');await identity();await denied('select public.fattura_conto_generale_leggi($1,$2)',[C,F]);
-await a.exec('reset role;update public.qa_actor set cost=true,edit=false');await identity();assert.equal((await read()).modificabile,false);await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$)::timestamptz)',[C,F,id(107),id(200)]);
+await a.exec('reset role;update public.qa_actor set cost=true,edit=false');await identity();assert.equal((await read()).modificabile,false);await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,(public.fattura_conto_generale_leggi($1,$2)->>$$version$$))',[C,F,id(107),id(200)]);
 await a.exec('reset role;update public.qa_actor set edit=true');await identity();await denied('select public.fattura_conto_generale_leggi($1,$2)',[O,F]);
 await denied('select private.fattura_conto_generale_genera($1,2026,$2)',[C,F]);
 
@@ -74,8 +74,8 @@ await denied('select private.fattura_conto_generale_genera($1,2026,$2)',[C,F]);
 await a.exec('reset role');
 await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,data_fattura,imponibile_totale,iva_totale,totale_documento,categoria_ai,stato,righe,conti_righe,detraibilita_percentuale,tipo_documento,updated_at)values($1,$2,'SYN-POSTED','2026-01-03',100,22,122,'materiali','contabilizzata','[{\"numero_linea\":1,\"imponibile\":100,\"aliquota_iva\":22}]','{}',100,'TD01','2026-01-03T10:00:00Z')",[id(21),C]);
 const lines=[{conto_id:id(106),dare:100,avere:0},{conto_id:id(103),dare:22,avere:0},{conto_id:id(104),dare:0,avere:122}];
-await a.query("select public.contabilita_inserisci_scrittura($1,'2026-01-03','Received','Synthetic',null,'2026-01-03',$2,'fattura_ricevuta',$3,null)",[C,lines,id(21)]);
-await a.query("select public.contabilita_inserisci_scrittura($1,'2026-01-03','Outgoing','Synthetic',null,'2026-01-03',$2,'fattura_emessa',$3,null)",[C,lines,id(21)]);
+await a.query("select public.contabilita_inserisci_scrittura($1,'2026-01-03','Received','Synthetic',null,'2026-01-03',$2,'fattura_ricevuta',$3,null)",[C,JSON.stringify(lines),id(21)]);
+await a.query("select public.contabilita_inserisci_scrittura($1,'2026-01-03','Outgoing','Synthetic',null,'2026-01-03',$2,'fattura_emessa',$3,null)",[C,JSON.stringify(lines),id(21)]);
 const snap=(await a.query("select jsonb_agg(to_jsonb(s))v from public.contabilita_scritture s where origine='fattura_emessa'")).rows[0].v;
 await identity();
 const old=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(21)])).rows[0].v;
@@ -90,5 +90,50 @@ assert.deepEqual((await a.query("select jsonb_agg(to_jsonb(s))v from public.cont
 await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,categoria_ai,stato,tipo_documento,updated_at)values($1,$2,'SYN-STALE','materiali','letta','TD01','2026-01-03T10:00:00Z')",[id(22),C]);await identity();const stale=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(22)])).rows[0].v;
 await a.exec('reset role');await a.query("update public.fatture_ricevute set categoria_ai='noli',updated_at='2026-01-04T10:00:00Z'where id=$1",[id(22)]);await identity();
 await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,$4)',[C,id(22),id(200),stale.version],'PT409');
+// Linked cost: native report-part math and both raw classification boundaries.
+await a.exec('reset role');
+for(const[name,path]of [['costo_nome_parte','20290219100000_conto_di_costo_dal_piano.sql'],['costo_ripartizione_da_righe','20290219100000_conto_di_costo_dal_piano.sql'],['costo_ripartizione_categorie_su_costo','20290212130000_costi_ripartiti_per_categoria.sql']]){const source=readFileSync('supabase/migrations/'+path,'utf8'),start=source.indexOf('CREATE OR REPLACE FUNCTION public.'+name+'(');assert.ok(start>=0);await a.exec(source.slice(start,source.indexOf('$$;',start)+3));}
+await a.exec('create trigger qa_cost_parts before update of category,amount on public.company_costs for each row execute function public.costo_ripartizione_categorie_su_costo()');
+await a.query("insert into public.company_costs(id,company_id,name,amount,category)values($1,$2,'Synthetic exclusive cost',100,'materiali')",[id(50),C]);
+await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,categoria_ai,company_cost_id,stato,tipo_documento,updated_at,righe,conti_righe)values($1,$2,'SYN-PARTS','materiali',$3,'letta','TD01','2026-01-03T10:00:00Z','[{\"numero_linea\":1,\"imponibile\":30},{\"numero_linea\":2,\"imponibile\":70}]','{\"1\":\"trasporti\"}')",[id(25),C,id(50)]);
+await a.exec('grant select,update on public.company_costs to authenticated,service_role');
+await identity();let linked=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(25)])).rows[0].v;
+await a.query('select public.fattura_conto_generale_salva($1,$2,$3,null,$4)',[C,id(25),id(200),linked.version]);passed++;
+await denied('update public.company_costs set category=$1 where id=$2',['tamper',id(50)]);
+await denied('update public.fatture_ricevute set categoria_ai=$1 where id=$2',['tamper',id(25)]);
+await a.exec('reset role');const parts=(await a.query('select category,amount,ripartizione_categorie p from public.company_costs where id=$1',[id(50)])).rows[0];assert.equal(parts.category,'Custom Cost');assert.equal(Number(parts.amount),100);assert.deepEqual(parts.p,[{categoria:'Custom Cost',importo:70},{categoria:'trasporti',importo:30}]);passed++;
+await denied('update public.company_costs set category=$1 where id=$2',['owner mismatch',id(50)],'42501');
+// A shared cost must never rewrite another invoice's reporting category.
+await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,categoria_ai,company_cost_id,stato,tipo_documento,updated_at)values($1,$2,'SYN-SHARED','materiali',$3,'letta','TD01','2026-01-03T10:00:00Z')",[id(26),C,id(50)]);await identity();linked=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(25)])).rows[0].v;
+await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,$5)',[C,id(25),id(107),id(200),linked.version],'22023');
+// Legacy linked-cost edits also invalidate the header's version before an explicit account exists.
+await a.exec('reset role');await a.query("insert into public.company_costs(id,company_id,name,amount,category,updated_at)values($1,$2,'Legacy classification',100,'materiali','2026-01-03T10:00:00Z')",[id(51),C]);
+await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,categoria_ai,company_cost_id,stato,tipo_documento,updated_at,righe,conti_righe)values($1,$2,'SYN-CC-STALE','materiali',$3,'letta','TD01','2099-01-03T10:00:00Z','[]','{}')",[id(27),C,id(51)]);await identity();
+const ccBefore=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(27)])).rows[0].v;
+await a.query('update public.company_costs set category=$1 where id=$2',['noli',id(51)]);
+await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,$4)',[C,id(27),id(200),ccBefore.version],'PT409');
+// Actual separate sessions and real advisory lock waits, only on native PostgreSQL.
+if(!embedded){
+ const b=cl.connect(),d=cl.connect();
+ try{
+  const actor=async x=>{await x.query("select set_config('qa.uid',$1,false),set_config('qa.company',$2,false)",[U,C]);await x.exec('set role authenticated');};await actor(b);await actor(d);
+  await a.exec('reset role');for(const n of[23,24])await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,categoria_ai,stato,tipo_documento,updated_at)values($1,$2,$3,'materiali','letta','TD01','2026-01-03T10:00:00Z')",[id(n),C,'SYN-CONCURRENT-'+n]);
+  const pidB=(await b.query('select pg_backend_pid()p')).rows[0].p,pidD=(await d.query('select pg_backend_pid()p')).rows[0].p;
+  const wait=async pids=>{for(let n=0;n<150;n++){const q=(await a.query("select count(*)::int n from pg_stat_activity where pid=any($1::int[])and wait_event='advisory'",[pids])).rows[0].n;if(q===pids.length)return;await new Promise(r=>setTimeout(r,10));}throw Error('Expected real advisory lock wait');};
+  const request=(x,f,account,version)=>x.query('select public.fattura_conto_generale_salva($1,$2,$3,null,$4)v',[C,id(f),account,version]).then(r=>({value:r.rows[0].v}),error=>({error}));
+  // A legacy cost editor may own the cost row first; finite SAVE must fail promptly,
+  // not wait while retaining invoice/company locks and create a reverse-order cycle.
+  const lockedVersion=(await b.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(27)])).rows[0].v.version;
+  await a.exec('begin');await a.query('select id from public.company_costs where id=$1 for update',[id(51)]);
+  await b.exec("set statement_timeout='1s'");let lockedOutcome=await request(b,27,id(200),lockedVersion);assert.equal(lockedOutcome.error?.code,'PT409');await a.exec('rollback');await b.exec("set statement_timeout='10s'");passed++;
+  let version=(await b.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(23)])).rows[0].v.version;
+  await a.exec('begin');await a.query("select pg_advisory_xact_lock(hashtextextended('contabilita-genera:'||$1::text,0))",[C]);let pending=request(b,23,id(200),version);await wait([pidB]);await a.exec('update public.qa_actor set cost=false');await a.exec('commit');let outcome=await pending;assert.equal(outcome.error?.code,'42501');passed++;
+  await a.exec('update public.qa_actor set cost=true');assert.equal((await a.query('select conto_generale_id from public.fatture_ricevute where id=$1',[id(23)])).rows[0].conto_generale_id,null);
+  await a.exec('begin');await a.query("select pg_advisory_xact_lock(hashtextextended('contabilita-genera:'||$1::text,0))",[C]);let p=request(b,23,id(200),version),q=request(d,23,id(107),version);await wait([pidB,pidD]);await a.exec('commit');let result=await Promise.all([p,q]);assert.equal(result.filter(x=>x.value).length,1);assert.equal(result.filter(x=>x.error?.code==='PT409').length,1);passed++;
+  version=(await b.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(24)])).rows[0].v.version;
+  const before=Number((await a.query('select count(*)n from public.qa_audit')).rows[0].n);await a.exec('begin');await a.query("select pg_advisory_xact_lock(hashtextextended('contabilita-genera:'||$1::text,0))",[C]);p=request(b,24,id(200),version);q=request(d,24,id(200),version);await wait([pidB,pidD]);await a.exec('commit');result=await Promise.all([p,q]);assert.equal(result.filter(x=>x.value?.invariata===false).length,1);assert.equal(result.filter(x=>x.value?.invariata===true).length,1);assert.equal(Number((await a.query('select count(*)n from public.qa_audit')).rows[0].n)-before,1);passed++;
+ }finally{await a.exec('rollback');await b.close();await d.close();}
+}
+
 console.log(JSON.stringify({passed,engine:embedded?'PGlite':'native PostgreSQL17',isolated:true,productionAccess:false,nativeGeneratorHash:'3015c220fc86b75e35e1b48d183373a4'}));
 }finally{await a.close();cl.stop();}

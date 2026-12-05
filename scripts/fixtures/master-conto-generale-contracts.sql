@@ -45,13 +45,13 @@ DO $actual$DECLARE c constant uuid:='ae130000-0000-4000-a000-000000000001';f con
  SELECT (x->>'id')::uuid INTO target FROM jsonb_array_elements(r->'conti')x WHERE x->>'codice'='30.06';
  IF target IS NULL OR(r->>'modificabile')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE Cost actor cannot read eligible account';END IF;
  BEGIN UPDATE public.fatture_ricevute SET conto_generale_id=target WHERE id=f;RAISE EXCEPTION 'EIC_COA_FIXTURE raw header change allowed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- r:=public.fattura_conto_generale_salva(c,f,target,NULL,(public.fattura_conto_generale_leggi(c,f)->>'version')::timestamptz);
+ r:=public.fattura_conto_generale_salva(c,f,target,NULL,(public.fattura_conto_generale_leggi(c,f)->>'version'));
  IF r->>'conto_generale_id'<>target::text OR(r->>'stornate')::int<>1 THEN RAISE EXCEPTION 'EIC_COA_FIXTURE posted Cost-only amendment failed %',r;END IF;
- r:=public.fattura_conto_generale_salva(c,f,target,NULL,(public.fattura_conto_generale_leggi(c,f)->>'version')::timestamptz);
+ r:=public.fattura_conto_generale_salva(c,f,target,NULL,(public.fattura_conto_generale_leggi(c,f)->>'version'));
  IF(r->>'invariata')::boolean IS NOT TRUE OR(r->>'stornate')::int<>0 THEN RAISE EXCEPTION 'EIC_COA_FIXTURE lost-response retry duplicated posting';END IF;
- BEGIN PERFORM public.fattura_conto_generale_salva(c,f,'ae130000-0000-4000-a000-000000000099',target,(public.fattura_conto_generale_leggi(c,f)->>'version')::timestamptz);RAISE EXCEPTION 'EIC_COA_FIXTURE invalid account allowed';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.fattura_conto_generale_salva(c,f,'ae130000-0000-4000-a000-000000000099',target,(public.fattura_conto_generale_leggi(c,f)->>'version'));RAISE EXCEPTION 'EIC_COA_FIXTURE invalid account allowed';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  r:=public.fattura_conto_generale_leggi(c,'ae130000-0000-4000-a000-000000000021');
- r:=public.fattura_conto_generale_salva(c,'ae130000-0000-4000-a000-000000000021',target,NULL,(r->>'version')::timestamptz);
+ r:=public.fattura_conto_generale_salva(c,'ae130000-0000-4000-a000-000000000021',target,NULL,(r->>'version'));
  IF(r->>'stornate')::int<>1 THEN RAISE EXCEPTION 'EIC_COA_FIXTURE mixed per-line amendment failed';END IF;
  IF public.contabilita_puo_scrivere(c)IS NOT FALSE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE generic accounting privilege leaked';END IF;
 END $actual$;
@@ -73,14 +73,14 @@ SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ae130000-0000-4000-a000-000000000011"}';SET LOCAL request.jwt.claim.sub='ae130000-0000-4000-a000-000000000011';SET LOCAL ROLE authenticated;
 DO $closed$DECLARE c constant uuid:='ae130000-0000-4000-a000-000000000001';f constant uuid:='ae130000-0000-4000-a000-000000000020';r jsonb;target uuid;BEGIN
  r:=public.fattura_conto_generale_leggi(c,f);SELECT(x->>'id')::uuid INTO target FROM jsonb_array_elements(r->'conti')x WHERE x->>'codice'='30.02';
- BEGIN PERFORM public.fattura_conto_generale_salva(c,f,target,(r->>'conto_generale_id')::uuid,(r->>'version')::timestamptz);RAISE EXCEPTION 'EIC_COA_FIXTURE closed exercise amended';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.fattura_conto_generale_salva(c,f,target,(r->>'conto_generale_id')::uuid,(r->>'version'));RAISE EXCEPTION 'EIC_COA_FIXTURE closed exercise amended';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  IF(public.fattura_conto_generale_leggi(c,f)->>'conto_generale_id')IS DISTINCT FROM(r->>'conto_generale_id')THEN RAISE EXCEPTION 'EIC_COA_FIXTURE closed-period failure changed header';END IF;
 END $closed$;
 RESET ROLE;
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ae130000-0000-4000-a000-000000000012"}';SET LOCAL request.jwt.claim.sub='ae130000-0000-4000-a000-000000000012';SET LOCAL ROLE authenticated;
 DO $readonly$DECLARE r jsonb;c constant uuid:='ae130000-0000-4000-a000-000000000001';f constant uuid:='ae130000-0000-4000-a000-000000000020';BEGIN
  r:=public.fattura_conto_generale_leggi(c,f);IF(r->>'modificabile')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE readonly picker enabled';END IF;
- BEGIN PERFORM public.fattura_conto_generale_salva(c,f,(r->'conti'->0->>'id')::uuid,(r->>'conto_generale_id')::uuid,(r->>'version')::timestamptz);RAISE EXCEPTION 'EIC_COA_FIXTURE readonly changed account';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.fattura_conto_generale_salva(c,f,(r->'conti'->0->>'id')::uuid,(r->>'conto_generale_id')::uuid,(r->>'version'));RAISE EXCEPTION 'EIC_COA_FIXTURE readonly changed account';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $readonly$;
 RESET ROLE;
 ROLLBACK;

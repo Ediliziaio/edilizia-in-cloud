@@ -10,7 +10,7 @@ La nuova scelta esplicita usa `fatture_ricevute.conto_generale_id`, distinto dal
 
 Per le aziende senza contabilità generale attiva rimane l'editor precedente. Errori di lettura o un piano attivo vuoto non riaprono quell'editor come ripiego. La lettura del conto corrente deve restare possibile anche quando il conto non è più selezionabile.
 
-La verifica aggregata in sola lettura ha confermato che Vulcano e CREA hanno la contabilità generale attiva e16 conti di costo disponibili ciascuna. Non è stato modificato alcun documento per preparare il collaudo.
+La verifica aggregata in sola lettura ha confermato che Vulcano e CREA hanno la contabilità generale attiva e 16 conti di costo disponibili ciascuna. Non è stato modificato alcun documento per preparare il collaudo.
 
 ## Confini del comando contabile
 
@@ -24,9 +24,9 @@ Costi condivisi, registrazioni attive multiple e periodi chiusi o stampati richi
 
 Il selettore conserva il valore autorevole dopo errore, conflitto o cambio fattura. La richiesta non viene presentata come salvata prima della risposta del server. Aggiornamento delle query finanziarie e segnale alle altre schede soltanto dopo successo. Il riepilogo usa lo stesso componente anche in sola lettura.
 
-Prove locali già concluse:11 test UI del selettore/editor precedente;35 controlli di riepilogo e refresh finanziario;12 controlli in browser reale su dati sintetici, inclusi ricerca, focus dentro il dialog, Escape, sola lettura e PT409. Nessuna richiesta a servizi esterni dal browser di collaudo. Il lint mirato non rileva nuovi errori; le segnalazioni pregresse restano nella baseline.
+Prove locali già concluse: 14 test UI del selettore/editor precedente; 35 controlli di riepilogo e refresh finanziario; 13 controlli in browser reale su dati sintetici, inclusi ricerca, focus dentro il dialog, Escape, sola lettura e PT409. Nessuna richiesta a servizi esterni dal browser di collaudo. Il lint mirato non rileva nuovi errori; le segnalazioni pregresse restano nella baseline.
 
-Queste prove non sostituiscono il PostgreSQL nativo, la ricostruzione completa di Auth/RLS/trigger, TypeScript, build e CI sul candidato finale. Non costituiscono un salvataggio di prova sulle aziende reali.
+Il controllo TypeScript locale del checkpoint ha concluso con 0 errori, senza aumentare la baseline. Le prime 26 prove funzionali e 30 prove delle guardie in PGlite sono passate; la prova PostgreSQL nativa e il replay restano vincolanti. Queste prove non sostituiscono il PostgreSQL nativo, la ricostruzione completa di Auth/RLS/trigger, TypeScript, build e CI sul candidato finale. Non costituiscono un salvataggio di prova sulle aziende reali.
 
 ## Rilascio e recupero
 
