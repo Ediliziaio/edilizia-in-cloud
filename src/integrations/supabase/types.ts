@@ -48692,6 +48692,8 @@ export type Database = {
       }
       email_templates: {
         Row: {
+          body_text: string
+          category: string
           company_id: string
           created_at: string
           created_by: string
@@ -48706,9 +48708,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          body_text?: string
+          category?: string
           company_id: string
           created_at?: string
-          created_by: string
+          created_by?: string
           folder?: string
           folder_id?: string | null
           html_content?: string
@@ -48720,6 +48724,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          body_text?: string
+          category?: string
           company_id?: string
           created_at?: string
           created_by?: string

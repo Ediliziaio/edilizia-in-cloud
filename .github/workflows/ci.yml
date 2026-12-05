@@ -112,6 +112,7 @@ jobs:
           src/test/ui/metricheFunzioniComplete.test.tsx
           src/test/ui/annullamentoRapportinoErrori.test.tsx
           src/test/ui/riordinoFasiAtomico.test.tsx
+          src/test/logic/emailTemplatesCompatSql.test.ts
           src/test/logic/channelMessagesCache.test.ts
           src/test/ui/chatUnreadSharedRealtime.test.tsx
           src/test/logic/internalChatSecurityContract.test.ts
