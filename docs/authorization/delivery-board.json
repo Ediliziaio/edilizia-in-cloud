@@ -1,10 +1,10 @@
 {
   "version": 1,
   "activeBlock": "operations",
-  "totalActions": 411,
+  "totalActions": 410,
   "totalResources": 92,
   "verifiedActions": 65,
-  "pendingActions": 346,
+  "pendingActions": 345,
   "blocks": [
     {
       "id": "checkpoint",
@@ -83,7 +83,7 @@
         "listino"
       ],
       "deliverable": "Clienti, pipeline e opportunità, preventivi/contratti, listini, sconti e provvigioni con ambiti distinti.",
-      "total": 78,
+      "total": 77,
       "verified": 0
     },
     {
@@ -145,7 +145,7 @@
       "id": "clienti",
       "label": "Clienti e contatti",
       "block": "sales",
-      "total": 15,
+      "total": 14,
       "verified": 0
     },
     {
@@ -1702,7 +1702,7 @@
       "resource": "Contatti CRM",
       "group": "clienti",
       "block": "sales",
-      "total": 7,
+      "total": 6,
       "verified": 0,
       "actions": [
         {
@@ -1732,12 +1732,6 @@
         {
           "id": "can_view_marketing_contacts.5",
           "label": "Importare contatti",
-          "state": "pending",
-          "contract": null
-        },
-        {
-          "id": "can_view_marketing_contacts.6",
-          "label": "Archiviare contatto",
           "state": "pending",
           "contract": null
         },

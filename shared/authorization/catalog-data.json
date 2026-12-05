@@ -2172,18 +2172,6 @@
     "readOnlyBlocked": true
   },
   {
-    "id": "can_view_marketing_contacts.6",
-    "resource": "Contatti CRM",
-    "label": "Archiviare contatto",
-    "area": "CRM e vendite",
-    "legacyView": "canViewMarketingContacts",
-    "legacyEdit": "canEditMarketingContacts",
-    "mutation": true,
-    "legacySource": null,
-    "scopeRule": null,
-    "readOnlyBlocked": true
-  },
-  {
     "id": "can_view_marketing_contacts.7",
     "resource": "Contatti CRM",
     "label": "Eliminare contatto consentito",

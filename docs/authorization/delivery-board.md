@@ -1,6 +1,6 @@
 # Stato verificabile del piano permessi
 
-Catalogo: **411 azioni, 92 risorse**. Contratti certificati: **65/411**.
+Catalogo: **410 azioni, 92 risorse**. Contratti certificati: **65/410**.
 
 Generato da catalogo e registro dei contratti. «In bozza» comprende anche codice già scritto e testato ma con superfici ancora aperte.
 
@@ -10,7 +10,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | 2. Finanza e amministrazione | 54 | 5 |
 | 3. Comunicazioni e documenti | 57 | 20 |
 | 4. Organizzazione, configurazioni e accessi | 107 | 19 |
-| 5. Clienti, vendite e listini | 78 | 0 |
+| 5. Clienti, vendite e listini | 77 | 0 |
 | 6. Automazioni e AI | 18 | 0 |
 
 | Area | Azioni | Certificate |
@@ -21,7 +21,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Magazzino e mezzi | 15 | 0 |
 | Assistenza e manutenzione | 15 | 0 |
 | Sicurezza e subappalti | 13 | 0 |
-| Clienti e contatti | 15 | 0 |
+| Clienti e contatti | 14 | 0 |
 | Opportunità e preventivi | 42 | 0 |
 | SMS, WhatsApp e reputazione | 11 | 0 |
 | Email, caselle e mittenti | 21 | 17 |
@@ -85,7 +85,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Portale corsi (gestione) | 5 | In bozza (0/5) |
 | Dashboard Call Center | 3 | In bozza (0/3) |
 | Dashboard Marketing | 2 | In bozza (0/2) |
-| Contatti CRM | 7 | In bozza (0/7) |
+| Contatti CRM | 6 | In bozza (0/6) |
 | Opportunità | 8 | In bozza (0/8) |
 | Preventivi | 9 | In bozza (0/9) |
 | Approva Sconti | 2 | In bozza (0/2) |

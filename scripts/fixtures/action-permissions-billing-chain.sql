@@ -49,7 +49,7 @@ SELECT set_config('request.jwt.claim.sub','af300000-0000-4000-a000-000000000011'
 SET LOCAL ROLE authenticated;
 DO $delegation_and_native_commands$
 DECLARE c constant uuid:='af300000-0000-4000-a000-000000000001';changes jsonb;r jsonb;d uuid;v bigint;refused boolean:=false;
- data jsonb:='{"tipo":"fattura","cliente_snapshot":{"ragione_sociale":"Synthetic customer"},"righe":[{"descrizione":"Native service","quantita":1,"prezzo_unitario":100,"aliquota_iva":"22","imponibile":100,"imposta":22,"totale_riga":122}],"subtotale":100,"imponibile_totale":100,"iva_totale":22,"totale_documento":122,"totale_da_pagare":122,"data_emissione":"2026-01-03"}';
+ data jsonb:='{"tipo":"fattura","cliente_snapshot":{"ragione_sociale":"Synthetic customer","codice_fiscale":"RSSMRA80A01H501U"},"righe":[{"descrizione":"Native service","quantita":1,"prezzo_unitario":100,"aliquota_iva":"22","imponibile":100,"imposta":22,"totale_riga":122}],"subtotale":100,"imponibile_totale":100,"iva_totale":22,"totale_documento":122,"totale_da_pagare":122,"data_emissione":"2026-01-03"}';
 BEGIN
  SELECT jsonb_object_agg('can_view_billing.'||n,jsonb_build_object('decision','allow','scope','company')) INTO changes FROM generate_series(1,9)n;
  r:=public.authorization_save_user(c,'af300000-0000-4000-a000-000000000012',0,'{}',changes);
