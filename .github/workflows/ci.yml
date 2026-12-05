@@ -713,6 +713,13 @@ jobs:
           node scripts/test-permessi-dettagliati.mjs
           node scripts/test-sola-lettura-dati.mjs
 
+      - name: Verify published QR compatibility
+        if: matrix.group == 'access'
+        run: >-
+          bunx vitest run --maxWorkers=1
+          src/test/logic/publicQrClient.test.ts
+          src/test/logic/publicQrResolutionDatabase.test.ts
+
       - name: Run conflict, WhatsApp scheduling and database memory regressions
         if: matrix.group == 'access'
         run: >-
