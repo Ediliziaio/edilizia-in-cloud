@@ -324,3 +324,10 @@ La1008 resta NON applicata. Il solo ponte0750 è online lato server, verificato 
 
 
 Controllo aggiuntivo multi-azienda QR: il client usa esclusivamente `usePermissions().isAdmin` e i permessi dell'azienda selezionata; rimosso il ripiego sul ruolo amministratore principale di un'altra azienda. Conservata la modifica per l'amministratore effettivo, nessun comando di scrittura per il solo visualizzatore di un'altra azienda e nessun ingresso senza accesso locale.47 test UI/compatibilità PASS, lint zero errori. Nessun cambiamento alle decisioni server o ai dati delle persone.
+
+
+### Chiusura del rilascio compatibile QR
+
+Main48703b021: run47459725580 SUCCESS20/20, incluso il deploy del frontend verificato. Prova browser sul dominio pubblico eseguita dopo il deploy con profilo isolato e token volutamente lungo513 caratteri, rifiutato prima di qualsiasi lettura/scansione reale: pagina200, nuovaRPC200 con disponibile=false, asset `/assets-cb3/DynamicQrRedirect-BXuhZJa3.js`, `Cache-Control: no-cache, no-store, must-revalidate`, nessun errore di pagina. Nessun login o modifica a dati di persone/aziende. Risultato locale: `public-qr-deployed-result.json` nella cartella delle prove.
+
+CI31 conclusa:16 verifiche autonome PASS. L'accesso ha858 test PASS in44 suite,36 prove native quantità,29 HR,32 QR e113 controlliHTTP; il solo gate di copertura blocca il commit congelato10163b88d a13/410 come previsto. La successiva registrazione QR porta il candidato a19/410; è stata verificata localmente sulle readiness reali con32 prove native e94 test mirati. Il successivo caso UI multi-azienda ha47 prove verdi. Questi aggiustamenti non costituiscono una CI finale dell'intero modello. Il ramo correntec99566afb resta non pubblicato;391 azioni sono ancora da completare e prima del rilascio completo servono controllo esatto del candidato e nuova baseline delle aziende.
