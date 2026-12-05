@@ -7,6 +7,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import textwrap
+import subprocess
+import tempfile
+import json
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,10 +44,96 @@ class ActivationRunnerContract(unittest.TestCase):
         self.assertEqual(namespace['source'].count('metadata.update(arcore_diagnostics(result.stderr))'), 1)
 
     def test_fixture_verbosity_is_a_real_psql_command(self):
-        hook = ast.parse(textwrap.dedent(prepare_runner()['hook']))
-        call = next(node for node in ast.walk(hook) if isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Name) and node.func.id == 'sql')
+        tree = ast.parse(RUNNER.read_text())
+        suite = next(node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='run_financial_contracts')
+        call = next(node for node in ast.walk(suite) if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='sql')
         self.assertEqual(call.args[0].left.value, '\\set VERBOSITY verbose\n')
+
+    def test_all_actual_financial_fixtures_are_isolated_and_the_psql_adapter_is_fresh(self):
+        namespace=prepare_runner()
+        namespace['assert_isolated_psql_runner'](namespace['CANONICAL'].read_text())
+        hook=ast.parse(textwrap.dedent(namespace['hook']))
+        call=next(n for n in ast.walk(hook)if isinstance(n,ast.Call)and isinstance(n.func,ast.Name)and n.func.id=='run_financial_contracts')
+        fixtures=eval(compile(ast.Expression(call.args[1]),'<fixture-list>','eval'),{'Path':Path,'ROOT':ROOT,'ARCORE_ACTIVATION_FIXTURE':str(namespace['FIXTURE'])})
+        self.assertEqual(len(fixtures),9)
+        self.assertEqual(len(set(fixtures)),9)
+        for fixture in fixtures:
+            namespace['assert_rollback_fixture'](fixture.read_text())
+        with self.assertRaises(RuntimeError):
+            namespace['assert_isolated_psql_runner'](namespace['CANONICAL'].read_text().replace('ON_ERROR_STOP=1','ON_ERROR_STOP=0'))
+
+    def test_transaction_guard_understands_literals_blocks_comments_and_rejects_escape(self):
+        guard=prepare_runner()['assert_rollback_fixture']
+        guard("-- BEGIN fake\nBEGIN; /* nested /* COMMIT; */ */ DO $check$ BEGIN RAISE NOTICE 'COMMIT;'; END $check$; SAVEPOINT prior; ROLLBACK TO SAVEPOINT prior; RELEASE SAVEPOINT prior; ROLLBACK;")
+        for text in ["SELECT 1;ROLLBACK;","BEGIN;SELECT 1;","BEGIN;COMMIT;ROLLBACK;","BEGIN;END;ROLLBACK;","BEGIN;PREPARE TRANSACTION 'escape';ROLLBACK;","BEGIN;ROLLBACK;BEGIN;ROLLBACK;","BEGIN;ROLLBACK;SELECT 1;","BEGIN;\\connect other;ROLLBACK;","BEGIN;DO $$unclosed;ROLLBACK;","BEGIN;/*unclosed ROLLBACK;"]:
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):guard(text)
+
+    def test_collects_multiple_failures_runs_every_isolated_fixture_then_fails_without_partial_pass(self):
+        namespace=prepare_runner();calls=[];output=io.StringIO()
+        with tempfile.TemporaryDirectory()as directory:
+            fixtures=[]
+            for i,name in enumerate(('master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql'),1):
+                fixture=Path(directory)/name;fixture.write_text('BEGIN;SELECT '+str(i)+';ROLLBACK;');fixtures.append(fixture)
+            def sql(body):
+                calls.append(body)
+                if 'SELECT 1;'in body or 'SELECT 3;'in body:
+                    raise subprocess.CalledProcessError(1,'psql',stderr='ERROR: 42501: secret-DO-NOT-PRINT\nCONTEXT: hidden-query-DO-NOT-PRINT')
+                return SimpleNamespace(stdout='')
+            with contextlib.redirect_stdout(output),self.assertRaisesRegex(RuntimeError,'2 of 3'):
+                namespace['run_financial_contracts'](sql,fixtures)
+        self.assertEqual(len(calls),3)
+        rows=[json.loads(line)for line in output.getvalue().splitlines()]
+        self.assertEqual([r['fixture']for r in rows],['master-oda-contracts.sql','master-bank-imported-budget-contracts.sql'])
+        self.assertTrue(all(r['ok']is False and r['sqlstate']=='42501'for r in rows))
+        self.assertNotIn('DO-NOT-PRINT',output.getvalue())
+        self.assertNotIn('synthetic_primary_error',output.getvalue())
+
+    def test_diagnostic_lookup_failure_does_not_skip_the_next_fixture_or_emit_sql(self):
+        namespace=prepare_runner();attempts=[];output=io.StringIO()
+        with tempfile.TemporaryDirectory()as directory:
+            fixtures=[]
+            for i,name in enumerate(('master-oda-contracts.sql','master-imported-payments-contracts.sql'),1):
+                f=Path(directory)/name;f.write_text('BEGIN;SELECT '+str(i)+';ROLLBACK;');fixtures.append(f)
+            def sql(body):
+                if body.startswith('\\pset'):
+                    raise subprocess.CalledProcessError(1,'psql',stderr='lookup-secret-DO-NOT-PRINT')
+                attempts.append(body)
+                if 'SELECT 1;'in body:
+                    raise subprocess.CalledProcessError(1,'psql',stderr='ERROR: P0001: EIC_MASTER_ODA_ATOMICITY\nCONTEXT: PL/pgSQL function commercial_rls_rpc_123(uuid) line 1 at SQL statement\nQUERY: secret-DO-NOT-PRINT')
+                return SimpleNamespace(stdout='')
+            with contextlib.redirect_stdout(output),self.assertRaisesRegex(RuntimeError,'1 of 2'):
+                namespace['run_financial_contracts'](sql,fixtures)
+        self.assertEqual(len(attempts),2)
+        row=json.loads(output.getvalue())
+        self.assertEqual(row['contract'],'EIC_MASTER_ODA_ATOMICITY')
+        self.assertEqual(row['synthetic_routines'],['commercial_rls_rpc_123'])
+        self.assertEqual(row['synthetic_rpc_sources'],[])
+        self.assertNotIn('DO-NOT-PRINT',output.getvalue())
+
+    def test_unproven_fixture_aborts_before_any_execution_and_no_success_is_emitted(self):
+        namespace=prepare_runner();calls=[];output=io.StringIO()
+        with tempfile.TemporaryDirectory()as directory:
+            first=Path(directory)/'master-oda-contracts.sql';first.write_text('BEGIN;SELECT 1;ROLLBACK;')
+            second=Path(directory)/'master-imported-payments-contracts.sql';second.write_text('BEGIN;COMMIT;ROLLBACK;')
+            with contextlib.redirect_stdout(output),self.assertRaisesRegex(RuntimeError,'isolation not proven'):
+                namespace['run_financial_contracts'](calls.append,[first,second])
+        self.assertEqual(calls,[])
+        self.assertEqual(json.loads(output.getvalue())['contract'],'fixture_isolation_not_proven')
+
+    def test_empty_collection_cannot_produce_a_green_run(self):
+        calls=[]
+        with self.assertRaisesRegex(RuntimeError,'list is empty'):
+            prepare_runner()['run_financial_contracts'](calls.append,[])
+        self.assertEqual(calls,[])
+
+    def test_failed_collection_prevents_hook_success(self):
+        namespace=prepare_runner();output=io.StringIO()
+        def fail(*args):raise RuntimeError('bounded failure')
+        context={'run_financial_contracts':fail,'sql':None,'Path':Path,'ROOT':ROOT,'ARCORE_ACTIVATION_FIXTURE':str(namespace['FIXTURE']),'json':json}
+        with contextlib.redirect_stdout(output),self.assertRaisesRegex(RuntimeError,'bounded failure'):
+            exec(compile(textwrap.dedent(namespace['hook']),'<exact-hook>','exec'),context)
+        self.assertEqual(output.getvalue(),'')
 
     def test_margin_contract_reports_only_code_and_routine(self):
         diagnose = prepare_runner()['arcore_diagnostics']
