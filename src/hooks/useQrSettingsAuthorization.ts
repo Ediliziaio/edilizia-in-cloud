@@ -2,17 +2,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useActionPermissions } from "@/contexts/ActionPermissionsContext";
 import { QR_SETTINGS_ACTIONS } from "@/lib/authorization/qrSettingsAccess";
 
-export function useQrSettingsAuthorization(legacyAdministrator = false) {
+export function useQrSettingsAuthorization() {
   const p = usePermissions();
   const { decide, loading: verificationPending } = useActionPermissions();
   const nativeRead =
-    p.isAdmin ||
-    legacyAdministrator ||
-    p.canViewSettingsOrders ||
-    p.canEditSettingsOrders;
-  const nativeWrite =
-    !p.solaLettura &&
-    (p.isAdmin || legacyAdministrator || p.canEditSettingsOrders);
+    p.isAdmin || p.canViewSettingsOrders || p.canEditSettingsOrders;
+  const nativeWrite = !p.solaLettura && (p.isAdmin || p.canEditSettingsOrders);
   const allowed = (id: string, legacy: boolean, write = false) =>
     !p.isLoading &&
     !p.actionPolicyInvalid &&

@@ -22,6 +22,7 @@ const AZIENDA = "az-1";
 
 const state = vi.hoisted(() => ({
   role: "staff",
+  currentAdmin: false,
   edit: false,
   view: true,
   readonly: false,
@@ -49,7 +50,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
-    isAdmin: false,
+    isAdmin: state.currentAdmin,
     isLoading: false,
     canEditSettingsOrders: state.edit,
     canViewSettingsOrders: state.view,
@@ -196,7 +197,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   Object.assign(state, {
-    role: "staff", edit: false, view: true, readonly: false, pending: false, rules: {}, qrPage: null,
+    role: "staff", currentAdmin: false, edit: false, view: true, readonly: false, pending: false, rules: {}, qrPage: null,
     qrs: [qr()], scansioni: [], fornitori: [], articoli: [], righeRicerca: [],
     erroreLettura: null as unknown, erroreScrittura: null as unknown, erroreRicerca: null as unknown,
   });
@@ -241,14 +242,39 @@ describe("QR & Codici: chi può solo consultare", () => {
     expect(screen.queryByRole("note")).toBeNull();
   });
 
-  it("l'amministratore di ruolo modifica anche senza il permesso granulare", async () => {
+  it("l'amministratore dell'azienda selezionata modifica anche senza il permesso granulare", async () => {
     state.role = "company_admin";
+    state.currentAdmin = true;
     state.edit = false;
     state.view = false;
     apri();
     expect(await screen.findByText("QR cantiere Rossi")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Nuovo QR" })).toBeInTheDocument();
     expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("il ruolo amministratore in un'altra azienda non supera la sola visualizzazione corrente", async () => {
+    state.role = "company_admin";
+    state.currentAdmin = false;
+    state.view = true;
+    state.edit = false;
+    apri();
+    expect(await screen.findByText("QR cantiere Rossi")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nuovo QR" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Modifica QR cantiere Rossi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Archivia QR cantiere Rossi" })).toBeNull();
+    expect(state.scritture).toHaveLength(0);
+  });
+
+  it("il ruolo amministratore principale non apre QR nell'azienda corrente senza accesso", async () => {
+    state.role = "company_admin";
+    state.currentAdmin = false;
+    state.view = false;
+    state.edit = false;
+    apri();
+    expect(await screen.findByText("Cruscotto")).toBeInTheDocument();
+    expect(screen.queryByText("QR cantiere Rossi")).toBeNull();
+    expect(state.scritture).toHaveLength(0);
   });
 
   it("senza nessun permesso di vista non mostra niente e rimanda al cruscotto", async () => {

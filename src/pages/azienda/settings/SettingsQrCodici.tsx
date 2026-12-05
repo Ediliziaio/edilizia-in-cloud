@@ -1726,12 +1726,9 @@ function ActionDescription({ action, rows }: { action: UiAction; rows: RawMatchR
 
 export default function SettingsQrCodici() {
   const t = useT();
-  const { role } = useAuth();
   const permissions = usePermissions();
   const navigate = useNavigate();
-  const access = useQrSettingsAuthorization(
-    role === "company_admin" || role === "super_admin",
-  );
+  const access = useQrSettingsAuthorization();
   const [tab, setTab] = useState("dinamici");
   const pendingGrant = QR_SETTINGS_ACTIONS.some(
     (id) => permissions.actionPolicy?.actions[id]?.decision === "allow",
