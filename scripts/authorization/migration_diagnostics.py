@@ -15,6 +15,27 @@ FILES = frozenset((
     '20290810122500_action_permissions_order_status.sql',
 ))
 
+READ_FILE='20290810125000_action_permissions_order_reads.sql'
+
+def order_read_catalog_query():
+    return r"""\pset format unaligned
+\pset tuples_only on
+BEGIN READ ONLY;SET LOCAL statement_timeout='3s';
+SELECT json_build_object(
+ 'visibility_md5',(SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('private.office_visible_order(uuid)')),
+ 'view_md5',md5(pg_get_viewdef('public.orders_visibili'::regclass,true)),
+ 'raw_md5',(SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||to_regprocedure('public.commesse_importi_finanziari(uuid,uuid[])')::oid::text),
+ 'rls_md5',(SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||to_regprocedure('public.commesse_importi_finanziari(uuid,uuid[])')::oid::text));
+ROLLBACK;"""
+
+def order_read_catalog_diagnostics(stdout):
+    try:
+        value=json.loads(stdout.strip())
+        if not isinstance(value,dict) or set(value)!={'visibility_md5','view_md5','raw_md5','rls_md5'}:return {}
+        if any(v is not None and not(isinstance(v,str)and re.fullmatch('[0-9a-f]{32}',v,flags=re.ASCII))for v in value.values()):return {}
+        return {'orders_read_catalog':value}
+    except(ValueError,TypeError):return {}
+
 def order_rpc_catalog_query():
     rows = ','.join("('%s')" % signature for signature in SIGNATURES)
     return r"""\pset format unaligned

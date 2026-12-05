@@ -1,8 +1,15 @@
 import json
 import unittest
-from scripts.authorization.migration_diagnostics import SIGNATURES,order_rpc_catalog_query,order_rpc_catalog_diagnostics
+from scripts.authorization.migration_diagnostics import SIGNATURES,order_rpc_catalog_query,order_rpc_catalog_diagnostics,order_read_catalog_query,order_read_catalog_diagnostics
 
 class OrderMetadataDiagnostics(unittest.TestCase):
+    def test_read_probe_only_returns_four_reviewed_hashes(self):
+        value=dict(visibility_md5='a'*32,view_md5='b'*32,raw_md5='c'*32,rls_md5=None)
+        self.assertEqual(order_read_catalog_diagnostics(json.dumps(value)),{'orders_read_catalog':value})
+        for altered in [dict(value,raw_md5='DO-NOT-PRINT'),dict(value,source='DO-NOT-PRINT'),list(value)]:
+            self.assertEqual(order_read_catalog_diagnostics(json.dumps(altered)),{})
+        self.assertNotIn('pg_get_functiondef',order_read_catalog_query())
+        self.assertNotIn('SELECT * FROM public',order_read_catalog_query())
     def rows(self):
         return [dict(signature=s,dispatcher_definer=False,raw_definer=True,body_md5='a'*32,raw_md5='b'*32,dispatch_mask='1111') for s in SIGNATURES]
     def test_only_the_five_fixed_dispatchers_are_returned(self):
