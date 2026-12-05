@@ -156,7 +156,7 @@ SET LOCAL session_replication_role=replica;
 INSERT INTO public.quotes(id,company_id,quote_number,status,created_by,customer_id,subtotal,total,vat_amount,client_name,client_email,indirizzo_lavori)
  VALUES('af210000-0000-4000-a000-000000000050','af210000-0000-4000-a000-000000000001','LAB-ACCEPTED','accettata',
  'af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000012',100,122,22,'Synthetic Customer','order-customer@example.test','Synthetic quote site');
-INSERT INTO public.quote_items(id,quote_id,company_id,name,item_type,item_category,quantity,line_total,unit_of_measure,prezzo_acquisto)
+INSERT INTO public.quote_items(id,quote_id,company_id,name,item_type,item_category,quantity,unit_price,unit_of_measure,prezzo_acquisto)
  VALUES('af210000-0000-4000-a000-000000000051','af210000-0000-4000-a000-000000000050','af210000-0000-4000-a000-000000000001','Synthetic installation','service','posa',1,100,'ore',20);
 SET LOCAL session_replication_role=origin;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2';

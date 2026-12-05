@@ -409,7 +409,8 @@ beforeAll(async () => {
    ADD COLUMN client_company text,ADD COLUMN client_address text,ADD COLUMN indirizzo_lavori text,ADD COLUMN tipo_lavoro text,
    ADD COLUMN opportunity_id uuid,ADD COLUMN updated_at timestamptz;
   CREATE TABLE public.quote_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),quote_id uuid,name text,description text,item_type text,item_category text,
-   is_optional boolean DEFAULT false,quantity numeric DEFAULT 1,line_total numeric DEFAULT 0,sort_order integer DEFAULT 0,unit_of_measure text,
+   is_optional boolean DEFAULT false,quantity numeric DEFAULT 1,unit_price numeric DEFAULT 0,discount_percent numeric DEFAULT 0,
+   line_total numeric GENERATED ALWAYS AS (round(quantity*unit_price*(1-coalesce(discount_percent,0)/100),2)) STORED,sort_order integer DEFAULT 0,unit_of_measure text,
    prezzo_acquisto numeric DEFAULT 0,tariffa_id uuid,custom_field_values jsonb,codice_prezzario text);
   CREATE TABLE public.order_work_phases(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,name text,position integer,notes text,importo_venduto numeric);
   CREATE TABLE public.order_work_subphases(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),phase_id uuid,name text,position integer,peso numeric);
@@ -421,7 +422,7 @@ beforeAll(async () => {
   INSERT INTO public.quotes(id,company_id,quote_number,client_name,client_email,indirizzo_lavori) VALUES
   ('ff280000-0000-4000-8000-000000000001','${A}','LAB-QUOTE','Cliente iniziale','quote@example.test','Sito dal preventivo'),
   ('ff280000-0000-4000-8000-000000000002','${B}','FOREIGN-QUOTE','Privato','foreign@example.test','Altro sito');
-  INSERT INTO public.quote_items(quote_id,name,item_type,item_category,quantity,line_total,unit_of_measure,prezzo_acquisto) VALUES
+  INSERT INTO public.quote_items(quote_id,name,item_type,item_category,quantity,unit_price,unit_of_measure,prezzo_acquisto) VALUES
   ('ff280000-0000-4000-8000-000000000001','Posa sintetica','service','posa',1,100,'ore',20);
   `);
   await db.exec(
