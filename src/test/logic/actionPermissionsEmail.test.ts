@@ -10,6 +10,7 @@ import {
 import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
 import native from "../fixtures/authorization-email-native.json";
 import mailbox from "../fixtures/authorization-personal-mailbox-native.json";
+import { authorizationEmailDependencies } from "../fixtures/authorizationEmailDependencies";
 
 let db: PGlite;
 const M = "ef500000-0000-4000-8000-000000000001",
@@ -237,6 +238,24 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(authorizationEmailDependencies(A, U, M));
+  for (const table of [
+    "company_email_preferences", "company_email_domains", "email_regole", "mittenti_noti", "sequenze", "sequenze_esecuzioni", "sequenze_invii",
+    "email_documento_estratto", "email_ddt_carico", "email_scadenza_bozza", "email_opportunita_bozza",
+    "email_evento_bozza", "email_collegamenti", "email_delivery_log", "email_logs", "deliverability_metriche",
+  ]) {
+    await db.exec(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT,INSERT,UPDATE,DELETE ON public.${table} TO authenticated;
+      CREATE POLICY native_company ON public.${table} FOR ALL TO authenticated
+      USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());`);
+  }
+  await db.exec(`ALTER TABLE public.email_attachments ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.email_inbox_labels ENABLE ROW LEVEL SECURITY;
+    GRANT SELECT,INSERT,UPDATE,DELETE ON public.email_attachments,public.email_inbox_labels TO authenticated;
+    CREATE POLICY native_attachment ON public.email_attachments FOR ALL TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
+    CREATE POLICY native_label ON public.email_inbox_labels FOR ALL TO authenticated USING(true) WITH CHECK(true);`);
+  await db.exec(readFileSync("supabase/migrations/20290810180000_action_permissions_email_boundaries.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql", "utf8"));
   await db.exec(`CREATE TABLE private.email_snapshot_probe(n integer);
    ALTER FUNCTION private.authorization_build_snapshot(uuid,uuid) RENAME TO email_snapshot_original;
    CREATE FUNCTION private.authorization_build_snapshot(_user uuid,_company uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN INSERT INTO private.email_snapshot_probe VALUES(1);RETURN private.email_snapshot_original(_user,_company);END$$;
@@ -246,6 +265,131 @@ afterAll(async () => {
   await db?.close();
 });
 describe("personal email permission overlays", () => {
+  it("keeps existing label reading independent from the permission to edit labels", run(async () => {
+    await query("INSERT INTO public.email_labels(id,company_id,user_id) VALUES($1,$2,$3)",[M,A,U]);
+    await query("INSERT INTO public.email_inbox_labels(inbox_id,label_id) VALUES($1,$1)",[M]);
+    await rule({"email_operativa.7":"deny"});
+    expect(await value("SELECT count(*) FROM public.email_inbox_labels")).toBe(1);
+    expect((await query("DELETE FROM public.email_inbox_labels RETURNING inbox_id")).rows).toHaveLength(0);
+    await rule({"email_operativa.2":"deny"});
+    expect(await value("SELECT count(*) FROM public.email_inbox_labels")).toBe(0);
+  }));
+  it("rechecks document actions from the persisted procurement outbox, keeping ordinary mail independent", run(async () => {
+    await query("UPDATE public.email_outbox SET procurement_context=jsonb_build_object('tipo','rdo','id',$1::text,'documento','{}'::jsonb) WHERE id=$2",[M,O]);
+    await rule({"email_documenti.2":"deny"});
+    await db.exec("RESET ROLE;SET LOCAL ROLE service_role");
+    expect(await value("SELECT public.authorization_email_delivery_check($1,$2)",[A,O])).toBe(false);
+    await actor();
+    for (const sql of ["UPDATE public.email_outbox SET status='queued' WHERE id=$1", "UPDATE public.email_outbox SET procurement_context=NULL WHERE id=$1"]) {
+      await db.exec("SAVEPOINT procurement_send");
+      await expect(query(sql,[O])).rejects.toMatchObject({code:"42501"});
+      await db.exec("ROLLBACK TO procurement_send;RELEASE procurement_send");
+    }
+    await rule({"email_documenti.1":"deny", "email_documenti.2":"deny"});
+    // A native personal message without a document retains its own draft route.
+    expect((await query("INSERT INTO public.email_outbox(company_id,user_id,status) VALUES($1,$2,'draft') RETURNING id",[A,U])).rows).toHaveLength(1);
+  }));
+  it("preserves the native procurement tenant check before an email grant", run(async () => {
+    await db.exec("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('email_documenti.1','email_documenti.2')");
+    await query("INSERT INTO public.supplier_rfqs VALUES($1,$2)",[O,B]);
+    await rule({"email_documenti.1":"allow","email_documenti.2":"allow"});
+    await db.exec("SAVEPOINT procurement_native");
+    await expect(query("UPDATE public.email_outbox SET procurement_context=jsonb_build_object('tipo','rdo','id',$1::text,'documento','{}'::jsonb) WHERE id=$1",[O])).rejects.toMatchObject({message:"Richiesta non accessibile"});
+    await db.exec("ROLLBACK TO procurement_native;RELEASE procurement_native");
+  }));
+  it("retains the real native sequence state command and fences its privileged write after revocation", run(async () => {
+    await db.exec("CREATE OR REPLACE FUNCTION public.is_email_staff_interno() RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$");
+    await query("INSERT INTO public.sequenze_esecuzioni(id,company_id,stato) VALUES($1,$2,'attiva')",[M,A]);
+    await actor();
+    expect(await value("SELECT stato FROM public.sequenza_esecuzione_stato($1,'in_pausa')",[M])).toBe("in_pausa");
+    await rule({"email_operativa.11":"deny"});
+    await db.exec("SAVEPOINT sequence_write");
+    await expect(query("SELECT * FROM public.sequenza_esecuzione_stato($1,'attiva')",[M])).rejects.toMatchObject({code:"42501"});
+    await db.exec("ROLLBACK TO sequence_write;RELEASE sequence_write;RESET ROLE");
+    expect(await value("SELECT stato FROM public.sequenze_esecuzioni WHERE id=$1",[M])).toBe("in_pausa");
+  }));
+  it("blocks the actual native document/cleanup commands before their side effects", run(async () => {
+    await query("INSERT INTO public.email_ddt_carico(id,company_id,stato) VALUES($1,$2,'bozza')",[M,A]);
+    await rule({"email_operativa.10":"deny", "email_operativa.8":"deny"});
+    for (const sql of ["SELECT public.conferma_carico_ddt($1,NULL)","SELECT public.bonifica_archivia_categoria($1::text)"]) {
+      await db.exec("SAVEPOINT internal_write");
+      await expect(query(sql,[M])).rejects.toMatchObject({code:"42501"});
+      await db.exec("ROLLBACK TO internal_write;RELEASE internal_write");
+    }
+  }));
+  it("keeps native document history without marketing visibility and denies only the document receipt action", run(async () => {
+    await query("UPDATE public.staff_permissions SET can_view_marketing_email=false WHERE user_id=$1 AND company_id=$2", [U,A]);
+    await actor();
+    expect(await value("SELECT count(*) FROM public.documento_email_storico($1)", [M])).toBe(1);
+    await rule({ "email_documenti.3": "deny" });
+    expect(await value("SELECT count(*) FROM public.documento_email_storico($1)", [M])).toBe(0);
+  }));
+  it("retains the native billing/document gate even when the email action allows", run(async () => {
+    await db.exec("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='email_documenti.3'");
+    await query("UPDATE public.staff_permissions SET can_view_billing=false WHERE user_id=$1 AND company_id=$2", [U,A]);
+    await rule({ "email_documenti.3": "allow" });
+    await db.exec("SAVEPOINT document_gate");
+    await expect(query("SELECT * FROM public.documento_email_storico($1)", [M])).rejects.toMatchObject({code:"42501"});
+    await db.exec("ROLLBACK TO document_gate;RELEASE document_gate");
+  }));
+  it("distinguishes connecting a new OAuth address from reconnecting a personal address", run(async () => {
+    await query("UPDATE public.email_oauth_connections SET provider='gmail',email_address='existing@example.test' WHERE user_id=$1",[U]);
+    await rule({ "email_caselle.2": "deny" });
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT public.authorization_email_connection_check($1,$2,'gmail',NULL)",[A,U])).toBe(true);
+    expect(await value("SELECT public.authorization_email_connection_check($1,$2,'gmail','existing@example.test')",[A,U])).toBe(true);
+    expect(await value("SELECT public.authorization_email_connection_check($1,$2,'gmail','new@example.test')",[A,U])).toBe(false);
+    await query("UPDATE public.email_oauth_connections SET provider='gmail',email_address='other@example.test' WHERE user_id<>$1",[U]);
+    expect(await value("SELECT public.authorization_email_connection_check($1,$2,'gmail','other@example.test')",[A,U])).toBe(false);
+  }));
+  it("blocks denied manual OAuth writes atomically while the original automatic refresh stays usable", run(async () => {
+    await query("UPDATE public.email_oauth_connections SET provider='gmail',email_address='existing@example.test' WHERE user_id=$1",[U]);
+    await rule({ "email_caselle.3": "deny" });
+    await db.exec("RESET ROLE;SET LOCAL ROLE service_role;SAVEPOINT manual_oauth");
+    await expect(query("SELECT public.authorization_email_oauth_connect($1,$2,'gmail','existing@example.test','manual-token',NULL,now(),'{}')",[A,U])).rejects.toMatchObject({code:"42501"});
+    await db.exec("ROLLBACK TO manual_oauth;RELEASE manual_oauth");
+    expect(await value("SELECT public.email_oauth_upsert_connection($1,$2,'gmail','existing@example.test','automatic-refresh',NULL,now(),'{}')",[A,U])).toBeTruthy();
+  }));
+  it("keeps the manual OAuth command and check unavailable to authenticated callers", run(async () => {
+    await actor();
+    expect(await value("SELECT has_function_privilege(current_user,'public.authorization_email_oauth_connect(uuid,uuid,text,text,text,text,timestamptz,text[])','execute')")).toBe(false);
+    expect(await value("SELECT has_function_privilege(current_user,'public.authorization_email_connection_check(uuid,uuid,text,text)','execute')")).toBe(false);
+  }));
+  it("narrows sender settings, rules and extracted child writes without granting another tenant", run(async () => {
+    await rule({ "email_caselle.4":"deny", "email_operativa.11":"deny", "email_operativa.10":"deny" });
+    for (const [table,fields] of [["company_email_preferences","sender_name"],["email_regole","nome"],["email_documento_estratto","stato"]]) {
+      await db.exec("SAVEPOINT settings_write");
+      await expect(query(`INSERT INTO public.${table}(company_id,${fields}) VALUES($1,'synthetic')`,[A])).rejects.toMatchObject({code:"42501"});
+      await db.exec("ROLLBACK TO settings_write;RELEASE settings_write");
+    }
+    await rule({ "email_caselle.4":"allow" });
+    await db.exec("SAVEPOINT tenant_sender");
+    await expect(query("INSERT INTO public.company_email_preferences(company_id,sender_name) VALUES($1,'foreign')",[B])).rejects.toMatchObject({code:"42501"});
+    await db.exec("ROLLBACK TO tenant_sender;RELEASE tenant_sender");
+  }));
+  it("fences an already known signed-URL path after read revocation and preserves own native storage", run(async () => {
+    const path=`${U}/synthetic/file.pdf`;
+    await query("UPDATE public.email_inbox SET attachments=jsonb_build_array(jsonb_build_object('storage_path',$1::text)) WHERE id=$2",[path,M]);
+    await query("INSERT INTO storage.objects(bucket_id,name) VALUES('email-attachments',$1)",[path]);
+    await actor();
+    expect(await value("SELECT count(*) FROM storage.objects")).toBe(1);
+    await rule({"email_operativa.2":"deny"});
+    expect(await value("SELECT count(*) FROM storage.objects")).toBe(0);
+    await db.exec("RESET ROLE;UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='email_operativa.2'");
+    await rule({"email_operativa.2":"allow"});
+    expect(await value("SELECT count(*) FROM storage.objects")).toBe(1);
+    await db.exec("RESET ROLE");
+    await query("INSERT INTO storage.objects(bucket_id,name) VALUES('email-attachments',$1)",[`${U}0/foreign/file.pdf`]);
+    await actor();
+    expect(await value("SELECT count(*) FROM storage.objects")).toBe(1);
+  }));
+  it("filters the real structured search independently of reading messages", run(async () => {
+    await actor();
+    expect(await value("SELECT count(*) FROM public.email_structured_search(NULL,NULL,NULL,NULL,50)")).toBe(1);
+    await rule({"email_operativa.3":"deny"});
+    expect(await value("SELECT count(*) FROM public.email_structured_search(NULL,NULL,NULL,NULL,50)")).toBe(0);
+    expect(await value("SELECT count(*) FROM email_inbox WHERE id=$1",[M])).toBe(1);
+  }));
   it(
     "retains native IMAP reconnection when only creating another mailbox is denied",
     run(async () => {

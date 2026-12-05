@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * EmailAiSettingsPage — Impostazioni AI della casella (livello azienda)
  *
@@ -22,6 +23,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { backPath?: string } = {}) {
   const t = useT();
+  const canManage = useNativeEmailAction("email_operativa.11");
+  if (!canManage) return <div role="status" className="p-6">{t("Non hai il permesso di gestire le regole e l’assistente email.")}</div>;
   return (
     <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
       <div className="mb-4 flex items-center gap-3">

@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
@@ -40,6 +41,13 @@ Deno.serve(async (req) => {
     } catch {
       return json({ error: "Non autorizzato: accesso negato a questa fattura" }, 403);
     }
+
+    const authorizeDocumentSend = async () => {
+      await assertEmailAction(supabase, invoice.company_id, user.id, "email_documenti.1");
+      await assertEmailAction(supabase, invoice.company_id, user.id, "email_documenti.2");
+    };
+    try { await authorizeDocumentSend(); }
+    catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
 
     // Fetch company
     const { data: company } = await supabase
@@ -96,6 +104,8 @@ Deno.serve(async (req) => {
     // Send via unified pipeline (tracks delivery, enforces per-plan quota,
     // deducts wallet on overage). Falls back automatically from transactional
     // to marketing provider if the transactional stream has no key configured.
+    try { await authorizeDocumentSend(); }
+    catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
     let result = await sendEmailUnified({
       companyId:    invoice.company_id,
       stream:       "transactional",
@@ -110,6 +120,8 @@ Deno.serve(async (req) => {
 
     if (!result.ok && String((result.body as any)?.error ?? "").toLowerCase().includes("no provider configured")) {
       // No transactional provider → retry via marketing stream
+      try { await authorizeDocumentSend(); }
+      catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
       result = await sendEmailUnified({
         companyId:    invoice.company_id,
         stream:       "marketing",

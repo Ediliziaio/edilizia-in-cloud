@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-l4-draft — MP-EMAIL-AI-02 · Livello 4 (Motore Bozze Risposte)
  *
@@ -166,12 +167,15 @@ Deno.serve(async (req) => {
     const { data: userResp } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
     if (!userResp.user) return json({ error: "Invalid token" }, 401, corsHeaders);
 
+    const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY") || SERVICE_ROLE, {
+      global: { headers: { Authorization: authHeader } }, auth: { persistSession: false },
+    });
+
     // Carica email
-    const { data: email, error } = await supabase
+    const { data: email, error } = await userClient
       .from("email_inbox")
       .select(
-        "id, company_id, from_email, from_name, to_email, subject, raw_text, raw_html, " +
-          "thread_id, categoria, ai_category, entita_tipo, entita_id, received_at",
+        "id, company_id, from_email, from_name, to_email, subject, raw_text, raw_html, thread_id, categoria, ai_category, entita_tipo, entita_id, received_at",
       )
       .eq("id", email_id)
       .single();
@@ -184,6 +188,11 @@ Deno.serve(async (req) => {
     // oggetto/corpo/thread/contesto CRM altrui e farebbe fatturare l'AI alla
     // vittima (email.company_id). requireCompanyAccess lancia una Response 403.
     await requireCompanyAccess(supabase, userResp.user.id, email.company_id as string, corsHeaders);
+
+    try {
+      await assertEmailAction(supabase, email.company_id as string, userResp.user.id, "email_operativa.4");
+      await assertEmailAction(supabase, email.company_id as string, userResp.user.id, "email_operativa.11");
+    } catch (error) { return emailAuthorizationResponse(error, corsHeaders); }
 
     const categoria: string = (email.categoria as string) || (email.ai_category as string) || "altro";
 
@@ -204,7 +213,7 @@ Deno.serve(async (req) => {
     // ─── Contesto entità CRM ────────────────────────────────────────────────
     let entityContext = "";
     if (email.entita_id && email.entita_tipo) {
-      entityContext = await loadEntityContext(supabase, email.entita_tipo as string, email.entita_id as string);
+      entityContext = await loadEntityContext(userClient, email.entita_tipo as string, email.entita_id as string);
     }
 
     // ─── Documenti collegati (preventivo/fattura aperti via matched_order_id) ─
@@ -217,7 +226,7 @@ Deno.serve(async (req) => {
     // ─── Thread: ultimi 5 messaggi ──────────────────────────────────────────
     let threadContext = "";
     if (email.thread_id) {
-      const { data: threadMessages } = await supabase
+      const { data: threadMessages } = await userClient
         .from("email_inbox")
         .select("from_email, from_name, subject, raw_text, received_at")
         .eq("thread_id", email.thread_id)

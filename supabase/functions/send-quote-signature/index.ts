@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 import { normalizzaTelefonoE164 } from "../_shared/telefonoE164.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -74,6 +75,11 @@ Deno.serve(async (req) => {
     if (!(await preventivoModificabile(comeChiChiama as unknown as ClienteRpcDiChiChiama, quote.id))) {
       return errorResponse("Per mandare il preventivo al cliente serve il permesso di modificare i preventivi.", 403, corsH);
     }
+
+    try {
+      await assertEmailAction(supabaseAdmin, quote.company_id, userId, "email_documenti.1");
+      await assertEmailAction(supabaseAdmin, quote.company_id, userId, "email_documenti.2");
+    } catch (error) { return emailAuthorizationResponse(error, corsH); }
 
     // Un'offerta già decisa non si rimanda «per la firma»: in questa modalità il
     // preventivo torna SEMPRE «inviata», le richieste di firma aperte si annullano

@@ -1,3 +1,4 @@
+import { assertEmailConnection, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-oauth-callback — GAP 7b
  *
@@ -186,6 +187,9 @@ Deno.serve(async (req) => {
     });
   }
 
+  try { await assertEmailConnection(supa, stateDecoded.company_id, user.id, stateDecoded.provider); }
+  catch (error) { return emailAuthorizationResponse(error, cors); }
+
   // Exchange code per tokens
   let tokenUrl: string;
   let clientId: string | undefined;
@@ -244,7 +248,7 @@ Deno.serve(async (req) => {
   // Upsert connection (cifrata via RPC)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: connId, error: rpcErr } = await (supa as any).rpc(
-    "email_oauth_upsert_connection",
+    "authorization_email_oauth_connect",
     {
       p_company_id: stateDecoded.company_id,
       p_user_id: user.id,
@@ -257,6 +261,7 @@ Deno.serve(async (req) => {
     },
   );
 
+  if (rpcErr?.code === "42501") return new Response(JSON.stringify({ error: "Operazione email non autorizzata" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
   if (rpcErr || !connId) {
     console.error(`[email-oauth-callback] DB upsert failed:`, rpcErr);
     return new Response(JSON.stringify({

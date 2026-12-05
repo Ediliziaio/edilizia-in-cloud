@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -39,6 +40,8 @@ export function AzioniInvioImportata(
   { fattura: FatturaDaInviare; nomeAzienda?: string | null; /** Documento dello storico, senza righe: si avvisa prima di spedirlo. */ senzaRighe?: boolean },
 ) {
   const t = useT();
+  const canPrepare = useNativeEmailAction("email_documenti.1");
+  const canSend = useNativeEmailAction("email_documenti.2", canPrepare);
   const isMobile = useIsMobile();
   const [aperto, setAperto] = useState(false);
   const [destinatario, setDestinatario] = useState("");
@@ -99,6 +102,7 @@ export function AzioniInvioImportata(
   };
 
   const invia = async () => {
+    if (!canSend) return;
     if (!destinatario) { toast.error(t("Inserisci un indirizzo email")); return; }
     setInvio(true);
     try {
@@ -123,7 +127,7 @@ export function AzioniInvioImportata(
       <Button size="sm" variant="secondary" className="gap-1.5" disabled={stampa} onClick={() => void stampaPdf()}>
         {stampa ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}{t("Stampa PDF")}
       </Button>
-      <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setAperto(true)}>
+      <Button size="sm" variant="secondary" className="gap-1.5" disabled={!canPrepare} onClick={() => setAperto(true)}>
         <Mail className="h-4 w-4" />{t("Invia per e-mail")}
       </Button>
       <Dialog open={aperto} onOpenChange={setAperto}>
@@ -146,21 +150,21 @@ export function AzioniInvioImportata(
           <div className="space-y-4 py-2 max-sm:space-y-3 max-sm:py-0">
             <div>
               <Label>{t("Email destinatario *")}</Label>
-              <Input type="email" value={destinatario} onChange={(e) => setDestinatario(e.target.value)} placeholder="cliente@esempio.it" />
+              <Input disabled={!canPrepare} type="email" value={destinatario} onChange={(e) => setDestinatario(e.target.value)} placeholder="cliente@esempio.it" />
             </div>
             <div>
               <Label>{t("Oggetto")}</Label>
-              <Input value={oggetto} onChange={(e) => setOggetto(e.target.value)} />
+              <Input disabled={!canPrepare} value={oggetto} onChange={(e) => setOggetto(e.target.value)} />
             </div>
             <div>
               <Label>{t("Messaggio")}</Label>
-              <Textarea value={messaggio} onChange={(e) => setMessaggio(e.target.value)} rows={isMobile ? 6 : 9} className="resize-y" />
+              <Textarea disabled={!canPrepare} value={messaggio} onChange={(e) => setMessaggio(e.target.value)} rows={isMobile ? 6 : 9} className="resize-y" />
               <p className="mt-1 text-xs text-muted-foreground max-sm:hidden">{t("Il riepilogo del documento (righe e totali) viene aggiunto sotto il messaggio.")}</p>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAperto(false)} className="max-sm:hidden">{t("Annulla")}</Button>
-            <Button onClick={() => void invia()} disabled={invio || !destinatario}>
+            <Button onClick={() => void invia()} disabled={!canSend || invio || !destinatario}>
               {invio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}{t("Invia")}
             </Button>
           </DialogFooter>

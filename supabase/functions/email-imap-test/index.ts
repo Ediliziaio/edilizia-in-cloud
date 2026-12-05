@@ -14,6 +14,8 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { imapTestConnection, smtpTestConnection } from "../_shared/imapSmtpClient.ts";
+import { assertEmailAction, assertEmailConnection, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
+import { canAccessCompany } from "../_shared/effectiveCompany.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -51,7 +53,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: false, error: "Unauthorized" }, 401);
   }
 
-  let body: { connection_id?: string } & Partial<InlineConfig> = {};
+  let body: { connection_id?: string; company_id?: string } & Partial<InlineConfig> = {};
   try { body = await req.json(); } catch { /* empty */ }
 
   let cfg: InlineConfig;
@@ -62,7 +64,7 @@ Deno.serve(async (req) => {
     // Verifica ownership e carica credentials decifrate
     const { data: ownership } = await supabase
       .from("email_oauth_connections")
-      .select("user_id, provider")
+      .select("user_id, provider, company_id, email_address")
       .eq("id", connectionId)
       .eq("user_id", userId)
       .maybeSingle();
@@ -72,6 +74,10 @@ Deno.serve(async (req) => {
     if (ownership.provider !== "imap") {
       return jsonResponse({ ok: false, error: "Solo connessioni IMAP" }, 400);
     }
+    try {
+      await assertEmailAction(supabase, ownership.company_id, userId, "email_caselle.1");
+      await assertEmailAction(supabase, ownership.company_id, userId, "email_caselle.3");
+    } catch (error) { return emailAuthorizationResponse(error, CORS); }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: creds } = await (supabase as any).rpc("email_imap_get_credentials", {
       p_connection_id: connectionId,
@@ -92,6 +98,16 @@ Deno.serve(async (req) => {
       smtp_secure: c.smtp_secure,
     };
   } else if (body.imap_host && body.password) {
+    let companyId = body.company_id;
+    if (!companyId) {
+      const { data: profile } = await supabase.from("profiles").select("company_id").eq("id", userId).maybeSingle();
+      companyId = profile?.company_id ?? undefined;
+    }
+    if (!companyId || !(await canAccessCompany(supabase, userId, companyId))) {
+      return jsonResponse({ ok: false, error: "company_access_denied" }, 403);
+    }
+    try { await assertEmailConnection(supabase, companyId, userId, "imap", body.email_address ?? body.imap_username ?? null); }
+    catch (error) { return emailAuthorizationResponse(error, CORS); }
     cfg = {
       imap_host: body.imap_host,
       imap_port: body.imap_port ?? 993,

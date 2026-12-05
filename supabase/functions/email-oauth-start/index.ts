@@ -1,3 +1,4 @@
+import { assertEmailConnection, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-oauth-start — GAP 7b
  *
@@ -132,6 +133,10 @@ Deno.serve(async (req) => {
       status: 400, headers: { ...cors, "Content-Type": "application/json" },
     });
   }
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  try { await assertEmailConnection(admin, companyId, user.id, body.provider); }
+  catch (error) { return emailAuthorizationResponse(error, cors); }
 
   // Genera state CSRF-safe: payload + firma HMAC server-side.
   const stateRandom = crypto.randomUUID();

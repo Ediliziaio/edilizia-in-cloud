@@ -1,0 +1,67 @@
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AzioniInvioImportata } from "@/components/fatturazione/AzioniInvioImportata";
+import { StoricoEmailDocumento } from "@/components/fatturazione/StoricoEmailDocumento";
+import { EmailSignatureEditor } from "@/components/integrations/EmailSignatureEditor";
+
+const state = vi.hoisted(() => ({
+  decisions: {} as Record<string, boolean>, invoke: vi.fn(), rpc: vi.fn(),
+}));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
+vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({
+  decide: (id: string, legacy: boolean) => ({ allowed: state.decisions[id] ?? legacy, reason: "legacy" }),
+}) }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  functions: { invoke: state.invoke }, rpc: state.rpc,
+} }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const invoice = { id: "invoice", numero: "FT-1", tipo: "fattura", cliente: "Cliente", emailCliente: "client@example.test", dataEmissione: null, dataScadenza: null, totale: 100 };
+const setup = (child: ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
+  render(<QueryClientProvider client={client}>{child}</QueryClientProvider>);
+};
+beforeEach(() => {
+  state.decisions = {};
+  state.invoke.mockReset().mockResolvedValue({ data: { success: true }, error: null });
+  state.rpc.mockReset().mockResolvedValue({ data: [], error: null });
+});
+afterEach(cleanup);
+
+it("keeps the imported invoice popup sender usable with inherited native access and no marketing check", async () => {
+  setup(<AzioniInvioImportata fattura={invoice} />);
+  fireEvent.click(screen.getByRole("button", { name: "Invia per e-mail" }));
+  fireEvent.click(screen.getByRole("button", { name: "Invia" }));
+  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith("send-invoice-email", expect.objectContaining({ body: expect.objectContaining({ invoice_id: invoice.id }) })));
+});
+it("disables preparing a denied document email while keeping the native PDF action", () => {
+  state.decisions["email_documenti.1"] = false;
+  setup(<AzioniInvioImportata fattura={invoice} />);
+  expect(screen.getByRole("button", { name: "Invia per e-mail" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Stampa PDF" })).toBeEnabled();
+  expect(state.invoke).not.toHaveBeenCalled();
+});
+it("allows preparation while independently disabling denied sending", () => {
+  state.decisions["email_documenti.2"] = false;
+  setup(<AzioniInvioImportata fattura={invoice} />);
+  fireEvent.click(screen.getByRole("button", { name: "Invia per e-mail" }));
+  expect(screen.getByRole("button", { name: "Invia" })).toBeDisabled();
+  expect(screen.getByPlaceholderText("cliente@esempio.it")).toBeEnabled();
+});
+it("hides cached document receipts immediately when reading them is revoked", () => {
+  state.decisions["email_documenti.3"] = false;
+  const client = new QueryClient();
+  client.setQueryData(["documento-email-storico", "invoice", false], [{ inviata_il: "2026-01-01", destinatario: "private@example.test", stato: "sent" }]);
+  setup(<StoricoEmailDocumento id="invoice" />, client);
+  expect(screen.queryByText("private@example.test")).not.toBeInTheDocument();
+  expect(state.rpc).not.toHaveBeenCalled();
+});
+it.each([[false, true], [true, false]])("personal signature editing follows connection action %s independently of company sender action %s", (personal, company) => {
+  state.decisions["email_caselle.3"] = personal;
+  state.decisions["email_caselle.4"] = company;
+  setup(<EmailSignatureEditor connectionId="own" initialText="Firma" />);
+  const editor = screen.getByRole("textbox");
+  if (personal) expect(editor).toBeEnabled();
+  else expect(editor).toBeDisabled();
+});

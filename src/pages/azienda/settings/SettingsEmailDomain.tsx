@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -342,7 +343,7 @@ export default function SettingsEmailDomain({
   // Registrare, controllare e togliere un dominio lo fa chi amministra l'azienda o chi ha «Email Marketing» e non è in
   // «sola lettura»: la regola del database e di `manage-email-domain`. Prima i pulsanti erano attivi per tutti e il
   // rifiuto («Non autorizzato») arrivava solo dopo il clic. Mandare un'email di prova a sé non cambia niente: resta per tutti.
-  const puoModificare = !permissions.isLoading && puoModificareEmail(permissions);
+  const puoModificare = useNativeEmailAction("email_caselle.5", !permissions.isLoading && puoModificareEmail(permissions));
   // La stessa pagina vive in /azienda/impostazioni e in /admin/impostazioni:
   // Preferenze email è la pagina accanto.
   const { pathname } = useLocation();

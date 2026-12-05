@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 // ============================================================================
 // SettingsEmailPreferences — Email Dual-Provider FASE 10
 // ============================================================================
@@ -264,7 +265,7 @@ export default function SettingsEmailPreferences({
   const qc = useQueryClient();
   // Scrive chi amministra l'azienda o chi ha «Email Marketing» e non è in «sola lettura»: la regola del database
   // (policy «Permesso email: preferenze» e `cep_write`). Prima i campi erano attivi per tutti e il rifiuto arrivava dopo il clic.
-  const puoModificare = !permissions.isLoading && puoModificareEmail(permissions);
+  const puoModificare = useNativeEmailAction("email_caselle.4", !permissions.isLoading && puoModificareEmail(permissions));
   // Il dominio e le preferenze sono due pagine sorelle, sia nelle Impostazioni sia nel pannello admin.
   const vaiAlDominio = linkDominio ?? pathname.replace(/\/preferenze-email\/?$/, "/dominio-email");
 

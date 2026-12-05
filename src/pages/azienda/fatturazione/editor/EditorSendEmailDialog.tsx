@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Mail, Send, Loader2, AlertCircle } from "lucide-react";
@@ -41,6 +42,8 @@ interface Props {
 
 export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Props) {
   const t = useT();
+  const canPrepare = useNativeEmailAction("email_documenti.1");
+  const canSend = useNativeEmailAction("email_documenti.2", canPrepare);
   const docLabel = TIPO_LABELS[state.tipo] || "Documento";
   const cliente = state.cliente_snapshot as (ClienteSnapshot & { email?: string }) | null | undefined;
   // Una bozza ha già il suo numero (01/10/2026) ma non è emessa: inviarla al
@@ -131,7 +134,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
   const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
   const handleSend = useCallback(async () => {
-    if (sendingRef.current || !state.id || !toEmail) return;
+    if (!canSend || sendingRef.current || !state.id || !toEmail) return;
     if (isBozza) {
       toast.error(t("Documento in bozza"), { description: t("Emetti il documento prima di inviarlo via email.") });
       return;
@@ -205,7 +208,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
       setIsSending(false);
       sendingRef.current = false;
     }
-  }, [state.id, toEmail, subject, message, onOpenChange, saveNow, isBozza]);
+  }, [state.id, toEmail, subject, message, onOpenChange, saveNow, isBozza, canSend]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!sendingRef.current) onOpenChange(next); }}>
@@ -234,6 +237,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           <div className="space-y-1.5">
             <Label htmlFor="document-email-to" className="text-sm font-medium">{t("Destinatario *")}</Label>
             <Input
+              disabled={!canPrepare}
               id="document-email-to"
               disabled={isSending}
               type="email"
@@ -254,6 +258,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           <div className="space-y-1.5">
             <Label htmlFor="document-email-subject" className="text-sm font-medium">{t("Oggetto")}</Label>
             <Input
+              disabled={!canPrepare}
               id="document-email-subject"
               disabled={isSending}
               placeholder={`${docLabel} N° ${state.numero || ""}`}
@@ -266,6 +271,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           <div className="space-y-1.5">
             <Label htmlFor="document-email-message" className="text-sm font-medium">{t("Messaggio (opzionale)")}</Label>
             <Textarea
+              disabled={!canPrepare}
               id="document-email-message"
               disabled={isSending}
               placeholder={t("Aggiungi un messaggio personalizzato per il cliente...")}
@@ -303,7 +309,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           </Button>
           <Button
             onClick={handleSend}
-            disabled={isSending || isBozza || !toEmail || !isValidEmail(toEmail)}
+            disabled={!canSend || isSending || isBozza || !toEmail || !isValidEmail(toEmail)}
           >
             {isSending ? (
               <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />

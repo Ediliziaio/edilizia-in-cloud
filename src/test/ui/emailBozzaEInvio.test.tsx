@@ -6,6 +6,7 @@ import { RichTextEditor } from "@/pages/azienda/email/components/RichTextEditor"
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
 
 const state = vi.hoisted(() => ({ lookup: null as unknown as Promise<unknown>, invoke: vi.fn(), toastError: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "email-owner" } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: state.toastError } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => state.lookup }) }) }),

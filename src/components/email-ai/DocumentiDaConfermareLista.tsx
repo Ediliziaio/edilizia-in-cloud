@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * L'elenco unico «Documenti da confermare»: le bozze che l'AI ha letto dagli allegati
  * delle email e che aspettano una persona (30/10/2026).
@@ -116,6 +117,7 @@ function AltriDocumenti({
   const t = useT();
   const [mostra, setMostra] = useState(false);
   const [conferma, setConferma] = useState(false);
+  const canConfirm = useNativeEmailAction("email_operativa.10");
   const scarta = useScartaDocumentiEstratti();
   return (
     <section aria-label={t("Altri documenti")} className="rounded-xl border bg-card">
@@ -129,7 +131,7 @@ function AltriDocumenti({
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform", mostra && "rotate-180")} aria-hidden />
           <span className="truncate">{t("Altri documenti ({n})", { n: righe.length })}</span>
         </button>
-        <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" disabled={scarta.isPending} onClick={() => setConferma(true)}>
+        <Button size="sm" variant="outline" className="h-8 shrink-0 text-xs" disabled={!canConfirm || scarta.isPending} onClick={() => setConferma(true)}>
           {scarta.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("Scarta tutti")}
         </Button>
       </div>
@@ -150,7 +152,7 @@ function AltriDocumenti({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => scarta.mutate(righe.map((d) => d.id))}>{t("Scarta tutti")}</AlertDialogAction>
+            <AlertDialogAction disabled={!canConfirm} onClick={() => scarta.mutate(righe.map((d) => d.id))}>{t("Scarta tutti")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

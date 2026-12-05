@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-digest — MP-EMAIL-AI-14 · "La tua giornata" (brief intelligente)
  *
@@ -38,6 +39,15 @@ Deno.serve(async (req) => {
     const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY") || SERVICE_ROLE, {
       global: { headers: { Authorization: authHeader } },
     });
+
+    const { data: activeCompany, error: companyError } = await userClient.rpc("get_effective_company_id");
+    if (companyError || typeof activeCompany !== "string") return json({ error: "Azienda non verificabile" }, 503, cors);
+    try {
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.1");
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.2");
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.11");
+    }
+    catch (error) { return emailAuthorizationResponse(error, cors); }
 
     const body = await req.json().catch(() => ({}));
 

@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-silvio-query — MP-EMAIL-AI-04 · Silvio query in linguaggio naturale
  *
@@ -76,6 +77,18 @@ Deno.serve(async (req) => {
       .from("profiles").select("company_id").eq("id", u.user.id).maybeSingle();
     const billCompanyId: string | null = (profilo as { company_id?: string } | null)?.company_id ?? null;
 
+    const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY") || SERVICE_ROLE, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: activeCompany, error: companyError } = await userClient.rpc("get_effective_company_id");
+    if (companyError || typeof activeCompany !== "string") return json({ error: "Azienda non verificabile" }, 503, corsHeaders);
+    try {
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.1");
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.2");
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.3");
+      await assertEmailAction(supabase, activeCompany, u.user.id, "email_operativa.11");
+    } catch (error) { return emailAuthorizationResponse(error, corsHeaders); }
+
     // ─── Passo A: intent parsing (Haiku) ──────────────────────────────────
     const today = new Date().toISOString().slice(0, 10);
     const planResp = await claudeMessagesBilled({
@@ -98,9 +111,7 @@ Deno.serve(async (req) => {
     const azione = body.azione || plan.azione || "lista";
 
     // Auth client per RPC (rispetta RLS company)
-    const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY") || SERVICE_ROLE, {
-      global: { headers: { Authorization: authHeader } },
-    });
+
 
     let risultati: any[] = [];
 

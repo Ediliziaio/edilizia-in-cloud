@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-deliverability v2 — SPF/DKIM/DMARC: presenti E giusti.
  *
@@ -134,6 +135,10 @@ Deno.serve(async (req) => {
       .select("email_address, company_id, provider, imap_host, smtp_host, is_pec")
       .limit(50);
     const companyId: string | null = (conns as any[])?.[0]?.company_id ?? null;
+    const { data: activeCompany, error: companyError } = await userClient.rpc("get_effective_company_id");
+    if (companyError || typeof activeCompany !== "string") return json({ error: "Azienda non verificabile" }, 503, cors);
+    try { await assertEmailAction(supabase, activeCompany, u.user.id, "email_caselle.5"); }
+    catch (error) { return emailAuthorizationResponse(error, cors); }
     const perDominio = new Map<string, Casella[]>();
     for (const c of (conns as any[]) ?? []) {
       const d = String(c.email_address || "").toLowerCase().match(/@([^@\s>]+)/)?.[1];

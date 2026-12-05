@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-ddt-carico — MP-EMAIL-AI-07 · DDT estratto → proposta di carico
  *
@@ -50,6 +51,11 @@ Deno.serve(async (req) => {
       .eq("id", docId)
       .maybeSingle();
     if (docErr || !doc) return json({ error: "documento_non_trovato" }, 404, cors);
+
+    {
+      try { await assertEmailAction(supabase, doc.company_id, u.user.id, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
 
     // ── Logica match ODA + confronto righe + salvataggio bozza (condivisa) ───
     // Vedi _shared/ddtCarico.ts (riusata anche da whatsapp-ai-processor/carica_ddt).

@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-scadenza — MP-EMAIL-AI-09 · Documento estratto → scadenza previsionale
  *
@@ -43,6 +44,11 @@ Deno.serve(async (req) => {
       .select("id, company_id, email_id, campi, fornitore_match_id, fornitore_match_tipo")
       .eq("id", docId).maybeSingle();
     if (docErr || !doc) return json({ error: "documento_non_trovato" }, 404, cors);
+
+    {
+      try { await assertEmailAction(supabase, doc.company_id, u.user.id, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
 
     const campi = (doc.campi || {}) as Record<string, any>;
     const scadenzaRaw: string | null = campi.scadenza?.valore ?? null;

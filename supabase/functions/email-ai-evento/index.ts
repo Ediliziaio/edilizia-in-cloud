@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-evento — MP-EMAIL-AI-11 · Rileva appuntamento in email → bozza evento
  *
@@ -67,6 +68,9 @@ Deno.serve(async (req) => {
       .select("id, company_id, from_email, to_email, subject, raw_text, raw_html, received_at")
       .eq("id", emailId).maybeSingle();
     if (!email) return json({ error: "email_non_accessibile" }, 404, cors);
+
+    try { await assertEmailAction(supabase, email.company_id, u.user.id, "email_operativa.10"); }
+    catch (error) { return emailAuthorizationResponse(error, cors); }
 
     const dataRif = (email.received_at || new Date().toISOString()).slice(0, 10);
     const corpo = `${email.subject || ""}\n${stripHtml(email.raw_text, email.raw_html)}`.slice(0, 5000).trim();

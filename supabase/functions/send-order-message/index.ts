@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 // send-order-message — Edge Function EiC
 // Invia messaggi email/SMS/WhatsApp/nota_interna dal Diario dell'Ordine
 // e logga il record in order_messages.
@@ -95,6 +96,13 @@ Deno.serve(async (req) => {
       status: 404,
       headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
     });
+  }
+
+  if (channel === "email") {
+    try {
+      await assertEmailAction(supabase, order.company_id, user.id, "email_documenti.1");
+      await assertEmailAction(supabase, order.company_id, user.id, "email_documenti.2");
+    } catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
   }
 
   // 2. Crea record in pending

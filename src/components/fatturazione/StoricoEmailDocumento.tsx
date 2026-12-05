@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -38,9 +39,10 @@ const ESITO: Record<string, { testo: string; variante: "secondary" | "destructiv
 };
 
 export function useStoricoEmailDocumento(id: string | null | undefined, importata = false, attivo = true) {
-  return useQuery({
+  const canRead = useNativeEmailAction("email_documenti.3");
+  const query = useQuery({
     queryKey: ["documento-email-storico", id, importata],
-    enabled: attivo && !!id,
+    enabled: canRead && attivo && !!id,
     queryFn: async (): Promise<InvioEmailDocumento[]> => {
       const { data, error } = await (supabase as any).rpc(
         importata ? "fattura_importata_email_storico" : "documento_email_storico",
@@ -53,6 +55,7 @@ export function useStoricoEmailDocumento(id: string | null | undefined, importat
     // mancante) il pannello sparisce invece di riprovare.
     retry: false,
   });
+  return { ...query, data: canRead ? query.data : undefined };
 }
 
 const quando = (d: string | null) => (d ? format(new Date(d), "d MMM yyyy 'alle' HH:mm", { locale: it }) : "");
@@ -128,10 +131,11 @@ const ContestoInvii = createContext<Map<string, UltimoInvio>>(new Map());
 
 export function InviiEmailDocumenti({ ids, children }: { ids: string[]; children: ReactNode }) {
   // La chiave cambia solo quando cambia l'insieme, non a ogni render.
+  const canRead = useNativeEmailAction("email_documenti.3");
   const chiave = useMemo(() => [...new Set(ids)].sort().join(","), [ids]);
   const { data } = useQuery({
     queryKey: ["documenti-email-ultimo-invio", chiave],
-    enabled: chiave.length > 0,
+    enabled: canRead && chiave.length > 0,
     retry: false,
     staleTime: 60_000,
     queryFn: async (): Promise<UltimoInvio[]> => {
@@ -143,8 +147,8 @@ export function InviiEmailDocumenti({ ids, children }: { ids: string[]; children
     },
   });
   const mappa = useMemo(
-    () => new Map((data ?? []).map((r) => [r.documento_id, r])),
-    [data],
+    () => new Map((canRead ? data ?? [] : []).map((r) => [r.documento_id, r])),
+    [canRead, data],
   );
   return <ContestoInvii.Provider value={mappa}>{children}</ContestoInvii.Provider>;
 }
@@ -190,9 +194,10 @@ export interface InvioEmailCliente extends InvioEmailDocumento {
 
 export function StoricoEmailCliente({ email, limite = 20 }: { email: string | null | undefined; limite?: number }) {
   const t = useT();
+  const canRead = useNativeEmailAction("email_documenti.3");
   const { data: invii, isLoading, isError } = useQuery({
     queryKey: ["cliente-email-storico", email, limite],
-    enabled: !!email,
+    enabled: canRead && !!email,
     retry: false,
     queryFn: async (): Promise<InvioEmailCliente[]> => {
       const { data, error } = await (supabase as any).rpc("cliente_email_storico", {
@@ -204,7 +209,7 @@ export function StoricoEmailCliente({ email, limite = 20 }: { email: string | nu
     },
   });
 
-  if (!email || isError) return null;
+  if (!canRead || !email || isError) return null;
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 p-3 text-xs text-muted-foreground">
@@ -264,13 +269,14 @@ export interface InvioFattura {
 const ContestoFatture = createContext<Map<string, InvioFattura>>(new Map());
 
 export function InviiEmailFatture({ ids, children }: { ids: (string | null | undefined)[]; children: ReactNode }) {
+  const canRead = useNativeEmailAction("email_documenti.3");
   const chiave = useMemo(
     () => [...new Set(ids.filter((i): i is string => !!i))].sort().join(","),
     [ids],
   );
   const { data } = useQuery({
     queryKey: ["fatture-email-ultimo-invio", chiave],
-    enabled: chiave.length > 0,
+    enabled: canRead && chiave.length > 0,
     retry: false,
     staleTime: 60_000,
     queryFn: async (): Promise<InvioFattura[]> => {
@@ -281,7 +287,7 @@ export function InviiEmailFatture({ ids, children }: { ids: (string | null | und
       return (data ?? []) as InvioFattura[];
     },
   });
-  const mappa = useMemo(() => new Map((data ?? []).map((r) => [r.fattura_id, r])), [data]);
+  const mappa = useMemo(() => new Map((canRead ? data ?? [] : []).map((r) => [r.fattura_id, r])), [canRead, data]);
   return <ContestoFatture.Provider value={mappa}>{children}</ContestoFatture.Provider>;
 }
 

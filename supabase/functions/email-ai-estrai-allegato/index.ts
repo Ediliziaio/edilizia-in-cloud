@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 /**
  * email-ai-estrai-allegato — MP-EMAIL-AI-06 · PDF allegato → bozza gestionale
  *
@@ -107,6 +108,11 @@ serveConMetricheRapida("email-ai-estrai-allegato", async (req) => {
     const { data: email } = await dataClient
       .from("email_inbox").select("id, company_id, user_id, attachments").eq("id", emailId).maybeSingle();
     if (!email) return json({ error: "email_non_accessibile" }, 404, cors);
+
+    if (createdBy) {
+      try { await assertEmailAction(supabase, email.company_id, createdBy, "email_operativa.10"); }
+      catch (error) { return emailAuthorizationResponse(error, cors); }
+    }
 
     // Gli allegati inbox vivono come JSONB su email_inbox: { filename, mime, size, storage_path }
     const attachmentsArr: any[] = Array.isArray(email.attachments) ? email.attachments : [];

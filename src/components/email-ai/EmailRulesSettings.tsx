@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * EmailRulesSettings — MP-EMAIL-AI-05 · UI gestione regole instradamento
  *
@@ -62,6 +63,7 @@ const emptyRegola = (): Partial<EmailRegola> => ({
 
 export function EmailRulesSettings() {
   const t = useT();
+  const canManage = useNativeEmailAction("email_operativa.11");
   const { data: regole, isLoading } = useEmailRegole();
   const save = useSaveEmailRegola();
   const del = useDeleteEmailRegola();
@@ -85,6 +87,8 @@ export function EmailRulesSettings() {
     setOpen(false);
     setEditing(null);
   };
+
+  if (!canManage) return null;
 
   return (
     <div className="space-y-4">

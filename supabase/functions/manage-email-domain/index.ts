@@ -1,3 +1,4 @@
+import { assertEmailAction, EmailActionDenied, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 // Dominio email dell'azienda — solo per le campagne (Elastic Email).
 //
 // Dal 07/11/2026 un dominio aziendale serve solo al marketing: i messaggi di
@@ -407,6 +408,7 @@ async function actionVerifyDomain(
   admin: SupabaseClient,
   companyId: string,
   domain: string,
+  manageSender = true,
 ) {
   await enforceRateLimit(admin, companyId, "verify");
 
@@ -484,7 +486,7 @@ async function actionVerifyDomain(
   // utilizzabile adesso, se l'azienda non ne ha già scelto uno. Senza il
   // collegamento resolveSender resta sul sottodominio condiviso EiC. Fino al
   // 21/09/2026 si collegava solo il marketing, e solo all'attivazione.
-  const collegati = await collegaComeMittente(admin, companyId, row, finale);
+  const collegati = manageSender ? await collegaComeMittente(admin, companyId, row, finale) : [];
 
   return {
     domain_row: finale,
@@ -648,7 +650,11 @@ serveConMetriche("manage-email-domain", async (req) => {
 
     const admin = buildAdmin();
     const userClient = await buildUserClient(authHeader);
-    await authorize(userClient, admin, body.company_id, body.action !== "get_status");
+    const actor = await authorize(userClient, admin, body.company_id, body.action !== "get_status");
+    if (body.action !== "get_status") {
+      try { await assertEmailAction(admin, body.company_id, actor.userId, "email_caselle.5"); }
+      catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
+    }
 
     switch (body.action) {
       case "add_domain": {
@@ -658,7 +664,13 @@ serveConMetriche("manage-email-domain", async (req) => {
       }
       case "verify_domain": {
         if (!body.domain) return json({ error: "domain is required" }, 400);
-        const res = await actionVerifyDomain(admin, body.company_id, body.domain);
+        let manageSender = true;
+        try { await assertEmailAction(admin, body.company_id, actor.userId, "email_caselle.4"); }
+        catch (error) {
+          if (error instanceof EmailActionDenied) manageSender = false;
+          else return emailAuthorizationResponse(error, getCorsHeaders(req));
+        }
+        const res = await actionVerifyDomain(admin, body.company_id, body.domain, manageSender);
         return json({ success: true, ...res });
       }
       case "remove_domain": {

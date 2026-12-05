@@ -27,8 +27,9 @@ async function verified(
   } catch {
     throw new EmailAuthorizationUnavailable();
   }
-  if (result.error || (result.data !== true && result.data !== false))
+  if (result.error || (result.data !== true && result.data !== false)) {
     throw new EmailAuthorizationUnavailable();
+  }
   if (result.data !== true) throw new EmailActionDenied();
 }
 export async function assertEmailAction(
@@ -52,4 +53,39 @@ export async function assertEmailDelivery(
     _company: companyId,
     _outbox: outboxId,
   });
+}
+
+export async function assertEmailConnection(
+  db: EmailAuthorizationDb,
+  companyId: string,
+  actorId: string,
+  provider: string,
+  address: string | null = null,
+): Promise<void> {
+  await verified(db, "authorization_email_connection_check", {
+    _company: companyId,
+    _actor: actorId,
+    _provider: provider,
+    _address: address,
+  });
+}
+
+export function emailAuthorizationResponse(
+  error: unknown,
+  headers: HeadersInit,
+): Response {
+  return new Response(
+    JSON.stringify({
+      error: error instanceof Error
+        ? error.message
+        : "Operazione email non autorizzata",
+    }),
+    {
+      status: error instanceof EmailActionDenied ? 403 : 503,
+      headers: {
+        ...Object.fromEntries(new Headers(headers)),
+        "Content-Type": "application/json",
+      },
+    },
+  );
 }

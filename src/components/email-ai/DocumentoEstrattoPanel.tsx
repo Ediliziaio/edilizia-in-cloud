@@ -1,3 +1,4 @@
+import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * DocumentoEstrattoPanel — MP-EMAIL-AI-06/07/09 · UI ponte allegati → gestionale
  *
@@ -68,6 +69,7 @@ function isPdf(a: Attachment): boolean {
 
 export function DocumentoEstrattoPanel({ emailId, attachments }: { emailId: string; attachments: Attachment[] }) {
   const t = useT();
+  const canConfirm = useNativeEmailAction("email_operativa.10");
   const estrai = useEstraiAllegato();
   const { data: drafts } = useDocumentiEstrattiPerEmail(emailId);
   const pdfAttachments = useMemo(() => attachments.map((a, i) => ({ a, i })).filter(({ a }) => isPdf(a)), [attachments]);
@@ -90,7 +92,7 @@ export function DocumentoEstrattoPanel({ emailId, attachments }: { emailId: stri
               size="sm"
               variant={existing ? "secondary" : "outline"}
               className="h-11 gap-1.5 text-xs sm:h-8"
-              disabled={busy}
+              disabled={!canConfirm || busy}
               onClick={() => estrai.mutate({ email_id: emailId, attachment_index: i, rileggi: !!existing })}
             >
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanText className="h-3.5 w-3.5" />}
@@ -122,7 +124,7 @@ export function CarichiSection({ emailId, documentoId }: { emailId?: string | nu
   const carichi = documentoId ? perDocumento.data : perEmail.data;
   const aggiorna = useAggiornaStatoCaricoDdt();
   // Confermare o scartare un carico muove il magazzino: solo chi può modificarlo (come il database).
-  const puoCaricare = !!usePermissions().canEditWarehouse;
+  const puoCaricare = useNativeEmailAction("email_operativa.10", !!usePermissions().canEditWarehouse);
   const visibili = (carichi ?? []).filter((c) => c.stato !== "scartato");
   if (visibili.length === 0) return null;
   return (
@@ -209,6 +211,7 @@ export function ScadenzeSection({ emailId, documentoId }: { emailId?: string | n
   // «Aggiungi a scadenzario» scrive una scadenza: il database lo concede a chi
   // ha Scadenzario, Fatturazione, Tesoreria o Pagamenti (email_scadenza_conferma).
   const p = usePermissions();
+  const canConfirm = useNativeEmailAction("email_operativa.10", !p.solaLettura);
   const puoScadenzario = p.canViewScadenzario || p.canViewBilling || p.canViewTesoreria || p.canManagePayments;
   const visibili = (scadenze ?? []).filter((s) => s.stato !== "scartata");
   if (!puoScadenzario || visibili.length === 0) return null;
@@ -238,12 +241,12 @@ export function ScadenzeSection({ emailId, documentoId }: { emailId?: string | n
             {s.stato !== "aggiunta" && (
               <div className="mt-3 flex gap-2">
                 <Button size="sm" className="h-8 gap-1 bg-teal-600 text-xs hover:bg-teal-700"
-                        disabled={conferma.isPending}
+                        disabled={!canConfirm || conferma.isPending}
                         onClick={() => conferma.mutate({ id: s.id, email_id: emailId ?? undefined })}>
                   <CheckCircle2 className="h-3.5 w-3.5" /> {t("Aggiungi a scadenzario")}
                 </Button>
                 <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
-                        disabled={scarta.isPending}
+                        disabled={!canConfirm || scarta.isPending}
                         onClick={() => scarta.mutate({ id: s.id, email_id: emailId ?? undefined })}>
                   <XCircle className="h-3.5 w-3.5" /> {t("Scarta")}
                 </Button>
@@ -259,6 +262,7 @@ export function ScadenzeSection({ emailId, documentoId }: { emailId?: string | n
 /** La bozza letta da un allegato, con i suoi dati, gli avvisi e le azioni (conferma, scarta, carico, scadenza). */
 export function DraftCard({ draft, emailId }: { draft: DocumentoEstratto; emailId?: string | null }) {
   const t = useT();
+  const canConfirm = useNativeEmailAction("email_operativa.10");
   const aggiorna = useAggiornaStatoDocumentoEstratto();
   const creaCarico = useCreaCaricoDdt();
   const rilevaScadenza = useRilevaScadenza();
@@ -324,7 +328,7 @@ export function DraftCard({ draft, emailId }: { draft: DocumentoEstratto; emailI
         )}
         {isDdt && (
           <Button size="sm" variant="secondary" className="h-8 gap-1 text-xs"
-                  disabled={creaCarico.isPending}
+                  disabled={!canConfirm || creaCarico.isPending}
                   onClick={() => creaCarico.mutate({ documento_estratto_id: draft.id, email_id: emailId ?? undefined })}>
             {creaCarico.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
             {t("Crea carico magazzino")}
@@ -332,7 +336,7 @@ export function DraftCard({ draft, emailId }: { draft: DocumentoEstratto; emailI
         )}
         {hasScadenza && (
           <Button size="sm" variant="secondary" className="h-8 gap-1 text-xs"
-                  disabled={rilevaScadenza.isPending}
+                  disabled={!canConfirm || rilevaScadenza.isPending}
                   onClick={() => rilevaScadenza.mutate({ documento_estratto_id: draft.id, email_id: emailId ?? undefined })}>
             {rilevaScadenza.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
             {t("Rileva scadenza")}
@@ -343,12 +347,12 @@ export function DraftCard({ draft, emailId }: { draft: DocumentoEstratto; emailI
       {draft.stato !== "confermato" && (
         <div className="mt-3 flex gap-2">
           <Button size="sm" className="h-8 gap-1 bg-emerald-600 text-xs hover:bg-emerald-700"
-                  disabled={aggiorna.isPending}
+                  disabled={!canConfirm || aggiorna.isPending}
                   onClick={() => aggiorna.mutate({ id: draft.id, stato: "confermato", email_id: emailId ?? undefined })}>
             <CheckCircle2 className="h-3.5 w-3.5" /> {t("Conferma")}
           </Button>
           <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
-                  disabled={aggiorna.isPending}
+                  disabled={!canConfirm || aggiorna.isPending}
                   onClick={() => aggiorna.mutate({ id: draft.id, stato: "scartato", email_id: emailId ?? undefined })}>
             <XCircle className="h-3.5 w-3.5" /> {t("Scarta")}
           </Button>

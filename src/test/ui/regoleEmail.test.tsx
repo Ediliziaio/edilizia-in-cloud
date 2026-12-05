@@ -34,6 +34,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "owner-1" } }) }));
 // Il dialogo vero, in jsdom, si rimbalza il focus con la tendina aperta dentro di
 // lui e il test non finisce più: qui basta il suo contenuto.
 vi.mock("@/components/ui/dialog", () => {

@@ -1,3 +1,4 @@
+import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
 // 30/11/2026: l'email del documento porta finalmente il documento. Fino a oggi partiva
 // col solo riepilogo HTML e il cliente non trovava niente in allegato (Impresa Vulcano,
 // due fatture spedite il 30/11 e due clienti che hanno chiamato). Vedi _shared/fatturaPdfAllegato.ts.
@@ -60,6 +61,13 @@ Deno.serve(async (req) => {
     if (!(await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda")))) {
       return json({ error: "Per spedire un documento serve il permesso «Fatturazione»." }, 403);
     }
+
+    const authorizeDocumentSend = async () => {
+      await assertEmailAction(supabase, doc.company_id, user.id, "email_documenti.1");
+      await assertEmailAction(supabase, doc.company_id, user.id, "email_documenti.2");
+    };
+    try { await authorizeDocumentSend(); }
+    catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
 
     // Fetch company profile
     const { data: company } = await supabase
@@ -156,6 +164,8 @@ Deno.serve(async (req) => {
     });
 
     // Send via unified pipeline (quota-aware + auto-logged).
+    try { await authorizeDocumentSend(); }
+    catch (error) { await registraEsito({ stato: "rifiutato", error: error instanceof Error ? error.message : "Operazione email non autorizzata" }); return emailAuthorizationResponse(error, getCorsHeaders(req)); }
     let result = await sendEmailUnified({
       companyId:    doc.company_id,
       stream:       "transactional",
@@ -170,6 +180,8 @@ Deno.serve(async (req) => {
     });
 
     if (!result.ok && String((result.body as any)?.error ?? "").toLowerCase().includes("no provider configured")) {
+      try { await authorizeDocumentSend(); }
+      catch (error) { await registraEsito({ stato: "rifiutato", error: error instanceof Error ? error.message : "Operazione email non autorizzata" }); return emailAuthorizationResponse(error, getCorsHeaders(req)); }
       result = await sendEmailUnified({
         companyId:    doc.company_id,
         stream:       "marketing",
