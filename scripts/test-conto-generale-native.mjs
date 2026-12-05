@@ -19,7 +19,7 @@ create table public.companies(id uuid primary key,contabilita_generale_attiva bo
 create table public.cost_categories(company_id uuid,name text);
 create table public.hr_cedolini(company_id uuid,anno int,stato text);
 create table public.contabilita_escluse(company_id uuid,origine text,origine_id uuid);
-create table public.qa_actor(blocked boolean default false,readonly boolean default false,cost boolean default true,edit boolean default true,view boolean default true,accountant boolean default false);
+create table public.qa_actor(blocked boolean default false,readonly boolean default false,cost boolean default true,edit boolean default true,view boolean default true,accountant boolean default false,account_read boolean default false);
 insert into public.qa_actor default values;grant select on public.qa_actor to authenticated;
 create table public.qa_audit(before_doc jsonb,after_doc jsonb);
 create function public.user_can_access_company(c uuid)returns boolean language sql stable as $$select c=nullif(current_setting('qa.company',true),'')::uuid$$;
@@ -28,7 +28,7 @@ create function public.utente_sola_lettura(c uuid)returns boolean language sql s
 create function public.has_permission_for_company(u uuid,p text,c uuid)returns boolean language sql stable as $$select cost and public.user_can_access_company(c)from public.qa_actor$$;
 create function public.get_my_company_id()returns uuid language sql stable as $$select nullif(current_setting('qa.company',true),'')::uuid$$;
 create function public.puo_vedere_documenti_fornitore()returns boolean language sql stable as $$select view from public.qa_actor$$;
-create function public.user_can_read_accountant_company(c uuid)returns boolean language sql stable as $$select accountant and public.user_can_access_company(c)from public.qa_actor$$;
+create function public.user_can_read_accountant_company(c uuid)returns boolean language sql stable as $$select (accountant or account_read)and c='c0130000-0000-4000-a000-000000000001'::uuid from public.qa_actor$$;
 create function public.aziende_con_permesso(p text)returns uuid[]language sql stable as $$select '{}'::uuid[]$$;
 create function public.e_solo_campo()returns boolean language sql stable as $$select false$$;
 create function public.contabilita_puo_scrivere(c uuid)returns boolean language sql stable as $$select accountant and not readonly and public.user_can_access_company(c)from public.qa_actor$$;
@@ -112,6 +112,12 @@ await a.query("insert into public.fatture_ricevute(id,company_id,numero_fattura,
 const ccBefore=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,id(27)])).rows[0].v;
 await a.query('update public.company_costs set category=$1 where id=$2',['noli',id(51)]);
 await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,$4)',[C,id(27),id(200),ccBefore.version],'PT409');
+// A delegated read-only accountant has no Cost flags or general write and is not in this company.
+await a.exec('reset role;update public.qa_actor set cost=false,accountant=false,account_read=true,readonly=false');await a.query("select set_config('qa.company',$1,false)",[O]);await a.exec('set role authenticated');
+const accountantRead=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,F])).rows[0].v;
+assert.equal(accountantRead.conto_effettivo.id,id(200));assert.equal(accountantRead.modificabile,false);assert.equal(accountantRead.conti.length,5);passed++;
+await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,$5)',[C,F,id(107),id(200),accountantRead.version]);
+await a.exec('reset role;update public.qa_actor set cost=true,account_read=false');await identity();
 // Actual separate sessions and real advisory lock waits, only on native PostgreSQL.
 if(!embedded){
  const b=cl.connect(),d=cl.connect();

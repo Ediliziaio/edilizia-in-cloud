@@ -94,5 +94,23 @@ await denied('select private.fattura_conto_generale_costo_protetto($1,$2,null)',
 await a.exec("reset role;select set_config('qa.uid',$$c0130000-0000-4000-a000-000000000010$$,false)");await identity();
 await denied('select private.fattura_conto_generale_costo_protetto($1,$2,null)',[O,id(300)]);
 await a.exec('reset role');
-console.log(JSON.stringify({passed,engine:embedded?'PGlite':'native PostgreSQL17',scope:'repeat apply and strict contract tampering',productionAccess:false}));
+
+// Canonical Supabase owner/default-ACL variant. No business rows are changed.
+await a.exec(`DO $$begin if not exists(select 1 from pg_roles where rolname='postgres')then create role postgres superuser bypassrls;end if;end$$;create role supabase_admin superuser bypassrls;
+DO $$declare f record;begin for f in select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private')and(p.proname like 'fattura_conto_generale_%'or p.proname in('contabilita_genera_da_documenti','commercial_raw_rpc_1159044','commercial_rls_rpc_1159044'))loop execute 'alter function '||f.sig||' owner to supabase_admin';end loop;end$$;
+set role supabase_admin;
+alter default privileges for role supabase_admin in schema public grant execute on functions to postgres;
+grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid),public.fattura_conto_generale_leggi(uuid,uuid),public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)to postgres;`);
+await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+const platformTamper=[
+ `grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid)to anon`,
+ `grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid)to postgres with grant option`,
+ `grant postgres to authenticated`,
+ `alter default privileges for role supabase_admin in schema public revoke execute on functions from postgres`,
+ `update pg_proc set proacl=ARRAY['supabase_admin=X/supabase_admin','postgres=X/postgres','authenticated=X/supabase_admin','service_role=X/supabase_admin']::aclitem[]where oid='public.contabilita_genera_da_documenti(uuid,int,uuid)'::regprocedure`
+];
+if(!embedded)platformTamper.push('alter role postgres nosuperuser nobypassrls');
+for(const sql of platformTamper){await a.exec('begin');await a.exec(sql);let caught=false;try{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));}catch(e){if(!/EIC_COA_CONTRACT/.test(e.message))throw e;caught=true;}await a.exec('rollback');assert.equal(caught,true,sql);passed++;}
+await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+console.log(JSON.stringify({passed,engine:embedded?'PGlite':'native PostgreSQL17',scope:'repeat apply and strict contract tampering',skipped:embedded?['Bootstrap postgres cannot be demoted in PGlite; native CI covers technical-role privilege tamper']:[],productionAccess:false}));
 }finally{await a.close();cl.stop();}

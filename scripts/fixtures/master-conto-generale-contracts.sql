@@ -8,15 +8,18 @@ INSERT INTO public.companies(id,name,email,status,payment_method,contabilita_gen
  ('ae130000-0000-4000-a000-000000000002','Foreign cost laboratory','coa-foreign@example.test','active','comped',true);
 INSERT INTO auth.users(id)SELECT('ae130000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(10,14)n;
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)SELECT id,
- CASE WHEN id='ae130000-0000-4000-a000-000000000013'THEN 'ae130000-0000-4000-a000-000000000002'::uuid ELSE 'ae130000-0000-4000-a000-000000000001'::uuid END,
+ CASE WHEN id IN('ae130000-0000-4000-a000-000000000013','ae130000-0000-4000-a000-000000000014')THEN 'ae130000-0000-4000-a000-000000000002'::uuid ELSE 'ae130000-0000-4000-a000-000000000001'::uuid END,
  'Synthetic','CostAccount',id||'@example.test',false FROM auth.users WHERE id::text LIKE'ae130000-%';
-INSERT INTO public.user_roles(user_id,role)SELECT id,CASE WHEN id='ae130000-0000-4000-a000-000000000010'THEN 'company_admin'::public.app_role ELSE 'company_staff'::public.app_role END FROM public.profiles WHERE id::text LIKE'ae130000-%';
+INSERT INTO public.user_roles(user_id,role)SELECT id,CASE WHEN id='ae130000-0000-4000-a000-000000000010'THEN 'company_admin'::public.app_role WHEN id='ae130000-0000-4000-a000-000000000014'THEN 'accountant'::public.app_role ELSE 'company_staff'::public.app_role END FROM public.profiles WHERE id::text LIKE'ae130000-%';
 INSERT INTO public.staff_permissions(user_id,company_id,permessi_dettagliati,sola_lettura)SELECT id,company_id,true,id='ae130000-0000-4000-a000-000000000012'::uuid FROM public.profiles WHERE id::text LIKE'ae130000-%'AND id<>'ae130000-0000-4000-a000-000000000010';
 DO $flags$DECLARE assignments text;BEGIN
  SELECT string_agg(format('%I=false',attname),',')INTO assignments FROM pg_attribute WHERE attrelid='public.staff_permissions'::regclass AND attname LIKE'can_%'AND atttypid='boolean'::regtype AND attnum>0 AND NOT attisdropped;
  EXECUTE 'UPDATE public.staff_permissions SET '||assignments||' WHERE user_id::text LIKE ''ae130000-%''';
 END $flags$;
 UPDATE public.staff_permissions SET can_view_costs=true WHERE user_id IN('ae130000-0000-4000-a000-000000000011','ae130000-0000-4000-a000-000000000012','ae130000-0000-4000-a000-000000000013');
+INSERT INTO public.accountant_firms(id,name,owner_user_id,status,contract_status,dpa_status)VALUES('ae130000-0000-4000-a000-000000000060','Synthetic readonly firm','ae130000-0000-4000-a000-000000000014','active','approved','approved');
+INSERT INTO public.accountant_firm_members(firm_id,user_id,role,status)VALUES('ae130000-0000-4000-a000-000000000060','ae130000-0000-4000-a000-000000000014','viewer','active');
+INSERT INTO public.accountant_company_access(firm_id,company_id,status,access_mode)VALUES('ae130000-0000-4000-a000-000000000060','ae130000-0000-4000-a000-000000000001','active','read_only');
 INSERT INTO private.commercial_access_serialization(company_id)VALUES('ae130000-0000-4000-a000-000000000001'),('ae130000-0000-4000-a000-000000000002');
 INSERT INTO public.fatture_ricevute(id,company_id,numero_fattura,data_fattura,cedente_ragione_sociale,cedente_piva,imponibile_totale,iva_totale,totale_documento,categoria_ai,conto_costo_origine,stato,tipo_documento,righe,conti_righe)
 SELECT('ae130000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'ae130000-0000-4000-a000-000000000001','SYN-COA-'||n,'2026-01-03','Synthetic supplier','11111111111',100,22,122,'materiali','manuale','contabilizzata','TD01','[{"numero_linea":1,"imponibile":100,"aliquota_iva":22}]','{}' FROM generate_series(20,23)n;
@@ -82,5 +85,14 @@ DO $readonly$DECLARE r jsonb;c constant uuid:='ae130000-0000-4000-a000-000000000
  r:=public.fattura_conto_generale_leggi(c,f);IF(r->>'modificabile')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE readonly picker enabled';END IF;
  BEGIN PERFORM public.fattura_conto_generale_salva(c,f,(r->'conti'->0->>'id')::uuid,(r->>'conto_generale_id')::uuid,(r->>'version'));RAISE EXCEPTION 'EIC_COA_FIXTURE readonly changed account';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $readonly$;
+RESET ROLE;
+SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ae130000-0000-4000-a000-000000000014"}';SET LOCAL request.jwt.claim.sub='ae130000-0000-4000-a000-000000000014';SET LOCAL ROLE authenticated;
+DO $accountant_readonly$DECLARE c constant uuid:='ae130000-0000-4000-a000-000000000001';f constant uuid:='ae130000-0000-4000-a000-000000000020';r jsonb;BEGIN
+ IF NOT public.user_can_read_accountant_company(c)OR public.contabilita_puo_scrivere(c)IS NOT FALSE OR public.has_permission_for_company(auth.uid(),'can_view_costs',c)IS TRUE OR public.get_my_company_id()=c THEN RAISE EXCEPTION 'EIC_COA_FIXTURE readonly accountant precondition';END IF;
+ r:=public.fattura_conto_generale_leggi(c,f);
+ IF r->'conto_effettivo'->>'id'IS NULL OR(r->>'modificabile')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE readonly accountant denied or editable';END IF;
+ PERFORM public.fattura_conto_generale_leggi(c,'ae130000-0000-4000-a000-000000000021');
+ BEGIN PERFORM public.fattura_conto_generale_salva(c,f,(r->'conti'->0->>'id')::uuid,(r->>'conto_generale_id')::uuid,r->>'version');RAISE EXCEPTION 'EIC_COA_FIXTURE readonly accountant wrote';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $accountant_readonly$;
 RESET ROLE;
 ROLLBACK;
