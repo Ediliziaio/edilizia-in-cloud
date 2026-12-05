@@ -46,9 +46,12 @@ await a.exec(`revoke all on function private.commercial_raw_rpc_1159044(uuid,int
 create function public.commercial_guard_rpc_1159044(uuid,int,uuid)returns jsonb language sql security definer as $$select private.commercial_raw_rpc_1159044($1,$2,$3)$$;
 create function public.contabilita_genera_da_documenti(p_company uuid,p_anno int,p_solo uuid default null)returns jsonb language plpgsql security invoker set search_path='' as $public$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN RETURN public.commercial_guard_rpc_1159044($1,$2,$3); END IF;IF private.commercial_rpc_restricted($1,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]||ARRAY[$3]::uuid[]) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;RETURN private.commercial_rls_rpc_1159044($1,$2,$3); ELSE RETURN public.commercial_guard_rpc_1159044($1,$2,$3); END IF;END $public$;
 revoke all on function public.contabilita_genera_da_documenti(uuid,int,uuid)from public;grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid)to authenticated,service_role;`);
-await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+await a.exec('alter default privileges in schema public grant execute on functions to anon,authenticated,service_role');
+{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+const aclCheck=(await a.query("select has_function_privilege('service_role','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_service,has_function_privilege('service_role','public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','execute')as save_service,has_function_privilege('service_role','private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','execute')as bool_service,has_function_privilege('authenticated','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_auth")).rows[0];assert.deepEqual(aclCheck,{read_service:false,save_service:false,bool_service:true,read_auth:true});passed++;}
 
-await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+const aclCheck=(await a.query("select has_function_privilege('service_role','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_service,has_function_privilege('service_role','public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','execute')as save_service,has_function_privilege('service_role','private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','execute')as bool_service,has_function_privilege('authenticated','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_auth")).rows[0];assert.deepEqual(aclCheck,{read_service:false,save_service:false,bool_service:true,read_auth:true});passed++;}
 const cases=[
  `create function public.fattura_conto_generale_salva(uuid)returns jsonb language sql as $$select '{}'::jsonb$$`,
  `alter table public.fatture_ricevute drop constraint fatture_ricevute_conto_generale_id_fkey`,
@@ -70,7 +73,8 @@ const cases=[
  `create or replace function public.fattura_conto_generale_leggi(p_company uuid,p_fattura uuid)returns jsonb language plpgsql stable security definer set search_path=''as $$begin return '{}'::jsonb;end$$`
 ];
 for(const sql of cases){await a.exec('begin');await a.exec(sql);let caught=false;try{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));}catch(e){if(!/EIC_COA_CONTRACT/.test(e.message))throw e;caught=true;}await a.exec('rollback');assert.equal(caught,true,sql);passed++;}
-await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+const aclCheck=(await a.query("select has_function_privilege('service_role','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_service,has_function_privilege('service_role','public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','execute')as save_service,has_function_privilege('service_role','private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','execute')as bool_service,has_function_privilege('authenticated','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_auth")).rows[0];assert.deepEqual(aclCheck,{read_service:false,save_service:false,bool_service:true,read_auth:true});passed++;}
 
 // Legacy timestamp emitter must run before the new final category revision.
 await a.exec(`create function public.qa_legacy_cost_timestamp()returns trigger language plpgsql as $$begin NEW.updated_at:=now();return NEW;end$$;create trigger update_company_costs_updated_at before update on public.company_costs for each row execute function public.qa_legacy_cost_timestamp();`);
@@ -99,9 +103,10 @@ await a.exec('reset role');
 await a.exec(`DO $$begin if not exists(select 1 from pg_roles where rolname='postgres')then create role postgres superuser bypassrls;end if;end$$;create role supabase_admin superuser bypassrls;
 DO $$declare f record;begin for f in select p.oid::regprocedure::text as sig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private')and(p.proname like 'fattura_conto_generale_%'or p.proname in('contabilita_genera_da_documenti','commercial_raw_rpc_1159044','commercial_rls_rpc_1159044'))loop execute 'alter function '||f.sig||' owner to supabase_admin';end loop;end$$;
 set role supabase_admin;
-alter default privileges for role supabase_admin in schema public grant execute on functions to postgres;
-grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid),public.fattura_conto_generale_leggi(uuid,uuid),public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)to postgres;`);
-await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+alter default privileges for role supabase_admin in schema public grant execute on functions to postgres,anon,authenticated,service_role;
+grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid)to postgres;drop function public.fattura_conto_generale_leggi(uuid,uuid);drop function public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text);`);
+{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+const aclCheck=(await a.query("select has_function_privilege('service_role','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_service,has_function_privilege('service_role','public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','execute')as save_service,has_function_privilege('service_role','private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','execute')as bool_service,has_function_privilege('authenticated','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_auth")).rows[0];assert.deepEqual(aclCheck,{read_service:false,save_service:false,bool_service:true,read_auth:true});passed++;}
 const platformTamper=[
  `grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid)to anon`,
  `grant execute on function public.contabilita_genera_da_documenti(uuid,int,uuid)to postgres with grant option`,
@@ -111,6 +116,7 @@ const platformTamper=[
 ];
 if(!embedded)platformTamper.push('alter role postgres nosuperuser nobypassrls');
 for(const sql of platformTamper){await a.exec('begin');await a.exec(sql);let caught=false;try{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));}catch(e){if(!/EIC_COA_CONTRACT/.test(e.message))throw e;caught=true;}await a.exec('rollback');assert.equal(caught,true,sql);passed++;}
-await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+{await a.exec(readFileSync('supabase/migrations/20290813000000_fattura_conto_generale_piano.sql','utf8'));passed++;
+const aclCheck=(await a.query("select has_function_privilege('service_role','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_service,has_function_privilege('service_role','public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','execute')as save_service,has_function_privilege('service_role','private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','execute')as bool_service,has_function_privilege('authenticated','public.fattura_conto_generale_leggi(uuid,uuid)','execute')as read_auth")).rows[0];assert.deepEqual(aclCheck,{read_service:false,save_service:false,bool_service:true,read_auth:true});passed++;}
 console.log(JSON.stringify({passed,engine:embedded?'PGlite':'native PostgreSQL17',scope:'repeat apply and strict contract tampering',skipped:embedded?['Bootstrap postgres cannot be demoted in PGlite; native CI covers technical-role privilege tamper']:[],productionAccess:false}));
 }finally{await a.close();cl.stop();}
