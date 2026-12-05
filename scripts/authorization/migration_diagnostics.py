@@ -16,6 +16,31 @@ FILES = frozenset((
 ))
 
 READ_FILE='20290810125000_action_permissions_order_reads.sql'
+ECONOMIC_FILE='20290810166500_action_permissions_order_generic_read_gate.sql'
+
+def order_economic_catalog_query():
+    return r"""\pset format unaligned
+\pset tuples_only on
+BEGIN READ ONLY;SET LOCAL statement_timeout='3s';
+SELECT json_build_object(
+ 'public_md5',(SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.economia_commesse(uuid[])')),
+ 'raw_md5',(SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||to_regprocedure('public.economia_commesse(uuid[])')::oid::text),
+ 'rls_md5',(SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||to_regprocedure('public.economia_commesse(uuid[])')::oid::text),
+ 'projection_md5',(SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('private.office_order_economics_projection()')),
+ 'projection_base',(SELECT position('from private.office_order_economics_base b' in prosrc)>0 FROM pg_proc WHERE oid=to_regprocedure('private.office_order_economics_projection()')),
+ 'projection_anchor',(SELECT (length(prosrc)-length(replace(prosrc,'private.office_visible_order(b.id)','')))/length('private.office_visible_order(b.id)') FROM pg_proc WHERE oid=to_regprocedure('private.office_order_economics_projection()')));
+ROLLBACK;"""
+
+def order_economic_catalog_diagnostics(stdout):
+    try:
+        value=json.loads(stdout.strip())
+        hashes={'public_md5','raw_md5','rls_md5','projection_md5'}
+        if not isinstance(value,dict) or set(value)!=hashes|{'projection_base','projection_anchor'}:return {}
+        if any(value[k] is not None and not(isinstance(value[k],str)and re.fullmatch('[0-9a-f]{32}',value[k],flags=re.ASCII))for k in hashes):return {}
+        if value['projection_base'] is not None and type(value['projection_base'])is not bool:return {}
+        if value['projection_anchor'] is not None and(type(value['projection_anchor'])is not int or not 0<=value['projection_anchor']<=10):return {}
+        return {'orders_economic_catalog':value}
+    except(ValueError,TypeError):return {}
 
 def order_read_catalog_query():
     return r"""\pset format unaligned

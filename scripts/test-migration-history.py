@@ -9,6 +9,7 @@ from migration_history_diagnostics import extension_diagnostics, final_contract_
 from migration_history_images import pull_image
 from authorization.migration_diagnostics import FILES as ORDER_RPC_FILES, order_rpc_catalog_query, order_rpc_catalog_diagnostics
 from authorization.migration_diagnostics import READ_FILE as ORDER_READ_FILE, order_read_catalog_query, order_read_catalog_diagnostics
+from authorization.migration_diagnostics import ECONOMIC_FILE as ORDER_ECONOMIC_FILE, order_economic_catalog_query, order_economic_catalog_diagnostics
 from authorization.ledger_migration_diagnostics import FILES as LEDGER_COMMAND_FILES, catalog_query as ledger_command_catalog_query, catalog_diagnostics as ledger_command_catalog_diagnostics
 from authorization.email_migration_diagnostics import FILES as EMAIL_COMMAND_FILES, catalog_query as email_command_catalog_query, catalog_diagnostics as email_command_catalog_diagnostics
 ROOT = Path(__file__).resolve().parents[1]
@@ -304,6 +305,10 @@ try:
             if metadata['file']==ORDER_READ_FILE:
                 metadata.update(scadenze_finite_error_diagnostics(result.stderr))
                 try:metadata.update(order_read_catalog_diagnostics(sql(order_read_catalog_query()).stdout))
+                except subprocess.CalledProcessError:pass
+            if metadata['file']==ORDER_ECONOMIC_FILE:
+                metadata.update(scadenze_finite_error_diagnostics(result.stderr))
+                try:metadata.update(order_economic_catalog_diagnostics(sql(order_economic_catalog_query()).stdout))
                 except subprocess.CalledProcessError:pass
             metadata.update(pn_insert_failure_metadata(metadata))
             metadata.update(saldi_acl_metadata(metadata))

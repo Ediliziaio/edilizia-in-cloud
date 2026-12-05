@@ -1,8 +1,18 @@
 import json
 import unittest
 from scripts.authorization.migration_diagnostics import SIGNATURES,order_rpc_catalog_query,order_rpc_catalog_diagnostics,order_read_catalog_query,order_read_catalog_diagnostics
+from scripts.authorization.migration_diagnostics import order_economic_catalog_query,order_economic_catalog_diagnostics
 
 class OrderMetadataDiagnostics(unittest.TestCase):
+    def test_economic_probe_exposes_only_fixed_hashes_and_bounded_predicate_metadata(self):
+        value=dict(public_md5='a'*32,raw_md5='b'*32,rls_md5='c'*32,projection_md5='d'*32,projection_base=True,projection_anchor=1)
+        self.assertEqual(order_economic_catalog_diagnostics(json.dumps(value)),{'orders_economic_catalog':value})
+        for altered in [dict(value,raw_md5='DO-NOT-PRINT'),dict(value,source='DO-NOT-PRINT'),dict(value,projection_anchor=11),dict(value,projection_anchor=True),dict(value,projection_base='source'),list(value)]:
+            self.assertEqual(order_economic_catalog_diagnostics(json.dumps(altered)),{})
+        self.assertEqual(order_economic_catalog_diagnostics('CONTEXT: DO-NOT-PRINT'),{})
+        self.assertIn('BEGIN READ ONLY',order_economic_catalog_query())
+        self.assertNotIn('pg_get_functiondef',order_economic_catalog_query())
+        self.assertNotIn('SELECT * FROM public',order_economic_catalog_query())
     def test_read_probe_only_returns_four_reviewed_hashes(self):
         value=dict(visibility_md5='a'*32,view_md5='b'*32,raw_md5='c'*32,rls_md5=None)
         self.assertEqual(order_read_catalog_diagnostics(json.dumps(value)),{'orders_read_catalog':value})
