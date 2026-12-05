@@ -196,6 +196,15 @@ try {
   // uploading or inserting. Install its exact migration helpers and endpoint;
   // the existing field assignment, physical guards and HTTP checks stay real.
   // Full Giornale lifecycle/callbacks have a separate native and canonical suite.
+  await setup.query(
+    readFileSync(
+      join(
+        root,
+        "supabase/migrations/20290810219900_action_permissions_work_report_catalog.sql",
+      ),
+      "utf8",
+    ),
+  );
   const workReports = readFileSync(
     join(
       root,

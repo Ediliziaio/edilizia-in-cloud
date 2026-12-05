@@ -73,6 +73,14 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  // Keep the all-actions parity check on the real additive catalog migration.
+  // The original compatibility migration stays byte-identical.
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810219900_action_permissions_work_report_catalog.sql",
+      "utf8",
+    ),
+  );
   await sql("INSERT INTO profiles(id,company_id) VALUES($1,$2),($3,$4)", [
     child,
     AUTH_COMPANY_A,
