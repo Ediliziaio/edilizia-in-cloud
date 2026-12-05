@@ -431,6 +431,25 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(`
+   CREATE TABLE public.order_bonus_lines(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,
+    position integer,preset_id text,label text NOT NULL,imponibile numeric CHECK(imponibile>=0),aliquota_detrazione numeric,
+    causale text,note text,UNIQUE(order_id,position));
+   CREATE TABLE public.blocca_prezzo(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,quote_id uuid,
+    customer_id uuid,importo numeric,stato text,ancestor_denied boolean DEFAULT false);
+  `);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810129000_action_permissions_order_initial_links.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810129500_action_permissions_order_inherited_fastpath.sql",
+      "utf8",
+    ),
+  );
   const protectedColumns = new Set(
     (
       await q(
@@ -462,6 +481,38 @@ afterAll(async () => {
 });
 
 describe("order writes: native inheritance and per-operation fences", () => {
+  it(
+    "creates no statement bookkeeping for inherited saves and retains it for explicit decisions",
+    run(async () => {
+      await db.exec(`CREATE TABLE private.order_frame_probe(n integer);
+     CREATE FUNCTION private.order_frame_probe() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$BEGIN INSERT INTO private.order_frame_probe VALUES(1);RETURN NEW;END$$;
+     CREATE TRIGGER order_frame_probe AFTER INSERT ON private.authorization_orders_frames FOR EACH ROW EXECUTE FUNCTION private.order_frame_probe();
+     CREATE TRIGGER order_cause_probe AFTER INSERT ON private.authorization_order_causes FOR EACH ROW EXECUTE FUNCTION private.order_frame_probe();`);
+      await actor();
+      await q(
+        "UPDATE orders SET internal_notes='Inherited fast path' WHERE id=$1",
+        [O],
+      );
+      await q("UPDATE tasks SET status='completed' WHERE order_id=$1", [O]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM private.order_frame_probe"),
+      ).toBe(0);
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await saveHeader({ internal_notes: "Explicit protected path" });
+      await db.exec("RESET ROLE");
+      expect(
+        Number(
+          await value("SELECT count(*)::int FROM private.order_frame_probe"),
+        ),
+      ).toBeGreaterThan(0);
+      expect(
+        await value(
+          "SELECT count(*)::int FROM private.authorization_orders_frames",
+        ),
+      ).toBe(0);
+    }),
+  );
   it(
     "keeps inherited edits and all economic values unchanged",
     run(async () => {
@@ -1113,6 +1164,47 @@ describe.runIf(nativeRequested)("native order policy concurrency", () => {
       O,
     ]);
   };
+  it("rejects a first denial added while an inherited writer waits for the order row", async () => {
+    await db.exec("RESET ROLE");
+    const a = await connect(),
+      b = await connect();
+    try {
+      await a.query("BEGIN");
+      await a.query("SELECT 1 FROM orders WHERE id=$1 FOR UPDATE", [O]);
+      await begin(b);
+      const pid = (await b.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+      const pending = b
+        .query(
+          "UPDATE orders SET internal_notes='Must not save after first denial' WHERE id=$1",
+          [O],
+        )
+        .then(
+          () => ({ code: "success" }),
+          (e: unknown) => ({ code: (e as { code: string }).code }),
+        );
+      await blocked(pid);
+      await a.query(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+        [
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "can_view_orders.3": { decision: "deny", scope: "company" },
+            },
+          }),
+          AUTH_STAFF,
+          A,
+        ],
+      );
+      await a.query("COMMIT");
+      expect((await pending).code).toBe("42501");
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Da conservare");
+    } finally {
+      await cleanup(a, b);
+    }
+  });
   it("rechecks a denial committed while the order writer waits for the authority row", async () => {
     await db.exec("RESET ROLE");
     await q(
@@ -1303,6 +1395,82 @@ const convertQuote = (version = 0, quote = QUOTE, company = A) =>
     }),
   ]);
 describe("independent native quote conversion", () => {
+  it(
+    "links only unlinked same-company price locks without changing money or status",
+    run(async () => {
+      await q(
+        `INSERT INTO blocca_prezzo(id,company_id,quote_id,order_id,importo,stato) VALUES
+     ('ff290000-0000-4000-8000-000000000001',$1,$3,NULL,55,'incassato'),
+     ('ff290000-0000-4000-8000-000000000002',$2,$3,NULL,66,'incassato'),
+     ('ff290000-0000-4000-8000-000000000003',$1,$3,$4,77,'restituito')`,
+        [A, B, QUOTE, O],
+      );
+      await activateHeader({
+        "can_view_orders.2": "allow",
+        "can_view_orders.3": "deny",
+      });
+      const result = (await convertQuote()) as { order_id: string };
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q(
+            "SELECT order_id,customer_id,importo,stato FROM blocca_prezzo WHERE id='ff290000-0000-4000-8000-000000000001'",
+          )
+        ).rows,
+      ).toEqual([
+        {
+          order_id: result.order_id,
+          customer_id: "ff270000-0000-4000-8000-000000000001",
+          importo: "55",
+          stato: "incassato",
+        },
+      ]);
+      expect(
+        (
+          await q(
+            "SELECT order_id FROM blocca_prezzo WHERE id IN('ff290000-0000-4000-8000-000000000002','ff290000-0000-4000-8000-000000000003') ORDER BY id",
+          )
+        ).rows,
+      ).toEqual([{ order_id: null }, { order_id: O }]);
+    }),
+  );
+  it(
+    "rolls back conversion and quote status if a price lock's source denies access",
+    run(async () => {
+      await q(
+        "INSERT INTO blocca_prezzo(company_id,quote_id,importo,stato,ancestor_denied) VALUES($1,$2,55,'incassato',true)",
+        [A, QUOTE],
+      );
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await rejected(
+        "SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)",
+        [
+          A,
+          QUOTE,
+          JSON.stringify({
+            company_id: A,
+            description: "Rejected conversion",
+            current_status_id: "ff230000-0000-4000-8000-000000000001",
+          }),
+        ],
+      );
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM orders WHERE quote_id=$1", [
+          QUOTE,
+        ]),
+      ).toBe(0);
+      expect(
+        await value("SELECT status FROM quotes WHERE id=$1", [QUOTE]),
+      ).toBe("accettata");
+      expect(
+        await value(
+          "SELECT order_id IS NULL FROM blocca_prezzo WHERE quote_id=$1",
+          [QUOTE],
+        ),
+      ).toBe(true);
+    }),
+  );
   it(
     "does not accept quote provenance through ordinary public creation",
     run(async () => {
@@ -2120,6 +2288,94 @@ const createHeader = (patch: Record<string, unknown> = {}, company = A) =>
     }),
   ]);
 describe("independent native order creation", () => {
+  it(
+    "initializes bonus allocations once with creation authority and preserves native retry",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.2": "allow",
+        "can_view_orders.3": "deny",
+      });
+      const data = {
+        creation_request_id: "ff290000-0000-4000-8000-000000000010",
+        has_building_bonus: true,
+        bonus_lines: [
+          {
+            position: 100,
+            label: "Synthetic bonus",
+            imponibile: 100,
+            aliquota_detrazione: 50,
+            causale: "Initial allocation",
+          },
+        ],
+      };
+      const first = (await createHeader(data)) as { order_id: string };
+      expect(await createHeader(data)).toEqual({
+        ...first,
+        already_created: true,
+      });
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q(
+            "SELECT company_id,position,label,imponibile,aliquota_detrazione,causale FROM order_bonus_lines WHERE order_id=$1",
+            [first.order_id],
+          )
+        ).rows,
+      ).toEqual([
+        {
+          company_id: A,
+          position: 0,
+          label: "Synthetic bonus",
+          imponibile: "100",
+          aliquota_detrazione: "50",
+          causale: "Initial allocation",
+        },
+      ]);
+      expect(
+        await value(
+          "SELECT has_function_privilege('authenticated','private.authorization_order_initial_links(uuid,uuid,jsonb,uuid)','execute')",
+        ),
+      ).toBe(false);
+    }),
+  );
+  it.each([
+    {
+      has_building_bonus: false,
+      bonus_lines: [{ label: "Invalid", imponibile: 1 }],
+    },
+    {
+      has_building_bonus: true,
+      bonus_lines: [{ label: "Invalid", imponibile: -1 }],
+    },
+    {
+      has_building_bonus: true,
+      bonus_lines: [
+        { label: "Invalid", imponibile: 1, aliquota_detrazione: 101 },
+      ],
+    },
+    {
+      has_building_bonus: true,
+      bonus_lines: [{ label: "Invalid", imponibile: 1, order_id: O }],
+    },
+  ])(
+    "rolls back the entire new order for invalid initial bonus data: %j",
+    (data) =>
+      run(async () => {
+        await activateHeader({ "can_view_orders.2": "allow" });
+        await db.exec("SAVEPOINT invalid_initial_bonus");
+        await expect(
+          createHeader({ ...data, description: "Invalid initial bonus" }),
+        ).rejects.toMatchObject({ code: "22023" });
+        await db.exec(
+          "ROLLBACK TO invalid_initial_bonus;RELEASE invalid_initial_bonus;RESET ROLE",
+        );
+        expect(
+          await value(
+            "SELECT count(*)::int FROM orders WHERE description='Invalid initial bonus'",
+          ),
+        ).toBe(0);
+      })(),
+  );
   it(
     "keeps inherited creation and its original native body intact",
     run(async () => {

@@ -30,6 +30,13 @@ INSERT INTO public.orders(id,company_id,description,order_code,total_amount,vat_
 SET LOCAL session_replication_role=origin;
 CREATE TEMP TABLE order_staff_baseline AS SELECT to_jsonb(s)-ARRAY['action_permissions','action_permissions_revision','updated_at'] AS saved
  FROM public.staff_permissions s WHERE user_id='af210000-0000-4000-a000-000000000010';
+CREATE TABLE private.order_chain_frames_probe(n integer);
+CREATE FUNCTION private.order_chain_frames_probe() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+ AS $$BEGIN INSERT INTO private.order_chain_frames_probe VALUES(1);RETURN NEW;END$$;
+CREATE TRIGGER order_chain_frames_probe AFTER INSERT ON private.authorization_orders_frames
+ FOR EACH ROW EXECUTE FUNCTION private.order_chain_frames_probe();
+CREATE TRIGGER order_chain_causes_probe AFTER INSERT ON private.authorization_order_causes
+ FOR EACH ROW EXECUTE FUNCTION private.order_chain_frames_probe();
 SET LOCAL request.headers='{"x-azienda-scheda":"af210000-0000-4000-a000-000000000001"}';
 SET LOCAL request.jwt.claim.role='authenticated';
 SET LOCAL request.jwt.claim.sub='af210000-0000-4000-a000-000000000010';
@@ -46,6 +53,9 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'Foreign order visible';END IF;
 END $inherited$;
 RESET ROLE;
+DO $inherited_cost$ BEGIN
+ IF EXISTS(SELECT 1 FROM private.order_chain_frames_probe) THEN RAISE EXCEPTION 'Inherited order writes created new authorization frames';END IF;
+END $inherited_cost$;
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_orders.2":{"decision":"deny","scope":"company"},"can_view_orders.3":{"decision":"deny","scope":"company"},"can_delete_orders.1":{"decision":"deny","scope":"company"}}}'
  WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
@@ -158,9 +168,12 @@ INSERT INTO public.quotes(id,company_id,quote_number,status,created_by,customer_
  'af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000012',100,122,22,'Synthetic Customer','order-customer@example.test','Synthetic quote site');
 INSERT INTO public.quote_items(id,quote_id,company_id,name,item_type,item_category,quantity,unit_price,unit_of_measure,prezzo_acquisto)
  VALUES('af210000-0000-4000-a000-000000000051','af210000-0000-4000-a000-000000000050','af210000-0000-4000-a000-000000000001','Synthetic installation','service','posa',1,100,'ore',20);
+INSERT INTO public.blocca_prezzo(id,company_id,quote_id,customer_id,importo,stato)
+ VALUES('af210000-0000-4000-a000-000000000052','af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000050',
+ 'af210000-0000-4000-a000-000000000012',25,'incassato');
 SET LOCAL session_replication_role=origin;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2';
-UPDATE public.staff_permissions SET can_edit_orders=false,can_view_quotes=true,
+UPDATE public.staff_permissions SET can_edit_orders=false,can_view_preventivi=true,
  action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_view_orders.2":{"decision":"allow","scope":"company"}}}'
  WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
@@ -170,7 +183,7 @@ BEGIN
  SELECT version INTO quote_version FROM public.quotes WHERE id='af210000-0000-4000-a000-000000000050';
  IF quote_version IS NULL THEN RAISE EXCEPTION 'Synthetic accepted quote is not visible';END IF;
  result:=public.authorization_order_from_quote('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000050',quote_version,
- '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent quote conversion","current_status_id":"af210000-0000-4000-a000-000000000020","customer_id":"af210000-0000-4000-a000-000000000012"}');
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent quote conversion","current_status_id":"af210000-0000-4000-a000-000000000020","customer_id":"af210000-0000-4000-a000-000000000012","has_building_bonus":true,"bonus_lines":[{"label":"Synthetic bonus","imponibile":100,"aliquota_detrazione":50}]}');
  IF result->>'success'<>'true' OR result->>'quote_id'<>'af210000-0000-4000-a000-000000000050' OR result->>'phases_created'<>'1' THEN
   RAISE EXCEPTION 'Native quote conversion was not confirmed';END IF;
  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001',(result->>'order_id')::uuid,(result->>'version')::integer,'{"internal_notes":"Not creation authority"}');
@@ -187,6 +200,12 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.order_work_phases f JOIN public.orders o ON o.id=f.order_id
   WHERE o.quote_id='af210000-0000-4000-a000-000000000050' AND f.name='Synthetic installation') THEN
   RAISE EXCEPTION 'Native quote phase copy was lost';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.blocca_prezzo b JOIN public.orders o ON o.id=b.order_id
+  WHERE b.id='af210000-0000-4000-a000-000000000052' AND o.quote_id=b.quote_id AND b.importo=25 AND b.stato='incassato'
+  AND b.customer_id='af210000-0000-4000-a000-000000000012') THEN RAISE EXCEPTION 'Initial price lock link or native facts lost';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_bonus_lines b JOIN public.orders o ON o.id=b.order_id
+  WHERE o.quote_id='af210000-0000-4000-a000-000000000050' AND b.company_id=o.company_id AND b.position=0
+   AND b.imponibile=100 AND b.aliquota_detrazione=50) THEN RAISE EXCEPTION 'Initial bonus allocation lost';END IF;
 END $quote_persisted$;
 ROLLBACK TO independent_quote;
 RELEASE independent_quote;

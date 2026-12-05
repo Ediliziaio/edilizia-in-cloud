@@ -53,19 +53,21 @@ export async function collegaPreventivoAllaCommessa(params: {
     );
   }
 
-  // Il blocca prezzo versato sul preventivo segue la commessa: senza questo aggancio resterebbe orfano sul preventivo e
-  // nessuno si ricorderebbe di restituirlo.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error: bpErr } = await (supabase as any)
-    .from("blocca_prezzo")
-    .update({ order_id: orderId, customer_id: customerId })
-    .eq("quote_id", quoteId)
-    .is("order_id", null);
-  if (bpErr)
-    console.warn(
-      "[CreateOrder] aggancio blocca prezzo alla commessa fallito:",
-      bpErr.message,
-    );
+  // The new creation command links existing price locks in its transaction.
+  // Inherited sessions retain the original independent update.
+  if (!params.linkAlreadyConfirmed) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: bpErr } = await (supabase as any)
+      .from("blocca_prezzo")
+      .update({ order_id: orderId, customer_id: customerId })
+      .eq("quote_id", quoteId)
+      .is("order_id", null);
+    if (bpErr)
+      console.warn(
+        "[CreateOrder] aggancio blocca prezzo alla commessa fallito:",
+        bpErr.message,
+      );
+  }
 
   // La pagina del preventivo rilegge la commessa collegata (anche se in cache è «fresca»).
   await queryClient.invalidateQueries({

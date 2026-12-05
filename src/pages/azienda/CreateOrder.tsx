@@ -1256,6 +1256,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         destination_warehouse_id: values.destination_warehouse_id || null,
         sede_id: values.sede_id || null,
         ...(creationIsAtomic ? {
+          bonus_lines: values.has_building_bonus && bonusMultipliEnabled ? serializeBonusLines(bonusLines) : [],
           indirizzo_lavori: cantiere || null, work_address: cantiere || null,
           ...coordinateIniziali,
           workflow_kind: pianoContratto?.organizzazione === "interventi_su_ordine" ? "contratto" : "commessa",
@@ -1472,7 +1473,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       // della RPC atomica). Best-effort: la commessa è già creata, un errore qui
       // non deve farla sparire — ma lo diciamo, perché senza righe le causali
       // dei bonifici parlanti non esistono.
-      if (values.has_building_bonus && bonusMultipliEnabled && bonusLines.length > 0 && result.id) {
+      if (!creationIsAtomic && values.has_building_bonus && bonusMultipliEnabled && bonusLines.length > 0 && result.id) {
         const payload = serializeBonusLines(bonusLines).map((r) => ({
           ...r,
           order_id: result.id,
