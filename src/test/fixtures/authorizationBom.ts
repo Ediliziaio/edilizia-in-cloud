@@ -19,7 +19,7 @@ const table=(name:keyof typeof columns)=>`CREATE TABLE public.${name}(${columns[
 const maskedColumns=columns.order_items.map(column=>{
  const name=ident(column.name),value='order_items.'+name;
  if(['purchase_price','standard_cost','costo_stimato_iniziale','deposit_amount','balance_amount','prezzo_prima_ordine','preparazione_prezzo'].includes(column.name))return `CASE WHEN public.has_permission_for_company(auth.uid(),'can_view_costs',public.get_my_company_id()) OR public.has_permission_for_company(auth.uid(),'can_manage_purchasing',public.get_my_company_id()) THEN ${value} ELSE NULL::${column.type} END AS ${name}`;
- if(['unit_price','discount_percent'].includes(column.name))return `CASE WHEN public.has_permission_for_company(auth.uid(),'can_view_order_amounts',public.get_my_company_id()) THEN ${value} ELSE NULL::${column.type} END AS ${name}`;
+ if(['unit_price','discount_percent'].includes(column.name))return `CASE WHEN coalesce(((SELECT public.authorization_order_money_read_context())->public.get_order_company_id(order_items.order_id)::text->>'prices')::boolean,true) THEN ${value} ELSE NULL::${column.type} END AS ${name}`;
  return value;
 }).join(',');
 /** Controlled original row-source/RLS lab. Business functions/triggers below are
@@ -111,6 +111,14 @@ CREATE POLICY native_bom_item_write ON public.order_items FOR ALL TO authenticat
 CREATE POLICY native_bom_state_read ON public.materiali_fasi_validazione FOR SELECT TO authenticated USING(public.materiali_utente_in_azienda(company_id));
 CREATE POLICY native_bom_decomposition_read ON public.scomposizioni_voce FOR SELECT TO authenticated USING(public.materiali_utente_in_azienda(company_id));
 CREATE POLICY native_bom_decomposition_write ON public.scomposizioni_voce FOR ALL TO authenticated USING(public.materiali_utente_in_azienda(company_id) AND(public.materiali_puo('can_edit_orders',company_id) OR public.materiali_puo('can_validate_bom',company_id))) WITH CHECK(public.materiali_utente_in_azienda(company_id));
+${readFileSync('supabase/migrations/20290810167000_action_permissions_order_money_projection.sql','utf8').match(/CREATE FUNCTION private\.authorization_order_money_rights\([\s\S]*?\$fn\$;/)![0]}
+CREATE FUNCTION public.get_order_company_id(_order uuid) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT company_id FROM public.orders WHERE id=_order$$;
+-- Controlled original company facts; the monetary decision and the projection
+-- CASE below are the actual historical implementations, including empty context.
+CREATE FUNCTION private.office_company_rights(_company uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT private.authorization_order_money_rights(_company,jsonb_build_object('amounts',public.has_permission_for_company(auth.uid(),'can_view_order_amounts',_company),'costs',public.has_permission_for_company(auth.uid(),'can_view_costs',_company)))$$;
+CREATE FUNCTION private.office_order_rights(_order uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT private.office_company_rights(public.get_order_company_id(_order))$$;
+${readFileSync('supabase/migrations/20290810168000_action_permissions_order_money_readers.sql','utf8').match(/CREATE FUNCTION public\.authorization_order_money_read_context\([\s\S]*?\$fn\$;/)![0]}
+
 CREATE FUNCTION private.authorization_order_item_native_read(_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.order_items i WHERE i.id=_id AND private.office_visible_order(i.order_id) AND public.has_permission_for_company(auth.uid(),'can_view_orders',public.get_my_company_id()))$$;
 CREATE VIEW public.authorization_order_items WITH(security_barrier=true,security_invoker=false) AS SELECT ${maskedColumns} FROM public.order_items order_items WHERE private.authorization_order_item_native_read(order_items.id);
 CREATE VIEW public.order_items_senza_prezzi WITH(security_barrier=true,security_invoker=false) AS SELECT * FROM public.authorization_order_items;

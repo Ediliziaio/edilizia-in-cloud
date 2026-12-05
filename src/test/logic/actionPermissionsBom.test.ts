@@ -35,7 +35,7 @@ beforeAll(async()=>{
  await q('INSERT INTO orders(id,company_id,order_code) VALUES($1,$2,\'LAB\')',[O,A]);
  await q('INSERT INTO private.authorization_test_bom_source(order_id) VALUES($1)',[O]);
  await q('INSERT INTO order_work_phases(id,company_id,order_id,name) VALUES($1,$2,$3,\'Native phase\')',[P,A,O]);
- await q("INSERT INTO order_items(id,order_id,phase_id,name,quantity,specifiche) VALUES($1,$2,$3,'Native material',1,'Original specifications')",[I,O,P]);
+ await q("INSERT INTO order_items(id,order_id,phase_id,name,quantity,unit_price,discount_percent,specifiche) VALUES($1,$2,$3,'Native material',1,100,15,'Original specifications')",[I,O,P]);
  await q("INSERT INTO scomposizioni_voce(id,company_id,nome,origine,attiva,parole_chiave) VALUES($1,$2,'Proposed decomposition','ai',false,ARRAY['sample'])",[S,A]);
  await db.exec(readFileSync('supabase/migrations/20290814250000_action_permissions_bom.sql','utf8'));
  await db.exec(readFileSync('supabase/migrations/20290814251000_action_permissions_bom_commands.sql','utf8'));
@@ -199,6 +199,20 @@ it('corrects specifications with the finite technical command without changing q
  await q("SELECT public.authorization_bom_command('item',$1,'aggiorna',$2,'{\"specifiche\":\"Only technical specifications\"}')",[I,await version('item')]);
  expect((await q('SELECT quantity,specifiche FROM order_items WHERE id=$1',[I])).rows).toEqual([{quantity:'1.0000',specifiche:'Only technical specifications'}]);
  await reject("SELECT public.authorization_bom_command('item',$1,'aggiorna',$2,'{\"name\":\"Not a header grant\"}')",[I,await version('item')],'22023');await noFrames();
+}));
+
+it('keeps the real historical empty money context from exposing sales prices through a material-only grant',run(async()=>{
+ await q('UPDATE staff_permissions SET can_view_order_amounts=false,can_view_costs=false,can_manage_purchasing=false WHERE user_id=$1',[U]);await save({'can_validate_bom.1':'allow'});
+ expect(await val('SELECT public.authorization_order_money_read_context()')).toEqual({});
+ const projected=(await q('SELECT unit_price,discount_percent FROM public.authorization_bom_order_items WHERE id=$1',[I])).rows;
+ expect(projected,JSON.stringify(projected)).toEqual([{unit_price:null,discount_percent:null}]);
+ await actor(AUTH_ADMIN);await db.exec('RESET ROLE');await q('UPDATE staff_permissions SET can_view_order_amounts=true WHERE user_id=$1',[U]);await actor();
+ expect(await val('SELECT unit_price=100 AND discount_percent=15 FROM public.authorization_bom_order_items WHERE id=$1',[I])).toBe(true);
+ await db.exec('RESET ROLE');await db.exec("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['company','legacy'],grant_check='private.authorization_sedi_grant_eligible(uuid,uuid,text)'::regprocedure WHERE action_id='can_view_order_amounts.1'");await actor();
+ await save({'can_view_order_amounts.1':'deny'});
+ expect(await val('SELECT unit_price IS NULL AND discount_percent IS NULL FROM public.authorization_bom_order_items WHERE id=$1',[I])).toBe(true);
+ await actor(AUTH_ADMIN);await db.exec('RESET ROLE');await q('UPDATE staff_permissions SET can_view_order_amounts=false WHERE user_id=$1',[U]);await save({'can_view_order_amounts.1':'allow'});
+ expect(await val('SELECT unit_price=100 AND discount_percent=15 FROM public.authorization_bom_order_items WHERE id=$1',[I])).toBe(true);await noFrames();
 }));
 
 it('confers standalone decomposition approval while Orders and the material workspace are explicitly denied',run(async()=>{

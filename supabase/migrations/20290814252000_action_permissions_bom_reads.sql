@@ -60,16 +60,21 @@ REVOKE ALL ON FUNCTION private.authorization_bom_item_read_grant(jsonb,uuid) FRO
 GRANT EXECUTE ON FUNCTION private.authorization_bom_item_read_grant(jsonb,uuid) TO authenticated,service_role;
 
 DO $generic_gateways$
-DECLARE name text;source text;acl aclitem[];owner oid;changed text;
+DECLARE name text;source text;acl aclitem[];owner oid;changed text;projection text;
  anchor text:='private.authorization_order_item_native_read(order_items.id)';
 BEGIN
- -- This projection preserves every native money CASE/column/type. Only the
- -- reviewed row-source predicate accepts the finite material-read grant.
+ -- Keep native columns, types, cost cases and row-source checks. The source
+ -- money projection assumes its caller has a money override; a material-only
+ -- caller also needs the native price fallback when that context is empty.
  source:=pg_get_viewdef('public.authorization_order_items'::regclass,true);
  IF strpos(source,anchor)=0 THEN anchor:='private.authorization_order_item_native_read(id)';END IF;
  IF(length(source)-length(replace(source,anchor,'')))/length(anchor)<>1 THEN RAISE EXCEPTION 'Proiezione nativa degli articoli cambiata.';END IF;
  changed:=replace(source,anchor,'('||anchor||' OR private.authorization_bom_item_read_grant((SELECT public.authorization_bom_read_context()),order_items.id))');
- EXECUTE 'CREATE VIEW public.authorization_bom_order_items WITH(security_barrier=true,security_invoker=false) AS '||changed;
+ SELECT string_agg(CASE WHEN a.attname=ANY(ARRAY['unit_price','discount_percent']) THEN format(
+  'CASE WHEN coalesce(((SELECT public.authorization_order_money_read_context())->public.get_order_company_id(source.order_id)::text->>''prices'')::boolean,(private.office_order_rights(source.order_id)->>''amounts'')::boolean,false) THEN source.%1$I ELSE NULL::%2$s END AS %1$I',a.attname,format_type(a.atttypid,a.atttypmod))
+  ELSE format('source.%I',a.attname) END,',' ORDER BY a.attnum) INTO projection
+  FROM pg_attribute a WHERE a.attrelid='public.authorization_order_items'::regclass AND a.attnum>0 AND NOT a.attisdropped;
+ EXECUTE 'CREATE VIEW public.authorization_bom_order_items WITH(security_barrier=true,security_invoker=false) AS SELECT '||projection||' FROM ('||rtrim(changed,E'; \n\t')||') source';
  REVOKE ALL ON public.authorization_bom_order_items FROM PUBLIC,anon,authenticated,service_role;
  GRANT SELECT ON public.authorization_bom_order_items TO authenticated,service_role;
  FOREACH name IN ARRAY ARRAY['authorization_order_items','order_items_senza_prezzi','authorization_bom_order_items'] LOOP

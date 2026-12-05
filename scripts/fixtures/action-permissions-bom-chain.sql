@@ -61,25 +61,31 @@ RESET ROLE;
 SELECT pg_temp.bom_chain_actor('af260000-0000-4000-a000-000000000010');
 SET LOCAL ROLE authenticated;
 DO $finite$
-DECLARE ver timestamptz;result jsonb;ctx text;denied boolean:=false;
+DECLARE ver timestamptz;result jsonb;ctx text;denied boolean:=false;substage text:='projection';
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.authorization_bom_order_items WHERE id='af260000-0000-4000-a000-000000000050' AND purchase_price IS NULL AND unit_price IS NULL) THEN RAISE EXCEPTION 'Material projection lost source or leaked money';END IF;
+ substage:='update';
  SELECT updated_at INTO ver FROM public.authorization_bom_order_items WHERE id='af260000-0000-4000-a000-000000000050';
  PERFORM public.authorization_bom_command('item','af260000-0000-4000-a000-000000000050','aggiorna',ver,'{"quantita":1.375,"specifiche":"Finite correction"}');
  SELECT updated_at INTO ver FROM public.authorization_bom_order_items WHERE id='af260000-0000-4000-a000-000000000050';
  PERFORM public.authorization_bom_command('item','af260000-0000-4000-a000-000000000050','aggiorna',ver,'{"specifiche":"Only specifications"}');
+ substage:='submit';
  PERFORM public.authorization_bom_command('phase','af260000-0000-4000-a000-000000000040','invia_validazione',NULL);
  SELECT updated_at INTO ver FROM public.materiali_fasi_validazione WHERE phase_id='af260000-0000-4000-a000-000000000040';
+ substage:='validate';
  PERFORM public.authorization_bom_command('phase','af260000-0000-4000-a000-000000000040','valida',ver);
  SELECT updated_at INTO ver FROM public.materiali_fasi_validazione WHERE phase_id='af260000-0000-4000-a000-000000000040';
+ substage:='reject';
  BEGIN PERFORM public.authorization_bom_command('phase','af260000-0000-4000-a000-000000000040','rimanda',ver,'{"nota":" "}');EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Native rejection note was bypassed';END IF;
  PERFORM public.authorization_bom_command('phase','af260000-0000-4000-a000-000000000040','rimanda',ver,'{"nota":"Technical correction required"}');
+ substage:='proposal';
  IF EXISTS(SELECT 1 FROM public.scomposizioni_voce_componenti WHERE scomposizione_id='af260000-0000-4000-a000-000000000060') THEN RAISE EXCEPTION 'New approval reader bypassed the component money mask';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.authorization_bom_decompositions('af260000-0000-4000-a000-000000000001') proposal WHERE proposal->>'id'='af260000-0000-4000-a000-000000000060' AND proposal->'componenti'->0->>'descrizione'='Native technical component' AND(proposal->'componenti'->0->>'prezzo_unitario') IS NULL) THEN RAISE EXCEPTION 'Technical proposal lost components or exposed a native component price';END IF;
  SELECT updated_at INTO ver FROM public.scomposizioni_voce WHERE id='af260000-0000-4000-a000-000000000060';
+ substage:='approve';
  PERFORM public.authorization_bom_command('decomposition','af260000-0000-4000-a000-000000000060','approva',ver);
-EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic('finite',SQLSTATE,ctx);
+EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic('finite_'||substage,SQLSTATE,ctx);
 END $finite$;
 RESET ROLE;
 DO $derived$
