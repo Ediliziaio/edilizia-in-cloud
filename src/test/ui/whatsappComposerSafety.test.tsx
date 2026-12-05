@@ -65,3 +65,13 @@ describe("WhatsApp composer preserves intent and draft", () => {
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 });
+it('ripristina il testo WhatsApp del destinatario corretto senza inviare',()=>{
+ sessionStorage.clear();const onSend=vi.fn();
+ const view=render(<WhatsAppComposer key="a" phone="0001" draftKey="draft:company:customer-a" onSend={onSend} compatto/>);
+ fireEvent.change(screen.getByRole('textbox'),{target:{value:'Bozza WhatsApp A'}});
+ view.rerender(<WhatsAppComposer key="b" phone="0002" draftKey="draft:company:customer-b" onSend={onSend} compatto/>);
+ expect(screen.getByRole('textbox')).toHaveValue('');
+ fireEvent.change(screen.getByRole('textbox'),{target:{value:'Bozza WhatsApp B'}});
+ view.rerender(<WhatsAppComposer key="a" phone="0001" draftKey="draft:company:customer-a" onSend={onSend} compatto/>);
+ expect(screen.getByRole('textbox')).toHaveValue('Bozza WhatsApp A');expect(onSend).not.toHaveBeenCalled();sessionStorage.clear();
+});

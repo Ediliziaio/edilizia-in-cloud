@@ -71651,5 +71651,14 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "جدول الاستحقاقات خاصو المراجعة",
   "Il saldo include incassi non elencati in questa vista.": "الرصيد كيشمل تحصيلات ما بايناش فهاد العرض.",
   "Nessun abbinamento bancario visibile in questa vista.": "ما كايناش مطابقات بنكية باينة فهاد العرض.",
+  "Tipo di rata {k}": "نوع القسط {k}",
+  "Torna all’ordine": "رجع للكوموند",
+  "Invia ordine": "صيفط الكوموند",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "بدّل الكوموند: السطور كيتسجلو ملي كتخرج من الخانة. سجّل ولا لغّي الأقسام المحلولين قبل ما ترجع للكوموند.",
+  "Bozza conservata in questa scheda": "المسودة محفوظة فهاد التبويب",
+  "Cerca cliente, fornitore o messaggio…": "قلّب على زبون، مورد ولا رسالة…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(الإيميل، واتساب، SMS والشبكات الاجتماعية)، حتى مع الموردين والمقاولين الفرعيين.",
+  "Stessa bozza della conversazione": "نفس المسودة ديال المحادثة",
+  "Torna alla conversazione": "رجع للمحادثة",
 };
 export default dizionario;

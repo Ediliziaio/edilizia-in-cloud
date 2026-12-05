@@ -48078,6 +48078,7 @@ export type Database = {
           max_attempts: number
           oauth_connection_id: string | null
           origine: string | null
+          interlocutore_context: Json | null
           procurement_context: Json | null
           provider_message_id: string | null
           provider_response: Json | null
@@ -48108,6 +48109,7 @@ export type Database = {
           max_attempts?: number
           oauth_connection_id?: string | null
           origine?: string | null
+          interlocutore_context?: Json | null
           procurement_context?: Json | null
           provider_message_id?: string | null
           provider_response?: Json | null
@@ -48138,6 +48140,7 @@ export type Database = {
           max_attempts?: number
           oauth_connection_id?: string | null
           origine?: string | null
+          interlocutore_context?: Json | null
           procurement_context?: Json | null
           provider_message_id?: string | null
           provider_response?: Json | null

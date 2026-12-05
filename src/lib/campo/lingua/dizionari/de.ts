@@ -71652,5 +71652,14 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Fälligkeitsplan prüfen",
   "Il saldo include incassi non elencati in questa vista.": "Der Saldo enthält Zahlungseingänge, die in dieser Ansicht nicht aufgeführt sind.",
   "Nessun abbinamento bancario visibile in questa vista.": "In dieser Ansicht sind keine Bankzuordnungen sichtbar.",
+  "Tipo di rata {k}": "Art der Rate {k}",
+  "Torna all’ordine": "Zurück zur Bestellung",
+  "Invia ordine": "Bestellung senden",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Bestellung bearbeiten: Zeilen werden beim Verlassen des Feldes gespeichert. Speichern oder verwerfen Sie offene Abschnitte, bevor Sie zur Bestellung zurückkehren.",
+  "Bozza conservata in questa scheda": "Entwurf in diesem Tab gespeichert",
+  "Cerca cliente, fornitore o messaggio…": "Kunde, Lieferant oder Nachricht suchen…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(E-Mail, WhatsApp, SMS und soziale Netzwerke), auch mit Lieferanten und Subunternehmern.",
+  "Stessa bozza della conversazione": "Derselbe Gesprächsentwurf",
+  "Torna alla conversazione": "Zurück zum Gespräch",
 };
 export default dizionario;

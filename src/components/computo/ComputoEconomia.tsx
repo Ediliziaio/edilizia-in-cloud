@@ -1,3 +1,4 @@
+import { NomeRata } from "./NomeRata";
 /**
  * Passo «Economia» del preventivo con computo (29/10/2026): quanto pesa ogni
  * capitolo, lo sconto, l'IVA e il totale, con le modalità di pagamento. Prima
@@ -224,7 +225,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         <tbody className="max-lg:block max-lg:space-y-2">{analisi.rate.map(({ rata: r, importo, trattenuta, percentuale }, k) => { const aMisura = r.base === "avanzamento"; return <tr key={r.id} className="align-top max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 max-lg:rounded-lg max-lg:border max-lg:bg-slate-50/70 max-lg:p-2.5 lg:border-t">
           <td className="min-w-0 max-lg:col-span-full lg:py-1.5 lg:pr-2">
             <span aria-hidden="true" className="mb-1 block text-xs font-medium lg:hidden">{tTesto("Rata {k}", { k: k + 1 })}</span>
-            <Input aria-label={tTesto("Nome della rata {k}", { k: k + 1 })} className="h-10 text-base lg:h-8 lg:text-sm" maxLength={200} value={r.descrizione} onChange={e => cambiaRata(r.id, { descrizione: e.target.value })} />
+            <NomeRata key={r.id} numero={k + 1} value={r.descrizione} onChange={descrizione => cambiaRata(r.id, { descrizione })} />
           </td>
           <td className="min-w-0 lg:py-1.5 lg:pr-2"><span aria-hidden="true" className="mb-1 block text-xs font-medium lg:hidden">{tTesto("Quota concordata")}</span><div className="flex min-h-10 items-center gap-1 lg:min-h-8">
             {aMisura

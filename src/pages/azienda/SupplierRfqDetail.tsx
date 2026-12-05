@@ -1,3 +1,4 @@
+import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { CampoVoceRdo } from "@/components/rdo/CampoVoceRdo";
 import { DocumentoAnteprimaDialog } from "@/components/acquisti/DocumentoAnteprimaDialog";
@@ -120,6 +121,7 @@ export default function SupplierRfqDetail() {
   // Un fornitore aperto alla volta; con un solo fornitore è aperto da subito.
   // undefined = nessuna scelta fatta ancora.
   const [fornitoreAperto, setFornitoreAperto] = useState<string | null | undefined>(undefined);
+  const [conversazioneCon,setConversazioneCon]=useState<RfqSupplier|null>(null);
   const [inviaA, setInviaA] = useState<RfqSupplier | null>(null);
   const [aggiudicaA, setAggiudicaA] = useState<RfqSupplier | null>(null);
   const [estraiDa, setEstraiDa] = useState<RfqSupplier | null>(null);
@@ -644,6 +646,7 @@ export default function SupplierRfqDetail() {
                         </span>
                       </span>
                     </button>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>setConversazioneCon(f)}>{tTesto("Conversazioni")}</Button>
                     {!chiusa && f.status === "risposta" && (
                       <Button
                         size="sm"
@@ -905,6 +908,7 @@ export default function SupplierRfqDetail() {
 
       {/* Invio al singolo fornitore: stesso compositore del resto dell'app. */}
       <StoricoAcquistiCard tipo="rdo" id={rfq.id} rigaSeVuoto revisionKey={JSON.stringify([rfq,items,fornitori,quotes])}/>
+      {conversazioneCon && effectiveCompany && <ConversazioniDocumentoDialog open onOpenChange={open=>{if(!open)setConversazioneCon(null);}} companyId={effectiveCompany.id} persona={{tipo:"fornitore",id:conversazioneCon.supplier_id,nome:conversazioneCon.suppliers?.name??tTesto("Fornitore"),email:conversazioneCon.suppliers?.email??null}} documento={{tipo:"rdo",id:rfq.id,numero:rfq.rfq_number}} onScrivi={()=>{setSendMode("testo");setInviaA(conversazioneCon);}}/>}
       {previewFor&&<DocumentoAnteprimaDialog documento={documentoInvio(previewFor)} onClose={()=>setPreviewFor(null)}/>}
       {inviaA && (
         <DocumentoEmailDialog

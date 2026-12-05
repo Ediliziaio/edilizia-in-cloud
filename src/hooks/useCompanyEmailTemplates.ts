@@ -12,12 +12,12 @@ export interface CompanyEmailTemplate {
   created_at: string;
 }
 
-export function useCompanyEmailTemplates() {
+export function useCompanyEmailTemplates(companyIdOverride?: string|null) {
   const { effectiveCompany } = useAuth();
-  const companyId = effectiveCompany?.id;
+  const companyId = companyIdOverride ?? effectiveCompany?.id;
   const qc = useQueryClient();
 
-  const { data: templates = [], isLoading, isError } = useQuery({
+  const { data: templates = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["company_email_templates", companyId],
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -75,5 +75,5 @@ export function useCompanyEmailTemplates() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["company_email_templates", companyId] }),
   });
 
-  return { templates, isLoading, isError, createMutation, updateMutation, deleteMutation };
+  return { templates, isLoading, isError, refetch, createMutation, updateMutation, deleteMutation };
 }
