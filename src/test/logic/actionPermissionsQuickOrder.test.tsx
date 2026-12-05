@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCreaCommessaVeloce } from "@/hooks/useCreaCommessaVeloce";
+import type { DatiCommessaVeloce } from "@/lib/orders/commessaVeloce";
 import {
   creaLavoroRapido,
   LavoroRapidoRifiutato,
@@ -43,7 +44,7 @@ vi.mock("@/hooks/useProgrammazioneGiornata", () => ({
 const A = "a0000000-0000-4000-8000-000000000001",
   O = "ff210000-0000-4000-8000-000000000001",
   C = "10000000-0000-4000-8000-000000000003";
-const draft = () => ({
+const draft = (): DatiCommessaVeloce => ({
   clienteId: C,
   clienteNuovo: null,
   descrizione: "Intervento",
@@ -63,7 +64,12 @@ beforeEach(() => {
   m.permissions = { canEditOrders: true, canEditCustomers: false };
   m.from.mockReturnValue({
     select: () => ({
-      eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+      eq: () => ({
+        maybeSingle: async (): Promise<{ data: null; error: null }> => ({
+          data: null,
+          error: null,
+        }),
+      }),
     }),
   });
   response({ id: O, success: true });

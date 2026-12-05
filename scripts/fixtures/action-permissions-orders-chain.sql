@@ -9,12 +9,14 @@ INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode)
  ('af210000-0000-4000-a000-000000000002','Foreign laboratory','order-other@example.test','active','comped','native');
 INSERT INTO auth.users(id,email)
  VALUES('af210000-0000-4000-a000-000000000010','order-office@example.test'),
- ('af210000-0000-4000-a000-000000000011','order-foreign@example.test');
+ ('af210000-0000-4000-a000-000000000011','order-foreign@example.test'),
+ ('af210000-0000-4000-a000-000000000012','order-customer@example.test');
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
  VALUES('af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000001','Synthetic','Office','order-office@example.test',false),
- ('af210000-0000-4000-a000-000000000011','af210000-0000-4000-a000-000000000002','Synthetic','Foreign','order-foreign@example.test',false);
+ ('af210000-0000-4000-a000-000000000011','af210000-0000-4000-a000-000000000002','Synthetic','Foreign','order-foreign@example.test',false),
+ ('af210000-0000-4000-a000-000000000012','af210000-0000-4000-a000-000000000001','Synthetic','Customer','order-customer@example.test',false);
 INSERT INTO public.user_roles(user_id,role)
- VALUES('af210000-0000-4000-a000-000000000010','company_staff');
+ VALUES('af210000-0000-4000-a000-000000000010','company_staff'),('af210000-0000-4000-a000-000000000012','customer');
 INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati,
  can_view_orders,can_edit_orders,can_delete_orders,can_view_costs,can_view_order_amounts,can_view_margins,can_manage_payments)
  VALUES('af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000001',false,true,true,true,true,true,true,true,true);
@@ -95,6 +97,31 @@ END $specific$;
 RESET ROLE;
 ROLLBACK TO specific_assignment;
 RELEASE specific_assignment;
+SAVEPOINT independent_customer;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.5';
+UPDATE public.staff_permissions SET can_edit_orders=false,can_view_customers=false,can_edit_customers=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_view_orders.5":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $customer$
+DECLARE result jsonb;ver integer;denied boolean:=false;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.get_company_customers('af210000-0000-4000-a000-000000000001') WHERE id='af210000-0000-4000-a000-000000000012') THEN
+  RAISE EXCEPTION 'Minimum native customer picker requires unrelated CRM permissions';END IF;
+ SELECT version INTO ver FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',ver,'{"customer_id":"af210000-0000-4000-a000-000000000012"}');
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{"internal_notes":"Not customer authority"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Customer link promoted general editing';END IF;
+END $customer$;
+RESET ROLE;
+DO $customer_persisted$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030' AND customer_id='af210000-0000-4000-a000-000000000012'
+  AND total_amount=427000 AND internal_notes='Inherited native save') THEN RAISE EXCEPTION 'Customer-only operation changed unrelated values';END IF;
+END $customer_persisted$;
+ROLLBACK TO independent_customer;
+RELEASE independent_customer;
 SAVEPOINT independent_creation;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2';
 UPDATE public.staff_permissions SET can_edit_orders=false,

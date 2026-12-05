@@ -1486,6 +1486,9 @@ jobs:
           src/test/logic/actionPermissionsCurrentCompatibility.test.ts
           src/test/logic/actionPermissionsOrderAccess.test.ts
           src/test/logic/actionPermissionsOrderClient.test.ts
+          src/test/logic/actionPermissionsQuickOrder.test.tsx
+          src/test/logic/minimumOrderCustomer.test.ts
+          src/test/ui/orderCustomerChange.test.tsx
           src/test/logic/actionPermissionsOrders.test.ts
           src/test/ui/createOrderActions.test.tsx
           src/test/logic/actionPermissionsContext.test.tsx

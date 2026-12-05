@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { User, Mail, Phone, MapPin, HardHat, ExternalLink } from "lucide-react";
 import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import type {ReactNode} from 'react';
 
 interface Cliente {
   id: string;
@@ -21,6 +22,8 @@ interface OrdineClienteProps {
   /** Indirizzo del CANTIERE (orders.indirizzo_lavori): non è quello del
    *  cliente — prima viveva solo dentro il titolo libero della commessa. */
   indirizzoLavori?: string | null;
+  action?:ReactNode;
+  puoAprireAnagrafica?:boolean;
 }
 
 /** Blocco "Cantiere": indirizzo dei lavori + navigazione. Chi parte col
@@ -54,11 +57,11 @@ function BloccoCantiere({ indirizzo }: { indirizzo?: string | null }) {
 const normalizzaIndirizzo = (v?: string | null) => (v ?? "").toLocaleLowerCase("it-IT").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const stessoIndirizzo = (a?: string | null, b?: string | null) => !!normalizzaIndirizzo(a) && normalizzaIndirizzo(a) === normalizzaIndirizzo(b);
 
-export function OrdineCliente({ customer, snapshot, indirizzoLavori, ruolo = "cliente" }: OrdineClienteProps) {
+export function OrdineCliente({ customer, snapshot, indirizzoLavori, ruolo = "cliente", action, puoAprireAnagrafica=true }: OrdineClienteProps) {
   const t = useT();
   if (!customer) {
     return (
-      <QuoteCard title={ruolo === "committente" ? t("Committente") : t("Cliente")} icon={<User className="h-4 w-4" />}>
+      <QuoteCard title={ruolo === "committente" ? t("Committente") : t("Cliente")} icon={<User className="h-4 w-4" />} action={action}>
         <p className="text-sm font-medium text-slate-700">{snapshot?.name || t("Cliente non disponibile")}</p>
         {snapshot?.name && <p className="mt-1 text-xs text-slate-500">{t("Dati salvati nella commessa · anagrafica non collegata")}</p>}
         {emailDaMostrare(snapshot?.email) && <p className="mt-2 break-all text-sm text-slate-500">{emailDaMostrare(snapshot?.email)}</p>}
@@ -73,17 +76,17 @@ export function OrdineCliente({ customer, snapshot, indirizzoLavori, ruolo = "cl
   const referente = [customer.first_name, customer.last_name].filter(Boolean).join(" ");
 
   return (
-    <QuoteCard title={ruolo === "committente" ? t("Committente") : t("Cliente")} icon={<User className="h-4 w-4" />}>
+    <QuoteCard title={ruolo === "committente" ? t("Committente") : t("Cliente")} icon={<User className="h-4 w-4" />} action={action}>
       <div className="flex items-center gap-3 mb-3">
         <div className="w-9 h-9 rounded-full bg-gradient-to-br from-orange-100 to-amber-100 text-orange-700 flex items-center justify-center text-sm font-semibold shrink-0 ring-1 ring-orange-200">
           {initials}
         </div>
-        <Link
+        {puoAprireAnagrafica ? <Link
           to={`/azienda/clienti/${customer.id}`}
           className="text-sm font-semibold text-slate-900 hover:text-orange-600 hover:underline leading-tight"
         >
           {fullName}
-        </Link>
+        </Link> : <span className="text-sm font-semibold text-slate-900 leading-tight">{fullName}</span>}
       </div>
       {customer.business_name?.trim() && referente && referente !== fullName && <p className="mb-3 text-sm text-slate-500">{t("Referente: {nome}", { nome: referente })}</p>}
       <div className="space-y-1.5 text-sm">

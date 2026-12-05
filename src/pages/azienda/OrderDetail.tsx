@@ -57,6 +57,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { changeAuthorizedOrderStatus, saveAuthorizedOrder } from "@/lib/authorization/orders";
+import {OrderCustomerChange} from '@/components/orders/OrderCustomerChange';
+import {useCompanyCustomers} from '@/hooks/useCompanyCustomers';
+import {withMinimumOrderCustomer} from '@/lib/orders/minimumCustomerContext';
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -500,7 +503,7 @@ function OrderDetailInner() {
   }>({ open: false, targetStatusId: null, targetStatusName: "" });
 
   // Fetch order details
-  const { data: order, isLoading: orderLoading } = useQuery({
+  const { data: storedOrder, isLoading: orderLoading } = useQuery({
     queryKey: queryKeys.orders.detail(id),
     queryFn: async () => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
@@ -517,6 +520,14 @@ function OrderDetailInner() {
     staleTime: 120_000,
     gcTime: 10 * 60 * 1000,
   });
+
+  // The minimum customer right does not open the CRM profile. Reuse its
+  // minimum picker for the CURRENT link when that embed is unavailable.
+  // Inherited sessions make no additional request. Do not send to an old
+  // quote snapshot after a customer change.
+  const needsMinimumCustomer=orderAccess.scoped && !!storedOrder?.customer_id && !storedOrder?.customer;
+  const minimumCustomers=useCompanyCustomers(effectiveCompany?.id,needsMinimumCustomer);
+  const order=useMemo(()=>withMinimumOrderCustomer(storedOrder,needsMinimumCustomer,minimumCustomers.data),[storedOrder,needsMinimumCustomer,minimumCustomers.data]);
 
   useCommessaCampoSync(id, companyId, !!order && !!user);
 
@@ -1782,7 +1793,13 @@ function OrderDetailInner() {
                 ruolo={inAppalto ? "committente" : "cliente"}
                 snapshot={{ name: order.client_name, email: order.client_email, phone: order.client_phone }}
                 indirizzoLavori={order.indirizzo_lavori || order.work_address}
+                puoAprireAnagrafica={permissions.canViewCustomers}
+                action={!inAppalto && effectiveCompany?.id ? <OrderCustomerChange companyId={effectiveCompany.id} orderId={order.id}
+                  version={order.version} customerId={order.customer_id} canEdit={orderAccess.customer}
+                  onSaved={()=>{void queryClient.invalidateQueries({queryKey:queryKeys.orders.detail(id)});void queryClient.invalidateQueries({queryKey:queryKeys.orders.all})}}/> : undefined}
               />
+              {needsMinimumCustomer && minimumCustomers.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento clienti…")}</p>}
+              {needsMinimumCustomer && minimumCustomers.isError && <p role="alert" className="text-sm text-destructive">{t("Clienti non caricati.")} <Button variant="link" onClick={()=>void minimumCustomers.refetch()}>{t("Riprova")}</Button></p>}
               <section id="section-pianificazione" aria-label={t("Date e appuntamenti")} className="scroll-mt-24">
                 <OrdineTempistiche
                   orderId={order.id}

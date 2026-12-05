@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import nativeHistory from "../fixtures/authorization-order-native-history.json";
 import nativeRead from "../fixtures/authorization-order-read-native.json";
 import nativeFinancialRead from "../fixtures/authorization-order-financial-read-native.json";
+import nativeCustomerRead from "../fixtures/authorization-order-customer-read-native.json";
 import {
   authorizationDatabaseFixture,
   AUTH_ADMIN,
@@ -177,7 +178,7 @@ beforeAll(async () => {
     );
   await db.exec(`
  ALTER TABLE profiles ADD COLUMN first_name text,ADD COLUMN last_name text;
- CREATE TYPE public.app_role AS ENUM('super_admin','company_admin','company_staff');
+ CREATE TYPE public.app_role AS ENUM('super_admin','company_admin','company_staff','customer');
  CREATE TABLE private.order_creation_requests(request_id uuid PRIMARY KEY,company_id uuid,actor_id uuid,payload jsonb,order_id uuid);
  CREATE TABLE private.order_native_calls(entry_name text);
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT current_setting('role',true)$$;
@@ -332,6 +333,17 @@ beforeAll(async () => {
     nativeRead.write,
   ])
     await db.exec(sql);
+  // The actual minimum picker query; only its enum cast is adapted to the
+  // fixture's text role column. Production/full replay retain native types.
+  await db.exec(`ALTER TABLE public.profiles ADD COLUMN email text;
+  INSERT INTO public.profiles(id,company_id,first_name,last_name,email) VALUES
+  ('ff270000-0000-4000-8000-000000000001','${A}','Cliente','Sintetico','cliente@example.test'),
+  ('ff270000-0000-4000-8000-000000000002','${B}','Cliente','Esterno','esterno@example.test');
+  INSERT INTO public.user_roles VALUES('ff270000-0000-4000-8000-000000000001','customer'),('ff270000-0000-4000-8000-000000000002','customer');
+  CREATE FUNCTION public.can_access_company_people(c uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT public.user_can_access_company(c)$$;
+  CREATE FUNCTION public.get_company_customers(p_company_id uuid) RETURNS TABLE(id uuid,first_name text,last_name text,email text)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $picker$${nativeCustomerRead.source.replace("'customer'::public.app_role", "'customer'::text")}$picker$;
+  REVOKE ALL ON FUNCTION public.get_company_customers(uuid) FROM PUBLIC,anon;GRANT EXECUTE ON FUNCTION public.get_company_customers(uuid) TO authenticated;`);
   await db.exec(`CREATE VIEW private.ordine_valori_protetti WITH(security_barrier=true) AS ${nativeRead.protected_view}
   GRANT SELECT ON private.ordine_valori_protetti TO authenticated;
   CREATE VIEW public.orders_visibili WITH(security_invoker=true,security_barrier=true) AS ${nativeRead.public_view}
@@ -1248,6 +1260,46 @@ const activateRead = async () => {
   await actor();
 };
 describe("independent order reference boundaries", () => {
+  it(
+    "keeps the native minimum picker limited to customer-role profiles of the authorized company",
+    run(async () => {
+      await activateHeader({ "can_view_orders.5": "allow" });
+      expect(
+        (await q("SELECT id FROM public.get_company_customers($1)", [A])).rows,
+      ).toEqual([{ id: "ff270000-0000-4000-8000-000000000001" }]);
+      expect(
+        (await q("SELECT id FROM public.get_company_customers($1)", [B])).rows,
+      ).toEqual([]);
+    }),
+  );
+  it(
+    "changes only the customer with general editing denied, including an identical retry",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.5": "allow",
+        "can_view_orders.3": "deny",
+      });
+      const first = (await saveHeader({ customer_id: AUTH_ADMIN })) as {
+        version: number;
+      };
+      await saveHeader({ customer_id: AUTH_ADMIN }, first.version);
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q(
+            "SELECT customer_id,internal_notes,total_amount FROM orders WHERE id=$1",
+            [O],
+          )
+        ).rows,
+      ).toEqual([
+        {
+          customer_id: AUTH_ADMIN,
+          internal_notes: "Da conservare",
+          total_amount: "427000",
+        },
+      ]);
+    }),
+  );
   it.each([
     ["can_view_orders.5", { customer_id: AUTH_OTHER_ADMIN }],
     ["can_view_orders.6", { assigned_to: AUTH_OTHER_ADMIN }],
