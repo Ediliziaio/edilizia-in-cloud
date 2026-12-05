@@ -43,6 +43,8 @@ Migrazioni candidate del giorno `20290811`: 100000 incassi importati; 110000 eco
 
 Tabelle coinvolte: invoices, invoice_payments, prima_nota_entries, scadenze, purchase_orders, purchase_order_items, fatture_ricevute, rate_fornitori, company_costs e riconciliazioni esistenti. Le nuove ricevute sono private e circoscritte alle richieste. Nessuna migrazione di utenti, ruoli reali o permessi globali.
 
+Nella DDL storica è stata individuata anche una vecchia policy permissiva `company_invoices`, assente nel catalogo online verificato in sola lettura. Il candidato ne prevede la rimozione soltanto se nome, relazione, comando, ruoli e impronte delle due espressioni coincidono esattamente con la DDL storica verificata; se è assente non interviene, se differisce si arresta. Questo riallineamento non assegna nuovi permessi e non riscrive dati. La prova della ricostruzione completa rimane necessaria prima del rilascio.
+
 Le migrazioni usano guardie di firma/hash/owner/ACL. Gli OID dei cloni commerciali sono risolti nell'ambiente. Il grant tecnico della piattaforma viene accettato soltanto quando il catalogo dimostra il medesimo owner privilegiato e la provenienza esatta dai default ACL; non vengono ampliati i grant per far passare il replay.
 
 ## Storico e dati delle aziende

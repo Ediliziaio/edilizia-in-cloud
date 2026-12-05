@@ -1,12 +1,32 @@
 begin;
 set local lock_timeout='3s';
 set local statement_timeout='60s';
+set local search_path=pg_catalog,public;
 -- A read-only financial DTO, selected by native SCAD visibility. No invoice
 -- header/table grant, no mutation and no dependence on the public wrapper.
 do $owner_guard$declare o oid;begin
  select proowner into o from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  if not exists(select 1 from pg_roles where oid=o and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles c where rolname in('anon','authenticated','service_role')and(c.oid=o or pg_has_role(c.oid,o,'MEMBER')))then raise exception 'EIC_SCADENZE_FINITE_GUARD owner';end if;
 end $owner_guard$;
+-- The September hardening file recreated an obsolete ALL policy after its
+-- May removal. Empty-history replay retains it; the live catalog does not.
+-- Remove only that exact historical policy, never an unknown permissive rule.
+-- No customer rows are modified. The remaining billing SELECT is unchanged.
+do $obsolete_policy$
+declare p record;roles text[];
+begin
+ if exists(select 1 from pg_policy where polrelid='public.invoices'::regclass and polname='company_invoices')then
+ lock table public.invoices in access exclusive mode;
+ select *into p from pg_policy where polrelid='public.invoices'::regclass and polname='company_invoices';
+ select array_agg(r.rolname order by r.rolname collate "C")into roles from unnest(p.polroles)x(id)left join pg_roles r on r.oid=x.id;
+ if p.polcmd<>'*'or p.polpermissive is not true or roles is distinct from array['authenticated']::text[]
+ or pg_get_expr(p.polqual,p.polrelid)is distinct from '(company_id = get_user_company_id(( SELECT auth.uid() AS uid)))'
+ or pg_get_expr(p.polwithcheck,p.polrelid)is distinct from '(company_id = get_user_company_id(( SELECT auth.uid() AS uid)))'
+ then raise exception 'EIC_SCADENZE_FINITE_POLICY obsolete';end if;
+ drop policy company_invoices on public.invoices;
+ end if;
+end $obsolete_policy$;
+
 do $dependencies$
 declare o oid;r record;v record;a text[];e text[];tech oid;platform boolean;fields text[];
 begin
@@ -58,12 +78,20 @@ begin
  or not exists(select 1 from pg_attribute where attrelid='public.scadenze_incassi_canonici'::regclass and attnum=35 and attname='piano_nc_da_verificare'and atttypid='boolean'::regtype)
  or not exists(select 1 from pg_attribute where attrelid='public.scadenze_incassi_canonici'::regclass and attnum=36 and attname='credit_note_applied'and atttypid='boolean'::regtype)then raise exception 'EIC_SCADENZE_FINITE_POLICY flags';end if;
 end
-$body$;$ddl$;o oid;p record;a record;actual text[];expected text[];begin
+$body$;$ddl$;o oid;p record;a record;actual text[];expected text[];qual text;begin
+ -- Bind to one exact historical pre-InitPlan expression, without changing
+ -- the policy or accepting arbitrary equivalents. Source:20280906110000,
+ -- whose >=100-row gate intentionally skips the empty replay table.
+ if md5(split_part(d,'$body$',2))<>'0ab8719f2d63a47efd094984ac34ea83'then raise exception 'EIC_SCADENZE_FINITE_GUARD helper';end if;
+ select pg_get_expr(polqual,polrelid)into qual from pg_policy where polrelid='public.scadenze'::regclass and polname='scadenze_super_admin';
+ if qual='has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role)'then
+ d:=replace(d,quote_literal('( SELECT has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role) AS has_role)'),quote_literal(qual));
+ end if;
  select proowner into o from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  select *into p from pg_proc where oid=to_regprocedure('private.scadenze_saldi_policy_contract()');if found then
  expected:=array['@owner:EXECUTE:false'];
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into actual from aclexplode(coalesce(p.proacl,acldefault('f',o)))x left join pg_roles g on g.oid=x.grantee;
- if md5(p.prosrc)<>'0ab8719f2d63a47efd094984ac34ea83'or not p.prosecdef or p.proowner<>o or p.provolatile<>'s'or(select lanname from pg_language where oid=p.prolang)<>'plpgsql'or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]or actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD helper';end if;end if;
+ if md5(p.prosrc)<>md5(split_part(d,'$body$',2))or not p.prosecdef or p.proowner<>o or p.provolatile<>'s'or(select lanname from pg_language where oid=p.prolang)<>'plpgsql'or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]or actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD helper';end if;end if;
  execute d;execute format('alter function private.scadenze_saldi_policy_contract() owner to %I',pg_get_userbyid(o));
  for a in select distinct grantee from aclexplode(coalesce((select proacl from pg_proc where oid='private.scadenze_saldi_policy_contract()'::regprocedure),acldefault('f',o)))where grantee<>o loop if a.grantee=0 then execute 'revoke all on function private.scadenze_saldi_policy_contract()from public';else execute format('revoke all on function private.scadenze_saldi_policy_contract()from %I',pg_get_userbyid(a.grantee));end if;end loop;
 end $new$;

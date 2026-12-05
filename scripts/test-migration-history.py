@@ -147,6 +147,7 @@ def scadenze_finite_metadata(metadata):
     query=r"""\pset format unaligned
 \pset tuples_only on
 set statement_timeout='3s';
+set search_path=pg_catalog,public;
 with targets as(
  select c.relname::text target,c.relowner owner,c.relacl acl,c.reloptions config,
  md5(pg_catalog.pg_get_viewdef(c.oid,true))body_md5,c.reloptions @> array['security_invoker=true'] invoker,'r'::"char" kind
@@ -166,7 +167,8 @@ with targets as(
  left join pg_catalog.pg_policy p on p.polrelid=c.oid and p.polname=e.policy
 )
 select json_build_object('objects',(select json_agg(o)from objects o),'policies',(select json_agg(p)from policies p),
- 'policy_count',(select count(*)from pg_catalog.pg_policy where polrelid in('public.scadenze'::regclass,'public.invoices'::regclass)and polcmd in('r','*')));
+ 'policy_count',(select count(*)from pg_catalog.pg_policy where polrelid in('public.scadenze'::regclass,'public.invoices'::regclass)and polcmd in('r','*')),
+ 'obsolete_policy',(select json_build_object('relation','invoices','policy','company_invoices','qual_md5',md5(pg_get_expr(p.polqual,p.polrelid)),'check_md5',md5(pg_get_expr(p.polwithcheck,p.polrelid)),'command',p.polcmd::text,'permissive',p.polpermissive,'roles',(select json_agg(case when x=0 then 'PUBLIC'else pg_get_userbyid(x)end)from unnest(p.polroles)x))from pg_policy p where polrelid='public.invoices'::regclass and polname='company_invoices'));
 """
     try:
         row=json.loads(sql(query).stdout.strip())
@@ -191,6 +193,10 @@ select json_build_object('objects',(select json_agg(o)from objects o),'policies'
         for pol in row['policies']:
             if not isinstance(pol,dict)or pol.get('relation')not in {'invoices','scadenze'}or type(pol.get('policy_id'))is not int or pol['policy_id']not in range(1,9)or not md5(pol.get('expected_md5'))or pol.get('actual_md5')is not None and not md5(pol['actual_md5'])or pol.get('command')not in {None,'r','a','w','d','*'}or pol.get('permissive')is not None and type(pol['permissive'])is not bool or not isinstance(pol.get('roles'),list)or len(pol['roles'])>16 or not all(role(x)for x in pol['roles']):raise ValueError('catalog policy')
             safe['policies'].append({k:pol[k]for k in ('relation','policy_id','expected_md5','actual_md5','command','permissive','roles')})
+        obsolete=row.get('obsolete_policy')
+        if obsolete is not None:
+            if not isinstance(obsolete,dict)or obsolete.get('relation')!='invoices'or obsolete.get('policy')!='company_invoices'or any(not md5(obsolete.get(k))for k in ('qual_md5','check_md5'))or obsolete.get('command')not in {'r','a','w','d','*'}or type(obsolete.get('permissive'))is not bool or not isinstance(obsolete.get('roles'),list)or len(obsolete['roles'])>16 or not all(role(x)for x in obsolete['roles']):raise ValueError('catalog obsolete policy')
+            safe['obsolete_policy']={k:obsolete[k]for k in ('relation','policy','qual_md5','check_md5','command','permissive','roles')}
         result['scadenze_finite_catalog']=safe
     except (subprocess.CalledProcessError,ValueError,TypeError,KeyError):
         result['scadenze_finite_catalog_unavailable']=True

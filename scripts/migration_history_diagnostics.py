@@ -77,7 +77,7 @@ def received_policy_diagnostics(stderr):
 _SCADENZE_FINITE = re.compile(
     r"^(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:([A-Z0-9]{5}):\s+)?"
     r"EIC_SCADENZE_FINITE_(GUARD|POLICY) "
-    r"(owner|view|acl|helper|scoped_source|scoped_references|scoped_body|count|rls|missing|definition|source|flags)$"
+    r"(owner|view|acl|helper|scoped_source|scoped_references|scoped_body|count|rls|missing|definition|source|flags|obsolete)$"
 )
 _SQLSTATE = re.compile(r"^(?:psql:[^\r\n]*:\s*)?ERROR:\s+([A-Z0-9]{5}):(?:\s+.*)?$")
 
@@ -90,7 +90,7 @@ def scadenze_finite_error_diagnostics(stderr):
         match=_SCADENZE_FINITE.fullmatch(line)
         if match:
             code,family,stage=match.groups()
-            allowed={"GUARD":{"owner","view","acl","helper","scoped_source","scoped_references","scoped_body"},"POLICY":{"count","rls","missing","definition","source","flags"}}
+            allowed={"GUARD":{"owner","view","acl","helper","scoped_source","scoped_references","scoped_body"},"POLICY":{"count","rls","missing","definition","source","flags","obsolete"}}
             if stage not in allowed[family]:
                 continue
             out={"reason":"scadenze_finite_guard","guard_family":family.lower(),"guard_stage":stage}

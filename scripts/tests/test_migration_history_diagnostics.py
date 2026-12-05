@@ -63,7 +63,7 @@ class SafeMigrationDiagnostics(unittest.TestCase):
         return ns["scadenze_finite_metadata"]({"file":"20290811220000_scadenze_saldi_operativi_finiti.sql"}),queries
 
     def test_all22_controlled_stages_and_sqlstate_are_safe(self):
-        for family,stages in {"GUARD":["owner","view","acl","helper","scoped_source","scoped_references","scoped_body"],"POLICY":["count","rls","missing","definition","source","flags"]}.items():
+        for family,stages in {"GUARD":["owner","view","acl","helper","scoped_source","scoped_references","scoped_body"],"POLICY":["count","rls","missing","definition","source","flags","obsolete"]}.items():
             for stage in stages:
                 line=f"ERROR: P0001: EIC_SCADENZE_FINITE_{family} {stage}"
                 self.assertEqual(guard_diagnostics(line),{"reason":"scadenze_finite_guard","guard_family":family.lower(),"guard_stage":stage,"sqlstate":"P0001","database_error_class":"controlled_exception"})
@@ -75,7 +75,10 @@ class SafeMigrationDiagnostics(unittest.TestCase):
 
     def test22_catalog_probe_is_bounded_and_guard19_is_also_checked(self):
         row={"objects":[{"target":"scadenze_incassi_canonici","owner":"supabase_admin","superuser":True,"bypassrls":True,"body_md5":"a"*32,"invoker":True,"config":["security_invoker=true"],"acl_count":1,"acl":[{"grantee":"authenticated","grantor":"supabase_admin","privilege":"SELECT","grantable":False,"password":"DO-NOT-PRINT"}],"sql":"DO-NOT-PRINT"}],"policies":[{"relation":"invoices"if i<5 else "scadenze","policy_id":i,"expected_md5":"a"*32,"actual_md5":"b"*32,"command":"r","permissive":True,"roles":["authenticated"],"qual":"DO-NOT-PRINT"}for i in range(1,9)],"policy_count":8}
+        row['obsolete_policy']={'relation':'invoices','policy':'company_invoices','qual_md5':'f'*32,'check_md5':'f'*32,'command':'*','permissive':True,'roles':['authenticated'],'qual':'DO-NOT-PRINT'}
         result,queries=self.finite_probe(row)
+        self.assertEqual(result['scadenze_finite_catalog']['obsolete_policy']['policy'],'company_invoices')
+        self.assertIn('set search_path=pg_catalog,public',queries[0])
         self.assertNotIn("DO-NOT-PRINT",json.dumps(result));self.assertEqual(result['received_policy_guard_before22'],'passed');self.assertEqual(len(queries),2)
         self.assertIn("limit 32",queries[0]);self.assertNotIn("pg_get_functiondef",queries[0]);self.assertIn("md5(p.prosrc)",queries[0]);self.assertNotIn("select * from public",queries[0])
         failure="ERROR: EIC_RECEIVED_READER_POLICY_DRIFT relation=company_costs policy=1 attribute=qual actual_md5="+"a"*32+" expected_md5="+"b"*32+"\nCONTEXT: password-DO-NOT-PRINT"

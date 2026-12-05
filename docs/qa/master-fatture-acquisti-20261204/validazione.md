@@ -36,6 +36,8 @@ La lista iniziale dei gate necessari resta vincolante. Il superamento di un chec
 - 146 test finanziari in 12 file PASS, comprese note di credito parziali, piano incompleto, pagamenti su rate successive e collisione fra netto e piano parziale.
 - Proiezione operativa: 20 prove PostgreSQL native PASS; utente con solo Scadenzario e sola lettura, ruolo server reale, JWT falso, aziende estranee e revoche. Verificati 202 elementi in due chiamate, senza N+1, e piano limitato a 200 righe rispetto a 10.000 estranee.
 - Dopo integrazione del main a73e47c90: 106 test in 6 file PASS, incluse schermate del saldo, forecast, traduzioni e apertura PDF da clic.
-- I 21 test Python di diagnostica e wrapper PASS. Il replay completo resta aperto: la diagnostica controllata individua eventuali varianti reali delle policy senza stampare dati aziendali o corpi SQL. Nessun risultato locale sostituisce questo gate.
+- I 23 test Python di diagnostica e wrapper PASS. Il replay completo resta aperto: la diagnostica controllata individua eventuali varianti reali delle policy senza stampare dati aziendali o corpi SQL. Nessun risultato locale sostituisce questo gate.
 
 La prova aggiuntiva con testata visibile e nota di credito non presente nel fetch conferma che il previsionale usa il residuo canonico autorizzato (800 meno 300 = 500), senza duplicare la fattura né creare un incasso fittizio.
+
+Controlli completi locali del candidato integrato: TypeScript 0 errori (soglia 0); lint 0 regressioni per file/regola, con 699 errori pregressi e 4.058 avvisi nella baseline del repository. Nessuna soglia è stata aumentata.

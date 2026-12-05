@@ -11,7 +11,24 @@ async function identity(){await a.exec('reset role');await a.query("select set_c
 async function seed(complete=true){await a.exec('reset role');await a.exec('truncate scadenze,invoices,invoice_payments,documenti_fiscali,private.qa_scadenze_hidden');await a.query("insert into public.invoices(id,company_id,total,paid_amount,status,document_type,external_provider,invoice_number,issue_date)values($1,$2,1000,0,'issued','invoice','fattureincloud','Private invoice header','2026-01-01')",[I,C]);await a.query("insert into public.invoices(id,company_id,total,paid_amount,status,document_type,external_provider,invoice_number,credited_invoice_id)values($1,$2,200,0,'issued','credit_note','fattureincloud','Private credit header',$3)",[id(10),C,I]);await a.query('insert into public.invoice_payments(company_id,invoice_id,amount,payment_date)values($1,$2,300,$3)',[C,I,'2026-01-03']);await a.query("insert into public.scadenze(id,company_id,invoice_id,direction,description,amount,paid_amount,status,due_date)values($1,$2,$3,'entrata','Visible schedule',$4,0,'da_pagare','2026-01-31')",[S,C,I,complete?1000:900]);await identity();}
 async function denied(fn){await assert.rejects(fn,e=>e.code==='42501');}
 try{
-const cols=await prepareScadenzeReadQa(a);const sql=readFileSync('supabase/migrations/20290811220000_scadenze_saldi_operativi_finiti.sql','utf8');await a.exec(sql);await a.exec(sql);passed++;
+const cols=await prepareScadenzeReadQa(a);const sql=readFileSync('supabase/migrations/20290811220000_scadenze_saldi_operativi_finiti.sql','utf8');
+// Reproduce the exact historical ALL policy and the >=100-row InitPlan gate.
+// This transaction uses only invented rows, and rollback restores the live8
+// snapshot before the ordinary capability tests below.
+const ddl=sql.replace(/^begin;/,'').replace(/commit;\s*$/,'');
+await a.exec('begin');
+await a.exec('create function public.get_user_company_id(uuid)returns uuid language sql stable as $$select public.get_my_company_id()$$');
+const historical=readFileSync('supabase/migrations/20260912110000_p1_rls_hardening.sql','utf8').split('-- ─── 2.')[0];await a.exec(historical);
+await a.exec(readFileSync('supabase/migrations/20270527100000_rls_perf_initplan_bulk_wrap_auth_uid.sql','utf8'));
+let legacy=(await a.query("select md5(pg_get_expr(polqual,polrelid))q,md5(pg_get_expr(polwithcheck,polrelid))c from pg_policy where polname='company_invoices'")).rows[0];assert.deepEqual(legacy,{q:'fd40c00247f915a447ba71543fe1646d',c:'fd40c00247f915a447ba71543fe1646d'});
+await a.exec("alter policy scadenze_super_admin on public.scadenze using(has_role((select auth.uid()),'super_admin'::app_role))");
+const transform=readFileSync('supabase/migrations/20280906110000_policy_che_chiamavano_una_funzione_per_ogni_riga.sql','utf8');await a.exec(transform.slice(transform.indexOf('create or replace function public.espressione_initplan'),transform.indexOf('$fn$;')+5));
+assert.equal((await a.query("select md5(espressione_initplan(pg_get_expr(polqual,polrelid)))h from pg_policy where polname='scadenze_super_admin'")).rows[0].h,'eea973a3f6a141691d43de872ee136dc');
+await seed();assert.equal((await a.query('select count(*)::int n from public.invoices where id=$1',[I])).rows[0].n,1,'obsolete ALL exposes header to SCAD-only');await a.exec('reset role');await a.exec(ddl);await a.exec(ddl);await identity();assert.equal((await a.query('select count(*)::int n from public.invoices where id=$1',[I])).rows[0].n,0,'guarded cleanup closes obsolete ALL');assert.equal((await a.query('select amount-paid_amount residual from public.scadenze_saldi_operativi where id=$1',[S])).rows[0].residual,'500.00');
+await a.exec('reset role');await a.query("update private.qa_scadenze_actor set flags=flags||'{\"can_view_billing\":true}'::jsonb where id=$1",[U]);await identity();assert.equal((await a.query('select count(*)::int n from public.invoices where id=$1',[I])).rows[0].n,1,'legitimate billing SELECT preserved');await a.exec('rollback');passed++;
+// A different policy with the same name is never silently removed.
+await a.exec('begin');await a.exec('create policy company_invoices on public.invoices for all to authenticated using(true)with check(true)');await assert.rejects(()=>a.exec(ddl),/EIC_SCADENZE_FINITE_POLICY obsolete/);await a.exec('rollback');passed++;
+await a.exec(sql);await a.exec(sql);passed++;
 await seed();assert.equal((await a.query('select count(*)::int n from public.invoices')).rows[0].n,0,'invoice header remains protected');assert.equal((await a.query('select count(*)::int n from public.scadenze')).rows[0].n,1);
 assert.equal((await a.query('select paid_amount::text p from public.scadenze_incassi_canonici where id=$1',[S])).rows[0].p,'0.00','core invoker cannot see hidden invoice');
 let r=(await a.query('select amount::text a,paid_amount::text p,status,piano_nc_da_verificare,credit_note_applied,fattura_netto_canonico::text n,fattura_incassato_canonico::text i from public.scadenze_saldi_operativi where company_id=$1',[C])).rows[0];assert.deepEqual(r,{a:'800.00',p:'300.00',status:'parziale',piano_nc_da_verificare:false,credit_note_applied:true,n:'800.00',i:'300'});passed++;
