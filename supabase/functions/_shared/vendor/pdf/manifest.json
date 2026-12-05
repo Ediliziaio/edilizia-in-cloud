@@ -558,6 +558,18 @@
       "bytes": 141,
       "sha256": "28d82b7bce9188f8ad78983bba8db9b7020a431a5fe48d3da92b83e763fe8b2b"
     },
+    "pdfLib.d.mts": {
+      "bytes": 44,
+      "sha256": "1469fd49efa062ec804d7d3605b3b09f0b3b1f1ce642b39ad9c0ed1480c78263"
+    },
+    "pdfjs/pdf.d.mts": {
+      "bytes": 473,
+      "sha256": "14e12ded1275576dd065073bf3b726f80fd91745114876baa82fb41b03642344"
+    },
+    "pdfjs/pdf.worker.d.mts": {
+      "bytes": 44,
+      "sha256": "01f9d942c3e75050f53af0d831c4d07e334489d955b7a7597548096e4d5c3917"
+    },
     "LICENSES.txt": {
       "bytes": 25322,
       "sha256": "5d107f168da62e66565f43a8abf9a7bfbb1f1890fdc3c778998137de134c8f87"

@@ -64,6 +64,7 @@ jobs:
           node scripts/build-edge-pdf-vendor.mjs --verify
           node --test scripts/tests/edgePdfDeployment.test.mjs
           bunx vitest run src/test/logic/funzioniDaRipubblicare.test.ts --maxWorkers=2
+          node node_modules/typescript/lib/tsc.js -p scripts/fixtures/edge-pdf/tsconfig.json
       - name: Native synthetic PDF regression and byte parity
         run: node scripts/test-edge-pdf-runtime.mjs
       - name: Check actual runtime entrypoints against frozen locks

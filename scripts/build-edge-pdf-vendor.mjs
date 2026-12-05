@@ -81,6 +81,23 @@ try{
     put(typePath(file),normalized);
   }
   declarations(join(packageRoot('pdf-lib'),'cjs/index.d.ts'));
+  // TypeScript's application compiler resolves .mjs through .d.mts, whereas
+  // Deno also understands @ts-self-types. Keep both consumers type checked.
+  put('pdfLib.d.mts','export * from "./types/pdf-lib/index.d.ts";\n');
+  put('pdfjs/pdf.d.mts',`/** PDF.js 4.0.379 surface consumed by the private server reader. */
+import type { PdfDocumentLike } from "../../../pdfLettura.ts";
+export const GlobalWorkerOptions: { workerSrc: string };
+export const OPS: Readonly<Record<string, number>>;
+export function getDocument(options: {
+  data: Uint8Array;
+  useSystemFonts: boolean;
+  disableFontFace: boolean;
+  isEvalSupported: boolean;
+  verbosity: number;
+}): { promise: Promise<PdfDocumentLike>; destroy(): Promise<void> };
+`);
+  // The reader installs this namespace opaquely; it does not call the worker.
+  put('pdfjs/pdf.worker.d.mts','export const WorkerMessageHandler: unknown;\n');
   put('LICENSES.txt',[...licenses].sort(([a],[b])=>a.localeCompare(b)).map(([n,l])=>`${n}\n${l}`).join('\n\n'));
   const serialized=JSON.stringify(manifest,null,2)+'\n';
   if(verify){if(readFileSync(join(dest,'manifest.json'),'utf8')!==serialized)throw Error('Vendor manifest differs');}
