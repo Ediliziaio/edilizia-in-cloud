@@ -21,7 +21,7 @@ create table public.hr_cedolini(company_id uuid,anno int,stato text);
 create table public.contabilita_escluse(company_id uuid,origine text,origine_id uuid);
 create table public.qa_actor(blocked boolean default false,readonly boolean default false,cost boolean default true,edit boolean default true,view boolean default true,accountant boolean default false,account_read boolean default false);
 insert into public.qa_actor default values;grant select on public.qa_actor to authenticated;
-create table public.qa_audit(before_doc jsonb,after_doc jsonb);
+create table public.qa_audit(category text check(category is null or category in('modification','decision','alert','auth_event','integration_event','system_event','chat_message')),before_doc jsonb,after_doc jsonb);
 create function public.user_can_access_company(c uuid)returns boolean language sql stable as $$select c=nullif(current_setting('qa.company',true),'')::uuid$$;
 create function public.utente_bloccato()returns boolean language sql stable as $$select blocked from public.qa_actor$$;
 create function public.utente_sola_lettura(c uuid)returns boolean language sql stable as $$select readonly from public.qa_actor$$;
@@ -36,10 +36,11 @@ create function private.commercial_actor_scope_allowed(u uuid,c uuid,p uuid,cal 
 create function private.commercial_uuid(v text)returns uuid language sql immutable as $$select nullif(v,'')::uuid$$;
 create function private.commercial_rpc_restricted(c uuid,ids uuid[])returns boolean language sql stable as $$select false$$;
 create function private.fattura_collisioni_prepara_contabilita(c uuid,y int,a boolean,b boolean)returns void language plpgsql as $$begin if not public.contabilita_puo_scrivere(c)then raise exception 'accounting denied'using errcode='42501';end if;end$$;
-create function public.log_activity(uuid,text,text,uuid,text,text,text,text,jsonb,jsonb,jsonb,text,jsonb,text,text)returns uuid language plpgsql as $$begin insert into public.qa_audit values($10,$11);return gen_random_uuid();end$$;`);
+create function public.log_activity(uuid,text,text,uuid,text,text,text,text,jsonb,jsonb,jsonb,text,jsonb,text,text)returns uuid language plpgsql as $$begin insert into public.qa_audit(category,before_doc,after_doc)values($2,$10,$11);return gen_random_uuid();end$$;`);
 for(const table of [...new Set(meta.columns.map(c=>c.table))]){const cols=meta.columns.filter(c=>c.table===table).map(c=>`"${c.name}" ${c.type}`).join(',');await a.exec(`create table public.${table}(${cols})`);}
 await a.exec('alter table public.contabilita_conti add primary key(id);alter table public.fatture_ricevute add primary key(id);alter table public.contabilita_scritture add primary key(id);alter table public.contabilita_righe add primary key(id);alter table public.contabilita_scritture alter id set default gen_random_uuid();alter table public.contabilita_righe alter id set default gen_random_uuid();');
 await a.exec(`create function private.costo_saldo_native_read(r public.company_costs)returns boolean language sql stable as $$select cost and view and public.user_can_access_company((r).company_id)from public.qa_actor$$;`);
+await denied("select public.log_activity($1,'finance','synthetic',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)",[C],'23514');
 for(const f of meta.helpers)await a.exec(f.ddl);
 await a.query("create function private.commercial_raw_rpc_1159044(p_company uuid,p_anno int,p_solo uuid)returns jsonb language plpgsql security definer set search_path=public set statement_timeout='120s'as $body$"+meta.raw+'$body$');
 await a.query("create function private.commercial_rls_rpc_1159044(p_company uuid,p_anno int,p_solo uuid)returns jsonb language plpgsql security invoker set search_path=public set statement_timeout='120s'as $body$"+meta.raw+'$body$');

@@ -25,7 +25,7 @@ BEGIN
 ('private.fattura_conto_generale_guard()','88efc1812d487e3d3ddf19c2083d1cf5','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_contesto(uuid,uuid,boolean)','07209b2058d60d59093fcd6f8244ad71','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
 ('public.fattura_conto_generale_leggi(uuid,uuid)','d242a609e35e8d2ca0c84571a2030d0f','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
-('public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','09b3ca80c35783b1851fa34730643583','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
+('public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','4d09282ccb8774449523aeb4ac2bfe41','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','a4e67625d8eea244b0762f26e4260788','boolean'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false','service_role:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_costo_guard()','ec5a350fcc2025453075e1ce27818899','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_genera(uuid,integer,uuid)','cab5acc1f6bb2d684d99139ac9a80765','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=public','statement_timeout=120s']::text[])
@@ -410,7 +410,7 @@ BEGIN
  END IF;
  ctx:=private.fattura_conto_generale_contesto(p_company,p_fattura,false);
  after_doc:=jsonb_build_object('conto_generale_id',p_conto,'categoria_ai',changed_category,'categoria_costo',changed_category);
- PERFORM public.log_activity(p_company,'finance','invoice_cost_account_changed',auth.uid(),'fatture_ricevute',p_fattura::text,f.numero_fattura,'Conto di costo della fattura aggiornato',NULL,before_doc,after_doc,'normal',jsonb_build_object('stornate',n),'fattura_conto_generale_salva',NULL);
+ PERFORM public.log_activity(p_company,'modification','invoice_cost_account_changed',auth.uid(),'fatture_ricevute',p_fattura::text,f.numero_fattura,'Conto di costo della fattura aggiornato',NULL,before_doc,after_doc,'normal',jsonb_build_object('stornate',n),'fattura_conto_generale_salva',NULL);
  RETURN ctx||jsonb_build_object('stornate',n,'aggiornate',n,'invariata',false);
 END $f$;
 REVOKE ALL ON FUNCTION public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)FROM PUBLIC,anon,service_role;
