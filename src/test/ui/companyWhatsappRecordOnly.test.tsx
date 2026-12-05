@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
     }],
   })),
 }));
+// This isolated WhatsApp fixture has no email receipt capability.
+vi.mock("@/hooks/useNativeEmailAction", () => ({
+  useNativeEmailAction: () => false,
+}));
 vi.mock(
   "@/hooks/useCompanyWhatsappLocale",
   () => ({

@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "Importes contractuales",
+  "Totali autorizzati": "Totales autorizados",
+  "Totale pattuito con varianti approvate": "Total acordado con las modificaciones aprobadas",
+  "Imponibile contratto": "Base imponible del contrato",
+  "Dati non disponibili. Riprova.": "Datos no disponibles. Inténtalo de nuevo.",
   "Esiti delle email": "Resultados de entrega de emails",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Las entregas de tus mensajes y de los documentos que puedes consultar.",
   "Impossibile caricare gli esiti delle email.": "No se pueden cargar los resultados de entrega de emails.",

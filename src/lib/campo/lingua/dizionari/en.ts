@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "Contract amounts",
+  "Totali autorizzati": "Authorized totals",
+  "Totale pattuito con varianti approvate": "Agreed total including approved variations",
+  "Imponibile contratto": "Contract amount excluding VAT",
+  "Dati non disponibili. Riprova.": "Data unavailable. Try again.",
   "Esiti delle email": "Email delivery results",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Deliveries for your messages and the documents you can view.",
   "Impossibile caricare gli esiti delle email.": "Unable to load email delivery results.",

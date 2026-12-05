@@ -674,6 +674,7 @@ jobs:
           ../../../supabase/functions/email-oauth-callback/index.ts
           ../../../supabase/functions/email-oauth-start/index.ts
           ../../../supabase/functions/email-silvio-query/index.ts
+          ../../../supabase/functions/email-sequenze-tick/index.ts
           ../../../supabase/functions/manage-email-domain/index.ts
           ../../../supabase/functions/send-documento-email/index.ts
           ../../../supabase/functions/send-invoice-email/index.ts
@@ -684,7 +685,7 @@ jobs:
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts
 
       - name: Verify email document UI preserves native access and separates read from send
         if: matrix.group == 'access'
@@ -1549,13 +1550,15 @@ jobs:
           src/test/logic/actionPermissionsOrderRelated.test.ts
           src/test/logic/actionPermissionsOrderRelatedAccess.test.ts
           src/test/logic/actionPermissionsOrderGenericRead.test.ts
+          src/test/logic/actionPermissionsOrderMoney.test.ts
+          src/test/logic/actionPermissionsOrderMoneyAccess.test.ts
+          src/test/ui/orderAuthorizedMoney.test.tsx
           src/test/ui/orderPaymentStatusAuthorization.test.tsx
           src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
           src/test/logic/actionPermissionsLedger.test.ts
           src/test/logic/actionPermissionsLedgerAccess.test.ts
           src/test/logic/actionPermissionsLedgerCommands.test.ts
           src/test/logic/actionPermissionsLedgerSourceReads.test.ts
-          src/test/logic/actionPermissionsLedgerCanonicalSource.test.ts
           src/test/logic/actionPermissionsLedgerCanonicalSource.test.ts
           src/test/logic/actionPermissionsLedgerGroups.test.ts
           src/test/logic/actionPermissionsLedgerGroupCallbacks.test.ts
@@ -1574,10 +1577,12 @@ jobs:
           src/test/logic/actionPermissionsEmailDocumentSources.test.ts
           src/test/logic/actionPermissionsEmailReceipts.test.ts
           src/test/logic/actionPermissionsEmailConfirmations.test.ts
+          src/test/logic/actionPermissionsEmailRules.test.ts
           src/test/logic/emailConfirmationClient.test.ts
           src/test/logic/actionPermissionsNavigation.test.ts
           src/test/logic/emailNativeDraftSource.test.ts
           src/test/ui/actionPermissionsEmailConfirmations.test.tsx
+          src/test/ui/actionPermissionsEmailRules.test.tsx
           src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx
           src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
           src/test/logic/actionPermissionsEmailAccess.test.ts

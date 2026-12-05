@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import EditOrder from "@/pages/azienda/EditOrder";
 
 const m = vi.hoisted(() => ({
-  legacyEdit: false, scoped: true, itemsPending: false, from: vi.fn(), rpc: vi.fn(),
+  legacyEdit: false, scoped: true, moneyScoped: false, moneyFull: true, itemsPending: false, from: vi.fn(), rpc: vi.fn(),
   loadDraft: vi.fn((): null => null), saveDraft: vi.fn(), clearDraft: vi.fn(), success: vi.fn(), error: vi.fn(),
   setDraftRestored: vi.fn(), dateToIso: vi.fn((): null => null), isoToDate: vi.fn((): undefined => undefined),
   items: [] as Record<string, unknown>[],
@@ -14,6 +14,7 @@ const A = "a0000000-0000-4000-8000-000000000001", O = "ff210000-0000-4000-8000-0
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "office" }, effectiveCompany: { id: A } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.legacyEdit, canViewOrderAmounts: false, canViewCosts: false, onlyAssignedWork: false }) }));
 vi.mock("@/hooks/useOrderAuthorization", () => ({ useOrderAuthorization: () => ({ scoped: m.scoped, read: true, edit: true, customer: false, assign: false }) }));
+vi.mock("@/hooks/useOrderMoneyAuthorization", () => ({ useOrderMoneyAuthorization: () => ({ scoped: m.moneyScoped, full: m.moneyFull }) }));
 vi.mock("@/hooks/useOrderDraft", () => ({ useOrderDraft: () => ({ loadDraft: m.loadDraft, saveDraft: m.saveDraft, clearDraft: m.clearDraft, draftRestored: false, setDraftRestored: m.setDraftRestored, dateToIso: m.dateToIso, isoToDate: m.isoToDate }) }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: [{ id: C, first_name: "Synthetic", last_name: "Customer" }], isLoading: false }) }));
 vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false }) }));
@@ -49,7 +50,7 @@ const order: Record<string, string | number | boolean | null> = {
 };
 let qc: QueryClient;
 beforeEach(() => {
-  vi.clearAllMocks();m.legacyEdit = false;m.scoped = true;m.itemsPending = false;
+  vi.clearAllMocks();m.legacyEdit = false;m.scoped = true;m.moneyScoped = false;m.moneyFull = true;m.itemsPending = false;
   m.items = [{ id: "ff320000-0000-4000-8000-000000000001", name: "Material already stored", quantity: 2, purchase_price: null, status: "da_ordinare", position: 0 }];
   m.from.mockImplementation((table: string) => {
     let columns = "";
@@ -110,5 +111,13 @@ it("keeps the complete inherited path and an intentional empty-array deletion di
   fireEvent.click(screen.getByRole("button", { name: "Rimuovi articoli" }));
   await saveNotes();
   expect(m.rpc).toHaveBeenCalledWith("commessa_salva", expect.objectContaining({ p_voci: [], p_venditore: {}, p_rate: null, p_bonus: null }));
+  expect(m.error).not.toHaveBeenCalled();
+});
+it("keeps partial financial projections from clearing or replacing hidden children in the real legacy editor", async () => {
+  m.legacyEdit = true;m.scoped = false;m.moneyScoped = true;m.moneyFull = false;
+  draw();await saveNotes();
+  expect(m.rpc).toHaveBeenCalledWith("commessa_salva", expect.objectContaining({ p_voci: null, p_venditore: null, p_rate: null, p_bonus: null }));
+  expect(m.from.mock.calls.map(([table]) => table)).not.toContain("order_items");
+  expect(m.from.mock.calls.map(([table]) => table)).not.toContain("order_salespeople");
   expect(m.error).not.toHaveBeenCalled();
 });

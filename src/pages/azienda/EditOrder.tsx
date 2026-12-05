@@ -60,6 +60,7 @@ import { SalespersonSelect } from "@/components/salespeople/SalespersonSelect";
 import { AssignedToSelect } from "@/components/orders/AssignedToSelect";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { saveAuthorizedOrder } from "@/lib/authorization/orders";
 import { salvaRiferimentiPa, useClientePa, useRiferimentiPaCommessa } from "@/hooks/useRiferimentiPaCommessa";
@@ -149,7 +150,8 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   const t = useT();
   const { onlyAssignedWork: onlyAssigned, canViewCosts, canViewOrderAmounts, canEditOrders, canEditCustomers } = usePermissions();
   const orderAccess = useOrderAuthorization();
-  const headerOnly = orderAccess.scoped && !canEditOrders;
+  const moneyAccess = useOrderMoneyAuthorization();
+  const headerOnly = (orderAccess.scoped && !canEditOrders) || (moneyAccess.scoped && !moneyAccess.full);
   // Chi modifica la commessa senza «Venduto e importi» riceve totale, IVA e rate vuoti (la vista
   // li nasconde). Rimandarli indietro azzerava il totale e rifaceva il piano con un «Saldo» da 0
   // (14/11/2026): la parte economica per loro non si mostra e non si salva.

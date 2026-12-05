@@ -77,7 +77,7 @@ beforeAll(async () => {
    GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_${oid}(uuid),private.commercial_rls_rpc_${oid}(uuid) TO authenticated`);
   const workflow = readFileSync("supabase/migrations/20290701090000_lavoro_extra_accettato_senza_documento.sql", "utf8");
   await db.exec("CREATE OR REPLACE FUNCTION public.variation_workflow_commit" + workflow.split("CREATE OR REPLACE FUNCTION public.variation_workflow_commit")[1]);
-  for (const file of ["20290810165000_action_permissions_order_payment_status.sql", "20290810166000_action_permissions_variation_approvals.sql"]) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
+  for (const file of ["20290810165000_action_permissions_order_payment_status.sql", "20290810166000_action_permissions_variation_approvals.sql", "20290810166900_action_permissions_order_related_delegation_contract.sql"]) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   expect(await scalar("SELECT count(*)::int FROM private.authorization_actions WHERE action_id=ANY($1) AND binding_ready", [[status, evidence, approval]])).toBe(0);
   await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id=ANY($1)", [[status, evidence, approval, "can_view_orders.1"]]);
   await q("UPDATE staff_permissions SET must_change_password=false,can_approve_variations=true,can_view_order_amounts=false,can_view_order_payment_status=false WHERE user_id=$1", [U]);
@@ -113,6 +113,34 @@ it("preserves native copy-upload authority without promoting acceptance", run(as
   await q("UPDATE staff_permissions SET can_approve_variations=false WHERE user_id=$1", [U]);await as();
   expect(await permission()).toEqual({ evidence: true, approve: false });
 }));
+it.each([status, evidence, approval])("uses the real JSONB delegation dispatcher for only the authorized %s", action => run(async () => {
+  await policy(Object.fromEntries([status, evidence, approval].map(id => [id, id === action ? "allow" as const : "deny" as const])));
+  for (const id of [status, evidence, approval]) expect(await scalar("SELECT private.authorization_delegation_capacity($1,$2,'company')", [A, id])).toBe(id === action);
+  expect(await scalar("SELECT private.authorization_delegation_capacity($1,$2,'own')", [A, action])).toBe(false);
+  expect(await scalar("SELECT private.authorization_delegation_capacity($1,$2,'company')", [B, action])).toBe(false);
+})());
+it.each([status, evidence, approval])("confers %s through the actual delegated API and runs the subordinate's native command", action => run(async () => {
+  const child = "ff660000-0000-4000-8000-000000000001", managerNode = "ff660000-0000-4000-8000-000000000002", childNode = "ff660000-0000-4000-8000-000000000003";
+  await q("INSERT INTO profiles(id,company_id) VALUES($1,$2)", [child, A]);await q("INSERT INTO user_roles(user_id,role) VALUES($1,'company_staff')", [child]);
+  await q("INSERT INTO staff_permissions(user_id,company_id,must_change_password,can_view_orders,can_edit_orders,can_approve_variations,can_view_order_amounts,can_view_order_payment_status) VALUES($1,$2,false,true,true,false,false,false)", [child, A]);
+  await q("INSERT INTO hr_profili(id,company_id,user_id,responsabile_id) VALUES($1,$2,$3,NULL),($4,$2,$5,$1)", [managerNode, A, U, childNode, child]);
+  await policy(Object.fromEntries([status, evidence, approval].map(id => [id, id === action ? "allow" as const : "deny" as const])));
+  await q("SELECT set_config('request.jwt.claim.sub',$1,true)", [AUTH_ADMIN]);await as();
+  expect(await scalar("SELECT public.authorization_save_delegation($1,$2,0,$3,NULL,true,'company','branch','{}')", [A, U, [status, evidence, approval]])).toMatchObject({ changed: true });
+  await q("SELECT set_config('request.jwt.claim.sub',$1,true)", [U]);
+  expect(await scalar("SELECT public.authorization_save_user($1,$2,0,'{}',$3)", [A, child, JSON.stringify({ [action]: { decision: "allow", scope: "company" } })])).toMatchObject({ changed: true });
+  const other = [status, evidence, approval].find(id => id !== action)!;
+  await reject("SELECT public.authorization_save_user($1,$2,1,'{}',$3)", [A, child, JSON.stringify({ [other]: { decision: "allow", scope: "company" } })], "42501");
+  await q("SELECT set_config('request.jwt.claim.sub',$1,true)", [child]);
+  if (action === status) expect(await scalar("SELECT public.commessa_stato_incassi($1)", [O])).toEqual({ status: "parziale" });
+  else {
+    await db.exec("RESET ROLE");if (action === evidence) await proposal();await as("service_role");
+    const payload = action === evidence ? copy : { confirmed: true, signer_name: "Subordinate native acceptance" };
+    const result = await scalar("SELECT public.variation_workflow_commit($1,$2,$3,$4,0,$5)", [action === evidence ? "evidence" : "approve_interno", child, O, V, JSON.stringify(payload)]);
+    expect(result).toMatchObject(action === evidence ? { evidence: { id: E, uploaded_by: child } } : { variation: { status: "approvato", approval_channel: "interno" } });
+  }
+  await db.exec("RESET ROLE");expect(await scalar("SELECT can_approve_variations FROM staff_permissions WHERE user_id=$1", [child])).toBe(false);
+})());
 it("blocks a signed-copy insert through the service-only native transaction", run(async () => {
   await policy({ [evidence]: "deny" });await as("service_role");
   await reject("SELECT public.variation_workflow_commit('evidence',$1,$2,$3,0,'{}')", [U, O, V], "42501");

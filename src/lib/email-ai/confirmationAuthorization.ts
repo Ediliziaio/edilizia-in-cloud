@@ -1,9 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 type Kind = "document" | "load" | "deadline" | "opportunity" | "event";
-const rpc = supabase.rpc.bind(supabase) as (
-  name: string,
-  args: Record<string, unknown>,
-) => PromiseLike<{ data: unknown; error: unknown }>;
+const rpc = (name: string, args: Record<string, unknown>) =>
+  (supabase.rpc.bind(supabase) as (
+    name: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: unknown }>)(name, args);
 export async function listEmailConfirmations<T>(
   company: string | null | undefined,
   kind: Kind,

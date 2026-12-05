@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "Vertragsbeträge",
+  "Totali autorizzati": "Freigegebene Summen",
+  "Totale pattuito con varianti approvate": "Vereinbarte Gesamtsumme mit genehmigten Änderungen",
+  "Imponibile contratto": "Vertragsbetrag ohne Umsatzsteuer",
+  "Dati non disponibili. Riprova.": "Daten nicht verfügbar. Versuchen Sie es erneut.",
   "Esiti delle email": "E-Mail-Zustellstatus",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Zustellungen Ihrer Nachrichten und der Dokumente, die Sie einsehen können.",
   "Impossibile caricare gli esiti delle email.": "Der E-Mail-Zustellstatus konnte nicht geladen werden.",

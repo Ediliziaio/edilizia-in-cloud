@@ -56,6 +56,8 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
+import { OrderAuthorizedMoney } from "@/components/orders/OrderAuthorizedMoney";
 import { orderStatusAction } from "@/lib/authorization/orderAccess";
 import { changeAuthorizedOrderStatus, saveAuthorizedOrder } from "@/lib/authorization/orders";
 import {OrderCustomerChange} from '@/components/orders/OrderCustomerChange';
@@ -427,7 +429,9 @@ function OrderDetailInner() {
   const navigate = useNavigate();
   const t = useT();
   const { user, effectiveCompany, role } = useAuth();
-  const permissions = usePermissions();
+  const nativePermissions = usePermissions();
+  const moneyAccess = useOrderMoneyAuthorization();
+  const permissions = moneyAccess.scoped ? { ...nativePermissions, canViewOrderAmounts: nativePermissions.canViewOrderAmounts && moneyAccess.full } : nativePermissions;
   const orderAccess = useOrderAuthorization();
   const puoScrivereRate = (!!permissions.canEditOrders || !!permissions.canManagePayments) && !permissions.solaLettura;
   // Dalla scheda committente: un preventivo accettato da trasformare in lavoro extra su questa commessa.
@@ -1614,6 +1618,8 @@ function OrderDetailInner() {
     <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
+      {moneyAccess.scoped && (!nativePermissions.canViewOrderAmounts || !moneyAccess.full) && companyId &&
+        <OrderAuthorizedMoney orderId={id!} companyId={companyId} access={moneyAccess} />}
 
       {lavoroExtraDa && permissions.canEditOrders && permissions.canViewOrderAmounts && companyId && (
         <LavoroExtraDaPreventivo quoteId={lavoroExtraDa} orderId={id!} companyId={companyId} context={contestoVarianti}

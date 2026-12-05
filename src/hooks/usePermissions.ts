@@ -1,3 +1,5 @@
+import { setOrderMoneyProjection } from "@/lib/orders/protectedOrderMoneyRequests";
+import { hasOrderMoneyRules } from "@/lib/authorization/orderMoneyAccess";
 import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
@@ -722,6 +724,7 @@ export function usePermissions(): Permissions {
     // Tutti false è chi non ha ancora un'azienda (o la piattaforma): quello non è un utente limitato.
     && Object.entries(permessi).some(([k, v]) => k.startsWith("can") && v === true),
   );
+  setOrderMoneyProjection(!permessi.isLoading && !permessi.isAdmin && (!!permessi.actionPolicyInvalid || hasOrderMoneyRules(permessi.actionPolicy)));
   return permessi;
 }
 

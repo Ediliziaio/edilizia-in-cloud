@@ -1,3 +1,5 @@
+import {useEmailRulesAccess} from "@/hooks/useEmailRulesAccess";
+import {listEmailSequences,commandEmailSequence,emailLearning} from "./sequenceAuthorization";
 import {useEmailConfirmationAccess} from "@/hooks/useEmailConfirmationAccess";
 import {listEmailConfirmations,setEmailConfirmationStatus,commitEmailConfirmation,discardEmailConfirmations,countEmailConfirmations} from "./confirmationAuthorization";
 import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
@@ -188,9 +190,12 @@ export interface LearningDashboard {
 }
 
 export function useEmailLearningDashboard(days = 30) {
+  const access=useEmailRulesAccess();
   return useQuery({
-    queryKey: ["email-learning-dashboard", days],
+    queryKey: ["email-learning-dashboard", days, access.key],
+    enabled: access.allowed,
     queryFn: async (): Promise<LearningDashboard> => {
+      if(access.positive)return await emailLearning(access.company,days) as unknown as LearningDashboard;
       const { data, error } = await (supabase.rpc as any)("email_learning_dashboard", { p_days: days });
       if (error) throw error;
       return (data ?? {}) as LearningDashboard;
@@ -250,10 +255,11 @@ export interface EmailRegola {
 }
 
 export function useEmailRegole() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-regole", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-regole", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<EmailRegola[]> => {
       const { data, error } = await (supabase as any)
         .from("email_regole")
@@ -1414,11 +1420,13 @@ export interface SequenzaInvioAttesa {
 
 /** Elenco sequenze dell'azienda (RLS staff). */
 export function useSequenze() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-sequenze", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-sequenze", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<Sequenza[]> => {
+      if(access.positive)return listEmailSequences<Sequenza>(access.company,"sequence");
       const { data, error } = await sbAny
         // Solo QUESTA azienda (il super admin e chi ha più aziende le vedevano tutte).
         .from("sequenze").select("*").eq("company_id" as never, companyId as never).order("created_at", { ascending: false });
@@ -1430,6 +1438,7 @@ export function useSequenze() {
 
 /** Crea o aggiorna una sequenza (la modifica disattiva: va riapprovata). */
 export function useSalvaSequenza() {
+  const access=useEmailRulesAccess();
   const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
@@ -1444,6 +1453,7 @@ export function useSalvaSequenza() {
         limite_invii_giorno: input.limite_invii_giorno,
         oauth_connection_id: input.oauth_connection_id ?? null,
       };
+      if(access.positive)return commandEmailSequence("save",input.id??null,payload);
       if (input.id) {
         // modifica → torna in bozza (non attiva) finché non riapprovata
         const { error } = await sbAny.from("sequenze").update({ ...payload, attiva: false }).eq("id", input.id);
@@ -1464,11 +1474,13 @@ export function useSalvaSequenza() {
 
 /** Approva i testi e attiva/disattiva la sequenza (cap.7). */
 export function useApprovaAttivaSequenza() {
+  const access=useEmailRulesAccess();
   const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; attiva: boolean }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await commandEmailSequence("approve",input.id,{attiva:input.attiva});return input;}
       const { error } = await (supabase.rpc as any)("sequenza_approva_attiva", { p_sequenza_id: input.id, p_attiva: input.attiva });
       if (error) throw error;
       return input;
@@ -1483,6 +1495,7 @@ export function useApprovaAttivaSequenza() {
 
 /** Arruola un destinatario ("attiva follow-up" da opportunità/preventivo). */
 export function useEnrollSequenza() {
+  const access=useEmailRulesAccess();
   const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
@@ -1492,6 +1505,7 @@ export function useEnrollSequenza() {
       variabili?: Record<string, unknown>; ancora_at?: string;
     }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive)return commandEmailSequence("enroll",input.sequenza_id,{destinatario:input.destinatario,destinatario_nome:input.destinatario_nome??null,thread_id:input.thread_id??null,entita_tipo:input.entita_tipo??null,entita_id:input.entita_id??null,variabili:input.variabili??{},ancora_at:input.ancora_at??new Date().toISOString()});
       const { data, error } = await (supabase.rpc as any)("sequenza_enroll", {
         p_sequenza_id: input.sequenza_id,
         p_destinatario: input.destinatario,
@@ -1515,11 +1529,13 @@ export function useEnrollSequenza() {
 
 /** Cruscotto: esecuzioni (filtra per stato lato chiamante). */
 export function useSequenzeEsecuzioni() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-sequenze-esecuzioni", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-sequenze-esecuzioni", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<SequenzaEsecuzione[]> => {
+      if(access.positive)return listEmailSequences<SequenzaEsecuzione>(access.company,"run");
       const { data, error } = await sbAny
         .from("sequenze_esecuzioni")
         .select("*, sequenza:sequenze(nome,tipo)")
@@ -1534,11 +1550,13 @@ export function useSequenzeEsecuzioni() {
 
 /** Invii pronti che attendono conferma umana (modalità 'conferma'). */
 export function useInviiInAttesa() {
+  const access=useEmailRulesAccess();
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["email-sequenze-invii-attesa", companyId],
-    enabled: !!companyId,
+    queryKey: ["email-sequenze-invii-attesa", companyId, access.key],
+    enabled: access.allowed && !!companyId,
     queryFn: async (): Promise<SequenzaInvioAttesa[]> => {
+      if(access.positive)return listEmailSequences<SequenzaInvioAttesa>(access.company,"send");
       const { data, error } = await sbAny
         // Solo QUESTA azienda (il super admin e chi ha più aziende le vedevano tutte).
         .from("sequenze_invii").select("*").eq("stato", "in_attesa_conferma").eq("company_id" as never, companyId as never)
@@ -1551,6 +1569,7 @@ export function useInviiInAttesa() {
 
 /** Approva+invia (o salta) un invio in attesa. L'invio reale passa da email-send (JWT utente). */
 export function useGestisciInvioSequenza() {
+  const access=useEmailRulesAccess();
   const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
@@ -1583,6 +1602,7 @@ export function useGestisciInvioSequenza() {
           clearTimeout(timer);
         }
       }
+      if(access.positive){await commandEmailSequence("send",input.invio_id,{azione:input.azione});return input;}
       const { error } = await (supabase.rpc as any)("sequenza_invio_conferma", { p_invio_id: input.invio_id, p_azione: input.azione });
       if (error) throw error;
       return input;
@@ -1598,11 +1618,13 @@ export function useGestisciInvioSequenza() {
 
 /** Pausa / riprendi / annulla un'esecuzione dal cruscotto. */
 export function useStatoEsecuzioneSequenza() {
+  const access=useEmailRulesAccess();
   const canAct = useNativeEmailAction("email_operativa.11");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "attiva" | "in_pausa" | "annullata" }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await commandEmailSequence("run",input.id,{stato:input.stato});return input;}
       const { error } = await (supabase.rpc as any)("sequenza_esecuzione_stato", { p_esecuzione_id: input.id, p_stato: input.stato });
       if (error) throw error;
       return input;

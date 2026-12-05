@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "Shumat kontraktuale",
+  "Totali autorizzati": "Totalet e autorizuara",
+  "Totale pattuito con varianti approvate": "Totali i rënë dakord me ndryshimet e miratuara",
+  "Imponibile contratto": "Vlera e kontratës pa TVSH",
+  "Dati non disponibili. Riprova.": "Të dhënat nuk janë të disponueshme. Provo përsëri.",
   "Esiti delle email": "Rezultatet e dërgimit të email-eve",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Dërgesat e mesazheve të tua dhe të dokumenteve që mund të shikosh.",
   "Impossibile caricare gli esiti delle email.": "Rezultatet e dërgimit të email-eve nuk mund të ngarkohen.",

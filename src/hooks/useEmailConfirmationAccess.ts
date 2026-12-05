@@ -16,6 +16,7 @@ export function useEmailConfirmationAccess() {
   const key = JSON.stringify([
     user?.id,
     company,
+    allowed,
     p.actionPermissionsRevision,
     p.actionPolicyInvalid,
     p.actionPolicy?.actions["email_operativa.1"],

@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "Sume contractuale",
+  "Totali autorizzati": "Totaluri autorizate",
+  "Totale pattuito con varianti approvate": "Total convenit cu variațiile aprobate",
+  "Imponibile contratto": "Valoarea contractului fără TVA",
+  "Dati non disponibili. Riprova.": "Date indisponibile. Încearcă din nou.",
   "Esiti delle email": "Rezultatele livrării emailurilor",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Livrările mesajelor tale și ale documentelor pe care le poți consulta.",
   "Impossibile caricare gli esiti delle email.": "Rezultatele livrării emailurilor nu pot fi încărcate.",

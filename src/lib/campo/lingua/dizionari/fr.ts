@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "Montants contractuels",
+  "Totali autorizzati": "Totaux autorisés",
+  "Totale pattuito con varianti approvate": "Total convenu avec les avenants approuvés",
+  "Imponibile contratto": "Montant du contrat hors taxes",
+  "Dati non disponibili. Riprova.": "Données indisponibles. Réessayez.",
   "Esiti delle email": "Résultats des envois email",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "Les livraisons de vos envois et des documents que vous pouvez consulter.",
   "Impossibile caricare gli esiti delle email.": "Impossible de charger les résultats des envois email.",

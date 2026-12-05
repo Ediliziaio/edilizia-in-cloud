@@ -30,6 +30,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { orderStatusAction } from "@/lib/authorization/orderAccess";
 import { changeAuthorizedOrderStatus } from "@/lib/authorization/orders";
@@ -149,7 +150,9 @@ const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
 function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNode }) {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
-  const orderPerms = usePermissions();
+  const nativeOrderPerms = usePermissions();
+  const moneyAccess = useOrderMoneyAuthorization();
+  const orderPerms = moneyAccess.scoped ? { ...nativeOrderPerms, canViewOrderAmounts: nativeOrderPerms.canViewOrderAmounts && moneyAccess.full } : nativeOrderPerms;
   const orderAccess = useOrderAuthorization();
   const { isNative } = useBillingMode();
   const { toast } = useToast();

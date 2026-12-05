@@ -145,6 +145,17 @@ describe("bounded confirmation UI", () => {
     await waitFor(() => expect(result.current.data?.[0].id).toBe("native"));
     expect(state.rpc).not.toHaveBeenCalled();
   });
+  it("masks a warm cache when the verified snapshot denies before the permission row refreshes", async () => {
+    const { result, rerender } = renderHook(
+      () => useDocumentiEstrattiPerEmail("message"),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(result.current.data?.[0].id).toBe("owned"));
+    state.allowed = false;
+    rerender();
+    expect(result.current.data).toBeUndefined();
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+  });
   it("masks a populated cache on a fresh denial", async () => {
     const { result, rerender } = renderHook(
       () => useDocumentiEstrattiPerEmail("message"),

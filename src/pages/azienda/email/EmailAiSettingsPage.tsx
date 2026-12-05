@@ -1,3 +1,4 @@
+import {useEmailRulesAccess} from "@/hooks/useEmailRulesAccess";
 import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * EmailAiSettingsPage — Impostazioni AI della casella (livello azienda)
@@ -23,6 +24,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { backPath?: string } = {}) {
   const t = useT();
+  const access=useEmailRulesAccess();
   const canManage = useNativeEmailAction("email_operativa.11");
   if (!canManage) return <div role="status" className="p-6">{t("Non hai il permesso di gestire le regole e l’assistente email.")}</div>;
   return (
@@ -43,14 +45,14 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
         </div>
       </div>
 
-      <Tabs defaultValue="giornata" className="w-full">
+      <Tabs defaultValue={access.nativeExtras?"giornata":"regole"} className="w-full">
         <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
-          <TabsTrigger value="giornata" className="gap-1.5">
+          {access.nativeExtras&&<TabsTrigger value="giornata" className="gap-1.5">
             <Sun className="h-4 w-4" /> {t("Giornata")}
-          </TabsTrigger>
-          <TabsTrigger value="silvio" className="gap-1.5">
+          </TabsTrigger>}
+          {access.nativeExtras&&<TabsTrigger value="silvio" className="gap-1.5">
             <Bot className="h-4 w-4" /> Silvio
-          </TabsTrigger>
+          </TabsTrigger>}
           <TabsTrigger value="sequenze" className="gap-1.5">
             <Send className="h-4 w-4" /> {t("Sequenze")}
           </TabsTrigger>
@@ -60,24 +62,24 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
           <TabsTrigger value="regole" className="gap-1.5">
             <Filter className="h-4 w-4" /> {t("Regole")}
           </TabsTrigger>
-          <TabsTrigger value="bonifica" className="gap-1.5">
+          {access.nativeExtras&&<TabsTrigger value="bonifica" className="gap-1.5">
             <Inbox className="h-4 w-4" /> {t("Bonifica")}
-          </TabsTrigger>
-          <TabsTrigger value="recapito" className="gap-1.5">
+          </TabsTrigger>}
+          {access.nativeExtras&&<TabsTrigger value="recapito" className="gap-1.5">
             <ShieldCheck className="h-4 w-4" /> {t("Recapito")}
-          </TabsTrigger>
-          <TabsTrigger value="sistema" className="gap-1.5">
+          </TabsTrigger>}
+          {access.nativeExtras&&<TabsTrigger value="sistema" className="gap-1.5">
             <Activity className="h-4 w-4" /> {t("Sistema")}
-          </TabsTrigger>
+          </TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="giornata" className="mt-0">
+        {access.nativeExtras&&<TabsContent value="giornata" className="mt-0">
           <DigestCard />
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="silvio" className="mt-0">
+        {access.nativeExtras&&<TabsContent value="silvio" className="mt-0">
           <SilvioHub />
-        </TabsContent>
+        </TabsContent>}
 
         <TabsContent value="sequenze" className="mt-0">
           <SequenzeManager />
@@ -91,17 +93,17 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
           <EmailRulesSettings />
         </TabsContent>
 
-        <TabsContent value="bonifica" className="mt-0">
+        {access.nativeExtras&&<TabsContent value="bonifica" className="mt-0">
           <BonificaPanel />
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="recapito" className="mt-0">
+        {access.nativeExtras&&<TabsContent value="recapito" className="mt-0">
           <DeliverabilityPanel />
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="sistema" className="mt-0">
+        {access.nativeExtras&&<TabsContent value="sistema" className="mt-0">
           <EmailPipelineStatus />
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
     </div>
   );

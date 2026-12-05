@@ -89,6 +89,13 @@ export async function assertEmailDelivery(
     _outbox: outboxId,
   });
 }
+export async function assertEmailSequenceExecution(
+  db:EmailAuthorizationDb,companyId:string,executionId:string,connectionId:string,
+):Promise<void>{
+ await verified(db,"authorization_email_sequence_execution_check",{
+  _company:companyId,_execution:executionId,_connection:connectionId,
+ });
+}
 
 export async function assertEmailConnection(
   db: EmailAuthorizationDb,

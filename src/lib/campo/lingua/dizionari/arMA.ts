@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Importi contrattuali": "مبالغ العقد",
+  "Totali autorizzati": "المجاميع المسموح بها",
+  "Totale pattuito con varianti approvate": "المجموع المتفق عليه مع التغييرات المصادق عليها",
+  "Imponibile contratto": "مبلغ العقد دون الضريبة",
+  "Dati non disponibili. Riprova.": "المعطيات غير متاحة. عاود المحاولة.",
   "Esiti delle email": "نتائج تسليم الرسائل الإلكترونية",
   "Le consegne dei tuoi invii e dei documenti che puoi consultare.": "تسليم الرسائل ديالك والوثائق اللي عندك صلاحية تشوفها.",
   "Impossibile caricare gli esiti delle email.": "تعذر تحميل نتائج تسليم الرسائل الإلكترونية.",

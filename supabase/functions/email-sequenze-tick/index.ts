@@ -19,6 +19,7 @@
 // deno-lint-ignore-file no-explicit-any
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {assertEmailSequenceExecution} from "../_shared/authorizationEmail.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
 import {
@@ -161,6 +162,11 @@ serveConMetriche("email-sequenze-tick", async (req) => {
           });
           result.errori++; continue;
         }
+        // The persisted execution and owned sender decide authority. No actor
+        // or company supplied by an HTTP caller can select this service path.
+        // email-send independently repeats the same source check before each
+        // provider attempt, including a revocation after draft preparation.
+        await assertEmailSequenceExecution(supabase,e.company_id,e.id,conn.id);
 
         // ── Costruzione email ──────────────────────────────────────────────
         const vars = { ...(e.variabili || {}), nome: e.destinatario_nome || (e.variabili?.nome ?? "") };
@@ -199,6 +205,9 @@ serveConMetriche("email-sequenze-tick", async (req) => {
           esecuzione_id: e.id, sequenza_id: s.id, company_id: e.company_id, step_index: idx,
           outbox_id: ob.id, oggetto, corpo_anteprima: corpo.slice(0, 500), stato: "in_attesa_conferma",
         }).select("id").maybeSingle();
+        // A missing log also means no durable authorization provenance. Never
+        // deliver a generated draft if its source record was not persisted.
+        if(!inv?.id){result.errori++;continue;}
 
         const sendRes = await fetch(`${SUPABASE_URL}/functions/v1/email-send`, {
           method: "POST",
