@@ -1,3 +1,5 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -64,6 +66,7 @@ export default function FattureEmesseImportate() {
 
   // Cosa si può incassare lo dice la stessa vista del registro incassi: stato e dovuto al
   // netto delle note di credito collegate, che gli importi dell'elenco non sanno.
+  const contiDocumenti = useContiDocumenti(companyId, { emesse: data.map(f => f.id) });
   const { data: daIncassareElenco = [] } = useQuery({
     queryKey: ["incassi-importate", "aperte", companyId],
     enabled: !!companyId,
@@ -139,6 +142,7 @@ export default function FattureEmesseImportate() {
                     <TableRow>
                       <TableHead>{t("Numero")}</TableHead>
                       <TableHead>{t("Cliente")}</TableHead>
+                      <TableHead>{t("Conto di ricavo")}</TableHead>
                       <TableHead>{t("Descrizione")}</TableHead>
                       <TableHead>{t("Emissione / scadenza")}</TableHead>
                       <TableHead className="text-right">{t("Imponibile")}</TableHead>
@@ -167,6 +171,7 @@ export default function FattureEmesseImportate() {
                               <div className="break-words">{[f.client_address, [f.client_zip, f.client_city].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}</div>}
                           </div>
                         </TableCell>
+                        <TableCell><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>
                         <TableCell className="min-w-52 max-w-72 text-xs">
                           {f.invoice_lines?.[0]?.description ? <>
                             <p className="line-clamp-2 whitespace-pre-wrap break-words">{f.invoice_lines[0].description.slice(0, 200)}{f.invoice_lines[0].description.length > 200 ? "…" : ""}</p>

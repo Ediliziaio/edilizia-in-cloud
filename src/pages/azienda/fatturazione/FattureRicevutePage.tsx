@@ -1,3 +1,5 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
 import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
 import { InvoiceSearchError, useInvoiceSearchIds } from "@/hooks/useInvoiceSearch";
@@ -356,6 +358,7 @@ const COLONNE_FATTURE_RICEVUTE: ColonnaTabella[] = [
   { chiave: "data", etichetta: "Emessa il" },
   { chiave: "scadenza", etichetta: "Prossima scadenza" },
   { chiave: "fornitore", etichetta: "Fornitore", fissa: true },
+  { chiave: "conto", etichetta: "Conto di costo" },
   { chiave: "arrivo", etichetta: "Arrivata il" },
   { chiave: "imponibile", etichetta: "Imponibile" },
   { chiave: "totale", etichetta: "Totale" },
@@ -652,6 +655,7 @@ export default function FattureRicevutePage() {
 
   // Le fatture divise tra più ordini: una quota per ordine (30/10/2026).
   // Il tipo dei fornitori collegati (materiali, subappalto, spese generali…).
+  const contiDocumenti = useContiDocumenti(companyId, { ricevute: fatture.map(f => f.id) }, colonne.has("conto"));
   const { data: tipiFornitori = {} } = useQuery({
     queryKey: ["fatture-ricevute-tipi-fornitori", companyId],
     enabled: !!companyId,
@@ -1665,6 +1669,7 @@ export default function FattureRicevutePage() {
                 {colonne.has("data") && <IntestazioneOrdinabile key="data" campo="data" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Emessa il")}</IntestazioneOrdinabile>}
                 {colonne.has("scadenza") && <TableHead key="scadenza" className="whitespace-nowrap">{tr("Prossima scadenza")}</TableHead>}
                 <IntestazioneOrdinabile key="fornitore" campo="fornitore" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Fornitore")}</IntestazioneOrdinabile>
+                {colonne.has("conto") && <TableHead key="conto">{tr("Conto di costo")}</TableHead>}
                 {colonne.has("arrivo") && <TableHead key="arrivo" className="whitespace-nowrap">{tr("Arrivata il")}</TableHead>}
                 {colonne.has("imponibile") && <TableHead key="imponibile" className="text-right">{tr("Imponibile")}</TableHead>}
                 {colonne.has("totale") && <IntestazioneOrdinabile key="totale" campo="totale" ordinamento={ordinamento} onOrdina={ordinaPer} className="text-right">{tr("Totale")}</IntestazioneOrdinabile>}
@@ -1738,6 +1743,7 @@ export default function FattureRicevutePage() {
                       {f.cedente_ragione_sociale}
                     </button>
                   </TableCell>
+                  {colonne.has("conto") && <TableCell key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "ricevuta" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>}
                   {colonne.has("arrivo") && <TableCell key="arrivo" className="whitespace-nowrap">
                     <DataArrivo f={f} />
                   </TableCell>}

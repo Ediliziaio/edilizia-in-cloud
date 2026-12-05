@@ -1,3 +1,4 @@
+import { ConfermaContoFattura } from "@/components/fatturazione/ConfermaContoFattura";
 /** Il conto generale usa il piano aziendale; le categorie storiche restano valide senza riscritture. */
 import { useState } from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
@@ -35,25 +36,23 @@ export function ContoDiCosto(props: ContoDiCostoProps) {
 
 function ContoDiCostoCorrente(props: ContoDiCostoProps) {
   const t = useT();
-  const { contesto, salva } = useContoGeneraleFattura(props.companyId, props.fatturaId);
+  const { contesto } = useContoGeneraleFattura(props.companyId, props.fatturaId);
   const [aperto, setAperto] = useState(false);
+  const [scelta, setScelta] = useState<string | null>(null);
   if (contesto.isPending) return <Button variant="outline" className="h-7 text-xs" disabled>{t("Caricamento…")}</Button>;
   if (contesto.isError || !contesto.data) return <div className="flex items-center gap-2 text-xs"><span role="alert">{t("Piano dei conti non caricato")}</span><Button variant="link" size="sm" onClick={() => void contesto.refetch()}>{t("Riprova")}</Button></div>;
   const d = contesto.data;
+  if (!d.contabilita_attiva && d.conto_generale_id) return <span title={`${t("Storico")} · ${t("Piano dei conti")}`}>{d.conto_effettivo ? `${d.conto_effettivo.codice} · ${d.conto_effettivo.descrizione}` : props.attuale || t("Non indicato")}</span>;
   if (!d.contabilita_attiva) return props.readOnly || !d.modificabile ? <span>{props.attuale || t("Non indicato")}</span> : <CategoriaStorica {...props} />;
   const corrente = d.conto_effettivo;
   const etichetta = corrente ? `${corrente.codice} · ${corrente.descrizione}` : d.categoria_storica || t("Non indicato");
   if (props.readOnly) return <span>{etichetta}</span>;
   const scegli = (id: string) => {
     setAperto(false);
-    if (id === d.conto_generale_id || id === d.conto_effettivo?.id) return;
-    salva.mutate({ contoId: id, atteso: d.conto_generale_id, version: d.version }, {
-      onSuccess: result => { props.onCambiato(); if (!result.invariata) toast.success(t("Conto di costo cambiato in «{categoria}»", { categoria: d.conti.find(c => c.id === id)?.descrizione ?? etichetta })); },
-      onError: e => toast.error(t("Conto di costo non cambiato"), { description: messaggioErrore(e) }),
-    });
+    setScelta(id);
   };
-  return <div className="space-y-1"><Popover open={aperto} onOpenChange={setAperto}><PopoverTrigger asChild>
-    <Button variant="outline" role="combobox" aria-label={t("Conto di costo")} aria-expanded={aperto} disabled={salva.isPending || !d.modificabile || d.conti.length === 0} title={etichetta} className="h-7 max-w-full justify-between gap-2 text-xs font-normal">
+  return <div className="space-y-1">{scelta && d.conti.find(c => c.id === scelta) && <ConfermaContoFattura companyId={props.companyId} fatturaId={props.fatturaId} conto={d.conti.find(c => c.id === scelta)!} onClose={() => setScelta(null)} onSaved={changed => { setScelta(null); if (changed) { props.onCambiato(); toast.success(t("Conto di costo salvato")); } }} />}<Popover open={aperto} onOpenChange={setAperto}><PopoverTrigger asChild>
+    <Button variant="outline" role="combobox" aria-label={t("Conto di costo")} aria-expanded={aperto} disabled={!d.modificabile || d.conti.length === 0} title={etichetta} className="h-7 max-w-full justify-between gap-2 text-xs font-normal">
       <span className="truncate">{etichetta}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
     </Button>
   </PopoverTrigger><PopoverPrimitive.Content align="start" sideOffset={4} className="z-50 w-[min(30rem,calc(100vw-2rem))] rounded-md border bg-popover p-0 text-popover-foreground shadow-md outline-none">

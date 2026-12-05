@@ -28,7 +28,7 @@ begin
 end $obsolete_policy$;
 
 do $dependencies$
-declare o oid;r record;v record;a text[];e text[];tech oid;platform boolean;fields text[];
+declare o oid;r record;v record;a text[];e text[];restricted_e text[];tech oid;platform boolean;fields text[];
 begin
  select proowner into o from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  select oid into tech from pg_roles t where rolname='postgres'and(rolsuper or rolbypassrls)and not exists(select 1 from pg_roles c where c.rolname in('anon','authenticated','service_role')and pg_has_role(c.oid,t.oid,'MEMBER'));
@@ -44,7 +44,11 @@ begin
  if platform and r.sig<>'public.scadenze_saldi_operativi'and exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',o)))x where x.grantee=tech)then
  select array_agg(z order by z collate "C")into e from(select unnest(e)z union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)x;end if;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(v.relacl,acldefault('r',o)))x left join pg_roles g on g.oid=x.grantee;
- if a is distinct from e or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD acl';end if;
+ -- Only the imported-invoice view has the two exact historical ACL states.
+ -- Both retain identical SELECT; this accepts no new client or grant option.
+ select array_agg(z order by z collate "C")into restricted_e from unnest(e)z
+ where not r.all_client_privileges or z not in('authenticated:INSERT:false','authenticated:UPDATE:false','authenticated:DELETE:false','service_role:INSERT:false','service_role:UPDATE:false','service_role:DELETE:false');
+ if(a is distinct from e and a is distinct from restricted_e)or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD acl';end if;
  end loop;
 end $dependencies$;
 
@@ -226,7 +230,7 @@ do $owner$declare o oid;a record;begin
  grant select on public.scadenze_saldi_operativi to authenticated,service_role;
 end $owner$;
 do $dependencies$
-declare o oid;r record;v record;a text[];e text[];tech oid;platform boolean;fields text[];
+declare o oid;r record;v record;a text[];e text[];restricted_e text[];tech oid;platform boolean;fields text[];
 begin
  select proowner into o from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
  select oid into tech from pg_roles t where rolname='postgres'and(rolsuper or rolbypassrls)and not exists(select 1 from pg_roles c where c.rolname in('anon','authenticated','service_role')and pg_has_role(c.oid,t.oid,'MEMBER'));
@@ -242,7 +246,11 @@ begin
  if platform and r.sig<>'public.scadenze_saldi_operativi'and exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',o)))x where x.grantee=tech)then
  select array_agg(z order by z collate "C")into e from(select unnest(e)z union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)x;end if;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(v.relacl,acldefault('r',o)))x left join pg_roles g on g.oid=x.grantee;
- if a is distinct from e or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD acl';end if;
+ -- Only the imported-invoice view has the two exact historical ACL states.
+ -- Both retain identical SELECT; this accepts no new client or grant option.
+ select array_agg(z order by z collate "C")into restricted_e from unnest(e)z
+ where not r.all_client_privileges or z not in('authenticated:INSERT:false','authenticated:UPDATE:false','authenticated:DELETE:false','service_role:INSERT:false','service_role:UPDATE:false','service_role:DELETE:false');
+ if(a is distinct from e and a is distinct from restricted_e)or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD acl';end if;
  end loop;
 end $dependencies$;
 

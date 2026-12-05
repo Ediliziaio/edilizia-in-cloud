@@ -20,20 +20,22 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const chiave = (companyId: string | undefined) => ["contabilita-generale-attiva", companyId];
 
 /** L'interruttore dell'azienda in uso. `undefined` finché non si sa: il menu mostra la voce solo quando è `true`. */
-export function useContabilitaGeneraleAttiva(): { attiva: boolean | undefined; companyId: string | undefined } {
+export function useContabilitaGeneraleAttiva() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { data } = useQuery({
+  const lettura = useQuery({
     queryKey: chiave(companyId),
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<boolean> => {
       const { data, error } = await supabase.from("companies").select("contabilita_generale_attiva" as never).eq("id", companyId!).maybeSingle();
       if (error) throw error;
-      return (data as { contabilita_generale_attiva?: boolean } | null)?.contabilita_generale_attiva === true;
+      const valore = (data as { contabilita_generale_attiva?: boolean } | null)?.contabilita_generale_attiva;
+      if (typeof valore !== "boolean") throw new Error("Configurazione contabile non disponibile");
+      return valore;
     },
   });
-  return { attiva: data, companyId };
+  return { attiva: lettura.data, companyId, isError: lettura.isError, refetch: lettura.refetch };
 }
 
 export function ContabilitaInCasa({ inLinea = false }: { inLinea?: boolean }) {

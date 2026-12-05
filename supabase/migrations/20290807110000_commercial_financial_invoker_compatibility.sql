@@ -438,15 +438,30 @@ END $commission_internal_callbacks$;
 -- The native AFTER audit trigger records already-authorized row changes. Bind
 -- its eight exact ledger calls to the existing owner-only native implementation;
 -- public ledger API, RLS, ledger calculation, ACLs and all caller headers stay intact.
+-- Empty hosted branches can retain the original server-only ledger: the factory
+-- intentionally skips functions without an authenticated grant. Validate that
+-- exact native state too, without wrapping it or granting any new execution.
 DO $commission_ledger_internal$
 DECLARE api record;raw record;caller record;link record;clone record;columns text[];
- original text;replacement text;definition text;normalized text;preserved jsonb;
+ original text;replacement text;definition text;normalized text;preserved jsonb;native_only boolean;
 BEGIN
  SELECT * INTO api FROM pg_proc WHERE oid=to_regprocedure('public.add_order_commission_ledger_entry(uuid,text,numeric,text,text,jsonb,date)');
- IF api.oid IS NULL OR api.prosecdef OR api.prorettype<>'uuid'::regtype OR api.proretset
+ IF api.oid IS NULL OR api.prorettype<>'uuid'::regtype OR api.proretset
  OR api.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
- OR NOT has_function_privilege('authenticated',api.oid,'EXECUTE') OR has_function_privilege('anon',api.oid,'EXECUTE')
+ OR has_function_privilege('anon',api.oid,'EXECUTE')
  OR NOT has_function_privilege('service_role',api.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_PUBLIC_BOUNDARY';END IF;
+ native_only:=api.prosecdef;
+ IF native_only THEN
+  IF md5(api.prosrc)<>'052dd59e8866572153675c8f11a20bb2'
+  OR api.proconfig IS DISTINCT FROM ARRAY['search_path=public']::text[]
+  OR NOT EXISTS(SELECT 1 FROM pg_roles WHERE oid=api.proowner AND(rolsuper OR rolbypassrls))
+  OR has_function_privilege('authenticated',api.oid,'EXECUTE')
+  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(api.proacl,acldefault('f',api.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(api.proowner,'service_role'::regrole))
+  OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace IN('public'::regnamespace,'private'::regnamespace) AND proname IN('commercial_raw_rpc_'||api.oid,'commercial_rls_rpc_'||api.oid,'commercial_guard_rpc_'||api.oid))
+  THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_NATIVE_BOUNDARY';END IF;
+  raw:=api;
+ ELSE
+ IF NOT has_function_privilege('authenticated',api.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_PUBLIC_BOUNDARY';END IF;
  normalized:=replace(replace(api.prosrc,'public.commercial_guard_rpc_'||api.oid,'public.commercial_guard_rpc_BIND'),'private.commercial_rls_rpc_'||api.oid,'private.commercial_rls_rpc_BIND');
  IF md5(normalized)<>'a440879e6696b8ed1f881b13626a55c2' THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_PUBLIC_SOURCE';END IF;
  SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||api.oid AND proargtypes=api.proargtypes;
@@ -457,6 +472,7 @@ BEGIN
  SELECT * INTO clone FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||api.oid AND proargtypes=api.proargtypes;
  IF clone.oid IS NULL OR clone.prosecdef THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_INVOKER_BOUNDARY';END IF;
  preserved:=jsonb_build_array(to_jsonb(api),to_jsonb(raw),to_jsonb(clone));
+ END IF;
  SELECT * INTO caller FROM pg_proc WHERE oid=to_regprocedure('public.log_order_salesperson_commission_changes()');
  IF caller.oid IS NULL OR NOT caller.prosecdef OR caller.proowner<>raw.proowner OR caller.prolang<>raw.prolang
  OR caller.prorettype<>'trigger'::regtype OR caller.proretset OR md5(caller.prosrc)<>'79149707414df06ae4d882d5f93af493'
@@ -471,6 +487,9 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=link.tgrelid AND relrowsecurity) THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_TRIGGER_LINK';END IF;
  original:=caller.prosrc;
  IF cardinality(string_to_array(original,'public.add_order_commission_ledger_entry('))<>9 THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_CALLSITES';END IF;
+ -- The verified owner-only trigger already calls the verified server-only API.
+ -- No catalog, grant, trigger, calculation or ledger mutation is needed.
+ IF native_only THEN RETURN;END IF;
  replacement:=replace(original,'public.add_order_commission_ledger_entry(',format('private.%I(',raw.proname));
  IF replace(replacement,format('private.%I(',raw.proname),'public.add_order_commission_ledger_entry(')<>original THEN RAISE EXCEPTION 'EIC_COMMISSION_LEDGER_REWRITE';END IF;
  definition:=pg_get_functiondef(caller.oid);
@@ -485,7 +504,7 @@ END $commission_ledger_internal$;
 DO $installment_internal_callbacks$
 DECLARE api record;raw record;caller record;binding record;link record;write_guard record;
  normalized text;before_body text;after_body text;definition text;native_role_guard text;
- columns text[];preserved jsonb:='[]';changed jsonb:='[]';raw_name text;
+ columns text[];preserved jsonb:='[]';changed jsonb:='[]';raw_name text;native_only boolean;
 BEGIN
  SELECT * INTO write_guard FROM pg_proc WHERE oid=to_regprocedure('private.office_write_allowed(text,text,jsonb,boolean)');
  IF write_guard.oid IS NULL OR NOT write_guard.prosecdef OR write_guard.prorettype<>'boolean'::regtype OR write_guard.proretset
@@ -497,9 +516,24 @@ BEGIN
  ('public.storna_incasso_atomico(uuid,uuid)','224afc3c5028e81af7a1c7e038c451df','0ecc475ac9f56c3b08ffb5529b254a2e','void','plpgsql','public.allinea_fattura_da_rata()','899bfc6604b7549fe73cbd02fc7822ab','trg_allinea_fattura_da_rata',17,ARRAY['is_paid','documento_fiscale_id'],'public.storna_incasso_atomico(')
  ) b(signature,wrapper_hash,raw_hash,result_shape,raw_language,caller_signature,caller_hash,trigger_name,trigger_type,trigger_columns,callsite) LOOP
   SELECT * INTO api FROM pg_proc WHERE oid=to_regprocedure(binding.signature);
-  IF api.oid IS NULL OR api.prosecdef OR api.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+  IF api.oid IS NULL OR api.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
    OR pg_get_function_result(api.oid)<>binding.result_shape OR api.proretset
-   OR NOT has_function_privilege('authenticated',api.oid,'EXECUTE') OR NOT has_function_privilege('service_role',api.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_INSTALLMENT_PUBLIC_BOUNDARY';END IF;
+   OR NOT has_function_privilege('service_role',api.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_INSTALLMENT_PUBLIC_BOUNDARY';END IF;
+  native_only:=api.prosecdef;
+  IF native_only THEN
+   -- The historical server-only reversal is deliberately skipped by the RPC
+   -- factory on empty hosted branches. Preserve that strictly narrower boundary.
+   IF binding.signature<>'public.storna_incasso_atomico(uuid,uuid)'
+    OR md5(api.prosrc)<>binding.raw_hash OR api.proconfig IS DISTINCT FROM ARRAY['search_path=""']::text[]
+    OR NOT EXISTS(SELECT 1 FROM pg_roles WHERE oid=api.proowner AND(rolsuper OR rolbypassrls))
+    OR has_function_privilege('authenticated',api.oid,'EXECUTE') OR has_function_privilege('anon',api.oid,'EXECUTE')
+    OR EXISTS(SELECT 1 FROM aclexplode(coalesce(api.proacl,acldefault('f',api.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee NOT IN(api.proowner,'service_role'::regrole))
+    OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace IN('public'::regnamespace,'private'::regnamespace) AND proname IN('commercial_raw_rpc_'||api.oid,'commercial_rls_rpc_'||api.oid,'commercial_guard_rpc_'||api.oid))
+    THEN RAISE EXCEPTION 'EIC_INSTALLMENT_NATIVE_BOUNDARY';END IF;
+   raw:=api;
+   preserved:=preserved||jsonb_build_array(to_jsonb(api));
+  ELSE
+  IF NOT has_function_privilege('authenticated',api.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_INSTALLMENT_PUBLIC_BOUNDARY';END IF;
   normalized:=replace(replace(api.prosrc,'public.commercial_guard_rpc_'||api.oid,'public.commercial_guard_rpc_BIND'),'private.commercial_rls_rpc_'||api.oid,'private.commercial_rls_rpc_BIND');
   IF md5(normalized)<>binding.wrapper_hash THEN RAISE EXCEPTION 'EIC_INSTALLMENT_PUBLIC_SOURCE';END IF;
   SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||api.oid AND proargtypes=api.proargtypes;
@@ -508,6 +542,7 @@ BEGIN
    OR (md5(raw.prosrc)<>binding.raw_hash AND NOT(binding.raw_language='sql' AND md5(raw.prosrc)='a42ceeb924570e7c530e4929a54fa562'))
    OR EXISTS(SELECT 1 FROM aclexplode(coalesce(raw.proacl,acldefault('f',raw.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>raw.proowner) THEN RAISE EXCEPTION 'EIC_INSTALLMENT_RAW_BOUNDARY';END IF;
   preserved:=preserved||jsonb_build_array(to_jsonb(api),to_jsonb(raw));
+  END IF;
   SELECT * INTO caller FROM pg_proc WHERE oid=to_regprocedure(binding.caller_signature);
   IF caller.oid IS NULL OR NOT caller.prosecdef OR caller.proowner<>raw.proowner OR caller.proowner<>write_guard.proowner
    OR caller.prorettype<>'trigger'::regtype OR caller.proretset OR caller.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql')
@@ -521,6 +556,7 @@ BEGIN
    OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=link.tgrelid AND relrowsecurity) THEN RAISE EXCEPTION 'EIC_INSTALLMENT_TRIGGER_LINK';END IF;
   before_body:=caller.prosrc;
   IF cardinality(string_to_array(before_body,binding.callsite))<>2 THEN RAISE EXCEPTION 'EIC_INSTALLMENT_CALLBACK_CALLSITE';END IF;
+  IF native_only THEN preserved:=preserved||jsonb_build_array(to_jsonb(caller));CONTINUE;END IF;
   raw_name:=format('private.%I(',raw.proname);
   after_body:=replace(before_body,binding.callsite,raw_name);
   IF binding.raw_language='sql' THEN

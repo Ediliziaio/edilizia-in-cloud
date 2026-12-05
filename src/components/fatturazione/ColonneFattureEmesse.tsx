@@ -26,6 +26,7 @@ export const COLONNE_EMESSE = [
   // sinistra: scorrendo a destra si sa sempre di quale fattura si parla.
   { id: "numero", label: "Numero", fissa: true },
   { id: "cliente", label: "Cliente", fissa: true },
+  { id: "conto", label: "Conto di ricavo" },
   { id: "data", label: "Emessa il" },
   { id: "imponibile", label: "Imponibile", cifra: true },
   { id: "iva", label: "IVA", cifra: true, opzionale: true },
@@ -158,7 +159,7 @@ export function NoteEmessa({ doc, interne=false }: { doc: DocumentoFiscale; inte
   </PopoverContent></Popover>;
 }
 
-function CommesseEmessa({ doc, collega }: { doc: DocumentoFiscale; collega?:()=>void }) {
+function CommesseEmessa({ doc, collega }: { doc: DocumentoFiscale; collega?:()=>void; conto?: React.ReactNode }) {
   const t = useT();
   const commesse = doc.commesse ?? [];
   if (!commesse.length) return collega?<button type="button" onClick={e=>{e.stopPropagation();collega();}} className="text-xs text-primary hover:underline" aria-label={t("Collega la fattura {numero} a una commessa", { numero: doc.numero ?? "" })}>{t("Collega")}</button>:<span className="text-muted-foreground">—</span>;
@@ -191,7 +192,7 @@ function AllegatiEmessa({ doc, apri }: { doc: DocumentoFiscale; apri: () => void
   </PopoverContent></Popover>;
 }
 
-export function CelleEmesse({ doc, colonne, apri, incassa, collega }: { doc: DocumentoFiscale; colonne: ColonnaEmesse[]; apri: () => void; incassa?:()=>void; collega?:()=>void }) {
+export function CelleEmesse({ doc, colonne, apri, incassa, collega, conto }: { doc: DocumentoFiscale; colonne: ColonnaEmesse[]; apri: () => void; incassa?:()=>void; collega?:()=>void; conto?: React.ReactNode }) {
   const t = useT();
   const dataScadenza = doc.elenco_prossima_scadenza === undefined ? doc.data_scadenza : doc.elenco_prossima_scadenza ?? undefined;
   const scadenza = getScadenzaInfo({ ...doc, data_scadenza: dataScadenza });
@@ -204,6 +205,7 @@ export function CelleEmesse({ doc, colonne, apri, incassa, collega }: { doc: Doc
     cliente: <button type="button" onClick={e => { e.stopPropagation(); apri(); }} className="block w-full truncate text-left font-medium hover:underline" title={cliente}>
       {cliente}
     </button>,
+    conto: conto ?? "—",
     data: formatDateShort(doc.data_emissione),
     imponibile: formatCurrency(doc.imponibile_totale), iva: formatCurrency(doc.iva_totale),
     totale: formatCurrency(doc.totale_documento), netto: formatCurrency(doc.totale_da_pagare),

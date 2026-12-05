@@ -4,7 +4,7 @@ set local statement_timeout='60s';
 set local search_path=pg_catalog,public;
 -- Solo proiezione INVOKER: fonti potenzialmente speculari sono confrontate, mai sommate.
 do $guard$
-declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
+declare v record;owner_oid oid;actual text[];expected text[];restricted_expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select relowner into owner_oid from pg_class where oid='public.documenti_fiscali_elenco_con_importate'::regclass;
  if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD attribute=owner_privileges';end if;
@@ -24,7 +24,11 @@ begin
   select array_agg(x order by x collate "C")into expected from(select unnest(expected)x union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)q;
  end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
- attribute:=case when md5(v.definition)not in('440aa7e4f50166da73bb1de16fc9470e','93b82477c90c57a59a343a1daf9537c4')then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
+ -- Preserve the exact hosted read-only hardening: I/U/D revoked for both
+ -- client roles. Do not repair ACLs by adding permissions or accept partial sets.
+ select array_agg(x order by x collate "C")into restricted_expected from unnest(expected)x
+ where x not in('authenticated:INSERT:false','authenticated:UPDATE:false','authenticated:DELETE:false','service_role:INSERT:false','service_role:UPDATE:false','service_role:DELETE:false');
+ attribute:=case when md5(v.definition)not in('440aa7e4f50166da73bb1de16fc9470e','93b82477c90c57a59a343a1daf9537c4')then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when(actual is distinct from expected and actual is distinct from restricted_expected)or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD signature=documenti_fiscali_elenco_con_importate attribute=%',attribute;end if;
 end $guard$;
 create or replace view public.documenti_fiscali_elenco_con_importate with(security_invoker=true)as
@@ -128,7 +132,7 @@ UNION ALL
                     ELSE 'emessa'::text
                 END AS stato) x;
 do $guard$
-declare v record;owner_oid oid;actual text[];expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
+declare v record;owner_oid oid;actual text[];expected text[];restricted_expected text[];attribute text;platform_postgres oid;platform_postgres_acl boolean:=false;
 begin
  select relowner into owner_oid from pg_class where oid='public.documenti_fiscali_elenco_con_importate'::regclass;
  if not exists(select 1 from pg_roles where oid=owner_oid and(rolsuper or rolbypassrls))or exists(select 1 from pg_roles client where rolname in('anon','authenticated','service_role')and(client.oid=owner_oid or pg_has_role(client.oid,owner_oid,'MEMBER')))then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD attribute=owner_privileges';end if;
@@ -148,7 +152,11 @@ begin
   select array_agg(x order by x collate "C")into expected from(select unnest(expected)x union all select 'postgres:'||priv||':false'from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'])priv)q;
  end if;
  select array_agg(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text order by(case when a.grantee=owner_oid then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||a.privilege_type||':'||a.is_grantable::text)collate "C")into actual from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a left join pg_roles g on g.oid=a.grantee;
- attribute:=case when md5(v.definition)not in('e5cbe49ec4d528b43caca839f4e72575','7a90545c9dd47f6199fbf9cb1c23128c')then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when actual is distinct from expected or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
+ -- Preserve the exact hosted read-only hardening: I/U/D revoked for both
+ -- client roles. Do not repair ACLs by adding permissions or accept partial sets.
+ select array_agg(x order by x collate "C")into restricted_expected from unnest(expected)x
+ where x not in('authenticated:INSERT:false','authenticated:UPDATE:false','authenticated:DELETE:false','service_role:INSERT:false','service_role:UPDATE:false','service_role:DELETE:false');
+ attribute:=case when md5(v.definition)not in('e5cbe49ec4d528b43caca839f4e72575','7a90545c9dd47f6199fbf9cb1c23128c')then 'body'when v.relowner<>owner_oid then 'owner'when v.reloptions is distinct from array['security_invoker=true']::text[]then 'security_mode'when(actual is distinct from expected and actual is distinct from restricted_expected)or exists(select 1 from aclexplode(coalesce(v.relacl,acldefault('r',v.relowner)))a where a.grantor<>owner_oid)then 'acl'end;
  if attribute is not null then raise exception 'EIC_IMPORTATE_PROJECTION_GUARD signature=documenti_fiscali_elenco_operativo attribute=%',attribute;end if;
 end $guard$;
 create or replace view public.documenti_fiscali_elenco_operativo with(security_invoker=true)as
