@@ -1,4 +1,5 @@
 import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { createAuthorizedOrder } from "@/lib/authorization/orders";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import {StatoPipelineIniziale} from "@/components/orders/StatoPipelineIniziale";
 import {usePipelineLocali,richiestaPipelineLocale,type PipelineLocale} from "@/lib/orders/pipelineLocali";
@@ -1223,6 +1224,13 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       if (rateContrattoIncomplete) throw new Error(rateContrattoIncomplete);
       const legacy = installmentsToLegacyColumns(installmentsForSave);
 
+      const creationIsAtomic = orderAccess.scoped && !selectedQuoteId;
+      const cantiere = cantiereAddress.trim();
+      const coordinateIniziali = coordinateIndirizzoCantiere(cantiereAddressData, cantiere);
+      if (!cantiereAddressData && cantiere === suggestedCantiere && selectedCustomerAddr?.site_lat != null && selectedCustomerAddr?.site_lng != null) {
+        coordinateIniziali.work_lat = selectedCustomerAddr.site_lat;
+        coordinateIniziali.work_lng = selectedCustomerAddr.site_lng;
+      }
       const orderData = {
         company_id: effectiveCompany.id,
         customer_id: values.customer_id,
@@ -1247,6 +1255,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         assigned_to: values.assigned_to || null,
         destination_warehouse_id: values.destination_warehouse_id || null,
         sede_id: values.sede_id || null,
+        ...(creationIsAtomic ? {
+          indirizzo_lavori: cantiere || null, work_address: cantiere || null,
+          ...coordinateIniziali,
+          workflow_kind: pianoContratto?.organizzazione === "interventi_su_ordine" ? "contratto" : "commessa",
+        } : {}),
       };
 
       // Le quantità restano vere (12,5 m²); solo un articolo di magazzino con
@@ -1339,7 +1352,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         fn: "create_order_atomic" | "crea_commessa_preventivo_atomic",
         args: Record<string, unknown>
       ) => Promise<{ data: { order_id: string } | null; error: { message: string } | null }>;
-      const { data, error } = await createOrderAtomic(selectedQuoteId ? "crea_commessa_preventivo_atomic" : "create_order_atomic", {
+      const { data, error } = creationIsAtomic ? {
+        data: await createAuthorizedOrder({companyId:effectiveCompany.id,data:orderData,items:itemsPayload,installments:installmentsPayload,salesperson:salespersonPayload}),error:null,
+      } : await createOrderAtomic(selectedQuoteId ? "crea_commessa_preventivo_atomic" : "create_order_atomic", {
         p_order_data: orderData,
         p_items: itemsPayload,
         p_salesperson: salespersonPayload,
@@ -1439,7 +1454,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       if (values.destination_warehouse_id) {
         fuoriRpc.destination_warehouse_id = values.destination_warehouse_id;
       }
-      if (Object.keys(fuoriRpc).length > 0) {
+      if (!creationIsAtomic && Object.keys(fuoriRpc).length > 0) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error: sedeErr } = await (supabase as any)
           .from("orders")
@@ -1473,8 +1488,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
       // Indirizzo cantiere → orders.indirizzo_lavori + work_address (best-effort,
       // non blocca l'ordine). La RPC atomica non ha queste colonne in whitelist.
-      const cantiere = cantiereAddress.trim();
-      if (cantiere && result.id) {
+      if (!creationIsAtomic && cantiere && result.id) {
         const patch: Record<string, unknown> = { indirizzo_lavori: cantiere, work_address: cantiere, ...coordinateIndirizzoCantiere(cantiereAddressData, cantiere) };
         if (!cantiereAddressData && cantiere === suggestedCantiere && selectedCustomerAddr?.site_lat != null && selectedCustomerAddr?.site_lng != null) {
           patch.work_lat = selectedCustomerAddr.site_lat;
@@ -1485,7 +1499,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         if (cantErr) { console.warn("[CreateOrder] update indirizzo cantiere fallito (ordine creato comunque):", cantErr.message); toast.warning(t("Commessa creata, ma l'indirizzo del cantiere non è stato salvato: impostalo dalla commessa.")); }
       }
 
-      if (pianoContratto?.organizzazione === "interventi_su_ordine" && result.id) {
+      if (!creationIsAtomic && pianoContratto?.organizzazione === "interventi_su_ordine" && result.id) {
         const {error: contractKindError} = await (supabase as any).from("orders").update({workflow_kind:"contratto"}).eq("id",result.id).eq("company_id",effectiveCompany.id);
         if(contractKindError) toast.warning(t("Commessa creata: usa «Organizza come contratto con interventi» nel dettaglio per completare il collegamento."));
       }

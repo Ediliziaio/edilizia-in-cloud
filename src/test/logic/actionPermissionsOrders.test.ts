@@ -9,6 +9,7 @@ import {
   authorizationDatabaseFixture,
   AUTH_ADMIN,
   AUTH_STAFF,
+  AUTH_OTHER_ADMIN,
   AUTH_COMPANY_A as A,
   AUTH_COMPANY_B as B,
 } from "../fixtures/authorizationDatabase";
@@ -175,7 +176,7 @@ beforeAll(async () => {
   await db.exec(`
  ALTER TABLE profiles ADD COLUMN first_name text,ADD COLUMN last_name text;
  CREATE TYPE public.app_role AS ENUM('super_admin','company_admin','company_staff');
- CREATE TABLE private.order_creation_requests(request_id uuid PRIMARY KEY,company_id uuid,user_id uuid,payload jsonb,order_id uuid);
+ CREATE TABLE private.order_creation_requests(request_id uuid PRIMARY KEY,company_id uuid,actor_id uuid,payload jsonb,order_id uuid);
  CREATE TABLE private.order_native_calls(entry_name text);
  CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT current_setting('role',true)$$;
  CREATE FUNCTION public.has_role(u uuid,r public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r::text)$$;
@@ -236,6 +237,21 @@ beforeAll(async () => {
   await db.exec(
     readFileSync(
       "supabase/migrations/20290810122500_action_permissions_order_status.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(`
+ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS order_type text DEFAULT 'cliente',ADD COLUMN IF NOT EXISTS valorizzazione text,
+ ADD COLUMN IF NOT EXISTS appalto_contratto_id uuid,ADD COLUMN IF NOT EXISTS indirizzo_lavori text,ADD COLUMN IF NOT EXISTS workflow_kind text DEFAULT 'commessa';
+ CREATE TABLE public.warehouses(id uuid PRIMARY KEY,company_id uuid);
+ CREATE FUNCTION public.commercial_row_access(c uuid,d jsonb,a text DEFAULT 'view') RETURNS boolean LANGUAGE sql AS $$SELECT coalesce((d->>'commercial_denied')::boolean,false)=false$$;
+ CREATE FUNCTION public.commercial_ancestor_access(c uuid,d jsonb,a text DEFAULT 'view') RETURNS boolean LANGUAGE sql AS $$SELECT coalesce((d->>'ancestor_denied')::boolean,false)=false$$;
+ INSERT INTO sedi(id,company_id,nome,tipo) VALUES('ff240000-0000-4000-8000-000000000001','${A}','Sede locale','sede'),('ff240000-0000-4000-8000-000000000002','${B}','Sede esterna','sede');
+ INSERT INTO warehouses VALUES('ff250000-0000-4000-8000-000000000001','${A}'),('ff250000-0000-4000-8000-000000000002','${B}');
+ `);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810123000_action_permissions_order_create.sql",
       "utf8",
     ),
   );
@@ -1071,6 +1087,155 @@ const activateHeader = async (actions: Record<string, string>) => {
   );
   await rule(actions);
 };
+const createHeader = (patch: Record<string, unknown> = {}, company = A) =>
+  value("SELECT public.authorization_order_create($1,$2::jsonb)", [
+    company,
+    JSON.stringify({
+      company_id: company,
+      description: "Created independently",
+      current_status_id: "ff230000-0000-4000-8000-000000000001",
+      ...patch,
+    }),
+  ]);
+describe("independent native order creation", () => {
+  it(
+    "keeps inherited creation and its original native body intact",
+    run(async () => {
+      await actor();
+      const result = await createHeader();
+      expect(result).toMatchObject({
+        company_id: A,
+        success: true,
+        version: 0,
+      });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT created_by FROM orders WHERE id=$1", [
+          (result as { order_id: string }).order_id,
+        ]),
+      ).toBe(AUTH_STAFF);
+      const spec = orderNativeEntrypoints().find((s) =>
+        s.signature.startsWith("create_order_atomic("),
+      );
+      expect(
+        await value(
+          "SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||$1::regprocedure::oid::text",
+          [spec?.signature],
+        ),
+      ).toBe(spec?.raw_md5);
+    }),
+  );
+  it(
+    "creates initial site, warehouse and address without acquiring general editing",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.2": "allow",
+        "can_view_orders.3": "deny",
+      });
+      const result = (await createHeader({
+        sede_id: "ff240000-0000-4000-8000-000000000001",
+        destination_warehouse_id: "ff250000-0000-4000-8000-000000000001",
+        indirizzo_lavori: "Cantiere iniziale",
+        work_address: "Cantiere iniziale",
+        workflow_kind: "contratto",
+      })) as { order_id: string };
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q(
+            "SELECT sede_id,destination_warehouse_id,indirizzo_lavori,work_address,workflow_kind FROM orders WHERE id=$1",
+            [result.order_id],
+          )
+        ).rows[0],
+      ).toEqual({
+        sede_id: "ff240000-0000-4000-8000-000000000001",
+        destination_warehouse_id: "ff250000-0000-4000-8000-000000000001",
+        indirizzo_lavori: "Cantiere iniziale",
+        work_address: "Cantiere iniziale",
+        workflow_kind: "contratto",
+      });
+      expect(
+        await value(
+          "SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1",
+          [AUTH_STAFF],
+        ),
+      ).toBe(false);
+      await actor();
+      await rejected(
+        'SELECT public.authorization_order_save($1,$2,0,\'{"internal_notes":"Forbidden later edit"}\')',
+        [A, result.order_id],
+      );
+    }),
+  );
+  it(
+    "retains native idempotency and rejects different data on the same creation attempt",
+    run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      const request = {
+        creation_request_id: "ff260000-0000-4000-8000-000000000001",
+      };
+      const first = await createHeader(request);
+      expect(await createHeader(request)).toEqual(first);
+      await db.exec("SAVEPOINT reused_creation");
+      await expect(
+        createHeader({ ...request, description: "Different attempt" }),
+      ).rejects.toMatchObject({ code: "22023" });
+      await db.exec("ROLLBACK TO reused_creation;RELEASE reused_creation");
+    }),
+  );
+  it.each([
+    { sede_id: "ff240000-0000-4000-8000-000000000002" },
+    { destination_warehouse_id: "ff250000-0000-4000-8000-000000000002" },
+    { customer_id: AUTH_OTHER_ADMIN },
+    { assigned_to: AUTH_OTHER_ADMIN },
+    { commercial_denied: true },
+    { ancestor_denied: true },
+  ])("rejects foreign or restricted creation references: %j", async (patch) => {
+    await run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await rejected("SELECT public.authorization_order_create($1,$2::jsonb)", [
+        A,
+        JSON.stringify({ company_id: A, ...patch }),
+      ]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM orders WHERE description='Created independently'",
+        ),
+      ).toBe(0);
+    })();
+  });
+  it(
+    "enforces denials, read-only and unprivileged private entrypoints",
+    run(async () => {
+      await rule({ "can_view_orders.2": "deny" });
+      await rejected("SELECT public.authorization_order_create($1,$2::jsonb)", [
+        A,
+        JSON.stringify({ company_id: A }),
+      ]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT has_function_privilege('authenticated','private.authorization_order_create_native(jsonb,jsonb,jsonb,uuid,jsonb)','execute')",
+        ),
+      ).toBe(false);
+      expect(
+        await value(
+          "SELECT has_function_privilege('anon','public.authorization_order_create(uuid,jsonb,jsonb,jsonb,jsonb)','execute')",
+        ),
+      ).toBe(false);
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=true,action_permissions=NULL WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await rejected("SELECT public.authorization_order_create($1,$2::jsonb)", [
+        A,
+        JSON.stringify({ company_id: A }),
+      ]);
+    }),
+  );
+});
 describe("finite independent native header command", () => {
   it(
     "retains the original save receipt, values and legacy permission row",

@@ -18,7 +18,8 @@ const client = supabase as unknown as {
     name:
       | "authorization_order_save"
       | "authorization_order_status_context"
-      | "authorization_order_status",
+      | "authorization_order_status"
+      | "authorization_order_create",
     args: Record<string, Json>,
   ): {
     abortSignal(
@@ -26,6 +27,58 @@ const client = supabase as unknown as {
     ): PromiseLike<{ data: unknown; error: unknown }>;
   };
 };
+
+/** Creation carries its initial header fields in the same native transaction.
+ * There is no general edit grant or a follow-up raw table write. */
+export async function createAuthorizedOrder(
+  input: {
+    companyId: string;
+    data: Record<string, Json>;
+    items: Json[];
+    installments: Json[];
+    salesperson?: Json;
+  },
+  signal?: AbortSignal,
+): Promise<{ id: string; success: true; version: number }> {
+  const invalidCreation = () =>
+    new Error("Il server non ha confermato la creazione della commessa.");
+  if (
+    !uuid.test(input.companyId) ||
+    !isPlainRecord(input.data) ||
+    input.data.company_id !== input.companyId ||
+    !Array.isArray(input.items) ||
+    !Array.isArray(input.installments)
+  )
+    throw invalidCreation();
+  const { data, error } = await client
+    .rpc("authorization_order_create", {
+      _company: input.companyId,
+      _data: input.data,
+      _items: input.items,
+      _installments: input.installments,
+      _salesperson: input.salesperson ?? null,
+    })
+    .abortSignal(
+      signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(20_000)])
+        : AbortSignal.timeout(20_000),
+    );
+  if (error) throw error;
+  if (
+    !isPlainRecord(data) ||
+    data.company_id !== input.companyId ||
+    data.success !== true ||
+    typeof data.order_id !== "string" ||
+    !uuid.test(data.order_id) ||
+    !Number.isInteger(data.version) ||
+    Number(data.version) < 0 ||
+    Object.keys(data).some(
+      (k) => !["company_id", "order_id", "version", "success"].includes(k),
+    )
+  )
+    throw invalidCreation();
+  return { id: data.order_id, success: true, version: Number(data.version) };
+}
 
 export interface OrderSave {
   companyId: string;
@@ -156,5 +209,11 @@ export async function changeAuthorizedOrderStatus(
     })
     .abortSignal(requestSignal);
   if (error) throw error;
-  return parseStatus(data, input.companyId, input.orderId, input.statusId, version);
+  return parseStatus(
+    data,
+    input.companyId,
+    input.orderId,
+    input.statusId,
+    version,
+  );
 }

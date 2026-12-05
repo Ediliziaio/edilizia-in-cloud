@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   changeAuthorizedOrderStatus,
+  createAuthorizedOrder,
   saveAuthorizedOrder,
 } from "@/lib/authorization/orders";
 const m = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
@@ -12,6 +13,68 @@ const input = () => ({
   orderId: O,
   version: 3,
   patch: { internal_notes: "Draft" },
+});
+
+describe("bounded native order creation client", () => {
+  const createInput = () => ({
+    companyId: A,
+    data: { company_id: A, description: "Draft", sede_id: null },
+    items: [],
+    installments: [],
+  });
+  const acknowledgement = () => ({
+    company_id: A,
+    order_id: O,
+    version: 1,
+    success: true,
+  });
+  it("sends the initial data once and accepts only the confirmed native creation", async () => {
+    respond(acknowledgement());
+    expect(await createAuthorizedOrder(createInput())).toEqual({
+      id: O,
+      version: 1,
+      success: true,
+    });
+    expect(m.rpc).toHaveBeenCalledWith("authorization_order_create", {
+      _company: A,
+      _data: createInput().data,
+      _items: [],
+      _installments: [],
+      _salesperson: null,
+    });
+    expect(m.rpc).toHaveBeenCalledOnce();
+    expect(m.from).not.toHaveBeenCalled();
+  });
+  it.each([
+    { ...acknowledgement(), company_id: O },
+    { ...acknowledgement(), order_id: "bad" },
+    { ...acknowledgement(), version: null },
+    { ...acknowledgement(), success: false },
+    { ...acknowledgement(), total_amount: 100 },
+  ])(
+    "rejects an incomplete or excessive creation receipt: %j",
+    async (data) => {
+      respond(data);
+      await expect(createAuthorizedOrder(createInput())).rejects.toThrow(
+        /creazione/,
+      );
+      expect(m.rpc).toHaveBeenCalledOnce();
+      expect(m.from).not.toHaveBeenCalled();
+    },
+  );
+  it("keeps server denials and conflicts without a weaker fallback", async () => {
+    const error = { code: "42501", message: "Denied" };
+    respond(null, error);
+    await expect(createAuthorizedOrder(createInput())).rejects.toBe(error);
+    expect(m.rpc).toHaveBeenCalledOnce();
+    expect(m.from).not.toHaveBeenCalled();
+  });
+  it("refuses mismatched company data before sending", async () => {
+    await expect(
+      createAuthorizedOrder({ ...createInput(), data: { company_id: O } }),
+    ).rejects.toThrow(/creazione/);
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
 });
 
 describe("bounded order status client", () => {
@@ -43,12 +106,10 @@ describe("bounded order status client", () => {
   });
   it("loads a minimal verified version when the list does not carry one", async () => {
     m.rpc.mockReturnValueOnce({
-      abortSignal: vi
-        .fn()
-        .mockResolvedValue({
-          data: { ...statusReceipt(), version: 7 },
-          error: null,
-        }),
+      abortSignal: vi.fn().mockResolvedValue({
+        data: { ...statusReceipt(), version: 7 },
+        error: null,
+      }),
     });
     respond({ ...statusReceipt(), version: 8 });
     await changeAuthorizedOrderStatus({ ...statusInput(), version: undefined });

@@ -53,7 +53,7 @@ export async function verifyOrderHeaderBrowser(db, root) {
     errors = [],
     external = [],
     pendingRequests = new Set();
-  let rest, vite, browser, originalOrder, originalPermissions;
+  let rest, vite, browser, originalOrder, originalPermissions, createdOrderId;
   const originalBindings = [];
   const startedAt = performance.now();
   const stage = (name) => {
@@ -99,7 +99,7 @@ export async function verifyOrderHeaderBrowser(db, root) {
     originalBindings.push(
       ...(
         await db.query(
-          "SELECT action_id,binding_ready,scope_options FROM private.authorization_actions WHERE action_id IN('can_view_orders.3','can_view_orders.6')",
+          "SELECT action_id,binding_ready,scope_options FROM private.authorization_actions WHERE action_id IN('can_view_orders.2','can_view_orders.3','can_view_orders.6')",
         )
       ).rows,
     );
@@ -164,17 +164,17 @@ export async function verifyOrderHeaderBrowser(db, root) {
        import{CreateOrderActions}from${JSON.stringify(join(root, "src/components/orders/CreateOrderActions.tsx"))};
        import{OrdineNote}from${JSON.stringify(join(root, "src/components/orders/OrdineNote.tsx"))};
        import{OrderOperationalPanel}from${JSON.stringify(join(root, "src/components/orders/OrderOperationalPanel.tsx"))};
-       import{OrderStatusWorkflow}from${JSON.stringify(join(root,"src/components/orders/OrderStatusWorkflow.tsx"))};
+       import{OrderStatusWorkflow}from${JSON.stringify(join(root, "src/components/orders/OrderStatusWorkflow.tsx"))};
        import{useOrderAuthorization}from${JSON.stringify(join(root, "src/hooks/useOrderAuthorization.ts"))};
-       import{changeAuthorizedOrderStatus,saveAuthorizedOrder}from${JSON.stringify(join(root, "src/lib/authorization/orders.ts"))};
+       import{createAuthorizedOrder,changeAuthorizedOrderStatus,saveAuthorizedOrder}from${JSON.stringify(join(root, "src/lib/authorization/orders.ts"))};
        import{ActionPermissionsProvider}from${JSON.stringify(join(root, "src/contexts/ActionPermissionsContext.tsx"))};
        import{usePermissions}from'./permissions';import{supabase}from'./client';import${JSON.stringify(join(root, "src/index.css"))};
        const client=new QueryClient({defaultOptions:{queries:{retry:false}}});window.qaRefresh=()=>client.invalidateQueries({queryKey:['order-browser-rights']});
        window.qaDirectWrite=async(notes)=>{const{error}=await supabase.from('orders').update({internal_notes:notes}).eq('id',${JSON.stringify(O)}).eq('company_id',${JSON.stringify(A)});return error?.code??'success';};
-       function Header(){const a=useOrderAuthorization();window.qaEditAllowed=a.edit;const q=useQuery({queryKey:['order-browser-detail'],queryFn:async()=>{const{data,error}=await supabase.from('orders').select('internal_notes,assigned_to,version,current_status_id').eq('id',${JSON.stringify(O)}).single();if(error)throw error;return data;}});const[draft,setDraft]=useState(''),[editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState('');
+       function Header(){const a=useOrderAuthorization();window.qaEditAllowed=a.edit;window.qaCreateAllowed=a.create;const q=useQuery({queryKey:['order-browser-detail'],queryFn:async()=>{const{data,error}=await supabase.from('orders').select('internal_notes,assigned_to,version,current_status_id').eq('id',${JSON.stringify(O)}).single();if(error)throw error;return data;}});const[draft,setDraft]=useState(''),[editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState('');
        if(!q.data)return <p>Caricamento commessa</p>;
        return <main data-testid="order-header-frame" style={{maxWidth:1000,margin:'auto',padding:24}}><p>Collaudo locale con dati sintetici · componenti ufficiali commessa</p>{a.edit?<OrdineNote notes={q.data.internal_notes} editedNotes={draft} isEditing={editing} isSaving={saving} onNotesChange={setDraft} onEdit={()=>{if(a.edit){setDraft(q.data.internal_notes??'');setEditing(true);}}} onCancel={()=>setEditing(false)} onSave={async()=>{if(!a.edit)return;setSaving(true);try{if(a.scoped){await saveAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},version:q.data.version,patch:{internal_notes:draft}});}else{const{error}=await supabase.from('orders').update({internal_notes:draft}).eq('id',${JSON.stringify(O)}).eq('company_id',${JSON.stringify(A)});if(error)throw error;}await client.invalidateQueries({queryKey:['order-browser-detail']});setEditing(false);setMessage('Nota salvata');}catch(e){setMessage(e.message);}finally{setSaving(false);}}}/>:<p>Note in sola lettura</p>}<OrderStatusWorkflow orderId=${JSON.stringify(O)} statuses={[{id:'ff230000-0000-4000-8000-000000000001',name:'Da avviare',position:0,color:'#64748b'},{id:'ff230000-0000-4000-8000-000000000002',name:'In corso',position:1,color:'#f97316'}]} currentStatusId={q.data.current_status_id} canEdit={a.edit} formatoData={v=>v} onStatusChange={async(statusId)=>{try{await changeAuthorizedOrderStatus({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},statusId});await client.invalidateQueries({queryKey:['order-browser-detail']});}catch(e){setMessage(e.message);}}}/>
-       <OrderOperationalPanel orderId=${JSON.stringify(O)} companyId=${JSON.stringify(A)} initialAssignedTo={q.data.assigned_to} canEdit={a.assign} saveAssignment={a.scoped?async(assignedTo)=>{await saveAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},version:q.data.version,patch:{assigned_to:assignedTo}});}:undefined}/><form onSubmit={e=>e.preventDefault()}><CreateOrderActions pending={false} created={false} canCreate={a.create} onCancel={()=>{}} onOpenCreated={()=>{}}/></form><p role="status">{message}</p></main>;}
+       <OrderOperationalPanel orderId=${JSON.stringify(O)} companyId=${JSON.stringify(A)} initialAssignedTo={q.data.assigned_to} canEdit={a.assign} saveAssignment={a.scoped?async(assignedTo)=>{await saveAuthorizedOrder({companyId:${JSON.stringify(A)},orderId:${JSON.stringify(O)},version:q.data.version,patch:{assigned_to:assignedTo}});}:undefined}/><form onSubmit={async e=>{e.preventDefault();if(!a.create)return;try{const created=await createAuthorizedOrder({companyId:${JSON.stringify(A)},data:{company_id:${JSON.stringify(A)},description:'Browser initial order',current_status_id:'ff230000-0000-4000-8000-000000000001',sede_id:'ff240000-0000-4000-8000-000000000001',destination_warehouse_id:'ff250000-0000-4000-8000-000000000001',indirizzo_lavori:'Browser initial address',work_address:'Browser initial address'},items:[],installments:[]});window.qaCreatedOrder=created.id;setMessage('Commessa creata');}catch(e){setMessage(e.message);}}}><CreateOrderActions pending={false} created={false} canCreate={a.create} onCancel={()=>{}} onOpenCreated={()=>{}}/></form><p role="status">{message}</p></main>;}
        function App(){const p=usePermissions();window.qaCoarseEdit=p.canEditOrders;return <ActionPermissionsProvider permissions={p} companyId=${JSON.stringify(A)} userId=${JSON.stringify(U)}><Header/></ActionPermissionsProvider>;}
        createRoot(document.getElementById('root')).render(<BrowserRouter><QueryClientProvider client={client}><App/><Toaster/></QueryClientProvider></BrowserRouter>);`,
     );
@@ -394,7 +394,7 @@ export async function verifyOrderHeaderBrowser(db, root) {
       await page.getByRole("combobox").isEnabled(),
     );
     await db.query(
-      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('can_view_orders.3','can_view_orders.6')",
+      "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('can_view_orders.2','can_view_orders.3','can_view_orders.6')",
     );
     actions["can_view_orders.3"] = { decision: "allow", scope: "company" };
     await db.query(
@@ -431,11 +431,76 @@ export async function verifyOrderHeaderBrowser(db, root) {
         )
       ).rows[0].can_edit_orders === false,
     );
-    await page.getByRole('button',{name:/Stato commessa:.*Cambia stato/}).click();
-    await page.getByRole('menuitem',{name:'In corso',exact:true}).click();
-    await page.getByRole('button',{name:'Stato commessa: In corso. Cambia stato',exact:true}).waitFor();
-    check('official workflow applies an independent status grant',(await db.query('SELECT current_status_id FROM orders WHERE id=$1',[O])).rows[0].current_status_id==='ff230000-0000-4000-8000-000000000002');
-    check('workflow retains native actor attribution',(await db.query('SELECT changed_by FROM order_status_history WHERE order_id=$1',[O])).rows.at(-1)?.changed_by===U);
+    await page
+      .getByRole("button", { name: /Stato commessa:.*Cambia stato/ })
+      .click();
+    await page.getByRole("menuitem", { name: "In corso", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: "Stato commessa: In corso. Cambia stato",
+        exact: true,
+      })
+      .waitFor();
+    check(
+      "official workflow applies an independent status grant",
+      (await db.query("SELECT current_status_id FROM orders WHERE id=$1", [O]))
+        .rows[0].current_status_id === "ff230000-0000-4000-8000-000000000002",
+    );
+    check(
+      "workflow retains native actor attribution",
+      (
+        await db.query(
+          "SELECT changed_by FROM order_status_history WHERE order_id=$1",
+          [O],
+        )
+      ).rows.at(-1)?.changed_by === U,
+    );
+    actions["can_view_orders.3"] = { decision: "deny", scope: "company" };
+    actions["can_view_orders.2"] = { decision: "allow", scope: "company" };
+    await db.query(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [JSON.stringify({ version: 1, actions }), U, A],
+    );
+    await page.evaluate(() => window.qaRefresh());
+    await page.waitForFunction(
+      () => window.qaCreateAllowed === true && window.qaEditAllowed === false,
+    );
+    await page
+      .getByRole("button", { name: "Crea commessa", exact: true })
+      .click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Commessa creata" })
+      .waitFor();
+    const createdId = (createdOrderId = await page.evaluate(
+      () => window.qaCreatedOrder,
+    ));
+    const created = (
+      await db.query(
+        "SELECT company_id,created_by,sede_id,destination_warehouse_id,indirizzo_lavori,work_address FROM orders WHERE id=$1",
+        [createdId],
+      )
+    ).rows[0];
+    check(
+      "official create button reaches one native transaction with initial references",
+      created?.company_id === A &&
+        created?.created_by === U &&
+        created?.sede_id === "ff240000-0000-4000-8000-000000000001" &&
+        created?.destination_warehouse_id ===
+          "ff250000-0000-4000-8000-000000000001" &&
+        created?.indirizzo_lavori === "Browser initial address" &&
+        created?.work_address === "Browser initial address",
+    );
+    check(
+      "creation grant leaves general editing disabled",
+      (await page.evaluate(() => window.qaEditAllowed)) === false &&
+        (
+          await db.query(
+            "SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+            [U, A],
+          )
+        ).rows[0].can_edit_orders === false,
+    );
     check("no page exception", errors.length === 0);
     check("no external request", external.length === 0);
     if (process.env.EIC_AUTH_BROWSER_OUTPUT) {
@@ -490,8 +555,20 @@ export async function verifyOrderHeaderBrowser(db, root) {
           originalOrder.current_status_id,
         ],
       );
-    await db.query('DELETE FROM order_status_history WHERE order_id=$1',[O]);
-    await db.query('DELETE FROM order_events WHERE order_id=$1',[O]);
+    if (createdOrderId) {
+      await db.query("DELETE FROM order_status_history WHERE order_id=$1", [
+        createdOrderId,
+      ]);
+      await db.query("DELETE FROM order_events WHERE order_id=$1", [
+        createdOrderId,
+      ]);
+      await db.query("DELETE FROM orders WHERE id=$1 AND company_id=$2", [
+        createdOrderId,
+        A,
+      ]);
+    }
+    await db.query("DELETE FROM order_status_history WHERE order_id=$1", [O]);
+    await db.query("DELETE FROM order_events WHERE order_id=$1", [O]);
     for (const row of originalBindings)
       await db.query(
         "UPDATE private.authorization_actions SET binding_ready=$1,scope_options=$2 WHERE action_id=$3",

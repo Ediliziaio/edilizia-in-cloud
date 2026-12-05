@@ -89,6 +89,35 @@ END $specific$;
 RESET ROLE;
 ROLLBACK TO specific_assignment;
 RELEASE specific_assignment;
+SAVEPOINT independent_creation;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2';
+UPDATE public.staff_permissions SET can_edit_orders=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_view_orders.2":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $creation$
+DECLARE result jsonb;created uuid;denied boolean:=false;
+BEGIN
+ result:=public.authorization_order_create('af210000-0000-4000-a000-000000000001',
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040"}');
+ created:=(result->>'order_id')::uuid;
+ IF result->>'success'<>'true' OR created IS NULL THEN RAISE EXCEPTION 'Independent native creation unconfirmed';END IF;
+ IF public.authorization_order_create('af210000-0000-4000-a000-000000000001',
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040"}') IS DISTINCT FROM result THEN
+  RAISE EXCEPTION 'Native creation retry generated a different acknowledgement';END IF;
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001',created,(result->>'version')::integer,'{"internal_notes":"Not creation"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Creation promoted general editing';END IF;
+END $creation$;
+RESET ROLE;
+DO $initial_data$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.orders WHERE company_id='af210000-0000-4000-a000-000000000001' AND description='Independent creation'
+  AND indirizzo_lavori='Initial synthetic site' AND work_address='Initial synthetic site' AND workflow_kind='contratto'
+  AND created_by='af210000-0000-4000-a000-000000000010') THEN RAISE EXCEPTION 'Native initial creation fields lost';END IF;
+END $initial_data$;
+ROLLBACK TO independent_creation;
+RELEASE independent_creation;
 DO $unchanged$
 BEGIN
  IF (SELECT internal_notes FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'Inherited native save'
