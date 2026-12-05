@@ -72,10 +72,10 @@ try {
             ordersTest
               ? "src/test/logic/actionPermissionsOrders.test.ts"
               : hrSitesTest
-              ? "src/test/logic/actionPermissionsHrSites.test.ts"
-              : qrSettingsTest
-                ? "src/test/logic/actionPermissionsQrSettings.test.ts"
-                : "src/test/logic/actionPermissionsNativeQuantity.test.ts",
+                ? "src/test/logic/actionPermissionsHrSites.test.ts"
+                : qrSettingsTest
+                  ? "src/test/logic/actionPermissionsQrSettings.test.ts"
+                  : "src/test/logic/actionPermissionsNativeQuantity.test.ts",
             "--maxWorkers=1",
             // CI mounts the checkout read-only inside the isolated database
             // container: keep config transformation and results in memory.
@@ -85,10 +85,10 @@ try {
               ordersTest
                 ? "scripts/authorization/orders.vitest.config.mjs"
                 : hrSitesTest
-                ? "scripts/authorization/hr-sites.vitest.config.mjs"
-                : qrSettingsTest
-                  ? "scripts/authorization/qr-settings.vitest.config.mjs"
-                  : "scripts/authorization/quantity.vitest.config.mjs",
+                  ? "scripts/authorization/hr-sites.vitest.config.mjs"
+                  : qrSettingsTest
+                    ? "scripts/authorization/qr-settings.vitest.config.mjs"
+                    : "scripts/authorization/quantity.vitest.config.mjs",
             ),
             "--configLoader=native",
             "--cache=false",

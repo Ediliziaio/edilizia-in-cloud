@@ -572,6 +572,40 @@ describe("order writes: native inheritance and per-operation fences", () => {
 
 describe("five native order dispatchers", () => {
   it(
+    "refuses an unexpected dispatcher or native security mode even when the body hash matches",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      const migration = readFileSync(
+        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "utf8",
+      )
+        .replace(/^BEGIN;$/m, "")
+        .replace(/^COMMIT;$/m, "");
+      await db.exec(
+        "SAVEPOINT changed_dispatch_security;ALTER FUNCTION public.change_order_status(uuid,uuid,uuid) SECURITY DEFINER",
+      );
+      await expect(db.exec(migration)).rejects.toThrow(
+        /Privilegi del dispatcher commessa cambiati/,
+      );
+      await db.exec(
+        "ROLLBACK TO changed_dispatch_security;RELEASE changed_dispatch_security",
+      );
+      const oid = await value(
+        "SELECT 'public.change_order_status(uuid,uuid,uuid)'::regprocedure::oid",
+      );
+      await db.exec(
+        `SAVEPOINT changed_native_security;ALTER FUNCTION private.commercial_raw_rpc_${oid}(uuid,uuid,uuid) SECURITY INVOKER`,
+      );
+      await expect(db.exec(migration)).rejects.toThrow(
+        /Sorgente nativa commessa cambiata/,
+      );
+      await db.exec(
+        "ROLLBACK TO changed_native_security;RELEASE changed_native_security",
+      );
+    }),
+  );
+
+  it(
     "keeps every native body and public dispatcher privilege intact",
     run(async () => {
       await db.exec("RESET ROLE");
