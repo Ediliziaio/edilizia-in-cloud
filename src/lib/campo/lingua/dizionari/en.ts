@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Costs and receipts",
+  "Costi contabilizzati": "Posted costs",
+  "Ricavi contabilizzati": "Posted revenue",
+  "Entrate registrate": "Recorded inflows",
+  "Uscite registrate": "Recorded outflows",
+  "Cerca conto": "Search account",
+  "Nessun conto movimentato nei filtri scelti.": "No account activity matches these filters.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Costs and revenue follow the accounting entries; inflows and outflows follow cash and bank movements, net of reversals and internal transfers. Bank reconciliation remains separate.",
+  "Aggiornamento contabile non riuscito": "Accounting update failed",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Existing entries remain available; the latest update did not complete.",
   "PDF non aperto": "PDF could not be opened",
   "Consenti l'apertura dei popup per questo sito e riprova.": "Allow popups for this site and try again.",
   "Apri manutenzione": "Open maintenance",
@@ -71661,6 +71671,25 @@ const dizionario: Dizionario = {
   "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS and social), including suppliers and subcontractors.",
   "Stessa bozza della conversazione": "Same conversation draft",
   "Torna alla conversazione": "Back to conversation",
+  "Conto di costo salvato": "Cost account saved",
 
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "With the chart of accounts, choose an account on an invoice and confirm that it also applies to future invoices from that supplier. Previous categories are retained.",
+  "Regole storiche conservate": "Historical rules retained",
+  "Collega il fornitore in anagrafica per memorizzare il conto abituale.": "Link the supplier record to remember the usual account.",
+  "Conferma conto": "Confirm account",
+  "Conti non caricati: riprova": "Accounts not loaded: retry",
+  "Conti per riga": "Accounts by line",
+  "Conto non disponibile o documento da classificare": "Account unavailable or document awaiting classification",
+  "Dove applicare il conto?": "Where should this account apply?",
+  "Escluse perché ripartite, condivise o in periodi chiusi": "Excluded: line allocations, shared costs or closed periods",
+  "Fatture da aggiornare": "Invoices to update",
+  "Ho verificato l’elenco e confermo la riclassificazione dello storico e il conto per le prossime fatture.": "I have reviewed the list and confirm the historical reclassification and the account for future invoices.",
+  "I pagamenti e i movimenti bancari non cambiano. Le scritture contabili vengono rettificate conservando lo storico.": "Payments and bank transactions do not change. Accounting entries are corrected while preserving their history.",
+  "Le altre fatture e il conto abituale restano invariati.": "Other invoices and the usual account remain unchanged.",
+  "Questa fattura e le prossime del fornitore": "This invoice and future invoices from the supplier",
+  "Rivedi anche le fatture precedenti del fornitore": "Also review previous invoices from the supplier",
+  "Solo questa fattura": "Only this invoice",
+  "Usa questo conto come abituale. Lo storico resta invariato.": "Use this as the usual account. Historical invoices remain unchanged.",
+  "categoria storica": "historical category",
 };
 export default dizionario;

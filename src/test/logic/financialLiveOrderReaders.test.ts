@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { isFinancialQuery, refreshFinancialQueries } from '@/lib/orders/financialRefresh';
 import { createFinancialLiveRefresh } from '@/lib/finance/financialLiveRefresh';
-const prefixes = ['orders-registered-payables','orders-margin-scope','orders-margin-fuori-pagina','elenco-commesse-dettagli','fattura-conto-generale'] as const;
+const prefixes = ['orders-registered-payables','orders-margin-scope','orders-margin-fuori-pagina','elenco-commesse-dettagli','fattura-conto-generale','contabilita-generale'] as const;
 const dispose: Array<()=>void> = [];
 beforeEach(()=>vi.useFakeTimers());afterEach(()=>{dispose.splice(0).forEach(f=>f());vi.useRealTimers();});
 it.each(prefixes)('il primo fingerprint aspetta il reader %s senza saltare il refresh iniziale',async prefix=>{

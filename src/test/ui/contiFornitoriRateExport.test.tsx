@@ -96,6 +96,14 @@ afterEach(async () => {
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 describe("Conti predefiniti dei fornitori", () => {
+  it("con il piano dei conti non presenta una seconda scelta di categorie al fornitore", async () => {
+    render(<QueryClientProvider client={client()}><RegoleContoFornitore companyId="c1" categorie={[{id:"old",name:"materiali"}]} modifica pianoAttivo onClose={vi.fn()} /></QueryClientProvider>);
+    expect(await screen.findByText("Regole storiche conservate")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Conto di costo")).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Apri fatture ricevute"})).toHaveAttribute("href","/azienda/documenti/fatture-ricevute");
+    expect(stato.inserisci).not.toHaveBeenCalled();expect(stato.aggiorna).not.toHaveBeenCalled();
+  });
+
   it("salva la regola con il fornitore e il conto selezionati nell’azienda attiva", async () => {
     render(<QueryClientProvider client={client()}><RegoleContoFornitore companyId="c1"
       categorie={[{ id: "leasing", name: "leasing" }]} modifica onClose={vi.fn()} /></QueryClientProvider>);
