@@ -27,6 +27,10 @@ safeCopy(join(root,'supabase','functions'),join(folder,'source','supabase','func
 safeCopy(join(root,'shared'),join(folder,'source','shared'));
 safeCopy(join(root,'src'),join(folder,'source','src'));
 const report={image,production:false,hostedDeploy:false,functions:[]};
+// Stay below the stricter hosted bundling limit as well as local CLI uploads.
+// Baseline-only measurements may intentionally exceed this budget.
+const maxUploadBytes=5_000_000;
+report.maxUploadBytes=maxUploadBytes;
 try{
   for(const slug of selected){
     const result=spawnSync('docker',['run','--rm','--user',`${process.getuid()}:${process.getgid()}`,'--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
@@ -43,11 +47,11 @@ try{
     }else{
       const bytes=readFileSync(join(folder,'out','output.eszip'));
       const compressed=Buffer.concat([Buffer.from('EZBR'),brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:6}})]);
-      row={slug,ok:true,eszipBytes:bytes.length,uploadBytes:compressed.length,sha256:createHash('sha256').update(compressed).digest('hex')};
+      row={slug,ok:true,eszipBytes:bytes.length,uploadBytes:compressed.length,withinBudget:compressed.length<=maxUploadBytes,sha256:createHash('sha256').update(compressed).digest('hex')};
     }
     report.functions.push(row);console.log(JSON.stringify(row));
     mkdirSync(resolve(output,'..'),{recursive:true});writeFileSync(output,JSON.stringify(report,null,2)+'\n');
     rmSync(join(folder,'out','output.eszip'),{force:true});
   }
 }finally{rmSync(folder,{recursive:true,force:true});}
-if(report.functions.some(r=>!r.ok))process.exitCode=1;
+if(report.functions.some(r=>!r.ok||(!args.includes('--measure-only')&&!r.withinBudget)))process.exitCode=1;

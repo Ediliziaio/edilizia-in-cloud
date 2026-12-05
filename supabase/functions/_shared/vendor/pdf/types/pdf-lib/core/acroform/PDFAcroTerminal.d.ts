@@ -10,7 +10,7 @@ declare class PDFAcroTerminal extends PDFAcroField {
     addWidget(ref: PDFRef): void;
     removeWidget(idx: number): void;
     normalizedEntries(): {
-        Kids: import("../objects/PDFArray").default;
+        Kids: import("../objects/PDFArray.d.ts").default;
     };
 }
 export default PDFAcroTerminal;

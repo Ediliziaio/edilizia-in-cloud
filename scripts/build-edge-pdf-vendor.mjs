@@ -64,14 +64,18 @@ try{
     if(seen.has(file))return;seen.add(file);
     const source=ts.createSourceFile(file,readFileSync(file,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
     const edits=[];
-    for(const stmt of source.statements){
-      if(!(ts.isImportDeclaration(stmt)||ts.isExportDeclaration(stmt))||!stmt.moduleSpecifier||!ts.isStringLiteral(stmt.moduleSpecifier))continue;
-      const spec=stmt.moduleSpecifier;
+    function rewrite(spec){
       const resolved=ts.resolveModuleName(spec.text,file,{moduleResolution:ts.ModuleResolutionKind.Node10},ts.sys).resolvedModule?.resolvedFileName;
       if(!resolved?.endsWith('.d.ts'))throw Error(`Unresolved declaration ${spec.text}`);
       let target=relative(dirname(typePath(file)),typePath(resolved));if(!target.startsWith('.'))target='./'+target;
       edits.push([spec.getStart(source)+1,spec.end-1,target]);declarations(resolved);
     }
+    function visit(node){
+      if((ts.isImportDeclaration(node)||ts.isExportDeclaration(node))&&node.moduleSpecifier&&ts.isStringLiteral(node.moduleSpecifier))rewrite(node.moduleSpecifier);
+      if(ts.isImportTypeNode(node)&&ts.isLiteralTypeNode(node.argument)&&ts.isStringLiteral(node.argument.literal))rewrite(node.argument.literal);
+      ts.forEachChild(node,visit);
+    }
+    visit(source);
     let text=source.text;for(const [a,b,target] of edits.sort((a,b)=>b[0]-a[0]))text=text.slice(0,a)+target+text.slice(b);
     const normalized=ts.createPrinter({removeComments:true,newLine:ts.NewLineKind.LineFeed}).printFile(ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS));
     put(typePath(file),normalized);

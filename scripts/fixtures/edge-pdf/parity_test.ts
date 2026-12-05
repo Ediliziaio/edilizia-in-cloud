@@ -4,18 +4,26 @@ import { PDFDocument as Compact, StandardFonts as CompactFonts, rgb as compactRg
 import { extractPdfWithCoverage } from "../../../supabase/functions/_shared/pdfExtraction.ts";
 
 Deno.test("Compact pdf-lib produces identical bytes and preserves extraction on a synthetic invoice", async () => {
-  const make = async (library: typeof Original | typeof Compact, fontName: string, color: typeof originalRgb) => {
-    const doc = await library.create();
+  const makeOriginal = async () => {
+    const doc = await Original.create();
     doc.setCreationDate(new Date("2026-01-02T03:04:05Z"));
     doc.setModificationDate(new Date("2026-01-02T03:04:05Z"));
     doc.setTitle("Synthetic invoice: no company data");
-    const font = await doc.embedFont(fontName);
-    const page = doc.addPage([595, 842]);
-    page.drawText("TEST 30/60 giorni - imponibile 100,00 - IVA 22,00 - totale 122,00", {x: 30,y: 800,size: 11,font,color: color(0,0,0)});
+    const font = await doc.embedFont(OriginalFonts.Helvetica);
+    doc.addPage([595, 842]).drawText("TEST 30/60 giorni - imponibile 100,00 - IVA 22,00 - totale 122,00", {x: 30,y: 800,size: 11,font,color: originalRgb(0,0,0)});
     return doc.save();
   };
-  const original = await make(Original, OriginalFonts.Helvetica, originalRgb);
-  const compact = await make(Compact, CompactFonts.Helvetica, compactRgb);
+  const makeCompact = async () => {
+    const doc = await Compact.create();
+    doc.setCreationDate(new Date("2026-01-02T03:04:05Z"));
+    doc.setModificationDate(new Date("2026-01-02T03:04:05Z"));
+    doc.setTitle("Synthetic invoice: no company data");
+    const font = await doc.embedFont(CompactFonts.Helvetica);
+    doc.addPage([595, 842]).drawText("TEST 30/60 giorni - imponibile 100,00 - IVA 22,00 - totale 122,00", {x: 30,y: 800,size: 11,font,color: compactRgb(0,0,0)});
+    return doc.save();
+  };
+  const original = await makeOriginal();
+  const compact = await makeCompact();
   assert.deepEqual(compact, original);
   const text = await extractPdfWithCoverage(compact.buffer as ArrayBuffer, {maxChars: 10000, ocrPage: () => { throw Error("Synthetic native PDF must not require OCR"); }});
   assert.match(JSON.stringify(text), /122,00/);

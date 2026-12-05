@@ -2,7 +2,7 @@
 import { pdfTextByLines, readPdfPages, testoPdfCorrotto, type PdfDocumentLike, type PdfPageLike } from "./pdfLettura.ts";
 export * from "./pdfLettura.ts";
 
-// deno-lint-ignore no-explicit-any -- remote PDF libraries are loaded dynamically.
+// deno-lint-ignore no-explicit-any -- pinned PDF library interop is loaded lazily.
 let modules: Promise<{ pdfjs: any; pdfLib: any }> | undefined;
 async function pdfModules() {
   modules ??= (async () => {
@@ -13,11 +13,8 @@ async function pdfModules() {
     // Stessa versione del lettore: file originali npm verificati con SHA-512 e conservati localmente.
     // Il bundle CDN cambiava byte allo stesso URL e falliva il controllo SHA.
     const [pdfjs, worker, pdfLib] = await Promise.all([
-      // @ts-ignore -- modulo remoto: lo risolve Deno al deploy
       import(/* @vite-ignore */ "./vendor/pdf/pdfjs/pdf.mjs"),
-      // @ts-ignore -- modulo remoto: lo risolve Deno al deploy
       import(/* @vite-ignore */ "./vendor/pdf/pdfjs/pdf.worker.mjs"),
-      // @ts-ignore -- modulo remoto: lo risolve Deno al deploy
       import(/* @vite-ignore */ "./vendor/pdf/pdfLib.mjs"),
     ]);
     (globalThis as typeof globalThis & { pdfjsWorker?: unknown }).pdfjsWorker = worker;

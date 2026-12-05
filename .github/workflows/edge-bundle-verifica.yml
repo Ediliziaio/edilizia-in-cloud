@@ -47,7 +47,7 @@ jobs:
         with:
           node-version: '24'
       - name: Complete original measurements; no hosted requests
-        run: node scripts/qa-edge-bundle-budget.mjs work/baseline.json --source=baseline silvio-execute-action whatsapp-ai-processor platform-mcp silvio-morning-brief generali-avvisi
+        run: node scripts/qa-edge-bundle-budget.mjs work/baseline.json --measure-only --source=baseline silvio-execute-action whatsapp-ai-processor platform-mcp silvio-morning-brief generali-avvisi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

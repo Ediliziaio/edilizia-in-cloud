@@ -7,7 +7,7 @@ declare class PDFAcroNonTerminal extends PDFAcroField {
     static create: (context: PDFContext) => PDFAcroNonTerminal;
     addField(field: PDFRef): void;
     normalizedEntries(): {
-        Kids: import("../objects/PDFArray").default;
+        Kids: import("../objects/PDFArray.d.ts").default;
     };
 }
 export default PDFAcroNonTerminal;

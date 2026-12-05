@@ -295,8 +295,8 @@
       "sha256": "7fcf791e570ff470b81b642283daceea228a65d95a2c4ac98bd4665036db1327"
     },
     "types/pdf-lib/core/acroform/PDFAcroTerminal.d.ts": {
-      "bytes": 636,
-      "sha256": "ef7cb2329d52b6bd339637dd3bfdab817a8170683ad56817921a1ff58b49780d"
+      "bytes": 641,
+      "sha256": "e37dfc22c1db6599c5d27bcb6a3ab15c9b605d464834f743e157d23f9a0e2b36"
     },
     "types/pdf-lib/core/acroform/PDFAcroButton.d.ts": {
       "bytes": 863,
@@ -323,8 +323,8 @@
       "sha256": "e06c9bcef616f9c208ebf267c77dec5bd2c1545e539b324b9813c6e544eb4f24"
     },
     "types/pdf-lib/core/acroform/PDFAcroNonTerminal.d.ts": {
-      "bytes": 537,
-      "sha256": "5ef8a9f47e469b38e61ecaa2c479d96309e3e9685f74491fedd59c70b52f6645"
+      "bytes": 542,
+      "sha256": "01d41f79b12904cb6d717d938c3017c3cf600bac308a617b80f14cf31ce235aa"
     },
     "types/pdf-lib/core/acroform/PDFAcroPushButton.d.ts": {
       "bytes": 414,
@@ -423,8 +423,8 @@
       "sha256": "321cb97e1cc0c03f9107c4e0fa99f9bcc63cd175192f3f20d1fa82618280005d"
     },
     "types/pdf-lib/api/colors.d.ts": {
-      "bytes": 1106,
-      "sha256": "47d576a0607782ceb77e24d54e5c323de31b3d4721a48b6ac619c0c2b2158ad1"
+      "bytes": 1116,
+      "sha256": "dde86a12648762b38afc30389d3512ac26072d32e3c0694455731e2072fecd2e"
     },
     "types/pdf-lib/api/rotations.d.ts": {
       "bytes": 1181,
