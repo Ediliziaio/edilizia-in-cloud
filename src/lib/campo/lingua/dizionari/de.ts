@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare questa sezione.": "Sie haben keine Berechtigung, diesen Bereich anzusehen.",
   "Non sei autorizzato a consultare le sedi HR.": "Du bist nicht berechtigt, die HR-Standorte anzusehen.",
   "Assegna personale": "Personal zuweisen",
   "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Wähle die Personen aus, die diesem Standort zugewiesen werden sollen. Andere Personaldaten bleiben unverändert.",

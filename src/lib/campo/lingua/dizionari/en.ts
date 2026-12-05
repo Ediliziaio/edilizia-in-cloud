@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare questa sezione.": "You do not have permission to view this section.",
   "Non sei autorizzato a consultare le sedi HR.": "You are not authorized to view HR sites.",
   "Assegna personale": "Assign staff",
   "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Select the people to assign to this site. Other personnel data stays unchanged.",

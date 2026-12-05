@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare questa sezione.": "ما عندكش صلاحية تشوف القسم ده.",
   "Non sei autorizzato a consultare le sedi HR.": "ما عندكش صلاحية تشوف مقرات الموارد البشرية.",
   "Assegna personale": "عيّن الموظفين",
   "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "اختار الأشخاص اللي عايز تعيّنهم للمقر. باقي بيانات الموظفين مش هتتغير.",

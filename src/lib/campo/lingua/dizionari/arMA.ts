@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare questa sezione.": "ما عندكش الصلاحية تشوف هاد القسم.",
   "Non sei autorizzato a consultare le sedi HR.": "ما عندكش الصلاحية تشوف مقرات الموارد البشرية.",
   "Assegna personale": "عيّن الموظفين",
   "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "اختار الأشخاص اللي بغيتي تعيّنهم لهاد المقر. باقي بيانات الموظفين ما كتبدلش.",

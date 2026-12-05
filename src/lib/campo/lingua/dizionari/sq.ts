@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare questa sezione.": "Nuk keni leje për të parë këtë seksion.",
   "Non sei autorizzato a consultare le sedi HR.": "Nuk ke leje të shikosh selitë e personelit.",
   "Assegna personale": "Cakto personelin",
   "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Zgjidh personat që do t’i caktohen selisë. Të dhënat e tjera të personelit mbeten të pandryshuara.",

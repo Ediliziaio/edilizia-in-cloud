@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare questa sezione.": "Nu aveți permisiunea de a consulta această secțiune.",
   "Non sei autorizzato a consultare le sedi HR.": "Nu ai permisiunea să consulți sediile HR.",
   "Assegna personale": "Alocă personal",
   "Seleziona le persone da assegnare alla sede. Gli altri dati del personale restano invariati.": "Selectează persoanele de alocat sediului. Celelalte date ale personalului rămân neschimbate.",
