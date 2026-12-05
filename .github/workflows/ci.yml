@@ -1418,6 +1418,14 @@ jobs:
               -v "$PWD:/workspace:ro" \
               -v "$(command -v node):/usr/local/bin/node:ro" \
               -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            if [ "$script" = "test-scadenza-imported-native" ]; then
+              docker run --rm --network none --user postgres \
+                -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+                -e EIC_QA_CLUSTER_ROOT=/tmp -e EIC_QA_RESTRICTED_SIX_ARG=1 \
+                -v "$PWD:/workspace:ro" \
+                -v "$(command -v node):/usr/local/bin/node:ro" \
+                -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            fi
             if [ "$script" = "test-incassi-annullo-lock-native" ] || [ "$script" = "test-incassi-permesso-lock-native" ]; then
               docker run --rm --network none --user postgres \
                 -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \

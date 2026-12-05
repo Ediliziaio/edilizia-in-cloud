@@ -4,7 +4,7 @@ set local statement_timeout='60s';
 -- Nessun dato aziendale migrato. Dispatcher commerciale preservato: solo ramo
 -- finito per le importate visibili, prima del tail originale byte-identico.
 do $guard$
-declare p record;o oid;platform_postgres_acl boolean:=false;platform_postgres oid;a text[];e text[];r record;target text;src text;m record;n text;
+declare p record;o oid;platform_postgres_acl boolean:=false;platform_postgres oid;a text[];e text[];restricted_e text[];r record;target text;src text;m record;n text;
 begin
  select proowner into o from pg_proc where oid='public.mark_scadenza_paid_con_richiesta(uuid,numeric,text,date,text,text,uuid)'::regprocedure;
  if not exists(select 1 from pg_roles where oid=o and(rolsuper or rolbypassrls)) or exists(select 1 from pg_roles c where rolname in('anon','authenticated','service_role')and(c.oid=o or pg_has_role(c.oid,o,'MEMBER')))then raise exception 'EIC_SCADENZA_WRITE_GUARD attribute=owner_privileges';end if;
@@ -40,7 +40,10 @@ begin
  if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantee=platform_postgres and x.grantor=o and x.privilege_type='EXECUTE'and not x.is_grantable)then e:=array_append(e,'postgres:EXECUTE:false');end if;
  select array_agg(v order by v collate "C")into e from unnest(e)v;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x left join pg_roles g on g.oid=x.grantee;
- if p.oid is null or md5(src)<>r.hash or p.prosecdef is distinct from r.definer or p.proowner<>o or p.proconfig is distinct from (case when r.empty_path then array['search_path=""']else array['search_path=public']end)::text[] or a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_SCADENZA_WRITE_GUARD signature=% normalized_md5=%',target,md5(src);end if;
+ -- Preserve the exact historical server-only six-argument forwarding alias.
+ -- The idempotent seven-argument command keeps its existing client boundary.
+ restricted_e:=case when r.sig='public.mark_scadenza_paid(uuid,numeric,text,date,text,text)'then array_remove(e,'authenticated:EXECUTE:false')else e end;
+ if p.oid is null or md5(src)<>r.hash or p.prosecdef is distinct from r.definer or p.proowner<>o or p.proconfig is distinct from (case when r.empty_path then array['search_path=""']else array['search_path=public']end)::text[] or(a is distinct from e and a is distinct from restricted_e)or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_SCADENZA_WRITE_GUARD signature=% normalized_md5=%',target,md5(src);end if;
  end loop;
 end $guard$;
 create table private.scadenza_incassi_richieste(
@@ -169,7 +172,7 @@ do $owner$declare o text;begin select pg_get_userbyid(proowner)into o from pg_pr
  execute format('alter function public.scadenza_incassi_registrati(uuid)owner to %I',o);
 end $owner$;
 do $guard$
-declare p record;o oid;platform_postgres_acl boolean:=false;platform_postgres oid;a text[];e text[];r record;target text;src text;m record;n text;
+declare p record;o oid;platform_postgres_acl boolean:=false;platform_postgres oid;a text[];e text[];restricted_e text[];r record;target text;src text;m record;n text;
 begin
  select proowner into o from pg_proc where oid='public.mark_scadenza_paid_con_richiesta(uuid,numeric,text,date,text,text,uuid)'::regprocedure;
  if not exists(select 1 from pg_roles where oid=o and(rolsuper or rolbypassrls)) or exists(select 1 from pg_roles c where rolname in('anon','authenticated','service_role')and(c.oid=o or pg_has_role(c.oid,o,'MEMBER')))then raise exception 'EIC_SCADENZA_WRITE_GUARD attribute=owner_privileges';end if;
@@ -205,7 +208,10 @@ begin
  if platform_postgres_acl and exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantee=platform_postgres and x.grantor=o and x.privilege_type='EXECUTE'and not x.is_grantable)then e:=array_append(e,'postgres:EXECUTE:false');end if;
  select array_agg(v order by v collate "C")into e from unnest(e)v;
  select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into a from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x left join pg_roles g on g.oid=x.grantee;
- if p.oid is null or md5(src)<>r.hash or p.prosecdef is distinct from r.definer or p.proowner<>o or p.proconfig is distinct from (case when r.empty_path then array['search_path=""']else array['search_path=public']end)::text[] or a is distinct from e or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_SCADENZA_WRITE_GUARD signature=% normalized_md5=%',target,md5(src);end if;
+ -- Preserve the exact historical server-only six-argument forwarding alias.
+ -- The idempotent seven-argument command keeps its existing client boundary.
+ restricted_e:=case when r.sig='public.mark_scadenza_paid(uuid,numeric,text,date,text,text)'then array_remove(e,'authenticated:EXECUTE:false')else e end;
+ if p.oid is null or md5(src)<>r.hash or p.prosecdef is distinct from r.definer or p.proowner<>o or p.proconfig is distinct from (case when r.empty_path then array['search_path=""']else array['search_path=public']end)::text[] or(a is distinct from e and a is distinct from restricted_e)or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner)))x where x.grantor<>o)then raise exception 'EIC_SCADENZA_WRITE_GUARD signature=% normalized_md5=%',target,md5(src);end if;
  end loop;
 end $guard$;
 notify pgrst,'reload schema';
