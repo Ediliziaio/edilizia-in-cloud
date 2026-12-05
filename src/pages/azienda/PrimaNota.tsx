@@ -609,7 +609,7 @@ function PrimaNotaInner() {
         azione={t("Elimina selezionate")} inCorso={removeMany.isPending} escluse={escluse}
         onPagina={selezione.pagina} onAzione={() => void eliminaSelezionate()} /></div>}
       <ErroriOperazioneRighe errori={erroriEliminazione} />
-      {ledgerAccess.remove && selezione.selezionate.length > 0 && <div className="mb-3 space-y-2">
+      {ledgerAccess.reverse && selezione.selezionate.length > 0 && <div className="mb-3 space-y-2">
         {eliminabili.length === 0 && <p className="text-sm text-muted-foreground">{t("Le registrazioni selezionate hanno collegamenti da gestire nella schermata di origine.")}</p>}
         <StornaPagamentiCosto righe={selezione.selezionate} />
       </div>}

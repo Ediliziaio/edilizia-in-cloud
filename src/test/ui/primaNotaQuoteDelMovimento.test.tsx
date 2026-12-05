@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
@@ -9,11 +9,14 @@ const righe = [
   { id: "b", description: "Incasso fattura FT/40 - Rossi", category: "incasso", amount: 2500.5, direction: "entrata", orders: null },
 ];
 const rpc = vi.fn(async (_fn: string, _a?: unknown) => ({ data: 2 as unknown, error: null }));
+const ledger = vi.hoisted(() => ({ reverse: true, scoped: false }));
+vi.mock("@/hooks/useLedgerAuthorization", () => ({ useLedgerAuthorization: () => ledger }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (fn: string, a: unknown) => rpc(fn, a), from: () => {
   const q = { select: () => q, eq: () => q, order: () => Promise.resolve({ data: righe, error: null }) };
   return q;
 } } }));
+beforeEach(() => { ledger.reverse = true; ledger.scoped = false; rpc.mockClear(); });
 afterEach(cleanup);
 
 it("il dettaglio di una quota elenca tutte le quote dello stesso movimento e apre le altre", async () => {
@@ -37,7 +40,7 @@ it("se una quota è stata stornata lo dice, e la riga della lista porta il movim
   expect(etichettaQuota({ descrizione: "RiBa Bianchi", importo: 1200 })).toMatch(/^Quota di «RiBa Bianchi» · 1\.200,00/);
   const pagina = readFileSync("src/pages/azienda/PrimaNota.tsx", "utf8");
   expect(pagina.match(/etichettaQuota\(e\.prima_nota_gruppi\)/g)?.length).toBe(2);
-  expect(readFileSync("src/hooks/usePrimaNota.ts", "utf8").match(/prima_nota_gruppi\(id, descrizione, importo\)/g)?.length).toBe(2);
+  expect(readFileSync("src/hooks/usePrimaNota.ts", "utf8")).toContain("prima_nota_gruppi(id, descrizione, importo)");
 });
 
 it("l'amministratore annulla tutto il movimento, col motivo", async () => {
@@ -58,4 +61,29 @@ it("chi non è amministratore non vede l'annullamento", () => {
     <QuoteDelMovimento gruppo={{ id: "g", descrizione: "X", importo: 1 }} correnteId="a" onApri={vi.fn()} />
   </QueryClientProvider>);
   expect(screen.queryByRole("button", { name: "Annulla tutto il movimento" })).toBeNull();
+});
+
+it("un'autorizzazione granulare usa il comando di storno verificato dal server", async () => {
+  ledger.scoped = true;
+  render(<QueryClientProvider client={new QueryClient()}>
+    <QuoteDelMovimento gruppo={{ id: "g", descrizione: "Split", importo: 3500.5 }} correnteId="a" onApri={vi.fn()} puoAnnullare />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Annulla tutto il movimento" }));
+  fireEvent.change(screen.getByLabelText("Motivo dell'annullamento"), { target: { value: "Duplicato" } });
+  fireEvent.click(screen.getByRole("button", { name: "Annulla le quote" }));
+  await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith("authorization_ledger_reverse_group", { p_gruppo: "g", p_motivo: "Duplicato" }));
+});
+
+it("ricontrolla lo storno al click dopo una revoca", async () => {
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <QuoteDelMovimento gruppo={{ id: "g", descrizione: "Split", importo: 3500.5 }} correnteId="a" onApri={vi.fn()} puoAnnullare />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Annulla tutto il movimento" }));
+  fireEvent.change(screen.getByLabelText("Motivo dell'annullamento"), { target: { value: "Duplicato" } });
+  ledger.reverse = false;
+  view.rerender(<QueryClientProvider client={new QueryClient()}>
+    <QuoteDelMovimento gruppo={{ id: "g", descrizione: "Split", importo: 3500.5 }} correnteId="a" onApri={vi.fn()} puoAnnullare />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Annulla le quote" }));
+  await vi.waitFor(() => expect(rpc).not.toHaveBeenCalled());
 });

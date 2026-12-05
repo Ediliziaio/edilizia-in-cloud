@@ -1,0 +1,96 @@
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { authorizationLedgerSourceReadsFixture } from "../fixtures/authorizationLedgerSourceReads";
+import { AUTH_COMPANY_A as A, AUTH_COMPANY_B as B, AUTH_STAFF as U } from "../fixtures/authorizationDatabase";
+interface Database {
+  exec(sql: string): Promise<unknown>;
+  query<T extends Record<string, unknown>>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>;
+  close(): Promise<void>;
+}
+interface NativeClient {
+  connect(): Promise<void>;
+  end(): Promise<void>;
+  query(sql: string, args?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+}
+let db: Database;
+let nativeControl: NativeClient | undefined;
+const nativeRequested = process.env.EIC_AUTH_LEDGER_SOURCE_PG === "1";
+const q = (sql: string, args: unknown[] = []) => db.query<Record<string, unknown>>(sql, args);
+const actor = async () => {
+  await db.exec("RESET ROLE");
+  await q("SELECT set_config('request.jwt.claim.sub',$1,true)", [U]);
+  await db.exec("SET LOCAL ROLE authenticated");
+};
+const policy = async (decision: string, source = true) => {
+  await db.exec("RESET ROLE");
+  await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_prima_nota.1'");
+  await q("UPDATE public.staff_permissions SET can_view_prima_nota=false,can_view_billing=$3,can_view_employees=$3,can_view_costs=$3,action_permissions=$4::jsonb WHERE user_id=$1 AND company_id=$2", [U, A, source, JSON.stringify({ version: 1, actions: { "can_view_prima_nota.1": { decision, scope: "company" } } })]);
+  await actor();
+};
+const run = (fn: () => Promise<void>) => async () => {
+  await db.exec("RESET ROLE;BEGIN");
+  try { await fn(); } finally { await db.exec("ROLLBACK;RESET ROLE"); }
+};
+const rejected = async (sql: string, args: unknown[] = []) => {
+  await db.exec("SAVEPOINT denied");
+  try { await expect(q(sql, args)).rejects.toMatchObject({ code: "42501" }); }
+  finally { await db.exec("ROLLBACK TO denied;RELEASE denied"); }
+};
+beforeAll(async () => {
+  if (nativeRequested) {
+    if (process.env.EIC_AUTH_LOCAL_TEST !== "1") throw Error("Only a synthetic local cluster is accepted");
+    const sdk = createRequire(import.meta.url)(resolve("scripts/fixtures/authorization-runtime/node_modules/pg")) as { Client: new (config: Record<string, unknown>) => NativeClient };
+    const config = { host: "127.0.0.1", port: Number(process.env.EIC_AUTH_LEDGER_PG_PORT ?? 6557), user: "postgres", connectionTimeoutMillis: 3000 };
+    nativeControl = new sdk.Client({ ...config, database: "postgres" });
+    await nativeControl.connect();
+    expect(Object.values((await nativeControl.query("SHOW server_version")).rows[0])[0]).toMatch(/^17\./);
+    await nativeControl.query("CREATE DATABASE authorization_ledger_source_reads_fixture");
+    const client = new sdk.Client({ ...config, database: "authorization_ledger_source_reads_fixture" });
+    await client.connect();
+    await client.query("SET statement_timeout='8s'");
+    db = { exec: sql => client.query(sql), query: async <T extends Record<string, unknown>>(sql: string, args?: unknown[]) => await client.query(sql, args) as { rows: T[] }, close: () => client.end() };
+  } else db = new PGlite();
+  await db.exec(authorizationLedgerSourceReadsFixture());
+}, 30_000);
+afterAll(async () => {
+  await db?.close();
+  if (nativeControl) {
+    await nativeControl.query("DROP DATABASE authorization_ledger_source_reads_fixture WITH (FORCE)");
+    await nativeControl.end();
+  }
+});
+describe("PN consultation preserves independent source authority", () => {
+  it("returns only caller-visible invoices and their unchanged residuals", run(async () => {
+    await policy("allow");
+    expect((await q("SELECT numero,residuo FROM public.authorization_ledger_open_documents($1,'entrata')", [A])).rows).toEqual([{ numero: "Visible", residuo: "80.00" }]);
+    await rejected("SELECT numero FROM public.authorization_ledger_open_documents($1,'entrata')", [B]);
+  }));
+  it("does not turn consultation into invoice, supplier or payroll access", run(async () => {
+    await policy("allow", false);
+    expect((await q("SELECT * FROM public.authorization_ledger_open_documents($1,'entrata')", [A])).rows).toEqual([]);
+    await rejected("SELECT * FROM public.authorization_ledger_open_documents($1,'uscita')", [A]);
+    expect((await q("SELECT * FROM public.authorization_ledger_employees($1,2026,1)", [A])).rows).toEqual([]);
+  }));
+  it("shows visible employee names with the original salary redaction", run(async () => {
+    await policy("allow");
+    expect((await q("SELECT nome,netto_proposto FROM public.authorization_ledger_employees($1,2026,1)", [A])).rows).toEqual([{ nome: "Employee Visible", netto_proposto: null }]);
+  }));
+  it("keeps the existing supplier-document permission at the native gate", run(async () => {
+    await policy("allow");
+    expect((await q("SELECT numero,residuo FROM public.authorization_ledger_open_documents($1,'uscita')", [A])).rows).toEqual([{ numero: "Supplier invoice", residuo: "60.00" }]);
+  }));
+  it("denies both original aliases and new readers after a PN consultation denial", run(async () => {
+    await policy("deny");
+    for (const fn of ["prima_nota_documenti_aperti", "authorization_ledger_open_documents"]) await rejected(`SELECT * FROM public.${fn}($1,'entrata')`, [A]);
+    for (const fn of ["prima_nota_dipendenti", "authorization_ledger_employees"]) await rejected(`SELECT * FROM public.${fn}($1,2026,1)`, [A]);
+  }));
+  it("retains inherited reads and keeps the new APIs invoker-only and closed to anon", run(async () => {
+    await actor();
+    expect((await q("SELECT numero FROM public.authorization_ledger_open_documents($1,'entrata')", [A])).rows).toEqual([{ numero: "Visible" }]);
+    await db.exec("RESET ROLE");
+    expect((await q("SELECT prosecdef FROM pg_proc WHERE oid='public.authorization_ledger_open_documents(uuid,text)'::regprocedure")).rows).toEqual([{ prosecdef: false }]);
+    expect((await q("SELECT has_function_privilege('anon','public.authorization_ledger_employees(uuid,integer,integer)','EXECUTE') allowed")).rows).toEqual([{ allowed: false }]);
+  }));
+});

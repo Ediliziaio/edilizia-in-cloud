@@ -8,6 +8,7 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { eseguiPerRiga, messaggioErroreOperazione } from "@/lib/operazioniPerRiga";
 import type { PrimaNotaEntry } from "@/hooks/usePrimaNota";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
 
 /** Lo storno è del costo intero: non va presentato come cancellazione della sola riga scelta. */
 function puoStornareCosto(e: PrimaNotaEntry) {
@@ -17,12 +18,16 @@ function puoStornareCosto(e: PrimaNotaEntry) {
 
 export function StornaPagamentiCosto({ righe, onFatto }: { righe: PrimaNotaEntry[]; onFatto?: () => void }) {
   const t = useT();
+  const ledger = useLedgerAuthorization();
   const confirm = useConfirm();
   const invio = useRef(false);
   const qc = useQueryClient();
   const costi = [...new Set(righe.filter(puoStornareCosto).map(e => e.cost_id!))];
   const storna = useMutation({
-    mutationFn: (ids: string[]) => eseguiPerRiga(ids.map(id => ({ id })), r => stornaPagamentiCosto(r.id)),
+    mutationFn: (ids: string[]) => {
+      if (!ledger.reverse) throw new Error(t("Non hai il permesso di consultare questa sezione."));
+      return eseguiPerRiga(ids.map(id => ({ id })), r => stornaPagamentiCosto(r.id, ledger.scoped));
+    },
     onSuccess: ({ completate, errori }) => {
       refreshFinancialQueries(qc);
       if (completate.length) { toast.success(t("Pagamenti stornati per {n} costi", { n: completate.length })); onFatto?.(); }
@@ -30,7 +35,7 @@ export function StornaPagamentiCosto({ righe, onFatto }: { righe: PrimaNotaEntry
     },
     onError: e => toast.error(t("Storno non riuscito"), { description: messaggioErroreOperazione(e) }),
   });
-  if (!costi.length) return null;
+  if (!costi.length || !ledger.reverse) return null;
   return <Button size="sm" variant="outline" disabled={storna.isPending} onClick={async () => {
     if (invio.current) return;
     invio.current = true;

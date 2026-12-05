@@ -9,18 +9,20 @@ const documenti = [
   { tipo: "documento", id: "d2", numero: "13", data: "2026-10-05", controparte: "Bianchi", totale: 700, residuo: 700, order_id: null, order_code: null },
 ];
 let rispostaPersa = false;
+const ledger = vi.hoisted(() => ({ create: true, scoped: false }));
+vi.mock("@/hooks/useLedgerAuthorization", () => ({ useLedgerAuthorization: () => ledger }));
 const rpc = vi.fn(async (fn: string, _args?: unknown): Promise<{ data: unknown; error: { message: string } | null }> => {
-  if (fn === "prima_nota_documenti_aperti") return { data: documenti, error: null };
+  if (fn === "prima_nota_documenti_aperti" || fn === "authorization_ledger_open_documents") return { data: documenti, error: null };
   if (fn === "prima_nota_dipendenti") return { data: [
     { id: "e1", nome: "Rossi Mario", netto_proposto: 1500, origine: "cedolino", cedolino_id: "c1", pagato_il: null },
     { id: "e2", nome: "Verdi Luca", netto_proposto: 1320.5, origine: "scheda", cedolino_id: null, pagato_il: null },
     { id: "e3", nome: "Neri Anna", netto_proposto: 1400, origine: "scheda", cedolino_id: null, pagato_il: "2026-11-10" },
   ], error: null };
   if (fn === "banca_registra_divisa") return { data: { gruppo_id: "g2", righe: [] as unknown[] }, error: null };
-  if (fn === "prima_nota_registra_divisa") return rispostaPersa
+  if (fn === "prima_nota_registra_divisa" || fn === "authorization_ledger_split") return rispostaPersa
     ? { data: null, error: { message: "Risposta persa" } }
     : { data: { gruppo_id: "g1", righe: [] }, error: null };
-  if (fn === "recupera_prima_nota_divisa") return { data: "registrato", error: null };
+  if (fn === "recupera_prima_nota_divisa" || fn === "authorization_ledger_recover_split") return { data: "registrato", error: null };
   return { data: [], error: null };
 });
 vi.mock("@/hooks/useContiPrimaNota", () => ({ useContiPrimaNota: () => ({ data: [] as unknown[], isError: false, isPending: false }) }));
@@ -30,7 +32,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (fn: string,
   const q = { select: () => q, eq: () => q, order: () => q, not: () => q, is: () => q, limit: () => q, then: (r: unknown) => Promise.resolve({ data: [], error: null }).then(r as never) };
   return q;
 } } }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); rispostaPersa = false; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); rispostaPersa = false; ledger.create = true; ledger.scoped = false; });
 Element.prototype.scrollIntoView ??= () => {};
 
 it("un bonifico in entrata diviso su due fatture dello stesso cliente: proposta esatta, barra e salvataggio unico", async () => {
@@ -51,6 +53,30 @@ it("un bonifico in entrata diviso su due fatture dello stesso cliente: proposta 
     p_quote: [{ tipo: "documento", id: "d1", importo: 1000 }, { tipo: "invoice", id: "i1", importo: 2500.5 }],
   })));
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+});
+
+it("un accesso granulare invia lo split tramite il comando verificato e conserva la chiave", async () => {
+  ledger.scoped = true;
+  render(<QueryClientProvider client={new QueryClient()}><NewEntryDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} isPending={false} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "↓ Entrata" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "3500.50" } });
+  fireEvent.click(await screen.findByRole("button", { name: /Queste 2 fatture fanno esattamente/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra 2 quote" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("authorization_ledger_split", expect.objectContaining({ p_company: "demo", p_richiesta: expect.any(String) })));
+  expect(rpc.mock.calls.filter(([fn]) => fn === "prima_nota_registra_divisa")).toHaveLength(0);
+});
+
+it("ricontrolla la creazione prima dell'invio quando l'azione viene revocata", async () => {
+  render(<QueryClientProvider client={new QueryClient()}><NewEntryDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} isPending={false} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "↓ Entrata" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "3500.50" } });
+  fireEvent.click(await screen.findByRole("button", { name: /Queste 2 fatture fanno esattamente/ }));
+  ledger.create = false;
+  fireEvent.click(screen.getByRole("button", { name: "Registra 2 quote" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Registra 2 quote" })).not.toBeDisabled());
+  expect(rpc.mock.calls.filter(([fn]) => fn === "prima_nota_registra_divisa" || fn === "authorization_ledger_split")).toHaveLength(0);
 });
 
 it("riusa la chiave dopo il rimontaggio e verifica il movimento precedente se cambiano le quote", async () => {

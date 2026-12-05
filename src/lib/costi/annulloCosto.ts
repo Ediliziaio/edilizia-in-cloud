@@ -88,7 +88,7 @@ export async function ripristinaCosto(costId: string) {
   return data as { scadenze_riaperte: number; rate_riaperte: number };
 }
 
-export async function stornaPagamentiCosto(costId: string) {
-  const { error } = await db.rpc("storna_pagamenti_costo", { p_costo: costId });
+export async function stornaPagamentiCosto(costId: string, ledgerScoped = false) {
+  const { error } = await db.rpc(ledgerScoped ? "authorization_ledger_reverse_cost" : "storna_pagamenti_costo", { p_costo: costId });
   if (error) throw new Error(error.message);
 }

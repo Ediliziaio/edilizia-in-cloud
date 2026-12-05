@@ -20,6 +20,7 @@ import {
   meseStipendi, nettoBonificoParlante, type DipendenteDaPagare, type DocumentoAperto, type Quota,
 } from "@/lib/primaNota/quoteMovimento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
 
 export const CATEGORIE_QUOTA = {
   entrata: [
@@ -47,14 +48,15 @@ let progressivo = 0;
 const nuovaChiave = () => `q${++progressivo}`;
 
 export function useDocumentiAperti(companyId: string | undefined, direction: "entrata" | "uscita", attivo: boolean) {
+  const ledger = useLedgerAuthorization();
   return useQuery({
-    queryKey: ["prima-nota-documenti-aperti", companyId, direction],
+    queryKey: ["prima-nota-documenti-aperti", companyId, direction, ledger.scoped],
     enabled: attivo && !!companyId,
     // Le fatture aperte cambiano poco e il calcolo dei residui costa: si tengono 5 minuti
     // (dopo una registrazione la lista si ricarica comunque).
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("prima_nota_documenti_aperti" as never, { p_company: companyId, p_direction: direction } as never);
+      const { data, error } = await supabase.rpc((ledger.scoped ? "authorization_ledger_open_documents" : "prima_nota_documenti_aperti") as never, { p_company: companyId, p_direction: direction } as never);
       if (error) throw error;
       return ((data ?? []) as DocumentoAperto[]).map(d => ({ ...d, residuo: Number(d.residuo), totale: d.totale == null ? null : Number(d.totale) }));
     },
@@ -333,13 +335,14 @@ function PannelloStipendi({ companyId, quote, onAggiungi }: {
   onAggiungi: (q: Quota[]) => void;
 }) {
   const t = useT();
+  const ledger = useLedgerAuthorization();
   const [periodo, setPeriodo] = useState(meseStipendi);
   const [scelti, setScelti] = useState<Set<string>>(new Set());
   const dipendenti = useQuery({
-    queryKey: ["prima-nota-dipendenti", companyId, periodo.anno, periodo.mese],
+    queryKey: ["prima-nota-dipendenti", companyId, periodo.anno, periodo.mese, ledger.scoped],
     enabled: !!companyId,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("prima_nota_dipendenti" as never, { p_company: companyId, p_anno: periodo.anno, p_mese: periodo.mese } as never);
+      const { data, error } = await supabase.rpc((ledger.scoped ? "authorization_ledger_employees" : "prima_nota_dipendenti") as never, { p_company: companyId, p_anno: periodo.anno, p_mese: periodo.mese } as never);
       if (error) throw error;
       return ((data ?? []) as DipendenteDaPagare[]).map(d => ({ ...d, netto_proposto: d.netto_proposto == null ? null : Number(d.netto_proposto) }));
     },

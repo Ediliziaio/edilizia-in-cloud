@@ -1507,6 +1507,12 @@ jobs:
           src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
           src/test/logic/actionPermissionsLedger.test.ts
           src/test/logic/actionPermissionsLedgerAccess.test.ts
+          src/test/logic/actionPermissionsLedgerCommands.test.ts
+          src/test/logic/actionPermissionsLedgerSourceReads.test.ts
+          src/test/ui/primaNotaQuoteDelMovimento.test.tsx
+          src/test/ui/stornaPagamentiPrimaNota.test.tsx
+          src/test/ui/primaNotaMovimentoDiviso.test.tsx
+          src/test/ui/primaNotaSourceAuthorization.test.tsx
           src/test/logic/actionPermissionsEmail.test.ts
           src/test/logic/actionPermissionsEmailAccess.test.ts
           src/test/logic/actionPermissionsEmailDelivery.test.ts
@@ -1603,6 +1609,18 @@ jobs:
             -v "$(command -v node):/usr/local/bin/node:ro" \
             -w /workspace postgres:17-bookworm \
             node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native ledger commands and source readers with separate PostgreSQL sessions
+        if: matrix.group == 'access'
+        run: |
+          for contract in commands sources; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/ledger-native-cluster.mjs "$contract"
+          done
 
       - name: Require complete server and UI permission contracts before release
         if: matrix.group == 'access'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import current from "../fixtures/authorization-current-snapshots.json";
+import currentDecember5 from "../fixtures/authorization-current-snapshots-20261205.json";
 import { mapDbRowToPermissions } from "@/hooks/usePermissions";
 import {
   canEnterLedger,
@@ -19,7 +20,7 @@ const base = () => ({
 });
 describe("effective company ledger actions", () => {
   it("preserves every existing ledger capability in all 118 company configurations", () => {
-    for (const sample of current.cases) {
+    for (const sample of [...current.cases, ...currentDecember5.cases]) {
       const p = {
         ...mapDbRowToPermissions(sample.permissions),
         isAdmin: false,

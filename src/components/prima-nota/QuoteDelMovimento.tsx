@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
 
 interface RigaQuota {
   id: string;
@@ -44,12 +45,14 @@ export function QuoteDelMovimento({ gruppo, correnteId, onApri, apribile = () =>
   onAnnullato?: () => void;
 }) {
   const t = useT();
+  const ledger = useLedgerAuthorization();
   const cache = useQueryClient();
   const [chiediMotivo, setChiediMotivo] = useState(false);
   const [motivo, setMotivo] = useState("");
   const annulla = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.rpc("prima_nota_annulla_gruppo" as never, { p_gruppo: gruppo.id, p_motivo: motivo.trim() } as never);
+      if (!ledger.reverse) throw new Error(t("Non hai il permesso di consultare questa sezione."));
+      const { data, error } = await supabase.rpc((ledger.scoped ? "authorization_ledger_reverse_group" : "prima_nota_annulla_gruppo") as never, { p_gruppo: gruppo.id, p_motivo: motivo.trim() } as never);
       if (error) throw error;
       return Number(data ?? 0);
     },

@@ -71,6 +71,37 @@ END $positive$;
 RESET ROLE;
 ROLLBACK TO independent_commands;
 RELEASE independent_commands;
+SAVEPOINT independent_split;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company']
+ WHERE action_id IN('can_view_prima_nota.1','can_view_prima_nota.2','can_view_prima_nota.4');
+UPDATE public.staff_permissions SET can_view_prima_nota=false,action_permissions='{"version":1,"actions":{"can_view_prima_nota.1":{"decision":"allow","scope":"company"},"can_view_prima_nota.2":{"decision":"allow","scope":"company"},"can_view_prima_nota.3":{"decision":"deny","scope":"company"},"can_view_prima_nota.4":{"decision":"allow","scope":"company"},"can_view_prima_nota.5":{"decision":"deny","scope":"company"}}}'
+ WHERE user_id='af220000-0000-4000-a000-000000000010' AND company_id='af220000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $split_and_reverse$
+DECLARE c constant uuid:='af220000-0000-4000-a000-000000000001';key constant uuid:='af220000-0000-4000-a000-000000000036';
+ header jsonb:='{"direction":"entrata","data":"2026-01-03","importo":25,"descrizione":"Canonical split","account_label":"cassa"}';
+ parts jsonb:='[{"tipo":"libera","importo":10,"categoria":"altro"},{"tipo":"libera","importo":15,"categoria":"altro"}]';
+ first jsonb;again jsonb;n integer;denied boolean:=false;
+BEGIN
+ first:=public.authorization_ledger_split(c,header,parts,key);
+ IF first->>'gruppo_id' IS NULL OR jsonb_array_length(first->'righe')<>2 THEN RAISE EXCEPTION 'Native split receipt missing';END IF;
+ again:=public.authorization_ledger_split(c,header,parts,key);
+ IF again->>'gruppo_id' IS DISTINCT FROM first->>'gruppo_id' OR again->>'gia_registrato'<>'true' THEN RAISE EXCEPTION 'Native split retry duplicated rows';END IF;
+ IF public.authorization_ledger_recover_split(c,key)<>'registrato' THEN RAISE EXCEPTION 'Native split recovery failed';END IF;
+ DELETE FROM public.prima_nota_entries WHERE gruppo_id=(first->>'gruppo_id')::uuid;
+ IF (SELECT count(*) FROM public.prima_nota_entries WHERE gruppo_id=(first->>'gruppo_id')::uuid)<>2 THEN RAISE EXCEPTION 'Reversal grant opened raw deletion';END IF;
+ n:=public.authorization_ledger_reverse_group((first->>'gruppo_id')::uuid,'Canonical duplicate');
+ IF n<>2 OR EXISTS(SELECT 1 FROM public.prima_nota_entries WHERE gruppo_id=(first->>'gruppo_id')::uuid)
+  OR NOT EXISTS(SELECT 1 FROM public.prima_nota_gruppi WHERE id=(first->>'gruppo_id')::uuid AND annullato_motivo='Canonical duplicate') THEN
+  RAISE EXCEPTION 'Native reversal with edit/delete denied failed';END IF;
+ BEGIN PERFORM public.authorization_ledger_split('af220000-0000-4000-a000-000000000002',header,parts,key);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Foreign split allowed';END IF;
+END $split_and_reverse$;
+SET CONSTRAINTS ALL IMMEDIATE;
+RESET ROLE;
+ROLLBACK TO independent_split;
+RELEASE independent_split;
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_prima_nota.2":{"decision":"deny","scope":"company"},"can_view_prima_nota.3":{"decision":"deny","scope":"company"},"can_view_prima_nota.5":{"decision":"deny","scope":"company"}}}'
  WHERE user_id='af220000-0000-4000-a000-000000000010' AND company_id='af220000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
