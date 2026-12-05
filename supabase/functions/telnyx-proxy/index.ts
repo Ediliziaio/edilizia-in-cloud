@@ -1,3 +1,4 @@
+import { assertSmsSend, assertSmsStatus, SmsActionDenied, SmsAuthorizationUnavailable } from "../_shared/authorizationSms.ts";
 import {runCommercialSmsOperation,commercialSmsBodyHash,CommercialSmsProviderRejected} from "../_shared/commercialSmsDelivery.ts";
 import {assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -104,6 +105,12 @@ serveConMetriche("telnyx-proxy", async (req) => {
     const body = await req.json();
     const { action, payload } = body;
 
+    if (!isServiceCall && ["send_sms", "get_sms_status"].includes(action) && body.company_id && userId) {
+      // The requested tenant is checked against the real user/membership by a
+      // service-only RPC; source/sender checks below remain authoritative.
+      if (action === "send_sms") await assertSmsSend(adminClient, body.company_id, userId);
+      companyId = body.company_id;
+    }
     // Per service call il company_id arriva nel body
     if (isServiceCall && body.company_id) {
       companyId = body.company_id;
@@ -372,8 +379,9 @@ serveConMetriche("telnyx-proxy", async (req) => {
 
         if(!companyId) return json({error:"Azienda richiesta"},400);
         const commercialInput={companyId,channel:'sms' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:payload.reply_to_id,contactId:payload.contact_id,to:payload.to,actorId:userId,internal:isServiceCall};
+        if (!isServiceCall && userId) await assertSmsSend(adminClient, companyId, userId);
         const commercial=await assertCommercialMessageSend(adminClient,commercialInput);
-        const beforeSend=async()=>{if(!await senderOwned())throw new CommercialMessageDenied();return await assertCommercialMessageSend(adminClient,commercialInput);};
+        const beforeSend=async()=>{if(!isServiceCall&&userId)await assertSmsSend(adminClient,companyId!,userId);if(!await senderOwned())throw new CommercialMessageDenied();return await assertCommercialMessageSend(adminClient,commercialInput);};
         const delivery=body.commercialQueueId&&isServiceCall
           ? await runCommercialSmsOperation(adminClient,{companyId,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,to:payload.to,bodyHash:await commercialSmsBodyHash(smsBody),providerBody:smsBody},beforeSend,(restricted)=>telnyxFetch("/messages","POST",apiKey,smsBody,restricted?15000:undefined))
           : await (async()=>{await beforeSend();const response=await telnyxFetch("/messages","POST",apiKey,smsBody);return {kind:"sent" as const,providerId:response?.data?.id??null,response,duplicate:false,restricted:false};})();
@@ -403,6 +411,10 @@ serveConMetriche("telnyx-proxy", async (req) => {
 
       case "get_sms_status": {
         if (!payload?.message_id) throw new Error("message_id richiesto");
+        if (!isServiceCall && userId) {
+          if (!companyId) return json({ error: "Azienda richiesta" }, 400);
+          await assertSmsStatus(adminClient, companyId, userId, payload.message_id);
+        }
         const res = await telnyxFetch(`/messages/${payload.message_id}`, "GET", apiKey);
         result = res?.data || {};
         break;
@@ -414,6 +426,7 @@ serveConMetriche("telnyx-proxy", async (req) => {
 
     return json(result);
   } catch (err: unknown) {
+    if(err instanceof SmsActionDenied || err instanceof SmsAuthorizationUnavailable)return json({error:err.message},err instanceof SmsActionDenied?403:503);
     if(err instanceof CommercialMessageDenied)return json({error:err.message},403);
     const message = err instanceof Error ? err.message : "Errore interno";
     console.error("telnyx-proxy error:", message);

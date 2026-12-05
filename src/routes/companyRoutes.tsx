@@ -1,5 +1,8 @@
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
 import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules, canEnterEmailCleanup, canEnterMarketingEmail } from "@/lib/authorization/emailAccess";
+import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
+import { canEnterBilling } from "@/lib/authorization/billingAccess";
+import { canEnterSms } from "@/lib/authorization/smsAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
@@ -868,16 +871,16 @@ export default function CompanyRoutesContainer() {
 
         {/* Hub fatture — gated: documenti (core). Le pagine si leggono in entrambi i modi;
             creare e modificare un documento (nuovo, editor) resta del modo nativo. */}
-        <Route path="documenti" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentiFiscaliList /></FeatureRoute>)} />
+        <Route path="documenti" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentiFiscaliList /></FeatureRoute>, canEnterBilling)} />
         <Route path="documenti/scontrini" element={withCompanyPermission("canViewBilling", <FeatureRoute featureKey="documenti"><ScontriniCassa /></FeatureRoute>)} />
-        <Route path="documenti/nuovo" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaWriteGuard fallback="/azienda/documenti"><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaWriteGuard>)} />
+        <Route path="documenti/nuovo" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaWriteGuard fallback="/azienda/documenti"><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaWriteGuard>, canEnterBilling)} />
         <Route path="documenti/cassetto-sdi" element={<Navigate to="/azienda/documenti?tab=sdi" replace />} />
         {/* Fatture ricevute = passive: valgono per QUALSIASI modalità (anche provider
             esterno tipo FIC) → niente BillingModeGuard requiredMode="native". */}
         <Route path="documenti/fatture-ricevute" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureRicevutePage /></FeatureRoute>)} />
         <Route path="documenti/tipi-fornitori" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><TipiFornitoriPage /></FeatureRoute>)} />
         {/* Lo storico delle emesse importate da un altro programma: vale per qualsiasi modalità. */}
-        <Route path="documenti/emesse-importate" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureEmesseImportate /></FeatureRoute>)} />
+        <Route path="documenti/emesse-importate" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><FattureEmesseImportate /></FeatureRoute>, canEnterBilling)} />
         <Route path="documenti/ddt" element={<Navigate to="/azienda/documenti?tipo=ddt" replace />} />
         <Route path="documenti/incassi" element={<Navigate to="/azienda/documenti?tab=incassi" replace />} />
         <Route path="documenti/registro-iva" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><RegistroIVA /></FeatureRoute>)} />
@@ -888,9 +891,9 @@ export default function CompanyRoutesContainer() {
         <Route path="documenti/note-credito" element={<Navigate to="/azienda/documenti?tipo=nota_credito" replace />} />
         <Route path="documenti/report" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><ReportFatturazione /></FeatureRoute>)} />
         {/* Una fattura emessa con un altro programma: stessa impaginazione del dettaglio, in sola lettura. */}
-        <Route path="documenti/importata/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DettaglioFatturaImportata /></FeatureRoute>)} />
-        <Route path="documenti/:id/dettaglio" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentoDetail /></FeatureRoute>)} />
-        <Route path="documenti/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaDocumentEditorGuard><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaDocumentEditorGuard>)} />
+        <Route path="documenti/importata/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DettaglioFatturaImportata /></FeatureRoute>, canEnterBilling)} />
+        <Route path="documenti/:id/dettaglio" element={withCompanyPermissionOrCommercialista("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentoDetail /></FeatureRoute>, canEnterBilling)} />
+        <Route path="documenti/:id" element={withCompanyPermissionOrCommercialista("canViewBilling", <CommercialistaDocumentEditorGuard><FeatureRoute featureKey="documenti"><BillingModeGuard requiredMode="native"><EditorDocumento /></BillingModeGuard></FeatureRoute></CommercialistaDocumentEditorGuard>, canEnterBilling)} />
 
         {/* Prima nota — gated: tesoreria (stesso dominio finanziario) */}
         <Route path="prima-nota" element={withCompanyPermission("canViewPrimaNota", <ErrorBoundary title="Errore nel caricamento prima nota"><FeatureRoute featureKey="tesoreria"><PrimaNota /></FeatureRoute></ErrorBoundary>, canEnterLedger)} />
@@ -915,7 +918,7 @@ export default function CompanyRoutesContainer() {
         {/* Cantieri avanzati — gated: cantieri_avanzati (core, default su tutti i piani) */}
         <Route path="sicurezza-cantiere" element={withCompanyPermission("canViewSicurezzaCantiere", <FeatureRoute featureKey="cantieri_avanzati"><SicurezzaCantiere /></FeatureRoute>)} />
         <Route path="sicurezza-cantiere/pos/:id" element={withCompanyPermission("canViewSicurezzaCantiere", <FeatureRoute featureKey="cantieri_avanzati"><ErrorBoundary title="Errore nel POS"><PosEditor /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="giornale-lavori" element={withCompanyPermission("canViewGiornaleLavori", <FeatureRoute featureKey="cantieri_avanzati"><GiornaleLavori /></FeatureRoute>)} />
+        <Route path="giornale-lavori" element={withCompanyPermission("canViewGiornaleLavori", <FeatureRoute featureKey="cantieri_avanzati"><GiornaleLavori /></FeatureRoute>, canEnterWorkDiary)} />
         <Route path="subappaltatori" element={<Navigate to="/azienda/manodopera?tab=subappaltatori" replace />} />
         <Route path="subappaltatori/:id" element={withCompanyPermission("canViewSubappaltatori", <FeatureRoute featureKey="cantieri_avanzati"><SubappaltatoreDetail /></FeatureRoute>)} />
         <Route path="marginalita" element={<Navigate to="/azienda/ordini?tab=marginalita" replace />} />
@@ -1059,9 +1062,9 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/sms" element={<Navigate to="/azienda/sms" replace />} />
         {/* SMS — hub unificato (campagne + invii singoli + automazioni + storico).
             Le route legacy /sms-marketing redirigono qui con tab opportuna. */}
-        <Route path="sms" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage /></FeatureRoute>)} />
-        <Route path="sms/invio" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="invia" /></FeatureRoute>)} />
-        <Route path="sms/storico" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="storico" /></FeatureRoute>)} />
+        <Route path="sms" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage /></FeatureRoute>, canEnterSms)} />
+        <Route path="sms/invio" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="invia" /></FeatureRoute>, canEnterSms)} />
+        <Route path="sms/storico" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="storico" /></FeatureRoute>, canEnterSms)} />
         <Route path="sms/automazioni" element={withCompanyPermission("canViewSmsMarketing", <FeatureRoute featureKey="sms_marketing"><SmsPage defaultTab="automazioni" /></FeatureRoute>)} />
         <Route path="sms-marketing" element={<Navigate to="/azienda/sms?tab=panoramica" replace />} />
         <Route path="sms-marketing/campagne" element={<Navigate to="/azienda/sms?tab=campagne" replace />} />

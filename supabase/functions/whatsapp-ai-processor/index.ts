@@ -72,6 +72,7 @@ import { propostaDestinazioneBolla, rispostaDestinazioneBolla } from "./sceltaDe
 import { correggiOreNelRiepilogo, elencoPersoneRapportino, leggiCorrezioneOre, rispostaPersonaRapportino } from "./sceltaPersonaRapportino.ts";
 import { linguaItaliana, traduciVocaleInItaliano } from "./traduzioneVocale.ts";
 import { chiedeAiutoOperativo, chiedeCantieriDiOggi, guidaOperativa } from "./aiutoOperativo.ts";
+import { billingCapability } from "./billingCapability.ts";
 import { elencaMieiCantieriOggi } from "./tools/operaio/elenca_miei_cantieri_oggi.ts";
 import { applicaRitardo, AZIONE_RITARDO, leggiRitardoCronoprogramma, preparaRitardo, puoRipianificare } from "./ritardoCronoprogramma.ts";
 import { seguiTicket, ticketDaCitazione } from "./tools/operaio/segui_ticket.ts";
@@ -337,6 +338,17 @@ Deno.serve(async (req) => {
       return termina("processed");
     }
 
+    // Keep tool filtering, Help and the later ToolCtx on the same fresh fiscal
+    // capability. The RPC accepts only this phone-verified identity's actor.
+    const fiscalCapability=await billingCapability(identity,supabase);
+    identity.role_grants=fiscalCapability.grants;
+    if(fiscalCapability.unavailable){
+      console.warn("[whatsapp-ai-processor] fiscal capability unavailable",{company_id:msg.company_id,user_id:identity.user_id});
+      if(/\bfattur[ae]\b/i.test(msg.content_text??"")){
+        await sendReply(msg,"Non riesco a leggere le fatture ora. Le trovi in Documenti fiscali.");
+        return termina("processed");
+      }
+    }
     const citazioneRicevuta = isPlainRecord(msg.metadata) && typeof msg.metadata.reply_to === "string" ? msg.metadata.reply_to : null;
     const ticketCitato = identity.role_grants.includes("segnalazione.write") && citazioneRicevuta && msg.wa_number_id
       ? await ticketDaCitazione(supabase, msg.company_id, msg.wa_number_id, msg.from_phone, citazioneRicevuta) : null;

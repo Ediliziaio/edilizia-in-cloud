@@ -1,3 +1,4 @@
+import { installWorkReportTransport } from "../helpers/workReportTransport";
 import { webcrypto, randomUUID } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DbMinimo, type Riga } from "../helpers/edgeFinto";
@@ -107,6 +108,7 @@ beforeEach(() => {
   installaDeno();
   vi.stubGlobal("crypto", webcrypto);
   db = new DbMinimo();
+  installWorkReportTransport(db);
   m.db = db;
   for (const fn of [m.ai, m.router, m.transcribe, m.charge]) fn.mockReset();
   sfondo = [];
@@ -1100,10 +1102,21 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
       { ...riga, id: "da-escludere", company_id: "altra-azienda" },
       { ...riga, id: "proforma", tipo: "proforma" }, { ...riga, id: "bozza", stato: "bozza" },
     ];
+    let serverAllowed=true;
+    // Transport-only receipt. Fresh native permission/source decisions are
+    // exercised against PostgreSQL by actionPermissionsBillingArtifacts.
+    db.rpcs.authorization_billing_whatsapp_invoices = args => !serverAllowed||args._actor!==ctx.user_id||args._company!==ctx.company_id?null:{
+      actor:ctx.user_id,company:ctx.company_id,invoices:db.tabelle.documenti_fiscali_elenco_con_importate.filter(f=>
+        f.company_id===args._company&&f.tipo==="fattura"&&!f.deleted_at&&!["bozza","annullata"].includes(String(f.stato)))
+        .filter(f=>String(f.elenco_cliente).includes(String(args._search))||String(f.numero).includes(String(args._search))).slice(0,6),
+    };
     expect(await apriFattureCliente(ctx, { ricerca: "Rossi" })).toMatchObject({ ok: true, data: { fatture: [
       expect.objectContaining({ numero: "31/2026", link: "https://app.locale.invalid/azienda/documenti/importata/fattura-1" }),
     ] } });
-    expect(await apriFattureCliente({ ...ctx, role_grants: [] }, { ricerca: "Rossi" })).toMatchObject({ ok: false });
+    serverAllowed=false;
+    const staleCtx: ToolCtx = { ...ctx, role_grants: [] };
+    expect(await apriFattureCliente(staleCtx, { ricerca: "Rossi" })).toMatchObject({ ok: false });
+    expect(await apriFattureCliente({ ...ctx, user_id: null }, { ricerca: "Rossi" })).toMatchObject({ ok: false });
     expect(consegne).toHaveLength(0);
   });
 

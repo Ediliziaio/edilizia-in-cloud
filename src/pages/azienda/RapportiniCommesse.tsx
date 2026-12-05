@@ -21,6 +21,8 @@ import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -121,7 +123,9 @@ type Sezione = "rapportini" | "rendiconti" | "giornale";
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const { canViewOrderAmounts, canViewGiornaleLavori, canViewTickets, canViewCosts, canViewManutenzione } = usePermissions();
+  const permissions = usePermissions();
+  const { canViewOrderAmounts, canViewTickets, canViewCosts, canViewManutenzione } = permissions;
+  const canViewGiornaleLavori = canEnterWorkDiary(permissions);
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
   const { isScopriPlan } = useSubscriptionLimits();
@@ -187,6 +191,8 @@ export default function RapportiniCommesse() {
 
 function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
+  const { user } = useAuth();
+  const reportAuthorization = useWorkReportAuthorization();
   const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [statisticheAperte, setStatisticheAperte] = useState(false);
@@ -228,7 +234,8 @@ function Pagina({ companyId }: { companyId?: string }) {
     }, { replace });
 
   const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
-  const righe = letturaRapportini.isError ? RAPPORTINI_VUOTI : letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righeNative = letturaRapportini.isError ? RAPPORTINI_VUOTI : letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righe = useMemo(()=>reportAuthorization.others ? righeNative : righeNative.filter(r=>r.user_id===user?.id),[righeNative,reportAuthorization.others,user?.id]);
   const isLoading = letturaRapportini.isLoading;
   const isError = letturaRapportini.isError;
   const isFetching = letturaRapportini.isFetching;
@@ -781,7 +788,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
   const stato = r ? statoDi(r) : null;
   const mezzi = r && Array.isArray(r.mezzi_usati) ? (r.mezzi_usati as Array<{ nome?: string; ore?: number }>).filter((m) => m?.nome) : [];
   const meteo = r?.meteo ? METEO.find((m) => m.value === r.meteo)?.label ?? r.meteo : null;
-  const { puoDecidereSu, canApprove: puoModificare } = useDecisioneRapportino(r?.order_id ?? "");
+  const { puoDecidereSu, nativeCanApprove: puoModificare } = useDecisioneRapportino(r?.order_id ?? "");
   // Da approvare: un popup solo, con i dettagli e la decisione.
   if (r && stato === "inviato" && puoDecidereSu(r.user_id)) {
     return <ApprovaRapportinoPopup key={r.id} orderId={r.order_id} reportId={r.id} originale={r} testata={navigazione} onClose={onChiudi} onDeciso={onDeciso} />;

@@ -1,4 +1,5 @@
 import { puoGestireDocumento, puoLeggereDocumento } from "../_shared/permessoDocumentoFiscale.ts";
+import { authorizeFiscalExport } from "../_shared/authorizationBilling.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { errorResponse, getCorsHeaders } from "../_shared/headers.ts";
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
 
     // Il PDF segue le regole di lettura; salvarlo nell'archivio chiede «Fatturazione».
     const permesso = upload ? await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda")) : await puoLeggereDocumento(token, documento_id, req.headers.get("x-azienda-scheda"));
-    if (!permesso) {
+    if (!(await authorizeFiscalExport(supabase,userId,doc.company_id,doc.id,"fiscal",permesso,upload===true))) {
       return new Response(JSON.stringify({ error: "Non autorizzato: serve il permesso per vedere i documenti fiscali" }), { status: 403, headers: getCorsHeaders(req) });
     }
 

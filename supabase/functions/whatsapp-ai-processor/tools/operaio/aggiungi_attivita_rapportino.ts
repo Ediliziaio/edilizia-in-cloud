@@ -7,6 +7,7 @@ import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { saveVerifiedWhatsappReport } from "../../../_shared/authorizationWorkReports.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "aggiungi_attivita_rapportino",
@@ -115,17 +116,14 @@ export async function aggiungiAttivitaRapportino(
     ? `${existing.note}\n${args.note}`
     : (existing.note ?? args.note ?? null);
 
-  let update = ctx.supabase
-    .from("campo_rapportini")
-    .update({
+  const updateFields = {
       descrizione_lavori: mergedDescrizione || existing.descrizione_lavori,
       materiali_usati: mergedMateriali,
       note: mergedNote,
       updated_at: new Date().toISOString(),
-    })
-    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", "bozza");
-  update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
-  const { data: updated, error } = await update.select("id").maybeSingle();
+      stato: "bozza",
+    };
+  const { data: updated, error } = await saveVerifiedWhatsappReport(ctx.supabase, ctx.company_id, ctx.user_id, orderId, String(existing.id), typeof existing.updated_at === "string" ? existing.updated_at : null, updateFields);
 
   if (error || !updated?.id) return errResult("rapportino_update_unconfirmed", "Aggiornamento non confermato: il rapportino potrebbe essere cambiato. Verifica nell’app prima di riprovare.");
 

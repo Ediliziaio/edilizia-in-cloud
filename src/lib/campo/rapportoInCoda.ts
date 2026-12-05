@@ -3,6 +3,7 @@ import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { riferimentoFile } from "@/lib/storage/fileRiservati";
 import { withClientTimeout } from "@/lib/query-timeout";
 import { hasRapportinoAssignment } from "./rapportinoAssignment";
+import { assertWorkReportSubmission } from "@/lib/authorization/workReportPreflight";
 import { SyncDeferredError, SyncPermanentError, SyncTransientError, type CampoSyncResult } from "./sync-queue";
 import type { rigaTimbratura } from "./timbra";
 
@@ -110,6 +111,7 @@ async function inviaRapporto(payload: RapportoInCoda, operationId: string): Prom
     if (!await hasRapportinoAssignment(order_id, user_id, company_id)) {
       throw new SyncPermanentError("Non puoi inviare rapportini per un lavoro non assegnato.");
     }
+    await assertWorkReportSubmission(company_id, order_id, user_id, correzione?.id ?? null);
     for (const allegato of allegati) await caricaAllegato(allegato, company_id + "/" + order_id + "/");
     // Mantiene l'ora dell'uscita confermata sul telefono, anche se la rete torna più tardi.
     if (uscita) await registraUscita(uscita);

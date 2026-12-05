@@ -84,6 +84,7 @@ const TIPO_TO_TD: Record<string, string> = {
 };
 
 interface Props {
+  authorization?: {edit:boolean;emit:boolean;remove:boolean;export:boolean;send:boolean;recover:boolean;create:boolean;credit:boolean};
   state: EditorState;
   isSaving: boolean;
   isDirty: boolean;
@@ -121,7 +122,7 @@ export function EditorTopBar({
   state, isSaving, lastSaved, isDirty, bozzaProvvisoria, onSalva, onEmetti, onDelete, validationErrorCount,
   erroriInEvidenza, onVaiAlRiepilogo, onEmissioneBloccata,
   onPreview, onBack, onInviaSDI, onAggiornaStatoSdi, onDownloadPDF, onDownloadXML, onSendEmail, onDuplicate,
-  onConvertToFattura, isInviaSDILoading, isAggiornaStatoLoading, isConvertLoading, isEmitting,
+  onConvertToFattura, isInviaSDILoading, isAggiornaStatoLoading, isConvertLoading, isEmitting, authorization,
 }: Props) {
   const t = useT();
   const isMobile = useIsMobile();
@@ -129,6 +130,10 @@ export function EditorTopBar({
   const { effectiveCompany } = useAuth();
   const tipo = state.tipo as TipoDocumento;
   const isBozza = state.stato === "bozza";
+  const canExport=authorization?.export??true;
+  const canEmit=authorization?.emit??true;
+  const canRemove=authorization?.remove??true;
+  const canDuplicate=(state.tipo==="nota_credito"?authorization?.credit:authorization?.create)??true;
   // La fase verso lo SDI (24/09/2026): prima il pulsante c'era solo con lo stato
   // «emessa», e dopo l'invio la fascia diceva ancora «non inviata al SDI».
   const fase = faseSdi(state);
@@ -265,6 +270,7 @@ export function EditorTopBar({
               size="sm"
               className="h-8 text-xs gap-1.5 hidden md:flex"
               onClick={onDownloadPDF}
+              disabled={!canExport}
             >
               <Download className="h-3.5 w-3.5" />
               <span>PDF</span>
@@ -280,14 +286,14 @@ export function EditorTopBar({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {onDuplicate && (
-              <DropdownMenuItem onClick={onDuplicate}>
+              <DropdownMenuItem onClick={onDuplicate} disabled={!canDuplicate}>
                 <Copy className="h-3.5 w-3.5 mr-2" />
                 {t("Duplica")}
               </DropdownMenuItem>
               )}
               {/* Niente export su telefono. */}
               {!isMobile && (
-                <DropdownMenuItem onClick={onDownloadPDF}>
+                <DropdownMenuItem onClick={onDownloadPDF} disabled={!canExport}>
                   <Download className="h-3.5 w-3.5 mr-2" />
                   {t("Scarica PDF")}
                 </DropdownMenuItem>
@@ -299,7 +305,7 @@ export function EditorTopBar({
                 </DropdownMenuItem>
               )}
               {!isBozza && (
-                <DropdownMenuItem onClick={() => window.print()}>
+                <DropdownMenuItem onClick={() => {if(canExport)window.print();}} disabled={!canExport}>
                   <Printer className="h-3.5 w-3.5 mr-2" />
                   {t("Stampa")}
                 </DropdownMenuItem>
@@ -307,7 +313,7 @@ export function EditorTopBar({
               {!isMobile && !isBozza && !["proforma", "preventivo", "ddt"].includes(state.tipo) && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onDownloadXML} disabled={!onDownloadXML}>
+                  <DropdownMenuItem onClick={onDownloadXML} disabled={!onDownloadXML||!canExport}>
                     <FileText className="h-3.5 w-3.5 mr-2" />
                     {t("Scarica XML")}
                   </DropdownMenuItem>
@@ -319,7 +325,7 @@ export function EditorTopBar({
                   <DropdownMenuItem
                     className="text-emerald-600 font-medium"
                     onClick={onConvertToFattura}
-                    disabled={isConvertLoading}
+                    disabled={isConvertLoading||(authorization&&(!authorization.create||!authorization.edit))}
                   >
                     <FileText className="h-3.5 w-3.5 mr-2" />
                     {isConvertLoading ? t("Conversione...") : t("Converti in Fattura")}
@@ -344,7 +350,7 @@ export function EditorTopBar({
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={isSaving || isEmitting}
+                    disabled={isSaving || isEmitting || !canRemove}
                     className="text-destructive hover:text-destructive/80 h-8 text-xs gap-1"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -358,7 +364,7 @@ export function EditorTopBar({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={onDelete} disabled={isSaving || isEmitting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    <AlertDialogAction onClick={onDelete} disabled={isSaving || isEmitting || !canRemove} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
                       {t("Elimina bozza")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
@@ -368,7 +374,7 @@ export function EditorTopBar({
               <Button
                 size="sm"
                 className="h-8 gap-1.5 shadow-sm"
-                disabled={isSaving || isEmitting}
+                disabled={isSaving || isEmitting || !canEmit}
                 onClick={() => {
                   // Le regole di blocco non cambiano: con dati mancanti non si emette.
                   if ((validationErrorCount ?? 0) > 0) onEmissioneBloccata?.();
@@ -393,7 +399,7 @@ export function EditorTopBar({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => onEmetti(emissioneConDataOdierna(state) ? dataEmissione : undefined)} disabled={isSaving || isEmitting || (validationErrorCount ?? 0) > 0}>
+                    <AlertDialogAction onClick={() => onEmetti(emissioneConDataOdierna(state) ? dataEmissione : undefined)} disabled={isSaving || isEmitting || !canEmit || (validationErrorCount ?? 0) > 0}>
                       {isEmitting ? t("Emissione in corso…") : t("Emetti documento")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
@@ -441,11 +447,11 @@ export function EditorTopBar({
       <SdiStatoBanner
         doc={state}
         tipoLabel={TIPO_LABELS[tipo] ?? tipo}
-        onInvia={onInviaSDI}
+        onInvia={authorization&&!authorization.send?undefined:onInviaSDI}
         isInvio={isInviaSDILoading}
-        onAggiorna={onAggiornaStatoSdi}
+        onAggiorna={authorization&&!authorization.recover&&state.stato==="in_invio"?undefined:onAggiornaStatoSdi}
         isAggiorna={isAggiornaStatoLoading}
-        onScaricaXml={isMobile ? undefined : onDownloadXML}
+        onScaricaXml={isMobile||!canExport ? undefined : onDownloadXML}
         variante="barra"
       />
     </>

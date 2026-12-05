@@ -2,6 +2,7 @@
  * Dashboard SMS con 4 KPI card, grafico trend 6 mesi e top 3 campagne.
  * Skeleton loader durante il caricamento.
  */
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useMemo } from "react";
 import { MessageSquare, Send, CheckCircle2, Euro, Phone } from "lucide-react";
 import { format, parseISO } from "date-fns";
@@ -38,6 +39,7 @@ interface SmsDashboardProps {
 
 export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
   const tr = useT();
+  const access = useSmsMarketingAccess();
   const { dashboard, isLoading } = useSmsDashboard();
   const { wallet, creditiResidui, isSottoSoglia, isBlocco } = useSmsWallet();
   const { numero } = useTelnyxSetup();
@@ -74,7 +76,7 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
   return (
     <div className="space-y-6 max-md:space-y-3">
       {/* Banner wallet */}
-      {wallet && (
+      {access.native && wallet && (
         <div className={`rounded-lg p-4 border max-md:hidden ${isBlocco() ? "bg-destructive/5 border-destructive/30" : isSottoSoglia() ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"}`}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex-1">
@@ -177,7 +179,7 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
       </div>
 
       {/* Numero attivo */}
-      {numero && (
+      {access.native && numero && (
         <Card>
           <CardContent className="p-4 max-md:px-3 max-md:py-2.5">
             <div className="flex items-center gap-3">

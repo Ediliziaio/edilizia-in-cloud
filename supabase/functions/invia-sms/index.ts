@@ -8,6 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/headers.ts";
 import { fetchWithTimeout } from "../_shared/fetchWithTimeout.ts";
+import { assertSmsSend, assertSmsRecipient, SmsActionDenied, SmsAuthorizationUnavailable } from "../_shared/authorizationSms.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 
 const BREVO_API_URL = "https://api.brevo.com/v3/transactionalSMS/sms";
@@ -115,8 +116,9 @@ Deno.serve(async (req: Request) => {
     // Chi manda la campagna deve poter usare gli SMS in quell'azienda: accesso
     // attivo, non sospeso né scaduto, e il permesso dell'area, come la pagina.
     // Fino al 26/09/2026 bastava una riga di accesso multi-azienda qualsiasi.
+    const positiveSend = await assertSmsSend(supabase, company_id, userData.user.id, campagna_id);
     try {
-      await verificaPermessoAzienda(supabase, userData.user.id, company_id, ["can_view_sms_marketing"], "le campagne SMS");
+      if (!positiveSend) await verificaPermessoAzienda(supabase, userData.user.id, company_id, ["can_view_sms_marketing"], "le campagne SMS");
     } catch (e) {
       return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Non autorizzato per questa azienda" }), {
         status: 403,
@@ -256,6 +258,7 @@ Deno.serve(async (req: Request) => {
     let inviati = 0;
     let errori = 0;
     let costoTotale = 0;
+    const authorization = { failure: null as SmsActionDenied | SmsAuthorizationUnavailable | null };
 
     // Aggiorna totale destinatari
     await supabase
@@ -265,10 +268,12 @@ Deno.serve(async (req: Request) => {
 
     // Invio in batch da BATCH_SIZE
     for (let i = 0; i < destinatari.length; i += BATCH_SIZE) {
+      if (authorization.failure) break;
       const batch = destinatari.slice(i, i + BATCH_SIZE);
 
       await Promise.all(
         batch.map(async (contatto) => {
+          if (authorization.failure) return;
           // Sostituisce variabili nel messaggio
           const messaggioPersonalizzato = campagna.messaggio
             .replace(/\{\{nome\}\}/g, contatto.nome ?? "")
@@ -292,6 +297,7 @@ Deno.serve(async (req: Request) => {
           let erroreDettaglio: string | null = null;
 
           try {
+            await assertSmsRecipient(supabase, company_id, userData.user.id, campagna_id, contatto.id, contatto.telefono, campagna.messaggio, campagna.mittente);
             // P2-5: Brevo SMS con timeout 15s (endpoint solitamente veloce).
             const resp = await fetchWithTimeout(BREVO_API_URL, {
               method: "POST",
@@ -319,6 +325,10 @@ Deno.serve(async (req: Request) => {
               errori++;
             }
           } catch (err) {
+            if (err instanceof SmsActionDenied || err instanceof SmsAuthorizationUnavailable) {
+              authorization.failure = err;
+              return;
+            }
             statoLog = "fallito";
             erroreDettaglio = err instanceof Error ? err.message : "Errore sconosciuto";
             errori++;
@@ -354,7 +364,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Stato finale campagna
-    const statoFinale = errori === destinatari.length && destinatari.length > 0
+    const statoFinale = authorization.failure || errori === destinatari.length && destinatari.length > 0
       ? "annullata"
       : "completata";
 
@@ -397,11 +407,18 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (authorization.failure) return new Response(JSON.stringify({ error: authorization.failure.message, inviati, errori }), {
+      status: authorization.failure instanceof SmsActionDenied ? 403 : 503,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
     return new Response(
       JSON.stringify({ success: true, inviati, errori, costo_totale: costoTotale }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
+    if (err instanceof SmsActionDenied || err instanceof SmsAuthorizationUnavailable) return new Response(JSON.stringify({ error: err.message }), {
+      status: err instanceof SmsActionDenied ? 403 : 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
     console.error("[invia-sms] Errore generico:", err);
     return new Response(
       JSON.stringify({ error: "Errore interno del server" }),

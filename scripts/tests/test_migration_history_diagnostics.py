@@ -12,6 +12,21 @@ from scripts.migration_history_diagnostics import synthetic_fixture_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
+    def test_marketing_guard_exposes_only_fixed_stage_and_known_api(self):
+        for stage, message in [("signature", "result signature"), ("source", "results source")]:
+            for name in ["get_email_stats_summary", "get_email_stats_by_campaign", "get_email_stats_by_date", "get_email_campaign_recipients"]:
+                line=f"ERROR: 55000: Campaign {message} drift: {name}"
+                self.assertEqual(guard_diagnostics(line), {
+                    "reason":"marketing_results_dependency_drift", "guard_stage":stage,
+                    "function":"public."+name, "sqlstate":"55000",
+                })
+                for bad in ["CONTEXT: "+line, "QUERY: "+line, line+" DO-NOT-PRINT", line.replace(name,"private_secret")]:
+                    self.assertEqual(guard_diagnostics(bad), {})
+        self.assertEqual(guard_diagnostics("ERROR: 55000: Campaign recipients membership source drift"), {
+            "reason":"marketing_results_dependency_drift", "guard_stage":"membership",
+            "function":"public.get_email_campaign_recipients", "sqlstate":"55000",
+        })
+
     def test_synthetic_fixture_context_is_reduced_to_stage_state_and_routine_names(self):
         result=synthetic_fixture_diagnostics('ERROR:  42501: DO-NOT-PRINT\nCONTEXT: PL/pgSQL function private.authorization_ledger_reverse_group(uuid,text) line 3 at RAISE\nSQL statement "DO-NOT-PRINT"\nPL/pgSQL function inline_code_block line 9 at PERFORM', 'EIC_FIXTURE_STAGE_inherited\nDO-NOT-PRINT\nEIC_FIXTURE_STAGE_generic_read_and_source\n')
         self.assertEqual(result['fixture_stage'],'generic_read_and_source')

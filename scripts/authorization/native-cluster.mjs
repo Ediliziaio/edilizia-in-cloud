@@ -17,6 +17,8 @@ const nativeTests = [
   ["QR_SETTINGS", "actionPermissionsQrSettings", "qr-settings"],
   ["FIELD_ADMIN", "actionPermissionsFieldAdministration", "field"],
   ["FIELD_CHANNELS", "actionPermissionsFieldChannels", "field"],
+  ["MARKETING_EMAIL", "actionPermissionsMarketingEmail", "email"],
+  ["WORK_REPORTS", "actionPermissionsWorkReports", "orders"],
 ].filter(([flag]) => process.env[`EIC_AUTH_${flag}_PG`] === "1");
 const nativeTest = nativeTests[0];
 if (nativeTests.length + Number(process.env.EIC_AUTH_HTTP_TEST === "1") > 1)

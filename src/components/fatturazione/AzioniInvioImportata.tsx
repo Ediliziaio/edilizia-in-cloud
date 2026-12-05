@@ -1,4 +1,5 @@
 import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -40,6 +41,7 @@ export function AzioniInvioImportata(
   { fattura: FatturaDaInviare; nomeAzienda?: string | null; /** Documento dello storico, senza righe: si avvisa prima di spedirlo. */ senzaRighe?: boolean },
 ) {
   const t = useT();
+  const billing=useBillingAuthorization(true);
   const canPrepare = useNativeEmailAction("email_documenti.1");
   const canSend = useNativeEmailAction("email_documenti.2", canPrepare);
   const isMobile = useIsMobile();
@@ -75,7 +77,7 @@ export function AzioniInvioImportata(
   }, [aperto, fattura, etichetta, nomeAzienda]);
 
   const stampaPdf = async () => {
-    if (stampa) return;
+    if (stampa||(billing.scoped&&!billing.export)) return;
     // L'apertura deve appartenere al clic: dopo l'attesa Safari può bloccarla.
     const finestra = window.open("", "_blank");
     if (!finestra) {
@@ -124,7 +126,7 @@ export function AzioniInvioImportata(
   return (
     <>
       {/* Il PDF resta accessibile anche dal dettaglio degli incassi su telefono. */}
-      <Button size="sm" variant="secondary" className="gap-1.5" disabled={stampa} onClick={() => void stampaPdf()}>
+      <Button size="sm" variant="secondary" className="gap-1.5" disabled={stampa||(billing.scoped&&!billing.export)} onClick={() => void stampaPdf()}>
         {stampa ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}{t("Stampa PDF")}
       </Button>
       <Button size="sm" variant="secondary" className="gap-1.5" disabled={!canPrepare} onClick={() => setAperto(true)}>

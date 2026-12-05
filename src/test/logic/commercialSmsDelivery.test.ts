@@ -1,6 +1,7 @@
 import vm from 'node:vm';
 import ts from 'typescript';
 import {webcrypto} from 'node:crypto';
+import {assertSmsSend,assertSmsStatus,SmsActionDenied,SmsAuthorizationUnavailable} from '../../../supabase/functions/_shared/authorizationSms';
 import {runCommercialSmsOperation,commercialSmsBodyHash,CommercialSmsProviderRejected} from '../../../supabase/functions/_shared/commercialSmsDelivery';
 import {assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../../../supabase/functions/_shared/commercialMessaging';
 import {beforeAll,beforeEach,afterAll,it,expect} from 'vitest';
@@ -71,7 +72,7 @@ function sdk(afterRpc?:(name:string)=>Promise<void>){
 function handler(raw:ReturnType<typeof sdk>,send:(url:string,options:RequestInit)=>Promise<Response>){
  const source=readFileSync('supabase/functions/telnyx-proxy/index.ts','utf8'),ast=ts.createSourceFile('edge.ts',source,ts.ScriptTarget.Latest,true),filtered=ts.factory.updateSourceFile(ast,ast.statements.filter(n=>!ts.isImportDeclaration(n)));const code=ts.transpileModule(ts.createPrinter().printFile(filtered),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;let fn:(req:Request)=>Promise<Response>;
  const env:Record<string,string>={SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake-service-key',INTERNAL_CRON_SECRET:'fake-cron-key',TELNYX_API_KEY:'fake-provider-key'};
- vm.runInNewContext(code,{AbortController,setTimeout,clearTimeout,Request,Response,Error,TextEncoder,TextDecoder,crypto:webcrypto,JSON,String,Number,Boolean,Math,URLSearchParams,console:{error(){}},Deno:{env:{get:(key:string)=>env[key]}},createClient:()=>raw,getCorsHeaders:()=>({}),getEncryptionKey:()=>new Uint8Array(32),getCompanyBillingConfig:async()=>({isEnabled:true}),assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied,runCommercialSmsOperation,commercialSmsBodyHash,CommercialSmsProviderRejected,serveConMetriche:(_name:string,h:(req:Request)=>Promise<Response>)=>{fn=h},fetch:send});return fn!;
+ vm.runInNewContext(code,{AbortController,setTimeout,clearTimeout,Request,Response,Error,TextEncoder,TextDecoder,crypto:webcrypto,JSON,String,Number,Boolean,Math,URLSearchParams,console:{error(){}},Deno:{env:{get:(key:string)=>env[key]}},createClient:()=>raw,getCorsHeaders:()=>({}),getEncryptionKey:()=>new Uint8Array(32),getCompanyBillingConfig:async()=>({isEnabled:true}),assertSmsSend,assertSmsStatus,SmsActionDenied,SmsAuthorizationUnavailable,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied,runCommercialSmsOperation,commercialSmsBodyHash,CommercialSmsProviderRejected,serveConMetriche:(_name:string,h:(req:Request)=>Promise<Response>)=>{fn=h},fetch:send});return fn!;
 }
 async function invoke(fn:(req:Request)=>Promise<Response>,override:Record<string,unknown>={}){
  const body={action:'send_sms',company_id:C,commercialQueueId:QUEUE,commercialRenderFence:await proof(),payload:{to:PHONE,from:FROM,body:'Private source message',contact_id:CONTACT},...override};return fn(new Request('https://fixture.invalid/functions/v1/telnyx-proxy',{method:'POST',headers:{'x-cron-secret':'fake-cron-key'},body:JSON.stringify(body)}));

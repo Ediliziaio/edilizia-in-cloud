@@ -19,8 +19,8 @@ export const EMAIL_TEST_OUTBOX = "ef500000-0000-4000-8000-000000000002";
 const M=EMAIL_TEST_MESSAGE,O=EMAIL_TEST_OUTBOX;
 
 /** Full email boundary with captured native policy/command bodies and only explicit local dependencies. */
-export async function authorizationEmailDatabase() {
-  const db = new PGlite();
+export async function authorizationEmailDatabase(database?: PGlite) {
+  const db = database ?? new PGlite();
   const query = (sql: string, args: unknown[] = []) => db.query<Record<string, unknown>>(sql, args);
   const value = async (sql: string, args: unknown[] = []) => Object.values((await query(sql, args)).rows[0])[0];
   await db.exec(authorizationDatabaseFixture());

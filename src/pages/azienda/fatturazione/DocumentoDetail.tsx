@@ -1,6 +1,7 @@
 import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 import { useParams, Link } from "react-router-dom";
 import { useDentroPopupDocumento, useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -95,6 +96,7 @@ export default function DocumentoDetail() {
   const deleteMutation = useDeleteDocumento();
   const [ncLoading, setNcLoading] = useState(false);
   const permissions = usePermissions();
+  const billing = useBillingAuthorization(true);
   const [fatturaDdtAperta, setFatturaDdtAperta] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfMessaggio, setPdfMessaggio] = useState<string | null>(null);
@@ -121,7 +123,7 @@ export default function DocumentoDetail() {
     return <div className="flex items-center justify-center h-96"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
   }
 
-  const canCreateNC = !fatturazioneEsterna && NC_ALLOWED_STATES.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo);
+  const canCreateNC = !fatturazioneEsterna && (!billing.scoped||billing.credit) && NC_ALLOWED_STATES.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo);
   const stato = STATO_LABELS[doc.stato] ?? { label: doc.stato, variant: "secondary" as const };
   const tipoLabel = TIPO_LABELS[doc.tipo] && !/^TD\d/.test(TIPO_LABELS[doc.tipo]) ? t(TIPO_LABELS[doc.tipo]) : (TIPO_LABELS[doc.tipo] ?? doc.tipo);
   // Al netto delle note di credito, come l'incasso sul database.
@@ -132,18 +134,19 @@ export default function DocumentoDetail() {
   // Emessa ma mai uscita (16/11/2026): niente SDI, niente incassi. Per l'Agenzia non esiste
   // ancora, quindi si corregge come una scartata — numero e data restano quelli.
   const maiUscita = emessaMaiUscita(doc);
-  const modificabile = doc.stato === "bozza" || fase === "scartata" || maiUscita;
+  const modificabile = (doc.stato === "bozza" || fase === "scartata" || maiUscita) && (!billing.scoped||doc.tipo==="ddt"||billing.edit);
   const isProforma = doc.tipo === "proforma";
   const isPreventivo = doc.tipo === "preventivo";
   // Una bozza fiscale si emette direttamente dal dettaglio: assegna il numero
   // definitivo e la porta a «Da inviare allo SDI». Proforma e preventivo hanno
   // il loro flusso («Converti in Fattura»), quindi niente Emetti per loro.
-  const canEmettere = !fatturazioneEsterna && doc.stato === "bozza" && TIPI_SDI.includes(doc.tipo) && !isProforma && !isPreventivo;
+  const canEmettere = !fatturazioneEsterna && (!billing.scoped||billing.emit) && doc.stato === "bozza" && TIPI_SDI.includes(doc.tipo) && !isProforma && !isPreventivo;
   const canSegnaPagata = TIPI_PAGABILI.includes(doc.tipo)
     && ["emessa", "inviata_sdi", "consegnata", "accettata", "scaduta", "parzialmente_pagata"].includes(doc.stato)
     && residuoDaIncassare(doc) > 0;
 
   const handleCreaNC = async (modalita: "totale" | "parziale") => {
+    if(billing.scoped&&!billing.credit)return;
     try {
       setNcLoading(true);
       const prefilled = await creaNotaCredito(doc.id, modalita);
@@ -158,7 +161,7 @@ export default function DocumentoDetail() {
    * stampa nativa del browser, che è una stampa e non un file.
    */
   const handleStampa = async (salva: boolean) => {
-    if (pdfBusy) return;
+    if (pdfBusy || (billing.scoped && doc.tipo!=="ddt" && !billing.export)) return;
     setPdfBusy(true);
     setPdfMessaggio(salva
       ? t("Preparazione del PDF…")
@@ -178,7 +181,7 @@ export default function DocumentoDetail() {
   };
 
   const handleApriPdf = async () => {
-    if (pdfBusy) return;
+    if (pdfBusy || (billing.scoped && doc.tipo!=="ddt" && !billing.export)) return;
     setPdfBusy(true);
     setPdfMessaggio(t("Apertura del documento in una nuova scheda…"));
     try {
@@ -195,6 +198,7 @@ export default function DocumentoDetail() {
   };
 
   const handleDownloadXML = async () => {
+    if (billing.scoped && doc.tipo!=="ddt" && !billing.export) return;
     try {
       await scaricaXmlFattura(doc, azienda as AnagraficaAzienda | undefined);
     } catch (err: unknown) { toast.error(t("XML non scaricato"), { description: getErrorMessage(err) }); }
@@ -213,9 +217,10 @@ export default function DocumentoDetail() {
   };
 
   const handleConvertToFattura = async () => {
+    if(billing.scoped&&(!billing.create||!billing.edit))return;
     try {
       setConvertLoading(true);
-      const newDoc = await convertiProformaInFattura(doc.id);
+      const newDoc = await convertiProformaInFattura(doc.id,billing.scoped);
       toast.success(t("Convertito in fattura"));
       navigate(`/azienda/documenti/${newDoc.id}`);
     } catch (err: unknown) { toast.error(t(getErrorMessage(err))); }
@@ -317,21 +322,21 @@ export default function DocumentoDetail() {
           </AlertDialog>
         )}
         {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="secondary" className="gap-1.5 max-md:hidden" onClick={handleDuplica}><Copy className="h-4 w-4" />{t("Duplica")}</Button>}
-        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy || (billing.scoped && doc.tipo!=="ddt" && !billing.export)} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy || (billing.scoped && doc.tipo!=="ddt" && !billing.export)} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy || (billing.scoped&&doc.tipo!=="ddt"&&!billing.export)} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
         {doc.stato !== "bozza" && (
           <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setEmailAperta(true)}><Mail className="h-4 w-4" />{t("Invia per e-mail")}</Button>
         )}
 
         {!fatturazioneEsterna && (isProforma || isPreventivo) && doc.stato !== "annullata" && (
-          <Button size="sm" onClick={handleConvertToFattura} disabled={convertLoading} className="gap-1.5">
+          <Button size="sm" onClick={handleConvertToFattura} disabled={convertLoading||(billing.scoped&&(!billing.create||!billing.edit))} className="gap-1.5">
             {convertLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             {t("Converti in Fattura")}
           </Button>
         )}
 
-        {isPreventivo && doc.stato === "emessa" && (
+        {isPreventivo && doc.stato === "emessa" && (!billing.scoped||billing.edit) && (
           <>
             <Button size="sm" onClick={() => handleStatoPreventivo("accettata")} disabled={updateMutation.isPending} className="gap-1.5">
               <CheckCircle className="h-4 w-4" /> {t("Accettato")}
@@ -377,7 +382,7 @@ export default function DocumentoDetail() {
         )}
 
         {/* Mai partita: si annulla, non si storna. Il numero torna alla serie (26/11/2026). */}
-        {!fatturazioneEsterna && maiUscita && (
+        {!fatturazioneEsterna && maiUscita && (!billing.scoped||billing.edit) && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" disabled={deleteMutation.isPending} className="gap-1.5 text-destructive hover:text-destructive">
@@ -410,6 +415,7 @@ export default function DocumentoDetail() {
       {/* La fattura verso lo SDI: fase, cosa fare, vedere l'XML, verificare, esportare. */}
       {TIPI_SDI.includes(doc.tipo) && (
         <FatturaElettronicaPannello
+          authorization={billing.scoped ? billing : undefined}
           doc={doc}
           azienda={azienda as AnagraficaAzienda | undefined}
           tipoLabel={tipoLabel}
@@ -554,13 +560,15 @@ export default function DocumentoDetail() {
           <Card>
             <CardContent className="pt-4 max-sm:p-3">
               <AllegatiFattura
+                allowDownload={!billing.scoped||doc.tipo==="ddt"||billing.export}
+                sola_lettura={billing.scoped&&doc.tipo!=="ddt"&&!billing.edit}
                 companyId={effectiveCompany?.id}
                 madre={{ documentoFiscaleId: doc.id }}
                 invioSdi={modificabile && TIPI_SDI.includes(doc.tipo) && !isProforma && !isPreventivo}
               />
               {effectiveCompany?.id && (
                 <div className="mt-4 border-t pt-4">
-                  <NoteInterneFattura tabella="documenti_fiscali" id={doc.id} companyId={effectiveCompany.id} valore={doc.note_interne} puoModificare chiaviDaAggiornare={["documenti-fiscali", "documento-fiscale"]} />
+                  <NoteInterneFattura tabella="documenti_fiscali" id={doc.id} companyId={effectiveCompany.id} valore={doc.note_interne} puoModificare={!billing.scoped||doc.tipo==="ddt"||billing.edit} chiaviDaAggiornare={["documenti-fiscali", "documento-fiscale"]} />
                 </div>
               )}
             </CardContent>

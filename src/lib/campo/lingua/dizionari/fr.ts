@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Vous pouvez envoyer le rapport de chantier enregistré sans le modifier. Les modifications sur votre appareil restent dans le brouillon.",
+  "Invia il rapportino salvato": "Envoyer le rapport de chantier enregistré",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Vous ne pouvez pas envoyer ce rapport de chantier. Le brouillon reste sur votre appareil.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Vous ne pouvez pas remplir ou modifier ce rapport de chantier. Le brouillon reste sur votre appareil.",
   "Annullare rapportino nei limiti dello stato": "Annuler un rapport de chantier si son statut le permet",

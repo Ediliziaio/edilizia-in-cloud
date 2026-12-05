@@ -11,6 +11,7 @@ import { stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
 import { emessaMaiUscita, TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import type { RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
 import { ConflittoDocumento, documentoInvariatoPerSalvataggio } from "@/lib/fatturazione/salvataggioVersionato";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 
 const DOCUMENTI_QUERY_TIMEOUT_MS = 12_000;
 // Nel listato bastano conteggi e prossima rata: gli eventuali allegati
@@ -361,9 +362,32 @@ interface CreateDocumentoInput {
 
 function useOperazioneCreazioneDocumento() {
   const companyId = useEffectiveCompanyId();
+  const billing = useBillingAuthorization(true);
   return async ({ daDdtId, daDdtIds, opzioniDdt, daTicketId, daCanone, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
     if (!companyId) throw new Error("Nessuna azienda selezionata");
     if ([daDdtId, daDdtIds, daTicketId, daCanone, copia].filter(Boolean).length > 1) throw new Error("Seleziona una sola origine per il documento");
+    const scopedFiscalCreation = billing.scoped && input.tipo !== "ddt";
+    if (scopedFiscalCreation && !(input.tipo === "nota_credito" ? billing.credit : billing.create)) throw new Error("Non hai il permesso di consultare questa sezione.");
+    if (scopedFiscalCreation && (daDdtId||daDdtIds||daTicketId||daCanone)) {
+      const {data,error}=await supabase.rpc("authorization_billing_create_source" as never,{
+        c:companyId,kind:daDdtIds?"ddts":daDdtId?"ddt":daTicketId?"ticket":"contract",
+        source:daDdtId??daTicketId??daCanone?.contrattoId??null,ids:daDdtIds??null,data:input,options:opzioniDdt??{},
+        period_start:daCanone?.dal??null,period_end:daCanone?.al??null,
+      } as never);
+      if(error)throw new Error(error.message);
+      const created=data as {id?:string;riutilizzata?:boolean}|null;
+      if(!created?.id)throw new Error("Il documento non e' stato creato");
+      return{id:created.id,riutilizzata:created.riutilizzata===true};
+    }
+    if (scopedFiscalCreation) {
+      const { data, error } = await supabase.rpc("authorization_billing_create" as never, {
+        _company: companyId, _data: input, _origin: copia?.origineId ?? null, _request: copia?.id ?? null,
+      } as never);
+      if (error) throw new Error(error.message);
+      const created = data as { id?: string; riutilizzata?: boolean } | null;
+      if (!created?.id) throw new Error("Il documento non e' stato creato");
+      return { id: created.id, riutilizzata: created.riutilizzata === true };
+    }
 
     // Ensure anagrafica_azienda exists for this company
     const { data: anaExists } = await supabase
@@ -515,6 +539,7 @@ export function useDuplicaDocumentoBozza() {
 export function useUpdateDocumento() {
   const companyId = useEffectiveCompanyId();
   const queryClient = useQueryClient();
+  const billing = useBillingAuthorization();
 
   return useMutation({
     mutationFn: async ({ id, originale, ...updates }: { id: string; originale?: DocumentoFiscale; [key: string]: unknown }) => {
@@ -522,7 +547,21 @@ export function useUpdateDocumento() {
       const version = updates.version;
       if (!Number.isSafeInteger(version) || Number(version) < 1) throw new ConflittoDocumento("Riapri il documento per leggere la versione aggiornata prima di salvare.");
 
-      const scrivi = (versione: number) => supabase
+      const scoped = billing.scoped && originale?.tipo !== "ddt";
+      if (scoped && !billing.edit) throw new Error("Non hai il permesso di consultare questa sezione.");
+      const scrivi = async (versione: number): Promise<{ data: Record<string, unknown> | null; error: { code: string; message: string } | null }> => {
+        if (scoped) {
+          const { version: _version, ...patch } = updates;
+          const response = await supabase.rpc("authorization_billing_edit" as never, { c: companyId, d: id, expected: versione, patch } as never);
+          // A scoped CAS conflict uses the same single, content-checked retry
+          // as an empty REST update when only the generated PDF changed.
+          if (response.error?.code === "PT409" && originale?.id === id && originale.company_id === companyId) return { data: null, error: null };
+          if (response.error) return { data: null, error: response.error };
+          const result = response.data as { saved?: boolean; document?: Record<string, unknown>; motivo?: string } | null;
+          if (!result?.saved || !result.document) throw new Error(result?.motivo || "Non hai il permesso di consultare questa sezione.");
+          return { data: result.document, error: null };
+        }
+        return supabase
         .from("documenti_fiscali" as never)
         .update({ ...updates, version: versione, updated_at: new Date().toISOString() } as never)
         .eq("id", id)
@@ -531,6 +570,7 @@ export function useUpdateDocumento() {
         .is("deleted_at", null)
         .select()
         .maybeSingle<Record<string, unknown>>();
+      };
 
       let { data, error } = await scrivi(Number(version));
 
@@ -571,9 +611,21 @@ export function useUpdateDocumento() {
 
 // ─── Ripristino dal cestino ──────────────────────────────────
 export function useRipristinaDocumento() {
+  const companyId = useEffectiveCompanyId();
+  const billing = useBillingAuthorization();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      if (billing.scoped) {
+        const { data: row,error: readError }=await supabase.from("documenti_fiscali").select("tipo").eq("id",id).eq("company_id",companyId!).single();
+        if(readError)throw readError;
+        if(row.tipo!=="ddt"){
+          if(!billing.edit)throw new Error("Non hai il permesso di consultare questa sezione.");
+          const {error}=await supabase.rpc("authorization_billing_restore" as never,{c:companyId,d:id} as never);
+          if(error)throw new Error(error.message);
+          return;
+        }
+      }
       const { error } = await supabase.rpc("documento_ripristina" as never, { p_documento_id: id } as never);
       if (error) throw new Error(error.message);
     },
@@ -600,6 +652,7 @@ export function useRipristinaDocumento() {
 
 export function useDeleteDocumento() {
   const companyId = useEffectiveCompanyId();
+  const billing = useBillingAuthorization();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -617,6 +670,14 @@ export function useDeleteDocumento() {
       const tipo = riga?.tipo as string | undefined;
 
       if (!stato || !tipo) throw new Error("Documento non trovato");
+
+      if (billing.scoped&&tipo!=="ddt") {
+        const draft=stato==="bozza";
+        if(!(draft?billing.remove:billing.edit))throw new Error("Non hai il permesso di consultare questa sezione.");
+        const {error}=await supabase.rpc((draft?"authorization_billing_delete_draft":"authorization_billing_annul_issued") as never,{c:companyId,d:id} as never);
+        if(error)throw new Error(error.message);
+        return;
+      }
 
       const maiUscita = emessaMaiUscita({
         tipo,
@@ -675,6 +736,7 @@ export function useDeleteDocumento() {
 export function useEmittiDocumento() {
   const companyId = useEffectiveCompanyId();
   const queryClient = useQueryClient();
+  const billing = useBillingAuthorization();
 
   return useMutation({
     // La data del documento si sceglie all'emissione: chi il 1º dicembre
@@ -695,6 +757,8 @@ export function useEmittiDocumento() {
       if (fetchErr) throw fetchErr;
 
       const d = doc as Record<string, unknown>;
+      const scoped = billing.scoped && d.tipo !== "ddt";
+      if (scoped && !billing.emit) throw new Error("Non hai il permesso di consultare questa sezione.");
       if (d.stato !== "bozza") {
         throw new Error("Solo i documenti in bozza possono essere emessi");
       }
@@ -713,7 +777,9 @@ export function useEmittiDocumento() {
       // Una sola transazione server: data italiana di oggi per le bozze senza
       // numero, poi assegnazione del progressivo. Le emesse non si ridatano e
       // i recuperi già numerati mantengono i controlli cronologici esistenti.
-      const { error: rpcErr } = dataScelta
+      const { error: rpcErr } = scoped
+        ? await supabase.rpc("authorization_billing_emit" as never, { c: companyId, d: id, emission_date: dataScelta } as never)
+        : dataScelta
         ? await supabase.rpc("documento_emetti_in_data" as never, { p_documento_id: id, p_data: dataScelta } as never)
         : await supabase.rpc("documento_emetti_oggi" as never, { p_documento_id: id } as never);
       if (rpcErr) throw new Error(rpcErr.message);

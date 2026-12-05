@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
+import { authorizationEmailNativeDatabase } from "../fixtures/authorizationEmailTestDatabase";
 import {
   authorizationMarketingEmailDatabase,
   MARKETING_CAMPAIGN as C,
@@ -41,7 +42,7 @@ async function rule(action: string, decision = "allow") {
   await as();
 }
 beforeAll(async () => {
-  db = await authorizationMarketingEmailDatabase();
+  db = await authorizationMarketingEmailDatabase({ database: await authorizationEmailNativeDatabase() });
 }, 30000);
 afterAll(async () => {
   await db?.close();
@@ -653,5 +654,99 @@ describe("marketing actions preserve tenant/native source boundaries", () => {
           ),
         ).rejects.toMatchObject({ code: "42501" });
       })(),
+  );
+});
+
+/** Live and reconstructed historical definitions differ in one recipient
+ * comment and the deliberate Europe/Rome date expression. Neither is silently
+ * normalized to the other. The real historical DDL constructs all four cores. */
+describe("marketing native source compatibility", () => {
+  it.each([false, true])(
+    "preserves source behavior and native ACL for historical=%s",
+    async (historicalSources) => {
+      type Core = {
+        name: string;
+        kind: string;
+        body: string;
+        acl: string | null;
+        owner: number;
+        definer: boolean;
+      };
+      const names = [
+        "get_email_stats_summary",
+        "get_email_stats_by_campaign",
+        "get_email_stats_by_date",
+        "get_email_campaign_recipients",
+      ];
+      const nativeRows = async (database: PGlite) =>
+        (await database.query<Core>(
+          `SELECT e.proname AS name,CASE WHEN p.oid=e.oid THEN 'entry'WHEN p.proname='commercial_raw_rpc_'||e.oid::text THEN 'raw'ELSE 'rls'END AS kind,p.prosrc AS body,p.proacl::text AS acl,p.proowner::int AS owner,p.prosecdef AS definer FROM pg_proc e JOIN pg_proc p ON(p.oid=e.oid OR p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||e.oid::text,'commercial_rls_rpc_'||e.oid::text))WHERE e.pronamespace='public'::regnamespace AND e.proname=ANY($1)ORDER BY e.proname,kind`,
+          [names],
+        )).rows;
+      const evaluate = async (database: PGlite) => {
+        const entries = (await database.query<{ name: string; oid: string }>(
+          "SELECT proname AS name,oid::text FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=ANY($1)",
+          [names],
+        )).rows;
+        const result: Record<string, Record<string, unknown>[]> = {};
+        for (const entry of entries) {
+          expect(entry.oid).toMatch(/^\d+$/);
+          result[entry.name] = (await database.query<Record<string, unknown>>(
+            `SELECT * FROM private.commercial_raw_rpc_${entry.oid}($1,$2)`,
+            [A, C],
+          )).rows;
+        }
+        return result;
+      };
+      let before: Core[] = [],
+        resultsBefore: Record<string, Record<string, unknown>[]> = {};
+      const historical = await authorizationMarketingEmailDatabase({
+        historicalSources,
+        beforeMarketing: async (database) => {
+          await database.exec("SET TIME ZONE 'UTC'");
+          await database.query(
+            "SELECT set_config('request.jwt.claim.sub',$1,false)",
+            [U],
+          );
+          await database.exec(
+            "UPDATE public.email_logs SET event_timestamp='2026-01-01T23:30:00Z'",
+          );
+          before = await nativeRows(database);
+          resultsBefore = await evaluate(database);
+        },
+      });
+      try {
+        const after = await nativeRows(historical);
+        expect(after).toHaveLength(12);
+        for (const row of before) {
+          const updated = after.find((r) =>
+            r.name === row.name && r.kind === row.kind
+          )!;
+          expect({
+            acl: updated.acl,
+            owner: updated.owner,
+            definer: updated.definer,
+          }).toEqual({ acl: row.acl, owner: row.owner, definer: row.definer });
+          if (row.kind === "entry") expect(updated.body).toBe(row.body);
+          else if (row.name !== "get_email_campaign_recipients") {
+            expect(
+              updated.body.replace(
+                "BEGIN PERFORM public.authorization_marketing_results_guard(p_company_id,false);",
+                "BEGIN",
+              ),
+            ).toBe(row.body);
+          } else {expect(updated.body).toContain(
+              row.body.trim().replace(/;\s*$/, ""),
+            );}
+        }
+        expect(await evaluate(historical)).toEqual(resultsBefore);
+        expect(resultsBefore.get_email_stats_by_date[0].date_label).toBe(
+          historicalSources ? "2026-01-02" : "2026-01-01",
+        );
+      } finally {
+        await historical.close();
+      }
+    },
+    30000,
   );
 });

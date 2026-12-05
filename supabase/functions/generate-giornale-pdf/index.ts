@@ -9,6 +9,7 @@ import { leggiAziendaDocumento } from "../_shared/aziendaDocumento.ts";
 import { leggiColoreMarchio } from "../_shared/coloreMarchioAzienda.ts";
 import { buildGiornaleHtml } from "../_shared/documentoGiornale.ts";
 import { leggiGiornateDocumento } from "../_shared/datiDocumentoGiornale.ts";
+import { workDiaryReadAllowed } from "../_shared/authorizationWorkReports.ts";
 
 interface Order {
   description: string;
@@ -71,6 +72,11 @@ Deno.serve(async (req) => {
     }
 
     // Fetch giornale entries
+    if (!await workDiaryReadAllowed(supabase, company_id, userId)) {
+      return new Response(JSON.stringify({ error: "Non autorizzato: accesso negato" }), {
+        status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
     let giornate;
     try {
       giornate = await leggiGiornateDocumento(supabase, {

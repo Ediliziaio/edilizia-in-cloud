@@ -1,3 +1,4 @@
+import { assertSmsSend, SmsActionDenied, SmsAuthorizationUnavailable } from "../_shared/authorizationSms.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { getCompanyBillingConfig } from "../_shared/billingConfig.ts";
@@ -334,15 +335,16 @@ Deno.serve(async (req) => {
         );
       }
 
+      await assertSmsSend(adminClient, contact.company_id, userId);
+      // Preserve the verified user JWT through the provider boundary.
       // Send SMS via Telnyx proxy
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-      const cronKey = Deno.env.get("INTERNAL_CRON_SECRET") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
       try {
         const smsRes = await fetch(`${supabaseUrl}/functions/v1/telnyx-proxy`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "x-cron-secret": cronKey,
+            "Authorization": authHeader,
           },
           body: JSON.stringify({
             action: "send_sms",
@@ -355,6 +357,7 @@ Deno.serve(async (req) => {
           }),
         });
         const smsResult = await smsRes.json();
+        if (smsRes.status === 403 || smsRes.status === 503) return new Response(JSON.stringify({ error: smsResult?.error }), { status: smsRes.status, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
         if (!smsRes.ok || smsResult?.error) {
           status = "failed";
           errorDetail = smsResult?.error || `HTTP ${smsRes.status}`;
@@ -400,6 +403,7 @@ Deno.serve(async (req) => {
       }
     );
   } catch (err: unknown) {
+    if (err instanceof SmsActionDenied || err instanceof SmsAuthorizationUnavailable) return new Response(JSON.stringify({ error: err.message }), { status: err instanceof SmsActionDenied ? 403 : 503, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } });
     return new Response(
       JSON.stringify({ error: getErrorMessage(err) }),
       { status: 500, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }

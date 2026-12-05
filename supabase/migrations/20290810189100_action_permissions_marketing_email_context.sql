@@ -137,16 +137,16 @@ DO $native$
 DECLARE target record;entry oid;found integer;core record;body text;definition text;native_body text;
 BEGIN
  FOR target IN SELECT * FROM(VALUES
- ('get_email_stats_summary','2437c37d88c2a0ac76ba308d3aeea0f1','authorization_marketing_stats_summary'),
- ('get_email_stats_by_campaign','a00b3a513a4d419622ac756e5d97243a','authorization_marketing_stats_by_campaign'),
- ('get_email_stats_by_date','30749cd50ed102b052e4f0bda1aeada6','authorization_marketing_stats_by_date'),
- ('get_email_campaign_recipients','30554ff00e8bd4c6ae40ddae82f66b4c','authorization_marketing_campaign_recipients')
- )t(name,hash,api)LOOP
+ ('get_email_stats_summary',ARRAY['2437c37d88c2a0ac76ba308d3aeea0f1'],'authorization_marketing_stats_summary'),
+ ('get_email_stats_by_campaign',ARRAY['a00b3a513a4d419622ac756e5d97243a'],'authorization_marketing_stats_by_campaign'),
+ ('get_email_stats_by_date',ARRAY['30749cd50ed102b052e4f0bda1aeada6','56137e874550c63999e268a9f669d53f'],'authorization_marketing_stats_by_date'),
+ ('get_email_campaign_recipients',ARRAY['30554ff00e8bd4c6ae40ddae82f66b4c','379ecc65d94de3d92452d8b8f93a4f49'],'authorization_marketing_campaign_recipients')
+ )t(name,hashes,api)LOOP
  SELECT min(p.oid::bigint)::oid,count(*)INTO entry,found FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=target.name;
  IF found<>1 THEN RAISE EXCEPTION 'Campaign result signature drift: %',target.name USING ERRCODE='55000';END IF;
  found:=0;
  FOR core IN SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid)definition,p.prosecdef,l.lanname
- FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE md5(p.prosrc)=target.hash
+ FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE md5(p.prosrc)=ANY(target.hashes)
  AND(p.oid=entry OR p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text))LOOP
  found:=found+1;
  IF core.lanname='plpgsql'THEN
@@ -158,6 +158,15 @@ BEGIN
  IF target.name='get_email_campaign_recipients'THEN
  -- The new finite API uses the verified active-company/MCA eligibility above,
  -- rather than the historical primary-profile-only membership alternative.
+ -- Two exact sources: the historical form contains the one documented
+ -- profile comment. Preserve all remaining SQL, including timezone variants.
+ native_body:=replace(native_body,$member$    AND (
+      public.has_role(auth.uid(), 'super_admin'::public.app_role)
+      OR p_company_id IN (
+        -- profiles (user_roles non ha company_id; riferimento ambiguo col join)
+        SELECT pr.company_id FROM public.profiles pr WHERE pr.id = auth.uid()
+      )
+    )$member$,'');
  native_body:=replace(native_body,$member$    AND (
       public.has_role(auth.uid(), 'super_admin'::public.app_role)
       OR p_company_id IN (

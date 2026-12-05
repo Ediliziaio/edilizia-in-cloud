@@ -1,6 +1,9 @@
 import type { Permissions } from "@/hooks/usePermissions";
-import { canEnterOrderList } from "./orderAccess";
+import { canEnterOrderList, canEnterOrderConsultation } from "./orderAccess";
 import { canEnterLedger } from "./ledgerAccess";
+import { canEnterWorkDiary } from "./workReportAccess";
+import { canEnterBilling } from "./billingAccess";
+import { canEnterSms, smsLanding } from "./smsAccess";
 import {
   canEnterEmail,
   canEnterEmailConfirmations,
@@ -11,6 +14,23 @@ import {
 } from "./emailAccess";
 
 const pathname = (url: string) => url.split(/[?#]/)[0].replace(/\/$/, "");
+/** A journal-only grant needs a destination without granting the Orders page.
+ * Existing users keep the journal inside their usual Reports tab. */
+export function standaloneWorkDiary(p: Permissions): boolean {
+  return (
+    p.actionPolicy?.actions["can_view_giornale_lavori.1"]?.decision ===
+      "allow" &&
+    canEnterWorkDiary(p) &&
+    !canEnterOrderConsultation(p)
+  );
+}
+/** A queried sidebar tab can have a narrower native permission than its hub. */
+export function sidebarDestinationAccess(
+  url: string,
+  p: Permissions,
+): boolean | undefined {
+  return /[?#]/.test(url) ? undefined : actionDestinationAccess(url, p);
+}
 /** Navigation only: the destination's existing server checks remain mandatory. */
 export function emailHomeUrl(p: Permissions): string | undefined {
   if (canEnterEmail(p)) return "/azienda/email";
@@ -29,6 +49,13 @@ export function actionDestinationAccess(
       return canEnterOrderList(p);
     case "/azienda/prima-nota":
       return canEnterLedger(p);
+    case "/azienda/giornale-lavori":
+      return canEnterWorkDiary(p);
+    case "/azienda/sms":
+    case "/azienda/sms-marketing":
+      return canEnterSms(p);
+    case "/azienda/documenti":
+      return canEnterBilling(p);
     case "/azienda/email":
       return emailHomeUrl(p) !== undefined;
     case "/azienda/marketing/email":
@@ -38,6 +65,13 @@ export function actionDestinationAccess(
   }
 }
 export function actionDestinationUrl(url: string, p: Permissions): string {
+  if (
+    ["/azienda/sms", "/azienda/sms-marketing"].includes(pathname(url)) &&
+    !p.canViewSmsMarketing
+  ) {
+    const landing = smsLanding(p);
+    if (landing) return `/azienda/sms?tab=${landing}`;
+  }
   if (
     pathname(url) === "/azienda/marketing/email" &&
     marketingEmailLanding(p) === "statistiche"

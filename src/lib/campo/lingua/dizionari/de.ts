@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Du kannst den gespeicherten Arbeitsbericht unverändert senden. Änderungen auf dem Gerät bleiben im Entwurf.",
+  "Invia il rapportino salvato": "Gespeicherten Arbeitsbericht senden",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Du kannst diesen Arbeitsbericht nicht senden. Der Entwurf bleibt auf dem Gerät.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Du kannst diesen Arbeitsbericht nicht erstellen oder bearbeiten. Der Entwurf bleibt auf dem Gerät.",
   "Annullare rapportino nei limiti dello stato": "Arbeitsbericht bei zulässigem Status stornieren",

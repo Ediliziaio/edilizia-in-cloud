@@ -1,3 +1,4 @@
+import { installWorkReportTransport } from "../helpers/workReportTransport";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DbMinimo } from "../helpers/edgeFinto";
 import { creaRapportino } from "../../../supabase/functions/whatsapp-ai-processor/tools/operaio/crea_rapportino";
@@ -13,6 +14,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-07T16:00:00Z"));
   db = new DbMinimo();
+  installWorkReportTransport(db);
   db.tabelle.orders = [{ id: "order", company_id: "company", order_code: "TEST-01", description: "Cantiere test" }];
   db.tabelle.order_campo_assignments = [{ order_id: "order", company_id: "company", user_id: "user" }];
   db.rpcs.whatsapp_contesto_rapportino = ({ p_company, p_user, p_order }) =>

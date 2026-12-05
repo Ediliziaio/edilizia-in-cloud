@@ -94,10 +94,14 @@ function prendiTurno() {
 function eseguiTsc() {
   const gia = process.env.TYPECHECK_OUTPUT_FILE;
   if (gia) return readFileSync(gia, "utf8");
+  // Local opt-in reuses TypeScript's dependency-aware semantic cache. CI keeps
+  // its fresh full check; both paths compare every diagnostic with the baseline.
+  const cache = !process.env.CI && process.env.TYPECHECK_INCREMENTAL_CACHE;
   try {
     execFileSync(
       process.execPath,
-      [COMPILATORE, "--noEmit", "-p", "tsconfig.app.json", "--incremental", "false", "--pretty", "false"],
+      [COMPILATORE, "--noEmit", "-p", "tsconfig.app.json", "--incremental", cache ? "true" : "false", "--pretty", "false",
+        ...(cache ? ["--tsBuildInfoFile", cache] : [])],
       { cwd: RADICE, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
         // 14 GB: il 24/11/2026, con l'app passata a t(), tsc usava 12,4 GB anche senza i dizionari e andava in
         // crash a 12. ubuntu-latest ha 16 GB: ne restano 2 al sistema.

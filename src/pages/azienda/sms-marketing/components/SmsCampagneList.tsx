@@ -28,9 +28,10 @@ import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export function SmsCampagneList() {
   const t = useT();
-  const { campagne, isLoading, avvia, annulla, isAvviando, isAnnullando } = useSmsCampagne();
+  const { campagne, isLoading, avvia, annulla, isAvviando, isAnnullando, canPrepare, canSend, canReadResults } = useSmsCampagne();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [detailCampagna, setDetailCampagna] = useState<SmsCampagna | null>(null);
+  const visibleDetail = detailCampagna ? campagne.find((c) => c.id === detailCampagna.id) : null;
   const [avviandoId, setAvviandoId] = useState<string | null>(null);
   const [annullandoId, setAnnullandoId] = useState<string | null>(null);
 
@@ -56,7 +57,7 @@ export function SmsCampagneList() {
       <div className="flex justify-end">
         <Sheet open={newSheetOpen} onOpenChange={setNewSheetOpen}>
           <SheetTrigger asChild>
-            <Button size="sm">
+            <Button size="sm" disabled={!canPrepare}>
               <Plus className="h-4 w-4 mr-1" /> {t("Nuova campagna")}
             </Button>
           </SheetTrigger>
@@ -89,7 +90,7 @@ export function SmsCampagneList() {
                     <SmsStatsBadge stato={c.stato} />
                   </div>
                   <p className="text-xs text-muted-foreground truncate mb-2">{c.messaggio}</p>
-                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                  {canReadResults && <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                     <span>{t("📤 {inviati} inviati", { inviati: c.inviati.toLocaleString(intlCampo()) })}</span>
                     <span>{t("✅ {consegnati} consegnati", { consegnati: c.consegnati.toLocaleString(intlCampo()) })}</span>
                     {c.errori > 0 && <span className="text-destructive">{t("❌ {errori} errori", { errori: c.errori.toLocaleString(intlCampo()) })}</span>}
@@ -97,10 +98,10 @@ export function SmsCampagneList() {
                       <span>💶 {new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }).format(c.costo_totale)}</span>
                     )}
                     <span>{format(new Date(c.created_at), "d MMM yyyy", { locale: dateFnsCampo() })}</span>
-                  </div>
+                  </div>}
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  {(c.stato === "bozza" || c.stato === "pianificata") && (
+                  {canSend && (c.stato === "bozza" || c.stato === "pianificata") && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button variant="outline" size="sm" className="h-7 text-xs gap-1" disabled={isAvviando && avviandoId === c.id}>
@@ -123,7 +124,7 @@ export function SmsCampagneList() {
                       </AlertDialogContent>
                     </AlertDialog>
                   )}
-                  {c.stato === "in_corso" && (
+                  {canSend && c.stato === "in_corso" && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button variant="outline" size="sm" className="h-7 text-xs gap-1 text-destructive hover:text-destructive" disabled={isAnnullando && annullandoId === c.id}>
@@ -151,6 +152,7 @@ export function SmsCampagneList() {
                     variant="ghost"
                     size="sm"
                     className="h-7 text-xs"
+                    disabled={!canReadResults}
                     onClick={() => setDetailCampagna(c)}
                   >
                     <BarChart3 className="h-3 w-3 mr-1" /> {t("Log")}
@@ -163,13 +165,13 @@ export function SmsCampagneList() {
       )}
 
       {/* Detail sheet */}
-      <Sheet open={!!detailCampagna} onOpenChange={(o) => { if (!o) setDetailCampagna(null); }}>
+      <Sheet open={canReadResults && !!visibleDetail} onOpenChange={(o) => { if (!o) setDetailCampagna(null); }}>
         <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
           <SheetHeader>
             <SheetTitle>{t("Dettaglio campagna")}</SheetTitle>
           </SheetHeader>
           <div className="mt-4">
-            {detailCampagna && <SmsCampagnaDetail campagna={detailCampagna} />}
+            {canReadResults && visibleDetail && <SmsCampagnaDetail campagna={visibleDetail} />}
           </div>
         </SheetContent>
       </Sheet>

@@ -623,7 +623,6 @@ export default function CampaignSendSettings() {
                   <div className="space-y-2">
                     <Label className="text-xs">{tr("Oggetto variante A")}</Label>
                     <Input
-                      disabled={!access.edit}
                       value={subject} disabled className="h-8 text-xs bg-muted/50" />
                   </div>
                   <div className="space-y-2">

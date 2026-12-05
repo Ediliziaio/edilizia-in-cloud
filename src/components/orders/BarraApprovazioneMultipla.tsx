@@ -8,6 +8,7 @@ import { CheckCircle2, Loader2, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { approvaRapportini, type EsitoApprovazione } from "@/lib/campo/approvaMolti";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -25,6 +26,7 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
   const { canViewCosts } = usePermissions();
+  const authorization=useWorkReportAuthorization();
   const [avanzamento, setAvanzamento] = useState<{ fatti: number; totale: number } | null>(null);
   const [esiti, setEsiti] = useState<{ esiti: EsitoApprovazione[]; fermato: boolean; nomi: Map<string, string> } | null>(null);
   const fermo = useRef(false);
@@ -41,7 +43,7 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }
     // Uno alla volta: «Ferma» ha effetto prima del prossimo, quello in corso si conclude.
     for (const r of lotto) {
       if (fermo.current) break;
-      const [esito] = await approvaRapportini({ companyId, userId: user.id, mostraCosti: canViewCosts }, [{ id: r.id, orderId: r.orderId }]);
+      const [esito] = await approvaRapportini({ companyId, userId: user.id, mostraCosti: canViewCosts,granular:authorization.explicit("approve") }, [{ id: r.id, orderId: r.orderId }]);
       fatti.push(esito);
       setAvanzamento({ fatti: fatti.length, totale: lotto.length });
     }

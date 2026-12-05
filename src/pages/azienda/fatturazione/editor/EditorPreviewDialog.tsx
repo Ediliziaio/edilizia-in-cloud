@@ -14,12 +14,13 @@ import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
+  exportAllowed?:boolean;
   state: EditorState;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
+export function EditorPreviewDialog({ state, open, onOpenChange,exportAllowed=true }: Props) {
   const t = useT();
   const { data: azienda } = useAnagraficaAzienda();
   const { effectiveCompany } = useAuth();
@@ -31,6 +32,7 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
   const mostraXml = vista === "xml" && xmlDisponibile;
 
   const handlePrint = useCallback(() => {
+    if(!exportAllowed)return;
     const el = previewRef.current;
     if (!el) return;
     const printWindow = window.open("", "_blank");
@@ -53,10 +55,10 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
     </style></head><body>${el.innerHTML}</body></html>`);
     printWindow.document.close();
     printWindow.onload = () => { printWindow.print(); };
-  }, []);
+  }, [exportAllowed]);
 
   const handleDownloadPDF = useCallback(async () => {
-    if (!state.id) return;
+    if (!state.id||!exportAllowed) return;
     setPdfLoading(true);
     try {
       await downloadNativePDF(state.id, state.numero || undefined);
@@ -66,7 +68,7 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
     } finally {
       setPdfLoading(false);
     }
-  }, [state.id, state.numero]);
+  }, [state.id, state.numero,exportAllowed]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,7 +94,7 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
               </div>
             )}
             {!mostraXml && <>
-              <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Button variant="outline" size="sm" onClick={handlePrint} disabled={!exportAllowed}>
                 <Printer className="h-3 w-3 mr-1.5" />
                 {t("Stampa")}
               </Button>
@@ -101,7 +103,7 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
                 size="sm"
                 aria-label={t("Apri PDF per la stampa")}
                 onClick={handleDownloadPDF}
-                disabled={pdfLoading || !state.id}
+                disabled={pdfLoading || !state.id || !exportAllowed}
               >
                 {pdfLoading ? (
                   <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />

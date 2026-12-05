@@ -1,3 +1,4 @@
+import { inheritedWorkReportReceipt } from "../helpers/workReportTransport";
 import "fake-indexeddb/auto";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
 import { changeFormControl } from "@/test/helpers/changeFormControl";
@@ -62,6 +63,7 @@ vi.mock("@tanstack/react-query", () => ({
   }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  rpc: async (_name:string,args:Record<string,unknown>)=>inheritedWorkReportReceipt("worker",args),
   from: (table: string) => {
     const result = { data: table === "campo_rapportini" ? { id: "report" } : {}, error: null as Error | null };
     let ricevuta = false;

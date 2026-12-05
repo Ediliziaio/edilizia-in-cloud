@@ -9,6 +9,7 @@ export default defineConfig({
       "src/test/logic/actionPermissionsOrders.test.ts",
       "src/test/logic/actionPermissionsOrderRelated.test.ts",
       "src/test/logic/actionPermissionsOrderMoney.test.ts",
+      "src/test/logic/actionPermissionsWorkReports.test.ts",
     ],
   },
   resolve: {

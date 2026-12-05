@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { leggiPaginaGiornale } from "@/hooks/useGiornaliPeriodo";
 import { useGPS } from "@/hooks/useGPS";
 import { toast } from "sonner";
@@ -147,7 +148,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const canEditGiornale = permissions.isAdmin || permissions.canEditGiornaleLavori;
+  const reportAuthorization = useWorkReportAuthorization();
+  const canEditGiornale = reportAuthorization.journal && (permissions.isAdmin || permissions.canEditGiornaleLavori);
   const isMobile = useIsMobile();
   /** Il rapportino che si sta per cancellare, in attesa di conferma. */
   const [daCancellare, setDaCancellare] = useState<any | null>(null);
@@ -205,7 +207,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       if (error) throw error;
       return data || [];
     },
-    enabled: !!companyId,
+    enabled: reportAuthorization.journal && !!companyId,
   });
   const orders = rawOrders.filter((o: any) => o?.id && typeof o.id === "string" && o.id.length > 0);
 
@@ -229,7 +231,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       }
       return data || [];
     },
-    enabled: !!companyId,
+    enabled: reportAuthorization.journal && !!companyId,
   });
 
   // Le foto già salvate del report in correzione: si vedono e, con il permesso di modifica, si tolgono.
@@ -280,7 +282,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       if (error) throw error;
       return (data ?? []) as unknown as Array<RapportinoPresenze & { autore?: { first_name?: string | null; last_name?: string | null } | null }>;
     },
-    enabled: sheetOpen && !!companyId && !!orderDelGiorno && !!formData.data_lavori,
+    enabled: reportAuthorization.journal && sheetOpen && !!companyId && !!orderDelGiorno && !!formData.data_lavori,
   });
   const personeGiorno = personeDelGiorno(
     rapportiniGiorno,
@@ -302,7 +304,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       if (error) throw error;
       return data as RigaGiornale | null;
     },
-    enabled: nuovaPagina && !!companyId && !!selectedOrderId && !!formData.data_lavori,
+    enabled: reportAuthorization.journal && nuovaPagina && !!companyId && !!selectedOrderId && !!formData.data_lavori,
   });
   const paginaGiaScritta: RigaGiornale | undefined = nuovaPagina
     ? paginaDelGiorno(entries as RigaGiornale[], selectedOrderId, formData.data_lavori) ?? paginaEsistente ?? undefined
@@ -320,7 +322,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       if (error) throw new Error(messaggioErroreGiornale(error));
       return (data ?? []) as Annotazione[];
     },
-    enabled: sheetOpen && !!editingId && regole.stato === "firmata",
+    enabled: reportAuthorization.journal && sheetOpen && !!editingId && regole.stato === "firmata",
   });
 
   const { data: eventiPagina = [] } = useQuery({
@@ -333,7 +335,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       if (error) throw new Error(messaggioErroreGiornale(error));
       return (data ?? []) as EventoGiornale[];
     },
-    enabled: sheetOpen && !!editingId,
+    enabled: reportAuthorization.journal && sheetOpen && !!editingId,
   });
   // Validi solo per il cantiere e il giorno per cui sono stati preparati.
   const propostiValidi = eventiProposti?.orderId === orderDelGiorno && eventiProposti.data === formData.data_lavori ? eventiProposti.eventi : [];
@@ -854,6 +856,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
     }
   };
 
+  if (reportAuthorization.loading) return <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Caricamento…")}</p>;
+  if (!reportAuthorization.journal) return <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Non hai il permesso di consultare il giornale dei lavori.")}</p>;
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
   const Titolo = orderIdFisso ? "h2" : "h1";

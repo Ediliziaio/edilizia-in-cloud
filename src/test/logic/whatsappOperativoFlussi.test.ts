@@ -47,7 +47,7 @@ type Row = Record<string, unknown>;
 
 function ambiente(tabelle: Record<string, Row[]>) {
   const writes = vi.fn();
-  const rpc = vi.fn().mockResolvedValue({ data: { persone, solo_ore: false, solo_timbratura: false, giorni_indietro: 7 }, error: null });
+  const rpc = vi.fn(async (_name: string, _args: Row): Promise<{data: unknown; error: {code:string}|null}> => ({ data: { persone, solo_ore: false, solo_timbratura: false, giorni_indietro: 7 }, error: null }));
   const upload = vi.fn().mockResolvedValue({ data: {}, error: null });
   const db = {
     rpc,
@@ -94,6 +94,16 @@ function ambiente(tabelle: Record<string, Row[]>) {
       return q;
     },
   };
+  rpc.mockImplementation(async (name: string, args: Row): Promise<{data: unknown; error: {code:string}|null}> => {
+    if (name !== "authorization_work_report_whatsapp_save") return { data: { persone, solo_ore: false, solo_timbratura: false, giorni_indietro: 7 }, error: null };
+    const patch = args._patch as Row;
+    if (args._id) {
+      let query = db.from("campo_rapportini").update({ ...patch, source: "whatsapp" }).eq("id", args._id).eq("company_id", args._company).eq("user_id", args._actor).eq("order_id", args._order).in("stato",["bozza","rifiutato"]);
+      query = args._expected_updated_at == null ? query.is("updated_at",null) : query.eq("updated_at",args._expected_updated_at);
+      return await query.select().maybeSingle();
+    }
+    return await db.from("campo_rapportini").insert({ ...patch, source: "whatsapp", company_id: args._company, user_id: args._actor, order_id: args._order }).select().single();
+  });
   const ctx = {
     supabase: db, company_id: "azienda", user_id: "utente", employee_id: "e1",
     waNumberId: "linea", phone: "393331234567", sessionId: null, kind: "operaio",

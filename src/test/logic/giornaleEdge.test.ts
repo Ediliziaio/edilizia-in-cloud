@@ -42,6 +42,7 @@ const firmata = { id: "g1", company_id: "az", order_id: "o1", data_lavori: "2026
 function dbPagina(pagina: Record<string, unknown> = firmata, puo: unknown = true): DbFinto {
   const db = new DbFinto({ giornale_lavori: [pagina], giornale_invii_dl: [], orders: [{ id: "o1", company_id: "az", customer_id: "cli", description: "Villa", order_code: "C1" }] });
   db.rispostaRpc.puo_modificare_giornale = puo;
+  db.rispostaRpc.authorization_work_diary_service_check = true;
   return db;
 }
 
@@ -50,6 +51,12 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("giornale-invia-dl", () => {
   const corpo = { giornale_id: "g1", email: "dl@studio.it", conferma: true };
+  it("nega il nuovo deny di consultazione prima di creare il link o inviare email",async()=>{
+    const db=dbPagina();db.rispostaRpc.authorization_work_diary_service_check=false;rete(db);
+    const response=await(await gestore("giornale-invia-dl"))(post(corpo));
+    expect(response.status).toBe(403);expect(condiviso.invia).not.toHaveBeenCalled();expect(db.tabelle.giornale_invii_dl).toEqual([]);
+    expect(db.chiamateRpc).toContainEqual({nome:"authorization_work_diary_service_check",args:{_company:"az",_actor:"u1"}});
+  });
 
   it("401 senza login", async () => {
     const db = dbPagina(); rete(db);
@@ -193,6 +200,12 @@ describe("giornale-foto-cliente", () => {
 });
 
 describe("generate-giornale-pdf", () => {
+  it("nega l'esportazione per un attore verificato con consultazione esplicitamente negata",async()=>{
+    const db=new DbFinto({user_roles:[{user_id:"u1",role:"company_staff"}],giornale_lavori:[firmata]});
+    db.rispostaRpc.authorization_work_diary_service_check=false;rete(db);
+    expect((await(await gestore("generate-giornale-pdf"))(post({company_id:"az"}))).status).toBe(403);
+    expect(db.chiamateRpc).toContainEqual({nome:"authorization_work_diary_service_check",args:{_company:"az",_actor:"u1"}});
+  });
   it("il cliente del portale, anche con l'azienda giusta nel profilo, non scarica il giornale", async () => {
     const db = new DbFinto({ user_roles: [{ user_id: "cli", role: "customer" }], giornale_lavori: [] });
     rete(db, "cli");
@@ -208,6 +221,7 @@ describe("generate-giornale-pdf", () => {
       campo_rapportini: [{ id: "r1", company_id: "az", order_id: "o1", data_lavoro: "2026-11-05", stato: "approvato", user_id: "u2", ore_lavorate: 8 }],
       profiles: [{ id: "u1", first_name: "Tito", last_name: "Lare" }, { id: "u2", first_name: "Mario", last_name: "Rossi" }],
     });
+    db.rispostaRpc.authorization_work_diary_service_check=true;
     rete(db);
     const r = await (await gestore("generate-giornale-pdf"))(post({ company_id: "az" }));
     expect(r.status).toBe(200);

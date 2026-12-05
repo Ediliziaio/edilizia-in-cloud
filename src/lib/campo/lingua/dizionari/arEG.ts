@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "تقدر تبعت تقرير الشغل المحفوظ من غير ما تعدّله. التغييرات اللي على الجهاز هتفضل في المسودة.",
+  "Invia il rapportino salvato": "ابعت تقرير الشغل المحفوظ",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تبعت تقرير الشغل ده. المسودة هتفضل على الجهاز.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تملا أو تعدّل تقرير الشغل ده. المسودة هتفضل على الجهاز.",
   "Annullare rapportino nei limiti dello stato": "إلغاء تقرير الشغل لو حالته تسمح",

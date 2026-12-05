@@ -13,7 +13,7 @@ const eur = (n: number) => n.toLocaleString(intlCampo(), {style:"currency",curre
 interface Props extends LaborReviewRequest {
   busy: boolean; onClose: () => void;
   onInspect?: (reportId: string) => void;
-  onApprove: (fingerprint: string, acknowledged: boolean) => void;
+  onApprove?: (fingerprint: string, acknowledged: boolean) => void;
   /** Rifiuta dallo stesso popup, dopo aver letto i dettagli. */
   onReject?: () => void;
   /** Precedente/Successivo quando il popup scorre un elenco. */
@@ -98,9 +98,9 @@ export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReje
         <Button variant="outline" className="max-md:hidden" disabled={busy || query.isFetching} onClick={() => { setAcknowledgedFingerprint(null); void query.refetch(); }}>{t("Aggiorna controllo")}</Button>
         <Button variant="outline" className={onReject ? "hidden" : undefined} disabled={busy} onClick={onClose}>{t("Annulla")}</Button>
         {onReject && <Button variant="destructive" disabled={busy} onClick={onReject}>{t("Rifiuta")}</Button>}
-        <Button disabled={!ready || busy} onClick={() => review && onApprove(review.fingerprint, acknowledged)}>
+        {onApprove && <Button disabled={!ready || busy} onClick={() => review && onApprove(review.fingerprint, acknowledged)}>
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}{t("Conferma approvazione")}
-        </Button>
+        </Button>}
       </DialogFooter>
     </DialogContent>
   </Dialog>;

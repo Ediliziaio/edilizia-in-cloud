@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
 import { notifyRapportinoPdf } from "@/lib/campo/rapportinoPdf";
 import { messaggioApprovazione } from "@/lib/campo/erroreApprovazione";
 import { messaggioAnnullamento } from "@/lib/campo/erroreAnnullamento";
@@ -26,20 +28,25 @@ const chiaveAnteprima = (id?: string, updatedAt?: string) => ["rapportino-antepr
 export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?: () => void; onRifiutato?: () => void; onAnnullato?: () => void } = {}) {
   const t = useT();
   const qc = useQueryClient();
-  const { role, effectiveCompany, user } = useAuth();
+  const { role, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const { canEditOrders, canViewCosts } = usePermissions();
-  const canApprove = canEditOrders && (role === "company_admin" || role === "company_staff" || role === "super_admin");
+  const authorization = useWorkReportAuthorization();
+  const nativeCanApprove = canEditOrders && (role === "company_admin" || role === "company_staff" || role === "super_admin");
+  const canApprove = authorization.approve();
+  const canReject = authorization.reject();
+  const puoApprovare = authorization.approve;
+  const puoRifiutare = authorization.reject;
   // Il proprio rapportino lo decide un altro dell'ufficio (salvo il titolare): come nel database.
   const puoDecidereSu = (autore: string | null | undefined) =>
-    canApprove && (role === "company_admin" || role === "super_admin" || !autore || autore !== user?.id);
+    (puoApprovare(autore) || puoRifiutare(autore));
 
   const approvaMutation = useMutation({
     mutationFn: async ({rapportinoId, fingerprint, acknowledged}: {rapportinoId: string; fingerprint: string; acknowledged: boolean}) => {
       if (!canApprove || !companyId) throw new Error(t("Non hai il permesso di approvare rapportini"));
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error(t("Sessione scaduta, riaccedi"));
-      await approvaUnRapportino({ companyId, userId: user.id, mostraCosti: canViewCosts }, rapportinoId, orderId, { fingerprint, acknowledged }, t);
+      await approvaUnRapportino({ companyId, userId: user.id, mostraCosti: canViewCosts,granular:authorization.explicit("approve") }, rapportinoId, orderId, { fingerprint, acknowledged }, t);
 
       // L'avanzamento delle fasi dichiarate lo applica il database nella stessa operazione
       // dell'approvazione (trigger campo_rapportino_avanzamento_approvato): o tutto o niente.
@@ -56,8 +63,10 @@ export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?:
 
   const rifiutaMutation = useMutation({
     mutationFn: async ({ id, motivo, originale: original }: { id: string; motivo: string; originale?: Originale }) => {
-      if (!canApprove || !companyId) throw new Error(t("Non hai il permesso di rifiutare rapportini"));
+      if (!canReject || !companyId) throw new Error(t("Non hai il permesso di rifiutare rapportini"));
+      if (authorization.reasonRequired && !motivo.trim()) throw new Error(t("Indica il motivo del rifiuto del rapportino."));
       if (!original || (original.stato ?? (original.approvato ? "approvato" : "inviato")) !== "inviato") throw new Error(t("Rapportino cambiato: ricarica prima di rifiutare"));
+      if(authorization.explicit("reject")){await workReportOfficeCommand(id,"reject",original.updated_at??null,{reason:motivo});return;}
       const rejectionQuery = supabase
         .from("campo_rapportini")
         .update({
@@ -86,7 +95,8 @@ export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?:
 
   const annullaMutation = useMutation({
     mutationFn: async ({ id, updatedAt, motivo, anteprima }: { id: string; updatedAt: string; motivo: string; anteprima?: string }) => {
-      if (!canApprove) throw new Error(t("Non hai il permesso di annullare rapportini"));
+      if (!nativeCanApprove && !authorization.explicit("annul")) throw new Error(t("Non hai il permesso di annullare rapportini"));
+      if(authorization.explicit("annul")){await workReportOfficeCommand(id,"annul",updatedAt,{reason:motivo,preview:anteprima});return;}
       const args = { p_id: id, p_updated_at: updatedAt, p_motivo: motivo.trim() };
       const { error } = anteprima
         ? await supabase.rpc("campo_rapportino_conferma_annullo", { ...args, p_anteprima: anteprima })
@@ -107,7 +117,7 @@ export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?:
     },
   });
 
-  return { canApprove, puoDecidereSu, approvaMutation, rifiutaMutation, annullaMutation };
+  return { canApprove, canReject, nativeCanApprove, puoApprovare, puoRifiutare, puoAnnullare:authorization.annul, puoCorreggere:authorization.correct, puoDecidereSu, reasonRequired:authorization.reasonRequired, approvaMutation, rifiutaMutation, annullaMutation };
 }
 
 /** Annullare è definitivo: il motivo è obbligatorio e resta sul rapportino. */
@@ -145,12 +155,14 @@ export function AnnullaRapportinoDialog({ motivo, onMotivo, busy, onClose, onCon
   onConferma: (versione?: string) => void; elimina?: boolean; rapportino?: { id: string; updatedAt: string };
 }) {
   const t = useT();
+  const authorization=useWorkReportAuthorization();
   const anteprima = useQuery({
     queryKey: chiaveAnteprima(rapportino?.id, rapportino?.updatedAt),
     enabled: !elimina && !!rapportino,
     retry: false,
     queryFn: async () => {
       if (!rapportino) throw new Error(t("Rapportino non disponibile"));
+      if(authorization.explicit("annul"))return await workReportOfficeCommand(rapportino.id,"annul_preview",rapportino.updatedAt) as unknown as AnteprimaRevoca;
       const { data, error } = await supabase.rpc("campo_rapportino_anteprima_annullo", {
         p_id: rapportino.id, p_updated_at: rapportino.updatedAt,
       });
@@ -217,8 +229,8 @@ export function AnnullaRapportinoDialog({ motivo, onMotivo, busy, onClose, onCon
   );
 }
 
-export function RifiutaRapportinoDialog({ motivo, onMotivo, busy, onClose, onConferma }: {
-  motivo: string; onMotivo: (v: string) => void; busy: boolean; onClose: () => void; onConferma: () => void;
+export function RifiutaRapportinoDialog({ motivo, onMotivo, busy, onClose, onConferma, required=false }: {
+  motivo: string; onMotivo: (v: string) => void; busy: boolean; onClose: () => void; onConferma: () => void; required?:boolean;
 }) {
   const t = useT();
   return (
@@ -229,7 +241,7 @@ export function RifiutaRapportinoDialog({ motivo, onMotivo, busy, onClose, onCon
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">
-            {t("Specifica il motivo del rifiuto (opzionale). Il tecnico verrà notificato.")}
+            {t(required ? "Indica il motivo del rifiuto del rapportino." : "Specifica il motivo del rifiuto (opzionale). Il tecnico verrà notificato.")}
           </p>
           <Textarea
             placeholder={t("Es: Descrizione insufficiente, mancano le foto del cantiere...")}
@@ -240,7 +252,7 @@ export function RifiutaRapportinoDialog({ motivo, onMotivo, busy, onClose, onCon
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>{t("Annulla")}</Button>
-          <Button variant="destructive" onClick={onConferma} disabled={busy}>
+          <Button variant="destructive" onClick={onConferma} disabled={busy || (required && !motivo.trim())}>
             {busy ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <X className="h-3 w-3 mr-1" />}
             {t("Conferma rifiuto")}
           </Button>
@@ -262,14 +274,14 @@ export function ApprovaRapportinoPopup({ orderId, reportId, originale, testata, 
   const [rifiuta, setRifiuta] = useState(false);
   const [motivo, setMotivo] = useState("");
   const chiudi = () => { void qc.invalidateQueries({ queryKey: ["commesse-rapportini"] }); (onDeciso ?? onClose)(); };
-  const { approvaMutation, rifiutaMutation } = useDecisioneRapportino(orderId, { onApprovato: chiudi, onRifiutato: chiudi });
+  const { canApprove, canReject, reasonRequired, approvaMutation, rifiutaMutation } = useDecisioneRapportino(orderId, { onApprovato: chiudi, onRifiutato: chiudi });
   const companyId = effectiveCompany?.id;
   if (!companyId) return null;
   if (rifiuta) {
-    return <RifiutaRapportinoDialog motivo={motivo} onMotivo={setMotivo} busy={rifiutaMutation.isPending}
+    return <RifiutaRapportinoDialog motivo={motivo} onMotivo={setMotivo} busy={rifiutaMutation.isPending} required={reasonRequired}
       onClose={() => setRifiuta(false)} onConferma={() => rifiutaMutation.mutate({ id: reportId, motivo, originale })} />;
   }
   return <LaborApprovalDialog key={reportId} companyId={companyId} orderId={orderId} reportId={reportId} showCosts={canViewCosts}
-    testata={testata} busy={approvaMutation.isPending} onClose={onClose} onReject={() => setRifiuta(true)}
-    onApprove={(fingerprint, acknowledged) => approvaMutation.mutate({ rapportinoId: reportId, fingerprint, acknowledged })} />;
+    testata={testata} busy={approvaMutation.isPending} onClose={onClose} onReject={canReject ? () => setRifiuta(true) : undefined}
+    onApprove={canApprove ? (fingerprint, acknowledged) => approvaMutation.mutate({ rapportinoId: reportId, fingerprint, acknowledged }) : undefined} />;
 }

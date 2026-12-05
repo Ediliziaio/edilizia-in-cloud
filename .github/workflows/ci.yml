@@ -731,11 +731,19 @@ jobs:
           ../../../supabase/functions/send-email-campaign/index.ts
           ../../../supabase/functions/send-test-email/index.ts
           ../../../supabase/functions/process-email-outbox/index.ts
+          ../../../supabase/functions/invia-sms/index.ts
+          ../../../supabase/functions/telnyx-send-sms/index.ts
+          ../../../supabase/functions/telnyx-proxy/index.ts
+          ../../../supabase/functions/send-contact-message/index.ts
+          ../../../supabase/functions/generate-giornale-pdf/index.ts
+          ../../../supabase/functions/giornale-invia-dl/index.ts
+          ../../../supabase/functions/invia-sdi/index.ts
+          ../../../supabase/functions/sdi-stato-tick/index.ts
 
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts marketing-email-boundaries.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts marketing-email-boundaries.test.ts sms-permission-boundaries.test.ts
 
       - name: Verify email document UI preserves native access and separates read from send
         if: matrix.group == 'access'
@@ -1634,6 +1642,35 @@ jobs:
           src/test/logic/actionPermissionsEmailRules.test.ts
           src/test/logic/actionPermissionsEmailCleanup.test.ts
           src/test/logic/actionPermissionsMarketingEmail.test.ts
+          src/test/logic/actionPermissionsSms.test.ts
+          src/test/logic/actionPermissionsSmsConversations.test.ts
+          src/test/ui/actionPermissionsSms.test.tsx
+          src/test/logic/actionPermissionsBillingAccess.test.ts
+          src/test/logic/actionPermissionsBillingArtifacts.test.ts
+          src/test/logic/actionPermissionsBillingAttachments.test.ts
+          src/test/logic/actionPermissionsBillingCanonical.test.ts
+          src/test/logic/actionPermissionsBillingCommands.test.ts
+          src/test/logic/actionPermissionsBillingDelete.test.ts
+          src/test/logic/actionPermissionsBillingEdgeDecision.test.ts
+          src/test/logic/actionPermissionsBillingEdit.test.ts
+          src/test/logic/actionPermissionsBillingEmit.test.ts
+          src/test/logic/actionPermissionsBillingGrants.test.ts
+          src/test/logic/actionPermissionsBillingRead.test.ts
+          src/test/logic/actionPermissionsBillingSources.test.ts
+          src/test/logic/actionPermissionsBillingStorage.test.ts
+          src/test/logic/actionPermissionsWorkReportAccess.test.ts
+          src/test/logic/actionPermissionsWorkReportPreflight.test.ts
+          src/test/logic/actionPermissionsWorkReports.test.ts
+          src/test/logic/giornaleEdge.test.ts
+          src/test/logic/rapportinoFirmaFineLavori.test.ts
+          src/test/logic/rapportoMezziSincronizzazione.test.ts
+          src/test/logic/whatsappBillingCapability.test.ts
+          src/test/logic/whatsappFatturePermissions.test.ts
+          src/test/logic/whatsappRapportinoSafety.test.ts
+          src/test/ui/authorizationBillingCreation.test.tsx
+          src/test/ui/authorizationBillingEdit.test.tsx
+          src/test/ui/authorizationBillingImportedExport.test.tsx
+          src/test/ui/authorizationBillingPanel.test.tsx
           src/test/ui/actionPermissionsMarketingEmail.test.tsx
           src/test/ui/emailCampagneLista.test.tsx
           src/test/logic/emailConfirmationClient.test.ts
@@ -1716,10 +1753,10 @@ jobs:
             -w /workspace postgres:17-bookworm \
             node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
 
-      - name: Verify native assigned field grants, photo writes and WhatsApp actor checks
+      - name: Verify native assigned field, Marketing and actor checks
         if: matrix.group == 'access'
         run: |
-          for contract in FIELD_ADMIN FIELD_CHANNELS; do
+          for contract in FIELD_ADMIN FIELD_CHANNELS MARKETING_EMAIL; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \
@@ -1734,13 +1771,14 @@ jobs:
         if: matrix.group == 'access'
         run: |
           node scripts/authorization/prepare-http.mjs work/authorization-tools
-          for contract in ORDERS ORDER_RELATED ORDER_MONEY; do
+          for contract in ORDERS ORDER_RELATED ORDER_MONEY WORK_REPORTS; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \
               -e "EIC_AUTH_${contract}_PG=1" \
               -e EIC_AUTH_ORDER_MONEY_REST=1 \
               -e EIC_AUTH_PGRST_BIN=/workspace/work/authorization-tools/postgrest \
+              -e EIC_AUTH_WORK_REPORTS_REST=1 \
               -v "$PWD:/workspace:ro" \
               -v "$(command -v node):/usr/local/bin/node:ro" \
               -w /workspace postgres:17-bookworm \
@@ -1770,6 +1808,19 @@ jobs:
               -v "$(command -v node):/usr/local/bin/node:ro" \
               -w /workspace postgres:17-bookworm \
               node scripts/authorization/ledger-native-cluster.mjs "$contract"
+          done
+
+      - name: Verify native billing commands, source reads and documents
+        if: matrix.group == 'access'
+        run: |
+          for contract in read grants commands edit emit delete artifacts storage sources attachments; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/billing-native-cluster.mjs "$contract"
           done
 
       - name: Require complete server and UI permission contracts before release

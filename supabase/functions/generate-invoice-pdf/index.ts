@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
+import { authorizeFiscalExport } from "../_shared/authorizationBilling.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -141,6 +142,10 @@ Deno.serve(async (req) => {
       await verifyCompanyAccess(supabase, user.id, invoice.company_id);
     } catch {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: getCorsHeaders(req) });
+    }
+
+    if(!(await authorizeFiscalExport(supabase,user.id,invoice.company_id,invoice.id,"invoice",true))){
+      return new Response(JSON.stringify({error:"Forbidden"}),{status:403,headers:getCorsHeaders(req)});
     }
 
     // Fetch company

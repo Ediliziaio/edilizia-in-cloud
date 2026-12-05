@@ -58,7 +58,7 @@ export function SmsContattiList() {
     soloOptOut: optOutFiltro === "opt_out",
   };
 
-  const { contatti, isLoading, remove, isRemoving } = useSmsContatti(filtri);
+  const { contatti, isLoading, remove, isRemoving, canPrepare } = useSmsContatti(filtri);
 
   const handleExportCsv = async () => {
     const companyId = effectiveCompany?.id;
@@ -131,7 +131,7 @@ export function SmsContattiList() {
         )}
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
-            <Button size="sm" onClick={() => setEditContatto(null)}>
+            <Button size="sm" disabled={!canPrepare} onClick={() => setEditContatto(null)}>
               <Plus className="h-4 w-4 mr-1" />
               {t("Aggiungi")}
             </Button>
@@ -164,7 +164,7 @@ export function SmsContattiList() {
           <CardContent className="flex flex-col items-center justify-center py-12 gap-3 text-center">
             <UserCheck className="h-8 w-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">{t("Nessun contatto trovato.")}</p>
-            <Button size="sm" variant="outline" onClick={() => setSheetOpen(true)}>
+            <Button size="sm" variant="outline" disabled={!canPrepare} onClick={() => setSheetOpen(true)}>
               <Plus className="h-4 w-4 mr-1" /> {t("Aggiungi il primo contatto")}
             </Button>
           </CardContent>
@@ -233,6 +233,7 @@ export function SmsContattiList() {
                               variant="ghost"
                               size="sm"
                               className="h-7 w-7 p-0"
+                              disabled={!canPrepare}
                               onClick={() => { setEditContatto(c); setSheetOpen(true); }}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -241,7 +242,7 @@ export function SmsContattiList() {
                         </Sheet>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
+                            <Button disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
                               {isRemoving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                             </Button>
                           </AlertDialogTrigger>

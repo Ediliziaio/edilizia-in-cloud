@@ -34,7 +34,7 @@ const CATEGORIA_LABEL: Record<string, string> = {
 
 export function SmsTemplateList() {
   const tr = useT();
-  const { templates, isLoading, remove, isRemoving } = useSmsTemplates();
+  const { templates, isLoading, remove, isRemoving, canPrepare } = useSmsTemplates();
   const [editTemplate, setEditTemplate] = useState<SmsTemplate | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -51,7 +51,7 @@ export function SmsTemplateList() {
       <div className="flex justify-end">
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger asChild>
-            <Button size="sm" onClick={() => setEditTemplate(null)}>
+            <Button size="sm" disabled={!canPrepare} onClick={() => setEditTemplate(null)}>
               <Plus className="h-4 w-4 mr-1" /> {tr("Nuovo template")}
             </Button>
           </SheetTrigger>
@@ -105,7 +105,8 @@ export function SmsTemplateList() {
                           variant="ghost"
                           size="sm"
                           className="h-7 w-7 p-0"
-                          onClick={() => { setEditTemplate(t); setSheetOpen(true); }}
+                          disabled={!canPrepare}
+                              onClick={() => { setEditTemplate(t); setSheetOpen(true); }}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
@@ -113,7 +114,7 @@ export function SmsTemplateList() {
                     </Sheet>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
+                        <Button disabled={!canPrepare} variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:text-destructive">
                           {isRemoving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </Button>
                       </AlertDialogTrigger>

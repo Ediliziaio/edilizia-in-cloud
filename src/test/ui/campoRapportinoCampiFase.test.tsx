@@ -1,3 +1,4 @@
+import { inheritedWorkReportReceipt } from "../helpers/workReportTransport";
 import "fake-indexeddb/auto";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -68,7 +69,7 @@ vi.mock("@tanstack/react-query", () => ({
   }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  rpc: async (nome: string, args: unknown) => { if (nome === "campo_mezzi_fine_giornata") state.mezzi(args); return { data: null as null, error: null as null }; },
+  rpc: async (nome: string, args: unknown) => { if(nome === "authorization_work_report_preflight")return inheritedWorkReportReceipt("worker",args as Record<string,unknown>); if (nome === "campo_mezzi_fine_giornata") state.mezzi(args); return { data: null as null, error: null as null }; },
   from: (table: string) => {
     const result = { data: table === "campo_rapportini" ? { id: "report" } : {}, error: null as Error | null };
     let ricevuta = false;
@@ -251,4 +252,3 @@ describe("Campi per fase", () => {
     expect(screen.getByText("Avanzamento attuale: 40%")).toBeInTheDocument();
   });
 });
-

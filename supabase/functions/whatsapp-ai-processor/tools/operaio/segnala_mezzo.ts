@@ -50,11 +50,11 @@ export async function segnalaMezzo(ctx: ToolCtx, args: Args): Promise<ToolResult
   const ricerca = () => ctx.supabase.from("mezzi").select(colonne).eq("company_id", ctx.company_id).is("deleted_at", null);
   const aziendali = permesso.data === true && !!norm(args.mezzo);
   const base = aziendali ? await ricerca()
-    : profiloIds.length ? await ricerca().in("assegnato_hr_profilo_id", profiloIds) : { data: [] as Mezzo[], error: null };
+    : profiloIds.length ? await ricerca().in("assegnato_hr_profilo_id", profiloIds) : { data: [] as Mezzo[], error: null as null };
   if (base.error) return errResult("mezzi_non_disponibili", "Non riesco a verificare i mezzi disponibili.");
   const assegnati = (base.data ?? []) as Mezzo[];
   const inCarico = assegnati.map(m => m.id);
-  const trasportati = !aziendali && inCarico.length ? await ricerca().in("su_mezzo_id", inCarico) : { data: [], error: null };
+  const trasportati = !aziendali && inCarico.length ? await ricerca().in("su_mezzo_id", inCarico) : { data: [] as Mezzo[], error: null as null };
   if (trasportati.error) return errResult("mezzi_non_disponibili", "Non riesco a verificare le attrezzature in carico.");
   const mezzi = [...new Map([...assegnati, ...(trasportati.data ?? []) as Mezzo[]].map(m => [m.id, m])).values()];
   const hint = norm(args.mezzo);

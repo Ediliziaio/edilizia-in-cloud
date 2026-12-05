@@ -5,6 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { startOfMonth, subMonths, format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import type { SmsStatsDashboard, SmsTrendPoint, SmsCampagna } from "@/types/sms-marketing";
 
@@ -13,9 +14,10 @@ const SMS_DASHBOARD_KEY = "sms-dashboard";
 export function useSmsDashboard() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const access = useSmsMarketingAccess();
 
   const { data, isLoading, error } = useQuery({
-    queryKey: [SMS_DASHBOARD_KEY, companyId],
+    queryKey: [SMS_DASHBOARD_KEY, companyId, access.key],
     queryFn: async (): Promise<SmsStatsDashboard> => {
       if (!companyId) {
         return { campagneInviate: 0, smsTotali: 0, tassoConsegnaMedio: 0, costoTotale: 0, trend: [], topCampagne: [] };
@@ -87,12 +89,12 @@ export function useSmsDashboard() {
         topCampagne,
       };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.results,
     staleTime: 5 * 60 * 1000,
   });
 
   return {
-    dashboard: data ?? { campagneInviate: 0, smsTotali: 0, tassoConsegnaMedio: 0, costoTotale: 0, trend: [], topCampagne: [] },
+    dashboard: (access.results ? data : null) ?? { campagneInviate: 0, smsTotali: 0, tassoConsegnaMedio: 0, costoTotale: 0, trend: [], topCampagne: [] },
     isLoading,
     error: error instanceof Error ? error.message : null,
   };

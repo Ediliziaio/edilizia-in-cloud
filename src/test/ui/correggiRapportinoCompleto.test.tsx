@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { changeFormControl } from '@/test/helpers/changeFormControl';
-const m=vi.hoisted(()=>({rpc:vi.fn(),error:vi.fn(),readError:false,role:'company_staff',report:{} as Record<string,unknown>,from:vi.fn()}));
+const m=vi.hoisted(()=>({rpc:vi.fn(),error:vi.fn(),readError:false,role:'company_staff',report:{} as Record<string,unknown>,from:vi.fn(),granular:false,correct:true}));
+vi.mock('@/hooks/useWorkReportAuthorization',()=>({useWorkReportAuthorization:()=>({correct:()=>m.correct,explicit:()=>m.granular})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:m.from,rpc:m.rpc}}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'c'},user:{id:'u'},role:m.role})}));
 vi.mock('@/hooks/useRapportiniMese',()=>({useNomiFasiCommessa:()=>({data:new Map()})}));
@@ -11,6 +12,7 @@ vi.mock('sonner',()=>({toast:{success:vi.fn(),error:m.error}}));
 import { CorreggiRapportino } from '@/components/orders/CorreggiRapportino';
 beforeEach(()=>{
  m.readError=false;m.role='company_staff';m.rpc.mockReset().mockResolvedValue({error:null as null});m.error.mockReset();
+ m.granular=false;m.correct=true;
  m.report={id:'r',company_id:'c',order_id:'o',user_id:'other',updated_at:'versione-1',descrizione_lavori:'Testo errato',presenze:[{employee_id:'p1',nome:'Primo SIM',ore:8}],mezzi_usati:[{mezzo_id:'m1',nome:'Mezzo SIM',ore:2}],materiali_usati:[{nome:'Materiale errato',quantita:2,unita:'cad'}]};
  m.from.mockImplementation((t:string)=>{
   const chain={select:()=>chain,eq:()=>chain,is:()=>chain,maybeSingle:async()=>({data:m.readError?null:m.report,error:m.readError?new Error('Lettura fallita'):null}),order:async()=>({data:t==='employees'?[{id:'p1',first_name:'Primo',last_name:'SIM'},{id:'p2',first_name:'Secondo',last_name:'SIM'}]:[{id:'m1',nome:'Mezzo SIM'},{id:'m2',nome:'Altro mezzo SIM'}],error:null as null})};return chain;
@@ -53,4 +55,13 @@ it('espone il conflitto del server e mantiene il testo per poterlo recuperare',a
 });
 it('spiega allo staff che il proprio approvato richiederà una nuova approvazione',async()=>{
  m.report={...m.report,user_id:'u',approvato:true};apri();await screen.findByText(/un altro utente dell’ufficio/);expect(screen.getByRole('button',{name:'Salva'})).toBeDisabled();fireEvent.change(screen.getByLabelText('Motivo della correzione'),{target:{value:'Errore'}});expect(screen.getByRole('button',{name:'Salva'})).toBeEnabled();
+});
+it('usa il comando9 finito con versione e conserva le normali validazioni del form',async()=>{
+ m.granular=true;m.rpc.mockResolvedValue({data:{id:'r'},error:null as null});apri();await screen.findByLabelText('Lavoro svolto');
+ fireEvent.change(screen.getByLabelText('Lavoro svolto'),{target:{value:'Correzione autorizzata'}});fireEvent.click(screen.getByRole('button',{name:'Salva'}));
+ await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith('authorization_work_report_office',expect.objectContaining({_report:'r',_action:'correct',_version:'versione-1',_payload:expect.objectContaining({descrizione_lavori:'Correzione autorizzata'})})));
+});
+it('la revoca9 ferma il salvataggio senza cancellare il contenuto del form',async()=>{
+ m.correct=false;apri();await screen.findByLabelText('Lavoro svolto');fireEvent.change(screen.getByLabelText('Lavoro svolto'),{target:{value:'Bozza da conservare'}});fireEvent.click(screen.getByRole('button',{name:'Salva'}));
+ await waitFor(()=>expect(m.error).toHaveBeenCalled());expect(m.rpc).not.toHaveBeenCalled();expect(screen.getByLabelText('Lavoro svolto')).toHaveValue('Bozza da conservare');
 });

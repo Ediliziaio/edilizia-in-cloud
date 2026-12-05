@@ -7,6 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import type { SmsMessage, SmsMessageFiltri } from "@/types/sms";
 
@@ -31,10 +32,17 @@ export function useSmsMessages({
 }: UseSmsMessagesOptions = {}): UseSmsMessagesResult {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const access = useSmsMarketingAccess();
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["sms-messages", companyId, filtri, page],
+    queryKey: ["sms-messages", companyId, access.key, filtri, page],
     queryFn: async (): Promise<{ messages: SmsMessage[]; totalCount: number }> => {
+      if (access.positiveResults) {
+        const { data, error } = await supabase.rpc("authorization_sms_message_receipts" as never, { _company: companyId, _page: page, _filters: filtri } as never);
+        if (error) throw error;
+        const rows = (data ?? []) as { message: SmsMessage; total_count: number }[];
+        return { messages: rows.map((r) => r.message), totalCount: Number(rows[0]?.total_count ?? 0) };
+      }
       let query = supabase
         .from("sms_messages")
         .select(
@@ -71,15 +79,15 @@ export function useSmsMessages({
         totalCount: count ?? 0,
       };
     },
-    enabled: !!companyId,
+    enabled: !!companyId && access.results,
     staleTime: 30_000,
   });
 
   return {
-    messages: data?.messages ?? [],
-    totalCount: data?.totalCount ?? 0,
+    messages: access.results ? data?.messages ?? [] : [],
+    totalCount: access.results ? data?.totalCount ?? 0 : 0,
     isLoading,
     isError,
-    hasNextPage: (data?.totalCount ?? 0) > page * PAGE_SIZE,
+    hasNextPage: access.results && (data?.totalCount ?? 0) > page * PAGE_SIZE,
   };
 }

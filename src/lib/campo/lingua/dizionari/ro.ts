@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Poți trimite raportul de lucru salvat fără să îl modifici. Modificările de pe dispozitiv rămân în ciornă.",
+  "Invia il rapportino salvato": "Trimite raportul de lucru salvat",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Nu poți trimite acest raport de lucru. Ciorna rămâne pe dispozitiv.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Nu poți completa sau modifica acest raport de lucru. Ciorna rămâne pe dispozitiv.",
   "Annullare rapportino nei limiti dello stato": "Anularea unui raport de lucru când starea permite",

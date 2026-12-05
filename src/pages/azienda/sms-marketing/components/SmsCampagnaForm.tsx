@@ -56,7 +56,7 @@ const defaultForm: SmsCampagnaFormData = {
 
 export function SmsCampagnaForm({ onSuccess, onCancel }: SmsCampagnaFormProps) {
   const tr = useT();
-  const { create, avvia, countDestinatari, isCreating, isAvviando } = useSmsCampagne();
+  const { create, avvia, countDestinatari, isCreating, isAvviando, canPrepare, canSend, native } = useSmsCampagne();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<SmsCampagnaFormData>(defaultForm);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -113,13 +113,13 @@ export function SmsCampagnaForm({ onSuccess, onCancel }: SmsCampagnaFormProps) {
   };
 
   const handleConfirmAvvia = async () => {
-    if (isConfirming || isSaving) return;
+    if (!canPrepare || isConfirming || isSaving) return;
     try {
       setIsConfirming(true);
       const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
       const data = { ...form, filtro_tags: tags };
       const campagna = await create(data);
-      if (campagna && form.tipo === "immediata") await avvia(campagna.id);
+      if (canSend && campagna && form.tipo === "immediata") await avvia(campagna.id);
       setShowConfirm(false);
       onSuccess();
     } finally {
@@ -201,7 +201,7 @@ export function SmsCampagnaForm({ onSuccess, onCancel }: SmsCampagnaFormProps) {
         <div className="space-y-4">
           <h3 className="font-semibold">{tr("Pianificazione")}</h3>
           <div className="flex gap-2">
-            {(["immediata", "pianificata"] as SmsCampagnaTipo[]).map((t) => (
+            {((native && canSend ? ["immediata", "pianificata"] : ["immediata"]) as SmsCampagnaTipo[]).map((t) => (
               <Button
                 key={t}
                 type="button"
@@ -254,9 +254,9 @@ export function SmsCampagnaForm({ onSuccess, onCancel }: SmsCampagnaFormProps) {
         <Button type="button" variant="outline" onClick={step === 1 ? onCancel : () => setStep((s) => s - 1)} disabled={isSaving}>
           {step === 1 ? tr("Annulla") : <><ChevronLeft className="h-4 w-4 mr-1" />{tr("Indietro")}</>}
         </Button>
-        <Button type="button" onClick={handleNext} disabled={isSaving}>
+        <Button type="button" onClick={handleNext} disabled={!canPrepare || isSaving}>
           {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-          {step < TOTAL_STEPS ? <><span>{tr("Avanti")}</span><ChevronRight className="h-4 w-4 ml-1" /></> : <><Send className="h-4 w-4 mr-1" />{tr("Avvia campagna")}</>}
+          {step < TOTAL_STEPS ? <><span>{tr("Avanti")}</span><ChevronRight className="h-4 w-4 ml-1" /></> : <><Send className="h-4 w-4 mr-1" />{tr(canSend ? "Avvia campagna" : "Salva come bozza")}</>}
         </Button>
       </div>
 
@@ -264,21 +264,21 @@ export function SmsCampagnaForm({ onSuccess, onCancel }: SmsCampagnaFormProps) {
       <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("Avviare la campagna SMS?")}</AlertDialogTitle>
+            <AlertDialogTitle>{tr(canSend ? "Avviare la campagna SMS?" : "Salva come bozza")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {form.tipo === "immediata"
+              {!canSend ? tr("Salva come bozza") : form.tipo === "immediata"
                 ? tr("Verranno inviati SMS a {n} contatti.", { n: (nDestinatari ?? 0).toLocaleString(intlCampo()) })
                 : tr("La campagna verra' programmata per {data}.", { data: new Date(form.programmata_per ?? "").toLocaleString(intlCampo()) })}<br />
               {tr("SMS stimati: {n}.", { n: ((nDestinatari ?? 0) * smsInfo.parti).toLocaleString(intlCampo()) })}<br />
               {tr("Costo stimato: ~{costo}.", { costo: new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }).format(stimaCosto) })}<br />
-              {form.tipo === "immediata" ? tr("L'azione non puo' essere interrotta una volta avviata.") : tr("L'invio reale sara' gestito dalla pianificazione.")}
+              {canSend && (form.tipo === "immediata" ? tr("L'azione non puo' essere interrotta una volta avviata.") : tr("L'invio reale sara' gestito dalla pianificazione."))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmAvvia} disabled={!canConfirm || isConfirming || isSaving}>
+            <AlertDialogAction onClick={handleConfirmAvvia} disabled={!canPrepare || !canConfirm || isConfirming || isSaving}>
               {(isConfirming || isSaving) ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
-              {form.tipo === "immediata" ? tr("Conferma e invia") : tr("Conferma pianificazione")}
+              {!canSend ? tr("Salva come bozza") : form.tipo === "immediata" ? tr("Conferma e invia") : tr("Conferma pianificazione")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

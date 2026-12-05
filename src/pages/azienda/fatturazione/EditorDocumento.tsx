@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   useDocumentoFiscale,
+  mapRow,
   rileggiDocumentoFiscale,
   useCreateDocumento,
   useDuplicaDocumentoBozza,
@@ -32,7 +33,7 @@ import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
 import { datiCopiaDocumento, siPuoDuplicare, type RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
 import { datiFatturaDaDdt } from "@/lib/fatturazione/fatturaDaDdt";
 import { toast } from "sonner";
-import { useEditorState } from "./editor/useEditorState";
+import { buildSavePayload, useEditorState } from "./editor/useEditorState";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { validateDocumento } from "@/lib/fatturazione/calcoli";
 import { EditorTopBar } from "./editor/EditorTopBar";
@@ -70,6 +71,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { TipoDocumento, DocumentoFiscale } from "@/types/fatturazione";
 import { sottoLarghezza } from "@/hooks/useSottoLarghezza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 
 // Un'istanza per documento: l'editor si inizializza una volta sola, e passando da
 // un documento all'altro (Duplica, Converti) sarebbe rimasto sul primo, salvando lì.
@@ -87,6 +89,7 @@ export default function EditorDocumento({ popup }: { popup?: EditorDocumentoInPo
 
 function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocumentoInPopup }) {
   const t = useT();
+  const billing = useBillingAuthorization(true);
   const [searchParams] = useSearchParams();
   const navigaPagina = useNavigate();
   const navigate = useCallback((destinazione: To | number, opzioni?: NavigateOptions) => {
@@ -111,6 +114,16 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   // l'aggancio — prima non esiste un id da agganciare. Vedi SalAppalto.tsx.
   const appaltoSalParam = searchParams.get("appalto_sal");
   const fromDdtParam = searchParams.get("from_ddt");
+  // Creating a draft does not grant editing an already saved document. Keep
+  // manual input local until the single create2/7 command when edit3 is absent.
+  const localCreation = isCreate && !billing.pending && billing.scoped && !billing.edit && tipoParam!=="ddt"
+    && (tipoParam==="nota_credito"?billing.credit:billing.create) && !richiestaCopia && !fromDdtParam && !appaltoSalParam;
+  const localDocument=useMemo(()=>localCreation?mapRow({
+    id:"",company_id:"",tipo:tipoParam,stato:"bozza",numero:"",numero_progressivo:0,anno:new Date().getFullYear(),
+    data_emissione:`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`,
+    righe:[],...prefilled,ordine_id:ordineParam??prefilled?.ordine_id,
+  }):undefined,[localCreation,tipoParam,prefilled,ordineParam]);
+  const localCreateInFlight=useRef(false);
 
   // Leave dialog state
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
@@ -157,7 +170,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
   // La rotta /nuovo crea il documento una volta, dopo aver letto i dati iniziali.
   useEffect(() => {
-    if (!isCreate || createdRef.current) return;
+    if (!isCreate || createdRef.current || billing.pending || localCreation) return;
     // If ordine param specified, wait until the query has completed (success OR error)
     // but don't block forever — proceed after fetch attempt
     if (ordineParam && !ordineDataFetched) return;
@@ -214,9 +227,11 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [creaDocumento, isCreate, tipoParam, ordineParam, ordineDataFetched, appaltoSalParam, fromDdtParam, ddtFetched, richiestaCopia, apriCopiaPrecompilata]);
+  }, [creaDocumento, isCreate, tipoParam, ordineParam, ordineDataFetched, appaltoSalParam, fromDdtParam, ddtFetched, richiestaCopia, apriCopiaPrecompilata,billing.pending,localCreation]);
 
-  const { state, dispatch, isSaving, lastSaved, isDirty, conflitto, puoSalvare: modificabile, saveNow } = useEditorState(loadedDoc);
+  const { state, dispatch, isSaving, lastSaved, isDirty, conflitto, puoSalvare, saveNow } = useEditorState(localDocument??loadedDoc,
+    !billing.scoped || loadedDoc?.tipo === "ddt" || billing.edit);
+  const modificabile=localCreation||puoSalvare;
   const isBozza = state.stato === "bozza";
   // La fattura verso lo SDI (24/09/2026). Una scartata per l'Agenzia non è
   // emessa: si corregge qui (tranne numero e data) e si rimanda.
@@ -239,7 +254,15 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   const [isConvertLoading, setIsConvertLoading] = useState(false);
 
   const salvaManualmente = useCallback(async () => {
-    if (!modificabile || isSaving) return false;
+    if (!modificabile || isSaving || localCreateInFlight.current) return false;
+    if(localCreation){
+      localCreateInFlight.current=true;
+      try{
+        const doc=await createMutation.mutateAsync({...buildSavePayload(state),id:undefined,tipo:state.tipo});
+        navigate(`/azienda/documenti/${doc.id}`,{replace:true});
+        return true;
+      }catch{return false;}finally{localCreateInFlight.current=false;}
+    }
     try {
       await saveNow();
       toast.success(isBozza ? t("Bozza salvata") : t("Modifiche salvate"), {
@@ -250,14 +273,14 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       // Il messaggio del server è già mostrato dalla mutation.
       return false;
     }
-  }, [eFattura, isBozza, isSaving, modificabile, saveNow]);
+  }, [eFattura, isBozza, isSaving, modificabile, saveNow,localCreation,createMutation,state,navigate]);
 
   // Convert proforma/preventivo to fattura
   const handleConvertToFattura = useCallback(async () => {
-    if (!state.id) return;
+    if (!state.id || (billing.scoped&&(!billing.create||!billing.edit))) return;
     setIsConvertLoading(true);
     try {
-      const fattura = await convertiProformaInFattura(state.id);
+      const fattura = await convertiProformaInFattura(state.id,billing.scoped);
       toast.success(t("Convertito in fattura"), { description: t("È una bozza: prende il numero quando la emetti.") });
       navigate(`/azienda/documenti/${fattura.id}`);
     } catch (err: any) {
@@ -265,7 +288,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
     } finally {
       setIsConvertLoading(false);
     }
-  }, [state.id, navigate]);
+  }, [state.id, navigate,billing.scoped,billing.create,billing.edit]);
 
   // Invio e esito: dopo l'invio si rilegge il documento, così la pagina passa
   // subito a «In elaborazione» (prima restava «non inviata al SDI»).
@@ -302,19 +325,19 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   }, [state.id, fase, state.stato, state.sdi_stato, rimetti]);
 
   const handleDownloadXML = useCallback(async () => {
-    if (!state.id) return;
+    if (!state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
     try {
       await scaricaXmlFattura(state as unknown as DocumentoFiscale, aziendaAnagrafica);
     } catch (err) {
       toast.error(t("XML non scaricato"), { description: (err as Error).message });
     }
-  }, [state, aziendaAnagrafica]);
+  }, [state, aziendaAnagrafica,billing.scoped,billing.export]);
 
   const handleDownloadPDF = useCallback(async () => {
-    if (!state.id) return;
+    if (!state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
     try { await downloadNativePDF(state.id, state.numero); toast.info(t("Stampa richiesta"), { description: t("Per salvare il file scegli «Salva come PDF» nel dialogo del browser. Il file non viene scaricato automaticamente."), duration: 12000 }); }
     catch (err: any) { toast.error(t("Errore download PDF"), { description: err.message }); }
-  }, [state.id, state.numero]);
+  }, [state.id, state.numero,billing.scoped,billing.export]);
 
   // Duplicate document as new draft
   const handleDuplicate = useCallback(async () => {
@@ -382,10 +405,19 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   // Guard via ref: previene doppia delete su back-click rapidi o
   // back-click + unmount cleanup simultanei.
   const releaseInFlightRef = useRef<Set<string>>(new Set());
+  const cleanupAuthorization=useRef({scoped:billing.scoped,allowed:billing.remove,company:aziendaAllegati,tipo:state.tipo});
+  useEffect(()=>{cleanupAuthorization.current={scoped:billing.scoped,allowed:billing.remove,company:aziendaAllegati,tipo:state.tipo};},[billing.scoped,billing.remove,aziendaAllegati,state.tipo]);
   const releaseEmptyDraft = useCallback(async (docId: string) => {
     if (releaseInFlightRef.current.has(docId)) return;
+    const authorization=cleanupAuthorization.current;
+    if(authorization.scoped&&authorization.tipo!=="ddt"&&!authorization.allowed)return;
     releaseInFlightRef.current.add(docId);
     try {
+      if(authorization.scoped&&authorization.tipo!=="ddt"){
+        const {error}=await supabase.rpc("authorization_billing_delete_draft" as never,{c:authorization.company,d:docId} as never);
+        if(error)console.warn("[EditorDocumento] cleanup draft vuoto fallito",error);
+        return;
+      }
       const { error } = await (supabase.rpc.bind(supabase) as unknown as (
         fn: string,
         args: Record<string, unknown>,
@@ -525,7 +557,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       </div>
     );
   }
-  if (isCreate || isLoading || !state._initialized) {
+  if ((isCreate&&!localCreation) || isLoading || !state._initialized) {
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -536,8 +568,9 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   return (
     <div className={popup ? "flex h-full min-h-0 flex-col" : "flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-3.5rem)]"}>
       <EditorTopBar
+        authorization={billing.scoped&&state.tipo!=="ddt"?{...billing,emit:billing.emit&&!localCreation,remove:localCreation||billing.remove}:undefined}
         state={state}
-        isSaving={isSaving}
+        isSaving={isSaving||createMutation.isPending}
         isDirty={isDirty}
         lastSaved={lastSaved}
         bozzaProvvisoria={bozzaVuotaDaRimuovere}
@@ -563,6 +596,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
         }}
         isEmitting={emittiMutation.isPending}
         onDelete={() => {
+          if(localCreation){navigate(percorsoRitorno);return;}
           if (state.id) {
             deleteMutation.mutate(state.id, {
               onSuccess: () => navigate("/azienda/documenti"),
@@ -749,6 +783,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                 Servono l'id, quindi la bozza già salvata (il salvataggio è automatico). */}
             {state.id ? (
               <AllegatiFattura
+                allowDownload={!billing.scoped||state.tipo==="ddt"||billing.export}
                 companyId={aziendaAllegati}
                 madre={{ documentoFiscaleId: state.id }}
                 invioSdi={modificabile && TIPI_SDI.includes(state.tipo) && !["preventivo", "proforma"].includes(state.tipo)}
@@ -791,6 +826,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
       {/* Preview Dialog */}
       <EditorPreviewDialog
+        exportAllowed={!billing.scoped||state.tipo==="ddt"||billing.export}
         state={state}
         open={previewOpen}
         onOpenChange={setPreviewOpen}

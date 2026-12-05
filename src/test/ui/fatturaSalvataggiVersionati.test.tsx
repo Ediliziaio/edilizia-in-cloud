@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 const m = vi.hoisted(() => ({ from: vi.fn(), company: "c1" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: m.from } }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => m.company }));
+vi.mock("@/hooks/useBillingAuthorization", () => ({ useBillingAuthorization: () => ({ scoped: false, edit: true }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import { mapRow, useUpdateDocumento } from "@/hooks/useDocumentiFiscali";
 import { useEditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";

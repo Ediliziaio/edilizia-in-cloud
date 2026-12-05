@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Mund ta dërgosh raportin e ruajtur të punës pa e ndryshuar. Ndryshimet në pajisje mbeten në draft.",
+  "Invia il rapportino salvato": "Dërgo raportin e ruajtur të punës",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Nuk mund ta dërgosh këtë raport pune. Drafti mbetet në pajisje.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "Nuk mund ta plotësosh ose ndryshosh këtë raport pune. Drafti mbetet në pajisje.",
   "Annullare rapportino nei limiti dello stato": "Anulo raportin e punës kur e lejon statusi",

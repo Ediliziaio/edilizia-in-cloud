@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "You can submit the saved work report without changing it. Changes on your device stay in the draft.",
+  "Invia il rapportino salvato": "Submit the saved work report",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "You cannot submit this work report. The draft stays on your device.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "You cannot create or edit this work report. The draft stays on your device.",
   "Annullare rapportino nei limiti dello stato": "Cancel a work report when its status allows",

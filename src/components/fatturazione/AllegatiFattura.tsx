@@ -130,6 +130,7 @@ export function AllegatiFattura({
   /** Documento SDI non ancora inviato: si può scegliere cosa parte con la fattura. */
   invioSdi = false,
   sola_lettura = false,
+  allowDownload = true,
   titolo = "Allegati",
   /** false: nessun tipo da scegliere, si allega qualsiasi documento (es. sul movimento bancario). */
   scegliTipo = true,
@@ -140,6 +141,7 @@ export function AllegatiFattura({
   madre: MadreAllegato;
   invioSdi?: boolean;
   sola_lettura?: boolean;
+  allowDownload?: boolean;
   titolo?: string;
   scegliTipo?: boolean;
   compattaSeVuota?: boolean;
@@ -195,6 +197,7 @@ export function AllegatiFattura({
   });
 
   const apri = async (a: Allegato) => {
+    if(!allowDownload)return;
     const { data, error } = await supabase.storage.from("fatture-allegati").createSignedUrl(a.storage_path, 120, { download: a.mime_type?.startsWith("image/") || a.mime_type === "application/pdf" ? false : a.file_name });
     if (error || !data?.signedUrl) { toast.error(tr("Impossibile aprire il file"), { description: error?.message }); return; }
     if (!window.open(data.signedUrl, "_blank", "noopener")) toast.error(tr("Il browser ha bloccato la nuova scheda: consenti i popup per questo sito."));
@@ -251,7 +254,7 @@ export function AllegatiFattura({
           {allegati.map((a) => (
             <li key={a.id} className="flex items-center gap-2 px-3 py-2 text-sm">
               <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => void apri(a)} title={tr("Apri il file")}>
+              <button type="button" disabled={!allowDownload} className="min-w-0 flex-1 text-left" onClick={() => void apri(a)} title={tr("Apri il file")}>
                 <span className="block truncate hover:underline underline-offset-2">{a.file_name}</span>
                 <span className="block text-[11px] text-muted-foreground">
                   {scegliTipo && `${tr(TIPI_ALLEGATO.find((t) => t.value === a.tipo)?.label ?? "Altro")} · `}{dimensioneLeggibile(a.size_bytes)} · {formatDateShort(a.created_at)}
@@ -268,7 +271,7 @@ export function AllegatiFattura({
                   <Send className="h-3 w-3" /> SDI
                 </label>
               ) : a.includi_nell_invio ? <span className="shrink-0 text-[11px] text-muted-foreground">{tr("Con la fattura allo SDI")}</span> : null}
-              <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => void apri(a)} aria-label={tr("Scarica {file_name}", { file_name: String(a.file_name ?? "") })}>
+              <Button size="icon" variant="ghost" disabled={!allowDownload} className="h-8 w-8 shrink-0" onClick={() => void apri(a)} aria-label={tr("Scarica {file_name}", { file_name: String(a.file_name ?? "") })}>
                 <Download className="h-4 w-4" />
               </Button>
               {!sola_lettura && (

@@ -7,6 +7,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { SmsComposeFormData, TelnyxSendSmsResponse } from "@/types/sms";
@@ -15,10 +16,12 @@ export function useSendSms() {
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
+  const access = useSmsMarketingAccess();
 
   const mutation = useMutation<TelnyxSendSmsResponse, Error, SmsComposeFormData>({
     mutationFn: async (formData) => {
       if (!companyId) throw new Error("Azienda non trovata");
+      if (!access.manualSend) throw new Error("Operazione non autorizzata");
 
       const { data, error } = await supabase.functions.invoke<TelnyxSendSmsResponse>(
         "telnyx-send-sms",
@@ -54,6 +57,7 @@ export function useSendSms() {
   });
 
   return {
+    canSend: access.manualSend,
     sendSms: mutation.mutate,
     sendSmsAsync: mutation.mutateAsync,
     isPending: mutation.isPending,

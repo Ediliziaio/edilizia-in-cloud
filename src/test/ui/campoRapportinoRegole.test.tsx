@@ -25,7 +25,12 @@ const state = vi.hoisted(() => ({
   verificaErrore: false, verificaCaricamento: false,
   params: "", proposta: null as RapportinoVocaleDraft | null, modulo: undefined as ModuloSchema | undefined,
   progressExplicit: false, progressPhases: {} as Record<string,boolean>, progressOrder:false,
+  reportFlags:null as null|{create:boolean;edit:boolean;send:boolean;loading:boolean},
 }));
+vi.mock('@/hooks/useWorkReportAuthorization',async(importOriginal)=>{
+ const original=await importOriginal<typeof import('@/hooks/useWorkReportAuthorization')>();
+ return{useWorkReportAuthorization:()=>({...original.useWorkReportAuthorization(),...state.reportFlags})};
+});
 vi.mock('@/hooks/campo/useFieldProgressPermissions',()=>({useFieldProgressPermissions:()=>({
   guardRequired:state.progressExplicit,
   phaseAllowed:(id:string,native:boolean)=>state.progressExplicit?state.progressPhases[id]===true:native,
@@ -85,6 +90,7 @@ vi.mock("@tanstack/react-query", () => ({
   }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  rpc: async (_name:string,args:Record<string,unknown>)=>({data:{actor:"worker",company:args._company,order:args._order,report:args._report,create:state.reportFlags?.create??true,edit:state.reportFlags?.edit??true,send:state.reportFlags?.send??true},error:null as null}),
   from: (table: string) => {
     const result = { data: table === "campo_rapportini" ? { id: "report" } : {}, error: null as Error | null };
     let ricevuta = false;
@@ -105,6 +111,7 @@ beforeEach(() => {
   state.verificaErrore = false; state.verificaCaricamento = false;
   state.params = ""; state.proposta = null; state.modulo = undefined;
   state.progressExplicit=false;state.progressPhases={};state.progressOrder=false;
+  state.reportFlags=null;
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-09-24T15:00:00+02:00"));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -735,4 +742,20 @@ describe("La voce segna anche le fasi", () => {
     fireEvent.click(screen.getByRole("button", { name: "Racconta la giornata a voce" }));
     expect(screen.getByText("1 fase")).toBeInTheDocument();
   });
+});
+
+it('attende il primo snapshot senza mostrare un diniego e conserva il form ereditato a verifica conclusa',()=>{
+ state.reportFlags={create:false,edit:false,send:false,loading:true};const view=render(<CampoRapportino/>);
+ expect(screen.getByRole('status')).toHaveTextContent('Caricamento…');expect(screen.queryByText(/Non puoi compilare/)).toBeNull();
+ state.reportFlags=null;view.rerender(<CampoRapportino/>);expect(screen.queryByText(/Non puoi compilare/)).toBeNull();
+});
+it('con edit3 negato invia solo lo stato della bozza persistita quando send4 è consentito',async()=>{
+ state.gia={id:'report',stato:'bozza',updated_at:'versione',descrizione_lavori:'Testo già salvato',ore_lavorate:2};
+ state.reportFlags={create:false,edit:false,send:true,loading:false};render(<CampoRapportino/>);
+ expect(screen.queryByRole('button',{name:'Invia rapportino'})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Invia il rapportino salvato'}));
+ await waitFor(()=>expect(state.update).toHaveBeenCalledWith({stato:'inviato',motivo_rifiuto:null,pdf_url:null}));expect(state.insert).not.toHaveBeenCalled();
+});
+it('con send4 negato non offre invio della bozza persistita',()=>{
+ state.gia={id:'report',stato:'bozza',updated_at:'versione'};state.reportFlags={create:false,edit:false,send:false,loading:false};render(<CampoRapportino/>);
+ expect(screen.queryByRole('button',{name:'Invia il rapportino salvato'})).toBeNull();expect(state.update).not.toHaveBeenCalled();
 });

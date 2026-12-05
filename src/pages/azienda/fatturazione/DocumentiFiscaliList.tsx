@@ -46,6 +46,7 @@ import { DocumentiFooter } from "@/components/fatturazione/DocumentiFooter";
 import { Button } from "@/components/ui/button";
 import { CollegaEmessaDialog } from "@/components/fatturazione/CollegaEmessaDialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 import { useAuth } from "@/contexts/AuthContext";
 import { AbbinaFattureCommesseDialog } from "@/components/fatture/AbbinaFattureCommesseDialog";
 import { Input } from "@/components/ui/input";
@@ -272,6 +273,8 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // appartengono: finché non lo sanno, la commessa non sa quanto ha incassato.
   const { effectiveCompany, user } = useAuth();
   const permissions=usePermissions();
+  const billing=useBillingAuthorization(true);
+  const allowedFiscal=(cap:"create"|"edit"|"credit"|"remove"|"export",doc:DocumentoFiscale)=>!billing.scoped||doc.tipo==="ddt"||billing[cap];
   const [collegaTarget,setCollegaTarget]=useState<DocumentoFiscale|null>(null);
   const sceltaColonne = useColonneEmesse(effectiveCompany?.id, user?.id);
   const [riquadroTabella, setRiquadroTabella] = useState<HTMLDivElement | null>(null);
@@ -301,8 +304,10 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
 
   // Chi fattura con un altro programma: vede anche le importate, non crea documenti.
   const esterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
-  const puoCreare = !esterna && !isCommercialistaMode;
-  const puoFatturareDdt = puoCreare && permissions.canViewBilling && !permissions.solaLettura;
+  const puoOperare = !esterna && !isCommercialistaMode;
+  const puoCreare = puoOperare && (!billing.scoped||billing.create||billing.credit);
+  const puoFatturareDdt = puoOperare && (!billing.scoped?permissions.canViewBilling:billing.create) && !permissions.solaLettura
+    && (!billing.scoped||permissions.canViewBilling||permissions.canViewWarehouse||permissions.canEditOrders);
   const elencoEmesse = activeTab === "fattura";
   const isTrash = activeTab === "annullate";
   const statiFiltro = elencoEmesse
@@ -495,6 +500,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   const someSelected = selectedDocs.length > 0;
 
   const handleBulkExport = () => {
+    if(selectedDocs.some(d=>!allowedFiscal("export",d)))return;
     const columns: CsvColumn[] = [
       { key: "numero", label: "Numero" },
       { key: "tipo", label: "Tipo" },
@@ -523,6 +529,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // Gli XML partiti allo SDI dei documenti selezionati, in uno zip (quello che chiede il
   // commercialista). Solo quelli già trasmessi: l'XML di una bozza non è ancora un documento.
   const handleBulkExportXml = async () => {
+    if(selectedDocs.some(d=>!allowedFiscal("export",d)))return;
     const conXml = selectedDocs.filter((d) => !!d.sdi_file_xml_url);
     if (conXml.length === 0) {
       toast.info(tr("Nessun XML da esportare"), { description: tr("Gli XML ci sono solo per le fatture già inviate allo SDI.") });
@@ -571,7 +578,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
     let ok = 0;
     let skipped = 0;
     for (const doc of selectedDocs) {
-      if (!isDocumentoEliminabile(doc)) {
+      if (!isDocumentoEliminabile(doc)||!allowedFiscal(doc.stato==="bozza"?"remove":"edit",doc)) {
         skipped++;
         continue;
       }
@@ -621,6 +628,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
 
   // ── Actions ─────────────────────────────────────────────
   const handleAction = async (action: string, doc: DocumentoFiscale) => {
+    const required:Partial<Record<string,"create"|"edit"|"credit"|"remove"|"export">>={edit:"edit",restore:"edit",duplicate:doc.tipo==="nota_credito"?"credit":"create",pdf:"export",xml:"export",nc:"credit",delete:doc.stato==="bozza"?"remove":"edit",convert_proforma:"create",fattura_ddt:"create"};
+    const cap=required[action];
+    if((cap&&!allowedFiscal(cap,doc))||(action==="convert_proforma"&&!allowedFiscal("edit",doc))){toast.error(tr("Non hai il permesso di consultare questa sezione."));return;}
     switch (action) {
       case "view":
         apriDocumento(doc);
@@ -700,7 +710,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
         break;
       case "convert_proforma":
         try {
-          const fattura = await convertiProformaInFattura(doc.id);
+          const fattura = await convertiProformaInFattura(doc.id,billing.scoped);
           toast.success(tr("Convertito in fattura"), { description: tr("Bozza {numero}: il numero è già suo, emettila quando è pronta.", { numero: String(fattura.numero ?? "") }) });
           navigate(`/azienda/documenti/${fattura.id}/dettaglio`);
         } catch (e: unknown) {
@@ -811,18 +821,18 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                         insieme: il vincolo su documenti_fiscali.tipo, l'elenco in
                         documento_crea, la numerazione, documento_segno e una prova
                         del suo XML. */}
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura")}>{tr("Fattura (TD01)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura")}>{tr("Fattura (TD01)")}</DropdownMenuItem>
                     {puoFatturareDdt && <DropdownMenuItem onClick={() => handleTabChange("ddt")}>Fattura da DDT · seleziona consegne</DropdownMenuItem>}
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura_pa")}>{tr("Fattura PA")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_credito")}>{tr("Nota di Credito")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_debito")}>{tr("Nota di Debito")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=proforma")}>{tr("Pro-Forma")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura_pa")}>{tr("Fattura PA")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.credit} onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_credito")}>{tr("Nota di Credito")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_debito")}>{tr("Nota di Debito")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=proforma")}>{tr("Pro-Forma")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=ddt")}>DDT</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=reverse_charge_interno")}>{tr("Integrazione reverse charge (TD16)")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_servizi_estero")}>{tr("Autofattura servizi esteri (TD17)")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_ue")}>{tr("Integrazione beni UE (TD18)")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_extra_ue")}>{tr("Integrazione art. 17 c.2 (TD19)")}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=autofattura")}>{tr("Autofattura (TD20)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=reverse_charge_interno")}>{tr("Integrazione reverse charge (TD16)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_servizi_estero")}>{tr("Autofattura servizi esteri (TD17)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_ue")}>{tr("Integrazione beni UE (TD18)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_extra_ue")}>{tr("Integrazione art. 17 c.2 (TD19)")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={billing.scoped&&!billing.create} onClick={() => navigate("/azienda/documenti/nuovo?tipo=autofattura")}>{tr("Autofattura (TD20)")}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 )}
@@ -1003,11 +1013,11 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
           {/* Niente export su telefono. */}
           {!isMobile && (
             <>
-              <Button variant="outline" size="sm" onClick={handleBulkExport}>
+              <Button variant="outline" size="sm" disabled={selectedDocs.some(d=>!allowedFiscal("export",d))} onClick={handleBulkExport}>
                 <FileSpreadsheet className="h-4 w-4 mr-1.5" />
                 {tr("Esporta XLS")}
               </Button>
-              {!esterna && <Button variant="outline" size="sm" onClick={() => void handleBulkExportXml()}>
+              {!esterna && <Button variant="outline" size="sm" disabled={selectedDocs.some(d=>!allowedFiscal("export",d))} onClick={() => void handleBulkExportXml()}>
                 <FileText className="h-4 w-4 mr-1.5" />
                 {tr("Esporta XML (zip)")}
               </Button>}
@@ -1029,7 +1039,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
           )}
 
           {!esterna && (
-            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setBulkDeleteOpen(true)}>
+            <Button variant="outline" size="sm" disabled={selectedDocs.some(d=>!allowedFiscal(d.stato==="bozza"?"remove":"edit",d))} className="text-destructive hover:text-destructive" onClick={() => setBulkDeleteOpen(true)}>
               <Trash2 className="h-4 w-4 mr-1.5" />
               {tr("Elimina")}
             </Button>
@@ -1381,7 +1391,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                             ) : isTrash ? (
                               <>
                                 {/* Si elimina da sola dopo 14 giorni, se la legge non la vuole conservata. */}
-                                {siPuoRipristinare(doc) ? (
+                                {siPuoRipristinare(doc) && allowedFiscal("edit",doc) ? (
                                   <DropdownMenuItem onClick={() => handleAction("restore", doc)}>
                                     <RotateCcw className="h-4 w-4 mr-2" /> {tr("Ripristina")}
                                   </DropdownMenuItem>
@@ -1394,12 +1404,12 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 <DropdownMenuItem onClick={() => handleAction("view", doc)}>
                                   <Eye className="h-4 w-4 mr-2" /> {tr("Visualizza")}
                                 </DropdownMenuItem>
-                                {doc.stato === "bozza" && puoCreare && (
+                                {doc.stato === "bozza" && puoOperare && allowedFiscal("edit",doc) && (
                                   <DropdownMenuItem onClick={() => handleAction("edit", doc)}>
                                     <Pencil className="h-4 w-4 mr-2" /> {tr("Modifica")}
                                   </DropdownMenuItem>
                                 )}
-                                {puoCreare && siPuoDuplicare(doc.tipo) && (
+                                {puoOperare && allowedFiscal(doc.tipo==="nota_credito"?"credit":"create",doc) && siPuoDuplicare(doc.tipo) && (
                                   <DropdownMenuItem onClick={() => handleAction("duplicate", doc)}>
                                     <Copy className="h-4 w-4 mr-2" /> {tr("Duplica")}
                                   </DropdownMenuItem>
@@ -1407,7 +1417,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 <DropdownMenuSeparator />
                                 {/* Niente export su telefono. */}
                                 {!isMobile && (
-                                  <DropdownMenuItem onClick={() => handleAction("pdf", doc)}>
+                                  <DropdownMenuItem disabled={!allowedFiscal("export",doc)} onClick={() => handleAction("pdf", doc)}>
                                     <Download className="h-4 w-4 mr-2" /> {tr("Scarica PDF")}
                                   </DropdownMenuItem>
                                 )}
@@ -1421,13 +1431,13 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 )}
                                 {/* Niente export su telefono. */}
                                 {!isMobile && !["ddt", "proforma", "preventivo"].includes(doc.tipo) && (
-                                  <DropdownMenuItem onClick={() => handleAction("xml", doc)}>
+                                  <DropdownMenuItem disabled={!allowedFiscal("export",doc)} onClick={() => handleAction("xml", doc)}>
                                     <FileText className="h-4 w-4 mr-2" /> {tr("Scarica XML")}
                                   </DropdownMenuItem>
                                 )}
 
                                 {/* Proforma: converti in fattura */}
-                                {puoCreare && doc.tipo === "proforma" && doc.stato !== "annullata" && (
+                                {puoOperare && allowedFiscal("create",doc) && allowedFiscal("edit",doc) && doc.tipo === "proforma" && doc.stato !== "annullata" && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem className="text-emerald-600" onClick={() => handleAction("convert_proforma", doc)}>
@@ -1447,7 +1457,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 )}
 
                                 {/* Fatture: NC */}
-                                {puoCreare && NC_ALLOWED.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo) && (
+                                {puoOperare && allowedFiscal("credit",doc) && NC_ALLOWED.includes(doc.stato) && ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria"].includes(doc.tipo) && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem onClick={() => handleAction("nc", doc)}>
@@ -1467,7 +1477,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                     <Landmark className="h-4 w-4 mr-2" /> {tr("Incassi e banca")}
                                   </DropdownMenuItem>
                                 )}
-                {!esterna && isDocumentoEliminabile(doc) && (
+                {!esterna && isDocumentoEliminabile(doc) && allowedFiscal(doc.stato==="bozza"?"remove":"edit",doc) && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem className="text-destructive" onClick={() => handleAction("delete", doc)}>

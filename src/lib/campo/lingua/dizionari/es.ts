@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Puedes enviar el parte de trabajo guardado sin modificarlo. Los cambios del dispositivo permanecen en el borrador.",
+  "Invia il rapportino salvato": "Enviar el parte de trabajo guardado",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "No puedes enviar este parte de trabajo. El borrador permanece en el dispositivo.",
   "Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.": "No puedes completar ni modificar este parte de trabajo. El borrador permanece en el dispositivo.",
   "Annullare rapportino nei limiti dello stato": "Anular un parte de trabajo si su estado lo permite",

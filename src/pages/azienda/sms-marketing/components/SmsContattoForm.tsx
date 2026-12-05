@@ -37,7 +37,7 @@ function validaE164(tel: string): boolean {
 
 export function SmsContattoForm({ initialData, onSuccess, onCancel }: SmsContattoFormProps) {
   const tr = useT();
-  const { create, update, isCreating, isUpdating } = useSmsContatti();
+  const { create, update, isCreating, isUpdating, canPrepare } = useSmsContatti();
   const isEditing = !!initialData;
   const isSaving = isCreating || isUpdating;
 
@@ -137,7 +137,7 @@ export function SmsContattoForm({ initialData, onSuccess, onCancel }: SmsContatt
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>
           {tr("Annulla")}
         </Button>
-        <Button type="submit" disabled={isSaving}>
+        <Button type="submit" disabled={!canPrepare || isSaving}>
           {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
           {isEditing ? tr("Salva modifiche") : tr("Aggiungi contatto")}
         </Button>

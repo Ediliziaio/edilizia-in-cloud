@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const m=vi.hoisted(()=>({canApprove:true,mutate:vi.fn()}));
 vi.mock('@/components/orders/CorreggiRapportino',()=>({CorreggiRapportino:()=> <button>Modifica rapportino</button>}));
-vi.mock('@/components/orders/DecisioneRapportino',()=>({useDecisioneRapportino:()=>({canApprove:m.canApprove,annullaMutation:{mutate:m.mutate,isPending:false}}),AnnullaRapportinoDialog:({onConferma,onMotivo,motivo,elimina}:{onConferma:(anteprima?:string)=>void;onMotivo:(s:string)=>void;motivo:string;elimina:boolean})=><div role="dialog"><input aria-label="Motivo" value={motivo} onChange={e=>onMotivo(e.target.value)}/><button onClick={()=>onConferma(elimina?undefined:'anteprima-30')}>Conferma rimozione</button></div>}));
+vi.mock('@/components/orders/DecisioneRapportino',()=>({useDecisioneRapportino:()=>({canApprove:m.canApprove,nativeCanApprove:m.canApprove,puoAnnullare:()=>m.canApprove,puoCorreggere:()=>m.canApprove,annullaMutation:{mutate:m.mutate,isPending:false}}),AnnullaRapportinoDialog:({onConferma,onMotivo,motivo,elimina}:{onConferma:(anteprima?:string)=>void;onMotivo:(s:string)=>void;motivo:string;elimina:boolean})=><div role="dialog"><input aria-label="Motivo" value={motivo} onChange={e=>onMotivo(e.target.value)}/><button onClick={()=>onConferma(elimina?undefined:'anteprima-30')}>Conferma rimozione</button></div>}));
 import { AzioniRapportino } from '@/components/orders/AzioniRapportino';
 const report={id:'r',updated_at:'versione',approvato:false};
 beforeEach(()=>{m.canApprove=true;m.mutate.mockReset();});afterEach(cleanup);

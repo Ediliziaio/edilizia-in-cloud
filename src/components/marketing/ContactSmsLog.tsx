@@ -1,3 +1,4 @@
+import { useSmsMarketingAccess } from "@/hooks/useSmsMarketingAccess";
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,8 +26,9 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
 export function ContactSmsLog({ contactId, companyId }: ContactSmsLogProps) {
   const t = useT();
   const queryClient = useQueryClient();
+  const access = useSmsMarketingAccess();
   // S2-02: stabilize queryKey via useMemo (era array nuovo ogni render -> realtime re-subscribe)
-  const queryKey = useMemo(() => ["sms_logs", contactId, companyId], [contactId, companyId]);
+  const queryKey = useMemo(() => ["sms_logs", contactId, companyId, access.key], [contactId, companyId, access.key]);
 
   const { data: logs = [], isLoading } = useQuery({
     queryKey,
@@ -41,11 +43,12 @@ export function ContactSmsLog({ contactId, companyId }: ContactSmsLogProps) {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!contactId && !!companyId,
+    enabled: !!contactId && !!companyId && access.manualResults,
   });
 
   // Realtime subscription
   useEffect(() => {
+    if (!access.manualResults) return;
     const channel = supabase
       .channel(`sms_logs_contact_${contactId}`)
       .on(
@@ -65,7 +68,9 @@ export function ContactSmsLog({ contactId, companyId }: ContactSmsLogProps) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [contactId, queryClient, queryKey]);
+  }, [contactId, queryClient, queryKey, access.manualResults]);
+
+  if (!access.manualResults) return null;
 
   if (isLoading) {
     return (

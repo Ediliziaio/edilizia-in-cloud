@@ -11,6 +11,7 @@ import { rapportiniWhatsAppDelDipendente } from "../shared/cantieriAperti.ts";
 import { giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona } from "./rapportinoSquadra.ts";
 import { oggiARoma } from "../shared/cantieriAperti.ts";
 import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { saveVerifiedWhatsappReport } from "../../../_shared/authorizationWorkReports.ts";
 
 export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "crea_rapportino",
@@ -249,9 +250,7 @@ export async function creaRapportino(
         !contesto.presenze.some(p => p.employee_id === ctx.employee_id)) {
       return errResult("ore_autore_da_verificare", "Il rapportino aveva già le tue ore personali. Includile esplicitamente per passare alla squadra.");
     }
-    let update = ctx.supabase
-      .from("campo_rapportini")
-      .update({
+    const updateFields = {
         ...(!stessoVocale ? {
           ore_lavorate: ore,
           ore_straordinario: straordinario,
@@ -265,14 +264,17 @@ export async function creaRapportino(
         source: "whatsapp",
         ...(ctx.sourceMessageId ? { whatsapp_message_id: ctx.sourceMessageId } : {}),
         stato: "inviato",
-        motivo_rifiuto: null,
+        motivo_rifiuto: null as string | null,
         updated_at: new Date().toISOString(),
-      })
+      };
+    let update = ctx.supabase.from("campo_rapportini").update(updateFields)
       .eq("id", existing.id as string)
       .eq("company_id", ctx.company_id).eq("order_id", orderId).eq("stato", existing.stato as string);
     update = ctx.user_id ? update.eq("user_id", ctx.user_id) : update.is("user_id", null);
     update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at as string);
-    const { data: updated, error } = await update.select("id").maybeSingle();
+    const { data: updated, error } = ctx.user_id
+      ? await saveVerifiedWhatsappReport(ctx.supabase, ctx.company_id, ctx.user_id, orderId, String(existing.id), typeof existing.updated_at === "string" ? existing.updated_at : null, updateFields)
+      : await update.select("id").maybeSingle();
 
     if (error || !updated?.id) return errResult("rapportino_update_unconfirmed", "Invio non confermato: il rapportino potrebbe essere cambiato. Verifica nell’app prima di riprovare.");
 
@@ -285,12 +287,7 @@ export async function creaRapportino(
 
   // INSERT nuovo
   const pres = presenze(args.ore_lavorate, args.ore_straordinario);
-  const { data: inserted, error } = await ctx.supabase
-    .from("campo_rapportini")
-    .insert({
-      company_id: ctx.company_id,
-      user_id: ctx.user_id,
-      order_id: orderId,
+  const insertFields = {
       data_lavoro: dataLavoro,
       ore_lavorate: args.ore_lavorate ?? null,
       ore_straordinario: args.ore_straordinario ?? null,
@@ -306,9 +303,10 @@ export async function creaRapportino(
       // Come dall'app Campo: dopo il Sì dell'operaio il rapportino è all'ufficio.
       stato,
       ...(pres ? { presenze: pres } : {}),
-    })
-    .select("id")
-    .single();
+    };
+  const { data: inserted, error } = ctx.user_id
+    ? await saveVerifiedWhatsappReport(ctx.supabase, ctx.company_id, ctx.user_id, orderId, null, null, insertFields)
+    : await ctx.supabase.from("campo_rapportini").insert({ ...insertFields, company_id: ctx.company_id, user_id: ctx.user_id, order_id: orderId }).select("id").single();
 
   if (error || !inserted?.id) return errResult("rapportino_insert_unconfirmed", "Salvataggio non confermato. Verifica nell’app prima di riprovare.");
 

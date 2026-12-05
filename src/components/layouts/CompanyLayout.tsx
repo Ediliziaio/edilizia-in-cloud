@@ -1,8 +1,6 @@
-import { emailHomeUrl, actionDestinationUrl, actionDestinationTitle } from "@/lib/authorization/navigationAccess";
-import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
+import { actionDestinationUrl, actionDestinationTitle, sidebarDestinationAccess, standaloneWorkDiary } from "@/lib/authorization/navigationAccess";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
-import { canEnterOrderList } from "@/lib/authorization/orderAccess";
 import { ActionPermissionsProvider } from '@/contexts/ActionPermissionsContext';
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
@@ -1129,9 +1127,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       if (item.url === "/azienda/contenuti-multimediali" && !canAccessMediaLibrary(permissions)) {
         return false;
       }
-      if(item.url==="/azienda/ordini" && !canEnterOrderList(permissions)) return false;
-      if(item.url==="/azienda/prima-nota" && !canEnterLedger(permissions)) return false;
-      if(item.url==="/azienda/email" && !emailHomeUrl(permissions)) return false;
+      const destinationAllowed = sidebarDestinationAccess(item.url, permissions);
+      if (destinationAllowed === false) return false;
       if (item.demoCompanyOnly && !isDemoBaseline) return false;
       if (item.multiCompanyOnly && !hasMultipleCompanies) return false;
       // Voci con `hideWhenLocked` (es. Assistenza, moduleKey "tickets"): quando
@@ -1172,9 +1169,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       } else if (
         item.permissionKey &&
         permissions[item.permissionKey as keyof typeof permissions] !== true &&
-        !(item.url === "/azienda/ordini" && canEnterOrderList(permissions)) &&
-        !(item.url === "/azienda/prima-nota" && canEnterLedger(permissions)) &&
-        !(item.url === "/azienda/email" && emailHomeUrl(permissions)) &&
+        destinationAllowed !== true &&
         !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
         !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
       ) {
@@ -1279,10 +1274,13 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                 .filter(a => a.id !== "area_cruscotto" && a.id !== "area_contenuti")
                 .filter(a => !isCommercialistaMode || COMMERCIALISTA_ALLOWED_AREA_IDS.has(a.id))
                 .map(area => {
-                  const sourceItems =
+                  const baseItems =
                     isCommercialistaMode && area.id === "area_cantieri" && COMMERCIALISTA_EXTRA_CANTIERI_ITEMS.length
                       ? [...area.items, ...COMMERCIALISTA_EXTRA_CANTIERI_ITEMS]
                       : area.items;
+                  const sourceItems: NavItem[] = area.id === "area_cantieri" && standaloneWorkDiary(permissions)
+                    ? [...baseItems, { title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }]
+                    : baseItems;
                   const visibleItems = filterNavItems(sourceItems);
                   if (visibleItems.length === 0) return null;
                   return (

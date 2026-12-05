@@ -1,0 +1,92 @@
+[
+  {
+    "tablename": "invoices",
+    "policyname": "blocco_utente_bloccato",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "commercial_ancestor_delete",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoices.*), 'delete'::text)",
+    "with_check": null
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "commercial_ancestor_insert",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "commercial_ancestor_access(company_id, to_jsonb(invoices.*), 'create'::text)"
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "commercial_ancestor_select",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoices.*))",
+    "with_check": null
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "commercial_ancestor_update",
+    "permissive": "RESTRICTIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(invoices.*), 'edit'::text)",
+    "with_check": "commercial_ancestor_access(company_id, to_jsonb(invoices.*), 'edit'::text)"
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "invoices_accountant_select",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "user_can_read_accountant_company(company_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "invoices_billing_delete",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_manage_payments'::text) AS has_permission))",
+    "with_check": null
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "invoices_billing_insert",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_manage_payments'::text) AS has_permission))"
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "invoices_billing_update",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_manage_payments'::text) AS has_permission))",
+    "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_manage_payments'::text) AS has_permission))"
+  },
+  {
+    "tablename": "invoices",
+    "policyname": "invoices_lettura_authenticated",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((client_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1\n   FROM orders_visibili o\n  WHERE ((o.id = invoices.order_id) AND (o.customer_id = ( SELECT auth.uid() AS uid))))) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role) OR ( SELECT has_role(( SELECT auth.uid() AS uid), 'accountant'::app_role) AS has_role) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_billing'::text) AS has_permission))))",
+    "with_check": null
+  }
+]

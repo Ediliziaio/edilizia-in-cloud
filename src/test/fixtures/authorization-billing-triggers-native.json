@@ -1,0 +1,191 @@
+[
+  {
+    "tgname": "a00_documenti_fiscali_riferimenti_pa_vuoti",
+    "signature": "documenti_fiscali_riferimenti_pa_vuoti()",
+    "hash": "f6bcf24ed913d2b7c1747c63e1b23789",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER a00_documenti_fiscali_riferimenti_pa_vuoti BEFORE INSERT OR UPDATE OF riferimenti_pa ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION documenti_fiscali_riferimenti_pa_vuoti()"
+  },
+  {
+    "tgname": "blocco_scrittura_sola_lettura",
+    "signature": "blocca_scrittura_sola_lettura()",
+    "hash": "c52f1b301a25a2f424a21ba2856c0276",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER blocco_scrittura_sola_lettura BEFORE INSERT OR DELETE OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION blocca_scrittura_sola_lettura()"
+  },
+  {
+    "tgname": "contract_vat_invoice_guard",
+    "signature": "private.contract_vat_invoice_guard()",
+    "hash": "af45ec4ef58a015a450c2ed1da0cb271",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER contract_vat_invoice_guard BEFORE INSERT OR UPDATE OF righe, ordine_id, company_id ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.contract_vat_invoice_guard()"
+  },
+  {
+    "tgname": "ddt_fattura_coerenza",
+    "signature": "private.ddt_fattura_guardia()",
+    "hash": "30be79e2369b3ce9f08d72d466cc7efd",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER ddt_fattura_coerenza BEFORE UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.ddt_fattura_guardia()"
+  },
+  {
+    "tgname": "documento_fiscale_collegamenti_stessa_azienda",
+    "signature": "documento_fiscale_collegamenti_stessa_azienda()",
+    "hash": "4e95dded723bac47d5f53a0bf98ec854",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER documento_fiscale_collegamenti_stessa_azienda BEFORE INSERT OR UPDATE OF ordine_id, anagrafica_id, ufficio_pa_id ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION documento_fiscale_collegamenti_stessa_azienda()"
+  },
+  {
+    "tgname": "documento_pagato_mai_vuoto",
+    "signature": "documento_pagato_mai_vuoto()",
+    "hash": "1984f91e48f6dac0cbd355c18d3aa86b",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER documento_pagato_mai_vuoto BEFORE INSERT OR UPDATE OF importo_pagato ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION documento_pagato_mai_vuoto()"
+  },
+  {
+    "tgname": "fattura_collisioni_delete_nativo",
+    "signature": "private.fattura_collisioni_cancella_candidato()",
+    "hash": "35d61f9891c6eda5c644589ee680e8ff",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER fattura_collisioni_delete_nativo AFTER DELETE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.fattura_collisioni_cancella_candidato()"
+  },
+  {
+    "tgname": "fattura_collisioni_nativo",
+    "signature": "private.fattura_collisioni_registra_candidato()",
+    "hash": "c0310e24e2078f781c14e2ea818869da",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER fattura_collisioni_nativo AFTER INSERT OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.fattura_collisioni_registra_candidato()"
+  },
+  {
+    "tgname": "fattura_quote_controlla_totale",
+    "signature": "private.fattura_quote_controlla_totale()",
+    "hash": "489950ce92c3c88ad70e6c3e6c813897",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER fattura_quote_controlla_totale BEFORE UPDATE OF totale_documento, company_id ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.fattura_quote_controlla_totale()"
+  },
+  {
+    "tgname": "fattura_quote_lock_nota",
+    "signature": "private.fattura_quote_lock_nota()",
+    "hash": "b88ff2ad9e948ef02f17d83524b30af7",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER fattura_quote_lock_nota BEFORE INSERT OR DELETE OR UPDATE OF documento_correlato_id, tipo, company_id, stato, totale_documento, totale_da_pagare, deleted_at, sdi_stato ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.fattura_quote_lock_nota()"
+  },
+  {
+    "tgname": "fattura_quote_rate_totale",
+    "signature": "private.fattura_quote_rate_totale()",
+    "hash": "5bf210bd9d73629f71b62be7a94aae74",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER fattura_quote_rate_totale BEFORE UPDATE OF totale_documento ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.fattura_quote_rate_totale()"
+  },
+  {
+    "tgname": "finanza_revisione",
+    "signature": "private.finanza_segnala_modifica()",
+    "hash": "534c36b780b6d56d1e9bdc9d8b51985a",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER finanza_revisione AFTER INSERT OR DELETE OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.finanza_segnala_modifica()"
+  },
+  {
+    "tgname": "fiscalita_guard",
+    "signature": "private.fiscalita_guard()",
+    "hash": "5427910279118c663f241373fcabfb4d",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER fiscalita_guard BEFORE INSERT OR DELETE OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION private.fiscalita_guard()"
+  },
+  {
+    "tgname": "nota_credito_aggiorna_fattura",
+    "signature": "nota_credito_aggiorna_fattura()",
+    "hash": "f59c421c3ea33f62e607c91c3f4c1faa",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER nota_credito_aggiorna_fattura AFTER INSERT OR UPDATE OF stato, deleted_at, documento_correlato_id, totale_da_pagare ON public.documenti_fiscali FOR EACH ROW WHEN ((new.tipo = 'nota_credito'::text)) EXECUTE FUNCTION nota_credito_aggiorna_fattura()"
+  },
+  {
+    "tgname": "nota_credito_riferimento_valido",
+    "signature": "nota_credito_verifica_riferimento()",
+    "hash": "a0470dfb0c21109872af575d243e171c",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER nota_credito_riferimento_valido BEFORE INSERT OR UPDATE OF fattura_riferimento, documento_correlato_id, anagrafica_id, tipo, stato, data_emissione ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION nota_credito_verifica_riferimento()"
+  },
+  {
+    "tgname": "search_extra_delete",
+    "signature": "search_private.extension_changed()",
+    "hash": "52b75fde46163670a642b4dbc002316e",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER search_extra_delete AFTER DELETE ON public.documenti_fiscali REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION search_private.extension_changed()"
+  },
+  {
+    "tgname": "search_extra_insert",
+    "signature": "search_private.extension_changed()",
+    "hash": "52b75fde46163670a642b4dbc002316e",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER search_extra_insert AFTER INSERT ON public.documenti_fiscali REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION search_private.extension_changed()"
+  },
+  {
+    "tgname": "search_extra_update",
+    "signature": "search_private.extension_changed()",
+    "hash": "52b75fde46163670a642b4dbc002316e",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER search_extra_update AFTER UPDATE ON public.documenti_fiscali REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION search_private.extension_changed()"
+  },
+  {
+    "tgname": "search_invoice_changed",
+    "signature": "search_private.invoice_changed()",
+    "hash": "63dd43b7d910e521a226607ac2525b36",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER search_invoice_changed AFTER INSERT OR DELETE OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION search_private.invoice_changed('native')"
+  },
+  {
+    "tgname": "trg_appalto_sal_fattura_emessa",
+    "signature": "appalto_sal_fattura_emessa()",
+    "hash": "120adfa9726933f38b1dae7ffd8f15f7",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER trg_appalto_sal_fattura_emessa AFTER UPDATE OF stato ON public.documenti_fiscali FOR EACH ROW WHEN ((new.stato IS DISTINCT FROM old.stato)) EXECUTE FUNCTION appalto_sal_fattura_emessa()"
+  },
+  {
+    "tgname": "trg_documenti_fiscali_proteggi_emessi",
+    "signature": "documenti_fiscali_proteggi_emessi()",
+    "hash": "9d577b07677a3bc3bf140b139ddef671",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER trg_documenti_fiscali_proteggi_emessi BEFORE DELETE OR UPDATE ON public.documenti_fiscali FOR EACH ROW WHEN (azienda_ancora_esiste(old.company_id)) EXECUTE FUNCTION documenti_fiscali_proteggi_emessi()"
+  },
+  {
+    "tgname": "trg_registra_azione_utente",
+    "signature": "registra_azione_utente()",
+    "hash": "cd860072fb2676bbef0804028567ddd9",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER trg_registra_azione_utente AFTER INSERT OR DELETE OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION registra_azione_utente()"
+  },
+  {
+    "tgname": "trg_scadenza_da_documento_fiscale",
+    "signature": "sync_scadenza_da_documento_fiscale()",
+    "hash": "7e626ec6f0043a30d8ca5c2b5c7963b4",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER trg_scadenza_da_documento_fiscale AFTER INSERT OR UPDATE OF stato, totale_da_pagare, data_scadenza, pagato_at, scadenze_pagamento ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION sync_scadenza_da_documento_fiscale()"
+  },
+  {
+    "tgname": "trg_sync_rata_da_fattura",
+    "signature": "allinea_rata_da_fattura()",
+    "hash": "1664ac33f8722f17f36deeee119bc9f1",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER trg_sync_rata_da_fattura AFTER UPDATE OF stato, importo_pagato, totale_da_pagare, totale_documento, deleted_at ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION allinea_rata_da_fattura()"
+  },
+  {
+    "tgname": "trg_versione_riga",
+    "signature": "versione_riga()",
+    "hash": "a2f00b13bcc99f05c2b3875a6cd59525",
+    "definition": "CREATE OR REPLACE FUNCTION public.versione_riga()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.version IS DISTINCT FROM OLD.version THEN\n    RAISE EXCEPTION\n      'Questa riga è stata modificata da qualcun altro mentre la stavi aprendo (versione % invece di %). Ricarica e riprova: sovrascrivere cancellerebbe il lavoro dell''altra persona.',\n      NEW.version, OLD.version\n      USING ERRCODE = 'PT409';\n  END IF;\n  NEW.version := OLD.version + 1;\n  RETURN NEW;\nEND;\n$function$\n",
+    "trigger_definition": "CREATE TRIGGER trg_versione_riga BEFORE UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION versione_riga()"
+  },
+  {
+    "tgname": "trigger_stats_anagrafica_native",
+    "signature": "aggiorna_stats_anagrafica_native()",
+    "hash": "a6855d346906348f24fb6b59744dce3b",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER trigger_stats_anagrafica_native AFTER INSERT OR UPDATE ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION aggiorna_stats_anagrafica_native()"
+  },
+  {
+    "tgname": "zz_generale_unita_fattura_incasso",
+    "signature": "generale_unita_fattura_emessa_trigger()",
+    "hash": "cd05114eadbc067f24035ef23b8d5708",
+    "definition": null,
+    "trigger_definition": "CREATE TRIGGER zz_generale_unita_fattura_incasso AFTER UPDATE OF stato ON public.documenti_fiscali FOR EACH ROW WHEN (((new.stato IS DISTINCT FROM old.stato) AND (new.stato <> ALL (ARRAY['bozza'::text, 'annullata'::text, 'stornata'::text, 'rifiutata'::text, 'in_invio'::text])))) EXECUTE FUNCTION generale_unita_fattura_emessa_trigger()"
+  }
+]

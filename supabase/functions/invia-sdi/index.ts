@@ -1,6 +1,7 @@
 import { erroriFatturaRiferimento } from "../_shared/fatturaRiferimento.ts";
 import { validateCodiceFiscale } from "../_shared/italianFiscalValidation.ts";
 import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
+import { authorizeFiscalDocumentAction } from "../_shared/authorizationBilling.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -98,7 +99,8 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Non autorizzato: accesso negato a questo documento" }), { status: 403, headers: getCorsHeaders(req) });
     }
 
-    if (!(await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda")))) {
+    const nativeSend = await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda"));
+    if (!(await authorizeFiscalDocumentAction(token,doc.company_id,doc.id,"send",nativeSend,req.headers.get("x-azienda-scheda")))) {
       return new Response(JSON.stringify({ error: "Per inviare allo SDI serve il permesso «Fatturazione»." }), { status: 403, headers: getCorsHeaders(req) });
     }
 

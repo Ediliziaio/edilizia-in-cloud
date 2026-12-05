@@ -46,6 +46,7 @@ interface Props {
   /** Emette; con una data, il documento prende quella (fine mese). */
   onEmetti?: (data?: string) => void;
   isEmitting?: boolean;
+  authorization?: { send: boolean; recover: boolean; emit: boolean; export: boolean };
 }
 
 const TONI = {
@@ -95,7 +96,7 @@ const PASSI: Record<FaseSdi | "bozza", string[]> = {
   ],
 };
 
-export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, isInvio, onAggiorna, isAggiorna, onEsportaXml, onEmetti, isEmitting }: Props) {
+export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, isInvio, onAggiorna, isAggiorna, onEsportaXml, onEmetti, isEmitting, authorization }: Props) {
   const t = useT();
   const [cosaFare, setCosaFare] = useState(false);
   const [vista, setVista] = useState<{ html: string; titolo: string } | null>(null);
@@ -124,12 +125,13 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
   const attesaSdi = f?.fase === "da_inviare" && doc.data_emissione
     ? giorniPerInviare(String(doc.data_emissione).slice(0, 10))
     : null;
-  const inviabile = !!f && puoInviare(doc as never) && !!onInvia;
+  const inviabile = !!f && puoInviare(doc as never) && !!onInvia && authorization?.send !== false;
   // Bozza: prima dell'invio c'è l'emissione, che assegna il numero definitivo.
-  const emettibile = !f && bozza && !!onEmetti;
+  const emettibile = !f && bozza && !!onEmetti && authorization?.emit !== false;
   const scartata = f?.fase === "scartata";
 
   const apriVista = async () => {
+    if (authorization?.export === false) return;
     setLavoro("vista");
     try {
       const { xml } = await leggiXmlFattura(doc, azienda);
@@ -144,6 +146,7 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
   };
 
   const scaricaPdfXml = async () => {
+    if (authorization?.export === false) return;
     setLavoro("pdf");
     try {
       const { xml, partito } = await leggiXmlFattura(doc, azienda);
@@ -195,21 +198,21 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
           <Button variant="outline" size="sm" className={cn(btn, "max-sm:hidden")} onClick={() => setCosaFare(true)}>
             <HelpCircle className="h-4 w-4" /> {t("Cosa fare")}
           </Button>
-          <Button variant="outline" size="sm" className={btn} onClick={() => void scaricaPdfXml()} disabled={!!lavoro}>
+          <Button variant="outline" size="sm" className={btn} onClick={() => void scaricaPdfXml()} disabled={!!lavoro || authorization?.export === false}>
             {lavoro === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} {t("Scarica PDF da XML")}
           </Button>
-          <Button variant="outline" size="sm" className={btn} onClick={() => void apriVista()} disabled={!!lavoro}>
+          <Button variant="outline" size="sm" className={btn} onClick={() => void apriVista()} disabled={!!lavoro || authorization?.export === false}>
             {lavoro === "vista" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSearch className="h-4 w-4" />} {t("Visualizza fattura elettronica")}
           </Button>
           <Button variant="outline" size="sm" className={cn(btn, "max-sm:hidden")} onClick={() => void apriVerifica()} disabled={!!lavoro}>
             {lavoro === "verifica" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />} {t("Verifica formale")}
           </Button>
-          <Button variant="outline" size="sm" className={cn(btn, "max-sm:hidden")} onClick={onEsportaXml}>
+          <Button variant="outline" size="sm" className={cn(btn, "max-sm:hidden")} onClick={onEsportaXml} disabled={authorization?.export === false}>
             <FileDown className="h-4 w-4" /> {t("Esporta XML")}
           </Button>
 
           {f?.fase === "in_elaborazione" && onAggiorna && (
-            <Button variant="outline" size="sm" className={btn} onClick={onAggiorna} disabled={isAggiorna}>
+            <Button variant="outline" size="sm" className={btn} onClick={onAggiorna} disabled={isAggiorna || (doc.stato === "in_invio" && authorization?.recover === false)}>
               {isAggiorna ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} {t("Aggiorna stato")}
             </Button>
           )}

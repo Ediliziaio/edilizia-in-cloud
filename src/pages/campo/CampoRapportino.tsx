@@ -1,6 +1,8 @@
 import { chiaveSottofasiCommessa, leggiSottofasiCommessa, leggiQuantitaSottofasi } from "@/lib/campo/sottofasiCommessa";
 import { leggiRuoloOperativoCampo } from "@/lib/campo/ruoloOperativo";
 import { useFieldProgressPermissions } from "@/hooks/campo/useFieldProgressPermissions";
+import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
+import { sendUnchangedOwnReport } from "@/lib/authorization/workReportPreflight";
 import { assertReportProgressPermissions } from "@/lib/campo/rapportinoProgressPermissions";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
@@ -127,6 +129,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const t = useT();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const reportAuthorization = useWorkReportAuthorization();
   const { isSubappaltatore } = useIsCampo();
   const queryClient = useQueryClient();
   const { lat, lng, accuracy, requestPosition } = useGPS(companyId);
@@ -913,6 +916,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     // Anche senza rete questa mutazione deve scrivere subito su IndexedDB.
     networkMode: "always",
     mutationFn: async () => {
+      if (!(daRifare ? reportAuthorization.edit : reportAuthorization.create) || !reportAuthorization.send) throw new Error(t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo."));
       if (lavoro_completato && !online) throw new Error(t("Torna online per inviare il collaudo firmato."));
       if (inCoda && !modificaCoda) throw new Error(t("Il rapportino è già in coda."));
       if (bloccoFoto.current) throw new Error(t("Attendi che le foto siano pronte."));
@@ -1921,6 +1925,24 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   };
 
 
+  const inviaPersistito=useMutation({
+    mutationFn:async()=>{
+      if(!reportAuthorization.send||!companyId||!orderId||!user?.id||!daRifare||!rapportinoGiaOggi)throw Error(t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo."));
+      await sendUnchangedOwnReport(companyId,orderId,user.id,rapportinoGiaOggi.id,rapportinoGiaOggi.updated_at??null);
+      return rapportinoGiaOggi.id;
+    },
+    onSuccess:(id)=>{void refreshCommessaCampoQueries(queryClient,orderId,companyId);if(orderId)void notifyRapportinoPdf(id,orderId,queryClient);navigate("/campo/lavoro/"+orderId+"?tab=rapportini");},
+    onError:(error:unknown)=>toast.error(error instanceof Error?error.message:t("Invio non riuscito")),
+  });
+  if (reportAuthorization.loading) return <p role="status">{t("Caricamento…")}</p>;
+  if (!(daRifare ? reportAuthorization.edit : reportAuthorization.create)) return <section className="mx-auto max-w-lg space-y-3 rounded-2xl border p-4">
+    <p role="status">{t("Non puoi compilare o modificare questo rapportino. La bozza resta sul dispositivo.")}</p>
+    {daRifare && reportAuthorization.send && !verificaInCorso && !verificaFallita && <>
+      <p className="text-sm text-muted-foreground">{t("Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.")}</p>
+      <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground" disabled={inviaPersistito.isPending} onClick={()=>inviaPersistito.mutate()}>{t("Invia il rapportino salvato")}</button>
+    </>}
+    <button type="button" className="min-h-11 underline" onClick={() => navigate("/campo/lavoro/"+orderId+"?tab=rapportini")}>{t("Torna al cantiere")}</button>
+  </section>;
   if (!verificaInCorso && !verificaFallita && !lavoro_completato && flusso.soloTimbratura && !daRifare) return (
     <section className="mx-auto max-w-lg space-y-4 rounded-2xl border bg-background p-4 shadow-sm">
       <h1 className="text-lg font-bold leading-snug">{t("Il giornaliero lo compila il responsabile")}</h1>
@@ -2472,6 +2494,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           outer page and main have different scroll heights. The pb-24 above
           keeps the last field visible; CampoLayout hides the app bottom nav. */}
       <div ref={barraInBasso} className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] md:sticky md:inset-x-auto md:z-20 md:px-4 md:pb-3">
+        {!reportAuthorization.send && <p role="status" className="mb-1.5 text-xs text-muted-foreground">{t("Non puoi inviare questo rapportino. La bozza resta sul dispositivo.")}</p>}
         {/* Avanti grigio senza spiegazione (collaudo 24/11): ora si dice cosa manca. */}
         {!saving && !ripresaDecisa && !daRifare && (
           <p role="status" className="mb-1.5 text-xs font-semibold text-primary">{t("Prima scegli in alto: riprendi la bozza o parti da un modulo vuoto.")}</p>
@@ -2496,7 +2519,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
           <button
             type="button"
             onClick={goNext}
-            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (firmeMancanti || (lavoro_completato && !online)))}
+            disabled={saving || uploadingFoto || vocaleVisibile || verificaInCorso || verificaFallita || clienteNonConsentito || (!lavoro_completato && flusso.soloTimbratura && !daRifare) || !dayAllowed || (!ripresaDecisa && !daRifare) || (lavoro_completato && !descrizione.trim()) || (isUltimoStep && (!reportAuthorization.send || firmeMancanti || (lavoro_completato && !online)))}
             className="flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-2 py-2.5 text-center text-sm font-bold text-primary-foreground disabled:opacity-60 motion-safe:transition-transform motion-safe:active:scale-[0.98] sm:text-base"
           >
             {saving ? (
