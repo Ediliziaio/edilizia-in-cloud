@@ -26,7 +26,7 @@ WITH targets(signature) AS (VALUES """ + rows + r"""), metadata AS (
  (CASE WHEN position('commercial_rpc_restricted(' in p.prosrc)>0 THEN '1' ELSE '0' END)||
  (CASE WHEN position('public.commercial_guard_rpc_'||p.oid::text||'(' in p.prosrc)>0 THEN '1' ELSE '0' END)||
  (CASE WHEN position('private.commercial_rls_rpc_'||p.oid::text||'(' in p.prosrc)>0 THEN '1' ELSE '0' END)||
- (CASE WHEN p.prosrc ~* '^\s*BEGIN\s' THEN '1' ELSE '0' END) AS dispatch_mask
+ (CASE WHEN p.prosrc ~* '^[[:space:]]*BEGIN[[:space:]]' THEN '1' ELSE '0' END) AS dispatch_mask
  FROM targets t LEFT JOIN pg_catalog.pg_proc p ON p.oid=to_regprocedure(t.signature)
  LEFT JOIN pg_catalog.pg_proc r ON r.pronamespace='private'::regnamespace
  AND r.proname='commercial_raw_rpc_'||p.oid::text)

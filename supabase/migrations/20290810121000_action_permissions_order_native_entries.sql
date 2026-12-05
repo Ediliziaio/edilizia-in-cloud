@@ -5,15 +5,15 @@ DO $entries$
 DECLARE spec record;entry_oid oid;native_oid oid;body text;definition text;patched text;call_sql text;
 BEGIN
  FOR spec IN SELECT * FROM (VALUES
-  ('public.change_order_status(uuid,uuid,uuid)','0edd339bed6133859935e25fd1ef58c9',
+  ('public.change_order_status(uuid,uuid,uuid)',ARRAY['0edd339bed6133859935e25fd1ef58c9','cfdd7e1b67bfb815108a01a743c0ccba'],
    'public.authorization_orders_legacy_fence(NULL,p_order_id,''status'',jsonb_build_object(''current_status_id'',p_new_status_id))'),
-  ('public.commessa_salva(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)','3a21f3a707bc958cbe95d436a543de83',
+  ('public.commessa_salva(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)',ARRAY['3a21f3a707bc958cbe95d436a543de83'],
    'public.authorization_orders_legacy_fence(NULL,p_commessa,''save'',p_campi,p_rate IS NOT NULL OR p_bonus IS NOT NULL OR p_voci IS NOT NULL OR p_venditore IS NOT NULL)'),
-  ('public.create_order_atomic(jsonb,jsonb,jsonb,uuid,jsonb)','262b896f418788420a6f0ec2febf6c46',
+  ('public.create_order_atomic(jsonb,jsonb,jsonb,uuid,jsonb)',ARRAY['262b896f418788420a6f0ec2febf6c46'],
    'public.authorization_orders_legacy_fence((p_order_data->>''company_id'')::uuid,NULL,''create'')'),
-  ('public.crea_commessa_preventivo_atomic(uuid,jsonb,jsonb,jsonb,jsonb,integer)','a462163d3e751323e6ebabcd7718a3d6',
+  ('public.crea_commessa_preventivo_atomic(uuid,jsonb,jsonb,jsonb,jsonb,integer)',ARRAY['a462163d3e751323e6ebabcd7718a3d6','cc125fbd3d88f099d236f84cc6001817'],
    'public.authorization_orders_legacy_fence((p_order_data->>''company_id'')::uuid,NULL,''create'')'),
-  ('public.set_order_trashed(uuid,uuid,boolean,boolean)','3d1f3d4efc2a9b80f1784b5cecc4335d',
+  ('public.set_order_trashed(uuid,uuid,boolean,boolean)',ARRAY['3d1f3d4efc2a9b80f1784b5cecc4335d'],
    'public.authorization_orders_legacy_fence(p_company_id,p_order_id,''trash'')')
  ) x(signature,native_md5,fence) LOOP
   entry_oid:=to_regprocedure(spec.signature);
@@ -22,7 +22,9 @@ BEGIN
    RAISE EXCEPTION 'Privilegi del dispatcher commessa cambiati: %',spec.signature;END IF;
   SELECT oid INTO native_oid FROM pg_proc WHERE pronamespace='private'::regnamespace
    AND proname='commercial_raw_rpc_'||entry_oid::text;
-  IF native_oid IS NULL OR (SELECT NOT prosecdef OR prokind<>'f' OR md5(prosrc)<>spec.native_md5 FROM pg_proc WHERE oid=native_oid) THEN
+  -- The two reviewed historical variants differ only in comments/formatting.
+  -- Preserve the installed native body exactly; any other hash still aborts.
+  IF native_oid IS NULL OR (SELECT NOT prosecdef OR prokind<>'f' OR NOT(md5(prosrc)=ANY(spec.native_md5)) FROM pg_proc WHERE oid=native_oid) THEN
    RAISE EXCEPTION 'Sorgente nativa commessa cambiata: %',spec.signature;END IF;
   SELECT prosrc,pg_get_functiondef(oid) INTO body,definition FROM pg_proc WHERE oid=entry_oid;
   call_sql:='PERFORM '||spec.fence||';';
@@ -30,9 +32,9 @@ BEGIN
   IF position('commercial_rpc_restricted(' in body)=0
    OR position('public.commercial_guard_rpc_'||entry_oid::text||'(' in body)=0
    OR position('private.commercial_rls_rpc_'||entry_oid::text||'(' in body)=0
-   OR body !~* '^\s*BEGIN\s' THEN
+   OR body !~* '^[[:space:]]*BEGIN[[:space:]]' THEN
    RAISE EXCEPTION 'Dispatcher commessa cambiato: %',spec.signature;END IF;
-  patched:=regexp_replace(body,'(?i)\mBEGIN\M','BEGIN '||call_sql);
+  patched:=regexp_replace(body,'^[[:space:]]*BEGIN[[:space:]]','BEGIN '||call_sql||' ','i');
   IF patched=body THEN RAISE EXCEPTION 'Guardia commessa non inserita: %',spec.signature;END IF;
   EXECUTE replace(definition,body,patched);
  END LOOP;

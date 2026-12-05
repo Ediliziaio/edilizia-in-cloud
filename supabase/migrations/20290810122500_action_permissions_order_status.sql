@@ -8,7 +8,7 @@ DECLARE entry_oid oid:=to_regprocedure('public.change_order_status(uuid,uuid,uui
 BEGIN
  SELECT p.oid,p.proname,p.prosrc,p.prosecdef,p.prokind,p.prorettype,pg_get_functiondef(p.oid) AS definition INTO native
  FROM pg_proc p WHERE p.pronamespace='private'::regnamespace AND p.proname='commercial_raw_rpc_'||entry_oid::text;
- IF native.oid IS NULL OR NOT native.prosecdef OR native.prokind<>'f' OR native.prorettype<>'void'::regtype OR md5(native.prosrc)<>'0edd339bed6133859935e25fd1ef58c9'
+ IF native.oid IS NULL OR NOT native.prosecdef OR native.prokind<>'f' OR native.prorettype<>'void'::regtype OR md5(native.prosrc) NOT IN ('0edd339bed6133859935e25fd1ef58c9','cfdd7e1b67bfb815108a01a743c0ccba')
   OR (length(native.prosrc)-length(replace(native.prosrc,old_check,'')))/length(old_check)<>1 THEN
   RAISE EXCEPTION 'Sorgente nativa del cambio stato commessa cambiata.';END IF;
  patched:=replace(native.prosrc,old_check,new_check);

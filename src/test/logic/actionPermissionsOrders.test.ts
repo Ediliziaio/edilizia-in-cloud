@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import nativeHistory from "../fixtures/authorization-order-native-history.json";
 import {
   authorizationDatabaseFixture,
   AUTH_ADMIN,
@@ -571,6 +572,124 @@ describe("order writes: native inheritance and per-operation fences", () => {
 });
 
 describe("five native order dispatchers", () => {
+  it(
+    "preserves both reviewed history bodies and their native status constraints",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      for (const [prefix, source] of [
+        ["change_order_status(", nativeHistory.status],
+        ["crea_commessa_preventivo_atomic(", nativeHistory.quote],
+      ] as const) {
+        const spec = orderNativeEntrypoints().find((s) =>
+          s.signature.startsWith(prefix),
+        );
+        if (!spec) throw Error("Missing pinned order source");
+        const entry = (
+          await q(
+            "SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid) definition FROM pg_proc p WHERE oid=$1::regprocedure",
+            [spec.signature],
+          )
+        ).rows[0];
+        const raw = (
+          await q(
+            "SELECT p.prosrc,pg_get_functiondef(p.oid) definition FROM pg_proc p WHERE pronamespace='private'::regnamespace AND proname=$1",
+            ["commercial_raw_rpc_" + entry.oid],
+          )
+        ).rows[0];
+        await db.exec(
+          String(raw.definition).replace(String(raw.prosrc), source.body),
+        );
+        await db.exec(
+          String(entry.definition).replace(
+            String(entry.prosrc),
+            spec.prosrc.replaceAll(
+              spec.raw_name.replace("commercial_raw_rpc_", ""),
+              String(entry.oid),
+            ),
+          ),
+        );
+      }
+      await db.exec(
+        "DROP FUNCTION public.authorization_order_status_context(uuid,uuid),public.authorization_order_status(uuid,uuid,uuid,integer)",
+      );
+      for (const migration of [
+        "20290810121000_action_permissions_order_native_entries.sql",
+        "20290810122500_action_permissions_order_status.sql",
+      ]) {
+        await db.exec(
+          readFileSync("supabase/migrations/" + migration, "utf8")
+            .replace(/^BEGIN;$/m, "")
+            .replace(/^COMMIT;$/m, ""),
+        );
+      }
+      for (const [prefix, source] of [
+        ["change_order_status(", nativeHistory.status],
+        ["crea_commessa_preventivo_atomic(", nativeHistory.quote],
+      ] as const) {
+        const spec = orderNativeEntrypoints().find((s) =>
+          s.signature.startsWith(prefix),
+        );
+        expect(
+          await value(
+            "SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||$1::regprocedure::oid::text",
+            [spec?.signature],
+          ),
+        ).toBe(source.md5);
+      }
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await changeHeaderStatus();
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT changed_by FROM order_status_history WHERE order_id=$1",
+          [O],
+        ),
+      ).toBe(AUTH_STAFF);
+      await actor();
+      await db.exec("SAVEPOINT invalid_history_status");
+      await expect(
+        changeHeaderStatus("ff230000-0000-4000-8000-000000000003"),
+      ).rejects.toMatchObject({ code: "23503" });
+      await db.exec(
+        "ROLLBACK TO invalid_history_status;RELEASE invalid_history_status",
+      );
+    }),
+  );
+
+  it(
+    "keeps prefix insertion independent of historical string escape settings",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      const spec = orderNativeEntrypoints()[0];
+      const entry = (
+        await q(
+          "SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid) definition FROM pg_proc p WHERE oid=$1::regprocedure",
+          [spec.signature],
+        )
+      ).rows[0];
+      const original = spec.prosrc.replaceAll(
+        spec.raw_name.replace("commercial_raw_rpc_", ""),
+        String(entry.oid),
+      );
+      await db.exec(
+        String(entry.definition).replace(String(entry.prosrc), original),
+      );
+      await db.exec("SET LOCAL standard_conforming_strings=off");
+      const migration = readFileSync(
+        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "utf8",
+      )
+        .replace(/^BEGIN;$/m, "")
+        .replace(/^COMMIT;$/m, "");
+      await db.exec(migration);
+      expect(
+        await value("SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure", [
+          spec.signature,
+        ]),
+      ).toContain("public.authorization_orders_legacy_fence(");
+    }),
+  );
+
   it(
     "refuses an unexpected dispatcher or native security mode even when the body hash matches",
     run(async () => {
