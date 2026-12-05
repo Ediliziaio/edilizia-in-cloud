@@ -24,30 +24,46 @@ export function canEnterEmail(p: Permissions): boolean {
 }
 /** A specific sender/DNS grant can reach its own bounded settings command.
  * Existing read access stays available when only its write action is denied. */
-function canEnterEmailSetting(p: Permissions, action: "email_caselle.4" | "email_caselle.5"): boolean {
+function canEnterEmailSetting(
+  p: Permissions,
+  action: "email_caselle.4" | "email_caselle.5",
+): boolean {
   if (p.actionPolicyInvalid) return false;
   if (p.isAdmin) return p.canViewMarketingEmail;
-  return p.canViewMarketingEmail || p.actionPolicy?.actions[action]?.decision === "allow";
+  return (
+    p.canViewMarketingEmail ||
+    p.actionPolicy?.actions[action]?.decision === "allow"
+  );
 }
-export const canEnterEmailPreferences = (p: Permissions): boolean => canEnterEmailSetting(p,"email_caselle.4");
-export const canEnterEmailDomain = (p: Permissions): boolean => canEnterEmailSetting(p,"email_caselle.5");
-export function canEnterEmailDelivery(p:Permissions):boolean {
-  if(p.actionPolicyInvalid)return false;
-  if(p.isAdmin)return p.canViewMarketingEmail;
-  const rule=p.actionPolicy?.actions["email_caselle.6"];
-  return rule?.decision!=="deny" && (p.canViewMarketingEmail || rule?.decision==="allow");
+export const canEnterEmailPreferences = (p: Permissions): boolean =>
+  canEnterEmailSetting(p, "email_caselle.4");
+export const canEnterEmailDomain = (p: Permissions): boolean =>
+  canEnterEmailSetting(p, "email_caselle.5");
+export function canEnterEmailDelivery(p: Permissions): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canViewMarketingEmail;
+  const rule = p.actionPolicy?.actions["email_caselle.6"];
+  return (
+    rule?.decision !== "deny" &&
+    (p.canViewMarketingEmail || rule?.decision === "allow")
+  );
 }
-export function canEnterEmailConfirmations(p:Permissions):boolean {
- if(p.actionPolicyInvalid)return false;
- if(p.isAdmin)return p.canViewMarketingEmail;
- const rule=p.actionPolicy?.actions[EMAIL_ACTIONS.confirmDocument];
- return rule?.decision!=="deny"&&(p.canViewMarketingEmail||rule?.decision==="allow");
+export function canEnterEmailConfirmations(p: Permissions): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canViewMarketingEmail;
+  const rule = p.actionPolicy?.actions[EMAIL_ACTIONS.confirmDocument];
+  // Confirming a proposal is a write action; denying it does not revoke the
+  // existing mailbox reader. A new standalone entry still needs its grant.
+  return p.canViewMarketingEmail || rule?.decision === "allow";
 }
-export function canEnterEmailRules(p:Permissions):boolean {
- if(p.actionPolicyInvalid)return false;
- if(p.isAdmin)return p.canViewMarketingEmail;
- const rule=p.actionPolicy?.actions[EMAIL_ACTIONS.rules];
- return rule?.decision!=="deny"&&(p.canViewMarketingEmail||rule?.decision==="allow");
+export function canEnterEmailRules(p: Permissions): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canViewMarketingEmail;
+  const rule = p.actionPolicy?.actions[EMAIL_ACTIONS.rules];
+  return (
+    rule?.decision !== "deny" &&
+    (p.canViewMarketingEmail || rule?.decision === "allow")
+  );
 }
 /** Personal mail is not disabled by the company's financial read-only switch.
  * Document confirmation has its existing read-only restriction. */

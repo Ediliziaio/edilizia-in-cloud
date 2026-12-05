@@ -51,6 +51,7 @@ import {
   ledgerConsultationIssues,
   billingConsultationIssues,
   variationEditIssues,
+  fieldDependencyIssues,
 } from "../../../shared/authorization/editor";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type {
@@ -352,11 +353,15 @@ export function AuthorizationWorkspace({
         Object.hasOwn(draft.legacyPatch, "can_view_billing"),
       )
     : [];
+  const fieldIssues = draft
+    ? fieldDependencyIssues(baseline, draft.policy)
+    : [];
   const consultationIssues = [
     ...orderIssues,
     ...ledgerIssues,
     ...variationIssues,
     ...billingIssues,
+    ...fieldIssues.map((issue) => issue.actionId),
   ];
   const rows = useMemo(
     () =>
@@ -635,6 +640,40 @@ export function AuthorizationWorkspace({
           </AlertDescription>
         </Alert>
       )}
+      {["trasversale.5.2", "trasversale.5.4"].map((requiredId) => {
+        const issues = fieldIssues.filter(
+          (issue) => issue.requiredId === requiredId,
+        );
+        if (!issues.length) return null;
+        const activity = t(AUTHORIZATION_ACTION_BY_ID.get(requiredId)!.label);
+        return (
+          <Alert key={requiredId} variant="destructive">
+            <AlertDescription>
+              {t(
+                "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.",
+                { attivita: activity },
+              )}
+              <span className="mt-1 block text-sm">
+                {issues
+                  .map(({ actionId }) =>
+                    t(AUTHORIZATION_ACTION_BY_ID.get(actionId)!.label),
+                  )
+                  .join(", ")}
+              </span>
+              {canEditAction(requiredId) &&
+                bindings.data?.[requiredId]?.ready &&
+                positiveScopes(requiredId).includes("assigned") && (
+                  <Button
+                    variant="link"
+                    onClick={() => apply([requiredId], "allow", "assigned")}
+                  >
+                    {t("Consenti sulle lavorazioni assegnate")}
+                  </Button>
+                )}
+            </AlertDescription>
+          </Alert>
+        );
+      })}
       {ledgerIssues.length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>

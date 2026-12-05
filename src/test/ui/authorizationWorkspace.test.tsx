@@ -121,6 +121,51 @@ const ready = () =>
   screen.findByLabelText("Modificare commessa · Autorizzazione");
 
 describe("official authorization workspace", () => {
+  it("keeps a field prerequisite explicit and limits its shortcut to assigned phases", async () => {
+    const phase = "trasversale.5.2",
+      photo = "trasversale.5.6";
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+      ...source(),
+      permissions: {
+        ...source().permissions,
+        action_permissions: {
+          version: 1,
+          actions: {
+            [phase]: { decision: "deny", scope: "assigned" },
+          },
+        },
+      },
+    });
+    vi.mocked(fetchAuthorizationBindings).mockResolvedValue({
+      [phase]: { ...binding, scopes: ["assigned"] },
+      [photo]: { ...binding, scopes: ["assigned"] },
+    });
+    fixture(false, undefined, "/?gruppo=lavori");
+    fireEvent.change(
+      await screen.findByLabelText(
+        "Aggiungere foto operative · Autorizzazione",
+      ),
+      {
+        target: { value: "allow" },
+      },
+    );
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Consenti sulle lavorazioni assegnate",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledOnce());
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][1]).toEqual({});
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][2]).toEqual({
+      [phase]: { decision: "allow", scope: "assigned" },
+      [photo]: { decision: "allow", scope: "assigned" },
+    });
+  });
   it("offers an explicit consultation shortcut without promoting the old billing module", async () => {
     const readBilling = "can_view_billing.1",
       editBilling = "can_view_billing.3";

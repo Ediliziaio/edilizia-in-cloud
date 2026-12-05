@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "الصلاحيات دي بتحتاج إن «{attivita}» ما تكونش ممنوعة. التوريث بيحافظ على القواعد الحالية.",
+  "Consenti sulle lavorazioni assegnate": "السماح في الأعمال المعيّنة",
   "Importi contrattuali": "مبالغ العقد",
   "Totali autorizzati": "الإجماليات المسموح بها",
   "Totale pattuito con varianti approvate": "الإجمالي المتفق عليه شامل التعديلات المعتمدة",

@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "Ces autorisations exigent que « {attivita} » ne soit pas refusé. Hériter conserve les règles actuelles.",
+  "Consenti sulle lavorazioni assegnate": "Autoriser pour les travaux attribués",
   "Importi contrattuali": "Montants contractuels",
   "Totali autorizzati": "Totaux autorisés",
   "Totale pattuito con varianti approvate": "Total convenu avec les avenants approuvés",

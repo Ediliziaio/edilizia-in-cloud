@@ -3,6 +3,7 @@ import current from "../fixtures/authorization-current-snapshots.json";
 import { mapDbRowToPermissions } from "@/hooks/usePermissions";
 import {
   canEnterEmail,
+  canEnterEmailConfirmations,
   EMAIL_ACTIONS,
   emailAuthorization,
 } from "@/lib/authorization/emailAccess";
@@ -55,6 +56,34 @@ describe("effective company mailbox actions", () => {
       sync: true,
       confirmDocument: false,
     });
+  });
+  it("keeps the existing proposal reader reachable when confirmation writes are denied", () => {
+    const policy = {
+      version: 1 as const,
+      actions: {
+        [EMAIL_ACTIONS.confirmDocument]: {
+          decision: "deny" as const,
+          scope: "company" as const,
+        },
+      },
+    };
+    expect(
+      canEnterEmailConfirmations({ ...base(), actionPolicy: policy }),
+    ).toBe(true);
+    expect(
+      canEnterEmailConfirmations({
+        ...base(),
+        canViewMarketingEmail: false,
+        actionPolicy: policy,
+      }),
+    ).toBe(false);
+    expect(
+      canEnterEmailConfirmations({
+        ...base(),
+        actionPolicy: policy,
+        actionPolicyInvalid: true,
+      }),
+    ).toBe(false);
   });
   it("keeps draft, delivery, flags and archive decisions independent", () => {
     const decide = (id: string, legacy: boolean): AuthorizationResult =>

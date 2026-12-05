@@ -74,7 +74,31 @@ export const ORDER_CONSULTATION_DEPENDENTS = new Set([
   "can_view_order_payment_status.1",
   "can_approve_variations.1",
   "can_approve_variations.2",
+  "can_view_order_amounts.1",
+  "can_view_order_amounts.2",
+  "can_view_order_amounts.3",
 ]);
+/** Assigned work may inherit native source access. Only an explicit denial
+ * makes a new dependent grant unusable; unrelated/no-op saves stay intact. */
+export function fieldDependencyIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+) {
+  const dependencies = [
+    ["trasversale.5.2", [3, 4, 5, 6, 7, 8]],
+    ["trasversale.5.4", [7]],
+  ] as const;
+  return dependencies.flatMap(([requiredId, dependents]) =>
+    consultationDependencyIssues(
+      before,
+      after,
+      requiredId,
+      dependents.map((n) => `trasversale.5.${n}`),
+      undefined,
+      false,
+    ).map((actionId) => ({ actionId, requiredId })),
+  );
+}
 export function variationEditIssues(
   before: ActionPolicy,
   after: ActionPolicy,

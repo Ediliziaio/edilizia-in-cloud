@@ -5,7 +5,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/test/logic/actionPermissionsOrders.test.ts"],
+    include: [
+      "src/test/logic/actionPermissionsOrders.test.ts",
+      "src/test/logic/actionPermissionsOrderRelated.test.ts",
+      "src/test/logic/actionPermissionsOrderMoney.test.ts",
+    ],
   },
   resolve: {
     alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) },

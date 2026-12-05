@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Queste autorizzazioni richiedono che «{attivita}» non sia negato. Eredita mantiene le regole attuali.": "These permissions require that ‘{attivita}’ is not denied. Inherit keeps the current rules.",
+  "Consenti sulle lavorazioni assegnate": "Allow for assigned work",
   "Importi contrattuali": "Contract amounts",
   "Totali autorizzati": "Authorized totals",
   "Totale pattuito con varianti approvate": "Agreed total including approved variations",

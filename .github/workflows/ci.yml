@@ -1577,11 +1577,13 @@ jobs:
           src/test/logic/actionPermissionsEmailDocumentSources.test.ts
           src/test/logic/actionPermissionsEmailReceipts.test.ts
           src/test/logic/actionPermissionsEmailConfirmations.test.ts
+          src/test/logic/actionPermissionsEmailConfirmationReading.test.ts
           src/test/logic/actionPermissionsEmailRules.test.ts
           src/test/logic/emailConfirmationClient.test.ts
           src/test/logic/actionPermissionsNavigation.test.ts
           src/test/logic/emailNativeDraftSource.test.ts
           src/test/ui/actionPermissionsEmailConfirmations.test.tsx
+          src/test/ui/actionPermissionsEmailConfirmationReading.test.tsx
           src/test/ui/actionPermissionsEmailRules.test.tsx
           src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx
           src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
@@ -1659,19 +1661,23 @@ jobs:
       - name: Verify native order permissions, callbacks and policy revocation
         if: matrix.group == 'access'
         run: |
-          docker run --rm --network none --user postgres \
-            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
-            -e EIC_QA_CLUSTER_ROOT=/tmp \
-            -e EIC_AUTH_ORDERS_PG=1 \
-            -v "$PWD:/workspace:ro" \
-            -v "$(command -v node):/usr/local/bin/node:ro" \
-            -w /workspace postgres:17-bookworm \
-            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+          node scripts/authorization/prepare-http.mjs work/authorization-tools
+          for contract in ORDERS ORDER_RELATED ORDER_MONEY; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -e "EIC_AUTH_${contract}_PG=1" \
+              -e EIC_AUTH_ORDER_MONEY_REST=1 \
+              -e EIC_AUTH_PGRST_BIN=/workspace/work/authorization-tools/postgrest \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm \
+              node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+          done
 
       - name: Verify native HTTP, JWT and RPC authorization
         if: matrix.group == 'access'
         run: |
-          node scripts/authorization/prepare-http.mjs work/authorization-tools
           docker run --rm --network none --user postgres \
             -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
             -e EIC_QA_CLUSTER_ROOT=/tmp \

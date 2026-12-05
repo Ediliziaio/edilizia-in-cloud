@@ -12,6 +12,7 @@ import {
   ledgerConsultationIssues,
   billingConsultationIssues,
   variationEditIssues,
+  fieldDependencyIssues,
 } from "../../../shared/authorization/editor";
 import type { ActionBinding } from "../../../shared/authorization/types";
 const binding: ActionBinding = {
@@ -127,6 +128,12 @@ describe("order consultation prerequisites", () => {
       ),
     ).toEqual([]);
   });
+  it("requires consultation for each deliberately granted money class", () => {
+    const ids = [1, 2, 3].map((n) => `can_view_order_amounts.${n}`);
+    const candidate = rules(Object.fromEntries(ids.map((id) => [id, allow])));
+    expect(orderConsultationIssues(empty(), candidate, false)).toEqual(ids);
+    expect(orderConsultationIssues(empty(), candidate, true)).toEqual([]);
+  });
   it("accepts inherited consultation or an explicit consultation grant without rewriting legacy flags", () => {
     const candidate = rules({ [edit]: allow });
     expect(orderConsultationIssues(empty(), candidate, true)).toEqual([]);
@@ -152,6 +159,41 @@ describe("order consultation prerequisites", () => {
       orderConsultationIssues(old, rules({ [edit]: deny, [read]: deny }), true),
     ).toEqual([]);
   });
+});
+
+it("keeps native assigned execution valid and rejects only deliberately incompatible field grants", () => {
+  const empty = parseActionPolicy(null);
+  const policy = (actions: Record<string, "allow" | "deny">) =>
+    parseActionPolicy({
+      version: 1,
+      actions: Object.fromEntries(
+        Object.entries(actions).map(([id, decision]) => [
+          id,
+          { decision, scope: "assigned" },
+        ]),
+      ),
+    });
+  expect(
+    fieldDependencyIssues(empty, policy({ "trasversale.5.7": "allow" })),
+  ).toEqual([]);
+  const old = policy({ "trasversale.5.2": "deny", "trasversale.5.6": "allow" });
+  expect(fieldDependencyIssues(old, old)).toEqual([]);
+  expect(fieldDependencyIssues(empty, old)).toEqual([
+    { actionId: "trasversale.5.6", requiredId: "trasversale.5.2" },
+  ]);
+  const closed = policy({
+    "trasversale.5.4": "deny",
+    "trasversale.5.7": "allow",
+  });
+  expect(fieldDependencyIssues(empty, closed)).toEqual([
+    { actionId: "trasversale.5.7", requiredId: "trasversale.5.4" },
+  ]);
+  expect(
+    fieldDependencyIssues(
+      empty,
+      policy({ "trasversale.5.2": "deny", "trasversale.5.1": "allow" }),
+    ),
+  ).toEqual([]);
 });
 
 it("keeps ledger inheritance intact and requires consultation for deliberate new manual grants", () => {

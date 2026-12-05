@@ -104,7 +104,7 @@ describe("bounded confirmation UI", () => {
           },
         },
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
   it("uses a source-bound list without body actor fields or raw child access", async () => {
     const { result } = renderHook(

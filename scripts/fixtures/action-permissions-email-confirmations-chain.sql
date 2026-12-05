@@ -72,5 +72,56 @@ DO $revocation$ BEGIN
  IF EXISTS(SELECT 1 FROM public.authorization_email_confirmation_list('af250000-0000-4000-a000-000000000001','document'))THEN RAISE EXCEPTION 'EIC_CONFIRMATION_REVOCATION';END IF;
 END $revocation$;
 RESET ROLE;
+-- Reading is independent of the confirmation mutation. These are native
+-- whitelist/RLS cases, followed by the new owned-source readonly grant.
+SET LOCAL session_replication_role=replica;
+UPDATE public.user_roles SET role='worker'WHERE user_id='af250000-0000-4000-a000-000000000010';
+UPDATE public.staff_permissions SET sola_lettura=true,action_permissions='{"version":1,"actions":{}}'WHERE user_id='af250000-0000-4000-a000-000000000010';
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+DO $native_readonly_inherit$DECLARE denied boolean:=false;BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.email_documento_estratto WHERE id='af250000-0000-4000-a000-000000000060')
+ OR public.authorization_email_confirmation_item('document','af250000-0000-4000-a000-000000000060')IS NULL THEN RAISE EXCEPTION 'EIC_CONFIRMATION_READONLY_NATIVE_READER';END IF;
+ BEGIN PERFORM public.authorization_email_confirmation_status('document','af250000-0000-4000-a000-000000000060','confermato');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'EIC_CONFIRMATION_READONLY_NATIVE_WRITE';END IF;
+END $native_readonly_inherit$;
+RESET ROLE;
+UPDATE public.staff_permissions SET sola_lettura=false,action_permissions='{"version":1,"actions":{"email_operativa.10":{"decision":"deny","scope":"company"}}}'WHERE user_id='af250000-0000-4000-a000-000000000010';
+SET LOCAL ROLE authenticated;
+DO $native_deny10_reading$DECLARE denied boolean:=false;BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.email_documento_estratto WHERE id='af250000-0000-4000-a000-000000000060')
+ OR public.authorization_email_confirmation_item('document','af250000-0000-4000-a000-000000000060')IS NULL THEN RAISE EXCEPTION 'EIC_CONFIRMATION_DENY_WRITE_LOST_NATIVE_READER';END IF;
+ BEGIN PERFORM public.authorization_email_confirmation_status('document','af250000-0000-4000-a000-000000000060','confermato');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'EIC_CONFIRMATION_DENY10_WRITE';END IF;
+END $native_deny10_reading$;
+RESET ROLE;
+SET LOCAL session_replication_role=replica;
+UPDATE public.user_roles SET role='company_staff'WHERE user_id='af250000-0000-4000-a000-000000000010';
+SET LOCAL session_replication_role=origin;
+SET LOCAL request.jwt.claim.sub='af250000-0000-4000-a000-000000000012';
+SET LOCAL request.jwt.claims='{"sub":"af250000-0000-4000-a000-000000000012","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+SELECT public.authorization_save_user('af250000-0000-4000-a000-000000000001','af250000-0000-4000-a000-000000000010',
+ (SELECT action_permissions_revision FROM public.staff_permissions WHERE user_id='af250000-0000-4000-a000-000000000010'AND company_id='af250000-0000-4000-a000-000000000001'),
+ '{}','{"email_operativa.10":{"decision":"allow","scope":"company"}}');
+RESET ROLE;
+UPDATE public.staff_permissions SET sola_lettura=true WHERE user_id='af250000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claim.sub='af250000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"af250000-0000-4000-a000-000000000010","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $positive_readonly_reader$DECLARE denied boolean:=false;BEGIN
+ IF public.authorization_email_confirmation_item('document','af250000-0000-4000-a000-000000000060')IS NULL
+ OR public.authorization_email_confirmation_item('document','af250000-0000-4000-a000-000000000061')IS NOT NULL THEN RAISE EXCEPTION 'EIC_CONFIRMATION_READONLY_OWN_SOURCE';END IF;
+ IF public.authorization_allowed(public.authorization_snapshot(),'email_operativa.10','af250000-0000-4000-a000-000000000001',false,true,true,auth.uid())THEN RAISE EXCEPTION 'EIC_CONFIRMATION_READONLY_MUTATION_GRANT';END IF;
+ BEGIN PERFORM public.authorization_email_confirmation_status('document','af250000-0000-4000-a000-000000000060','confermato');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'EIC_CONFIRMATION_READONLY_POSITIVE_WRITE';END IF;
+END $positive_readonly_reader$;
+RESET ROLE;
+DO $immutable_readonly_contract$BEGIN
+ IF NOT(SELECT read_only_blocked FROM private.authorization_actions WHERE action_id='email_operativa.10')THEN RAISE EXCEPTION 'EIC_CONFIRMATION_MUTATION_CONTRACT_CHANGED';END IF;
+END $immutable_readonly_contract$;
 SET CONSTRAINTS ALL IMMEDIATE;
 ROLLBACK;
