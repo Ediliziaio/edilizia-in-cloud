@@ -44,16 +44,36 @@ SET LOCAL request.path='/rpc/registra_incasso_importato_idempotente';
 SET LOCAL ROLE authenticated;
 DO $bank$
 DECLARE c constant uuid:='ae110000-0000-4000-a000-000000000001'; i uuid; tx uuid; rec uuid;
- r jsonb; n integer; before_pn numeric;
+ r jsonb; n integer; before_pn numeric; budget numeric; before_invoice jsonb;
+ before_payments jsonb;before_entries jsonb;before_reconciliations jsonb;
 BEGIN
  FOR n IN 20..21 LOOP
   i:=('ae110000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid;
   PERFORM public.registra_incasso_importato_idempotente(c,i,('ae110000-0000-4000-a000-'||lpad((n+200)::text,12,'0'))::uuid,300,'2026-01-03','cash');
+  -- The expected failure is specifically an800 allocation against700 left.
+  -- Native XML validation can reject before the newer shared-ledger trigger.
+  SELECT totale_da_pagare-importo_pagato INTO STRICT budget FROM public.documenti_fiscali_elenco_con_importate WHERE id=i AND company_id=c AND origine='importata';
+  IF budget IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION 'EIC_MASTER_BANK_OVERPAY_PRECONDITION';END IF;
+  SELECT to_jsonb(f)INTO before_invoice FROM public.invoices f WHERE f.id=i;
+  SELECT coalesce(jsonb_agg(to_jsonb(p)ORDER BY p.id),'[]'::jsonb)INTO before_payments FROM public.invoice_payments p WHERE p.company_id=c;
+  SELECT coalesce(jsonb_agg(to_jsonb(p)ORDER BY p.id),'[]'::jsonb)INTO before_entries FROM public.prima_nota_entries p WHERE p.company_id=c;
+  SELECT coalesce(jsonb_agg(to_jsonb(p)ORDER BY p.id),'[]'::jsonb)INTO before_reconciliations FROM public.bank_reconciliations p WHERE p.company_id=c;
   tx:=('ae110000-0000-4000-a000-'||lpad((100+(n-20)*3)::text,12,'0'))::uuid;
   BEGIN
    PERFORM public.tesoreria_conferma_alternativa(c,tx,jsonb_build_array(jsonb_build_object('tipo','invoice','id',i,'importo',800)),NULL);
    RAISE EXCEPTION 'EIC_MASTER_BANK_OVERPAY_ALLOWED';
-  EXCEPTION WHEN check_violation THEN NULL;END;
+  EXCEPTION
+   WHEN SQLSTATE '22023' THEN
+    IF n<>20 OR SQLERRM IS DISTINCT FROM format('Sulla fattura n. SYN-XML-1 restano %s €: non puoi abbinarne 800.',700.00::numeric)THEN RAISE;END IF;
+   WHEN check_violation THEN
+    IF n<>21 OR SQLERRM IS DISTINCT FROM 'Importo superiore al residuo: aggiorna la fattura.'THEN RAISE;END IF;
+  END;
+  IF (SELECT totale_da_pagare-importo_pagato FROM public.documenti_fiscali_elenco_con_importate WHERE id=i AND company_id=c AND origine='importata')IS DISTINCT FROM 700::numeric
+    OR (SELECT to_jsonb(f)FROM public.invoices f WHERE f.id=i)IS DISTINCT FROM before_invoice
+    OR (SELECT coalesce(jsonb_agg(to_jsonb(p)ORDER BY p.id),'[]'::jsonb)FROM public.invoice_payments p WHERE p.company_id=c)IS DISTINCT FROM before_payments
+    OR (SELECT coalesce(jsonb_agg(to_jsonb(p)ORDER BY p.id),'[]'::jsonb)FROM public.prima_nota_entries p WHERE p.company_id=c)IS DISTINCT FROM before_entries
+    OR (SELECT coalesce(jsonb_agg(to_jsonb(p)ORDER BY p.id),'[]'::jsonb)FROM public.bank_reconciliations p WHERE p.company_id=c)IS DISTINCT FROM before_reconciliations THEN
+   RAISE EXCEPTION 'EIC_MASTER_BANK_OVERPAY_CHANGED_BUDGET_OR_ROWS';END IF;
   IF EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE transaction_id=tx)
     OR (SELECT sum(amount) FROM public.invoice_payments WHERE invoice_id=i)<>300
     OR (SELECT sum(amount) FROM public.prima_nota_entries WHERE invoice_id=i AND auto_source='invoice_payment')<>300 THEN
