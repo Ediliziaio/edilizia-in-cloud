@@ -9,6 +9,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBomAuthorization } from "@/hooks/useBomAuthorization";
+import { bomCommand } from "@/lib/authorization/bomCommands";
 import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
 import { planMaterial } from "@/lib/orders/materialProcurement";
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
@@ -21,6 +23,7 @@ import { originiDopoCambioSpecifiche } from "@/lib/distinta/modificaMultiplaArti
 
 export interface MaterialeFase {
   id: string;
+  updated_at?:string|null;
   /** Posizioni dello stesso bene su misura: nell'elenco una voce sola che si apre. */
   gruppo_id?: string | null;
   riferimento?: string | null;
@@ -89,12 +92,13 @@ export interface FaseMateriali {
     note_validazione: string | null;
     validata_il: string | null;
     inviata_il: string | null;
+    updated_at?:string|null;
   } | null;
   materiali: MaterialeFase[];
 }
 
 const COLONNE_MATERIALE =
-  "id, order_id, name, description, quantity, status, supplier_id, purchase_price, prezzo_da_definire, vat_rate, phase_id, unita_misura, specifiche, origine_materiale, quantita_calcolata, origini, locale, supplier_rfq_item_id, stock_item_id, posizioni, position, " +
+  "id, updated_at, order_id, name, description, quantity, status, supplier_id, purchase_price, prezzo_da_definire, vat_rate, phase_id, unita_misura, specifiche, origine_materiale, quantita_calcolata, origini, locale, supplier_rfq_item_id, stock_item_id, posizioni, position, " +
   "gruppo_id, riferimento, misure_preventivo, misure_da_ordinare, measure_status, natura_riga, article_template_id, product_code, scomposizione_id, prezzo_fonte, standard_cost, delivery_date, is_paid, deposit_paid, balance_paid, payment_method, " +
   "deposit_amount, balance_amount, balance_expected_date, warehouse_supply_quantity";
 
@@ -104,16 +108,18 @@ export const chiaviMateriali = {
 
 export function useMaterialiPerFase(orderId: string | undefined) {
   const { effectiveCompany } = useAuth();
+  const authorization=useBomAuthorization();
   const companyId = effectiveCompany?.id;
   const query = useQuery({
-    queryKey: [...chiaviMateriali.commessa(orderId ?? ""), companyId],
-    enabled: !!orderId && !!companyId,
+    queryKey: [...chiaviMateriali.commessa(orderId ?? ""), companyId,authorization.hasOverride],
+    enabled: authorization.read && !!orderId && !!companyId,
     queryFn: async () => {
+      const reader=supabase as unknown as{from(name:string):{select(columns:string):{eq(column:string,value:string):{order(column:string):PromiseLike<{data:unknown[]|null;error:unknown}>}}}};
       const [fasi, materiali, validazioni] = await Promise.all([
         supabase.from("order_work_phases").select("id, name, position").eq("order_id", orderId!).order("position"),
         // Tutte le righe della commessa: è l'elenco unico (materiali, lavorazioni, descrizioni).
-        supabase.from("order_items").select(COLONNE_MATERIALE).eq("order_id", orderId!).order("position"),
-        supabase.from("materiali_fasi_validazione").select("phase_id, stato, note_validazione, validata_il, inviata_il").eq("order_id", orderId!),
+        reader.from(authorization.hasOverride?"authorization_bom_order_items":"order_items").select(COLONNE_MATERIALE).eq("order_id", orderId!).order("position"),
+        supabase.from("materiali_fasi_validazione").select("phase_id, stato, note_validazione, validata_il, inviata_il, updated_at").eq("order_id", orderId!),
       ]);
       if (fasi.error) throw fasi.error;
       if (materiali.error) throw materiali.error;
@@ -126,7 +132,7 @@ export function useMaterialiPerFase(orderId: string | undefined) {
 
   const fasi = useMemo<FaseMateriali[]>(() => {
     const d = query.data;
-    if (!d) return [];
+    if (!d || !authorization.read) return [];
     const materiali: MaterialeFase[] = d.righe.map((r) => {
       const piano = planMaterial({ ...r, quantity: Number(r.quantity) }, d.copertura);
       const oda = [...new Set(d.copertura
@@ -153,14 +159,14 @@ export function useMaterialiPerFase(orderId: string | undefined) {
         id: f.id,
         nome: f.name,
         posizione: f.position ?? 0,
-        validazione: v ? { stato: v.stato as StatoMaterialiFase, note_validazione: v.note_validazione, validata_il: v.validata_il, inviata_il: v.inviata_il } : null,
+        validazione: v ? { stato: v.stato as StatoMaterialiFase, note_validazione: v.note_validazione, validata_il: v.validata_il, inviata_il: v.inviata_il,updated_at:v.updated_at } : null,
         materiali: materiali.filter((m) => m.phase_id === f.id),
       };
     });
     const senza = materiali.filter((m) => !m.phase_id || !d.fasi.some((f) => f.id === m.phase_id));
     if (senza.length) out.push({ id: null, nome: "Senza fase", posizione: 1e9, validazione: null, materiali: senza });
     return out;
-  }, [query.data]);
+  }, [query.data,authorization.read]);
 
   return { ...query, fasi };
 }
@@ -173,6 +179,7 @@ function messaggio(e: unknown): string {
 export function useAzioniMateriali(orderId: string, orderCode?: string | null) {
   const qc = useQueryClient();
   const { effectiveCompany, user } = useAuth();
+  const authorization=useBomAuthorization();
   const companyId = effectiveCompany?.id ?? "";
   const aggiorna = () => {
     qc.invalidateQueries({ queryKey: chiaviMateriali.commessa(orderId) });
@@ -184,7 +191,11 @@ export function useAzioniMateriali(orderId: string, orderCode?: string | null) {
   };
 
   const cambiaStato = useMutation({
-    mutationFn: async (p: { phaseId: string; azione: AzioneFase; nota?: string | null }) => {
+    mutationFn: async (p: { phaseId: string; azione: AzioneFase; nota?: string | null;version?:string|null }) => {
+      const key=p.azione==='valida'?'validate':p.azione==='rimanda'?'reject':'correct';
+      const allowed=p.azione==='valida'?authorization.validate:p.azione==='rimanda'?authorization.reject:authorization.prepare;
+      if(authorization.hasOverride&&!allowed)throw Error('Azione sui materiali non autorizzata.');
+      if(authorization.explicit(key)){await bomCommand('phase',p.phaseId,p.azione,p.version??null,{nota:p.nota??null});return;}
       const { error } = await supabase.rpc("materiali_fase_cambia_stato", { p_phase: p.phaseId, p_azione: p.azione, p_nota: p.nota ?? undefined });
       if (error) throw error;
     },
@@ -200,9 +211,13 @@ export function useAzioniMateriali(orderId: string, orderCode?: string | null) {
    * del pulsante della fase. Una che non passa non ferma le altre: si dice quale.
    */
   const validaFasi = useMutation({
-    mutationFn: async (fasi: Array<{ phaseId: string; nome: string }>) => {
+    mutationFn: async (fasi: Array<{ phaseId: string; nome: string;version?:string|null }>) => {
+      if(authorization.hasOverride&&!authorization.validate)throw Error('Azione sui materiali non autorizzata.');
       const ferme: Array<{ nome: string; errore: string }> = [];
       for (const f of fasi) {
+        if(authorization.explicit('validate')){
+          try{await bomCommand('phase',f.phaseId,'valida',f.version??null);}catch(error){ferme.push({nome:f.nome,errore:messaggio(error)});}continue;
+        }
         const { error } = await supabase.rpc("materiali_fase_cambia_stato", { p_phase: f.phaseId, p_azione: "valida" });
         if (error) ferme.push({ nome: f.nome, errore: messaggio(error) });
       }
@@ -218,7 +233,11 @@ export function useAzioniMateriali(orderId: string, orderCode?: string | null) {
 
   /** In bozza scrive chi modifica le commesse; in verifica il tecnico passa dalla sua funzione. */
   const aggiornaMateriale = useMutation({
-    mutationFn: async (p: { id: string; tecnico: boolean; modifica: { quantity?: number; specifiche?: string | null; unita_misura?: string | null; name?: string } }) => {
+    mutationFn: async (p: { id: string; tecnico: boolean;version?:string|null; modifica: { quantity?: number; specifiche?: string | null; unita_misura?: string | null; name?: string } }) => {
+      if(authorization.hasOverride&&!authorization.prepare&&('quantity'in p.modifica||'specifiche'in p.modifica))throw Error('Azione sui materiali non autorizzata.');
+      if(authorization.explicit('correct')&&Object.keys(p.modifica).every(key=>key==='quantity'||key==='specifiche')){
+        await bomCommand('item',p.id,'aggiorna',p.version??null,{...(p.modifica.quantity!==undefined?{quantita:p.modifica.quantity}:{}),...(p.modifica.specifiche!==undefined?{specifiche:p.modifica.specifiche}:{})});return;
+      }
       if (p.tecnico) {
         const { error } = await supabase.rpc("materiali_tecnico_aggiorna", {
           p_item: p.id, p_quantita: p.modifica.quantity ?? 0, p_specifiche: p.modifica.specifiche ?? undefined,

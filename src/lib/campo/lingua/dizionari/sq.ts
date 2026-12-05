@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "Nuk ke leje të shikosh ditarin e punimeve.",
+  "Indica il motivo del rifiuto del rapportino.": "Shëno arsyen e refuzimit të raportit të punës.",
+  "Non puoi correggere questo rapportino.": "Nuk mund ta korrigjosh këtë raport pune.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "Nuk ke leje të shikosh materialet e kësaj pune.",
+  "Specifiche di {nome}": "Specifikimet për {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "Për të konfirmuar matjet, ndryshimet dhe sasitë nga planet, nevojitet ende qasja në funksionin përkatës.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Mund ta dërgosh raportin e ruajtur të punës pa e ndryshuar. Ndryshimet në pajisje mbeten në draft.",
   "Invia il rapportino salvato": "Dërgo raportin e ruajtur të punës",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Nuk mund ta dërgosh këtë raport pune. Drafti mbetet në pajisje.",

@@ -57,7 +57,7 @@ Gli account, il contesto Auth e lo schema circostante restano sintetici; le API 
 le decisioni SQL sono reali su PostgreSQL 17 locale. Nessun accesso di produzione.
 
 La ricostruzione completa del candidato 85d52e56 ha invece rilevato una guardia
-storica in `20290810204000_action_permissions_billing_delete_commands.sql`
+storica in `20290814204000_action_permissions_billing_delete_commands.sql`
 (SQLSTATE 55000, dopo 6.826 migrazioni); il caso resta aperto. Il fallimento non
 viene contato come verifica riuscita né aggirato nel gate di rilascio.
 

@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, assertWhatsAppOpenWaAttempt, WhatsAppPermissionError } from "./authorizationWhatsApp.ts";
 import { commercialVisibleRows } from "./commercialVisibility.ts";
 import {
   CompanyOpenWaQueueMediaError,
@@ -39,6 +40,7 @@ export type CompanyOpenWaDeps = {
     userId: string,
     companyId: string,
     permissions: string[],
+    options?: { capability?: 1 | 2 | 3 | 4; capabilities?: (1 | 2 | 3 | 4)[]; read?: boolean },
   ) => Promise<void>;
   authorizeRecord?: CompanyOpenWaDeps["authorize"];
   remote: (path: string, init?: RequestInit) => Promise<OwaFetchResult>;
@@ -175,6 +177,13 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         fail(413, "Richiesta troppo grande");
       }
       const companyId = body.company_id;
+      if (validUuid(companyId) && !action.startsWith("admin_")) {
+        const capability = ["context_messages", "messages", "media", "inbox", "threads", "thread_messages"].includes(action) ? 1
+          : ["send_context", "send_text", "send_media", "queue_media_upload"].includes(action) ? 2
+          : ["enqueue", "list_queue", "cancel_queue"].includes(action) ? 3
+          : ["set_provider", "connect", "disconnect", "refresh", "qr"].includes(action) ? 4 : null;
+        if (capability) await assertWhatsAppAction(admin, companyId, userId, capability, action === "list_queue");
+      }
       if (action === "context_messages") {
         if (!validUuid(companyId)) fail(400, "Azienda non valida.");
         await authorizeCompanyWaContextRecord(
@@ -560,7 +569,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             "can_edit_marketing_automations",
             "can_edit_automazioni",
             "can_edit_marketing",
-          ]);
+          ], { capability: 3, read: action === "list_queue" });
           if (action === "list_queue") {
             return reply({
               jobs: await listCompanyOpenWaQueue(admin, companyId, userId, 50),
@@ -607,8 +616,8 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
           : viewPermissions;
         if (!nativeAuthorized) {
           if (action === "status") {
-            await recordAuthorize(admin, userId, companyId, permissions);
-          } else await deps.authorize(admin, userId, companyId, permissions);
+            await recordAuthorize(admin, userId, companyId, permissions, { capabilities: [1, 2, 3, 4], read: true });
+          } else await deps.authorize(admin, userId, companyId, permissions, { capability: ["send_text", "send_media"].includes(action) ? 2 : ["messages", "media", "inbox", "threads", "thread_messages"].includes(action) ? 1 : 4 });
         }
         const { access, allowed } = await accessState(admin, companyId);
         if (action === "status") {
@@ -1318,6 +1327,11 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
       const contextFence=await admin.rpc("commercial_openwa_context_allowed",{p_company_id:companyId,p_id:message.id,p_kind:"message"});
       if(contextFence.error)fail(503,"Verifica della fonte del messaggio non disponibile.");
       if(contextFence.data!==true)fail(403,"Fonte commerciale cambiata o revocata.");
+      try { await assertWhatsAppOpenWaAttempt(admin, companyId, userId, message.id); }
+      catch (error) {
+        await result(admin.from("company_openwa_messages").update({status: "failed", error: "Autorizzazione cambiata prima dell’invio"}).eq("id", message.id));
+        throw error;
+      }
       const sent = await deps.remote(sendPath, {
         method: "POST",
         body: JSON.stringify(
@@ -1371,7 +1385,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         });
       }
       if (
-        e instanceof ChannelError || e instanceof CompanyWaContextError ||
+        e instanceof WhatsAppPermissionError || e instanceof ChannelError || e instanceof CompanyWaContextError ||
         e instanceof CompanyOpenWaQueueMediaError
       ) {
         return reply({ error: e.message }, e.status);

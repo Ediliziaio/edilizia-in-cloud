@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "Nu ai permisiunea de a consulta jurnalul lucrărilor.",
+  "Indica il motivo del rifiuto del rapportino.": "Indică motivul respingerii raportului de lucru.",
+  "Non puoi correggere questo rapportino.": "Nu poți corecta acest raport de lucru.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "Nu ai permisiunea de a consulta materialele acestei lucrări.",
+  "Specifiche di {nome}": "Specificații pentru {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "Pentru a confirma măsurători, modificări și cantități din planuri, rămâne necesar accesul la funcția corespunzătoare.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Poți trimite raportul de lucru salvat fără să îl modifici. Modificările de pe dispozitiv rămân în ciornă.",
   "Invia il rapportino salvato": "Trimite raportul de lucru salvat",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Nu poți trimite acest raport de lucru. Ciorna rămâne pe dispozitiv.",

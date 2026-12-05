@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, assertWhatsAppMetaAttempt, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
 import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isTrustedInternalSender, metaSendOutcome } from "./safety.ts";
@@ -231,6 +232,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       serviceKey,
     );
 
+    if (actualActorId) await assertWhatsAppAction(adminClient, companyId, actualActorId, 2);
     const commercialInput={companyId,channel:'whatsapp' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:body.reply_to_id,contactId:body.contact_id,to,actorId:actualActorId,internal:!clienteUtente};
     const commercial=await assertCommercialMessageSend(adminClient,commercialInput);
     // Gate "carta obbligatoria": blocca l'invio se l'azienda non ha un metodo di pagamento valido.
@@ -435,6 +437,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       { ...(commercial.scope?{}:{to,content_text:logContent}), type, wa_number_id: body.wa_number_id ?? null, from_phone: fromPhoneForLog });
     if (operation.replay) return new Response(JSON.stringify(operation.replay), { status: 200, headers: jsonHeaders });
     await assertCommercialMessageSend(adminClient,commercialInput);
+    if (actualActorId) await assertWhatsAppMetaAttempt(adminClient, companyId, actualActorId, operation, body.wa_number_id ?? null, phoneNumberId, to);
     const credito = await addebitaMessaggioWhatsApp(
       adminClient,
       companyId,
@@ -455,6 +458,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     }
 
     await assertCommercialMessageSend(adminClient,commercialInput);
+    if (actualActorId) await assertWhatsAppMetaAttempt(adminClient, companyId, actualActorId, operation, body.wa_number_id ?? null, phoneNumberId, to);
     providerAttempted = true;
     const metaRes = await fetch(
       `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
@@ -540,6 +544,12 @@ serveConMetriche("whatsapp-send", async (req) => {
       { status: 200, headers: jsonHeaders },
     );
   } catch (err: unknown) {
+    if (err instanceof WhatsAppPermissionError) {
+      if (operation && operationDb && !operation.replay && !providerAttempted) {
+        try { await finishWhatsAppOperation(operationDb, operation, "rejected", { success: false, code: "authorization_changed_before_post" }); } catch { return new Response(JSON.stringify({ error: "Impossibile verificare i permessi" }), { status: 503, headers: jsonHeaders }); }
+      }
+      return new Response(JSON.stringify({ error: err.message }), { status: err.status, headers: jsonHeaders });
+    }
     if(err instanceof CommercialMessageDenied){if(operation&&operationDb&&!operation.replay&&!providerAttempted)await finishWhatsAppOperation(operationDb,operation,"rejected",{success:false,code:'commercial_revoked'});return new Response(JSON.stringify({error:err.message}),{status:403,headers:jsonHeaders});}
     if (operation && operationDb && !operation.replay) {
       try { await finishWhatsAppOperation(operationDb, operation, "unknown", { success: false, code: "delivery_unknown" }); }

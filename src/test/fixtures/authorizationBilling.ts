@@ -18,5 +18,5 @@ ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 `+native.functions.find(f=>f.signature==="puo_gestire_documento_fiscale(uuid,text)")!.definition+";\n"+
  policies.map(p=>`CREATE POLICY "${p.policyname}" ON public.documenti_fiscali AS ${p.permissive} FOR ${p.cmd} TO authenticated${p.qual?` USING(${p.qual.replaceAll("\\n","\n")})`:""}${p.with_check?` WITH CHECK(${p.with_check.replaceAll("\\n","\n")})`:""};`).join("\n")+
  imported.map(p=>`CREATE POLICY "${p.policyname}" ON public.invoices AS ${p.permissive} FOR ${p.cmd} TO authenticated${p.qual?` USING(${p.qual.replaceAll("\\n","\n")})`:""}${p.with_check?` WITH CHECK(${p.with_check.replaceAll("\\n","\n")})`:""};`).join("\n")+
- readFileSync("supabase/migrations/20290810200000_action_permissions_billing_context.sql","utf8")
- +readFileSync("supabase/migrations/20290810200005_action_permissions_billing_grants.sql","utf8");
+ readFileSync("supabase/migrations/20290814200000_action_permissions_billing_context.sql","utf8")
+ +readFileSync("supabase/migrations/20290814200005_action_permissions_billing_grants.sql","utf8");

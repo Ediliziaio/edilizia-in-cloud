@@ -33,6 +33,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { computoInLettura, computoLetto, useComputiCommessa, useRiprovaLetturaComputo, useSalvaComputoImportato, useVociComputo } from "@/hooks/useComputoCommessa";
+import { useBomAuthorization } from "@/hooks/useBomAuthorization";
+import { bomCommand,bomDecompositions } from "@/lib/authorization/bomCommands";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
 import { chiaviMateriali } from "@/hooks/useMaterialiPerFase";
@@ -70,8 +72,8 @@ const NUOVA = VALORE_NUOVA;
 const SENZA = VALORE_SENZA;
 
 /** Le scomposizioni attive dell'azienda e, a parte, quelle proposte dall'AI e non ancora approvate. */
-async function caricaScomposizioni(companyId: string): Promise<{ attive: Scomposizione[]; proposteAI: Scomposizione[] }> {
-  const { data, error } = await supabase
+async function caricaScomposizioni(companyId: string,finiteApproval=false): Promise<{ attive: Scomposizione[]; proposteAI: Scomposizione[] }> {
+  const { data, error } = finiteApproval?{data:await bomDecompositions(companyId),error:null as {message:string}|null}:await supabase
     .from("scomposizioni_voce")
     .select("id, nome, codice_prezzario, codice_standard, parole_chiave, unita_misura, categoria, attiva, origine, componenti:scomposizioni_voce_componenti(descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, article_template_id, supplier_id, ordine)")
     .eq("company_id", companyId)
@@ -89,7 +91,7 @@ async function caricaScomposizioni(companyId: string): Promise<{ attive: Scompos
  * della libreria senza i materiali tolti. Se l'azienda ha già quella scomposizione
  * standard (importata e non approvata), si aggiorna quella: il codice è unico per azienda.
  */
-async function ricordaScelte(companyId: string, r: SceltePerRicordare, alias: AliasMateriale[] = []): Promise<number> {
+async function ricordaScelte(companyId: string, r: SceltePerRicordare, alias: AliasMateriale[] = [], approval?: {allowed:boolean;explicit:boolean}): Promise<number> {
   let fatte = 0;
   if (alias.length) {
     const { error } = await supabase.from("product_aliases").insert(alias.map((a) => ({
@@ -101,9 +103,17 @@ async function ricordaScelte(companyId: string, r: SceltePerRicordare, alias: Al
     fatte += alias.length;
   }
   if (r.approvaAI.length) {
+    if (approval && !approval.allowed) throw Error("Approvazione della scomposizione non autorizzata.");
+    if (approval?.explicit) {
+      const {data,error}=await supabase.from("scomposizioni_voce").select("id,updated_at").eq("company_id",companyId).in("id",r.approvaAI.map(a=>a.id));
+      if(error)throw error;
+      if(data?.length!==r.approvaAI.length)throw Error("Proposte cambiate. Rileggi prima di procedere.");
+      for(const proposal of data)await bomCommand("decomposition",proposal.id,"approva",proposal.updated_at);
+    } else {
     const { error } = await supabase.from("scomposizioni_voce").update({ attiva: true })
       .eq("company_id", companyId).in("id", r.approvaAI.map((a) => a.id));
     if (error) throw error;
+    }
     fatte += r.approvaAI.length;
   }
   for (const l of r.libreria) {
@@ -230,6 +240,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const permessi = usePermissions();
+  const authorization = useBomAuthorization();
   const [apriComputo, setApriComputo] = useState(false);
   const companyId = effectiveCompany?.id ?? "";
   const qc = useQueryClient();
@@ -257,7 +268,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
     enabled: open && !!companyId,
     queryFn: async () => {
       const [scomposizioni, fasi, conteggi, catalogo, previste, proposteSalvate] = await Promise.all([
-        caricaScomposizioni(companyId),
+        caricaScomposizioni(companyId,authorization.explicit("approveDecomposition")),
         supabase.from("order_work_phases").select("id, name, position").eq("order_id", orderId).order("position"),
         supabase.from("planimetrie_conteggi").select("id, simbolo, descrizione_legenda, locale, quantita, documento_id, documento_nome, scomposizione_id, phase_id, unita, metodo, pagina, updated_at")
           .eq("order_id", orderId).eq("confermato", true),
@@ -614,9 +625,9 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       qc.invalidateQueries({ queryKey: chiaviMateriali.commessa(orderId) });
       qc.invalidateQueries({ queryKey: ["order-work-phases"] });
       // I materiali sono salvati: le scelte da ricordare non devono più fermarli.
-      if (ricorda && righeRicordi.length) {
+      if (ricorda && righeRicordi.length && (!authorization.hasOverride || !ricordi.approvaAI.length || authorization.approveDecomposition)) {
         try {
-          const n = await ricordaScelte(companyId, ricordi, aliasNuovi);
+          const n = await ricordaScelte(companyId, ricordi, aliasNuovi,authorization.hasOverride?{allowed:authorization.approveDecomposition,explicit:authorization.explicit("approveDecomposition")}:undefined);
           toast.success(tr("Ricordato per i prossimi computi ({n})", { n }), {
             description: righeRicordi.length > 3 ? `${righeRicordi.slice(0, 2).join(" · ")} · ${tr("e altre {n}", { n: righeRicordi.length - 2 })}` : righeRicordi.join(" · "),
           });
@@ -1101,7 +1112,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
           )}
           {righeRicordi.length > 0 && risultato && (
             <label className="flex min-w-0 max-w-md items-center gap-2 text-xs text-slate-600">
-              <Checkbox checked={ricorda} onCheckedChange={(v) => setRicorda(!!v)} aria-label={tr("Ricorda per i prossimi computi")} />
+              <Checkbox checked={ricorda && (!authorization.hasOverride || !ricordi.approvaAI.length || authorization.approveDecomposition)} disabled={authorization.hasOverride && !!ricordi.approvaAI.length && !authorization.approveDecomposition} onCheckedChange={(v) => setRicorda(!!v)} aria-label={tr("Ricorda per i prossimi computi")} />
               <span className="min-w-0 truncate" title={righeRicordi.join("\n")}>
                 <span className="font-medium text-slate-800">{tr("Ricorda per i prossimi computi")}</span> · {righeRicordi.join(" · ")}
               </span>

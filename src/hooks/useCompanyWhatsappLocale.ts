@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -75,9 +76,10 @@ export function useCompanyWhatsappLocale(
   companyId: string | undefined,
   enabled = true,
 ) {
+  const access = useWhatsAppAccess();
   return useQuery({
-    queryKey: ["company-openwa", companyId],
-    enabled: !!companyId && enabled,
+    queryKey: ["company-openwa", companyId, access.key],
+    enabled: !!companyId && enabled && !access.loading,
     queryFn: () => companyWaInvoke<CompanyWaStatus>("status", companyId!),
     refetchInterval: 15_000,
     refetchIntervalInBackground: false,

@@ -12,5 +12,5 @@ CREATE FUNCTION public.e_super_admin_dentro(c uuid)RETURNS boolean LANGUAGE sql 
 `+billingHistoryFunction("20281030250000_fattura_allegati","fattura_allegati_stessa_azienda")+`
 CREATE TRIGGER fattura_allegati_stessa_azienda BEFORE INSERT OR UPDATE OF company_id,invoice_id,documento_fiscale_id,fattura_ricevuta_id ON public.fattura_allegati FOR EACH ROW EXECUTE FUNCTION public.fattura_allegati_stessa_azienda();
 `+policies.map(p=>`CREATE POLICY "${p.policyname}" ON ${p.tablename==="objects"?"storage.objects":"public.fattura_allegati"} AS ${p.permissive} FOR ${p.cmd} TO authenticated${p.qual?` USING(${p.qual})`:""}${p.with_check?` WITH CHECK(${p.with_check})`:""};`).join("\n")
- +readFileSync("supabase/migrations/20290810208000_action_permissions_billing_attachment_access.sql","utf8");
+ +readFileSync("supabase/migrations/20290814208000_action_permissions_billing_attachment_access.sql","utf8");
 }

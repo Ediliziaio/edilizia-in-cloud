@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
 /**
  * whatsapp-profilo — il profilo WhatsApp di un numero collegato: foto, info,
  * descrizione, indirizzo, email, siti e categoria (24/09/2026).
@@ -105,7 +106,7 @@ async function leggiNome(phoneNumberId: string, token: string): Promise<{ verifi
 }
 
 /** base64 (anche «data:image/jpeg;base64,…») → byte. */
-function daBase64(valore: string): Uint8Array {
+function daBase64(valore: string): Uint8Array<ArrayBuffer> {
   const pulito = valore.includes(",") ? valore.slice(valore.indexOf(",") + 1) : valore;
   const binario = atob(pulito);
   const byte = new Uint8Array(binario.length);
@@ -144,6 +145,12 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     await assertMetaCompanyAdminAccess(admin, user.id, companyId);
+    await assertWhatsAppAction(admin, companyId, user.id, 4, azione === "leggi");
+    const checkedGraph: typeof graph = async (...args) => {
+      await assertMetaCompanyAdminAccess(admin, user.id, companyId!);
+      await assertWhatsAppAction(admin, companyId!, user.id, 4);
+      return graph(...args);
+    };
 
     const { data: numero } = await admin
       .from("ai_whatsapp_numbers")
@@ -174,7 +181,7 @@ Deno.serve(async (req) => {
       const corpo = corpoPerMeta(nuovo, precedente);
       if (!corpo) return risposta({ profilo: precedente, invariato: true });
 
-      await graph("salva", `${GRAPH}/${phoneNumberId}/whatsapp_business_profile`, {
+      await checkedGraph("salva", `${GRAPH}/${phoneNumberId}/whatsapp_business_profile`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(corpo),
@@ -197,7 +204,7 @@ Deno.serve(async (req) => {
     if (!metaAppId) return risposta({ error: "Configurazione Meta incompleta: manca l'ID dell'app" }, 500);
 
     // 1. Sessione di caricamento sull'app, 2. il file, 3. l'handle sul profilo.
-    const sessione = await graph(
+    const sessione = await checkedGraph(
       "foto_sessione",
       `${GRAPH}/${metaAppId}/uploads?${new URLSearchParams({
         file_name: tipo === "image/png" ? "profilo-whatsapp.png" : "profilo-whatsapp.jpg",
@@ -209,7 +216,7 @@ Deno.serve(async (req) => {
     const idSessione = typeof sessione.id === "string" ? sessione.id : "";
     if (!idSessione) throw new ErroreMeta("foto_sessione", { message: "sessione di caricamento senza id" });
 
-    const caricato = await graph("foto_file", `${GRAPH}/${idSessione}`, {
+    const caricato = await checkedGraph("foto_file", `${GRAPH}/${idSessione}`, {
       method: "POST",
       headers: { Authorization: `OAuth ${token}`, file_offset: "0" },
       body: byte,
@@ -217,7 +224,7 @@ Deno.serve(async (req) => {
     const handle = typeof caricato.h === "string" ? caricato.h : "";
     if (!handle) throw new ErroreMeta("foto_file", { message: "caricamento senza handle" });
 
-    await graph("foto_profilo", `${GRAPH}/${phoneNumberId}/whatsapp_business_profile`, {
+    await checkedGraph("foto_profilo", `${GRAPH}/${phoneNumberId}/whatsapp_business_profile`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", profile_picture_handle: handle }),
@@ -230,6 +237,6 @@ Deno.serve(async (req) => {
       return risposta({ error: err.message, passo: err.passo }, 502);
     }
     registra("error", "errore", { company_id: companyId, wa_number_id: waNumberId, error: getErrorMessage(err) });
-    return risposta({ error: getErrorMessage(err) }, getErrorStatus(err));
+    return risposta({ error: getErrorMessage(err) }, err instanceof WhatsAppPermissionError ? err.status : getErrorStatus(err));
   }
 });

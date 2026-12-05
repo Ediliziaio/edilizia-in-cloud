@@ -24,8 +24,11 @@ export async function caricaMediaSuMeta(
   bytes: Uint8Array,
   fileName: string,
   fileType: string,
+  beforeAttempt?:()=>Promise<void>,
 ): Promise<EsitoUploadMeta> {
+  let checking=false;
   try {
+    checking=true;await beforeAttempt?.();checking=false;
     const sessione = await fetch(
       `${GRAPH}/${metaAppId}/uploads?${new URLSearchParams({
         file_name: fileName,
@@ -40,6 +43,7 @@ export async function caricaMediaSuMeta(
       return { ok: false, errore: js?.error?.message ?? "sessione di caricamento non aperta" };
     }
 
+    checking=true;await beforeAttempt?.();checking=false;
     const caricato = await fetch(`${GRAPH}/${idSessione}`, {
       method: "POST",
       headers: { Authorization: `OAuth ${token}`, file_offset: "0" },
@@ -53,6 +57,7 @@ export async function caricaMediaSuMeta(
     }
     return { ok: true, handle };
   } catch (e) {
+    if(checking)throw e;
     return { ok: false, errore: e instanceof Error ? e.message : String(e) };
   }
 }

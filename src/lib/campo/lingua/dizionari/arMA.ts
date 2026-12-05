@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "ليست لديك صلاحية الاطلاع على سجل الأعمال.",
+  "Indica il motivo del rifiuto del rapportino.": "يرجى إدخال سبب رفض تقرير العمل.",
+  "Non puoi correggere questo rapportino.": "لا يمكنك تصحيح تقرير العمل هذا.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "ليست لديك صلاحية الاطلاع على مواد هذا المشروع.",
+  "Specifiche di {nome}": "مواصفات {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "لتأكيد القياسات والتعديلات والكميات من المخططات، يظل الوصول إلى الوظيفة المعنية مطلوبًا.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "تقدر تصيفط تقرير الخدمة المحفوظ بلا ما تبدّلو. التغييرات اللي فالجهاز كتبقى فالمسودة.",
   "Invia il rapportino salvato": "صيفط تقرير الخدمة المحفوظ",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "ما تقدرش تصيفط تقرير الخدمة هادا. المسودة كتبقى فالجهاز.",

@@ -1,3 +1,4 @@
+import { localWhatsAppRpc } from "../../../dev/company-openwa-local/whatsappAuthorization";
 import { createCompanyOpenWaHandler } from "../../../supabase/functions/_shared/companyOpenWaHandler";
 import { createCompanyOpenWaWebhook } from "../../../supabase/functions/_shared/companyOpenWaWebhook";
 import { authorizeCompanyOpenWa } from "../../../supabase/functions/_shared/companyOpenWaAuth";
@@ -59,6 +60,7 @@ beforeEach(async () => {
         ? Promise.resolve({ data: true, error: null as null })
         : x.admin.rpc(name, args),
   };
+  admin.rpc=localWhatsAppRpc({...admin,rpc:admin.rpc.bind(admin)},{rpc:async()=>({data:{allowed:true,granted:false},error:null})},USER,A);
   ctx = { admin, userId: USER, companyId: A, verifiedAt: Date.now() };
 });
 afterEach(async () => {
@@ -146,6 +148,7 @@ describe("Local persisted automation runner, separate from Meta", () => {
       companyId: B,
       admin: {
         ...ctx.admin,
+        rpc:localWhatsAppRpc(ctx.admin,{rpc:async()=>({data:{allowed:true,granted:false},error:null})},USER,B),
         from: (table: string) =>
           table === "profiles"
             ? identity({ id: USER, company_id: B, is_blocked: false })
@@ -401,6 +404,7 @@ describe("Local persisted automation runner, separate from Meta", () => {
       companyId: B,
       admin: {
         ...ctx.admin,
+        rpc:localWhatsAppRpc(ctx.admin,{rpc:async()=>({data:{allowed:true,granted:false},error:null})},USER,B),
         from: (table: string) =>
           table === "profiles"
             ? identity({ id: USER, company_id: B, is_blocked: false })
@@ -503,7 +507,7 @@ describe("Local persisted automation runner, separate from Meta", () => {
           return { status: response.status, body: await response.json() };
         },
       });
-      expect(report.sent).toBe(1);
+      expect(report.sent, JSON.stringify((await x.db.query("SELECT company_id,status,error FROM company_openwa_jobs")).rows)).toBe(1);
       const outbound = (await x.db.query<any>(
         "SELECT * FROM company_openwa_messages WHERE company_id=$1 AND direction='outbound'",
         [current.companyId],

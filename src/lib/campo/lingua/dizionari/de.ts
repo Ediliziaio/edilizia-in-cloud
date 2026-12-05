@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "Du hast keine Berechtigung, das Bautagebuch einzusehen.",
+  "Indica il motivo del rifiuto del rapportino.": "Gib den Grund für die Ablehnung des Arbeitsberichts an.",
+  "Non puoi correggere questo rapportino.": "Du kannst diesen Arbeitsbericht nicht korrigieren.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "Du hast keine Berechtigung, die Materialien dieses Auftrags einzusehen.",
+  "Specifiche di {nome}": "Spezifikationen für {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "Für die Bestätigung von Aufmaßen, Nachträgen und Mengen aus Plänen ist weiterhin der Zugriff auf die jeweilige Funktion erforderlich.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Du kannst den gespeicherten Arbeitsbericht unverändert senden. Änderungen auf dem Gerät bleiben im Entwurf.",
   "Invia il rapportino salvato": "Gespeicherten Arbeitsbericht senden",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Du kannst diesen Arbeitsbericht nicht senden. Der Entwurf bleibt auf dem Gerät.",

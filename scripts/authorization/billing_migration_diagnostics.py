@@ -2,7 +2,7 @@
 import json
 import re
 
-FILE = '20290810204000_action_permissions_billing_delete_commands.sql'
+FILE = '20290814204000_action_permissions_billing_delete_commands.sql'
 NAMES = ('documento_fattura_mai_uscita', 'documento_elimina_bozza', 'documento_ripristina', 'authorization_billing_content_row')
 
 

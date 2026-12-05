@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { ArrowLeft, BookOpen, CheckCircle2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBomAuthorization } from "@/hooks/useBomAuthorization";
+import { bomCommand,bomDecompositions } from "@/lib/authorization/bomCommands";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Checkbox } from "@/components/ui/checkbox";
 import { ETICHETTA_AMBITO, SCOMPOSIZIONI_STANDARD, vociPerImport, type AmbitoStandard } from "@/lib/distinta/scomposizioniStandard";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { isTemporarySnapshotError } from "@/lib/authorization/snapshotError";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface Componente {
@@ -45,6 +48,7 @@ interface Scomp {
   origine: "manuale" | "ai" | "standard";
   note: string | null;
   approvata_il?: string | null;
+  updated_at?: string | null;
   componenti: Componente[];
 }
 
@@ -58,6 +62,7 @@ export default function ScomposizioniVoce() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? "";
   const { canEditOrders, canValidateBom, canViewCosts } = usePermissions();
+  const authorization = useBomAuthorization();
   const puoScrivere = !!(canEditOrders || canValidateBom);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -68,12 +73,13 @@ export default function ScomposizioniVoce() {
   const [ambiti, setAmbiti] = useState<Set<AmbitoStandard>>(new Set(["elettrico", "antincendio", "climatizzazione", "fotovoltaico", "edile"]));
 
   const elenco = useQuery({
-    queryKey: ["scomposizioni", companyId],
+    queryKey: ["scomposizioni", companyId,authorization.explicit("approveDecomposition")],
     enabled: !!companyId,
     queryFn: async () => {
+      if(authorization.explicit("approveDecomposition"))return await bomDecompositions(companyId) as unknown as Scomp[];
       const { data, error } = await supabase
         .from("scomposizioni_voce")
-        .select("id, nome, codice_prezzario, parole_chiave, unita_misura, categoria, attiva, origine, note, approvata_il, componenti:scomposizioni_voce_componenti(id, descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, ordine, prezzo_unitario)")
+        .select("id, nome, codice_prezzario, parole_chiave, unita_misura, categoria, attiva, origine, note, approvata_il, updated_at, componenti:scomposizioni_voce_componenti(id, descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, ordine, prezzo_unitario)")
         .eq("company_id", companyId)
         .order("nome");
       if (error) throw error;
@@ -86,12 +92,15 @@ export default function ScomposizioniVoce() {
 
   // Le proposte (AI o libreria standard) mai approvate: si accendono solo con l'ok del tecnico.
   const proposta = (s: Scomp) => (s.origine === "ai" || s.origine === "standard") && !s.approvata_il;
-  const daApprovare = (elenco.data ?? []).filter((s) => proposta(s) && !s.attiva);
+  const sourceDenied=elenco.isError&&!isTemporarySnapshotError(elenco.error);
+  const library=sourceDenied?[]:elenco.data??[];
+  const knownApproval=authorization.approveDecomposition||authorization.explicit("approveDecomposition");
+  const daApprovare = library.filter((s) => proposta(s) && !s.attiva);
   const visibili = useMemo(() => {
     const t = cerca.trim().toLowerCase();
-    return (filtro === "da_approvare" ? daApprovare : elenco.data ?? []).filter((s) =>
+    return (filtro === "da_approvare" ? daApprovare : library).filter((s) =>
       !t || s.nome.toLowerCase().includes(t) || (s.codice_prezzario ?? "").toLowerCase().includes(t) || s.parole_chiave.some((p) => p.toLowerCase().includes(t)));
-  }, [elenco.data, filtro, cerca, daApprovare]);
+  }, [library, filtro, cerca, daApprovare]);
 
   const salva = useMutation({
     mutationFn: async (s: Scomp) => {
@@ -128,6 +137,11 @@ export default function ScomposizioniVoce() {
 
   const attiva = useMutation({
     mutationFn: async (p: { id: string; attiva: boolean }) => {
+      const existing = elenco.data?.find(s => s.id === p.id);
+      if (p.attiva && existing && proposta(existing)) {
+        if (!authorization.approveDecomposition) throw Error("Approvazione della scomposizione non autorizzata.");
+        if (authorization.explicit("approveDecomposition")) { await bomCommand("decomposition",p.id,"approva",existing.updated_at??null); return; }
+      }
       const { error } = await supabase.from("scomposizioni_voce").update({ attiva: p.attiva }).eq("id", p.id);
       if (error) throw error;
     },
@@ -136,6 +150,11 @@ export default function ScomposizioniVoce() {
   });
   const approvaTutte = useMutation({
     mutationFn: async (ids: string[]) => {
+      if (!authorization.approveDecomposition) throw Error("Approvazione della scomposizione non autorizzata.");
+      if (authorization.explicit("approveDecomposition")) {
+        for (const id of ids) await bomCommand("decomposition",id,"approva",elenco.data?.find(s=>s.id===id)?.updated_at??null);
+        return;
+      }
       const { error } = await supabase.from("scomposizioni_voce").update({ attiva: true }).in("id", ids);
       if (error) throw error;
     },
@@ -189,15 +208,15 @@ export default function ScomposizioniVoce() {
           <button type="button" className={`rounded px-3 py-1 ${filtro === "tutte" ? "bg-slate-900 text-white" : ""}`} onClick={() => setFiltro("tutte")}>{tr("Tutte")}</button>
           <button type="button" className={`rounded px-3 py-1 ${filtro === "da_approvare" ? "bg-slate-900 text-white" : ""}`} onClick={() => setFiltro("da_approvare")}>{tr("Da approvare ({n})", { n: daApprovare.length })}</button>
         </div>
-        {filtro === "da_approvare" && canValidateBom && daApprovare.length > 1 && (
-          <Button size="sm" className="h-9" disabled={approvaTutte.isPending} onClick={() => approvaTutte.mutate(daApprovare.map((s) => s.id!))}>
+        {filtro === "da_approvare" && knownApproval && daApprovare.length > 1 && (
+          <Button size="sm" className="h-9" disabled={approvaTutte.isPending || !authorization.approveDecomposition} onClick={() => approvaTutte.mutate(daApprovare.map((s) => s.id!))}>
             <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {tr("Approva tutte ({n})", { n: daApprovare.length })}
           </Button>
         )}
         <Input className="h-9 w-64" placeholder={tr("Cerca per nome, codice, parola")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
       </div>
 
-      {elenco.isLoading ? <p className="text-sm text-slate-500">{tr("Carico…")}</p> : visibili.length === 0 ? (
+      {elenco.isLoading ? <p className="text-sm text-slate-500">{tr("Carico…")}</p> : sourceDenied ? <p role="alert" className="text-sm text-destructive">{messaggioErrore(elenco.error)}</p> : visibili.length === 0 ? (
         <p className="rounded-lg border border-dashed bg-white p-6 text-center text-sm text-slate-500">
           {filtro === "da_approvare" ? tr("Nessuna proposta da approvare.") : tr("Nessuna scomposizione. Creane una, o falle proporre all'AI da «Genera dal computo e dalle tavole» in una commessa.")}
         </p>
@@ -222,8 +241,8 @@ export default function ScomposizioniVoce() {
                   {s.note && <p className="mt-1 whitespace-pre-line text-xs text-slate-500">{s.note}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {proposta(s) && !s.attiva && canValidateBom && (
-                    <Button size="sm" className="h-8" onClick={() => attiva.mutate({ id: s.id!, attiva: true })}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {tr("Approva")}</Button>
+                  {proposta(s) && !s.attiva && knownApproval && (
+                    <Button size="sm" className="h-8" disabled={!authorization.approveDecomposition || attiva.isPending} onClick={() => attiva.mutate({ id: s.id!, attiva: true })}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {tr("Approva")}</Button>
                   )}
                   {puoScrivere && !proposta(s) && (
                     <Switch checked={s.attiva} onCheckedChange={(v) => attiva.mutate({ id: s.id!, attiva: v })} aria-label={tr("Usa {importo}", { importo: String(s.nome ?? "") })} />

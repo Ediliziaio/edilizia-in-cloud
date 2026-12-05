@@ -66,6 +66,7 @@ async function hook(payload: any, signed = true) {
 }
 beforeEach(async () => {
   ctx = await makeDb();
+  await ctx.db.query("INSERT INTO profiles(id,company_id)VALUES($1,$2)",[USER,A]);
   remote = vi.fn<CompanyOpenWaDeps["remote"]>(async (path: string) =>
     path.endsWith("send-text")
       ? ok({ id: "msg-1" })
@@ -90,6 +91,7 @@ afterEach(async () => {
 describe("Company WhatsApp: actual database and HTTP handler", () => {
   it("reads the queue for an authenticated legacy UUID without RFC variant bits", async () => {
     const actor = "93000000-0000-8000-7000-000000000099";
+    await ctx.db.query("INSERT INTO profiles(id,company_id)VALUES($1,$2)",[actor,A]);
     const legacyHandler = createCompanyOpenWaHandler({
       authenticate: async () => ({ admin: ctx.admin, userId: actor }),
       superAdmin: async () => {},

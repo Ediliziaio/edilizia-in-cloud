@@ -5,13 +5,15 @@ import { ConversazioniWorkspace } from '@/components/conversazioni/Conversazioni
 import { NomeRata } from '@/components/computo/NomeRata';
 import { useState } from 'react';
 import type { ConversazioniAdapter,Interlocutore,MessaggioAziendale } from '@/lib/conversazioni/aziendali';
+vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'native-unit-actor'},effectiveCompany:{id:'company'}})}));
+vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({isLoading:false})}));
 const p:Interlocutore={tipo:'fornitore',id:'f',nome:'Serramenti DEMO',email:'ordini@demo.invalid'};
 const m:MessaggioAziendale={id:'a',fonte:'email_inbox',canale:'email',direzione:'in',testo:'Consegna martedì',oggetto:'Conferma OdA',data:'2026-12-04T10:00:00Z',allegati:['conferma.pdf']};
 function adapter(rows=[m]):ConversazioniAdapter{return {elenco:vi.fn(async()=>({righe:[p],altre:false})),messaggi:vi.fn(async()=>({righe:rows,altre:false}))};}
 function mount(a:ConversazioniAdapter,extra:Partial<Parameters<typeof ConversazioniWorkspace>[0]>={}){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><div style={{height:700}}><ConversazioniWorkspace adapter={a} onScrivi={vi.fn()} {...extra}/></div></QueryClientProvider>);}
 Object.defineProperty(HTMLElement.prototype,'hasPointerCapture',{configurable:true,value:()=>false});
 Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:()=>{}});
-afterEach(cleanup);
+afterEach(async()=>{cleanup();await new Promise(resolve=>setTimeout(resolve,0));});
 describe('conversazioni condivise tra inbox e documenti',()=>{
  it('trova un fornitore iniziando a scrivere il nome',async()=>{const a=adapter();mount(a);fireEvent.change(screen.getByLabelText('Cerca cliente, fornitore o messaggio'),{target:{value:'Serram'}});await waitFor(()=>expect(a.elenco).toHaveBeenCalledWith('Serram',0));expect(await screen.findByRole('button',{name:/Serramenti DEMO/})).toBeVisible();});
  it('apre la timeline e mostra gli allegati',async()=>{mount(adapter());fireEvent.click(await screen.findByRole('button',{name:/Serramenti DEMO/}));expect(await screen.findByText('Consegna martedì')).toBeVisible();expect(screen.getByText('conferma.pdf')).toBeVisible();});

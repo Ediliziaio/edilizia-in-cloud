@@ -4,19 +4,21 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 
 export interface WhatsAppWindowStatus { open: boolean; lastInboundAt: string | null; hoursLeft: number | null; }
 /** The selected Meta sender is part of both authorization and cache identity. */
 export function useWhatsAppWindow(phone: string | null | undefined, waNumberId?: string | null) {
   const companyId = useEffectiveCompanyId();
+  const access = useWhatsAppAccess();
   const clean = (phone ?? "").replace(/[^0-9]/g, "");
   return useQuery<WhatsAppWindowStatus>({
-    queryKey: ["whatsapp", "window", companyId, clean, waNumberId ?? null],
-    enabled: !!companyId && !!waNumberId && clean.length >= 8,
+    queryKey: ["whatsapp", "window", companyId, clean, waNumberId ?? null, access.key],
+    enabled: (access.overlaySend || access.sendRead) && !!companyId && !!waNumberId && clean.length >= 8,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("whatsapp_window_status", {
+      const { data, error } = await (supabase as any).rpc(access.hasOverrides ? "authorization_whatsapp_window" : "whatsapp_window_status", access.hasOverrides ? { _company: companyId, _phone: clean, _number: waNumberId } : {
         p_company_id: companyId, p_phone: clean, p_wa_number_id: waNumberId, p_sender_phone: null,
       });
       if (error) throw error;
@@ -40,11 +42,17 @@ export interface ApprovedTemplate {
 /** Template WhatsApp APPROVATI da Meta, opzionalmente filtrati per numero. */
 export function useApprovedTemplates(waNumberId?: string | null) {
   const companyId = useEffectiveCompanyId();
+  const access = useWhatsAppAccess();
   return useQuery<ApprovedTemplate[]>({
-    queryKey: ["whatsapp", "approved-templates", companyId, waNumberId ?? "all"],
-    enabled: !!companyId,
+    queryKey: ["whatsapp", "approved-templates", companyId, waNumberId ?? "all", access.key],
+    enabled: (access.overlaySend || access.sendRead) && !!companyId,
     staleTime: 5 * 60_000,
     queryFn: async () => {
+      if (access.hasOverrides && access.sourceRead) {
+        const { data, error } = await (supabase as any).rpc("authorization_whatsapp_templates", {_company:companyId,_number:waNumberId ?? null});
+        if(error) throw error;
+        if(Array.isArray(data) && data.length) return data as ApprovedTemplate[];
+      }
       let q = supabase
         .from("wa_meta_templates")
         .select("id, template_name, template_language, category, variables_count, variable_mapping, status, wa_number_id")

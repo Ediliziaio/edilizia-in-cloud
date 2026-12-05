@@ -44,5 +44,5 @@ CREATE OR REPLACE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure)
  ('public.documento_duplica_bozza(uuid,uuid,uuid,jsonb)','private.commercial_raw_rpc_1377966(uuid,uuid,uuid,jsonb)',false),
  ('public.documento_duplica_bozza(uuid,uuid,uuid,jsonb)','private.commercial_rls_rpc_1377966(uuid,uuid,uuid,jsonb)',true)
  ) f(original,sig,restricted) WHERE f.original::regprocedure=rpc$$;
-`+readFileSync("supabase/migrations/20290810201000_action_permissions_billing_create.sql","utf8");
+`+readFileSync("supabase/migrations/20290814201000_action_permissions_billing_create.sql","utf8");
 }

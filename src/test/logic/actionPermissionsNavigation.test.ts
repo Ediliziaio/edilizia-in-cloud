@@ -10,6 +10,7 @@ import {
   actionDestinationTitle,
   sidebarDestinationAccess,
   standaloneWorkDiary,
+  canEnterBomLibrary,
 } from "@/lib/authorization/navigationAccess";
 import current from "../fixtures/authorization-current-snapshots.json";
 import today from "../fixtures/authorization-current-snapshots-20261205.json";
@@ -283,4 +284,18 @@ it("retains native SMS settings entry when all leaf operations are denied", () =
       canViewMarketing: true,
     }),
   ).toBe(false);
+});
+
+it("opens the independent BOM library frame without a mutating snapshot gate", () => {
+  const p = grant("can_validate_bom.5");
+  expect(canEnterBomLibrary(p)).toBe(true);
+  expect(sidebarDestinationAccess("/azienda/scomposizioni", p)).toBe(true);
+  expect(actionDestinationAccess("/azienda/ordini", p)).toBe(false);
+  expect(canEnterBomLibrary({ ...p, actionPermissionsRevision: 42 })).toBe(
+    true,
+  );
+  expect(canEnterBomLibrary({ ...p, solaLettura: true })).toBe(false);
+  expect(canEnterBomLibrary({ ...p, actionPolicyInvalid: true })).toBe(false);
+  expect(canEnterBomLibrary({ ...base(), canViewOrders: true })).toBe(true);
+  expect(canEnterBomLibrary(grant("can_validate_bom.3"))).toBe(false);
 });

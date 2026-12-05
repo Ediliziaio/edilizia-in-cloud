@@ -1,4 +1,4 @@
-import { actionDestinationUrl, actionDestinationTitle, sidebarDestinationAccess, standaloneWorkDiary } from "@/lib/authorization/navigationAccess";
+import { actionDestinationUrl, actionDestinationTitle, sidebarDestinationAccess, standaloneWorkDiary, canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { ActionPermissionsProvider } from '@/contexts/ActionPermissionsContext';
@@ -938,6 +938,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   // restituisce i permessi REALI dell'utente target (letti da staff_permissions),
   // così la sidebar riflette esattamente quello che vedrebbe quell'utente.
   const permissions = usePermissions();
+  const standaloneBom = !permissions.canViewOrders && canEnterBomLibrary(permissions);
   const { schede: schedeManodopera } = useSchedeManodopera();
   const t = useT();
   // Le regole del piano (super admin, azienda demo, piano completo o limitato)
@@ -1278,8 +1279,11 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                     isCommercialistaMode && area.id === "area_cantieri" && COMMERCIALISTA_EXTRA_CANTIERI_ITEMS.length
                       ? [...area.items, ...COMMERCIALISTA_EXTRA_CANTIERI_ITEMS]
                       : area.items;
-                  const sourceItems: NavItem[] = area.id === "area_cantieri" && standaloneWorkDiary(permissions)
-                    ? [...baseItems, { title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }]
+                  const sourceItems: NavItem[] = area.id === "area_cantieri"
+                    ? [...baseItems,
+                      ...(standaloneWorkDiary(permissions) ? [{ title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }] : []),
+                      ...(standaloneBom ? [{ title: "Scomposizioni", url: "/azienda/scomposizioni", icon: FileStack }] : []),
+                    ]
                     : baseItems;
                   const visibleItems = filterNavItems(sourceItems);
                   if (visibleItems.length === 0) return null;

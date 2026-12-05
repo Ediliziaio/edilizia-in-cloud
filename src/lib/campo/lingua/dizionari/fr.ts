@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "Vous n’avez pas l’autorisation de consulter le journal de chantier.",
+  "Indica il motivo del rifiuto del rapportino.": "Indiquez le motif du rejet du rapport d’intervention.",
+  "Non puoi correggere questo rapportino.": "Vous ne pouvez pas corriger ce rapport d’intervention.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "Vous n’avez pas l’autorisation de consulter les matériaux de ce chantier.",
+  "Specifiche di {nome}": "Spécifications de {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "La confirmation des mesures, des variantes et des quantités issues des plans nécessite toujours l’accès à la fonction correspondante.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Vous pouvez envoyer le rapport de chantier enregistré sans le modifier. Les modifications sur votre appareil restent dans le brouillon.",
   "Invia il rapportino salvato": "Envoyer le rapport de chantier enregistré",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "Vous ne pouvez pas envoyer ce rapport de chantier. Le brouillon reste sur votre appareil.",

@@ -1,3 +1,4 @@
+import { landingURL as whatsappLanding, canEnterConversations, canEnterLocale } from "./whatsappNavigation";
 import type { Permissions } from "@/hooks/usePermissions";
 import { canEnterOrderList, canEnterOrderConsultation } from "./orderAccess";
 import { canEnterLedger } from "./ledgerAccess";
@@ -14,6 +15,18 @@ import {
 } from "./emailAccess";
 
 const pathname = (url: string) => url.split(/[?#]/)[0].replace(/\/$/, "");
+/** Navigation grants access to the page frame only. Its bounded server reader
+ * and verified mutation check remain decisive; a background write-check failure
+ * must not unmount an already loaded library. */
+export function canEnterBomLibrary(p: Permissions): boolean {
+  if (p.actionPolicyInvalid) return false;
+  return (
+    p.canViewOrders ||
+    (!p.isAdmin &&
+      !p.solaLettura &&
+      p.actionPolicy?.actions["can_validate_bom.5"]?.decision === "allow")
+  );
+}
 /** A journal-only grant needs a destination without granting the Orders page.
  * Existing users keep the journal inside their usual Reports tab. */
 export function standaloneWorkDiary(p: Permissions): boolean {
@@ -49,8 +62,16 @@ export function actionDestinationAccess(
       return canEnterOrderList(p);
     case "/azienda/prima-nota":
       return canEnterLedger(p);
+    case "/azienda/scomposizioni":
+      return canEnterBomLibrary(p);
     case "/azienda/giornale-lavori":
       return canEnterWorkDiary(p);
+    case "/azienda/whatsapp":
+      return whatsappLanding(p) !== undefined;
+    case "/azienda/whatsapp/conversazioni":
+      return canEnterConversations(p);
+    case "/azienda/whatsapp-locale":
+      return canEnterLocale(p);
     case "/azienda/sms":
     case "/azienda/sms-marketing":
       return canEnterSms(p);
@@ -65,6 +86,7 @@ export function actionDestinationAccess(
   }
 }
 export function actionDestinationUrl(url: string, p: Permissions): string {
+  if (pathname(url) === "/azienda/whatsapp") return whatsappLanding(p) ?? url;
   if (
     ["/azienda/sms", "/azienda/sms-marketing"].includes(pathname(url)) &&
     !p.canViewSmsMarketing

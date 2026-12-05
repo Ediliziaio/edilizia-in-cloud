@@ -24,6 +24,7 @@ import {
 import { Clock, AlertTriangle, Send, Loader2, FileText, MessageSquare } from "lucide-react";
 import { useWhatsAppNumbers } from "@/hooks/whatsapp/useWhatsAppNumbers";
 import { useWhatsAppWindow, useApprovedTemplates } from "@/hooks/whatsapp/useWhatsAppCompliance";
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface WhatsAppSendArgs {
@@ -33,7 +34,9 @@ export interface WhatsAppSendArgs {
   template: { name: string; language: string; variables: string[] } | null;
 }
 
+export type WhatsAppSenderChoice = {id:string;stato:string;webhook_verified:boolean;display_name:string|null;numero:string|null};
 interface Props {
+  senderChoices?: WhatsAppSenderChoice[];
   /** Optional tab-local draft scope, including user, company and recipient. */
   draftKey?: string;
   phone: string | null | undefined;
@@ -58,8 +61,9 @@ interface Props {
   compatto?: boolean;
 }
 
-export function WhatsAppComposer({ phone, onSend, isSending, className, contactFields, seedText, seedAt, compatto, draftKey }: Props) {
+export function WhatsAppComposer({ phone, onSend, isSending, className, contactFields, seedText, seedAt, compatto, draftKey, senderChoices }: Props) {
   const tr = useT();
+  const access = useWhatsAppAccess();
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const sendLock = useRef(false);
   const seededDraftVersion = useRef(0);
@@ -68,8 +72,8 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   const [sendError, setSendError] = useState<string | null>(null);
   const { data: numbers = [] } = useWhatsAppNumbers();
   const activeNumbers = useMemo(
-    () => numbers.filter((n) => n.stato === "active" && n.webhook_verified),
-    [numbers],
+    () => (senderChoices ?? numbers).filter((n) => n.stato === "active" && n.webhook_verified),
+    [numbers,senderChoices],
   );
 
   const [chosenNumberId, setNumberId] = useState<string | null>(null);
@@ -130,7 +134,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   const noActiveNumber = activeNumbers.length === 0;
 
   const canSend =
-    !isSending && !localSending && !windowLoading && !!phone && !!numberId && activeNumbers.some(n => n.id === numberId) &&
+    access.overlaySend && !isSending && !localSending && !windowLoading && !!phone && !!numberId && activeNumbers.some(n => n.id === numberId) &&
     (mode === "text"
       ? text.trim().length > 0
       : !!selectedTemplate && vars.length === selectedTemplate.variables_count && vars.every((v) => v.trim().length > 0));

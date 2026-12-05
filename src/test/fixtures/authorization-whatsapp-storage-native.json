@@ -1,0 +1,684 @@
+{
+  "columns": [
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "purchase_order_id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "numero_ddt",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "date",
+      "name": "data_ricezione",
+      "type": "date",
+      "table": "ddt_ricezione",
+      "default": "CURRENT_DATE",
+      "nullable": "NO"
+    },
+    {
+      "udt": "numeric",
+      "name": "quantita_ricevuta",
+      "type": "numeric",
+      "table": "ddt_ricezione",
+      "default": "0",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "stato",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": "'ricevuto'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "note",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "ddt_ricezione",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "created_by",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "source",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": "'manual'::text",
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "warehouse_id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "ddt_file_url",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "ddt_file_name",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "ddt_file_mime",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "attachments",
+      "type": "jsonb",
+      "table": "ddt_ricezione",
+      "default": "'[]'::jsonb",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "corriere",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "targa_mezzo",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "autista_nome",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "autista_telefono",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "ora_arrivo",
+      "type": "timestamp with time zone",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "ora_partenza",
+      "type": "timestamp with time zone",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "ricevuto_da_nome",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "signature_url",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "non_conformita",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "has_damages",
+      "type": "boolean",
+      "table": "ddt_ricezione",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "verified_at",
+      "type": "timestamp with time zone",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "verified_by",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "order_id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "uuid",
+      "name": "supplier_id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "jsonb",
+      "name": "ai_lettura",
+      "type": "jsonb",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "numeric",
+      "name": "ai_confidenza",
+      "type": "numeric",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "_text",
+      "name": "ai_avvisi",
+      "type": "ARRAY",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "destinazione",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": "'magazzino'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_cost_id",
+      "type": "uuid",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "caricata_a_magazzino_at",
+      "type": "timestamp with time zone",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "trasporto_a_cura_di",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "porto",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "ddt_file_bucket",
+      "type": "text",
+      "table": "ddt_ricezione",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "ricezione_esplicita",
+      "type": "boolean",
+      "table": "ddt_ricezione",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "ddt_ricezione",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "id",
+      "type": "uuid",
+      "table": "messaging_whatsapp_config",
+      "default": "gen_random_uuid()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "uuid",
+      "name": "company_id",
+      "type": "uuid",
+      "table": "messaging_whatsapp_config",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "phone_number",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "phone_number_id",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "waba_id",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "business_name",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "account_status",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": "'not_verified'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "quality_rating",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": "'none'::text",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "is_connected",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "udt": "text",
+      "name": "access_token_encrypted",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": null,
+      "nullable": "YES"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "messaging_whatsapp_config",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "timestamptz",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "messaging_whatsapp_config",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "udt": "bool",
+      "name": "bot_enabled",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "false",
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "ai_auto_process",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "true",
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "auto_assign_cantiere",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "true",
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "notify_titolare_on_rapportino",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "true",
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "notify_titolare_on_ddt",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "true",
+      "nullable": "YES"
+    },
+    {
+      "udt": "bool",
+      "name": "notify_titolare_on_segnalazione",
+      "type": "boolean",
+      "table": "messaging_whatsapp_config",
+      "default": "true",
+      "nullable": "YES"
+    },
+    {
+      "udt": "text",
+      "name": "welcome_message",
+      "type": "text",
+      "table": "messaging_whatsapp_config",
+      "default": "'Ciao! Sono l''assistente di cantiere. Mandami foto di DDT, rapportini, o scrivimi cosa hai fatto oggi.'::text",
+      "nullable": "YES"
+    }
+  ],
+  "policies": [
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_delete",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(ddt_ricezione.*), 'delete'::text)",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "DELETE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_insert",
+      "qual": null,
+      "check": "commercial_ancestor_access(company_id, to_jsonb(ddt_ricezione.*), 'create'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "INSERT",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_select",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(ddt_ricezione.*))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "SELECT",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "commercial_ancestor_update",
+      "qual": "commercial_ancestor_access(company_id, to_jsonb(ddt_ricezione.*), 'edit'::text)",
+      "check": "commercial_ancestor_access(company_id, to_jsonb(ddt_ricezione.*), 'edit'::text)",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "UPDATE",
+      "permissive": "RESTRICTIVE"
+    },
+    {
+      "name": "ddt_ricezione_acquisti_inserisce",
+      "qual": null,
+      "check": "((NOT utente_bloccato()) AND (NOT utente_e_cliente_esterno()) AND (NOT utente_sola_lettura(company_id)) AND (company_id = ANY (aziende_con_permesso('can_manage_purchasing'::text))))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ddt_ricezione_acquisti_legge",
+      "qual": "((NOT utente_bloccato()) AND (NOT utente_e_cliente_esterno()) AND (company_id = ANY (aziende_con_permesso('can_manage_purchasing'::text))))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ddt_ricezione_acquisti_modifica",
+      "qual": "((NOT utente_bloccato()) AND (NOT utente_e_cliente_esterno()) AND (NOT utente_sola_lettura(company_id)) AND (company_id = ANY (aziende_con_permesso('can_manage_purchasing'::text))))",
+      "check": "((NOT utente_bloccato()) AND (NOT utente_e_cliente_esterno()) AND (NOT utente_sola_lettura(company_id)) AND (company_id = ANY (aziende_con_permesso('can_manage_purchasing'::text))))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ddt_ricezione_magazzino_in_sospeso_legge",
+      "qual": "((warehouse_id IS NULL) AND (destinazione = 'magazzino'::text) AND (company_id = get_my_company_id()) AND (NOT utente_e_cliente_esterno()) AND ((created_by = ( SELECT auth.uid() AS uid)) OR (company_id = ANY (aziende_con_permesso('can_edit_warehouse'::text)))))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ddt_ricezione_magazzino_senza_sede_lettura",
+      "qual": "((auth.uid() IS NOT NULL) AND (NOT COALESCE(utente_bloccato(), true)) AND (NOT COALESCE(utente_e_cliente_esterno(), true)) AND (company_id = get_my_company_id()) AND COALESCE(user_can_access_company(company_id), false) AND (destinazione = 'magazzino'::text) AND (warehouse_id IS NULL) AND ((created_by = auth.uid()) OR COALESCE((company_id = ANY (aziende_con_permesso('can_view_warehouse'::text))), false)))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "ddt_ricezione_scoped_access",
+      "qual": "((company_id = get_my_company_id()) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) OR (warehouse_id = ANY (get_my_warehouse_ids()))))",
+      "check": "((company_id = get_my_company_id()) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) OR (warehouse_id = ANY (get_my_warehouse_ids()))))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "ddt_ricezione",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Company admins can manage their whatsapp config",
+      "qual": "(has_role(( SELECT auth.uid() AS uid), 'company_admin'::app_role) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))",
+      "check": "(has_role(( SELECT auth.uid() AS uid), 'company_admin'::app_role) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))",
+      "roles": [
+        "public"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Permesso integrazioni: whatsapp bot elimina",
+      "qual": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_settings_integrations'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "DELETE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Permesso integrazioni: whatsapp bot inserisce",
+      "qual": null,
+      "check": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_settings_integrations'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "INSERT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Permesso integrazioni: whatsapp bot modifica",
+      "qual": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_settings_integrations'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "check": "((company_id IN ( SELECT unnest(aziende_con_permesso('can_view_settings_integrations'::text)) AS unnest)) AND (NOT utente_sola_lettura(company_id)))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "UPDATE",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Staff can view whatsapp config if permitted",
+      "qual": "(has_permission(( SELECT auth.uid() AS uid), 'can_view_settings'::text) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "Super admins can manage all whatsapp config",
+      "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+      "check": null,
+      "roles": [
+        "public"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "blocco_utente_bloccato",
+      "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+      "roles": [
+        "authenticated"
+      ],
+      "table": "messaging_whatsapp_config",
+      "command": "ALL",
+      "permissive": "RESTRICTIVE"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, assertWhatsAppJob, WhatsAppPermissionError } from "./authorizationWhatsApp.ts";
 import {commercialDatabaseMode} from "./commercialScopedDatabase.ts";
 import {assertCommercialRenderFence} from "./commercialAutomation.ts";
 import { commercialQueueGuard } from "./commercialAutomation.ts";
@@ -56,6 +57,7 @@ const queuePermissions = [
 ];
 async function data<T = any>(q: any): Promise<T> {
   const r = await q;
+  if (r.error?.code === "42501") throw new WhatsAppPermissionError(403);
   if (r.error) throw new Error(r.error.message ?? "Database unavailable");
   return r.data;
 }
@@ -94,6 +96,8 @@ export async function enqueueCompanyOpenWa(
   if (input.enrollmentId && !input.flowId) {
     throw new Error("Flusso obbligatorio per iscrizione");
   }
+  await assertWhatsAppAction(admin, input.companyId, input.actorId, 3);
+  await assertWhatsAppAction(admin, input.companyId, input.actorId, 2);
   if(input.sourceQueueId&&input.commercialRenderFence!==undefined&&(await commercialDatabaseMode(admin)).restricted){
     await assertCommercialRenderFence(admin,input.companyId,input.sourceQueueId,input.commercialRenderFence);
     return data(admin.rpc("commercial_automation_openwa_enqueue",{p_company_id:input.companyId,p_queue_id:input.sourceQueueId,p_input:{session_id:input.sessionId,contact_id:input.contactId,text,media_id:input.mediaId??null,source_key:input.sourceKey,purpose:input.purpose,window_start:start,window_end:end,timezone,commercial_render_fence:input.commercialRenderFence}}));
@@ -102,13 +106,13 @@ export async function enqueueCompanyOpenWa(
     admin,
     input.actorId,
     input.companyId,
-    queuePermissions,
+    queuePermissions, { capability: 3 },
   );
   await authorizeCompanyOpenWa(
     admin,
     input.actorId,
     input.companyId,
-    sendPermissions,
+    sendPermissions, { capability: 2 },
   );
   const target = await data<any>(
     admin.from("marketing_contacts").select("phone").eq("id", input.contactId)
@@ -179,7 +183,7 @@ export async function cancelCompanyOpenWaJob(
   if (!validUuid(jobId) || !validUuid(companyId) || !validUuid(actorId)) {
     throw new Error("Invio non valido");
   }
-  await authorizeCompanyOpenWa(admin, actorId, companyId, queuePermissions);
+  await authorizeCompanyOpenWa(admin, actorId, companyId, queuePermissions, {capability:3});
   return data<boolean>(admin.rpc("commercial_openwa_cancel_job", {
     p_company: companyId, p_actor: actorId, p_job: jobId,
   }));
@@ -260,13 +264,13 @@ export async function dispatchCompanyOpenWaQueue(
         admin,
         job.actor_id,
         job.company_id,
-        queuePermissions,
+        queuePermissions, { capability:3 },
       );
       await authorizeCompanyOpenWa(
         admin,
         job.actor_id,
         job.company_id,
-        sendPermissions,
+        sendPermissions, { capability:2 },
       );
       const [access, company, session, contact] = await Promise.all([
         data<any>(
@@ -405,6 +409,7 @@ export async function dispatchCompanyOpenWaQueue(
         await finish("failed", "Tentativi esauriti o presa in carico scaduta");
         continue;
       }
+      await assertWhatsAppJob(admin, job.company_id, job.actor_id, job.id);
       const contextFence=await admin.rpc("commercial_openwa_context_allowed",{p_company_id:job.company_id,p_id:job.id,p_kind:"job"});
       if(contextFence.error)throw new Error("Verifica della fonte del messaggio non disponibile");
       if(contextFence.data!==true){await finish("cancelled","Fonte commerciale cambiata o revocata");continue;}

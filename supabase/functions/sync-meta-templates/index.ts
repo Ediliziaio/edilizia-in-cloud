@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
 // MP03 — sync-meta-templates (cron ogni 6h)
 // Sincronizza i template Meta Business Manager per ogni numero WhatsApp
 // attivo in wa_meta_templates (per dropdown UI campagne + invio broadcast).
@@ -39,6 +40,7 @@ Deno.serve(async (req) => {
   const isServiceRole = serviceRoleKey.length > 0 && bearer === serviceRoleKey;
   const isCron = internalSecret.length > 0 && cronSecret === internalSecret;
 
+  let actorId: string | null = null;
   let companyFilter: string | null = null;
   let numberFilter: string | null = null;
 
@@ -74,12 +76,14 @@ Deno.serve(async (req) => {
     }
     try {
       await assertMetaCompanyAdminAccess(supabase, user.id, body.company_id);
+      await assertWhatsAppAction(supabase, body.company_id, user.id, 4);
     } catch (e) {
       return new Response(JSON.stringify({ error: getErrorMessage(e) }), {
-        status: getErrorStatus(e),
+        status: (e instanceof WhatsAppPermissionError ? e.status : getErrorStatus(e)),
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    actorId = user.id;
     companyFilter = body.company_id;
     numberFilter = body.wa_number_id ?? null;
   }
@@ -104,6 +108,7 @@ Deno.serve(async (req) => {
       if (!token) continue;
 
       const url = `https://graph.facebook.com/${META_API_VERSION}/${n.waba_id}/message_templates?fields=name,language,status,category,components&limit=100`;
+      if (actorId) { await assertMetaCompanyAdminAccess(supabase, actorId, n.company_id); await assertWhatsAppAction(supabase, n.company_id, actorId, 4); }
       const resp = await fetch(url, {
         headers: { "Authorization": `Bearer ${token}` },
       });
@@ -149,6 +154,7 @@ Deno.serve(async (req) => {
         totalSynced++;
       }
     } catch (e) {
+      if(e instanceof WhatsAppPermissionError)return new Response(JSON.stringify({error:e.message}),{status:e.status,headers:{...corsHeaders,"Content-Type":"application/json"}});
       errors.push({ wa_number_id: n.id, error: String(e).substring(0, 200) });
     }
   }

@@ -77,7 +77,7 @@ beforeAll(async () => {
   // The original compatibility migration stays byte-identical.
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810219900_action_permissions_work_report_catalog.sql",
+      "supabase/migrations/20290814219900_action_permissions_work_report_catalog.sql",
       "utf8",
     ),
   );

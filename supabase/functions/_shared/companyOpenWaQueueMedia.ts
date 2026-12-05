@@ -83,12 +83,13 @@ export async function uploadCompanyOpenWaQueueMedia(
     input.actorId,
     input.companyId,
     permissions,
+    {capability:3},
   );
   await authorizeCompanyOpenWa(admin, input.actorId, input.companyId, [
     "can_edit_marketing",
     "can_edit_marketing_contacts",
     "can_edit_settings_integrations",
-  ]);
+  ], {capability:2});
   const access = await result(
     admin.from("company_openwa_access").select("*").eq(
       "company_id",

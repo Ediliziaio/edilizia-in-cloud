@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 // MP04 + MP-FINAL — Hub WhatsApp con sub-tabs (Numeri/Template/Broadcast/Notifiche).
 //
 // Variante ADMIN MARKETING (/admin/marketing/whatsapp): mostra SOLO la parte
@@ -25,6 +26,7 @@ type WhatsAppHubTab = typeof ALL_TABS[number];
 
 export default function WhatsAppHubPage() {
   const t = useT();
+  const access = useWhatsAppAccess();
   const [params, setParams] = useSearchParams();
   const { isAdminContext } = useWhatsAppBase();
   const validTabs: readonly WhatsAppHubTab[] = isAdminContext ? MARKETING_TABS : ALL_TABS;
@@ -74,7 +76,7 @@ export default function WhatsAppHubPage() {
         </TabsList>
 
         <TabsContent value="numeri" className="mt-0">
-          <WhatsAppMultiNumeroTab />
+          <fieldset disabled={!isAdminContext && !access.configure}><WhatsAppMultiNumeroTab /></fieldset>
         </TabsContent>
         {!isAdminContext && (
           <TabsContent value="regia" className="mt-0">
@@ -87,7 +89,7 @@ export default function WhatsAppHubPage() {
           </TabsContent>
         )}
         <TabsContent value="template" className="mt-0">
-          <TemplatesPage />
+          <fieldset disabled={!isAdminContext && !access.configure}><TemplatesPage /></fieldset>
         </TabsContent>
         <TabsContent value="broadcast" className="mt-0">
           <BroadcastListPage nelHub />

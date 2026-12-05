@@ -1,3 +1,5 @@
+import { canEnterConversations, canEnterLocale } from "@/lib/authorization/whatsappNavigation";
+import { canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
 import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules, canEnterEmailCleanup, canEnterMarketingEmail } from "@/lib/authorization/emailAccess";
 import { canEnterWorkDiary } from "@/lib/authorization/workReportAccess";
@@ -509,6 +511,7 @@ const CampaignSendSettings = lazy(() => import("@/pages/azienda/marketing/Campai
 const DragDropEmailBuilder = lazy(() => import("@/pages/azienda/marketing/DragDropEmailBuilder"));
 // MP-CLEANUP: MarketingWhatsApp (legacy) non più referenziata: /azienda/marketing/whatsapp fa redirect al nuovo Hub.
 // MP04 — Hub WhatsApp multi-numero
+const WhatsAppAuthorizedPage = lazy(() => import("@/pages/azienda/whatsapp/WhatsAppAuthorizedPage"));
 const WhatsAppHubPage = lazy(() => import("@/pages/azienda/whatsapp/WhatsAppHubPage"));
 const CompanyWhatsappLocalePage = lazy(() => import("@/pages/azienda/whatsapp/CompanyWhatsappLocalePage"));
 // MP-FINAL — Pagine granulari WhatsApp
@@ -912,7 +915,7 @@ export default function CompanyRoutesContainer() {
         {/* Materiali per fase: l'ufficio acquisti ora sta nella pipeline di Commesse › Acquisti
             (23/10/2026); la vecchia pagina resta come indirizzo per le notifiche già inviate. */}
         <Route path="acquisti-da-fare" element={<AcquistiDaFareRedirect />} />
-        <Route path="scomposizioni" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nelle scomposizioni"><ScomposizioniVoce /></ErrorBoundary>)} />
+        <Route path="scomposizioni" element={withCompanyPermission("canViewOrders", <ErrorBoundary title="Errore nelle scomposizioni"><ScomposizioniVoce /></ErrorBoundary>, canEnterBomLibrary)} />
         <Route path="ddt" element={<Navigate to="/azienda/ordini?tab=ddt" replace />} />
         <Route path="ddt/:ddtId" element={withCompanyPermissionOrCommercialista("canViewOrders", <ErrorBoundary title="Errore nel dettaglio DDT"><DDTRicezioneDetail /></ErrorBoundary>)} />
         {/* Cantieri avanzati — gated: cantieri_avanzati (core, default su tutti i piani) */}
@@ -1040,7 +1043,8 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/whatsapp" element={<Navigate to="/azienda/whatsapp" replace />} />
         {/* MP04 — Hub WhatsApp multi-numero */}
         <Route path="whatsapp" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WhatsAppHubPage /></FeatureRoute>)} />
-        <Route path="whatsapp-locale" element={withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />)} />
+        <Route path="whatsapp/conversazioni" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WhatsAppAuthorizedPage /></FeatureRoute>, canEnterConversations)} />
+        <Route path="whatsapp-locale" element={withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />, canEnterLocale)} />
         {/* MP-FINAL — Routing granulare */}
         <Route path="whatsapp/numeri/:id" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WANumberDetailPage /></FeatureRoute>)} />
         <Route path="whatsapp/broadcast" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><BroadcastListPage /></FeatureRoute>)} />

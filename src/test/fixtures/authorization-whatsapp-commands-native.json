@@ -1,0 +1,327 @@
+{
+  "storage": [
+    {
+      "name": "company_openwa_media_service",
+      "qual": "(bucket_id = 'company-openwa-media'::text)",
+      "check": "(bucket_id = 'company-openwa-media'::text)",
+      "roles": [
+        "service_role"
+      ],
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "openwa_media_service_all",
+      "qual": "(bucket_id = 'openwa-media'::text)",
+      "check": "(bucket_id = 'openwa-media'::text)",
+      "roles": [
+        "service_role"
+      ],
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "openwa_media_super_read",
+      "qual": "((bucket_id = 'openwa-media'::text) AND is_super_admin(auth.uid()))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "whatsapp_media_lettura_azienda",
+      "qual": "((bucket_id = 'whatsapp-media'::text) AND ((storage.foldername(name))[1] = (( SELECT get_my_company_id() AS get_my_company_id))::text))",
+      "check": null,
+      "roles": [
+        "authenticated"
+      ],
+      "command": "SELECT",
+      "permissive": "PERMISSIVE"
+    },
+    {
+      "name": "whatsapp_template_media_scrittura",
+      "qual": "(bucket_id = 'whatsapp-template-media'::text)",
+      "check": "(bucket_id = 'whatsapp-template-media'::text)",
+      "roles": [
+        "service_role"
+      ],
+      "command": "ALL",
+      "permissive": "PERMISSIVE"
+    }
+  ],
+  "functions": [
+    {
+      "hash": "9671943296103bef9a343fcac40cdbc6",
+      "name": "commercial_openwa_cancel_job",
+      "definer": false,
+      "service": true,
+      "signature": "commercial_openwa_cancel_job(uuid,uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.commercial_openwa_cancel_job(p_company uuid, p_actor uuid, p_job uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE source jsonb;changed boolean;\nBEGIN\n PERFORM 1 FROM private.commercial_access_serialization WHERE company_id=p_company FOR SHARE;\n SELECT to_jsonb(j) INTO source FROM public.company_openwa_jobs j WHERE j.id=p_job AND j.company_id=p_company FOR UPDATE;\n IF source IS NULL OR NOT private.commercial_actor_row_allowed(p_actor,p_company,source,'edit') THEN RETURN false;END IF;\n IF source->>'status' NOT IN('queued','paused') THEN RAISE EXCEPTION 'Un invio già preso in carico non può essere richiamato';END IF;\n UPDATE public.company_openwa_jobs j SET status='cancelled',finished_at=clock_timestamp(),updated_at=clock_timestamp(),error='Annullato da utente autorizzato'\n WHERE j.id=p_job AND j.company_id=p_company AND j.status IN('queued','paused')\n AND private.commercial_actor_row_allowed(p_actor,p_company,to_jsonb(j),'edit') RETURNING true INTO changed;\n RETURN coalesce(changed,false);\nEND $function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "401f690c2fe44008dbff8e61a58a564c",
+      "name": "commercial_openwa_visible_jobs",
+      "definer": false,
+      "service": true,
+      "signature": "commercial_openwa_visible_jobs(uuid,uuid,integer)",
+      "definition": "CREATE OR REPLACE FUNCTION public.commercial_openwa_visible_jobs(p_company uuid, p_actor uuid, p_limit integer)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (\n  SELECT j.id,j.session_id,j.contact_id,j.provider,j.purpose,j.status,j.attempts,j.max_attempts,j.available_at,j.error,j.created_at,j.finished_at,j.flow_id\n  FROM public.company_openwa_jobs j WHERE j.company_id=p_company\n  AND private.commercial_actor_row_allowed(p_actor,p_company,to_jsonb(j),'view')\n  ORDER BY j.created_at DESC,j.id DESC LIMIT greatest(1,least(p_limit,100))\n ) x;\n$function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "3790fed30c1ef2ca409f358d60656bd6",
+      "name": "commercial_openwa_visible_messages",
+      "definer": false,
+      "service": true,
+      "signature": "commercial_openwa_visible_messages(uuid,uuid,uuid,text,uuid,timestamp with time zone,uuid,integer)",
+      "definition": "CREATE OR REPLACE FUNCTION public.commercial_openwa_visible_messages(p_company uuid, p_actor uuid, p_contact uuid, p_context_type text, p_context_id uuid, p_before timestamp with time zone, p_before_id uuid, p_limit integer)\n RETURNS jsonb\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (\n  SELECT m.id,m.session_id,m.chat_id,m.body,m.direction,m.status,m.contact_id,m.media_path,m.media_type,m.created_at\n  FROM public.company_openwa_messages m\n  WHERE m.company_id=p_company\n   AND (p_contact IS NULL OR m.contact_id=p_contact)\n   AND ((p_context_type IS NULL AND p_context_id IS NULL) OR (m.context_type=p_context_type AND m.context_id=p_context_id))\n   AND private.commercial_actor_row_allowed(p_actor,p_company,to_jsonb(m),'view')\n   AND (p_before IS NULL OR (m.created_at,m.id)<(p_before,p_before_id))\n  ORDER BY m.created_at DESC,m.id DESC LIMIT greatest(1,least(p_limit,200))\n ) x;\n$function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "abb92473cdc5503ab3572575676e8505",
+      "name": "commercial_raw_rpc_80227",
+      "definer": true,
+      "service": false,
+      "signature": "private.commercial_raw_rpc_80227(uuid,jsonb,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_80227(p_broadcast_id uuid, p_segment_filter jsonb, p_variable_mapping jsonb)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  v_company_id uuid;\n  v_count int := 0;\n  v_tipo_filter text;\n  v_stato_filter text;\n  v_exclude_opt_out boolean;\nBEGIN\n  -- [audit sicurezza 2026-08-27] guardia anti cross-tenant\n  IF (SELECT x.company_id FROM public.whatsapp_broadcasts x WHERE x.id = p_broadcast_id) IS NOT NULL\n     AND NOT public.user_can_access_company((SELECT x.company_id FROM public.whatsapp_broadcasts x WHERE x.id = p_broadcast_id)) THEN\n    RAISE EXCEPTION 'accesso negato: azienda non consentita' USING ERRCODE = '42501';\n  END IF;\n  SELECT company_id INTO v_company_id\n  FROM public.whatsapp_broadcasts\n  WHERE id = p_broadcast_id;\n\n  IF v_company_id IS NULL THEN\n    RAISE EXCEPTION 'Broadcast % non trovato', p_broadcast_id;\n  END IF;\n\n  v_tipo_filter := p_segment_filter->>'tipo';\n  v_stato_filter := p_segment_filter->>'stato';\n  v_exclude_opt_out := COALESCE((p_segment_filter->>'exclude_opt_out')::boolean, true);\n\n  -- Le variabili del template stanno sul broadcast (template_variables) e le\n  -- risolve process-scheduled-broadcasts all'invio: qui solo chi e a che numero.\n  INSERT INTO public.whatsapp_broadcast_recipients (broadcast_id, contact_id, phone, status)\n  SELECT p_broadcast_id, mc.id, mc.telefono_normalized, 'pending'\n  FROM public.marketing_contacts mc\n  WHERE mc.company_id = v_company_id\n    AND (v_tipo_filter IS NULL OR v_tipo_filter = 'all' OR mc.tipo = v_tipo_filter)\n    AND (v_stato_filter IS NULL OR mc.stato = v_stato_filter)\n    AND (NOT v_exclude_opt_out OR COALESCE(mc.opt_out, false) = false)\n    AND mc.telefono_normalized IS NOT NULL;\n\n  GET DIAGNOSTICS v_count = ROW_COUNT;\n\n  UPDATE public.whatsapp_broadcasts\n  SET total_contacts = v_count\n  WHERE id = p_broadcast_id;\n\n  RETURN v_count;\nEND;\n$function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "26c9961299e5253d117c99e5c44806be",
+      "name": "commercial_raw_rpc_80228",
+      "definer": true,
+      "service": false,
+      "signature": "private.commercial_raw_rpc_80228(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_80228(p_company_id uuid)\n RETURNS TABLE(active_numbers integer, messages_last_24h integer, errors_last_24h integer, total_spend_today numeric, tool_calls_last_24h integer)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public._solo_ufficio();\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n\n  SELECT\n    (SELECT COUNT(*)::int FROM public.ai_whatsapp_numbers\n       WHERE company_id = p_company_id\n         AND deleted_at IS NULL\n         AND stato = 'active') AS active_numbers,\n    (SELECT COUNT(*)::int FROM public.whatsapp_messages\n       WHERE company_id = p_company_id\n         AND created_at > now() - interval '24 hours') AS messages_last_24h,\n    (SELECT COUNT(*)::int FROM public.wa_routing_errors\n       WHERE ts > now() - interval '24 hours'\n         AND phone_number_id IN (\n           SELECT phone_number_id FROM public.ai_whatsapp_numbers\n           WHERE company_id = p_company_id\n         )) AS errors_last_24h,\n    (SELECT COALESCE(SUM(current_day_spend_eur), 0) FROM public.ai_whatsapp_numbers\n       WHERE company_id = p_company_id\n         AND deleted_at IS NULL) AS total_spend_today,\n    (SELECT COUNT(*)::int FROM public.wa_tool_calls\n       WHERE company_id = p_company_id\n         AND ts > now() - interval '24 hours') AS tool_calls_last_24h\n;\nEND;\n$function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "abb92473cdc5503ab3572575676e8505",
+      "name": "commercial_rls_rpc_80227",
+      "definer": false,
+      "service": true,
+      "signature": "private.commercial_rls_rpc_80227(uuid,jsonb,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_80227(p_broadcast_id uuid, p_segment_filter jsonb, p_variable_mapping jsonb)\n RETURNS integer\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  v_company_id uuid;\n  v_count int := 0;\n  v_tipo_filter text;\n  v_stato_filter text;\n  v_exclude_opt_out boolean;\nBEGIN\n  -- [audit sicurezza 2026-08-27] guardia anti cross-tenant\n  IF (SELECT x.company_id FROM public.whatsapp_broadcasts x WHERE x.id = p_broadcast_id) IS NOT NULL\n     AND NOT public.user_can_access_company((SELECT x.company_id FROM public.whatsapp_broadcasts x WHERE x.id = p_broadcast_id)) THEN\n    RAISE EXCEPTION 'accesso negato: azienda non consentita' USING ERRCODE = '42501';\n  END IF;\n  SELECT company_id INTO v_company_id\n  FROM public.whatsapp_broadcasts\n  WHERE id = p_broadcast_id;\n\n  IF v_company_id IS NULL THEN\n    RAISE EXCEPTION 'Broadcast % non trovato', p_broadcast_id;\n  END IF;\n\n  v_tipo_filter := p_segment_filter->>'tipo';\n  v_stato_filter := p_segment_filter->>'stato';\n  v_exclude_opt_out := COALESCE((p_segment_filter->>'exclude_opt_out')::boolean, true);\n\n  -- Le variabili del template stanno sul broadcast (template_variables) e le\n  -- risolve process-scheduled-broadcasts all'invio: qui solo chi e a che numero.\n  INSERT INTO public.whatsapp_broadcast_recipients (broadcast_id, contact_id, phone, status)\n  SELECT p_broadcast_id, mc.id, mc.telefono_normalized, 'pending'\n  FROM public.marketing_contacts mc\n  WHERE mc.company_id = v_company_id\n    AND (v_tipo_filter IS NULL OR v_tipo_filter = 'all' OR mc.tipo = v_tipo_filter)\n    AND (v_stato_filter IS NULL OR mc.stato = v_stato_filter)\n    AND (NOT v_exclude_opt_out OR COALESCE(mc.opt_out, false) = false)\n    AND mc.telefono_normalized IS NOT NULL;\n\n  GET DIAGNOSTICS v_count = ROW_COUNT;\n\n  UPDATE public.whatsapp_broadcasts\n  SET total_contacts = v_count\n  WHERE id = p_broadcast_id;\n\n  RETURN v_count;\nEND;\n$function$\n",
+      "authenticated": true
+    },
+    {
+      "hash": "26c9961299e5253d117c99e5c44806be",
+      "name": "commercial_rls_rpc_80228",
+      "definer": false,
+      "service": true,
+      "signature": "private.commercial_rls_rpc_80228(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_80228(p_company_id uuid)\n RETURNS TABLE(active_numbers integer, messages_last_24h integer, errors_last_24h integer, total_spend_today numeric, tool_calls_last_24h integer)\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  PERFORM public._solo_ufficio();\n  PERFORM public.assert_company_access(p_company_id);\n  RETURN QUERY\n\n  SELECT\n    (SELECT COUNT(*)::int FROM public.ai_whatsapp_numbers\n       WHERE company_id = p_company_id\n         AND deleted_at IS NULL\n         AND stato = 'active') AS active_numbers,\n    (SELECT COUNT(*)::int FROM public.whatsapp_messages\n       WHERE company_id = p_company_id\n         AND created_at > now() - interval '24 hours') AS messages_last_24h,\n    (SELECT COUNT(*)::int FROM public.wa_routing_errors\n       WHERE ts > now() - interval '24 hours'\n         AND phone_number_id IN (\n           SELECT phone_number_id FROM public.ai_whatsapp_numbers\n           WHERE company_id = p_company_id\n         )) AS errors_last_24h,\n    (SELECT COALESCE(SUM(current_day_spend_eur), 0) FROM public.ai_whatsapp_numbers\n       WHERE company_id = p_company_id\n         AND deleted_at IS NULL) AS total_spend_today,\n    (SELECT COUNT(*)::int FROM public.wa_tool_calls\n       WHERE company_id = p_company_id\n         AND ts > now() - interval '24 hours') AS tool_calls_last_24h\n;\nEND;\n$function$\n",
+      "authenticated": true
+    },
+    {
+      "hash": "187272a756b76e897450883b15487369",
+      "name": "company_openwa_attempt_job",
+      "definer": false,
+      "service": true,
+      "signature": "company_openwa_attempt_job(uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.company_openwa_attempt_job(p_id uuid, p_token uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\nBEGIN\n UPDATE public.company_openwa_jobs SET attempts=attempts+1,claimed_until=now()+interval '3 minutes',updated_at=now()\n WHERE id=p_id AND status='processing' AND claim_token=p_token AND claimed_until>now() AND attempts<max_attempts;\n RETURN FOUND;\nEND $function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "d299ce7058a81c9f3b7090cca8e9e61b",
+      "name": "company_openwa_contacts",
+      "definer": false,
+      "service": true,
+      "signature": "company_openwa_contacts(uuid,text)",
+      "definition": "CREATE OR REPLACE FUNCTION public.company_openwa_contacts(p_company uuid, p_phone text)\n RETURNS TABLE(id uuid, phone text, optout_whatsapp boolean)\n LANGUAGE sql\n STABLE\n SET search_path TO 'public', 'pg_temp'\nAS $function$\n  SELECT c.id,c.phone,c.optout_whatsapp FROM public.marketing_contacts c\n  WHERE c.company_id=p_company AND regexp_replace(c.phone,'[^0-9]','','g')=p_phone;\n$function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "98b5ae2ec68e0e8d47c4fb2928f014d6",
+      "name": "company_openwa_enqueue_job",
+      "definer": false,
+      "service": true,
+      "signature": "company_openwa_enqueue_job(uuid,uuid,uuid,uuid,text,text,text,text,time without time zone,time without time zone,text,uuid,uuid,uuid,uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.company_openwa_enqueue_job(p_company uuid, p_session uuid, p_contact uuid, p_actor uuid, p_source text, p_fingerprint text, p_purpose text, p_body text, p_start time without time zone, p_end time without time zone, p_timezone text, p_flow uuid, p_enrollment uuid, p_queue uuid, p_media uuid DEFAULT NULL::uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\nDECLARE previous public.company_openwa_jobs; inserted public.company_openwa_jobs; c public.marketing_contacts;\nBEGIN\n IF NOT EXISTS(SELECT 1 FROM public.company_openwa_access a JOIN public.companies co ON co.id=a.company_id WHERE a.company_id=p_company AND a.enabled AND NOT a.suspended AND co.status IN ('active','trial','free')) THEN RAISE EXCEPTION 'channel_unavailable'; END IF;\n IF NOT EXISTS(SELECT 1 FROM public.company_openwa_sessions WHERE id=p_session AND company_id=p_company AND revoked_at IS NULL AND NOT revocation_pending) THEN RAISE EXCEPTION 'session_unavailable'; END IF;\n SELECT * INTO c FROM public.marketing_contacts WHERE id=p_contact AND company_id=p_company;\n IF NOT FOUND OR c.optout_whatsapp IS TRUE OR (to_jsonb(c)->>'opt_out')::boolean IS TRUE OR to_jsonb(c)->>'deleted_at' IS NOT NULL THEN RAISE EXCEPTION 'contact_unavailable'; END IF;\n IF p_purpose='marketing' AND (to_jsonb(c)->>'marketing_consent')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'marketing_consent_required'; END IF;\n -- Suppression migration is mandatory before exposing company senders.\n IF public.company_openwa_is_suppressed(p_company,regexp_replace(c.phone,'[^0-9]','','g')) THEN RAISE EXCEPTION 'recipient_suppressed'; END IF;\n SELECT * INTO previous FROM public.company_openwa_jobs WHERE company_id=p_company AND source_key=p_source;\n IF FOUND THEN\n  IF previous.fingerprint IS DISTINCT FROM p_fingerprint THEN RAISE EXCEPTION 'idempotency_conflict'; END IF;\n  RETURN jsonb_build_object('id',previous.id,'status',previous.status,'duplicate',true);\n END IF;\n IF p_media IS NOT NULL THEN PERFORM 1 FROM company_openwa_queue_media WHERE id=p_media FOR UPDATE; END IF;\n IF p_media IS NOT NULL AND NOT EXISTS(SELECT 1 FROM company_openwa_queue_media WHERE id=p_media AND company_id=p_company AND session_id=p_session AND expires_at>now() AND deleting_at IS NULL) THEN RAISE EXCEPTION 'media_unavailable'; END IF;\n INSERT INTO public.company_openwa_jobs(company_id,session_id,contact_id,recipient_phone,actor_id,source_key,fingerprint,purpose,body,media_id,window_start,window_end,timezone,flow_id,enrollment_id,source_queue_id)\n VALUES(p_company,p_session,p_contact,regexp_replace(c.phone,'[^0-9]','','g'),p_actor,p_source,p_fingerprint,p_purpose,p_body,p_media,p_start,p_end,p_timezone,p_flow,p_enrollment,p_queue)\n ON CONFLICT(company_id,source_key) DO NOTHING RETURNING * INTO inserted;\n IF NOT FOUND THEN\n  SELECT * INTO previous FROM public.company_openwa_jobs WHERE company_id=p_company AND source_key=p_source;\n  IF previous.fingerprint IS DISTINCT FROM p_fingerprint THEN RAISE EXCEPTION 'idempotency_conflict'; END IF;\n  RETURN jsonb_build_object('id',previous.id,'status',previous.status,'duplicate',true);\n END IF;\n RETURN jsonb_build_object('id',inserted.id,'status',inserted.status,'duplicate',false);\nEND $function$\n",
+      "authenticated": false
+    },
+    {
+      "hash": "58ee31544f9a241db24bf0da7acfb46e",
+      "name": "puo_gestire_whatsapp",
+      "definer": true,
+      "service": true,
+      "signature": "puo_gestire_whatsapp(uuid)",
+      "definition": "CREATE OR REPLACE FUNCTION public.puo_gestire_whatsapp(p_company_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select coalesce(\n    p_company_id is not null\n    and (select auth.uid()) is not null\n    and not public.utente_bloccato()\n    and (\n      public.has_role((select auth.uid()), 'super_admin'::public.app_role)\n      or (\n        public.has_role((select auth.uid()), 'company_admin'::public.app_role)\n        and exists (\n          select 1 from public.profiles p\n           where p.id = (select auth.uid()) and p.company_id = p_company_id\n        )\n      )\n      or exists (\n        select 1 from public.multi_company_access m\n         where m.user_id = (select auth.uid())\n           and m.company_id = p_company_id\n           and m.status = 'active'\n           and (m.expires_at is null or m.expires_at > now())\n           and m.access_role = 'company_admin'\n      )\n    ),\n    false\n  );\n$function$\n",
+      "authenticated": true
+    }
+  ],
+  "constraints": [
+    {
+      "name": "ai_whatsapp_numbers_purpose_check",
+      "table": "ai_whatsapp_numbers",
+      "definition": "CHECK ((purpose = ANY (ARRAY['bot_operativo'::text, 'assistenza'::text, 'lead'::text, 'marketing'::text, 'notifiche'::text])))"
+    },
+    {
+      "name": "whatsapp_messages_ai_intent_check",
+      "table": "whatsapp_messages",
+      "definition": "CHECK ((ai_intent = ANY (ARRAY['rapportino'::text, 'ddt'::text, 'foto_cantiere'::text, 'presenze'::text, 'segnalazione'::text, 'domanda'::text, 'conferma'::text, 'annulla'::text, 'unknown'::text])))"
+    },
+    {
+      "name": "whatsapp_messages_direction_check",
+      "table": "whatsapp_messages",
+      "definition": "CHECK ((direction = ANY (ARRAY['inbound'::text, 'outbound'::text])))"
+    },
+    {
+      "name": "whatsapp_messages_message_type_check",
+      "table": "whatsapp_messages",
+      "definition": "CHECK ((message_type = ANY (ARRAY['text'::text, 'image'::text, 'document'::text, 'audio'::text, 'video'::text, 'location'::text, 'sticker'::text, 'contacts'::text, 'reaction'::text, 'interactive'::text, 'button'::text, 'template'::text, 'unknown'::text])))"
+    },
+    {
+      "name": "whatsapp_messages_processing_status_check",
+      "table": "whatsapp_messages",
+      "definition": "CHECK ((processing_status = ANY (ARRAY['received'::text, 'processing'::text, 'processed'::text, 'failed'::text, 'failed_max_retries'::text, 'requires_confirmation'::text])))"
+    },
+    {
+      "name": "whatsapp_operations_credit_eur_check",
+      "table": "whatsapp_operations",
+      "definition": "CHECK (((credit_eur >= (0)::numeric) AND ((credit_eur)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text]))))"
+    },
+    {
+      "name": "whatsapp_operations_fingerprint_check",
+      "table": "whatsapp_operations",
+      "definition": "CHECK ((length(fingerprint) = 64))"
+    },
+    {
+      "name": "whatsapp_operations_kind_check",
+      "table": "whatsapp_operations",
+      "definition": "CHECK ((kind = ANY (ARRAY['send'::text, 'tool'::text])))"
+    },
+    {
+      "name": "whatsapp_operations_operation_key_check",
+      "table": "whatsapp_operations",
+      "definition": "CHECK (((length(operation_key) >= 1) AND (length(operation_key) <= 200)))"
+    },
+    {
+      "name": "whatsapp_operations_status_check",
+      "table": "whatsapp_operations",
+      "definition": "CHECK ((status = ANY (ARRAY['running'::text, 'completed'::text, 'rejected'::text, 'unknown'::text])))"
+    },
+    {
+      "name": "company_openwa_access_daily_limit_check",
+      "table": "company_openwa_access",
+      "definition": "CHECK (((daily_limit >= 0) AND (daily_limit <= 500)))"
+    },
+    {
+      "name": "company_openwa_access_max_sessions_check",
+      "table": "company_openwa_access",
+      "definition": "CHECK (((max_sessions >= 1) AND (max_sessions <= 10)))"
+    },
+    {
+      "name": "company_openwa_access_min_gap_seconds_check",
+      "table": "company_openwa_access",
+      "definition": "CHECK (((min_gap_seconds >= 5) AND (min_gap_seconds <= 3600)))"
+    },
+    {
+      "name": "company_openwa_access_preferred_provider_check",
+      "table": "company_openwa_access",
+      "definition": "CHECK ((preferred_provider = ANY (ARRAY['meta'::text, 'openwa'::text])))"
+    },
+    {
+      "name": "company_openwa_access_retention_days_check",
+      "table": "company_openwa_access",
+      "definition": "CHECK (((retention_days >= 30) AND (retention_days <= 3650)))"
+    },
+    {
+      "name": "company_openwa_sessions_provider_check",
+      "table": "company_openwa_sessions",
+      "definition": "CHECK ((provider = 'openwa'::text))"
+    },
+    {
+      "name": "company_openwa_sessions_state_check",
+      "table": "company_openwa_sessions",
+      "definition": "CHECK ((state = ANY (ARRAY['creating'::text, 'connecting'::text, 'connected'::text, 'disconnected'::text, 'banned'::text, 'error'::text, 'revoked'::text])))"
+    },
+    {
+      "name": "company_openwa_messages_direction_check",
+      "table": "company_openwa_messages",
+      "definition": "CHECK ((direction = ANY (ARRAY['inbound'::text, 'outbound'::text])))"
+    },
+    {
+      "name": "company_openwa_messages_provider_check",
+      "table": "company_openwa_messages",
+      "definition": "CHECK ((provider = 'openwa'::text))"
+    },
+    {
+      "name": "company_openwa_messages_status_check",
+      "table": "company_openwa_messages",
+      "definition": "CHECK ((status = ANY (ARRAY['sending'::text, 'sent'::text, 'received'::text, 'failed'::text, 'unknown'::text, 'delivered'::text, 'read'::text])))"
+    },
+    {
+      "name": "company_openwa_jobs_attempts_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((attempts >= 0))"
+    },
+    {
+      "name": "company_openwa_jobs_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((window_start <> window_end))"
+    },
+    {
+      "name": "company_openwa_jobs_check1",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK (((enrollment_id IS NULL) OR (flow_id IS NOT NULL)))"
+    },
+    {
+      "name": "company_openwa_jobs_content_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((((media_id IS NULL) AND ((length(body) >= 1) AND (length(body) <= 4096))) OR ((media_id IS NOT NULL) AND (length(body) <= 1024))))"
+    },
+    {
+      "name": "company_openwa_jobs_max_attempts_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK (((max_attempts >= 1) AND (max_attempts <= 5)))"
+    },
+    {
+      "name": "company_openwa_jobs_provider_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((provider = 'openwa'::text))"
+    },
+    {
+      "name": "company_openwa_jobs_purpose_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((purpose = ANY (ARRAY['transactional'::text, 'marketing'::text])))"
+    },
+    {
+      "name": "company_openwa_jobs_source_key_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK (((length(source_key) >= 1) AND (length(source_key) <= 255)))"
+    },
+    {
+      "name": "company_openwa_jobs_status_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((status = ANY (ARRAY['queued'::text, 'paused'::text, 'processing'::text, 'sent'::text, 'failed'::text, 'unknown'::text, 'cancelled'::text])))"
+    },
+    {
+      "name": "company_openwa_jobs_timezone_check",
+      "table": "company_openwa_jobs",
+      "definition": "CHECK ((timezone = ANY (ARRAY['Europe/Rome'::text, 'UTC'::text])))"
+    },
+    {
+      "name": "company_openwa_queue_media_check",
+      "table": "company_openwa_queue_media",
+      "definition": "CHECK ((path = ((((((company_id)::text || '/'::text) || (session_id)::text) || '/queue/'::text) || (id)::text) ||\nCASE mime_type\n    WHEN 'image/jpeg'::text THEN '.jpg'::text\n    WHEN 'image/png'::text THEN '.png'::text\n    WHEN 'image/webp'::text THEN '.webp'::text\n    ELSE '.pdf'::text\nEND)))"
+    },
+    {
+      "name": "company_openwa_queue_media_mime_type_check",
+      "table": "company_openwa_queue_media",
+      "definition": "CHECK ((mime_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text, 'application/pdf'::text])))"
+    },
+    {
+      "name": "company_openwa_queue_media_sha256_check",
+      "table": "company_openwa_queue_media",
+      "definition": "CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))"
+    },
+    {
+      "name": "company_openwa_queue_media_size_check",
+      "table": "company_openwa_queue_media",
+      "definition": "CHECK (((size >= 1) AND (size <= 8000000)))"
+    }
+  ]
+}

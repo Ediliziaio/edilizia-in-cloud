@@ -18,5 +18,5 @@ CREATE VIEW public.documenti_fiscali_elenco_con_importate WITH(security_invoker=
  SELECT id,company_id,'nativa'::text origine,tipo,stato,numero,cliente_snapshot->>'ragione_sociale' elenco_cliente,data_emissione,deleted_at FROM public.documenti_fiscali
  UNION ALL SELECT id,company_id,'importata','fattura','emessa',invoice_number,client_company_name,issue_date,deleted_at FROM public.invoices;
 `+lines.map(p=>`CREATE POLICY "${p.policyname}" ON public.invoice_lines AS ${p.permissive} FOR ${p.cmd} TO authenticated${p.qual?` USING(${p.qual.replaceAll("\\n","\n")})`:""}${p.with_check?` WITH CHECK(${p.with_check.replaceAll("\\n","\n")})`:""};`).join("\n")
- +readFileSync("supabase/migrations/20290810206000_action_permissions_billing_artifact_and_service_reads.sql","utf8");
+ +readFileSync("supabase/migrations/20290814206000_action_permissions_billing_artifact_and_service_reads.sql","utf8");
 }

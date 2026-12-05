@@ -1265,3 +1265,7 @@ verify_jwt = false
 
 [functions.commercial-booking-dispatch]
 verify_jwt = false
+
+# Verified user JWT and persisted message/DDT source are checked by requireAuth.
+[functions.whatsapp-media-access]
+verify_jwt = false

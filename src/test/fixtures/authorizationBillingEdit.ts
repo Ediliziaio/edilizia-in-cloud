@@ -28,5 +28,5 @@ CREATE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure) RETURNS TA
  UNION ALL SELECT f.sig::regprocedure,f.restricted FROM(VALUES
  ('private.commercial_raw_rpc_600538(uuid,jsonb)',false),('private.commercial_rls_rpc_600538(uuid,jsonb)',true))f(sig,restricted)
  WHERE rpc='public.documento_fiscale_aggiorna(uuid,jsonb)'::regprocedure$$;
-`+readFileSync("supabase/migrations/20290810202000_action_permissions_billing_edit.sql","utf8");
+`+readFileSync("supabase/migrations/20290814202000_action_permissions_billing_edit.sql","utf8");
 }

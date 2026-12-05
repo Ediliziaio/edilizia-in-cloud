@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { Loader2, MessageCircle, Smartphone, Workflow } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
@@ -29,14 +30,13 @@ function CompanyWhatsappLocaleWorkspace(
   { companyId, companyName }: { companyId: string; companyName?: string },
 ) {
   const p = usePermissions();
+  const access = useWhatsAppAccess();
   const [params, setParams] = useSearchParams();
   const state = useCompanyWhatsappLocale(companyId, !p.isLoading);
   const restricted = state.data?.record_only === true;
-  const inboxAllowed = !restricted && p.canViewCompanyWhatsappInbox;
-  const queueAllowed = !restricted && !p.solaLettura &&
-    p.canManageCompanyWhatsappQueue;
-  const numbersAllowed = p.canViewSettingsIntegrations ||
-    p.canEditSettingsIntegrations;
+  const inboxAllowed = !restricted && access.read;
+  const queueAllowed = !restricted && access.queueRead;
+  const numbersAllowed = access.configRead;
   const tabs = [
     ...(inboxAllowed
       ? [{ id: "conversazioni", label: "Conversazioni", icon: MessageCircle }]
@@ -54,7 +54,7 @@ function CompanyWhatsappLocaleWorkspace(
   const available = !!state.data?.enabled;
   const history = !!state.data?.history_allowed;
   const usable = available || history;
-  const canSend = available && !p.solaLettura && p.canSendCompanyWhatsapp;
+  const canSend = available && access.send;
   const label = state.isError
     ? "Da verificare"
     : state.data?.suspended
@@ -102,7 +102,7 @@ function CompanyWhatsappLocaleWorkspace(
           </TabsList>
         </Tabs>
       )}
-      {p.isLoading || state.isLoading
+      {access.loading || state.isLoading
         ? (
           <div
             role="status"
@@ -189,7 +189,7 @@ function CompanyWhatsappLocaleWorkspace(
             <CompanyWhatsappLocaleQueue
               key={companyId}
               companyId={companyId}
-              canCancel={queueAllowed}
+              canCancel={access.queue}
             />
           </div>
         )
@@ -198,7 +198,7 @@ function CompanyWhatsappLocaleWorkspace(
           <CompanyWhatsappLocalePanel
             key={companyId}
             companyId={companyId}
-            canManage={!p.solaLettura && p.canEditSettingsIntegrations}
+            canManage={access.configure}
           />
         )
         : (

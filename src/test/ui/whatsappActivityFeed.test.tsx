@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WhatsAppActivityFeed } from "@/components/whatsapp/WhatsAppActivityFeed";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), channel: vi.fn(), remove: vi.fn() }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo-fixture" } }) }));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isLoading:false,canViewMarketingWhatsapp:true})}));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({user:{id:"native-unit-actor"}, effectiveCompany: { id: "demo-fixture" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from, channel: mocks.channel, removeChannel: mocks.remove } }));
 let client: QueryClient;
 function wrapper({ children }: { children: React.ReactNode }) { return <QueryClientProvider client={client}>{children}</QueryClientProvider>; }

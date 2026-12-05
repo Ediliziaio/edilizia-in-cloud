@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -5,11 +6,12 @@ import { allegatoMedia,leggiAllegati,type DettagliMessaggio } from '@/lib/conver
 type Ref={fonte:string;id:string;testo?:string|null;mediaUrl?:string|null};
 const columns:Record<string,string>={whatsapp_messages:'id,message_type,media_url,media_storage_path,metadata,from_phone,to_phone',openwa_messages:'id,media_url,contact_name,contact_phone,direction',messaging_messages:'id,media_url,message_type,sender_name,metadata',email_inbox:'id,attachments,from_email,from_name,to_email',email_outbox:'id,attachments,to_emails,user_id,oauth_connection_id',company_openwa_messages:'id,media_path,media_type'};
 export function useAllegatiConversazione(companyId:string|null|undefined,refs:Ref[]){
+ const access=useWhatsAppAccess();
  const signature=JSON.stringify(refs.filter(r=>columns[r.fonte]).map(r=>[r.fonte,r.id,r.mediaUrl??'']).sort());
  const groups=useMemo(()=>{const groups=new Map<string,string[]>();for(const [table,id]of JSON.parse(signature) as string[][])groups.set(table,[...groups.get(table)??[],id]);return groups;},[signature]);
- return useQuery({queryKey:['inbox-allegati',companyId,signature],enabled:!!companyId&&groups.size>0,staleTime:60000,refetchInterval:60000,refetchIntervalInBackground:false,retry:false,queryFn:async()=>{
+ return useQuery({queryKey:['inbox-allegati',companyId,signature,access.key],enabled:!!companyId&&groups.size>0,staleTime:60000,refetchInterval:60000,refetchIntervalInBackground:false,retry:false,queryFn:async()=>{
   const result=new Map<string,DettagliMessaggio>();const failures:string[]=[];
-  await Promise.all([...groups].map(async([table,ids])=>{try{
+  await Promise.all([...groups].map(async([table,ids])=>{if(['whatsapp_messages','company_openwa_messages'].includes(table)&&!access.overlayRead)return;try{
    for(let index=0;index<ids.length;index+=100){
     // Table names and selected fields are fixed above; row visibility is always native RLS.
     const db=supabase as unknown as {from:(name:string)=>{select:(columns:string)=>{in:(column:string,ids:string[])=>{eq:(column:string,value:string)=>PromiseLike<{data:Record<string,unknown>[]|null;error:unknown}>}&PromiseLike<{data:Record<string,unknown>[]|null;error:unknown}>}}};

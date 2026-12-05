@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "You do not have permission to view the work diary.",
+  "Indica il motivo del rifiuto del rapportino.": "Enter the reason for rejecting the work report.",
+  "Non puoi correggere questo rapportino.": "You cannot correct this work report.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "You do not have permission to view the materials for this job.",
+  "Specifiche di {nome}": "Specifications for {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "Confirming measurements, variations and quantities from drawings still requires access to the relevant feature.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "You can submit the saved work report without changing it. Changes on your device stay in the draft.",
   "Invia il rapportino salvato": "Submit the saved work report",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "You cannot submit this work report. The draft stays on your device.",

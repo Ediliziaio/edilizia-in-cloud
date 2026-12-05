@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,12 +64,13 @@ interface WhatsAppActivityFeedProps {
 
 export function WhatsAppActivityFeed({ cantiereId }: WhatsAppActivityFeedProps) {
   const t = useT();
+  const access = useWhatsAppAccess();
   const { effectiveCompany } = useAuth();
   const companyId = (effectiveCompany as any)?.id;
   const queryClient = useQueryClient();
 
-  const { data: messages = [], isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["wa-activity-feed", cantiereId, companyId],
+  const { data: storedMessages = [], isLoading, isError, refetch, isFetching } = useQuery({
+    queryKey: ["wa-activity-feed", cantiereId, companyId, access.key],
     queryFn: async () => {
       if (!companyId || !cantiereId) return [];
       const { data, error } = await supabase
@@ -87,12 +89,14 @@ export function WhatsAppActivityFeed({ cantiereId }: WhatsAppActivityFeedProps) 
       if (error) throw error;
       return data || [];
     },
-    enabled: !!companyId && !!cantiereId,
+    enabled: access.overlayRead && !!companyId && !!cantiereId,
     // Recovery if a Realtime event is missed; never re-executes the message.
     refetchInterval: (query) => query.state.data?.some(
       (message) => message.processing_status === "received" || message.processing_status === "processing",
     ) ? 15_000 : false,
   });
+
+  const messages = access.overlayRead ? storedMessages : [];
 
   // Realtime subscription
   useEffect(() => {
@@ -108,7 +112,7 @@ export function WhatsAppActivityFeed({ cantiereId }: WhatsAppActivityFeedProps) 
           filter: `cantiere_id=eq.${cantiereId}`,
         },
         () => {
-          queryClient.invalidateQueries({ queryKey: ["wa-activity-feed", cantiereId, companyId] });
+          queryClient.invalidateQueries({ queryKey: ["wa-activity-feed", cantiereId, companyId, access.key] });
         }
       )
       .subscribe();

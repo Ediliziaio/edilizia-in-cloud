@@ -17,6 +17,7 @@ const stato = vi.hoisted(() => ({
   mobile: false,
 }));
 
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"native-unit-actor"},effectiveCompany:{id:"company"}})}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));

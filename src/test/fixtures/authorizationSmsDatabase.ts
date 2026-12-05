@@ -88,13 +88,13 @@ export async function authorizationSmsDatabase(database?: PGlite) {
   }
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810230000_action_permissions_sms_context.sql",
+      "supabase/migrations/20290814230000_action_permissions_sms_context.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810231000_action_permissions_sms_send.sql",
+      "supabase/migrations/20290814231000_action_permissions_sms_send.sql",
       "utf8",
     ),
   );

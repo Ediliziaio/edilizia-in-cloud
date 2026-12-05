@@ -200,7 +200,7 @@ try {
     readFileSync(
       join(
         root,
-        "supabase/migrations/20290810219900_action_permissions_work_report_catalog.sql",
+        "supabase/migrations/20290814219900_action_permissions_work_report_catalog.sql",
       ),
       "utf8",
     ),
@@ -208,7 +208,7 @@ try {
   const workReports = readFileSync(
     join(
       root,
-      "supabase/migrations/20290810220000_action_permissions_work_reports.sql",
+      "supabase/migrations/20290814220000_action_permissions_work_reports.sql",
     ),
     "utf8",
   );
@@ -221,7 +221,7 @@ try {
   const surfaces = readFileSync(
     join(
       root,
-      "supabase/migrations/20290810221000_action_permissions_work_reports_surfaces.sql",
+      "supabase/migrations/20290814221000_action_permissions_work_reports_surfaces.sql",
     ),
     "utf8",
   );

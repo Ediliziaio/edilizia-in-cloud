@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Ruler, CheckCircle2, AlertTriangle, Pencil, Settings2, Loader2 } from "lucide-react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { bomConfirmMeasurements } from "@/lib/authorization/bomCommands";
+import { useBomAuthorization } from "@/hooks/useBomAuthorization";
 import { usePermissions } from "@/hooks/usePermissions";
 import { confermaMisure, impostaSfridoRiga, salvaImpostazioniMisure, salvaMisureRiga } from "@/lib/api/surveys";
 import {
@@ -38,6 +40,7 @@ type Variance = Record<string, { prev: number | null; def: number | null; delta:
 
 interface MeasureItem {
   id: string;
+  updated_at?:string|null;
   name: string;
   riferimento: string | null;
   quantity: number | null;
@@ -58,7 +61,7 @@ interface MeasureItem {
 }
 
 const COLONNE =
-  "id, name, riferimento, quantity, unita_misura, sfrido, purchase_price, costo_stimato_iniziale, product_code, axis_selections, misure_preventivo, misure_rilevate, misure_da_ordinare, measure_status, measure_variance, misura_tipo, misura_forma, gioco_posa_mm";
+  "id, updated_at, name, riferimento, quantity, unita_misura, sfrido, purchase_price, costo_stimato_iniziale, product_code, axis_selections, misure_preventivo, misure_rilevate, misure_da_ordinare, measure_status, measure_variance, misura_tipo, misura_forma, gioco_posa_mm";
 
 const STATUS: Record<string, { label: string; color: string }> = {
   da_rilevare: { label: "Da rilevare", color: "bg-amber-100 text-amber-700 border-amber-300" },
@@ -79,8 +82,9 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
   const { canValidateBom, canEditOrders, canViewCosts, solaLettura } = usePermissions();
-  const puoConfermare = canValidateBom && !solaLettura;
-  const puoScrivere = (canEditOrders || canValidateBom) && !solaLettura;
+  const authorization=useBomAuthorization();
+  const puoConfermare = canValidateBom && !solaLettura && authorization.confirmMeasurements;
+  const puoScrivere = (canEditOrders || canValidateBom) && !solaLettura && authorization.editMeasurements;
 
   const [editing, setEditing] = useState<MeasureItem | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -92,12 +96,12 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
 
-  const { data: items } = useQuery({
-    queryKey: ["order-measure-items", orderId],
-    enabled: !!orderId,
+  const { data: loadedItems } = useQuery({
+    queryKey: ["order-measure-items", orderId,authorization.hasOverride],
+    enabled: !!orderId && authorization.read,
     queryFn: async (): Promise<MeasureItem[]> => {
       const { data, error } = await sb
-        .from("order_items")
+        .from(authorization.hasOverride?"authorization_bom_order_items":"order_items")
         .select(COLONNE)
         .eq("order_id", orderId)
         .not("measure_status", "is", null)
@@ -108,6 +112,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
     },
   });
 
+  const items=authorization.read?loadedItems:[];
   const { data: regole } = useQuery({
     queryKey: ["misure-impostazioni", companyId],
     enabled: !!companyId && !!items?.length,
@@ -160,10 +165,23 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
     },
   });
 
+  const confirmRows=async(ids:string[],fresh=false)=>{
+    if(!authorization.hasOverride)return confermaMisure(orderId,ids);
+    let rows=ids.map(id=>({id,version:items?.find(item=>item.id===id)?.updated_at??null}));
+    if(fresh){
+      const{data,error}=await sb.from("authorization_bom_order_items").select("id,updated_at").eq("order_id",orderId).in("id",ids);
+      if(error)throw error;
+      if(data?.length!==ids.length)throw Error("Posizione misura non autorizzata.");
+      rows=(data as Array<{id:string;updated_at:string|null}>).map(item=>({id:item.id,version:item.updated_at}));
+    }
+    return bomConfirmMeasurements(orderId,rows);
+  };
+
   const save = useMutation({
     mutationFn: async (p: { item: MeasureItem; def: MeasureMap; confirm: boolean }) => {
+      if(!puoScrivere || p.confirm&&!puoConfermare)throw Error("Azione sui materiali non autorizzata.");
       await salvaMisureRiga(p.item.id, p.def, tipo || null, formaDellaRiga(p.item));
-      if (p.confirm) await confermaMisure(orderId, [p.item.id]);
+      if (p.confirm) await confirmRows([p.item.id],true);
     },
     onSuccess: () => {
       invalidate();
@@ -176,7 +194,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
   // isPending arriva dopo il render: il secondo clic di un doppio clic non lo vedrebbe.
   const confermaInCorso = useRef(false);
   const conferma = useMutation({
-    mutationFn: (righe: string[]) => confermaMisure(orderId, righe),
+    mutationFn: (righe: string[]) => { if(!puoConfermare)throw Error("Azione sui materiali non autorizzata.");return confirmRows(righe); },
     onSuccess: (esito) => {
       invalidate();
       setSelezione(new Set());

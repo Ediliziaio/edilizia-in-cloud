@@ -158,7 +158,7 @@ describe("contratto di composizione del dettaglio commessa", () => {
     expect(value(actions, "customer")).toContain("order.customer.phone || order.client_phone");
     expect(value(actions, "customer")).toContain("order.client_phone");
     expect(value(actions, "customer")).toContain("order.client_email");
-    expect(value(named("OrderStatusWorkflow")[0], "onStatusChange")).toContain("permissions.canEditOrders");
+    expect(value(named("OrderStatusWorkflow")[0], "onStatusChange")).toContain("orderAccess.edit");
   });
 
   it("mantiene i dialoghi di firma, documenti e creazione fiscale fuori dalle tab", () => {
@@ -171,8 +171,10 @@ describe("contratto di composizione del dettaglio commessa", () => {
   it("gli allegati non diventano modificabili per chi non può editare la commessa", () => {
     expect(value(named("OrderAttachments")[0], "editable")).toBe("{permissions.canEditOrders}");
   });
-  it("l'AI della commessa è un solo menu in testa, «Silvio AI», non un blocco in Lavorazioni", () => {
-    expect(named("SilvioCommessa")).toHaveLength(1);
+  it("mantiene un solo accesso AI di commessa fuori dalle schede operative", () => {
+    expect(named("StrisciaSilvioCommessa")).toHaveLength(1);
+    expect(area(named("StrisciaSilvioCommessa")[0])).toBeUndefined();
+    expect(named("SilvioCommessa")).toHaveLength(0);
     expect(named("AllocazioneOperaiAIDialog")).toHaveLength(0);
     expect(named("ChiediASilvio")).toHaveLength(0);
     expect(named("RapportiniUfficio")).toHaveLength(1);

@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, WhatsAppPermissionError } from "./authorizationWhatsApp.ts";
 import { requireRole } from "./auth.ts";
 import { verifyCompanyAccess } from "./companyAuth.ts";
 
@@ -22,7 +23,7 @@ export async function requireCompanyOpenWaSuperAdmin(admin: any, user: string) {
   await requireRole(admin, user, ["super_admin"], {});
 }
 export async function authorizeCompanyOpenWa(
-  admin:any,user:string,company:string,permissions:string[],options:{allowRowScoped?:boolean}={},
+  admin:any,user:string,company:string,permissions:string[],options:{allowRowScoped?:boolean;capability?:1|2|3|4;capabilities?:(1|2|3|4)[];read?:boolean}={},
 ) {
   await activeProfile(admin, user);
   const { data: roles, error } = await admin.from("user_roles").select("role")
@@ -40,6 +41,17 @@ export async function authorizeCompanyOpenWa(
   const scoped=await admin.from('staff_permissions').select('*').eq('company_id',company).eq('user_id',user).maybeSingle();
   if(scoped.error)denied();
   if((scoped.data?.only_assigned===true||scoped.data?.only_my_warehouse===true)&&!options.allowRowScoped)denied();
+  if (options.capability || options.capabilities) {
+    for (const capability of options.capabilities ?? [options.capability!]) {
+      try {
+        if (await assertWhatsAppAction(admin, company, user, capability, options.read === true)) return;
+      } catch (error) {
+        if (options.capabilities && error instanceof WhatsAppPermissionError && error.status === 403) continue;
+        if (error instanceof WhatsAppPermissionError) throw new Response(JSON.stringify({ error: error.message }), { status: error.status, headers: { "Content-Type": "application/json" } });
+        throw error;
+      }
+    }
+  }
   for (const permission of permissions) {
     if(scoped.data?.sola_lettura===true&&/^can_(edit|manage|approve|delete)_/.test(permission))continue;
     const { data, error } = await admin.rpc("has_permission_for_company", {

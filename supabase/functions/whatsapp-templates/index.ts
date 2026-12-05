@@ -1,3 +1,4 @@
+import { assertWhatsAppAction, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveWhatsAppSender } from "../_shared/resolveWhatsAppSender.ts";
 import { getCorsHeaders, secureHeaders } from "../_shared/headers.ts";
@@ -71,7 +72,10 @@ Deno.serve(async (req) => {
 
     // Il permesso lo verifica solo la strada utente: la chiamata interna è già
     // nostra e passa il company_id esplicito.
-    if (!interna) await assertMetaCompanyAdminAccess(adminClient, userId!, company_id);
+    if (!interna) {
+      await assertMetaCompanyAdminAccess(adminClient, userId!, company_id);
+      await assertWhatsAppAction(adminClient, company_id, userId!, 4, action === "list");
+    }
 
     // Get WhatsApp config (need waba_id for template API) — sul NUMERO/WABA scelto
     // (wa_number_id), così i template non si mischiano tra numeri/aziende diverse.
@@ -84,11 +88,13 @@ Deno.serve(async (req) => {
     }
 
     const accessToken = sender.accessToken;
+    const beforeAttempt=async()=>{if(!interna){await assertMetaCompanyAdminAccess(adminClient,userId!,company_id);await assertWhatsAppAction(adminClient,company_id,userId!,4,action==='list');}};
+    const checkedFetch:typeof fetch=async(input,init)=>{await beforeAttempt();return fetch(input,init);};
     const wabaId = sender.wabaId;
 
     // ── LIST templates ──
     if (action === "list") {
-      const res = await fetch(
+      const res = await checkedFetch(
         `https://graph.facebook.com/v21.0/${wabaId}/message_templates?limit=100`,
         {
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -115,6 +121,7 @@ Deno.serve(async (req) => {
     // In più teniamo una copia pubblica nel bucket, che è il link che ogni
     // invio del modello allega (Meta all'invio vuole un link, non l'handle).
     if (action === "carica_media_header") {
+      if (!interna) { await assertMetaCompanyAdminAccess(adminClient,userId!,company_id); await assertWhatsAppAction(adminClient,company_id,userId!,4); }
       const { file_base64, mime, filename } = body as { file_base64?: string; mime?: string; filename?: string };
       const formato = formatoHeaderDaMime(String(mime ?? ""));
       if (!file_base64 || !formato) {
@@ -131,7 +138,7 @@ Deno.serve(async (req) => {
       }
       const ext = estensioneDaMime(String(mime));
       const nome = (typeof filename === "string" && filename.trim()) ? filename.trim() : `header.${ext}`;
-      const esito = await caricaMediaSuMeta(metaAppId, accessToken, bytes, nome, String(mime));
+      const esito = await caricaMediaSuMeta(metaAppId, accessToken, bytes, nome, String(mime), beforeAttempt);
       if (!esito.ok || !esito.handle) {
         return new Response(JSON.stringify({ error: esito.errore ?? "Caricamento su Meta non riuscito." }), { status: 502, headers: secureHeaders });
       }
@@ -147,6 +154,7 @@ Deno.serve(async (req) => {
 
     // ── CREATE template ──
     if (action === "create") {
+      if (!interna) { await assertMetaCompanyAdminAccess(adminClient,userId!,company_id); await assertWhatsAppAction(adminClient,company_id,userId!,4); }
       const { template } = body;
       if (!template?.name || !template?.category || !template?.components) {
         return new Response(
@@ -161,7 +169,7 @@ Deno.serve(async (req) => {
       const headerMediaUrl = typeof (body as { header_media_url?: string }).header_media_url === "string"
         ? (body as { header_media_url?: string }).header_media_url!.trim() || null
         : null;
-      const res = await fetch(
+      const res = await checkedFetch(
         `https://graph.facebook.com/v21.0/${wabaId}/message_templates`,
         {
           method: "POST",
@@ -216,6 +224,7 @@ Deno.serve(async (req) => {
     // nome e la lingua NON sono modificabili (in tal caso va creato un nuovo
     // template). Dopo la modifica il template torna in stato PENDING.
     if (action === "edit") {
+      if (!interna) { await assertMetaCompanyAdminAccess(adminClient,userId!,company_id); await assertWhatsAppAction(adminClient,company_id,userId!,4); }
       const { template } = body;
       if (!template?.id || !Array.isArray(template?.components)) {
         return new Response(
@@ -228,7 +237,7 @@ Deno.serve(async (req) => {
       const editPayload: Record<string, unknown> = { components };
       if (template.category) editPayload.category = template.category;
 
-      const res = await fetch(
+      const res = await checkedFetch(
         `https://graph.facebook.com/v21.0/${template.id}`,
         {
           method: "POST",
@@ -272,6 +281,7 @@ Deno.serve(async (req) => {
 
     // ── DELETE template ──
     if (action === "delete") {
+      if (!interna) { await assertMetaCompanyAdminAccess(adminClient,userId!,company_id); await assertWhatsAppAction(adminClient,company_id,userId!,4); }
       const { template_name } = body;
       if (!template_name) {
         return new Response(
@@ -280,7 +290,7 @@ Deno.serve(async (req) => {
         );
       }
 
-      const res = await fetch(
+      const res = await checkedFetch(
         `https://graph.facebook.com/v21.0/${wabaId}/message_templates?name=${encodeURIComponent(template_name)}`,
         {
           method: "DELETE",
@@ -311,7 +321,7 @@ Deno.serve(async (req) => {
     console.error("[whatsapp-templates] Error:", err);
     return new Response(
       JSON.stringify({ error: getErrorMessage(err) }),
-      { status: getErrorStatus(err), headers: secureHeaders }
+      { status: (err instanceof WhatsAppPermissionError ? err.status : getErrorStatus(err)), headers: secureHeaders }
     );
   }
 });
@@ -320,7 +330,7 @@ Deno.serve(async (req) => {
 // onConflict (wa_number_id, template_name, template_language) = stessa chiave del
 // sync, così crea/aggiorna senza duplicare. variable_mapping è preservata dal sync.
 async function persistTemplateRow(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: { from(table: string): { upsert(values: Record<string, unknown>, options: { onConflict: string }): PromiseLike<unknown> } },
   args: {
     companyId: string;
     waNumberId: string;

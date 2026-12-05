@@ -1,3 +1,4 @@
+import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { salvaFileBozza } from "@/lib/conversazioni/bozzaEmail";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConversationDraftField } from "@/hooks/useConversationDraftField";
@@ -25,6 +26,7 @@ export default function CompanyWhatsappLocaleInbox(
   { companyId, canSend = false, initialChat = "" }: { companyId: string; canSend?: boolean; initialChat?:string },
 ) {
   const { user } = useAuth();
+  const access = useWhatsAppAccess();
   const state = useCompanyWhatsappLocale(companyId);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -43,7 +45,8 @@ export default function CompanyWhatsappLocaleInbox(
     | "created_at"
   >;
   const q = useInfiniteQuery({
-    queryKey: ["company-openwa-threads", companyId],
+    queryKey: ["company-openwa-threads", companyId, access.key],
+    enabled: access.read,
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) =>
       companyWaInvoke<Page<{ threads: Thread[] }>>("threads", companyId, {
@@ -72,18 +75,18 @@ export default function CompanyWhatsappLocaleInbox(
     requestIds.current.delete(draftKey);
   };
   const sending = useRef(false);
-  const threadRows = q.data?.pages.flatMap((page) => page.threads) ?? [];
+  const threadRows = (access.read ? q.data : undefined)?.pages.flatMap((page) => page.threads) ?? [];
   const chats = [
     ...new Set(
-      q.data?.pages.flatMap((page) => page.threads).map((thread) =>
+      (access.read ? q.data : undefined)?.pages.flatMap((page) => page.threads).map((thread) =>
         `${thread.session_id}|${thread.chat_id}`
       ) ?? [],
     ),
   ];
   const [sessionId, chatId] = chat.split("|");
   const history = useInfiniteQuery({
-    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId],
-    enabled: !!chat,
+    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId, access.key],
+    enabled: !!chat && access.read,
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) =>
       companyWaInvoke<Page<{ messages: CompanyWaMessage[] }>>(
@@ -98,7 +101,7 @@ export default function CompanyWhatsappLocaleInbox(
   });
   const selected = [
     ...new Map(
-      history.data?.pages.flatMap((page) => page.messages).map(
+      (access.read ? history.data : undefined)?.pages.flatMap((page) => page.messages).map(
         (message) => [message.id, message],
       ) ?? [],
     ).values(),
@@ -115,7 +118,7 @@ export default function CompanyWhatsappLocaleInbox(
     state.data.sessions.some((s) =>
       s.id === sessionId && s.state === "connected"
     );
-  const canReply = canSend && connected &&
+  const canReply = canSend && access.overlaySend && connected &&
     /^\d+@c\.us$/.test(chatId ?? "");
   const send = async () => {
     if (!draftKey || !canReply || fileLoading || sending.current || (!text.trim() && !file)) return;

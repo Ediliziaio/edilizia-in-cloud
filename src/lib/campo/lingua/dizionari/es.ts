@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Non hai il permesso di consultare il giornale dei lavori.": "No tienes permiso para consultar el diario de obra.",
+  "Indica il motivo del rifiuto del rapportino.": "Indica el motivo del rechazo del parte de trabajo.",
+  "Non puoi correggere questo rapportino.": "No puedes corregir este parte de trabajo.",
+  "Non hai il permesso di consultare i materiali di questa commessa.": "No tienes permiso para consultar los materiales de este trabajo.",
+  "Specifiche di {nome}": "Especificaciones de {nome}",
+  "Per confermare misure, varianti e quantità dalle tavole restano necessari gli accessi della relativa funzione.": "Para confirmar mediciones, modificaciones y cantidades de los planos sigue siendo necesario acceder a la función correspondiente.",
   "Puoi inviare il rapportino già salvato senza modificarlo. Le modifiche sul dispositivo restano nella bozza.": "Puedes enviar el parte de trabajo guardado sin modificarlo. Los cambios del dispositivo permanecen en el borrador.",
   "Invia il rapportino salvato": "Enviar el parte de trabajo guardado",
   "Non puoi inviare questo rapportino. La bozza resta sul dispositivo.": "No puedes enviar este parte de trabajo. El borrador permanece en el dispositivo.",

@@ -16,7 +16,7 @@ const handler = createCompanyOpenWaHandler({
   },
   superAdmin: requireCompanyOpenWaSuperAdmin,
   authorize: authorizeCompanyOpenWa,
-  authorizeRecord:(a,u,c,p)=>authorizeCompanyOpenWa(a,u,c,p,{allowRowScoped:true}),
+  authorizeRecord:(a,u,c,p,o)=>authorizeCompanyOpenWa(a,u,c,p,{...o,allowRowScoped:true}),
   remote: async (path, init) => {
     const cfg = await getOwaConfig();
     if (!cfg.baseUrl.startsWith("https://")) {

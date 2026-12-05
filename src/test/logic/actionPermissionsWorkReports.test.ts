@@ -152,12 +152,12 @@ beforeAll(async()=>{
    GRANT SELECT,INSERT,UPDATE,DELETE ON public.campo_rapportini_visibili TO authenticated;
    GRANT USAGE ON SCHEMA public,auth TO service_role;`);
   await db.exec(`CREATE FUNCTION private.authorization_orders_lock(uuid,uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$BEGIN PERFORM pg_advisory_xact_lock_shared(hashtextextended('authorization-company:'||$1::text,0));END$$;`);
-  await db.exec(readFileSync("supabase/migrations/20290810219900_action_permissions_work_report_catalog.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810220000_action_permissions_work_reports.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810221000_action_permissions_work_reports_surfaces.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810222000_action_permissions_work_reports_whatsapp.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290814219900_action_permissions_work_report_catalog.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290814220000_action_permissions_work_reports.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290814221000_action_permissions_work_reports_surfaces.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290814222000_action_permissions_work_reports_whatsapp.sql","utf8"));
   await db.exec(authorizationWorkReportOfficeFixture);
-  await db.exec(readFileSync("supabase/migrations/20290810223000_action_permissions_work_reports_office_commands.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290814223000_action_permissions_work_reports_office_commands.sql","utf8"));
   await q("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id=ANY($1)",[actions]);
   await q("INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",[SUB,A,O]);
   await q("INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3),($4,$5,$6)",[FOREIGN_PHASE,B,OB,OTHER_ORDER_PHASE,A,O2]);

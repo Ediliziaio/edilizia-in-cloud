@@ -1643,6 +1643,10 @@ jobs:
           src/test/logic/actionPermissionsEmailCleanup.test.ts
           src/test/logic/actionPermissionsMarketingEmail.test.ts
           src/test/logic/actionPermissionsSms.test.ts
+          src/test/logic/actionPermissionsWhatsAppNavigation.test.ts
+          src/test/logic/actionPermissionsWhatsApp.test.ts
+          src/test/logic/actionPermissionsBom.test.ts
+          src/test/logic/actionPermissionsBomAccess.test.ts
           src/test/logic/actionPermissionsSmsConversations.test.ts
           src/test/ui/actionPermissionsSms.test.tsx
           src/test/logic/actionPermissionsBillingAccess.test.ts
