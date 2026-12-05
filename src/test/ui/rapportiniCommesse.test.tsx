@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,6 +99,44 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Commesse → Rapportini", () => {
+  it("misura il grafico solo aprendo le statistiche e lo ridimensiona senza avvisi", () => {
+    const avviso = vi.spyOn(console, "warn");
+    const osservatori: { aggiorna: ResizeObserverCallback; observer: ResizeObserver }[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(aggiorna: ResizeObserverCallback) {
+        osservatori.push({ aggiorna, observer: this as unknown as ResizeObserver });
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      const { container } = apri();
+      const dettagli = screen.getByText("Statistiche del mese").closest("details")!;
+      expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+      dettagli.open = true;
+      fireEvent(dettagli, new Event("toggle"));
+      const grafico = container.querySelector(".recharts-responsive-container");
+      expect(grafico).not.toBeNull();
+      const dimensiona = (width: number) => act(() => {
+        for (const { aggiorna, observer } of osservatori) {
+          aggiorna([{ target: grafico, contentRect: { width, height: 144 } } as ResizeObserverEntry], observer);
+        }
+      });
+      dimensiona(600);
+      expect(container.querySelector("svg.recharts-surface")).toHaveAttribute("width", "600");
+      dimensiona(280);
+      expect(container.querySelector("svg.recharts-surface")).toHaveAttribute("width", "280");
+      dettagli.open = false;
+      fireEvent(dettagli, new Event("toggle"));
+      expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+      expect(avviso.mock.calls.filter(([messaggio]) => String(messaggio).includes("of chart should be greater than 0"))).toEqual([]);
+    } finally {
+      avviso.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("apre il mese corrente con i numeri del mese, senza contare i rifiutati", () => {
     apri();
     expect(stato.chiamate[0]).toEqual(["c1", "2026-09", true]);
