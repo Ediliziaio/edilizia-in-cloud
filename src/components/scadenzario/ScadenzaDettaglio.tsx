@@ -52,8 +52,8 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
   const saldoCanonico = useQuery({
     queryKey: ["scadenza-dettaglio", "saldo-canonico", originale.company_id, originale.id],
     enabled: richiedeSaldo,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("scadenze_saldi_operativi" as never).select("*").eq("company_id", originale.company_id).eq("id", originale.id).maybeSingle();
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("scadenze_saldi_per_id" as never, { p_company_id: originale.company_id, p_ids: [originale.id] } as never).abortSignal(signal).maybeSingle();
       if (error) throw error;
       return data as unknown as Partial<Scadenza> | null;
     },
@@ -126,13 +126,22 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
   const altre = useQuery({
     queryKey: ["scadenza-dettaglio", "altre", s.id, s.invoice_id, s.cost_id],
     enabled: !daFonte && !!(s.invoice_id || s.cost_id),
-    queryFn: async () => {
-      let q = supabase.from("scadenze_saldi_operativi" as never).select("id, due_date, amount, paid_amount, status, direction")
+    queryFn: async ({ signal }) => {
+      // Select only the nearby IDs under the native table RLS, then request
+      // their bounded financial DTOs. Never evaluate every company balance.
+      let q = supabase.from("scadenze").select("id")
         .eq("company_id", s.company_id).neq("id", s.id).neq("status", "annullata");
       q = s.invoice_id ? q.eq("invoice_id", s.invoice_id) : q.eq("cost_id", s.cost_id!);
-      const { data, error } = await q.order("due_date", { ascending: true }).limit(24);
+      const { data: selected, error: selectionError } = await q.order("due_date", { ascending: true }).limit(24).abortSignal(signal);
+      if (selectionError) throw selectionError;
+      const ids = [...new Set((selected ?? []).map(row => row.id))].slice(0, 24);
+      if (!ids.length) return [];
+      const { data, error } = await supabase.rpc("scadenze_saldi_per_id" as never, { p_company_id: s.company_id, p_ids: ids } as never).abortSignal(signal);
       if (error) throw error;
-      return (data ?? []) as Array<{ id: string; due_date: string; amount: number; paid_amount: number; status: Scadenza["status"]; direction: Scadenza["direction"] }>;
+      type AltraRata = { id: string; company_id: string; due_date: string | null; amount: number; paid_amount: number; status: Scadenza["status"]; direction: Scadenza["direction"] };
+      const rows = (data ?? []) as AltraRata[];
+      if (rows.some(row => row.company_id !== s.company_id || !ids.includes(row.id))) throw new Error("Risposta scadenze non valida");
+      return rows.filter(row => row.status !== "annullata").sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.id.localeCompare(b.id));
     },
   });
   const pagamentiVisibili = [

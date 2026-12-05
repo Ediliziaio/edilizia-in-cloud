@@ -104,7 +104,8 @@ hook=r"""        stage = 'post_replay_arcore_real_activation'
                 if match:
                     result=sql("\\pset format unaligned\n\\pset tuples_only on\nSELECT oid::regprocedure::text FROM pg_proc WHERE oid="+match[1]+";")
                     rpc_sources.append({'routine':routine,'entrypoint':result.stdout.strip()})
-            print(json.dumps({'ok':False,'stage':stage,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,'synthetic_primary_error':primary,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**arcore_diagnostics(exc.stderr or '')}),flush=True)
+            fixture_name=contract_fixture.name if contract_fixture.name in('commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql')else 'custom_activation_contract'
+            print(json.dumps({'ok':False,'stage':stage,'fixture':fixture_name,'contract':code.group(0) if code else 'fixture_sql_failure','context_withheld':True,'synthetic_primary_error':primary,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**arcore_diagnostics(exc.stderr or '')}),flush=True)
             raise RuntimeError('Full-history Arcore activation contract failed; SQL context withheld') from None
         print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
 """

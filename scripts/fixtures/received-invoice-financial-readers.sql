@@ -47,6 +47,8 @@ DO $activate$DECLARE result jsonb;BEGIN
  IF result->>'id' IS NULL THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_ACTIVATION_MISSING';END IF;
 END $activate$;
 DO $cost_contract$DECLARE d jsonb;BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.company_costs WHERE id='fa130000-0000-4000-a000-000000000040')THEN RAISE EXCEPTION'EIC_ARCORE_ADMIN_COST_SOURCE_DENIED';END IF;
+ IF public.puo_vedere_costi(auth.uid(),'fa130000-0000-4000-a000-000000000001')IS NOT TRUE THEN RAISE EXCEPTION'EIC_ARCORE_ADMIN_COST_MODULE_DENIED';END IF;
  d:=public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');
  IF (d->>'pagato')::numeric IS DISTINCT FROM 300::numeric OR (d->>'residuo')::numeric IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COST_DETAIL_VALUE';END IF;
 END $cost_contract$;RESET ROLE;
@@ -60,6 +62,9 @@ DO $normal$DECLARE p numeric;r numeric;BEGIN
  BEGIN PERFORM * FROM public.fatture_ricevute_saldi('fa130000-0000-4000-a000-000000000001',2026);RAISE EXCEPTION'EIC_ARCORE_SALDI_FOREIGN_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000041');RAISE EXCEPTION'EIC_ARCORE_SALDI_COSTS_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $normal$;RESET ROLE;
+-- The following checks are a read-only request. Its native transaction-local
+-- permission memo must not leak into the later, separate upgraded request.
+SAVEPOINT received_reader_prior_request;
 SET LOCAL request.jwt.claim.sub='fa130000-0000-4000-a000-000000000012';
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa130000-0000-4000-a000-000000000012"}';SET LOCAL ROLE authenticated;
 DO $commercial$DECLARE p numeric;r numeric;BEGIN
@@ -72,13 +77,19 @@ DO $commercial$DECLARE p numeric;r numeric;BEGIN
  BEGIN PERFORM public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_COSTS_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM *FROM private.fatture_ricevute_calcola_saldi('fa130000-0000-4000-a000-000000000001',2026,null);RAISE EXCEPTION'EIC_ARCORE_SALDI_RAW_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $commercial$;RESET ROLE;
+ROLLBACK TO SAVEPOINT received_reader_prior_request;
+RELEASE SAVEPOINT received_reader_prior_request;
 -- Upgrade only this invented actor in this rollback fixture to exercise the
 -- legitimate restricted Costi path, never grant raw functions or mock RLS.
 SET LOCAL session_replication_role=replica;
 UPDATE public.staff_permissions SET can_view_costs=true WHERE user_id='fa130000-0000-4000-a000-000000000012';
 SET LOCAL session_replication_role=origin;
+SET LOCAL request.jwt.claim.sub='fa130000-0000-4000-a000-000000000012';
+SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"fa130000-0000-4000-a000-000000000012"}';
 SET LOCAL ROLE authenticated;
 DO $restricted_cost$DECLARE d jsonb;BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.company_costs WHERE id='fa130000-0000-4000-a000-000000000040')THEN RAISE EXCEPTION'EIC_ARCORE_RESTRICTED_COST_SOURCE_DENIED';END IF;
+ IF public.puo_vedere_costi(auth.uid(),'fa130000-0000-4000-a000-000000000001')IS NOT TRUE THEN RAISE EXCEPTION'EIC_ARCORE_RESTRICTED_COST_MODULE_DENIED';END IF;
  IF NOT private.commercial_rpc_restricted('fa130000-0000-4000-a000-000000000001',ARRAY['fa130000-0000-4000-a000-000000000001'::uuid])THEN RAISE EXCEPTION'EIC_ARCORE_COST_NOT_RESTRICTED';END IF;
  d:=public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');
  IF(d->>'pagato')::numeric IS DISTINCT FROM 300::numeric OR(d->>'residuo')::numeric IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_RESTRICTED_COST_VALUE';END IF;

@@ -58,7 +58,7 @@ begin
  if exists(select 1 from public.documenti_fiscali_elenco_operativo where company_id=c and origine='importata')then raise exception 'EIC_SCADENZE_FINITE_OPERATIVE_HEADER_LEAK';end if;
  for n in 30..32 loop
  s:=('ae220000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid;
- select *into strict r from public.scadenze_saldi_operativi where company_id=c and id=s;
+ select *into strict r from public.scadenze_saldi_per_id(c,array[s]);
  if r.paid_amount<>300 or r.fattura_netto_canonico<>800 or r.fattura_incassato_canonico<>300 or r.fattura_netto_canonico-r.fattura_incassato_canonico<>500 then raise exception 'EIC_SCADENZE_FINITE_ECONOMIC_VALUE';end if;
  if n=31 then
  if r.piano_nc_da_verificare is not true then raise exception 'EIC_SCADENZE_FINITE_REVIEW_FLAG';end if;
@@ -68,6 +68,8 @@ begin
  -- the net residual without inventing a due date or exposing its invoice.
  select *into strict f from public.scadenzario_fonti(c)where invoice_id='ae220000-0000-4000-a000-000000000021';
  if f.auto_source<>'fonte_fattura_importata'or f.amount<>800 or f.paid_amount<>300 or f.amount-f.paid_amount<>500 or f.due_date is not null then raise exception 'EIC_SCADENZE_FINITE_UNPLANNED_SOURCE';end if;
+ begin perform *from public.scadenze_saldi_per_id('ae220000-0000-4000-a000-000000000002',array[s]);raise exception 'EIC_SCADENZE_FINITE_DETAIL_FOREIGN_ALLOWED';exception when insufficient_privilege then null;end;
+ begin perform *from public.scadenze_saldi_per_id(c,array['ae220000-0000-4000-a000-000000000072'::uuid]);raise exception 'EIC_SCADENZE_FINITE_DETAIL_HIDDEN_ALLOWED';exception when insufficient_privilege then null;end;
  begin perform *from private.scadenze_saldi_autorizzati('ae220000-0000-4000-a000-000000000002',array['ae220000-0000-4000-a000-000000000091'::uuid]);raise exception 'EIC_SCADENZE_FINITE_FOREIGN_ALLOWED';exception when insufficient_privilege then null;end;
  begin perform *from private.scadenze_saldi_autorizzati(c,array['ae220000-0000-4000-a000-000000000072'::uuid]);raise exception 'EIC_SCADENZE_FINITE_HIDDEN_ALLOWED';exception when insufficient_privilege then null;end;
  begin perform *from private.scadenze_saldi_core_scoped(c,array['ae220000-0000-4000-a000-000000000030'::uuid]);raise exception 'EIC_SCADENZE_FINITE_RAW_ALLOWED';exception when insufficient_privilege then null;end;
@@ -90,6 +92,7 @@ reset role;
 set local request.jwt.claims='{"role":"service_role"}';set local request.jwt.claim.sub='';set local request.jwt.claim.role='service_role';set local role authenticated;
 do $forged$begin
  begin perform *from private.scadenze_saldi_autorizzati('ae220000-0000-4000-a000-000000000001',array['ae220000-0000-4000-a000-000000000030'::uuid]);raise exception 'EIC_SCADENZE_FINITE_FORGED_SERVICE_ALLOWED';exception when insufficient_privilege then null;end;
+ begin perform *from public.scadenze_saldi_per_id('ae220000-0000-4000-a000-000000000001',array['ae220000-0000-4000-a000-000000000030'::uuid]);raise exception 'EIC_SCADENZE_FINITE_DETAIL_FORGED_SERVICE_ALLOWED';exception when insufficient_privilege then null;end;
 end $forged$;
 reset role;
 set local role service_role;
@@ -97,6 +100,8 @@ do $server$declare r record;f record;begin
  if auth.uid()is not null or current_setting('role')<>'service_role'then raise exception 'EIC_SCADENZE_FINITE_SERVICE_PRECONDITION';end if;
  select *into strict r from public.scadenze_saldi_operativi where company_id='ae220000-0000-4000-a000-000000000001'and id='ae220000-0000-4000-a000-000000000030';
  if r.amount-r.paid_amount<>500 then raise exception 'EIC_SCADENZE_FINITE_SERVICE_VALUE';end if;
+ select *into strict r from public.scadenze_saldi_per_id('ae220000-0000-4000-a000-000000000001',array['ae220000-0000-4000-a000-000000000030'::uuid]);
+ if r.amount-r.paid_amount<>500 then raise exception 'EIC_SCADENZE_FINITE_DETAIL_SERVICE_VALUE';end if;
  select *into strict f from public.scadenzario_fonti('ae220000-0000-4000-a000-000000000001')where invoice_id='ae220000-0000-4000-a000-000000000021';
  if f.amount-f.paid_amount<>500 or f.due_date is not null then raise exception 'EIC_SCADENZE_FINITE_SERVICE_SOURCE';end if;
 end $server$;
@@ -104,6 +109,7 @@ reset role;
 set local role anon;
 do $anon$begin
  begin perform *from public.scadenze_saldi_operativi;raise exception 'EIC_SCADENZE_FINITE_ANON_ALLOWED';exception when insufficient_privilege then null;end;
+ begin perform *from public.scadenze_saldi_per_id('ae220000-0000-4000-a000-000000000001',array['ae220000-0000-4000-a000-000000000030'::uuid]);raise exception 'EIC_SCADENZE_FINITE_DETAIL_ANON_ALLOWED';exception when insufficient_privilege then null;end;
 end $anon$;
 reset role;
 rollback;

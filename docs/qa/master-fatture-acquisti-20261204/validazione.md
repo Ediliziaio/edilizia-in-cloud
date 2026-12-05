@@ -41,3 +41,5 @@ La lista iniziale dei gate necessari resta vincolante. Il superamento di un chec
 La prova aggiuntiva con testata visibile e nota di credito non presente nel fetch conferma che il previsionale usa il residuo canonico autorizzato (800 meno 300 = 500), senza duplicare la fattura né creare un incasso fittizio.
 
 Controlli completi locali del candidato integrato: TypeScript 0 errori (soglia 0); lint 0 regressioni per file/regola, con 699 errori pregressi e 4.058 avvisi nella baseline del repository. Nessuna soglia è stata aumentata.
+
+Dettaglio scadenze: 27 prove PostgreSQL native e 9 UI PASS. La prova della vista originaria filtrata su un solo ID fra 1.001 dimostrava il calcolo di tutte le righe; la RPC limitata richiede invece una chiamata DTO e una al core. La vista completa resta destinata alle letture che richiedono l’intera azienda. Sono verificati anche permessi, sola lettura, ruolo server reale, identità estranee, annullate canoniche e AbortSignal. Non è un benchmark di produzione.

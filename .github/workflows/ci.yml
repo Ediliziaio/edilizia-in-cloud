@@ -1371,6 +1371,7 @@ jobs:
           src/test/security/ricevuteSaldoPubblicoPrivato.test.ts
           src/test/security/ricevuteSaldoProveEffettive.test.ts
           src/test/security/ricevuteLettoriFiniti.test.ts
+          src/test/security/receivedReadersFixtureRequestBoundary.test.ts
           src/test/security/importateIncassiProiezione.test.ts
           src/test/security/scadenzeIncassiCanonici.test.ts
           src/test/security/scadenzarioFontiOperative.test.ts

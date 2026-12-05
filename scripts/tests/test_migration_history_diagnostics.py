@@ -63,7 +63,7 @@ class SafeMigrationDiagnostics(unittest.TestCase):
         return ns["scadenze_finite_metadata"]({"file":"20290811220000_scadenze_saldi_operativi_finiti.sql"}),queries
 
     def test_all22_controlled_stages_and_sqlstate_are_safe(self):
-        for family,stages in {"GUARD":["owner","view","acl","helper","scoped_source","scoped_references","scoped_body"],"POLICY":["count","rls","missing","definition","source","flags","obsolete"]}.items():
+        for family,stages in {"GUARD":["owner","view","acl","helper","scoped_source","scoped_references","scoped_body","detail"],"POLICY":["count","rls","missing","definition","source","flags","obsolete"]}.items():
             for stage in stages:
                 line=f"ERROR: P0001: EIC_SCADENZE_FINITE_{family} {stage}"
                 self.assertEqual(guard_diagnostics(line),{"reason":"scadenze_finite_guard","guard_family":family.lower(),"guard_stage":stage,"sqlstate":"P0001","database_error_class":"controlled_exception"})

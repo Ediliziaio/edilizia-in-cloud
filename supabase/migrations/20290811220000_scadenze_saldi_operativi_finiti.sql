@@ -246,5 +246,37 @@ begin
  end loop;
 end $dependencies$;
 
+-- Detail/matching callers pass their already selected IDs. They must not
+-- filter the all-company materialized view, which serves forecast/list totals.
+do $detail$declare d text:=$ddl$create or replace function public.scadenze_saldi_per_id(p_company_id uuid,p_ids uuid[])returns setof public.scadenze_saldi_operativi language plpgsql stable security invoker set search_path=pg_catalog,public as $body$
+declare trusted_service boolean:=coalesce(current_setting('role',true),'')='service_role';visible_count integer;
+begin
+ if p_company_id is null or(not trusted_service and(auth.uid()is null or coalesce(current_setting('role',true),'')<>'authenticated'or public.utente_bloccato()is not false))then raise exception 'Accesso negato'using errcode='42501';end if;
+ if p_ids is null or cardinality(p_ids)>200 or array_position(p_ids,null)is not null
+ or cardinality(p_ids)<>(select count(distinct x)from unnest(p_ids)x)then raise exception 'Elenco scadenze non valido'using errcode='22023';end if;
+ if cardinality(p_ids)=0 then return;end if;
+ -- INVOKER source selection is authoritative before entering the finite DTO.
+ select count(*)into visible_count from public.scadenze raw where raw.company_id=p_company_id and raw.id=any(p_ids);
+ if visible_count<>cardinality(p_ids)then raise exception 'Scadenza non disponibile'using errcode='42501';end if;
+ return query select(jsonb_populate_record(null::public.scadenze_saldi_operativi,
+ to_jsonb(raw)||jsonb_build_object('amount',dto.amount,'paid_amount',dto.paid_amount,'status',dto.status,'paid_date',dto.paid_date,
+ 'piano_nc_da_verificare',dto.piano_nc_da_verificare,'credit_note_applied',dto.credit_note_applied,
+ 'fattura_netto_canonico',dto.fattura_netto_canonico,'fattura_incassato_canonico',dto.fattura_incassato_canonico))).*
+ from private.scadenze_saldi_autorizzati(p_company_id,p_ids)dto
+ join public.scadenze raw on raw.id=dto.id and raw.company_id=p_company_id;
+ get diagnostics visible_count=row_count;
+ if visible_count<>cardinality(p_ids)then raise exception 'Saldo delle scadenze non verificabile'using errcode='55000';end if;
+end
+$body$;$ddl$;o oid;p record;a record;actual text[];expected text[];begin
+ select proowner into o from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
+ select *into p from pg_proc where oid=to_regprocedure('public.scadenze_saldi_per_id(uuid,uuid[])');if found then
+ expected:=array['@owner:EXECUTE:false','authenticated:EXECUTE:false','service_role:EXECUTE:false'];
+ select array_agg(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text order by(case when x.grantee=o then '@owner'else coalesce(g.rolname,'PUBLIC')end||':'||x.privilege_type||':'||x.is_grantable::text)collate "C")into actual from aclexplode(coalesce(p.proacl,acldefault('f',o)))x left join pg_roles g on g.oid=x.grantee;
+ if md5(p.prosrc)<>'533313ebf847c4861346d98351637471'or p.prosecdef or p.proowner<>o or not p.proretset or p.prorettype<>'public.scadenze_saldi_operativi'::regtype or p.proargnames is distinct from array['p_company_id','p_ids']::text[]or p.provolatile<>'s'or(select lanname from pg_language where oid=p.prolang)<>'plpgsql'or p.proconfig is distinct from array['search_path=pg_catalog, public']::text[]or actual is distinct from expected or exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',o)))x where x.grantor<>o)then raise exception 'EIC_SCADENZE_FINITE_GUARD detail';end if;end if;
+ execute d;execute format('alter function public.scadenze_saldi_per_id(uuid,uuid[])owner to %I',pg_get_userbyid(o));
+ for a in select distinct grantee from aclexplode(coalesce((select proacl from pg_proc where oid='public.scadenze_saldi_per_id(uuid,uuid[])'::regprocedure),acldefault('f',o)))where grantee<>o loop if a.grantee=0 then execute 'revoke all on function public.scadenze_saldi_per_id(uuid,uuid[])from public';else execute format('revoke all on function public.scadenze_saldi_per_id(uuid,uuid[])from %I',pg_get_userbyid(a.grantee));end if;end loop;
+ grant execute on function public.scadenze_saldi_per_id(uuid,uuid[])to authenticated,service_role;
+end $detail$;
+
 notify pgrst,'reload schema';
 commit;
