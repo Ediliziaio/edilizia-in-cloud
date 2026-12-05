@@ -263,3 +263,14 @@ def final_contract_diagnostics(stderr):
                 result["function"] = match[2]
             return result
     return {}
+def synthetic_fixture_diagnostics(stderr, stdout):
+    """Only controlled stage markers and bounded routine names, never SQL/context."""
+    out = scadenze_finite_error_diagnostics(stderr)
+    stages = re.findall(r'(?m)^EIC_FIXTURE_STAGE_([a-z][a-z_0-9]{0,62})$', stdout)
+    if stages:
+        out['fixture_stage'] = stages[-1]
+    routines = re.findall(r'(?m)^(?:CONTEXT:\s*)?(?:PL/pgSQL|SQL) function (?:(?:public|private|auth)\.)?"?([a-z_][a-z_0-9]{0,62})"?(?:\(|\s+(?:statement|line))', stderr)
+    if routines:
+        out['synthetic_routines'] = list(dict.fromkeys(routines))[:16]
+    return out
+

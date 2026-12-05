@@ -8,9 +8,17 @@ from types import SimpleNamespace
 
 from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics, scadenze_finite_error_diagnostics, pn_insert_guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics
 from scripts.authorization.ledger_migration_diagnostics import SIGNATURES as LEDGER_SIGNATURES, catalog_diagnostics as ledger_command_diagnostics
+from scripts.migration_history_diagnostics import synthetic_fixture_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
+    def test_synthetic_fixture_context_is_reduced_to_stage_state_and_routine_names(self):
+        result=synthetic_fixture_diagnostics('ERROR:  42501: DO-NOT-PRINT\nCONTEXT: PL/pgSQL function private.authorization_ledger_reverse_group(uuid,text) line 3 at RAISE\nSQL statement "DO-NOT-PRINT"\nPL/pgSQL function inline_code_block line 9 at PERFORM', 'EIC_FIXTURE_STAGE_inherited\nDO-NOT-PRINT\nEIC_FIXTURE_STAGE_generic_read_and_source\n')
+        self.assertEqual(result['fixture_stage'],'generic_read_and_source')
+        self.assertEqual(result['sqlstate'],'42501')
+        self.assertEqual(result['synthetic_routines'],['authorization_ledger_reverse_group','inline_code_block'])
+        self.assertNotIn('DO-NOT-PRINT',json.dumps(result))
+        self.assertEqual(synthetic_fixture_diagnostics('CONTEXT: DO-NOT-PRINT','EIC_FIXTURE_STAGE_name;DO-NOT-PRINT'),{})
     def test_split_command_metadata_is_finite_and_never_relays_extra_context(self):
         record = {'functions': [dict(signature=s,exists=True,body_md5='a'*32,definer=False,owner_kind='postgres',acl_count=2) for s in LEDGER_SIGNATURES], 'executor_exists':False,'update_policy_exists':True}
         self.assertEqual(ledger_command_diagnostics(json.dumps(record)), {'ledger_split_catalog':record})
