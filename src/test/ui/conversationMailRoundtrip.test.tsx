@@ -1,0 +1,33 @@
+import 'fake-indexeddb/auto';
+import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { afterEach,beforeEach,expect,it,vi } from 'vitest';
+import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+const m=vi.hoisted(()=>({invoke:vi.fn(),insert:vi.fn()}));
+vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'roundtrip-user'},effectiveCompany:{id:'company'}})}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({eq:()=>({eq:async()=>({data:[{id:'account',provider:'imap',email_address:'azienda@demo.invalid'}],error:null})})})}),insert:m.insert}),functions:{invoke:m.invoke}}}));
+vi.mock('@/pages/azienda/email/components/RichTextEditor',()=>({RichTextEditor:({value,onChange}:{value:string;onChange:(html:string,text:string)=>void})=><textarea aria-label="Editor messaggio" value={value} onChange={e=>onChange(e.target.value,e.target.value.replace(/<[^>]*>/g,''))}/>}));
+vi.mock('@/pages/azienda/email/components/RecipientField',()=>({RecipientField:({value,onChange,ariaLabel}:{value:string;onChange:(v:string)=>void;ariaLabel:string})=><input aria-label={ariaLabel} value={value} onChange={e=>onChange(e.target.value)}/>}));
+vi.mock('@/hooks/useCompanyEmailTemplates',()=>({useCompanyEmailTemplates:()=>({templates:[{id:'template',name:'Consegna demo',category:'generale',subject:'Oggetto template',body_text:'Contenuto del template'}],isLoading:false,isError:false})}));
+vi.mock('@/components/email/TemplateManagerDialog',()=>({TemplateManagerDialog:()=>null}));
+vi.mock('@/components/email/OrderDocumentAttacher',()=>({OrderDocumentAttacher:()=>null}));
+import { ConversationMailComposer } from '@/components/conversazioni/ConversationMailComposer';
+import type { Interlocutore } from '@/lib/conversazioni/aziendali';
+beforeEach(()=>{sessionStorage.clear();m.invoke.mockClear();m.insert.mockClear();});afterEach(cleanup);
+it('conserva testo formattazione destinatari e allegati fra popup e barra per clienti fornitori e subappaltatori',async()=>{
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const persona=(tipo:Interlocutore['tipo']):Interlocutore=>({tipo,id:'stesso-id',nome:tipo+' Demo',email:tipo+'@demo.invalid'});
+ const tree=(tipo:Interlocutore['tipo'])=><QueryClientProvider client={client}><MemoryRouter><ConversationMailComposer key={tipo} companyId="company" persona={persona(tipo)} onSent={vi.fn()}/></MemoryRouter></QueryClientProvider>;
+ const view=render(tree('cliente'));
+ for(const tipo of ['cliente','fornitore','subappaltatore'] as const){view.rerender(tree(tipo));await waitFor(()=>expect(screen.getByRole('button',{name:'Allega file'})).toBeEnabled());const label=tipo==='cliente'?'Messaggio email':'Messaggio al fornitore';expect(screen.getByLabelText(label)).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('Oggetto del messaggio'),{target:{value:'Oggetto '+tipo}});fireEvent.change(screen.getByLabelText(label),{target:{value:'Testo '+tipo}});const file=new File(['demo'],tipo+'.pdf',{type:'application/pdf'});fireEvent.change(screen.getByLabelText('Allegati della bozza'),{target:{files:[file]}});
+  fireEvent.click(screen.getByRole('button',{name:'Apri editor'}));expect(await screen.findByLabelText('Editor messaggio')).toHaveValue('<p>Testo '+tipo+'</p>');expect(screen.getByRole('button',{name:'Apri allegato '+tipo+'.pdf'})).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Editor messaggio'),{target:{value:'<p><strong>Modifica '+tipo+'</strong></p>'}});fireEvent.click(screen.getByRole('button',{name:'Cc/Ccn'}));fireEvent.change(screen.getByLabelText('Destinatari in copia'),{target:{value:tipo+'-tecnico@demo.invalid'}});
+  fireEvent.click(screen.getByRole('button',{name:'Scegli template email'}));expect(screen.getByLabelText('Editor messaggio')).toHaveValue('<p><strong>Modifica '+tipo+'</strong></p>');fireEvent.click(screen.getByRole('button',{name:'Inserisci in fondo'}));expect(screen.getByLabelText('Editor messaggio')).toHaveValue('<p><strong>Modifica '+tipo+'</strong></p><p><br/>Contenuto del template</p>');expect(screen.getByLabelText('Oggetto')).toHaveValue('Oggetto '+tipo);
+  fireEvent.click(screen.getByRole('button',{name:'Annulla applicazione template'}));expect(screen.getByLabelText('Editor messaggio')).toHaveValue('<p><strong>Modifica '+tipo+'</strong></p>');expect(screen.getByLabelText('Destinatari in copia')).toHaveValue(tipo+'-tecnico@demo.invalid');expect(screen.getByRole('button',{name:'Apri allegato '+tipo+'.pdf'})).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Torna alla conversazione'}));expect(await screen.findByLabelText(label)).toHaveValue('Modifica '+tipo);expect(screen.getByText(tipo+'.pdf')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Apri editor'}));expect(await screen.findByLabelText('Editor messaggio')).toHaveValue('<p><strong>Modifica '+tipo+'</strong></p>');expect(screen.getByLabelText('Destinatari in copia')).toHaveValue(tipo+'-tecnico@demo.invalid');fireEvent.click(screen.getByRole('button',{name:'Torna alla conversazione'}));
+ }
+ for(const tipo of ['cliente','fornitore','subappaltatore'] as const){view.rerender(tree(tipo));const label=tipo==='cliente'?'Messaggio email':'Messaggio al fornitore';expect(screen.getByLabelText(label)).toHaveValue('Modifica '+tipo);await waitFor(()=>expect(screen.getByText(tipo+'.pdf')).toBeVisible());expect(screen.queryByRole('dialog')).toBeNull();expect(screen.getAllByRole('button',{name:'Apri editor'})).toHaveLength(1);}
+ expect(m.invoke).not.toHaveBeenCalled();expect(m.insert).not.toHaveBeenCalled();
+});
+it('recupera la bozza precedente del cliente prima di uniformare l’editor',async()=>{sessionStorage.setItem('conversation-draft:roundtrip-user:company:cliente:legacy:email-subject','Oggetto precedente');sessionStorage.setItem('conversation-draft:roundtrip-user:company:cliente:legacy:email-body','Testo precedente');render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ConversationMailComposer companyId="company" persona={{tipo:'cliente',id:'legacy',nome:'Demo',email:'demo@demo.invalid'}} onSent={vi.fn()}/></MemoryRouter></QueryClientProvider>);expect(screen.getByLabelText('Messaggio email')).toHaveValue('Testo precedente');expect(screen.getByLabelText('Oggetto del messaggio')).toHaveValue('Oggetto precedente');await waitFor(()=>expect(JSON.parse(sessionStorage.getItem('conv-draft:roundtrip-user:company:cliente:legacy:new')!)).toMatchObject({subject:'Oggetto precedente',body:'Testo precedente'}));});

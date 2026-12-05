@@ -71652,6 +71652,15 @@ const dizionario: Dizionario = {
   "Piano scadenze da verificare": "Payment schedule to review",
   "Il saldo include incassi non elencati in questa vista.": "The balance includes collections not listed in this view.",
   "Nessun abbinamento bancario visibile in questa vista.": "No bank matches are visible in this view.",
+  "Tipo di rata {k}": "Installment type {k}",
+  "Torna all’ordine": "Back to order",
+  "Invia ordine": "Send order",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Edit order: rows are saved when you leave the field. Save or cancel open sections before returning to the order.",
+  "Bozza conservata in questa scheda": "Draft kept in this tab",
+  "Cerca cliente, fornitore o messaggio…": "Search customer, supplier or message…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS and social), including suppliers and subcontractors.",
+  "Stessa bozza della conversazione": "Same conversation draft",
+  "Torna alla conversazione": "Back to conversation",
 
 };
 export default dizionario;

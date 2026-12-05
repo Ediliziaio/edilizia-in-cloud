@@ -1,3 +1,13 @@
+import { useConversationDrafts } from '@/hooks/useConversationDrafts';
+import { RaccoltaAllegati } from '@/components/conversazioni/RaccoltaAllegati';
+import { RicercaEvidenziata } from '@/components/conversazioni/RicercaEvidenziata';
+import { AllegatiMessaggio } from '@/components/conversazioni/AllegatiMessaggio';
+import { useAllegatiConversazione } from '@/hooks/useAllegatiConversazione';
+import { allegatoMedia,leggiAllegati } from '@/lib/conversazioni/allegati';
+import { PartnerDetailPanel } from '@/components/conversazioni/PartnerDetailPanel';
+import { adapterAziendale } from '@/lib/conversazioni/adapterAziendale';
+import { etichettaInterlocutore, testoRicerca, type Interlocutore } from '@/lib/conversazioni/aziendali';
+import { ConversazioniAziendali } from "@/components/conversazioni/ConversazioniAziendali";
 import { companyWhatsappInboxAccess } from "@/lib/companyWhatsappInboxAccess";
 import { CompanyWhatsappProviderFilter, type ConversationProvider } from "@/components/whatsapp-locale/CompanyWhatsappProviderFilter";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -6,7 +16,7 @@ import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhat
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useConversazioniList,
   useConversazioniTempoReale,
@@ -38,7 +48,7 @@ import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import ConversazioneComposer from "./ConversazioneComposer";
 import ContactDetailPanel from "./ContactDetailPanel";
 import {
-  FILTRI_CANALE, chiaveDettaglio, contaPerCanale, formattaContatto, percorsoMessaggio, rigaPercorsoWhatsApp,
+  FILTRI_CANALE, chiaveDettaglio, contaPerCanale, formattaContatto, percorsoMessaggio,
   type FiltroCanale,
 } from "@/lib/conversazioni/presentazione";
 import { toast } from "sonner";
@@ -53,7 +63,8 @@ const CANALE_META: Record<CanaleConversazione, { label: string; Icon: typeof Mai
   messenger: { label: "Messenger", Icon: Facebook,    dot: "bg-blue-600" },
 };
 
-const keyOf = (c: ConversazioneListItem) => `${c.entita_tipo}:${c.entita_id}`;
+type RigaInbox = ConversazioneListItem | (Omit<ConversazioneListItem,'entita_tipo'> & {entita_tipo:'fornitore'|'subappaltatore';partner:Interlocutore});
+const keyOf = (c: {entita_tipo:string;entita_id:string}) => `${c.entita_tipo}:${c.entita_id}`;
 
 function iniziali(nome: string | null, email: string | null): string {
   const base = (nome || email || "?").trim();
@@ -105,7 +116,7 @@ interface Props {
   companyIdOverride?: string;
 }
 
-export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
+function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   const t = useT();
   const [params, setParams] = useSearchParams();
   const [showCompanyLocal,setShowCompanyLocal]=useState(()=>params.get("provider")==="openwa");
@@ -115,10 +126,16 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   const localWaState=useCompanyWhatsappLocale(companyId??undefined,companyId!=="00000000-0000-0000-0000-000000000001");
 
   const [search, setSearch] = useState("");
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [statoFilter, setStatoFilter] = useState<"tutte" | "non_lette" | "mie" | "chiuse">("tutte");
+  const [chosenKey,setChosenKey]=useState<string|null>(null);
+  const selectedKey=params.get('filo')??chosenKey;
+  const setSelectedKey=(key:string|null)=>{setChosenKey(key);if(params.has('filo')){const next=new URLSearchParams(params);next.delete('filo');setParams(next,{replace:true});}};
+  const [statoFilter, setStatoFilter] = useState<"aperte" | "tutte" | "non_lette" | "mie" | "chiuse">("tutte");
   const [canaleFilter, setCanaleFilter] = useState<CanaleConversazione | "tutti">("tutti");
   const [shownCount, setShownCount] = useState(30);
+  const [cercaMessaggi,setCercaMessaggi]=useState('');
+  const [raccoltaAperta,setRaccoltaAperta]=useState(false);
+  const [messaggioTarget,setMessaggioTarget]=useState<{id:string}|null>(null);
+  const bozze=useConversationDrafts(user?.id,companyId);
   const localAccess = companyWhatsappInboxAccess(companyId, localWaState.data, localPermissions);
   const selectProvider = (provider: ConversationProvider) => {
     setShowCompanyLocal(provider === "openwa" && localAccess.canRead);
@@ -127,7 +144,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
     setParams(next,{replace:true});
     if (provider !== "openwa") setCanaleFilter(provider === "meta" ? "whatsapp" : "tutti");
   };
-  const providerFilter = companyId !== "00000000-0000-0000-0000-000000000001" ? <CompanyWhatsappProviderFilter
+  const providerFilter = localAccess.canRead && companyId !== "00000000-0000-0000-0000-000000000001" ? <CompanyWhatsappProviderFilter
     value={showCompanyLocal && localAccess.canRead ? "openwa" : canaleFilter === "whatsapp" ? "meta" : "other"}
     allowLocal={localAccess.canRead} onChange={selectProvider} /> : null;
   // Scheda contatto/cliente in Sheet sotto xl (il pannello laterale fisso esiste solo da xl in su)
@@ -136,6 +153,13 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   const qc = useQueryClient();
   const { data: lista = [], isLoading, isError, isFetching } = useConversazioniList(companyId);
   const overlay = useConversazioneOverlay(companyId);
+  const partnerAdapter=useMemo(()=>companyId?adapterAziendale(companyId):null,[companyId]);
+  const [partnerSearch,setPartnerSearch]=useState('');
+  useEffect(()=>{const timer=setTimeout(()=>setPartnerSearch(search.trim()),250);return()=>clearTimeout(timer);},[search]);
+  const partnerQuery=useInfiniteQuery({queryKey:['inbox-partner-classica',companyId,partnerSearch],initialPageParam:0,enabled:!!partnerAdapter,queryFn:async({pageParam})=>{const pages=await Promise.all(['fornitore','subappaltatore'].map(tipo=>partnerAdapter!.elenco(partnerSearch,pageParam,tipo as 'fornitore'|'subappaltatore')));return {righe:pages.flatMap(p=>p.righe),altre:pages.some(p=>p.altre)};},getNextPageParam:(p,pages)=>p.altre?pages.length:undefined,retry:false,staleTime:30000,refetchInterval:60000,refetchIntervalInBackground:false});
+  const partners=useMemo(()=>[...new Map((partnerQuery.data?.pages.flatMap(p=>p.righe)??[]).map(p=>[`${p.tipo}:${p.id}`,p])).values()],[partnerQuery.data]);
+  const [selectedPartner,setSelectedPartner]=useState<Interlocutore|null>(null);
+  const partnerRighe=useMemo(()=>partners.map((p):RigaInbox=>({entita_tipo:p.tipo as 'fornitore'|'subappaltatore',entita_id:p.id,nome:p.nome,email:p.email,telefono:p.telefono??null,ultimo_ts:p.ultimoTs??null,ultimo_canale:p.ultimoCanale??null,ultimo_direzione:null,anteprima:p.anteprima??etichettaInterlocutore[p.tipo],non_letti:p.nonLetti??0,totale_messaggi:0,stato:p.stato??'aperta',assegnato_a:p.assegnatoA??null,partner:p})),[partners]);
   // Ricerca full-content (degrada a client-side se l'RPC non è ancora deployata).
   const contentSearch = useConversazioniCerca(companyId, search);
 
@@ -159,10 +183,20 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
       : `/azienda/clienti/${selectedItem.entita_id}`
     : "";
 
-  const { data: timelineTutta = [], isLoading: timelineLoading } = useConversazioneTimeline(
+  const { data: timelineCanali = [], isLoading: timelineLoading, isError: timelineError, refetch: riprovaTimeline } = useConversazioneTimeline(
     selectedItem?.entita_tipo ?? null,
     selectedItem?.entita_id ?? null,
   );
+  const inviiSistema=useQuery({queryKey:['inbox-invii-sistema',companyId,selectedItem?.entita_tipo,selectedItem?.entita_id],enabled:!!selectedItem,staleTime:60000,queryFn:async()=>{
+    const {supabase}=await import('@/integrations/supabase/client');
+    const call=supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,unknown>)=>Promise<{data:import('@/hooks/useInviiEmailScheda').InvioEmailScheda[]|null;error:unknown}>;
+    const {data,error}=await call('scheda_email_inviate',{p_tipo:selectedItem!.entita_tipo,p_id:selectedItem!.entita_id,p_limite:200});if(error)throw error;return data??[];
+  }});
+  const timelineTutta=useMemo(()=>{
+    const rows=[...timelineCanali];const known=new Set(rows.filter(r=>r.ref_tabella==='email_delivery_log').map(r=>r.ref_id));
+    for(const m of inviiSistema.data??[])if(!known.has(m.id))rows.push({canale:'email',direzione:'out',controparte:m.destinatario,oggetto:m.oggetto,testo:m.tipo_invio?`${t('Invio dal gestionale')} · ${m.tipo_invio}`:t('Invio dal gestionale'),media_url:null,ts:m.inviata_il,ref_tabella:'email_delivery_log',ref_id:m.id,mittente:m.mittente,destinatario:m.destinatario,fileAllegati:leggiAllegati(m.allegati,`delivery:${m.id}`)});
+    return rows.sort((a,b)=>a.ts.localeCompare(b.ts)||a.ref_id.localeCompare(b.ref_id));
+  },[timelineCanali,inviiSistema.data,t]);
   // Da quale numero/casella è partito (o arrivato) ogni messaggio.
   const { data: dettagli } = useConversazioneDettagli(
     selectedItem?.entita_tipo ?? null,
@@ -172,12 +206,19 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   const [canaleFilo, setCanaleFilo] = useState<FiltroCanale>("tutti");
   const [emailAperte, setEmailAperte] = useState<Set<string>>(new Set());
   const contiCanale = useMemo(() => contaPerCanale(timelineTutta), [timelineTutta]);
-  const timeline = useMemo(
+  const timelineCanale = useMemo(
     () => (canaleFilo === "tutti" ? timelineTutta : timelineTutta.filter((m) => m.canale === canaleFilo)),
     [timelineTutta, canaleFilo],
   );
+  const riferimentiAllegati=useMemo(()=>(raccoltaAperta||cercaMessaggi.trim()?timelineTutta:timelineCanale.slice(-shownCount)).map(m=>({fonte:m.ref_tabella,id:m.ref_id,testo:m.testo,mediaUrl:m.media_url})),[timelineTutta,timelineCanale,shownCount,raccoltaAperta,cercaMessaggi]);
+  const allegati=useAllegatiConversazione(companyId,riferimentiAllegati);
+  const timeline=useMemo(()=>timelineCanale.filter(m=>!cercaMessaggi.trim()||testoRicerca([m.oggetto,m.testo,...(allegati.data?.messaggi.get(`${m.ref_tabella}:${m.ref_id}`)?.allegati.length?allegati.data.messaggi.get(`${m.ref_tabella}:${m.ref_id}`)!.allegati:m.fileAllegati??[]).map(f=>f.nome)].join(' ')).includes(testoRicerca(cercaMessaggi))),[timelineCanale,cercaMessaggi,allegati.data]);
+  const timelineVisibile=cercaMessaggi.trim()?timeline:timeline.slice(-shownCount);
+  const gruppiAllegati=timelineTutta.map(m=>({id:`${m.ref_tabella}:${m.ref_id}`,data:m.ts,mittente:m.direzione==='out'?t('Azienda'):selectedItem?.nome??t('Contatto'),files:allegati.data?.messaggi.get(`${m.ref_tabella}:${m.ref_id}`)?.allegati.length?allegati.data.messaggi.get(`${m.ref_tabella}:${m.ref_id}`)!.allegati:m.fileAllegati??(allegatoMedia(m.media_url,m.testo??'',`${m.ref_tabella}:${m.ref_id}:media`)?[allegatoMedia(m.media_url,m.testo??'',`${m.ref_tabella}:${m.ref_id}:media`)!]:[])}));
+  const vaiAlMessaggio=(id:string)=>{setRaccoltaAperta(false);setCercaMessaggi('');setCanaleFilo('tutti');setShownCount(timelineTutta.length);setMessaggioTarget({id});};
+
   // Cambiando conversazione si torna a «Tutto».
-  useEffect(() => { setCanaleFilo("tutti"); }, [selectedKey]);
+
 
   // La chat parte dall'ultimo messaggio, come WhatsApp: all'apertura si va in
   // fondo, e quando arriva un messaggio nuovo si segue solo se si era già in
@@ -198,17 +239,19 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
     if (!timelineLoading) apertaRef.current = selectedKey;
   }, [timeline, selectedKey, timelineLoading]);
 
+  useEffect(()=>{if(!messaggioTarget)return;const el=[...threadRef.current?.querySelectorAll<HTMLElement>('[data-message-id]')??[]].find(el=>el.dataset.messageId===messaggioTarget.id);if(el&&threadRef.current)threadRef.current.scrollTop=Math.max(0,el.offsetTop-threadRef.current.offsetTop-20);},[messaggioTarget]);
+
   // Tempo reale e giro ogni 25 secondi, una ricarica alla volta: vedi l'hook.
   useConversazioniTempoReale(companyId);
 
   const filtrate = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return lista.filter((c) => {
+    return [...lista,...(partnerSearch===search.trim()?partnerRighe:[])].filter((c) => {
       if (statoFilter === "non_lette" && c.non_letti <= 0) return false;
       if (statoFilter === "mie" && c.assegnato_a !== user?.id) return false;
       if (statoFilter === "chiuse" && c.stato !== "chiusa") return false;
       // Le conversazioni chiuse compaiono solo nel filtro dedicato (archivio).
-      if (statoFilter !== "chiuse" && c.stato === "chiusa") return false;
+      if ((statoFilter === "aperte" || statoFilter === "non_lette" || statoFilter === "mie") && c.stato === "chiusa") return false;
       if (canaleFilter !== "tutti" && c.ultimo_canale !== canaleFilter) return false;
       if (q) {
         const clientMatch =
@@ -220,22 +263,24 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
         // messaggio che combacia nel TESTO (non solo nell'anteprima).
         const contentMatch =
           !!contentSearch.data?.available && contentSearch.data.keys.has(keyOf(c));
-        if (!clientMatch && !contentMatch) return false;
+        if (!("partner" in c) && !clientMatch && !contentMatch) return false;
       }
       return true;
-    });
-  }, [lista, search, statoFilter, canaleFilter, user?.id, contentSearch.data]);
+    }).sort((a,b)=>(b.ultimo_ts??"").localeCompare(a.ultimo_ts??"")||(a.nome??"").localeCompare(b.nome??""));
+  }, [lista, partnerRighe, partnerSearch, search, statoFilter, canaleFilter, user?.id, contentSearch.data]);
 
   const nonLetteTot = useMemo(
-    () => lista.reduce((n, c) => n + (c.stato !== "chiusa" && c.non_letti > 0 ? 1 : 0), 0),
-    [lista],
+    () => [...lista,...partnerRighe].reduce((n, c) => n + (c.stato !== "chiusa" && c.non_letti > 0 ? 1 : 0), 0),
+    [lista,partnerRighe],
   );
 
   // Apre una conversazione e la segna come letta (scrive last_read_at sull'overlay
   // → il badge non-letti si azzera davvero; prima restava sempre acceso).
-  const handleSelect = (c: ConversazioneListItem) => {
+  const handleSelect = (c: RigaInbox) => {
     setSelectedKey(keyOf(c));
-    setShownCount(30);
+    setShownCount(30);setCercaMessaggi('');setRaccoltaAperta(false);setMessaggioTarget(null);
+    if ('partner' in c) {setSelectedPartner(c.partner);if(c.non_letti>0)void partnerAdapter?.aggiorna?.(c.partner,{last_read_at:new Date().toISOString()}).then(()=>qc.invalidateQueries({queryKey:['inbox-partner-classica',companyId]})).catch(()=>toast.error(t('Non riesco a segnare la conversazione come letta.')));return;}
+    setSelectedPartner(null);setCanaleFilo("tutti");
     if (c.non_letti > 0) {
       overlay.mutate({
         entitaTipo: c.entita_tipo,
@@ -249,24 +294,13 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   // come un tocco nella lista (quindi lo segna letto, e il trigger chiude anche
   // l'avviso). Il parametro si toglie subito: la freccia indietro torna alla lista.
 
-  const [filoDaAprire, setFiloDaAprire] = useState<string | null>(null);
-  useEffect(() => {
-    const filo = params.get("filo");
-    if (!filo) return;
-    setFiloDaAprire(filo);
-    const altri = new URLSearchParams(params);
-    altri.delete("filo");
-    setParams(altri, { replace: true });
-  }, [params, setParams]);
-  useEffect(() => {
-    if (!filoDaAprire) return;
-    const c = lista.find((x) => keyOf(x) === filoDaAprire);
-    if (!c) return; // la lista arriva dopo: si riprova quando cambia
-    setFiloDaAprire(null);
-    handleSelect(c);
-    // handleSelect cambia a ogni render; conta solo quando arrivano lista o filo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lista, filoDaAprire]);
+  const filoLetto=useRef<string|null>(null);
+  useEffect(()=>{
+    const filo=params.get('filo');const c=lista.find(x=>keyOf(x)===filo);
+    if(!filo||!c||filoLetto.current===filo)return;
+    filoLetto.current=filo;
+    if(c.non_letti>0)overlay.mutate({entitaTipo:c.entita_tipo,entitaId:c.entita_id,patch:{last_read_at:new Date().toISOString()}});
+  },[params,lista,overlay]);
 
   const aggiornaStato = (stato: "aperta" | "chiusa") => {
     if (!selectedItem) return;
@@ -316,7 +350,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
   if (showCompanyLocal && localAccess.canRead && companyId) return <div className="space-y-4 p-4">
     {providerFilter}
     <Button variant="outline" onClick={() => selectProvider("other")}>Torna alle conversazioni</Button>
-    <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={localAccess.canSend}/>
+    <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={localAccess.canSend} initialChat={params.get("session")&&params.get("chat")?`${params.get("session")}|${params.get("chat")}`:""}/>
   </div>;
 
   return (
@@ -324,10 +358,10 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
       {/* ═══ Sidebar lista ═══ */}
       <aside className={cn(
         "w-full md:w-[300px] md:min-w-[260px] 2xl:w-[340px] min-h-0 border-r flex flex-col bg-background",
-        selectedItem ? "hidden md:flex" : "flex",
+        (selectedItem||selectedPartner) ? "hidden md:flex" : "flex",
       )}>
         <div className="p-3 border-b">
-          <div className="mb-3">{providerFilter}</div>
+          {providerFilter&&<div className="mb-2">{providerFilter}</div>}
           {/* Mobile: il titolo ripete la linguetta sopra; restano ricerca e stato. */}
           <div className="hidden md:flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -339,6 +373,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
               disabled={isFetching}
               onClick={() => {
                 // Una lettura già in corso si aspetta, non si rifà.
+                void qc.invalidateQueries({queryKey:['inbox-partner-classica',companyId]});
                 qc.invalidateQueries({ queryKey: ["conversazioni-lista", companyId] }, { cancelRefetch: false });
                 if (selectedItem) qc.invalidateQueries({ queryKey: ["conversazione-timeline", selectedItem.entita_tipo, selectedItem.entita_id] }, { cancelRefetch: false });
               }}
@@ -348,12 +383,13 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
           </div>
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Cerca contatto o cliente…")} aria-label={t("Cerca conversazione")} className="pl-8 h-9" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Cerca cliente, fornitore o messaggio…")} aria-label={t("Cerca conversazione")} className="pl-8 h-9" />
           </div>
           {/* Filtri stato (triage GHL-style) */}
           <div className="mt-2 flex items-center gap-1 flex-wrap">
             {([
               { k: "tutte", label: t("Tutte") },
+              { k: "aperte", label: t("Aperte") },
               { k: "non_lette", label: t("Non lette") },
               { k: "mie", label: t("Mie") },
               { k: "chiuse", label: t("Chiuse") },
@@ -361,6 +397,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
               <button
                 key={f.k}
                 type="button"
+                aria-pressed={statoFilter===f.k}
                 onClick={() => setStatoFilter(f.k)}
                 className={cn(
                   "tap-compact rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors max-md:h-8 max-md:px-3 max-md:text-xs",
@@ -392,6 +429,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                   type="button"
                   aria-label={t("Filtra {cosa}", { cosa: t(M.label) })}
                   title={t(M.label)}
+                  aria-pressed={active}
                   onClick={() => setCanaleFilter(active ? "tutti" : ch)}
                   className={cn("rounded-full p-1 transition-colors", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
                 >
@@ -412,13 +450,13 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                 </div>
               ))}
             </div>
-          ) : isError ? (
+          ) : isError && filtrate.length===0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
               <AlertCircle className="h-5 w-5 mx-auto mb-2 text-amber-500" />
               {t("Non riesco a caricare le conversazioni.")}
               <p className="text-xs mt-1">{t("Riprova tra qualche secondo. Se il problema persiste, contatta l'assistenza.")}</p>
             </div>
-          ) : filtrate.length === 0 ? (
+          ) : filtrate.length === 0 && !partnerQuery.isFetching && partnerSearch===search.trim() ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
               <Inbox className="h-5 w-5 mx-auto mb-2 opacity-50" />
               {search ? t("Nessuna conversazione trovata.") : t("Nessuna conversazione.")}
@@ -433,6 +471,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                   <li key={keyOf(c)}>
                     <button
                       onClick={() => handleSelect(c)}
+                      aria-pressed={attivo}
                       className={cn(
                         "w-full text-left px-3 py-2.5 flex gap-3 hover:bg-muted/60 transition-colors",
                         attivo && "bg-muted",
@@ -453,14 +492,14 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-medium text-sm truncate flex items-center gap-1.5">
-                            {isCliente ? <Briefcase className="h-3 w-3 text-indigo-500 shrink-0" /> : <User className="h-3 w-3 text-muted-foreground shrink-0" />}
+                            {"partner" in c ? <Briefcase className="h-3 w-3 text-blue-500 shrink-0"/> : isCliente ? <Briefcase className="h-3 w-3 text-indigo-500 shrink-0" /> : <User className="h-3 w-3 text-muted-foreground shrink-0" />}
                             {c.nome || c.email || c.telefono || t("Senza nome")}
                           </span>
                           <span className="text-[10px] text-muted-foreground shrink-0">{formatOra(c.ultimo_ts)}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
                           <span className="text-xs text-muted-foreground truncate">
-                            {c.ultimo_direzione === "out" ? `${t("Tu:")} ` : ""}{c.anteprima || "—"}
+                            {bozze.has(keyOf(c))&&<span className="mr-1 font-semibold text-amber-700">{t("Bozza")} · </span>}{c.ultimo_direzione === "out" ? `${t("Tu:")} ` : ""}{c.anteprima || "—"}
                           </span>
                           {c.non_letti > 0 && (
                             <Badge className="h-5 min-w-5 px-1.5 rounded-full text-[10px] shrink-0">{c.non_letti}</Badge>
@@ -473,28 +512,31 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
               })}
             </ul>
           )}
+          {partnerQuery.isError&&<p role="alert" className="p-3 text-xs text-red-700">{t('Non riesco a caricare fornitori e subappaltatori.')} <Button size="sm" variant="ghost" onClick={()=>void partnerQuery.refetch()}>{t('Riprova')}</Button></p>}
+          {(partnerQuery.isFetching||partnerSearch!==search.trim())&&<p role="status" className="p-3 text-xs text-muted-foreground">{t('Caricamento interlocutori…')}</p>}
+          {partnerQuery.hasNextPage&&<Button variant="ghost" className="w-full" disabled={partnerQuery.isFetching} onClick={()=>void partnerQuery.fetchNextPage()}>{t('Mostra altri interlocutori')}</Button>}
         </ScrollArea>
       </aside>
 
       {/* ═══ Thread ═══ */}
       {/* key per conversazione + slide-in su mobile: il passaggio lista→thread non è più uno scatto secco */}
       <section
-        key={selectedKey ?? "vuota"}
+        key={`thread:${selectedKey ?? "vuota"}`}
         className={cn(
           "flex-1 min-w-0 min-h-0 flex flex-col bg-muted/20",
-          selectedItem ? "flex max-md:animate-in max-md:slide-in-from-right-4 max-md:fade-in-0 max-md:duration-200" : "hidden md:flex",
+          (selectedItem||selectedPartner) ? "flex max-md:animate-in max-md:slide-in-from-right-4 max-md:fade-in-0 max-md:duration-200" : "hidden md:flex",
         )}
       >
-        {!selectedItem ? (
+        {selectedPartner&&companyId?<ConversazioniAziendali key={`${companyId}:${selectedPartner.tipo}:${selectedPartner.id}`} companyId={companyId} iniziale={selectedPartner} soloFilo onIndietro={()=>{setSelectedKey(null);setSelectedPartner(null);}} onAggiornato={()=>void qc.invalidateQueries({queryKey:['inbox-partner-classica',companyId]})}/>:!selectedItem ? (
           <div className="flex-1 flex items-center justify-center text-center text-muted-foreground p-8">
             <div>
               <MessageCircle className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">{t("Seleziona una conversazione per vedere tutti i messaggi")}<br />{t("(email, SMS, WhatsApp) con quel contatto o cliente.")}</p>
+              <p className="text-sm">{t("Seleziona una conversazione per vedere tutti i messaggi")}<br />{t("(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.")}</p>
             </div>
           </div>
         ) : (
           <>
-      {localAccess.canRead && <Button variant="outline" className="m-2" onClick={()=>setShowCompanyLocal(true)}>WhatsApp Locale aziendale</Button>}
+
             {/* Nome e recapiti su tutta la larghezza, azioni sotto: prima i
                 pulsanti si mangiavano lo spazio e il nome usciva «Florin An…».
                 Telefono: una riga sola (‹, avatar, nome col telefono, «⋯» con
@@ -637,6 +679,9 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
               </div>
             )}
 
+            <div className="flex items-center gap-2 border-b bg-background px-3 py-2"><Input aria-label={t('Cerca nello storico della conversazione')} placeholder={t('Cerca messaggi, oggetti o allegati…')} className="h-8 min-w-0 flex-1 text-xs" value={cercaMessaggi} onChange={e=>setCercaMessaggi(e.target.value)}/>{cercaMessaggi&&<button type="button" className="text-xs text-slate-500" onClick={()=>setCercaMessaggi('')}>{t('Azzera')}</button>}<Button size="sm" variant="outline" className="h-8 text-xs" onClick={()=>setRaccoltaAperta(true)}>{t('Allegati')}</Button></div>
+            {cercaMessaggi.trim()&&<p role="status" className="border-b bg-background px-3 py-1 text-[11px] text-slate-500">{timeline.length} {t('risultati nello storico accessibile')}{allegati.isFetching?` · ${t('Ricerca negli allegati…')}`:''}</p>}
+            {timelineError&&<p role="alert" className="border-b bg-amber-50 px-3 py-2 text-xs text-amber-800">{t('Non riesco a caricare lo storico. La bozza resta conservata.')} <button type="button" className="underline" onClick={()=>void riprovaTimeline?.()}>{t('Riprova storico')}</button></p>}
             <div
               ref={threadRef}
               onScroll={(e) => {
@@ -652,12 +697,12 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                   ))}
                 </div>
               ) : timeline.length === 0 ? (
-                <div className="text-center text-sm text-muted-foreground py-10">{t("Nessun messaggio in questa conversazione.")}</div>
+                <div className="text-center text-sm text-muted-foreground py-10">{timelineError?t('Lo storico non è disponibile.'):cercaMessaggi.trim()?t('Nessun messaggio corrisponde alla ricerca.'):t("Nessun messaggio in questa conversazione.")}</div>
               ) : (
                 // min-h-full + justify-end: con pochi messaggi stanno in basso
                 // vicino alla barra, come nella chat del Team.
                 <div className="flex min-h-full flex-col justify-end gap-1.5">
-                  {timeline.length > shownCount && (
+                  {!cercaMessaggi.trim()&&timeline.length > shownCount && (
                     <div className="text-center pb-1">
                       <Button
                         variant="ghost" size="sm" className="text-xs text-muted-foreground"
@@ -665,7 +710,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                       >{t("Carica precedenti ({n})", { n: timeline.length - shownCount })}</Button>
                     </div>
                   )}
-                  {timeline.slice(-shownCount).map((m, i, visibili) => {
+                  {timelineVisibile.map((m, i, visibili) => {
                     // Il canale non basta: "whatsapp" copre sia quello
                     // ufficiale (Meta) sia quello locale. Li distingue la
                     // tabella d'origine — e per il locale `oggetto` porta il
@@ -683,10 +728,17 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                     const letto = !eEmail && /letto/i.test(oggetto);
                     const consegnato = !eEmail && /consegnat/i.test(oggetto) && !nonConsegnato;
                     const modello = !eEmail && /modello/i.test(oggetto);
+                    const details=allegati.data?.messaggi.get(`${m.ref_tabella}:${m.ref_id}`);
+                    const info={allegati:details?.allegati??[],mittente:details?.mittente??m.mittente,destinatario:details?.destinatario??m.destinatario};
+                    const mediaFallback=allegatoMedia(m.media_url,m.testo??'',`${m.ref_tabella}:${m.ref_id}:media`);
+                    const files=info?.allegati.length?info.allegati:m.fileAllegati?.length?m.fileAllegati:mediaFallback?[mediaFallback]:[];
+                    const from=m.canale==='whatsapp'?formattaContatto(selectedItem.telefono||m.controparte):info.mittente||m.controparte;
+                    const mittente=out?(m.canale==='whatsapp'?t('Azienda'):info.mittente||t('Azienda')):selectedItem.nome&&from&&!from.toLowerCase().includes(selectedItem.nome.toLowerCase())?`${selectedItem.nome} · ${from}`:from||selectedItem.nome||t('Mittente non indicato');
+                    const testoVisibile=files.length&&(!m.testo||/^\[(audio|immagine|video|documento|allegato)\]$/i.test(m.testo.trim()))?null:m.testo||(m.media_url?t('Allegato'):'—');
                     const prima = visibili[i - 1];
                     const nuovoGiorno = !prima || giornoDi(prima.ts) !== giornoDi(m.ts);
                     return (
-                      <div key={`${m.ref_id}-${i}`}>
+                      <div key={`${m.ref_tabella}:${m.ref_id}`} data-message-id={`${m.ref_tabella}:${m.ref_id}`} className={messaggioTarget?.id===`${m.ref_tabella}:${m.ref_id}`?"rounded-lg ring-2 ring-blue-300 ring-offset-2":undefined}>
                         {nuovoGiorno && (
                           <div className="flex justify-center my-3">
                             <span className="bg-white dark:bg-[#202c33] text-[#54656f] dark:text-gray-400 text-[11px] font-medium px-2.5 py-0.5 rounded-lg shadow-sm">
@@ -697,7 +749,7 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                         {eEmail ? (
                           // ── EMAIL: scheda con intestazione, non una bolla di chat ──
                           (() => {
-                            const perc = percorsoMessaggio(dettagli?.get(chiaveDettaglio(m.ref_tabella, m.ref_id)));
+                            const perc = percorsoMessaggio(dettagli?.get(chiaveDettaglio(m.ref_tabella, m.ref_id)))??(info?.mittente||info?.destinatario?{da:info?.mittente??'',a:info?.destinatario??'',via:''}:null);
                             const id = `${m.ref_id}-${i}`;
                             const testo = (m.testo ?? "").trim();
                             const lunga = testo.length > 360 || testo.split("\n").length > 8;
@@ -727,10 +779,11 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                                     )}
                                   </div>
                                   <div className="px-3 pb-2.5 pt-1.5">
-                                    {oggetto && <p className="text-[13px] font-semibold leading-snug">{oggetto}</p>}
+                                    {oggetto && <p className="text-[13px] font-semibold leading-snug"><RicercaEvidenziata testo={oggetto} query={cercaMessaggi}/></p>}
                                     <p className={cn("mt-1 whitespace-pre-wrap break-words text-[13px] leading-snug", lunga && !aperta && "line-clamp-6")}>
-                                      {testo || "—"}
+                                      <RicercaEvidenziata testo={testo||"—"} query={cercaMessaggi}/>
                                     </p>
+                                    <AllegatiMessaggio files={files} companyId={companyId??''} onRiprova={()=>void allegati.refetch()}/>
                                     {lunga && (
                                       <button
                                         type="button"
@@ -750,10 +803,8 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                             );
                           })()
                         ) : (
-                          // ── WHATSAPP / SMS / altro: bolla di chat con la riga «da → a» ──
+                          // ── WHATSAPP / SMS / altro: mittente unico, senza identificativi tecnici ──
                           (() => {
-                            const perc = percorsoMessaggio(dettagli?.get(chiaveDettaglio(m.ref_tabella, m.ref_id)));
-                            const riga = locale ? "" : rigaPercorsoWhatsApp(perc) || (m.controparte ? `${out ? "→" : "←"} ${formattaContatto(m.controparte)}` : "");
                             return (
                               <div className={cn("flex", out ? "justify-end" : "justify-start")}>
                                 <div
@@ -764,15 +815,12 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
                                       : "bg-white dark:bg-[#202c33] text-foreground rounded-tl-none border-l-4 border-l-green-500 border-y border-r border-y-green-100 border-r-green-100 dark:border-green-900/40",
                                   )}
                                 >
-                                  <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold text-green-700 dark:text-green-400">
+                                  <p className="mb-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold text-green-700 dark:text-green-400">
                                     <meta.Icon className="h-3 w-3" />
-                                    {etichetta}{modello ? ` ${t("· modello")}` : ""}
+                                    {etichetta}{modello ? ` ${t("· modello")}` : ""}<span className="font-normal text-slate-500"> · {mittente}</span>
                                   </p>
-                                  {riga && <p className="mb-0.5 text-[10px] text-[#667781]">{riga}</p>}
-                                  {locale && oggetto && <p className="text-[10px] text-[#667781] mb-0.5">{t("Da {nome}", { nome: String(oggetto ?? "") })}</p>}
-                                  <p className="text-[13px] leading-snug whitespace-pre-wrap break-words pr-[4.5rem]">
-                                    {m.testo || (m.media_url ? t("[allegato]") : "—")}
-                                  </p>
+                                  <>{testoVisibile&&<p className="text-[13px] leading-snug whitespace-pre-wrap break-words pr-[4.5rem]"><RicercaEvidenziata testo={testoVisibile} query={cercaMessaggi}/></p>}</>
+                                  {!!files.length&&<div className="pb-4"><AllegatiMessaggio files={files} companyId={companyId??''} onRiprova={()=>void allegati.refetch()}/></div>}
                                   {nonConsegnato && (
                                     <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400 pr-[4.5rem]">
                                       {motivoMancataConsegna(oggetto, t)}
@@ -802,6 +850,8 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
               )}
             </div>
 
+            {!!allegati.data?.errori.length&&<p role="status" className="border-t px-3 py-1 text-[11px] text-slate-500">{t('Alcuni allegati non sono disponibili.')} <button className="underline" onClick={()=>void allegati.refetch()}>{t('Riprova allegati')}</button></p>}
+            {inviiSistema.isError&&<p role="alert" className="border-t px-3 py-1 text-xs text-amber-700">{t('Alcuni invii del sistema non sono disponibili.')} <button className="underline" onClick={()=>void inviiSistema.refetch()}>{t('Riprova')}</button></p>}
             <ConversazioneComposer
               key={keyOf(selectedItem)}
               entitaTipo={selectedItem.entita_tipo}
@@ -813,9 +863,11 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
         )}
       </section>
 
+      {raccoltaAperta&&selectedItem&&companyId&&<RaccoltaAllegati key={`assets:${selectedKey}`} companyId={companyId} gruppi={gruppiAllegati} onClose={()=>setRaccoltaAperta(false)} onMessaggio={vaiAlMessaggio} loading={allegati.isFetching} error={!!allegati.data?.errori.length||allegati.isError} onRetry={()=>void allegati.refetch()}/>}
+      {selectedPartner&&companyId&&<PartnerDetailPanel key={`details:${selectedPartner.tipo}:${selectedPartner.id}`} persona={selectedPartner} companyId={companyId}/>}
       {/* ═══ Pannello laterale scheda (GHL-style) — fisso da xl in su ═══ */}
       {selectedItem && (
-        <div className="hidden min-h-0 w-72 shrink-0 border-l xl:flex 2xl:w-80">
+        <div className="hidden min-h-0 w-60 shrink-0 border-l xl:flex 2xl:w-72">
           <ContactDetailPanel entitaTipo={selectedItem.entita_tipo} entitaId={selectedItem.entita_id} />
         </div>
       )}
@@ -832,3 +884,6 @@ export default function ConversazioniInbox({ companyIdOverride }: Props = {}) {
     </div>
   );
 }
+
+/** One inbox: native channel history, composer and partner document conversations. */
+export default function ConversazioniInbox(props:Props={}) {return <ConversazioniInboxClassica {...props}/>;}

@@ -6,6 +6,7 @@ import { traduciErrorePostgrest } from "@/lib/userErrorMessage";
 import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import { authStorage } from "./authStorage";
 import { supabaseRequestTimeout } from "./requestTimeout";
+import { creaFetchAuthConRipresa } from "./authFetch";
 import { protectedBankUrl } from "@/lib/finance/protectedBankRequests";
 import { protectedOrderUrl } from "@/lib/orders/protectedOrderRequests";
 import { protectedPhaseUrl } from "@/lib/orders/protectedPhaseRequests";
@@ -52,11 +53,16 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
     }
   }
 
-  return fetch(input, { ...init, signal: controller.signal }).finally(() => {
+  const richiesta = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === '1'
+    ? import('../../../dev/ufficio-locale/trasporto').then(({fetchCopiaLocale}) => fetchCopiaLocale(input, { ...init, signal: controller.signal }, SUPABASE_URL))
+    : fetch(input, { ...init, signal: controller.signal });
+  return richiesta.finally(() => {
     window.clearTimeout(timeoutId);
     removeUpstreamAbortListener?.();
   });
 }
+
+const fetchConRipresaAuth = creaFetchAuthConRipresa(fetchWithTimeout);
 
 function urlDi(input: RequestInfo | URL): string {
   return typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -87,7 +93,7 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
   const projected = protectedBankUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale)), metodo), metodo), metodo);
   const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(projected, init?.method) : projected;
   const input = originale instanceof Request ? new Request(compatible, originale) : compatible;
-  const res = await fetchWithTimeout(input, init);
+  const res = await fetchConRipresaAuth(input, init);
   if (res.ok) return res;
   const url = urlDi(input);
   const eRest = url.includes("/rest/v1/");

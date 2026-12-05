@@ -17,7 +17,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const FornitoreEditor = lazy(() => import("@/components/suppliers/FornitoreEditor").then(m => ({default:m.FornitoreEditor})));
 
-export function OdaFornitoreCard({supplier}: {supplier?: Supplier | null}) {
+export function OdaFornitoreCard({supplier,canEdit=true}: {supplier?: Supplier | null;canEdit?:boolean}) {
   const t = useT();
   const {effectiveCompany} = useAuth();
   const permissions = usePermissions();
@@ -41,7 +41,7 @@ export function OdaFornitoreCard({supplier}: {supplier?: Supplier | null}) {
   };
   const dato = (label:string,value?:string | number | null) => <div><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-0.5 break-words text-sm text-slate-800">{value == null || value === "" ? <span className="text-slate-400">{t("Non indicato")}</span> : value}</dd></div>;
   return <>
-    <QuoteCard title={t("Fornitore")} icon={<Truck className="h-4 w-4" />} action={(permissions.canEditSettingsSuppliers || permissions.canManageSuppliers) && <Button variant="outline" size="sm" onClick={()=>setEditing(true)}><Pencil className="mr-1.5 h-3.5 w-3.5" />{t("Modifica fornitore")}</Button>}>
+    <QuoteCard title={t("Fornitore")} icon={<Truck className="h-4 w-4" />} action={canEdit && (permissions.canEditSettingsSuppliers || permissions.canManageSuppliers) && <Button variant="outline" size="sm" onClick={()=>setEditing(true)}><Pencil className="mr-1.5 h-3.5 w-3.5" />{t("Modifica fornitore")}</Button>}>
       <p className="text-base font-bold text-slate-900">{supplier.name}</p>
       <div className="mt-3 space-y-2 text-sm">
         <p className="flex items-start gap-2"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" /><span className="min-w-0 break-all"><span className="block text-xs text-slate-500">{t("Email per gli ordini")}</span>{recapiti.destinatario.email ? <a className="text-blue-800 hover:underline" href={`mailto:${recapiti.destinatario.email}`}>{recapiti.destinatario.email}</a> : t("Non indicata")}</span></p>
@@ -69,7 +69,7 @@ export function OdaFornitoreCard({supplier}: {supplier?: Supplier | null}) {
         {dato(t("Stato"),supplier.is_active === false ? t("Non attivo") : t("Attivo"))}
         {dato(t("Sito web"),supplier.website)}{dato(t("Categorie"),categorieFornitore(supplier).join(" · "))}{dato(t("Note del fornitore"),supplier.notes)}
       </dl></details>
-      {(permissions.canEditSettingsSuppliers || permissions.canManageSuppliers) && <p className="mt-3 text-xs text-slate-500">{t("La modifica aggiorna l’anagrafica condivisa con Impostazioni → Fornitori.")}</p>}
+      {canEdit && (permissions.canEditSettingsSuppliers || permissions.canManageSuppliers) && <p className="mt-3 text-xs text-slate-500">{t("La modifica aggiorna l’anagrafica condivisa con Impostazioni → Fornitori.")}</p>}
     </QuoteCard>
     {editing && <Suspense fallback={<p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{t("Apertura anagrafica…")}</p>}><FornitoreEditor aperta fornitore={supplier} esteroIniziale={!!supplier.is_foreign} fornitori={[supplier]} categorieEsistenti={categorieFornitore(supplier)} salvataggio={saving} onChiudi={()=>{if (!saving) setEditing(false);}} onSalva={form=>void save(form)} /></Suspense>}
   </>;
