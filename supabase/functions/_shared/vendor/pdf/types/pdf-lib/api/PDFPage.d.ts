@@ -1,0 +1,108 @@
+import { Color } from "./colors.d.ts";
+import PDFDocument from "./PDFDocument.d.ts";
+import PDFEmbeddedPage from "./PDFEmbeddedPage.d.ts";
+import PDFFont from "./PDFFont.d.ts";
+import PDFImage from "./PDFImage.d.ts";
+import { PDFPageDrawCircleOptions, PDFPageDrawEllipseOptions, PDFPageDrawImageOptions, PDFPageDrawLineOptions, PDFPageDrawPageOptions, PDFPageDrawRectangleOptions, PDFPageDrawSquareOptions, PDFPageDrawSVGOptions, PDFPageDrawTextOptions } from "./PDFPageOptions.d.ts";
+import { Rotation } from "./rotations.d.ts";
+import { PDFOperator, PDFPageLeaf, PDFRef } from "../core/index.d.ts";
+export default class PDFPage {
+    static of: (leafNode: PDFPageLeaf, ref: PDFRef, doc: PDFDocument) => PDFPage;
+    static create: (doc: PDFDocument) => PDFPage;
+    readonly node: PDFPageLeaf;
+    readonly ref: PDFRef;
+    readonly doc: PDFDocument;
+    private fontKey?;
+    private font?;
+    private fontSize;
+    private fontColor;
+    private lineHeight;
+    private x;
+    private y;
+    private contentStream?;
+    private contentStreamRef?;
+    private constructor();
+    setRotation(angle: Rotation): void;
+    getRotation(): Rotation;
+    setSize(width: number, height: number): void;
+    setWidth(width: number): void;
+    setHeight(height: number): void;
+    setMediaBox(x: number, y: number, width: number, height: number): void;
+    setCropBox(x: number, y: number, width: number, height: number): void;
+    setBleedBox(x: number, y: number, width: number, height: number): void;
+    setTrimBox(x: number, y: number, width: number, height: number): void;
+    setArtBox(x: number, y: number, width: number, height: number): void;
+    getSize(): {
+        width: number;
+        height: number;
+    };
+    getWidth(): number;
+    getHeight(): number;
+    getMediaBox(): {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    getCropBox(): {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    getBleedBox(): {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    getTrimBox(): {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    getArtBox(): {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    translateContent(x: number, y: number): void;
+    scale(x: number, y: number): void;
+    scaleContent(x: number, y: number): void;
+    scaleAnnotations(x: number, y: number): void;
+    resetPosition(): void;
+    setFont(font: PDFFont): void;
+    setFontSize(fontSize: number): void;
+    setFontColor(fontColor: Color): void;
+    setLineHeight(lineHeight: number): void;
+    getPosition(): {
+        x: number;
+        y: number;
+    };
+    getX(): number;
+    getY(): number;
+    moveTo(x: number, y: number): void;
+    moveDown(yDecrease: number): void;
+    moveUp(yIncrease: number): void;
+    moveLeft(xDecrease: number): void;
+    moveRight(xIncrease: number): void;
+    pushOperators(...operator: PDFOperator[]): void;
+    drawText(text: string, options?: PDFPageDrawTextOptions): void;
+    drawImage(image: PDFImage, options?: PDFPageDrawImageOptions): void;
+    drawPage(embeddedPage: PDFEmbeddedPage, options?: PDFPageDrawPageOptions): void;
+    drawSvgPath(path: string, options?: PDFPageDrawSVGOptions): void;
+    drawLine(options: PDFPageDrawLineOptions): void;
+    drawRectangle(options?: PDFPageDrawRectangleOptions): void;
+    drawSquare(options?: PDFPageDrawSquareOptions): void;
+    drawEllipse(options?: PDFPageDrawEllipseOptions): void;
+    drawCircle(options?: PDFPageDrawCircleOptions): void;
+    private setOrEmbedFont;
+    private getFont;
+    private resetFont;
+    private getContentStream;
+    private createContentStream;
+    private maybeEmbedGraphicsState;
+    private scaleAnnot;
+}

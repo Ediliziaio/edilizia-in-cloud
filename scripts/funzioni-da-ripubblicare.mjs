@@ -24,7 +24,7 @@ import { pathToFileURL } from "node:url";
 const RADICE = "supabase/functions";
 const CODICE_COMUNE = "shared/";
 
-/** Tutti i file .ts sotto una cartella. */
+/** Runtime modules, including compact vendored ESM, below a directory. */
 function fileTs(cartella) {
   const trovati = [];
   const gira = (dir) => {
@@ -33,7 +33,7 @@ function fileTs(cartella) {
     for (const v of voci) {
       const p = join(dir, v);
       if (statSync(p).isDirectory()) gira(p);
-      else if (v.endsWith(".ts")) trovati.push(p);
+      else if (/\.(?:ts|mjs|js)$/.test(v)) trovati.push(p);
     }
   };
   gira(cartella);
@@ -114,6 +114,7 @@ export function funzioniDaRipubblicare(fileCambiati) {
     try { statistica = statSync(join(RADICE, cartella)); } catch { continue; }
     if (!statistica.isDirectory()) continue;
     const usa = fileTs(join(RADICE, cartella))
+      .concat(["deno.json", "deno.jsonc", "import_map.json"].map(n => join(RADICE, cartella, n)))
       .some((f) => importati(f).some((dip) => librerieCambiate.has(dip)));
     if (usa) dirette.add(cartella);
   }

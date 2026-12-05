@@ -190,7 +190,7 @@ Deno.serve(async req => {
           const {data:file,error:downloadError}=await admin.storage.from("variation-template-files").download(source.storage_path);
           if(downloadError||!file||file.size!==source.file_size||file.size>10*1024*1024)throw new Error("Allegato non disponibile o incompleto");
           const fileBytes=await file.arrayBuffer();
-          const {PDFDocument}=await import("npm:pdf-lib@1.17.1");await PDFDocument.load(fileBytes,{ignoreEncryption:false});
+          const {PDFDocument}=await import("../_shared/vendor/pdf/pdfLib.mjs");await PDFDocument.load(fileBytes,{ignoreEncryption:false});
           const id=crypto.randomUUID(),filePath=`${prefix}${id}.pdf`;
           const uploaded=await admin.storage.from(bucket).upload(filePath,fileBytes,{contentType:"application/pdf",upsert:false});
           if(uploaded.error)throw new Error("Caricamento dell'allegato non riuscito");uploads.push(filePath);
@@ -214,7 +214,7 @@ Deno.serve(async req => {
       const binary=atob(body.file_base64);
       if(binary.length<5||binary.length>10*1024*1024||!binary.startsWith("%PDF-"))return errorResponse("Carica un PDF valido fino a 10 MB",422,cors);
       const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-      const {PDFDocument}=await import("npm:pdf-lib@1.17.1");await PDFDocument.load(bytes,{ignoreEncryption:false});
+      const {PDFDocument}=await import("../_shared/vendor/pdf/pdfLib.mjs");await PDFDocument.load(bytes,{ignoreEncryption:false});
       const path=`${scope.company}/${scope.order}/${scope.id}/evidence/${body.evidence_id}.pdf`,hash=await sha(bytes);
       const {data:existing,error:receiptError}=await admin.from("order_variation_evidence").select("*").eq("id",body.evidence_id).eq("variation_id",scope.id).eq("company_id",scope.company).maybeSingle();
       if(receiptError)throw new Error("Esito precedente non verificabile");

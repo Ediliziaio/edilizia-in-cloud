@@ -34,6 +34,52 @@ env:
   SUPABASE_PROJECT_ID: rsbrguhkodgnqfomrevo
 
 jobs:
+  edge-pdf-packages:
+    name: Compact Edge PDF / parity and real upload budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: '1.4.4'
+      - name: Install Bun if GitHub download fails
+        if: steps.bun.outcome == 'failure'
+        run: npm install --global bun@1.4.4
+      - run: bun install --frozen-lockfile
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - name: Verify pinned vendor reproducibility and deployment dependency graph
+        run: |
+          node scripts/build-edge-pdf-vendor.mjs --verify
+          node --test scripts/tests/edgePdfDeployment.test.mjs
+          bunx vitest run src/test/logic/funzioniDaRipubblicare.test.ts --maxWorkers=2
+          node node_modules/typescript/lib/tsc.js -p scripts/fixtures/edge-pdf/tsconfig.json
+      - name: Native synthetic PDF regression and byte parity
+        run: node scripts/test-edge-pdf-runtime.mjs
+      - name: Check actual runtime entrypoints against frozen locks
+        run: |
+          DENO_NO_PACKAGE_JSON=1 deno check --frozen --config supabase/functions/genera-pos/deno.json supabase/functions/genera-pos/index.ts
+          DENO_NO_PACKAGE_JSON=1 deno check --frozen --config supabase/functions/genera-verbale-sal-sub/deno.json supabase/functions/genera-verbale-sal-sub/index.ts
+      - name: Enforce real compressed ESZIP upload budget before deployment
+        run: node scripts/qa-edge-bundle-budget.mjs work/pdf-bundle-budget.json genera-pos genera-verbale-sal-sub ddt-documenti-processa variante-commessa firma-odv-webhook whatsapp-ai-processor
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edge-pdf-package-budget
+          path: work/pdf-bundle-budget.json
+          if-no-files-found: warn
+          retention-days: 7
   programmazione:
     name: Scheduling, Campo and notification authorization regression
     runs-on: ubuntu-24.04
@@ -1876,7 +1922,7 @@ jobs:
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
-    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container, programmazione]
+    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container, programmazione, edge-pdf-packages]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -1916,7 +1962,7 @@ jobs:
     runs-on: ubuntu-latest
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
-    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, programmazione]
+    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, programmazione, edge-pdf-packages]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

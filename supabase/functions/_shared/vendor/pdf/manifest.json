@@ -1,0 +1,578 @@
+{
+  "pdfjs": {
+    "version": "4.0.379",
+    "integrity": "sha512-6H0Gv1nna+wmrr3CakaKlZ4rbrL8hvGIFAgg4YcoFuGC0HC4B2DVjXEGTFjJEjLlf8nYi3C3/MYRcM5bNx0elA=="
+  },
+  "libraries": [
+    {
+      "name": "pdfmake",
+      "version": "0.3.9",
+      "file": "pdfMake.mjs"
+    },
+    {
+      "name": "pdfmake",
+      "version": "0.3.9",
+      "file": "pdfFonts.mjs"
+    },
+    {
+      "name": "fontkit",
+      "version": "2.0.4",
+      "file": "fontkit.mjs"
+    },
+    {
+      "name": "pdf-lib",
+      "version": "1.17.1",
+      "file": "pdfLib.mjs"
+    }
+  ],
+  "files": {
+    "pdfjs/pdf.mjs": {
+      "bytes": 749226,
+      "sha256": "e48b0b13fa09f59092dc48240f639e812bc9f19d5edc7c29b5aff0b088e49131"
+    },
+    "pdfjs/pdf.worker.mjs": {
+      "bytes": 2014542,
+      "sha256": "4dbdd0a0562007c503ea44850f184ef867b2d5be767d0e6ed4bff1b34fb768d8"
+    },
+    "pdfjs/LICENSE": {
+      "bytes": 10174,
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    "pdfMake.mjs": {
+      "bytes": 1031668,
+      "sha256": "8b748200378e042973745e6b87933c7c1822b45bfb42fa36e4b6324cedb56866"
+    },
+    "pdfFonts.mjs": {
+      "bytes": 855195,
+      "sha256": "f8b8100accfed35192f922e97359661d75f35973210ebe40098b9a6bbddd1e0a"
+    },
+    "fontkit.mjs": {
+      "bytes": 365813,
+      "sha256": "71f7f25c91c5872b0c5277ed707a91405c6378dd24005094e629ab4879a297e2"
+    },
+    "pdfLib.mjs": {
+      "bytes": 532529,
+      "sha256": "6b9ac0889ed3d5f550637c3f709248513de39bf95b95942ddc487cb75c4455b6"
+    },
+    "types/pdf-lib/core/document/PDFHeader.d.ts": {
+      "bytes": 319,
+      "sha256": "70ecaa4f1fbccc0635bd57be3474aeaeb03df99b649d3a7910984fbd25fa6d70"
+    },
+    "types/pdf-lib/core/objects/PDFBool.d.ts": {
+      "bytes": 398,
+      "sha256": "48bbb8ded648251d7e829d973ffdb99f520b32b3eb55fc3bc58582021948ac38"
+    },
+    "types/pdf-lib/core/objects/PDFHexString.d.ts": {
+      "bytes": 524,
+      "sha256": "6b60572d7486942cb1a94072fee4467c75d3ffc43b4ffa5c092221876c2d37b4"
+    },
+    "types/pdf-lib/core/objects/PDFName.d.ts": {
+      "bytes": 1398,
+      "sha256": "6e7e5e8feba237d282d52222b1715584bdd24bdb16aa0603cfdac23b3a7332d3"
+    },
+    "types/pdf-lib/core/objects/PDFNull.d.ts": {
+      "bytes": 300,
+      "sha256": "1d25d7f7c087e81dba6a7e38fddda4d3be1cc146b1c9926fd1a9b557127852e3"
+    },
+    "types/pdf-lib/core/objects/PDFNumber.d.ts": {
+      "bytes": 437,
+      "sha256": "08ec0b031490a215b89b7713b1b76bb1202db442e5c6e4e53c491fee0405827a"
+    },
+    "types/pdf-lib/core/objects/PDFRef.d.ts": {
+      "bytes": 446,
+      "sha256": "8488903e6134807e09deb4a15a632d6a120714272269b8f6e8fffef91a6caa16"
+    },
+    "types/pdf-lib/core/objects/PDFStream.d.ts": {
+      "bytes": 535,
+      "sha256": "994f3e6cce622a21e20005d6428f54a24eea6617b878f5160f74dde333b0a169"
+    },
+    "types/pdf-lib/core/objects/PDFString.d.ts": {
+      "bytes": 501,
+      "sha256": "8f1e0c88cfb11f510198a62cf22f02d64174e75cd4ff2e740a04040f85cb7f44"
+    },
+    "types/pdf-lib/core/objects/PDFDict.d.ts": {
+      "bytes": 3512,
+      "sha256": "eb9d7d607e75002110822c85cf1d014faa665dc7d33c3314065906414801f21c"
+    },
+    "types/pdf-lib/core/objects/PDFRawStream.d.ts": {
+      "bytes": 509,
+      "sha256": "c448de2375cd4dba1ef79f0ca1d56c270d5cf9fcbcb9cfa8e2a40581ae3bce58"
+    },
+    "types/pdf-lib/core/objects/PDFArray.d.ts": {
+      "bytes": 3152,
+      "sha256": "0cc5a79a6e80b15163ade676801594826d6fcd72c4a5350523becd36d550411a"
+    },
+    "types/pdf-lib/core/operators/PDFOperatorNames.d.ts": {
+      "bytes": 2154,
+      "sha256": "79ecb80c26ac8a35952c61b1d3a175d2ab7ed0eea0b4603e6d52106206a5354d"
+    },
+    "types/pdf-lib/core/operators/PDFOperator.d.ts": {
+      "bytes": 853,
+      "sha256": "b0a19ade0e44a8cc72f8c654a0e2f0236abd7eff2a6ba4fddf210169aa2f3a93"
+    },
+    "types/pdf-lib/utils/arrays.d.ts": {
+      "bytes": 1036,
+      "sha256": "8fa04ff61764daa514a4362470f303b637bbbf2c13cf586a0e5e986a243666cf"
+    },
+    "types/pdf-lib/utils/async.d.ts": {
+      "bytes": 55,
+      "sha256": "6e0806ea9fbfd390affbe625c40536d6634ea7ff5e3701751e06044209e854f2"
+    },
+    "types/pdf-lib/utils/strings.d.ts": {
+      "bytes": 1605,
+      "sha256": "b72255c837e2d6ac7d23996c6a414e56a660cd3daa45501d16c5e13f14384203"
+    },
+    "types/pdf-lib/utils/unicode.d.ts": {
+      "bytes": 603,
+      "sha256": "ea208250cddfc0a12d4c52e4ae0e4f055f6612b50ddbd80aeeea633602c1c6d0"
+    },
+    "types/pdf-lib/utils/numbers.d.ts": {
+      "bytes": 177,
+      "sha256": "94557e380380a17069bcb4e13acec15122bd87387061693d035afb5fcb629cdd"
+    },
+    "types/pdf-lib/utils/errors.d.ts": {
+      "bytes": 52,
+      "sha256": "65f0e217641c500bfc93f2c18ebf6597ab1b50c8e760ed6a9de040223aa4f621"
+    },
+    "types/pdf-lib/utils/base64.d.ts": {
+      "bytes": 218,
+      "sha256": "c3238d572338af9ecafaaaf02db0af6eba14906eda7769d361be73e7d7feadf0"
+    },
+    "types/standard-fonts/Font.d.ts": {
+      "bytes": 2172,
+      "sha256": "14ccf962f6b4a494c8ad56eea5db7c9f1cc6dfb8b720ffe5e618478c3be956d4"
+    },
+    "types/standard-fonts/Encoding.d.ts": {
+      "bytes": 791,
+      "sha256": "34fc6e5a86ea79aa35d999844de4caf0705ecfccb6a861a21d14fc5d5cad425d"
+    },
+    "types/standard-fonts/index.d.ts": {
+      "bytes": 62,
+      "sha256": "2551aa7554cd376531423f179e4c7356a34b2599111460961255f03ce46f8db9"
+    },
+    "types/pdf-lib/utils/objects.d.ts": {
+      "bytes": 440,
+      "sha256": "756f628689308c65f397d9ff97e8c063c0b79844af7c056e8f76b3452bfd1fd8"
+    },
+    "types/pdf-lib/utils/validators.d.ts": {
+      "bytes": 1999,
+      "sha256": "51f550d901f1cd45cd8b0452cc41ab4d6a40b96832c75e40fd8a07ff7aa63456"
+    },
+    "types/pdf-lib/utils/pdfDocEncoding.d.ts": {
+      "bytes": 74,
+      "sha256": "3da35a6a5fafbfc5153d71f776bfb337f0a3d8f4fc1e4b937ec4505e1d77da4a"
+    },
+    "types/pdf-lib/utils/Cache.d.ts": {
+      "bytes": 273,
+      "sha256": "238d23aea1e50633049a1e1dfcad19a44e5a36304d88f7e13bbc9fca51630682"
+    },
+    "types/pdf-lib/utils/index.d.ts": {
+      "bytes": 374,
+      "sha256": "199b759ed2c9545657249a50383b4b7707bcd8c626f254b5433fe2deb8b0a434"
+    },
+    "types/pdf-lib/core/structures/PDFFlateStream.d.ts": {
+      "bytes": 515,
+      "sha256": "6f6a16dd3cb2dd65632d9972ee97cf5c484e803d259554646b1ca1ad98d0e563"
+    },
+    "types/pdf-lib/core/structures/PDFContentStream.d.ts": {
+      "bytes": 656,
+      "sha256": "38c531e7e57ee930a41c9c4d35a95d42790b1dc6b7ce0b1f73784eb6cc21f835"
+    },
+    "types/pdf-lib/utils/rng.d.ts": {
+      "bytes": 153,
+      "sha256": "f9e25b0e08ad3179ea1b65d72d6bf7f32f58016bc9ba1111025065c6f4cd3b02"
+    },
+    "types/pdf-lib/core/PDFContext.d.ts": {
+      "bytes": 4279,
+      "sha256": "3042db48d46c802fd7c6e5299ede9134809038a2b82dcddfb4be65d909c8812a"
+    },
+    "types/pdf-lib/core/objects/PDFObject.d.ts": {
+      "bytes": 260,
+      "sha256": "5a2e3930d8de332ff767c3f92cd27e38e95dc91315e778e58d5175d070273c9e"
+    },
+    "types/pdf-lib/core/errors.d.ts": {
+      "bytes": 3080,
+      "sha256": "c2cca6d28d60d99d806158893bc31f437eab32691854b857acc39dce5d4de072"
+    },
+    "types/pdf-lib/core/syntax/CharCodes.d.ts": {
+      "bytes": 981,
+      "sha256": "518738b3a3a3b534b029df35db29a31ab3dd0f150597ad53ecbc70b2a43c14c8"
+    },
+    "types/pdf-lib/core/PDFObjectCopier.d.ts": {
+      "bytes": 538,
+      "sha256": "0b60c80a98fa3e5ace055fd31b4b0db115eb6de24185a1f933f890235cc426c2"
+    },
+    "types/pdf-lib/core/document/PDFCrossRefSection.d.ts": {
+      "bytes": 724,
+      "sha256": "c305658aa63f044bfb2c545619077a54d50678234edfbd4bc43f14684b6b094a"
+    },
+    "types/pdf-lib/core/document/PDFTrailer.d.ts": {
+      "bytes": 307,
+      "sha256": "fbbf6cf39dda76c57cbe0fecd9998718f07285123da7e30777955a681eff6c20"
+    },
+    "types/pdf-lib/core/document/PDFTrailerDict.d.ts": {
+      "bytes": 330,
+      "sha256": "7b611fdf8b94f8aa0dcc8f987969d87b1e343d2d3e938d492feed40d40bc8b18"
+    },
+    "types/pdf-lib/core/writers/PDFWriter.d.ts": {
+      "bytes": 1306,
+      "sha256": "e977c37a56bfe8acc7589502c62602e077bb7098158f97cb36d38f8ebe325d3b"
+    },
+    "types/pdf-lib/core/writers/PDFStreamWriter.d.ts": {
+      "bytes": 829,
+      "sha256": "c79c64bd3292251ccd8289a0642fdd66c0c7a0b6806d3e2f7975a771e2d552b4"
+    },
+    "types/pdf-lib/core/embedders/StandardFontEmbedder.d.ts": {
+      "bytes": 999,
+      "sha256": "5ff6bebfc20a7510e9704f5f55da11966f477180dff909b083953c7759f18cc4"
+    },
+    "types/pdf-lib/types/fontkit.d.ts": {
+      "bytes": 8344,
+      "sha256": "63da90eb1c8f82a8782b65d44fbcd37001d20b1c1fdad0bd208b54cea9f78846"
+    },
+    "types/pdf-lib/core/embedders/CustomFontEmbedder.d.ts": {
+      "bytes": 1783,
+      "sha256": "2f2bd131addb33caf55d9c16fdf1f7437d9f67a24d9a83d98e8afaad469dda6c"
+    },
+    "types/pdf-lib/core/embedders/CustomFontSubsetEmbedder.d.ts": {
+      "bytes": 738,
+      "sha256": "025831a9b134440307d17e81b9c1d60fdd4e1197fc253dd486ed1972aae004d4"
+    },
+    "types/pdf-lib/core/embedders/FileEmbedder.d.ts": {
+      "bytes": 913,
+      "sha256": "81c923f7fbac8cc40481af071e390223a1f2fd2b5861d0f5a0bd9c39bd7fc47d"
+    },
+    "types/pdf-lib/core/embedders/JpegEmbedder.d.ts": {
+      "bytes": 596,
+      "sha256": "553574b9321ba61359b37d1f1ed5b0f09b2a465bc816c6d10fd664019a48e922"
+    },
+    "types/pdf-lib/core/embedders/PngEmbedder.d.ts": {
+      "bytes": 503,
+      "sha256": "d3cb60512d24d14ff81628d102c3707ce4228369062ab59ed4366bcbceac9168"
+    },
+    "types/pdf-lib/core/structures/PDFPageTree.d.ts": {
+      "bytes": 1083,
+      "sha256": "491900b45774c242d26e7ee8ed650c9b2c4ea265c0759a02c77efa17731e04ab"
+    },
+    "types/pdf-lib/core/structures/PDFPageLeaf.d.ts": {
+      "bytes": 2408,
+      "sha256": "978f5cb7e51fcfc558034c654fa6c3fd6d11b4645d908aaafb5c0cb4ab899c56"
+    },
+    "types/pdf-lib/types/matrix.d.ts": {
+      "bytes": 178,
+      "sha256": "1891e19d88e8b896317bad6e95feb3bed9fd8a751f420d03d9019f5d4d1d5b81"
+    },
+    "types/pdf-lib/core/embedders/PDFPageEmbedder.d.ts": {
+      "bytes": 839,
+      "sha256": "522952d2b9523300550c49aa53026ec63c2c7ca29f74c2dc54d9a0e79c248f60"
+    },
+    "types/pdf-lib/core/interactive/ViewerPreferences.d.ts": {
+      "bytes": 3192,
+      "sha256": "d738a5364031db4c560e6bafc28ee2f7ebd75e0cdbed0a2831fd86cd6ba1ac5d"
+    },
+    "types/pdf-lib/core/objects/PDFInvalidObject.d.ts": {
+      "bytes": 382,
+      "sha256": "45c9adb7599ef762b45b2be9a07bab2e66b27dd55f0aa903c320442ddaf27759"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroField.d.ts": {
+      "bytes": 1520,
+      "sha256": "531b1589a56522c3ab5e075da5dc4032ca4bf65426b81b686b63c7f3fed82bfb"
+    },
+    "types/pdf-lib/core/annotation/BorderStyle.d.ts": {
+      "bytes": 382,
+      "sha256": "003a66f9a2b35717b2b045be3cf6df75fd11f41ad8ee7bfb9e243727724afafb"
+    },
+    "types/pdf-lib/core/annotation/PDFAnnotation.d.ts": {
+      "bytes": 1649,
+      "sha256": "7196fdf6911eb06c9ee37546fb217d9739fafb2d0a64b0069681b40b129dc46d"
+    },
+    "types/pdf-lib/core/annotation/AppearanceCharacteristics.d.ts": {
+      "bytes": 1199,
+      "sha256": "7b66604ffbb4f5d9f875d911b871c4ed58201222f51586938298fe186abeb310"
+    },
+    "types/pdf-lib/core/annotation/PDFWidgetAnnotation.d.ts": {
+      "bytes": 1244,
+      "sha256": "7fcf791e570ff470b81b642283daceea228a65d95a2c4ac98bd4665036db1327"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroTerminal.d.ts": {
+      "bytes": 641,
+      "sha256": "e37dfc22c1db6599c5d27bcb6a3ab15c9b605d464834f743e157d23f9a0e2b36"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroButton.d.ts": {
+      "bytes": 863,
+      "sha256": "d6ae5eaf9367b1d4d7a47de15281231a7fce70e0690ae2c3d85e97286e6d2341"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroCheckBox.d.ts": {
+      "bytes": 553,
+      "sha256": "7edfa249de19753789671bdd12418917ffe30d6ebde7d67793c6796c889c9f28"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroChoice.d.ts": {
+      "bytes": 841,
+      "sha256": "df3cf1cd613b4efed46b53dadd09bdc92aac8a85f8ebebc1f704889972b22df9"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroComboBox.d.ts": {
+      "bytes": 406,
+      "sha256": "5f89aca6c45afb94edd306ba05664c4db99e1abc837e263b3fe1fc04622ef0f4"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroForm.d.ts": {
+      "bytes": 765,
+      "sha256": "18283f33433899e6092e2825530de5bf2b52f10d332dc33077c11e4a23932a70"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroListBox.d.ts": {
+      "bytes": 402,
+      "sha256": "e06c9bcef616f9c208ebf267c77dec5bd2c1545e539b324b9813c6e544eb4f24"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroNonTerminal.d.ts": {
+      "bytes": 542,
+      "sha256": "01d41f79b12904cb6d717d938c3017c3cf600bac308a617b80f14cf31ce235aa"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroPushButton.d.ts": {
+      "bytes": 414,
+      "sha256": "29deb0da0ae124101770a8da27fe6ec33df5a7f7330fd63aa8c55404bfad2eb4"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroRadioButton.d.ts": {
+      "bytes": 556,
+      "sha256": "ce9727a9c0f9a420a9d4bac48455d0577dbbe5eaac11beabcef146a1ef377987"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroSignature.d.ts": {
+      "bytes": 309,
+      "sha256": "c96cb942040a5c19540e8f29101f66387ce45c70af4f33b64dd0431a2c372104"
+    },
+    "types/pdf-lib/core/acroform/PDFAcroText.d.ts": {
+      "bytes": 951,
+      "sha256": "59740c53b216dc0e021136e555e995ead672d290898c3ae3225857538417eeaa"
+    },
+    "types/pdf-lib/core/acroform/flags.d.ts": {
+      "bytes": 460,
+      "sha256": "43bea6f29a1bbf58514b0a9c0072a0fe29198703870c3460130308e74dadff1f"
+    },
+    "types/pdf-lib/core/acroform/utils.d.ts": {
+      "bytes": 391,
+      "sha256": "741bd4e44cc6eabbc530a36299b7aa86636f87af5470124f8cd7dc50bdeb4812"
+    },
+    "types/pdf-lib/core/acroform/index.d.ts": {
+      "bytes": 943,
+      "sha256": "df62f0665ee6fc1de4032d6fa2c177db3403c35f5ab7f0a7b35306b35cc89519"
+    },
+    "types/pdf-lib/core/structures/PDFCatalog.d.ts": {
+      "bytes": 981,
+      "sha256": "8cc6505fac2a78148154bc63e53d8846aeaab63c364c92c5a3eb35e396dd6610"
+    },
+    "types/pdf-lib/core/structures/PDFCrossRefStream.d.ts": {
+      "bytes": 1719,
+      "sha256": "569b02a59f5458e5b363bd7bc755a0558f918d331d7ab47e9855e5205ad20e25"
+    },
+    "types/pdf-lib/core/structures/PDFObjectStream.d.ts": {
+      "bytes": 856,
+      "sha256": "acd4b36a7fe644a8512c600bd8e988dfd0caad2d0528f9ed42fee2251334f0cc"
+    },
+    "types/pdf-lib/core/parser/ByteStream.d.ts": {
+      "bytes": 760,
+      "sha256": "355abd0735f7c3ed407250752fb221ccb900ed31c0f14dc5f1cf4c2611af8489"
+    },
+    "types/pdf-lib/core/parser/BaseParser.d.ts": {
+      "bytes": 534,
+      "sha256": "77cba27a7da4cc743a2384e4678699d6b41eddab8ba00a5305f13db11e323544"
+    },
+    "types/pdf-lib/core/parser/PDFObjectParser.d.ts": {
+      "bytes": 1471,
+      "sha256": "f769d6866d51eedefc363b316c62d764c8e591de90569853a185e6de7bd93731"
+    },
+    "types/pdf-lib/core/parser/PDFObjectStreamParser.d.ts": {
+      "bytes": 629,
+      "sha256": "c0550e1fee8237d1af1b4c896b15b5d6d5231e98ee98f22b738ef03b45d50b3b"
+    },
+    "types/pdf-lib/core/parser/PDFParser.d.ts": {
+      "bytes": 1134,
+      "sha256": "37c981a3a20a8720f73030ff9d7469b36efb7274ee54803f40c6c6a804899de3"
+    },
+    "types/pdf-lib/core/parser/PDFXRefStreamParser.d.ts": {
+      "bytes": 643,
+      "sha256": "be4b67c4cb34504e1f98e59f0127e158cd22ec7dfe46abe2ee91fc023346b6d8"
+    },
+    "types/pdf-lib/core/streams/Stream.d.ts": {
+      "bytes": 1145,
+      "sha256": "72aa0061ccfff2f4af76bc1b2dd1e749981d88bcb0efec93cdb867986d78a5e5"
+    },
+    "types/pdf-lib/core/streams/decode.d.ts": {
+      "bytes": 192,
+      "sha256": "d36812454f31ad1f47487aa38c78115073714e906eca668e1cb3bd9e9b5b4d07"
+    },
+    "types/pdf-lib/core/annotation/flags.d.ts": {
+      "bytes": 179,
+      "sha256": "f2227ea799814e943d310e3a7c1359a89ecb0eba6379a7b077c1e88da8cb2268"
+    },
+    "types/pdf-lib/core/annotation/index.d.ts": {
+      "bytes": 261,
+      "sha256": "38eb4a8bc91f01be87c833c732a850f7456c85ee7e2ccb176c72d6fc8a48a40c"
+    },
+    "types/pdf-lib/core/index.d.ts": {
+      "bytes": 3399,
+      "sha256": "7ad055bfd18c6b9eab6bc22545e4df08b0e10c474d101b66643ac0a9de8bb231"
+    },
+    "types/pdf-lib/api/Embeddable.d.ts": {
+      "bytes": 72,
+      "sha256": "fcd8c49099fe5b549895b69ad7ddeb9aaf1b5b087ad47e17bd523e6f613e0d75"
+    },
+    "types/pdf-lib/api/PDFEmbeddedPage.d.ts": {
+      "bytes": 689,
+      "sha256": "7d2b06ffbd3ad735f998408b28d739b6a32aea5029ced411611bf5f3357014ab"
+    },
+    "types/pdf-lib/api/PDFImage.d.ts": {
+      "bytes": 835,
+      "sha256": "321cb97e1cc0c03f9107c4e0fa99f9bcc63cd175192f3f20d1fa82618280005d"
+    },
+    "types/pdf-lib/api/colors.d.ts": {
+      "bytes": 1116,
+      "sha256": "dde86a12648762b38afc30389d3512ac26072d32e3c0694455731e2072fecd2e"
+    },
+    "types/pdf-lib/api/rotations.d.ts": {
+      "bytes": 1181,
+      "sha256": "b7f642770a86821f4f9ddedbe934cf42e9d46fcd5b91623dbe7ce3b4997221ea"
+    },
+    "types/pdf-lib/api/operators.d.ts": {
+      "bytes": 5551,
+      "sha256": "35ef3bd142c926566482ccf8d4c1883b27d5710648698c4f90c4c5048956c6dc"
+    },
+    "types/pdf-lib/api/PDFPageOptions.d.ts": {
+      "bytes": 3617,
+      "sha256": "27b290a88b7eda8847756fab65918ac95d3144168a36ebf27f9ebdf5eafb9a72"
+    },
+    "types/pdf-lib/api/PDFPage.d.ts": {
+      "bytes": 3842,
+      "sha256": "98aa903bee746640388c3afbdc74e21ed06039fa55574f212046f34fdc842a10"
+    },
+    "types/pdf-lib/api/image/alignment.d.ts": {
+      "bytes": 83,
+      "sha256": "cacc558b953e367ac34725c97edaa3932be29e981cd1afd3ab578901e9738265"
+    },
+    "types/pdf-lib/api/image/index.d.ts": {
+      "bytes": 34,
+      "sha256": "f9bad6e9131e04a56a37ccd44b69aec3520915f9d65176820030e366f48f1f56"
+    },
+    "types/pdf-lib/api/form/PDFField.d.ts": {
+      "bytes": 2592,
+      "sha256": "4fe01abe8c1e7119fefd11bca4c37d0cf9cd1b9db86c56727afde871dc1c201e"
+    },
+    "types/pdf-lib/api/form/PDFButton.d.ts": {
+      "bytes": 1042,
+      "sha256": "e95230bde687611a1805c3bff3cefbebd7710a424ad3172457dab09f3ed272f5"
+    },
+    "types/pdf-lib/api/form/PDFCheckBox.d.ts": {
+      "bytes": 820,
+      "sha256": "7f2c658117e5362d81b0ce673716cbf4c59e2fcbf24cffeccfb7fad3c249911f"
+    },
+    "types/pdf-lib/api/form/PDFDropdown.d.ts": {
+      "bytes": 1544,
+      "sha256": "7d9d60e427531dfc24d6dc4318af8c8d637e53a54034b9db9b6c0a8a9753a8dd"
+    },
+    "types/pdf-lib/api/form/PDFOptionList.d.ts": {
+      "bytes": 1366,
+      "sha256": "20dfbcb2288c7feeb0dac1a39814cf652d5beaa82f248b2665412f7db608cd24"
+    },
+    "types/pdf-lib/api/form/PDFRadioGroup.d.ts": {
+      "bytes": 1116,
+      "sha256": "f8bfbdb0f5f3f477d8ce2611d6a38025d35860407269343f1774d3a9bb6a15cd"
+    },
+    "types/pdf-lib/api/form/PDFSignature.d.ts": {
+      "bytes": 413,
+      "sha256": "cc8ea615ee40af3017cf5868a4c2b81eb22a4b9c266a7f24545747c3dceec49f"
+    },
+    "types/pdf-lib/api/text/alignment.d.ts": {
+      "bytes": 82,
+      "sha256": "ae35f0b6967a8cedbc5ec11dbdfd936cc003fd2093c127b3f861a6478cae92b8"
+    },
+    "types/pdf-lib/api/form/PDFTextField.d.ts": {
+      "bytes": 1897,
+      "sha256": "7d5b53937f36902d6c953670fbfa30a9c870ed728d2944cf9bba6dd3c00b028a"
+    },
+    "types/pdf-lib/api/form/PDFForm.d.ts": {
+      "bytes": 2096,
+      "sha256": "31dda4bb228087431dae677b6124488d62bd40253b247d6088e8244b84eaf9eb"
+    },
+    "types/pdf-lib/api/StandardFonts.d.ts": {
+      "bytes": 558,
+      "sha256": "8ab8d8b53701e8310293a6869d63186053d930b8cd08d385d5f1b395821d6508"
+    },
+    "types/pdf-lib/api/PDFDocumentOptions.d.ts": {
+      "bytes": 997,
+      "sha256": "a55ce7cb3bc8d516698f211f919c7bee2a7d148f95eaa2ab992de5a1bb9e8742"
+    },
+    "types/pdf-lib/api/PDFDocument.d.ts": {
+      "bytes": 3864,
+      "sha256": "27a877a0bd4584aa19be8827e1e1285286e8582e7b81659113cb904bdf25c71b"
+    },
+    "types/pdf-lib/api/PDFFont.d.ts": {
+      "bytes": 865,
+      "sha256": "b5a914c3a04b109e0e4677f4b40b6499e43c6424e4882a96a8363d595ea9ed27"
+    },
+    "types/pdf-lib/api/form/appearances.d.ts": {
+      "bytes": 2869,
+      "sha256": "c1b81f733a78b5a90a1ab96903e41fcff71f0794a8f3a2e6d27292b8127905d1"
+    },
+    "types/pdf-lib/api/form/index.d.ts": {
+      "bytes": 579,
+      "sha256": "bc206a3ebb8f8b612599bf0abf2db5592f2a46c398daa6a7f8d3f2b363fc9b37"
+    },
+    "types/pdf-lib/api/text/layout.d.ts": {
+      "bytes": 1610,
+      "sha256": "758d5bb913539c0655940b008df236605530fe767cfaf2ee72735881949c68f6"
+    },
+    "types/pdf-lib/api/text/index.d.ts": {
+      "bytes": 65,
+      "sha256": "19270349b32ecf940f9bb44ce3012a2df50b288b8a3a57ebc6b2076e1a95fd3e"
+    },
+    "types/pdf-lib/api/errors.d.ts": {
+      "bytes": 1403,
+      "sha256": "f741c2bea2e69f19b0a08b2bbd764d3be011caa0584cf057d62c17e02b481e33"
+    },
+    "types/pdf-lib/api/objects.d.ts": {
+      "bytes": 268,
+      "sha256": "7d88f36f8e7f3e30f67511ac9e5ae8b852f77372801f90367b3b5aaabc635f4c"
+    },
+    "types/pdf-lib/api/operations.d.ts": {
+      "bytes": 6520,
+      "sha256": "e31f825dc70c39a9754629dc1dac5bc3208ba2893120ec26664f534009f23a83"
+    },
+    "types/pdf-lib/api/sizes.d.ts": {
+      "bytes": 2483,
+      "sha256": "2179f28715267d8174168604bf48d656611f449d289bb6e72051f3d86133c62c"
+    },
+    "types/pdf-lib/core/embedders/JavaScriptEmbedder.d.ts": {
+      "bytes": 397,
+      "sha256": "078091e375874916c2283fba677de35e14825f3ba63849cd74d9794a21ad7ead"
+    },
+    "types/pdf-lib/api/PDFJavaScript.d.ts": {
+      "bytes": 539,
+      "sha256": "0ce442242e4253558016f274b0b7bb3a7a09544604390cdf63a667287f0e9c1c"
+    },
+    "types/pdf-lib/api/index.d.ts": {
+      "bytes": 868,
+      "sha256": "7e507886de87942c6a88f171c2530645d6805f0ec9d4c1e87598a58e11aa101c"
+    },
+    "types/pdf-lib/types/index.d.ts": {
+      "bytes": 54,
+      "sha256": "913cad46e22933016c44a8f6e1de8cadda8a9af6e38bd2e407395ca26168c38a"
+    },
+    "types/pdf-lib/index.d.ts": {
+      "bytes": 141,
+      "sha256": "28d82b7bce9188f8ad78983bba8db9b7020a431a5fe48d3da92b83e763fe8b2b"
+    },
+    "pdfLib.d.mts": {
+      "bytes": 44,
+      "sha256": "1469fd49efa062ec804d7d3605b3b09f0b3b1f1ce642b39ad9c0ed1480c78263"
+    },
+    "pdfjs/pdf.d.mts": {
+      "bytes": 473,
+      "sha256": "14e12ded1275576dd065073bf3b726f80fd91745114876baa82fb41b03642344"
+    },
+    "pdfjs/pdf.worker.d.mts": {
+      "bytes": 44,
+      "sha256": "01f9d942c3e75050f53af0d831c4d07e334489d955b7a7597548096e4d5c3917"
+    },
+    "LICENSES.txt": {
+      "bytes": 25322,
+      "sha256": "5d107f168da62e66565f43a8abf9a7bfbb1f1890fdc3c778998137de134c8f87"
+    }
+  }
+}
