@@ -23,7 +23,7 @@ BEGIN
  END LOOP;
  FOR r IN SELECT *FROM(VALUES
 ('private.fattura_conto_generale_guard()','88efc1812d487e3d3ddf19c2083d1cf5','trigger'::regtype,'v'::"char",false,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
-('private.fattura_conto_generale_contesto(uuid,uuid,boolean)','07209b2058d60d59093fcd6f8244ad71','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
+('private.fattura_conto_generale_contesto(uuid,uuid,boolean)','16319006043c1995f982869a8ded224d','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false'],array['search_path=""']::text[]),
 ('public.fattura_conto_generale_leggi(uuid,uuid)','d242a609e35e8d2ca0c84571a2030d0f','jsonb'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
 ('public.fattura_conto_generale_salva(uuid,uuid,uuid,uuid,text)','4d09282ccb8774449523aeb4ac2bfe41','jsonb'::regtype,'v'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false'],array['search_path=""']::text[]),
 ('private.fattura_conto_generale_costo_protetto(uuid,uuid,text)','a4e67625d8eea244b0762f26e4260788','boolean'::regtype,'s'::"char",true,ARRAY['@owner:EXECUTE:false','authenticated:EXECUTE:false','service_role:EXECUTE:false'],array['search_path=""']::text[]),
@@ -68,7 +68,13 @@ BEGIN
  can_edit_cost:=coalesce(public.has_permission_for_company(auth.uid(),'can_view_costs',p_company)OR public.has_permission_for_company(auth.uid(),'can_manage_purchasing',p_company)OR public.contabilita_puo_scrivere(p_company),false);
  can_cost:=can_edit_cost OR(not p_edit AND coalesce(public.user_can_read_accountant_company(p_company),false));
  IF NOT can_cost OR NOT coalesce((p_company=public.get_my_company_id()AND public.puo_vedere_documenti_fornitore())OR(not p_edit AND(public.user_can_read_accountant_company(p_company)OR(p_company=ANY(public.aziende_con_permesso('can_view_subappaltatori'))AND NOT public.e_solo_campo()AND(f.contratto_subappalto_id IS NOT NULL OR f.sal_subappaltatore_id IS NOT NULL)))),false) OR(p_edit AND(public.utente_sola_lettura(p_company)OR f.stato='rifiutata'))THEN RAISE EXCEPTION 'Non puoi modificare o leggere il conto di questa fattura' USING ERRCODE='42501';END IF;
- IF NOT private.commercial_actor_scope_allowed(auth.uid(),p_company,private.commercial_uuid(to_jsonb(f)->>'commercial_pipeline_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_calendar_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_opportunity_id'),CASE WHEN p_edit THEN 'edit'ELSE 'view'END)THEN RAISE EXCEPTION 'Commercial source scope denied' USING ERRCODE='42501';END IF;
+ -- A delegated accountant reads received documents under the existing financial
+ -- policy, without becoming a CRM member. This exception is read-only and finite.
+ IF NOT p_edit AND public.user_can_read_accountant_company(p_company)IS TRUE THEN
+  IF private.ricevuta_saldo_native_read(f)IS NOT TRUE THEN RAISE EXCEPTION 'Fattura non disponibile' USING ERRCODE='42501';END IF;
+ ELSE
+  IF private.commercial_actor_scope_allowed(auth.uid(),p_company,private.commercial_uuid(to_jsonb(f)->>'commercial_pipeline_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_calendar_id'),private.commercial_uuid(to_jsonb(f)->>'commercial_opportunity_id'),CASE WHEN p_edit THEN 'edit'ELSE 'view'END)IS NOT TRUE THEN RAISE EXCEPTION 'Commercial source scope denied' USING ERRCODE='42501';END IF;
+ END IF;
  SELECT contabilita_generale_attiva INTO cfg FROM public.companies WHERE id=p_company;
  SELECT c.category,coalesce(c.updated_at,c.created_at,'epoch'::timestamptz) INTO cat,cc_stamp FROM public.company_costs c WHERE c.id=f.company_cost_id AND c.company_id=p_company;cat:=coalesce(cat,f.categoria_ai);
  k:=public.contabilita_conti_per_ruolo(p_company);

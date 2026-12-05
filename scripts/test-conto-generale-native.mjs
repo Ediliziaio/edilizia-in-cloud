@@ -32,13 +32,15 @@ create function public.user_can_read_accountant_company(c uuid)returns boolean l
 create function public.aziende_con_permesso(p text)returns uuid[]language sql stable as $$select '{}'::uuid[]$$;
 create function public.e_solo_campo()returns boolean language sql stable as $$select false$$;
 create function public.contabilita_puo_scrivere(c uuid)returns boolean language sql stable as $$select accountant and not readonly and public.user_can_access_company(c)from public.qa_actor$$;
-create function private.commercial_actor_scope_allowed(u uuid,c uuid,p uuid,cal uuid,o uuid,action text)returns boolean language sql stable as $$select case when action='edit'then edit else view end from public.qa_actor$$;
+create function private.commercial_member(u uuid,c uuid)returns boolean language sql stable as $$select public.user_can_access_company(c)$$;
+create function private.commercial_actor_scope_allowed(u uuid,c uuid,p uuid,cal uuid,o uuid,action text)returns boolean language sql stable as $$select private.commercial_member(u,c)and case when action='edit'then edit else view end from public.qa_actor$$;
 create function private.commercial_uuid(v text)returns uuid language sql immutable as $$select nullif(v,'')::uuid$$;
 create function private.commercial_rpc_restricted(c uuid,ids uuid[])returns boolean language sql stable as $$select false$$;
 create function private.fattura_collisioni_prepara_contabilita(c uuid,y int,a boolean,b boolean)returns void language plpgsql as $$begin if not public.contabilita_puo_scrivere(c)then raise exception 'accounting denied'using errcode='42501';end if;end$$;
 create function public.log_activity(uuid,text,text,uuid,text,text,text,text,jsonb,jsonb,jsonb,text,jsonb,text,text)returns uuid language plpgsql as $$begin insert into public.qa_audit(category,before_doc,after_doc)values($2,$10,$11);return gen_random_uuid();end$$;`);
 for(const table of [...new Set(meta.columns.map(c=>c.table))]){const cols=meta.columns.filter(c=>c.table===table).map(c=>`"${c.name}" ${c.type}`).join(',');await a.exec(`create table public.${table}(${cols})`);}
 await a.exec('alter table public.contabilita_conti add primary key(id);alter table public.fatture_ricevute add primary key(id);alter table public.contabilita_scritture add primary key(id);alter table public.contabilita_righe add primary key(id);alter table public.contabilita_scritture alter id set default gen_random_uuid();alter table public.contabilita_righe alter id set default gen_random_uuid();');
+{const source=readFileSync('supabase/migrations/20290811190000_ricevute_lettori_finanziari_finiti.sql','utf8'),start=source.indexOf('create or replace function private.ricevuta_saldo_native_read(');assert.ok(start>=0);await a.exec(source.slice(start,source.indexOf('$body$;',start)+7));await a.exec('revoke all on function private.ricevuta_saldo_native_read(public.fatture_ricevute)from public,anon,authenticated,service_role');}
 await a.exec(`create function private.costo_saldo_native_read(r public.company_costs)returns boolean language sql stable as $$select cost and view and public.user_can_access_company((r).company_id)from public.qa_actor$$;`);
 await denied("select public.log_activity($1,'finance','synthetic',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)",[C],'23514');
 for(const f of meta.helpers)await a.exec(f.ddl);
@@ -115,6 +117,7 @@ await a.query('update public.company_costs set category=$1 where id=$2',['noli',
 await denied('select public.fattura_conto_generale_salva($1,$2,$3,null,$4)',[C,id(27),id(200),ccBefore.version],'PT409');
 // A delegated read-only accountant has no Cost flags or general write and is not in this company.
 await a.exec('reset role;update public.qa_actor set cost=false,accountant=false,account_read=true,readonly=false');await a.query("select set_config('qa.company',$1,false)",[O]);await a.exec('set role authenticated');
+assert.equal((await a.query('select private.commercial_member($1,$2)v',[U,C])).rows[0].v,false);assert.equal((await a.query("select private.commercial_actor_scope_allowed($1,$2,null,null,null,'view')v",[U,C])).rows[0].v,false);
 const accountantRead=(await a.query('select public.fattura_conto_generale_leggi($1,$2)v',[C,F])).rows[0].v;
 assert.equal(accountantRead.conto_effettivo.id,id(200));assert.equal(accountantRead.modificabile,false);assert.equal(accountantRead.conti.length,5);passed++;
 await denied('select public.fattura_conto_generale_salva($1,$2,$3,$4,$5)',[C,F,id(107),id(200),accountantRead.version]);

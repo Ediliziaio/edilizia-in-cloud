@@ -86,7 +86,12 @@ DO $readonly$DECLARE r jsonb;c constant uuid:='ae130000-0000-4000-a000-000000000
  BEGIN PERFORM public.fattura_conto_generale_salva(c,f,(r->'conti'->0->>'id')::uuid,(r->>'conto_generale_id')::uuid,(r->>'version'));RAISE EXCEPTION 'EIC_COA_FIXTURE readonly changed account';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $readonly$;
 RESET ROLE;
-SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ae130000-0000-4000-a000-000000000014"}';SET LOCAL request.jwt.claim.sub='ae130000-0000-4000-a000-000000000014';SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ae130000-0000-4000-a000-000000000014"}';SET LOCAL request.jwt.claim.sub='ae130000-0000-4000-a000-000000000014';
+DO $not_crm_member$BEGIN
+ IF private.commercial_member(auth.uid(),'ae130000-0000-4000-a000-000000000001')IS NOT FALSE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE accountant unexpectedly became CRM member';END IF;
+ IF private.commercial_actor_scope_allowed(auth.uid(),'ae130000-0000-4000-a000-000000000001',NULL,NULL,NULL,'view')IS NOT FALSE THEN RAISE EXCEPTION 'EIC_COA_FIXTURE accountant unexpectedly passed CRM scope';END IF;
+END $not_crm_member$;
+SET LOCAL ROLE authenticated;
 DO $accountant_readonly$DECLARE c constant uuid:='ae130000-0000-4000-a000-000000000001';f constant uuid:='ae130000-0000-4000-a000-000000000020';r jsonb;BEGIN
  IF NOT public.user_can_read_accountant_company(c)OR public.contabilita_puo_scrivere(c)IS NOT FALSE OR public.has_permission_for_company(auth.uid(),'can_view_costs',c)IS TRUE OR public.get_my_company_id()=c THEN RAISE EXCEPTION 'EIC_COA_FIXTURE readonly accountant precondition';END IF;
  r:=public.fattura_conto_generale_leggi(c,f);
