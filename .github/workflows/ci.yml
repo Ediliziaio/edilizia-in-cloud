@@ -1649,6 +1649,7 @@ jobs:
           src/test/logic/actionPermissionsBillingArtifacts.test.ts
           src/test/logic/actionPermissionsBillingAttachments.test.ts
           src/test/logic/actionPermissionsBillingCanonical.test.ts
+          src/test/logic/actionPermissionsBillingHistorical.test.ts
           src/test/logic/actionPermissionsBillingCommands.test.ts
           src/test/logic/actionPermissionsBillingDelete.test.ts
           src/test/logic/actionPermissionsBillingEdgeDecision.test.ts
@@ -1813,7 +1814,7 @@ jobs:
       - name: Verify native billing commands, source reads and documents
         if: matrix.group == 'access'
         run: |
-          for contract in read grants commands edit emit delete artifacts storage sources attachments; do
+          for contract in read grants commands edit emit delete artifacts storage sources attachments historical; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \

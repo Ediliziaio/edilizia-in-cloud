@@ -20,7 +20,10 @@ BEGIN
  FOR target IN SELECT funzione FROM private.fattura_rpc_implementazioni('public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure) LOOP
   SELECT prosrc INTO body FROM pg_proc WHERE oid=target AND prosecdef;
   IF body IS NULL THEN CONTINUE;END IF;
-  IF md5(body)<>'e7d5793224f32c4f1ca6a923f89a531a' OR has_function_privilege('authenticated',target,'EXECUTE') THEN
+  -- Canonical history can retain this exact public DEFINER predicate.
+  -- Its existing public ACL is preserved; only a private raw must be closed.
+  IF md5(body)<>'e7d5793224f32c4f1ca6a923f89a531a'
+   OR(target<>'public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure AND has_function_privilege('authenticated',target,'EXECUTE')) THEN
    RAISE EXCEPTION 'Fiscal evidence predicate drift: %',md5(body) USING ERRCODE='55000';END IF;
   definition:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.authorization_billing_never_delivered_native');
   EXECUTE definition;
@@ -51,8 +54,11 @@ BEGIN
    EXECUTE definition;
    IF(SELECT proacl FROM pg_proc WHERE oid=target) IS DISTINCT FROM acl OR(SELECT proowner FROM pg_proc WHERE oid=target)<>owner OR(SELECT prosecdef FROM pg_proc WHERE oid=target)<>mode THEN
     RAISE EXCEPTION 'Fiscal removal/restore original privileges changed' USING ERRCODE='55000';END IF;
-   IF NOT mode THEN
+   IF NOT mode OR target=spec.signature::regprocedure THEN
     definition:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.'||spec.new_name);
+    -- A direct historical definer is copied into the same restricted invoker
+    -- used by the wrapped path; original owner/mode/ACL remain unchanged.
+    IF mode THEN definition:=regexp_replace(definition,'\mSECURITY[[:space:]]+DEFINER\M','SECURITY INVOKER','i');END IF;
     IF spec.new_name='authorization_billing_remove_native' THEN
      -- Copy only the exact numeric counter block and evidence-existence test.
      -- They see the complete source graph without returning any invoice DTO.

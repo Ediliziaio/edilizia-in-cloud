@@ -51,11 +51,39 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 $fn$;
 REVOKE ALL ON FUNCTION public.authorization_billing_invoice_source(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.authorization_billing_invoice_source(uuid,uuid) TO authenticated;
+-- SELECT policies must check the actual tuple, including NEW in an INSERT
+-- RETURNING. Looking it up by ID again uses an older statement snapshot.
+-- This private boolean is not a public reader; the policy supplies the real
+-- composite row. Native trash consultation remains available, while artifact
+-- readers above still reject deleted documents.
+CREATE FUNCTION private.authorization_billing_fiscal_row_source(c uuid,d public.documenti_fiscali,depth integer DEFAULT 0)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE actor uuid:=auth.uid();link record;parent public.documenti_fiscali;order_row jsonb;
+BEGIN
+ IF actor IS NULL OR c IS NULL OR d.id IS NULL OR d.company_id IS DISTINCT FROM c OR depth>12 OR private.commercial_member(actor,c) IS NOT TRUE THEN RETURN false;END IF;
+ IF private.commercial_ancestor_allowed(actor,c,to_jsonb(d),'view') IS NOT TRUE OR private.commercial_ancestor_allowed(actor,c,to_jsonb(d),'view_values') IS NOT TRUE THEN RETURN false;END IF;
+ IF d.documento_correlato_id IS NOT NULL THEN
+  SELECT * INTO parent FROM public.documenti_fiscali WHERE id=d.documento_correlato_id AND company_id=c;
+  IF NOT FOUND OR private.authorization_billing_fiscal_row_source(c,parent,depth+1) IS NOT TRUE THEN RETURN false;END IF;
+ END IF;
+ FOR link IN
+  SELECT c company_id,d.ordine_id order_id
+  UNION SELECT company_id,ordine_id FROM public.fattura_ordine WHERE fattura_id=d.id
+  UNION SELECT company_id,ordine_id FROM private.fattura_commessa_quote WHERE fattura_id=d.id
+ LOOP
+  IF link.company_id IS DISTINCT FROM c THEN RETURN false;END IF;
+  IF link.order_id IS NULL THEN CONTINUE;END IF;
+  SELECT to_jsonb(o) INTO order_row FROM public.orders o WHERE o.id=link.order_id AND o.company_id=c AND o.deleted_at IS NULL;
+  IF order_row IS NULL OR private.commercial_ancestor_allowed(actor,c,order_row,'view') IS NOT TRUE OR private.commercial_ancestor_allowed(actor,c,order_row,'view_values') IS NOT TRUE THEN RETURN false;END IF;
+ END LOOP;RETURN true;
+END $fn$;
+REVOKE ALL ON FUNCTION private.authorization_billing_fiscal_row_source(uuid,public.documenti_fiscali,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION private.authorization_billing_fiscal_row_source(uuid,public.documenti_fiscali,integer) TO authenticated;
 -- Strengthen the positive permission only. Native inherited document policies
 -- and the independent source readers remain unchanged.
 ALTER POLICY authorization_billing_positive_read ON public.documenti_fiscali USING(
  CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'granted')::boolean,false)
- THEN company_id=(SELECT public.get_my_company_id()) AND public.authorization_billing_fiscal_source(company_id,id) ELSE false END);
+ THEN company_id=(SELECT public.get_my_company_id()) AND private.authorization_billing_fiscal_row_source(company_id,documenti_fiscali) ELSE false END);
 ALTER POLICY authorization_billing_imported_positive_read ON public.invoices USING(
  CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'granted')::boolean,false)
  THEN company_id=(SELECT public.get_my_company_id()) AND public.authorization_billing_invoice_source(company_id,id) ELSE false END);

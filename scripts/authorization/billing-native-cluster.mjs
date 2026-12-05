@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const mode = process.argv[2] || "read";
-const testFile = { read: "actionPermissionsBillingRead.test.ts", grants: "actionPermissionsBillingGrants.test.ts", commands: "actionPermissionsBillingCommands.test.ts", edit: "actionPermissionsBillingEdit.test.ts", emit: "actionPermissionsBillingEmit.test.ts", delete: "actionPermissionsBillingDelete.test.ts", artifacts: "actionPermissionsBillingArtifacts.test.ts", storage: "actionPermissionsBillingStorage.test.ts", sources: "actionPermissionsBillingSources.test.ts", attachments: "actionPermissionsBillingAttachments.test.ts" }[mode];
+const testFile = { historical:"actionPermissionsBillingHistorical.test.ts", read: "actionPermissionsBillingRead.test.ts", grants: "actionPermissionsBillingGrants.test.ts", commands: "actionPermissionsBillingCommands.test.ts", edit: "actionPermissionsBillingEdit.test.ts", emit: "actionPermissionsBillingEmit.test.ts", delete: "actionPermissionsBillingDelete.test.ts", artifacts: "actionPermissionsBillingArtifacts.test.ts", storage: "actionPermissionsBillingStorage.test.ts", sources: "actionPermissionsBillingSources.test.ts", attachments: "actionPermissionsBillingAttachments.test.ts" }[mode];
 if (!testFile) throw Error("Choose read, grants or commands for the isolated billing tests.");
 const directory = mkdtempSync(join(tmpdir(), "eic-billing-"));
 const binaries = process.env.EIC_QA_PG_BIN || "/opt/homebrew/opt/postgresql@17/bin";

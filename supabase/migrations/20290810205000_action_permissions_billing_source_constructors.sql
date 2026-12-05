@@ -32,8 +32,9 @@ BEGIN
    EXECUTE definition;
    IF(SELECT proacl FROM pg_proc WHERE oid=target) IS DISTINCT FROM acl OR(SELECT proowner FROM pg_proc WHERE oid=target)<>owner OR(SELECT prosecdef FROM pg_proc WHERE oid=target)<>mode THEN
     RAISE EXCEPTION 'Fiscal source privileges changed' USING ERRCODE='55000';END IF;
-   IF NOT mode THEN
+   IF NOT mode OR target=spec.signature::regprocedure THEN
     copy_sql:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.'||spec.new_name);
+    IF mode THEN copy_sql:=regexp_replace(copy_sql,'\mSECURITY[[:space:]]+DEFINER\M','SECURITY INVOKER','i');END IF;
     copy_sql:=replace(copy_sql,'public.documento_crea(','public.authorization_billing_create(');
     copy_sql:=replace(copy_sql,'public.puo_gestire_documento_fiscale(','private.authorization_billing_create_manage(');
     IF spec.new_name='authorization_billing_contract_native' THEN
