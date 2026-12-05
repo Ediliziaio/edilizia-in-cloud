@@ -7,12 +7,13 @@ import {spawnSync} from 'node:child_process';
 import {brotliCompressSync,constants} from 'node:zlib';
 import {createHash} from 'node:crypto';
 
-const root=process.cwd();
 const args=process.argv.slice(2);
+const sourceArg=args.find(a=>a.startsWith('--source='));
+const root=resolve(sourceArg?.slice('--source='.length)??process.cwd());
 const output=resolve(args[0]??'work/edge-bundle-budget.json');
-const configured=[...readFileSync('supabase/config.toml','utf8').matchAll(/^\[functions\.([a-z0-9_-]+)\]$/gm)].map(m=>m[1]).sort();
+const configured=[...readFileSync(join(root,'supabase/config.toml'),'utf8').matchAll(/^\[functions\.([a-z0-9_-]+)\]$/gm)].map(m=>m[1]).sort();
 const shardArg=args.find(a=>a.startsWith('--shard='));
-const slugs=args.slice(1).filter(a=>!a.startsWith('--shard='));
+const slugs=args.slice(1).filter(a=>!a.startsWith('--'));
 let selected=slugs.length?slugs:configured;
 if(shardArg){const m=shardArg.match(/^--shard=(\d+)\/(\d+)$/);if(!m||Number(m[1])>=Number(m[2])||Number(m[2])<1)throw Error('Invalid shard');selected=selected.filter((_,i)=>i%Number(m[2])===Number(m[1]));}
 if(selected.some(s=>!configured.includes(s)||!/^[a-z0-9_-]+$/.test(s)))throw Error('Unknown configured function');
@@ -24,6 +25,7 @@ mkdirSync(join(folder,'cache'),{recursive:true});chmodSync(join(folder,'cache'),
 const safeCopy=(source,dest)=>cpSync(source,dest,{recursive:true,filter:p=>!/(?:^|\/)(?:\.env(?:\.[^/]*)?|\.npmrc|node_modules|\.git)(?:\/|$)/.test(p)});
 safeCopy(join(root,'supabase','functions'),join(folder,'source','supabase','functions'));
 safeCopy(join(root,'shared'),join(folder,'source','shared'));
+safeCopy(join(root,'src'),join(folder,'source','src'));
 const report={image,production:false,hostedDeploy:false,functions:[]};
 try{
   for(const slug of selected){
