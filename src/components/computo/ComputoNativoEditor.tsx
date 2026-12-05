@@ -107,7 +107,7 @@ function pianoDelDocumento(bozza: BozzaComputo) {
     pianoPdf: a.rate.map(r => ({
       descrizione: r.rata.descrizione.trim() || "Rata",
       quando: testoQuando(r.rata, rate),
-      percentuale: r.percentuale, importo: r.importo,
+      percentuale: r.percentuale, importo: r.importo, importoConcordato: r.rata.base === "importo",
       imponibile: r.rata.base === "avanzamento" ? null : r.importoNetto,
       termine: r.rata.termineGiorni || r.rata.termineFineMese ? testoTermine(r.rata.termineGiorni, r.rata.termineFineMese) : "",
       aMisura: r.rata.base === "avanzamento",
@@ -115,7 +115,7 @@ function pianoDelDocumento(bozza: BozzaComputo) {
     })),
     // Una rata a misura arriva nella commessa con il suo evento e con la previsione di cassa.
     rateCommessa: a.rate.map(r => ({
-      descrizione: r.rata.descrizione.trim() || "Rata",
+      descrizione: [r.rata.descrizione.trim() || "Rata", r.rata.evento === "accordo" ? testoQuando(r.rata, rate) : ""].filter(Boolean).join(" — "),
       percentuale: r.percentuale, importo: r.importo ?? r.stima, aMisura: r.rata.base === "avanzamento",
       termineGiorni: r.rata.termineGiorni, termineFineMese: r.rata.termineFineMese,
       ...eventoPerCommessa(r.rata, rate),

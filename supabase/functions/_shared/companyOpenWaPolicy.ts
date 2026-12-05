@@ -2,8 +2,11 @@ import { mappaStatoOpenWa } from "./openwaStato.ts";
 /** Pure contracts shared by backend, webhook and offline tests. */
 export const COMPANY_OPENWA_PLATFORM = "00000000-0000-0000-0000-000000000001";
 export function validUuid(v: unknown): v is string {
+  // Match PostgreSQL's canonical UUID representation, not a generator's RFC
+  // version/variant bits. Existing imported/demo identities also use this type.
+  // Authentication, tenant ownership and record ACLs are checked separately.
   return typeof v === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       .test(v);
 }
 export function channelAllowed(

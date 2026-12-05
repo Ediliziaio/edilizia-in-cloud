@@ -1,3 +1,4 @@
+import { EditorFatturaRiferimento } from "./editor/EditorFatturaRiferimento";
 import { useDeferredValue, useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate, useLocation, type To, type NavigateOptions } from "react-router-dom";
 import { Loader2, AlertTriangle } from "lucide-react";
@@ -35,6 +36,7 @@ import { useEditorState } from "./editor/useEditorState";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { validateDocumento } from "@/lib/fatturazione/calcoli";
 import { EditorTopBar } from "./editor/EditorTopBar";
+import { ConflittoSalvataggioFattura } from "@/components/fatturazione/ConflittoSalvataggioFattura";
 import { EditorClienteSection } from "./editor/EditorClienteSection";
 import { EditorDatiDocumento } from "./editor/EditorDatiDocumento";
 import { EditorRigheSection } from "./editor/EditorRigheSection";
@@ -214,7 +216,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [creaDocumento, isCreate, tipoParam, ordineParam, ordineDataFetched, appaltoSalParam, fromDdtParam, ddtFetched, richiestaCopia, apriCopiaPrecompilata]);
 
-  const { state, dispatch, isSaving, lastSaved, isDirty, puoSalvare: modificabile, saveNow } = useEditorState(loadedDoc);
+  const { state, dispatch, isSaving, lastSaved, isDirty, conflitto, puoSalvare: modificabile, saveNow } = useEditorState(loadedDoc);
   const isBozza = state.stato === "bozza";
   // La fattura verso lo SDI (24/09/2026). Una scartata per l'Agenzia non è
   // emessa: si corregge qui (tranne numero e data) e si rimanda.
@@ -460,6 +462,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
   const vaiAlCampo = useCallback((campo: string) => {
     const sezione = campo.startsWith("righe") ? "ed-righe"
+      : campo === "fattura_riferimento" ? "ed-fattura-riferimento"
       : campo === "cliente" || campo === "codice_sdi" ? "ed-cliente"
       : campo === "scadenze" || campo === "scadenze_pagamento" ? "ed-pagamento"
       : campo === "sconto_globale" ? "ed-totali"
@@ -591,6 +594,11 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
       {/* Single-page scrollable form — full width, like Fatture in Cloud */}
       <div className="flex-1 overflow-auto bg-gradient-to-b from-muted/40 to-muted/20">
+        {conflitto && <ConflittoSalvataggioFattura bozza={state} ricarica={async () => {
+          const risultato = await rileggiEditor();
+          if (risultato.error || !risultato.data) throw new Error("Lettura non riuscita");
+          dispatch({ type: "INIT", payload: risultato.data });
+        }} />}
         <div className={anteprimaAccanto ? "mx-auto flex max-w-[1800px] items-start gap-4 px-4 sm:px-6" : undefined}>
         <div className={anteprimaAccanto ? "min-w-0 flex-1 py-6 space-y-5 pb-24" : "max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5 pb-24"}>
           <div className="-mb-3 hidden justify-end xl:flex">
@@ -694,7 +702,9 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               </div>
 
               {/* Commessa e riferimenti PA (fatture e note); per preventivi e proforma il solo collegamento. */}
-              {state.tipo !== "preventivo" && state.tipo !== "proforma" ? (
+              {state.tipo === "nota_credito" ? (
+                <EditorFatturaRiferimento state={state} dispatch={dispatch} disabled={!modificabile} />
+              ) : state.tipo !== "preventivo" && state.tipo !== "proforma" ? (
                 <EditorCommessaRiferimentiSection state={state} dispatch={dispatch} disabled={!modificabile} />
               ) : (state.ordine_id || searchParams.get("ordine_link")) && (
                 <EditorOrdineSection state={state} dispatch={dispatch} disabled={!modificabile} />

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { A, B, U } from '../fixtures/moduleConversionDatabase';
+import { payloadCommessaVeloce } from '@/lib/orders/commessaVeloce';
 
 const db = new PGlite();
 const C='40000000-0000-0000-0000-000000000001', D='40000000-0000-0000-0000-000000000002';
@@ -54,6 +55,15 @@ function payload(extra:Record<string,unknown>={}) {return {company_id:A,customer
 const rates=[{position:0,label:'Saldo',type:'balance',amount:1220,is_paid:false,expected_date:'2026-12-11'}];
 async function create(p=payload(),r:unknown=rates){return (await db.query<{result:{id:string;gia_creata?:boolean}}>('select crea_lavoro_appaltatore_atomic($1,$2) result',[p,r])).rows[0].result;}
 async function counts(){return (await db.query<{orders:number;rate:number;history:number;requests:number}>(`select (select count(*)::int from orders) orders,(select count(*)::int from order_installments) rate,(select count(*)::int from order_status_history) history,(select count(*)::int from private.order_creation_requests) requests`)).rows[0];}
+
+it('un lavoro immediato per rendiconto o rapportino si crea una volta, senza rate, importi inventati o stato forzato',async()=>{
+  const p=payloadCommessaVeloce({clienteId:C,clienteNuovo:null,descrizione:'Riparazione urgente',indirizzo:'Via Roma 1',dal:'2026-12-04',al:null},A,C,crypto.randomUUID());
+  const run=()=>db.query<{result:{id:string}}> ('select create_order_atomic($1,$2,null,null,$3) result',[p,[],[]]);
+  const [a,b]=await Promise.all([run(),run()]);
+  expect(a.rows[0].result.id).toBe(b.rows[0].result.id);
+  expect(await counts()).toEqual({orders:1,rate:0,history:1,requests:1});
+  expect((await db.query('select customer_id,description,work_address,work_start_date::text,current_status_id,total_amount from orders')).rows[0]).toMatchObject({customer_id:C,description:'Riparazione urgente',work_address:'Via Roma 1',work_start_date:'2026-12-04',current_status_id:S,total_amount:'0'});
+});
 
 it('a corpo salva campi, rata IVA inclusa, autore e storico nella stessa richiesta',async()=>{
   const r=await create(payload({work_address:'Via Demo',work_description:'Manodopera',materials_location:'Magazzino Demo',riferimento_committente:'RIF-DEMO',created_by:C,work_start_date:'2026-11-11',work_end_date:'2026-12-20'}));

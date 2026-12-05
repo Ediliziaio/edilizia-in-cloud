@@ -234,31 +234,34 @@ export async function readOrdersPage(
         || (statusFilter === "__completati__" && !lastStatusId)) return { orders: [], totalCount: 0 };
       signal?.throwIfAborted();
 
-      // Per i perimetri grandi, ordina e interseca solo gli ID. Rate, materiali
-      // e assegnazioni si leggono soltanto per le righe della pagina richiesta.
-      if (allowedOrderIds !== null && allowedOrderIds.length > 100) {
-        const idsQuery = buildQuery("id", null);
+      // La pagina si seleziona sempre prima dei join. PostgREST può applicare
+      // LIMIT dopo rate, materiali e addetti: leggere direttamente la proiezione
+      // completa ricalcolava anche tutte le commesse fuori dalla pagina.
+      let pageIds: string[];
+      let totalCount: number;
+      if ((allowedOrderIds !== null && allowedOrderIds.length > 100) || to === Infinity) {
+        const intersectLocally = allowedOrderIds !== null && allowedOrderIds.length > 100;
+        const idsQuery = buildQuery("id", intersectLocally ? null : allowedOrderIds);
         const rows = await readAllOrderRows((start, end) => idsQuery.range(start, end));
-        const allowed = new Set(allowedOrderIds);
-        const matching = (rows as unknown as Array<{id: string}>).map(row => row.id).filter(id => allowed.has(id));
-        const pageIds = matching.slice(from, to === Infinity ? undefined : to + 1);
-        const byId = new Map<string, OrderWithDetails>();
-        for (let offset = 0; offset < pageIds.length; offset += 100) {
-          signal?.throwIfAborted();
-          const { data, error } = await buildQuery(columns, pageIds.slice(offset, offset + 100));
-          if (error) throw error;
-          for (const row of (data ?? []) as unknown as OrderWithDetails[]) byId.set(row.id, row);
-        }
-        const pageRows = pageIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []);
-        return { orders: await completaImporti(pageRows), totalCount: matching.length };
+        const allowed = intersectLocally ? new Set(allowedOrderIds!) : null;
+        const matching = (rows as unknown as Array<{id: string}>).map(row => row.id).filter(id => !allowed || allowed.has(id));
+        pageIds = matching.slice(from, to === Infinity ? undefined : to + 1);
+        totalCount = matching.length;
+      } else {
+        const { data, error, count } = await buildQuery("id", allowedOrderIds, true).range(from, to);
+        if (error) throw error;
+        pageIds = ((data ?? []) as unknown as Array<{id: string}>).map(row => row.id);
+        totalCount = count ?? 0;
       }
-      const query = buildQuery(columns, allowedOrderIds, to !== Infinity);
-      if (to === Infinity) {
-        const rows = await readAllOrderRows((start, end) => query.range(start, end));
-        return { orders: await completaImporti(rows.slice(from) as unknown as OrderWithDetails[]), totalCount: rows.length };
+      const byId = new Map<string, OrderWithDetails>();
+      for (let offset = 0; offset < pageIds.length; offset += 50) {
+        signal?.throwIfAborted();
+        const { data, error } = await buildQuery(columns, pageIds.slice(offset, offset + 50));
+        if (error) throw error;
+        for (const row of (data ?? []) as unknown as OrderWithDetails[]) byId.set(row.id, row);
       }
-      const { data, error, count } = await query.range(from, to);
-      if (error) throw error;
-      // Le date delle varianti (offline_signed_on…) mancano nei tipi generati: ci sono nel database.
-      return { orders: await completaImporti((data ?? []) as unknown as OrderWithDetails[]), totalCount: count ?? 0 };
+      // Gli ID fissano l'ordine della pagina anche se i dati cambiano tra le due
+      // letture. Ogni batch conserva filtri, tenant e RLS e omette righe revocate.
+      const pageRows = pageIds.flatMap(id => byId.has(id) ? [byId.get(id)!] : []);
+      return { orders: await completaImporti(pageRows), totalCount };
 }

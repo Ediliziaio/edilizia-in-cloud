@@ -51,11 +51,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function parse(file: string, account = "account-a") {
+async function parse(file: string, account = "account-a", mime = "application/pdf") {
   await import("../../../supabase/functions/ai-bank-statement-parser/index.ts");
   const response = await state.handler!(new Request("http://localhost/bank-statement", {
     method: "POST",
-    body: JSON.stringify({ account_id: account, file_base64: file, mime_type: "application/pdf" }),
+    body: JSON.stringify({ account_id: account, file_base64: file, mime_type: mime }),
   }));
   expect(response.status).toBe(200);
   expect((await response.json()).transactions).toEqual([{ date: "2026-11-30", description: "Movimento di prova", amount: -25 }]);
@@ -68,7 +68,15 @@ it("due estratti con gli stessi primi 4000 caratteri e movimenti successivi dive
   const second = await parse(commonHeader + "BAUG");
   expect(first.idempotencyKey).not.toBe(second.idempotencyKey);
   expect(first).toMatchObject({ taskKey: "bank_statement_ocr", companyId: "company-a", userId: "user-a" });
-  expect(second.messages[1].content[1].image_url.url).toBe(`data:application/pdf;base64,${commonHeader}BAUG`);
+  expect(second.messages[1].content[1]).toEqual({ type: "file", file: { filename: "estratto-conto.pdf", file_data: `data:application/pdf;base64,${commonHeader}BAUG` } });
+});
+
+it("manda le foto come immagini e normalizza il MIME del PDF senza cambiare modello",async()=>{
+  const image=await parse('AQID','account-a','image/jpeg');
+  expect(image.messages[1].content[1]).toEqual({type:'image_url',image_url:{url:'data:image/jpeg;base64,AQID'}});
+  const pdf=await parse('AQID','account-a','APPLICATION/PDF; charset=binary');
+  expect(pdf.messages[1].content[1]).toEqual({type:'file',file:{filename:'estratto-conto.pdf',file_data:'data:application/pdf;base64,AQID'}});
+  expect(pdf.taskKey).toBe('bank_statement_ocr');
 });
 
 it("ripetere lo stesso estratto completo mantiene la chiave di addebito stabile", async () => {

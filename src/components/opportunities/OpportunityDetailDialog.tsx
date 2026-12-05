@@ -1,5 +1,4 @@
 import { commercialValueVisible } from '@/lib/commercial/access';
-import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -807,7 +806,6 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
               // Mobile: chiama, scrivi, registra chiamata e appuntamento a icona;
               // «Preventivo» riempie il resto della riga.
               <div className="flex items-center gap-0.5 shrink-0 mt-1 w-full overflow-x-auto scrollbar-none [&>*]:shrink-0 sm:mt-0 sm:w-auto sm:overflow-visible max-sm:gap-1">
-                <CompanyWhatsappAction companyId={companyId} context={{type:"opportunity",id:opportunity.id}} recipientLabel={fullName} recipientPhone={contactPhone} canSend={canEditOpportunity} compact />
                 {contactPhone && (
                   <button
                     type="button"
@@ -1829,6 +1827,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
         onOpenChange={(v) => setQuickSend((s) => ({ ...s, open: v }))}
         contactId={opportunity.contact_id}
         commercialOpportunityId={opportunity.id}
+        companyWhatsappContext={{type: "opportunity", id: opportunity.id}}
         name={fullName}
         phone={contactPhone}
         email={contactEmail}

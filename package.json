@@ -86,7 +86,8 @@
     "test:build-memory": "node --test scripts/build-memory/*.test.mjs",
     "dev:company-openwa-local:api": "node dev/company-openwa-local/start.mjs",
     "dev:company-openwa-local:gateway": "node dev/company-openwa-local/gateway.mjs",
-    "dev:company-openwa-local:app": "node dev/company-openwa-local/app.mjs"
+    "dev:company-openwa-local:app": "node dev/company-openwa-local/app.mjs",
+    "test:personale-contratti": "vitest run src/test/logic/richiesteNelRegistro.test.ts src/test/logic/contrattoApplicabile.test.ts src/test/logic/personaleDocumentiStato.test.ts src/test/logic/hrContrattiConfiguratiDatabase.test.ts src/test/logic/hrRegistroPersonaleDatabase.test.ts src/test/logic/registroEdileSimulazioni.test.ts src/test/logic/documentiRegistroVersioni.test.ts src/test/logic/tesserinoDocumentiRealiDatabase.test.ts src/test/ui/contrattoPersonaConfigurazione.test.tsx src/test/ui/creazioneProfiloSenzaPresunzioni.test.tsx src/test/ui/saldiCassaConfigurazione.test.tsx src/test/ui/hrDocumentiUploadMultiplo.test.tsx --maxWorkers=1 && node --test dev/personale-local/store.test.mts dev/personale-local/registro-store.test.mts"
   },
   "dependencies": {
     "@capacitor/android": "8.5.1",

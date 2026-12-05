@@ -18,7 +18,7 @@ export const blogIndice: BlogPostScheda[] = [
       "gestionale edilizia 2027"
     ],
     "coverImage": "/blog/covers/migrazione-gestionale-edilizia-2027.jpg",
-    "updatedAt": "2026-12-01",
+    "updatedAt": "2026-12-03",
     "readTime": 12,
     "publishedAt": "2026-12-01",
     "author": {
@@ -39,7 +39,7 @@ export const blogIndice: BlogPostScheda[] = [
       "budget impresa edile"
     ],
     "coverImage": "/blog/covers/budget-cantieri-2027.jpg",
-    "updatedAt": "2026-12-01",
+    "updatedAt": "2026-12-03",
     "readTime": 12,
     "publishedAt": "2026-12-01",
     "author": {
@@ -1405,7 +1405,7 @@ export const blogIndice: BlogPostScheda[] = [
       "prova gratuita gestionale"
     ],
     "publishedAt": "2026-02-17",
-    "updatedAt": "2026-08-03",
+    "updatedAt": "2026-12-03",
     "readTime": 19,
     "author": {
       "name": "Florin Andriciuc",

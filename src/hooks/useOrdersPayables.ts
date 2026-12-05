@@ -17,6 +17,7 @@ import { registeredPayables } from "@/lib/orders/summaryIndicators";
  * controllo esplicito dell'azienda. Qui restano immutate normalizzazione e somma.
  */
 const BLOCCO = 100;
+const LETTURE_PARALLELE = 2;
 
 type RigaQuadro = { order_id: string; quadro: unknown };
 
@@ -29,14 +30,19 @@ export function useOrdersPayables(companyId: string | undefined, orderIds: reado
     queryFn: async ({ signal }) => {
       const unici = [...new Set(orderIds.filter(Boolean))];
       let total = 0;
-      for (let i = 0; i < unici.length; i += BLOCCO) {
+      for (let i = 0; i < unici.length; i += BLOCCO * LETTURE_PARALLELE) {
         signal.throwIfAborted();
-        // Il tipo generato non conosce ancora questa RPC: arriva col prossimo rigenerato.
-        const richiesta = supabase.rpc("commesse_costi_da_pagare" as never, { p_company: companyId, p_ids: unici.slice(i, i + BLOCCO) } as never);
-        const { data, error } = await richiesta.abortSignal(signal) as unknown as { data: RigaQuadro[] | null; error: { message: string } | null };
+        // Il limite server resta 100; al massimo due lotti condividono l'attesa
+        // di rete. Promise.all conserva l'ordine originario anche nella somma.
+        const lotti = Array.from({ length: Math.min(LETTURE_PARALLELE, Math.ceil((unici.length - i) / BLOCCO)) }, (_, n) => unici.slice(i + n * BLOCCO, i + (n + 1) * BLOCCO));
+        const risposte = await Promise.all(lotti.map(async ids => {
+          const richiesta = supabase.rpc("commesse_costi_da_pagare" as never, { p_company: companyId, p_ids: ids } as never);
+          const { data, error } = await richiesta.abortSignal(signal) as unknown as { data: RigaQuadro[] | null; error: { message: string } | null };
+          if (error) throw error;
+          return data ?? [];
+        }));
         signal.throwIfAborted();
-        if (error) throw error;
-        for (const riga of data ?? []) {
+        for (const riga of risposte.flat()) {
           const quadro = normalizzaQuadro(riga.quadro);
           if (!quadro) throw new Error("Costi da pagare non disponibili");
           total += registeredPayables(quadro.uscite);

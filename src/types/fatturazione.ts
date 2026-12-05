@@ -271,6 +271,8 @@ export type TipoDocumento =
 
 export interface DocumentoFiscale {
   id: string;
+  /** Versione letta dal database, da restituire nei salvataggi concorrenti. */
+  version?: number;
   company_id: string;
   /** Nell'hub di chi fattura con un gestionale esterno: «importata» = riga di `invoices`. */
   origine?: "nativa" | "importata";
@@ -371,6 +373,7 @@ export interface DocumentoFiscale {
   riferimenti_ordine?: unknown[];
   riferimenti_ddt?: unknown[];
   documento_correlato_id?: string;
+  fattura_riferimento?: { fonte: "native" | "importate" | "manuale"; id?: string; numero: string; data: string } | null;
   ordine_id?: string;
 
   // PA

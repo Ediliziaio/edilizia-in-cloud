@@ -224,7 +224,7 @@ export default function DocumentoDetail() {
 
   const handleStatoPreventivo = (nuovoStato: "accettata" | "annullata") => {
     if (updateMutation.isPending) return;
-    updateMutation.mutate({ id: doc.id, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
+    updateMutation.mutate({ id: doc.id, version: doc.version, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
   };
 
   // Emessa e mai partita (26/11/2026): non c'è niente da stornare, si annulla e il numero
@@ -274,7 +274,7 @@ export default function DocumentoDetail() {
         {!isPreventivo && !isProforma || doc.stato === "bozza" ? (
           modificabile && !fatturazioneEsterna ? (
             <Button size="sm" asChild className="gap-1.5">
-              <Link to={`/azienda/documenti/${doc.id}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
+              <Link to={`/azienda/documenti/${doc.id}${inPopup ? "?modifica=1" : ""}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
             </Button>
           ) : (
             <span title={fatturazioneEsterna ? t("L'editor richiede la fatturazione nativa. Verifica la modalità nelle impostazioni di fatturazione.") : t("Questa fattura è già uscita (inviata allo SDI, incassata o con una nota collegata): non si modifica. Per correggerla emetti una nota di credito.")} className="inline-flex">
@@ -316,7 +316,7 @@ export default function DocumentoDetail() {
           </AlertDialog>
         )}
         {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="secondary" className="gap-1.5 max-md:hidden" onClick={handleDuplica}><Copy className="h-4 w-4" />{t("Duplica")}</Button>}
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
         <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
         <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
         {doc.stato !== "bozza" && (

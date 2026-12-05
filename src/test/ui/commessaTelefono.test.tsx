@@ -165,7 +165,7 @@ describe("Testata della commessa dal telefono", () => {
       <MemoryRouter>
         <OrdineDetailHeader
           orderCode="ORD-001" descrizione="Bagno completo" dataCreazione="2026-07-02T10:00:00Z" nomeCliente="Mario Bianchi"
-          onModifica={modifica} onRegistraIncasso={vi.fn()}
+          onModifica={modifica}
           azioniTelefono={azioni}
         />
       </MemoryRouter>,

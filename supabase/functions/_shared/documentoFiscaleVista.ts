@@ -188,6 +188,8 @@ export interface VoceRiferimento {
  */
 export function vociRiferimenti(doc: Record<string, unknown>): VoceRiferimento[] {
   const voci: VoceRiferimento[] = [];
+  const rif = doc.fattura_riferimento as { numero?: string; data?: string } | null | undefined;
+  if (doc.tipo === "nota_credito" && rif?.numero) voci.push({ etichetta: "Fattura di riferimento", valore: `${rif.numero}${rif.data ? ` del ${rif.data.split("-").reverse().join("/")}` : ""}` });
   const snap = (doc.cliente_snapshot ?? {}) as Record<string, unknown>;
   const ufficio = snap.ufficio_pa as Record<string, unknown> | null | undefined;
   const codiceUfficio = pulito(ufficio?.codice) || (snap.tipo_cliente === "PA" ? pulito(snap.codice_sdi) : "");
@@ -240,7 +242,7 @@ export function vociRiferimenti(doc: Record<string, unknown>): VoceRiferimento[]
   }
 
   const collegata = doc.fattura_collegata as Record<string, unknown> | null | undefined;
-  if (collegata && pulito(collegata.numero)) {
+  if (!rif?.numero && collegata && pulito(collegata.numero)) {
     voci.push({
       etichetta: "Documento rettificato",
       valore: [`n. ${pulito(collegata.numero)}`, pulito(collegata.data) ? `del ${dataBreve(collegata.data)}` : null].filter(Boolean).join(" · "),

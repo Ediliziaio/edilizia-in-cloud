@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { isFinancialQuery } from "@/lib/orders/financialRefresh";
 import { createFinancialLiveRefresh } from "@/lib/finance/financialLiveRefresh";
+import { refreshFinancialQueriesSerially } from "@/lib/finance/financialRefreshLane";
 import { shareSubscription } from "@/lib/realtime/shareSubscription";
 import { subscribeChannel } from "@/lib/realtime/subscribeChannel";
 
@@ -19,6 +20,7 @@ export function useFinancialLive() {
     return shareSubscription(client, `finanza-live:${companyId}`, () => {
       const predicate = (q: { queryKey: readonly unknown[] }) => isFinancialQuery(q.queryKey);
       const active = () => client.getQueryCache().findAll({ predicate, type: "active" }).length > 0;
+      const refreshOwner = new AbortController();
       const queue = createFinancialLiveRefresh({
         active,
         busy: () => client.isMutating() > 0 || client.isFetching({ predicate }) > 0,
@@ -29,7 +31,9 @@ export function useFinancialLive() {
           if (error) throw error;
           return data;
         },
-        refresh: () => client.invalidateQueries({ predicate }, { cancelRefetch: false, throwOnError: true }),
+        refresh: () => refreshFinancialQueriesSerially(client, predicate,
+          () => active() && !document.hidden && navigator.onLine,
+          { signal: refreshOwner.signal }),
       });
       // Nome unico a ogni apertura: supabase.channel() restituisce il canale già esistente con
       // lo stesso nome, e se è ancora iscritto (la chiusura precedente non è finita, es. l'azienda
@@ -50,7 +54,7 @@ export function useFinancialLive() {
       });
       queue.request();
       return () => {
-        queue.dispose(); clearInterval(timer); unsubscribe();
+        queue.dispose(); refreshOwner.abort(); clearInterval(timer); unsubscribe();
         window.removeEventListener("focus", resume);
         window.removeEventListener("online", resume);
         document.removeEventListener("visibilitychange", resume);

@@ -9,6 +9,31 @@ export async function readAllOrderRows<T>(read: (from: number, to: number) => Pr
   }
 }
 
+/** Limit embedded joins to explicit parent IDs, including unpaginated summaries.
+ * Two requests at a time bound database load; every detail reader must repeat
+ * its tenant/visibility filters. Missing rows may have been revoked meanwhile.
+ */
+export async function readOrderRowsById<T extends {id: string}>(
+  readIds: (from: number, to: number) => PromiseLike<{data: {id: string}[] | null; error: unknown}>,
+  readDetails: (ids: string[]) => PromiseLike<{data: T[] | null; error: unknown}>,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const ids = [...new Set((await readAllOrderRows(readIds)).map(row => row.id))];
+  const byId = new Map<string, T>();
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    signal?.throwIfAborted();
+    const batches = [ids.slice(offset, offset + 50), ids.slice(offset + 50, offset + 100)].filter(batch => batch.length);
+    await Promise.all(batches.map(async batch => {
+      const {data, error} = await readDetails(batch);
+      signal?.throwIfAborted();
+      if (error) throw error;
+      const requested = new Set(batch);
+      for (const row of data ?? []) if (requested.has(row.id)) byId.set(row.id, row);
+    }));
+  }
+  return ids.flatMap(id => byId.has(id) ? [byId.get(id)!] : []);
+}
+
 export interface OrderMarginRow {
   id: string | null;
   preventivo_totale: number | null;

@@ -33,7 +33,7 @@ vi.mock("@/components/orders/OdaDocumentoCard", () => ({OdaDocumentoCard: (): nu
 vi.mock("@/components/documentiOperativi/DocumentoInvioDialog", () => ({DocumentoInvioDialog: (): null => null}));
 import PurchaseOrderDetail from "@/pages/azienda/PurchaseOrderDetail";
 afterEach(cleanup);
-beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
+beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.cambiaStato.mockClear();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
 const apri = () => render(<MemoryRouter><PurchaseOrderDetail /></MemoryRouter>);
 it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare dal dettaglio senza tornare in bozza", (status) => {
  m.status = status;
@@ -46,7 +46,7 @@ it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare d
  fireEvent.click(screen.getByRole("button", {name:"Termina modifica"}));
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
 });
-it.each(["ricevuto","annullato"])("l’ordine %s resta chiuso", (status) => {
+it.each(["annullato"])("l’ordine %s resta chiuso", (status) => {
  m.status=status;apri();expect(screen.queryByRole("button",{name:"Modifica ordine"})).not.toBeInTheDocument();
 });
 it("un ordine ricevuto permette il collegamento DDT senza nuova ricezione", () => {
@@ -143,4 +143,15 @@ it("registra la conferma dell’ordine inviato solo dopo la scelta esplicita", a
   await waitFor(() => expect(m.cambiaStato).toHaveBeenCalledWith(
     { id: "oda-vulcano", status: "confermato" }, expect.anything(),
   ));
+});
+
+it("un ordine ricevuto permette di correggere il prezzo senza cambiare la ricezione",async()=>{
+ m.status="ricevuto";m.ricevuti=2880;apri();
+ fireEvent.click(screen.getByRole("button",{name:"Modifica ordine"}));
+ expect(screen.getByLabelText("Quantità",{exact:true})).toBeDisabled();
+ expect(screen.queryByRole("button",{name:/^Aggiungi/})).not.toBeInTheDocument();
+ fireEvent.change(screen.getByLabelText("Prezzo di acquisto"),{target:{value:"2"}});
+ fireEvent.blur(screen.getByLabelText("Prezzo di acquisto"));
+ await waitFor(()=>expect(m.update).toHaveBeenCalledWith({id:"riga",updates:{unit_price:2,price_pending:false}}));
+ expect(m.cambiaStato).not.toHaveBeenCalled();
 });

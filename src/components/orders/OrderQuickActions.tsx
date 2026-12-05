@@ -47,6 +47,7 @@ interface Props {
   workCity?: string | null;
   workProvince?: string | null;
   /** Genera il PDF della commessa come blob (fornito da OrderDetail). */
+  canSharePdf?: boolean;
   getPdfBlob: () => Promise<{ blob: Blob; filename: string } | null>;
   /** Importo/scadenza da sollecitare (prossima rata non pagata). */
   paymentDue?: { amount: number; dueDate?: string | null; label?: string | null } | null;
@@ -55,11 +56,9 @@ interface Props {
   sollecitoRef?: React.MutableRefObject<(() => void) | null>;
   /** Apre il popup "Responsabile commessa" (chi segue la commessa). */
   onOpenOps?: () => void;
-  /** Slot per il bottone "Chiedi a Silvio" contestuale (renderizzato in coda alla barra). */
-  askSilvio?: React.ReactNode;
   /**
    * Telefono (06/10/2026): solo le icone di attività, documenti e «Altro»,
-   * da mettere nella fila di «Registra incasso» invece di una fila a parte.
+   * accanto ai dati della commessa invece di una fila a parte.
    */
   inline?: boolean;
   /** Apre il popup "Documenti e file" della commessa. */
@@ -108,7 +107,7 @@ type QuickAction = {
 };
 
 export function OrderQuickActions({
-  orderId, orderCode, companyId, customer, workAddress, workCity, workProvince, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, askSilvio, sollecitoRef,
+  orderId, orderCode, companyId, customer, workAddress, workCity, workProvince, canSharePdf = true, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, sollecitoRef,
   onCreateTask, onApplyPlaybook, applyingPlaybook = false, playbookLabel,
   onCreateInvoice, invoiceDisabled = false, invoiceHint, inline = false,
   onModifica, onOpenRegistro, onScaricaPdf, scaricaPdfBusy = false, onDuplica, onElimina, onAffidaDitte,
@@ -265,7 +264,7 @@ export function OrderQuickActions({
       <div className={inline ? "flex items-center gap-1.5" : "flex items-center gap-1.5 md:flex-wrap md:gap-2"}>
         {primaryActions.map(a => {
           const Icon = a.icon;
-          // In fila con «Registra incasso» sono icone: una sola azione principale per riga.
+          // Nella testata mobile sono icone: una sola azione principale per riga.
           if (inline) return <Button key={a.id} variant="outline" size="icon" onClick={a.onClick} disabled={a.disabled}
             title={a.label} aria-label={a.label}
             className={cn("size-11 shrink-0 border-slate-300 bg-white hover:bg-blue-50", a.id === "task" ? "text-orange-700" : "text-blue-950")}>
@@ -328,9 +327,6 @@ export function OrderQuickActions({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Silvio: CTA AI distinta, spinta a destra su desktop */}
-        {/* Mobile no: c'è già il bottone Silvio al centro della barra in basso. */}
-        {!isMobile && askSilvio && <div className="xl:ml-auto">{askSilvio}</div>}
       </div>
 
       <AnteprimaPdfDialog
@@ -355,6 +351,12 @@ export function OrderQuickActions({
           prefill={quickSend.prefill}
           initialAttachments={quickSend.attachments}
           orderId={orderId}
+          companyWhatsappContext={{ type: "order", id: orderId }}
+          companyWhatsappDocument={canSharePdf ? { name: `Commessa-${orderCode || orderId}.pdf`, generate: async () => {
+            const result = await getPdfBlob();
+            if (!result?.blob) throw new Error("Impossibile generare il PDF cliente della commessa.");
+            return result.blob;
+          } } : undefined}
           azioniExtra={<>
             {hasPhone && <Button variant="outline" size="sm" onClick={handleCall} className="h-8 gap-1.5 px-2 text-xs" title={t("Chiama {telefono}", { telefono: customer.phone ?? "" })}><Phone className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> {t("Chiama")}</Button>}
             {hasEmail && <Button variant="outline" size="sm" disabled={pdfBusy} onClick={() => { void handleSendPdf(); }} className="h-8 gap-1.5 px-2 text-xs" title={t("Guarda il PDF per il cliente e allegalo all'email")}>{pdfBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <FileText className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />} {t("Invia PDF")}</Button>}

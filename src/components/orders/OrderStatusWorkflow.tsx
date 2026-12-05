@@ -12,6 +12,8 @@ interface Props {
   orderId: string;
   statuses: OrderStatus[];
   currentStatusId: string | null;
+  pipelineName?: string;
+  pipelinePhase?: string;
   statusHistory?: VoceStorico[];
   canEdit: boolean;
   onStatusChange?: (statusId: string) => void;
@@ -27,7 +29,7 @@ const CAMBI_NEL_MENU = 5;
  * Lo stato della commessa nel suo riquadro: si legge il nome, un clic sul nome lo
  * cambia. Sotto, a che fase è arrivata. Chi l'ha cambiato e quando stanno nel menu.
  */
-export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, statusHistory = [], canEdit, onStatusChange, workProgress, ultimoAutore, formatoData }: Props) {
+export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipelineName, pipelinePhase, statusHistory = [], canEdit, onStatusChange, workProgress, ultimoAutore, formatoData }: Props) {
   const t = useT();
   const cambia = canEdit ? onStatusChange : undefined;
   const proposto = cambia ? statoProposto(statuses, currentStatusId, workProgress) : null;
@@ -59,6 +61,14 @@ export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, status
             <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[min(70vh,30rem)] w-72 overflow-y-auto">
+            {pipelineName && <>
+              <div className="space-y-1 px-2 py-2">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{t("Pipeline di riferimento")}</p>
+                <p className="break-words text-sm font-semibold text-slate-900">{pipelineName}</p>
+                {pipelinePhase && <p className="break-words text-xs text-muted-foreground">{t("Fase")}: {pipelinePhase}</p>}
+              </div>
+              <DropdownMenuSeparator />
+            </>}
             <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("Cambia stato")}</DropdownMenuLabel>
             {ordinati.map((s) => {
               const corrente = s.id === currentStatusId;
@@ -88,6 +98,7 @@ export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, status
       ) : (
         <p className="flex items-start gap-2 text-sm font-semibold text-slate-900 sm:text-base">{etichetta}</p>
       )}
+      {pipelineName && <p className="mt-1 break-words text-xs text-muted-foreground">{t("Pipeline")}: {pipelineName}{pipelinePhase ? ` · ${pipelinePhase}` : ""}</p>}
       {posizione >= 0 && (
         <>
           <p className="mt-1 text-xs text-muted-foreground">{t("Fase {n} di {totale}", { n: posizione + 1, totale: percorso.length })}</p>

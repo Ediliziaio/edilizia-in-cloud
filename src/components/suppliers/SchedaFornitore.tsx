@@ -1,4 +1,4 @@
-import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
+import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { Building2, CreditCard, MapPin, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { etichettaPagamentoFornitore } from "@/lib/impostazioni/pagamentiFornitori";
@@ -104,7 +104,7 @@ export function SchedaFornitore({
           <Dato nome={t("Ruolo / reparto")} valore={s.contact_role} />
         </dl>
         <Recapiti email={s.contact_email} phone={s.contact_phone} />
-        {s.is_active && <CompanyWhatsappAction companyId={s.company_id} context={{type:"supplier",id:s.id}} recipientLabel={s.contact_name || s.name} recipientPhone={s.contact_phone || s.phone} canSend={!!onModifica} compact />}
+        {s.is_active && <CompanyWhatsappContactAction companyId={s.company_id} context={{type:"supplier",id:s.id}} recipientLabel={s.contact_name || s.name} recipientPhone={s.contact_phone || s.phone} canSend={!!onModifica} compact />}
         {!s.contact_name && onModifica && (
           <Button size="sm" variant="outline" onClick={onModifica}>
             {t("Aggiungi referente")}

@@ -285,6 +285,7 @@ export function useCreateRichiesta() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       toast.success("Richiesta creata con successo");
     },
     onError: (error: unknown) => toast.error("Errore: " + getErrorMessage(error)),
@@ -306,6 +307,7 @@ export function useUpdateRichiestaStato() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       qc.invalidateQueries({ queryKey: ["hr-giornate"] });
       qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
       toast.success("Stato richiesta aggiornato");

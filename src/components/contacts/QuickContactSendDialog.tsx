@@ -1,5 +1,7 @@
+import { useCompanyWhatsappContextPermission } from "@/hooks/useCompanyWhatsappContextPermission";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
-import { companyWaInvoke } from "@/hooks/useCompanyWhatsappLocale";
+import { CompanyWhatsappAction, type CompanyWhatsappContext } from "@/components/whatsapp-locale/CompanyWhatsappAction";
+import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 /**
  * QuickContactSendDialog — popup rapido per inviare SMS / WhatsApp / Email a un
  * contatto, senza navigare via dalla pagina corrente (es. dialog opportunità).
@@ -65,6 +67,9 @@ interface QuickContactSendDialogProps {
   orderId?: string | null;
   /** Comandi accanto ai canali (dalla commessa: Chiama e Invia PDF). */
   azioniExtra?: ReactNode;
+  companyWhatsappContext?: CompanyWhatsappContext;
+  companyWhatsappCanSend?: boolean;
+  companyWhatsappDocument?: { name: string; generate: () => Promise<Blob> };
 }
 
 interface EmailAccount {
@@ -105,11 +110,17 @@ function parseEmails(raw: string): string[] {
 
 export function QuickContactSendDialog({
   open, onOpenChange, contactId, name, phone, email, context, defaultChannel = "sms", onSent,
-  prefill, initialAttachments, orderId, azioniExtra, commercialOpportunityId, commercialCalendarId,
+  prefill, initialAttachments, orderId, azioniExtra, commercialOpportunityId, commercialCalendarId, companyWhatsappContext, companyWhatsappDocument, companyWhatsappCanSend,
 }: QuickContactSendDialogProps) {
   const tr = useT();
   const { user, effectiveCompany } = useAuth();
   const qc = useQueryClient();
+  // Native IDs are explicit: marketing contacts and customers are different records.
+  const nativeContext = companyWhatsappContext ?? (orderId ? { type: "order" as const, id: orderId } : commercialOpportunityId ? { type: "opportunity" as const, id: commercialOpportunityId } : undefined);
+  const localStatus = useCompanyWhatsappLocale(effectiveCompany?.id, open && !!nativeContext && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID);
+  const nativePermission = useCompanyWhatsappContextPermission(nativeContext?.type ?? "customer");
+  const nativeLocalAvailable = nativePermission && !!nativeContext && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && !!(localStatus.data?.enabled || localStatus.data?.history_allowed);
+
 
   const cleanPhone = (phone ?? "").replace(/\D/g, "");
   const hasPhone = cleanPhone.length >= 6;
@@ -406,12 +417,12 @@ export function QuickContactSendDialog({
             <DialogTitle className="min-w-0 flex-1 truncate text-sm font-semibold max-sm:basis-full">{fullName || tr("Nuovo messaggio")}</DialogTitle>
             <DialogDescription className="sr-only">{tr("Scrivi e invia un messaggio al contatto.")}</DialogDescription>
             {azioniExtra && <div className="flex shrink-0 items-center gap-1.5">{azioniExtra}</div>}
-            <TabsList className="h-8 shrink-0">
+            <TabsList className={`h-auto max-w-full shrink-0 ${isPlatformContext || nativeLocalAvailable ? "max-sm:grid max-sm:w-full max-sm:grid-cols-2" : ""} sm:h-8`}>
               <TabsTrigger value="sms" disabled={!hasPhone} title={hasPhone ? "SMS" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs"><Smartphone className="h-3.5 w-3.5" /> SMS</TabsTrigger>
               <TabsTrigger value="whatsapp" disabled={!hasPhone} title={hasPhone ? "WhatsApp" : tr("Telefono mancante")} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> WhatsApp</TabsTrigger>
               <TabsTrigger value="email" disabled={!hasEmail} title={hasEmail ? "Email" : tr("Email mancante")} className="h-6 gap-1 px-2 text-xs"><Mail className="h-3.5 w-3.5" /> Email</TabsTrigger>
-              {isPlatformContext && (
-                <TabsTrigger value="whatsapp_locale" disabled={!hasPhone} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> {tr("WA Locale")}</TabsTrigger>
+              {(isPlatformContext || nativeLocalAvailable) && (
+                <TabsTrigger value="whatsapp_locale" disabled={isPlatformContext && !hasPhone} className="h-6 gap-1 px-2 text-xs"><MessageSquare className="h-3.5 w-3.5" /> {tr("WhatsApp Locale")}</TabsTrigger>
               )}
             </TabsList>
           </DialogHeader>
@@ -503,6 +514,12 @@ export function QuickContactSendDialog({
               </div>
             ) : senzaTelefono}
           </TabsContent>
+
+          {nativeLocalAvailable && nativeContext && <TabsContent value="whatsapp_locale" className="mt-0 min-h-0 flex-1 overflow-y-auto p-4">
+            <CompanyWhatsappAction key={`${effectiveCompany!.id}:${nativeContext.type}:${nativeContext.id}`} embedded
+              companyId={effectiveCompany!.id} context={nativeContext} recipientLabel={fullName} recipientPhone={phone}
+              canSend={companyWhatsappCanSend} initialText={prefill?.waText} document={companyWhatsappDocument} onSent={() => { onSent?.(); }} />
+          </TabsContent>}
 
           {/* WhatsApp Locale (canale non-ufficiale, solo piattaforma) */}
           {isPlatformContext && (

@@ -290,3 +290,33 @@ describe("Company WhatsApp paginated history", () => {
       .toBeInTheDocument();
   });
 });
+
+describe("Company WhatsApp conversation refresh", () => {
+  it("filters by preview and displays readable phone numbers instead of technical chat IDs",async()=>{
+    mount();
+    const first=await screen.findByRole("button",{name:messages[0].chat_id});
+    expect(first).toHaveTextContent("+393331111111");
+    expect(first).not.toHaveTextContent("@c.us");
+    fireEvent.change(screen.getByLabelText("Cerca conversazioni"),{target:{value:"111111"}});
+    expect(screen.queryByRole("button",{name:messages[1].chat_id})).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cerca conversazioni"),{target:{value:"nessuna corrispondenza"}});
+    expect(screen.getByText("Nessuna conversazione corrisponde alla ricerca.")).toBeInTheDocument();
+  });
+  it("reloads the persisted outgoing message in both the chat and the thread list after sending",async()=>{
+    let rows=messages.slice();
+    api.invoke.mockImplementation(async(action:string,_company:string,params:Record<string,unknown>)=>{
+      if(action === "threads") return {threads:[...new Map(rows.map(m=>[m.chat_id,m] as const).reverse()).values()],next_cursor:null};
+      if(action === "thread_messages") return {messages:rows.filter(m=>m.chat_id === params.chat_id),next_cursor:null};
+      if(action === "send_text") {rows=[{...messages[0],id:"sent-message",body:String(params.text),direction:"outbound",status:"sent",created_at:"2026-12-03T19:00:00Z"},...rows];return {ok:true};}
+      return {ok:true};
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"),{target:{value:"Conferma sopralluogo"}});
+    fireEvent.click(screen.getByRole("button",{name:"Invia con questo numero WhatsApp Locale"}));
+    await waitFor(()=>expect(screen.getByRole("log",{name:"Messaggi della conversazione"})).toHaveTextContent("Conferma sopralluogo"));
+    await waitFor(()=>expect(screen.getByRole("button",{name:messages[0].chat_id})).toHaveTextContent("In uscita: Conferma sopralluogo"));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.getByText(/Accettato dal provider/)).toBeInTheDocument();
+  });
+});

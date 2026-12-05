@@ -1,5 +1,5 @@
-import { etichettaCausale } from "@/lib/ddt/causaliTrasporto";
-import { coordinateBeneficiarioAttendibili, eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
+import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
 import type { AnagraficaAzienda } from "@/types/fatturazione";
 import { nativePdfSnapshot } from "../../../supabase/functions/_shared/nativePdfSnapshot";
@@ -61,7 +61,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
   const scadenze: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const snap: Dati = doc.cliente_snapshot ?? {};
   const az: Dati = azienda ?? {};
-  const beneficiario = coordinateBeneficiarioAttendibili(doc.metodo_pagamento_codice, doc.iban_pagamento, az, doc.origine);
+  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
   const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;
@@ -276,17 +276,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
         {isDdt && (
           <div className="fd-riquadro">
             <div className="fd-etichetta">Trasporto</div>
-            <Righe righe={[
-              `Causale: ${etichettaCausale(doc.ddt_causale_trasporto) || "—"}`,
-              `Aspetto dei beni: ${doc.ddt_aspetto_beni || "—"}`,
-              `Colli: ${doc.ddt_numero_colli ?? "—"}`,
-              `Peso: ${doc.ddt_peso || "—"}`,
-              `Porto: ${doc.ddt_porto || "—"}`,
-              `Mezzo: ${doc.ddt_mezzo_trasporto || "—"}`,
-              `Vettore: ${doc.ddt_vettore?.ragione_sociale || doc.ddt_vettore?.denominazione || doc.ddt_vettore?.descrizione || doc.ddt_vettore?.tipo || "—"}`,
-              `Data consegna: ${doc.ddt_data_ora_consegna ? new Date(doc.ddt_data_ora_consegna).toLocaleString("it-IT") : "—"}`,
-              `Consegna: ${(typeof doc.ddt_indirizzo_consegna === "string" ? doc.ddt_indirizzo_consegna : doc.ddt_indirizzo_consegna?.indirizzo) || "—"}`,
-            ]} />
+            <Righe righe={righeTrasportoDdt(doc)} />
           </div>
         )}
         {isDdt && doc.note_documento && (

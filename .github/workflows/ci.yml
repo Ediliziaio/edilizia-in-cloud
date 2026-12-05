@@ -145,11 +145,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - name: Configurable contracts, Cassa, minute balances and document history
+        run: bun run test:personale-contratti
       - run: bunx vitest run src/test/logic/campoAssignments.test.ts src/test/logic/forecastDataset.test.ts src/test/logic/saltedgeHandlers.test.ts src/test/ui/employeeAccountSelector.test.tsx src/test/logic/protectedBankRequests.test.ts src/test/ui/createUserWizardPermessi.test.tsx src/test/security/bankBalancesPermissions.test.ts src/test/logic/employeeAccountLinking.test.ts src/test/ui/tesoreriaSaldoAggiornato.test.tsx src/test/ui/tesoreriaFattureInterne.test.tsx src/test/ui/tesoreriaErrorePersistente.test.tsx src/test/logic/permissionsRegistryParity.test.ts src/test/logic/staffPermissionsEdgeParity.test.ts --maxWorkers=2
+      - name: Account deletion rollback and same-email recreation
+        run: bunx vitest run src/test/logic/accountDeletionAtomic.test.ts src/test/logic/staffAuthAccount.test.ts --maxWorkers=2
       - run: bunx vitest run src/test/logic/sincronizzazioneBanche.test.ts src/test/ui/tesoreriaSincronizzaDistyra.test.tsx src/test/ui/distyraBankConnections.test.tsx --maxWorkers=2
       - name: Bank allocations, original causale and payment lifecycle
         run: >-
@@ -168,6 +175,12 @@ jobs:
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/logic/scadenzarioFontiDatabase.test.ts
+          src/test/logic/scadenzarioRateScope.test.ts
+          src/test/logic/scadenzeDateConcordateDatabase.test.ts
+          src/test/logic/documentoPopup.test.ts
+          src/test/ui/scadenzarioColonne.test.tsx
+          src/test/logic/computoEconomia.test.ts
+          src/test/ui/computoPagamentiLiberi.test.tsx
           src/test/logic/commesseScadenza.test.ts
           src/test/logic/primaNotaEliminaCostoDatabase.test.ts
           src/test/logic/pagamentoCostoPermessiDatabase.test.ts
@@ -176,6 +189,8 @@ jobs:
           src/test/ui/pagamentoRicevuta.test.tsx
           src/test/logic/finanzaRevisioniDatabase.test.ts
           src/test/logic/financialLiveRefresh.test.ts
+          src/test/logic/financialRefreshLane.test.ts
+          src/test/logic/financialLiveOrderReaders.test.ts
           src/test/ui/financialLive.test.tsx
           src/test/ui/primaNotaEliminaVersione.test.tsx
           src/test/logic/operazioniPerRiga.test.ts
@@ -302,6 +317,8 @@ jobs:
           src/test/ui/contestoFornitoreRicevuta.test.tsx
           src/test/ui/contestoFornitoreFetch.test.tsx
           src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/ui/fatturaRicevutaOperativa.test.tsx
+          src/test/ui/azioniInvioImportataPdf.test.tsx
           src/test/ui/collegamentiFattura.test.tsx
           src/test/ui/riepilogoDdtFattura.test.tsx
           src/test/security/fatturaDdtCommesse.test.ts
@@ -321,7 +338,7 @@ jobs:
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
 
       - name: Fiscal XML notes, contributions and original XML PDF
-        run: bunx vitest run src/test/logic/fatturaPaLotti45.test.ts src/test/logic/editorRiferimentiPa.test.ts src/test/ui/riferimentiPaFatturaEditor.test.tsx src/test/logic/fatturaPaLotto0.test.ts src/test/logic/noteCreditoXmlPa.test.ts src/test/logic/fatturaPaXml.test.ts src/test/logic/fatturaXmlTabellare.test.ts src/test/logic/originaleXmlFattura.test.ts src/test/ui/fatturaPdfXml.test.tsx src/test/ui/emettiBozzaDalDettaglio.test.tsx src/test/logic/contributiFiscaliSdi.test.ts src/test/logic/verificaFormale.test.ts src/test/logic/generateXmlEstero.test.ts src/test/logic/regoleFiscaliFattura.test.ts src/test/logic/allegatiFatturaSdi.test.ts src/test/logic/fatturaRicevutaHtml.test.ts src/test/logic/fatturaRicevutaDettagliXml.test.ts src/test/logic/noteCreditoImporti.test.ts src/test/logic/duplicaDocumento.test.ts --maxWorkers=2
+        run: bunx vitest run src/test/logic/fatturaPaLotti45.test.ts src/test/logic/editorRiferimentiPa.test.ts src/test/ui/riferimentiPaFatturaEditor.test.tsx src/test/logic/fatturaPaLotto0.test.ts src/test/logic/noteCreditoXmlPa.test.ts src/test/logic/notaCreditoRiferimento.test.ts src/test/ui/notaCreditoFatturaRiferimento.test.tsx src/test/logic/fatturaPaXml.test.ts src/test/logic/fatturaXmlTabellare.test.ts src/test/logic/originaleXmlFattura.test.ts src/test/ui/fatturaPdfXml.test.tsx src/test/ui/emettiBozzaDalDettaglio.test.tsx src/test/logic/contributiFiscaliSdi.test.ts src/test/logic/verificaFormale.test.ts src/test/logic/generateXmlEstero.test.ts src/test/logic/regoleFiscaliFattura.test.ts src/test/logic/allegatiFatturaSdi.test.ts src/test/logic/fatturaRicevutaHtml.test.ts src/test/logic/fatturaRicevutaDettagliXml.test.ts src/test/logic/noteCreditoImporti.test.ts src/test/logic/duplicaDocumento.test.ts --maxWorkers=2
 
       - name: Complete received invoice representation and original attachments
         run: bunx vitest run src/test/logic/fatturaRicevutaCompleta.test.ts src/test/ui/fatturaRicevutaCompleta.test.tsx src/test/logic/downloadAllegatoXml.test.ts --maxWorkers=2
@@ -333,6 +350,12 @@ jobs:
 
       - name: Real SDI handler B2C B2B PA invoices and credit notes
         run: bunx vitest run src/test/logic/invioSdiFlussoCompleto.test.ts src/test/logic/italianFiscalValidation.test.ts --maxWorkers=2
+
+      - name: Corrections before SDI after email and payment schedule synchronization
+        run: bunx vitest run src/test/logic/fatturaPrimaSdiModificabile.test.ts src/test/logic/sdiClaimServizio.test.ts --maxWorkers=1
+
+      - name: Versioned invoice saves and recovery without resubmission
+        run: bunx vitest run src/test/ui/fatturaSalvataggiVersionati.test.tsx src/test/logic/recuperoInvioSdi.test.ts src/test/logic/registroTentativiSdi.test.ts src/test/logic/sdiRecuperoAutorizzazione.test.ts src/test/ui/conflittoSalvataggioFattura.test.tsx --maxWorkers=1
 
       - name: Credit note totals, partial credits and no fictional receipts
         run: bunx vitest run src/test/logic/noteCreditoImporti.test.ts src/test/logic/notaCreditoSegno.test.ts src/test/logic/noteDiCredito.test.ts src/test/logic/noteDiCreditoParziali.test.ts src/test/logic/noteDiCreditoStorno.test.ts src/test/logic/notaCreditoStorno.test.ts src/test/logic/noteDiCreditoRicevute.test.ts src/test/logic/noteCreditoNelBilancio.test.ts src/test/security/notaCreditoNonEIncasso.test.ts --maxWorkers=2
@@ -392,6 +415,15 @@ jobs:
         run: bunx vitest run src/test/logic/commercial*.test.ts src/test/ui/commercial*.test.tsx src/test/logic/migrationFinalWrapperContracts.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json=work/commercial-access/commercial-ci.json
       - name: Verify multi-session booking races
         run: node scripts/commercial-native/booking-race.mjs
+      - name: Verify Auth cascade and atomic account deletion on PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '6545'
+          PGUSER: postgres
+          PGPASSWORD: isolated-fixture-only
+        run: |
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE account_deletion_fixture;'
+          psql -d account_deletion_fixture -v ON_ERROR_STOP=1 -f src/test/fixtures/account-deletion-native.sql
       - name: Save synthetic verification results
         if: always()
         uses: actions/upload-artifact@v4
@@ -681,6 +713,13 @@ jobs:
           node scripts/test-permessi-dettagliati.mjs
           node scripts/test-sola-lettura-dati.mjs
 
+      - name: Verify published QR compatibility
+        if: matrix.group == 'access'
+        run: >-
+          bunx vitest run --maxWorkers=1
+          src/test/logic/publicQrClient.test.ts
+          src/test/logic/publicQrResolutionDatabase.test.ts
+
       - name: Run conflict, WhatsApp scheduling and database memory regressions
         if: matrix.group == 'access'
         run: >-
@@ -858,6 +897,7 @@ jobs:
           node scripts/test-riconciliazione-fatture-ai.mjs
           node scripts/test-riconciliazione-completa.mjs
           node scripts/test-riconciliazione-concorrenza.mjs
+          node scripts/test-banca-prove-quote-native.mjs
 
       - name: Run computo persistence, tenant isolation and PDF regressions
         if: matrix.group == 'economics'
@@ -865,6 +905,20 @@ jobs:
           bunx vitest run --maxWorkers=2
           src/test/logic/computo*.test.ts
           src/test/ui/computo*.test.tsx
+
+      - name: Verify computo import scope, popup closure and native accounting cron
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/security/computoVisibilitaPuntuale.test.ts
+          src/test/security/computoImportazioneAtomicaSql.test.ts
+          src/test/security/contabilitaCronIdentita.test.ts
+          src/test/security/bancaProveQuoteContabili.test.ts
+          src/test/security/bancaEtichetteImportate.test.ts
+          src/test/ui/ripartizioneMovimento.test.tsx
+          src/test/ui/pianoAcquistiSelezioneDialog.test.tsx
+          src/test/ui/calcoloEDataPiano.test.tsx
+          src/test/logic/bankStatementIdempotency.test.ts
 
       - name: Verify PDF and DWG sources, quantities and procurement
         if: matrix.group == 'worksite'
@@ -958,6 +1012,7 @@ jobs:
           src/test/logic/businessPlanImport.test.ts
           src/test/logic/commesseImportiFinanziari.test.ts
           src/test/logic/costiDaPagareInUnGiro.test.ts
+          src/test/logic/costiDaPagareConcorrenza.test.ts
           src/test/logic/forecastCostPartialPayments.test.ts
           src/test/logic/generaleCassaLettura.test.ts
           src/test/logic/generaleGestioneGlobaleControlli.test.ts
@@ -1060,6 +1115,8 @@ jobs:
           src/test/logic/prezzarioPermessiInitplan.test.ts
           src/test/logic/listeValutazioneUnica.test.ts
           src/test/logic/errorBoundaryTelemetria.test.ts
+          src/test/ui/errorBoundaryChunkRecovery.test.tsx
+          src/test/ui/chunkRecoveryBudget.test.tsx
           src/test/ui/supabaseRichiesteAutorizzate.test.tsx
           src/test/ui/fotoQualitaSchema.test.tsx
 
@@ -1172,6 +1229,7 @@ jobs:
           src/test/logic/taskActivityPayload.test.ts
           src/test/logic/duplicaPreventivo.test.ts
           src/test/logic/duplicaPreventivoNumeroEFirma.test.ts
+          src/test/logic/duplicaPreventivoDaElenco.test.ts
           src/test/logic/bundleMutationSenzaDoppioAvviso.test.tsx
           src/test/logic/applyBundleIvaCosti.test.tsx
           src/test/ui/addressAutocompleteCommessa.test.tsx
@@ -1193,6 +1251,17 @@ jobs:
           src/test/ui/ordersPeriodSummary.test.tsx
           src/test/ui/ordersUnavailableCosts.test.tsx
           src/test/ui/useURLFiltersPiuSetterDiFila.test.tsx
+
+      - name: Run margin loading and conditional personnel regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/marginalitaCantieri.test.tsx
+          src/test/ui/companyStructureAudit.test.tsx
+          src/test/ui/companyStructureConditionalAssignments.test.tsx
+          src/test/ui/marginalitaCommesseEnabled.test.tsx
+          src/test/logic/companyStructureCostiFiniti.test.ts
+          src/test/logic/strutturaCommessa.test.ts
 
       - name: Run POS generation, document exports and draft protection regressions
         if: matrix.group == 'worksite'
@@ -1254,7 +1323,13 @@ jobs:
         run: >-
           TZ=Europe/Rome bunx vitest run --maxWorkers=1 --testTimeout=15000
           src/test/logic/documentiFiltri.test.ts
+          src/test/ui/scadenzeEditorFattura.test.tsx
+          src/test/logic/fatturaRecuperoVersione.test.ts
+          src/test/ui/fatturaSalvataggiVersionati.test.tsx
+          src/test/ui/salvaBozzaFattura.test.tsx
+          src/test/logic/salvataggioBozza.test.ts
           src/test/logic/fatturaDdtMultipli.test.ts
+          src/test/logic/ddtPdfEmesso.test.ts
           src/test/security/commesseCreditiSoloMisura.test.ts
           src/test/ui/fatturaDdtMultipli.test.tsx
           src/test/logic/fattureEmesseElencoSql.test.ts
@@ -1349,6 +1424,20 @@ jobs:
           src/test/logic/rapportinoFasiCollegamenti.test.ts
           src/test/security/mezziCostiConfermati.test.ts
 
+      - name: Run report creation from customers, worksites and assistance regressions
+        if: matrix.group == 'worksite'
+        run: >-
+          TZ=Europe/Rome bunx vitest run --maxWorkers=2 --testTimeout=30000
+          src/test/ui/avvioDocumentiLavoro.test.tsx
+          src/test/ui/assistenzaCombobox.test.tsx
+          src/test/ui/manutenzioneCombobox.test.tsx
+          src/test/logic/interventoDocumento.test.ts
+          src/test/logic/manutenzioneDocumentoDatabase.test.ts
+          src/test/ui/diarioAssistenzeAzienda.test.tsx
+          src/test/ui/scriviRapportiniScegliCommessa.test.tsx
+          src/test/ui/rendicontoAssistenza.test.tsx
+          src/test/logic/creazioneAppaltatoreDatabase.test.ts
+
       - name: Run offline worker queue regressions
         if: matrix.group == 'worksite'
         run: >-
@@ -1374,6 +1463,8 @@ jobs:
   document-search:
     name: Document search and invoice index regression
     runs-on: ubuntu-latest
+    env:
+      SEARCH_TEST_PARTIAL: "1"
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -1386,6 +1477,13 @@ jobs:
       - run: bun run test:search-sql
       - run: bun run test:search-extensions-sql
       - run: bun run test:search-ids-sql
+      - name: Seven document corrections and repeatable migrations
+        run: |
+          bun scripts/test-sette-correzioni-search.mjs
+          bun scripts/test-sette-correzioni-operativi.mjs
+          bun scripts/test-rapportino-correzione-accesso.mjs
+          bun scripts/test-sette-correzioni-note-credito.mjs
+          bunx vitest run src/test/logic/autosalvaNota.test.ts src/test/logic/rapportiniUfficio.test.ts src/test/ui/campoRapportinoRegole.test.tsx --maxWorkers=2
 
   test:
     name: Critical tests

@@ -112,7 +112,7 @@ const commessaDi = (v: unknown): { id: string; order_code: string } | null => {
   return o?.id ? { id: o.id, order_code: o.order_code ?? "Commessa" } : null;
 };
 
-async function leggiDettaglio(fatturaId: string, companyId: string): Promise<Dettaglio | null> {
+export async function leggiDettaglio(fatturaId: string, companyId: string): Promise<Dettaglio | null> {
   const db = supabase as any;
   const { data: f, error } = await db
     .from("fatture_ricevute")
@@ -263,6 +263,7 @@ interface PropsRiepilogo {
   companyId: string | null | undefined;
   onClose: () => void;
   azioni?: AzioniRiepilogo;
+  onApriFattura?: (id: string) => void;
   apriConfronto?: boolean;
   analisiDaAprire?: string;
 }
@@ -278,7 +279,7 @@ function NavigazioneRiepilogo(props: PropsRiepilogo) {
     azioni={fatturaAttiva === props.fatturaId ? props.azioni : undefined}
     apriConfronto={fatturaAttiva === props.fatturaId ? props.apriConfronto : false}
     analisiDaAprire={fatturaAttiva === props.fatturaId ? props.analisiDaAprire : undefined}
-    mostraFornitore={mostraFornitore} setMostraFornitore={setMostraFornitore} onApriAltraFattura={setFatturaAttiva} />;
+    mostraFornitore={mostraFornitore} setMostraFornitore={setMostraFornitore} onApriAltraFattura={props.onApriFattura ?? setFatturaAttiva} />;
 }
 
 function ContenutoRiepilogo({

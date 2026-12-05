@@ -1,3 +1,4 @@
+import { personaleLocale } from "./dev/personale-local/plugin.mts";
 import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
 import { localWarehousePlugin } from "./dev/magazzino-local/plugin.mts";
 import { pipelineCommesseDev } from "./dev/pipeline-commesse/plugin.mts";
@@ -106,6 +107,7 @@ export default defineConfig(({ command, mode }) => ({
     localWarehousePlugin(),
     react(),
     pipelineCommesseDev(),
+    personaleLocale(),
     localPlanOcrPlugin(),
     localCadPlugin(),
     {

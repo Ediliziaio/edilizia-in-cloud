@@ -306,7 +306,7 @@ export async function preparaPosDaApp(db: Db, companyId: string, orderId: string
 
   // Formazione: attestati di sicurezza dal Personale
   const hrIds = elenco.map((p) => p.hrId).filter((x): x is string => !!x);
-  const attestatiRes = await righePerIds(hrIds, ids => db.from("hr_documenti").select("id, hr_profilo_id, titolo, ente, data_scadenza").eq("company_id", companyId).eq("categoria", "corso_sicurezza").in("hr_profilo_id", ids));
+  const attestatiRes = await righePerIds(hrIds, ids => db.from("hr_documenti").select("id, hr_profilo_id, titolo, ente, data_scadenza").eq("archiviato",false).eq("company_id", companyId).eq("categoria", "corso_sicurezza").in("hr_profilo_id", ids));
   if(attestatiRes.error) throw new Error(`Attestati non disponibili: ${attestatiRes.error.message}`);
   const attestati = (attestatiRes.data ?? []) as Row[];
   if(elenco.length) avvisi.push("Formazione da verificare sui documenti: titoli e flag storici non attestano validità, contenuto o pertinenza. Conferma le voci nell’editor dopo il controllo.");

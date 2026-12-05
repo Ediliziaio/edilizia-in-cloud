@@ -17,7 +17,7 @@ function dbFinto(tabelle: Record<string, Riga[]>, opzioni: {
 } = {}) {
   return {
     from(nome: string) {
-      let righe = [...(tabelle[nome] ?? [])];
+      let righe: Riga[] = (tabelle[nome] ?? []).map(r=>nome === "hr_documenti" ? {archiviato:false,...r} : r);
       let intervallo: [number, number] | undefined;
       const ordini: Array<{ campo: string; asc: boolean }> = [];
       const risultato = () => {
@@ -376,3 +376,5 @@ describe("POS: fonti complete oltre il limite API e orari del cantiere", () => {
     expect(contesto.avvisi.join(" ")).toContain("orari differenti o incompleti");
   });
 });
+
+it("il POS esclude gli attestati archiviati e conserva le evidenze correnti dello stesso lavoratore",async()=>{const t=base();t.hr_documenti[0].archiviato=true;const {contenuto}=await preparaPosDaApp(dbFinto(t),AZ,ORD);expect(contenuto.formazione[0].attestati).not.toContain('Formazione generale');expect(contenuto.formazione[0].attestati).toContain('Lavori in quota');});

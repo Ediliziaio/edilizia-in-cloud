@@ -81,7 +81,7 @@ export function SdiStatoBanner({
       <div className="flex items-start gap-2 flex-1 min-w-0">
         <Icona className={cn("h-4 w-4 mt-0.5 shrink-0", f.fase === "invio_in_corso" && "animate-spin")} />
         <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-medium">{t(TITOLI[f.fase])}</p>
+          <p className="text-sm font-medium">{t(f.fase === "invio_in_corso" ? f.etichetta : TITOLI[f.fase])}</p>
           {motivo && <p className="text-sm">{t("Motivo: {motivo}", { motivo: String(motivo ?? "") })}</p>}
           {erroreInvio && <p className="text-sm">{t("Ultimo tentativo non riuscito: {errore}", { errore: String(erroreInvio ?? "") })}</p>}
           <p className="text-xs opacity-80 max-sm:hidden">
@@ -99,10 +99,10 @@ export function SdiStatoBanner({
           </Button>
         )}
 
-        {f.fase === "in_elaborazione" && onAggiorna && (
+        {(f.fase === "in_elaborazione" || f.fase === "invio_in_corso") && onAggiorna && (
           <Button variant="outline" size="sm" className="tap-compact h-8 text-xs bg-background" onClick={onAggiorna} disabled={isAggiorna}>
             {isAggiorna ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}
-            {t("Aggiorna stato")}
+            {t(f.fase === "invio_in_corso" ? "Verifica invio" : "Aggiorna stato")}
           </Button>
         )}
 

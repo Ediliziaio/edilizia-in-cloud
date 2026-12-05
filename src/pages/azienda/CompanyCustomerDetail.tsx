@@ -1,4 +1,4 @@
-import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
+import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { useMemo, lazy, Suspense } from "react";
 import { PlanimetrieAssociate } from "@/components/planimetrie/PlanimetrieAssociate";
 import { Navigate, useParams, useNavigate } from "react-router-dom";
@@ -124,6 +124,7 @@ export default function CompanyCustomerDetail() {
   // 2026-05-26: compose email dialog integrato (richiesta utente "vorrei che
   // potessi inviare email anche da qui"). Apre con destinatario pre-popolato
   // a customer.email.
+  const [contactOpen, setContactOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [nuovoContratto, setNuovoContratto] = useState(false);
   const [chiamataAi, setChiamataAi] = useState(false);
@@ -405,7 +406,9 @@ export default function CompanyCustomerDetail() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><CompanyWhatsappAction companyId={effectiveCompany?.id} context={{type:"customer",id:customer.id}} recipientLabel={fullName} recipientPhone={customer.phone} compact /></div>
+      {contactOpen && <QuickContactSendDialog key={customer.id} open={contactOpen} onOpenChange={setContactOpen}
+        companyWhatsappContext={{type: "customer", id: customer.id}} contactId={customer.marketing_contact_id}
+        name={fullName} phone={customer.phone} email={customerEmailClean} defaultChannel={customerEmailClean ? "email" : "whatsapp"} />}
       {/* ───── Hero header stile MarketingContactDetail ───── */}
       <div className="rounded-2xl border bg-card p-3 md:p-4 shadow-sm">
         <TestataScheda
@@ -489,6 +492,7 @@ export default function CompanyCustomerDetail() {
                   ask={`Analizza il cliente ${fullName}: commesse/lavori, fatturato, crediti aperti, preventivi in corso e prossime azioni consigliate. Cosa devo sapere?`}
                 />
               </IconaScheda>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setContactOpen(true)}><Mail className="h-4 w-4" />{tr("Contatta")}</Button>
               <AzioniContattoScheda
                 telefono={customer.phone ?? null}
                 nome={fullName}

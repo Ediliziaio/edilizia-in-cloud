@@ -79,6 +79,17 @@ it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
+it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/orders/ScegliLavoroDocumento.tsx",
+    "src/components/orders/AssistenzaCombobox.tsx",
+    "src/components/orders/ManutenzioneCombobox.tsx",
+    "src/components/orders/DiarioAssistenzeAzienda.tsx",
+    "src/components/orders/ScriviRapportiniScegliCommessa.tsx",
+    "src/components/orders/ScriviRendicontoScegliCommessa.tsx",
+  ])).toEqual([]);
+});
+
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",

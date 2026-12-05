@@ -52,12 +52,12 @@ const Riga = ({ nome, valore, onValore, unita, onTogli }: { nome: string; valore
   </li>;
 };
 
-type PropsCorrezione = { rapportinoId: string; orderId: string; onCorretto?: () => void };
+type PropsCorrezione = { compatto?: boolean; rapportinoId: string; orderId: string; onCorretto?: () => void };
 export function CorreggiRapportino(props: PropsCorrezione) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return <>
-    <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => setAperto(true)}><PenLine className="mr-1 h-3.5 w-3.5" />{t("Modifica rapportino")}</Button>
+    <Button type="button" size={props.compatto ? "icon" : "sm"} variant={props.compatto ? "ghost" : "outline"} className="shrink-0" aria-label={t("Modifica rapportino")} onClick={() => setAperto(true)}><PenLine className="h-3.5 w-3.5" />{!props.compatto && t("Modifica rapportino")}</Button>
     {aperto && <EditorRapportino {...props} onClose={() => setAperto(false)} />}
   </>;
 }

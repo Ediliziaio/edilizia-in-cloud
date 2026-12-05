@@ -1,15 +1,15 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
-const mock=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),calls:[] as Array<[string,...unknown[]]>,rows:[] as Array<{id:string;current_status_id:string;company_id:string}>,links:{} as Record<string,Array<Record<string,string>>>,error:null as Error|null}));
+const mock=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),calls:[] as Array<[string,...unknown[]]>,rows:[] as Array<{id:string;current_status_id:string;company_id:string}>,links:{} as Record<string,Array<Record<string,string>>>,error:null as Error|null,reverseDetails:false,hiddenDetails:[] as string[],detailsError:null as Error|null}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from:mock.from,rpc:mock.rpc}}));
 import {readOrdersPage,type OrdersReaderFilters} from "@/lib/orders/listQuery";
 const filters:OrdersReaderFilters={companyId:"company-a",focusIds:null,paymentIds:null,salespersonFilter:"all",laborFilter:"all",supplierFilter:"all",sidebarFilters:{dateFrom:"",dateTo:"",createdFrom:"",createdTo:"",orderSearch:"",includeStatuses:[],excludeStatuses:[],paymentStatus:"all",amountMin:"",amountMax:"",salespersonId:"",laborIds:[]},customerFilter:"all",debouncedSearch:"",statusFilter:"all",supportStatusId:"support",lastStatusId:"done",hideCompleted:false,amountMin:"",amountMax:"",isYearCorrente:false,monthFilter:"all",currentYear:2026,hasSelectedYear:false,selectedYear:null,contractDateRange:{from:undefined,to:undefined},warehouseDateRange:{from:undefined,to:undefined},expectedDateRange:{from:undefined,to:undefined},sortField:"id",sortDir:"asc"};
 beforeEach(()=>{
   mock.rpc.mockReset().mockImplementation(async (_name:string,args:{p_company_id:string;p_ids:string[]})=>({data:args.p_ids.map(id=>({id})),error:null as null}));
-  mock.calls=[];mock.error=null;mock.links={};mock.rows=Array.from({length:65},(_,i)=>({id:String(i).padStart(3,"0"),current_status_id:i<30?"open":"risk",company_id:"company-a"}));
+  mock.calls=[];mock.error=null;mock.reverseDetails=false;mock.hiddenDetails=[];mock.detailsError=null;mock.links={};mock.rows=Array.from({length:65},(_,i)=>({id:String(i).padStart(3,"0"),current_status_id:i<30?"open":"risk",company_id:"company-a"}));
   mock.from.mockImplementation((table:string)=>{
-    let rows:Array<Record<string,string>>=table==="orders"?[...mock.rows]:[...(mock.links[table]??[])],start=0,end=1000;
+    let rows:Array<Record<string,string>>=table==="orders"?[...mock.rows]:[...(mock.links[table]??[])],start=0,end=1000,projection="";
     const query={
-      select:vi.fn((columns:string)=>{mock.calls.push(["select",columns]);return query;}),
+      select:vi.fn((columns:string)=>{projection=columns;mock.calls.push(["select",columns]);return query;}),
       eq:vi.fn((key:string,value:string)=>{mock.calls.push(["eq",key,value]);rows=rows.filter(row=>row[key as keyof typeof row]===value);return query;}),
       is:vi.fn((key:string,value:unknown)=>{mock.calls.push(["is",key,value]);return query;}),
       in:vi.fn((key:string,ids:string[])=>{mock.calls.push(["in",key,ids]);rows=rows.filter(row=>ids.includes(row[key as keyof typeof row]));return query;}),
@@ -17,11 +17,43 @@ beforeEach(()=>{
       lt:vi.fn((key:string,value:string)=>{mock.calls.push(["lt",key,value]);return query;}),
       order:vi.fn().mockReturnThis(),
       range:vi.fn((from:number,to:number)=>{mock.calls.push(["range",from,to]);start=from;end=to;return query;}),
-      then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(resolve({data:mock.error?null:rows.slice(start,end+1),error:mock.error,count:rows.length})),
+      then:(resolve:(value:unknown)=>unknown)=>{
+        const details=table==="orders"&&projection.includes("installments:");
+        const error=mock.error||(details?mock.detailsError:null);
+        const data=rows.slice(start,end+1).filter(row=>!details||!mock.hiddenDetails.includes(row.id));
+        return Promise.resolve(resolve({data:error?null:details&&mock.reverseDetails?data.reverse():data,error,count:rows.length}));
+      },
     };return query;
   });
 });
 describe("Filtri prima della paginazione delle commesse",()=>{
+  it("limita i join ai soli venti ID selezionati prima della lettura completa",async()=>{
+    const result=await readOrdersPage(filters,20,39);
+    expect(result.totalCount).toBe(65);
+    expect(mock.calls.filter(call=>call[0]==="select").map(call=>call[1]==="id")).toEqual([true,false]);
+    expect(mock.calls.filter(call=>call[0]==="range")).toEqual([["range",20,39]]);
+    expect(mock.calls.filter(call=>call[0]==="in")).toEqual([["in","id",mock.rows.slice(20,40).map(row=>row.id)]]);
+    expect(mock.calls.filter(call=>call[0]==="eq"&&call[1]==="company_id")).toHaveLength(2);
+    expect(mock.calls.filter(call=>call[0]==="is"&&call[1]==="deleted_at")).toHaveLength(2);
+  });
+  it("mantiene ordine e conteggio anche quando i dettagli arrivano in ordine diverso",async()=>{
+    mock.reverseDetails=true;
+    const result=await readOrdersPage(filters,20,39);
+    expect(result.orders.map(row=>row.id)).toEqual(mock.rows.slice(20,40).map(row=>row.id));
+    expect(result.totalCount).toBe(65);
+  });
+  it("non ripropone una riga revocata fra selezione della pagina e lettura dei dettagli",async()=>{
+    mock.hiddenDetails=["025"];
+    const result=await readOrdersPage(filters,20,39);
+    expect(result.orders.some(row=>row.id==="025")).toBe(false);
+    expect(result.orders).toHaveLength(19);
+    expect(mock.rpc).toHaveBeenCalledWith("commesse_importi_finanziari",{p_company_id:"company-a",p_ids:result.orders.map(row=>row.id)});
+  });
+  it("propaga l'errore dei dettagli senza mostrare gli ID come dati completi",async()=>{
+    mock.detailsError=new Error("permesso revocato");
+    await expect(readOrdersPage(filters,0,19)).rejects.toThrow("permesso revocato");
+    expect(mock.rpc).not.toHaveBeenCalled();
+  });
   it("esclude le commesse nelle altre pipeline prima di contare e paginare", async () => {
     const lettura = { ...filters, excludeOrderIds: ["000", "001", "042"] };
     const pagina = await readOrdersPage(lettura, 0, 9);
@@ -94,7 +126,7 @@ describe("Filtri prima della paginazione delle commesse",()=>{
     const result=await readOrdersPage({...filters,focusIds:selected},0,Infinity);
     expect(result.totalCount).toBe(150);
     expect(result.orders.map(row=>row.id)).toEqual(selected);
-    expect(mock.calls.filter(call=>call[0]==="in").map(call=>(call[2] as string[]).length)).toEqual([100,50]);
+    expect(mock.calls.filter(call=>call[0]==="in").map(call=>(call[2] as string[]).length)).toEqual([50,50,50]);
     expect(mock.rpc).toHaveBeenCalledWith("commesse_importi_finanziari",{p_company_id:"company-a",p_ids:selected});
   });
   it("risolve separatamente dipendenti e squadre senza confondere le colonne",async()=>{

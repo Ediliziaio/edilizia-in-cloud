@@ -1,3 +1,5 @@
+import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
+import { NUOVO_PROFILO_CONTRATTO } from "@/lib/personale/nuovoProfilo";
 import { AccessoAppInScheda } from "@/components/manodopera/AccessoAppOperaio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useState } from "react";
@@ -151,19 +153,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       reset({
         nome: "",
         cognome: "",
-        tipo_contratto: "indeterminato" as any,
-        orario_tipo: "standard" as any,
-        ore_settimanali: 40,
-        ore_giornaliere: 8,
-        pausa_pranzo_minuti: 60,
-        ferie_anno_giorni: 26,
-        permessi_anno_ore: 32,
-        ferie_residue: 26,
-        permessi_residui_ore: 32,
-        ccnl: "Edilizia",
+        ...NUOVO_PROFILO_CONTRATTO,
         colore_avatar: "#0EA5E9",
         attivo: true,
-      });
+      } as unknown as Partial<HrProfilo>);
     }
   }, [profilo, reset]);
 
@@ -238,8 +231,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
-        <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-4 pt-6 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
+      <DialogContent aria-describedby={undefined} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
+        <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-3 pt-4 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
           {isEditing && profilo ? (
             <div className="flex items-center gap-3.5 pr-8">
               <div
@@ -295,13 +288,12 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
           )}
         </DialogHeader>
 
-        {/* Mobile: due schede su quattro (anagrafica e documenti); ruolo e
-            assenze restano al computer. Su un profilo nuovo i documenti non si
-            possono ancora caricare: niente schede, solo l'anagrafica. */}
+        {/* Le sezioni del fascicolo restano raggiungibili anche dal cantiere. */}
         <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className={cn("mx-6 mt-4 grid h-auto w-auto grid-cols-4 gap-1 rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-3 max-sm:grid-cols-2", !isEditing && "max-sm:hidden")}>
+          <TabsList className={cn("mx-6 mt-3 flex h-auto w-auto justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2 max-sm:justify-start", !isEditing && "max-sm:hidden")}>
             {[
               { value: "anagrafica", label: t("Anagrafica"), icon: User, disabled: false },
+              { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase, disabled: !isEditing },
               { value: "ruolo", label: t("Ruolo"), icon: Target, disabled: !isEditing },
               { value: "documenti", label: t("Documenti"), icon: FileText, disabled: !isEditing },
               { value: "assenze", label: t("Assenze"), icon: CalendarDays, disabled: !isEditing },
@@ -311,9 +303,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 value={value}
                 disabled={disabled}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium text-slate-500 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm sm:flex-row sm:gap-1.5",
+                  "flex shrink-0 items-center gap-1 rounded-lg py-2 text-xs font-medium text-slate-500 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm sm:flex-row sm:gap-1.5",
                   "tap-compact max-sm:h-8 max-sm:py-0",
-                  (value === "ruolo" || value === "assenze") && "max-sm:hidden",
                 )}
               >
                 <Icon className="h-4 w-4 max-sm:hidden" />
@@ -321,6 +312,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
               </TabsTrigger>
             ))}
           </TabsList>
+
+          <TabsContent value="contratto" className="flex-1 min-h-0 m-0"><ScrollArea className="h-full px-6 max-sm:px-4"><div className="py-4">{profilo && companyIdAttiva && <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id}/>}</div></ScrollArea></TabsContent>
 
           {/* ── ANAGRAFICA ──────────────────────────────────────────────── */}
           <TabsContent value="anagrafica" className="flex-1 min-h-0 m-0">
@@ -526,7 +519,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
                   {/* Ferie */}
                   <div className="max-sm:hidden">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("FERIE & PERMESSI")}</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("FERIE & PERMESSI · PARAMETRI STORICI")}</h4>
                     <div className="grid grid-cols-2 gap-3">
                       <div><Label>{t("Ferie Annuali (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_anno_giorni", { valueAsNumber: true })} /></div>
                       <div><Label>{t("Ferie Residue (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_residue", { valueAsNumber: true })} /></div>

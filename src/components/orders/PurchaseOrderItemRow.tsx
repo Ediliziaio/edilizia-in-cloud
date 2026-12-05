@@ -40,6 +40,7 @@ type Patch = AggiornamentoRigaOda;
 export function PurchaseOrderItemRow({
   item,
   isEditable,
+  quantitaBloccata = false,
   inversioneContabile = false,
   senzaPrezzi = false,
   showReceived,
@@ -52,6 +53,8 @@ export function PurchaseOrderItemRow({
 }: {
   item: PurchaseOrderItem;
   isEditable: boolean;
+  /** Su un ordine ricevuto si correggono i prezzi conservando le quantità della ricezione. */
+  quantitaBloccata?: boolean;
   /** Ordine in reverse charge: l'aliquota è zero per tutte le righe e non si tocca qui. */
   inversioneContabile?: boolean;
   /** Chi non vede i costi: niente colonne di prezzo, invece di «0,00 €». */
@@ -256,8 +259,8 @@ export function PurchaseOrderItemRow({
         {isEditable ? (
           <Input
             aria-label={tr("Quantità")}
-            title={destinazioni.length ? tr("Modifica la quantità dalle destinazioni dell’articolo.") : undefined}
-            disabled={destinazioni.length > 0}
+            title={quantitaBloccata ? tr("Quantità già ricevuta: correggi la ricezione per modificarla.") : destinazioni.length ? tr("Modifica la quantità dalle destinazioni dell’articolo.") : undefined}
+            disabled={quantitaBloccata || destinazioni.length > 0}
             type="number"
             min={Math.max(0.001, item.quantity_received || 0)}
             step="any"
@@ -432,7 +435,7 @@ export function PurchaseOrderItemRow({
             aria-label={tr("Rimuovi {nome}", { nome: desc })}
             variant="ghost"
             size="sm"
-            disabled={saving || item.quantity_received > 0}
+            disabled={saving || quantitaBloccata || item.quantity_received > 0}
             title={item.quantity_received > 0 ? tr("La riga contiene merce già ricevuta") : undefined}
             className="h-7 w-7 p-0"
             onClick={onDelete}

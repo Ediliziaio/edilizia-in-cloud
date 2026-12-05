@@ -420,11 +420,14 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       : clampPercentage(Number(configuredOverheadPct)));
   const targetMarginPct = targetMarginPctOverride
     ?? clampPercentage(Number(configuredTargetMarginPct ?? 10));
-  const structure = useCompanyStructure(!!companyId);
+  // Le letture economiche complete non competono per il medesimo caricamento.
+  // Prima arrivano le righe; poi la struttura e infine le note del CdG.
+  const puoLeggereApprofondimenti = !!companyId && !!marginalitaData && !isFetching && !refreshing;
+  const structure = useCompanyStructure(puoLeggereApprofondimenti);
 
   // Avanzamento e proiezione del Controllo di gestione. Se il modulo non è attivo non si mostra
   // nessuna nota: il numero dell'avanzamento sull'ordine da solo non è affidabile.
-  const commesseCdg = useMarginalitaCommesse(null);
+  const commesseCdg = useMarginalitaCommesse(null, null, puoLeggereApprofondimenti && !structure.isFetching);
   const avanzamentoPerCommessa = useMemo(
     () => new Map((commesseCdg.data?.righe ?? []).map((riga) => [riga.id, riga])),
     [commesseCdg.data],
@@ -935,10 +938,11 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
               setRefreshing(true);
               try {
                 await Promise.allSettled([
-                  refetch(), refetchVehicleEstimates(), refetchAnomalies(),
-                  structure.refetch(), commesseCdg.refetch(), refetchMarginSettings(),
+                  refetch(), refetchVehicleEstimates(), refetchAnomalies(), refetchMarginSettings(),
                   refetchSediData(), ...(piuSedi ? [refetchSedePerCommessa()] : []),
                 ]);
+                await structure.refetch();
+                await commesseCdg.refetch();
               } finally { setRefreshing(false); }
             }}
             disabled={isFetching || refreshing}

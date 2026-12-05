@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { refreshCompanyWhatsappConversations } from "@/lib/companyWhatsappRefresh";
+import { useEffect, useRef, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   companyWaInvoke,
@@ -7,7 +8,10 @@ import {
   useCompanyWhatsappLocale,
 } from "@/hooks/useCompanyWhatsappLocale";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { MessageCircle, Search, RefreshCw, ArrowLeft, Smartphone } from "lucide-react";
+import { whatsappAttachmentError } from "@/lib/companyWhatsappMedia";
+import { CompanyWhatsappEditor } from "./CompanyWhatsappEditor";
 const MESSAGE_STATE: Record<string, string> = {
   received: "Ricevuto", sending: "Invio in corso", sent: "Accettato dal provider",
   delivered: "Consegnato", read: "Letto", failed: "Non inviato", unknown: "Esito da verificare",
@@ -16,6 +20,9 @@ export default function CompanyWhatsappLocaleInbox(
   { companyId, canSend = false }: { companyId: string; canSend?: boolean },
 ) {
   const state = useCompanyWhatsappLocale(companyId);
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const bottom = useRef<HTMLDivElement>(null);
   type Cursor = { before: string; before_id: string };
   type Page<T> = { next_cursor: Cursor | null } & T;
   type Thread = Pick<
@@ -39,6 +46,7 @@ export default function CompanyWhatsappLocaleInbox(
       }),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     refetchInterval: 10000,
+    refetchIntervalInBackground: false,
     retry: false,
   });
   const [chat, setChat] = useState(""),
@@ -70,6 +78,7 @@ export default function CompanyWhatsappLocaleInbox(
       ),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     refetchInterval: 10000,
+    refetchIntervalInBackground: false,
     retry: false,
   });
   const selected = [
@@ -79,6 +88,14 @@ export default function CompanyWhatsappLocaleInbox(
       ) ?? [],
     ).values(),
   ];
+  const latestId = selected[0]?.id;
+  useEffect(() => { bottom.current?.scrollIntoView?.({ block: "nearest" }); }, [chat, latestId]);
+  const phoneLabel = (id: string) => /^\d+@c\.us$/.test(id) ? `+${id.split("@")[0]}` : "Contatto da identificare";
+  const visibleChats = chats.filter(c => {
+    const row = threadRows.find(t => `${t.session_id}|${t.chat_id}` === c);
+    const sender = state.data?.sessions.find(t => t.id === row?.session_id);
+    return `${phoneLabel(c.split("|")[1])} ${row?.body ?? ""} ${sender?.phone ?? ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  });
   const connected = state.data?.enabled && !state.data.suspended &&
     state.data.sessions.some((s) =>
       s.id === sessionId && s.state === "connected"
@@ -96,11 +113,11 @@ export default function CompanyWhatsappLocaleInbox(
     };
     setBusy(true);
     try {
+      if (text.trim().length > (file ? 1024 : 4096)) throw new Error("Il messaggio supera il limite di caratteri.");
       let media_base64: string | undefined;
       if (file) {
-        if (file.size > 8_000_000) {
-          throw new Error("Allegato troppo grande: massimo 8 MB.");
-        }
+        const error = whatsappAttachmentError(file);
+        if (error) throw new Error(error);
         const bytes = new Uint8Array(await file.arrayBuffer());
         let binary = "";
         for (let i = 0; i < bytes.length; i += 8192) {
@@ -126,7 +143,7 @@ export default function CompanyWhatsappLocaleInbox(
         setFile(null);
         requestId.current = null;
       }
-      await Promise.all([q.refetch(), history.refetch()]);
+      await refreshCompanyWhatsappConversations(queryClient, companyId);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -135,149 +152,59 @@ export default function CompanyWhatsappLocaleInbox(
     }
   };
   return (
-    <section className="space-y-3" aria-label="Conversazioni WhatsApp Locale">
-      <h2 className="text-lg font-semibold">WhatsApp Locale aziendale</h2>
-      <p className="text-sm text-muted-foreground">Messaggi e risposte dei numeri Locale dell’azienda. Meta resta un canale separato; nessun cambio automatico di provider.</p>
-      {(q.isError || history.isError) && (
-        <p role="alert">
-          Conversazioni non disponibili o permessi insufficienti.
-        </p>
-      )}
-      <div className="grid gap-3 md:grid-cols-[240px_1fr]">
-        <div className="max-h-[60vh] overflow-auto space-y-2">
-          {chats.map((c) => {
-            const latest = threadRows.find((row) => `${row.session_id}|${row.chat_id}` === c);
-            const session = state.data?.sessions.find((row) => row.id === latest?.session_id);
-            return (
-            <Button
-              key={c}
-              aria-label={c.split("|")[1]}
-              variant={chat === c ? "default" : "outline"}
-              className="h-auto w-full justify-start whitespace-normal text-left"
-              onClick={() => {
-                activeChat.current = c;
-                draftVersion.current++;
-                setChat(c);
-                setText("");
-                setFile(null);
-                requestId.current = null;
-              }}
-            >
-              <span className="min-w-0 space-y-1">
-                <span className="block break-all">{c.split("|")[1]}</span>
-                <span className="block text-xs">Locale · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</span>
-                <span className="block line-clamp-2 text-xs font-normal">{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: {latest?.body || "Allegato"}</span>
-              </span>
-            </Button>
-          ); })}
-          {q.hasNextPage && (
-            <Button
-              variant="outline"
-              disabled={q.isFetchingNextPage}
-              onClick={() => void q.fetchNextPage()}
-            >
-              Carica altre conversazioni
-            </Button>
-          )}
-          {!chats.length && !q.isLoading && <p>Nessun messaggio.</p>}
-        </div>
-        <div className="space-y-3">
-          {chat && <div className="rounded border p-2 text-sm">
-            <strong>Canale: WhatsApp Locale</strong>
-            <p>Numero aziendale: {state.data?.sessions.find((s) => s.id === sessionId)?.phone ? `+${state.data.sessions.find((s) => s.id === sessionId)!.phone}` : "Identità da verificare"}</p>
-            <p className="text-xs text-muted-foreground">La risposta usa questa sessione e questa conversazione, senza passare a Meta.</p>
-          </div>}
-          <div className="max-h-[50vh] overflow-auto space-y-2">
-            {history.hasNextPage && (
-              <Button
-                variant="outline"
-                disabled={history.isFetchingNextPage}
-                onClick={() => void history.fetchNextPage()}
-              >
-                Carica messaggi precedenti
-              </Button>
-            )}
-            {chat && history.isLoading && (
-              <p role="status">Caricamento messaggi…</p>
-            )}
-            {selected.slice().reverse().map((m) => (
-              <div
-                key={m.id}
-                className={`max-w-[90%] rounded-lg border p-3 ${
-                  m.direction === "outbound" ? "ml-auto bg-primary/10" : ""
-                }`}
-              >
-                <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                {m.media_path && (
-                  <Button
-                    variant="link"
-                    onClick={async () => {
-                      try {
-                        const r = await companyWaInvoke<{ url: string }>(
-                          "media",
-                          companyId,
-                          { message_id: m.id },
-                        );
-                        window.open(r.url, "_blank", "noopener,noreferrer");
-                      } catch (e) {
-                        toast.error((e as Error).message);
-                      }
-                    }}
-                  >
-                    Apri allegato
-                  </Button>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp Locale · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}
-                </p>
-              </div>
-            ))}
+    <section aria-label="Conversazioni WhatsApp Locale" className="overflow-hidden rounded-2xl border bg-background shadow-sm">
+      <div className="flex h-[min(72dvh,780px)] min-h-[480px]">
+        <aside className={`${chat ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r md:w-80 lg:w-[340px]`}>
+          <div className="space-y-3 border-b p-3">
+            <div className="flex items-center justify-between"><div><h2 className="font-semibold">Conversazioni</h2><p className="text-xs text-muted-foreground">Numero aziendale · WhatsApp Locale</p></div>
+              <Button variant="ghost" size="icon" aria-label="Aggiorna conversazioni" disabled={q.isFetching} onClick={() => { void q.refetch(); if (chat) void history.refetch(); }}><RefreshCw className={`h-4 w-4 ${q.isFetching ? "animate-spin" : ""}`} /></Button>
+            </div>
+            <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" aria-label="Cerca conversazioni" placeholder="Cerca numero o messaggio…" value={search} onChange={e => setSearch(e.target.value)} /></div>
           </div>
-          {chat && canSend && (
-            <>
-              <Textarea
-                aria-label="Risposta WhatsApp Locale"
-                value={text}
-                onChange={(e) => {
-                  draftVersion.current++;
-                  setText(e.target.value);
-                  requestId.current = null;
-                }}
-                maxLength={4096}
-              />
-              <label className="block text-sm">
-                Allega una foto o un PDF (massimo 8 MB)<input
-                  key={`${chat}:${file?.name ?? "empty"}`}
-                  className="block w-full text-sm"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  onChange={(e) => {
-                    draftVersion.current++;
-                    setFile(e.target.files?.[0] ?? null);
-                    requestId.current = null;
-                  }}
-                />
-              </label>
-              <Button
-                disabled={busy || !canReply || (!text.trim() && !file)}
-                onClick={() => void send()}
-              >
-                Invia con questo numero WhatsApp Locale
-              </Button>
-              {!canReply && (
-                <p className="text-sm text-muted-foreground">
-                  Ricollega il numero o verifica l’identità del mittente per
-                  rispondere.
-                </p>
-              )}
-            </>
-          )}
-          {chat && !canSend && (
-            <p className="text-sm text-muted-foreground">
-              Stai consultando i messaggi. Per inviare serve il permesso di
-              modifica del CRM o delle integrazioni.
-            </p>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            {q.isLoading && <p role="status" className="p-4 text-sm text-muted-foreground">Caricamento conversazioni…</p>}
+            {q.isError && <p role="alert" className="p-3 text-sm text-destructive">Conversazioni non disponibili. Riprova con Aggiorna conversazioni.</p>}
+            {visibleChats.map(c => {
+              const latest = threadRows.find(row => `${row.session_id}|${row.chat_id}` === c);
+              const session = state.data?.sessions.find(row => row.id === latest?.session_id);
+              return <button key={c} type="button" aria-label={c.split("|")[1]} aria-pressed={chat === c}
+                className={`mb-1 flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chat === c ? "bg-primary/10" : "hover:bg-muted/60"}`}
+                onClick={() => { if (c === chat) return; activeChat.current = c; draftVersion.current++; setChat(c); setText(""); setFile(null); requestId.current = null; }}>
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><MessageCircle className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{phoneLabel(c.split("|")[1])}</span><time className="shrink-0 text-[10px] text-muted-foreground">{latest && new Date(latest.created_at).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" })}</time></span>
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: {latest?.body || "Allegato"}</span>
+                  <span className="mt-1 block truncate text-[10px] text-muted-foreground">Locale · {session?.phone ? `+${session.phone}` : "Numero da verificare"}</span>
+                </span>
+              </button>;
+            })}
+            {!q.isLoading && !q.isError && !visibleChats.length && <div className="p-6 text-center text-sm text-muted-foreground">{search ? "Nessuna conversazione corrisponde alla ricerca." : "Non ci sono ancora conversazioni. I messaggi inviati dalle schede e le risposte compariranno qui."}</div>}
+            {q.hasNextPage && <Button variant="ghost" className="w-full" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>Carica altre conversazioni</Button>}
+          </div>
+        </aside>
+        <div className={`${chat ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+          {!chat ? <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"><span className="rounded-full bg-emerald-50 p-5 text-emerald-600"><MessageCircle className="h-10 w-10" /></span><h3 className="font-semibold">Le conversazioni del tuo numero aziendale</h3><p className="max-w-sm text-sm text-muted-foreground">Seleziona una chat per leggere i messaggi, consultare gli allegati e rispondere.</p><p className="max-w-sm text-xs text-muted-foreground">Puoi iniziare una conversazione dal pulsante Contatta di clienti, commesse e opportunità.</p></div> : <>
+            <header className="flex items-center gap-3 border-b p-3">
+              <Button className="md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { activeChat.current = ""; setChat(""); }}><ArrowLeft className="h-4 w-4" /></Button>
+              <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{phoneLabel(chatId)}</h3><p className="text-xs text-muted-foreground">Canale: WhatsApp Locale</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
+              <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><Smartphone className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
+            </header>
+            <div role="log" aria-label="Messaggi della conversazione" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4">
+              {history.hasNextPage && <div className="text-center"><Button variant="outline" size="sm" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>Carica messaggi precedenti</Button></div>}
+              {history.isLoading && <p role="status" className="text-center text-sm text-muted-foreground">Caricamento messaggi…</p>}
+              {history.isError && <p role="alert" className="text-sm text-destructive">Messaggi non disponibili. Aggiorna la conversazione per riprovare.</p>}
+              {selected.slice().reverse().map(m => <article key={m.id} className={`w-fit max-w-[90%] rounded-2xl border px-3 py-2 shadow-sm ${m.direction === "outbound" ? "ml-auto rounded-tr-sm border-emerald-100 bg-emerald-50" : "rounded-tl-sm bg-background"}`}>
+                <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
+                {m.media_path && <Button variant="link" size="sm" onClick={async () => { try { const r = await companyWaInvoke<{url:string}>("media", companyId, {message_id:m.id}); window.open(r.url, "_blank", "noopener,noreferrer"); } catch (e) { toast.error((e as Error).message); } }}>Apri allegato</Button>}
+                <p className="mt-1 text-[10px] text-muted-foreground">{m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp Locale · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}</p>
+              </article>)}
+              <div ref={bottom} />
+            </div>
+            <div className="shrink-0 border-t p-3">
+              {canSend ? <><CompanyWhatsappEditor label="Risposta WhatsApp Locale" text={text} onTextChange={value => { draftVersion.current++; setText(value); requestId.current = null; }} file={file}
+                onFileChange={value => { draftVersion.current++; setFile(value); requestId.current = null; }} busy={busy} disabled={!canReply} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp Locale" />
+                {!canReply && <p className="mt-2 text-xs text-muted-foreground">Ricollega il numero o verifica l’identità del mittente per rispondere.</p>}</> : <p className="text-sm text-muted-foreground">Stai consultando i messaggi. Per inviare serve il permesso di modifica del CRM o delle integrazioni.</p>}
+            </div>
+          </>}
         </div>
       </div>
     </section>

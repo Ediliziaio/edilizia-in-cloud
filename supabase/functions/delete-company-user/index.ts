@@ -16,12 +16,6 @@ type RoleRow = {
   role: string;
 };
 
-type AffectedRecords = {
-  salespeople: number;
-  employees: number;
-  subappaltatori: number;
-};
-
 const EMPTY_UUID = "00000000-0000-0000-0000-000000000000";
 
 function jsonResponse(req: Request, body: Record<string, unknown>, status = 200) {
@@ -207,45 +201,6 @@ function messaggioErroreCancellazione(error: { code?: string; message?: string }
   return `Errore eliminazione ${cosa}: ${error?.message ?? "sconosciuto"}`;
 }
 
-async function reassignOrUnlinkRecords(
-  adminClient: SupabaseAdminClient,
-  userId: string,
-  companyId: string,
-  reassignToUserId?: string | null,
-): Promise<AffectedRecords> {
-  const nextUserId = reassignToUserId ?? null;
-  const affected: AffectedRecords = { salespeople: 0, employees: 0, subappaltatori: 0 };
-
-  const { data: spData, error: spError } = await adminClient
-    .from("salespeople")
-    .update({ user_id: nextUserId })
-    .eq("user_id", userId)
-    .eq("company_id", companyId)
-    .select("id");
-  if (spError) console.error("Error updating salespeople:", spError);
-  affected.salespeople = spData?.length ?? 0;
-
-  const { data: empData, error: empError } = await adminClient
-    .from("employees")
-    .update({ user_id: nextUserId })
-    .eq("user_id", userId)
-    .eq("company_id", companyId)
-    .select("id");
-  if (empError) console.error("Error updating employees:", empError);
-  affected.employees = empData?.length ?? 0;
-
-  const { data: subData, error: subError } = await adminClient
-    .from("subappaltatori")
-    .update({ user_id: nextUserId })
-    .eq("user_id", userId)
-    .eq("company_id", companyId)
-    .select("id");
-  if (subError) console.error("Error updating subappaltatori:", subError);
-  affected.subappaltatori = subData?.length ?? 0;
-
-  return affected;
-}
-
 Deno.serve(conMetriche("delete-company-user", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
@@ -376,91 +331,27 @@ Deno.serve(conMetriche("delete-company-user", async (req) => {
       if (bloccoOre) return jsonResponse(req, { error: bloccoOre }, 409);
     }
 
-    const affected = await reassignOrUnlinkRecords(adminClient, userId, targetCompanyId, reassignToUserId);
-
-    await adminClient.from("user_audit_log").insert({
-      company_id: targetCompanyId,
-      actor_id: caller.id,
-      target_user_id: userId,
-      action: secondaryAccessOnly ? "company_access_revoked" : "user_deleted",
-      details: {
-        target_email: targetProfile.email,
-        reassign_to_user_id: reassignToUserId ?? null,
-        roles: targetRoles?.map((r: RoleRow) => r.role) ?? [],
-        secondary_access_only: secondaryAccessOnly,
-      },
+    // Un solo commit per anagrafiche, accessi, audit e identità Auth.
+    // Se anche l'ultimo DELETE fallisce, il database ripristina tutto.
+    const { data: result, error: deleteError } = await adminClient.rpc("elimina_account_azienda", {
+      p_company: targetCompanyId,
+      p_user: userId,
+      p_actor: caller.id,
+      p_reassign: reassignToUserId ?? null,
+      p_super_admin: callerIsSuperAdmin,
     });
-
-    if (secondaryAccessOnly) {
-      await adminClient
-        .from("user_sessions")
-        .delete()
-        .eq("user_id", userId)
-        .eq("company_id", targetCompanyId);
-
-      await adminClient
-        .from("team_members")
-        .delete()
-        .eq("user_id", userId)
-        .eq("company_id", targetCompanyId);
-
-      await adminClient
-        .from("staff_permissions")
-        .delete()
-        .eq("user_id", userId)
-        .eq("company_id", targetCompanyId);
-
-      await adminClient
-        .from("multi_company_access")
-        .delete()
-        .eq("user_id", userId)
-        .eq("company_id", targetCompanyId);
-
-      return jsonResponse(req, { success: true, revoked_access_only: true, affected });
+    if (deleteError) {
+      console.error("Cancellazione atomica account fallita:", deleteError);
+      const message = ["42501", "P0001", "P0002"].includes(deleteError.code)
+        ? deleteError.message
+        : messaggioErroreCancellazione(deleteError, "l'account");
+      return jsonResponse(req, { error: message }, deleteError.code === "42501" ? 403 : 409);
     }
-
-    const { error: sessionsError } = await adminClient
-      .from("user_sessions")
-      .delete()
-      .eq("user_id", userId);
-    if (sessionsError) console.error("Error deleting user_sessions:", sessionsError);
-
-    const { error: teamError } = await adminClient
-      .from("team_members")
-      .delete()
-      .eq("user_id", userId);
-    if (teamError) console.error("Error deleting team_members:", teamError);
-
-    const { error: permDeleteError } = await adminClient
-      .from("staff_permissions")
-      .delete()
-      .eq("user_id", userId)
-      .eq("company_id", targetCompanyId);
-    if (permDeleteError) console.error("Error deleting staff_permissions:", permDeleteError);
-
-    const { error: rolesDeleteError } = await adminClient
-      .from("user_roles")
-      .delete()
-      .eq("user_id", userId);
-    if (rolesDeleteError) console.error("Error deleting user_roles:", rolesDeleteError);
-
-    const { error: profileDeleteError } = await adminClient
-      .from("profiles")
-      .delete()
-      .eq("id", userId)
-      .eq("company_id", targetCompanyId);
-    if (profileDeleteError) {
-      console.error("Error deleting profile:", profileDeleteError);
-      return jsonResponse(req, { error: messaggioErroreCancellazione(profileDeleteError, "il profilo") }, 500);
+    if (!result?.success) {
+      return jsonResponse(req, { error: "La cancellazione non è stata completata. Riprova." }, 500);
     }
+    return jsonResponse(req, result);
 
-    const { error: deleteAuthError } = await adminClient.auth.admin.deleteUser(userId);
-    if (deleteAuthError) {
-      console.error("Error deleting auth user:", deleteAuthError);
-      return jsonResponse(req, { error: messaggioErroreCancellazione(deleteAuthError as { code?: string; message?: string }, "l'account") }, 500);
-    }
-
-    return jsonResponse(req, { success: true, affected });
   } catch (error: unknown) {
     console.error("delete-company-user error:", error);
     const message = error instanceof Error ? error.message : "Errore interno";

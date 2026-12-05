@@ -350,11 +350,16 @@ describe("cambio di cliente e metodo nell'editor", () => {
     await scegli("MP12");
     await waitFor(() => expect(leggi().cliente_snapshot?.coordinate_addebito?.iban).toBe(IBAN_CLIENTE));
     expect(rateXml(leggi())).toEqual([
-      { metodo: "MP12", importo: "80.00", iban: IBAN_NOSTRO, banca: "Banca emittente" },
+      // Con la RiBa non si trasmette nessun conto: né il nostro (il cliente non lo usa) né
+      // quello di addebito, che nel tracciato non ha un posto suo.
+      { metodo: "MP12", importo: "80.00", iban: undefined, banca: undefined },
       { metodo: "MP01", importo: "42.00", iban: undefined, banca: undefined },
     ]);
     const html = documentoHtml(leggi(), azienda);
-    expect(html).toContain(`IBAN del beneficiario <span class="fd-iban">${ibanLeggibile(IBAN_NOSTRO)}`);
+    // Con la RiBa il cliente vede solo il conto addebitato: il nostro non si stampa, anche se
+    // nell'XML resta il beneficiario (03/12/2026).
+    expect(html).not.toContain("IBAN del beneficiario");
+    expect(html).not.toContain(ibanLeggibile(IBAN_NOSTRO));
     expect(html).toContain(`IBAN di addebito <span class="fd-iban">${ibanLeggibile(IBAN_CLIENTE)}`);
     expect(html).toContain(`BIC di addebito: ${BIC_CLIENTE}`);
     expect(generateXML(leggi(), azienda)).not.toContain(IBAN_CLIENTE);
@@ -366,6 +371,22 @@ describe("cambio di cliente e metodo nell'editor", () => {
     const doc = { ...iniziale, metodo_pagamento_codice: "MP12", iban_pagamento: IBAN_NOSTRO } as EditorState;
     expect(rateXml({ ...doc, scadenze_pagamento: [scadenza] })[0].iban).toBeUndefined();
     expect(rateXml({ ...doc, scadenze_pagamento: [{ ...scadenza, iban: IBAN_ALTRO_CLIENTE }] })[0].iban).toBe(IBAN_ALTRO_CLIENTE);
+  });
+
+  it("l'anteprima di una RiBa emessa non mostra il nostro IBAN, solo quello del cliente", () => {
+    const documento: EditorState = {
+      ...iniziale,
+      metodo_pagamento_codice: "MP12",
+      iban_pagamento: IBAN_NOSTRO,
+      intestatario_conto: "Impresa Vulcano S.r.l.",
+      nome_banca: "Banca emittente",
+      cliente_snapshot: { ...snapshot("A"), coordinate_addebito: { iban: IBAN_CLIENTE, bic: BIC_CLIENTE } },
+    };
+    render(<PreviewFattura documento={documento} azienda={azienda} />);
+    expect(screen.queryByText(/IBAN del beneficiario/)).toBeNull();
+    expect(screen.queryByText(/Intestatario:/)).toBeNull();
+    expect(screen.queryByText(/Banca:/)).toBeNull();
+    expect(screen.getByText(/IBAN di addebito/)).toHaveTextContent(ibanLeggibile(IBAN_CLIENTE));
   });
 
   it("l'anteprima RiBa importata mostra l'IBAN letto dall'XML come beneficiario", () => {

@@ -34,10 +34,12 @@ Il test reale ha scoperto che l'aggiornamento di un DDT emesso richiamava, dal t
 
 È stato inoltre rilevato un timeout della proiezione degli importi commesse. Il calcolo dei crediti è limitato alle commesse a misura e termina immediatamente per una selezione vuota. La migrazione riconosce sia la versione base sia l'ottimizzazione già presente sul database, preservando dispatcher e permessi.
 
+Il campione PDF da 130 righe ha inoltre evidenziato una divergenza storica: l’anteprima DDT nascondeva i prezzi e mostrava il trasporto, mentre HTML server e allegato PDF usavano ancora la resa generica della fattura. Ora i tre percorsi condividono le informazioni di trasporto; il PDF/HTML DDT non stampano prezzi, IVA, totali o condizioni di pagamento. Le note interne restano escluse. Le righe di fattura con prezzo da definire mostrano «Da definire», distinto da zero.
+
 ## Evidenze di collaudo
 
 - 44 controlli nel PostgreSQL nativo isolato: SQL della migrazione, RLS effettiva con provider Auth/permessi simulati, due sessioni e attesa reale sul lock, rollback, replay, restituzione prenotazioni, ripristino, clienti/aziende diversi, prezzi mancanti, aliquote miste, sconti e commesse.
-- Suite UI/logica: 169 test passati; ulteriori verifiche su duplicazione, pagamenti, XML/XSD e selezione DDT. Le suite si sovrappongono: i conteggi non sono sommati.
+- Suite UI/logica dopo riallineamento: 188 test passati, 2 opt-in non eseguiti. Ultima suite dopo la correzione PDF: 153 test passati in 7 file, inclusi traduzioni, filtri, pagamenti, XML/XSD e tre casi del PDF reale. Le suite si sovrappongono: i conteggi non sono sommati.
 - Browser, Demo Azienda 2: creati ed emessi i DDT sintetici 2026-0007 e 2026-0008. Quantità 12,5 e prezzo 8,10 ciascuno; imponibile cumulativo 202,50, IVA 44,55 e totale 247,05. Generata la sola bozza `5d9a315a-2ccb-4159-b855-07db89074d10`, con due riferimenti strutturati, nessun invio o incasso.
 - Build locale interrotta per rallentamento del computer: non dichiarata superata. Compilazione, TypeScript, replay delle migrazioni e pubblicazione sono verificati dalla pipeline del commit rilasciato; la ricevuta finale viene conservata separatamente per evitare un nuovo rilascio solo documentale.
 
@@ -69,14 +71,14 @@ Il test reale ha scoperto che l'aggiornamento di un DDT emesso richiamava, dal t
 | 20 | Pagamenti diversi | Superata — riepilogo UI/logica; nessuna scelta arbitraria |
 | 21 | Dati fiscali incompleti | Superata limitatamente ai controlli condivisi esistenti; nessuna trasmissione |
 | 22 | Modifica anagrafica dopo emissione | Non eseguita su anagrafiche reali; uso degli snapshot conservato |
-| 23 | PDF con molte righe | Non eseguita una nuova stampa multipagina in questo intervento |
+| 23 | PDF con molte righe | Superata nel renderer effettivo condiviso: 130 righe, 6 pagine, estrazione di ogni voce e controllo visivo prima/intermedia/ultima pagina. Anteprima browser verificata; dialogo di stampa nativo IAB non completabile automaticamente. |
 | 24 | Commessa collegata | Superata — SQL, due collegamenti senza attribuzione economica inventata |
 | 25 | Merce da magazzino | Non eseguito nuovo scarico reale; integrazione storica non modificata |
 | 26 | Nessun nuovo movimento dalla fattura | Superata limitatamente al percorso deterministico SQL; nessuna chiamata a magazzino |
 | 27 | Reso/trasferimento | Superata — rifiuto SQL |
 | 28 | Utente senza permesso | Superata — SQL con ruolo authenticated e permessi negati |
 | 29 | Isolamento aziende | Superata — RLS SQL e selezione mista rifiutata |
-| 30 | Mobile | Componenti adattivi e selezione DDT mobile implementati; prova browser finale nella ricevuta di rilascio |
+| 30 | Mobile | Superata — browser a 390×844: selezione multipla, riepilogo, riapertura della stessa bozza; viewport poi ripristinato. |
 | 31 | Rete/doppio clic | Superata — UI, replay SQL e rollback |
 | 32 | Proforma/Note/DDT/Cestino | Superata — browser e test URL/memoria |
 | 33 | Invio SDI | Non eseguibile senza trasmissione esplicita; validazione XML/XSD eseguita |
