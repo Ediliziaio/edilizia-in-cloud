@@ -15,6 +15,10 @@ Il candidato non esegue UPDATE, DELETE o backfill su fatture, pagamenti, scadenz
 
 Push ordinario su main, seguire la CI fino al risultato di tutti i controlli e dei deploy. Controllare il ledger Supabase e i corpi finali senza riscrivere dati. Verificare il sito pubblicato e gli asset corretti: un semplice HTTP 200 non prova che il codice sia online. Nessun test esegue pagamenti bancari, invii SDI o scritture sulle aziende reali.
 
+## Identità dei processi server
+
+Le fonti seguono le autorizzazioni del chiamante. Per leggere anche le fonti commerciali di aziende governate, un processo server deve usare un attore aziendale autorizzato; non basta una richiesta priva di identità. Il worker bancario esistente già seleziona il titolare, ne verifica i permessi e ripristina il contesto dopo il giro: la verifica del callgraph non ha richiesto modifiche a quel worker. La capacità minima di lettura SCAD resta disponibile al vero ruolo server.
+
 ## Rollback
 
 - Ogni migrazione è transazionale: in caso di guardia o istruzione fallita l'intero file deve essere annullato. Non segnare manualmente come applicato un file fallito.
