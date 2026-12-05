@@ -2,11 +2,11 @@ import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react'
 import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-const mocks=vi.hoisted(()=>({elenco:vi.fn(),rpc:vi.fn(),overlay:vi.fn(),timeline:null as null|Record<string,unknown>[],timelineError:false,retryTimeline:vi.fn()}));
+const mocks=vi.hoisted(()=>({elenco:vi.fn(),rpc:vi.fn(),overlay:vi.fn(),localEnabled:false,timeline:null as null|Record<string,unknown>[],timelineError:false,retryTimeline:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'user'},effectiveCompany:{id:'company'},profile:{company_id:'company'}})}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({})}));
 vi.mock('@/hooks/useCompanyWhatsappLocale',()=>({useCompanyWhatsappLocale:()=>({data:null as null})}));
-vi.mock('@/lib/companyWhatsappInboxAccess',()=>({companyWhatsappInboxAccess:()=>({canRead:false,canSend:false})}));
+vi.mock('@/lib/companyWhatsappInboxAccess',()=>({companyWhatsappInboxAccess:()=>({canRead:mocks.localEnabled,canSend:false})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mocks.rpc}}));
 vi.mock('@/lib/conversazioni/adapterAziendale',()=>({adapterAziendale:()=>({elenco:mocks.elenco,aggiorna:vi.fn(async()=>{})})}));
 vi.mock('@/hooks/useConversazioni',()=>({
@@ -15,11 +15,12 @@ vi.mock('@/hooks/useConversazioni',()=>({
 }));
 vi.mock('@/pages/azienda/conversazioni/ConversazioneComposer',()=>({default:()=> <textarea aria-label="Scrivi in basso"/>}));
 vi.mock('@/pages/azienda/conversazioni/ContactDetailPanel',()=>({default:()=> <aside>Dettagli cliente</aside>}));
+vi.mock('@/components/whatsapp-locale/CompanyWhatsappLocaleInbox',()=>({default:()=> <div>Storico WhatsApp Locale</div>}));
 vi.mock('@/components/conversazioni/PartnerDetailPanel',()=>({PartnerDetailPanel:()=> <aside>Dettagli fornitore</aside>}));
 vi.mock('@/components/conversazioni/ConversazioniAziendali',()=>({ConversazioniAziendali:({iniziale}:{iniziale:{nome:string}})=><section aria-label="Storico fornitore">{iniziale.nome}<textarea aria-label="Risposta fornitore"/></section>}));
 import ConversazioniInbox from '@/pages/azienda/conversazioni/ConversazioniInbox';
 const partner={tipo:'fornitore',id:'supplier1',nome:'Ferramenta DEMO',email:'vendite@demo.invalid',ultimoTs:'2026-12-02T10:00:00Z',anteprima:'Conferma ordine',nonLetti:2,stato:'aperta'};
-beforeEach(()=>{sessionStorage.clear();mocks.timeline=null;mocks.timelineError=false;mocks.retryTimeline.mockClear();mocks.elenco.mockReset().mockImplementation(async(q:string,_page:number,tipo:string)=>({righe:tipo==='subappaltatore'&&!q?[{...partner,tipo:'subappaltatore',nome:'Montaggi DEMO',email:'montaggi@demo.invalid'}]:tipo==='fornitore'&&(!q||'ferramenta demo'.includes(q.toLowerCase()))?[partner]:[],altre:false}));mocks.rpc.mockReset().mockResolvedValue({data:[{id:'sys1',inviata_il:'2026-12-02T12:00:00Z',oggetto:'Preventivo spedito dal sistema',tipo_invio:'preventivo',destinatario:'cliente@demo.invalid'}],error:null as null});});
+beforeEach(()=>{sessionStorage.clear();mocks.localEnabled=false;mocks.timeline=null;mocks.timelineError=false;mocks.retryTimeline.mockClear();mocks.elenco.mockReset().mockImplementation(async(q:string,_page:number,tipo:string)=>({righe:tipo==='subappaltatore'&&!q?[{...partner,tipo:'subappaltatore',nome:'Montaggi DEMO',email:'montaggi@demo.invalid'}]:tipo==='fornitore'&&(!q||'ferramenta demo'.includes(q.toLowerCase()))?[partner]:[],altre:false}));mocks.rpc.mockReset().mockResolvedValue({data:[{id:'sys1',inviata_il:'2026-12-02T12:00:00Z',oggetto:'Preventivo spedito dal sistema',tipo_invio:'preventivo',destinatario:'cliente@demo.invalid'}],error:null as null});});
 afterEach(cleanup);
 function mount(){render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter><ConversazioniInbox/></MemoryRouter></QueryClientProvider>);}
 describe('inbox unica con esperienza della chat originale',()=>{
@@ -37,4 +38,19 @@ describe('inbox unica con esperienza della chat originale',()=>{
  it('sostituisce un solo storico e un solo editor passando ripetutamente tra fornitori e clienti',async()=>{mount();const errors=vi.spyOn(console,'error');try{for(let i=0;i<6;i++){const name=i%2?/Montaggi DEMO/:/Ferramenta DEMO/;fireEvent.click(await screen.findByRole('button',{name}));expect(screen.getAllByRole('region',{name:'Storico fornitore'})).toHaveLength(1);expect(screen.getAllByLabelText('Risposta fornitore')).toHaveLength(1);expect(screen.getAllByText('Dettagli fornitore')).toHaveLength(1);fireEvent.click(screen.getByRole('button',{name:/Cliente Demo/}));expect(await screen.findByLabelText('Scrivi in basso')).toBeVisible();expect(screen.queryByRole('region',{name:'Storico fornitore'})).toBeNull();expect(screen.queryByLabelText('Risposta fornitore')).toBeNull();expect(screen.queryByText('Dettagli fornitore')).toBeNull();}expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key|unique.*key/i);}finally{errors.mockRestore();}});
  it('cercare un altro nome non chiude il fornitore aperto né smonta la risposta',async()=>{mount();fireEvent.click(await screen.findByRole('button',{name:/Ferramenta DEMO/}));const input=screen.getByLabelText('Risposta fornitore');fireEvent.change(input,{target:{value:'Bozza da conservare'}});fireEvent.change(screen.getByLabelText('Cerca conversazione'),{target:{value:'Altro'}});await waitFor(()=>expect(mocks.elenco).toHaveBeenCalledWith('Altro',0,'fornitore'));expect(screen.getByLabelText('Risposta fornitore')).toHaveValue('Bozza da conservare');});
  it('Aperte esclude le chiuse, Chiuse mostra l’archivio e il filtro social mantiene i clienti',async()=>{mount();await screen.findByRole('button',{name:/Ferramenta DEMO/});fireEvent.click(screen.getByRole('button',{name:'Aperte'}));expect(screen.queryByRole('button',{name:/Archivio Demo/})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Chiuse'}));expect(screen.getByRole('button',{name:/Archivio Demo/})).toBeVisible();expect(screen.queryByRole('button',{name:/Ferramenta DEMO/})).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Tutte'}));fireEvent.click(screen.getByRole('button',{name:'Filtra Instagram'}));expect(screen.getByRole('button',{name:/Cliente Demo/})).toBeVisible();expect(screen.queryByRole('button',{name:/Ferramenta DEMO/})).toBeNull();});
+});
+
+it('mostra Non lette per prima e mantiene la scelta WhatsApp nella sua icona',async()=>{
+ mocks.localEnabled=true;mount();
+ const unread=screen.getByRole('button',{name:/^Non lette/});
+ expect(unread.parentElement?.firstElementChild).toBe(unread);
+ expect(screen.queryByRole('combobox',{name:'Canale o numero collegato'})).toBeNull();
+ fireEvent.keyDown(screen.getByRole('button',{name:'Filtra WhatsApp'}),{key:'ArrowDown'});
+ expect(await screen.findByRole('menuitem',{name:'WhatsApp Meta'})).toBeVisible();
+ fireEvent.click(screen.getByRole('menuitem',{name:'WhatsApp Locale aziendale'}));
+ expect(await screen.findByText('Storico WhatsApp Locale')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Conversazioni'}));
+ expect(await screen.findByRole('button',{name:/Cliente Demo/})).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:/^Non lette/}));
+ expect(screen.queryByRole('button',{name:/Archivio Demo/})).toBeNull();
 });
