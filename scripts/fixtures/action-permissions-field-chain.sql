@@ -50,6 +50,9 @@ SET LOCAL session_replication_role=origin;
 
 -- Test-only readiness inside a rolled-back transaction. Never a migration or
 -- permission-helper replacement. Both physical relations retain every trigger.
+CREATE TEMP TABLE field_chain_unrelated_bindings AS
+ SELECT action_id,to_jsonb(a) AS configuration FROM private.authorization_actions a
+ WHERE action_id NOT IN('trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7');
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['assigned']
  WHERE action_id IN('trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7');
 DO $chain_catalog$
@@ -234,7 +237,11 @@ BEGIN
  THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_REOPEN_ROLLUP';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_mutation_frames) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_MUTATION_CONTEXT_LEAKED';END IF;
- IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready)<>11 THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
+ IF EXISTS(SELECT 1 FROM field_chain_unrelated_bindings before_state FULL JOIN (
+   SELECT action_id,to_jsonb(a) AS configuration FROM private.authorization_actions a
+   WHERE action_id NOT IN('trasversale.5.1','trasversale.5.2','trasversale.5.3','trasversale.5.4','trasversale.5.7')
+  ) after_state USING(action_id) WHERE before_state.configuration IS DISTINCT FROM after_state.configuration)
+ THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_UNRELATED_BINDINGS_CHANGED';END IF;
 END $stored_reopen$;
 
 SAVEPOINT report_progress_rules;

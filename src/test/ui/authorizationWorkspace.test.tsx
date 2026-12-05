@@ -59,12 +59,16 @@ const source = (): AuthorizationUserWorkspace => ({
     action_permissions: null,
   },
 });
-function fixture(readOnly = false, onDirtyChange?: (dirty: boolean) => void) {
+function fixture(
+  readOnly = false,
+  onDirtyChange?: (dirty: boolean) => void,
+  entry = "/",
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const result = render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <QueryClientProvider client={client}>
         <AuthorizationWorkspace
           companyId="company"
@@ -117,6 +121,54 @@ const ready = () =>
   screen.findByLabelText("Modificare commessa · Autorizzazione");
 
 describe("official authorization workspace", () => {
+  it("opens the linked email group without changing the saved rights", async () => {
+    fixture(
+      false,
+      undefined,
+      "/azienda/impostazioni/utenti/person?tab=permissions&gruppo=email",
+    );
+    await screen.findByLabelText(
+      "Leggere messaggi e allegati autorizzati · Autorizzazione",
+    );
+    expect(
+      screen.queryByLabelText("Modificare commessa · Autorizzazione"),
+    ).not.toBeInTheDocument();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+
+  it("selects only visible ready operations and can clear selection without saving", async () => {
+    fixture();
+    await ready();
+    const quick = screen.getByRole("combobox", { name: "Selezione rapida" });
+    fireEvent.change(quick, { target: { value: "write" } });
+    expect(screen.getByText("2 selezionate")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", {
+        name: /Seleziona le attività visibili di Gestione della commessa/,
+      }),
+    ).toBePartiallyChecked();
+    fireEvent.change(quick, { target: { value: "clear" } });
+    expect(screen.getByText("0 selezionate")).toBeInTheDocument();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+
+  it("drops selections hidden by a new filter before any bulk change", async () => {
+    fixture();
+    await ready();
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Selezione rapida" }),
+      { target: { value: "all" } },
+    );
+    expect(screen.getByText("3 selezionate")).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Filtra attività" }),
+      { target: { value: "read" } },
+    );
+    expect(screen.getByText("0 selezionate")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Consenti" })).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+
   it("keeps the role editor guarded until the parent user detail has refreshed after a save", async () => {
     const dirty = vi.fn();
     const { client } = fixture(false, dirty);
@@ -465,7 +517,10 @@ describe("official authorization workspace", () => {
     fixture();
     await ready();
     expect(screen.getByText("Eliminazione")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Seleziona letture" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Selezione rapida" }),
+      { target: { value: "read" } },
+    );
     fireEvent.click(screen.getByRole("button", { name: "Consenti" }));
     fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
     await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalled());

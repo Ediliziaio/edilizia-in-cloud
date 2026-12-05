@@ -3,6 +3,7 @@ import {
   type AuthorizationAreaSelection,
 } from "@/lib/authorization/areas";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -140,7 +141,24 @@ export function AuthorizationWorkspace({
   const { toast } = useToast();
   const cache = useQueryClient();
   const [panel, setPanel] = useState<Panel>("activities");
-  const [group, setGroup] = useState<ActionGroupId>("commesse");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedGroup = searchParams.get("gruppo");
+  const group: ActionGroupId = ACTION_GROUPS.some(
+    ([id]) => id === requestedGroup,
+  )
+    ? (requestedGroup as ActionGroupId)
+    : "commesse";
+  const setGroup = (next: ActionGroupId) => {
+    setSelection([]);
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        params.set("gruppo", next);
+        return params;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  };
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [selection, setSelection] = useState<string[]>([]);
@@ -564,6 +582,7 @@ export function AuthorizationWorkspace({
                         <button
                           type="button"
                           key={id}
+                          aria-pressed={group === id}
                           onClick={() => {
                             setGroup(id);
                             setSearch("");
@@ -607,13 +626,19 @@ export function AuthorizationWorkspace({
                   className="pl-9"
                   placeholder={t("Cerca un’attività, un modulo o email…")}
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setSelection([]);
+                  }}
                 />
               </div>
               <select
                 aria-label={t("Filtra attività")}
                 value={filter}
-                onChange={(event) => setFilter(event.target.value)}
+                onChange={(event) => {
+                  setFilter(event.target.value);
+                  setSelection([]);
+                }}
                 className="h-10 rounded-lg border bg-background px-3 text-sm"
               >
                 {[
@@ -632,16 +657,22 @@ export function AuthorizationWorkspace({
               <span className="mr-auto text-sm">
                 {selection.length} {t("selezionate")}
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
+              <select
+                aria-label={t("Selezione rapida")}
+                value=""
+                className="h-9 min-w-0 rounded-lg border bg-background px-2 text-sm"
                 disabled={!canEdit}
-                onClick={() =>
+                onChange={(event) =>
                   setSelection(
                     rows
                       .filter(
                         (action) =>
-                          !action.mutation &&
+                          event.target.value !== "clear" &&
+                          (event.target.value === "all" ||
+                            (event.target.value === "read" &&
+                              !action.mutation) ||
+                            (event.target.value === "write" &&
+                              action.mutation)) &&
                           bindings.data?.[action.id]?.ready &&
                           canEditAction(action.id),
                       )
@@ -649,8 +680,14 @@ export function AuthorizationWorkspace({
                   )
                 }
               >
-                {t("Seleziona letture")}
-              </Button>
+                <option value="" disabled>
+                  {t("Selezione rapida")}
+                </option>
+                <option value="all">{t("Tutte le attività visibili")}</option>
+                <option value="read">{t("Seleziona letture")}</option>
+                <option value="write">{t("Seleziona operazioni")}</option>
+                <option value="clear">{t("Svuota selezione")}</option>
+              </select>
               {(["allow", "deny", "inherit"] as const).map((decision) => (
                 <Button
                   key={decision}
@@ -734,8 +771,21 @@ export function AuthorizationWorkspace({
                       {t("attività")}
                     </span>
                   </div>
-                  {(resource === "Sedi HR e GPS" || resource === "Codici QR aziendali") && <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">{t("Le modifiche autorizzate includono la lettura dei soli campi interessati.")}</p>}
-                  {resource === "Codici QR aziendali" && <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">{t("Gestire codici QR imposta le modifiche predefinite: le singole azioni prevalgono. I QR pubblicati restano accessibili dal loro link.")}</p>}
+                  {(resource === "Sedi HR e GPS" ||
+                    resource === "Codici QR aziendali") && (
+                    <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
+                      {t(
+                        "Le modifiche autorizzate includono la lettura dei soli campi interessati.",
+                      )}
+                    </p>
+                  )}
+                  {resource === "Codici QR aziendali" && (
+                    <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
+                      {t(
+                        "Gestire codici QR imposta le modifiche predefinite: le singole azioni prevalgono. I QR pubblicati restano accessibili dal loro link.",
+                      )}
+                    </p>
+                  )}
                   {rows
                     .filter((action) => action.resource === resource)
                     .map((action) => {

@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona operazioni": "اختار العمليات",
+  "Tutte le attività visibili": "كل الأنشطة الظاهرة",
+  "Selezione rapida": "اختيار سريع",
   "Non hai il permesso di consultare questa sezione.": "ما عندكش صلاحية تشوف القسم ده.",
   "Non sei autorizzato a consultare le sedi HR.": "ما عندكش صلاحية تشوف مقرات الموارد البشرية.",
   "Assegna personale": "عيّن الموظفين",

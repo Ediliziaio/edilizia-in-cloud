@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona operazioni": "Sélectionner les opérations",
+  "Tutte le attività visibili": "Toutes les activités visibles",
+  "Selezione rapida": "Sélection rapide",
   "Non hai il permesso di consultare questa sezione.": "Vous n’avez pas l’autorisation de consulter cette section.",
   "Non sei autorizzato a consultare le sedi HR.": "Vous n’êtes pas autorisé à consulter les sites RH.",
   "Assegna personale": "Affecter du personnel",

@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona operazioni": "Seleccionar operaciones",
+  "Tutte le attività visibili": "Todas las actividades visibles",
+  "Selezione rapida": "Selección rápida",
   "Non hai il permesso di consultare questa sezione.": "No tienes permiso para consultar esta sección.",
   "Non sei autorizzato a consultare le sedi HR.": "No tienes permiso para consultar las sedes de RR. HH.",
   "Assegna personale": "Asignar personal",
