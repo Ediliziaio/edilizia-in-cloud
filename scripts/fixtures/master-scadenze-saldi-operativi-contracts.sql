@@ -30,7 +30,7 @@ select('ae220000-0000-4000-a000-'||lpad((n+20)::text,12,'0'))::uuid,'ae220000-00
 insert into public.scadenze(id,company_id,tipo,description,amount,due_date,invoice_id,status,paid_amount,is_auto_generated,auto_source,created_by)
 select('ae220000-0000-4000-a000-'||lpad((n+10)::text,12,'0'))::uuid,'ae220000-0000-4000-a000-000000000001','incasso_cliente','Visible physical schedule',case when n=21 then 900 else 1000 end,'2026-01-31',
 ('ae220000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'da_pagare',0,true,'invoice','ae220000-0000-4000-a000-000000000010'::uuid from generate_series(20,22)n;
-insert into public.invoices(id,company_id,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider)values('ae220000-0000-4000-a000-000000000090','ae220000-0000-4000-a000-000000000002','Foreign header','2026-01-01','invoice','issued',9999,0,9999,0,'fattureincloud');
+insert into public.invoices(id,company_id,client_company_name,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider)values('ae220000-0000-4000-a000-000000000090','ae220000-0000-4000-a000-000000000002','Synthetic foreign client','Foreign header','2026-01-01','invoice','issued',9999,0,9999,0,'fattureincloud');
 insert into public.scadenze(id,company_id,tipo,description,amount,due_date,invoice_id,status,paid_amount,is_auto_generated,auto_source)values('ae220000-0000-4000-a000-000000000091','ae220000-0000-4000-a000-000000000002','incasso_cliente','Foreign schedule',9999,'2026-01-31','ae220000-0000-4000-a000-000000000090','da_pagare',0,true,'invoice');
 set local session_replication_role=origin;
 set local request.jwt.claims='{"role":"authenticated","sub":"ae220000-0000-4000-a000-000000000010"}';
@@ -45,7 +45,7 @@ end $actual_evidence$;
 reset role;
 set local session_replication_role=replica;
 insert into public.orders(id,company_id,description,total_amount,order_type,valorizzazione,commercial_pipeline_id)values('ae220000-0000-4000-a000-000000000070','ae220000-0000-4000-a000-000000000001','Hidden parent synthetic',1000,'appaltatore_lavoro','a_misura',current_setting('eic.fixture.scad_pipeline')::uuid);
-insert into public.invoices(id,company_id,order_id,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider)values('ae220000-0000-4000-a000-000000000071','ae220000-0000-4000-a000-000000000001','ae220000-0000-4000-a000-000000000070','Hidden invoice header','2026-01-01','invoice','issued',1000,0,1000,0,'fattureincloud');
+insert into public.invoices(id,company_id,order_id,client_company_name,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider)values('ae220000-0000-4000-a000-000000000071','ae220000-0000-4000-a000-000000000001','ae220000-0000-4000-a000-000000000070','Synthetic hidden client','Hidden invoice header','2026-01-01','invoice','issued',1000,0,1000,0,'fattureincloud');
 insert into public.scadenze(id,company_id,tipo,description,amount,due_date,invoice_id,status,paid_amount,is_auto_generated,auto_source)values('ae220000-0000-4000-a000-000000000072','ae220000-0000-4000-a000-000000000001','incasso_cliente','Hidden schedule',1000,'2026-01-31','ae220000-0000-4000-a000-000000000071','da_pagare',0,true,'invoice');
 set local session_replication_role=origin;
 set local request.jwt.claims='{"role":"authenticated","sub":"ae220000-0000-4000-a000-000000000011"}';
