@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 const m = vi.hoisted(() => ({ from: vi.fn(), company: "c1" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: m.from } }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => m.company }));
-vi.mock("@/lib/orders/financialRefresh", () => ({ refreshFinancialQueries: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 import { mapRow, useUpdateDocumento } from "@/hooks/useDocumentiFiscali";
 import { useEditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
@@ -154,4 +153,15 @@ it("scadenze come il caso 253: salva dal vero hook dopo un aggiornamento PDF pre
  const dopo=await leggi();expect(dopo.scadenze_pagamento.map(r=>r.data_scadenza)).toEqual(['2027-01-31','2027-03-15']);
  expect(dopo.totale_documento).toBe(65141.87);expect(dopo.scadenze_pagamento.map(r=>r.importo)).toEqual([32570.93,32570.93]);
  expect(dopo.data_scadenza).toBe('2027-01-31');expect(h.result.current.isDirty).toBe(false);expect(sqlWrites).toBe(2);
+});
+
+it('il vero writer invalida report e cruscotti dopo il commit senza toccare query estranee',async()=>{
+ const qc=new QueryClient({defaultOptions:{mutations:{retry:false}}});
+ const keys=[['dashboard-billing-kpi','c1','native-importate-v3-vat'],['top-clienti-fatturato','c1',5,'native-importate-v3-vat'],['documenti-report-all','c1','native-e-importate']];
+ for(const k of keys)qc.setQueryData(k,{ok:true});qc.setQueryData(['calendar'],{ok:true});
+ const provider=({children}:{children:ReactNode})=><QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+ const h=renderHook(()=>useUpdateDocumento(),{wrapper:provider});
+ await act(async()=>{await h.result.current.mutateAsync({id:'d1',version:1,note_interne:'Commit confermato'});});
+ for(const k of keys)expect(qc.getQueryState(k)?.isInvalidated).toBe(true);
+ expect(qc.getQueryState(['calendar'])?.isInvalidated).toBe(false);expect(sqlWrites).toBe(1);qc.clear();
 });

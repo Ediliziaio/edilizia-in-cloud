@@ -103,6 +103,7 @@ export interface DocumentoOperativo {
   clausolaInversione?: ClausolaInversione | null;
   righe: RigaDocumentoOperativo[];
   totali?: { imponibile: number; iva: number; totale: number };
+  riepilogoSconti?: {lordo:number;scontiRiga:number;subtotale:number;scontoFinale:number;risparmio:number};
 }
 export const TESTO_BOZZA_NON_APPROVATI = "BOZZA – contiene rapportini non approvati";
 export const TESTO_BOZZA_RENDICONTO = "BOZZA – rendiconto non ancora confermato";
@@ -531,7 +532,9 @@ export function corpoDocumento(
     )
     .join("");
   const t = totaliDocumento(d);
-  return `<p>Spett.le ${esc(d.destinatario.nome)},</p><h2>${esc(titoloDocumento(d))}</h2><p><strong>${esc(d.numero)}</strong> ${dataIt(d.data) ? `del ${esc(dataIt(d.data))}` : ""}</p>${d.destinatario.indirizzo ? `<p>${esc(d.destinatario.indirizzo)}</p>` : ""}${d.destinatario.partitaIva ? `<p>P.IVA ${esc(d.destinatario.partitaIva)}</p>` : ""}<ul>${dettagliDocumento(
+  const sconti = d.riepilogoSconti && !senzaPrezzi(d)
+    ? `<p>Totale lordo righe: ${euro(d.riepilogoSconti.lordo)}<br>Sconti sulle righe: ${euro(d.riepilogoSconti.scontiRiga)}<br>Subtotale: ${euro(d.riepilogoSconti.subtotale)}<br>Sconto complessivo ordine: ${euro(d.riepilogoSconti.scontoFinale)}</p>` : "";
+  return `${sconti}<p>Spett.le ${esc(d.destinatario.nome)},</p><h2>${esc(titoloDocumento(d))}</h2><p><strong>${esc(d.numero)}</strong> ${dataIt(d.data) ? `del ${esc(dataIt(d.data))}` : ""}</p>${d.destinatario.indirizzo ? `<p>${esc(d.destinatario.indirizzo)}</p>` : ""}${d.destinatario.partitaIva ? `<p>P.IVA ${esc(d.destinatario.partitaIva)}</p>` : ""}<ul>${dettagliDocumento(
     d,
   )
     .map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`)
