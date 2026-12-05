@@ -16,7 +16,7 @@ jobs:
           - group: documents
             functions: genera-verbale-sal-sub genera-pos generate-quote-pdf generate-native-pdf
           - group: other-generators
-            functions: bgn-genera-pdf cad-leggi-commessa fish-webhook
+            functions: generate-invoice-pdf cad-leggi-commessa fish-webhook
     steps:
       - uses: actions/checkout@v4
         with:
