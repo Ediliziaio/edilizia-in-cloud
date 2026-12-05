@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consenti la consultazione nell’azienda": "Permite consultarea la nivelul companiei",
+  "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Activează consultarea facturării înainte de a salva aceste permisiuni.",
+  "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Operațiunile asupra documentelor necesită și consultarea facturării. Exporturile și sursele contabile își păstrează propriile permisiuni.",
   "La gestione delle varianti richiede anche la modifica completa delle commesse.": "Gestionarea variantelor necesită și permisiunea de modificare completă a comenzilor.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Folosește secțiunile autorizate ale comenzii pentru atașamente, contracte și devize.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Fluxurile personalizate necesită și gestionarea comenzii. Cu doar permisiunea de creare, folosește fluxul Principal.",

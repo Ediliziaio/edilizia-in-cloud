@@ -10,6 +10,7 @@ import {
   editActions,
   orderConsultationIssues,
   ledgerConsultationIssues,
+  billingConsultationIssues,
   variationEditIssues,
 } from "../../../shared/authorization/editor";
 import type { ActionBinding } from "../../../shared/authorization/types";
@@ -197,4 +198,38 @@ it("keeps status and variation prerequisites explicit without replacing native e
   ]);
   expect(variationEditIssues(before, after, true)).toEqual([]);
   expect(variationEditIssues(after, after, false)).toEqual([]);
+});
+it("keeps billing sources and export independent while validating deliberate new document commands", () => {
+  const before = parseActionPolicy(null);
+  const rules = (ids: string[]) =>
+    parseActionPolicy({
+      version: 1,
+      actions: Object.fromEntries(
+        ids.map((id) => [id, { decision: "allow", scope: "company" }]),
+      ),
+    });
+  const editAndExport = rules(["can_view_billing.3", "can_view_billing.9"]);
+  expect(billingConsultationIssues(before, editAndExport, false)).toEqual([
+    "can_view_billing.3",
+  ]);
+  expect(billingConsultationIssues(before, editAndExport, true)).toEqual([]);
+  expect(billingConsultationIssues(before, editAndExport, undefined)).toEqual(
+    [],
+  );
+  expect(
+    billingConsultationIssues(
+      before,
+      rules(["can_view_billing.1", "can_view_billing.3"]),
+      false,
+    ),
+  ).toEqual([]);
+  expect(
+    billingConsultationIssues(before, rules(["can_view_billing.9"]), false),
+  ).toEqual([]);
+  expect(
+    billingConsultationIssues(editAndExport, editAndExport, false),
+  ).toEqual([]);
+  expect(
+    billingConsultationIssues(editAndExport, editAndExport, false, true),
+  ).toEqual(["can_view_billing.3"]);
 });

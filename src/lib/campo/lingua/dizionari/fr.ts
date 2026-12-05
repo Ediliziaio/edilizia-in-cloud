@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consenti la consultazione nell’azienda": "Autoriser la consultation dans l’entreprise",
+  "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Activez la consultation de la facturation avant d’enregistrer ces autorisations.",
+  "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Les opérations sur les documents nécessitent aussi la consultation de la facturation. Les exports et les sources comptables conservent leurs propres autorisations.",
   "La gestione delle varianti richiede anche la modifica completa delle commesse.": "La gestion des variantes nécessite aussi l’autorisation de modifier entièrement les commandes.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Utilisez les sections autorisées de la commande pour les pièces jointes, contrats et métrés.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Les pipelines personnalisés nécessitent aussi l’autorisation de gérer la commande. Avec la seule autorisation de création, utilisez le pipeline Principal.",

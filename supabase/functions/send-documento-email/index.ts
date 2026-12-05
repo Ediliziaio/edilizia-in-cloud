@@ -1,4 +1,4 @@
-import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
+import { assertEmailDocumentAction, emailAuthorizationResponse, emailAuthorizationResultResponse, EmailActionDenied } from "../_shared/authorizationEmail.ts";
 // 30/11/2026: l'email del documento porta finalmente il documento. Fino a oggi partiva
 // col solo riepilogo HTML e il cliente non trovava niente in allegato (Impresa Vulcano,
 // due fatture spedite il 30/11 e due clienti che hanno chiamato). Vedi _shared/fatturaPdfAllegato.ts.
@@ -63,8 +63,11 @@ Deno.serve(async (req) => {
     }
 
     const authorizeDocumentSend = async () => {
-      await assertEmailAction(supabase, doc.company_id, user.id, "email_documenti.1");
-      await assertEmailAction(supabase, doc.company_id, user.id, "email_documenti.2");
+      try { await verifyCompanyAccess(supabase, user.id, doc.company_id); }
+      catch { throw new EmailActionDenied(); }
+      if (!(await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda")))) throw new EmailActionDenied();
+      await assertEmailDocumentAction(supabase, doc.company_id, user.id, "fiscal", doc.id, "email_documenti.1", async () => true);
+      await assertEmailDocumentAction(supabase, doc.company_id, user.id, "fiscal", doc.id, "email_documenti.2", async () => true);
     };
     try { await authorizeDocumentSend(); }
     catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
@@ -167,6 +170,7 @@ Deno.serve(async (req) => {
     try { await authorizeDocumentSend(); }
     catch (error) { await registraEsito({ stato: "rifiutato", error: error instanceof Error ? error.message : "Operazione email non autorizzata" }); return emailAuthorizationResponse(error, getCorsHeaders(req)); }
     let result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
       companyId:    doc.company_id,
       stream:       "transactional",
       to:           [to_email],
@@ -183,6 +187,7 @@ Deno.serve(async (req) => {
       try { await authorizeDocumentSend(); }
       catch (error) { await registraEsito({ stato: "rifiutato", error: error instanceof Error ? error.message : "Operazione email non autorizzata" }); return emailAuthorizationResponse(error, getCorsHeaders(req)); }
       result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
         companyId:    doc.company_id,
         stream:       "marketing",
         to:           [to_email],
@@ -196,6 +201,11 @@ Deno.serve(async (req) => {
       });
     }
 
+    const permissionResponse = emailAuthorizationResultResponse(result, getCorsHeaders(req));
+    if (permissionResponse) {
+      await registraEsito({stato:"rifiutato",error:"Operazione email non autorizzata o permessi non verificabili"});
+      return permissionResponse;
+    }
     if (!result.ok) {
       console.error("Email send failed:", result);
       if (!rifiutoEmailCerto(result)) {

@@ -119,6 +119,11 @@ interface Scenario {
   nativeDocument?: boolean;
   nativeQuote?: boolean;
   settingsGrant?: boolean;
+  denyAtProvider?: boolean;
+  retryThenRevoke?: boolean;
+  explicitDocumentGrant?: boolean;
+  nativeSource?: boolean;
+  nativeQuoteRevokedAfterPdf?: boolean;
 }
 function transport(s: Scenario) {
   const calls: Array<
@@ -143,7 +148,7 @@ function transport(s: Scenario) {
       return json({ email: "own@example.test" });
     }
     if (url.hostname === "api.resend.com") {
-      return json({ id: "synthetic-provider-id" });
+      return s.retryThenRevoke ? Response.json({message:"rate limited"},{status:429,headers:{"Retry-After":"0"}}) : json({ id: "synthetic-provider-id" });
     }
     assert.equal(
       url.hostname,
@@ -201,16 +206,32 @@ function transport(s: Scenario) {
         s.settingsGrant === true && body?._action === "email_caselle.5",
       );
     }
-    if (path === "/rest/v1/rpc/authorization_email_service_check") {
+    if(path==="/rest/v1/rpc/authorization_email_document_needs_source") {
+      assert.equal(body?._company,C);assert.equal(body?._actor,U);
+      return s.unavailable?json({message:"temporary unavailable"},503):json(s.explicitDocumentGrant===true);
+    }
+    if(path==="/rest/v1/rpc/authorization_email_document_visible") {
+      assert.equal(r.headers.get("authorization"),"Bearer synthetic-user");
+      assert.equal(body?._company,C);assert.equal(body?._document,D);
+      return json(s.nativeSource!==false);
+    }
+    if (path === "/rest/v1/rpc/authorization_email_service_check" || path === "/rest/v1/rpc/authorization_email_document_check") {
+      if(path.endsWith("authorization_email_document_check")) {
+        assert.equal(body?._document,D);
+        assert.ok(["invoice","fiscal","quote","order"].includes(String(body?._kind)));
+        assert.equal(body?._native_source,s.explicitDocumentGrant===true?true:null);
+      }
       assert.equal(body?._company, C);
       assert.equal(body?._actor, U);
+      const retryRevoked=s.retryThenRevoke && calls.some(c=>c.path==="api.resend.com/emails");
+      const atProvider = s.denyAtProvider && calls.filter(c => c.body?._action === "email_documenti.2").length > 2;
       const afterPreparation = calls.filter((c) =>
         c.body?._action === "email_documenti.2"
       ).length > 1;
       return s.unavailable
         ? json({ message: "temporary unavailable" }, 503)
         : json(
-          body?._action !== s.deny &&
+          body?._action !== s.deny && !atProvider && !retryRevoked &&
             !(s.denyAfterPreparation && afterPreparation),
         );
     }
@@ -218,7 +239,7 @@ function transport(s: Scenario) {
       return json(s.nativeDocument !== false);
     }
     if (path === "/rest/v1/rpc/preventivo_modificabile") {
-      return json(s.nativeQuote !== false);
+      return json(s.nativeQuote !== false && !(s.nativeQuoteRevokedAfterPdf && calls.some(c=>c.path.endsWith("/generate-quote-pdf"))));
     }
     if (path === "/rest/v1/invoices") {
       return json({
@@ -251,6 +272,10 @@ function transport(s: Scenario) {
     if (path === "/rest/v1/anagrafica_azienda") {
       return json({ company_id: C, ragione_sociale: "Synthetic" });
     }
+    if (path === "/rest/v1/order_messages") return json(r.method === "POST" ? {id:D} : null);
+    if (path === "/rest/v1/platform_settings") return json([]);
+    if (path === "/functions/v1/generate-quote-pdf") return json({signed_url:settings.SUPABASE_URL+"/storage/v1/object/sign/quote-pdfs/synthetic.pdf"});
+    if (path === "/storage/v1/object/sign/quote-pdfs/synthetic.pdf") return new Response("%PDF-1.7 synthetic",{headers:{"Content-Type":"application/pdf"}});
     if (path === "/rest/v1/company_email_preferences") return json(null);
     if (path === "/rest/v1/company_email_domains") return json([]);
     if (path === "/rest/v1/email_oauth_connections") {
@@ -501,6 +526,56 @@ Deno.test("DNS action grant opens its real handler without granting marketing or
   }
 });
 
+for (const name of ["send-quote-signature","send-order-message"]) {
+  Deno.test(`${name}: native positive send keeps source-bound authorization through the real provider pipeline`,async()=>{
+    const calls=transport({});
+    try {
+      const r=await handlers[name](request({quote_id:D,order_id:D,channel:"email",body:"Native message",mode:"solo_pdf",recipient_email:"recipient@example.test",to_email:"recipient@example.test"}));
+      assert.equal(r.status,200,JSON.stringify(await r.clone().json()));
+      assert.ok(calls.some(c=>c.path==="api.resend.com/emails"));
+      assert.ok(calls.filter(c=>c.path.endsWith("authorization_email_document_check")).length>=4);
+    }finally{globalThis.fetch=originalFetch;}
+  });
+}
+for (const name of ["send-invoice-email","send-documento-email"]) {
+ Deno.test(`${name}: revocation inside the unified provider preflight prevents every external attempt`,async()=>{
+  const calls=transport({denyAtProvider:true});
+  try{
+   const r=await handlers[name](request({invoice_id:D,documento_id:D,to_email:"recipient@example.test"}));
+   assert.equal(r.status,403,JSON.stringify(await r.clone().json()));
+   assert.equal(calls.some(c=>c.path==="api.resend.com/emails"),false);
+  }finally{globalThis.fetch=originalFetch;}
+ });
+}
+Deno.test("native quote edit revocation after PDF generation still prevents the real send pipeline",async()=>{
+ const calls=transport({nativeQuoteRevokedAfterPdf:true});
+ try{
+  const r=await handlers["send-quote-signature"](request({quote_id:D,mode:"solo_pdf",recipient_email:"recipient@example.test"}));
+  assert.equal(r.status,403,JSON.stringify(await r.clone().json()));
+  assert.ok(calls.some(c=>c.path.endsWith("/generate-quote-pdf")));
+  assert.equal(calls.some(c=>c.path==="api.resend.com/emails"),false);
+ }finally{globalThis.fetch=originalFetch;}
+});
+Deno.test("imported document permission is checked again after provider429 before any retry or fallback",async()=>{
+ const calls=transport({retryThenRevoke:true});
+ try{
+  const r=await handlers["send-invoice-email"](request({invoice_id:D,to_email:"recipient@example.test"}));
+  assert.equal(r.status,403,JSON.stringify(await r.clone().json()));
+  assert.equal(calls.filter(c=>c.path==="api.resend.com/emails").length,1);
+  assert.ok(calls.filter(c=>c.path.endsWith("authorization_email_document_check")).length>=8);
+ }finally{globalThis.fetch=originalFetch;}
+});
+for(const nativeSource of [true,false]) {
+ Deno.test(`new document grant checks real JWT source in the collections/MCA path: ${nativeSource}`,async()=>{
+  const calls=transport({explicitDocumentGrant:true,nativeSource,delegated:true});
+  try{
+   const r=await handlers["send-invoice-email"](request({invoice_id:D,to_email:"recipient@example.test",company_id:OTHER,_native_source:true}));
+   assert.equal(r.status,nativeSource?200:403,JSON.stringify(await r.clone().json()));
+   assert.ok(calls.some(c=>c.path.endsWith("authorization_email_document_visible")));
+   assert.equal(calls.some(c=>c.path==="api.resend.com/emails"),nativeSource);
+  }finally{globalThis.fetch=originalFetch;}
+ });
+}
 Deno.test("manual fixture restores environment", () => {
   for (const [key, value] of env) {
     if (value === undefined) Deno.env.delete(key);

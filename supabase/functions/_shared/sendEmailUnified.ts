@@ -1,11 +1,13 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { EmailActionDenied, EmailAuthorizationUnavailable } from "./authorizationEmail.ts";
 import {
   loadProviderSettings,
   sendViaProvider,
   sendViaProviderWithFailover,
   EmailSendResult,
   rifiutoEmailCerto,
+  EmailAttemptStopped,
 } from "./emailProvider.ts";
 import { addEmailCredits, deductEmailCredits } from "./emailCredits.ts";
 import { logEmailDelivery } from "./email-log.ts";
@@ -19,6 +21,8 @@ import {
 export type EmailStream = "marketing" | "transactional";
 
 export interface UnifiedEmailArgs {
+  /** Server-owned permission recheck, after native source authorization. */
+  beforeAttempt?: () => Promise<void>;
   /** Persisted booking effect lease, resolved server-side immediately before sending. */
   commercialEffectId?: string;
   commercialEffectLease?: string;
@@ -441,7 +445,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
       result = await sendViaProvider("smtp", "", {
         from: fromAddress, to: recipients, subject: args.subject, html: args.html, text: args.text,
         replyTo: effectiveReplyTo, attachments: args.attachments, headers: providerHeaders,
-      }, { smtp: args.mailboxOverride, stream: args.stream });
+      }, { smtp: args.mailboxOverride, stream: args.stream, beforeAttempt: args.beforeAttempt });
     } else {
       result = await sendViaProviderWithFailover(streamProvider, settings, {
         from:    fromAddress,
@@ -458,11 +462,15 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
         disableNativeTracking: args.stream === "marketing" || args.viaMarketingProvider === true,
         elasticTransactionalClass: args.viaMarketingProvider === true ? true : undefined,
         idempotencyKey: args.idempotencyKey,
+        beforeAttempt: args.beforeAttempt,
       });
     }
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (!args.idempotencyKey) refundedAfterProviderFailure = await refundFailedSend(msg);
+    const stopped = e instanceof EmailAttemptStopped ? e : null;
+    const reason = stopped ? stopped.original : e;
+    const authorizationFailure = !stopped?.uncertain && (reason instanceof EmailActionDenied || reason instanceof EmailAuthorizationUnavailable);
+    const msg = reason instanceof Error ? reason.message : String(reason);
+    if ((!args.idempotencyKey || authorizationFailure) && !stopped?.uncertain) refundedAfterProviderFailure = await refundFailedSend(msg);
     for (const r of recipients) {
       await logEmailDelivery(admin, {
         company_id:    args.companyId,
@@ -489,8 +497,8 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
     }
     return {
       ok: false,
-      status: 500,
-      body: { error: msg },
+      status: authorizationFailure ? reason instanceof EmailActionDenied ? 403 : 503 : 500,
+      body: { error: msg, ...(authorizationFailure ? { email_authorization: "stopped" } : {}) },
       overQuota,
       isFree,
       effectiveLimit,

@@ -121,6 +121,44 @@ const ready = () =>
   screen.findByLabelText("Modificare commessa · Autorizzazione");
 
 describe("official authorization workspace", () => {
+  it("offers an explicit consultation shortcut without promoting the old billing module", async () => {
+    const readBilling = "can_view_billing.1",
+      editBilling = "can_view_billing.3";
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+      ...source(),
+      permissions: { ...source().permissions, can_view_billing: false },
+    });
+    vi.mocked(fetchAuthorizationBindings).mockResolvedValue({
+      [readBilling]: binding,
+      [editBilling]: binding,
+    });
+    fixture(false, undefined, "/?gruppo=fatture");
+    fireEvent.change(
+      await screen.findByLabelText(
+        "Modificare fattura nei limiti dello stato · Autorizzazione",
+      ),
+      { target: { value: "allow" } },
+    );
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Consenti la consultazione nell’azienda",
+      }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledOnce());
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][1]).toEqual({});
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][2]).toEqual({
+      [readBilling]: { decision: "allow", scope: "company" },
+      [editBilling]: { decision: "allow", scope: "legacy" },
+    });
+  });
   it("keeps ledger grants in draft until consultation is enabled, without promoting the old module", async () => {
     const readPn = "can_view_prima_nota.1",
       createPn = "can_view_prima_nota.2";

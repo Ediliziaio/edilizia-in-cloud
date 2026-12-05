@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consenti la consultazione nell’azienda": "Lejo shikimin në të gjithë kompaninë",
+  "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "Aktivizo shikimin e faturimit para se t’i ruash këto leje.",
+  "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "Veprimet mbi dokumentet kërkojnë edhe shikimin e faturimit. Eksportet dhe burimet kontabël ruajnë lejet e tyre.",
   "La gestione delle varianti richiede anche la modifica completa delle commesse.": "Menaxhimi i varianteve kërkon edhe lejen për ndryshimin e plotë të porosive.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Përdorni seksionet e autorizuara të porosisë për bashkëngjitjet, kontratat dhe preventivat.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Flukset e personalizuara kërkojnë edhe menaxhimin e porosisë. Me vetëm lejen e krijimit, përdorni fluksin Kryesor.",

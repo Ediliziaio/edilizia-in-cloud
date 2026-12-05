@@ -1,4 +1,4 @@
-import { assertEmailAction, emailAuthorizationResponse } from "../_shared/authorizationEmail.ts";
+import { assertEmailDocumentAction, emailAuthorizationResponse, emailAuthorizationResultResponse, EmailActionDenied } from "../_shared/authorizationEmail.ts";
 import { normalizzaTelefonoE164 } from "../_shared/telefonoE164.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -76,10 +76,16 @@ Deno.serve(async (req) => {
       return errorResponse("Per mandare il preventivo al cliente serve il permesso di modificare i preventivi.", 403, corsH);
     }
 
-    try {
-      await assertEmailAction(supabaseAdmin, quote.company_id, userId, "email_documenti.1");
-      await assertEmailAction(supabaseAdmin, quote.company_id, userId, "email_documenti.2");
-    } catch (error) { return emailAuthorizationResponse(error, corsH); }
+  const authorizeDocumentSend = async () => {
+    try { await requireCompanyAccess(supabaseAdmin, userId, quote.company_id, corsH); }
+    catch { throw new EmailActionDenied(); }
+    if (!(await preventivoVisibile(comeChiChiama as unknown as ClienteDiChiChiama, quote.id))
+      || !(await preventivoModificabile(comeChiChiama as unknown as ClienteRpcDiChiChiama, quote.id))) throw new EmailActionDenied();
+    await assertEmailDocumentAction(supabaseAdmin, quote.company_id, userId, "quote", quote.id, "email_documenti.1", async () => true);
+    await assertEmailDocumentAction(supabaseAdmin, quote.company_id, userId, "quote", quote.id, "email_documenti.2", async () => true);
+  };
+  try { await authorizeDocumentSend(); }
+  catch (error) { return emailAuthorizationResponse(error, corsH); }
 
     // Un'offerta già decisa non si rimanda «per la firma»: in questa modalità il
     // preventivo torna SEMPRE «inviata», le richieste di firma aperte si annullano
@@ -209,6 +215,7 @@ Deno.serve(async (req) => {
       });
 
       const invio = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
         companyId:    quote.company_id,
         stream:       "transactional",
         to:           [finalEmail],
@@ -226,6 +233,8 @@ Deno.serve(async (req) => {
           type: "application/pdf",
         }],
       });
+      const permissionResponse = emailAuthorizationResultResponse(invio, corsH);
+      if (permissionResponse) return permissionResponse;
       if (!invio.ok) {
         return errorResponse(`Errore invio email: ${JSON.stringify(invio.body)}`, 500);
       }
@@ -434,6 +443,7 @@ Deno.serve(async (req) => {
 
     // Send email via unified pipeline (transactional stream)
     const result = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
       companyId:    quote.company_id,
       stream:       "transactional",
       to:           [finalEmail],
@@ -447,6 +457,8 @@ Deno.serve(async (req) => {
       metadata:     { quote_id: quote.id, quote_number: quote.quote_number },
     });
 
+    const permissionResponse = emailAuthorizationResultResponse(result, corsH);
+    if (permissionResponse) return permissionResponse;
     if (!result.ok) {
       console.error("Email send failed:", result);
       return errorResponse(`Errore invio email: ${JSON.stringify(result.body)}`, 500);
@@ -475,6 +487,7 @@ Deno.serve(async (req) => {
         metadati: { tipo_documento: "quote", signer_email: coEmail, quote_id, gruppo_firma_id: gruppoFirma },
       });
       const esitoCo = await sendEmailUnified({
+      beforeAttempt: authorizeDocumentSend,
         companyId: quote.company_id, stream: "transactional", to: [coEmail],
         subject: invitoCo.subject, html: invitoCo.html, text: invitoCo.text, replyTo: invitoCo.replyTo,
         templateName: "quote_signature", skipCredits: false, adminClient: supabaseAdmin,

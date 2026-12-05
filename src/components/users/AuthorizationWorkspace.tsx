@@ -49,6 +49,7 @@ import {
   editActions,
   orderConsultationIssues,
   ledgerConsultationIssues,
+  billingConsultationIssues,
   variationEditIssues,
 } from "../../../shared/authorization/editor";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
@@ -339,10 +340,23 @@ export function AuthorizationWorkspace({
           Object.hasOwn(draft.legacyPatch, "permessi_dettagliati"),
       )
     : [];
+  const billingIssues = draft
+    ? billingConsultationIssues(
+        baseline,
+        draft.policy,
+        management?.mode === "delegate" || role === "accountant"
+          ? undefined
+          : mapDbRowToPermissions({
+              ...previewBaseline(draft.source.permissions, draft.legacyPatch),
+            }).canViewBilling,
+        Object.hasOwn(draft.legacyPatch, "can_view_billing"),
+      )
+    : [];
   const consultationIssues = [
     ...orderIssues,
     ...ledgerIssues,
     ...variationIssues,
+    ...billingIssues,
   ];
   const rows = useMemo(
     () =>
@@ -424,6 +438,17 @@ export function AuthorizationWorkspace({
       });
     }
   };
+  const consultationShortcut = (readId: string) =>
+    canEditAction(readId) &&
+    bindings.data?.[readId]?.ready &&
+    positiveScopes(readId).includes("company") ? (
+      <Button
+        variant="link"
+        onClick={() => apply([readId], "allow", "company")}
+      >
+        {t("Consenti la consultazione nell’azienda")}
+      </Button>
+    ) : null;
   const applyBaseline = (values: BaselinePatch) => {
     if (!canEditBaseline || !draft) return;
     const next = patchBaseline(
@@ -490,6 +515,12 @@ export function AuthorizationWorkspace({
         throw new Error(
           t(
             "La gestione delle varianti richiede anche la modifica completa delle commesse.",
+          ),
+        );
+      if (billingIssues.length)
+        throw new Error(
+          t(
+            "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.",
           ),
         );
       return saveAuthorizationUser(draft.source, draft.legacyPatch, changes);
@@ -600,6 +631,7 @@ export function AuthorizationWorkspace({
                 .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
                 .join(", ")}
             </span>
+            {consultationShortcut("can_view_orders.1")}
           </AlertDescription>
         </Alert>
       )}
@@ -614,6 +646,22 @@ export function AuthorizationWorkspace({
                 .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
                 .join(", ")}
             </span>
+            {consultationShortcut("can_view_prima_nota.1")}
+          </AlertDescription>
+        </Alert>
+      )}
+      {billingIssues.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t(
+              "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.",
+            )}
+            <span className="mt-1 block text-sm">
+              {billingIssues
+                .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
+                .join(", ")}
+            </span>
+            {consultationShortcut("can_view_billing.1")}
           </AlertDescription>
         </Alert>
       )}
@@ -904,6 +952,13 @@ export function AuthorizationWorkspace({
                     <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
                       {t(
                         "Per registrare, modificare, stornare o eliminare movimenti serve anche la consultazione della prima nota.",
+                      )}
+                    </p>
+                  )}
+                  {resource === "Fatturazione" && (
+                    <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
+                      {t(
+                        "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.",
                       )}
                     </p>
                   )}

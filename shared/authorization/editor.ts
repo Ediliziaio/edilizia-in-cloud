@@ -124,6 +124,21 @@ export function ledgerConsultationIssues(
     legacyReadChanged,
   );
 }
+export function billingConsultationIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+  legacyRead: boolean | undefined,
+  legacyReadChanged = false,
+): string[] {
+  return consultationDependencyIssues(
+    before,
+    after,
+    "can_view_billing.1",
+    [2, 3, 4, 5, 6, 7, 8].map((n) => `can_view_billing.${n}`),
+    legacyRead,
+    legacyReadChanged,
+  );
+}
 function consultationDependencyIssues(
   before: ActionPolicy,
   after: ActionPolicy,

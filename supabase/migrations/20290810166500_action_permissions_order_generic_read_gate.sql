@@ -23,7 +23,7 @@ BEGIN
 END $economic_gateway$;
 
 DO $economic_projection$
-DECLARE item record;changed text;
+DECLARE item record;changed text;normal text;cost_name text;cover_name text;
  anchor text:='private.office_visible_order(b.id)';
  gate text:='coalesce((((SELECT public.authorization_orders_read_context())->b.company_id::text)->>''allowed'')::boolean,true)';
 BEGIN
@@ -32,9 +32,18 @@ BEGIN
  -- The native installer builds the SELECT from ordered physical columns.
  -- Its deparser/column-order fingerprint is not a stable text contract;
  -- the single existing scope predicate is the complete replacement boundary.
- IF item.prosrc IS NULL OR position('from private.office_order_economics_base b' in item.prosrc)=0
-  OR(length(item.prosrc)-length(replace(item.prosrc,anchor,'')))/length(anchor)<>1 THEN
+ IF item.prosrc IS NULL OR(length(item.prosrc)-length(replace(item.prosrc,anchor,'')))/length(anchor)<>1 THEN
   RAISE EXCEPTION 'Sorgente della proiezione economica commesse cambiata.';END IF;
+ IF position('from private.office_order_economics_base b' in item.prosrc)=0 THEN
+  -- 20290807110000 inlines the reviewed native base, binding its two
+  -- internal marginality calls to owner-only native implementations. Reuse
+  -- that migration's exact normalized output fingerprint, never its OIDs.
+  SELECT format('private.commercial_raw_rpc_%s',oid) INTO cost_name FROM pg_proc WHERE oid=to_regprocedure('public.marginalita_costo_oda(uuid)');
+  SELECT format('private.commercial_raw_rpc_%s',oid) INTO cover_name FROM pg_proc WHERE oid=to_regprocedure('public.oda_copertura_righe(uuid)');
+  normal:=replace(replace(item.prosrc,cost_name,'private.commercial_raw_rpc_COST_BIND'),cover_name,'private.commercial_raw_rpc_COVER_BIND');
+  IF md5(normal) IS DISTINCT FROM '5e527c85e52a7a15fa31bc8986ade943' THEN
+   RAISE EXCEPTION 'Sorgente espansa della proiezione economica commesse cambiata.';END IF;
+ END IF;
  changed:=replace(item.prosrc,anchor,anchor||' AND '||gate);
  EXECUTE replace(item.definition,item.prosrc,changed);
 END $economic_projection$;

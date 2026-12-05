@@ -5,10 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AzioniInvioImportata, type FatturaDaInviare } from "@/components/fatturazione/AzioniInvioImportata";
 import { StoricoEmailDocumento } from "@/components/fatturazione/StoricoEmailDocumento";
 import { EmailSignatureEditor } from "@/components/integrations/EmailSignatureEditor";
+import type { Permissions } from "@/hooks/usePermissions";
 
 const state = vi.hoisted(() => ({
   decisions: {} as Record<string, boolean>, invoke: vi.fn(), rpc: vi.fn(),
+  policy: undefined as Permissions["actionPolicy"],
 }));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isAdmin:false,actionPolicy:state.policy})}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
 vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({
   decide: (id: string, legacy: boolean) => ({ allowed: state.decisions[id] ?? legacy, reason: "legacy" }),
@@ -24,6 +27,7 @@ const setup = (child: ReactNode, client = new QueryClient({ defaultOptions: { qu
 };
 beforeEach(() => {
   state.decisions = {};
+  state.policy = undefined;
   state.invoke.mockReset().mockResolvedValue({ data: { success: true }, error: null });
   state.rpc.mockReset().mockResolvedValue({ data: [], error: null });
 });
@@ -52,9 +56,28 @@ it("allows preparation while independently disabling denied sending", () => {
 it("hides cached document receipts immediately when reading them is revoked", () => {
   state.decisions["email_documenti.3"] = false;
   const client = new QueryClient();
-  client.setQueryData(["documento-email-storico", "invoice", false], [{ inviata_il: "2026-01-01", destinatario: "private@example.test", stato: "sent" }]);
+  client.setQueryData(["documento-email-storico", "invoice", false, false], [{ inviata_il: "2026-01-01", destinatario: "private@example.test", stato: "sent" }]);
   setup(<StoricoEmailDocumento id="invoice" />, client);
   expect(screen.queryByText("private@example.test")).not.toBeInTheDocument();
+  expect(state.rpc).not.toHaveBeenCalled();
+});
+it("uses the finite invoker-source receipt projection for an explicit document grant without billing or marketing",async()=>{
+  state.policy={version:1,actions:{"email_documenti.3":{decision:"allow",scope:"company"}}};
+  state.rpc.mockResolvedValue({data:[{inviata_il:"2026-01-01T10:00:00Z",destinatario:"allowed@example.test",stato:"sent",allegati:["invoice.pdf"]}],error:null});
+  setup(<StoricoEmailDocumento id="invoice" importata />);
+  await waitFor(()=>expect(state.rpc).toHaveBeenCalledWith("authorization_document_email_history",{_kind:"invoice",_document:"invoice"}));
+  expect(await screen.findByText("allowed@example.test")).toBeTruthy();
+});
+it("keeps the native legacy history RPC and immediately masks a denied positive-grant cache",async()=>{
+  setup(<StoricoEmailDocumento id="native" />);
+  await waitFor(()=>expect(state.rpc).toHaveBeenCalledWith("documento_email_storico",{p_documento:"native"}));
+  cleanup();state.rpc.mockClear();
+  state.policy={version:1,actions:{"email_documenti.3":{decision:"allow",scope:"company"}}};
+  state.decisions["email_documenti.3"]=false;
+  const client=new QueryClient();
+  client.setQueryData(["documento-email-storico","invoice",true,true],[{inviata_il:"2026-01-01",destinatario:"private-grant@example.test",stato:"sent"}]);
+  setup(<StoricoEmailDocumento id="invoice" importata />,client);
+  expect(screen.queryByText("private-grant@example.test")).not.toBeInTheDocument();
   expect(state.rpc).not.toHaveBeenCalled();
 });
 it.each([[false, true], [true, false]])("personal signature editing follows connection action %s independently of company sender action %s", (personal, company) => {

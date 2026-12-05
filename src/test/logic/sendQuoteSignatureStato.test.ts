@@ -67,6 +67,10 @@ async function invia(corpo: Riga = {}) {
 
 beforeEach(() => {
   condiviso.db = new DbMinimo();
+  condiviso.db.rpcs.authorization_email_document_needs_source = () => false;
+  condiviso.db.rpcs.authorization_email_document_check = (args) => args._kind === "quote"
+    && args._actor === "u-1" && ["email_documenti.1","email_documenti.2"].includes(String(args._action))
+    && (condiviso.db.tabelle.quotes ?? []).some(q => q.id === args._document && q.company_id === args._company);
   condiviso.db.tabelle.companies = [{ id: "c-1", name: "Rossi Serramenti", logo_url: null }];
   condiviso.db.tabelle.signature_requests = [];
   // Il PDF del preventivo e la copia congelata per la richiesta (22/10/2026).

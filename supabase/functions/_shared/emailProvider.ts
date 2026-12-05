@@ -162,14 +162,24 @@ function isRetryableStatus(status: number): boolean {
  * Fetch con timeout + backoff esponenziale su rate-limit, timeout provider,
  * errori 5xx e failure di rete. Evita Edge Function appese su provider lenti.
  */
+export class EmailAttemptStopped extends Error {
+  constructor(public readonly original: unknown, public readonly uncertain = false) {
+    super(original instanceof Error ? original.message : String(original));
+  }
+}
+async function checkAttempt(check?: () => Promise<void>, uncertain = false): Promise<void> {
+  try { await check?.(); } catch (error) { throw new EmailAttemptStopped(error, uncertain); }
+}
 async function fetchWithRetry(
   url: string,
   init: RequestInit,
   maxAttempts = 3,
   conservaEsitoIncerto = false,
+  beforeAttempt?: () => Promise<void>,
 ): Promise<Response> {
   let esitoIncerto = false;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    await checkAttempt(beforeAttempt, esitoIncerto);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort("email-provider-timeout"), DEFAULT_FETCH_TIMEOUT_MS);
     let res: Response;
@@ -205,6 +215,7 @@ export async function sendViaProvider(
   apiKey: string,
   req: EmailSendRequest,
   opts?: {
+    beforeAttempt?: () => Promise<void>;
     domain?: string;
     stream?: "marketing" | "transactional";
     disableNativeTracking?: boolean;
@@ -238,6 +249,7 @@ export async function sendViaProvider(
       if (!opts?.smtp) {
         return { ok: false, status: 500, body: { error: "Config SMTP mancante per la casella" } };
       }
+      await checkAttempt(opts.beforeAttempt);
       try {
         const { messageId } = await smtpSend(opts.smtp, {
           from: fromEmail,
@@ -294,7 +306,7 @@ export async function sendViaProvider(
       }
       body = JSON.stringify(payload);
       // SendGrid returns message ID in x-message-id response header — do early return
-      const sgRes = await fetchWithRetry(url, { method: "POST", headers, body }, maxAttempts);
+      const sgRes = await fetchWithRetry(url, { method: "POST", headers, body }, maxAttempts, false, opts?.beforeAttempt);
       const sgMsgId = sgRes.headers.get("x-message-id") || undefined;
       const sgJson = await sgRes.json().catch(() => ({}));
       return {
@@ -424,7 +436,7 @@ export async function sendViaProvider(
     }
   }
 
-  const res = await fetchWithRetry(url, { method: "POST", headers, body }, maxAttempts, Boolean(opts?.idempotencyKey));
+  const res = await fetchWithRetry(url, { method: "POST", headers, body }, maxAttempts, Boolean(opts?.idempotencyKey), opts?.beforeAttempt);
   const json = await res.json().catch(() => ({}));
 
   return {
@@ -462,7 +474,7 @@ export async function sendViaProviderWithFailover(
 ): Promise<EmailSendResult> {
   // Un provider di riserva non può sapere se il primo ha già accettato l'email.
   if (opts?.idempotencyKey) {
-    await opts?.beforeAttempt?.();
+    await checkAttempt(opts?.beforeAttempt);
     return sendViaProvider(primarySettings.provider, primarySettings.apiKey, req, { ...opts, stream });
   }
   const failoverRaw = await getPlatformSetting(`email_${stream}_failover_providers`);
@@ -477,6 +489,7 @@ export async function sendViaProviderWithFailover(
 
   const attempts: Array<{ provider: string; status: number; ok: boolean; error?: string }> = [];
   let lastResult: EmailSendResult | null = null;
+  let uncertain = false;
 
   for (const candidate of candidates) {
     const isPrimary = candidate.provider === primarySettings.provider;
@@ -492,18 +505,21 @@ export async function sendViaProviderWithFailover(
       domain: isPrimary ? opts?.domain : candidate.domain ?? opts?.domain,
     };
 
-    await opts?.beforeAttempt?.();
+    await checkAttempt(opts?.beforeAttempt, uncertain);
     try {
       const result = await sendViaProvider(candidate.provider, candidate.apiKey, candidateReq, candidateOpts);
       const withProvider = { ...result, providerUsed: candidate.provider };
       attempts.push({ provider: candidate.provider, status: result.status, ok: result.ok });
       lastResult = withProvider;
+      uncertain ||= !result.ok && (result.status >= 500 || [0,408,425].includes(result.status));
       if (result.ok || !shouldFailover(result.status)) {
         return attempts.length > 1
           ? { ...withProvider, body: { result: withProvider.body, failover_attempts: attempts } }
           : withProvider;
       }
     } catch (err) {
+      if (err instanceof EmailAttemptStopped) throw uncertain && !err.uncertain ? new EmailAttemptStopped(err.original,true) : err;
+      uncertain = true;
       const message = err instanceof Error ? err.message : String(err);
       attempts.push({ provider: candidate.provider, status: 0, ok: false, error: message });
       lastResult = {

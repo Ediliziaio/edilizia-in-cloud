@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consenti la consultazione nell’azienda": "السماح بالاطلاع على مستوى الشركة",
+  "Completa la consultazione della fatturazione prima di salvare queste autorizzazioni.": "فعّل الاطلاع على الفواتير قبل حفظ هاد الصلاحيات.",
+  "Le operazioni sui documenti richiedono anche la consultazione della fatturazione. Esportazione e fonti contabili mantengono i propri permessi.": "العمليات على الوثائق كتحتاج حتى صلاحية الاطلاع على الفواتير. التصدير والمصادر المحاسبية كيبقاو بصلاحياتهم الخاصة.",
   "La gestione delle varianti richiede anche la modifica completa delle commesse.": "تدبير التغييرات كيحتاج حتى صلاحية التعديل الكامل ديال الطلبيات.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "استعمل الأقسام المسموح بها فالطلبية للمرفقات والعقود وجداول الكميات.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "المسارات المخصصة كتحتاج حتى صلاحية تدبير الطلبية. إلا عندك غير صلاحية الإنشاء، استعمل المسار الرئيسي.",

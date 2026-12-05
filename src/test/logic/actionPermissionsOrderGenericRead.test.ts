@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import expandedProjection from "../fixtures/authorization-order-economic-projection-native.json";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { authorizationDatabaseFixture, AUTH_STAFF as U, AUTH_COMPANY_A as A } from "../fixtures/authorizationDatabase";
@@ -15,6 +17,7 @@ const scalar = async (sql: string, args: unknown[] = []) => Object.values((await
 const policy = async (rules: Record<string, "allow" | "deny"> = {}) => {
   await q("UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3", [Object.keys(rules).length ? JSON.stringify({ version: 1, actions: Object.fromEntries(Object.entries(rules).map(([id, decision]) => [id, { decision, scope: "company" }])) }) : null, U, A]);
 };
+const applyGate = () => db.exec(readFileSync("supabase/migrations/20290810166500_action_permissions_order_generic_read_gate.sql", "utf8").replace(/^BEGIN;\n/m, "").replace(/\nCOMMIT;\s*$/, ""));
 const run = (check: () => Promise<void>) => async () => { await db.exec("BEGIN");try { await check(); } finally { await db.exec("ROLLBACK"); } };
 beforeAll(async () => {
   if (process.env.EIC_AUTH_ORDER_GENERIC_PG === "1") {
@@ -46,10 +49,7 @@ beforeAll(async () => {
   await q("SELECT set_config('request.jwt.claim.sub',$1,false)", [U]);
 });
 afterAll(async () => { await db?.close();if (control) { await control.query("DROP DATABASE IF EXISTS authorization_order_generic_fixture");await control.end(); } });
-it("reproduces the native owner-reader bypass and fences only the generic gateways", run(async () => {
-  // The actual native gateway bodies run against a seeded economic relation.
-  // This proves authorization, not the accounting engine; the canonical
-  // orders-chain fixture also runs original calculations and a ledger reversal.
+const installGateways = async () => {
   await q("UPDATE staff_permissions SET can_view_order_amounts=true WHERE user_id=$1", [U]);
   await db.exec(`CREATE FUNCTION private.office_visible_order(p_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.orders WHERE id=p_id AND company_id=public.get_my_company_id()) AND public.has_permission_for_company(auth.uid(),'can_view_orders',public.get_my_company_id())$$`);
   await db.exec(orderRead.order_rights);
@@ -66,12 +66,37 @@ it("reproduces the native owner-reader bypass and fences only the generic gatewa
   await db.exec(definition.replace("public.economia_commesse(p_ids uuid[])", "private.office_order_economics_projection()").replace("b.id = any (p_ids)\n    and ", ""));
   const readContext = readFileSync("supabase/migrations/20290810125000_action_permissions_order_reads.sql", "utf8");
   await db.exec("CREATE FUNCTION public.authorization_orders_read_context()" + readContext.split("CREATE FUNCTION public.authorization_orders_read_context()")[1].split("REVOKE ALL ON FUNCTION public.authorization_orders_read_context()")[0]);
+};
+it("reproduces the native owner-reader bypass and fences only the generic gateways", run(async () => {
+  // The actual native gateway bodies run against a seeded economic relation.
+  // This proves authorization, not the accounting engine; the canonical
+  // orders-chain fixture also runs original calculations and a ledger reversal.
+  await installGateways();
   await policy({ "can_view_orders.1": "deny" });
   expect(await scalar("SELECT count(*)::int FROM public.economia_commesse($1)", [[O]])).toBe(1);
   expect(await scalar("SELECT count(*)::int FROM private.office_order_economics_projection() WHERE id=$1", [O])).toBe(1);
-  await db.exec(readFileSync("supabase/migrations/20290810166500_action_permissions_order_generic_read_gate.sql", "utf8"));
+  await applyGate();
   expect(await scalar("SELECT count(*)::int FROM public.economia_commesse($1)", [[O]])).toBe(0);
   expect(await scalar("SELECT count(*)::int FROM private.office_order_economics_projection() WHERE id=$1", [O])).toBe(0);
   expect(await scalar("SELECT private.office_visible_order($1)", [O])).toBe(true);
   await policy();expect(await scalar("SELECT count(*)::int FROM public.economia_commesse($1)", [[O]])).toBe(1);
+}));
+it("accepts only the exact expanded projector reviewed by the canonical adapter and preserves its other source fences", run(async () => {
+  await installGateways();
+  expect(createHash("md5").update(expandedProjection.source).digest("hex")).toBe(expandedProjection.expectedNormalizedMd5);
+  await db.exec(`CREATE FUNCTION public.marginalita_costo_oda(uuid) RETURNS TABLE(order_id uuid,importo numeric) LANGUAGE sql AS $$SELECT NULL::uuid,0::numeric$$;
+   CREATE FUNCTION public.oda_copertura_righe(uuid) RETURNS TABLE(order_item_id uuid,order_id uuid,coperta numeric,valore_oda numeric) LANGUAGE sql AS $$SELECT NULL::uuid,NULL::uuid,0::numeric,0::numeric$$`);
+  const cost = await scalar("SELECT 'public.marginalita_costo_oda(uuid)'::regprocedure::oid"), cover = await scalar("SELECT 'public.oda_copertura_righe(uuid)'::regprocedure::oid");
+  const source = expandedProjection.source.replaceAll("private.commercial_raw_rpc_COST_BIND", `private.commercial_raw_rpc_${cost}`).replaceAll("private.commercial_raw_rpc_COVER_BIND", `private.commercial_raw_rpc_${cover}`);
+  // Only install/check the source contract. Its full original business
+  // dependencies and actual execution are verified by the canonical replay.
+  await db.exec("SET LOCAL check_function_bodies=off");
+  await db.exec(`CREATE OR REPLACE FUNCTION private.office_order_economics_projection() RETURNS SETOF private.office_order_economics_base LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $projection_native$${source}$projection_native$`);
+  await applyGate();
+  await db.exec("SET LOCAL check_function_bodies=on");
+  const patched = await scalar("SELECT prosrc FROM pg_proc WHERE oid='private.office_order_economics_projection()'::regprocedure") as string;
+  const gate = " AND coalesce((((SELECT public.authorization_orders_read_context())->b.company_id::text)->>'allowed')::boolean,true)";
+  expect(patched.replace(gate, "")).toBe(source);
+  expect(patched).toContain("public.commercial_document_access(b.company_id,'orders',b.id,'view') IS TRUE");
+  expect(await scalar("SELECT private.office_visible_order($1)", [O])).toBe(true);
 }));

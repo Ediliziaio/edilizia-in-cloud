@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions";
 import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -38,15 +39,21 @@ const ESITO: Record<string, { testo: string; variante: "secondary" | "destructiv
   complained: { testo: "Segnalata come spam", variante: "destructive" },
 };
 
+function useGrantedDocumentHistory() {
+  const p = usePermissions();
+  return !p.isAdmin && p.actionPolicy?.actions["email_documenti.3"]?.decision === "allow";
+}
+
 export function useStoricoEmailDocumento(id: string | null | undefined, importata = false, attivo = true) {
   const canRead = useNativeEmailAction("email_documenti.3");
+  const grantedHistory = useGrantedDocumentHistory();
   const query = useQuery({
-    queryKey: ["documento-email-storico", id, importata],
+    queryKey: ["documento-email-storico", id, importata, grantedHistory],
     enabled: canRead && attivo && !!id,
     queryFn: async (): Promise<InvioEmailDocumento[]> => {
       const { data, error } = await (supabase as any).rpc(
-        importata ? "fattura_importata_email_storico" : "documento_email_storico",
-        importata ? { p_fattura: id } : { p_documento: id },
+        grantedHistory ? "authorization_document_email_history" : importata ? "fattura_importata_email_storico" : "documento_email_storico",
+        grantedHistory ? { _kind: importata ? "invoice" : "fiscal", _document: id } : importata ? { p_fattura: id } : { p_documento: id },
       );
       if (error) throw error;
       return (data ?? []) as InvioEmailDocumento[];
@@ -132,16 +139,17 @@ const ContestoInvii = createContext<Map<string, UltimoInvio>>(new Map());
 export function InviiEmailDocumenti({ ids, children }: { ids: string[]; children: ReactNode }) {
   // La chiave cambia solo quando cambia l'insieme, non a ogni render.
   const canRead = useNativeEmailAction("email_documenti.3");
+  const grantedHistory = useGrantedDocumentHistory();
   const chiave = useMemo(() => [...new Set(ids)].sort().join(","), [ids]);
   const { data } = useQuery({
-    queryKey: ["documenti-email-ultimo-invio", chiave],
+    queryKey: ["documenti-email-ultimo-invio", chiave, grantedHistory],
     enabled: canRead && chiave.length > 0,
     retry: false,
     staleTime: 60_000,
     queryFn: async (): Promise<UltimoInvio[]> => {
-      const { data, error } = await (supabase as any).rpc("documenti_email_ultimo_invio", {
-        p_documenti: chiave.split(","),
-      });
+      const { data, error } = await (supabase as any).rpc(grantedHistory ? "authorization_document_email_latest" : "documenti_email_ultimo_invio", grantedHistory ? {
+        _kinds: ["fiscal"], _documents: chiave.split(","),
+      } : { p_documenti: chiave.split(",") });
       if (error) throw error;
       return (data ?? []) as UltimoInvio[];
     },
@@ -270,19 +278,20 @@ const ContestoFatture = createContext<Map<string, InvioFattura>>(new Map());
 
 export function InviiEmailFatture({ ids, children }: { ids: (string | null | undefined)[]; children: ReactNode }) {
   const canRead = useNativeEmailAction("email_documenti.3");
+  const grantedHistory = useGrantedDocumentHistory();
   const chiave = useMemo(
     () => [...new Set(ids.filter((i): i is string => !!i))].sort().join(","),
     [ids],
   );
   const { data } = useQuery({
-    queryKey: ["fatture-email-ultimo-invio", chiave],
+    queryKey: ["fatture-email-ultimo-invio", chiave, grantedHistory],
     enabled: canRead && chiave.length > 0,
     retry: false,
     staleTime: 60_000,
     queryFn: async (): Promise<InvioFattura[]> => {
-      const { data, error } = await (supabase as any).rpc("fatture_email_ultimo_invio", {
-        p_fatture: chiave.split(","),
-      });
+      const { data, error } = await (supabase as any).rpc(grantedHistory ? "authorization_document_email_latest" : "fatture_email_ultimo_invio", grantedHistory ? {
+        _kinds: ["invoice","fiscal"], _documents: chiave.split(","),
+      } : { p_fatture: chiave.split(",") });
       if (error) throw error;
       return (data ?? []) as InvioFattura[];
     },

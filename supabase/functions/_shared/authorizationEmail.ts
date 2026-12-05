@@ -44,6 +44,41 @@ export async function assertEmailAction(
     _action: action,
   });
 }
+export async function assertEmailDocumentAction(
+  db: EmailAuthorizationDb,
+  companyId: string,
+  actorId: string,
+  kind: "invoice" | "fiscal" | "quote" | "order",
+  documentId: string,
+  action: "email_documenti.1" | "email_documenti.2",
+  nativeSource?: () => Promise<boolean>,
+): Promise<void> {
+  let requirement: {data:unknown;error:unknown};
+  try { requirement=await db.rpc("authorization_email_document_needs_source",{_company:companyId,_actor:actorId,_action:action}); }
+  catch { throw new EmailAuthorizationUnavailable(); }
+  if(requirement.error || (requirement.data!==true && requirement.data!==false)) throw new EmailAuthorizationUnavailable();
+  let proof: boolean | null=null;
+  if(requirement.data){
+    if(!nativeSource) throw new EmailActionDenied();
+    proof=await nativeSource();
+    if(proof!==true) throw new EmailActionDenied();
+  }
+  await verified(db, "authorization_email_document_check", {
+    _company: companyId,
+    _actor: actorId,
+    _kind: kind,
+    _document: documentId,
+    _action: action,
+    _native_source: proof,
+  });
+}
+export async function emailDocumentSourceVisible(db:EmailAuthorizationDb,companyId:string,kind:"invoice"|"order",documentId:string):Promise<boolean>{
+  let result:{data:unknown;error:unknown};
+  try{result=await db.rpc("authorization_email_document_visible",{_company:companyId,_kind:kind,_document:documentId});}
+  catch{throw new EmailAuthorizationUnavailable();}
+  if(result.error||(result.data!==true&&result.data!==false))throw new EmailAuthorizationUnavailable();
+  return result.data;
+}
 export async function assertEmailDelivery(
   db: EmailAuthorizationDb,
   companyId: string,
@@ -109,4 +144,15 @@ export function emailAuthorizationResponse(
       },
     },
   );
+}
+export function emailAuthorizationResultResponse(
+  result: { status: number; body: unknown },
+  headers: HeadersInit,
+): Response | null {
+  const body = result.body as Record<string, unknown> | null;
+  if (body?.email_authorization !== "stopped" || ![403, 503].includes(result.status)) return null;
+  return new Response(JSON.stringify(body), {
+    status: result.status,
+    headers: { ...Object.fromEntries(new Headers(headers)), "Content-Type": "application/json" },
+  });
 }

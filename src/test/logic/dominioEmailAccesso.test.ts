@@ -70,7 +70,7 @@ async function verificaMittente(manageSender?: boolean, selected: string | null 
   const reads:string[]=[];
   const admin={from:(table:string)=>{
     let patch:Record<string,unknown>|null=null;const filters:Array<[string,unknown]>=[];
-    const result=()=>{
+    const result=():{data:Record<string,unknown>|Array<{company_id:string}>;error:null}=>{
       if(table==="company_email_domains"){
         if(patch){row={...row,...patch};writes.push({table,patch,filters});}
         return {data:row,error:null};
@@ -81,7 +81,7 @@ async function verificaMittente(manageSender?: boolean, selected: string | null 
     const q={select:()=>q,eq:(key:string,value:unknown)=>{filters.push([key,value]);return q;},is:(key:string,value:unknown)=>{filters.push([key,value]);return q;},update:(value:Record<string,unknown>)=>{patch=value;return q;},insert:(value:Record<string,unknown>)=>{patch=value;return q;},maybeSingle:async()=>result(),single:async()=>result(),then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(result()).then(resolve)};
     return q;
   }};
-  const context=vm.createContext({console,canaliDaCollegare,COLONNA_MITTENTE:{marketing:"marketing_domain_id",transactional:"transactional_domain_id"},enforceRateLimit:async()=>{},leggiChiaveMarketing:async()=>"synthetic",eeVerifyDomain:async()=>({spf:true,dkim:true,tracking:true}),eeAddDomain:async()=>{},dominioSconosciutoAlProvider:()=>false,buildDnsRecords:()=>[],spfDaMostrare:async()=>null,conDiagnosi:async(records:unknown)=>records});
+  const context=vm.createContext({console,canaliDaCollegare,COLONNA_MITTENTE:{marketing:"marketing_domain_id",transactional:"transactional_domain_id"},enforceRateLimit:async()=>{},leggiChiaveMarketing:async()=>"synthetic",eeVerifyDomain:async()=>({spf:true,dkim:true,tracking:true}),eeAddDomain:async()=>{},dominioSconosciutoAlProvider:()=>false,buildDnsRecords:():unknown[]=>[],spfDaMostrare:async():Promise<null>=>null,conDiagnosi:async(records:unknown)=>records});
   vm.runInContext(ts.transpileModule(functions.join("\n")+"\nglobalThis.verify=actionVerifyDomain;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
   const response=await context.verify(admin,"company","azienda.example",manageSender) as {collegati:string[];domain_row:{is_active:boolean}};
   return {response,writes,reads};

@@ -1570,6 +1570,7 @@ jobs:
           src/test/logic/actionPermissionsEmail.test.ts
           src/test/logic/actionPermissionsEmailPrivacy.test.ts
           src/test/logic/actionPermissionsEmailGrants.test.ts
+          src/test/logic/actionPermissionsEmailDocumentSources.test.ts
           src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
           src/test/logic/actionPermissionsEmailAccess.test.ts
           src/test/logic/actionPermissionsEmailDelivery.test.ts
