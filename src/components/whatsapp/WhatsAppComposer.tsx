@@ -82,7 +82,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   const { data: templates = [] } = useApprovedTemplates(numberId);
 
   // Modalità: testo se finestra aperta, altrimenti template (forzato).
-  const [chosenMode, setMode] = useState<"text" | "template">("text");
+  const [chosenMode, setMode] = useConversationDraftField(draftKey ? `${draftKey}:mode` : undefined, "text");
   const mode = isOpen ? chosenMode : "template";
 
   const [text, setText] = useConversationDraftField(draftKey);
@@ -95,8 +95,20 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedAt]);
-  const [templateId, setTemplateId] = useState<string | null>(null);
-  const [vars, setVars] = useState<string[]>([]);
+  const templateScope = draftKey ? `${draftKey}:number:${numberId ?? ""}:template` : undefined;
+  const [templateDraft, setTemplateDraft] = useConversationDraftField(templateScope);
+  const { templateId, vars } = useMemo<{ templateId: string; vars: string[] }>(() => {
+    try {
+      const value = JSON.parse(templateDraft) as { templateId?: unknown; vars?: unknown };
+      if (typeof value?.templateId === "string" && Array.isArray(value.vars) && value.vars.every(item => typeof item === "string")) {
+        return { templateId: value.templateId, vars: value.vars };
+      }
+    } catch { /* An empty or invalid stored draft starts with no selection. */ }
+    return { templateId: "", vars: [] };
+  }, [templateDraft]);
+  const setVars = (next: (previous: string[]) => string[]) => {
+    setTemplateDraft(JSON.stringify({ templateId, vars: next(vars) }));
+  };
 
   const selectedTemplate = templates.find((t) => t.id === templateId) ?? null;
   const selectedMapping = selectedTemplate?.variable_mapping ?? null;
@@ -105,14 +117,14 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
   // useEffect: l'identità di `templates` cambia ad ogni refetch e sovrascriverebbe
   // i valori già digitati dall'operatore).
   const handlePickTemplate = (id: string) => {
-    setTemplateId(id);
     const tpl = templates.find((t) => t.id === id);
     const count = tpl?.variables_count ?? 0;
     const mapping = tpl?.variable_mapping ?? null;
-    setVars(Array.from({ length: count }, (_, i) => {
+    const values = Array.from({ length: count }, (_, i) => {
       const key = mapping?.[String(i + 1)];
       return key && contactFields ? (contactFields[key] ?? "") : "";
-    }));
+    });
+    setTemplateDraft(JSON.stringify({ templateId: id, vars: values }));
   };
 
   const noActiveNumber = activeNumbers.length === 0;
@@ -121,7 +133,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
     !isSending && !localSending && !windowLoading && !!phone && !!numberId && activeNumbers.some(n => n.id === numberId) &&
     (mode === "text"
       ? text.trim().length > 0
-      : !!selectedTemplate && vars.every((v) => v.trim().length > 0));
+      : !!selectedTemplate && vars.length === selectedTemplate.variables_count && vars.every((v) => v.trim().length > 0));
 
   const handleSend = async () => {
     if (!canSend || sendLock.current) return;
@@ -153,8 +165,7 @@ export function WhatsAppComposer({ phone, onSend, isSending, className, contactF
       // A new AI draft may arrive while the previous send is awaiting its receipt.
       if (seededDraftVersion.current === sendingDraftVersion) {
         setText("");
-        setTemplateId(null);
-        setVars([]);
+        setTemplateDraft("");
         if (areaRef.current) areaRef.current.style.height = "";
       }
     } catch (error) {
