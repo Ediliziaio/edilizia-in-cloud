@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Përdorni seksionet e autorizuara të porosisë për bashkëngjitjet, kontratat dhe preventivat.",
+  "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Flukset e personalizuara kërkojnë edhe menaxhimin e porosisë. Me vetëm lejen e krijimit, përdorni fluksin Kryesor.",
+  "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Aktivizoni shikimin e regjistrit kontabël para se të ruani këto leje.",
+  "Per registrare, modificare, stornare o eliminare movimenti serve anche la consultazione della prima nota.": "Për të regjistruar, ndryshuar, anuluar ose fshirë lëvizje duhet edhe leja për të parë regjistrin kontabël.",
   "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Kjo leje mbulon të dhënat kryesore të porosisë. Artikujt, komisionet, dokumentet dhe plani i pagesave menaxhohen nga seksionet përkatëse të autorizuara.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Për të anuluar këtë lëvizje duhen edhe lejet për regjistrimet burimore.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "Nuk keni leje të menaxhoni rregullat dhe asistentin e emailit.",

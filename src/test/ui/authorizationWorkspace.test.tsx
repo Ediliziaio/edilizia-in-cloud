@@ -121,17 +121,72 @@ const ready = () =>
   screen.findByLabelText("Modificare commessa · Autorizzazione");
 
 describe("official authorization workspace", () => {
+  it("keeps ledger grants in draft until consultation is enabled, without promoting the old module", async () => {
+    const readPn = "can_view_prima_nota.1",
+      createPn = "can_view_prima_nota.2";
+    vi.mocked(fetchAuthorizationUser).mockResolvedValue({
+      ...source(),
+      permissions: { ...source().permissions, can_view_prima_nota: false },
+    });
+    vi.mocked(fetchAuthorizationBindings).mockResolvedValue({
+      [readPn]: binding,
+      [createPn]: binding,
+    });
+    fixture();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pagamenti e contabilità" }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText("Registrare movimento · Autorizzazione"),
+      { target: { value: "allow" } },
+    );
+    expect(
+      screen.getByText(
+        "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
+    fireEvent.change(
+      screen.getByLabelText("Consultare prima nota · Autorizzazione"),
+      { target: { value: "allow" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
+    await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(saveAuthorizationUser).mock.calls[0][1]).toEqual({});
+    expect(
+      Object.keys(vi.mocked(saveAuthorizationUser).mock.calls[0][2]).sort(),
+    ).toEqual([readPn, createPn].sort());
+  });
   it("explains an unusable edit grant and accepts consultation in the same draft without changing legacy flags", async () => {
     const workspace = source();
-    workspace.permissions = { ...workspace.permissions, can_view_orders: false, can_edit_orders: false };
+    workspace.permissions = {
+      ...workspace.permissions,
+      can_view_orders: false,
+      can_edit_orders: false,
+    };
     vi.mocked(fetchAuthorizationUser).mockResolvedValue(workspace);
     fixture();
     fireEvent.change(await ready(), { target: { value: "allow" } });
-    expect(screen.getByText("Completa la consultazione delle commesse prima di salvare queste autorizzazioni.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salva permessi" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Salva permessi" }),
+    ).toBeDisabled();
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Consultare elenco e dettaglio · Autorizzazione"), { target: { value: "allow" } });
-    expect(screen.queryByText("Completa la consultazione delle commesse prima di salvare queste autorizzazioni.")).not.toBeInTheDocument();
+    fireEvent.change(
+      screen.getByLabelText("Consultare elenco e dettaglio · Autorizzazione"),
+      { target: { value: "allow" } },
+    );
+    expect(
+      screen.queryByText(
+        "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.",
+      ),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Salva permessi" }));
     await waitFor(() => expect(saveAuthorizationUser).toHaveBeenCalledTimes(1));
     expect(vi.mocked(saveAuthorizationUser).mock.calls[0][1]).toEqual({});
@@ -158,8 +213,12 @@ describe("official authorization workspace", () => {
   it("keeps a permission draft while changing groups through the URL", async () => {
     fixture();
     fireEvent.change(await ready(), { target: { value: "deny" } });
-    fireEvent.click(screen.getByRole("button", { name: "Email, caselle e mittenti" }));
-    await screen.findByLabelText("Leggere messaggi e allegati autorizzati · Autorizzazione");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Email, caselle e mittenti" }),
+    );
+    await screen.findByLabelText(
+      "Leggere messaggi e allegati autorizzati · Autorizzazione",
+    );
     expect(screen.getByText("1 modifiche in bozza")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Commesse$/ }));
     expect(await ready()).toHaveValue("deny");

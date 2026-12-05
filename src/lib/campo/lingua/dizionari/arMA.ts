@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "استعمل الأقسام المسموح بها فالطلبية للمرفقات والعقود وجداول الكميات.",
+  "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "المسارات المخصصة كتحتاج حتى صلاحية تدبير الطلبية. إلا عندك غير صلاحية الإنشاء، استعمل المسار الرئيسي.",
+  "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "فعّل الاطلاع على السجل المحاسبي قبل حفظ هاد الصلاحيات.",
+  "Per registrare, modificare, stornare o eliminare movimenti serve anche la consultazione della prima nota.": "باش تسجّل أو تعدّل أو تلغي أو تحذف الحركات، خاص حتى الاطلاع على السجل المحاسبي.",
   "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "هاد الصلاحية كتخص المعلومات الرئيسية ديال الطلبية. المواد والعمولات والوثائق وخطة الأداء كيتدبّرو من الأقسام الخاصة بهم حسب الصلاحيات.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "باش تلغي هاد الحركة، خاصك حتى صلاحيات التسجيلات الأصلية.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "ما عندكش الصلاحية لتدبير قواعد ومساعد البريد الإلكتروني.",

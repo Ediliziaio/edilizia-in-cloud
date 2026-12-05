@@ -78,7 +78,38 @@ export function orderConsultationIssues(
   legacyRead: boolean | undefined,
   legacyReadChanged = false,
 ): string[] {
-  const readId = "can_view_orders.1";
+  return consultationDependencyIssues(
+    before,
+    after,
+    "can_view_orders.1",
+    ORDER_CONSULTATION_DEPENDENTS,
+    legacyRead,
+    legacyReadChanged,
+  );
+}
+export function ledgerConsultationIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+  legacyRead: boolean | undefined,
+  legacyReadChanged = false,
+): string[] {
+  return consultationDependencyIssues(
+    before,
+    after,
+    "can_view_prima_nota.1",
+    [2, 3, 4, 5].map((n) => `can_view_prima_nota.${n}`),
+    legacyRead,
+    legacyReadChanged,
+  );
+}
+function consultationDependencyIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+  readId: string,
+  dependents: Iterable<string>,
+  legacyRead: boolean | undefined,
+  legacyReadChanged: boolean,
+): string[] {
   const read = after.actions[readId];
   if (
     read?.decision === "allow" ||
@@ -87,7 +118,7 @@ export function orderConsultationIssues(
     return [];
   const readChanged =
     !sameRule(before.actions[readId], read) || legacyReadChanged;
-  return [...ORDER_CONSULTATION_DEPENDENTS].filter(
+  return [...dependents].filter(
     (id) =>
       after.actions[id]?.decision === "allow" &&
       (readChanged || !sameRule(before.actions[id], after.actions[id])),

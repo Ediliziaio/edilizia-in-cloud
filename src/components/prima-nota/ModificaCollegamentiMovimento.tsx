@@ -9,9 +9,11 @@ import type { PrimaNotaEntry } from "@/hooks/usePrimaNota";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
 
 export function ModificaCollegamentiMovimento({ movimento }: { movimento: PrimaNotaEntry }) {
   const t = useT();
+  const ledger = useLedgerAuthorization();
   const cache = useQueryClient();
   const [aperto, setAperto] = useState(false);
   const [originale, setOriginale] = useState(movimento);
@@ -21,6 +23,7 @@ export function ModificaCollegamentiMovimento({ movimento }: { movimento: PrimaN
   const [caricato, setCaricato] = useState("");
   const salva = useMutation({
     mutationFn: async () => {
+      if (!ledger.edit) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       const campi: Partial<Pick<PrimaNotaEntry, "order_id" | "notes" | "attachment_name" | "attachment_url">> = {};
       if (commessa !== originale.order_id) campi.order_id = commessa;
       if (note !== (originale.notes ?? "")) campi.notes = note.trim() || null;
@@ -38,6 +41,16 @@ export function ModificaCollegamentiMovimento({ movimento }: { movimento: PrimaN
         }
         campi.attachment_url = rif;
         campi.attachment_name = file.name;
+      }
+      if (ledger.scoped) {
+        const { data, error } = await supabase.rpc("authorization_ledger_links" as never, {
+          p_id: originale.id,
+          p_before: { order_id: originale.order_id, notes: originale.notes, attachment_url: originale.attachment_url },
+          p_changes: campi,
+        } as never);
+        if (error) throw error;
+        if (!(data as { saved?: boolean } | null)?.saved) throw new Error(t("Movimento aggiornato o non più modificabile. Riapri il dettaglio."));
+        return;
       }
       let query = supabase.from("prima_nota_entries").update(campi).eq("company_id", originale.company_id).eq("id", originale.id);
       for (const campo of ["order_id", "notes", "attachment_url"] as const) {
@@ -58,6 +71,7 @@ export function ModificaCollegamentiMovimento({ movimento }: { movimento: PrimaN
     onError: (error) => toast.error(t("Modifica non salvata"), { description: error.message }),
   });
 
+  if (!aperto && !ledger.edit) return null;
   if (!aperto) return <Button onClick={() => {
     setOriginale(movimento);
     setCommessa(movimento.order_id);

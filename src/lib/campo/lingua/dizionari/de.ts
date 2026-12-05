@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Nutzen Sie die freigegebenen Auftragsbereiche für Anhänge, Verträge und Mengenermittlungen.",
+  "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Eigene Pipelines erfordern auch die Auftragsverwaltung. Mit alleiniger Erstellberechtigung nutzen Sie die Hauptpipeline.",
+  "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Aktivieren Sie die Journalansicht, bevor Sie diese Berechtigungen speichern.",
+  "Per registrare, modificare, stornare o eliminare movimenti serve anche la consultazione della prima nota.": "Zum Erfassen, Bearbeiten, Stornieren oder Löschen von Buchungen ist auch die Journalansicht erforderlich.",
   "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Diese Berechtigung gilt für den Auftragskopf. Artikel, Provisionen, Dokumente und Zahlungsplan werden in den jeweils freigegebenen Bereichen verwaltet.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Zum Stornieren dieser Buchung sind auch Berechtigungen für die ursprünglichen Einträge erforderlich.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "Sie dürfen die E-Mail-Regeln und den Assistenten nicht verwalten.",

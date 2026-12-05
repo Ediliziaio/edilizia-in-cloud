@@ -12,8 +12,10 @@ const testFile = {
   sources: "actionPermissionsLedgerSourceReads.test.ts",
   groups: "actionPermissionsLedgerGroups.test.ts",
   callbacks: "actionPermissionsLedgerGroupCallbacks.test.ts",
+  storage: "actionPermissionsLedgerStorage.test.ts",
+  links: "actionPermissionsLedgerLinks.test.ts",
 }[mode];
-if (!testFile) throw Error("Choose commands, sources, groups or callbacks for the isolated ledger tests.");
+if (!testFile) throw Error("Choose commands, sources, groups, callbacks, storage or links for the isolated ledger tests.");
 const directory = mkdtempSync(join(tmpdir(), "eic-ledger-commands-"));
 const binaries = process.env.EIC_QA_PG_BIN || "/opt/homebrew/opt/postgresql@17/bin";
 const port = "6557";

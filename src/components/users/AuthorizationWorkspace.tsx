@@ -48,6 +48,7 @@ import {
   diffActionPolicies,
   editActions,
   orderConsultationIssues,
+  ledgerConsultationIssues,
 } from "../../../shared/authorization/editor";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type {
@@ -300,7 +301,7 @@ export function AuthorizationWorkspace({
     if (action.readOnlyBlocked && runtime.solaLettura) allowed = false;
     return allowed;
   };
-  const consultationIssues = draft
+  const orderIssues = draft
     ? orderConsultationIssues(
         baseline,
         draft.policy,
@@ -312,6 +313,19 @@ export function AuthorizationWorkspace({
         Object.hasOwn(draft.legacyPatch, "can_view_orders"),
       )
     : [];
+  const ledgerIssues = draft
+    ? ledgerConsultationIssues(
+        baseline,
+        draft.policy,
+        management?.mode === "delegate"
+          ? undefined
+          : mapDbRowToPermissions({
+              ...previewBaseline(draft.source.permissions, draft.legacyPatch),
+            }).canViewPrimaNota,
+        Object.hasOwn(draft.legacyPatch, "can_view_prima_nota"),
+      )
+    : [];
+  const consultationIssues = [...orderIssues, ...ledgerIssues];
   const rows = useMemo(
     () =>
       AUTHORIZATION_ACTIONS.filter(
@@ -442,10 +456,16 @@ export function AuthorizationWorkspace({
         throw new Error(
           "I permessi sono cambiati. Ricarica e confronta le modifiche.",
         );
-      if (consultationIssues.length)
+      if (orderIssues.length)
         throw new Error(
           t(
             "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.",
+          ),
+        );
+      if (ledgerIssues.length)
+        throw new Error(
+          t(
+            "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.",
           ),
         );
       return saveAuthorizationUser(draft.source, draft.legacyPatch, changes);
@@ -545,14 +565,28 @@ export function AuthorizationWorkspace({
           </AlertDescription>
         </Alert>
       )}
-      {consultationIssues.length > 0 && (
+      {orderIssues.length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
             {t(
               "Completa la consultazione delle commesse prima di salvare queste autorizzazioni.",
             )}
             <span className="mt-1 block text-sm">
-              {consultationIssues
+              {orderIssues
+                .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
+                .join(", ")}
+            </span>
+          </AlertDescription>
+        </Alert>
+      )}
+      {ledgerIssues.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t(
+              "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.",
+            )}
+            <span className="mt-1 block text-sm">
+              {ledgerIssues
                 .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
                 .join(", ")}
             </span>
@@ -825,6 +859,13 @@ export function AuthorizationWorkspace({
                     <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
                       {t(
                         "Per modificare, chiudere, cambiare cliente, assegnare o cestinare una commessa serve anche «Consultare elenco e dettaglio».",
+                      )}
+                    </p>
+                  )}
+                  {resource === "Prima Nota e Contabilità" && (
+                    <p className="border-b bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
+                      {t(
+                        "Per registrare, modificare, stornare o eliminare movimenti serve anche la consultazione della prima nota.",
                       )}
                     </p>
                   )}

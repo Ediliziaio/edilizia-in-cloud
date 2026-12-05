@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Utiliza las secciones autorizadas del pedido para adjuntos, contratos y mediciones.",
+  "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Las canalizaciones personalizadas requieren gestionar el pedido. Con permiso de creación solamente, utiliza la canalización Principal.",
+  "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Activa la consulta del diario contable antes de guardar estos permisos.",
+  "Per registrare, modificare, stornare o eliminare movimenti serve anche la consultazione della prima nota.": "Para registrar, modificar, anular o eliminar movimientos también se requiere consultar el diario contable.",
   "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Este permiso cubre la cabecera del pedido. Los artículos, comisiones, documentos y el plan de pagos se gestionan desde sus respectivas secciones autorizadas.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Para anular este movimiento también se requieren permisos sobre los registros de origen.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "No tienes permiso para gestionar las reglas y el asistente de correo.",

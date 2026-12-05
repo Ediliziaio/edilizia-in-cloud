@@ -1542,6 +1542,10 @@ jobs:
           src/test/logic/actionPermissionsLedgerCanonicalSource.test.ts
           src/test/logic/actionPermissionsLedgerGroups.test.ts
           src/test/logic/actionPermissionsLedgerGroupCallbacks.test.ts
+          src/test/logic/actionPermissionsLedgerStorage.test.ts
+          src/test/logic/actionPermissionsLedgerLinks.test.ts
+          src/test/logic/actionPermissionsLedgerDependencies.test.ts
+          src/test/ui/primaNotaModificaAutomatica.test.tsx
           src/test/ui/primaNotaQuoteDelMovimento.test.tsx
           src/test/ui/stornaPagamentiPrimaNota.test.tsx
           src/test/ui/primaNotaMovimentoDiviso.test.tsx
@@ -1551,6 +1555,7 @@ jobs:
           src/test/logic/actionPermissionsEmailDelivery.test.ts
           src/test/ui/emailLayoutState.test.tsx
           src/test/ui/createOrderActions.test.tsx
+          src/test/ui/editOrderHeaderAuthorization.test.tsx
           src/test/ui/orderWorkflow.test.tsx
           src/test/ui/ordersPipelineCard.test.tsx
           src/test/ui/pipelineVerita.test.tsx
@@ -1646,7 +1651,7 @@ jobs:
       - name: Verify native ledger commands and source readers with separate PostgreSQL sessions
         if: matrix.group == 'access'
         run: |
-          for contract in commands sources groups callbacks; do
+          for contract in commands sources groups callbacks storage links; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -v "$PWD:/workspace:ro" \

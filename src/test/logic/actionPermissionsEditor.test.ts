@@ -9,6 +9,7 @@ import {
   diffActionPolicies,
   editActions,
   orderConsultationIssues,
+  ledgerConsultationIssues,
 } from "../../../shared/authorization/editor";
 import type { ActionBinding } from "../../../shared/authorization/types";
 const binding: ActionBinding = {
@@ -149,4 +150,26 @@ describe("order consultation prerequisites", () => {
       orderConsultationIssues(old, rules({ [edit]: deny, [read]: deny }), true),
     ).toEqual([]);
   });
+});
+
+it("keeps ledger inheritance intact and requires consultation for deliberate new manual grants", () => {
+  const before = parseActionPolicy(null);
+  const after = parseActionPolicy({
+    version: 1,
+    actions: {
+      "can_view_prima_nota.2": { decision: "allow", scope: "company" },
+      "can_view_prima_nota.4": { decision: "allow", scope: "company" },
+    },
+  });
+  expect(ledgerConsultationIssues(before, before, false)).toEqual([]);
+  expect(ledgerConsultationIssues(before, after, false)).toEqual([
+    "can_view_prima_nota.2",
+    "can_view_prima_nota.4",
+  ]);
+  expect(ledgerConsultationIssues(before, after, true)).toEqual([]);
+  expect(ledgerConsultationIssues(after, after, false)).toEqual([]);
+  expect(ledgerConsultationIssues(after, after, false, true)).toEqual([
+    "can_view_prima_nota.2",
+    "can_view_prima_nota.4",
+  ]);
 });
