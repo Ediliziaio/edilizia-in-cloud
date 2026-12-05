@@ -1,12 +1,12 @@
 # Stato verificabile del piano permessi
 
-Catalogo: **410 azioni, 93 risorse**. Contratti certificati: **13/410**.
+Catalogo: **410 azioni, 93 risorse**. Contratti certificati: **19/410**.
 
 Generato da catalogo e registro dei contratti. «In bozza» comprende anche codice già scritto e testato ma con superfici ancora aperte.
 
 | Blocco | Azioni | Certificate |
 | --- | ---: | ---: |
-| 1. Organizzazione, configurazioni e accessi | 107 | 13 |
+| 1. Organizzazione, configurazioni e accessi | 107 | 19 |
 | 2. Operatività cantieri | 97 | 0 |
 | 3. Finanza e amministrazione | 53 | 0 |
 | 4. Comunicazioni e documenti | 57 | 0 |
@@ -35,7 +35,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Attività e calendari | 14 | 0 |
 | Listini e condizioni | 21 | 0 |
 | Documenti e firme | 15 | 0 |
-| Configurazioni | 33 | 0 |
+| Configurazioni | 33 | 6 |
 | Automazioni e AI | 18 | 0 |
 
 ## Risorse da chiudere
@@ -110,7 +110,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Listino · Kit e pacchetti | 4 | In bozza (0/4) |
 | Personalizzazione | 6 | In bozza (0/6) |
 | Configurazione Ordini | 6 | In bozza (0/6) |
-| Codici QR aziendali | 6 | In bozza (0/6) |
+| Codici QR aziendali | 6 | Certificata |
 | Fornitori | 2 | In bozza (0/2) |
 | Persone & Accessi | 3 | In bozza (0/3) |
 | Integrazioni & Canali | 6 | In bozza (0/6) |

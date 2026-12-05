@@ -21,9 +21,12 @@ CREATE TEMP TABLE qr_account_baseline AS
  SELECT p.id,p.company_id,p.is_blocked,p.email,
  (SELECT jsonb_agg(r.role::text ORDER BY r.role::text) FROM public.user_roles r WHERE r.user_id=p.id) AS roles
  FROM public.profiles p WHERE p.id::text LIKE 'af180000-%';
--- Test-only activation while this new resource awaits integrated verification.
-UPDATE private.authorization_actions SET binding_ready=true
- WHERE action_id='can_view_settings_orders.7' OR action_id LIKE 'trasversale.11.%';
+-- Exercise the readiness actually installed by the candidate migration.
+DO $$BEGIN
+ IF (SELECT count(*) FROM private.authorization_actions WHERE binding_ready AND
+  (action_id='can_view_settings_orders.7' OR action_id LIKE 'trasversale.11.%'))<>6 THEN
+  RAISE EXCEPTION 'QR resource registration is incomplete';END IF;
+END $$;
 SELECT set_config('request.jwt.claim.sub','af180000-0000-4000-a000-000000000011',true);
 SET LOCAL ROLE authenticated;
 -- Inherited direct UI path, with the original QR timestamp/rollup triggers.

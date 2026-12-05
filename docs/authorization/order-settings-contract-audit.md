@@ -1,6 +1,6 @@
 # Configurazione ordini — censimento per la consegna 1B
 
-Stato: QR implementati sul candidato e in verifica integrata; le altre configurazioni sono ancora censite senza contratto completo. Nessun apply/deploy. La readiness delle Sedi non si estende alle configurazioni ordini.
+Stato: QR certificati sul candidato dopo il replay integrato; le altre configurazioni sono ancora censite senza contratto completo. Applicato soltanto il ponte pubblico0750 separato, nessun apply della risorsa1008 o del modello. La readiness delle Sedi non si estende alle configurazioni ordini.
 
 | Attività attualmente censita | Ingressi effettivi | Dipendenza da proteggere |
 | --- | --- | --- |
@@ -18,4 +18,4 @@ Conseguenza per l’implementazione: non applicare una trasformazione generale a
 
 Prossimo lavoro: completare il censimento di operazioni e colonne effettive, fissare il confronto prima/dopo su questi ingressi e collegare server/UI. La risorsa resta non certificata finché le relative prove non sono eseguite.
 
-QR: i cinque nuovi ID `trasversale.11.1..5` distinguono consultazione, creazione, modifica, archiviazione/ripristino e copia/download. `can_view_settings_orders.7` resta la gestione predefinita. Il ponte pubblico0750 è separato nella PR312; le restrizioni1008 restano nel candidato non pubblicato.
+QR: i cinque nuovi ID `trasversale.11.1..5` distinguono consultazione, creazione, modifica, archiviazione/ripristino e copia/download. `can_view_settings_orders.7` resta la gestione predefinita. Il ponte pubblico0750 è separato nella PR312; le restrizioni1008 restano nel candidato non pubblicato. Il registro certifica tutte e6 le azioni QR; non estende la certificazione alle altre configurazioni.

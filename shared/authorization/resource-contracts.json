@@ -65,6 +65,40 @@
         "scripts/authorization/verify-hr-sites-browser.mjs",
         "scripts/fixtures/action-permissions-hr-sites-chain.sql"
       ]
+    },
+    {
+      "id": "company_qr_settings",
+      "actions": [
+        "can_view_settings_orders.7",
+        "trasversale.11.1",
+        "trasversale.11.2",
+        "trasversale.11.3",
+        "trasversale.11.4",
+        "trasversale.11.5"
+      ],
+      "migration": "supabase/migrations/20290810080000_action_permissions_qr_settings.sql",
+      "surfaces": [
+        "src/pages/azienda/settings/SettingsQrCodici.tsx",
+        "src/hooks/useQrSettingsAuthorization.ts",
+        "src/lib/authorization/qrSettings.ts",
+        "src/lib/authorization/qrSettingsAccess.ts",
+        "src/contexts/ActionPermissionsContext.tsx",
+        "src/lib/impostazioni/navigazioneImpostazioni.tsx",
+        "src/routes/companyRoutes.tsx",
+        "src/pages/public/DynamicQrRedirect.tsx",
+        "src/lib/qr/publicQr.ts",
+        "supabase/migrations/20290810075000_public_qr_resolver_compatibility.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsQrSettings.test.ts",
+        "src/test/logic/actionPermissionsQrClient.test.ts",
+        "src/test/ui/settingsQrCodiciSolaLettura.test.tsx",
+        "src/test/logic/publicQrResolutionDatabase.test.ts",
+        "src/test/logic/publicQrClient.test.ts",
+        "scripts/authorization/verify-qr-settings-browser.mjs",
+        "scripts/fixtures/action-permissions-qr-settings-chain.sql",
+        "scripts/fixtures/public-qr-compatibility.sql"
+      ]
     }
   ]
 }

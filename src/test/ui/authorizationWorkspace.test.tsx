@@ -136,6 +136,17 @@ describe("official authorization workspace", () => {
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
   });
 
+  it("keeps a permission draft while changing groups through the URL", async () => {
+    fixture();
+    fireEvent.change(await ready(), { target: { value: "deny" } });
+    fireEvent.click(screen.getByRole("button", { name: "Email, caselle e mittenti" }));
+    await screen.findByLabelText("Leggere messaggi e allegati autorizzati · Autorizzazione");
+    expect(screen.getByText("1 modifiche in bozza")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Commesse", exact: true }));
+    expect(await ready()).toHaveValue("deny");
+    expect(saveAuthorizationUser).not.toHaveBeenCalled();
+  });
+
   it("selects only visible ready operations and can clear selection without saving", async () => {
     fixture();
     await ready();

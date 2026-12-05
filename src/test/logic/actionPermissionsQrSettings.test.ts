@@ -208,13 +208,9 @@ beforeAll(async () => {
     );
   expect(
     await value(
-      "SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'trasversale.11.%' AND binding_ready",
+      "SELECT count(*)::int FROM private.authorization_actions WHERE (action_id LIKE 'trasversale.11.%' OR action_id='can_view_settings_orders.7') AND binding_ready",
     ),
-  ).toBe(0);
-  // Candidate QR resource is unready until UI and native callback proofs pass.
-  await db.exec(
-    "UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'trasversale.11.%' OR action_id='can_view_settings_orders.7'",
-  );
+  ).toBe(6);
 }, 60000);
 afterAll(async () => {
   await db?.close();

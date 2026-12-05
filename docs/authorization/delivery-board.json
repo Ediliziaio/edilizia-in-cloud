@@ -3,8 +3,8 @@
   "activeBlock": "organization",
   "totalActions": 410,
   "totalResources": 93,
-  "verifiedActions": 13,
-  "pendingActions": 397,
+  "verifiedActions": 19,
+  "pendingActions": 391,
   "blocks": [
     {
       "id": "checkpoint",
@@ -28,7 +28,7 @@
       ],
       "deliverable": "Aree aziendali, organigramma, deleghe limitate, operazioni distinte per utenti/sedi/HR, impostazioni, formazione e agenda.",
       "total": 107,
-      "verified": 13
+      "verified": 19
     },
     {
       "id": "operations",
@@ -244,7 +244,7 @@
       "label": "Configurazioni",
       "block": "organization",
       "total": 33,
-      "verified": 0
+      "verified": 6
     },
     {
       "id": "automazioni",
@@ -2588,43 +2588,43 @@
       "group": "impostazioni",
       "block": "organization",
       "total": 6,
-      "verified": 0,
+      "verified": 6,
       "actions": [
         {
           "id": "can_view_settings_orders.7",
           "label": "Gestire codici QR",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "company_qr_settings"
         },
         {
           "id": "trasversale.11.1",
           "label": "Consultare configurazioni QR",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "company_qr_settings"
         },
         {
           "id": "trasversale.11.2",
           "label": "Creare QR",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "company_qr_settings"
         },
         {
           "id": "trasversale.11.3",
           "label": "Modificare QR",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "company_qr_settings"
         },
         {
           "id": "trasversale.11.4",
           "label": "Archiviare o ripristinare QR",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "company_qr_settings"
         },
         {
           "id": "trasversale.11.5",
           "label": "Copiare o scaricare QR",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "company_qr_settings"
         }
       ]
     },

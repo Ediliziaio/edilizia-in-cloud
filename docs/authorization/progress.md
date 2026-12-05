@@ -1,6 +1,6 @@
 # Stato verificabile dell’implementazione
 
-Aggiornamento5 dicembre: sistema completo ancora in lavorazione sul solo ramo candidato; nessun apply, modifica main o deploy. Il catalogo conta410 azioni/93 risorse; il registro certifica 13 azioni, 397 restano da chiudere. Il gate di completezza deve continuare a bloccare la pubblicazione incompleta. Le sezioni seguenti conservano la cronologia dei checkpoint con i conteggi osservati in ciascuno, non lo stato corrente.
+Aggiornamento5 dicembre: modello completo ancora in lavorazione sul solo ramo candidato; nessun apply o deploy del modello. È stato applicato separatamente il solo ponte compatibile dei QR pubblici (0750, PR312), che non modifica permessi o policy delle tabelle. Il catalogo conta410 azioni/93 risorse; il registro certifica 19 azioni, 391 restano da chiudere. Il gate di completezza deve continuare a bloccare la pubblicazione incompleta. Le sezioni seguenti conservano la cronologia dei checkpoint con i conteggi osservati in ciascuno, non lo stato corrente.
 
 Il checkpoint a6b24c49c ha superato 14 job ordinari, inclusi ricostruzione completa, build e lint; due errori dei test sono stati corretti localmente, il controllo dei tipi aggiornato è PASS con zero errori. Il gate di copertura previsto resta attivo. La risorsa Sedi HR/GPS è implementata e ha superato la catena HR reale. Stato dettagliato: hr-sites-contract-audit.md. Prossima consegna: Configurazione Ordini nel blocco Organizzazione; Campo rimane congelato.
 
@@ -303,3 +303,21 @@ Chiusura Sedi HR/GPS: controllo completo dei tipi aggiornato PASS0. Contratto hr
 Il catalogo è ora410 azioni/93 risorse. Restano13 azioni certificate (Sedi aziendali e Sedi HR/GPS); le6 QR sono in bozza. Migrazioni0750 e1008 mai applicate alla data di questo checkpoint.
 
 Configurazione QR: 32 prove PostgreSQL native superate nel log `test-native-qr-checkpoint.log`, dopo l'estrazione del lettore pubblico; le12 prove browser del checkpoint precedente restano disponibili. Il controllo completo sul candidato esatto rimane necessario. La PR312 contiene esclusivamente il lettore pubblico compatibile, con20 test mirati verdi; CI47457770660 in corso. Non comprende il modello dei permessi, nessuna migrazione di utenti o privilegi, nessuna scansione aziendale reale durante il collaudo.
+
+
+### 5 dicembre — navigazione e integrazione verificabile
+
+Corretto il collegamento `gruppo=email`: ora apre direttamente la posta. La selezione rapida raccoglie tutte le attività visibili, sole letture, sole operazioni e svuotamento; cambiare ricerca/filtro elimina la selezione nascosta prima di eventuali modifiche multiple. 95 test mirati superati, inclusi confronto delle configurazioni attuali, editor e dizionari. Browser locale sui componenti ufficiali: gruppo Email presente e nessun errore di pagina; dati sintetici e nessuna chiamata a database aziendali.
+
+Il ponte QR pubblico è stato applicato singolarmente dopo18/18 controlli verdi della PR312. Funzione verificata con token vuoto in sola lettura come anonimo; ACL delle tabelle e sorgenti dei callback identiche prima/dopo. Versione canonica0750, hash funzione `eacae587f0b31b6a3d1d52dde4222afe`. Main `48703b021`, pubblicazione frontend seguita nel run47459725580; al momento di questa nota non ancora conclusa.
+
+CI30 (`f4b247249`, run47458648056):44 suite di autorizzazione, prove PostgreSQL native e113 verificheHTTP verdi. Il gate impedisce correttamente il rilascio del modello incompleto13/410. La ricostruzione delle migrazioni è riuscita; una fixture Campo post-replay usava ancora il vecchio conteggio11 delle azioni pronte. Corretto con confronto integrale prima/dopo delle configurazioni estranee a Campo, senza promuovere o escludere alcuna azione. Checkpoint integrato successivo `10163b88d`, run47460000843; nessun'altra migrazione del candidato applicata in produzione.
+
+
+### 5 dicembre — contratto QR chiuso sul candidato
+
+CI31 sul commit10163b88d: ricostruzione completa PASS con6.763 migrazioni applicative,74 fondamenti Storage, zero patch differite, nessuna rete o esecuzione cron. Tutte le12 fixture finali sono passate, comprese le catene Campo, quantità, Sedi HR, configurazione QR e lettore pubblico. I diritti di account sintetici e le callback native sono conservati.
+
+Registrate le6 azioni QR senza modificare i loro controlli: gestione predefinita, consultazione, creazione, modifica, archiviazione/ripristino e copia/download. I test ora leggono la readiness realmente installata dalla migrazione1008 e non la attivano artificialmente. Dopo la registrazione:94 test mirati PASS con5 casi riservati al runner nativo;32 prove PostgreSQL native PASS con il solo browser opzionale non ripetuto. Le12 prove browser già eseguite sui componenti ufficiali e database locale restano documentate. Totale registro19/410,3 risorse certificate;391 azioni ancora da completare.
+
+La1008 resta NON applicata. Il solo ponte0750 è online lato server, verificato anche tramite vera APIHTTP anonima con token vuoto:200 e risposta disponibile=false, nessuna sessione utente o scansione aziendale. Gli advisor segnalano l'eseguibilità SECURITY DEFINER pubblica (0028/0029): è intenzionale per un token già pubblicato, con proiezione limitata a nome/destinazione e senza input autorevoli di azienda o attore. Percorsi privati/inattivi/scaduti e metadati iniettati sono coperti dalle prove. Riferimenti: https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable e https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable.
