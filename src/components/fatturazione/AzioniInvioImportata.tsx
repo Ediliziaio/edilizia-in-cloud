@@ -72,15 +72,26 @@ export function AzioniInvioImportata(
   }, [aperto, fattura, etichetta, nomeAzienda]);
 
   const stampaPdf = async () => {
+    if (stampa) return;
+    // L'apertura deve appartenere al clic: dopo l'attesa Safari può bloccarla.
+    const finestra = window.open("", "_blank");
+    if (!finestra) {
+      toast.error(t("PDF non preparato"), { description: t("Abilita i popup per questo sito nelle impostazioni del browser e riprova.") });
+      return;
+    }
+    finestra.opener = null;
     setStampa(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-invoice-pdf", { body: { invoice_id: fattura.id } });
       if (error) throw error;
       const html = data?.html;
       if (!html) throw new Error("Il PDF è arrivato vuoto");
-      const w = window.open("", "_blank");
-      if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 500); }
+      if (finestra.closed) return;
+      finestra.document.write(html);
+      finestra.document.close();
+      setTimeout(() => { if (!finestra.closed) finestra.print(); }, 500);
     } catch (e) {
+      if (!finestra.closed) finestra.close();
       toast.error(t("PDF non preparato"), { description: messaggioErrore(e) });
     } finally {
       setStampa(false);

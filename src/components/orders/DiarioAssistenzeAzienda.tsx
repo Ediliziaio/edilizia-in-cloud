@@ -26,16 +26,17 @@ interface Q extends PromiseLike<{ data: DocumentoAssistenza[] | null; error: unk
 const db = supabase as unknown as { from: (table: string) => { select: (columns: string) => Q } };
 
 /** I documenti autonomi dell'assistenza restano raggiungibili anche dalla sezione generale. */
-export function DiarioAssistenzeAzienda({ rendiconti }: { rendiconti: boolean }) {
+export function DiarioAssistenzeAzienda({ rendiconti, manutenzioni = false }: { rendiconti: boolean; manutenzioni?: boolean }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const p = usePermissions();
   const [cerca, setCerca] = useState("");
-  const [aperto, setAperto] = useState<{ id: string; subject: string } | null>(null);
+  const [aperto, setAperto] = useState<{ id: string; subject: string; impianto_id: string | null } | null>(null);
   const [daRapportini, setDaRapportini] = useState(false);
+  const [salvataggio, setSalvataggio] = useState(false);
   const lettura = useQuery({
-    queryKey: [rendiconti ? "rendiconti-assistenza-azienda" : "rapportini-assistenza-azienda", effectiveCompany?.id],
-    enabled: !!effectiveCompany?.id && p.canViewTickets && (!rendiconti || p.canViewCosts),
+    queryKey: [rendiconti ? "rendiconti-assistenza-azienda" : "rapportini-assistenza-azienda", effectiveCompany?.id, manutenzioni],
+    enabled: !!effectiveCompany?.id && p.canViewTickets && (!manutenzioni || p.canViewManutenzione) && (!rendiconti || p.canViewCosts),
     queryFn: async () => {
       const righe: DocumentoAssistenza[] = [];
       for (let offset = 0; ; offset += 500) {
@@ -47,31 +48,31 @@ export function DiarioAssistenzeAzienda({ rendiconti }: { rendiconti: boolean })
         if ((data?.length ?? 0) < 500) break;
       }
       const ids = [...new Set(righe.map((r) => r.ticket_id).filter(Boolean))];
-      const tickets = new Map<string, { id: string; subject: string }>();
+      const tickets = new Map<string, { id: string; subject: string; impianto_id: string | null }>();
       for (let offset = 0; offset < ids.length; offset += 100) {
-        const { data, error } = await supabase.from("tickets").select("id,subject").eq("company_id", effectiveCompany!.id).in("id", ids.slice(offset, offset + 100));
+        const { data, error } = await supabase.from("tickets").select("id,subject,impianto_id").eq("company_id", effectiveCompany!.id).in("id", ids.slice(offset, offset + 100));
         if (error) throw error;
-        for (const ticket of data ?? []) tickets.set(ticket.id, ticket);
+        for (const ticket of data ?? []) if (!!ticket.impianto_id === manutenzioni) tickets.set(ticket.id, ticket);
       }
       return righe.flatMap((r) => { const ticket = tickets.get(r.ticket_id); return ticket ? [{ ...r, ticket }] : []; });
     },
   });
   const righe = (lettura.data ?? []).filter((r) => [r.ticket.subject, r.descrizione, r.note, String(r.numero ?? "")].join(" ").toLocaleLowerCase("it").includes(cerca.trim().toLocaleLowerCase("it")));
   return <div className="space-y-3">
-    <TestataScheda titolo={rendiconti ? t("Rendiconti assistenze") : t("Rapportini assistenze")} nuovo={p.canEditOrders ? rendiconti
-      ? <ScriviRendicontoScegliCommessa daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} />
-      : <ScriviRapportiniScegliCommessa /> : undefined} />
-    <Input aria-label={t("Cerca nei documenti delle assistenze")} placeholder={t("Cerca nei documenti delle assistenze")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
+    <TestataScheda titolo={manutenzioni ? rendiconti ? t("Rendiconti manutenzioni") : t("Rapportini manutenzioni") : rendiconti ? t("Rendiconti assistenze") : t("Rapportini assistenze")} nuovo={p.canEditOrders && p.canEditTickets ? rendiconti
+      ? <ScriviRendicontoScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} />
+      : <ScriviRapportiniScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} /> : undefined} />
+    <Input aria-label={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} placeholder={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
     {lettura.isLoading ? <Skeleton className="h-32" /> : lettura.isError ? <div role="alert" className="rounded-lg border p-4">{t("Documenti non caricati.")} <Button variant="link" onClick={() => void lettura.refetch()}>{t("Riprova")}</Button></div>
-      : !righe.length ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Nessun documento di assistenza trovato.")}</p>
+      : !righe.length ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{manutenzioni ? t("Nessun documento di manutenzione trovato.") : t("Nessun documento di assistenza trovato.")}</p>
       : <ul className="divide-y rounded-lg border bg-background">{righe.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="min-w-0 break-words"><p className="font-medium">{r.ticket.subject}</p><p className="text-sm text-muted-foreground">{(r.data ?? r.data_intervento ?? "").slice(0, 10).split("-").reverse().join("/")}{r.numero != null ? ` · n. ${r.numero}` : ""} · {r.stato ?? t("Bozza")}</p>{r.descrizione && <p className="line-clamp-2 text-sm">{r.descrizione}</p>}</div>
         {rendiconti ? <Button variant="outline" size="sm" onClick={() => setAperto(r.ticket)}>{t("Apri rendiconto")}</Button>
-          : <Button asChild variant="outline" size="sm"><Link to={`/azienda/assistenza/${r.ticket_id}?scheda=lavoro&vista_lavoro=rapportini`}>{t("Apri assistenza")}</Link></Button>}
+          : <Button asChild variant="outline" size="sm"><Link to={manutenzioni ? `/azienda/manutenzione/impianto/${r.ticket.impianto_id}?scheda=lavoro&vista_lavoro=rapportini` : `/azienda/assistenza/${r.ticket_id}?scheda=lavoro&vista_lavoro=rapportini`}>{manutenzioni ? t("Apri manutenzione") : t("Apri assistenza")}</Link></Button>}
       </li>)}</ul>}
-    <Dialog open={!!aperto} onOpenChange={(v) => { if (!v) setAperto(null); }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
-      <DialogHeader><DialogTitle>{t("Rendiconto assistenza")}</DialogTitle><DialogDescription>{aperto?.subject}</DialogDescription></DialogHeader>
-      {aperto && effectiveCompany?.id && <RendicontoAssistenza ticketId={aperto.id} companyId={effectiveCompany.id} titolo={aperto.subject} canEdit={p.canEditTickets && p.canViewCosts} />}
+    <Dialog open={!!aperto} onOpenChange={(v) => { if (!v && !salvataggio) setAperto(null); }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl" onInteractOutside={(e) => { if (salvataggio) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (salvataggio) e.preventDefault(); }}>
+      <DialogHeader><DialogTitle>{manutenzioni ? t("Rendiconto manutenzione") : t("Rendiconto assistenza")}</DialogTitle><DialogDescription>{aperto?.subject}</DialogDescription></DialogHeader>
+      {aperto && effectiveCompany?.id && <RendicontoAssistenza ticketId={aperto.id} companyId={effectiveCompany.id} titolo={aperto.subject} canEdit={p.canEditTickets && p.canViewCosts} onPendingChange={setSalvataggio} />}
     </DialogContent></Dialog>
   </div>;
 }
