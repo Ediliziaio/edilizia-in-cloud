@@ -621,6 +621,19 @@ export async function verifyOrderHeaderBrowser(db, root) {
         positiveRead.data?.financing_cost === null,
     );
     actions["can_view_orders.1"] = { decision: "deny", scope: "company" };
+    let invalidPolicyRefused = false;
+    try {
+      await db.query(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+        [JSON.stringify({ version: 1, actions }), U, A],
+      );
+    } catch (error) {
+      if (error.code !== "22023") throw error;
+      invalidPolicyRefused = true;
+    }
+    check("a new consultation denial cannot leave dependent positive commands unusable", invalidPolicyRefused);
+    for (const id of ["can_view_orders.3", "can_view_orders.4", "can_view_orders.5", "can_view_orders.6", "can_delete_orders.1"])
+      actions[id] = { decision: "deny", scope: "company" };
     await db.query(
       "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
       [JSON.stringify({ version: 1, actions }), U, A],

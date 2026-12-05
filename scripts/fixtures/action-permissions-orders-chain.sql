@@ -132,14 +132,48 @@ BEGIN
 END $customer_persisted$;
 ROLLBACK TO independent_customer;
 RELEASE independent_customer;
+-- Exercise the exact candidate policy validator through the real public
+-- administration API with all native helpers and audit callbacks enabled.
+SAVEPOINT order_candidate_api;
+SET LOCAL session_replication_role=replica;
+INSERT INTO auth.users(id,email) VALUES('af210000-0000-4000-a000-000000000014','order-admin@example.test');
+INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
+ VALUES('af210000-0000-4000-a000-000000000014','af210000-0000-4000-a000-000000000001','Synthetic','Administrator','order-admin@example.test',false);
+INSERT INTO public.user_roles(user_id,role) VALUES('af210000-0000-4000-a000-000000000014','company_admin');
+SET LOCAL session_replication_role=origin;
+UPDATE private.authorization_actions SET binding_ready=true WHERE action_id IN('can_view_orders.1','can_view_orders.3');
+SET LOCAL request.jwt.claim.sub='af210000-0000-4000-a000-000000000014';
+SET LOCAL request.jwt.claims='{"sub":"af210000-0000-4000-a000-000000000014","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $candidate_policy_api$
+DECLARE revision bigint;result jsonb;refused boolean:=false;
+BEGIN
+ SELECT action_permissions_revision INTO revision FROM public.staff_permissions
+  WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+ BEGIN PERFORM public.authorization_save_user('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000010',revision,'{}',
+  '{"can_view_orders.1":{"decision":"deny","scope":"company"},"can_view_orders.3":{"decision":"allow","scope":"company"}}');
+ EXCEPTION WHEN invalid_parameter_value THEN refused:=true;END;
+ IF NOT refused THEN RAISE EXCEPTION 'Candidate policy API saved an unusable order grant';END IF;
+ IF(SELECT action_permissions_revision FROM public.staff_permissions WHERE user_id='af210000-0000-4000-a000-000000000010'
+  AND company_id='af210000-0000-4000-a000-000000000001')<>revision THEN RAISE EXCEPTION 'Rejected candidate changed the saved revision';END IF;
+ result:=public.authorization_save_user('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000010',revision,'{"can_view_orders":false}',
+  '{"can_view_orders.1":{"decision":"allow","scope":"company"},"can_view_orders.3":{"decision":"allow","scope":"company"}}');
+ IF result->>'changed'<>'true' THEN RAISE EXCEPTION 'Complete candidate read/edit policy was not accepted atomically';END IF;
+END $candidate_policy_api$;
+RESET ROLE;
+ROLLBACK TO order_candidate_api;
+RELEASE order_candidate_api;
 -- Only new positive header grants depend on consultation. Creation remains
 -- valid without it; the native RPCs and physical readers enforce the denial.
 SAVEPOINT positive_header_requires_consultation;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company']
  WHERE action_id IN('can_view_orders.1','can_view_orders.2','can_view_orders.3','can_view_orders.4','can_view_orders.5','can_view_orders.6','can_delete_orders.1');
+-- Corrupted historical input: runtime guards still fail closed.
+SET LOCAL session_replication_role=replica;
 UPDATE public.staff_permissions SET can_edit_orders=false,
  action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"deny","scope":"company"},"can_view_orders.2":{"decision":"allow","scope":"company"},"can_view_orders.3":{"decision":"allow","scope":"company"},"can_view_orders.4":{"decision":"allow","scope":"company"},"can_view_orders.5":{"decision":"allow","scope":"company"},"can_view_orders.6":{"decision":"allow","scope":"company"},"can_delete_orders.1":{"decision":"allow","scope":"company"}}}'
  WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL session_replication_role=origin;
 SET LOCAL ROLE authenticated;
 DO $positive_dependency$
 DECLARE patch jsonb;denied boolean;result jsonb;
