@@ -132,6 +132,56 @@ BEGIN
 END $customer_persisted$;
 ROLLBACK TO independent_customer;
 RELEASE independent_customer;
+-- Exercise the copied save body with the real stock and commission engines,
+-- not callbacks returning a fixed receipt. This savepoint preserves baseline.
+SAVEPOINT independent_stock_commission;
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.warehouse_stock(id,company_id,name,quantity,unit_cost)
+ VALUES('af210000-0000-4000-a000-000000000060','af210000-0000-4000-a000-000000000001','Synthetic stocked material',20,5);
+INSERT INTO public.salespeople(id,company_id,first_name,last_name,commission_type,commission_value)
+ VALUES('af210000-0000-4000-a000-000000000061','af210000-0000-4000-a000-000000000001','Synthetic','Representative','percentage_sold',2);
+SET LOCAL session_replication_role=origin;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.3';
+UPDATE public.staff_permissions SET can_edit_orders=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $stock_commission$
+DECLARE result jsonb;ver integer;item_id uuid;items jsonb;denied boolean:=false;
+BEGIN
+ SELECT version INTO ver FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',ver,'{}',NULL,NULL,
+  '[{"name":"Synthetic stocked material","quantity":2,"stock_item_id":"af210000-0000-4000-a000-000000000060","purchase_price":5,"vat_rate":22}]',
+  '{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_type":"percentage_sold","commission_value":2}');
+ IF result->'result'->>'voci_inserite'<>'1' OR result->'result'->>'movimenti_magazzino'<>'1' THEN
+  RAISE EXCEPTION 'Independent edit did not run native item and stock writes';END IF;
+ SELECT id INTO item_id FROM public.order_items WHERE order_id='af210000-0000-4000-a000-000000000030';
+ IF item_id IS NULL THEN RAISE EXCEPTION 'Native material not persisted';END IF;
+ items:=jsonb_build_array(jsonb_build_object('id',item_id,'name','Synthetic stocked material','quantity',3,
+  'stock_item_id','af210000-0000-4000-a000-000000000060','purchase_price',5,'vat_rate',22));
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,items,NULL);
+ IF result->'result'->>'voci_aggiornate'<>'1' OR result->'result'->>'movimenti_magazzino'<>'1' THEN
+  RAISE EXCEPTION 'Native stock delta did not follow edited quantity';END IF;
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,NULL,
+  '{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_amount":999999}');
+ EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Independent edit accepted a client-computed commission';END IF;
+END $stock_commission$;
+RESET ROLE;
+DO $stock_commission_persisted$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.warehouse_stock WHERE id='af210000-0000-4000-a000-000000000060' AND quantity=17) THEN
+  RAISE EXCEPTION 'Stock decremented incorrectly';END IF;
+ IF(SELECT count(*) FROM public.warehouse_movements WHERE order_id='af210000-0000-4000-a000-000000000030' AND stock_item_id='af210000-0000-4000-a000-000000000060')<>2 THEN
+  RAISE EXCEPTION 'Native stock movement history missing';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_salespeople WHERE order_id='af210000-0000-4000-a000-000000000030'
+  AND salesperson_id='af210000-0000-4000-a000-000000000061' AND commission_amount=8540 AND NOT is_paid) THEN
+  RAISE EXCEPTION 'Real commission calculation or unpaid status changed';END IF;
+ IF EXISTS(SELECT 1 FROM public.staff_permissions WHERE user_id='af210000-0000-4000-a000-000000000010' AND can_edit_orders) THEN
+  RAISE EXCEPTION 'Stock/commission save promoted general editing';END IF;
+END $stock_commission_persisted$;
+ROLLBACK TO independent_stock_commission;
+RELEASE independent_stock_commission;
 SAVEPOINT independent_creation;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.2';
 UPDATE public.staff_permissions SET can_edit_orders=false,
@@ -142,11 +192,11 @@ DO $creation$
 DECLARE result jsonb;created uuid;denied boolean:=false;
 BEGIN
  result:=public.authorization_order_create('af210000-0000-4000-a000-000000000001',
- '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040"}');
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040","initial_phases":[{"nome":"Initial native phase","data_inizio":"2026-12-07","data_fine":"2026-12-09","sottofasi":[{"nome":"Initial native child","peso":1,"giorni":3}]}],"initial_pa":[{"tipo":"contratto","numero":"Initial agreement","cig":"Z1A2B3C4D5","cup":"A12345678901234"}]}');
  created:=(result->>'order_id')::uuid;
  IF result->>'success'<>'true' OR created IS NULL THEN RAISE EXCEPTION 'Independent native creation unconfirmed';END IF;
  IF public.authorization_order_create('af210000-0000-4000-a000-000000000001',
- '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040"}') IS DISTINCT FROM(result||'{"already_created":true}'::jsonb) THEN
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent creation","current_status_id":"af210000-0000-4000-a000-000000000020","total_amount":0,"indirizzo_lavori":"Initial synthetic site","work_address":"Initial synthetic site","workflow_kind":"contratto","creation_request_id":"af210000-0000-4000-a000-000000000040","initial_phases":[{"nome":"Initial native phase","data_inizio":"2026-12-07","data_fine":"2026-12-09","sottofasi":[{"nome":"Initial native child","peso":1,"giorni":3}]}],"initial_pa":[{"tipo":"contratto","numero":"Initial agreement","cig":"Z1A2B3C4D5","cup":"A12345678901234"}]}') IS DISTINCT FROM(result||'{"already_created":true}'::jsonb) THEN
   RAISE EXCEPTION 'Native creation retry generated a different acknowledgement';END IF;
  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001',created,(result->>'version')::integer,'{"internal_notes":"Not creation"}');
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
@@ -158,6 +208,13 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.orders WHERE company_id='af210000-0000-4000-a000-000000000001' AND description='Independent creation'
   AND indirizzo_lavori='Initial synthetic site' AND work_address='Initial synthetic site' AND workflow_kind='contratto'
   AND created_by='af210000-0000-4000-a000-000000000010') THEN RAISE EXCEPTION 'Native initial creation fields lost';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_work_phases f JOIN public.orders o ON o.id=f.order_id
+  JOIN public.order_work_subphases c ON c.phase_id=f.id WHERE o.description='Independent creation'
+  AND f.name='Initial native phase' AND f.start_date='2026-12-07' AND f.end_date='2026-12-09'
+  AND c.name='Initial native child' AND c.giorni=3) THEN RAISE EXCEPTION 'Native initial phases, dates or children lost';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_riferimenti_pa r JOIN public.orders o ON o.id=r.order_id
+  WHERE o.description='Independent creation' AND o.riferimenti_pa_attivi AND r.cig='Z1A2B3C4D5' AND r.cup='A12345678901234') THEN
+  RAISE EXCEPTION 'Native initial PA references lost';END IF;
 END $initial_data$;
 ROLLBACK TO independent_creation;
 RELEASE independent_creation;
@@ -266,6 +323,29 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030' AND deleted_at IS NULL AND balance_paid AND total_amount=427000) THEN
   RAISE EXCEPTION 'Refused trash changed an existing financial fact';END IF;
 END $trash_flags$;
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.warehouse_stock(id,company_id,name,quantity,unit_cost)
+ VALUES('af210000-0000-4000-a000-000000000062','af210000-0000-4000-a000-000000000001','Synthetic detachable stock',9,7);
+INSERT INTO public.warehouse_movements(id,stock_item_id,movement_type,quantity,performed_by,order_id,company_id,unit_cost)
+ VALUES('af210000-0000-4000-a000-000000000063','af210000-0000-4000-a000-000000000062','scarico',1,'af210000-0000-4000-a000-000000000010',
+  'af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000001',7);
+SET LOCAL session_replication_role=origin;
+SET LOCAL ROLE authenticated;
+DO $detach_positive$
+DECLARE result jsonb;
+BEGIN
+ result:=public.authorization_order_trash('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',true,true);
+ IF result->>'trashed'<>'true' THEN RAISE EXCEPTION 'Native second-confirmation trash failed';END IF;
+END $detach_positive$;
+RESET ROLE;
+DO $detach_persisted$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.warehouse_movements WHERE id='af210000-0000-4000-a000-000000000063'
+  AND order_id IS NULL AND quantity=1 AND unit_cost=7 AND movement_type='scarico') THEN RAISE EXCEPTION 'Native detachment lost or changed its document';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.warehouse_stock WHERE id='af210000-0000-4000-a000-000000000062' AND quantity=9) THEN RAISE EXCEPTION 'Detachment changed stock';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030' AND deleted_at IS NOT NULL AND total_amount=427000 AND balance_paid) THEN
+  RAISE EXCEPTION 'Native detachment changed an established payment fact';END IF;
+END $detach_persisted$;
 ROLLBACK TO independent_trash;
 RELEASE independent_trash;
 SAVEPOINT independent_consultation;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import current from "../fixtures/authorization-current-snapshots.json";
+import currentDecember5 from "../fixtures/authorization-current-snapshots-20261205.json";
 import { mapDbRowToPermissions } from "@/hooks/usePermissions";
 import {
   ORDER_ACTIONS,
@@ -62,37 +63,38 @@ describe("effective company order actions", () => {
       ),
     ).toBe("edit");
   });
-  it("preserves every inherited capability in all 118 live cohort configurations", () => {
-    for (const sample of current.cases) {
+  it.each([current, currentDecember5])("preserves inherited order access against both independent current cohorts", (cohort) => {
+    for (const sample of cohort.cases) {
       const p = {
         ...mapDbRowToPermissions(sample.permissions),
         isLoading: false,
       };
+      const expected = sample.expected;
       expect(orderAuthorization(p, inherited), String(sample.sample)).toEqual({
-        read: p.canViewOrders,
-        create: p.canEditOrders && !p.solaLettura,
-        edit: p.canEditOrders && !p.solaLettura,
-        archive: p.canEditOrders && !p.solaLettura,
-        customer: p.canEditOrders && !p.solaLettura,
-        assign: p.canEditOrders && !p.solaLettura,
-        trash: p.canDeleteOrders && !p.solaLettura,
+        read: expected.canViewOrders,
+        create: expected.canEditOrders && !expected.solaLettura,
+        edit: expected.canEditOrders && !expected.solaLettura,
+        archive: expected.canEditOrders && !expected.solaLettura,
+        customer: expected.canEditOrders && !expected.solaLettura,
+        assign: expected.canEditOrders && !expected.solaLettura,
+        trash: expected.canDeleteOrders && !expected.solaLettura,
       });
       expect(canEnterOrderCreation(p), String(sample.sample)).toBe(
-        p.canEditOrders,
+        expected.canEditOrders,
       );
       expect(canEnterOrderEditing(p), String(sample.sample)).toBe(
-        p.canEditOrders,
+        expected.canEditOrders,
       );
       expect(canEnterOrderConsultation(p), String(sample.sample)).toBe(
-        p.canViewOrders,
+        expected.canViewOrders,
       );
       expect(canEnterOrderList(p), String(sample.sample)).toBe(
-        p.canViewOrders || p.canManagePurchasing,
+        expected.canViewOrders || expected.canManagePurchasing,
       );
     }
   });
-  it("retains view/edit/assignment for Federica and the other three Vulcano configurations", () => {
-    const cases = current.cases.filter((s) => s.vulcanoAccounts > 0);
+  it.each([current, currentDecember5])("retains view/edit/assignment for Federica and all four Vulcano accounts in both cohorts", (cohort) => {
+    const cases = cohort.cases.filter((s) => s.vulcanoAccounts > 0);
     expect(cases.reduce((n, s) => n + s.vulcanoAccounts, 0)).toBe(4);
     for (const sample of cases) {
       const p = {

@@ -82,7 +82,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { salvaRiferimentiPa, useClientePa } from "@/hooks/useRiferimentiPaCommessa";
 import { SezioneRiferimentiPa } from "@/components/orders/riferimentiPa/SezioneRiferimentiPa";
-import { bozzaHaErrori, type BozzaRiferimentoPa } from "@/lib/orders/riferimentiPa";
+import { bozzaHaErrori, pianoSalvataggio, type BozzaRiferimentoPa } from "@/lib/orders/riferimentiPa";
 import {
   type OrderStatus,
   type Installment,
@@ -1260,6 +1260,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           indirizzo_lavori: cantiere || null, work_address: cantiere || null,
           ...coordinateIniziali,
           workflow_kind: pianoContratto?.organizzazione === "interventi_su_ordine" ? "contratto" : "commessa",
+          initial_phases: fasiDalModello ? fasiColPiano(fasiDaCreare, pianoFasi) : [],
+          initial_pa: pianoSalvataggio(bozzeRiferimentiPa, []).inserire,
+          riferimenti_pa_attivi: riferimentiPaAttivi,
         } : {}),
       };
 
@@ -1525,7 +1528,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           toast.warning(t("Commessa creata: collegamenti del piano da completare"), { description: e instanceof Error ? e.message : t("Riprova dalla commessa già creata."), duration: 12000 });
           return { ...result, fasiDaVerificare: true };
         }
-      } else if (fasiDalModello && fasiDaCreare.length && result.id) {
+      } else if (!creationIsAtomic && fasiDalModello && fasiDaCreare.length && result.id) {
         const fasiConDate = fasiColPiano(fasiDaCreare, pianoFasi);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const fasiErr = await salvaFasiDiPartenza(result.id, fasiConDate, (nome, args) => (supabase as any).rpc(nome, args));
@@ -1578,7 +1581,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           queryClient.invalidateQueries({ queryKey: ["commessa-generale-riepilogo", generaleDaUrl] });
         }
       }
-      if (bozzeRiferimentiPa.length || riferimentiPaAttivi) {
+      if (!orderAccess.scoped && (bozzeRiferimentiPa.length || riferimentiPaAttivi)) {
         try {
           // Il cliente PA accende la sezione da sé (trigger sul database): qui solo l'interruttore a mano.
           await salvaRiferimentiPa(order.id, bozzeRiferimentiPa, [], riferimentiPaAttivi ? true : undefined);

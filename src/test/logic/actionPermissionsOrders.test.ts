@@ -43,7 +43,7 @@ interface NativeClient {
 const nativeRequested = process.env.EIC_AUTH_ORDERS_PG === "1";
 const nativeConfig = {
   host: "127.0.0.1",
-  port: 6546,
+  port: Number(process.env.EIC_AUTH_ORDERS_PG_PORT ?? 6546),
   user: "postgres",
   connectionTimeoutMillis: 3000,
 };
@@ -463,6 +463,24 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(`
+   ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS riferimenti_pa_attivi boolean NOT NULL DEFAULT false;
+   ALTER TABLE public.order_work_phases ADD COLUMN start_date date,ADD COLUMN end_date date;
+   ALTER TABLE public.order_work_subphases ADD COLUMN giorni integer,ADD COLUMN in_parallelo boolean;
+   CREATE FUNCTION public.check_staff_visibility(uuid,uuid) RETURNS boolean LANGUAGE sql AS $$SELECT true$$;
+  `);
+  await db.exec(`
+   CREATE TABLE public.anagrafiche_native(company_id uuid,cliente_id uuid,tipo_cliente text,tipo_soggetto text);
+   CREATE TABLE public.anagrafica_uffici_pa(id uuid PRIMARY KEY,company_id uuid);
+   CREATE TABLE public.generale_contratti(generale_id uuid PRIMARY KEY,company_id uuid);
+   CREATE TABLE public.computo_uploads(id uuid PRIMARY KEY,company_id uuid);
+  `);
+  // The actual PA table, CHECKs, normalization, tenant guard and header
+  // callbacks. The reduced fixture does not install its unrelated RLS.
+  await db.exec(readFileSync("supabase/migrations/20290410300000_order_riferimenti_pa.sql", "utf8").split("-- Accessi: come le fasi della commessa.")[0]);
+  await db.exec(readFileSync("supabase/migrations/20290410300300_order_riferimenti_pa_ufficio_stessa_azienda.sql", "utf8"));
+  await db.exec(readFileSync("src/test/fixtures/authorization-order-initial-phases-native.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290810160000_action_permissions_order_initial_setup.sql", "utf8"));
   const protectedColumns = new Set(
     (
       await q(
@@ -2335,6 +2353,50 @@ const createHeader = (patch: Record<string, unknown> = {}, company = A) =>
     }),
   ]);
 describe("independent native order creation", () => {
+  it(
+    "creates native phases, subphases, dates and PA references atomically without consultation or editing",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.1": "deny",
+        "can_view_orders.2": "allow",
+        "can_view_orders.3": "deny",
+      });
+      const setup = {
+        creation_request_id: "ff310000-0000-4000-8000-000000000001",
+        initial_phases: [{ nome: "Installation", data_inizio: "2026-12-07", data_fine: "2026-12-09",
+          sottofasi: [{ nome: "Preparation", peso: 20, giorni: 1 }, { nome: "Installation", peso: 80, giorni: 2, in_parallelo: true }] }],
+        initial_pa: [{ tipo: "contratto", numero: " AFF-1 ", cig: "z1a2b3c4d5", cup: "a12345678901234", codice_univoco_ufficio: "abc123" }],
+      };
+      const receipt = await createHeader(setup) as { order_id: string };
+      expect(await createHeader(setup)).toMatchObject({ order_id: receipt.order_id, already_created: true });
+      await rejected("SELECT public.aggiungi_fasi_commessa($1,$2::jsonb)", [receipt.order_id, JSON.stringify(setup.initial_phases)]);
+      await rejected("SELECT private.authorization_order_initial_phases_native($1,$2::jsonb)", [receipt.order_id, JSON.stringify(setup.initial_phases)]);
+      await rejected("SELECT private.authorization_order_initial_setup($1,$2,$3::jsonb)", [A, receipt.order_id, JSON.stringify(setup)]);
+      await db.exec("RESET ROLE");
+      expect((await q("SELECT name,start_date::text,end_date::text FROM order_work_phases WHERE order_id=$1", [receipt.order_id])).rows)
+        .toEqual([{ name: "Installation", start_date: "2026-12-07", end_date: "2026-12-09" }]);
+      expect((await q("SELECT s.name,s.giorni,s.in_parallelo FROM order_work_subphases s JOIN order_work_phases f ON f.id=s.phase_id WHERE f.order_id=$1 ORDER BY s.position", [receipt.order_id])).rows)
+        .toEqual([{ name: "Preparation", giorni: 1, in_parallelo: false }, { name: "Installation", giorni: 2, in_parallelo: true }]);
+      expect((await q("SELECT numero,cig,cup,codice_univoco_ufficio,created_by FROM order_riferimenti_pa WHERE order_id=$1", [receipt.order_id])).rows)
+        .toEqual([{ numero: "AFF-1", cig: "Z1A2B3C4D5", cup: "A12345678901234", codice_univoco_ufficio: "ABC123", created_by: AUTH_STAFF }]);
+      expect(await value("SELECT riferimenti_pa_attivi FROM orders WHERE id=$1", [receipt.order_id])).toBe(true);
+      expect(await value("SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A])).toBe(false);
+    }),
+  );
+  it.each<[Record<string, unknown>, string]>([
+    [{ initial_phases: [{ nome: "Valid phase", sottofasi: [] }], initial_pa: [{ cig: "bad" }] }, "23514"],
+    [{ initial_phases: [{ nome: "Valid phase", sottofasi: [] }], initial_pa: [{ ufficio_id: "ff310000-0000-4000-8000-000000000002" }] }, "23503"],
+    [{ initial_phases: [{ nome: "Valid phase", sottofasi: [] }], initial_pa: [{ fonte: "computo", fonte_id: OTHER }] }, "42501"],
+    [{ initial_phases: {} }, "22023"],
+    [{ initial_pa: [{ company_id: B }] }, "22023"],
+  ])("rolls back the new order and all initial phases when a later setup is refused: %j", (setup, code) => run(async () => {
+    await activateHeader({ "can_view_orders.2": "allow" });
+    await db.exec("SAVEPOINT invalid_setup");
+    await expect(createHeader({ ...setup, description: "Setup must rollback" })).rejects.toMatchObject({ code });
+    await db.exec("ROLLBACK TO invalid_setup;RELEASE invalid_setup;RESET ROLE");
+    expect(await value("SELECT count(*)::int FROM orders WHERE description='Setup must rollback'")).toBe(0);
+    expect(await value("SELECT count(*)::int FROM order_work_phases WHERE name='Valid phase'")).toBe(0);
+  })());
   it(
     "initializes bonus allocations once with creation authority and preserves native retry",
     run(async () => {
