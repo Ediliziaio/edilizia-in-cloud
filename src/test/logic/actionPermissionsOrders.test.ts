@@ -484,6 +484,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("src/test/fixtures/authorization-order-initial-phases-native.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810160000_action_permissions_order_initial_setup.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810161000_action_permissions_order_quote_schedule.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290810162000_action_permissions_order_consultation_dependency.sql", "utf8"));
   const protectedColumns = new Set(
     (
       await q(
@@ -2256,6 +2257,18 @@ const trashHeader = (trashed = true, order = O, company = A) =>
     trashed,
   ]);
 describe("independent native order trash and restore", () => {
+  it("requires consultation for a new trash grant and restores the native command when it is granted", run(async () => {
+    await activateHeader({ "can_view_orders.1": "deny", "can_delete_orders.1": "allow" });
+    await db.exec("RESET ROLE");
+    await q("UPDATE staff_permissions SET can_view_orders=false,can_delete_orders=false WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A]);
+    await actor();
+    await rejected("SELECT public.authorization_order_trash($1,$2,true)", [A, O]);
+    await rule({ "can_view_orders.1": "allow", "can_delete_orders.1": "allow" });
+    expect(await value("SELECT public.authorization_order_trash($1,$2,true)", [A, O])).toMatchObject({ trashed: true });
+    expect(await value("SELECT public.authorization_order_trash($1,$2,false)", [A, O])).toMatchObject({ trashed: false });
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT can_delete_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A])).toBe(false);
+  }));
   it(
     "retains inherited deletion without physically removing the order",
     run(async () => {
@@ -2670,6 +2683,49 @@ describe("independent native order creation", () => {
   );
 });
 describe("finite independent native header command", () => {
+  it.each([
+    ["can_view_orders.3", { internal_notes: "Must remain private" }],
+    ["can_view_orders.5", { customer_id: "ff270000-0000-4000-8000-000000000001" }],
+    ["can_view_orders.6", { assigned_to: AUTH_STAFF }],
+  ] as const)("refuses positive %s through the native command while consultation is denied", (action, patch) => run(async () => {
+    await activateHeader({ "can_view_orders.1": "deny", [action]: "allow" });
+    await rejected("SELECT public.authorization_order_save($1,$2,0,$3::jsonb)", [A, O, JSON.stringify(patch)]);
+    await db.exec("RESET ROLE");
+    await q("UPDATE staff_permissions SET can_edit_orders=true WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A]);
+    await actor();
+    await rejected("SELECT public.commessa_salva($1,$2::jsonb,NULL,NULL,NULL,NULL,NULL)", [O, JSON.stringify(patch)]);
+    expect((await q("UPDATE orders SET internal_notes='REST bypass' WHERE id=$1 RETURNING id", [O])).rows).toEqual([]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT internal_notes FROM orders WHERE id=$1", [O])).toBe("Da conservare");
+  })());
+  it("refuses independent closure without consultation and keeps creation autonomous", run(async () => {
+    await activateHeader({ "can_view_orders.1": "deny", "can_view_orders.2": "allow", "can_view_orders.3": "deny", "can_view_orders.4": "allow" });
+    await rejected("SELECT public.authorization_order_status($1,$2,$3,0)", [A, O, "ff230000-0000-4000-8000-000000000002"]);
+    expect(await createHeader()).toMatchObject({ success: true });
+  }));
+  it("does not widen an unsupported owned-only consultation into a company assignment grant", run(async () => {
+    await activateHeader({ "can_view_orders.1": "allow", "can_view_orders.6": "allow" });
+    await db.exec("RESET ROLE");
+    await q("UPDATE staff_permissions SET can_view_orders=false,action_permissions=jsonb_set(action_permissions,'{actions,can_view_orders.1,scope}','\"own\"') WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A]);
+    await actor();
+    await rejected("SELECT public.authorization_order_save($1,$2,0,$3::jsonb)", [A, O, JSON.stringify({ assigned_to: AUTH_STAFF })]);
+  }));
+  it("keeps resource-specific commercial visibility mandatory after a company consultation grant", run(async () => {
+    await activateHeader({ "can_view_orders.1": "allow", "can_view_orders.3": "allow" });
+    await db.exec("RESET ROLE");
+    await q("UPDATE staff_permissions SET can_view_orders=false WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A]);
+    await q("INSERT INTO private.order_commercial_boundary VALUES($1,$2,true,false,false)", [A, O]);
+    await actor();
+    await rejected("SELECT public.authorization_order_save($1,$2,0,$3::jsonb)", [A, O, JSON.stringify({ internal_notes: "Not visible in this resource" })]);
+  }));
+  it("keeps the native warehouse resource scope under company consultation and assignment grants", run(async () => {
+    await activateHeader({ "can_view_orders.1": "allow", "can_view_orders.6": "allow" });
+    await db.exec("RESET ROLE");
+    await q("UPDATE staff_permissions SET can_view_orders=false,only_my_warehouse=true WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A]);
+    await actor();
+    expect(await value("SELECT count(*)::int FROM orders_visibili WHERE id=$1", [O])).toBe(0);
+    await rejected("SELECT public.authorization_order_save($1,$2,0,$3::jsonb)", [A, O, JSON.stringify({ assigned_to: AUTH_STAFF })]);
+  }));
   it(
     "retains the original save receipt, values and legacy permission row",
     run(async () => {

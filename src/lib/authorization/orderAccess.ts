@@ -19,7 +19,9 @@ function canEnterOrderWritePage(p: Permissions, action: string): boolean {
   if (p.isAdmin) return p.canEditOrders;
   const rule = p.actionPolicy?.actions[action];
   if (rule?.decision === "deny") return false;
-  if (rule?.decision === "allow") return !p.solaLettura;
+  if (rule?.decision === "allow")
+    return !p.solaLettura &&
+      (action === ORDER_ACTIONS.create || canEnterOrderConsultation(p));
   return p.canEditOrders;
 }
 export const canEnterOrderCreation = (p: Permissions) =>
@@ -66,15 +68,19 @@ export function orderAuthorization(
     ) &&
     (!write || !p.solaLettura) &&
     decide(id, legacy).allowed;
-  const edit = allowed(ORDER_ACTIONS.edit, p.canEditOrders, true);
+  const read = allowed(ORDER_ACTIONS.read, p.canViewOrders);
+  const writeAllowed = (id: string, legacy: boolean) =>
+    allowed(id, legacy, true) &&
+    (p.actionPolicy?.actions[id]?.decision !== "allow" || read);
+  const edit = writeAllowed(ORDER_ACTIONS.edit, p.canEditOrders);
   return {
-    read: allowed(ORDER_ACTIONS.read, p.canViewOrders),
+    read,
     create: allowed(ORDER_ACTIONS.create, p.canEditOrders, true),
     edit,
-    archive: allowed(ORDER_ACTIONS.archive, edit, true),
-    customer: allowed(ORDER_ACTIONS.customer, edit, true),
-    assign: allowed(ORDER_ACTIONS.assign, edit, true),
-    trash: allowed(ORDER_ACTIONS.trash, p.canDeleteOrders, true),
+    archive: writeAllowed(ORDER_ACTIONS.archive, edit),
+    customer: writeAllowed(ORDER_ACTIONS.customer, edit),
+    assign: writeAllowed(ORDER_ACTIONS.assign, edit),
+    trash: writeAllowed(ORDER_ACTIONS.trash, p.canDeleteOrders),
   };
 }
 

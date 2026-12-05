@@ -26,6 +26,28 @@ const permissions = () => ({
   isLoading: false,
 });
 describe("effective company order actions", () => {
+  it.each([current, currentDecember5])("finds no current edit/delete grant without independent consultation in either live cohort", (cohort) => {
+    expect(cohort.cases.filter(sample => sample.expected.canEditOrders && !sample.expected.canViewOrders)).toEqual([]);
+    expect(cohort.cases.filter(sample => sample.expected.canDeleteOrders && !sample.expected.canViewOrders)).toEqual([]);
+  });
+  it("keeps creation independent while positive header commands need consultation", () => {
+    const p = {
+      ...permissions(), canViewOrders: false, canEditOrders: false,
+      actionPolicy: { version: 1 as const, actions: {
+        [ORDER_ACTIONS.read]: { decision: "deny" as const, scope: "company" as const },
+        ...Object.fromEntries([ORDER_ACTIONS.create, ORDER_ACTIONS.edit, ORDER_ACTIONS.archive, ORDER_ACTIONS.customer, ORDER_ACTIONS.assign, ORDER_ACTIONS.trash]
+          .map(id => [id, { decision: "allow" as const, scope: "company" as const }])),
+      } },
+    };
+    const decide = (id: string): AuthorizationResult => ({ allowed: id !== ORDER_ACTIONS.read, reason: "explicit-allow" });
+    expect(orderAuthorization(p, decide)).toMatchObject({ read: false, create: true, edit: false, archive: false, customer: false, assign: false, trash: false });
+    expect(canEnterOrderCreation(p)).toBe(true);
+    expect(canEnterOrderEditing(p)).toBe(false);
+    const withRead = { ...p, actionPolicy: { ...p.actionPolicy, actions: { ...p.actionPolicy.actions,
+      [ORDER_ACTIONS.read]: { decision: "allow" as const, scope: "company" as const },
+    } } };
+    expect(orderAuthorization(withRead, () => ({ allowed: true, reason: "explicit-allow" }))).toMatchObject({ read: true, edit: true, archive: true, customer: true, assign: true, trash: true });
+  });
   it("classifies closure, reopening, assistance and tied configured final positions", () => {
     const statuses = [
       { id: "open", position: 0 },

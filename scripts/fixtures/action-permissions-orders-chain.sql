@@ -132,6 +132,60 @@ BEGIN
 END $customer_persisted$;
 ROLLBACK TO independent_customer;
 RELEASE independent_customer;
+-- Only new positive header grants depend on consultation. Creation remains
+-- valid without it; the native RPCs and physical readers enforce the denial.
+SAVEPOINT positive_header_requires_consultation;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company']
+ WHERE action_id IN('can_view_orders.1','can_view_orders.2','can_view_orders.3','can_view_orders.4','can_view_orders.5','can_view_orders.6','can_delete_orders.1');
+UPDATE public.staff_permissions SET can_edit_orders=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"deny","scope":"company"},"can_view_orders.2":{"decision":"allow","scope":"company"},"can_view_orders.3":{"decision":"allow","scope":"company"},"can_view_orders.4":{"decision":"allow","scope":"company"},"can_view_orders.5":{"decision":"allow","scope":"company"},"can_view_orders.6":{"decision":"allow","scope":"company"},"can_delete_orders.1":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $positive_dependency$
+DECLARE patch jsonb;denied boolean;result jsonb;
+BEGIN
+ FOREACH patch IN ARRAY ARRAY['{"internal_notes":"No consultation"}'::jsonb,
+  '{"customer_id":"af210000-0000-4000-a000-000000000012"}'::jsonb,
+  '{"assigned_to":"af210000-0000-4000-a000-000000000010"}'::jsonb] LOOP
+  denied:=false;
+  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',0,patch);
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+  IF NOT denied THEN RAISE EXCEPTION 'A positive header grant bypassed consultation';END IF;
+ END LOOP;
+ denied:=false;
+ BEGIN PERFORM public.authorization_order_status('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000020',0);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'A positive closure grant bypassed consultation';END IF;
+ denied:=false;
+ BEGIN PERFORM public.authorization_order_trash('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',true);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'A positive trash grant bypassed consultation';END IF;
+ result:=public.authorization_order_create('af210000-0000-4000-a000-000000000001',
+  '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Creation without consultation","current_status_id":"af210000-0000-4000-a000-000000000020"}');
+ IF result->>'success'<>'true' THEN RAISE EXCEPTION 'Creation incorrectly depends on consultation';END IF;
+END $positive_dependency$;
+RESET ROLE;
+ROLLBACK TO positive_header_requires_consultation;
+RELEASE positive_header_requires_consultation;
+SAVEPOINT consultation_keeps_native_resource_scope;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('can_view_orders.1','can_view_orders.6');
+UPDATE public.staff_permissions SET can_view_orders=false,can_edit_orders=false,only_my_warehouse=true,
+ action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"allow","scope":"company"},"can_view_orders.6":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $consultation_native_scope$
+DECLARE denied boolean:=false;
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030') THEN
+  RAISE EXCEPTION 'Company consultation bypassed the native warehouse resource scope';END IF;
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',0,
+  '{"assigned_to":"af210000-0000-4000-a000-000000000010"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Company assignment bypassed native resource visibility';END IF;
+END $consultation_native_scope$;
+RESET ROLE;
+ROLLBACK TO consultation_keeps_native_resource_scope;
+RELEASE consultation_keeps_native_resource_scope;
 -- Exercise the copied save body with the real stock and commission engines,
 -- not callbacks returning a fixed receipt. This savepoint preserves baseline.
 SAVEPOINT independent_stock_commission;
