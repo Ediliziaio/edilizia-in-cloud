@@ -1,6 +1,6 @@
 /** Real Supabase ESZIP measurement. Public dependency downloads only: no API
  * keys, database connections, function invocation or hosted deployment. */
-import {readFileSync,writeFileSync,mkdirSync,cpSync,rmSync,statSync,readdirSync,chmodSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,cpSync,rmSync,chmodSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
@@ -24,7 +24,7 @@ safeCopy(join(root,'shared'),join(folder,'source','shared'));
 const report={image,production:false,hostedDeploy:false,functions:[]};
 try{
   for(const slug of selected){
-    const result=spawnSync('docker',['run','--rm','--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
+    const result=spawnSync('docker',['run','--rm','--user',`${process.getuid()}:${process.getgid()}`,'--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
       '-e','DENO_NO_PACKAGE_JSON=1','-e','DENO_DIR=/cache',
       '-v',`${folder}/source:/work:ro`,'-v',`${folder}/out:/out`,'-v',`${folder}/cache:/cache`,'-w','/work',image,
       'bundle','--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
@@ -33,7 +33,8 @@ try{
     if(result.status!==0){
       // No source, arbitrary URLs or environment values in the shared report.
       const log=result.stderr??'';
-      row={slug,ok:false,exit:result.status,error:result.error?.code??(/Module not found/i.test(log)?'module_not_found':/checksum|integrity/i.test(log)?'dependency_integrity':'bundle_failed')};
+      const detail=log.split('\n').filter(l=>!/apikey|Bearer|access_token|service_role|password/i.test(l)).slice(-12).join('\n').replace(/https?:\/\/[^\s"')]+/g,u=>u.split('?')[0]).replace(/eyJ[A-Za-z0-9_.-]{40,}/g,'[redacted]').slice(-3000);
+      row={slug,ok:false,exit:result.status,error:result.error?.code??(/Module not found/i.test(log)?'module_not_found':/checksum|integrity/i.test(log)?'dependency_integrity':'bundle_failed'),detail};
     }else{
       const bytes=readFileSync(join(folder,'out','output.eszip'));
       const compressed=Buffer.concat([Buffer.from('EZBR'),brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:6}})]);
