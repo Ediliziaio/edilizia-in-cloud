@@ -48078,6 +48078,7 @@ export type Database = {
           max_attempts: number
           oauth_connection_id: string | null
           origine: string | null
+          interlocutore_context: Json | null
           procurement_context: Json | null
           provider_message_id: string | null
           provider_response: Json | null
@@ -48108,6 +48109,7 @@ export type Database = {
           max_attempts?: number
           oauth_connection_id?: string | null
           origine?: string | null
+          interlocutore_context?: Json | null
           procurement_context?: Json | null
           provider_message_id?: string | null
           provider_response?: Json | null
@@ -48138,6 +48140,7 @@ export type Database = {
           max_attempts?: number
           oauth_connection_id?: string | null
           origine?: string | null
+          interlocutore_context?: Json | null
           procurement_context?: Json | null
           provider_message_id?: string | null
           provider_response?: Json | null
@@ -48689,6 +48692,8 @@ export type Database = {
       }
       email_templates: {
         Row: {
+          body_text: string
+          category: string
           company_id: string
           created_at: string
           created_by: string
@@ -48703,9 +48708,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          body_text?: string
+          category?: string
           company_id: string
           created_at?: string
-          created_by: string
+          created_by?: string
           folder?: string
           folder_id?: string | null
           html_content?: string
@@ -48717,6 +48724,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          body_text?: string
+          category?: string
           company_id?: string
           created_at?: string
           created_by?: string
@@ -52073,6 +52082,7 @@ export type Database = {
           condizioni_pagamento: string | null
           conti_righe: Json
           conto_costo_origine: string | null
+          conto_generale_id: string | null
           contratto_subappalto_id: string | null
           created_at: string | null
           da_leggere: boolean | null
@@ -52159,6 +52169,7 @@ export type Database = {
           condizioni_pagamento?: string | null
           conti_righe?: Json
           conto_costo_origine?: string | null
+          conto_generale_id?: string | null
           contratto_subappalto_id?: string | null
           created_at?: string | null
           da_leggere?: boolean | null
@@ -52245,6 +52256,7 @@ export type Database = {
           condizioni_pagamento?: string | null
           conti_righe?: Json
           conto_costo_origine?: string | null
+          conto_generale_id?: string | null
           contratto_subappalto_id?: string | null
           created_at?: string | null
           da_leggere?: boolean | null

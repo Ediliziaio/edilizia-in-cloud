@@ -71671,6 +71671,14 @@ const dizionario: Dizionario = {
   "Non hai il permesso di creare commesse.": "Vous n’avez pas l’autorisation de créer des affaires.",
   "Non hai il permesso di modificare questa commessa.": "Vous n’avez pas l’autorisation de modifier cette affaire.",
   "Commessa non trovata o non più modificabile.": "Affaire introuvable ou ne pouvant plus être modifiée.",
-
+  "Tipo di rata {k}": "Type d’échéance {k}",
+  "Torna all’ordine": "Retour à la commande",
+  "Invia ordine": "Envoyer la commande",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Modifier la commande : les lignes sont enregistrées lorsque vous quittez le champ. Enregistrez ou annulez les sections ouvertes avant de revenir à la commande.",
+  "Bozza conservata in questa scheda": "Brouillon conservé dans cet onglet",
+  "Cerca cliente, fornitore o messaggio…": "Rechercher un client, un fournisseur ou un message…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS et réseaux sociaux), y compris avec les fournisseurs et sous-traitants.",
+  "Stessa bozza della conversazione": "Même brouillon de conversation",
+  "Torna alla conversazione": "Retour à la conversation",
 };
 export default dizionario;

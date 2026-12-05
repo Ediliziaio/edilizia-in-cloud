@@ -38,7 +38,7 @@ vi.mock("@/integrations/supabase/client", () => {
     c.then = (ok: (v: unknown) => unknown) => ok({ data: finto.dati[`${tabella}[]`] ?? [], error: null as null });
     return c;
   };
-  return { supabase: { from: catena, rpc: (...a: unknown[]) => finto.rpc(...a) } };
+  return { supabase: { from: catena, rpc: (...a: unknown[]) => a[0] === "fattura_conto_generale_leggi" ? Promise.resolve({ data: { version: "2026-12-05T00:00:00Z", contabilita_attiva: false, conto_generale_id: null, conto_effettivo: null, categoria_storica: null, conti: [], modificabile: true }, error: null }) : finto.rpc(...a) } };
 });
 vi.mock("@/contexts/AuthContext",async importOriginal=>({...await importOriginal<typeof import("@/contexts/AuthContext")>(),useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"co"}})}));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -272,7 +272,7 @@ describe("riepilogo della fattura ricevuta", () => {
     finto.dati["orders[]"] = [{ id: "g", order_code: "G-1", workflow_kind: "generale" }, { id: "o", order_code: "C-1" }];
     apri();
     const box = within(await screen.findByRole("table", { name: "Quote per destinazione" }));
-    expect(screen.getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("trasporti");
+    expect(await screen.findByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("trasporti");
     for (const nome of [/Macrocommessa · G-1.*50%.*50,00/, /Commessa · C-1.*25%.*25,00/, /Magazzino.*15%.*15,00/, /Costo generale.*10%.*10,00/]) {
       expect(box.getByRole("row", { name: nome })).toBeVisible();
     }

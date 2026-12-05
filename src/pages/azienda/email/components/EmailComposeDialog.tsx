@@ -1,4 +1,6 @@
 import { useEmailActions } from "@/contexts/EmailActionsContext";
+import { AnteprimaAllegatoBozza } from '@/components/conversazioni/AnteprimaAllegatoBozza';
+import { htmlDaTestoEmail,haFormattazioneEmail } from '@/lib/conversazioni/testoEmail';
 import { htmlToPlainText } from "@/lib/emailTemplates";
 import { serializeProcurement } from "@/lib/acquisti/storico";
 /**
@@ -43,7 +45,18 @@ export interface ComposeAttachment {
   name: string; size: number; mime: string; storage_path: string; bucket?: string;
 }
 
+export interface EmailDraftSnapshot {
+ to:string[];cc:string[];bcc:string[];subject:string;bodyText:string;bodyHtml:string;accountId:string;attachments:ComposeAttachment[];files:File[];outboxId:string|null;
+}
 export interface ComposeContext {
+  /** Local conversation editor: the same draft is shared with the compact composer. */
+  conversationDraftKey?:string;
+  openTemplates?:boolean;
+  initialCc?:string[];
+  initialBcc?:string[];
+  initialAccountId?:string;
+  initialOutboxId?:string|null;
+  interlocutore?: {tipo:"fornitore"|"subappaltatore";id:string};
   procurement?: import("@/lib/acquisti/storico").ProcurementContext;
   initialAttachments?: ComposeAttachment[];
   /** Generati in anteprima (il PDF, il foglio da compilare): caricati solo quando l’utente conferma l’invio. */
@@ -81,6 +94,7 @@ export interface ComposeContext {
 }
 
 interface EmailComposeDialogProps {
+  onDraftChange?:(draft:EmailDraftSnapshot)=>void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   context: ComposeContext;
@@ -112,19 +126,22 @@ function buildQuoteText(src: ComposeContext["source"]): string {
   return sep + header + quoted;
 }
 
-export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverride, orderId, onSent, documentSummary }: EmailComposeDialogProps) {
+export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverride, orderId, onSent, documentSummary, onDraftChange }: EmailComposeDialogProps) {
   const tr = useT();
   const emailAccess = useEmailActions();
   const formId = useId();
   const documentiCaricati = useRef(new Map<File, ComposeAttachment>());
   const qc = useQueryClient();
-  const documentiGenerati = useMemo(() => context.documentiDaAllegare ?? [], [context.documentiDaAllegare]);
+  const [fileLocali,setFileLocali]=useState<File[]>(()=>context.documentiDaAllegare??[]);
+  const localDraftMode=!!onDraftChange;
+  const documentiGenerati = useMemo(() => localDraftMode?fileLocali:context.documentiDaAllegare??[], [context.documentiDaAllegare,fileLocali,localDraftMode]);
   const { user, effectiveCompany } = useAuth();
   const userId = user?.id;
   const companyId = companyIdOverride ?? effectiveCompany?.id;
 
   const initial = useMemo(() => {
     const src = context.source;
+    if(context.conversationDraftKey)return {to:(context.initialTo??[]).join(', '),cc:(context.initialCc??[]).join(', '),bcc:(context.initialBcc??[]).join(', '),subject:context.initialSubject??'',body:context.initialBody??'',inReplyToId:src?.id??null,threadId:src?.thread_id??null};
     if (context.mode === "reply" || context.mode === "replyAll") {
       const baseSubject = stripPrefix(src?.subject ?? "");
       const quote = buildQuoteText(src ?? undefined);
@@ -166,7 +183,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       cc: "",
       bcc: "",
       subject: context.initialSubject ?? "",
-      body: "",
+      body: context.initialBody ?? "",
       inReplyToId: null,
       threadId: null,
     };
@@ -177,6 +194,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   const [bcc, setBcc] = useState(initial.bcc);
   const [showCcBcc, setShowCcBcc] = useState(initial.cc.length > 0 || initial.bcc.length > 0);
   const [subject, setSubject] = useState(initial.subject);
+  const [beforeTemplate,setBeforeTemplate]=useState<{subject:string;bodyHtml:string;bodyText:string}|null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   // bodyHtml: contenuto rich (con tag), bodyText: derivato per fallback plain
   const [bodyHtml, setBodyHtml] = useState(() =>
@@ -187,8 +205,8 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         : "",
   );
   const [bodyText, setBodyText] = useState(initial.body);
-  const [selectedAccountId, setAccountId] = useState<string>("");
-  const [outboxId, setOutboxId] = useState<string | null>(null);
+  const [selectedAccountId, setAccountId] = useState<string>(context.initialAccountId??"");
+  const [outboxId, setOutboxId] = useState<string | null>(context.initialOutboxId??null);
   const savingDraftRef=useRef(false);
   const sendingRef = useRef(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -199,7 +217,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
     storage_path: string;
     bucket?: string;
     uploading?: boolean;
-  }>>([]);
+  }>>(()=>context.initialAttachments??[]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 2026-05-26 (audit fix P1-8): reset state SOLO quando cambia l'identità
@@ -220,6 +238,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
     if (initKeyRef.current === key) return; // già inizializzato per questo context
     initKeyRef.current = key;
     setSendError(null);
+    setBeforeTemplate(null);
     setTo(initial.to);
     setCc(initial.cc);
     setBcc(initial.bcc);
@@ -233,13 +252,16 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
           : "",
     );
     setShowCcBcc(initial.cc.length > 0 || initial.bcc.length > 0);
-    setOutboxId(null);
+    setOutboxId(context.initialOutboxId??null);
+    setAccountId(context.initialAccountId??"");
+    setFileLocali(context.documentiDaAllegare??[]);
     setAttachments(context.initialAttachments ?? []);
   }, [open, context, initial]);
 
   // Upload allegati: storage path = <user_id>/<outbox_id|tmp>/<uuid>-<filename>
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || !userId) return;
+    if(onDraftChange){const accepted=Array.from(files).filter(file=>{if(file.size>25*1024*1024){toast.error(tr("{name} > 25 MB — non supportato",{name:file.name}));return false;}return true;});setFileLocali(previous=>[...previous,...accepted]);return;}
     const folder = outboxId || "tmp";
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -278,7 +300,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
   const removeAttachment = async (storagePath: string) => {
     setAttachments((a) => a.filter((x) => x.storage_path !== storagePath));
-    void supabase.storage.from("email-attachments").remove([storagePath]);
+    if(!onDraftChange)void supabase.storage.from("email-attachments").remove([storagePath]);
   };
 
   // Carica connessioni per account selector (default: prima active)
@@ -316,6 +338,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       if (!userId || !companyId) throw new Error("Not authenticated");
       if (!emailAccess.draft || (context.mode!=="new" && !emailAccess.reply)) throw new Error(tr("Non hai il permesso di consultare questa sezione."));
       const payload = {
+        ...(context.interlocutore ? {interlocutore_context:context.interlocutore} : {}),
         ...(context.procurement ? {procurement_context:serializeProcurement(context.procurement)} : {}),
         user_id: userId,
         company_id: companyId,
@@ -366,7 +389,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   // oauth_connection_id=null → bozza "orfana" non inviabile da Bozze.
   const debounceTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!emailAccess.draft || !open || documentiGenerati.length) return;
+    if (!emailAccess.draft || !open || documentiGenerati.length || onDraftChange) return;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     if (!to && !subject && !bodyText && !bodyHtml && attachments.length === 0) return; // niente da salvare
     // Non salvare bozze senza account mittente: lascerebbe orphan row in
@@ -381,7 +404,11 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati, emailAccess.draft]);
+  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati, onDraftChange, emailAccess.draft]);
+
+  const draftCallback=useRef(onDraftChange);
+  useEffect(()=>{draftCallback.current=onDraftChange;},[onDraftChange]);
+  useEffect(()=>{if(!open||!draftCallback.current)return;draftCallback.current({to:to.split(/[;,]/).map(s=>s.trim()).filter(Boolean),cc:cc.split(/[;,]/).map(s=>s.trim()).filter(Boolean),bcc:bcc.split(/[;,]/).map(s=>s.trim()).filter(Boolean),subject,bodyText,bodyHtml,accountId,attachments:attachments.filter(a=>!a.uploading),files:documentiGenerati,outboxId});},[open,to,cc,bcc,subject,bodyText,bodyHtml,accountId,attachments,documentiGenerati,outboxId]);
 
   // Send
   // Guard sincrono anti-doppio-invio: due click rapidissimi arrivano PRIMA che
@@ -420,6 +447,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       }
 
       const payload = {
+        ...(context.interlocutore ? {interlocutore_context:context.interlocutore} : {}),
         ...(context.procurement ? {procurement_context:serializeProcurement(context.procurement)} : {}),
         user_id: userId,
         company_id: companyId,
@@ -548,12 +576,12 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   return (
     <Dialog open={open} onOpenChange={(o) => !isSending && onOpenChange(o)}>
       {/* dvh (non vh): su iOS Safari/tastiera aperta il footer con "Invia" finiva fuori dal viewport visibile */}
-      <DialogContent className="flex h-[calc(100dvh-2rem)] max-h-[90dvh] w-[calc(100vw-1rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border-blue-100 p-0 shadow-2xl">
+      <DialogContent onOpenAutoFocus={event=>{if(context.openTemplates)event.preventDefault();}} className="flex h-[calc(100dvh-2rem)] max-h-[90dvh] w-[calc(100vw-1rem)] max-w-4xl flex-col overflow-hidden rounded-2xl border-blue-100 p-0 shadow-2xl">
         <DialogHeader className="shrink-0 border-b border-blue-100 bg-blue-50/60 px-4 py-3">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Mail className="h-4 w-4 text-blue-600" />
             {documentSummary ? tr("Email al fornitore") : context.mode === "reply" || context.mode === "replyAll" ? tr("Rispondi") :
-             context.mode === "forward" ? tr("Inoltra") : tr("Nuova email")}
+             context.mode === "forward" ? tr("Inoltra") : context.conversationDraftKey?tr("Modifica email"):tr("Nuova email")}
           </DialogTitle>
           <DialogDescription className="sr-only">{tr("Controlla mittente, destinatari, oggetto e messaggio prima di inviare l’email.")}</DialogDescription>
           {documentSummary && <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span className="font-medium">{documentSummary.title}</span><Badge variant="outline" className="border-blue-200 bg-white text-blue-800">{documentSummary.mode === "pdf" ? tr("PDF allegato") : documentSummary.mode === "pdf-excel" ? tr("PDF + Excel allegati") : tr("Testo completo")}</Badge><span>{documentSummary.rows} {documentSummary.rows === 1 ? tr("voce") : tr("voci")}</span><span className="text-slate-500">{tr("Controlla e modifica prima di inviare.")}</span></div>}
@@ -619,7 +647,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               placeholder={tr("Inizia a digitare nome o email…")}
               companyId={companyId}
               ariaLabel={tr("Destinatari")}
-              autoFocus
+              autoFocus={!context.openTemplates}
             />
           </div>
 
@@ -653,24 +681,10 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
             <Input
               id={`${formId}-subject`}
               value={subject}
-              onChange={(e) => { setSubject(e.target.value); setSendError(null); }}
+              onChange={(e) => { setSubject(e.target.value); setBeforeTemplate(null); setSendError(null); }}
               placeholder={tr("Oggetto del messaggio")}
               className="h-9"
             />
-            {/* Mobile: niente riga dei modelli («Nessun template — crea il primo»). */}
-            <div className="mt-1.5 max-sm:hidden">
-              <EmailTemplatePicker
-                onApply={(t) => {
-                  setSubject(t.subject);
-                  const html = t.body_text
-                    .split(/\r?\n/)
-                    .map((l) => `<p>${escapeHtml(l) || "<br/>"}</p>`)
-                    .join("");
-                  setBodyHtml(html);
-                  setBodyText(t.body_text);
-                }}
-              />
-            </div>
           </div>
 
           <div>
@@ -678,6 +692,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
             <RichTextEditor
               value={bodyHtml}
               onChange={(html, text) => {
+                setBeforeTemplate(null);
                 setBodyHtml(html);
                 setBodyText(text);
               }}
@@ -686,7 +701,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
             />
           </div>
 
-          {documentiGenerati.map((d) => <p key={d.name} className="text-xs text-muted-foreground">{tr("Allegato · {name}", { name: String(d.name ?? "") })}</p>)}
+          {documentiGenerati.map((d,i) => <p key={`${d.name}:${i}`} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs text-muted-foreground"><span className="flex min-w-0 gap-1"><span>{tr("Allegato")} · </span><AnteprimaAllegatoBozza file={d}/></span>{onDraftChange&&<button type="button" aria-label={`${tr("Rimuovi")} ${d.name}`} onClick={()=>setFileLocali(files=>files.filter((_,index)=>index!==i))} disabled={isSending}><X className="size-3.5"/></button>}</p>)}
           {attachments.length > 0 && (
             <div className="space-y-1.5">
               <Label className="text-xs">{tr("Allegati ({n})", { n: attachments.length })}</Label>
@@ -704,7 +719,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
                     ) : (
                       <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                     )}
-                    <span className="font-medium truncate max-w-[200px]">{a.name}</span>
+                    <span className="max-w-[200px] truncate font-medium"><AnteprimaAllegatoBozza stored={a}/></span>
                     <span className="text-muted-foreground">
                       {a.size >= 1048576 ? `${(a.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`}
                     </span>
@@ -778,17 +793,30 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
             <Paperclip className="h-4 w-4" />
           </Button>
 
+          <div className="flex flex-wrap items-center gap-1">
+            <EmailTemplatePicker defaultOpen={!!context.openTemplates} companyIdOverride={companyId} hasContent={!!(subject.trim()||bodyText.trim()||bodyHtml.trim())}
+              onApply={(t,mode) => {
+                setBeforeTemplate({subject,bodyHtml,bodyText});
+                setSubject(mode==='append'&&subject.trim()?subject:t.subject);
+                const nextText=mode==='append'&&bodyText?`${bodyText}\n\n${t.body_text}`:t.body_text;
+                setBodyHtml(mode==='append'&&haFormattazioneEmail(bodyHtml)?`${bodyHtml}${htmlDaTestoEmail('\n'+t.body_text)}`:htmlDaTestoEmail(nextText));
+                setBodyText(nextText);
+              }}
+            />
+            {beforeTemplate&&<Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={()=>{setSubject(beforeTemplate.subject);setBodyHtml(beforeTemplate.bodyHtml);setBodyText(beforeTemplate.bodyText);setBeforeTemplate(null);}}>{tr('Annulla applicazione template')}</Button>}
+          </div>
+
           <span className={cn(
             "ml-auto inline-flex items-center gap-1 text-[11px]",
             autoSaveStatus === "saving" && "text-muted-foreground",
             autoSaveStatus === "saved" && "text-emerald-600",
             autoSaveStatus === "error" && "text-rose-600",
-            autoSaveStatus === "idle" && "text-transparent",
+            autoSaveStatus === "idle" && !onDraftChange && "text-transparent",
           )}>
             {autoSaveStatus === "saving" && <><Loader2 className="h-3 w-3 animate-spin" /> {tr("Salvataggio…")}</>}
             {autoSaveStatus === "saved" && <><Save className="h-3 w-3" /> {tr("Bozza salvata")}</>}
             {autoSaveStatus === "error" && <>{tr("Errore salvataggio")}</>}
-            {autoSaveStatus === "idle" && <>·</>}
+            {autoSaveStatus === "idle" && <>{onDraftChange?tr("Stessa bozza della conversazione"):"·"}</>}
           </span>
 
           <Button
@@ -799,7 +827,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
             className="rounded-lg text-slate-600 hover:bg-slate-100 max-sm:hidden"
           >
             <X className="h-3.5 w-3.5 mr-1" />
-            {tr("Chiudi")}
+            {onDraftChange?tr("Torna alla conversazione"):tr("Chiudi")}
           </Button>
         </div>
       </DialogContent>

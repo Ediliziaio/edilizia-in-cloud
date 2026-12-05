@@ -1,109 +1,22 @@
-import { useState } from "react";
-import { useCompanyEmailTemplates, type CompanyEmailTemplate } from "@/hooks/useCompanyEmailTemplates";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { TemplateManagerDialog } from "./TemplateManagerDialog";
-import { Settings2 } from "lucide-react";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
+import { useState } from 'react';
+import { useCompanyEmailTemplates } from '@/hooks/useCompanyEmailTemplates';
+import { Popover,PopoverContent,PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { TemplateManagerDialog } from './TemplateManagerDialog';
+import { FileText,Settings2,Search } from 'lucide-react';
+import { useT } from '@/lib/campo/lingua/LinguaCampo';
+import { testoRicerca } from '@/lib/conversazioni/aziendali';
 export interface EmailTemplatePickerProps {
-  onApply: (template: { subject: string; body_text: string }) => void;
+ onApply:(template:{subject:string;body_text:string},mode?:'replace'|'append')=>void;
+ defaultOpen?:boolean;hasContent?:boolean;companyIdOverride?:string|null;
 }
-
-const CATEGORY_LABELS: Record<string, string> = {
-  generale: "Generale",
-  preventivo: "Preventivo",
-  sollecito: "Sollecito pagamento",
-  benvenuto: "Benvenuto",
-  appuntamento: "Appuntamento",
-};
-
-export function EmailTemplatePicker({ onApply }: EmailTemplatePickerProps) {
-  const tr = useT();
-  const { templates, isLoading, isError } = useCompanyEmailTemplates();
-  const [managerOpen, setManagerOpen] = useState(false);
-  const [selected, setSelected] = useState<string>("");
-
-  const handleSelect = (id: string) => {
-    if (id === "__manager__") {
-      setManagerOpen(true);
-      return;
-    }
-    const tpl = templates.find((t) => t.id === id);
-    if (tpl) {
-      setSelected(id);
-      onApply({ subject: tpl.subject, body_text: tpl.body_text });
-    }
-  };
-
-  // Group templates by category
-  const byCategory = templates.reduce<Record<string, CompanyEmailTemplate[]>>((acc, t) => {
-    const key = t.category ?? "generale";
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(t);
-    return acc;
-  }, {});
-
-  const categories = Object.keys(byCategory).sort();
-
-  return (
-    <>
-      <div className="flex items-center gap-1.5">
-        {isError ? (
-          <span className="text-[11px] text-muted-foreground italic flex-1">
-            {tr("Template non disponibili (errore).")}
-          </span>
-        ) : templates.length === 0 && !isLoading ? (
-          <span className="text-[11px] text-muted-foreground italic flex-1">
-            {tr("Nessun template —")}{" "}
-            <button
-              type="button"
-              className="underline text-blue-600 hover:text-blue-700"
-              onClick={() => setManagerOpen(true)}
-            >
-              {tr("crea il primo")}
-            </button>
-          </span>
-        ) : (
-          <Select value={selected} onValueChange={handleSelect}>
-            <SelectTrigger className="h-8 text-xs flex-1 bg-slate-50 border-slate-200">
-              <SelectValue placeholder={tr("Usa un template…")} />
-            </SelectTrigger>
-            <SelectContent>
-              {categories.map((cat) => (
-                <div key={cat}>
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {CATEGORY_LABELS[cat] ?? cat}
-                  </div>
-                  {byCategory[cat].map((t) => (
-                    <SelectItem key={t.id} value={t.id} className="text-xs pl-4">
-                      {t.name}
-                      {t.subject && (
-                        <span className="ml-2 text-muted-foreground truncate">— {t.subject}</span>
-                      )}
-                    </SelectItem>
-                  ))}
-                </div>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
-          onClick={() => setManagerOpen(true)}
-          title={tr("Gestisci template email")}
-        >
-          <Settings2 className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-
-      <TemplateManagerDialog open={managerOpen} onOpenChange={setManagerOpen} />
-    </>
-  );
+const categories:Record<string,string>={generale:'Generale',preventivo:'Preventivo',sollecito:'Sollecito pagamento',benvenuto:'Benvenuto',appuntamento:'Appuntamento'};
+export function EmailTemplatePicker({onApply,hasContent=false,companyIdOverride,defaultOpen=false}:EmailTemplatePickerProps){
+ const t=useT();const {templates,isLoading,isError,refetch}=useCompanyEmailTemplates(companyIdOverride);
+ const [open,setOpen]=useState(defaultOpen),[managerOpen,setManagerOpen]=useState(false),[query,setQuery]=useState(''),[selected,setSelected]=useState('');
+ const filtered=templates.filter(template=>!query||testoRicerca([template.name,template.subject,template.body_text,categories[template.category]??template.category].join(' ')).includes(testoRicerca(query)));
+ const picked=filtered.find(template=>template.id===selected)??filtered[0];
+ const apply=(mode:'replace'|'append')=>{if(!picked)return;onApply({subject:picked.subject,body_text:picked.body_text},mode);setOpen(false);};
+ return <><div className="flex items-center gap-1"><Popover open={open} onOpenChange={value=>{setOpen(value);if(value)setQuery('');}}><PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2 text-xs text-slate-600" aria-label={t('Scegli template email')} disabled={isLoading}><FileText className="size-3.5"/>{isLoading?t('Caricamento template…'):t('Template')}{templates.length>0&&<span aria-hidden="true" className="rounded bg-slate-100 px-1 text-[10px]">{templates.length}</span>}</Button></PopoverTrigger><PopoverContent align="start" className="w-[calc(100vw_-_2rem)] max-w-[600px] p-0" aria-label={t('Scegli un template email')}><div className="border-b p-3"><h3 className="mb-2 text-sm font-semibold">{t('Template email')}</h3><div className="relative"><Search className="absolute left-2.5 top-2.5 size-3.5 text-slate-400"/><Input aria-label={t('Cerca template email')} placeholder={t('Nome, oggetto o contenuto…')} className="h-8 pl-8 text-xs" value={query} onChange={e=>setQuery(e.target.value)}/></div></div>{isError?<div role="alert" className="p-4 text-xs text-amber-700">{t('Non riesco a caricare i template.')}<Button type="button" variant="link" size="sm" onClick={()=>void refetch?.()}>{t('Riprova')}</Button></div>:!picked?<div className="space-y-2 p-5 text-center text-xs text-slate-500"><p>{query?t('Nessun template corrisponde alla ricerca.'):t('Non hai ancora template email.')}</p>{!query&&<Button type="button" variant="outline" size="sm" onClick={()=>{setOpen(false);setManagerOpen(true);}}>{t('Crea un template')}</Button>}</div>:<><div className="grid max-h-[50dvh] grid-cols-1 overflow-y-auto sm:grid-cols-[200px_1fr]"><div className="max-h-44 overflow-y-auto border-b p-1.5 sm:max-h-none sm:border-b-0 sm:border-r" aria-label={t('Elenco template')}>{filtered.map(template=><button type="button" key={template.id} aria-pressed={picked.id===template.id} onClick={()=>setSelected(template.id)} className={`mb-1 block w-full rounded-lg px-2.5 py-2 text-left text-xs ${picked.id===template.id?'bg-blue-50 text-blue-900':'hover:bg-slate-50'}`}><span className="block truncate font-medium">{template.name}</span><span className="mt-0.5 block text-[10px] text-slate-400">{t(categories[template.category]??template.category)}</span></button>)}</div><div className="min-w-0 space-y-2 p-3"><p className="text-[10px] uppercase tracking-wide text-slate-400">{t('Anteprima')}</p><h4 className="break-words text-sm font-semibold">{picked.subject||t('Senza oggetto')}</h4><p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">{picked.body_text}</p></div></div><div className="flex flex-wrap items-center justify-between gap-2 border-t bg-slate-50/60 p-3">{hasContent?<><Button type="button" size="sm" variant="ghost" className="text-xs" onClick={()=>apply('replace')}>{t('Sostituisci testo')}</Button><Button type="button" size="sm" className="text-xs" onClick={()=>apply('append')}>{t('Inserisci in fondo')}</Button></>:<Button type="button" size="sm" className="ml-auto text-xs" onClick={()=>apply('replace')}>{t('Usa template')}</Button>}</div></>}</PopoverContent></Popover><Button type="button" size="icon" variant="ghost" className="size-8 text-slate-400" aria-label={t('Gestisci template email')} onClick={()=>setManagerOpen(true)}><Settings2 className="size-3.5"/></Button></div>{managerOpen&&<TemplateManagerDialog open onOpenChange={setManagerOpen} companyIdOverride={companyIdOverride}/>}</>;
 }

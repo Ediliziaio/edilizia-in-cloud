@@ -71670,6 +71670,14 @@ const dizionario: Dizionario = {
   "Non hai il permesso di creare commesse.": "ما عندكش الصلاحية باش تزيد كوميسات.",
   "Non hai il permesso di modificare questa commessa.": "ما عندكش الصلاحية باش تبدّل هاد الكوميسا.",
   "Commessa non trovata o non più modificabile.": "الكوميسا ما تلقاتش أو ما بقاتش قابلة للتعديل.",
-
+  "Tipo di rata {k}": "نوع القسط {k}",
+  "Torna all’ordine": "رجع للكوموند",
+  "Invia ordine": "صيفط الكوموند",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "بدّل الكوموند: السطور كيتسجلو ملي كتخرج من الخانة. سجّل ولا لغّي الأقسام المحلولين قبل ما ترجع للكوموند.",
+  "Bozza conservata in questa scheda": "المسودة محفوظة فهاد التبويب",
+  "Cerca cliente, fornitore o messaggio…": "قلّب على زبون، مورد ولا رسالة…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(الإيميل، واتساب، SMS والشبكات الاجتماعية)، حتى مع الموردين والمقاولين الفرعيين.",
+  "Stessa bozza della conversazione": "نفس المسودة ديال المحادثة",
+  "Torna alla conversazione": "رجع للمحادثة",
 };
 export default dizionario;

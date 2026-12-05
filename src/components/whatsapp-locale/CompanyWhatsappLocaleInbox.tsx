@@ -1,5 +1,10 @@
+import { salvaFileBozza } from "@/lib/conversazioni/bozzaEmail";
+import { useAuth } from "@/contexts/AuthContext";
+import { useConversationDraftField } from "@/hooks/useConversationDraftField";
+import { useWhatsappLocaleDraftFile } from "@/hooks/useWhatsappLocaleDraftFile";
+import { AllegatiMessaggio } from '@/components/conversazioni/AllegatiMessaggio';
 import { refreshCompanyWhatsappConversations } from "@/lib/companyWhatsappRefresh";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -17,8 +22,9 @@ const MESSAGE_STATE: Record<string, string> = {
   delivered: "Consegnato", read: "Letto", failed: "Non inviato", unknown: "Esito da verificare",
 };
 export default function CompanyWhatsappLocaleInbox(
-  { companyId, canSend = false }: { companyId: string; canSend?: boolean },
+  { companyId, canSend = false, initialChat = "" }: { companyId: string; canSend?: boolean; initialChat?:string },
 ) {
+  const { user } = useAuth();
   const state = useCompanyWhatsappLocale(companyId);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -49,13 +55,22 @@ export default function CompanyWhatsappLocaleInbox(
     refetchIntervalInBackground: false,
     retry: false,
   });
-  const [chat, setChat] = useState(""),
-    [text, setText] = useState(""),
-    [busy, setBusy] = useState(false),
-    [file, setFile] = useState<File | null>(null);
-  const requestId = useRef<string | null>(null);
-  const activeChat = useRef("");
-  const draftVersion = useRef(0);
+  const [chat, setChat] = useState(initialChat);
+  const [busy, setBusy] = useState(false);
+  const draftKey = user?.id && chat
+    ? `company-wa-draft:${user.id}:${companyId}:${chat}`
+    : undefined;
+  const [text, setText] = useConversationDraftField(draftKey);
+  const { file, setFile, loading: fileLoading, error: fileError } = useWhatsappLocaleDraftFile(draftKey);
+  const requestIds = useRef(new Map<string, string>());
+  const activeDraft = useRef(draftKey);
+  useLayoutEffect(() => { activeDraft.current = draftKey; }, [draftKey]);
+  const draftVersions = useRef(new Map<string, number>());
+  const changeDraft = () => {
+    if (!draftKey) return;
+    draftVersions.current.set(draftKey, (draftVersions.current.get(draftKey) ?? 0) + 1);
+    requestIds.current.delete(draftKey);
+  };
   const sending = useRef(false);
   const threadRows = q.data?.pages.flatMap((page) => page.threads) ?? [];
   const chats = [
@@ -103,13 +118,13 @@ export default function CompanyWhatsappLocaleInbox(
   const canReply = canSend && connected &&
     /^\d+@c\.us$/.test(chatId ?? "");
   const send = async () => {
-    if (!canReply || sending.current || (!text.trim() && !file)) return;
+    if (!draftKey || !canReply || fileLoading || sending.current || (!text.trim() && !file)) return;
     sending.current = true;
-    requestId.current ??= crypto.randomUUID();
+    if (!requestIds.current.has(draftKey)) requestIds.current.set(draftKey, crypto.randomUUID());
     const request = {
-      id: requestId.current,
-      chat,
-      version: draftVersion.current,
+      id: requestIds.current.get(draftKey)!,
+      key: draftKey,
+      version: draftVersions.current.get(draftKey) ?? 0,
     };
     setBusy(true);
     try {
@@ -135,13 +150,16 @@ export default function CompanyWhatsappLocaleInbox(
       });
       // The response belongs to this submitted draft, not to whichever chat
       // or draft the user opened while the request was in flight.
-      if (
-        activeChat.current === request.chat &&
-        draftVersion.current === request.version
-      ) {
-        setText("");
-        setFile(null);
-        requestId.current = null;
+      if ((draftVersions.current.get(request.key) ?? 0) === request.version) {
+        if (activeDraft.current === request.key) {
+          setText("");
+          setFile(null);
+        } else {
+          // Clear the acknowledged draft even if its chat is no longer visible.
+          try { sessionStorage.removeItem(request.key); } catch { /* Storage may be unavailable. */ }
+          await salvaFileBozza(request.key, []);
+        }
+        requestIds.current.delete(request.key);
       }
       await refreshCompanyWhatsappConversations(queryClient, companyId);
     } catch (e) {
@@ -169,7 +187,7 @@ export default function CompanyWhatsappLocaleInbox(
               const session = state.data?.sessions.find(row => row.id === latest?.session_id);
               return <button key={c} type="button" aria-label={c.split("|")[1]} aria-pressed={chat === c}
                 className={`mb-1 flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chat === c ? "bg-primary/10" : "hover:bg-muted/60"}`}
-                onClick={() => { if (c === chat) return; activeChat.current = c; draftVersion.current++; setChat(c); setText(""); setFile(null); requestId.current = null; }}>
+                onClick={() => { if (c === chat) return; setChat(c); }}>
                 <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><MessageCircle className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-medium">{phoneLabel(c.split("|")[1])}</span><time className="shrink-0 text-[10px] text-muted-foreground">{latest && new Date(latest.created_at).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" })}</time></span>
                   <span className="mt-1 block truncate text-xs text-muted-foreground">{latest?.direction === "inbound" ? "Ricevuto" : "In uscita"}: {latest?.body || "Allegato"}</span>
@@ -184,7 +202,7 @@ export default function CompanyWhatsappLocaleInbox(
         <div className={`${chat ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
           {!chat ? <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"><span className="rounded-full bg-emerald-50 p-5 text-emerald-600"><MessageCircle className="h-10 w-10" /></span><h3 className="font-semibold">Le conversazioni del tuo numero aziendale</h3><p className="max-w-sm text-sm text-muted-foreground">Seleziona una chat per leggere i messaggi, consultare gli allegati e rispondere.</p><p className="max-w-sm text-xs text-muted-foreground">Puoi iniziare una conversazione dal pulsante Contatta di clienti, commesse e opportunità.</p></div> : <>
             <header className="flex items-center gap-3 border-b p-3">
-              <Button className="md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { activeChat.current = ""; setChat(""); }}><ArrowLeft className="h-4 w-4" /></Button>
+              <Button className="md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { setChat(""); }}><ArrowLeft className="h-4 w-4" /></Button>
               <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{phoneLabel(chatId)}</h3><p className="text-xs text-muted-foreground">Canale: WhatsApp Locale</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
               <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><Smartphone className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
             </header>
@@ -194,14 +212,15 @@ export default function CompanyWhatsappLocaleInbox(
               {history.isError && <p role="alert" className="text-sm text-destructive">Messaggi non disponibili. Aggiorna la conversazione per riprovare.</p>}
               {selected.slice().reverse().map(m => <article key={m.id} className={`w-fit max-w-[90%] rounded-2xl border px-3 py-2 shadow-sm ${m.direction === "outbound" ? "ml-auto rounded-tr-sm border-emerald-100 bg-emerald-50" : "rounded-tl-sm bg-background"}`}>
                 <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
-                {m.media_path && <Button variant="link" size="sm" onClick={async () => { try { const r = await companyWaInvoke<{url:string}>("media", companyId, {message_id:m.id}); window.open(r.url, "_blank", "noopener,noreferrer"); } catch (e) { toast.error((e as Error).message); } }}>Apri allegato</Button>}
+                {m.media_path&&<AllegatiMessaggio companyId={companyId} files={[{id:m.id,nome:m.media_path.split('/').pop()??'Allegato WhatsApp',mime:m.media_type??undefined,companyWaMessageId:m.id}]}/>}
                 <p className="mt-1 text-[10px] text-muted-foreground">{m.direction === "inbound" ? "Ricevuto" : "In uscita"} · WhatsApp Locale · {new Date(m.created_at).toLocaleString("it-IT")} · {MESSAGE_STATE[m.status] ?? m.status}</p>
               </article>)}
               <div ref={bottom} />
             </div>
             <div className="shrink-0 border-t p-3">
-              {canSend ? <><CompanyWhatsappEditor label="Risposta WhatsApp Locale" text={text} onTextChange={value => { draftVersion.current++; setText(value); requestId.current = null; }} file={file}
-                onFileChange={value => { draftVersion.current++; setFile(value); requestId.current = null; }} busy={busy} disabled={!canReply} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp Locale" />
+              {canSend ? <><CompanyWhatsappEditor label="Risposta WhatsApp Locale" text={text} onTextChange={value => { changeDraft(); setText(value); }} file={file}
+                onFileChange={value => { changeDraft(); setFile(value); }} busy={busy} disabled={!canReply || fileLoading} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp Locale" />
+                {fileError && <p role="alert" className="mt-2 text-xs text-destructive">Non riesco a conservare l’allegato su questo dispositivo. Mantieni aperta la conversazione.</p>}
                 {!canReply && <p className="mt-2 text-xs text-muted-foreground">Ricollega il numero o verifica l’identità del mittente per rispondere.</p>}</> : <p className="text-sm text-muted-foreground">Stai consultando i messaggi. Per inviare serve il permesso di modifica del CRM o delle integrazioni.</p>}
             </div>
           </>}

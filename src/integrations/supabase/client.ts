@@ -53,7 +53,10 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
     }
   }
 
-  return fetch(input, { ...init, signal: controller.signal }).finally(() => {
+  const richiesta = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === '1'
+    ? import('../../../dev/ufficio-locale/trasporto').then(({fetchCopiaLocale}) => fetchCopiaLocale(input, { ...init, signal: controller.signal }, SUPABASE_URL))
+    : fetch(input, { ...init, signal: controller.signal });
+  return richiesta.finally(() => {
     window.clearTimeout(timeoutId);
     removeUpstreamAbortListener?.();
   });

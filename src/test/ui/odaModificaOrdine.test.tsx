@@ -35,15 +35,20 @@ import PurchaseOrderDetail from "@/pages/azienda/PurchaseOrderDetail";
 afterEach(cleanup);
 beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.cambiaStato.mockClear();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
 const apri = () => render(<MemoryRouter><PurchaseOrderDetail /></MemoryRouter>);
+function azioneMenu(nome:string){
+ fireEvent.keyDown(screen.getByRole('button',{name:'Altre azioni'}),{key:'ArrowDown'});
+ fireEvent.click(screen.getByRole('menuitem',{name:nome}));
+}
+
 it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare dal dettaglio senza tornare in bozza", (status) => {
  m.status = status;
  apri();
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole("button", {name:"Modifica ordine"}));
+ azioneMenu("Modifica ordine");
  expect(screen.getByLabelText("Quantità", {exact:true})).toHaveValue(2880);
  expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue(1.81);
  expect(screen.getByRole("button", {name:/Aggiungi/})).toBeInTheDocument();
- fireEvent.click(screen.getByRole("button", {name:"Termina modifica"}));
+ fireEvent.click(screen.getByRole("button", {name:"Torna all’ordine"}));
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
 });
 it.each(["annullato"])("l’ordine %s resta chiuso", (status) => {
@@ -63,24 +68,24 @@ it("chi non ha il permesso di modifica non può attivare l’editor", () => {
 });
 
 it("l’ordine della segnalazione salva la nuova quantità dalla schermata di dettaglio", async () => {
- apri();fireEvent.click(screen.getByRole("button",{name:"Modifica ordine"}));
+ apri();azioneMenu("Modifica ordine");
  const field=screen.getByLabelText("Quantità",{exact:true});
  fireEvent.change(field,{target:{value:"3000"}});fireEvent.blur(field);
  await waitFor(() => expect(m.update).toHaveBeenCalledWith({id:"riga",updates:{quantity:3000}}));
 });
 
 it.each(["bozza","confermato"])("scarica il PDF dell’ordine %s senza inviare email", async (status) => {
- m.status=status;apri();fireEvent.click(screen.getByRole("button",{name:"Scarica PDF"}));
+ m.status=status;apri();azioneMenu("Scarica PDF");
  await waitFor(() => expect(m.download).toHaveBeenCalledWith(expect.any(Blob),expect.stringContaining("ODA-2026-0005")));
  expect(m.pdf).toHaveBeenCalledWith(expect.objectContaining({tipo:"materiali",numero:"ODA-2026-0005",righe:[expect.objectContaining({quantita:2880,prezzo:1.81})]}),expect.objectContaining({id:"vulcano"}));
  expect(screen.queryByRole("button",{name:"Prepara email"})).not.toBeInTheDocument();
- expect(screen.getByRole("button",{name:"Scarica PDF"})).toBeEnabled();
+ expect(screen.getByRole("button",{name:"Altre azioni"})).toBeEnabled();
 });
 it("se la generazione fallisce mostra l’errore e permette di riprovare", async () => {
  m.pdf.mockRejectedValueOnce(new Error("Modello non disponibile"));apri();
- fireEvent.click(screen.getByRole("button",{name:"Scarica PDF"}));
+ azioneMenu("Scarica PDF");
  await waitFor(() => expect(m.error).toHaveBeenCalledWith("Impossibile scaricare il PDF",{description:"Modello non disponibile"}));
- expect(m.download).not.toHaveBeenCalled();expect(screen.getByRole("button",{name:"Scarica PDF"})).toBeEnabled();
+ expect(m.download).not.toHaveBeenCalled();expect(screen.getByRole("button",{name:"Altre azioni"})).toBeEnabled();
 });
 
 it("l’acquisto per magazzino può essere scollegato dalla commessa dal riquadro info",()=>{
@@ -88,7 +93,7 @@ it("l’acquisto per magazzino può essere scollegato dalla commessa dal riquadr
  expect(m.orderUpdate).toHaveBeenCalledWith({id:"oda-vulcano",updates:{order_id:null,delivery_address:null,document_details:{destinazioneTipo:"magazzino"}}},expect.any(Object));
 });
 it("un ordine senza commessa è un acquisto generico valido",()=>{
- m.orderId=null;apri();expect(screen.getByText("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Scarica PDF"})).toBeEnabled();
+ m.orderId=null;apri();expect(screen.getByText("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Altre azioni"})).toBeEnabled();
 });
 
 const voceListino = (prezzo: number, listinoScadutoIl: string | null) => ([{
@@ -99,7 +104,7 @@ const voceListino = (prezzo: number, listinoScadutoIl: string | null) => ([{
 it("il prezzo di un listino in vigore si propone senza riserve", () => {
   m.vociListino = voceListino(1.5, null);
   apri();
-  fireEvent.click(screen.getByRole("button", {name:"Modifica ordine"}));
+  azioneMenu("Modifica ordine");
   expect(screen.getByRole("button", {name: /Usa listino/})).toHaveTextContent("Usa listino: 1,50");
   expect(screen.getByRole("button", {name: /Usa listino/})).not.toHaveTextContent("non aggiornato");
   expect(screen.queryByText(/Listino scaduto il/)).not.toBeInTheDocument();
@@ -110,7 +115,7 @@ it("il prezzo di un listino scaduto si propone lo stesso, ma detto chiaramente",
   // chi compra ha comunque un punto di partenza.
   m.vociListino = voceListino(1.5, "2026-11-30");
   apri();
-  fireEvent.click(screen.getByRole("button", {name:"Modifica ordine"}));
+  azioneMenu("Modifica ordine");
   expect(screen.getByRole("button", {name: /Usa listino/})).toHaveTextContent("Usa listino: 1,50 € (non aggiornato)");
   expect(screen.getByText("Listino scaduto il 30/11/2026: controlla il prezzo col fornitore.")).toBeInTheDocument();
 });
@@ -147,7 +152,7 @@ it("registra la conferma dell’ordine inviato solo dopo la scelta esplicita", a
 
 it("un ordine ricevuto permette di correggere il prezzo senza cambiare la ricezione",async()=>{
  m.status="ricevuto";m.ricevuti=2880;apri();
- fireEvent.click(screen.getByRole("button",{name:"Modifica ordine"}));
+ azioneMenu("Modifica ordine");
  expect(screen.getByLabelText("Quantità",{exact:true})).toBeDisabled();
  expect(screen.queryByRole("button",{name:/^Aggiungi/})).not.toBeInTheDocument();
  fireEvent.change(screen.getByLabelText("Prezzo di acquisto"),{target:{value:"2"}});

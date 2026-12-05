@@ -71671,6 +71671,15 @@ const dizionario: Dizionario = {
   "Non hai il permesso di creare commesse.": "Sie haben keine Berechtigung, Aufträge zu erstellen.",
   "Non hai il permesso di modificare questa commessa.": "Sie haben keine Berechtigung, diesen Auftrag zu bearbeiten.",
   "Commessa non trovata o non più modificabile.": "Auftrag nicht gefunden oder nicht mehr bearbeitbar.",
+  "Tipo di rata {k}": "Art der Rate {k}",
+  "Torna all’ordine": "Zurück zur Bestellung",
+  "Invia ordine": "Bestellung senden",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Bestellung bearbeiten: Zeilen werden beim Verlassen des Feldes gespeichert. Speichern oder verwerfen Sie offene Abschnitte, bevor Sie zur Bestellung zurückkehren.",
+  "Bozza conservata in questa scheda": "Entwurf in diesem Tab gespeichert",
+  "Cerca cliente, fornitore o messaggio…": "Kunde, Lieferant oder Nachricht suchen…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(E-Mail, WhatsApp, SMS und soziale Netzwerke), auch mit Lieferanten und Subunternehmern.",
+  "Stessa bozza della conversazione": "Derselbe Gesprächsentwurf",
+  "Torna alla conversazione": "Zurück zum Gespräch",
 
 };
 export default dizionario;

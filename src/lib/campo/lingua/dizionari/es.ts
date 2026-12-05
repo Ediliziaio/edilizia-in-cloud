@@ -71671,6 +71671,14 @@ const dizionario: Dizionario = {
   "Non hai il permesso di creare commesse.": "No tienes permiso para crear encargos.",
   "Non hai il permesso di modificare questa commessa.": "No tienes permiso para modificar este encargo.",
   "Commessa non trovata o non più modificabile.": "Encargo no encontrado o ya no se puede modificar.",
-
+  "Tipo di rata {k}": "Tipo de cuota {k}",
+  "Torna all’ordine": "Volver al pedido",
+  "Invia ordine": "Enviar pedido",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Editar pedido: las filas se guardan al salir del campo. Guarda o cancela las secciones abiertas antes de volver al pedido.",
+  "Bozza conservata in questa scheda": "Borrador conservado en esta pestaña",
+  "Cerca cliente, fornitore o messaggio…": "Buscar cliente, proveedor o mensaje…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS y redes sociales), también con proveedores y subcontratistas.",
+  "Stessa bozza della conversazione": "El mismo borrador de la conversación",
+  "Torna alla conversazione": "Volver a la conversación",
 };
 export default dizionario;

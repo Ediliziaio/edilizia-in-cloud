@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => {
   catena.order = async () => ({ data: m.proprie, error: null as unknown });
   catena.insert = async (v: unknown) => { m.insert(v); return { error: null as unknown }; };
   catena.update = (v: unknown) => { m.update(v); return { eq: () => ({ eq: async () => ({ error: null as unknown }) }) }; };
-  return { supabase: { from: () => catena, rpc: async () => ({ data: { stornate: 0 }, error: null as unknown }) } };
+  return { supabase: { from: () => catena, rpc: async (name: string): Promise<{ data: unknown; error: unknown }> => name === "fattura_conto_generale_leggi" ? ({ data: { contabilita_attiva: false, version: "2026-12-05T08:00:00Z", conto_generale_id: null, conto_effettivo: null, categoria_storica: "materiali", conti: [], modificabile: true }, error: null }) : ({ data: { stornate: 0 }, error: null }) } };
 });
 
 import { CATEGORIE_DI_BASE } from "@/lib/fatturazione/contoPerRiga";
@@ -33,16 +33,16 @@ Element.prototype.hasPointerCapture ??= () => false;
 beforeEach(() => { m.insert.mockClear(); m.update.mockClear(); });
 afterEach(cleanup);
 
-const apri = () => {
+const apri = async () => {
   render(<QueryClientProvider client={new QueryClient()}><ContoDiCosto companyId="c1" fatturaId="f1" costoId={null} attuale="materiali" onCambiato={vi.fn()} /></QueryClientProvider>);
-  const menu = screen.getByRole("combobox", { name: "Conto di costo" });
+  const menu = await screen.findByRole("combobox", { name: "Conto di costo" });
   fireEvent.keyDown(menu, { key: "ArrowDown" });
 };
 
 describe("Un conto di costo nuovo dalla fattura", () => {
   it("l'azienda senza conti suoi: il conto nuovo si salva insieme a quelli di base", async () => {
     m.proprie = [];
-    apri();
+    await apri();
     fireEvent.click(await screen.findByRole("option", { name: "+ Nuovo conto di costo…" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Nome del conto di costo nuovo" }), { target: { value: "Leasing auto" } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
@@ -58,7 +58,7 @@ describe("Un conto di costo nuovo dalla fattura", () => {
 
   it("un conto che c'è già non si duplica: si usa quello", async () => {
     m.proprie = [];
-    apri();
+    await apri();
     fireEvent.click(await screen.findByRole("option", { name: "+ Nuovo conto di costo…" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Nome del conto di costo nuovo" }), { target: { value: " Leasing " } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
@@ -69,7 +69,7 @@ describe("Un conto di costo nuovo dalla fattura", () => {
 
   it("l'azienda che ha già i suoi conti ne aggiunge uno solo", async () => {
     m.proprie = [{ name: "Materiali" }, { name: "Trasporti" }];
-    apri();
+    await apri();
     fireEvent.click(await screen.findByRole("option", { name: "+ Nuovo conto di costo…" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Nome del conto di costo nuovo" }), { target: { value: "Leasing" } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));

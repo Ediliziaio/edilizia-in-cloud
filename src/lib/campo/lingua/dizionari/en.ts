@@ -71671,6 +71671,15 @@ const dizionario: Dizionario = {
   "Non hai il permesso di creare commesse.": "You do not have permission to create jobs.",
   "Non hai il permesso di modificare questa commessa.": "You do not have permission to edit this job.",
   "Commessa non trovata o non più modificabile.": "Job not found or no longer editable.",
+  "Tipo di rata {k}": "Installment type {k}",
+  "Torna all’ordine": "Back to order",
+  "Invia ordine": "Send order",
+  "Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.": "Edit order: rows are saved when you leave the field. Save or cancel open sections before returning to the order.",
+  "Bozza conservata in questa scheda": "Draft kept in this tab",
+  "Cerca cliente, fornitore o messaggio…": "Search customer, supplier or message…",
+  "(email, WhatsApp, SMS e social), anche con fornitori e subappaltatori.": "(email, WhatsApp, SMS and social), including suppliers and subcontractors.",
+  "Stessa bozza della conversazione": "Same conversation draft",
+  "Torna alla conversazione": "Back to conversation",
 
 };
 export default dizionario;
