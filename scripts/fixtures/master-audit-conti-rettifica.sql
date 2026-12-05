@@ -18,7 +18,7 @@ INSERT INTO public.fatture_ricevute(id,company_id,numero_fattura,data_fattura,ce
  ('af131100-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af131100-0000-4000-a000-000000000001','SYN-REPAIR-'||n,'2026-03-01','Synthetic supplier','11111111111',100,22,122,'professionisti','manuale','contabilizzata','TD01','[{"numero_linea":1,"imponibile":100,"aliquota_iva":22}]','{}',CASE WHEN n=20 THEN 'af131100-0000-4000-a000-000000000050'::uuid END FROM generate_series(20,21)n;
 INSERT INTO public.fatture_ricevute(id,company_id,numero_fattura,data_fattura,cedente_ragione_sociale,cedente_piva,imponibile_totale,iva_totale,totale_documento,stato,tipo_documento)VALUES
  ('af131100-0000-4000-a000-000000000029','af131100-0000-4000-a000-000000000002','FOREIGN-UNTOUCHED','2026-03-01','Foreign synthetic supplier','22222222222',987,0,987,'letta','TD01');
-UPDATE public.fatture_ricevute SET xml_raw='<synthetic/>',xml_sha256=encode(extensions.digest('<synthetic/>','sha256'),'hex'),xml_bytes=octet_length('<synthetic/>'),firma_stato='assente',impronta_at='2026-03-01T00:00:00Z'WHERE company_id='af131100-0000-4000-a000-000000000001';
+UPDATE public.fatture_ricevute SET xml_raw='<synthetic invoice="'||id||'"/>',xml_sha256=encode(extensions.digest('<synthetic invoice="'||id||'"/>','sha256'),'hex'),xml_bytes=octet_length('<synthetic invoice="'||id||'"/>'),firma_stato='assente',impronta_at='2026-03-01T00:00:00Z'WHERE company_id='af131100-0000-4000-a000-000000000001';
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claims='{}';SET LOCAL request.jwt.claim.sub='';SET LOCAL request.jwt.claim.role='';
 DO $seed$DECLARE f uuid;BEGIN
@@ -62,7 +62,7 @@ BEGIN
   OR(SELECT count(*)FROM public.central_audit_log WHERE request_id='AUDIT-CONTI-SYNTHETIC-FULL')<>7
   OR(SELECT count(*)FROM public.fatture_ricevute WHERE company_id=c AND conto_generale_id=target)<>2
   OR(SELECT count(*)FROM public.company_costs WHERE company_id=c AND category='Servizi' AND amount=100)<>1 THEN RAISE EXCEPTION 'EIC_MASTER_AUDIT_POSTCONDITION';END IF;
- IF EXISTS(SELECT 1 FROM public.fatture_ricevute WHERE company_id=c AND(xml_raw IS DISTINCT FROM '<synthetic/>'OR xml_sha256 IS DISTINCT FROM encode(extensions.digest('<synthetic/>','sha256'),'hex')OR xml_bytes IS DISTINCT FROM octet_length('<synthetic/>')OR firma_stato IS DISTINCT FROM 'assente'OR impronta_at IS DISTINCT FROM transaction_timestamp()))THEN RAISE EXCEPTION 'EIC_MASTER_AUDIT_XML_OR_DIGEST_CHANGED';END IF;
+ IF EXISTS(SELECT 1 FROM public.fatture_ricevute WHERE company_id=c AND(xml_raw IS DISTINCT FROM '<synthetic invoice="'||id||'"/>'OR xml_sha256 IS DISTINCT FROM encode(extensions.digest('<synthetic invoice="'||id||'"/>','sha256'),'hex')OR xml_bytes IS DISTINCT FROM octet_length('<synthetic invoice="'||id||'"/>')OR firma_stato IS DISTINCT FROM 'assente'OR impronta_at IS DISTINCT FROM transaction_timestamp()))THEN RAISE EXCEPTION 'EIC_MASTER_AUDIT_XML_OR_DIGEST_CHANGED';END IF;
  IF(SELECT md5(jsonb_agg(to_jsonb(s) ORDER BY s.id)::text)FROM public.contabilita_scritture s WHERE company_id=c AND storno_di IS NULL AND id IN(SELECT(value->>'journal_id')::uuid FROM jsonb_array_elements(manifest)))IS DISTINCT FROM originals_before
   OR(SELECT to_jsonb(x)FROM public.fatture_ricevute x WHERE id='af131100-0000-4000-a000-000000000029')IS DISTINCT FROM foreign_before THEN RAISE EXCEPTION 'EIC_MASTER_AUDIT_ORIGINAL_OR_FOREIGN_CHANGED';END IF;
 END $scenario$;

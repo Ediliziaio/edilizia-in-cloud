@@ -42,6 +42,7 @@ function ContoDiCostoCorrente(props: ContoDiCostoProps) {
   if (contesto.isPending) return <Button variant="outline" className="h-7 text-xs" disabled>{t("Caricamento…")}</Button>;
   if (contesto.isError || !contesto.data) return <div className="flex items-center gap-2 text-xs"><span role="alert">{t("Piano dei conti non caricato")}</span><Button variant="link" size="sm" onClick={() => void contesto.refetch()}>{t("Riprova")}</Button></div>;
   const d = contesto.data;
+  if (!d.contabilita_attiva && d.conto_generale_id) return <span title={`${t("Storico")} · ${t("Piano dei conti")}`}>{d.conto_effettivo ? `${d.conto_effettivo.codice} · ${d.conto_effettivo.descrizione}` : props.attuale || t("Non indicato")}</span>;
   if (!d.contabilita_attiva) return props.readOnly || !d.modificabile ? <span>{props.attuale || t("Non indicato")}</span> : <CategoriaStorica {...props} />;
   const corrente = d.conto_effettivo;
   const etichetta = corrente ? `${corrente.codice} · ${corrente.descrizione}` : d.categoria_storica || t("Non indicato");

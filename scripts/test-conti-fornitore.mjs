@@ -6,7 +6,7 @@ const c='ae130200-0000-4000-a000-000000000001',f='ae130200-0000-4000-a000-000000
 let tests=0;
 try{
  const columns=JSON.parse(readFileSync('src/test/fixtures/contoGeneraleNative.json','utf8')).columns;
- await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;create role service_role;create table companies(id uuid primary key);create table suppliers(id uuid primary key,company_id uuid);create table invoices(id uuid,company_id uuid);create table documenti_fiscali(id uuid,company_id uuid);create function auth.uid()returns uuid language sql as $$select '${f}'::uuid$$;`);
+ await db.exec(`create schema private;create schema auth;create role anon;create role authenticated;create role service_role;create table companies(id uuid primary key,contabilita_generale_attiva boolean default true);create table suppliers(id uuid primary key,company_id uuid);create table invoices(id uuid,company_id uuid);create table documenti_fiscali(id uuid,company_id uuid);create function auth.uid()returns uuid language sql as $$select '${f}'::uuid$$;`);
  for(const table of [...new Set(columns.map(x=>x.table))])await db.exec(`create table public.${table}(${columns.filter(x=>x.table===table).map(x=>`"${x.name}" ${x.type}`).join(',')})`);
  await db.exec(`alter table contabilita_conti add primary key(id);alter table fatture_ricevute add column conto_generale_id uuid;
  create function private.fattura_conto_generale_contesto(uuid,uuid,boolean)returns jsonb language sql as $$select jsonb_build_object('modificabile',true,'contabilita_attiva',true,'version','test-version','conto_generale_id',null,'conto_effettivo',null)$$;
@@ -15,7 +15,9 @@ try{
  create function public.log_activity(uuid,text,text,uuid,text,text,text,text,text,jsonb,jsonb,text,jsonb,text,text)returns void language sql as $$select$$;`);
  await db.exec(readFileSync('supabase/migrations/20290813020000_conti_documenti_fornitore.sql','utf8'));tests++;
  await db.exec(readFileSync('supabase/migrations/20290813020000_conti_documenti_fornitore.sql','utf8'));tests++;
- await db.exec(`insert into companies values('${c}');insert into suppliers values('${supplier}','${c}');insert into contabilita_conti(id,company_id,codice,descrizione,natura,attivo,movimentabile)values('${a}','${c}','30.03','Servizi','costo',true,true);
+ await db.exec(readFileSync('supabase/migrations/20290813030000_fornitore_conto_attivazione.sql','utf8'));tests++;
+ await db.exec(readFileSync('supabase/migrations/20290813030000_fornitore_conto_attivazione.sql','utf8'));tests++;
+ await db.exec(`insert into companies(id) values('${c}');insert into suppliers values('${supplier}','${c}');insert into contabilita_conti(id,company_id,codice,descrizione,natura,attivo,movimentabile)values('${a}','${c}','30.03','Servizi','costo',true,true);
  insert into fatture_ricevute(id,company_id,fornitore_id,categoria_ai,conto_costo_origine,conti_righe)values('${f}','${c}','${supplier}','materiali','manuale','{}');`);
  const preview=async()=> (await db.query('select public.fattura_conto_fornitore_anteprima($1,$2,$3,false)r',[c,f,a])).rows[0].r;
  let p=await preview();assert.equal(p.righe.length,1);tests++;
@@ -33,6 +35,9 @@ try{
  await db.exec(`update fornitori_conti_generali set version=gen_random_uuid()`);
  assert.deepEqual((await db.query('select to_jsonb(f)r from fatture_ricevute f where id=$1',[second])).rows[0].r,before);tests++;
  await assert.rejects(()=>db.query('select public.fattura_conto_fornitore_salva($1,$2,$3,$4,$5)',[c,f,a,'future',p.token]),e=>e.code==='PT409');tests++;
+ await db.query('update companies set contabilita_generale_attiva=false where id=$1',[c]);
+ const noDefault='ae130200-0000-4000-a000-000000000022';await db.query("insert into fatture_ricevute(id,company_id,fornitore_id,conti_righe)values($1,$2,$3,'{}')",[noDefault,c,supplier]);assert.equal((await db.query('select conto_generale_id from fatture_ricevute where id=$1',[noDefault])).rows[0].conto_generale_id,null);tests++;
+ await db.exec('alter function private.ricevuta_conto_generale_fornitore()security invoker');await assert.rejects(()=>db.exec(readFileSync('supabase/migrations/20290813030000_fornitore_conto_attivazione.sql','utf8')),e=>e.message.includes('activation attributes'));tests++;await db.exec('rollback;alter function private.ricevuta_conto_generale_fornitore()security definer;');
  await db.exec('set role authenticated');await assert.rejects(()=>db.query('select * from fornitori_conti_generali'),e=>e.code==='42501');tests++;await db.exec('reset role');
  console.log(JSON.stringify({result:'PASS',tests,mode:embedded?'PGlite':'PostgreSQL17',scope:'new supplier boundary; native authorization covered by canonical full-history fixture',productionWrites:false}));
 }catch(e){console.error({message:e.message,code:e.code,where:e.where});process.exitCode=1;}finally{if(pg)await pg.close();else cluster.stop();}

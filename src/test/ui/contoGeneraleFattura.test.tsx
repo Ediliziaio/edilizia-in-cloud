@@ -28,6 +28,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Conto del piano e ambito esplicito", () => {
+ it("disattivare il piano conserva il conto precedente senza proporre una modifica legacy bloccata dal server", async () => {
+  current={...current,contabilita_attiva:false,conto_generale_id:"a"};setup();expect(await screen.findByText("30.01 · Materie prime")).toBeInTheDocument();expect(screen.queryByRole("combobox")).not.toBeInTheDocument();expect(m.from).not.toHaveBeenCalled();
+ });
+
  it("apre una conferma senza scrivere e permette di annullare", async () => {
   setup(); await choose(); expect(m.rpc.mock.calls.some(([n]) => n.endsWith("_salva"))).toBe(false); fireEvent.click(screen.getByRole("button", { name: "Annulla" })); expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(m.ok).not.toHaveBeenCalled();
  });

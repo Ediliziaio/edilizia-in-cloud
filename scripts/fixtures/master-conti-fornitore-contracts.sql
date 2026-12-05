@@ -121,13 +121,22 @@ VALUES('ae130000-0000-4000-a000-000000000024','ae130000-0000-4000-a000-000000000
 DO $inherited$BEGIN
  IF(public.fattura_conto_generale_leggi('ae130000-0000-4000-a000-000000000001','ae130000-0000-4000-a000-000000000024')->'conto_effettivo'->>'codice')<>'30.03'THEN RAISE EXCEPTION 'EIC_COA_FIXTURE future invoice did not inherit exact COA';END IF;
 END $inherited$;
+-- Turning accounting off preserves existing account choices but stops new inherited FKs.
+UPDATE public.companies SET contabilita_generale_attiva=false WHERE id='ae130000-0000-4000-a000-000000000001';
+INSERT INTO public.fatture_ricevute(id,company_id,fornitore_id,numero_fattura,data_fattura,cedente_ragione_sociale,cedente_piva,imponibile_totale,iva_totale,totale_documento,stato,tipo_documento,righe,conti_righe)
+VALUES('ae130000-0000-4000-a000-000000000025','ae130000-0000-4000-a000-000000000001','ae130000-0000-4000-a000-000000000070','SYN-OFF','2026-02-02','Synthetic recurring supplier','11111111111',100,22,122,'non_letta','TD01','[]','{}');
+DO $disabled$BEGIN
+ IF(public.fattura_conto_generale_leggi('ae130000-0000-4000-a000-000000000001','ae130000-0000-4000-a000-000000000025')->>'conto_generale_id')IS NOT NULL THEN RAISE EXCEPTION 'EIC_COA_FIXTURE disabled accounting inherited FK';END IF;
+ IF(public.fattura_conto_generale_leggi('ae130000-0000-4000-a000-000000000001','ae130000-0000-4000-a000-000000000024')->'conto_effettivo'->>'codice')<>'30.03'THEN RAISE EXCEPTION 'EIC_COA_FIXTURE disabled accounting lost historical FK';END IF;
+END $disabled$;
+UPDATE public.companies SET contabilita_generale_attiva=true WHERE id='ae130000-0000-4000-a000-000000000001';
 RESET ROLE;
 SET LOCAL request.jwt.claims='{"role":"authenticated","sub":"ae130000-0000-4000-a000-000000000011"}';
 SET LOCAL request.jwt.claim.sub='ae130000-0000-4000-a000-000000000011';SET LOCAL ROLE authenticated;
 DO $historical$DECLARE c constant uuid:='ae130000-0000-4000-a000-000000000001';f constant uuid:='ae130000-0000-4000-a000-000000000020';target uuid;a jsonb;r jsonb;BEGIN
  r:=public.fattura_conto_generale_leggi(c,f);SELECT(x->>'id')::uuid INTO target FROM jsonb_array_elements(r->'conti')x WHERE x->>'codice'='30.06';
  a:=public.fattura_conto_fornitore_anteprima(c,f,target,true);
- IF jsonb_array_length(a->'righe')<>4 THEN RAISE EXCEPTION 'EIC_COA_FIXTURE incomplete history preview %',jsonb_array_length(a->'righe');END IF;
+ IF jsonb_array_length(a->'righe')<>5 THEN RAISE EXCEPTION 'EIC_COA_FIXTURE incomplete history preview %',jsonb_array_length(a->'righe');END IF;
  r:=public.fattura_conto_fornitore_salva(c,f,target,'storico',a->>'token');
  a:=public.documenti_conti_elenco(c,ARRAY[f],ARRAY[]::uuid[],ARRAY[]::uuid[]);
  IF a->0->'conto'->>'codice'<>'30.06'THEN RAISE EXCEPTION 'EIC_COA_FIXTURE list account disagrees with command';END IF;
