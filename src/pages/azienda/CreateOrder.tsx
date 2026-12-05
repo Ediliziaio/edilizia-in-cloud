@@ -1263,6 +1263,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           initial_phases: fasiDalModello ? fasiColPiano(fasiDaCreare, pianoFasi) : [],
           initial_pa: pianoSalvataggio(bozzeRiferimentiPa, []).inserire,
           riferimenti_pa_attivi: riferimentiPaAttivi,
+          ...(selectedQuoteId && !fasiDalModello ? { initial_quote_calendar: {
+            saturday: settimanaLavorativa === 6, closures: [...chiusure],
+          } } : {}),
         } : {}),
       };
 
@@ -1403,7 +1406,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           });
         }
         // Le fasi nate dai capitoli del preventivo prendono le date dall'inizio lavori, come quelle del modello.
-        const dateErr = await dateAlleFasiCreate(result.id, { inizio: inizioLavori, fine: fineLavori, lavorativo: lavorativoCommessa }, {
+        const dateErr = creationIsAtomic ? null : await dateAlleFasiCreate(result.id, { inizio: inizioLavori, fine: fineLavori, lavorativo: lavorativoCommessa }, {
           leggiFasi: (id) => supabase.from("order_work_phases").select("id, position, start_date, end_date").eq("order_id", id),
           // order_work_subphases non è nei tipi generati: come in useSottofasi.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any

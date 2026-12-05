@@ -16,6 +16,12 @@ import { spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { browserFixtureClient } from "./browser-fixture-client.mjs";
 
+const databasePort = Number(process.env.EIC_AUTH_ORDERS_PG_PORT ?? 6546);
+const restPort = Number(process.env.EIC_AUTH_ORDERS_REST_PORT ?? 6547);
+if (![databasePort, restPort].every(port => Number.isInteger(port) && port > 1024 && port < 65536))
+  throw Error("Invalid isolated order fixture ports");
+const restUrl = `http://127.0.0.1:${restPort}`;
+
 /** Official order header controls and action hook with synthetic Auth shell.
  * Actual local PostgreSQL/PostgREST mutations; this is a component browser
  * contract, not certification of every route in the full order workspace. */
@@ -114,14 +120,14 @@ export async function verifyOrderHeaderBrowser(db, root) {
     const config = join(directory, "postgrest.conf");
     writeFileSync(
       config,
-      `db-uri = "postgresql://authenticator@127.0.0.1:6546/authorization_orders_fixture"\ndb-schemas = "public"\ndb-anon-role = "anon"\njwt-secret = "${secret}"\nserver-host = "127.0.0.1"\nserver-port = 6547\ndb-pool = 3\ndb-channel-enabled = false\n`,
+      `db-uri = "postgresql://authenticator@127.0.0.1:${databasePort}/authorization_orders_fixture"\ndb-schemas = "public"\ndb-anon-role = "anon"\njwt-secret = "${secret}"\nserver-host = "127.0.0.1"\nserver-port = ${restPort}\ndb-pool = 3\ndb-channel-enabled = false\n`,
       { mode: 0o600 },
     );
     rest = spawn(binary, [config], { stdio: "ignore" });
     let ready = false;
     for (let i = 0; i < 100; i++) {
       try {
-        const response = await fetch("http://127.0.0.1:6547/");
+        const response = await fetch(`${restUrl}/`);
         if (response.ok) {
           ready = true;
           break;
@@ -228,7 +234,7 @@ export async function verifyOrderHeaderBrowser(db, root) {
         },
         proxy: {
           "/rest/v1": {
-            target: "http://127.0.0.1:6547",
+            target: restUrl,
             rewrite: (path) => path.replace(/^\/rest\/v1/, ""),
           },
         },
@@ -721,7 +727,7 @@ if (
   );
   const client = new Client({
     host: "127.0.0.1",
-    port: 6546,
+    port: databasePort,
     user: "postgres",
     database: "authorization_orders_fixture",
     connectionTimeoutMillis: 3000,

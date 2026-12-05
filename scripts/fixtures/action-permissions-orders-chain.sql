@@ -240,7 +240,7 @@ BEGIN
  SELECT version INTO quote_version FROM public.quotes WHERE id='af210000-0000-4000-a000-000000000050';
  IF quote_version IS NULL THEN RAISE EXCEPTION 'Synthetic accepted quote is not visible';END IF;
  result:=public.authorization_order_from_quote('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000050',quote_version,
- '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent quote conversion","current_status_id":"af210000-0000-4000-a000-000000000020","customer_id":"af210000-0000-4000-a000-000000000012","has_building_bonus":true,"bonus_lines":[{"label":"Synthetic bonus","imponibile":100,"aliquota_detrazione":50}]}');
+ '{"company_id":"af210000-0000-4000-a000-000000000001","description":"Independent quote conversion","work_start_date":"2026-12-04","work_end_date":"2026-12-09","initial_quote_calendar":{"saturday":false,"closures":["2026-12-08"]},"current_status_id":"af210000-0000-4000-a000-000000000020","customer_id":"af210000-0000-4000-a000-000000000012","has_building_bonus":true,"bonus_lines":[{"label":"Synthetic bonus","imponibile":100,"aliquota_detrazione":50}]}');
  IF result->>'success'<>'true' OR result->>'quote_id'<>'af210000-0000-4000-a000-000000000050' OR result->>'phases_created'<>'1' THEN
   RAISE EXCEPTION 'Native quote conversion was not confirmed';END IF;
  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001',(result->>'order_id')::uuid,(result->>'version')::integer,'{"internal_notes":"Not creation authority"}');
@@ -255,7 +255,7 @@ BEGIN
   AND indirizzo_lavori='Synthetic quote site' AND created_by='af210000-0000-4000-a000-000000000010') THEN
   RAISE EXCEPTION 'Native quote provenance was lost';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.order_work_phases f JOIN public.orders o ON o.id=f.order_id
-  WHERE o.quote_id='af210000-0000-4000-a000-000000000050' AND f.name='Synthetic installation') THEN
+  WHERE o.quote_id='af210000-0000-4000-a000-000000000050' AND f.name='Synthetic installation' AND f.start_date='2026-12-04' AND f.end_date='2026-12-09') THEN
   RAISE EXCEPTION 'Native quote phase copy was lost';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.blocca_prezzo b JOIN public.orders o ON o.id=b.order_id
   WHERE b.id='af210000-0000-4000-a000-000000000052' AND o.quote_id=b.quote_id AND b.importo=25 AND b.stato='incassato'

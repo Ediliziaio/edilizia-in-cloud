@@ -8,6 +8,8 @@ import nativeHistory from "../fixtures/authorization-order-native-history.json";
 import nativeRead from "../fixtures/authorization-order-read-native.json";
 import nativeFinancialRead from "../fixtures/authorization-order-financial-read-native.json";
 import nativeCustomerRead from "../fixtures/authorization-order-customer-read-native.json";
+import { pianificaFasi } from "@/lib/orders/pianoFasiNuovaCommessa";
+import { calendarioCantiere } from "@/lib/orders/sottofasi";
 import {
   authorizationDatabaseFixture,
   AUTH_ADMIN,
@@ -481,6 +483,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20290410300300_order_riferimenti_pa_ufficio_stessa_azienda.sql", "utf8"));
   await db.exec(readFileSync("src/test/fixtures/authorization-order-initial-phases-native.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20290810160000_action_permissions_order_initial_setup.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290810161000_action_permissions_order_quote_schedule.sql", "utf8"));
   const protectedColumns = new Set(
     (
       await q(
@@ -1426,6 +1429,45 @@ const convertQuote = (version = 0, quote = QUOTE, company = A) =>
     }),
   ]);
 describe("independent native quote conversion", () => {
+  it.each([false, true])("sets native quote dates in the creation transaction with Saturday=%s and company closures", (saturday) => run(async () => {
+    await q("INSERT INTO quote_items(quote_id,name,item_type,item_category,quantity,unit_price,sort_order) VALUES($1,'Second work','service','posa',1,10,1),($1,'Third work','service','posa',1,10,2)", [QUOTE]);
+    await activateHeader({ "can_view_orders.1": "deny", "can_view_orders.2": "allow", "can_view_orders.3": "deny" });
+    const closures = ["2026-12-08"];
+    const receipt = await value("SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)", [A, QUOTE, JSON.stringify({
+      company_id: A, current_status_id: "ff230000-0000-4000-8000-000000000001", description: "Quote dates without later editing", work_start_date: "2026-12-04", work_end_date: "2026-12-08",
+      initial_quote_calendar: { saturday, closures },
+    })]) as { order_id: string };
+    await rejected("SELECT private.authorization_order_initial_quote_schedule($1,$2,'{}')", [A, receipt.order_id]);
+    await db.exec("RESET ROLE");
+    const dates = (await q("SELECT start_date::text,end_date::text FROM order_work_phases WHERE order_id=$1 ORDER BY position,id", [receipt.order_id])).rows;
+    const expected = pianificaFasi(Array.from({ length: 3 }, () => ({ sottofasi: [] })), {
+      inizio: "2026-12-04", fine: "2026-12-08", lavorativo: calendarioCantiere({ sabato: saturday, chiusure: new Set(closures) }),
+    });
+    expect(dates).toEqual(expected.righe.map(r => ({ start_date: r.dal, end_date: r.al })));
+    expect(await value("SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2", [AUTH_STAFF, A])).toBe(false);
+  })());
+  it("keeps quote phases undated when the initial end date is not known", run(async () => {
+    await activateHeader({ "can_view_orders.2": "allow" });
+    const receipt = await value("SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)", [A, QUOTE, JSON.stringify({
+      company_id: A, current_status_id: "ff230000-0000-4000-8000-000000000001", description: "Quote without end date", work_start_date: "2026-12-04",
+      initial_quote_calendar: { saturday: false, closures: [] },
+    })]) as { order_id: string };
+    await db.exec("RESET ROLE");
+    expect((await q("SELECT start_date,end_date FROM order_work_phases WHERE order_id=$1", [receipt.order_id])).rows).toEqual([{ start_date: null, end_date: null }]);
+  }));
+  it.each([{ saturday: false, closures: ["2026-02-31"] }, { saturday: false, closures: [], order_id: OTHER }])(
+    "rolls back quote conversion and provenance if its initial calendar is invalid: %j", (calendar) => run(async () => {
+      await activateHeader({ "can_view_orders.2": "allow" });
+      await db.exec("SAVEPOINT invalid_quote_calendar");
+      await expect(value("SELECT public.authorization_order_from_quote($1,$2,0,$3::jsonb)", [A, QUOTE, JSON.stringify({
+        company_id: A, current_status_id: "ff230000-0000-4000-8000-000000000001", description: "Invalid quote calendar", work_start_date: "2026-12-04", work_end_date: "2026-12-08",
+        initial_quote_calendar: calendar,
+      })])).rejects.toMatchObject({ code: "order_id" in calendar ? "22023" : "22008" });
+      await db.exec("ROLLBACK TO invalid_quote_calendar;RELEASE invalid_quote_calendar;RESET ROLE");
+      expect(await value("SELECT count(*)::int FROM orders WHERE quote_id=$1", [QUOTE])).toBe(0);
+      expect(await value("SELECT status FROM quotes WHERE id=$1", [QUOTE])).toBe("accettata");
+    })(),
+  );
   it(
     "rejects guessing a quote id with creation authority alone",
     run(async () => {
