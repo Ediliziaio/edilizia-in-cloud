@@ -37,10 +37,13 @@ set local request.jwt.claims='{"role":"authenticated","sub":"ae220000-0000-4000-
 set local request.jwt.claim.sub='ae220000-0000-4000-a000-000000000010';set local request.jwt.claim.role='authenticated';set local request.method='POST';
 set local role authenticated;
 do $actual_evidence$declare n integer;r jsonb;begin
- for n in 20..22 loop perform public.registra_incasso_importato_idempotente('ae220000-0000-4000-a000-000000000001',('ae220000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,gen_random_uuid(),300,'2026-01-03','cash');end loop;
+ -- Configure privacy before the first document lookup in this rollback
+ -- transaction. In real requests the next transaction sees the new policy;
+ -- here an earlier payment would retain the native government=false cache.
  r:=public.commercial_create_pipeline('ae220000-0000-4000-a000-000000000001','Private SCAD laboratory','[{"name":"New","auto_status":"open"}]','{"mode":"admin","grants":[],"protect_values":true}');
  if r->>'id'is null then raise exception 'EIC_SCADENZE_FINITE_ACTIVATION_MISSING';end if;
  perform set_config('eic.fixture.scad_pipeline',r->>'id',true);
+ for n in 20..22 loop perform public.registra_incasso_importato_idempotente('ae220000-0000-4000-a000-000000000001',('ae220000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,gen_random_uuid(),300,'2026-01-03','cash');end loop;
 end $actual_evidence$;
 reset role;
 set local session_replication_role=replica;
@@ -54,6 +57,8 @@ do $readonly_scad$
 declare r record;c uuid:='ae220000-0000-4000-a000-000000000001';n integer;s uuid;ids uuid[];f record;
 begin
  if not public.puo_vedere_scadenze(c)or public.has_permission(auth.uid(),'can_view_billing')or not public.utente_sola_lettura(c)then raise exception 'EIC_SCADENZE_FINITE_READONLY_PRECONDITION';end if;
+ if public.commercial_can_access(c,'pipeline',current_setting('eic.fixture.scad_pipeline')::uuid,'view')then raise exception 'EIC_SCADENZE_FINITE_PRIVATE_PIPELINE_PRECONDITION';end if;
+ if public.commercial_ancestor_access(c,jsonb_build_object('company_id',c,'invoice_id','ae220000-0000-4000-a000-000000000071'))then raise exception 'EIC_SCADENZE_FINITE_PRIVATE_PARENT_PRECONDITION';end if;
  if exists(select 1 from public.invoices where company_id=c)then raise exception 'EIC_SCADENZE_FINITE_HEADER_LEAK';end if;
  if exists(select 1 from public.documenti_fiscali_elenco_operativo where company_id=c and origine='importata')then raise exception 'EIC_SCADENZE_FINITE_OPERATIVE_HEADER_LEAK';end if;
  for n in 30..32 loop

@@ -129,7 +129,7 @@ def assert_rollback_fixture(body):
   if statement.startswith('ROLLBACK')and not re.match(r'^ROLLBACK TO\b',statement):raise ValueError('Fixture early rollback')
 
 def financial_fixture_name(fixture):
- allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql'}
+ allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql'}
  return fixture.name if fixture.name in allowed else 'custom_activation_contract'
 
 def run_financial_contracts(sql,fixtures):
@@ -177,7 +177,7 @@ anchor="        stage = 'post_replay_guards'"
 if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
 hook=r"""        stage = 'post_replay_arcore_real_activation'
-        run_financial_contracts(sql,[Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql'])
+        run_financial_contracts(sql,[Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql', ROOT/'scripts/fixtures/master-imported-pn-provenance-contracts.sql'])
         print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
 """
 # Original __file__ preserves canonical ROOT and official platform extraction.

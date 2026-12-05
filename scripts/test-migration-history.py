@@ -5,7 +5,7 @@ Requires Docker; images can be preloaded. Errors report filenames, never SQL.
 """
 from pathlib import Path
 import json, os, re, subprocess, tempfile, time, uuid
-from migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, scadenze_finite_error_diagnostics
+from migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics, scadenze_finite_error_diagnostics
 from migration_history_images import pull_image
 ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
@@ -213,6 +213,14 @@ select json_build_object('objects',(select json_agg(o)from objects o),'policies'
 
 
 
+def pn_insert_failure_metadata(metadata):
+    if metadata.get('reason')!='pn_insert_guard_drift':
+        return {}
+    try:
+        return pn_insert_catalog_diagnostics(sql(pn_insert_catalog_query()).stdout)
+    except subprocess.CalledProcessError:
+        return {}
+
 try:
     for image in [PG, STORAGE, AUTH]:
         if subprocess.run(['docker','image','inspect',image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
@@ -278,6 +286,7 @@ try:
             # The failed psql session has closed and its migration rolled back.
             # Read only extension namespace metadata; never print SQL/error context.
             metadata.update(guard_diagnostics(result.stderr))
+            metadata.update(pn_insert_failure_metadata(metadata))
             metadata.update(saldi_acl_metadata(metadata))
             metadata.update(scadenze_projection_metadata(metadata))
             if metadata['file']=='20290811220000_scadenze_saldi_operativi_finiti.sql':

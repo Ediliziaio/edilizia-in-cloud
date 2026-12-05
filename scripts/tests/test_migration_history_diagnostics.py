@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics, scadenze_finite_error_diagnostics
+from scripts.migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, received_policy_diagnostics, scadenze_finite_error_diagnostics, pn_insert_guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics
 
 
 class SafeMigrationDiagnostics(unittest.TestCase):
@@ -165,6 +165,51 @@ class SafeMigrationDiagnostics(unittest.TestCase):
         self.assertEqual(guard_diagnostics(line),expected)
         for bad in ("CONTEXT: "+line,"QUERY: "+line,line+" secret-DO-NOT-PRINT",line.replace("policy=2","policy=14"),line.replace("attribute=qual","attribute=count"),line.replace("company_costs","private_customers")):
             self.assertEqual(received_policy_diagnostics(bad),{})
+
+    def test_pn_insert_guard_accepts_only_reviewed_stages_and_four_dependencies(self):
+        signatures=("private.incasso_importato_ricevuta(uuid,uuid,uuid,jsonb,uuid,boolean)","private.bank_record_imported(uuid,uuid,jsonb)","private.prima_nota_allinea_banca(uuid,boolean)","private.prima_nota_allinea_incasso(uuid,boolean)")
+        for stage in ('dependency','dependency_owner','acl'):
+            for signature in signatures:
+                line='ERROR: P0001: EIC_PN_INSERT_GUARD '+stage+' '+signature
+                expected={'reason':'pn_insert_guard_drift','guard':'EIC_PN_INSERT_GUARD','attribute':stage,'function':signature,'sqlstate':'P0001'}
+                self.assertEqual(pn_insert_guard_diagnostics(line),expected)
+                self.assertEqual(guard_diagnostics(line),expected)
+        for stage in ('owner','origins','origins_acl','helper','trigger'):
+            self.assertEqual(pn_insert_guard_diagnostics('ERROR: EIC_PN_INSERT_GUARD '+stage)['attribute'],stage)
+        for bad in ('ERROR: EIC_PN_INSERT_GUARD dependency private.other(uuid)', 'ERROR: EIC_PN_INSERT_GUARD owner private.bank_record_imported(uuid,uuid,jsonb)', 'ERROR: EIC_PN_INSERT_GUARD dependency', 'CONTEXT: ERROR: EIC_PN_INSERT_GUARD owner', 'QUERY: ERROR: EIC_PN_INSERT_GUARD owner', 'ERROR: EIC_PN_INSERT_GUARD owner secret-DO-NOT-PRINT'):
+            self.assertEqual(pn_insert_guard_diagnostics(bad),{})
+
+    def test_pn_catalog_discards_sources_arbitrary_settings_roles_and_payloads(self):
+        signatures=("private.incasso_importato_ricevuta(uuid,uuid,uuid,jsonb,uuid,boolean)","private.bank_record_imported(uuid,uuid,jsonb)","private.prima_nota_allinea_banca(uuid,boolean)","private.prima_nota_allinea_incasso(uuid,boolean)")
+        rows=[{'signature':signature,'exists':True,'body_md5':'a'*32,'definer':True,'owner_kind':'postgres','owner_privileged':True,'owner_client_assumable':False,'config_kind':'empty_path','acl_entry_count':1,'acl':[{'grantee':'postgres','grantor':'postgres','privilege':'EXECUTE','grantable':False,'source':'secret-DO-NOT-PRINT'}],'body':'secret-DO-NOT-PRINT'}for signature in signatures]
+        safe=pn_insert_catalog_diagnostics(json.dumps(rows))
+        self.assertEqual(len(safe['pn_insert_dependencies']),4)
+        self.assertNotIn('DO-NOT-PRINT',json.dumps(safe))
+        for field,value in [('signature','private.other(uuid)'),('body_md5','not-a-hash'),('owner_kind','secret-DO-NOT-PRINT'),('config_kind','api_key=secret-DO-NOT-PRINT'),('acl_entry_count',-1)]:
+            changed=json.loads(json.dumps(rows));changed[0][field]=value
+            self.assertEqual(pn_insert_catalog_diagnostics(json.dumps(changed)),{})
+        duplicate=json.loads(json.dumps(rows));duplicate[0]=duplicate[1]
+        self.assertEqual(pn_insert_catalog_diagnostics(json.dumps(duplicate)),{})
+        self.assertEqual(pn_insert_catalog_diagnostics('secret-DO-NOT-PRINT'),{})
+        query=pn_insert_catalog_query()
+        for signature in signatures:self.assertIn(signature,query)
+        self.assertIn('md5(p.prosrc)',query)
+        self.assertNotIn('pg_get_functiondef',query)
+        self.assertNotIn('amount',query)
+        self.assertNotIn('payload',query)
+        self.assertIn('limit 16',query)
+
+    def test_pn_probe_is_only_called_for_its_guard_and_never_relays_errors(self):
+        runner=Path(__file__).resolve().parents[1]/'test-migration-history.py'
+        node=next(n for n in ast.parse(runner.read_text()).body if isinstance(n,ast.FunctionDef)and n.name=='pn_insert_failure_metadata')
+        calls=[]
+        def sql(query):calls.append(query);raise subprocess.CalledProcessError(1,'psql',stderr='secret-DO-NOT-PRINT')
+        namespace={'subprocess':subprocess,'sql':sql,'pn_insert_catalog_query':pn_insert_catalog_query,'pn_insert_catalog_diagnostics':pn_insert_catalog_diagnostics}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),str(runner),'exec'),namespace)
+        self.assertEqual(namespace['pn_insert_failure_metadata']({'reason':'other'}),{})
+        self.assertEqual(calls,[])
+        self.assertEqual(namespace['pn_insert_failure_metadata']({'reason':'pn_insert_guard_drift'}),{})
+        self.assertEqual(len(calls),1)
 
     def test_saldi_diagnostics_are_catalog_metadata_only(self):
         line = "ERROR: EIC_SALDI_GUARD signature=private.commercial_raw_rpc_123(uuid,integer) attribute=acl normalized_md5=" + "a" * 32

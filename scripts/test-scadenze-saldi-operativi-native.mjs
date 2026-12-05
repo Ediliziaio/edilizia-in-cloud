@@ -11,7 +11,14 @@ async function identity(){await a.exec('reset role');await a.query("select set_c
 async function seed(complete=true){await a.exec('reset role');await a.exec('truncate scadenze,invoices,invoice_payments,documenti_fiscali,private.qa_scadenze_hidden');await a.query("insert into public.invoices(id,company_id,total,paid_amount,status,document_type,external_provider,invoice_number,issue_date)values($1,$2,1000,0,'issued','invoice','fattureincloud','Private invoice header','2026-01-01')",[I,C]);await a.query("insert into public.invoices(id,company_id,total,paid_amount,status,document_type,external_provider,invoice_number,credited_invoice_id)values($1,$2,200,0,'issued','credit_note','fattureincloud','Private credit header',$3)",[id(10),C,I]);await a.query('insert into public.invoice_payments(company_id,invoice_id,amount,payment_date)values($1,$2,300,$3)',[C,I,'2026-01-03']);await a.query("insert into public.scadenze(id,company_id,invoice_id,direction,description,amount,paid_amount,status,due_date)values($1,$2,$3,'entrata','Visible schedule',$4,0,'da_pagare','2026-01-31')",[S,C,I,complete?1000:900]);await identity();}
 async function denied(fn){await assert.rejects(fn,e=>e.code==='42501');}
 try{
-const cols=await prepareScadenzeReadQa(a);const sql=readFileSync('supabase/migrations/20290811220000_scadenze_saldi_operativi_finiti.sql','utf8');
+const cols=await prepareScadenzeReadQa(a);
+// Exact native government cache: a fixture cannot activate privacy after an
+// earlier lookup in the same rollback transaction and pretend it is a new HTTP
+// request. Prove the seed ordering constraint rather than weakening privacy.
+await a.exec('create table public.commercial_resource_policies(company_id uuid);create table public.marketing_calendars(company_id uuid,booking_settings jsonb)');
+const govSource=readFileSync('supabase/migrations/20290801130000_commercial_scorciatoia_governo_spento.sql','utf8'),govStart=govSource.indexOf('create or replace function private.commercial_governo_attivo(');await a.exec(govSource.slice(govStart,govSource.indexOf('END $fn$;',govStart)+10));
+await a.exec('begin');assert.equal((await a.query('select private.commercial_governo_attivo($1)v',[C])).rows[0].v,false);await a.query('insert into public.commercial_resource_policies values($1)',[C]);assert.equal((await a.query('select private.commercial_governo_attivo($1)v',[C])).rows[0].v,false);await a.exec('commit');assert.equal((await a.query('select private.commercial_governo_attivo($1)v',[C])).rows[0].v,true);await a.exec('drop function private.commercial_governo_attivo(uuid);drop table public.commercial_resource_policies,public.marketing_calendars');passed++;
+const sql=readFileSync('supabase/migrations/20290811220000_scadenze_saldi_operativi_finiti.sql','utf8');
 // Reproduce the exact historical ALL policy and the >=100-row InitPlan gate.
 // This transaction uses only invented rows, and rollback restores the live8
 // snapshot before the ordinary capability tests below.

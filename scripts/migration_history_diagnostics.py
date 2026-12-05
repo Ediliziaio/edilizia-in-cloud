@@ -102,9 +102,101 @@ def scadenze_finite_error_diagnostics(stderr):
             state=match[1]
     return {"sqlstate":state,"database_error_class":classes.get(state,"other_database_error")}if state else {}
 
+_PN_SIGNATURES = (
+    'private.incasso_importato_ricevuta(uuid,uuid,uuid,jsonb,uuid,boolean)',
+    'private.bank_record_imported(uuid,uuid,jsonb)',
+    'private.prima_nota_allinea_banca(uuid,boolean)',
+    'private.prima_nota_allinea_incasso(uuid,boolean)',
+)
+_PN_INSERT = re.compile(
+    r'^(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:([A-Z0-9]{5}):\s+)?'
+    r'EIC_PN_INSERT_GUARD (owner|origins|origins_acl|helper|trigger|dependency|dependency_owner|acl)'
+    r'(?: (' + '|'.join(re.escape(signature) for signature in _PN_SIGNATURES) + r'))?$'
+)
+
+def pn_insert_guard_diagnostics(stderr):
+    for line in stderr.splitlines():
+        match = _PN_INSERT.fullmatch(line)
+        if not match:
+            continue
+        state, stage, signature = match.groups()
+        if (stage in ('dependency','dependency_owner','acl')) != bool(signature):
+            continue
+        result = {'reason':'pn_insert_guard_drift','guard':'EIC_PN_INSERT_GUARD','attribute':stage}
+        if signature:
+            result['function'] = signature
+        if state:
+            result['sqlstate'] = state
+        return result
+    return {}
+
+def pn_insert_catalog_query():
+    # Fixed catalog objects only. Neither monetary tables nor row identifiers
+    # enter the probe. Arbitrary settings and role names become fixed classes.
+    return r"""\pset format unaligned
+\pset tuples_only on
+with wanted(signature)as(values
+ ('private.incasso_importato_ricevuta(uuid,uuid,uuid,jsonb,uuid,boolean)'),
+ ('private.bank_record_imported(uuid,uuid,jsonb)'),
+ ('private.prima_nota_allinea_banca(uuid,boolean)'),
+ ('private.prima_nota_allinea_incasso(uuid,boolean)'))
+select coalesce(json_agg(json_build_object(
+ 'signature',w.signature,'exists',p.oid is not null,'body_md5',md5(p.prosrc),'definer',p.prosecdef,
+ 'owner_kind',case when r.rolname in('postgres','supabase_admin')then r.rolname else 'other' end,
+ 'owner_privileged',coalesce(r.rolsuper or r.rolbypassrls,false),
+ 'owner_client_assumable',coalesce(exists(select 1 from pg_catalog.pg_roles c where c.rolname in('anon','authenticated','service_role')and pg_catalog.pg_has_role(c.oid,p.proowner,'MEMBER')),false),
+ 'config_kind',case when p.proconfig=array['search_path=""']::text[]then 'empty_path'when p.proconfig=array['search_path=public, private']::text[]then 'public_private'else 'other'end,
+ 'acl_entry_count',(select count(*)from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner)))),
+ 'acl',coalesce((select json_agg(a)from(
+   select case when g.rolname in('postgres','supabase_admin','authenticated','service_role','anon')then g.rolname when x.grantee=0 then 'PUBLIC'else 'other'end grantee,
+    case when grant_role.rolname in('postgres','supabase_admin','authenticated','service_role','anon')then grant_role.rolname when x.grantor=0 then 'PUBLIC'else 'other'end grantor,
+    x.privilege_type privilege,x.is_grantable grantable
+   from pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner)))x
+   left join pg_catalog.pg_roles g on g.oid=x.grantee left join pg_catalog.pg_roles grant_role on grant_role.oid=x.grantor
+   order by grantee,grantor,privilege limit 16)a),'[]'::json))),'[]'::json)
+from wanted w left join pg_catalog.pg_proc p on p.oid=pg_catalog.to_regprocedure(w.signature)
+left join pg_catalog.pg_roles r on r.oid=p.proowner;
+"""
+
+
+def pn_insert_catalog_diagnostics(stdout):
+    try:
+        rows = json.loads(stdout.strip())
+    except (ValueError,TypeError):
+        return {}
+    if not isinstance(rows,list) or len(rows)!=4:
+        return {}
+    allowed_roles={'postgres','supabase_admin','authenticated','service_role','anon','PUBLIC','other'}
+    safe=[]
+    for row in rows:
+        if not isinstance(row,dict) or row.get('signature')not in _PN_SIGNATURES:
+            return {}
+        if any(type(row.get(field))is not bool for field in ('exists','owner_privileged','owner_client_assumable')):
+            return {}
+        if (row.get('exists')and(type(row.get('definer'))is not bool or not isinstance(row.get('body_md5'),str)or not re.fullmatch(r'[0-9a-f]{32}',row['body_md5'])))or(not row.get('exists')and(row.get('definer')is not None or row.get('body_md5')is not None)):
+            return {}
+        if row.get('owner_kind')not in('postgres','supabase_admin','other')or row.get('config_kind')not in('empty_path','public_private','other'):
+            return {}
+        count=row.get('acl_entry_count');acl=row.get('acl')
+        if type(count)is not int or count<0 or count>100000 or not isinstance(acl,list)or len(acl)>16 or count<len(acl):
+            return {}
+        entries=[]
+        for entry in acl:
+            if not isinstance(entry,dict)or entry.get('grantee')not in allowed_roles or entry.get('grantor')not in allowed_roles or entry.get('privilege')!='EXECUTE'or type(entry.get('grantable'))is not bool:
+                return {}
+            entries.append({key:entry[key]for key in('grantee','grantor','privilege','grantable')})
+        item={key:row[key]for key in('signature','exists','body_md5','definer','owner_kind','owner_privileged','owner_client_assumable','config_kind','acl_entry_count')}
+        item['acl']=entries;item['acl_truncated']=count>len(entries);safe.append(item)
+    if len({row['signature']for row in safe})!=4:
+        return {}
+    return {'pn_insert_dependencies':sorted(safe,key=lambda row:row['signature'])}
+
 
 def guard_diagnostics(stderr):
     """Only the identifier pairs generated by riferimenti_rotti's exception."""
+    pn_insert = pn_insert_guard_diagnostics(stderr)
+    if pn_insert:
+        return pn_insert
     finite = scadenze_finite_error_diagnostics(stderr)
     if finite.get('reason')=='scadenze_finite_guard':
         return finite

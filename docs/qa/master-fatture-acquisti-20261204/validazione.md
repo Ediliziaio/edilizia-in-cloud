@@ -43,3 +43,9 @@ La prova aggiuntiva con testata visibile e nota di credito non presente nel fetc
 Controlli completi locali del candidato integrato: TypeScript 0 errori (soglia 0); lint 0 regressioni per file/regola, con 699 errori pregressi e 4.058 avvisi nella baseline del repository. Nessuna soglia è stata aumentata.
 
 Dettaglio scadenze: 27 prove PostgreSQL native e 9 UI PASS. La prova della vista originaria filtrata su un solo ID fra 1.001 dimostrava il calcolo di tutte le righe; la RPC limitata richiede invece una chiamata DTO e una al core. La vista completa resta destinata alle letture che richiedono l’intera azienda. Sono verificati anche permessi, sola lettura, ruolo server reale, identità estranee, annullate canoniche e AbortSignal. Non è un benchmark di produzione.
+
+## Raccordo Prima nota prospettico
+
+- La riproduzione nativa in tre transazioni separate conferma il difetto precedente: incassi 1.000, Prima nota 300. Non è un effetto della cache del collaudo.
+- Correzione24: 15 nuovi test in due file, 61 regressioni, 5 prove PostgreSQL native con tre connessioni PASS; ripetizione indipendente e revisione GO al replay. Verificati 1.000→800, retry, provenienza, vecchi pagamenti, conflitti, PN ambigue, owner distinti e assenza di deadlock aggiunti. Tipi mirati e lint PASS. Sono prove sintetiche; la catena completa resta subordinata al prossimo replay.
+- CI completa del checkpoint11: 17 controlli ordinari PASS, incluso TypeScript e build; il solo database resta rosso per il difetto PN precedente alla24. Nessun deploy dal tag. La nuova migrazione deve superare il proprio replay e la CI integrata prima della pubblicazione.
