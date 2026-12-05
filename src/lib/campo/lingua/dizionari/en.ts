@@ -71675,5 +71675,21 @@ const dizionario: Dizionario = {
 
   "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "With the chart of accounts, choose an account on an invoice and confirm that it also applies to future invoices from that supplier. Previous categories are retained.",
   "Regole storiche conservate": "Historical rules retained",
+  "Collega il fornitore in anagrafica per memorizzare il conto abituale.": "Link the supplier record to remember the usual account.",
+  "Conferma conto": "Confirm account",
+  "Conti non caricati: riprova": "Accounts not loaded: retry",
+  "Conti per riga": "Accounts by line",
+  "Conto non disponibile o documento da classificare": "Account unavailable or document awaiting classification",
+  "Dove applicare il conto?": "Where should this account apply?",
+  "Escluse perché ripartite, condivise o in periodi chiusi": "Excluded: line allocations, shared costs or closed periods",
+  "Fatture da aggiornare": "Invoices to update",
+  "Ho verificato l’elenco e confermo la riclassificazione dello storico e il conto per le prossime fatture.": "I have reviewed the list and confirm the historical reclassification and the account for future invoices.",
+  "I pagamenti e i movimenti bancari non cambiano. Le scritture contabili vengono rettificate conservando lo storico.": "Payments and bank transactions do not change. Accounting entries are corrected while preserving their history.",
+  "Le altre fatture e il conto abituale restano invariati.": "Other invoices and the usual account remain unchanged.",
+  "Questa fattura e le prossime del fornitore": "This invoice and future invoices from the supplier",
+  "Rivedi anche le fatture precedenti del fornitore": "Also review previous invoices from the supplier",
+  "Solo questa fattura": "Only this invoice",
+  "Usa questo conto come abituale. Lo storico resta invariato.": "Use this as the usual account. Historical invoices remain unchanged.",
+  "categoria storica": "historical category",
 };
 export default dizionario;

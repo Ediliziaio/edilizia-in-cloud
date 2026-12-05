@@ -71675,5 +71675,21 @@ const dizionario: Dizionario = {
 
   "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "Wähle bei aktiviertem Kontenplan das Konto in einer Rechnung und bestätige, dass es auch für künftige Rechnungen dieses Lieferanten gilt. Bisherige Kategorien bleiben erhalten.",
   "Regole storiche conservate": "Bisherige Regeln bleiben erhalten",
+  "Collega il fornitore in anagrafica per memorizzare il conto abituale.": "Verknüpfe den Lieferantenstammsatz, um das übliche Konto zu speichern.",
+  "Conferma conto": "Konto bestätigen",
+  "Conti non caricati: riprova": "Konten nicht geladen: erneut versuchen",
+  "Conti per riga": "Konten je Position",
+  "Conto non disponibile o documento da classificare": "Konto nicht verfügbar oder Beleg noch zuzuordnen",
+  "Dove applicare il conto?": "Wofür soll das Konto gelten?",
+  "Escluse perché ripartite, condivise o in periodi chiusi": "Ausgeschlossen: Positionsaufteilungen, gemeinsame Kosten oder geschlossene Perioden",
+  "Fatture da aggiornare": "Zu aktualisierende Rechnungen",
+  "Ho verificato l’elenco e confermo la riclassificazione dello storico e il conto per le prossime fatture.": "Ich habe die Liste geprüft und bestätige die Neuzuordnung der bisherigen Belege sowie das Konto für künftige Rechnungen.",
+  "I pagamenti e i movimenti bancari non cambiano. Le scritture contabili vengono rettificate conservando lo storico.": "Zahlungen und Bankbewegungen bleiben unverändert. Buchungen werden unter Erhaltung ihrer Historie berichtigt.",
+  "Le altre fatture e il conto abituale restano invariati.": "Andere Rechnungen und das übliche Konto bleiben unverändert.",
+  "Questa fattura e le prossime del fornitore": "Diese und künftige Rechnungen des Lieferanten",
+  "Rivedi anche le fatture precedenti del fornitore": "Auch bisherige Rechnungen des Lieferanten prüfen",
+  "Solo questa fattura": "Nur diese Rechnung",
+  "Usa questo conto come abituale. Lo storico resta invariato.": "Dieses Konto künftig verwenden. Bisherige Rechnungen bleiben unverändert.",
+  "categoria storica": "bisherige Kategorie",
 };
 export default dizionario;
