@@ -9,6 +9,7 @@ import {
 } from "../fixtures/authorizationDatabase";
 import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
 import native from "../fixtures/authorization-email-native.json";
+import mailbox from "../fixtures/authorization-personal-mailbox-native.json";
 
 let db: PGlite;
 const M = "ef500000-0000-4000-8000-000000000001",
@@ -71,6 +72,7 @@ beforeAll(async () => {
    ALTER TABLE public.user_roles ALTER COLUMN role TYPE public.app_role USING role::public.app_role;
    CREATE FUNCTION public.has_role(u uuid,r public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role::text=r::text)$$;
    CREATE FUNCTION public.get_user_company_id(u uuid) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT company_id FROM public.profiles WHERE id=u$$;
+   CREATE FUNCTION public.user_can_access_company(c uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND company_id=c AND NOT is_blocked)$$;
    CREATE FUNCTION public.has_permission(u uuid,k text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT public.has_permission_for_company(u,k,public.get_my_company_id())$$;
    CREATE FUNCTION public.aziende_con_permesso(k text) RETURNS uuid[] LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT coalesce(array_agg(company_id),'{}') FROM public.staff_permissions WHERE user_id=auth.uid() AND public.has_permission_for_company(auth.uid(),k,company_id)$$;
    CREATE FUNCTION public.utente_sola_lettura(c uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT coalesce((SELECT sola_lettura FROM public.staff_permissions WHERE user_id=auth.uid() AND company_id=c),false)$$;
@@ -127,7 +129,16 @@ beforeAll(async () => {
     "integer",
     "bigint",
     "numeric",
+    "bytea",
   ]);
+  for (const column of mailbox.columns) {
+    expect(column.name).toMatch(/^[a-z_]+$/);
+    const type = column.type === "ARRAY" ? "text[]" : column.type;
+    expect(types.has(type) || type === "text[]").toBe(true);
+    await db.exec(
+      `ALTER TABLE public.email_oauth_connections ADD COLUMN IF NOT EXISTS "${column.name}" ${type}`,
+    );
+  }
   for (const column of native.columns) {
     expect(column.table).toMatch(/^email_(inbox|outbox|threads)$/);
     expect(column.name).toMatch(/^[a-z_]+$/);
@@ -219,6 +230,13 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.exec(mailbox.definition);
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810153000_action_permissions_personal_mailboxes.sql",
+      "utf8",
+    ),
+  );
   await db.exec(`CREATE TABLE private.email_snapshot_probe(n integer);
    ALTER FUNCTION private.authorization_build_snapshot(uuid,uuid) RENAME TO email_snapshot_original;
    CREATE FUNCTION private.authorization_build_snapshot(_user uuid,_company uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN INSERT INTO private.email_snapshot_probe VALUES(1);RETURN private.email_snapshot_original(_user,_company);END$$;
@@ -228,6 +246,66 @@ afterAll(async () => {
   await db?.close();
 });
 describe("personal email permission overlays", () => {
+  it(
+    "retains native IMAP reconnection when only creating another mailbox is denied",
+    run(async () => {
+      await db.exec(
+        "UPDATE email_oauth_connections SET provider='imap',email_address='existing@example.test' WHERE user_id='" +
+          U +
+          "'",
+      );
+      const saved = await value(
+        "SELECT id FROM email_oauth_connections WHERE user_id=$1",
+        [U],
+      );
+      await rule({ "email_caselle.2": "deny" });
+      expect(
+        await value(
+          "SELECT public.email_imap_upsert_connection('existing@example.test','imap.example.test',993,true,'existing@example.test','smtp.example.test',465,true,NULL,'custom',NULL,$1)",
+          [A],
+        ),
+      ).toBe(saved);
+      expect(
+        await value(
+          "SELECT imap_host FROM email_oauth_connections WHERE id=$1",
+          [saved],
+        ),
+      ).toBe("imap.example.test");
+    }),
+  );
+  it(
+    "rejects denied IMAP creation in the real native command before encryption or insertion",
+    run(async () => {
+      await rule({ "email_caselle.2": "deny" });
+      await db.exec("SAVEPOINT connect");
+      await expect(
+        query(
+          "SELECT public.email_imap_upsert_connection('new@example.test','imap.example.test',993,true,'new@example.test','smtp.example.test',465,true,'synthetic','custom',NULL,$1)",
+          [A],
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec("ROLLBACK TO connect;RELEASE connect");
+    }),
+  );
+  it(
+    "checks reconnection independently, including an existing address without an explicit row id",
+    run(async () => {
+      await db.exec(
+        "UPDATE email_oauth_connections SET provider='imap',email_address='existing@example.test' WHERE user_id='" +
+          U +
+          "'",
+      );
+      await rule({ "email_caselle.3": "deny" });
+      await db.exec("SAVEPOINT reconnect");
+      await expect(
+        query(
+          "SELECT public.email_imap_upsert_connection('existing@example.test','imap.example.test',993,true,'existing@example.test','smtp.example.test',465,true,NULL,'custom',NULL,$1)",
+          [A],
+        ),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec("ROLLBACK TO reconnect;RELEASE reconnect");
+    }),
+  );
   it(
     "preserves native mailbox ownership and commercial source isolation with zero inherited snapshots",
     run(async () => {
@@ -318,15 +396,24 @@ describe("personal email permission overlays", () => {
       ).toEqual([]);
     }),
   );
-  it("refuses a reply independently of composing a new draft", run(async () => {
-    await rule({ "email_operativa.6": "deny" });
-    await query("UPDATE email_outbox SET subject='New message draft' WHERE id=$1", [O]);
-    await db.exec("SAVEPOINT reply");
-    await expect(query("UPDATE email_outbox SET in_reply_to_id=$1 WHERE id=$2", [M,O]))
-      .rejects.toMatchObject({code:"42501"});
-    await db.exec("ROLLBACK TO reply;RELEASE reply");
-    expect(await value("SELECT in_reply_to_id FROM email_outbox WHERE id=$1", [O])).toBeNull();
-  }));
+  it(
+    "refuses a reply independently of composing a new draft",
+    run(async () => {
+      await rule({ "email_operativa.6": "deny" });
+      await query(
+        "UPDATE email_outbox SET subject='New message draft' WHERE id=$1",
+        [O],
+      );
+      await db.exec("SAVEPOINT reply");
+      await expect(
+        query("UPDATE email_outbox SET in_reply_to_id=$1 WHERE id=$2", [M, O]),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec("ROLLBACK TO reply;RELEASE reply");
+      expect(
+        await value("SELECT in_reply_to_id FROM email_outbox WHERE id=$1", [O]),
+      ).toBeNull();
+    }),
+  );
   it(
     "service delivery rechecks the initiating actor and cannot be called by an authenticated client",
     run(async () => {

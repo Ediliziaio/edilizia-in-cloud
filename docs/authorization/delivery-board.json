@@ -1,10 +1,10 @@
 {
   "version": 1,
   "activeBlock": "operations",
-  "totalActions": 410,
+  "totalActions": 411,
   "totalResources": 93,
   "verifiedActions": 19,
-  "pendingActions": 391,
+  "pendingActions": 392,
   "blocks": [
     {
       "id": "checkpoint",
@@ -41,7 +41,7 @@
         "analisi"
       ],
       "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati.",
-      "total": 53,
+      "total": 54,
       "verified": 0
     },
     {
@@ -187,7 +187,7 @@
       "id": "contabilita",
       "label": "Pagamenti e contabilità",
       "block": "finance",
-      "total": 22,
+      "total": 23,
       "verified": 0
     },
     {
@@ -1213,7 +1213,7 @@
       "resource": "Prima Nota e Contabilità",
       "group": "contabilita",
       "block": "finance",
-      "total": 4,
+      "total": 5,
       "verified": 0,
       "actions": [
         {
@@ -1237,6 +1237,12 @@
         {
           "id": "can_view_prima_nota.4",
           "label": "Stornare registrazione consentita",
+          "state": "pending",
+          "contract": null
+        },
+        {
+          "id": "can_view_prima_nota.5",
+          "label": "Eliminare registrazione consentita",
           "state": "pending",
           "contract": null
         }

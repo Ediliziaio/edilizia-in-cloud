@@ -5,6 +5,7 @@ import {createCommercialScopedDatabase,commercialDatabaseMode} from '../../../su
 import {commercialRenderFence} from '../../../supabase/functions/_shared/commercialAutomation';
 import {assertCommercialEmailContext,commercialEmailCopyColumns,CommercialEmailDenied} from '../../../supabase/functions/_shared/commercialEmailContext';
 import {CommercialEmailRejected,commercialEmailDeliveryUnknown} from '../../../supabase/functions/_shared/commercialEmailDelivery';
+import {assertEmailDelivery,EmailActionDenied,EmailAuthorizationUnavailable} from '../../../supabase/functions/_shared/authorizationEmail';
 import {beforeAll,beforeEach,afterAll,it,expect} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
@@ -51,6 +52,10 @@ const CONN=id(300);
 function sdk(){
  const api={
   rpc:async(name:string,args:Record<string,unknown>={})=>{
+   // This commercial-only fixture has inherited action permissions. Keep a
+   // scoped persisted-row decision; the canonical permission chain separately
+   // executes the real override resolver, revocation and mailbox policies.
+   if(name==='authorization_email_delivery_check')return {data:await v('SELECT EXISTS(SELECT 1 FROM public.email_outbox WHERE company_id=$1 AND id=$2)',[args._company,args._outbox]),error:null as unknown};
    if(name==='email_oauth_get_decrypted_tokens')return {data:[{access_token:'fake-fixture-only',refresh_token:'fake-fixture-only',expires_at:new Date(Date.now()+86400000).toISOString(),provider:'gmail',email_address:'owner@example.invalid',company_id:C,scopes:[]}],error:null as unknown};
    if(name==='email_imap_get_credentials')return {data:[{smtp_host:'fixture.invalid',smtp_port:465,smtp_secure:true,imap_host:'fixture.invalid',imap_port:993,imap_secure:true,imap_username:'owner@example.invalid',email_address:'owner@example.invalid',password:'fake-fixture-only'}],error:null as unknown};
    const mapping:Record<string,string[]>={commercial_automation_database:['p_company_id','p_queue_id','p_table','p_operation','p_query','p_rows'],commercial_automation_database_mode:['p_company_id','p_queue_id'],commercial_automation_render_fence:['p_company_id','p_queue_id'],commercial_automation_email_outbox:['p_company_id','p_queue_id','p_input'],commercial_email_send_context:['p_company_id','p_outbox_id','p_actor_id'],commercial_email_claim:['p_company_id','p_outbox_id','p_actor_id'],commercial_mark_email_unknown:['p_company_id','p_outbox_id']};
@@ -76,7 +81,7 @@ function edgeHandler(raw:ReturnType<typeof sdk>,send:()=>Promise<{messageId:stri
  const source=readFileSync('supabase/functions/email-send/index.ts','utf8');const ast=ts.createSourceFile('edge.ts',source,ts.ScriptTarget.Latest,true);const filtered=ts.factory.updateSourceFile(ast,ast.statements.filter(n=>!ts.isImportDeclaration(n)));const printed=ts.createPrinter().printFile(filtered);const code=ts.transpileModule(printed,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
  let handler:(req:Request)=>Promise<Response>;
  const context={TextEncoder,TextDecoder,btoa:(value:string)=>Buffer.from(value,'binary').toString('base64'),Request,Response,Blob,Error,Date,JSON,String,Number,Boolean,Math,crypto:webcrypto,console:{warn(){},error(){}},Deno:{env:{get:(key:string)=>key==='SUPABASE_URL'?'https://native.fixture':key==='SUPABASE_SERVICE_ROLE_KEY'?'fixture-service-key':undefined}},createClient:()=>raw,serveConMetriche:(_name:string,fn:(req:Request)=>Promise<Response>)=>{handler=fn},assertCommercialEmailContext,commercialEmailCopyColumns,CommercialEmailDenied,CommercialEmailRejected,commercialEmailDeliveryUnknown,smtpSend:send,buildRFC822:()=>'%fixture%',imapAppend:async()=>({ok:true}),fetch:httpSend??(async()=>{throw new Error('Unexpected real network boundary')})};
- vm.runInNewContext(code+';insertSentCopy=async()=>{};',context);return handler!;
+ vm.runInNewContext(code+';insertSentCopy=async()=>{};',{...context,assertEmailDelivery,EmailActionDenied,EmailAuthorizationUnavailable});return handler!;
 }
 function worker(edge:(request:Request)=>Promise<Response>,calls:string[]){
  const source=readFileSync('supabase/functions/process-automation/index.ts','utf8');const ast=ts.createSourceFile('worker.ts',source,ts.ScriptTarget.Latest,true);const declaration=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='inviaDaCasellaAzienda')!;

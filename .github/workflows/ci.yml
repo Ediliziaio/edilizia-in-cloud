@@ -656,6 +656,11 @@ jobs:
         if: matrix.group == 'core'
         run: bun run check:edge-runtime
 
+      - name: Verify actual email handlers stop revoked operations before provider calls
+        if: matrix.group == 'core'
+        working-directory: scripts/fixtures/edge-runtime
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env email-permission-boundary.test.ts
+
       - name: Verify global webhook events, permissions and delivery queue
         if: matrix.group == 'core'
         run: bun run test:global-webhooks

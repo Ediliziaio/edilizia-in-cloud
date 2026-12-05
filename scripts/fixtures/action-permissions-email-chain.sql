@@ -21,7 +21,7 @@ INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,per
 INSERT INTO private.commercial_access_serialization(company_id) VALUES
  ('af230000-0000-4000-a000-000000000001'),('af230000-0000-4000-a000-000000000002');
 INSERT INTO public.email_oauth_connections(id,company_id,user_id,provider,email_address) VALUES
- ('af230000-0000-4000-a000-000000000020','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000010','gmail','email-office@example.test'),
+ ('af230000-0000-4000-a000-000000000020','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000010','imap','email-office@example.test'),
  ('af230000-0000-4000-a000-000000000021','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000011','gmail','email-colleague@example.test');
 INSERT INTO public.email_threads(id,company_id,user_id,subject_normalized) VALUES
  ('af230000-0000-4000-a000-000000000030','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000010','Synthetic owned thread'),
@@ -47,6 +47,8 @@ BEGIN
   THEN RAISE EXCEPTION 'EIC_EMAIL_INHERITED_NATIVE_READER';END IF;
  IF NOT public.email_inbox_toggle_flag('af230000-0000-4000-a000-000000000040','starred',true)
   THEN RAISE EXCEPTION 'EIC_EMAIL_INHERITED_NATIVE_FLAG';END IF;
+ IF public.email_imap_upsert_connection('email-office@example.test','imap.example.test',993,true,'email-office@example.test','smtp.example.test',465,true,NULL,'custom','af230000-0000-4000-a000-000000000020','af230000-0000-4000-a000-000000000001')
+  IS DISTINCT FROM 'af230000-0000-4000-a000-000000000020'::uuid THEN RAISE EXCEPTION 'EIC_EMAIL_INHERITED_NATIVE_RECONNECT';END IF;
 END $inherited$;
 RESET ROLE;
 SAVEPOINT visibility;
@@ -116,6 +118,9 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.email_outbox WHERE subject='Forbidden edit') THEN RAISE EXCEPTION 'EIC_EMAIL_DRAFT_UPDATE_DENIAL';END IF;
  DELETE FROM public.email_oauth_connections WHERE id='af230000-0000-4000-a000-000000000020';
  IF NOT EXISTS(SELECT 1 FROM public.email_oauth_connections WHERE id='af230000-0000-4000-a000-000000000020') THEN RAISE EXCEPTION 'EIC_EMAIL_CONNECTION_DELETE_DENIAL';END IF;
+ denied:=false;BEGIN PERFORM public.email_imap_upsert_connection('email-office@example.test','imap.example.test',993,true,'email-office@example.test','smtp.example.test',465,true,NULL,'custom','af230000-0000-4000-a000-000000000020','af230000-0000-4000-a000-000000000001');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'EIC_EMAIL_NATIVE_RECONNECT_DENIAL';END IF;
  IF has_function_privilege('authenticated','public.authorization_email_delivery_check(uuid,uuid)','EXECUTE')
   OR has_function_privilege('authenticated','public.authorization_email_service_check(uuid,uuid,text)','EXECUTE')
   OR has_function_privilege('anon','public.authorization_email_delivery_check(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'EIC_EMAIL_SERVICE_API_EXPOSED';END IF;

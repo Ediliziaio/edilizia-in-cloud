@@ -1,13 +1,13 @@
 # Stato verificabile del piano permessi
 
-Catalogo: **410 azioni, 93 risorse**. Contratti certificati: **19/410**.
+Catalogo: **411 azioni, 93 risorse**. Contratti certificati: **19/411**.
 
 Generato da catalogo e registro dei contratti. «In bozza» comprende anche codice già scritto e testato ma con superfici ancora aperte.
 
 | Blocco | Azioni | Certificate |
 | --- | ---: | ---: |
 | 1. Operatività cantieri | 97 | 0 |
-| 2. Finanza e amministrazione | 53 | 0 |
+| 2. Finanza e amministrazione | 54 | 0 |
 | 3. Comunicazioni e documenti | 57 | 0 |
 | 4. Organizzazione, configurazioni e accessi | 107 | 19 |
 | 5. Clienti, vendite e listini | 78 | 0 |
@@ -27,7 +27,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Email, caselle e mittenti | 21 | 0 |
 | Chat del team e Silvio | 10 | 0 |
 | Fatturazione | 9 | 0 |
-| Pagamenti e contabilità | 22 | 0 |
+| Pagamenti e contabilità | 23 | 0 |
 | Costi, margini e report | 22 | 0 |
 | Personale | 13 | 0 |
 | Sedi, utenti e accessi | 36 | 13 |
@@ -70,7 +70,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Tesoreria: conti e movimenti | 4 | In bozza (0/4) |
 | Saldi bancari e liquidità | 2 | In bozza (0/2) |
 | Riconciliazione bancaria | 3 | In bozza (0/3) |
-| Prima Nota e Contabilità | 4 | In bozza (0/4) |
+| Prima Nota e Contabilità | 5 | In bozza (0/5) |
 | Costi | 3 | In bozza (0/3) |
 | Previsionale | 2 | In bozza (0/2) |
 | Report Finanziari | 3 | In bozza (0/3) |

@@ -1,0 +1,205 @@
+{
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "company_id",
+      "type": "uuid",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "user_id",
+      "type": "uuid",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "provider",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "email_address",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "access_token_enc",
+      "type": "bytea",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "refresh_token_enc",
+      "type": "bytea",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "scopes",
+      "type": "ARRAY",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "last_synced_at",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "last_sync_error",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "consecutive_errors",
+      "type": "integer",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "emails_fetched_total",
+      "type": "integer",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "poll_enabled",
+      "type": "boolean",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "poll_interval_minutes",
+      "type": "integer",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "sync_from_date",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "provider_metadata",
+      "type": "jsonb",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "imap_host",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "imap_port",
+      "type": "integer",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "imap_secure",
+      "type": "boolean",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "imap_username",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "smtp_host",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "smtp_port",
+      "type": "integer",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "smtp_secure",
+      "type": "boolean",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "password_enc",
+      "type": "bytea",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "provider_label",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "last_test_ok",
+      "type": "boolean",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "last_test_at",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "last_test_error",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "password_nonce",
+      "type": "bytea",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "signature_html",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "signature_text",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "is_pec",
+      "type": "boolean",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "pec_provider",
+      "type": "text",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "pec_certificata",
+      "type": "boolean",
+      "table": "email_oauth_connections"
+    },
+    {
+      "name": "scollegata_avvisata_at",
+      "type": "timestamp with time zone",
+      "table": "email_oauth_connections"
+    }
+  ],
+  "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+  "md5": "9bfd80ca1c06291df04acf0e7eab9a72",
+  "prosrc": "\nDECLARE\n  v_user_id UUID := auth.uid();\n  v_company_id UUID;\n  v_id UUID;\n  v_chiave TEXT;\n  v_password_enc BYTEA;\nBEGIN\n  IF v_user_id IS NULL THEN\n    RAISE EXCEPTION 'Permesso negato' USING ERRCODE = '42501';\n  END IF;\n\n  IF p_company_id IS NOT NULL THEN\n    IF NOT public.user_can_access_company(p_company_id) THEN\n      RAISE EXCEPTION 'Permesso negato su questa azienda' USING ERRCODE = '42501';\n    END IF;\n    v_company_id := p_company_id;\n  ELSE\n    SELECT company_id INTO v_company_id FROM public.profiles WHERE id = v_user_id;\n    IF v_company_id IS NULL\n       AND public.has_role(v_user_id, 'super_admin'::public.app_role) THEN\n      SELECT id INTO v_company_id\n        FROM public.companies\n       WHERE id = '00000000-0000-0000-0000-000000000001'::uuid;\n    END IF;\n  END IF;\n\n  IF v_company_id IS NULL THEN\n    RAISE EXCEPTION 'Nessuna azienda a cui collegare la casella' USING ERRCODE = '42501';\n  END IF;\n\n  IF p_password IS NOT NULL AND length(p_password) > 0 THEN\n    v_chiave := public.email_imap_chiave();\n    IF v_chiave IS NULL THEN\n      RAISE EXCEPTION 'Chiave di cifratura non configurata' USING ERRCODE = '55000';\n    END IF;\n    v_password_enc := extensions.pgp_sym_encrypt(p_password, v_chiave);\n  END IF;\n\n  -- Riaggancio alla riga già esistente: la coppia (azienda, utente, provider,\n  -- indirizzo) è unica, quindi un secondo salvataggio deve aggiornare.\n  v_id := p_existing_id;\n  IF v_id IS NULL THEN\n    SELECT id INTO v_id\n      FROM public.email_oauth_connections\n     WHERE company_id = v_company_id\n       AND user_id = v_user_id\n       AND provider = 'imap'\n       AND lower(email_address) = lower(p_email_address)\n     LIMIT 1;\n  END IF;\n\n  IF v_id IS NOT NULL THEN\n    UPDATE public.email_oauth_connections\n    SET\n      email_address      = lower(p_email_address),\n      imap_host          = p_imap_host,\n      imap_port          = p_imap_port,\n      imap_secure        = p_imap_secure,\n      imap_username      = COALESCE(p_imap_username, p_email_address),\n      smtp_host          = p_smtp_host,\n      smtp_port          = p_smtp_port,\n      smtp_secure        = p_smtp_secure,\n      password_enc       = COALESCE(v_password_enc, password_enc),\n      password_nonce     = NULL,\n      provider_label     = COALESCE(p_provider_label, provider_label),\n      status             = 'active',\n      last_sync_error    = NULL,\n      consecutive_errors = 0,\n      updated_at         = now()\n    WHERE id = v_id AND user_id = v_user_id\n    RETURNING id INTO v_id;\n\n    IF v_id IS NULL THEN\n      RAISE EXCEPTION 'Casella non trovata o non tua' USING ERRCODE = '42501';\n    END IF;\n  ELSE\n    IF v_password_enc IS NULL THEN\n      RAISE EXCEPTION 'Password IMAP richiesta' USING ERRCODE = '22023';\n    END IF;\n\n    INSERT INTO public.email_oauth_connections (\n      company_id, user_id, provider, email_address,\n      imap_host, imap_port, imap_secure, imap_username,\n      smtp_host, smtp_port, smtp_secure, password_enc, password_nonce,\n      provider_label, status, scopes\n    )\n    VALUES (\n      v_company_id, v_user_id, 'imap', lower(p_email_address),\n      p_imap_host, p_imap_port, p_imap_secure, COALESCE(p_imap_username, p_email_address),\n      p_smtp_host, p_smtp_port, p_smtp_secure, v_password_enc, NULL,\n      COALESCE(p_provider_label, 'custom'),\n      'active',\n      '{}'::text[]\n    )\n    RETURNING id INTO v_id;\n  END IF;\n\n  RETURN v_id;\nEND;\n",
+  "definer": true,
+  "signature": "email_imap_upsert_connection(text,text,integer,boolean,text,text,integer,boolean,text,text,uuid,uuid)",
+  "definition": "CREATE OR REPLACE FUNCTION public.email_imap_upsert_connection(p_email_address text, p_imap_host text, p_imap_port integer, p_imap_secure boolean, p_imap_username text, p_smtp_host text, p_smtp_port integer, p_smtp_secure boolean, p_password text, p_provider_label text DEFAULT 'custom'::text, p_existing_id uuid DEFAULT NULL::uuid, p_company_id uuid DEFAULT NULL::uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\nDECLARE\n  v_user_id UUID := auth.uid();\n  v_company_id UUID;\n  v_id UUID;\n  v_chiave TEXT;\n  v_password_enc BYTEA;\nBEGIN\n  IF v_user_id IS NULL THEN\n    RAISE EXCEPTION 'Permesso negato' USING ERRCODE = '42501';\n  END IF;\n\n  IF p_company_id IS NOT NULL THEN\n    IF NOT public.user_can_access_company(p_company_id) THEN\n      RAISE EXCEPTION 'Permesso negato su questa azienda' USING ERRCODE = '42501';\n    END IF;\n    v_company_id := p_company_id;\n  ELSE\n    SELECT company_id INTO v_company_id FROM public.profiles WHERE id = v_user_id;\n    IF v_company_id IS NULL\n       AND public.has_role(v_user_id, 'super_admin'::public.app_role) THEN\n      SELECT id INTO v_company_id\n        FROM public.companies\n       WHERE id = '00000000-0000-0000-0000-000000000001'::uuid;\n    END IF;\n  END IF;\n\n  IF v_company_id IS NULL THEN\n    RAISE EXCEPTION 'Nessuna azienda a cui collegare la casella' USING ERRCODE = '42501';\n  END IF;\n\n  IF p_password IS NOT NULL AND length(p_password) > 0 THEN\n    v_chiave := public.email_imap_chiave();\n    IF v_chiave IS NULL THEN\n      RAISE EXCEPTION 'Chiave di cifratura non configurata' USING ERRCODE = '55000';\n    END IF;\n    v_password_enc := extensions.pgp_sym_encrypt(p_password, v_chiave);\n  END IF;\n\n  -- Riaggancio alla riga già esistente: la coppia (azienda, utente, provider,\n  -- indirizzo) è unica, quindi un secondo salvataggio deve aggiornare.\n  v_id := p_existing_id;\n  IF v_id IS NULL THEN\n    SELECT id INTO v_id\n      FROM public.email_oauth_connections\n     WHERE company_id = v_company_id\n       AND user_id = v_user_id\n       AND provider = 'imap'\n       AND lower(email_address) = lower(p_email_address)\n     LIMIT 1;\n  END IF;\n\n  IF v_id IS NOT NULL THEN\n    UPDATE public.email_oauth_connections\n    SET\n      email_address      = lower(p_email_address),\n      imap_host          = p_imap_host,\n      imap_port          = p_imap_port,\n      imap_secure        = p_imap_secure,\n      imap_username      = COALESCE(p_imap_username, p_email_address),\n      smtp_host          = p_smtp_host,\n      smtp_port          = p_smtp_port,\n      smtp_secure        = p_smtp_secure,\n      password_enc       = COALESCE(v_password_enc, password_enc),\n      password_nonce     = NULL,\n      provider_label     = COALESCE(p_provider_label, provider_label),\n      status             = 'active',\n      last_sync_error    = NULL,\n      consecutive_errors = 0,\n      updated_at         = now()\n    WHERE id = v_id AND user_id = v_user_id\n    RETURNING id INTO v_id;\n\n    IF v_id IS NULL THEN\n      RAISE EXCEPTION 'Casella non trovata o non tua' USING ERRCODE = '42501';\n    END IF;\n  ELSE\n    IF v_password_enc IS NULL THEN\n      RAISE EXCEPTION 'Password IMAP richiesta' USING ERRCODE = '22023';\n    END IF;\n\n    INSERT INTO public.email_oauth_connections (\n      company_id, user_id, provider, email_address,\n      imap_host, imap_port, imap_secure, imap_username,\n      smtp_host, smtp_port, smtp_secure, password_enc, password_nonce,\n      provider_label, status, scopes\n    )\n    VALUES (\n      v_company_id, v_user_id, 'imap', lower(p_email_address),\n      p_imap_host, p_imap_port, p_imap_secure, COALESCE(p_imap_username, p_email_address),\n      p_smtp_host, p_smtp_port, p_smtp_secure, v_password_enc, NULL,\n      COALESCE(p_provider_label, 'custom'),\n      'active',\n      '{}'::text[]\n    )\n    RETURNING id INTO v_id;\n  END IF;\n\n  RETURN v_id;\nEND;\n$function$\n"
+}
