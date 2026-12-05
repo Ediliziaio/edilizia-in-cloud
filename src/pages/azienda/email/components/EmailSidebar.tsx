@@ -1,3 +1,4 @@
+import { useEmailActions } from "@/contexts/EmailActionsContext";
 /**
  * EmailSidebar — navigazione mailbox personale
  *
@@ -153,6 +154,7 @@ function providerLabel(provider: string): string {
 
 export function EmailSidebar({ filter, onFilterChange, onCompose, connections, settingsPath = "/azienda/impostazioni/mio-profilo", aiSettingsPath = "/azienda/email/ai", documentiPath = null }: EmailSidebarProps) {
   const t = useT();
+  const emailAccess = useEmailActions();
   const { user, effectiveCompany } = useAuth();
   const userId = user?.id;
   const documentiDaConfermare = useDocumentiDaConfermareCount(effectiveCompany?.id, !!documentiPath).data ?? 0;
@@ -256,6 +258,7 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
         {/* Sotto i 768px c'e' gia' il bottone tondo «Scrivi» sopra la lista. */}
         <Button
           className="h-11 w-full justify-start gap-2 rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-200 hover:bg-blue-700 max-md:hidden"
+          disabled={!emailAccess.draft}
           onClick={onCompose}
         >
           <PencilLine className="h-4 w-4" />

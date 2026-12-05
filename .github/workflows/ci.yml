@@ -1494,6 +1494,10 @@ jobs:
           src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
           src/test/logic/actionPermissionsLedger.test.ts
           src/test/logic/actionPermissionsLedgerAccess.test.ts
+          src/test/logic/actionPermissionsEmail.test.ts
+          src/test/logic/actionPermissionsEmailAccess.test.ts
+          src/test/logic/actionPermissionsEmailDelivery.test.ts
+          src/test/ui/emailLayoutState.test.tsx
           src/test/ui/createOrderActions.test.tsx
           src/test/ui/orderWorkflow.test.tsx
           src/test/ui/ordersPipelineCard.test.tsx

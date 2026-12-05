@@ -1,3 +1,4 @@
+import { useEmailActions } from "@/contexts/EmailActionsContext";
 import { readPersonalEmailThread } from "@/lib/email/personalThread";
 /**
  * EmailViewer — visualizza un thread con tutti i messaggi
@@ -414,6 +415,7 @@ function predictiveFromMessages(messages: MessageRow[] | undefined): PredictiveE
 }
 
 export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onReply, onAiDraftReady }: EmailViewerProps) {
+  const emailAccess=useEmailActions();
   const t = useT();
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
@@ -424,7 +426,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
 
   const { data: messages, isLoading, isError, error: messagesError, refetch: refetchMessages } = useQuery({
     queryKey: ["email-thread-messages", threadId, user?.id, scopedAccountIds?.join("|") ?? "all"],
-    enabled: !!user?.id,
+    enabled: !!user?.id && emailAccess.messages,
     queryFn: async () => (await readPersonalEmailThread(threadId, user?.id, scopedAccountIds)) as MessageRow[],
   });
 
@@ -477,6 +479,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
 
   const toggleFlag = useMutation({
     mutationFn: async ({ id, flag, value }: { id: string; flag: string; value: boolean }) => {
+      if (!emailAccess.file) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       const { error } = await supabase.rpc("email_inbox_toggle_flag", {
         p_email_id: id,
         p_flag: flag,
@@ -680,7 +683,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="hidden md:flex"
           onClick={() => {
-            if (!messages || messages.length === 0) return;
+            if (!emailAccess.file || !messages || messages.length === 0) return;
             const firstId = messages[0].id;
             toggleFlag.mutate({ id: firstId, flag: "starred", value: !hasStarred });
           }}
@@ -693,7 +696,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="hidden md:flex"
           onClick={() => archiveAll.mutate()}
-          disabled={archiveAll.isPending}
+          disabled={!emailAccess.archive || archiveAll.isPending}
           title={t("Archivia")}
         >
           <Archive className="h-4 w-4" />
@@ -705,7 +708,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="hidden md:flex hover:text-rose-600"
           onClick={() => trashAll.mutate()}
-          disabled={trashAll.isPending}
+          disabled={!emailAccess.archive || trashAll.isPending}
           title={t("Sposta nel cestino")}
         >
           <Trash2 className="h-4 w-4" />
@@ -845,7 +848,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                 key={i}
                 type="button"
                 onClick={() => {
-                  if (!onReply || !messages || messages.length === 0) return;
+                  if (!emailAccess.reply || !emailAccess.draft || !onReply || !messages || messages.length === 0) return;
                   const last = messages[messages.length - 1];
                   // Pre-popola la reply con il testo della suggestion
                   onReply(
@@ -990,7 +993,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="h-11 w-11 rounded-full"
           onClick={() => {
-            if (!onReply || !messages || messages.length === 0) return;
+            if (!emailAccess.reply || !emailAccess.draft || !onReply || !messages || messages.length === 0) return;
             const last = messages[messages.length - 1];
             onReply(
               {
@@ -1008,7 +1011,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
               "reply",
             );
           }}
-          disabled={!messages || messages.length === 0}
+          disabled={!emailAccess.reply || !emailAccess.draft || !messages || messages.length === 0}
           aria-label={t("Rispondi")}
         >
           <Reply className="h-5 w-5" />
@@ -1018,7 +1021,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="h-11 w-11 rounded-full"
           onClick={() => {
-            if (!onReply || !messages || messages.length === 0) return;
+            if (!emailAccess.reply || !emailAccess.draft || !onReply || !messages || messages.length === 0) return;
             const last = messages[messages.length - 1];
             onReply(
               {
@@ -1036,7 +1039,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
               "forward",
             );
           }}
-          disabled={!messages || messages.length === 0}
+          disabled={!emailAccess.reply || !emailAccess.draft || !messages || messages.length === 0}
           aria-label={t("Inoltra")}
         >
           <Forward className="h-5 w-5" />
@@ -1046,7 +1049,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="h-11 w-11 rounded-full"
           onClick={() => {
-            if (!messages || messages.length === 0) return;
+            if (!emailAccess.file || !messages || messages.length === 0) return;
             const firstId = messages[0].id;
             toggleFlag.mutate({ id: firstId, flag: "starred", value: !hasStarred });
           }}
@@ -1059,7 +1062,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="h-11 w-11 rounded-full"
           onClick={() => archiveAll.mutate()}
-          disabled={archiveAll.isPending}
+          disabled={!emailAccess.archive || archiveAll.isPending}
           aria-label={t("Archivia")}
         >
           {archiveAll.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Archive className="h-5 w-5" />}
@@ -1069,7 +1072,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
           size="icon"
           className="h-11 w-11 rounded-full text-rose-600 hover:text-rose-700 hover:bg-rose-50"
           onClick={() => trashAll.mutate()}
-          disabled={trashAll.isPending}
+          disabled={!emailAccess.archive || trashAll.isPending}
           aria-label={t("Sposta nel cestino")}
         >
           {trashAll.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" />}
@@ -1124,7 +1127,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                if (!onReply || !messages || messages.length === 0) return;
+                if (!emailAccess.reply || !emailAccess.draft || !onReply || !messages || messages.length === 0) return;
                 const last = messages[messages.length - 1];
                 onReply(
                   {
@@ -1142,7 +1145,7 @@ export function EmailViewer({ threadId, scopedAccountIds, onBack, onClose, onRep
                   "replyAll",
                 );
               }}
-              disabled={!messages || messages.length === 0}
+              disabled={!emailAccess.reply || !emailAccess.draft || !messages || messages.length === 0}
             >
               <ReplyAll className="h-4 w-4 mr-2" />
               {t("Rispondi a tutti")}

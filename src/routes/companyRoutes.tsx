@@ -1,3 +1,5 @@
+import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
+import { canEnterEmail } from "@/lib/authorization/emailAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
@@ -797,7 +799,7 @@ export default function CompanyRoutesContainer() {
         {/* 🆕 GAP 7: Email triage AI (lista email classificate AI) */}
         <Route path="email-triage" element={withCompanyPermission("canViewMarketingEmail", <EmailTriagePage />)} />
         {/* 🆕 Sprint E1: Email client integrato (Beta) */}
-        <Route path="email" element={withCompanyPermission("canViewMarketingEmail", <EmailClientPage />)} />
+        <Route path="email" element={withCompanyPermission("canViewMarketingEmail", <CompanyEmailActions><EmailClientPage /></CompanyEmailActions>, canEnterEmail)} />
         {/* 🆕 MP-EMAIL-AI: impostazioni AI casella (apprendimento + regole) */}
         <Route path="email/ai" element={withCompanyPermission("canViewMarketingEmail", <EmailAiSettingsPage />)} />
         <Route path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />)} />

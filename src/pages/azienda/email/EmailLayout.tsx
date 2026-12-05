@@ -1,3 +1,4 @@
+import { useEmailActions } from "@/contexts/EmailActionsContext";
 /**
  * EmailLayout — client email 3-pane
  *
@@ -108,6 +109,7 @@ export function EmailLayout({
   aiSettingsPath,
 }: EmailLayoutProps = {}) {
   const t = useT();
+  const emailAccess = useEmailActions();
   const { user, effectiveCompany } = useAuth();
   const [searchParams] = useSearchParams();
   const queryThreadId = searchParams.get("thread_id");
@@ -123,9 +125,10 @@ export function EmailLayout({
   const [composeContext, setComposeContext] = useState<ComposeContext>({ mode: "new" });
 
   const openCompose = useCallback((ctx: ComposeContext) => {
+    if (!emailAccess.draft || (ctx.mode!=="new" && !emailAccess.reply)) return;
     setComposeContext(ctx);
     setComposeOpen(true);
-  }, []);
+  }, [emailAccess.draft, emailAccess.reply]);
 
   const applyFilter = useCallback((next: EmailFilter | ((current: EmailFilter) => EmailFilter)) => {
     setFilter((current) => typeof next === "function" ? next(current) : next);
@@ -141,6 +144,7 @@ export function EmailLayout({
   // e invalida le query email per refetch immediato.
   const forceSync = useMutation({
     mutationFn: async () => {
+      if (!emailAccess.sync) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       const { data, error } = await supabase.functions.invoke("email-poll-inbox", {
         body: { source: "manual_force_layout" },
       });
@@ -317,6 +321,7 @@ export function EmailLayout({
     // restava graficamente "non letta" anche se il DB era aggiornato,
     // finché refresh ogni 60s non scattava.
     // ORA: optimistic update via invalidate immediato + log eventuali errori.
+    if (!emailAccess.file) return;
     void supabase.rpc("email_mark_thread_read", { p_thread_id: threadId })
       .then((res) => {
         if (res.error) {
@@ -382,7 +387,7 @@ export function EmailLayout({
           variant="ghost"
           size="icon"
           onClick={() => forceSync.mutate()}
-          disabled={forceSync.isPending}
+          disabled={!emailAccess.sync || forceSync.isPending}
           aria-label={t("Sincronizza ora")}
         >
           {forceSync.isPending
@@ -425,7 +430,7 @@ export function EmailLayout({
           variant="outline"
           size="sm"
           onClick={() => forceSync.mutate()}
-          disabled={forceSync.isPending}
+          disabled={!emailAccess.sync || forceSync.isPending}
           title={t("Sincronizza ora le caselle email")}
           className="shrink-0 rounded-xl"
         >
@@ -445,7 +450,7 @@ export function EmailLayout({
       {/* EmailConnectionHealthPanel rimosso 2026-05-26: lo stato sync è ora
           in fondo alla sidebar (SyncStatusPanel). La diagnostica completa
           resta accessibile via Impostazioni → Mio profilo → Email. */}
-      <EmailAiCommandCenter
+      {emailAccess.messages && <EmailAiCommandCenter
         companyIdOverride={companyId}
         onSelectThread={handleSelectThread}
         onFilterCategory={(category) => applyFilter((current) => ({
@@ -453,17 +458,17 @@ export function EmailLayout({
           category,
           folder: { type: "system", key: "inbox" },
         }))}
-      />
-      <EmailSearchBar
+      />}
+      {emailAccess.search && <EmailSearchBar
         initialValue={queryCustomerEmail}
         onSearch={(q) => setFilter((f) => ({ ...f, search: q }))}
-      />
+      />}
       {connectionsFailed ? (
         <div role="alert" className="m-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
           <p>{t("Non è stato possibile verificare le caselle collegate.")}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => void retryConnections()}>{t("Riprova caselle")}</Button>
         </div>
-      ) : connectionsLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento caselle…")}</p> : (
+      ) : !emailAccess.messages ? <p role="status" className="p-4 text-sm">{t("Non hai il permesso di consultare questa sezione.")}</p> : connectionsLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento caselle…")}</p> : (
       <EmailList
         filter={filter}
         scopedAccountIds={scopedAccountIds ?? (companyIdOverride ? (connections ?? []).map((connection) => connection.id) : undefined)}
@@ -528,7 +533,7 @@ export function EmailLayout({
           della pagina". Soluzione definitiva: flex layout statico, niente drag-to-resize.
           La feature draggable verrà ripristinata in un commit dedicato dopo aver migrato
           il wrapper alla nuova API. */}
-      {selectedThreadId ? (
+      {selectedThreadId && emailAccess.messages ? (
         <div className="flex-1 flex min-w-0">
           <section
             className={cn(
@@ -585,7 +590,7 @@ export function EmailLayout({
       />
 
       {/* FAB compose — visibile solo su mobile e solo quando l'utente è nella lista, rispetta safe area */}
-      {mobilePane === "list" && !composeOpen && (
+      {emailAccess.draft && mobilePane === "list" && !composeOpen && (
         <Button
           onClick={() => openCompose({ mode: "new" })}
           aria-label={t("Scrivi nuova email")}

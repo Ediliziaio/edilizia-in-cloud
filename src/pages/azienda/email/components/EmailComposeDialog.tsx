@@ -1,3 +1,4 @@
+import { useEmailActions } from "@/contexts/EmailActionsContext";
 import { htmlToPlainText } from "@/lib/emailTemplates";
 import { serializeProcurement } from "@/lib/acquisti/storico";
 /**
@@ -113,6 +114,7 @@ function buildQuoteText(src: ComposeContext["source"]): string {
 
 export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverride, orderId, onSent, documentSummary }: EmailComposeDialogProps) {
   const tr = useT();
+  const emailAccess = useEmailActions();
   const formId = useId();
   const documentiCaricati = useRef(new Map<File, ComposeAttachment>());
   const qc = useQueryClient();
@@ -312,6 +314,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   const saveDraft = useMutation({
     mutationFn: async (): Promise<string> => {
       if (!userId || !companyId) throw new Error("Not authenticated");
+      if (!emailAccess.draft || (context.mode!=="new" && !emailAccess.reply)) throw new Error(tr("Non hai il permesso di consultare questa sezione."));
       const payload = {
         ...(context.procurement ? {procurement_context:serializeProcurement(context.procurement)} : {}),
         user_id: userId,
@@ -335,7 +338,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         const { error } = await supabase
           .from("email_outbox")
           .update(payload)
-          .eq("id", outboxId);
+          .eq("id", outboxId).select("id").single();
         if (error) throw error;
         return outboxId;
       } else {
@@ -363,7 +366,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   // oauth_connection_id=null → bozza "orfana" non inviabile da Bozze.
   const debounceTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!open || documentiGenerati.length) return;
+    if (!emailAccess.draft || !open || documentiGenerati.length) return;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     if (!to && !subject && !bodyText && !bodyHtml && attachments.length === 0) return; // niente da salvare
     // Non salvare bozze senza account mittente: lascerebbe orphan row in
@@ -378,7 +381,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati]);
+  }, [to, cc, bcc, subject, bodyText, bodyHtml, accountId, attachments, open, documentiGenerati, emailAccess.draft]);
 
   // Send
   // Guard sincrono anti-doppio-invio: due click rapidissimi arrivano PRIMA che
@@ -388,6 +391,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
   const sendMutation = useMutation({
     mutationFn: async () => {
+      if (!emailAccess.draft || !emailAccess.send || (context.mode!=="new" && !emailAccess.reply)) throw new Error(tr("Non hai il permesso di consultare questa sezione."));
       // 1) Save (o update) bozza con status=queued
       if (!userId || !companyId) throw new Error("Not authenticated");
       if (!accountId) throw new Error("Seleziona un account mittente");
@@ -440,7 +444,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         const { error } = await supabase
           .from("email_outbox")
           .update(payload)
-          .eq("id", id);
+          .eq("id", id).select("id").single();
         if (error) throw error;
       } else {
         const { data, error } = await supabase
@@ -740,7 +744,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               ma il bottone restava cliccabile (e n-click partivano N submit). */}
           <Button
             onClick={handleSend}
-            disabled={isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
+            disabled={!emailAccess.draft || !emailAccess.send || (context.mode!=="new" && !emailAccess.reply) || isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
             className="gap-2 rounded-xl bg-blue-600 px-5 hover:bg-blue-700"
             size="sm"
             title={attachments.some((a) => a.uploading) ? tr("Attendi il caricamento degli allegati") : undefined}
