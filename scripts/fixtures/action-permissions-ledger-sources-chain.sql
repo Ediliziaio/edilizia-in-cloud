@@ -22,10 +22,10 @@ INSERT INTO public.orders(id,company_id,description,order_code,total_amount,comm
  VALUES('af230000-0000-4000-a000-000000000081','af230000-0000-4000-a000-000000000001','Private credit source','PRIVATE-CREDIT',100,'af230000-0000-4000-a000-000000000080');
 INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,issue_date,document_type,status,subtotal,tax_amount,total,paid_amount,external_provider,created_by)
  VALUES('af230000-0000-4000-a000-000000000020','af230000-0000-4000-a000-000000000001','Synthetic invoice','SOURCE-XML','2026-01-01','invoice','issued',100,0,100,20,'xml_import','af230000-0000-4000-a000-000000000010');
-INSERT INTO public.documenti_fiscali(id,company_id,tipo,stato,numero,data_emissione,totale_documento,totale_da_pagare,importo_pagato,cliente_snapshot)
- VALUES('af230000-0000-4000-a000-000000000030','af230000-0000-4000-a000-000000000001','fattura','emessa','PN-SOURCE','2026-01-01',100,100,20,'{"ragione_sociale":"Native source"}');
-INSERT INTO public.documenti_fiscali(id,company_id,tipo,stato,numero,data_emissione,totale_documento,totale_da_pagare,documento_correlato_id,cliente_snapshot)
- VALUES('af230000-0000-4000-a000-000000000031','af230000-0000-4000-a000-000000000001','nota_credito','emessa','PN-CREDIT','2026-01-02',-30,-30,'af230000-0000-4000-a000-000000000030','{"ragione_sociale":"Native source"}');
+INSERT INTO public.documenti_fiscali(id,company_id,tipo,stato,numero,numero_progressivo,anno,data_emissione,totale_documento,totale_da_pagare,importo_pagato,cliente_snapshot)
+ VALUES('af230000-0000-4000-a000-000000000030','af230000-0000-4000-a000-000000000001','fattura','emessa','PN-SOURCE',1,2026,'2026-01-01',100,100,20,'{"ragione_sociale":"Native source"}');
+INSERT INTO public.documenti_fiscali(id,company_id,tipo,stato,numero,numero_progressivo,anno,data_emissione,totale_documento,totale_da_pagare,documento_correlato_id,cliente_snapshot)
+ VALUES('af230000-0000-4000-a000-000000000031','af230000-0000-4000-a000-000000000001','nota_credito','emessa','PN-CREDIT',1,2026,'2026-01-02',-30,-30,'af230000-0000-4000-a000-000000000030','{"ragione_sociale":"Native source"}');
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_prima_nota.1';
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.headers='{"x-azienda-scheda":"af230000-0000-4000-a000-000000000001"}';

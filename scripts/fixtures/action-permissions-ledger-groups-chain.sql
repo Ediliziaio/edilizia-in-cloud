@@ -24,6 +24,8 @@ INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,iss
  VALUES('af240000-0000-4000-a000-000000000020','af240000-0000-4000-a000-000000000001','Synthetic XML','GROUP-XML','2026-01-01','invoice','issued',1000,0,1000,0,'xml_import','af240000-0000-4000-a000-000000000010');
 INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,cost_type,due_date,is_paid)
  VALUES('af240000-0000-4000-a000-000000000021','af240000-0000-4000-a000-000000000001','Synthetic cost',25,0,'variable','2026-01-03',false);
+INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,cost_type,due_date,is_paid)
+ SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001','Native bank difference '||n,25,0,'variable','2026-01-03',true FROM generate_series(24,26)n;
 INSERT INTO public.scadenze(id,company_id,cost_id,tipo,amount,paid_amount,status,due_date,description)
  VALUES('af240000-0000-4000-a000-000000000022','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000021','pagamento_fornitore',25,0,'da_pagare','2026-01-03','Synthetic cost deadline');
 INSERT INTO public.rate_fornitori(id,company_id,company_cost_id,numero,origine,importo,stato,scadenza)
@@ -33,15 +35,23 @@ INSERT INTO public.bank_connections(id,company_id,institution_id,institution_nam
 INSERT INTO public.bank_accounts(id,company_id,connection_id,external_account_id)
  VALUES('af240000-0000-4000-a000-000000000031','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000030','synthetic-pn-bank');
 INSERT INTO public.bank_transactions(id,company_id,account_id,external_transaction_id,amount,transaction_type,status,booking_date)
- SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000031','pn-bank-'||n,25,'credit','booked','2026-01-03' FROM generate_series(40,41)n;
+ SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000031','pn-bank-'||n,25,CASE WHEN n>=42 THEN 'debit' ELSE 'credit' END,'booked','2026-01-03' FROM generate_series(40,44)n;
 INSERT INTO public.prima_nota_gruppi(id,company_id,direction,descrizione,importo,entry_date,created_by)
- SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001','entrata','Native bank group '||n,CASE WHEN n=50 THEN 25 ELSE 30 END,'2026-01-03','af240000-0000-4000-a000-000000000010' FROM generate_series(50,51)n;
+ SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001',CASE WHEN n>=52 THEN 'uscita' ELSE 'entrata' END,'Native bank group '||n,CASE WHEN n IN(51,54) THEN 30 ELSE 25 END,'2026-01-03','af240000-0000-4000-a000-000000000010' FROM generate_series(50,54)n;
 INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,description,amount,entry_date,bank_transaction_id,is_auto,created_by,created_at)
  SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001',('af240000-0000-4000-a000-'||lpad((n-10)::text,12,'0'))::uuid,'entrata','Native bank proof',25,'2026-01-03',('af240000-0000-4000-a000-'||lpad((n-20)::text,12,'0'))::uuid,false,'af240000-0000-4000-a000-000000000010','2026-01-03T11:00:00Z' FROM generate_series(60,61)n;
 INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,description,amount,entry_date,is_auto,auto_source,created_at)
  VALUES('af240000-0000-4000-a000-000000000062','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000051','entrata','Other native source',5,'2026-01-03',true,'synthetic_other_source','2026-01-03T10:00:00Z');
+INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,description,amount,entry_date,bank_transaction_id,cost_id,is_auto,auto_source,created_by,created_at)
+ SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001',('af240000-0000-4000-a000-'||lpad((n-11)::text,12,'0'))::uuid,'uscita','Native bank difference',25,'2026-01-03',('af240000-0000-4000-a000-'||lpad((n-21)::text,12,'0'))::uuid,('af240000-0000-4000-a000-'||lpad((n-39)::text,12,'0'))::uuid,true,'company_cost_payment','af240000-0000-4000-a000-000000000010','2026-01-03T11:00:00Z' FROM generate_series(63,65)n;
+INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,description,amount,entry_date,is_auto,auto_source,created_at)
+ VALUES('af240000-0000-4000-a000-000000000066','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000054','uscita','Late native source refusal',5,'2026-01-03',true,'synthetic_other_source','2026-01-03T10:00:00Z');
 INSERT INTO public.bank_reconciliations(id,company_id,transaction_id,prima_nota_id,matched_amount,ripartita,payment_source)
  SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001',('af240000-0000-4000-a000-'||lpad((n-5)::text,12,'0'))::uuid,('af240000-0000-4000-a000-'||lpad((n+15)::text,12,'0'))::uuid,25,true,'{"tipo":"prova"}'::jsonb FROM generate_series(45,46)n;
+INSERT INTO public.bank_reconciliations(id,company_id,transaction_id,prima_nota_id,matched_amount,ripartita,payment_source)
+ SELECT('af240000-0000-4000-a000-'||lpad(n::text,12,'0'))::uuid,'af240000-0000-4000-a000-000000000001',('af240000-0000-4000-a000-'||lpad((n-5)::text,12,'0'))::uuid,('af240000-0000-4000-a000-'||lpad((n+16)::text,12,'0'))::uuid,25,true,'{"tipo":"prova"}'::jsonb FROM generate_series(47,49)n;
+INSERT INTO private.bank_adjustment_payments(prima_nota_id,company_id,cost_id,transaction_id,created_by)
+ SELECT id,company_id,cost_id,bank_transaction_id,'af240000-0000-4000-a000-000000000010' FROM public.prima_nota_entries WHERE id IN('af240000-0000-4000-a000-000000000063','af240000-0000-4000-a000-000000000064','af240000-0000-4000-a000-000000000065');
 -- The third company activates real source privacy without changing the bank
 -- company's legacy classification or manipulating any authorization GUC.
 INSERT INTO public.company_feature_overrides(company_id,feature_key,is_enabled) VALUES('af240000-0000-4000-a000-000000000003','crm_advanced_access',true);
@@ -72,6 +82,40 @@ BEGIN
   OR NOT EXISTS(SELECT 1 FROM public.prima_nota_gruppi WHERE id='af240000-0000-4000-a000-000000000051' AND annullato_il IS NULL) THEN RAISE EXCEPTION 'Native bank callback was not rolled back';END IF;
 END $real_callbacks$;
 RESET ROLE;
+SET LOCAL ROLE authenticated;
+DO $real_bank_difference$
+DECLARE denied boolean:=false;
+BEGIN
+ IF public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000052','Actual difference callback')<>1
+  OR EXISTS(SELECT 1 FROM public.company_costs WHERE id='af240000-0000-4000-a000-000000000024' AND is_paid)
+  OR NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000047' AND unmatched_at IS NOT NULL) THEN RAISE EXCEPTION 'Actual bank difference callback failed';END IF;
+ BEGIN PERFORM public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000054','Late actual difference refusal');EXCEPTION WHEN SQLSTATE 'P0001' THEN denied:=true;END;
+ IF NOT denied OR NOT EXISTS(SELECT 1 FROM public.company_costs WHERE id='af240000-0000-4000-a000-000000000026' AND is_paid)
+  OR NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000049' AND unmatched_at IS NULL)
+  OR(SELECT count(*) FROM public.prima_nota_entries WHERE cost_id='af240000-0000-4000-a000-000000000026')<>1 THEN RAISE EXCEPTION 'Actual bank difference/cost rollback incomplete';END IF;
+END $real_bank_difference$;
+RESET ROLE;
+DO $difference_private_state$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM private.bank_adjustment_payments WHERE prima_nota_id='af240000-0000-4000-a000-000000000063' AND reversed_at IS NOT NULL)
+  OR NOT EXISTS(SELECT 1 FROM private.bank_adjustment_payments WHERE prima_nota_id='af240000-0000-4000-a000-000000000065' AND reversed_at IS NULL) THEN RAISE EXCEPTION 'Actual adjustment state did not commit/roll back with its source';END IF;
+END $difference_private_state$;
+UPDATE public.staff_permissions SET can_manage_payments=false,can_view_costs=false WHERE user_id='af240000-0000-4000-a000-000000000010';
+SET LOCAL ROLE authenticated;
+DO $difference_source_denied$
+DECLARE denied boolean:=false;
+BEGIN
+ BEGIN PERFORM public.authorization_ledger_reverse_group('af240000-0000-4000-a000-000000000053','Native cost authority denied');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'PN4 borrowed native cost/payment authority';END IF;
+END $difference_source_denied$;
+RESET ROLE;
+DO $difference_denial_unchanged$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.bank_reconciliations WHERE id='af240000-0000-4000-a000-000000000048' AND unmatched_at IS NULL)
+  OR NOT EXISTS(SELECT 1 FROM public.prima_nota_entries WHERE id='af240000-0000-4000-a000-000000000064')
+  OR NOT EXISTS(SELECT 1 FROM private.bank_adjustment_payments WHERE prima_nota_id='af240000-0000-4000-a000-000000000064' AND reversed_at IS NULL) THEN RAISE EXCEPTION 'Denied bank difference changed native source state';END IF;
+END $difference_denial_unchanged$;
+UPDATE public.staff_permissions SET can_manage_payments=true,can_view_costs=true WHERE user_id='af240000-0000-4000-a000-000000000010';
 UPDATE public.staff_permissions SET can_view_prima_nota=false WHERE user_id='af240000-0000-4000-a000-000000000010';
 SET LOCAL ROLE authenticated;
 DO $positive_financial_sources$

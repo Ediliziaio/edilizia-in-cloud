@@ -2,6 +2,7 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { ledgerTestDatabase, type LedgerTestDatabase } from "../fixtures/authorizationLedgerTestDatabase";
 import { authorizationLedgerGroupsFixture } from "../fixtures/authorizationLedgerGroups";
 import { AUTH_COMPANY_A as A, AUTH_COMPANY_B as B, AUTH_STAFF as U, AUTH_ADMIN } from "../fixtures/authorizationDatabase";
+import {readFileSync} from "node:fs";
 let db: LedgerTestDatabase;
 const q = (sql: string, args: unknown[] = []) => db.query<Record<string, unknown>>(sql, args);
 const value = async (sql: string, args: unknown[] = []) => Object.values((await q(sql, args)).rows[0])[0];
@@ -33,9 +34,26 @@ INSERT INTO public.orders(id,company_id,source_private) VALUES('${O}','${foreign
 INSERT INTO public.prima_nota_entries(company_id,gruppo_id,direction,entry_date,amount,description,order_id) VALUES
  ('${A}','${G}','entrata','2026-01-03',10,'Visible',NULL),('${foreign ? B : A}','${G}','entrata','2026-01-03',15,'Other source','${O}');`);
 };
-beforeAll(async () => { db = await ledgerTestDatabase(authorizationLedgerGroupsFixture(), "groups"); }, 30_000);
+beforeAll(async () => { db = await ledgerTestDatabase(authorizationLedgerGroupsFixture()
+ +readFileSync("supabase/migrations/20290810176000_action_permissions_ledger_consultation_dependency.sql","utf8")
+ +readFileSync("supabase/migrations/20290810177000_action_permissions_ledger_grant_capacity.sql","utf8"), "groups"); }, 30_000);
 afterAll(async () => { await db?.close(); });
 describe("all PN group sources remain visible and atomic", () => {
+  it("keeps native staff denial, then accepts a genuine PN4 grant while preserving the orders workspace denial",run(async()=>{
+    await group();
+    await q("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id IN('can_view_orders.1','can_view_prima_nota.1','can_view_prima_nota.4')");
+    await q("UPDATE public.staff_permissions SET can_view_prima_nota=true,action_permissions=$3::jsonb WHERE user_id=$1 AND company_id=$2",[U,A,JSON.stringify({version:1,actions:{"can_view_orders.1":{decision:"deny",scope:"company"}}})]);
+    await actor();
+    expect((await value("SELECT public.authorization_ledger_group_reversal_access($1::uuid[])",[`{${G}}`]) as Record<string,{allowed:boolean}>)[G].allowed).toBe(false);
+    await rejected("SELECT public.authorization_ledger_reverse_group($1,'Legacy staff is not a group administrator')",[G]);
+    await actor(AUTH_ADMIN);
+    const revision=await value("SELECT action_permissions_revision FROM public.staff_permissions WHERE user_id=$1 AND company_id=$2",[U,A]);
+    const grant=await value("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify({"can_view_prima_nota.1":{decision:"allow",scope:"company"},"can_view_prima_nota.4":{decision:"allow",scope:"company"}})]) as {changed:boolean};
+    expect(grant.changed).toBe(true);await actor();
+    expect(await value("SELECT action_permissions->'actions'->'can_view_orders.1'->>'decision' FROM public.staff_permissions WHERE user_id=$1 AND company_id=$2",[U,A])).toBe("deny");
+    expect((await value("SELECT public.authorization_ledger_group_reversal_access($1::uuid[])",[`{${G}}`]) as Record<string,{allowed:boolean}>)[G].allowed).toBe(true);
+    expect(await value("SELECT public.authorization_ledger_reverse_group($1,'Genuine source grant remains independent')",[G])).toBe(2);
+  }));
   it("does not reveal a group header or total from a partially visible source set", run(async () => {
     await group(true); await policy();
     expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE gruppo_id=$1", [G])).toBe(1);

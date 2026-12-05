@@ -2,6 +2,8 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { ledgerTestDatabase, type LedgerTestDatabase } from "../fixtures/authorizationLedgerTestDatabase";
 import { authorizationLedgerGroupCallbacksFixture } from "../fixtures/authorizationLedgerGroupCallbacks";
+import {ledgerBankCanonicalFunctions} from "../fixtures/authorizationLedgerBankCanonical";
+import {createHash} from "node:crypto";
 import { AUTH_COMPANY_A as A, AUTH_STAFF as U } from "../fixtures/authorizationDatabase";
 let db: LedgerTestDatabase;
 const q = (sql: string, args: unknown[] = []) => db.query<Record<string, unknown>>(sql, args);
@@ -30,10 +32,26 @@ INSERT INTO public.bank_transactions(id,company_id,amount) VALUES('${T}','${A}',
 INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,entry_date,amount,description,bank_transaction_id) VALUES('${P}','${A}','${G}','entrata','2026-01-03',25,'Bank proof','${T}');
 INSERT INTO public.bank_reconciliations(id,company_id,transaction_id,prima_nota_id,matched_amount,ripartita) VALUES('${R}','${A}','${T}','${P}',25,true);`);
 };
+const bankDifferenceGroup=async()=>{
+  await bankGroup();
+  await q("INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,is_paid)VALUES($1,$2,'Real bank difference cost',25,0,true)",[I,A]);
+  await q("UPDATE public.prima_nota_gruppi SET direction='uscita' WHERE id=$1",[G]);
+  await q("UPDATE public.prima_nota_entries SET direction='uscita',cost_id=$2,is_auto=true,auto_source='company_cost_payment' WHERE id=$1",[P,I]);
+  await q("INSERT INTO private.bank_adjustment_payments(prima_nota_id,company_id,cost_id,transaction_id,created_by) VALUES($1,$2,$3,$4,$5)",[P,A,I,T,U]);
+  await q("UPDATE public.staff_permissions SET can_view_tesoreria=true,can_reconcile_bank_transactions=true,can_view_costs=true WHERE user_id=$1 AND company_id=$2",[U,A]);
+};
 const capability = async () => await value("SELECT public.authorization_ledger_group_reversal_access($1::uuid[])", [`{${G}}`]) as Record<string, { allowed: boolean; source?: string }>;
 beforeAll(async () => { db = await ledgerTestDatabase(authorizationLedgerGroupCallbacksFixture(), "callbacks"); }, 30_000);
 afterAll(async () => { await db?.close(); });
 describe("PN group reversal keeps source financial callbacks", () => {
+  it("pins every bank dependency to its actual historical body without accepting normalized SQL", () => {
+    const expected={access:"3206659fc161cbc440d734cfa543d38b",difference:"b622ee368a482dddc06cbf78b43574b6",proof:"8af36b1966867faffd9520cc867b8601",split:"3942c40a28c29355598413714646fab0"};
+    for(const [name,definition] of Object.entries(ledgerBankCanonicalFunctions())){
+      const delimiter=/\bas\s+(\$\w*\$)/i.exec(definition)!;const start=delimiter.index+delimiter[0].length;
+      const body=definition.slice(start,definition.indexOf(delimiter[1],start));
+      expect(createHash("md5").update(body).digest("hex")).toBe(expected[name as keyof typeof expected]);
+    }
+  });
   it("loads the canonical deadline seed through native generated direction instead of writing it", run(async () => {
     const chain = readFileSync("scripts/fixtures/action-permissions-ledger-groups-chain.sql", "utf8");
     const start = chain.indexOf("INSERT INTO public.scadenze(");
@@ -65,6 +83,55 @@ describe("PN group reversal keeps source financial callbacks", () => {
     expect(await value("SELECT public.authorization_ledger_reverse_group($1,'Bank proof reversed')", [G])).toBe(1);
     expect(await value("SELECT unmatched_at IS NOT NULL FROM public.bank_reconciliations WHERE id=$1", [R])).toBe(true);
     expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE id=$1", [P])).toBe(0);
+  }));
+  it("closes both nested dispatchers when an unrelated restricted company makes a NULL-company dispatch strict", run(async () => {
+    await bankGroup();
+    await db.exec("CREATE OR REPLACE FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) RETURNS boolean LANGUAGE sql AS $$SELECT $1 IS NULL$$;");
+    await q("UPDATE public.staff_permissions SET can_view_tesoreria=true,can_reconcile_bank_transactions=true WHERE user_id=$1 AND company_id=$2", [U,A]);
+    await policy(true);
+    expect((await capability())[G]).toEqual({allowed:true});
+    expect(await value("SELECT public.authorization_ledger_reverse_group($1,'Native finite bank closure')",[G])).toBe(1);
+    expect(await value("SELECT unmatched_at IS NOT NULL FROM public.bank_reconciliations WHERE id=$1",[R])).toBe(true);
+    expect(await value("SELECT has_function_privilege('authenticated','private.authorization_ledger_bank_split_native(uuid)','EXECUTE')")).toBe(false);
+    expect(await value("SELECT has_function_privilege('authenticated','private.bank_operativa_access(uuid,boolean)','EXECUTE')")).toBe(false);
+  }));
+  it("requires every linked bank source to remain visible under actual executor RLS before any cancellation", run(async () => {
+    await bankGroup();
+    await db.exec("ALTER TABLE public.bank_reconciliations ENABLE ROW LEVEL SECURITY;CREATE POLICY source_private_reconciliation ON public.bank_reconciliations TO authenticated USING(false) WITH CHECK(false);");
+    await q("UPDATE public.staff_permissions SET can_view_tesoreria=true,can_reconcile_bank_transactions=true WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await policy(true);await rejected("SELECT public.authorization_ledger_reverse_group($1,'Hidden bank source')",[G]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT unmatched_at IS NULL FROM public.bank_reconciliations WHERE id=$1",[R])).toBe(true);
+    expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE id=$1",[P])).toBe(1);
+  }));
+  it("executes the real bank adjustment cost callback with native payment rights",run(async()=>{
+    await bankDifferenceGroup();
+    await db.exec("CREATE OR REPLACE FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) RETURNS boolean LANGUAGE sql AS $$SELECT $1 IS NULL$$;");
+    await policy(true);
+    expect(await value("SELECT public.authorization_ledger_reverse_group($1,'Real bank difference reversal')",[G])).toBe(1);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT reversed_at IS NOT NULL FROM private.bank_adjustment_payments WHERE prima_nota_id=$1",[P])).toBe(true);
+    expect(await value("SELECT is_paid FROM public.company_costs WHERE id=$1",[I])).toBe(false);
+  }));
+  it("does not borrow native cost/payment rights from a PN4 bank grant",run(async()=>{
+    await bankDifferenceGroup();
+    await q("UPDATE public.staff_permissions SET can_manage_payments=false WHERE user_id=$1 AND company_id=$2",[U,A]);
+    await policy(true);expect((await capability())[G]).toEqual({allowed:false,source:"payment"});
+    await rejected("SELECT public.authorization_ledger_reverse_group($1,'Native payment denied')",[G]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT reversed_at IS NULL FROM private.bank_adjustment_payments WHERE prima_nota_id=$1",[P])).toBe(true);
+    expect(await value("SELECT unmatched_at IS NULL FROM public.bank_reconciliations WHERE id=$1",[R])).toBe(true);
+    expect(await value("SELECT is_paid FROM public.company_costs WHERE id=$1",[I])).toBe(true);
+  }));
+  it("rolls back native bank difference, cost reversal and counter-entry if the later group deletion fails",run(async()=>{
+    await bankDifferenceGroup();
+    await db.exec(`CREATE OR REPLACE FUNCTION public.prima_nota_elimina_registrazione(p_id uuid,p_versione timestamptz) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'Source revoked after genuine bank difference' USING ERRCODE='42501';END$$;`);
+    await policy(true);await rejected("SELECT public.authorization_ledger_reverse_group($1,'Late native source refusal')",[G]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT reversed_at IS NULL FROM private.bank_adjustment_payments WHERE prima_nota_id=$1",[P])).toBe(true);
+    expect(await value("SELECT unmatched_at IS NULL FROM public.bank_reconciliations WHERE id=$1",[R])).toBe(true);
+    expect(await value("SELECT is_paid FROM public.company_costs WHERE id=$1",[I])).toBe(true);
+    expect(await value("SELECT count(*)::int FROM public.prima_nota_entries WHERE cost_id=$1",[I])).toBe(1);
   }));
   it("rolls back a completed native bank callback if a later source step fails", run(async () => {
     await bankGroup();

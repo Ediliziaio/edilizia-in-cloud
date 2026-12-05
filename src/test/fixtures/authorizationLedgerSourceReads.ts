@@ -11,8 +11,8 @@ ALTER TABLE public.orders ADD COLUMN order_code text;
 ALTER TABLE public.invoices ADD COLUMN invoice_number text,ADD COLUMN issue_date date,ADD COLUMN client_company_name text,
  ADD COLUMN total numeric,ADD COLUMN paid_amount numeric,ADD COLUMN order_id uuid,ADD COLUMN deleted_at timestamptz,
  ADD COLUMN document_type text DEFAULT 'invoice',ADD COLUMN status text DEFAULT 'issued',ADD COLUMN source_denied boolean DEFAULT false;
-CREATE TABLE public.documenti_fiscali(id uuid PRIMARY KEY,company_id uuid,numero text,data_emissione date,cliente_snapshot jsonb,
- totale_da_pagare numeric,totale_documento numeric,importo_pagato numeric,ordine_id uuid,deleted_at timestamptz,tipo text,stato text,
+CREATE TABLE public.documenti_fiscali(id uuid PRIMARY KEY,company_id uuid NOT NULL,numero text NOT NULL,numero_progressivo integer NOT NULL,anno integer,data_emissione date,cliente_snapshot jsonb,
+ totale_da_pagare numeric,totale_documento numeric,importo_pagato numeric,ordine_id uuid,deleted_at timestamptz,tipo text NOT NULL,stato text,
  documento_correlato_id uuid,sdi_stato text,source_denied boolean DEFAULT false);
 CREATE TABLE public.fattura_ordine(company_id uuid,fattura_id uuid,ordine_id uuid);
 CREATE TABLE private.fattura_commessa_quote(company_id uuid,fattura_id uuid,ordine_id uuid);

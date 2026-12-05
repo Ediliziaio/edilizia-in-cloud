@@ -537,11 +537,45 @@ INSERT INTO public.prima_nota_gruppi(id,company_id,direction,descrizione,importo
 INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,description,amount,entry_date,order_id,is_auto,created_by)
  VALUES('af210000-0000-4000-a000-000000000091','af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000090','entrata','Native financial order source',10,'2026-01-03','af210000-0000-4000-a000-000000000030',false,'af210000-0000-4000-a000-000000000010');
 SET LOCAL ROLE authenticated;
+DO $legacy_staff_has_no_group_reversal$
+DECLARE denied boolean:=false;
+BEGIN
+ -- Independent native history: prima_nota_annulla_gruppo in 20290524160000
+ -- admits only company administrator, super admin or writing accountant.
+ IF public.authorization_ledger_group_reversal_access(ARRAY['af210000-0000-4000-a000-000000000090'::uuid])->'af210000-0000-4000-a000-000000000090'->>'allowed'<>'false' THEN
+  RAISE EXCEPTION 'Legacy staff was promoted to group reversal without PN4';END IF;
+ BEGIN PERFORM public.authorization_ledger_reverse_group('af210000-0000-4000-a000-000000000090','Legacy staff has no group authority');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Legacy staff reversed a group without PN4';END IF;
+END $legacy_staff_has_no_group_reversal$;
+RESET ROLE;
+-- The positive source proof must have real reversal authority. Grant it via
+-- the actual policy API while preserving the explicit orders workspace deny.
+SET LOCAL session_replication_role=replica;
+INSERT INTO auth.users(id,email) VALUES('af210000-0000-4000-a000-000000000092','order-source-grant-admin@example.test');
+INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked) VALUES('af210000-0000-4000-a000-000000000092','af210000-0000-4000-a000-000000000001','Synthetic','Source grant administrator','order-source-grant-admin@example.test',false);
+INSERT INTO public.user_roles(user_id,role) VALUES('af210000-0000-4000-a000-000000000092','company_admin');
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('can_view_prima_nota.1','can_view_prima_nota.4');
+SET LOCAL session_replication_role=origin;
+SELECT set_config('request.jwt.claim.sub','af210000-0000-4000-a000-000000000092',true),set_config('request.jwt.claims','{"sub":"af210000-0000-4000-a000-000000000092","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
+DO $source_reversal_grant$
+DECLARE revision bigint;r jsonb;
+BEGIN
+ SELECT action_permissions_revision INTO revision FROM public.staff_permissions WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+ r:=public.authorization_save_user('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000010',revision,'{}',
+  '{"can_view_prima_nota.1":{"decision":"allow","scope":"company"},"can_view_prima_nota.4":{"decision":"allow","scope":"company"}}');
+ IF r->>'changed'<>'true' THEN RAISE EXCEPTION 'Native source PN4 grant was not saved';END IF;
+END $source_reversal_grant$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','af210000-0000-4000-a000-000000000010',true),set_config('request.jwt.claims','{"sub":"af210000-0000-4000-a000-000000000010","role":"authenticated"}',true);
+SET LOCAL ROLE authenticated;
 DO $generic_read_and_source$
 DECLARE c constant uuid:='af210000-0000-4000-a000-000000000001';
  o constant uuid:='af210000-0000-4000-a000-000000000030';g constant uuid:='af210000-0000-4000-a000-000000000090';
  exposed boolean:=false;bootstrap jsonb;
 BEGIN
+ IF(SELECT action_permissions->'actions'->'can_view_orders.1'->>'decision' FROM public.staff_permissions WHERE user_id=auth.uid() AND company_id=c) IS DISTINCT FROM 'deny' THEN
+  RAISE EXCEPTION 'PN4 grant altered the order workspace denial';END IF;
  -- This actor retains all native view/amount/cost flags. A module denial
  -- must not be bypassed by the owner path through a previously known ID.
  BEGIN SELECT EXISTS(SELECT 1 FROM public.economia_commesse(ARRAY[o])) INTO exposed;

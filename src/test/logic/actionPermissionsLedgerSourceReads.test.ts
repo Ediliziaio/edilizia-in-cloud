@@ -2,6 +2,7 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import {readFileSync} from "node:fs";
 import { authorizationLedgerSourceReadsFixture } from "../fixtures/authorizationLedgerSourceReads";
 import { AUTH_COMPANY_A as A, AUTH_COMPANY_B as B, AUTH_STAFF as U } from "../fixtures/authorizationDatabase";
 interface Database {
@@ -62,14 +63,20 @@ afterAll(async () => {
   }
 });
 describe("PN consultation preserves independent source authority", () => {
+  it("loads both canonical fiscal seeds with the actual required progressive column",run(async()=>{
+    const chain=readFileSync("scripts/fixtures/action-permissions-ledger-sources-chain.sql","utf8");
+    const seeds=chain.match(/INSERT INTO public\.documenti_fiscali\([\s\S]*?;/g)??[];
+    expect(seeds).toHaveLength(2);for(const seed of seeds)await db.exec(seed);
+    expect((await q("SELECT numero_progressivo FROM public.documenti_fiscali WHERE id::text LIKE 'af230000-%' ORDER BY id")).rows).toEqual([{numero_progressivo:1},{numero_progressivo:1}]);
+  }));
   const document = "ff460000-0000-4000-8000-000000000010";
   const note = "ff460000-0000-4000-8000-000000000011";
   const nativeDocument = async () => {
     await db.exec("RESET ROLE");
-    await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,data_emissione,totale_da_pagare,importo_pagato,tipo,stato)
-      VALUES($1,$2,'Native source','2026-01-03',100,20,'fattura','emessa')`, [document, A]);
-    await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,totale_da_pagare,tipo,stato,documento_correlato_id)
-      VALUES($1,$2,'Native credit',-30,'nota_credito','emessa',$3)`, [note, A, document]);
+    await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,numero_progressivo,data_emissione,totale_da_pagare,importo_pagato,tipo,stato)
+      VALUES($1,$2,'Native source',1,'2026-01-03',100,20,'fattura','emessa')`, [document, A]);
+    await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,numero_progressivo,totale_da_pagare,tipo,stato,documento_correlato_id)
+      VALUES($1,$2,'Native credit',1,-30,'nota_credito','emessa',$3)`, [note, A, document]);
   };
   it("returns only caller-visible invoices and their unchanged residuals", run(async () => {
     await policy("allow");
