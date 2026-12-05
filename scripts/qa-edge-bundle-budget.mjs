@@ -1,0 +1,47 @@
+/** Real Supabase ESZIP measurement. Public dependency downloads only: no API
+ * keys, database connections, function invocation or hosted deployment. */
+import {readFileSync,writeFileSync,mkdirSync,cpSync,rmSync,statSync,readdirSync,chmodSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+import {brotliCompressSync,constants} from 'node:zlib';
+import {createHash} from 'node:crypto';
+
+const root=process.cwd();
+const args=process.argv.slice(2);
+const output=resolve(args[0]??'work/edge-bundle-budget.json');
+const configured=[...readFileSync('supabase/config.toml','utf8').matchAll(/^\[functions\.([a-z0-9_-]+)\]$/gm)].map(m=>m[1]);
+const selected=args.slice(1).length?args.slice(1):configured;
+if(selected.some(s=>!configured.includes(s)||!/^[a-z0-9_-]+$/.test(s)))throw Error('Unknown configured function');
+const image='public.ecr.aws/supabase/edge-runtime:v1.81.0';
+const folder=join(tmpdir(),`eic-edge-bundle-${process.pid}`);
+mkdirSync(join(folder,'source','supabase'),{recursive:true});
+mkdirSync(join(folder,'out'),{recursive:true});chmodSync(join(folder,'out'),0o777);
+mkdirSync(join(folder,'cache'),{recursive:true});chmodSync(join(folder,'cache'),0o777);
+const safeCopy=(source,dest)=>cpSync(source,dest,{recursive:true,filter:p=>!/(?:^|\/)(?:\.env(?:\.[^/]*)?|\.npmrc|node_modules|\.git)(?:\/|$)/.test(p)});
+safeCopy(join(root,'supabase','functions'),join(folder,'source','supabase','functions'));
+safeCopy(join(root,'shared'),join(folder,'source','shared'));
+const report={image,production:false,hostedDeploy:false,functions:[]};
+try{
+  for(const slug of selected){
+    const result=spawnSync('docker',['run','--rm','--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
+      '-e','DENO_NO_PACKAGE_JSON=1','-e','DENO_DIR=/cache',
+      '-v',`${folder}/source:/work:ro`,'-v',`${folder}/out:/out`,'-v',`${folder}/cache:/cache`,'-w','/work',image,
+      'bundle','--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
+      {encoding:'utf8',timeout:240_000,maxBuffer:2*1024*1024});
+    let row;
+    if(result.status!==0){
+      // No source, arbitrary URLs or environment values in the shared report.
+      const log=result.stderr??'';
+      row={slug,ok:false,exit:result.status,error:result.error?.code??(/Module not found/i.test(log)?'module_not_found':/checksum|integrity/i.test(log)?'dependency_integrity':'bundle_failed')};
+    }else{
+      const bytes=readFileSync(join(folder,'out','output.eszip'));
+      const compressed=Buffer.concat([Buffer.from('EZBR'),brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:6}})]);
+      row={slug,ok:true,eszipBytes:bytes.length,uploadBytes:compressed.length,sha256:createHash('sha256').update(compressed).digest('hex')};
+    }
+    report.functions.push(row);console.log(JSON.stringify(row));
+    mkdirSync(resolve(output,'..'),{recursive:true});writeFileSync(output,JSON.stringify(report,null,2)+'\n');
+    rmSync(join(folder,'out','output.eszip'),{force:true});
+  }
+}finally{rmSync(folder,{recursive:true,force:true});}
+if(report.functions.some(r=>!r.ok))process.exitCode=1;

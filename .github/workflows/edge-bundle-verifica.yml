@@ -1,0 +1,36 @@
+name: Edge bundle / isolated size verification
+on:
+  push:
+    tags: [verify-edge-bundle-*]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Real ESZIP / ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: documents
+            functions: genera-verbale-sal-sub genera-pos generate-quote-pdf generate-native-pdf
+          - group: other-generators
+            functions: bgn-genera-pdf cad-leggi-commessa fish-webhook
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Bundle only; no Supabase credentials or hosted requests
+        run: node scripts/qa-edge-bundle-budget.mjs work/bundle-${{ matrix.group }}.json ${{ matrix.functions }}
+      - name: Save controlled bundle measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-bundle-${{ matrix.group }}-${{ github.sha }}
+          path: work/bundle-${{ matrix.group }}.json
+          if-no-files-found: error
+          retention-days: 7
