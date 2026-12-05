@@ -79,6 +79,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify bounded diagnostics
-        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner scripts.tests.test_email_migration_diagnostics
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner scripts.tests.test_email_migration_diagnostics scripts.tests.test_billing_migration_diagnostics
       - name: Replay canonical history, Auth, Storage and native financial contracts
         run: python3 scripts/test-commercial-financial-activation.py
