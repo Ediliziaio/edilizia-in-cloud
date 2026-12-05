@@ -25,6 +25,8 @@ class BillingDiagnostics(unittest.TestCase):
         self.assertIn("SET statement_timeout='5s'", query)
         self.assertIn('LIMIT 25', query)
         self.assertIn('pg_catalog.md5(p.prosrc)', query)
+        self.assertIn('WHERE c.depth<2', query)
+        self.assertNotIn('private.fattura_rpc_implementazioni(', query)
         for forbidden in ["'body',", 'p.prosrc AS', 'proacl::text', 'public.profiles', 'staff_permissions']:
             self.assertNotIn(forbidden, query)
 
@@ -37,6 +39,15 @@ class BillingDiagnostics(unittest.TestCase):
                      'ERROR: Fiscal content guard drift SECRET', 'ERROR: private SQL SECRET',
                      'ERROR: Fiscal evidence predicate drift: not a hash']:
             self.assertEqual(guard_diagnostics(line), {})
+
+    def test_native_discovery_errors_identify_only_the_known_stage(self):
+        for prefix, stage in [('RPC non registrata e non diretta', 'unregistered'),
+                              ('Registro RPC incompatibile', 'registry'),
+                              ('Confine RPC inatteso', 'boundary'),
+                              ('Firma o privilegi RPC incompatibili', 'signature')]:
+            line = 'ERROR: 55000: '+prefix+': public.documento_fattura_mai_uscita(public.documenti_fiscali)'
+            self.assertEqual(guard_diagnostics(line), dict(reason='billing_native_dependency_drift', guard_stage='discovery_'+stage))
+            self.assertEqual(guard_diagnostics('CONTEXT: '+line), {})
 
 
 if __name__ == '__main__':
