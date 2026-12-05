@@ -1,6 +1,6 @@
 # Implementazione autorizzazioni per azione — contratto di lavoro
 
-Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`; base di audit de6a0225f, ultimo upstream main integrato 2d7b22cb5. Tutti i checkpoint e le CI successive restano sul solo candidato.
+Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`; base di audit de6a0225f, ultimo upstream main integrato b3c38d950. Checkpoint integrato 4d28c3050; CI di verifica 47527972355. Nessuna distribuzione o nuova migrazione applicata alla produzione.
 
 ## Invarianti
 
@@ -23,7 +23,7 @@ Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`;
 
 ## Enforcement: decisioni tecniche da rispettare
 
-- I primitivi legacy (`has_permission`, `has_permission_for_company`, `aziende_con_permesso` e relativi derivati) devono usare un envelope di lettura coerente con gli override quando presenti. Le alternative delle vecchie policy mantengono i propri legami con oggetti/assegnazioni; non vanno appiattite in un generico OR di moduli.
+- I collegamenti per risorsa applicano gli override alle superfici effettive conservando i primitivi legacy (`has_permission`, `has_permission_for_company`, `aziende_con_permesso` e relativi derivati). Le alternative delle vecchie policy mantengono i propri legami con oggetti/assegnazioni; non vanno appiattite in un generico OR di moduli. Una riscrittura generale dei primitivi o del resolver commerciale resta fuori da questo rilascio.
 - La separazione create/update/delete richiede guardie per operazione e collegamenti UI specifici. Un vecchio `can_edit_*` usato per più azioni non è sufficiente.
 - I permessi positivi su una risorsa autonoma (es. sedi) non devono concedere automaticamente l'intera vecchia area di configurazione. Il nuovo percorso va limitato alla risorsa e agli ambiti supportati.
 - Le policy nuove non possono disattivare privacy/tenant/stato nelle condizioni esistenti. Le nuove concessioni non diventano una scorciatoia per le caselle private o per i dati di un'altra azienda.
@@ -36,6 +36,11 @@ Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`;
 - L'Area Campo ha contratti distinti dall'ufficio e dal CRM. Le fasi assegnate, il coordinamento dell'intera commessa e gli incarichi generali non sono la stessa autorizzazione.
 
 ## Baseline/evidenze
+
+- Nuova lettura anonima del 5 dicembre: 250 righe permessi, 194 utenti, 39 aziende, 120 configurazioni, quattro configurazioni Vulcano e una comprendente Federica. I 115 valori attesi per configurazione provengono dal mapper originale de6a0225f. Gli otto test sulle coorti del 4 e 5 dicembre passano: mappa invariata, nuovi metadati nulli equivalenti, distinzione vista/modifica senza regressioni, bozza senza scritture, costi derivati di Federica conservati. Sono confronti su configurazioni e prove sintetiche, non accessi o modifiche agli account reali.
+- Il checkpoint ac07ec64b ha superato la ricostruzione integrale di 6.800 migrazioni e 74 fondazioni Storage, con Auth, RLS e catene native di ordini, prima nota ed email. TypeScript completo e build sono passati. La CI completa ha segnalato anche due adattatori di test email non aggiornati: corretti in 4d28c3050 mantenendo le verifiche di idempotenza e recapito. La copertura delle funzionalità rimane un requisito distinto dal replay riuscito.
+- 4d28c3050 aggiunge controllo IMAP nativo e relativa prova canonica; 62 test focalizzati passano. Dieci prove Deno eseguono i veri handler email con SDK reale e trasporto HTTP sintetico: revoca prima della presa in carico e prima dei provider Gmail/Outlook/IMAP, sincronizzazione manuale negata/non verificabile e proprietà cambiata, senza invii o scritture remote.
+- Coordinamento del 5 dicembre: tre agenti autorizzati dall'utente, con proprietà separate di ordini, finanza ed email. Root conserva l'esclusiva su indice Git, integrazione, registro dei contratti, CI e rilascio. Nessuna readiness dichiarata solo perché esistono codice o checkbox.
 
 - Audit precedente: 120 configurazioni / 250 righe permessi, caso Federica Vulcano, 115 capacità e 3993 confronti editor. Devono essere riletti prima del rilascio, non usati come unica certificazione del nuovo motore.
 - Schema live (sola metadata): 1544 tabelle, 154 viste; 849 tabelle/viste consumate dal codice UI. File di inventario in `/Users/andriciuc/outputs/implementazione-permessi-20261203`.
