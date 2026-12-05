@@ -1548,6 +1548,7 @@ jobs:
           src/test/logic/actionPermissionsOrderDelegation.test.ts
           src/test/logic/actionPermissionsOrderRelated.test.ts
           src/test/logic/actionPermissionsOrderRelatedAccess.test.ts
+          src/test/logic/actionPermissionsOrderGenericRead.test.ts
           src/test/ui/orderPaymentStatusAuthorization.test.tsx
           src/test/logic/actionPermissionsNativeFixtureColumns.test.ts
           src/test/logic/actionPermissionsLedger.test.ts

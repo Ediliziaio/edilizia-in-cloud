@@ -10,6 +10,7 @@ import {
   editActions,
   orderConsultationIssues,
   ledgerConsultationIssues,
+  variationEditIssues,
 } from "../../../shared/authorization/editor";
 import type { ActionBinding } from "../../../shared/authorization/types";
 const binding: ActionBinding = {
@@ -172,4 +173,28 @@ it("keeps ledger inheritance intact and requires consultation for deliberate new
     "can_view_prima_nota.2",
     "can_view_prima_nota.4",
   ]);
+});
+it("keeps status and variation prerequisites explicit without replacing native editing with a header grant", () => {
+  const before = parseActionPolicy(null);
+  const after = parseActionPolicy({
+    version: 1,
+    actions: {
+      "can_view_order_payment_status.1": {
+        decision: "allow",
+        scope: "company",
+      },
+      "can_approve_variations.2": { decision: "allow", scope: "company" },
+      "can_view_orders.3": { decision: "allow", scope: "company" },
+    },
+  });
+  expect(orderConsultationIssues(before, after, false)).toEqual([
+    "can_view_orders.3",
+    "can_view_order_payment_status.1",
+    "can_approve_variations.2",
+  ]);
+  expect(variationEditIssues(before, after, false)).toEqual([
+    "can_approve_variations.2",
+  ]);
+  expect(variationEditIssues(before, after, true)).toEqual([]);
+  expect(variationEditIssues(after, after, false)).toEqual([]);
 });

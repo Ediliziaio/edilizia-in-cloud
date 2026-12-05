@@ -49,8 +49,8 @@ describe("actual sender and DNS route guards",()=>{
  it("retains every inherited route decision from both independent current cohorts",()=>{
   for(const cohort of[current,currentToday])for(const sample of cohort.cases){
    const p={...mapDbRowToPermissions(sample.permissions),isLoading:false,isAdmin:false};
-   expect(canEnterEmailPreferences(p),sample.sample).toBe(p.canViewMarketingEmail);
-   expect(canEnterEmailDomain(p),sample.sample).toBe(p.canViewMarketingEmail);
+   expect(canEnterEmailPreferences(p),String(sample.sample)).toBe(p.canViewMarketingEmail);
+   expect(canEnterEmailDomain(p),String(sample.sample)).toBe(p.canViewMarketingEmail);
   }
  });
  it.each(["email_caselle.4","email_caselle.5"])("keeps menu, hub and search consistent for %s without marketing",(action)=>{

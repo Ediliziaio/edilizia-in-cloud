@@ -71,7 +71,9 @@ beforeAll(async () => {
   const oid = await scalar("SELECT 'public.commessa_stato_incassi(uuid)'::regprocedure::oid");
   await db.exec(statusDefinition.replace("public.commessa_stato_incassi(", `private.commercial_raw_rpc_${oid}(`));
   await db.exec(statusDefinition.replace("public.commessa_stato_incassi(", `private.commercial_rls_rpc_${oid}(`).replace("security definer", "security invoker"));
-  await db.exec(`CREATE OR REPLACE FUNCTION public.commessa_stato_incassi(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER AS $$BEGIN RETURN private.commercial_raw_rpc_${oid}(p_order_id);END$$;GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_${oid}(uuid),private.commercial_rls_rpc_${oid}(uuid) TO authenticated`);
+  await db.exec(`CREATE FUNCTION public.commercial_guard_rpc_${oid}(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN RETURN private.commercial_raw_rpc_${oid}(p_order_id);END$$;
+   CREATE OR REPLACE FUNCTION public.commessa_stato_incassi(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER AS $$BEGIN RETURN public.commercial_guard_rpc_${oid}(p_order_id);END$$;
+   GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_${oid}(uuid),private.commercial_rls_rpc_${oid}(uuid) TO authenticated`);
   const workflow = readFileSync("supabase/migrations/20290701090000_lavoro_extra_accettato_senza_documento.sql", "utf8");
   await db.exec("CREATE OR REPLACE FUNCTION public.variation_workflow_commit" + workflow.split("CREATE OR REPLACE FUNCTION public.variation_workflow_commit")[1]);
   for (const file of ["20290810165000_action_permissions_order_payment_status.sql", "20290810166000_action_permissions_variation_approvals.sql"]) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
@@ -183,4 +185,11 @@ it("keeps metadata unready and finite, and refuses a grant without native editin
   await db.exec("RESET ROLE");await q("UPDATE staff_permissions SET can_edit_orders=false WHERE user_id=$1", [U]);
   await reject("UPDATE staff_permissions SET action_permissions=$1 WHERE user_id=$2", [JSON.stringify({ version: 1, actions: { [approval]: { decision: "allow", scope: "company" } } }), U], "22023");
   expect(await scalar("SELECT scope_options FROM private.authorization_actions WHERE action_id=$1", [evidence])).toEqual(["legacy", "company"]);
+}));
+it("keeps the canonical guard dispatcher unchanged and refuses an incomplete native pair", run(async () => {
+  const oid = await scalar("SELECT 'public.commessa_stato_incassi(uuid)'::regprocedure::oid");
+  expect(await scalar("SELECT prosrc FROM pg_proc WHERE oid='public.commessa_stato_incassi(uuid)'::regprocedure")).toBe(`BEGIN RETURN public.commercial_guard_rpc_${oid}(p_order_id);END`);
+  await db.exec(`DROP FUNCTION private.commercial_rls_rpc_${oid}(uuid)`);
+  const migration = readFileSync("supabase/migrations/20290810165000_action_permissions_order_payment_status.sql", "utf8");
+  await expect(db.exec("DO $native$" + migration.split("DO $native$")[1].split("END $native$;")[0] + "END $native$;")).rejects.toMatchObject({ message: "Rami dello stato incassi commessa incompleti." });
 }));

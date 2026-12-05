@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "La gestione delle varianti richiede anche la modifica completa delle commesse.": "Menaxhimi i varianteve kërkon edhe lejen për ndryshimin e plotë të porosive.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Përdorni seksionet e autorizuara të porosisë për bashkëngjitjet, kontratat dhe preventivat.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Flukset e personalizuara kërkojnë edhe menaxhimin e porosisë. Me vetëm lejen e krijimit, përdorni fluksin Kryesor.",
   "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Aktivizoni shikimin e regjistrit kontabël para se të ruani këto leje.",

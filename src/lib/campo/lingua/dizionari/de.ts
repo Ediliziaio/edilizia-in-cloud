@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "La gestione delle varianti richiede anche la modifica completa delle commesse.": "Die Verwaltung von Änderungen erfordert auch die vollständige Auftragsbearbeitung.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Nutzen Sie die freigegebenen Auftragsbereiche für Anhänge, Verträge und Mengenermittlungen.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Eigene Pipelines erfordern auch die Auftragsverwaltung. Mit alleiniger Erstellberechtigung nutzen Sie die Hauptpipeline.",
   "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Aktivieren Sie die Journalansicht, bevor Sie diese Berechtigungen speichern.",

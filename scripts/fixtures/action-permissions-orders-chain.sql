@@ -503,6 +503,42 @@ END $consultation_denied$;
 RESET ROLE;
 ROLLBACK TO independent_consultation;
 RELEASE independent_consultation;
+SAVEPOINT generic_consultation_keeps_financial_source;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.1';
+UPDATE public.staff_permissions SET can_view_prima_nota=true,
+ action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"deny","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+INSERT INTO public.prima_nota_gruppi(id,company_id,direction,descrizione,importo,entry_date,created_by)
+ VALUES('af210000-0000-4000-a000-000000000090','af210000-0000-4000-a000-000000000001','entrata','Order source remains native',10,'2026-01-03','af210000-0000-4000-a000-000000000010');
+INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,direction,description,amount,entry_date,order_id,is_auto,created_by)
+ VALUES('af210000-0000-4000-a000-000000000091','af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000090','entrata','Native financial order source',10,'2026-01-03','af210000-0000-4000-a000-000000000030',false,'af210000-0000-4000-a000-000000000010');
+SET LOCAL ROLE authenticated;
+DO $generic_read_and_source$
+DECLARE c constant uuid:='af210000-0000-4000-a000-000000000001';
+ o constant uuid:='af210000-0000-4000-a000-000000000030';g constant uuid:='af210000-0000-4000-a000-000000000090';
+ exposed boolean:=false;bootstrap jsonb;
+BEGIN
+ -- This actor retains all native view/amount/cost flags. A module denial
+ -- must not be bypassed by the owner path through a previously known ID.
+ BEGIN SELECT EXISTS(SELECT 1 FROM public.economia_commesse(ARRAY[o])) INTO exposed;
+ EXCEPTION WHEN insufficient_privilege THEN exposed:=false;END;
+ IF exposed THEN RAISE EXCEPTION 'Generic economic gateway bypassed explicit order consultation denial';END IF;
+ BEGIN SELECT EXISTS(SELECT 1 FROM public.v_ordine_marginalita WHERE id=o) INTO exposed;
+ EXCEPTION WHEN insufficient_privilege THEN exposed:=false;END;
+ IF exposed THEN RAISE EXCEPTION 'Generic economic projection bypassed explicit order consultation denial';END IF;
+ BEGIN bootstrap:=public.scheda_commessa(o,c,true,false);EXCEPTION WHEN insufficient_privilege THEN bootstrap:=NULL;END;
+ IF bootstrap IS NOT NULL THEN RAISE EXCEPTION 'Full economic detail bootstrap bypassed consultation denial';END IF;
+ IF NOT private.office_visible_order(o) THEN RAISE EXCEPTION 'Order workspace denial altered the native source predicate';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.prima_nota_entries WHERE id='af210000-0000-4000-a000-000000000091') THEN
+  RAISE EXCEPTION 'Order workspace denial hid a separately authorized native ledger source';END IF;
+ IF public.authorization_ledger_group_reversal_access(ARRAY[g])->g::text->>'allowed'<>'true' THEN
+  RAISE EXCEPTION 'Order workspace denial revoked native source-authorized reversal';END IF;
+ IF public.authorization_ledger_reverse_group(g,'Authorized source remains independent')<>1 THEN
+  RAISE EXCEPTION 'Authorized native source reversal failed after order consultation denial';END IF;
+END $generic_read_and_source$;
+RESET ROLE;
+ROLLBACK TO generic_consultation_keeps_financial_source;
+RELEASE generic_consultation_keeps_financial_source;
 DO $unchanged$
 BEGIN
  IF (SELECT internal_notes FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'Inherited native save'

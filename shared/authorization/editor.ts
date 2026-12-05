@@ -71,7 +71,29 @@ export const ORDER_CONSULTATION_DEPENDENTS = new Set([
   "can_view_orders.5",
   "can_view_orders.6",
   "can_delete_orders.1",
+  "can_view_order_payment_status.1",
+  "can_approve_variations.1",
+  "can_approve_variations.2",
 ]);
+export function variationEditIssues(
+  before: ActionPolicy,
+  after: ActionPolicy,
+  nativeEdit: boolean | undefined,
+  nativeEditChanged = false,
+): string[] {
+  if (nativeEdit !== false) return [];
+  const readChanged = !sameRule(
+    before.actions["can_view_orders.1"],
+    after.actions["can_view_orders.1"],
+  );
+  return ["can_approve_variations.1", "can_approve_variations.2"].filter(
+    (id) =>
+      after.actions[id]?.decision === "allow" &&
+      (nativeEditChanged ||
+        readChanged ||
+        !sameRule(before.actions[id], after.actions[id])),
+  );
+}
 export function orderConsultationIssues(
   before: ActionPolicy,
   after: ActionPolicy,

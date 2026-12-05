@@ -10,7 +10,7 @@ const rule = async (edit = "allow", extra: Record<string, { decision: string; sc
   await db.exec("RESET ROLE");await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id LIKE 'can_view_prima_nota.%'");
   await q("UPDATE public.staff_permissions SET can_view_prima_nota=false,action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3", [JSON.stringify({ version: 1, actions: { "can_view_prima_nota.1": { decision: "allow", scope: "company" }, "can_view_prima_nota.2": { decision: "deny", scope: "company" }, "can_view_prima_nota.3": { decision: edit, scope: "company" }, ...extra } }), U, A]);await actor();
 };
-const before = { order_id: null, notes: "Original", attachment_url: null };
+const before: { order_id: string | null; notes: string | null; attachment_url: string | null } = { order_id: null, notes: "Original", attachment_url: null };
 const update = (patch: Record<string, unknown>, expected = before) => q("SELECT public.authorization_ledger_links($1,$2,$3) result", [E, JSON.stringify(expected), JSON.stringify(patch)]);
 const run = (fn: () => Promise<void>) => async () => { await db.exec("RESET ROLE;BEGIN");try { await fn(); } finally { await db.exec("ROLLBACK;RESET ROLE"); } };
 const rejected = async (operation: () => Promise<unknown>, code = "42501") => {

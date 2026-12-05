@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import ts from "typescript";
 
 /**
  * Quando l'app manda un documento a qualcuno, deve mandare IL documento.
@@ -37,9 +38,23 @@ describe("Il registro degli invii dice se c'era un allegato", () => {
     // invio riuscito: cinque strade, un solo insieme di metadati.
     const righe = s.match(/\.\.\.metaRegistro/g) ?? [];
     expect(righe.length).toBeGreaterThanOrEqual(7);
-    // Nessun punto di registro è rimasto sui metadati nudi del chiamante.
-    const puntiNudi = s.match(/metadata:\s*\{[^}]*\.\.\.args\.metadata/g) ?? [];
-    expect(puntiNudi).toEqual([]);
+    // L'arricchimento commerciale dell'input precede il formatter. Controlliamo
+    // gli effettivi punti di scrittura del registro, senza confonderli con input.
+    const ast=ts.createSourceFile("sendEmailUnified.ts",s,ts.ScriptTarget.Latest,true);
+    const calls:ts.CallExpression[]=[];
+    const visit=(node:ts.Node)=>{
+      if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==="logEmailDelivery")calls.push(node);
+      ts.forEachChild(node,visit);
+    };
+    visit(ast);expect(calls.length).toBeGreaterThanOrEqual(5);
+    for(const call of calls){
+      const payload=call.arguments[1];
+      if(!payload||!ts.isObjectLiteralExpression(payload))throw Error("Registro email senza payload verificabile");
+      const metadata=payload.properties.find((p):p is ts.PropertyAssignment=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==="metadata");
+      expect(metadata,"Ogni riga deve dichiarare i metadati del registro").toBeDefined();
+      expect(metadata!.initializer.getText(ast)).toContain("metaRegistro");
+      expect(metadata!.initializer.getText(ast)).not.toContain("args.metadata");
+    }
   });
 });
 

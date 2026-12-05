@@ -49,6 +49,7 @@ import {
   editActions,
   orderConsultationIssues,
   ledgerConsultationIssues,
+  variationEditIssues,
 } from "../../../shared/authorization/editor";
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type {
@@ -325,7 +326,24 @@ export function AuthorizationWorkspace({
         Object.hasOwn(draft.legacyPatch, "can_view_prima_nota"),
       )
     : [];
-  const consultationIssues = [...orderIssues, ...ledgerIssues];
+  const variationIssues = draft
+    ? variationEditIssues(
+        baseline,
+        draft.policy,
+        management?.mode === "delegate"
+          ? undefined
+          : previewBaseline(draft.source.permissions, draft.legacyPatch)
+              .can_edit_orders,
+        Object.hasOwn(draft.legacyPatch, "can_edit_orders") ||
+          Object.hasOwn(draft.legacyPatch, "can_view_orders") ||
+          Object.hasOwn(draft.legacyPatch, "permessi_dettagliati"),
+      )
+    : [];
+  const consultationIssues = [
+    ...orderIssues,
+    ...ledgerIssues,
+    ...variationIssues,
+  ];
   const rows = useMemo(
     () =>
       AUTHORIZATION_ACTIONS.filter(
@@ -468,6 +486,12 @@ export function AuthorizationWorkspace({
             "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.",
           ),
         );
+      if (variationIssues.length)
+        throw new Error(
+          t(
+            "La gestione delle varianti richiede anche la modifica completa delle commesse.",
+          ),
+        );
       return saveAuthorizationUser(draft.source, draft.legacyPatch, changes);
     },
     onSuccess: async (result) => {
@@ -590,6 +614,20 @@ export function AuthorizationWorkspace({
                 .map((id) => t(AUTHORIZATION_ACTION_BY_ID.get(id)!.label))
                 .join(", ")}
             </span>
+          </AlertDescription>
+        </Alert>
+      )}
+      {variationIssues.length > 0 && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t(
+              "La gestione delle varianti richiede anche la modifica completa delle commesse.",
+            )}
+            {canEditBaseline && (
+              <Button variant="link" onClick={() => setPanel("baseline")}>
+                {t("Dati, limiti e modelli")}
+              </Button>
+            )}
           </AlertDescription>
         </Alert>
       )}

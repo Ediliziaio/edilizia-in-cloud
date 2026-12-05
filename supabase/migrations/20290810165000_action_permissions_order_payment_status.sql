@@ -26,20 +26,23 @@ REVOKE ALL ON FUNCTION private.authorization_order_payment_status_allowed(uuid) 
 GRANT EXECUTE ON FUNCTION private.authorization_order_payment_status_allowed(uuid) TO authenticated,service_role;
 
 DO $native$
-DECLARE entry_oid oid:='public.commessa_stato_incassi(uuid)'::regprocedure;item record;counted integer:=0;changed text;
+DECLARE entry_oid oid:='public.commessa_stato_incassi(uuid)'::regprocedure;item record;counted integer:=0;clones integer;changed text;
  anchor text:='coalesce((rights->>''payments'')::boolean,false)';
 BEGIN
- FOR item IN SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid) AS definition FROM pg_proc p
-  WHERE p.oid=entry_oid OR(p.pronamespace='private'::regnamespace
+ SELECT count(*) INTO clones FROM pg_proc p WHERE p.pronamespace='private'::regnamespace
+  AND p.proname=ANY(ARRAY['commercial_raw_rpc_'||entry_oid::text,'commercial_rls_rpc_'||entry_oid::text]);
+ IF clones NOT IN(0,2) THEN RAISE EXCEPTION 'Rami dello stato incassi commessa incompleti.';END IF;
+ FOR item IN SELECT p.oid,p.proname,p.prosecdef,p.prosrc,pg_get_functiondef(p.oid) AS definition FROM pg_proc p
+  WHERE(p.oid=entry_oid AND clones=0) OR(p.pronamespace='private'::regnamespace
    AND p.proname=ANY(ARRAY['commercial_raw_rpc_'||entry_oid::text,'commercial_rls_rpc_'||entry_oid::text])) LOOP
-  IF item.oid=entry_oid AND item.prosrc LIKE '%private.commercial_raw_rpc_%' THEN CONTINUE;END IF;
-  IF md5(item.prosrc)<>'fe5ac280449f8bc0b1e7b13f33fb5e77'
+  IF item.prosecdef IS DISTINCT FROM(item.proname<>'commercial_rls_rpc_'||entry_oid::text)
+   OR md5(item.prosrc)<>'fe5ac280449f8bc0b1e7b13f33fb5e77'
    OR(length(item.prosrc)-length(replace(item.prosrc,anchor,'')))/length(anchor)<>1 THEN
    RAISE EXCEPTION 'Sorgente dello stato incassi commessa cambiata.';END IF;
   changed:=replace(item.prosrc,anchor,'private.authorization_order_payment_status_allowed(p_order_id)');
   EXECUTE replace(item.definition,item.prosrc,changed);counted:=counted+1;
  END LOOP;
- IF counted NOT IN(1,2) THEN RAISE EXCEPTION 'Rami dello stato incassi commessa non verificati.';END IF;
+ IF counted<>(CASE WHEN clones=0 THEN 1 ELSE 2 END) THEN RAISE EXCEPTION 'Rami dello stato incassi commessa non verificati.';END IF;
 END $native$;
 
 CREATE FUNCTION private.authorization_order_payment_status_delegate(_company uuid,_scope text)

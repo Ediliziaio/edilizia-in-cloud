@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "La gestione delle varianti richiede anche la modifica completa delle commesse.": "La gestión de variantes también requiere permiso para modificar completamente los pedidos.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Utiliza las secciones autorizadas del pedido para adjuntos, contratos y mediciones.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Las canalizaciones personalizadas requieren gestionar el pedido. Con permiso de creación solamente, utiliza la canalización Principal.",
   "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Activa la consulta del diario contable antes de guardar estos permisos.",

@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "La gestione delle varianti richiede anche la modifica completa delle commesse.": "La gestion des variantes nécessite aussi l’autorisation de modifier entièrement les commandes.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Utilisez les sections autorisées de la commande pour les pièces jointes, contrats et métrés.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Les pipelines personnalisés nécessitent aussi l’autorisation de gérer la commande. Avec la seule autorisation de création, utilisez le pipeline Principal.",
   "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Activez la consultation du journal comptable avant d’enregistrer ces autorisations.",

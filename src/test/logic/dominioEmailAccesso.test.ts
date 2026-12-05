@@ -56,3 +56,56 @@ describe("Autorizzazione dominio email multi-azienda", () => {
     await expect(prepara({utente:false}).run()).rejects.toThrow("Unauthorized");
   });
 });
+
+/** Real verification and auto-link bodies, no provider connection. */
+async function verificaMittente(manageSender?: boolean, selected: string | null = null) {
+  const {canaliDaCollegare}=await import("../../../supabase/functions/_shared/dominioEmailAzienda");
+  const file=ts.createSourceFile("index.ts",readFileSync("supabase/functions/manage-email-domain/index.ts","utf8"),ts.ScriptTarget.Latest,true);
+  const functions=["actionVerifyDomain","collegaComeMittente"].map(name=>{
+    const fn=file.statements.find((s):s is ts.FunctionDeclaration=>ts.isFunctionDeclaration(s)&&s.name?.text===name);
+    if(!fn)throw Error("Native domain function missing: "+name);return fn.getText(file);
+  });
+  let row:Record<string,unknown>={id:"domain",company_id:"company",domain:"azienda.example",is_active:false,ee_spf_verified:false,ee_dkim_verified:false,verification_attempts:0};
+  const writes:Array<{table:string;patch:Record<string,unknown>;filters:Array<[string,unknown]>}>=[];
+  const reads:string[]=[];
+  const admin={from:(table:string)=>{
+    let patch:Record<string,unknown>|null=null;const filters:Array<[string,unknown]>=[];
+    const result=()=>{
+      if(table==="company_email_domains"){
+        if(patch){row={...row,...patch};writes.push({table,patch,filters});}
+        return {data:row,error:null};
+      }
+      if(patch){writes.push({table,patch,filters});return {data:[{company_id:"company"}],error:null};}
+      reads.push(table);return {data:{company_id:"company",marketing_domain_id:selected,transactional_domain_id:null},error:null};
+    };
+    const q={select:()=>q,eq:(key:string,value:unknown)=>{filters.push([key,value]);return q;},is:(key:string,value:unknown)=>{filters.push([key,value]);return q;},update:(value:Record<string,unknown>)=>{patch=value;return q;},insert:(value:Record<string,unknown>)=>{patch=value;return q;},maybeSingle:async()=>result(),single:async()=>result(),then:(resolve:(value:unknown)=>unknown)=>Promise.resolve(result()).then(resolve)};
+    return q;
+  }};
+  const context=vm.createContext({console,canaliDaCollegare,COLONNA_MITTENTE:{marketing:"marketing_domain_id",transactional:"transactional_domain_id"},enforceRateLimit:async()=>{},leggiChiaveMarketing:async()=>"synthetic",eeVerifyDomain:async()=>({spf:true,dkim:true,tracking:true}),eeAddDomain:async()=>{},dominioSconosciutoAlProvider:()=>false,buildDnsRecords:()=>[],spfDaMostrare:async()=>null,conDiagnosi:async(records:unknown)=>records});
+  vm.runInContext(ts.transpileModule(functions.join("\n")+"\nglobalThis.verify=actionVerifyDomain;",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+  const response=await context.verify(admin,"company","azienda.example",manageSender) as {collegati:string[];domain_row:{is_active:boolean}};
+  return {response,writes,reads};
+}
+
+describe("Verifica DNS e autorità distinta sul mittente",()=>{
+ it("mantiene l'auto-collegamento legacy al marketing senza cambiare il transazionale",async()=>{
+  const {response,writes}=await verificaMittente();
+  expect([...response.collegati]).toEqual(["marketing"]);
+  expect(response.domain_row.is_active).toBe(true);
+  const sender=writes.filter(w=>w.table==="company_email_preferences");
+  expect(sender).toHaveLength(1);
+  expect(sender[0]).toMatchObject({patch:{marketing_domain_id:"domain"},filters:[["company_id","company"],["marketing_domain_id",null]]});
+  expect(sender[0].patch).not.toHaveProperty("transactional_domain_id");
+ });
+ it("il diniego dell'azione mittente conserva la verifica DNS ma non legge/scrive preferenze",async()=>{
+  const {response,writes,reads}=await verificaMittente(false);
+  expect(response.domain_row.is_active).toBe(true);expect([...response.collegati]).toEqual([]);
+  expect(writes.some(w=>w.table==="company_email_preferences")).toBe(false);
+  expect(reads).not.toContain("company_email_preferences");
+ });
+ it("non sovrascrive un mittente già scelto neppure con entrambe le autorità",async()=>{
+  const {response,writes}=await verificaMittente(true,"previous-domain");
+  expect([...response.collegati]).toEqual([]);
+  expect(writes.some(w=>w.table==="company_email_preferences")).toBe(false);
+ });
+});

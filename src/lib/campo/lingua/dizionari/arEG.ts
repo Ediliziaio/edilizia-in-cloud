@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "La gestione delle varianti richiede anche la modifica completa delle commesse.": "إدارة التعديلات بتحتاج كمان صلاحية تعديل الطلبات بالكامل.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "استخدم الأقسام المسموح بيها في الطلب للمرفقات والعقود وجداول الكميات.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "المسارات المخصصة بتحتاج كمان صلاحية إدارة الطلب. لو معاك صلاحية الإنشاء بس، استخدم المسار الرئيسي.",
   "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "فعّل عرض دفتر اليومية قبل حفظ الصلاحيات دي.",

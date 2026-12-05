@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "La gestione delle varianti richiede anche la modifica completa delle commesse.": "Variation management also requires full order editing permission.",
   "Per allegati, contratti e computi usa le rispettive sezioni autorizzate della commessa.": "Use the order’s authorized sections for attachments, contracts and quantity estimates.",
   "Le pipeline personalizzate richiedono anche il permesso di gestire la commessa. Con il solo permesso di creazione usa la pipeline Principale.": "Custom pipelines also require permission to manage the order. With creation permission alone, use the Main pipeline.",
   "Completa la consultazione della prima nota prima di salvare queste autorizzazioni.": "Enable ledger consultation before saving these permissions.",
