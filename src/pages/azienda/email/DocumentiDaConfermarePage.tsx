@@ -1,3 +1,4 @@
+import {useEmailConfirmationAccess} from "@/hooks/useEmailConfirmationAccess";
 /**
  * /azienda/email/documenti — i documenti che l'AI ha letto dagli allegati delle email e che
  * aspettano una persona. Ci si arriva dal numero in home (Attività e Panoramica operativa) e
@@ -14,8 +15,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function DocumentiDaConfermarePage() {
   const t = useT();
+  const access=useEmailConfirmationAccess();
   const { effectiveCompany } = useAuth();
   const numero = useDocumentiDaConfermareCount(effectiveCompany?.id);
+  if(!access.company)return <div role="status" className="p-6">{t("Seleziona un’azienda prima di continuare.")}</div>;
+  if(!access.allowed)return <div role="status" className="p-6">{t("Non hai il permesso di consultare questa sezione.")}</div>;
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3">
       <div className="flex items-center gap-2">

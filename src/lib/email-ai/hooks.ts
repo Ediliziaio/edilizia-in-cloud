@@ -1,3 +1,5 @@
+import {useEmailConfirmationAccess} from "@/hooks/useEmailConfirmationAccess";
+import {listEmailConfirmations,setEmailConfirmationStatus,commitEmailConfirmation,discardEmailConfirmations,countEmailConfirmations} from "./confirmationAuthorization";
 import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
 /**
  * MP-EMAIL-AI-01 — Hooks React per chiamare le edge function della cascata.
@@ -489,12 +491,14 @@ export function useEstraiAllegato() {
 }
 
 export function useDocumentiEstrattiPerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-documenti-estratti", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-documenti-estratti", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     // Riconcilia anche letture avviate da un'altra sessione o dal cron rapido.
     refetchInterval: 30_000,
     queryFn: async (): Promise<DocumentoEstratto[]> => {
+      if(access.positive)return listEmailConfirmations<DocumentoEstratto>(access.company,"document",{email:emailId});
       const { data, error } = await sbAny
         .from("email_documento_estratto")
         .select("*")
@@ -507,11 +511,13 @@ export function useDocumentiEstrattiPerEmail(emailId: string | null | undefined)
 }
 
 export function useAggiornaStatoDocumentoEstratto() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "confermato" | "scartato"; email_id?: string }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("document",input.id,input.stato);return input;}
       const patch: Record<string, unknown> = { stato: input.stato };
       if (input.stato === "confermato") {
         const { data: u } = await supabase.auth.getUser();
@@ -551,11 +557,13 @@ export interface DocumentoDaConfermare extends DocumentoEstratto {
 
 /** Le bozze che aspettano una persona, dalla più recente, con l'email da cui vengono. */
 export function useDocumentiDaConfermare(companyId: string | null | undefined, enabled = true) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-documenti-da-confermare", "elenco", companyId],
-    enabled: enabled && !!companyId,
+    queryKey: ["email-documenti-da-confermare", "elenco", companyId, access.key],
+    enabled: access.allowed && enabled && !!companyId,
     staleTime: 30_000,
     queryFn: async (): Promise<DocumentoDaConfermare[]> => {
+      if(access.positive)return listEmailConfirmations<DocumentoDaConfermare>(access.company,"document",{state:"da_confermare",limit:LIMITE_ELENCO});
       const { data, error } = await dbLibero
         .from("email_documento_estratto")
         .select("*, email:email_inbox(thread_id, subject, from_name, from_email, received_at)")
@@ -571,12 +579,14 @@ export function useDocumentiDaConfermare(companyId: string | null | undefined, e
 
 /** Quante bozze di documenti veri (non «altro») aspettano: il numero in home. Chi non è staff email ne vede 0 (lo decide il database). */
 export function useDocumentiDaConfermareCount(companyId: string | null | undefined, enabled = true) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-documenti-da-confermare", "conteggio", companyId],
-    enabled: enabled && !!companyId,
+    queryKey: ["email-documenti-da-confermare", "conteggio", companyId, access.key],
+    enabled: access.allowed && enabled && !!companyId,
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     queryFn: async (): Promise<number> => {
+      if(access.positive)return countEmailConfirmations(access.company);
       const { count, error } = await dbLibero
         .from("email_documento_estratto")
         .select("id", { count: "exact", head: true })
@@ -591,12 +601,14 @@ export function useDocumentiDaConfermareCount(companyId: string | null | undefin
 
 /** Scarta più bozze insieme (per esempio tutti gli «altro»). Tocca solo quelle ancora da confermare. */
 export function useScartaDocumentiEstratti() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ids: string[]): Promise<number> => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
       if (ids.length === 0) return 0;
+      if(access.positive)return discardEmailConfirmations(ids);
       const { error } = await dbLibero
         .from("email_documento_estratto")
         .update({ stato: "scartato" })
@@ -673,10 +685,12 @@ export function useCreaCaricoDdt() {
 }
 
 export function useCarichiDdtPerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-ddt-carichi", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-ddt-carichi", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<DdtCarico[]> => {
+      if(access.positive)return listEmailConfirmations<DdtCarico>(access.company,"load",{email:emailId});
       const { data, error } = await sbAny
         .from("email_ddt_carico")
         .select("*")
@@ -690,10 +704,12 @@ export function useCarichiDdtPerEmail(emailId: string | null | undefined) {
 
 /** I carichi proposti da una bozza: l'elenco unico li mostra sotto la bozza, anche se non ha un'email. */
 export function useCarichiDdtPerDocumento(documentoId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-ddt-carichi", "documento", documentoId],
-    enabled: !!documentoId,
+    queryKey: ["email-ddt-carichi", "documento", documentoId, access.key],
+    enabled: access.allowed && !!documentoId,
     queryFn: async (): Promise<DdtCarico[]> => {
+      if(access.positive)return listEmailConfirmations<DdtCarico>(access.company,"load",{document:documentoId});
       const { data, error } = await dbLibero
         .from("email_ddt_carico")
         .select("*")
@@ -706,6 +722,7 @@ export function useCarichiDdtPerDocumento(documentoId: string | null | undefined
 }
 
 export function useAggiornaStatoCaricoDdt() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
@@ -714,14 +731,19 @@ export function useAggiornaStatoCaricoDdt() {
       if (input.stato === "confermato") {
         // Conferma = carico vero (27/09/2026): ricezione sull'ordine, movimenti
         // e giacenza per gli articoli riconosciuti. Prima cambiava solo lo stato.
-        const { data, error } = await sbAny.rpc("conferma_carico_ddt", { p_carico_id: input.id });
+        const { data, error } = access.positive
+          ? {data:await commitEmailConfirmation("load",input.id),error:null}
+          : await sbAny.rpc("conferma_carico_ddt", { p_carico_id: input.id });
         if (error) throw new Error(error.message);
         const esito = data as { ok: boolean; errore?: string; caricati?: unknown[]; da_abbinare?: unknown[] };
         if (!esito?.ok) throw new Error(esito?.errore ?? "Conferma non riuscita");
         // Il carico è fatto: la bozza del DDT da cui nasce ha esaurito il suo scopo e esce
         // dall'elenco «Documenti da confermare» (altrimenti il numero non scenderebbe mai
         // per i DDT). Non è essenziale: se non riesce, il carico resta confermato.
-        if (input.documento_estratto_id) {
+        if (access.positive && input.documento_estratto_id) {
+          try {await setEmailConfirmationStatus("document",input.documento_estratto_id,"confermato");}
+          catch(error){console.warn("[email-ai] bozza del DDT non segnata come confermata:",error);}
+        } else if (input.documento_estratto_id) {
           const { data: u } = await supabase.auth.getUser();
           const { error: errBozza } = await dbLibero
             .from("email_documento_estratto")
@@ -732,6 +754,7 @@ export function useAggiornaStatoCaricoDdt() {
         }
         return { ...input, caricati: esito.caricati?.length ?? 0, daAbbinare: esito.da_abbinare?.length ?? 0 };
       }
+      if(access.positive){await setEmailConfirmationStatus("load",input.id,input.stato);return{...input,caricati:0,daAbbinare:0};}
       const patch: Record<string, unknown> = { stato: input.stato };
       const { error } = await sbAny.from("email_ddt_carico").update(patch).eq("id", input.id);
       if (error) throw error;
@@ -849,10 +872,12 @@ export function useApriOpportunita() {
 }
 
 export function useOpportunitaBozzePerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-opportunita-bozze", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-opportunita-bozze", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<OpportunitaBozza[]> => {
+      if(access.positive)return listEmailConfirmations<OpportunitaBozza>(access.company,"opportunity",{email:emailId});
       const { data, error } = await sbAny
         .from("email_opportunita_bozza")
         .select("*")
@@ -865,11 +890,13 @@ export function useOpportunitaBozzePerEmail(emailId: string | null | undefined) 
 }
 
 export function useAggiornaStatoOpportunita() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "aperta" | "scartata"; email_id?: string }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("opportunity",input.id,input.stato);return input;}
       const patch: Record<string, unknown> = { stato: input.stato };
       if (input.stato === "aperta") {
         const { data: u } = await supabase.auth.getUser();
@@ -931,10 +958,12 @@ export function useRilevaScadenza() {
 }
 
 export function useScadenzeBozzePerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-scadenze-bozze", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-scadenze-bozze", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<ScadenzaBozza[]> => {
+      if(access.positive)return listEmailConfirmations<ScadenzaBozza>(access.company,"deadline",{email:emailId});
       const { data, error } = await sbAny
         .from("email_scadenza_bozza").select("*").eq("email_id", emailId as string).order("created_at", { ascending: false });
       if (error) throw error;
@@ -945,10 +974,12 @@ export function useScadenzeBozzePerEmail(emailId: string | null | undefined) {
 
 /** Le scadenze rilevate da una bozza: l'elenco unico le mostra sotto la bozza, anche se non ha un'email. */
 export function useScadenzeBozzePerDocumento(documentoId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-scadenze-bozze", "documento", documentoId],
-    enabled: !!documentoId,
+    queryKey: ["email-scadenze-bozze", "documento", documentoId, access.key],
+    enabled: access.allowed && !!documentoId,
     queryFn: async (): Promise<ScadenzaBozza[]> => {
+      if(access.positive)return listEmailConfirmations<ScadenzaBozza>(access.company,"deadline",{document:documentoId});
       const { data, error } = await dbLibero
         .from("email_scadenza_bozza").select("*").eq("documento_estratto_id", documentoId as string).order("created_at", { ascending: false });
       if (error) throw error;
@@ -975,11 +1006,13 @@ export function useScadenzeBozzeDaRegistrare(companyId: string | null | undefine
 }
 
 export function useConfermaScadenza() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; email_id?: string }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){const result=await commitEmailConfirmation("deadline",input.id);return{id:input.id,scadenza_id:result.scadenza_id as string};}
       const { data, error } = await (supabase.rpc as any)("email_scadenza_conferma", { p_bozza_id: input.id });
       if (error) throw error;
       return { id: input.id, scadenza_id: data as string };
@@ -996,11 +1029,13 @@ export function useConfermaScadenza() {
 }
 
 export function useScartaScadenza() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; email_id?: string }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("deadline",input.id,"scartata");return input;}
       const { error } = await sbAny.from("email_scadenza_bozza").update({ stato: "scartata" }).eq("id", input.id);
       if (error) throw error;
       return input;
@@ -1149,10 +1184,12 @@ export function useRilevaEvento() {
 }
 
 export function useEventiBozzePerEmail(emailId: string | null | undefined) {
+  const access=useEmailConfirmationAccess();
   return useQuery({
-    queryKey: ["email-eventi-bozze", emailId],
-    enabled: !!emailId,
+    queryKey: ["email-eventi-bozze", emailId, access.key],
+    enabled: access.allowed && !!emailId,
     queryFn: async (): Promise<EventoBozza[]> => {
+      if(access.positive)return listEmailConfirmations<EventoBozza>(access.company,"event",{email:emailId});
       const { data, error } = await sbAny
         .from("email_evento_bozza").select("*").eq("email_id", emailId as string).order("created_at", { ascending: false });
       if (error) throw error;
@@ -1162,11 +1199,13 @@ export function useEventiBozzePerEmail(emailId: string | null | undefined) {
 }
 
 export function useAggiornaStatoEvento() {
+  const access=useEmailConfirmationAccess();
   const canAct = useNativeEmailAction("email_operativa.10");
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; stato: "aggiunto" | "scartato"; email_id?: string }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
+      if(access.positive){await setEmailConfirmationStatus("event",input.id,input.stato);return input;}
       const patch: Record<string, unknown> = { stato: input.stato };
       if (input.stato === "aggiunto") {
         const { data: u } = await supabase.auth.getUser();

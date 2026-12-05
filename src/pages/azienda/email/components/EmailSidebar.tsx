@@ -421,7 +421,7 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
           <SyncStatusPanel connections={connections} settingsPath={settingsPath} />
         )}
 
-        {aiSettingsPath && <Link
+        {aiSettingsPath && emailAccess.rules && <Link
           to={aiSettingsPath}
           className="block rounded-2xl border border-orange-100 bg-orange-50/70 p-3 transition-colors hover:bg-orange-100/70"
           title={t("Apprendimento e regole di instradamento")}

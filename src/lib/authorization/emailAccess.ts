@@ -37,6 +37,18 @@ export function canEnterEmailDelivery(p:Permissions):boolean {
   const rule=p.actionPolicy?.actions["email_caselle.6"];
   return rule?.decision!=="deny" && (p.canViewMarketingEmail || rule?.decision==="allow");
 }
+export function canEnterEmailConfirmations(p:Permissions):boolean {
+ if(p.actionPolicyInvalid)return false;
+ if(p.isAdmin)return p.canViewMarketingEmail;
+ const rule=p.actionPolicy?.actions[EMAIL_ACTIONS.confirmDocument];
+ return rule?.decision!=="deny"&&(p.canViewMarketingEmail||rule?.decision==="allow");
+}
+export function canEnterEmailRules(p:Permissions):boolean {
+ if(p.actionPolicyInvalid)return false;
+ if(p.isAdmin)return p.canViewMarketingEmail;
+ const rule=p.actionPolicy?.actions[EMAIL_ACTIONS.rules];
+ return rule?.decision!=="deny"&&(p.canViewMarketingEmail||rule?.decision==="allow");
+}
 /** Personal mail is not disabled by the company's financial read-only switch.
  * Document confirmation has its existing read-only restriction. */
 export function emailAuthorization(

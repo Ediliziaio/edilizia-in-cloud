@@ -1,3 +1,4 @@
+import {canEnterEmailConfirmations} from "@/lib/authorization/emailAccess";
 /**
  * Il numero dei documenti da confermare, in una riga, nella home da telefono (Attività).
  * Senza niente da confermare, o per chi non può vedere le email, non occupa posto.
@@ -15,7 +16,7 @@ import { PASTIGLIA_DA_SISTEMARE } from "@/components/campo/CantieriTecniciLink";
 export function DocumentiDaConfermareBox({ compatto = false }: { compatto?: boolean } = {}) {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const puoVedereLeEmail = !!usePermissions().canViewMarketingEmail;
+  const puoVedereLeEmail = canEnterEmailConfirmations(usePermissions());
   const numero = useDocumentiDaConfermareCount(effectiveCompany?.id, puoVedereLeEmail);
   if (!puoVedereLeEmail || !numero.data) return null;
   if (compatto) return (

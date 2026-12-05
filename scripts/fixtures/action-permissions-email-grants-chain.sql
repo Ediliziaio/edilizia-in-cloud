@@ -31,8 +31,10 @@ INSERT INTO public.email_threads(id,company_id,user_id,subject_normalized) VALUE
 INSERT INTO public.email_inbox(id,company_id,user_id,oauth_connection_id,thread_id,from_email,to_email,subject,raw_text,received_at,mailbox_folder,is_read,is_starred,is_archived,is_trashed) VALUES
  ('af230000-0000-4000-a000-000000000040','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000010','af230000-0000-4000-a000-000000000020','af230000-0000-4000-a000-000000000030','sender@example.test','email-office@example.test','Synthetic owned message','Private synthetic content','2026-01-01','inbox',false,false,false,false),
  ('af230000-0000-4000-a000-000000000041','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000011','af230000-0000-4000-a000-000000000021','af230000-0000-4000-a000-000000000031','sender@example.test','email-colleague@example.test','Synthetic colleague message','Other private synthetic content','2026-01-01','inbox',false,false,false,false);
-INSERT INTO public.email_outbox(id,company_id,user_id,to_emails,subject,status) VALUES
- ('af230000-0000-4000-a000-000000000050','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000010',ARRAY['recipient@example.test'],'Synthetic draft','draft');
+-- A queueable native draft must persist its owned sender connection; the UI
+-- selects it before queueing. A connection-less draft is editable, never sendable.
+INSERT INTO public.email_outbox(id,company_id,user_id,oauth_connection_id,to_emails,subject,status) VALUES
+ ('af230000-0000-4000-a000-000000000050','af230000-0000-4000-a000-000000000001','af230000-0000-4000-a000-000000000010','af230000-0000-4000-a000-000000000020',ARRAY['recipient@example.test'],'Synthetic draft','draft');
 INSERT INTO auth.users(id,email) VALUES('af230000-0000-4000-a000-000000000012','email-admin@example.test');
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked) VALUES
  ('af230000-0000-4000-a000-000000000012','af230000-0000-4000-a000-000000000001','Synthetic','Administrator','email-admin@example.test',false);

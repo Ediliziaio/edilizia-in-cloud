@@ -1,5 +1,5 @@
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
-import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery } from "@/lib/authorization/emailAccess";
+import { canEnterEmail, canEnterEmailPreferences, canEnterEmailDomain, canEnterEmailDelivery, canEnterEmailConfirmations, canEnterEmailRules } from "@/lib/authorization/emailAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { type ReactNode } from "react";
@@ -802,8 +802,8 @@ export default function CompanyRoutesContainer() {
         {/* 🆕 Sprint E1: Email client integrato (Beta) */}
         <Route path="email" element={withCompanyPermission("canViewMarketingEmail", <CompanyEmailActions><EmailClientPage /></CompanyEmailActions>, canEnterEmail)} />
         {/* 🆕 MP-EMAIL-AI: impostazioni AI casella (apprendimento + regole) */}
-        <Route path="email/ai" element={withCompanyPermission("canViewMarketingEmail", <EmailAiSettingsPage />)} />
-        <Route path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />)} />
+        <Route path="email/ai" element={withCompanyPermission("canViewMarketingEmail", <EmailAiSettingsPage />, canEnterEmailRules)} />
+        <Route path="email/documenti" element={withCompanyPermission("canViewMarketingEmail", <DocumentiDaConfermarePage />, canEnterEmailConfirmations)} />
         {/* 🆕 Sprint S1-S3: Modulo Sopralluoghi (Beta) */}
         <Route path="sopralluoghi" element={withCompanyPermission("canViewSopralluoghi", <SopralluoghiListRedirect />)} />
         <Route path="sopralluoghi/nuovo" element={withCompanyPermission("canViewSopralluoghi", <SolaLetturaWriteGuard fallback="/azienda/sopralluoghi"><NuovoSopralluogo /></SolaLetturaWriteGuard>)} />

@@ -684,7 +684,7 @@ jobs:
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts
 
       - name: Verify email document UI preserves native access and separates read from send
         if: matrix.group == 'access'
@@ -1572,6 +1572,10 @@ jobs:
           src/test/logic/actionPermissionsEmailGrants.test.ts
           src/test/logic/actionPermissionsEmailDocumentSources.test.ts
           src/test/logic/actionPermissionsEmailReceipts.test.ts
+          src/test/logic/actionPermissionsEmailConfirmations.test.ts
+          src/test/logic/emailConfirmationClient.test.ts
+          src/test/logic/emailNativeDraftSource.test.ts
+          src/test/ui/actionPermissionsEmailConfirmations.test.tsx
           src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx
           src/test/ui/actionPermissionsEmailSettingsRoutes.test.tsx
           src/test/logic/actionPermissionsEmailAccess.test.ts

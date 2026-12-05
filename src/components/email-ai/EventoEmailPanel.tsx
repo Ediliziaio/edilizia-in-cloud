@@ -1,3 +1,4 @@
+import {useNativeEmailAction} from "@/hooks/useNativeEmailAction";
 /**
  * EventoEmailPanel — MP-EMAIL-AI-11 · Rileva appuntamento → bozza evento
  *
@@ -25,6 +26,7 @@ function formatData(iso: string | null, tuttoIlGiorno: boolean, t: (testo: strin
 
 export function EventoEmailPanel({ emailId }: { emailId: string }) {
   const t = useT();
+  const canAct=useNativeEmailAction("email_operativa.10");
   const rileva = useRilevaEvento();
   const aggiorna = useAggiornaStatoEvento();
   const { data: bozze } = useEventiBozzePerEmail(emailId);
@@ -34,7 +36,7 @@ export function EventoEmailPanel({ emailId }: { emailId: string }) {
     <div className="px-3 pb-3 space-y-2">
       {visibili.length === 0 && (
         <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
-                disabled={rileva.isPending}
+                disabled={!canAct || rileva.isPending}
                 onClick={() => rileva.mutate({ email_id: emailId })}>
           {rileva.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarPlus className="h-3.5 w-3.5" />}
           {t("Rileva appuntamento")}
@@ -60,13 +62,13 @@ export function EventoEmailPanel({ emailId }: { emailId: string }) {
           {b.stato !== "aggiunto" && (
             <div className="mt-3 flex gap-2">
               <Button size="sm" className="h-8 gap-1 bg-sky-600 text-xs hover:bg-sky-700"
-                      disabled={aggiorna.isPending || b.ambiguo || !b.inizio}
+                      disabled={!canAct || aggiorna.isPending || b.ambiguo || !b.inizio}
                       title={b.ambiguo || !b.inizio ? t("Specifica prima una data certa") : undefined}
                       onClick={() => aggiorna.mutate({ id: b.id, stato: "aggiunto", email_id: emailId })}>
                 <CheckCircle2 className="h-3.5 w-3.5" /> {t("Aggiungi in agenda")}
               </Button>
               <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
-                      disabled={aggiorna.isPending}
+                      disabled={!canAct || aggiorna.isPending}
                       onClick={() => aggiorna.mutate({ id: b.id, stato: "scartato", email_id: emailId })}>
                 <XCircle className="h-3.5 w-3.5" /> {t("Scarta")}
               </Button>

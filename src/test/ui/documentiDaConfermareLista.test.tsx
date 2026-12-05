@@ -28,7 +28,7 @@ const db = vi.hoisted(() => ({
   permessi: { canEditWarehouse: true, canViewScadenzario: true, canViewMarketingEmail: true } as Record<string, boolean>,
 }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: {id:"utente"}, effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => db.permessi }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/storagePrivato", () => ({ apriFileRiservato: (...a: unknown[]) => db.apriPdf(...a) }));
