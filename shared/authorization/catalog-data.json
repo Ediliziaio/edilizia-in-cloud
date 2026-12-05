@@ -4776,30 +4776,6 @@
     "readOnlyBlocked": false
   },
   {
-    "id": "can_approve_orders.1",
-    "resource": "Approvazione commesse",
-    "label": "Consultare richieste di approvazione consentite",
-    "area": "Cantieri e operatività",
-    "legacyView": "canApproveOrders",
-    "legacyEdit": null,
-    "mutation": false,
-    "legacySource": "canApproveOrders",
-    "scopeRule": "Ambito della commessa e vincoli di stato",
-    "readOnlyBlocked": false
-  },
-  {
-    "id": "can_approve_orders.2",
-    "resource": "Approvazione commesse",
-    "label": "Approvare commessa nei limiti del proprio incarico",
-    "area": "Cantieri e operatività",
-    "legacyView": "canApproveOrders",
-    "legacyEdit": null,
-    "mutation": true,
-    "legacySource": "canApproveOrders",
-    "scopeRule": "Ambito della commessa e vincoli di stato",
-    "readOnlyBlocked": true
-  },
-  {
     "id": "can_manage_warehouse_items.1",
     "resource": "Articoli di magazzino",
     "label": "Consultare articoli autorizzati",

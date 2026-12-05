@@ -1,10 +1,10 @@
 {
   "version": 1,
   "activeBlock": "operations",
-  "totalActions": 411,
-  "totalResources": 93,
+  "totalActions": 409,
+  "totalResources": 92,
   "verifiedActions": 19,
-  "pendingActions": 392,
+  "pendingActions": 390,
   "blocks": [
     {
       "id": "checkpoint",
@@ -28,7 +28,7 @@
         "sicurezza"
       ],
       "deliverable": "Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti.",
-      "total": 97,
+      "total": 95,
       "verified": 0
     },
     {
@@ -103,7 +103,7 @@
       "id": "commesse",
       "label": "Commesse",
       "block": "operations",
-      "total": 15,
+      "total": 13,
       "verified": 0
     },
     {
@@ -3478,27 +3478,6 @@
         {
           "id": "email_documenti.3",
           "label": "Consultare esiti del documento visibile",
-          "state": "pending",
-          "contract": null
-        }
-      ]
-    },
-    {
-      "resource": "Approvazione commesse",
-      "group": "commesse",
-      "block": "operations",
-      "total": 2,
-      "verified": 0,
-      "actions": [
-        {
-          "id": "can_approve_orders.1",
-          "label": "Consultare richieste di approvazione consentite",
-          "state": "pending",
-          "contract": null
-        },
-        {
-          "id": "can_approve_orders.2",
-          "label": "Approvare commessa nei limiti del proprio incarico",
           "state": "pending",
           "contract": null
         }
