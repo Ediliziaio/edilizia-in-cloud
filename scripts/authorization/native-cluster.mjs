@@ -8,11 +8,13 @@ import { spawnSync } from "node:child_process";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixture = process.argv[2];
 if (!fixture) throw new Error("Provide the synthetic fixture file.");
+const ordersTest = process.env.EIC_AUTH_ORDERS_PG === "1";
 const quantityTest = process.env.EIC_AUTH_QUANTITY_PG === "1";
 const hrSitesTest = process.env.EIC_AUTH_HR_SITES_PG === "1";
 const qrSettingsTest = process.env.EIC_AUTH_QR_SETTINGS_PG === "1";
 if (
   [
+    ordersTest,
     quantityTest,
     hrSitesTest,
     qrSettingsTest,
@@ -63,11 +65,13 @@ try {
   const result = spawnSync(
     process.execPath,
     [
-      ...(quantityTest || hrSitesTest || qrSettingsTest
+      ...(quantityTest || hrSitesTest || qrSettingsTest || ordersTest
         ? [
             join(root, "node_modules/vitest/vitest.mjs"),
             "run",
-            hrSitesTest
+            ordersTest
+              ? "src/test/logic/actionPermissionsOrders.test.ts"
+              : hrSitesTest
               ? "src/test/logic/actionPermissionsHrSites.test.ts"
               : qrSettingsTest
                 ? "src/test/logic/actionPermissionsQrSettings.test.ts"
@@ -78,7 +82,9 @@ try {
             "--config",
             join(
               root,
-              hrSitesTest
+              ordersTest
+                ? "scripts/authorization/orders.vitest.config.mjs"
+                : hrSitesTest
                 ? "scripts/authorization/hr-sites.vitest.config.mjs"
                 : qrSettingsTest
                   ? "scripts/authorization/qr-settings.vitest.config.mjs"
@@ -101,6 +107,7 @@ try {
       cwd: root,
       encoding: "utf8",
       timeout:
+        process.env.EIC_AUTH_ORDERS_BROWSER === "1" ||
         process.env.EIC_AUTH_HR_SITES_BROWSER === "1" ||
         process.env.EIC_AUTH_QR_SETTINGS_BROWSER === "1"
           ? 120_000

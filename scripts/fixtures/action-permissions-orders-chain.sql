@@ -1,0 +1,106 @@
+-- Disposable full-history replay only. Invented identities and orders;
+-- original RLS, dispatcher, business validation and callbacks. Full rollback.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='30s';
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode)
+ VALUES('af210000-0000-4000-a000-000000000001','Order permission laboratory','order-lab@example.test','active','comped','native'),
+ ('af210000-0000-4000-a000-000000000002','Foreign laboratory','order-other@example.test','active','comped','native');
+INSERT INTO auth.users(id,email)
+ VALUES('af210000-0000-4000-a000-000000000010','order-office@example.test');
+INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
+ VALUES('af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000001','Synthetic','Office','order-office@example.test',false);
+INSERT INTO public.user_roles(user_id,role)
+ VALUES('af210000-0000-4000-a000-000000000010','company_staff');
+INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati,
+ can_view_orders,can_edit_orders,can_delete_orders,can_view_costs,can_view_order_amounts,can_view_margins,can_manage_payments)
+ VALUES('af210000-0000-4000-a000-000000000010','af210000-0000-4000-a000-000000000001',false,true,true,true,true,true,true,true,true);
+INSERT INTO public.order_statuses(id,company_id,name,position)
+ VALUES('af210000-0000-4000-a000-000000000020','af210000-0000-4000-a000-000000000001','Inizio',0),
+ ('af210000-0000-4000-a000-000000000021','af210000-0000-4000-a000-000000000001','In lavorazione',1),
+ ('af210000-0000-4000-a000-000000000022','af210000-0000-4000-a000-000000000002','Stato esterno',0);
+INSERT INTO public.orders(id,company_id,description,order_code,total_amount,vat_rate,current_status_id,internal_notes)
+ VALUES('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000001','Synthetic order','LAB-ORDER',427000,22,'af210000-0000-4000-a000-000000000020','Before edit'),
+ ('af210000-0000-4000-a000-000000000031','af210000-0000-4000-a000-000000000002','Foreign order','LAB-OTHER',999,22,'af210000-0000-4000-a000-000000000022','Private');
+SET LOCAL session_replication_role=origin;
+CREATE TEMP TABLE order_staff_baseline AS SELECT to_jsonb(s)-ARRAY['action_permissions','action_permissions_revision','updated_at'] AS saved
+ FROM public.staff_permissions s WHERE user_id='af210000-0000-4000-a000-000000000010';
+SET LOCAL request.headers='{"x-azienda-scheda":"af210000-0000-4000-a000-000000000001"}';
+SET LOCAL request.jwt.claim.role='authenticated';
+SET LOCAL request.jwt.claim.sub='af210000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"af210000-0000-4000-a000-000000000010","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $inherited$
+DECLARE result jsonb;ver integer;
+BEGIN
+ SELECT version INTO ver FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
+ IF ver IS NULL THEN RAISE EXCEPTION 'Inherited order consultation lost';END IF;
+ result:=public.commessa_salva('af210000-0000-4000-a000-000000000030','{"internal_notes":"Inherited native save"}',NULL,NULL,NULL,NULL,ver);
+ IF result->>'commessa'<>'af210000-0000-4000-a000-000000000030' THEN RAISE EXCEPTION 'Native save receipt changed';END IF;
+ PERFORM public.change_order_status('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000021',NULL);
+ IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000031') THEN RAISE EXCEPTION 'Foreign order visible';END IF;
+END $inherited$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_orders.2":{"decision":"deny","scope":"company"},"can_view_orders.3":{"decision":"deny","scope":"company"},"can_delete_orders.1":{"decision":"deny","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $denials$
+DECLARE denied boolean;
+BEGIN
+ denied:=false;BEGIN PERFORM public.commessa_salva('af210000-0000-4000-a000-000000000030','{"internal_notes":"Forbidden save"}',NULL,NULL,NULL,NULL,NULL);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Native save ignored edit denial';END IF;
+ denied:=false;BEGIN PERFORM public.change_order_status('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000020',NULL);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Native transition ignored edit denial';END IF;
+ denied:=false;BEGIN PERFORM public.create_order_atomic('{"company_id":"af210000-0000-4000-a000-000000000001","description":"Forbidden new order"}','[]',NULL,NULL,'[]');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Native create ignored creation denial';END IF;
+ denied:=false;BEGIN PERFORM public.crea_commessa_preventivo_atomic('af210000-0000-4000-a000-000000000030','{"company_id":"af210000-0000-4000-a000-000000000001"}','[]',NULL,'[]',NULL);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Quote conversion ignored creation denial';END IF;
+ denied:=false;BEGIN PERFORM public.set_order_trashed('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000001',true,false);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Native trash ignored deletion denial';END IF;
+ denied:=false;BEGIN UPDATE public.orders SET internal_notes='Forbidden direct write' WHERE id='af210000-0000-4000-a000-000000000030';
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Direct write bypassed edit denial';END IF;
+END $denials$;
+RESET ROLE;
+SAVEPOINT specific_assignment;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.6';
+UPDATE public.staff_permissions SET can_edit_orders=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"deny","scope":"company"},"can_view_orders.6":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $specific$
+DECLARE ver integer;result jsonb;denied boolean:=false;
+BEGIN
+ SELECT version INTO ver FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',ver,'{"assigned_to":"af210000-0000-4000-a000-000000000010"}');
+ IF result->>'order_id'<>'af210000-0000-4000-a000-000000000030' THEN RAISE EXCEPTION 'Independent assignment not confirmed';END IF;
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{"assigned_to":"af210000-0000-4000-a000-000000000010"}');
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{"internal_notes":"Not assignment"}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Assignment promoted general editing';END IF;
+ IF(SELECT can_edit_orders FROM public.staff_permissions WHERE user_id='af210000-0000-4000-a000-000000000010') THEN RAISE EXCEPTION 'Assignment changed a global permission';END IF;
+END $specific$;
+RESET ROLE;
+ROLLBACK TO specific_assignment;
+RELEASE specific_assignment;
+DO $unchanged$
+BEGIN
+ IF (SELECT internal_notes FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'Inherited native save'
+ OR (SELECT total_amount FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>427000
+ OR (SELECT current_status_id FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'af210000-0000-4000-a000-000000000021'::uuid
+ OR (SELECT deleted_at FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030') IS NOT NULL THEN
+  RAISE EXCEPTION 'Denied operation changed an order or financial data';END IF;
+ IF (SELECT to_jsonb(s)-ARRAY['action_permissions','action_permissions_revision','updated_at'] FROM public.staff_permissions s WHERE user_id='af210000-0000-4000-a000-000000000010')
+ IS DISTINCT FROM(SELECT saved FROM order_staff_baseline) THEN RAISE EXCEPTION 'Legacy staff permissions were changed';END IF;
+ IF EXISTS(SELECT 1 FROM private.authorization_orders_frames) OR EXISTS(SELECT 1 FROM private.authorization_order_causes) THEN
+  RAISE EXCEPTION 'Order authority context leaked after a native callback';END IF;
+ IF EXISTS(SELECT 1 FROM private.authorization_actions WHERE action_id LIKE 'can_view_orders.%' AND binding_ready) THEN
+  RAISE EXCEPTION 'Incomplete order reader was marked ready';END IF;
+END $unchanged$;
+ROLLBACK;

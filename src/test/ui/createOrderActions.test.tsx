@@ -4,17 +4,32 @@ import { CreateOrderActions } from "@/components/orders/CreateOrderActions";
 
 afterEach(cleanup);
 
-function setup(pending = false, created = false) {
+function setup(pending = false, created = false, canCreate = true) {
   const submit = vi.fn();
   const cancel = vi.fn();
   const open = vi.fn();
   render(<form onSubmit={(e) => { e.preventDefault(); submit(); }}>
-    <CreateOrderActions pending={pending} created={created} onCancel={cancel} onOpenCreated={open} />
+    <CreateOrderActions pending={pending} created={created} canCreate={canCreate} onCancel={cancel} onOpenCreated={open} />
   </form>);
   return { submit, cancel, open };
 }
 
 describe("azioni della nuova commessa, compatte sul telefono", () => {
+  it("disabilita la creazione negata lasciando disponibile Annulla", () => {
+    const { submit, cancel } = setup(false, false, false);
+    const create = screen.getByRole("button", { name: "Crea commessa" });
+    expect(create).toBeDisabled();
+    fireEvent.click(create);
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    expect(submit).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("create-order-actions")).toHaveAttribute("aria-busy", "false");
+  });
+  it("lascia aprire la commessa già creata anche dopo la revoca della creazione", () => {
+    const { open } = setup(false, true, false);
+    fireEvent.click(screen.getByRole("button", { name: "Vai alla commessa" }));
+    expect(open).toHaveBeenCalledOnce();
+  });
   it("ha una sola azione primaria e Annulla non invia il modulo", () => {
     const { submit, cancel } = setup();
     expect(screen.getAllByRole("button")).toHaveLength(2);

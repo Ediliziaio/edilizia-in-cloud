@@ -1,0 +1,1252 @@
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import {
+  authorizationDatabaseFixture,
+  AUTH_ADMIN,
+  AUTH_STAFF,
+  AUTH_COMPANY_A as A,
+  AUTH_COMPANY_B as B,
+} from "../fixtures/authorizationDatabase";
+import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
+import {
+  orderNativeEntrypoints,
+  orderNativeDefinition,
+} from "../fixtures/authorizationOrderNative";
+
+const O = "ff210000-0000-4000-8000-000000000001",
+  OTHER = "ff210000-0000-4000-8000-000000000002";
+interface Database {
+  exec(sql: string): Promise<unknown>;
+  query<T extends Record<string, unknown>>(
+    sql: string,
+    args?: unknown[],
+  ): Promise<{ rows: T[] }>;
+  close(): Promise<void>;
+}
+interface NativeClient {
+  connect(): Promise<void>;
+  end(): Promise<void>;
+  query(
+    sql: string,
+    args?: unknown[],
+  ): Promise<{ rows: Record<string, unknown>[] }>;
+}
+const nativeRequested = process.env.EIC_AUTH_ORDERS_PG === "1";
+const nativeConfig = {
+  host: "127.0.0.1",
+  port: 6546,
+  user: "postgres",
+  connectionTimeoutMillis: 3000,
+};
+let nativeControl: NativeClient | undefined;
+let nativeConstructor:
+  | (new (config: Record<string, unknown>) => NativeClient)
+  | undefined;
+let db: Database;
+const q = (sql: string, args: unknown[] = []) =>
+  db.query<Record<string, unknown>>(sql, args);
+const value = async (sql: string, args: unknown[] = []): Promise<unknown> =>
+  Object.values((await q(sql, args)).rows[0])[0];
+const actor = async (id = AUTH_STAFF) => {
+  await db.exec("RESET ROLE");
+  await q("SELECT set_config('request.jwt.claim.sub',$1,true)", [id]);
+  await db.exec("SET LOCAL ROLE authenticated");
+};
+const rule = async (actions: Record<string, string>) => {
+  await db.exec("RESET ROLE");
+  await q(
+    "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+    [
+      JSON.stringify({
+        version: 1,
+        actions: Object.fromEntries(
+          Object.entries(actions).map(([id, decision]) => [
+            id,
+            { decision, scope: "company" },
+          ]),
+        ),
+      }),
+      AUTH_STAFF,
+      A,
+    ],
+  );
+  await actor();
+};
+const run = (fn: () => Promise<void>) => async () => {
+  await db.exec("RESET ROLE;BEGIN");
+  try {
+    await fn();
+  } finally {
+    await db.exec("ROLLBACK;RESET ROLE");
+  }
+};
+const rejected = async (sql: string, args: unknown[] = []) => {
+  await db.exec("SAVEPOINT rejected");
+  try {
+    await expect(q(sql, args)).rejects.toMatchObject({ code: "42501" });
+  } finally {
+    await db.exec("ROLLBACK TO rejected;RELEASE rejected");
+  }
+};
+beforeAll(async () => {
+  if (nativeRequested) {
+    if (process.env.EIC_AUTH_LOCAL_TEST !== "1")
+      throw Error("Only the isolated local cluster is accepted");
+    const sdk = createRequire(import.meta.url)(
+      resolve("scripts/fixtures/authorization-runtime/node_modules/pg"),
+    ) as { Client: new (config: Record<string, unknown>) => NativeClient };
+    nativeConstructor = sdk.Client;
+    nativeControl = new sdk.Client({ ...nativeConfig, database: "postgres" });
+    await nativeControl.connect();
+    expect(
+      Object.values(
+        (await nativeControl.query("SHOW server_version")).rows[0],
+      )[0],
+    ).toMatch(/^17\./);
+    await nativeControl.query("CREATE DATABASE authorization_orders_fixture");
+    const client = new sdk.Client({
+      ...nativeConfig,
+      database: "authorization_orders_fixture",
+    });
+    await client.connect();
+    await client.query("SET statement_timeout='8s'");
+    db = {
+      exec: (sql) => client.query(sql),
+      query: async <T extends Record<string, unknown>>(
+        sql: string,
+        args?: unknown[],
+      ) => (await client.query(sql, args)) as { rows: T[] },
+      close: () => client.end(),
+    };
+  } else {
+    db = new PGlite();
+  }
+  await db.exec(authorizationDatabaseFixture());
+  await db.exec(authorizationLocationsFixture);
+  await db.exec(`ALTER TABLE orders ADD COLUMN description text,ADD COLUMN internal_notes text,ADD COLUMN created_by uuid,
+ ADD COLUMN created_at timestamptz DEFAULT now(),ADD COLUMN updated_at timestamptz DEFAULT now(),ADD COLUMN version int DEFAULT 0,
+ ADD COLUMN assigned_to uuid,ADD COLUMN capomastro_user_id uuid,ADD COLUMN customer_id uuid,ADD COLUMN client_name text,
+ ADD COLUMN current_status_id uuid,ADD COLUMN status text DEFAULT 'open',ADD COLUMN total_amount numeric DEFAULT 0,ADD COLUMN balance_paid boolean DEFAULT false,
+ ADD COLUMN balance_amount numeric DEFAULT 0,ADD COLUMN percentuale_avanzamento numeric DEFAULT 0,
+ ADD COLUMN deleted_at timestamptz,ADD COLUMN deleted_by uuid;
+ ALTER TABLE orders ADD CONSTRAINT order_company_fk FOREIGN KEY(company_id) REFERENCES companies(id) ON DELETE CASCADE;
+ ALTER TABLE orders ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON orders TO authenticated;
+ CREATE POLICY native_order_read ON orders FOR SELECT TO authenticated USING(public.has_permission_for_company(auth.uid(),'can_view_orders',company_id));
+ CREATE POLICY native_order_insert ON orders FOR INSERT TO authenticated WITH CHECK(public.has_permission_for_company(auth.uid(),'can_edit_orders',company_id));
+ CREATE POLICY native_order_update ON orders FOR UPDATE TO authenticated USING(public.has_permission_for_company(auth.uid(),'can_edit_orders',company_id)) WITH CHECK(public.has_permission_for_company(auth.uid(),'can_edit_orders',company_id));
+ CREATE POLICY native_order_delete ON orders FOR DELETE TO authenticated USING(public.has_permission_for_company(auth.uid(),'can_delete_orders',company_id));
+ INSERT INTO orders(id,company_id,description,internal_notes,created_by,total_amount) VALUES('${O}','${A}','Originale','Da conservare','${AUTH_STAFF}',427000),('${OTHER}','${B}','Altra azienda','Privato','${AUTH_ADMIN}',999);
+ INSERT INTO orders(id,company_id,description,created_by) SELECT ('ff220000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'${A}','Batch','${AUTH_STAFF}' FROM generate_series(1,200)n;
+ CREATE FUNCTION public.native_payment_callback(_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+ BEGIN IF NOT public.has_permission_for_company(auth.uid(),'can_manage_payments',(SELECT company_id FROM public.orders WHERE id=_id)) THEN RAISE EXCEPTION 'Payment denied' USING ERRCODE='42501';END IF;
+ UPDATE public.orders SET balance_paid=true WHERE id=_id;END $$;
+ CREATE TABLE tasks(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,order_id uuid,status text);
+ ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE ON tasks TO authenticated;
+ CREATE POLICY native_tasks ON tasks FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());
+ INSERT INTO tasks(company_id,order_id,status) VALUES('${A}','${O}','open');
+ CREATE FUNCTION public.native_status_callback() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$BEGIN
+ IF NEW.status='completed' THEN
+  PERFORM public.authorization_orders_legacy_fence(NEW.company_id,NEW.order_id,'status',jsonb_build_object('status','completed'));
+  UPDATE public.orders SET status='completed' WHERE id=NEW.order_id AND company_id=NEW.company_id;
+ END IF;RETURN NEW;END $$;
+ CREATE TRIGGER native_status AFTER UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION public.native_status_callback();
+ CREATE TEMP TABLE nested_attack(n int);GRANT ALL ON nested_attack TO authenticated;
+ CREATE FUNCTION public.nested_order_attack() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $$BEGIN
+ UPDATE public.orders SET status='forged' WHERE id='${O}';RETURN NEW;END $$;
+ CREATE TRIGGER attack AFTER INSERT ON nested_attack FOR EACH ROW EXECUTE FUNCTION public.nested_order_attack();`);
+  for (const [version, name] of [
+    ["20290809010000", "compatibility"],
+    ["20290809020000", "runtime"],
+    ["20290809030000", "delegation"],
+    ["20290809040000", "resource_bindings"],
+    ["20290810120000", "orders"],
+  ])
+    await db.exec(
+      readFileSync(
+        `supabase/migrations/${version}_action_permissions_${name}.sql`,
+        "utf8",
+      ),
+    );
+  await db.exec(`
+ ALTER TABLE profiles ADD COLUMN first_name text,ADD COLUMN last_name text;
+ CREATE TYPE public.app_role AS ENUM('super_admin','company_admin','company_staff');
+ CREATE TABLE private.order_creation_requests(request_id uuid PRIMARY KEY,company_id uuid,user_id uuid,payload jsonb,order_id uuid);
+ CREATE TABLE private.order_native_calls(entry_name text);
+ CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT current_setting('role',true)$$;
+ CREATE FUNCTION public.has_role(u uuid,r public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r::text)$$;
+ CREATE FUNCTION public.user_can_access_company(c uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND company_id=c AND NOT is_blocked)$$;
+ CREATE FUNCTION public.assert_permesso(p text,a text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN IF NOT public.has_permission_for_company(auth.uid(),p,public.get_my_company_id()) THEN RAISE EXCEPTION 'Native permission denied' USING ERRCODE='42501';END IF;END $$;
+ CREATE TABLE private.order_commercial_boundary(company_id uuid,order_id uuid,restricted boolean,readable boolean,writable boolean);
+ CREATE FUNCTION private.commercial_rpc_restricted(c uuid,ids uuid[]) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM private.order_commercial_boundary WHERE order_id=ANY(ids) AND restricted)$$;
+ CREATE FUNCTION public.commercial_document_access(c uuid,t text,id uuid,a text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT coalesce((SELECT CASE WHEN a='view' THEN readable ELSE writable END FROM private.order_commercial_boundary WHERE company_id=c AND order_id=id),false)$$;
+ GRANT USAGE ON SCHEMA private TO authenticated;
+ GRANT EXECUTE ON FUNCTION private.commercial_rpc_restricted(uuid,uuid[]) TO authenticated;
+ CREATE TABLE public.order_statuses(id uuid PRIMARY KEY,company_id uuid,name text);
+ CREATE TABLE public.order_status_history(order_id uuid,status_id uuid,changed_by uuid);
+ CREATE TABLE public.order_events(order_id uuid,company_id uuid,event_type text,payload jsonb,actor_id uuid,actor_name text);
+ INSERT INTO order_statuses VALUES('ff230000-0000-4000-8000-000000000001','${A}','Da avviare'),('ff230000-0000-4000-8000-000000000002','${A}','In corso'),('ff230000-0000-4000-8000-000000000003','${B}','Stato esterno');
+ `);
+  for (const spec of orderNativeEntrypoints()) {
+    const [name, types] = spec.signature.slice(0, -1).split("("),
+      args = types
+        .split(",")
+        .map((type, i) => `${spec.proargnames[i]} ${type}`)
+        .join(",");
+    const result = ["change_order_status", "set_order_trashed"].includes(name)
+      ? "void"
+      : "jsonb";
+    await db.exec(
+      `CREATE FUNCTION public.${name}(${args}) RETURNS ${result} LANGUAGE plpgsql AS $$BEGIN ${result === "void" ? "RETURN;" : "RETURN NULL;"} END $$;`,
+    );
+    const oid = (await value("SELECT $1::regprocedure::oid", [
+      spec.signature,
+    ])) as number;
+    await db.exec(orderNativeDefinition(spec, oid));
+  }
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+      "utf8",
+    ),
+  );
+
+  await db.exec(`ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS order_code text, ADD COLUMN IF NOT EXISTS payment_type text,ADD COLUMN IF NOT EXISTS expected_date date,ADD COLUMN IF NOT EXISTS vat_rate numeric,ADD COLUMN IF NOT EXISTS payment_terms jsonb,ADD COLUMN IF NOT EXISTS vat_breakdown jsonb,ADD COLUMN IF NOT EXISTS warehouse_arrival_date date,ADD COLUMN IF NOT EXISTS work_start_date date,ADD COLUMN IF NOT EXISTS work_end_date date,ADD COLUMN IF NOT EXISTS financing_cost numeric,ADD COLUMN IF NOT EXISTS financing_cost_mode text,ADD COLUMN IF NOT EXISTS has_building_bonus boolean,ADD COLUMN IF NOT EXISTS destination_warehouse_id uuid,ADD COLUMN IF NOT EXISTS work_address text,ADD COLUMN IF NOT EXISTS work_description text,ADD COLUMN IF NOT EXISTS materials_location text,ADD COLUMN IF NOT EXISTS work_lat numeric,ADD COLUMN IF NOT EXISTS work_lng numeric,ADD COLUMN IF NOT EXISTS tetto_importo numeric,ADD COLUMN IF NOT EXISTS riferimento_committente text,ADD COLUMN IF NOT EXISTS deposit_amount numeric,ADD COLUMN IF NOT EXISTS deposit_paid boolean,ADD COLUMN IF NOT EXISTS deposit_paid_date date,ADD COLUMN IF NOT EXISTS deposit_expected_date date,ADD COLUMN IF NOT EXISTS deposit_2_amount numeric,ADD COLUMN IF NOT EXISTS deposit_2_paid boolean,ADD COLUMN IF NOT EXISTS deposit_2_paid_date date,ADD COLUMN IF NOT EXISTS deposit_2_expected_date date,ADD COLUMN IF NOT EXISTS balance_paid_date date,ADD COLUMN IF NOT EXISTS balance_expected_date date,ADD COLUMN IF NOT EXISTS financing_amount numeric,ADD COLUMN IF NOT EXISTS financing_paid boolean,ADD COLUMN IF NOT EXISTS financing_paid_date date,ADD COLUMN IF NOT EXISTS financing_expected_date date;
+ CREATE TABLE private.office_projection_fields(table_name text,column_name text,right_name text);
+ INSERT INTO private.office_projection_fields VALUES ('orders','total_amount','amounts'),('orders','deposit_amount','amounts'),('orders','deposit_2_amount','amounts'),('orders','balance_amount','amounts'),('orders','financing_amount','amounts'),('orders','vat_rate','amounts'),('orders','payment_type','amounts'),('orders','tetto_importo','amounts'),('orders','financing_cost','costs'),('orders','financing_cost_mode','costs'),('orders','deposit_paid','payments'),('orders','deposit_paid_date','payments'),('orders','deposit_2_paid','payments'),('orders','deposit_2_paid_date','payments'),('orders','balance_paid','payments'),('orders','balance_paid_date','payments'),('orders','financing_paid','payments'),('orders','financing_paid_date','payments'),('orders','vat_breakdown','amounts'),('orders','payment_terms','amounts');
+ CREATE FUNCTION private.office_company_rights(c uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT jsonb_build_object('amounts',public.has_permission_for_company(auth.uid(),'can_view_order_amounts',c),'costs',public.has_permission_for_company(auth.uid(),'can_view_costs',c),'payments',public.has_permission_for_company(auth.uid(),'can_manage_payments',c)) $$;
+ CREATE FUNCTION public.can_see_order(o uuid,a uuid,w uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.orders WHERE id=o AND company_id=public.get_my_company_id())$$;
+ `);
+  await db.exec(
+    readFileSync(
+      "src/test/fixtures/authorization-order-money-guard.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810122000_action_permissions_order_save.sql",
+      "utf8",
+    ),
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810122500_action_permissions_order_status.sql",
+      "utf8",
+    ),
+  );
+  expect(
+    await value(
+      "SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'can_view_orders.%' AND binding_ready",
+    ),
+  ).toBe(0);
+}, 60000);
+afterAll(async () => {
+  await db?.close();
+  if (nativeControl) {
+    await nativeControl.query(
+      "DROP DATABASE IF EXISTS authorization_orders_fixture",
+    );
+    await nativeControl.end();
+  }
+});
+
+describe("order writes: native inheritance and per-operation fences", () => {
+  it(
+    "keeps inherited edits and all economic values unchanged",
+    run(async () => {
+      const before = await value(
+        "SELECT to_jsonb(s) FROM staff_permissions s WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await q("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Aggiornato",
+        O,
+      ]);
+      await db.exec("RESET ROLE");
+      expect(
+        (
+          await q(
+            "SELECT internal_notes,total_amount FROM orders WHERE id=$1",
+            [O],
+          )
+        ).rows,
+      ).toEqual([{ internal_notes: "Aggiornato", total_amount: "427000" }]);
+      expect(
+        await value(
+          "SELECT to_jsonb(s) FROM staff_permissions s WHERE user_id=$1",
+          [AUTH_STAFF],
+        ),
+      ).toEqual(before);
+      expect(
+        await value(
+          "SELECT count(*)::int FROM private.authorization_orders_frames",
+        ),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "blocks direct REST-equivalent metadata edits under the saved edit denial",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      await rejected("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Non autorizzato",
+        O,
+      ]);
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Da conservare");
+    }),
+  );
+  it(
+    "fences the native save and status paths before business effects",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      await rejected(
+        "SELECT public.authorization_orders_legacy_fence($1,$2,'status')",
+        [A, O],
+      );
+      await rejected(
+        "SELECT public.authorization_orders_legacy_fence($1,$2,'save',$3::jsonb,true)",
+        [A, O, JSON.stringify({ internal_notes: "Changed" })],
+      );
+    }),
+  );
+  it(
+    "does not turn a different customer association or assignment into general editing",
+    run(async () => {
+      await rule({ "can_view_orders.5": "deny", "can_view_orders.6": "deny" });
+      await rejected("UPDATE orders SET assigned_to=$1 WHERE id=$2", [
+        AUTH_ADMIN,
+        O,
+      ]);
+      await rejected("UPDATE orders SET client_name=$1 WHERE id=$2", [
+        "Altro cliente",
+        O,
+      ]);
+      await q("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Nota operativa",
+        O,
+      ]);
+    }),
+  );
+  it(
+    "lets an explicit specific assignment override a general edit denial after binding activation",
+    run(async () => {
+      await db.exec(
+        "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.6'",
+      );
+      await rule({ "can_view_orders.3": "deny", "can_view_orders.6": "allow" });
+      await q("UPDATE orders SET assigned_to=$1 WHERE id=$2", [AUTH_ADMIN, O]);
+      await rejected("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Not an assignment",
+        O,
+      ]);
+    }),
+  );
+  it(
+    "does not activate an unverified positive grant",
+    run(async () => {
+      await rule({ "can_view_orders.3": "allow" });
+      await rejected("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Unready",
+        O,
+      ]);
+    }),
+  );
+  it(
+    "preserves independent native payment callbacks under an edit denial",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_manage_payments=true WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await rule({ "can_view_orders.3": "deny" });
+      await q("SELECT public.native_payment_callback($1)", [O]);
+      expect(
+        await value("SELECT balance_paid FROM orders WHERE id=$1", [O]),
+      ).toBe(true);
+      expect(
+        await value("SELECT total_amount FROM orders WHERE id=$1", [O]),
+      ).toBe("427000");
+    }),
+  );
+  it(
+    "lets a genuine native task callback advance status without granting manual header editing",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      await q("UPDATE tasks SET status='completed' WHERE order_id=$1", [O]);
+      expect(await value("SELECT status FROM orders WHERE id=$1", [O])).toBe(
+        "completed",
+      );
+      await rejected("UPDATE orders SET status='manual' WHERE id=$1", [O]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM private.authorization_order_causes",
+        ),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "does not trust an attacker-controlled nested trigger or a spoofed context GUC",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      await q("SELECT set_config('app.order_callback','true',true)");
+      await rejected("INSERT INTO nested_attack VALUES(1)");
+      expect(await value("SELECT status FROM orders WHERE id=$1", [O])).toBe(
+        "open",
+      );
+    }),
+  );
+  it(
+    "keeps readonly decisions effective for independent payment updates",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=true,can_manage_payments=true WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await rejected("SELECT public.native_payment_callback($1)", [O]);
+    }),
+  );
+  it(
+    "blocks creation independently while keeping the existing order editable",
+    run(async () => {
+      await rule({ "can_view_orders.2": "deny" });
+      await rejected(
+        "INSERT INTO orders(company_id,description,created_by) VALUES($1,$2,$3)",
+        [A, "New", AUTH_STAFF],
+      );
+      await q("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Existing allowed",
+        O,
+      ]);
+    }),
+  );
+  it(
+    "keeps actual company administrators authoritative over stale staff denials",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      await db.exec("RESET ROLE");
+      await q("UPDATE user_roles SET role='company_admin' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await actor();
+      await q("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Administrator",
+        O,
+      ]);
+    }),
+  );
+  it(
+    "keeps actual platform administrators authoritative in a different company",
+    run(async () => {
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,action_permissions) VALUES($1,$2,$3::jsonb)",
+        [
+          AUTH_STAFF,
+          B,
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "can_view_orders.3": { decision: "deny", scope: "company" },
+            },
+          }),
+        ],
+      );
+      await q("UPDATE user_roles SET role='super_admin' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await actor();
+      await q("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Platform administrator",
+        OTHER,
+      ]);
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [OTHER]),
+      ).toBe("Platform administrator");
+    }),
+  );
+  it(
+    "keeps existing foreign-company row security effective",
+    run(async () => {
+      await rule({ "can_view_orders.3": "deny" });
+      expect(
+        (
+          await q(
+            "UPDATE orders SET internal_notes=$1 WHERE id=$2 RETURNING id",
+            ["Foreign", OTHER],
+          )
+        ).rows,
+      ).toEqual([]);
+    }),
+  );
+  it("keeps payment facts and internal rollups separate from header operations", async () => {
+    expect(
+      await value(
+        "SELECT private.authorization_order_operations('UPDATE',$1::jsonb,$2::jsonb)",
+        [
+          JSON.stringify({
+            balance_paid: false,
+            percentuale_avanzamento: 0,
+            version: 1,
+          }),
+          JSON.stringify({
+            balance_paid: true,
+            percentuale_avanzamento: 60,
+            version: 2,
+          }),
+        ],
+      ),
+    ).toEqual([]);
+  });
+  it(
+    "rejects identity changes even through an owner call with an authenticated actor",
+    run(async () => {
+      await rule({ "can_view_orders.6": "deny" });
+      await db.exec("RESET ROLE");
+      await rejected("UPDATE orders SET created_by=$1 WHERE id=$2", [
+        AUTH_ADMIN,
+        O,
+      ]);
+    }),
+  );
+  it(
+    "does not expose the private snapshot cache to API callers",
+    run(async () => {
+      await actor();
+      await rejected("SELECT * FROM private.authorization_orders_frames");
+      await rejected(
+        "SELECT private.authorization_orders_statement_snapshot($1)",
+        [A],
+      );
+    }),
+  );
+  it(
+    "builds one policy snapshot for a whole batch, not one for each order",
+    run(async () => {
+      await db.exec("CREATE TABLE private.order_snapshot_probe(n int)");
+      const definition = (await value(
+        "SELECT pg_get_functiondef('private.authorization_build_snapshot(uuid,uuid)'::regprocedure)",
+      )) as string;
+      await db.exec(
+        definition.replace(
+          "private.authorization_build_snapshot(",
+          "private.authorization_build_snapshot_before_probe(",
+        ),
+      );
+      await db.exec(
+        `CREATE OR REPLACE FUNCTION private.authorization_build_snapshot(actor uuid,_company_filter uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$BEGIN INSERT INTO private.order_snapshot_probe VALUES(1);RETURN private.authorization_build_snapshot_before_probe(actor,_company_filter);END $$;`,
+      );
+      await rule({ "can_view_orders.6": "deny" });
+      await q(
+        "UPDATE orders SET internal_notes='One batch' WHERE company_id=$1",
+        [A],
+      );
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM private.order_snapshot_probe"),
+      ).toBe(1);
+      expect(
+        await value(
+          "SELECT count(*)::int FROM orders WHERE internal_notes=$1",
+          ["One batch"],
+        ),
+      ).toBe(201);
+      expect(
+        await value(
+          "SELECT count(*)::int FROM private.authorization_orders_frames",
+        ),
+      ).toBe(0);
+    }),
+  );
+});
+
+describe("five native order dispatchers", () => {
+  it(
+    "keeps every native body and public dispatcher privilege intact",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      for (const spec of orderNativeEntrypoints()) {
+        const entry = (
+          await q(
+            "SELECT p.oid,p.prosecdef,p.proconfig,has_function_privilege('anon',p.oid,'execute') anon,has_function_privilege('authenticated',p.oid,'execute') authenticated,p.prosrc FROM pg_proc p WHERE oid=$1::regprocedure",
+            [spec.signature],
+          )
+        ).rows[0];
+        expect(entry.prosecdef).toBe(false);
+        expect(entry.anon).toBe(false);
+        expect(entry.authenticated).toBe(true);
+        expect(entry.prosrc).toContain(
+          "public.authorization_orders_legacy_fence(",
+        );
+        expect(
+          await value(
+            "SELECT md5(prosrc) FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname=$1",
+            ["commercial_raw_rpc_" + entry.oid],
+          ),
+        ).toBe(spec.raw_md5);
+      }
+      await db.exec(
+        readFileSync(
+          "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+          "utf8",
+        )
+          .replace(/^BEGIN;$/m, "")
+          .replace(/^COMMIT;$/m, ""),
+      );
+    }),
+  );
+  it(
+    "rejects all five operations before the native dispatcher has business effects",
+    run(async () => {
+      await rule({
+        "can_view_orders.2": "deny",
+        "can_view_orders.3": "deny",
+        "can_delete_orders.1": "deny",
+      });
+      await rejected("SELECT change_order_status($1,$2,$3)", [
+        O,
+        "ff230000-0000-4000-8000-000000000002",
+        AUTH_ADMIN,
+      ]);
+      await rejected(
+        'SELECT commessa_salva($1,\'{"internal_notes":"Forbidden"}\'::jsonb,NULL,NULL,NULL,NULL,NULL)',
+        [O],
+      );
+      await rejected(
+        "SELECT create_order_atomic($1::jsonb,NULL,NULL,$2,NULL)",
+        [JSON.stringify({ company_id: A }), AUTH_ADMIN],
+      );
+      await rejected(
+        "SELECT crea_commessa_preventivo_atomic($1,$2::jsonb,NULL,NULL,NULL,NULL)",
+        [O, JSON.stringify({ company_id: A })],
+      );
+      await rejected("SELECT set_order_trashed($1,$2,true,false)", [O, A]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT count(*)::int FROM private.order_native_calls"),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "keeps the original status transition, audit identity and invalid-status validation",
+    run(async () => {
+      await actor();
+      await q("SELECT change_order_status($1,$2,$3)", [
+        O,
+        "ff230000-0000-4000-8000-000000000002",
+        AUTH_ADMIN,
+      ]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT current_status_id FROM orders WHERE id=$1", [O]),
+      ).toBe("ff230000-0000-4000-8000-000000000002");
+      expect(
+        await value(
+          "SELECT changed_by FROM order_status_history WHERE order_id=$1",
+          [O],
+        ),
+      ).toBe(AUTH_STAFF);
+      expect(
+        await value("SELECT actor_id FROM order_events WHERE order_id=$1", [O]),
+      ).toBe(AUTH_STAFF);
+      await actor();
+      await db.exec("SAVEPOINT foreign_status");
+      await expect(
+        q("SELECT change_order_status($1,$2,$3)", [
+          O,
+          "ff230000-0000-4000-8000-000000000003",
+          AUTH_STAFF,
+        ]),
+      ).rejects.toMatchObject({ code: "23503" });
+      await db.exec(
+        "ROLLBACK TO foreign_status;RELEASE foreign_status;RESET ROLE",
+      );
+      expect(
+        await value(
+          "SELECT count(*)::int FROM order_status_history WHERE order_id=$1",
+          [O],
+        ),
+      ).toBe(1);
+    }),
+  );
+  it(
+    "fails closed and rolls back all prefix changes when a pinned native body changes",
+    run(async () => {
+      await db.exec("RESET ROLE;SAVEPOINT changed_native");
+      const spec = orderNativeEntrypoints()[0],
+        oid = await value("SELECT $1::regprocedure::oid", [spec.signature]);
+      await db.exec(
+        `CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_${oid}(p_order_id uuid,p_new_status_id uuid,p_changed_by uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN RETURN;END $$;`,
+      );
+      // The migration owns its transaction, so test its guarded DO body inside the test savepoint.
+      const migration = readFileSync(
+        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "utf8",
+      )
+        .replace(/^BEGIN;$/m, "")
+        .replace(/^COMMIT;$/m, "");
+      await expect(db.exec(migration)).rejects.toThrow(
+        /Sorgente nativa commessa cambiata/,
+      );
+      await db.exec("ROLLBACK TO changed_native;RELEASE changed_native");
+    }),
+  );
+});
+
+describe.runIf(nativeRequested)("native order policy concurrency", () => {
+  const connect = async () => {
+    if (!nativeConstructor) throw Error("Missing native fixture");
+    const c = new nativeConstructor({
+      ...nativeConfig,
+      database: "authorization_orders_fixture",
+    });
+    await c.connect();
+    await c.query("SET statement_timeout='5s'");
+    return c;
+  };
+  const begin = async (c: NativeClient) => {
+    await c.query("BEGIN");
+    await c.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [
+      AUTH_STAFF,
+    ]);
+    await c.query("SET LOCAL ROLE authenticated");
+  };
+  const blocked = async (pid: unknown) => {
+    for (let i = 0; i < 100; i++) {
+      if (
+        (
+          await nativeControl!.query(
+            "SELECT wait_event_type='Lock' blocked FROM pg_stat_activity WHERE pid=$1",
+            [pid],
+          )
+        ).rows[0]?.blocked === true
+      )
+        return;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw Error("Expected native authority lock wait");
+  };
+  const cleanup = async (...clients: NativeClient[]) => {
+    for (const c of clients) {
+      await c.query("ROLLBACK").catch(() => {});
+      await c.end();
+    }
+    await db.exec(
+      "RESET ROLE;SELECT set_config('request.jwt.claim.sub','',false)",
+    );
+    await q(
+      "UPDATE staff_permissions SET action_permissions=NULL WHERE user_id=$1 AND company_id=$2",
+      [AUTH_STAFF, A],
+    );
+    await q("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+      "Da conservare",
+      O,
+    ]);
+  };
+  it("rechecks a denial committed while the order writer waits for the authority row", async () => {
+    await db.exec("RESET ROLE");
+    await q(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "can_view_orders.6": { decision: "deny", scope: "company" },
+          },
+        }),
+        AUTH_STAFF,
+        A,
+      ],
+    );
+    const a = await connect(),
+      b = await connect();
+    try {
+      await a.query("BEGIN");
+      await a.query(
+        "SELECT 1 FROM staff_permissions WHERE user_id=$1 AND company_id=$2 FOR UPDATE",
+        [AUTH_STAFF, A],
+      );
+      await begin(b);
+      const pid = (await b.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+      const pending = b
+        .query("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+          "Must not save",
+          O,
+        ])
+        .then(
+          () => ({ code: "success" }),
+          (e: unknown) => ({ code: (e as { code: string }).code }),
+        );
+      await blocked(pid);
+      await a.query(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+        [
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "can_view_orders.3": { decision: "deny", scope: "company" },
+            },
+          }),
+          AUTH_STAFF,
+          A,
+        ],
+      );
+      await a.query("COMMIT");
+      expect((await pending).code).toBe("42501");
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Da conservare");
+    } finally {
+      await cleanup(a, b);
+    }
+  });
+  it("keeps an authorized batch consistent until its transaction ends", async () => {
+    await db.exec("RESET ROLE");
+    await q(
+      "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+      [
+        JSON.stringify({
+          version: 1,
+          actions: {
+            "can_view_orders.6": { decision: "deny", scope: "company" },
+          },
+        }),
+        AUTH_STAFF,
+        A,
+      ],
+    );
+    const a = await connect(),
+      b = await connect();
+    try {
+      await begin(a);
+      await a.query("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+        "Authorized before revocation",
+        O,
+      ]);
+      await b.query("BEGIN");
+      const pid = (await b.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+      const pending = b.query(
+        "UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3",
+        [
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "can_view_orders.3": { decision: "deny", scope: "company" },
+            },
+          }),
+          AUTH_STAFF,
+          A,
+        ],
+      );
+      await blocked(pid);
+      await a.query("COMMIT");
+      await pending;
+      await b.query("COMMIT");
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Authorized before revocation");
+      await db.exec("BEGIN");
+      await actor();
+      try {
+        await rejected("UPDATE orders SET internal_notes=$1 WHERE id=$2", [
+          "Denied after revocation",
+          O,
+        ]);
+      } finally {
+        await db.exec("ROLLBACK;RESET ROLE");
+      }
+    } finally {
+      await cleanup(a, b);
+    }
+  });
+});
+
+describe.runIf(nativeRequested && process.env.EIC_AUTH_ORDERS_BROWSER === "1")(
+  "official order header browser",
+  () => {
+    it("keeps drafts and inherited commands while enforcing actual REST writes", () => {
+      const output = execFileSync(
+        process.execPath,
+        [resolve("scripts/authorization/verify-order-header-browser.mjs")],
+        {
+          cwd: resolve("."),
+          env: process.env,
+          timeout: 60000,
+          encoding: "utf8",
+        },
+      );
+      console.log(output.trim());
+      const line = output
+        .trim()
+        .split("\n")
+        .reverse()
+        .find((line) => line.startsWith('{"order_header_browser":'));
+      expect(line).toBeDefined();
+      expect(
+        JSON.parse(line!).order_header_browser.checks,
+      ).toBeGreaterThanOrEqual(10);
+    }, 60000);
+  },
+);
+
+const saveHeader = (patch: Record<string, unknown>, version = 0, company = A) =>
+  value("SELECT public.authorization_order_save($1,$2,$3,$4::jsonb)", [
+    company,
+    O,
+    version,
+    JSON.stringify(patch),
+  ]);
+const activateHeader = async (actions: Record<string, string>) => {
+  await db.exec("RESET ROLE");
+  await q(
+    "UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id=ANY($1)",
+    [Object.keys(actions)],
+  );
+  await q(
+    "UPDATE staff_permissions SET can_edit_orders=false WHERE user_id=$1 AND company_id=$2",
+    [AUTH_STAFF, A],
+  );
+  await rule(actions);
+};
+describe("finite independent native header command", () => {
+  it(
+    "retains the original save receipt, values and legacy permission row",
+    run(async () => {
+      const before = await value(
+        "SELECT to_jsonb(s) FROM staff_permissions s WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      expect(
+        await saveHeader({ internal_notes: "Native header save" }),
+      ).toMatchObject({
+        company_id: A,
+        order_id: O,
+        version: 0,
+        result: { commessa: O },
+      });
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Native header save");
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT total_amount FROM orders WHERE id=$1", [O]),
+      ).toBe("427000");
+      expect(
+        await value(
+          "SELECT to_jsonb(s) FROM staff_permissions s WHERE user_id=$1",
+          [AUTH_STAFF],
+        ),
+      ).toEqual(before);
+    }),
+  );
+  it(
+    "permits a verified edit without granting broad raw-table editing",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await saveHeader({ internal_notes: "Independent edit" });
+      expect(
+        (
+          await q(
+            "UPDATE orders SET internal_notes=$1 WHERE id=$2 RETURNING id",
+            ["Broad bypass", O],
+          )
+        ).rows,
+      ).toEqual([]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Independent edit");
+      expect(
+        await value(
+          "SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1",
+          [AUTH_STAFF],
+        ),
+      ).toBe(false);
+    }),
+  );
+  it(
+    "permits assignment alone while refusing unrelated edits and child-array replacements",
+    run(async () => {
+      await activateHeader({
+        "can_view_orders.3": "deny",
+        "can_view_orders.6": "allow",
+      });
+      await saveHeader({ assigned_to: AUTH_ADMIN });
+      await saveHeader({ assigned_to: AUTH_ADMIN }); // identical retry keeps assignment authority
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT assigned_to FROM orders WHERE id=$1", [O]),
+      ).toBe(AUTH_ADMIN);
+      await actor();
+      await db.exec("SAVEPOINT denied_header");
+      await expect(
+        saveHeader({ internal_notes: "Not assignment" }),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec("ROLLBACK TO denied_header;RELEASE denied_header");
+      await rejected(
+        "SELECT public.authorization_order_save($1,$2,0,$3::jsonb,'[]'::jsonb)",
+        [A, O, JSON.stringify({ assigned_to: AUTH_STAFF })],
+      );
+    }),
+  );
+  it(
+    "preserves the original financial guard for a newly granted header editor",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_view_order_amounts=false,can_view_costs=false WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await db.exec("SAVEPOINT denied_financial");
+      await expect(saveHeader({ total_amount: 1 })).rejects.toMatchObject({
+        code: "42501",
+      });
+      await db.exec("ROLLBACK TO denied_financial;RELEASE denied_financial");
+      await saveHeader({ internal_notes: "Operational only" });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT total_amount FROM orders WHERE id=$1", [O]),
+      ).toBe("427000");
+    }),
+  );
+  it(
+    "retains native optimistic locking rather than overwriting a stale form",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("SAVEPOINT stale_header");
+      await expect(
+        saveHeader({ internal_notes: "Stale" }, 999),
+      ).rejects.toMatchObject({ code: "PT409" });
+      await db.exec("ROLLBACK TO stale_header;RELEASE stale_header;RESET ROLE");
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Da conservare");
+    }),
+  );
+  it(
+    "does not trust caller company or hidden identity fields",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("SAVEPOINT wrong_company");
+      await expect(
+        saveHeader({ internal_notes: "Foreign" }, 0, B),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec(
+        "ROLLBACK TO wrong_company;RELEASE wrong_company;SAVEPOINT forged_creator",
+      );
+      await expect(
+        saveHeader({ created_by: AUTH_ADMIN }),
+      ).rejects.toMatchObject({ code: "22023" });
+      await db.exec("ROLLBACK TO forged_creator;RELEASE forged_creator");
+    }),
+  );
+  it(
+    "requires a current version and keeps the private native clone unreachable",
+    run(async () => {
+      await actor();
+      await db.exec("SAVEPOINT missing_version");
+      await expect(
+        saveHeader({}, null as unknown as number),
+      ).rejects.toMatchObject({ code: "22023" });
+      await db.exec("ROLLBACK TO missing_version;RELEASE missing_version");
+      await rejected(
+        "SELECT private.authorization_order_save_native($1,NULL,NULL,NULL,NULL,NULL,0)",
+        [O],
+      );
+    }),
+  );
+  it(
+    "keeps new write grants closed for readonly and blocked users",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=true WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await actor();
+      await db.exec("SAVEPOINT readonly_header");
+      await expect(
+        saveHeader({ internal_notes: "Readonly" }),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec(
+        "ROLLBACK TO readonly_header;RELEASE readonly_header;RESET ROLE",
+      );
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=false WHERE user_id=$1",
+        [AUTH_STAFF],
+      );
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [AUTH_STAFF]);
+      await actor();
+      await db.exec("SAVEPOINT blocked_header");
+      await expect(
+        saveHeader({ internal_notes: "Blocked" }),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec("ROLLBACK TO blocked_header;RELEASE blocked_header");
+    }),
+  );
+});
+
+describe("order header commercial source boundary", () => {
+  it(
+    "does not bypass restricted source visibility through the private native clone",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "INSERT INTO private.order_commercial_boundary VALUES($1,$2,true,false,false)",
+        [A, O],
+      );
+      await actor();
+      await db.exec("SAVEPOINT source_denied");
+      await expect(
+        saveHeader({ internal_notes: "Hidden source" }),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec(
+        "ROLLBACK TO source_denied;RELEASE source_denied;RESET ROLE",
+      );
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Da conservare");
+    }),
+  );
+  it(
+    "requires source editing as well as viewing",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "INSERT INTO private.order_commercial_boundary VALUES($1,$2,true,true,false)",
+        [A, O],
+      );
+      await actor();
+      await db.exec("SAVEPOINT source_write_denied");
+      await expect(
+        saveHeader({ internal_notes: "Read-only source" }),
+      ).rejects.toMatchObject({ code: "42501" });
+      await db.exec(
+        "ROLLBACK TO source_write_denied;RELEASE source_write_denied",
+      );
+    }),
+  );
+  it(
+    "retains an explicitly permitted resource-aware source without changing the resolver",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("RESET ROLE");
+      await q(
+        "INSERT INTO private.order_commercial_boundary VALUES($1,$2,true,true,true)",
+        [A, O],
+      );
+      await actor();
+      await saveHeader({ internal_notes: "Permitted source" });
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT internal_notes FROM orders WHERE id=$1", [O]),
+      ).toBe("Permitted source");
+    }),
+  );
+});
+
+const changeHeaderStatus = (
+  status = "ff230000-0000-4000-8000-000000000002",
+  version = 0,
+) =>
+  value("SELECT public.authorization_order_status($1,$2,$3,$4)", [
+    A,
+    O,
+    status,
+    version,
+  ]);
+describe("independent native order status command", () => {
+  it(
+    "returns only the current status context for a verified editor",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      expect(
+        await value("SELECT public.authorization_order_status_context($1,$2)", [
+          A,
+          O,
+        ]),
+      ).toEqual({ company_id: A, order_id: O, version: 0, status_id: null });
+    }),
+  );
+  it(
+    "keeps history and actor attribution for a new edit grant without coarse editing",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      expect(await changeHeaderStatus()).toMatchObject({
+        company_id: A,
+        order_id: O,
+        status_id: "ff230000-0000-4000-8000-000000000002",
+        version: 0,
+      });
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT changed_by FROM order_status_history WHERE order_id=$1",
+          [O],
+        ),
+      ).toBe(AUTH_STAFF);
+      expect(
+        await value("SELECT actor_id FROM order_events WHERE order_id=$1", [O]),
+      ).toBe(AUTH_STAFF);
+      expect(
+        await value(
+          "SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1",
+          [AUTH_STAFF],
+        ),
+      ).toBe(false);
+    }),
+  );
+  it(
+    "preserves invalid cross-company status rejection and atomic rollback",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("SAVEPOINT wrong_status");
+      await expect(
+        changeHeaderStatus("ff230000-0000-4000-8000-000000000003"),
+      ).rejects.toMatchObject({ code: "23503" });
+      await db.exec("ROLLBACK TO wrong_status;RELEASE wrong_status;RESET ROLE");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM order_status_history WHERE order_id=$1",
+          [O],
+        ),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "refuses stale transitions and an assignment-only grant",
+    run(async () => {
+      await activateHeader({ "can_view_orders.3": "allow" });
+      await db.exec("SAVEPOINT stale_status");
+      await expect(changeHeaderStatus(undefined, 999)).rejects.toMatchObject({
+        code: "PT409",
+      });
+      await db.exec("ROLLBACK TO stale_status;RELEASE stale_status");
+      await activateHeader({
+        "can_view_orders.3": "deny",
+        "can_view_orders.6": "allow",
+      });
+      await db.exec("SAVEPOINT assignment_status");
+      await expect(changeHeaderStatus()).rejects.toMatchObject({
+        code: "42501",
+      });
+      await db.exec("ROLLBACK TO assignment_status;RELEASE assignment_status");
+    }),
+  );
+});

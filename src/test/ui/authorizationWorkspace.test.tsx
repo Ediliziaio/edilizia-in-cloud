@@ -142,7 +142,7 @@ describe("official authorization workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Email, caselle e mittenti" }));
     await screen.findByLabelText("Leggere messaggi e allegati autorizzati · Autorizzazione");
     expect(screen.getByText("1 modifiche in bozza")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Commesse", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Commesse$/ }));
     expect(await ready()).toHaveValue("deny");
     expect(saveAuthorizationUser).not.toHaveBeenCalled();
   });

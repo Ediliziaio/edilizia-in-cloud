@@ -55,6 +55,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { changeAuthorizedOrderStatus, saveAuthorizedOrder } from "@/lib/authorization/orders";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -422,6 +424,7 @@ function OrderDetailInner() {
   const t = useT();
   const { user, effectiveCompany, role } = useAuth();
   const permissions = usePermissions();
+  const orderAccess = useOrderAuthorization();
   const puoScrivereRate = (!!permissions.canEditOrders || !!permissions.canManagePayments) && !permissions.solaLettura;
   // Dalla scheda committente: un preventivo accettato da trasformare in lavoro extra su questa commessa.
   const [parametriUrl, setParametriUrl] = useSearchParams();
@@ -822,6 +825,11 @@ function OrderDetailInner() {
   // Update status mutation
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatusId: string) => {
+      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (orderAccess.scoped) {
+        await changeAuthorizedOrderStatus({ companyId: effectiveCompany!.id, orderId: id!, statusId: newStatusId, version: order?.version });
+        return;
+      }
       const { error } = await supabase.rpc("change_order_status", {
         p_order_id: id!,
         p_new_status_id: newStatusId,
@@ -843,6 +851,12 @@ function OrderDetailInner() {
   // Update notes mutation
   const updateNotesMutation = useMutation({
     mutationFn: async (notes: string) => {
+      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (orderAccess.scoped) {
+        await saveAuthorizedOrder({ companyId: effectiveCompany!.id, orderId: id!, version: order?.version,
+          patch: { internal_notes: notes || null } });
+        return;
+      }
       const { error } = await supabase
         .from("orders")
         .update({ internal_notes: notes || null })
@@ -863,7 +877,7 @@ function OrderDetailInner() {
     mutationFn: (scollega: boolean = false) => {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error(t("Nessuna azienda selezionata."));
-      if (!permissions.isAdmin && !permissions.canDeleteOrders) {
+      if (!orderAccess.trash) {
         throw new Error(t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."));
       }
       return deleteOrderCascading(id!, companyId, scollega);
@@ -1497,14 +1511,14 @@ function OrderDetailInner() {
     <OrderStatusWorkflow
               key={id}
               orderId={id!}
-              canEdit={permissions.canEditOrders && !!effectiveCompany?.id}
+              canEdit={orderAccess.edit && !!effectiveCompany?.id}
               workProgress={!phaseProgressLoading && !phaseProgressError ? phaseProgress : undefined}
               statuses={statuses}
               pipelineName={nomePipelineCommessa}
               pipelinePhase={fasePipelineCommessa}
               currentStatusId={order.current_status_id}
               statusHistory={statusHistory}
-              onStatusChange={permissions.canEditOrders ? handleStatusChange : undefined}
+              onStatusChange={orderAccess.edit ? handleStatusChange : undefined}
               ultimoAutore={ultimoAutoreStato}
               formatoData={formatDateTime}
             />
@@ -1564,12 +1578,12 @@ function OrderDetailInner() {
       onOpenFiles={() => setFilesOpen(true)}
       onOpenNotes={() => setNotesOpen(true)}
       onOpenFirma={() => setFirmaOpen(true)}
-      onModifica={permissions.canEditOrders && !operationalIntervention ? () => navigate(`/azienda/ordini/${id}/modifica`) : undefined}
+      onModifica={orderAccess.edit && !operationalIntervention ? () => navigate(`/azienda/ordini/${id}/modifica`) : undefined}
       onOpenRegistro={() => navigate(`/azienda/ordini/${id}/diario`)}
       onScaricaPdf={handleDownloadPDF}
       scaricaPdfBusy={pdfPreparing || isGeneratingPDF}
-      onDuplica={permissions.canEditOrders && !operationalIntervention ? () => setDuplicateDialogOpen(true) : undefined}
-      onElimina={permissions.isAdmin || permissions.canDeleteOrders ? () => setDeleteConfirmOpen(true) : undefined}
+      onDuplica={orderAccess.create && !operationalIntervention ? () => setDuplicateDialogOpen(true) : undefined}
+      onElimina={orderAccess.trash ? () => setDeleteConfirmOpen(true) : undefined}
       onCreateInvoice={permissions.canViewBilling ? () => {
         if (isNativeBilling && !permissions.solaLettura) setCreaFatturaOpen(true);
       } : undefined}
@@ -1607,7 +1621,7 @@ function OrderDetailInner() {
           ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined}
         orderType={order.order_type}
         onModifica={() => navigate(`/azienda/ordini/${id}/modifica`)}
-        canEdit={permissions.canEditOrders && !operationalIntervention}
+        canEdit={orderAccess.edit && !operationalIntervention}
         azioniTelefono={isMobile ? azioniRapide : undefined}
       />
 
@@ -1798,7 +1812,7 @@ function OrderDetailInner() {
                 </QuoteCard>
               <div id="section-note" className="scroll-mt-24 space-y-3">
                 <RiepilogoFasiUfficio orderId={id!} onOpen={() => navigateTo({ tab: "cantiere", cantiereView: "ufficio" })} />
-                {permissions.canEditOrders ? (
+                {orderAccess.edit ? (
                   <OrdineNote
                     notes={order.internal_notes}
                     isEditing={isEditingNotes}
@@ -2310,7 +2324,11 @@ function OrderDetailInner() {
               orderId={id!}
               companyId={effectiveCompany.id}
               initialAssignedTo={order.assigned_to}
-              canEdit={permissions.canEditOrders}
+              canEdit={orderAccess.assign}
+              saveAssignment={orderAccess.scoped ? async (assignedTo) => {
+                await saveAuthorizedOrder({ companyId: effectiveCompany.id, orderId: id!, version: order.version,
+                  patch: { assigned_to: assignedTo } });
+              } : undefined}
               asCard={false}
             />
           </DialogContent>

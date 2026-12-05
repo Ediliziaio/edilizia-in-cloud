@@ -60,6 +60,8 @@ import { SalespersonSelect } from "@/components/salespeople/SalespersonSelect";
 import { AssignedToSelect } from "@/components/orders/AssignedToSelect";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { saveAuthorizedOrder } from "@/lib/authorization/orders";
 import { salvaRiferimentiPa, useClientePa, useRiferimentiPaCommessa } from "@/hooks/useRiferimentiPaCommessa";
 import { SezioneRiferimentiPa } from "@/components/orders/riferimentiPa/SezioneRiferimentiPa";
 import { bozzaDaRiga, bozzaHaErrori, type BozzaRiferimentoPa } from "@/lib/orders/riferimentiPa";
@@ -146,6 +148,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   const queryClient = useQueryClient();
   const t = useT();
   const { onlyAssignedWork: onlyAssigned, canViewCosts, canViewOrderAmounts } = usePermissions();
+  const orderAccess = useOrderAuthorization();
   // Chi modifica la commessa senza «Venduto e importi» riceve totale, IVA e rate vuoti (la vista
   // li nasconde). Rimandarli indietro azzerava il totale e rifaceva il piano con un «Saldo» da 0
   // (14/11/2026): la parte economica per loro non si mostra e non si salva.
@@ -656,6 +659,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     // async e la closure leggerebbe il valore vecchio (rischio customer_id
     // vuoto scritto a DB quando scatta l'auto-heal della race cliente).
     mutationFn: async (args?: { customerId?: string }) => {
+      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
       if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
       if (order?.workflow_kind === "intervento") throw new Error(t("Gli importi si gestiscono sul contratto di origine."));
       if (puoImporti && order?.workflow_kind === "contratto" && (!vatRate.trim() || (!salPayment && !installments.length))) throw new Error(t("Conferma IVA e piano dei pagamenti prima di salvare i dati economici del contratto."));
@@ -828,7 +832,17 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           }
         : {};
 
-      const { error } = await supabase.rpc("commessa_salva", {
+      let error: { code?: string; message?: string } | null = null;
+      if (orderAccess.scoped) {
+        try {
+          await saveAuthorizedOrder({
+            companyId: effectiveCompany.id, orderId: id!, version: versioneCaricataRef.current,
+            patch: campi, rates: puoImporti ? rate : null, bonus: puoImporti ? righeBonus : null,
+            items: voci, salesperson: venditore,
+          });
+        } catch (failure) { error = failure as { code?: string; message?: string }; }
+      } else {
+        ({ error } = await supabase.rpc("commessa_salva", {
         p_commessa: id!,
         p_campi: campi,
         // `null` = rate e righe bonus restano come sono: chi non vede gli importi non le riscrive.
@@ -840,8 +854,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         // questa pagina era aperta la versione non combacia, e la funzione si
         // ferma invece di sovrascrivere il suo lavoro.
         p_versione: versioneCaricataRef.current,
-      });
+        }));
 
+      }
       if (error) {
         // PT409 è il conflitto di versione (40001 resta compatibile coi vecchi server): lo diciamo con il messaggio che la
         // pagina sa già mostrare, non con l'errore grezzo di Postgres.
@@ -945,6 +960,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     // Anti doppio-submit: il submit via Invio non passa dal bottone (disabled),
     // quindi senza questa guardia la mutation può partire due volte.
     if (updateOrderMutation.isPending) return;
+    if (!orderAccess.edit) { toast.error(t("Non hai il permesso di modificare questa commessa.")); return; }
     // Il saldo dipende dalle varianti approvate: si salva solo quando sono state lette.
     if (variazioniInLettura || variazioniInErrore) {
       if (variazioniInErrore) toast.error(t("Non riesco a leggere le varianti: riprova prima di salvare"));
@@ -1118,6 +1134,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
                   <Select
                     value={customerId && allCustomers.some(c => c.id === customerId) ? customerId : "__none__"}
                     onValueChange={(value) => setCustomerId(value === "__none__" ? "" : value)}
+                    disabled={!orderAccess.customer}
                   >
                     <SelectTrigger id="customer" className="flex-1">
                       <SelectValue placeholder={isLoadingCustomers ? t("Caricamento...") : t("Seleziona un cliente")} />
@@ -1160,7 +1177,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
                 }}
               />
 
-              <AssignedToSelect value={assignedTo} onChange={setAssignedTo} disabled={onlyAssigned} />
+              <AssignedToSelect value={assignedTo} onChange={setAssignedTo} disabled={onlyAssigned || !orderAccess.assign} />
 
               {/* Magazzino di competenza: chi gestisce quel magazzino vede la
                   commessa. Alla creazione c'era già, in modifica mancava. */}
@@ -1492,7 +1509,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           <Button type="button" variant="outline" onClick={() => navigate(`/azienda/ordini/${id}`)}>
             {t("Annulla")}
           </Button>
-          <QuotePrimaryButton type="submit" disabled={updateOrderMutation.isPending || variazioniInLettura || variazioniInErrore}>
+          <QuotePrimaryButton type="submit" disabled={!orderAccess.edit || updateOrderMutation.isPending || variazioniInLettura || variazioniInErrore}>
             {updateOrderMutation.isPending ? t("Salvataggio...") : t("Salva Modifiche")}
           </QuotePrimaryButton>
         </div>

@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import current from "../fixtures/authorization-current-snapshots.json";
+import { mapDbRowToPermissions } from "@/hooks/usePermissions";
+import {
+  ORDER_ACTIONS,
+  orderAuthorization,
+} from "@/lib/authorization/orderAccess";
+import type { AuthorizationResult } from "../../../shared/authorization/types";
+
+const inherited = (_id: string, allowed: boolean): AuthorizationResult => ({
+  allowed,
+  reason: "legacy",
+});
+const permissions = () => ({
+  ...mapDbRowToPermissions({
+    can_view_orders: true,
+    can_edit_orders: true,
+    can_delete_orders: true,
+  }),
+  isLoading: false,
+});
+describe("effective company order actions", () => {
+  it("preserves every inherited capability in all 118 live cohort configurations", () => {
+    for (const sample of current.cases) {
+      const p = {
+        ...mapDbRowToPermissions(sample.permissions),
+        isLoading: false,
+      };
+      expect(orderAuthorization(p, inherited), String(sample.sample)).toEqual({
+        read: p.canViewOrders,
+        create: p.canEditOrders && !p.solaLettura,
+        edit: p.canEditOrders && !p.solaLettura,
+        archive: p.canEditOrders && !p.solaLettura,
+        customer: p.canEditOrders && !p.solaLettura,
+        assign: p.canEditOrders && !p.solaLettura,
+        trash: p.canDeleteOrders && !p.solaLettura,
+      });
+    }
+  });
+  it("retains view/edit/assignment for Federica and the other three Vulcano configurations", () => {
+    const cases = current.cases.filter((s) => s.vulcanoAccounts > 0);
+    expect(cases.reduce((n, s) => n + s.vulcanoAccounts, 0)).toBe(4);
+    for (const sample of cases) {
+      const p = {
+        ...mapDbRowToPermissions(sample.permissions),
+        isLoading: false,
+      };
+      expect(orderAuthorization(p, inherited)).toMatchObject({
+        read: sample.expected.canViewOrders,
+        edit: sample.expected.canEditOrders,
+      });
+      if (sample.includesFederica)
+        expect(orderAuthorization(p, inherited)).toMatchObject({
+          read: true,
+          create: true,
+          edit: true,
+          customer: true,
+          assign: true,
+        });
+    }
+  });
+  it("makes specific operations inherit the effective general edit denial", () => {
+    const decide = (id: string, legacy: boolean): AuthorizationResult =>
+      id === ORDER_ACTIONS.edit
+        ? { allowed: false, reason: "explicit-deny" }
+        : inherited(id, legacy);
+    expect(orderAuthorization(permissions(), decide)).toMatchObject({
+      edit: false,
+      customer: false,
+      assign: false,
+      create: true,
+    });
+  });
+  it("allows an independently verified assignment without allowing header changes", () => {
+    const decide = (id: string, legacy: boolean): AuthorizationResult =>
+      id === ORDER_ACTIONS.assign
+        ? { allowed: true, reason: "explicit-allow" }
+        : id === ORDER_ACTIONS.edit
+          ? { allowed: false, reason: "explicit-deny" }
+          : inherited(id, legacy);
+    expect(orderAuthorization(permissions(), decide)).toMatchObject({
+      edit: false,
+      assign: true,
+      customer: false,
+    });
+  });
+  it("does not borrow administrator privileges from a role in another company", () => {
+    const p = {
+      ...permissions(),
+      canViewOrders: false,
+      canEditOrders: false,
+      canDeleteOrders: false,
+      isAdmin: false,
+    };
+    expect(Object.values(orderAuthorization(p, inherited))).not.toContain(true);
+  });
+  it("keeps readonly, malformed policies and initial grants closed", () => {
+    const granted = (): AuthorizationResult => ({
+      allowed: true,
+      reason: "explicit-allow",
+    });
+    expect(
+      orderAuthorization({ ...permissions(), solaLettura: true }, granted),
+    ).toEqual({
+      read: true,
+      create: false,
+      edit: false,
+      archive: false,
+      customer: false,
+      assign: false,
+      trash: false,
+    });
+    expect(
+      Object.values(
+        orderAuthorization(
+          { ...permissions(), actionPolicyInvalid: true },
+          granted,
+        ),
+      ),
+    ).not.toContain(true);
+    expect(
+      orderAuthorization(
+        {
+          ...permissions(),
+          actionPolicy: {
+            version: 1,
+            actions: {
+              [ORDER_ACTIONS.edit]: { decision: "allow", scope: "company" },
+            },
+          },
+        },
+        granted,
+        true,
+      ).edit,
+    ).toBe(false);
+  });
+});

@@ -24,12 +24,13 @@ interface Props {
   companyId: string;
   initialAssignedTo?: string | null;
   canEdit?: boolean;
+  saveAssignment?: (assignedTo: string | null) => Promise<void>;
   /** Se false renderizza il solo contenuto (senza Card) — per uso dentro un Dialog. */
   asCard?: boolean;
 }
 
 export function OrderOperationalPanel({
-  orderId, companyId, initialAssignedTo, canEdit = true, asCard = true,
+  orderId, companyId, initialAssignedTo, canEdit = true, saveAssignment, asCard = true,
 }: Props) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -41,13 +42,27 @@ export function OrderOperationalPanel({
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
 
   const changeAssignee = async (value: string) => {
+    if (!canEdit || savingAssign) return;
     const v = value === "none" ? "" : value;
+    const previous = assignedTo;
     setAssignedTo(v);
     setSavingAssign(true);
-    const { error } = await supabase.from("orders").update({ assigned_to: v || null } as never).eq("id", orderId);
-    if (error) toast.error(t("Salvataggio non riuscito"), { description: error.message });
-    else refresh();
-    setSavingAssign(false);
+    try {
+      if (saveAssignment) {
+        await saveAssignment(v || null);
+        await refresh();
+        return;
+      }
+      const { data, error } = await supabase.from("orders").update({ assigned_to: v || null } as never).eq("id", orderId).eq("company_id", companyId).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error(t("Commessa non trovata o non più modificabile."));
+      await refresh();
+    } catch (error) {
+      setAssignedTo(previous);
+      toast.error(t("Salvataggio non riuscito"), { description: error instanceof Error ? error.message : (error as { message?: string })?.message });
+    } finally {
+      setSavingAssign(false);
+    }
   };
 
   const staffName = (id: string) => {
@@ -61,7 +76,7 @@ export function OrderOperationalPanel({
         <User className="h-3.5 w-3.5" /> {t("Responsabile commessa")}
         {savingAssign && <Loader2 className="h-3 w-3 animate-spin" />}
       </Label>
-      <Select value={assignedTo || "none"} onValueChange={changeAssignee} disabled={!canEdit}>
+      <Select value={assignedTo || "none"} onValueChange={changeAssignee} disabled={!canEdit || savingAssign}>
         <SelectTrigger className="h-9 text-sm">
           <SelectValue placeholder={t("Nessun responsabile")}>{assignedTo ? staffName(assignedTo) : t("Nessun responsabile")}</SelectValue>
         </SelectTrigger>

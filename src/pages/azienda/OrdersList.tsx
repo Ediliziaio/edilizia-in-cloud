@@ -29,6 +29,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
+import { changeAuthorizedOrderStatus } from "@/lib/authorization/orders";
 import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
@@ -146,6 +148,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const t = useT();
   const { user, effectiveCompany } = useAuth();
   const orderPerms = usePermissions();
+  const orderAccess = useOrderAuthorization();
   const { isNative } = useBillingMode();
   const { toast } = useToast();
   const { remainingOrders, currentPlan } = useSubscriptionLimits();
@@ -853,6 +856,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
 
   const { mutateAsync: updateOrderStatus } = useMutation({
     mutationFn: async ({ orderId, statusId }: { orderId: string; statusId: string }) => {
+      if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
+      if (orderAccess.scoped) {
+        if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
+        await changeAuthorizedOrderStatus({ companyId: effectiveCompany.id, orderId, statusId });
+        return;
+      }
       const { error } = await supabase.rpc("change_order_status", {
         p_order_id: orderId,
         p_new_status_id: statusId,
@@ -873,11 +882,11 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Eliminazione commesse: richiede il permesso dedicato "Elimina Ordini"
   // (can_delete_orders) — prima il toggle esisteva nella dialog ma non era
   // applicato da nessuna parte.
-  const canDeleteOrders = orderPerms.isAdmin || orderPerms.canDeleteOrders;
+  const canDeleteOrders = orderAccess.trash;
   const [trashOpen,setTrashOpen]=useState(false);
   // Creare una commessa scrive su orders: la RLS chiede can_edit_orders, che
   // in DB segue la visibilità salvo «Sola lettura». Il bottone legge lo stesso.
-  const canCreateOrders = orderPerms.canEditOrders;
+  const canCreateOrders = orderAccess.create;
   const createOrdersBlockedTitle = orderPerms.solaLettura ? t("Sei in sola lettura") : t("Non hai il permesso di modifica");
 
   const deleteOrderMutation = useMutation({
@@ -1367,6 +1376,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Import handler
   const importUserId = user?.id ?? null;
   const handleOrdersImport = useCallback(async (rows: Record<string, string>[]) => {
+    if (!orderAccess.create) throw new Error(t("Non hai il permesso di creare commesse."));
     if (!effectiveCompany?.id) return { success: 0, errors: [t("Azienda non trovata")] };
 
     // Solo i clienti: un'email di un dipendente non può intestare la commessa.
@@ -1426,7 +1436,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
 
     refreshOrderScope();
     return { success, errors };
-  }, [effectiveCompany, importUserId, refreshOrderScope, t]);
+  }, [effectiveCompany, importUserId, refreshOrderScope, t, orderAccess.create]);
 
   const hasStatsError = isStatusesError || (isGlobalStatsError && !globalStats);
   const isEconomicStatsLoading = !!effectiveCompany?.id && !hasStatsError && (
@@ -2028,7 +2038,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               orders={allOrdersForPipeline}
               statuses={statuses}
               showAmounts={orderPerms.canViewOrderAmounts}
-              onStatusChange={orderPerms.canEditOrders && !orderPerms.solaLettura ? handleStatusChange : undefined}
+              onStatusChange={orderAccess.edit ? handleStatusChange : undefined}
             />
           ) : (
             <div className="space-y-4 max-sm:space-y-0">
@@ -2056,7 +2066,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 supplierMap={supplierMap}
                 mappaGenerali={mappaGenerali}
                 figlieFuoriPagina={figlieFuoriPagina}
-                onRaggruppa={modelliCreabili.length > 0 && orderPerms.canEditOrders ? setDaRaggruppare : undefined}
+                onRaggruppa={modelliCreabili.length > 0 && orderAccess.edit ? setDaRaggruppare : undefined}
               />
               {controlFocus === "all" && totalPages > 1 && (
                 <div className="flex items-center justify-between px-2">

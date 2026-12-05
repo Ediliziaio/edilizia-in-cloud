@@ -1417,6 +1417,10 @@ jobs:
           src/test/logic/actionPermissionsEditor.test.ts
           src/test/logic/actionPermissionsLegacyCompatibility.test.ts
           src/test/logic/actionPermissionsCurrentCompatibility.test.ts
+          src/test/logic/actionPermissionsOrderAccess.test.ts
+          src/test/logic/actionPermissionsOrderClient.test.ts
+          src/test/logic/actionPermissionsOrders.test.ts
+          src/test/ui/createOrderActions.test.tsx
           src/test/logic/actionPermissionsContext.test.tsx
           src/test/logic/actionPermissionsQrSettings.test.ts
           src/test/logic/actionPermissionsQrClient.test.ts
@@ -1475,6 +1479,18 @@ jobs:
             -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
             -e EIC_QA_CLUSTER_ROOT=/tmp \
             -e EIC_AUTH_QR_SETTINGS_PG=1 \
+            -v "$PWD:/workspace:ro" \
+            -v "$(command -v node):/usr/local/bin/node:ro" \
+            -w /workspace postgres:17-bookworm \
+            node scripts/authorization/native-cluster.mjs work/authorization-fixture.sql
+
+      - name: Verify native order permissions, callbacks and policy revocation
+        if: matrix.group == 'access'
+        run: |
+          docker run --rm --network none --user postgres \
+            -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+            -e EIC_QA_CLUSTER_ROOT=/tmp \
+            -e EIC_AUTH_ORDERS_PG=1 \
             -v "$PWD:/workspace:ro" \
             -v "$(command -v node):/usr/local/bin/node:ro" \
             -w /workspace postgres:17-bookworm \

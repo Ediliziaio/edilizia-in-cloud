@@ -78,6 +78,7 @@ import { useTrack, ANALYTICS_EVENTS } from "@/hooks/useTrack";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { AssignedToSelect } from "@/components/orders/AssignedToSelect";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { salvaRiferimentiPa, useClientePa } from "@/hooks/useRiferimentiPaCommessa";
 import { SezioneRiferimentiPa } from "@/components/orders/riferimentiPa/SezioneRiferimentiPa";
 import { bozzaHaErrori, type BozzaRiferimentoPa } from "@/lib/orders/riferimentiPa";
@@ -137,6 +138,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const { vertical } = useVertical();
   const queryClient = useQueryClient();
   const { onlyAssignedWork: onlyAssigned, canViewCosts } = usePermissions();
+  const orderAccess = useOrderAuthorization();
   const { canCreateOrder, isScopriPlan, currentPlan, remainingOrders } = useSubscriptionLimits();
   const track = useTrack();
 
@@ -1137,6 +1139,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   // Create order mutation
   const createOrderMutation = useMutation({
     mutationFn: async (options?: {contractDraft?: boolean}) => {
+      if (!orderAccess.create) throw new Error(t("Non hai il permesso di creare commesse."));
       if (createdOrderIdRef.current) {
         const id = createdOrderIdRef.current;
         if (contractSource && effectiveCompany?.id) await collegaAnalisiAllaCommessa(effectiveCompany.id, id, contractSource);
@@ -1706,6 +1709,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const onSubmit = (values: OrderFormValues) => {
     // Enter sul form bypassa il disabled del bottone submit: guardia esplicita
     if (createOrderMutation.isPending || createdOrderIdRef.current) return;
+    if (!orderAccess.create) { toast.error(t("Non hai il permesso di creare commesse.")); return; }
     if (!principale && values.pipeline_id === PIPELINE_PRINCIPALE) {
       toast.error(t("Scegli la tipologia della commessa prima di salvare."));
       return;
@@ -1938,7 +1942,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         {pianoContratto && <ContractPreparationCard piano={pianoContratto} confermati={{ cliente: !!customerId, importo: total > 0, iva: !!vatRate?.trim(), rate: installments.length > 0 }} nascondi={["cliente", "importo", "iva", "rate"]} />}
         {pianoContratto?.organizzazione === "interventi_su_ordine" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><p>{t("Puoi salvare il contratto in bozza e completare cliente, quota economica, IVA e pagamenti dopo la conferma. La bozza non genera ricavi o rate.")}</p><Button type="button" className="mt-3" variant="outline" disabled={createOrderMutation.isPending || !!createdOrderId} onClick={()=>createOrderMutation.mutate({contractDraft:true})}>{t("Salva bozza del contratto da verificare")}</Button></div>}
         {pianoContratto?.ufficio.length ? <ContractOfficeAssignments companyId={effectiveCompany?.id} steps={pianoContratto.ufficio} value={officeAssignments} onChange={setOfficeAssignments} /> : null}
-        <fieldset disabled={createOrderMutation.isPending || !!createdOrderId} className="min-w-0 space-y-6">
+        <fieldset disabled={!orderAccess.create || createOrderMutation.isPending || !!createdOrderId} className="min-w-0 space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Main Form */}
           <QuoteCard title={t("Dettagli Commessa")} icon={<ClipboardList className="h-4 w-4" />}>
@@ -2291,6 +2295,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
         {/* Actions */}
         <CreateOrderActions
+          canCreate={orderAccess.create}
           pending={createOrderMutation.isPending}
           created={!!createdOrderId}
           onCancel={() => navigate("/azienda/ordini")}
