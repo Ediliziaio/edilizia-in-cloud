@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AzioniInvioImportata } from "@/components/fatturazione/AzioniInvioImportata";
+import { AzioniInvioImportata, type FatturaDaInviare } from "@/components/fatturazione/AzioniInvioImportata";
 import { StoricoEmailDocumento } from "@/components/fatturazione/StoricoEmailDocumento";
 import { EmailSignatureEditor } from "@/components/integrations/EmailSignatureEditor";
 
@@ -18,7 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   functions: { invoke: state.invoke }, rpc: state.rpc,
 } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const invoice = { id: "invoice", numero: "FT-1", tipo: "fattura", cliente: "Cliente", emailCliente: "client@example.test", dataEmissione: null, dataScadenza: null, totale: 100 };
+const invoice: FatturaDaInviare = { id: "invoice", numero: "FT-1", tipo: "fattura", cliente: "Cliente", emailCliente: "client@example.test", dataEmissione: null, dataScadenza: null, totale: 100 };
 const setup = (child: ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
   render(<QueryClientProvider client={client}>{child}</QueryClientProvider>);
 };

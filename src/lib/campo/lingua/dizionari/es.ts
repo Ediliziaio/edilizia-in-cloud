@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Este permiso cubre la cabecera del pedido. Los artículos, comisiones, documentos y el plan de pagos se gestionan desde sus respectivas secciones autorizadas.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Para anular este movimiento también se requieren permisos sobre los registros de origen.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "No tienes permiso para gestionar las reglas y el asistente de correo.",
   "Operazione email non autorizzata.": "Operación de correo no autorizada.",

@@ -187,7 +187,7 @@ INSERT INTO public.prima_nota_entries(company_id,cost_id,direction,amount,entry_
       await db.exec("BEGIN");
       await actor();
       const pid = await value("SELECT pg_backend_pid()");
-      const pending = q("SELECT public.authorization_ledger_split($1,$2,$3,$4)", [A, header, quotas, request]).then(() => ({ ok: true, code: null }), (e: { code?: string }) => ({ ok: false, code: e.code }));
+      const pending = q("SELECT public.authorization_ledger_split($1,$2,$3,$4)", [A, header, quotas, request]).then(() => ({ ok: true, code: null as string | null }), (e: { code?: string }) => ({ ok: false, code: e.code }));
       let blocked = false;
       for (let i = 0; i < 100; i++) {
         const status = (await nativeControl!.query("SELECT wait_event FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0];

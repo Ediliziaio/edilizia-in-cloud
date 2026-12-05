@@ -306,9 +306,9 @@ export function AuthorizationWorkspace({
         draft.policy,
         management?.mode === "delegate"
           ? undefined
-          : mapDbRowToPermissions(
-              previewBaseline(draft.source.permissions, draft.legacyPatch),
-            ).canViewOrders,
+          : mapDbRowToPermissions({
+              ...previewBaseline(draft.source.permissions, draft.legacyPatch),
+            }).canViewOrders,
         Object.hasOwn(draft.legacyPatch, "can_view_orders"),
       )
     : [];

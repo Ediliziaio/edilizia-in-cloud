@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "هاد الصلاحية كتخص المعلومات الرئيسية ديال الطلبية. المواد والعمولات والوثائق وخطة الأداء كيتدبّرو من الأقسام الخاصة بهم حسب الصلاحيات.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "باش تلغي هاد الحركة، خاصك حتى صلاحيات التسجيلات الأصلية.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "ما عندكش الصلاحية لتدبير قواعد ومساعد البريد الإلكتروني.",
   "Operazione email non autorizzata.": "عملية البريد الإلكتروني ما مسموحاش.",

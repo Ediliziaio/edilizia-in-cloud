@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Cette autorisation couvre l’en-tête de la commande. Les articles, commissions, documents et échéanciers se gèrent dans leurs sections autorisées respectives.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "L’annulation de ce mouvement nécessite aussi les autorisations relatives aux écritures d’origine.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "Vous n’avez pas l’autorisation de gérer les règles et l’assistant de messagerie.",
   "Operazione email non autorizzata.": "Opération de messagerie non autorisée.",

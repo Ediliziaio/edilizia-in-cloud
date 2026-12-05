@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Diese Berechtigung gilt für den Auftragskopf. Artikel, Provisionen, Dokumente und Zahlungsplan werden in den jeweils freigegebenen Bereichen verwaltet.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Zum Stornieren dieser Buchung sind auch Berechtigungen für die ursprünglichen Einträge erforderlich.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "Sie dürfen die E-Mail-Regeln und den Assistenten nicht verwalten.",
   "Operazione email non autorizzata.": "E-Mail-Aktion nicht erlaubt.",

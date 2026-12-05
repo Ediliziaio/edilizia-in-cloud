@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Kjo leje mbulon të dhënat kryesore të porosisë. Artikujt, komisionet, dokumentet dhe plani i pagesave menaxhohen nga seksionet përkatëse të autorizuara.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Për të anuluar këtë lëvizje duhen edhe lejet për regjistrimet burimore.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "Nuk keni leje të menaxhoni rregullat dhe asistentin e emailit.",
   "Operazione email non autorizzata.": "Veprimi i emailit nuk lejohet.",

@@ -237,9 +237,8 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           <div className="space-y-1.5">
             <Label htmlFor="document-email-to" className="text-sm font-medium">{t("Destinatario *")}</Label>
             <Input
-              disabled={!canPrepare}
               id="document-email-to"
-              disabled={isSending}
+              disabled={!canPrepare || isSending}
               type="email"
               placeholder="email@cliente.it"
               value={toEmail}
@@ -258,9 +257,8 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           <div className="space-y-1.5">
             <Label htmlFor="document-email-subject" className="text-sm font-medium">{t("Oggetto")}</Label>
             <Input
-              disabled={!canPrepare}
               id="document-email-subject"
-              disabled={isSending}
+              disabled={!canPrepare || isSending}
               placeholder={`${docLabel} N° ${state.numero || ""}`}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -271,9 +269,8 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
           <div className="space-y-1.5">
             <Label htmlFor="document-email-message" className="text-sm font-medium">{t("Messaggio (opzionale)")}</Label>
             <Textarea
-              disabled={!canPrepare}
               id="document-email-message"
-              disabled={isSending}
+              disabled={!canPrepare || isSending}
               placeholder={t("Aggiungi un messaggio personalizzato per il cliente...")}
               value={message}
               onChange={(e) => setMessage(e.target.value)}

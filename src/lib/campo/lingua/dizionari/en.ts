@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "This permission covers the order header. Items, commissions, documents and the payment schedule are managed in their respective authorized sections.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Reversing this transaction also requires permission for the original entries.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "You do not have permission to manage email rules and the assistant.",
   "Operazione email non autorizzata.": "Email operation not authorized.",

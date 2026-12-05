@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "الصلاحية دي بتغطي البيانات الأساسية للطلب. الأصناف والعمولات والمستندات وجدول الدفعات بيتداروا من الأقسام المخصصة ليهم حسب الصلاحيات.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "علشان تعكس الحركة دي، لازم كمان صلاحيات القيود الأصلية.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "ما عندكش صلاحية إدارة قواعد البريد الإلكتروني والمساعد.",
   "Operazione email non autorizzata.": "عملية البريد الإلكتروني مش مسموح بيها.",

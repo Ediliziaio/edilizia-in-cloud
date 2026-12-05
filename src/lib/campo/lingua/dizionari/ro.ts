@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Questo permesso consente la testata della commessa. Articoli, provvigioni, documenti e piano dei pagamenti si gestiscono dalle rispettive sezioni autorizzate.": "Această permisiune acoperă antetul comenzii. Articolele, comisioanele, documentele și planul de plăți se gestionează din secțiunile autorizate corespunzătoare.",
   "Per stornare questo movimento servono anche i permessi delle registrazioni di origine.": "Stornarea acestei mișcări necesită și permisiuni pentru înregistrările de origine.",
   "Non hai il permesso di gestire le regole e l’assistente email.": "Nu ai permisiunea de a gestiona regulile și asistentul email.",
   "Operazione email non autorizzata.": "Operațiune email neautorizată.",
