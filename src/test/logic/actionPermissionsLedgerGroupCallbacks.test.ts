@@ -1,4 +1,5 @@
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { ledgerTestDatabase, type LedgerTestDatabase } from "../fixtures/authorizationLedgerTestDatabase";
 import { authorizationLedgerGroupCallbacksFixture } from "../fixtures/authorizationLedgerGroupCallbacks";
 import { AUTH_COMPANY_A as A, AUTH_STAFF as U } from "../fixtures/authorizationDatabase";
@@ -33,6 +34,12 @@ const capability = async () => await value("SELECT public.authorization_ledger_g
 beforeAll(async () => { db = await ledgerTestDatabase(authorizationLedgerGroupCallbacksFixture(), "callbacks"); }, 30_000);
 afterAll(async () => { await db?.close(); });
 describe("PN group reversal keeps source financial callbacks", () => {
+  it("loads the canonical deadline seed through native generated direction instead of writing it", run(async () => {
+    const chain = readFileSync("scripts/fixtures/action-permissions-ledger-groups-chain.sql", "utf8");
+    const start = chain.indexOf("INSERT INTO public.scadenze(");
+    await db.exec(chain.slice(start, chain.indexOf(";", start) + 1));
+    expect((await q("SELECT tipo,direction FROM public.scadenze WHERE id='af240000-0000-4000-a000-000000000022'")).rows).toEqual([{ tipo: "pagamento_fornitore", direction: "uscita" }]);
+  }));
   it("creates and reverses an invoice split with the current invoice-payment bridge and balance triggers", run(async () => {
     await db.exec(`INSERT INTO public.invoices(id,company_id,invoice_number,client_company_name,total,paid_amount,external_provider,status) VALUES('${I}','${A}','XML-1','Synthetic client',100,0,'xml_import','issued');`);
     await policy();
@@ -81,7 +88,7 @@ describe("PN group reversal keeps source financial callbacks", () => {
     await db.exec(`INSERT INTO public.prima_nota_gruppi(id,company_id,direction,entry_date,importo,descrizione) VALUES('${G}','${A}','uscita','2026-01-03',25,'Cost group');
 INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,is_paid) VALUES('${I}','${A}','Native cost',25,0,true);
 INSERT INTO public.prima_nota_entries(id,company_id,gruppo_id,cost_id,direction,entry_date,amount,description,is_auto,auto_source) VALUES('${P}','${A}','${G}','${I}','uscita','2026-01-03',25,'Cost payment',true,'company_cost_payment');
-INSERT INTO public.scadenze(id,company_id,cost_id,direction,amount,paid_amount,status,due_date,paid_date) VALUES('${T}','${A}','${I}','uscita',25,25,'pagata','2026-01-03','2026-01-03');
+INSERT INTO public.scadenze(id,company_id,cost_id,tipo,amount,paid_amount,status,due_date,paid_date) VALUES('${T}','${A}','${I}','costo_aziendale',25,25,'pagata','2026-01-03','2026-01-03');
 INSERT INTO public.rate_fornitori(id,company_id,company_cost_id,stato,importo,pagata_il) VALUES('${R}','${A}','${I}','pagata',25,'2026-01-03');`);
     await q("UPDATE public.staff_permissions SET can_view_costs=true WHERE user_id=$1 AND company_id=$2", [U, A]);
     await policy();

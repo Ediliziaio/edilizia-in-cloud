@@ -84,6 +84,20 @@ END $copy_denied$;
 RESET ROLE;
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_approve_variations.1":{"decision":"allow","scope":"company"},"can_approve_variations.2":{"decision":"allow","scope":"company"}}}'
  WHERE user_id='af230000-0000-4000-a000-000000000010';
+DO $variation_storage_parent$
+DECLARE result jsonb;denied boolean:=false;
+BEGIN
+ -- Parent recognition must work before the new evidence/document row exists,
+ -- because the native edge uploads the file before committing its metadata.
+ result:=private.commercial_storage_path_sources('order-variation-documents',
+  'af230000-0000-4000-a000-000000000001/af230000-0000-4000-a000-000000000030/af230000-0000-4000-a000-000000000041/evidence/af230000-0000-4000-a000-000000000060.pdf');
+ IF result->0->>'source_type'<>'ordini_variazione' OR result->0->>'source_id'<>'af230000-0000-4000-a000-000000000041' THEN
+  RAISE EXCEPTION 'Native evidence path did not retain its actual variation parent';END IF;
+ BEGIN PERFORM private.commercial_storage_path_sources('order-variation-documents',
+  'af230000-0000-4000-a000-000000000002/af230000-0000-4000-a000-000000000030/af230000-0000-4000-a000-000000000041/evidence/af230000-0000-4000-a000-000000000060.pdf');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Variation path crossed its actual tenant parent';END IF;
+END $variation_storage_parent$;
 SET LOCAL ROLE service_role;
 DO $signed_approval$
 DECLARE result jsonb;

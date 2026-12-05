@@ -10,6 +10,7 @@
  *   4) Layout compatto: meno padding verticale → +30% info a colpo d'occhio
  */
 import { isCompanyPathAvailable } from "@/lib/companyManagementMode";
+import { actionDestinationAccess, actionDestinationUrl, actionDestinationTitle } from "@/lib/authorization/navigationAccess";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
 import { useMemo, useEffect, useState, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -319,11 +320,13 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
           if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
         if (item.url === "/azienda/contenuti-multimediali" && !canAccessMediaLibrary(permissions)) return false;
         if (item.demoCompanyOnly && !isDemoBaseline) return false;
+        if (actionDestinationAccess(item.url, permissions) === false) return false;
         if (item.url === "/azienda/cruscotto") {
           if (!permissions.canViewCruscotto && !permissions.canViewDashboard && !permissions.canViewMarketingDashboard && !permissions.canViewCallcenterDashboard) return false;
         } else if (
           item.permissionKey &&
           permissions[item.permissionKey as keyof typeof permissions] !== true &&
+          actionDestinationAccess(item.url, permissions) !== true &&
           !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
           !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
         ) {
@@ -336,7 +339,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
         if (item.featureKey === "billing_native" && (billingMode !== "native" || !isFeatureEnabled("documenti"))) return false;
         if (item.featureKey && item.featureKey !== "billing_external" && item.featureKey !== "billing_native" && !isFeatureEnabled(item.featureKey)) return false;
         return true;
-      });
+      }).map(item => ({ ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) }));
     };
   }, [showGarePilot, permissions, isModuleEnabled, billingMode, isFeatureEnabled, isDemoBaseline, effectiveCompany?.management_mode]);
 

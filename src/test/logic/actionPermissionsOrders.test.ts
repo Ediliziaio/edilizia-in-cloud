@@ -19,6 +19,7 @@ import {
   AUTH_COMPANY_B as B,
 } from "../fixtures/authorizationDatabase";
 import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
+import { authorizationOrderCommissionNative } from "../fixtures/authorizationOrderCommission";
 import {
   orderNativeEntrypoints,
   orderNativeDefinition,
@@ -520,6 +521,58 @@ afterAll(async () => {
 });
 
 describe("order writes: native inheritance and per-operation fences", () => {
+  it("preserves admin-only commission terms while a header edit runs only the native derived recalculation", run(async () => {
+    await db.exec("RESET ROLE");
+    const sources = authorizationOrderCommissionNative();
+    await db.exec(`
+      CREATE FUNCTION public.calculate_order_salesperson_commission(uuid,uuid,text,numeric) RETURNS numeric LANGUAGE sql AS $$SELECT NULL::numeric$$;
+      CREATE TABLE public.salespeople(id uuid PRIMARY KEY,company_id uuid,compensation_mode text,commission_type text,commission_value numeric);
+      INSERT INTO public.salespeople VALUES('ff390000-0000-4000-8000-000000000001','${A}','only_commission','percentage_sold',2);
+      ALTER TABLE public.order_salespeople ADD COLUMN salesperson_id uuid,ADD COLUMN commission_type text,ADD COLUMN commission_value numeric,
+       ADD COLUMN commission_amount numeric,ADD COLUMN deduction_amount numeric;
+      ALTER TABLE public.order_salespeople ADD CONSTRAINT native_commission_order_seller UNIQUE(order_id,salesperson_id);
+      CREATE FUNCTION public.get_order_company_id(o uuid) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT company_id FROM public.orders WHERE id=o$$;
+      GRANT INSERT,SELECT,UPDATE ON public.order_salespeople TO authenticated;
+    `);
+    const oid = await value("SELECT 'public.calculate_order_salesperson_commission(uuid,uuid,text,numeric)'::regprocedure::oid");
+    await db.exec(`CREATE FUNCTION private.commercial_raw_rpc_${oid}(p_order_id uuid,p_salesperson_id uuid,p_commission_type text,p_commission_value numeric)
+      RETURNS numeric LANGUAGE plpgsql SECURITY DEFINER SET search_path='public' AS $native$${sources.calculator}$native$;
+      REVOKE ALL ON FUNCTION private.commercial_raw_rpc_${oid}(uuid,uuid,text,numeric) FROM PUBLIC,anon,authenticated,service_role;
+      CREATE FUNCTION public.set_order_salesperson_commission_amount() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='public'
+       AS $native$${sources.callback.replace("public.calculate_order_salesperson_commission(", `private.commercial_raw_rpc_${oid}(`)}$native$;
+      REVOKE ALL ON FUNCTION public.set_order_salesperson_commission_amount() FROM PUBLIC,anon,authenticated;
+      CREATE TRIGGER trg_set_order_salesperson_commission_amount BEFORE INSERT OR UPDATE OF order_id,salesperson_id,commission_type,commission_value
+       ON public.order_salespeople FOR EACH ROW EXECUTE FUNCTION public.set_order_salesperson_commission_amount();
+      CREATE FUNCTION private.order_fixture_native_refresh(p_order_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='public'
+       AS $native$${sources.refresh.replace("public.calculate_order_salesperson_commission(", `private.commercial_raw_rpc_${oid}(`)}$native$;
+      REVOKE ALL ON FUNCTION private.order_fixture_native_refresh(uuid) FROM PUBLIC,anon,authenticated;
+      CREATE FUNCTION public.refresh_order_salespeople_commissions_from_order() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='public'
+       AS $native$${sources.refreshOrder.replace("public.refresh_order_salespeople_commissions(", "private.order_fixture_native_refresh(")}$native$;
+      CREATE TRIGGER trg_refresh_order_salespeople_commissions_from_order AFTER UPDATE OF total_amount ON public.orders
+       FOR EACH ROW EXECUTE FUNCTION public.refresh_order_salespeople_commissions_from_order();
+      INSERT INTO public.order_salespeople(order_id,salesperson_id,commission_type,commission_value,is_paid)
+       VALUES('${O}','ff390000-0000-4000-8000-000000000001','percentage_sold',2,false);
+      UPDATE public.staff_permissions SET can_view_order_amounts=true WHERE user_id='${AUTH_STAFF}';`);
+    expect(await value(`SELECT md5(prosrc) FROM pg_proc WHERE oid='private.commercial_raw_rpc_${oid}(uuid,uuid,text,numeric)'::regprocedure`)).toBe("64972587c87a287d646dd86b2d0165cd");
+    const nativeCallback = await value("SELECT to_jsonb(p) FROM pg_proc p WHERE oid='public.set_order_salesperson_commission_amount()'::regprocedure");
+    await activateHeader({ "can_view_orders.3": "allow" });
+    await rejected("SELECT public.authorization_order_save($1,$2,0,'{}',NULL,NULL,NULL,$3::jsonb)", [A, O, '{"salesperson_id":"ff390000-0000-4000-8000-000000000001","commission_type":"fixed","commission_value":17.45}']);
+    await db.exec("RESET ROLE");
+    await db.exec(readFileSync("supabase/migrations/20290810166700_action_permissions_order_commission_callback.sql", "utf8").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+    await actor();
+    await saveHeader({ total_amount: 430000 });
+    expect(await value("SELECT commission_amount FROM public.order_salespeople WHERE order_id=$1", [O])).toBe("8600.00");
+    for (const children of ["'[]',NULL,NULL,NULL", "NULL,'[]',NULL,NULL", "NULL,NULL,'[]',NULL", "NULL,NULL,NULL,'{}'", `NULL,NULL,NULL,'{"salesperson_id":"ff390000-0000-4000-8000-000000000001","commission_value":17.45}'`])
+      await rejected(`SELECT public.authorization_order_save($1,$2,0,'{}',${children})`, [A, O]);
+    await rejected("INSERT INTO public.order_salespeople(order_id,salesperson_id,commission_type,commission_value) VALUES($1,$2,'fixed',100)", [O, "ff390000-0000-4000-8000-000000000001"]);
+    await db.exec("RESET ROLE");
+    expect(await value("SELECT to_jsonb(p) FROM pg_proc p WHERE oid='public.set_order_salesperson_commission_amount()'::regprocedure")).toEqual(nativeCallback);
+    expect((await q("SELECT salesperson_id,commission_type,commission_value,is_paid FROM public.order_salespeople WHERE order_id=$1", [O])).rows).toEqual([{ salesperson_id: "ff390000-0000-4000-8000-000000000001", commission_type: "percentage_sold", commission_value: "2", is_paid: false }]);
+    expect(await value("SELECT can_edit_orders FROM public.staff_permissions WHERE user_id=$1", [AUTH_STAFF])).toBe(false);
+    // Native editing alone still cannot select administrative commission terms.
+    await q("UPDATE staff_permissions SET can_edit_orders=true WHERE user_id=$1", [AUTH_STAFF]);await actor();
+    await rejected("SELECT public.authorization_order_save($1,$2,0,'{}',NULL,NULL,NULL,$3::jsonb)", [A, O, '{"salesperson_id":"ff390000-0000-4000-8000-000000000001","commission_type":"fixed","commission_value":17.45}']);
+  }));
   it(
     "creates no statement bookkeeping for inherited saves and retains it for explicit decisions",
     run(async () => {

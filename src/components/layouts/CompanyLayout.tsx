@@ -1,4 +1,4 @@
-import { canEnterEmail } from "@/lib/authorization/emailAccess";
+import { emailHomeUrl, actionDestinationUrl, actionDestinationTitle } from "@/lib/authorization/navigationAccess";
 import { canEnterLedger } from "@/lib/authorization/ledgerAccess";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
@@ -1106,11 +1106,11 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     };
 
     const applyCommercialistaScope = (visibleItems: NavItem[]) => {
-      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url))
+      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url) &&
+        (!isCommercialistaMode || COMMERCIALISTA_ALLOWED_URLS.has(item.url)))
         .map(item => item.url === "/azienda/personale" && !permissions.isAdmin && !permissions.canViewPersone
-          ? { ...item, title: "Sedi HR e GPS" } : item);
-      if (!isCommercialistaMode) return scoped;
-      return scoped.filter((item) => COMMERCIALISTA_ALLOWED_URLS.has(item.url));
+          ? { ...item, title: "Sedi HR e GPS" } : { ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) });
+      return scoped;
     };
 
     if (permissions.isLoading || gatingLoading) {
@@ -1131,7 +1131,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       }
       if(item.url==="/azienda/ordini" && !canEnterOrderList(permissions)) return false;
       if(item.url==="/azienda/prima-nota" && !canEnterLedger(permissions)) return false;
-      if(item.url==="/azienda/email" && !canEnterEmail(permissions)) return false;
+      if(item.url==="/azienda/email" && !emailHomeUrl(permissions)) return false;
       if (item.demoCompanyOnly && !isDemoBaseline) return false;
       if (item.multiCompanyOnly && !hasMultipleCompanies) return false;
       // Voci con `hideWhenLocked` (es. Assistenza, moduleKey "tickets"): quando
@@ -1174,7 +1174,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         permissions[item.permissionKey as keyof typeof permissions] !== true &&
         !(item.url === "/azienda/ordini" && canEnterOrderList(permissions)) &&
         !(item.url === "/azienda/prima-nota" && canEnterLedger(permissions)) &&
-        !(item.url === "/azienda/email" && canEnterEmail(permissions)) &&
+        !(item.url === "/azienda/email" && emailHomeUrl(permissions)) &&
         !(item.url === "/azienda/personale" && canEnterHrSites(permissions)) &&
         !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
       ) {

@@ -234,8 +234,8 @@ END $inherited_header_read_denied$;
 RESET ROLE;
 ROLLBACK TO consultation_denial_fences_inherited_header;
 RELEASE consultation_denial_fences_inherited_header;
--- Exercise the copied save body with the real stock and commission engines,
--- not callbacks returning a fixed receipt. This savepoint preserves baseline.
+-- Native child editing remains under the native edit permission. Commission
+-- terms are configured by the database administrator before the staff command.
 SAVEPOINT independent_stock_commission;
 SET LOCAL session_replication_role=replica;
 INSERT INTO public.warehouse_stock(id,company_id,name,quantity,unit_cost)
@@ -243,8 +243,10 @@ INSERT INTO public.warehouse_stock(id,company_id,name,quantity,unit_cost)
 INSERT INTO public.salespeople(id,company_id,first_name,last_name,commission_type,commission_value)
  VALUES('af210000-0000-4000-a000-000000000061','af210000-0000-4000-a000-000000000001','Synthetic','Representative','percentage_sold',2);
 SET LOCAL session_replication_role=origin;
+INSERT INTO public.order_salespeople(order_id,salesperson_id,commission_type,commission_value)
+ VALUES('af210000-0000-4000-a000-000000000030','af210000-0000-4000-a000-000000000061','percentage_sold',2);
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.3';
-UPDATE public.staff_permissions SET can_edit_orders=false,
+UPDATE public.staff_permissions SET can_edit_orders=true,
  action_permissions='{"version":1,"actions":{"can_view_orders.3":{"decision":"allow","scope":"company"}}}'
  WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
 SET LOCAL ROLE authenticated;
@@ -253,10 +255,9 @@ DECLARE result jsonb;ver integer;item_id uuid;items jsonb;denied boolean:=false;
 BEGIN
  SELECT version INTO ver FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
  result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',ver,'{}',NULL,NULL,
-  '[{"name":"Synthetic stocked material","quantity":2,"stock_item_id":"af210000-0000-4000-a000-000000000060","purchase_price":5,"vat_rate":22}]',
-  '{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_type":"percentage_sold","commission_value":2}');
+  '[{"name":"Synthetic stocked material","quantity":2,"stock_item_id":"af210000-0000-4000-a000-000000000060","purchase_price":5,"vat_rate":22}]',NULL);
  IF result->'result'->>'voci_inserite'<>'1' OR result->'result'->>'movimenti_magazzino'<>'1' THEN
-  RAISE EXCEPTION 'Independent edit did not run native item and stock writes';END IF;
+  RAISE EXCEPTION 'Native item and stock writes were not retained';END IF;
  SELECT id INTO item_id FROM public.order_items WHERE order_id='af210000-0000-4000-a000-000000000030';
  IF item_id IS NULL THEN RAISE EXCEPTION 'Native material not persisted';END IF;
  items:=jsonb_build_array(jsonb_build_object('id',item_id,'name','Synthetic stocked material','quantity',3,
@@ -264,15 +265,37 @@ BEGIN
  result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,items,NULL);
  IF result->'result'->>'voci_aggiornate'<>'1' OR result->'result'->>'movimenti_magazzino'<>'1' THEN
   RAISE EXCEPTION 'Native stock delta did not follow edited quantity';END IF;
- result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',
-  (result->>'version')::integer,'{"internal_notes":"Header preserves native child data"}',NULL,NULL,NULL,NULL);
+ BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,NULL,
+  '{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_type":"fixed","commission_value":17.45}');
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Native editing bypassed administrative commission terms';END IF;
+END $stock_commission$;
+RESET ROLE;
+UPDATE public.staff_permissions SET can_edit_orders=false
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $header_derived_commission$
+DECLARE result jsonb;ver integer;denied boolean;payload record;
+BEGIN
+ SELECT version INTO ver FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
+ result:=public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',ver,
+  '{"internal_notes":"Header preserves native child data","total_amount":430000}',NULL,NULL,NULL,NULL);
  IF result->'result'->>'voci_rimosse'<>'0' OR result->'result'->>'movimenti_magazzino'<>'0' THEN
   RAISE EXCEPTION 'Omitted child payload changed materials or stock';END IF;
- BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',(result->>'version')::integer,'{}',NULL,NULL,NULL,
-  '{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_amount":999999}');
- EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
- IF NOT denied THEN RAISE EXCEPTION 'Independent edit accepted a client-computed commission';END IF;
-END $stock_commission$;
+ FOR payload IN SELECT * FROM (VALUES
+  ('[]'::jsonb,NULL::jsonb,NULL::jsonb,NULL::jsonb),
+  (NULL,'[]',NULL,NULL),
+  (NULL,NULL,'[]',NULL),
+  (NULL,NULL,NULL,'{}'),
+  (NULL,NULL,NULL,'{"salesperson_id":"af210000-0000-4000-a000-000000000061","commission_type":"fixed","commission_value":17.45}')
+ ) x(rates,bonus,items,salesperson) LOOP
+  denied:=false;
+  BEGIN PERFORM public.authorization_order_save('af210000-0000-4000-a000-000000000001','af210000-0000-4000-a000-000000000030',
+   (result->>'version')::integer,'{}',payload.rates,payload.bonus,payload.items,payload.salesperson);
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+  IF NOT denied THEN RAISE EXCEPTION 'Header grant accepted a native-only child payload';END IF;
+ END LOOP;
+END $header_derived_commission$;
 RESET ROLE;
 DO $stock_commission_persisted$
 BEGIN
@@ -283,10 +306,11 @@ BEGIN
  IF(SELECT count(*) FROM public.warehouse_movements WHERE order_id='af210000-0000-4000-a000-000000000030' AND stock_item_id='af210000-0000-4000-a000-000000000060')<>2 THEN
   RAISE EXCEPTION 'Native stock movement history missing';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.order_salespeople WHERE order_id='af210000-0000-4000-a000-000000000030'
-  AND salesperson_id='af210000-0000-4000-a000-000000000061' AND commission_amount=8540 AND NOT is_paid) THEN
-  RAISE EXCEPTION 'Real commission calculation or unpaid status changed';END IF;
+  AND salesperson_id='af210000-0000-4000-a000-000000000061' AND commission_type='percentage_sold' AND commission_value=2
+  AND commission_amount=8600 AND NOT is_paid) THEN
+  RAISE EXCEPTION 'Derived commission or its existing administrative terms changed';END IF;
  IF EXISTS(SELECT 1 FROM public.staff_permissions WHERE user_id='af210000-0000-4000-a000-000000000010' AND can_edit_orders) THEN
-  RAISE EXCEPTION 'Stock/commission save promoted general editing';END IF;
+  RAISE EXCEPTION 'Header save promoted general editing';END IF;
 END $stock_commission_persisted$;
 ROLLBACK TO independent_stock_commission;
 RELEASE independent_stock_commission;

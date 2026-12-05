@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import native from "../fixtures/authorization-ledger-commands-native.json";
 import sources from "../fixtures/authorization-ledger-sources-native.json";
+import credits from "../fixtures/authorization-ledger-source-credit-native.json";
 import { authorizationLedgerCanonicalNativeFixture, authorizationLedgerCanonicalSourcesFixture, canonicalLedgerSplitDefinition, canonicalLedgerGroupDefinition, canonicalLedgerDocumentsDefinition, canonicalLedgerEmployeesDefinition } from "../fixtures/authorizationLedgerCanonicalNative";
 import { AUTH_COMPANY_A as A, AUTH_STAFF as U } from "../fixtures/authorizationDatabase";
 let db: PGlite;
@@ -27,6 +29,20 @@ it("bootstraps1710/1720 from all exact historical source definitions with unchan
     expect(executable(body(definition))).toBe(executable(body(current)));
   }
   expect((await sourcesDb.query<{ mode: boolean }>("SELECT prosecdef mode FROM pg_proc WHERE oid='public.authorization_ledger_open_documents(uuid,text)'::regprocedure")).rows).toEqual([{ mode: false }]);
+});
+it("keeps both credit dependencies byte-identical to their canonical history and closed to callers", async () => {
+  const history = readFileSync("supabase/migrations/20290803091200_fattura_quote_proiezioni_tesoreria.sql", "utf8");
+  for (const native of credits) {
+    const name = native.signature.startsWith("private.") ? "private.fattura_nc_native_verifica" : "public.documento_stornato_totale";
+    const start = history.indexOf(`function ${name}(`);
+    const first = history.indexOf("$$", start);
+    const canonical = history.slice(first + 2, history.indexOf("$$", first + 2));
+    expect(createHash("md5").update(canonical).digest("hex")).toBe(native.md5);
+    expect(body(native.definition)).toBe(canonical);
+    const original = await sourcesDb.query<{ hash: string; closed: boolean }>(
+      "SELECT md5(prosrc) hash,NOT has_function_privilege('authenticated',oid,'EXECUTE') closed FROM pg_proc WHERE oid=$1::regprocedure", [native.signature]);
+    expect(original.rows).toEqual([{ hash: native.md5, closed: true }]);
+  }
 });
 it("runs the actual commented history body through the scoped native command", async () => {
   await db.exec("BEGIN");

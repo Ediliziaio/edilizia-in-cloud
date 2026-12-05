@@ -18,6 +18,8 @@ import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { cercaImpostazioni } from "@/lib/impostazioni/indiceImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { actionDestinationAccess, actionDestinationUrl, actionDestinationTitle } from "@/lib/authorization/navigationAccess";
 
 // 🆕 GAP 1 (Discoverability): personas AI nel command palette
 interface AIPersonaLite {
@@ -103,6 +105,7 @@ const navGroups = macroAreas.map(area => ({
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const t = useT();
+  const permissions = usePermissions();
   const [query, setQuery] = useState("");
   const [includiCestino, setIncludiCestino] = useState(false);
   const navigate = useNavigate();
@@ -224,7 +227,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     const visibleGroups = navGroups
       .map(group => ({
         ...group,
-        items: group.items.filter(item => (!item.demoCompanyOnly || isDemoBaseline) && (!item.garePilotOnly || showGarePilot)),
+        items: group.items.filter(item => (!item.demoCompanyOnly || isDemoBaseline) && (!item.garePilotOnly || showGarePilot) && actionDestinationAccess(item.url, permissions) !== false)
+          .map(item => ({ ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) })),
       }))
       .filter(group => group.items.length > 0);
     if (query.length < 2) return visibleGroups;
@@ -237,7 +241,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         ),
       }))
       .filter(group => group.items.length > 0);
-  }, [query, isDemoBaseline, showGarePilot, t]);
+  }, [query, isDemoBaseline, showGarePilot, t, permissions]);
 
   const filteredSettingsItems = useMemo(() => {
     if (query.length < 2) return [];

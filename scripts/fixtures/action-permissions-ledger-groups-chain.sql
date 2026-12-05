@@ -24,8 +24,8 @@ INSERT INTO public.invoices(id,company_id,client_company_name,invoice_number,iss
  VALUES('af240000-0000-4000-a000-000000000020','af240000-0000-4000-a000-000000000001','Synthetic XML','GROUP-XML','2026-01-01','invoice','issued',1000,0,1000,0,'xml_import','af240000-0000-4000-a000-000000000010');
 INSERT INTO public.company_costs(id,company_id,name,amount,vat_rate,cost_type,due_date,is_paid)
  VALUES('af240000-0000-4000-a000-000000000021','af240000-0000-4000-a000-000000000001','Synthetic cost',25,0,'variable','2026-01-03',false);
-INSERT INTO public.scadenze(id,company_id,cost_id,direction,amount,paid_amount,status,due_date,description)
- VALUES('af240000-0000-4000-a000-000000000022','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000021','uscita',25,0,'da_pagare','2026-01-03','Synthetic cost deadline');
+INSERT INTO public.scadenze(id,company_id,cost_id,tipo,amount,paid_amount,status,due_date,description)
+ VALUES('af240000-0000-4000-a000-000000000022','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000021','pagamento_fornitore',25,0,'da_pagare','2026-01-03','Synthetic cost deadline');
 INSERT INTO public.rate_fornitori(id,company_id,company_cost_id,numero,origine,importo,stato,scadenza)
  VALUES('af240000-0000-4000-a000-000000000023','af240000-0000-4000-a000-000000000001','af240000-0000-4000-a000-000000000021',1,'costo',25,'da_pagare','2026-01-03');
 INSERT INTO public.bank_connections(id,company_id,institution_id,institution_name,status)

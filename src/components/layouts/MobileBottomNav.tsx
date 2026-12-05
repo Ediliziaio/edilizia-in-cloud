@@ -10,6 +10,7 @@
  * Chat e App sono sempre presenti.
  */
 import { accountingHome } from "@/lib/companyManagementMode";
+import { actionDestinationAccess, actionDestinationUrl } from "@/lib/authorization/navigationAccess";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
@@ -120,9 +121,11 @@ function detectCruscottoProfile(p: Permissions): BottomNavItem[] {
 
 function filterAccessible(items: BottomNavItem[], permissions: Permissions, max: number): BottomNavItem[] {
   const filtered = items.filter((item) => {
+    const actionAccess = actionDestinationAccess(item.href, permissions);
+    if (actionAccess !== undefined) return permissions.isAdmin || actionAccess;
     if (!item.permissionKey) return true;
     return permissions.isAdmin || permissions[item.permissionKey] === true;
-  });
+  }).map(item => ({ ...item, href: actionDestinationUrl(item.href, permissions) }));
   // Evita duplicati di href
   const seen = new Set<string>();
   const unique: BottomNavItem[] = [];

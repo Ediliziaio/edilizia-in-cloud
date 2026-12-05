@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { authorizationDatabaseFixture, AUTH_ADMIN, AUTH_STAFF as U, AUTH_COMPANY_A as A, AUTH_COMPANY_B as B } from "../fixtures/authorizationDatabase";
 import { authorizationLocationsFixture } from "../fixtures/authorizationLocations";
+import { authorizationVariationStorageNative } from "../fixtures/authorizationVariationStorage";
 
 interface Db { exec(sql: string): Promise<unknown>; query<T extends Record<string, unknown>>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>; close(): Promise<void> }
 interface Client { connect(): Promise<void>; end(): Promise<void>; query(sql: string, args?: unknown[]): Promise<{ rows: Record<string, unknown>[] }> }
@@ -126,6 +127,31 @@ it("stores a positive signed copy through the actual native workflow without app
 it("records a positive offline approval against exactly its signed copy and original document", run(async () => {
   await proposal();await policy({ [approval]: "allow" });await as("service_role");await commit("evidence", copy);
   expect(await commit("approve_offline", { evidence_id: E, confirmed: true, signer_name: "Synthetic signer", signed_on: "2026-12-01" })).toMatchObject({ variation: { status: "approvato", approval_channel: "offline", approval_evidence_id: E, approved_document_hash: "a".repeat(64) } });
+}));
+it("reproduces the actual signed-copy parent mismatch and recognizes only native variation paths before upload", run(async () => {
+  await db.exec(`CREATE TABLE private.commercial_storage_links(bucket_id text,object_path text,source_type text,source_id uuid);
+   ALTER TABLE public.order_attachments ADD COLUMN commercial_pipeline_id uuid,ADD COLUMN commercial_calendar_id uuid,ADD COLUMN commercial_opportunity_id uuid,
+    ADD CONSTRAINT native_attachment_order FOREIGN KEY(order_id) REFERENCES public.orders(id);
+   ALTER TABLE public.ordini_variazione ADD CONSTRAINT native_variation_order FOREIGN KEY(order_id) REFERENCES public.orders(id);
+   CREATE FUNCTION private.commercial_database_scope(c uuid,t text,r jsonb) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{"valid":true,"scope":{"pipeline_id":null,"calendar_id":null,"opportunity_id":null}}'::jsonb$$;`);
+  await db.exec(authorizationVariationStorageNative());
+  await db.exec("CREATE TRIGGER a0_commercial_storage_scope BEFORE INSERT OR UPDATE ON public.order_attachments FOR EACH ROW EXECUTE FUNCTION private.commercial_storage_metadata_scope()");
+  await proposal();await policy({ [approval]: "allow", [evidence]: "allow" });await as("service_role");
+  await reject("SELECT public.variation_workflow_commit('evidence',$1,$2,$3,0,$4)", [U, O, V, JSON.stringify(copy)], "42501");
+  await db.exec("RESET ROLE");expect(await scalar("SELECT count(*)::int FROM order_variation_evidence")).toBe(0);
+  await db.exec(readFileSync("supabase/migrations/20290810166800_action_permissions_variation_storage_parent.sql", "utf8").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+  const classify = (path: string, bucket = "order-variation-documents") => scalar("SELECT private.commercial_storage_path_sources($1,$2)", [bucket, path]);
+  const expected = [{ source_type: "ordini_variazione", source_id: V, company_id: A }];
+  // Neither document nor evidence metadata exists for these new upload ids.
+  expect(await classify(`${A}/${O}/${V}/evidence/ff650000-0000-4000-8000-000000000001.pdf`)).toEqual(expected);
+  expect(await classify(`${A}/${O}/${V}/ff650000-0000-4000-8000-000000000002/proposal.pdf`)).toEqual(expected);
+  expect(await classify(`${A}/${O}/${V}/ff650000-0000-4000-8000-000000000002/ff650000-0000-4000-8000-000000000003.pdf`)).toEqual(expected);
+  for (const bad of [`${B}/${O}/${V}/evidence/${E}.pdf`, `${A}/${B}/${V}/evidence/${E}.pdf`, `${A}/${O}/${B}/evidence/${E}.pdf`, `${A}/${O}/${V}/evidence/file.pdf`, `${A}/${O}/${V}/invalid/${E}.pdf`])
+    await reject("SELECT private.commercial_storage_path_sources('order-variation-documents',$1)", [bad], "42501");
+  expect(await classify(`${A}/${O}/${V}/evidence/${E}.pdf`, "order-attachments")).toEqual([{ source_type: "order_items", source_id: O, company_id: A }]);
+  await as("service_role");
+  expect(await commit("evidence", copy)).toMatchObject({ variation: { status: "bozza" }, evidence: { id: E, uploaded_by: U } });
+  expect(await commit("approve_offline", { evidence_id: E, confirmed: true, signer_name: "Synthetic signer", signed_on: "2026-12-01" })).toMatchObject({ variation: { status: "approvato", approval_channel: "offline", approval_evidence_id: E } });
 }));
 it("validates read and native edit dependencies against a complete candidate and preserves no-ops", run(async () => {
   await q("UPDATE staff_permissions SET can_view_orders=false,can_edit_orders=false WHERE user_id=$1", [U]);

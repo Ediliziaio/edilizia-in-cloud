@@ -62,6 +62,15 @@ afterAll(async () => {
   }
 });
 describe("PN consultation preserves independent source authority", () => {
+  const document = "ff460000-0000-4000-8000-000000000010";
+  const note = "ff460000-0000-4000-8000-000000000011";
+  const nativeDocument = async () => {
+    await db.exec("RESET ROLE");
+    await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,data_emissione,totale_da_pagare,importo_pagato,tipo,stato)
+      VALUES($1,$2,'Native source','2026-01-03',100,20,'fattura','emessa')`, [document, A]);
+    await q(`INSERT INTO public.documenti_fiscali(id,company_id,numero,totale_da_pagare,tipo,stato,documento_correlato_id)
+      VALUES($1,$2,'Native credit',-30,'nota_credito','emessa',$3)`, [note, A, document]);
+  };
   it("returns only caller-visible invoices and their unchanged residuals", run(async () => {
     await policy("allow");
     expect((await q("SELECT numero,residuo FROM public.authorization_ledger_open_documents($1,'entrata')", [A])).rows).toEqual([{ numero: "Visible", residuo: "80.00" }]);
@@ -80,6 +89,43 @@ describe("PN consultation preserves independent source authority", () => {
   it("keeps the existing supplier-document permission at the native gate", run(async () => {
     await policy("allow");
     expect((await q("SELECT numero,residuo FROM public.authorization_ledger_open_documents($1,'uscita')", [A])).rows).toEqual([{ numero: "Supplier invoice", residuo: "60.00" }]);
+  }));
+  it("calculates genuine native credit through the finite reader without opening owner-only helpers", run(async () => {
+    await nativeDocument();
+    await policy("allow");
+    expect((await q("SELECT residuo FROM public.authorization_ledger_open_documents($1,'entrata') WHERE id=$2", [A, document])).rows).toEqual([{ residuo: "50.00" }]);
+    expect((await q("SELECT public.authorization_ledger_document_credit($1,$2) amount", [A, document])).rows).toEqual([{ amount: "30" }]);
+    expect((await q(`SELECT has_function_privilege('authenticated','public.documento_stornato_totale(uuid)','EXECUTE') aggregate,
+      has_function_privilege('authenticated','private.authorization_ledger_credit_native(uuid)','EXECUTE') clone,
+      has_function_privilege('authenticated','private.authorization_ledger_credit_sources_native(uuid,uuid)','EXECUTE') source,
+      pg_has_role('authenticated','eic_ledger_source_executor','MEMBER') member`)).rows).toEqual([{ aggregate: false, clone: false, source: false, member: false }]);
+    expect((await q("SELECT rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname='eic_ledger_source_executor'")).rows).toEqual([{ rolcanlogin: false, rolbypassrls: false }]);
+  }));
+  it("refuses an incomplete balance when a native credit note is commercially hidden or foreign", run(async () => {
+    await nativeDocument();
+    await db.exec("RESET ROLE");
+    await q("UPDATE public.documenti_fiscali SET source_denied=true WHERE id=$1", [note]);
+    await policy("allow");
+    await rejected("SELECT * FROM public.authorization_ledger_open_documents($1,'entrata')", [A]);
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [A, document]);
+    await db.exec("RESET ROLE");
+    await q("UPDATE public.documenti_fiscali SET source_denied=false,company_id=$2 WHERE id=$1", [note, B]);
+    await actor();
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [A, document]);
+  }));
+  it("rejects forged document IDs, absent source rights and a revoked PN read on the finite credit endpoint", run(async () => {
+    await nativeDocument();
+    await policy("allow");
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [B, document]);
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [A, note.replace(/11$/, "99")]);
+    await db.exec("RESET ROLE");
+    await q("UPDATE public.documenti_fiscali SET source_denied=true WHERE id=$1", [document]);
+    await actor();
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [A, document]);
+    await policy("allow", false);
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [A, document]);
+    await policy("deny");
+    await rejected("SELECT public.authorization_ledger_document_credit($1,$2)", [A, document]);
   }));
   it("denies both original aliases and new readers after a PN consultation denial", run(async () => {
     await policy("deny");

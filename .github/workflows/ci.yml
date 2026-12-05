@@ -1556,6 +1556,7 @@ jobs:
           src/test/logic/actionPermissionsLedgerCommands.test.ts
           src/test/logic/actionPermissionsLedgerSourceReads.test.ts
           src/test/logic/actionPermissionsLedgerCanonicalSource.test.ts
+          src/test/logic/actionPermissionsLedgerCanonicalSource.test.ts
           src/test/logic/actionPermissionsLedgerGroups.test.ts
           src/test/logic/actionPermissionsLedgerGroupCallbacks.test.ts
           src/test/logic/actionPermissionsLedgerStorage.test.ts
@@ -1574,6 +1575,7 @@ jobs:
           src/test/logic/actionPermissionsEmailReceipts.test.ts
           src/test/logic/actionPermissionsEmailConfirmations.test.ts
           src/test/logic/emailConfirmationClient.test.ts
+          src/test/logic/actionPermissionsNavigation.test.ts
           src/test/logic/emailNativeDraftSource.test.ts
           src/test/ui/actionPermissionsEmailConfirmations.test.tsx
           src/test/ui/actionPermissionsEmailDeliveryPage.test.tsx

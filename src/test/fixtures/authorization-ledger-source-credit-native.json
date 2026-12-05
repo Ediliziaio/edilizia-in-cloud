@@ -1,0 +1,18 @@
+[
+  {
+    "signature": "documento_stornato_totale(uuid)",
+    "prosecdef": true,
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "md5": "b76e343ae5d43d19eadc10c0bbb114b1",
+    "definition": "CREATE OR REPLACE FUNCTION public.documento_stornato_totale(p_documento_id uuid)\n RETURNS numeric\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select coalesce(sum(abs(coalesce(nc.totale_da_pagare, nc.totale_documento, 0))), 0)\n  from public.documenti_fiscali nc\n  where nc.documento_correlato_id=p_documento_id\n    and nc.tipo='nota_credito'\n    and nc.stato not in ('bozza','annullata','rifiutata')\n    and upper(btrim(coalesce(nc.sdi_stato,'')))<>'NS'\n    and nc.deleted_at is null\n$function$\n"
+  },
+  {
+    "signature": "private.fattura_nc_native_verifica(uuid,uuid)",
+    "prosecdef": true,
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres}",
+    "md5": "f599ec8e385a0d7b889109f5c90be114",
+    "definition": "CREATE OR REPLACE FUNCTION private.fattura_nc_native_verifica(p_company uuid, p_doc uuid)\n RETURNS void\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  if exists (\n    select 1 from public.documenti_fiscali nc\n    where nc.documento_correlato_id=p_doc and nc.tipo='nota_credito' and nc.deleted_at is null\n      and nc.stato not in ('bozza','annullata','rifiutata') and upper(btrim(coalesce(nc.sdi_stato,'')))<>'NS'\n      and (nc.company_id is distinct from p_company or (auth.uid() is not null and (\n        not private.fattura_riga_commerciale_visibile(p_company,to_jsonb(nc)) or exists (\n          select 1 from (\n            select nc.ordine_id id where nc.ordine_id is not null\n            union select f.ordine_id from public.fattura_ordine f where f.company_id=p_company and f.fattura_id=nc.id and f.ordine_id is not null\n            union select q.ordine_id from private.fattura_commessa_quote q where q.company_id=p_company and q.fattura_id=nc.id\n          ) commesse where not coalesce(private.office_visible_order(commesse.id),false)\n            or not private.fattura_commessa_commerciale_visibile(p_company,commesse.id)\n            or not (coalesce((private.office_order_rights(commesse.id)->>'amounts')::boolean,false)\n              or coalesce(public.puo_gestire_documento_fiscale(p_company,'fattura'),false))\n        )\n      )))\n  ) then raise exception 'Credito non disponibile con i permessi correnti' using errcode='42501';end if;\nend $function$\n"
+  }
+]

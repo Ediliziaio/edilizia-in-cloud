@@ -17,6 +17,11 @@ ALTER TABLE public.fatture_ricevute ENABLE ROW LEVEL SECURITY;
 CREATE POLICY native_received_cost_source ON public.fatture_ricevute FOR SELECT TO authenticated USING(company_id=public.get_my_company_id() AND public.has_permission_for_company(auth.uid(),'can_view_costs',company_id));
 ALTER TABLE public.company_costs ADD COLUMN vat_rate numeric;
 ALTER TABLE public.scadenze ADD COLUMN paid_date date;
+-- Mirror the native generated direction, rather than permitting invalid seeds.
+ALTER TABLE public.scadenze DROP COLUMN direction;
+ALTER TABLE public.scadenze ADD COLUMN tipo text NOT NULL DEFAULT 'costo_aziendale',
+ ADD COLUMN direction text GENERATED ALWAYS AS(CASE WHEN tipo='incasso_cliente' THEN 'entrata' ELSE 'uscita' END) STORED,
+ ADD COLUMN description text;
 ALTER TABLE public.bank_reconciliations ADD COLUMN ripartita boolean,ADD COLUMN notes text,ADD COLUMN payment_source jsonb,ADD COLUMN rata_fornitore_id uuid;
 CREATE FUNCTION public.aziende_con_uno_dei_permessi(keys text[]) RETURNS uuid[] LANGUAGE plpgsql STABLE SECURITY DEFINER AS $$
 DECLARE k text;BEGIN FOREACH k IN ARRAY keys LOOP IF public.has_permission_for_company(auth.uid(),k,public.get_my_company_id()) THEN RETURN ARRAY[public.get_my_company_id()];END IF;END LOOP;RETURN '{}'::uuid[];END$$;
