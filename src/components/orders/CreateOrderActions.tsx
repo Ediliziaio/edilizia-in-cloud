@@ -7,6 +7,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   pending: boolean;
   canCreate?: boolean;
+  canOpenCreated?: boolean;
   created: boolean;
   onCancel: () => void;
   onOpenCreated: () => void;
@@ -21,7 +22,7 @@ interface Props {
  * stava a 3.400 px dall'inizio. Fixed e non sticky, perché <main> ha overflow e sticky lì non si
  * ferma mai. Dal telefono resta nel flusso: non copre campi, tastiera e menu dell'app.
  */
-export function CreateOrderActions({ pending, canCreate = true, created, onCancel, onOpenCreated, totale, checks }: Props) {
+export function CreateOrderActions({ pending, canCreate = true, canOpenCreated = true, created, onCancel, onOpenCreated, totale, checks }: Props) {
   const t = useT();
   return (
     <div
@@ -52,13 +53,13 @@ export function CreateOrderActions({ pending, canCreate = true, created, onCance
       )}
       <QuotePrimaryButton
         type={created ? "button" : "submit"}
-        disabled={pending || (!created && !canCreate)}
+        disabled={pending || (created ? !canOpenCreated : !canCreate)}
         onClick={created ? onOpenCreated : undefined}
         className="h-11 min-w-0 flex-1 justify-center gap-1.5 px-3 text-sm leading-tight hover:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 md:h-10 md:flex-none md:px-4"
       >
         {pending && <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin" />}
         <span role={pending ? "status" : undefined}>
-          {pending ? (created ? t("Completo la commessa…") : t("Creazione…")) : (created ? t("Vai alla commessa") : t("Crea commessa"))}
+          {pending ? (created ? t("Completo la commessa…") : t("Creazione…")) : (created ? (canOpenCreated ? t("Vai alla commessa") : t("Commessa creata")) : t("Crea commessa"))}
         </span>
       </QuotePrimaryButton>
     </div>

@@ -6,6 +6,8 @@ import {
   orderAuthorization,
   canEnterOrderCreation,
   canEnterOrderEditing,
+  canEnterOrderConsultation,
+  canEnterOrderList,
 } from "@/lib/authorization/orderAccess";
 import type { AuthorizationResult } from "../../../shared/authorization/types";
 
@@ -42,6 +44,12 @@ describe("effective company order actions", () => {
       );
       expect(canEnterOrderEditing(p), String(sample.sample)).toBe(
         p.canEditOrders,
+      );
+      expect(canEnterOrderConsultation(p), String(sample.sample)).toBe(
+        p.canViewOrders,
+      );
+      expect(canEnterOrderList(p), String(sample.sample)).toBe(
+        p.canViewOrders || p.canManagePurchasing,
       );
     }
   });
@@ -82,6 +90,7 @@ describe("effective company order actions", () => {
   it("opens a creation-only route without promoting edit navigation", () => {
     const p = {
       ...permissions(),
+      canViewOrders: false,
       canEditOrders: false,
       actionPolicy: {
         version: 1 as const,
@@ -95,9 +104,47 @@ describe("effective company order actions", () => {
     };
     expect(canEnterOrderCreation(p)).toBe(true);
     expect(canEnterOrderEditing(p)).toBe(false);
+    expect(canEnterOrderList(p)).toBe(true);
+    expect(canEnterOrderConsultation(p)).toBe(false);
     expect(canEnterOrderCreation({ ...p, solaLettura: true })).toBe(false);
     expect(canEnterOrderCreation({ ...p, actionPolicyInvalid: true })).toBe(
       false,
+    );
+  });
+  it("opens consultation without granting editing and keeps purchasing independent of an order denial", () => {
+    const p = {
+      ...permissions(),
+      canViewOrders: false,
+      canEditOrders: false,
+      actionPolicy: {
+        version: 1 as const,
+        actions: {
+          [ORDER_ACTIONS.read]: {
+            decision: "allow" as const,
+            scope: "company" as const,
+          },
+        },
+      },
+    };
+    expect(canEnterOrderList(p)).toBe(true);
+    expect(canEnterOrderConsultation(p)).toBe(true);
+    expect(canEnterOrderEditing(p)).toBe(false);
+    const denied = {
+      ...p,
+      actionPolicy: {
+        version: 1 as const,
+        actions: {
+          [ORDER_ACTIONS.read]: {
+            decision: "deny" as const,
+            scope: "company" as const,
+          },
+        },
+      },
+    };
+    expect(canEnterOrderList(denied)).toBe(false);
+    expect(canEnterOrderConsultation(denied)).toBe(false);
+    expect(canEnterOrderList({ ...denied, canManagePurchasing: true })).toBe(
+      true,
     );
   });
   it("allows an independently verified assignment without allowing header changes", () => {

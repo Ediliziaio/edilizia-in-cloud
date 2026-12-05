@@ -1,0 +1,398 @@
+{
+  "public_view": " SELECT o.id,\n    o.company_id,\n    o.customer_id,\n    o.current_status_id,\n    o.description,\n    p.total_amount::numeric(10,2) AS total_amount,\n    p.deposit_amount::numeric(10,2) AS deposit_amount,\n    p.balance_amount::numeric(10,2) AS balance_amount,\n    o.expected_date,\n    o.internal_notes,\n    o.created_at,\n    o.updated_at,\n    p.deposit_2_amount,\n    p.financing_amount,\n    p.payment_type,\n    o.warehouse_arrival_date,\n    o.work_start_date,\n    o.work_end_date,\n    p.vat_rate,\n    p.deposit_paid,\n    p.deposit_paid_date,\n    p.deposit_2_paid,\n    p.deposit_2_paid_date,\n    p.balance_paid,\n    p.balance_paid_date,\n    o.balance_expected_date,\n    o.deposit_expected_date,\n    o.deposit_2_expected_date,\n    o.order_code,\n    p.financing_paid,\n    p.financing_paid_date,\n    o.financing_expected_date,\n    p.financing_cost,\n    o.has_building_bonus,\n    o.assigned_to,\n    o.sede_id,\n    o.quote_id,\n    o.quote_number,\n    o.client_name,\n    o.client_email,\n    o.client_phone,\n    o.client_company,\n    o.client_address,\n    o.indirizzo_lavori,\n    o.tipo_lavoro,\n    o.created_by,\n    o.status,\n    o.fulfillment_status,\n    o.percentuale_avanzamento,\n    o.fv_progetto_id,\n    o.order_type,\n    o.work_address,\n    o.work_description,\n    o.materials_location,\n    o.weekly_report_enabled,\n    o.capomastro_user_id,\n    o.giornale_auto_enabled,\n    o.dl_notification_email,\n    o.dl_notification_phone,\n    o.deleted_at,\n    o.deleted_by,\n    o.work_lat,\n    o.work_lng,\n    o.next_action,\n    o.next_action_date,\n    o.operational_checklist,\n    o.opportunity_id,\n    o.rst_progetto_id,\n    o.destination_warehouse_id,\n    o.version,\n    o.work_geocoded_at,\n    o.work_start_time,\n    o.work_end_time,\n    o.distanza_sede_km,\n    o.distanza_sede_minuti,\n    o.distanza_sede_il,\n    o.workflow_kind,\n    o.parent_contract_id,\n    o.intervention_reference,\n    o.appalto_contratto_id,\n    o.valorizzazione,\n    p.tetto_importo::numeric(14,2) AS tetto_importo,\n    o.riferimento_committente,\n    o.commessa_generale_id,\n    p.financing_cost_mode,\n    o.ritenuta_garanzia,\n    o.riferimenti_pa_attivi,\n    o.codici_committente,\n    p.vat_breakdown,\n    p.payment_terms,\n    o.protocollo_sigla,\n    o.modalita_lavoro,\n    o.tariffa_manodopera_id,\n    o.commercial_pipeline_id,\n    o.commercial_calendar_id,\n    o.commercial_opportunity_id\n   FROM orders o\n     LEFT JOIN LATERAL ( SELECT x.id,\n            x.total_amount,\n            x.deposit_amount,\n            x.balance_amount,\n            x.deposit_2_amount,\n            x.financing_amount,\n            x.payment_type,\n            x.vat_rate,\n            x.deposit_paid,\n            x.deposit_paid_date,\n            x.deposit_2_paid,\n            x.deposit_2_paid_date,\n            x.balance_paid,\n            x.balance_paid_date,\n            x.financing_paid,\n            x.financing_paid_date,\n            x.financing_cost,\n            x.tetto_importo,\n            x.financing_cost_mode,\n            x.vat_breakdown,\n            x.payment_terms\n           FROM private.ordine_valori_protetti x\n          WHERE x.id = o.id) p ON true\n  WHERE COALESCE(auth.role(), ''::text) = 'service_role'::text OR private.office_visible_order(o.id);",
+  "public_md5": "7b565d7c725ee071acb946d30333b446",
+  "protected_view": " SELECT o.id,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.total_amount\n            ELSE NULL::numeric\n        END AS total_amount,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.deposit_amount\n            ELSE NULL::numeric\n        END AS deposit_amount,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.balance_amount\n            ELSE NULL::numeric\n        END AS balance_amount,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.deposit_2_amount\n            ELSE NULL::numeric\n        END AS deposit_2_amount,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.financing_amount\n            ELSE NULL::numeric\n        END AS financing_amount,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.payment_type\n            ELSE NULL::text\n        END AS payment_type,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.vat_rate\n            ELSE NULL::numeric\n        END AS vat_rate,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.deposit_paid\n            ELSE NULL::boolean\n        END AS deposit_paid,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.deposit_paid_date\n            ELSE NULL::date\n        END AS deposit_paid_date,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.deposit_2_paid\n            ELSE NULL::boolean\n        END AS deposit_2_paid,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.deposit_2_paid_date\n            ELSE NULL::date\n        END AS deposit_2_paid_date,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.balance_paid\n            ELSE NULL::boolean\n        END AS balance_paid,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.balance_paid_date\n            ELSE NULL::date\n        END AS balance_paid_date,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.financing_paid\n            ELSE NULL::boolean\n        END AS financing_paid,\n        CASE\n            WHEN COALESCE((d.r ->> 'payments'::text)::boolean, false) THEN o.financing_paid_date\n            ELSE NULL::date\n        END AS financing_paid_date,\n        CASE\n            WHEN COALESCE((d.r ->> 'costs'::text)::boolean, false) THEN o.financing_cost\n            ELSE NULL::numeric\n        END AS financing_cost,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.tetto_importo\n            ELSE NULL::numeric\n        END AS tetto_importo,\n        CASE\n            WHEN COALESCE((d.r ->> 'costs'::text)::boolean, false) THEN o.financing_cost_mode\n            ELSE NULL::text\n        END AS financing_cost_mode,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.vat_breakdown\n            ELSE NULL::jsonb\n        END AS vat_breakdown,\n        CASE\n            WHEN COALESCE((d.r ->> 'amounts'::text)::boolean, false) THEN o.payment_terms\n            ELSE NULL::jsonb\n        END AS payment_terms\n   FROM orders o\n     CROSS JOIN LATERAL ( SELECT private.office_diritti_commessa_visibile(o.company_id) AS r\n         OFFSET 0) d;",
+  "protected_md5": "5bfba8aa543b0645ba23d1c0b59eb84d",
+  "visible_rights": "CREATE OR REPLACE FUNCTION private.office_diritti_commessa_visibile(p_company uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select case when public.utente_e_cliente_esterno()\n    then jsonb_build_object('amounts',true,'payments',true,'costs',false,'margins',false,'personal',false)\n    else coalesce(private.office_company_rights(p_company),'{}'::jsonb) end\n$function$\n",
+  "legacy_visible": "CREATE OR REPLACE FUNCTION private.office_visible_order(p_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select exists(select 1 from public.orders as orders where orders.id=p_id and (coalesce(auth.role(),'')='service_role' or (auth.uid() is not null and ((((( SELECT public.has_role(( SELECT auth.uid() AS uid), 'company_admin'::public.app_role) AS has_role) AND (company_id = ( SELECT public.get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id)))) OR (( SELECT public.has_role(( SELECT auth.uid() AS uid), 'super_admin'::public.app_role) AS has_role)) OR (((company_id = ( SELECT public.get_my_company_id() AS get_my_company_id)) AND ( SELECT public.has_permission(( SELECT auth.uid() AS uid), 'can_view_orders'::text) AS has_permission) AND public.can_see_order(id, assigned_to, destination_warehouse_id))) OR (((customer_id = ( SELECT auth.uid() AS uid)) OR (( SELECT ( SELECT public.has_permission(( SELECT auth.uid() AS uid), 'can_view_orders'::text) AS has_permission) AS has_permission) AND (company_id = ( SELECT ( SELECT public.get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id) AS get_user_company_id)) AND public.can_see_order(id, assigned_to, destination_warehouse_id)) OR public.user_can_read_accountant_company(company_id) OR (id IN ( SELECT order_campo_assignments.order_id\n   FROM public.order_campo_assignments\n  WHERE (order_campo_assignments.user_id = ( SELECT auth.uid() AS uid)))) OR public.order_has_employee_for_user(id, ( SELECT auth.uid() AS uid)) OR public.order_has_salesperson_for_user(id, ( SELECT auth.uid() AS uid)) OR ((company_id = ( SELECT ( SELECT public.get_my_company_id() AS get_my_company_id) AS get_my_company_id)) AND ( SELECT ( SELECT public.is_warehouse_user() AS is_warehouse_user) AS is_warehouse_user) AND ((destination_warehouse_id IN ( SELECT unnest(public.get_my_warehouse_ids()) AS unnest)) OR public.order_has_item_in_my_warehouse(id)) AND public.can_see_order(id, assigned_to, destination_warehouse_id))))) AND (((NOT ( SELECT public.utente_bloccato() AS utente_bloccato)))))))) $function$\n",
+  "can_see": "CREATE OR REPLACE FUNCTION public.can_see_order(_order_id uuid, _assigned_to uuid, _warehouse_id uuid DEFAULT NULL::uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare u uuid:=auth.uid(); c uuid:=public.get_effective_company_id(); warehouse_only boolean;\nbegin\n if u is null or public.utente_bloccato() then return false;end if;\n if public.has_role(u,'super_admin'::public.app_role) or public.e_amministratore_di(c) then return true;end if;\n -- Field crews retain assignment isolation independently of the CRM switch.\n if public.e_solo_campo() then\n  return coalesce(_assigned_to=u,false) or exists(select 1 from public.order_campo_assignments a where a.order_id=_order_id and a.user_id=u) or public.order_has_employee_for_user(_order_id,u);\n end if;\n select coalesce(bool_or(only_my_warehouse),false) into warehouse_only from public.staff_permissions where user_id=u and company_id=c;\n if warehouse_only then return coalesce(_assigned_to=u,false) or coalesce(_warehouse_id=any(public.get_my_warehouse_ids()),false) or coalesce(public.order_has_item_in_my_warehouse(_order_id),false);end if;\n return true;\nend $function$\n",
+  "order_rights": "CREATE OR REPLACE FUNCTION private.office_order_rights(p_order uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n select case when public.utente_e_cliente_esterno()\n then jsonb_build_object('amounts',true,'payments',true,'costs',false,'margins',false,'personal',false)\n else coalesce(private.office_company_rights(o.company_id),'{}'::jsonb) end\n from public.orders o where o.id=p_order and private.office_visible_order(o.id)\n$function$\n",
+  "write_allowed": "CREATE OR REPLACE FUNCTION private.office_write_allowed(p_table text, p_command text, p_row jsonb, p_check boolean)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare predicate text; answer boolean; cmd \"char\";\nbegin\n if auth.uid() is null or public.utente_bloccato() or p_table not in ('orders','order_installments','order_employees','campo_rapportini','employees') then return false; end if;\n cmd:=case p_command when 'INSERT' then 'a' when 'UPDATE' then 'w' when 'DELETE' then 'd' else '?' end;\n select '('||coalesce(string_agg('('||coalesce(case when p_check then pg_get_expr(coalesce(polwithcheck,polqual),polrelid) else pg_get_expr(polqual,polrelid) end,'true')||')',' OR ') filter(where polpermissive),'false')||') AND ('||coalesce(string_agg('('||coalesce(case when p_check then pg_get_expr(coalesce(polwithcheck,polqual),polrelid) else pg_get_expr(polqual,polrelid) end,'true')||')',' AND ') filter(where not polpermissive),'true')||')'\n into predicate from pg_policy where polrelid=format('public.%I',p_table)::regclass and polcmd in (cmd,'*') and polname not like 'office_%'\n and (0=any(polroles) or 'authenticated'::regrole::oid=any(polroles));\n execute format('select (%s) from jsonb_populate_record(null::public.%I,$1) as %I',predicate,p_table,p_table) into answer using p_row;\n return coalesce(answer,false);\nend $function$\n",
+  "write": "CREATE OR REPLACE FUNCTION private.office_projection_write()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare t text:=replace(tg_table_name,'_visibili',''); before_row jsonb; changed jsonb:='{}'; result jsonb; rights jsonb; key text; val jsonb; order_id uuid; company_id uuid; cols text; sets text; protected record;\nbegin\n if t not in ('orders','order_installments','order_employees','campo_rapportini','employees') or auth.uid() is null then raise exception 'Operazione non consentita' using errcode='42501'; end if;\n if tg_op<>'INSERT' then\n  execute format('select to_jsonb(x) from public.%I x where id=$1 for update',t) into before_row using old.id;\n  if before_row is null or not private.office_write_allowed(t,tg_op,before_row,false) then raise exception 'Operazione non consentita' using errcode='42501'; end if;\n end if;\n if tg_op='DELETE' then execute format('delete from public.%I where id=$1',t) using old.id; return old; end if;\n order_id:=case when t='orders' then new.id else (to_jsonb(new)->>'order_id')::uuid end;\n if t='employees' then rights:=private.office_company_rights((to_jsonb(new)->>'company_id')::uuid);\n elsif tg_op='INSERT' and t='orders' then rights:=private.office_company_rights((to_jsonb(new)->>'company_id')::uuid); else rights:=private.office_order_rights(order_id); end if;\n for key,val in select * from jsonb_each(to_jsonb(new)) loop\n  if tg_op='INSERT' then if val<>'null'::jsonb then changed:=changed||jsonb_build_object(key,val); end if;\n  elsif val is distinct from (to_jsonb(old)->key) then changed:=changed||jsonb_build_object(key,val); end if;\n end loop;\n if tg_op='UPDATE' and (changed ? 'id' or changed ? 'company_id' or changed ? 'order_id' or changed ? 'employee_id' or (t='employees' and changed ? 'user_id')) then raise exception 'Identità della riga non modificabile' using errcode='42501'; end if;\n for protected in select * from private.office_projection_fields where table_name=t loop\n  if (not coalesce((rights->>protected.right_name)::boolean,false) or (protected.right_name='payments' and not coalesce((rights->>'amounts')::boolean,false))) and changed ? protected.column_name then\n   -- dato protetto: vuoto o uguale al salvato passa senza scrivere; diverso si rifiuta col permesso\n   if (changed->protected.column_name) in ('null'::jsonb,'false'::jsonb,'0'::jsonb,'\"\"'::jsonb)\n      or (before_row is not null and (changed->protected.column_name) = (before_row->protected.column_name)) then\n    changed:=changed-protected.column_name;\n   else\n    raise exception 'Il dato «%» lo cambia solo chi ha il permesso «%». Chiedi al titolare dell''azienda di darti l''accesso.',\n     case protected.column_name when 'total_amount' then 'importo totale' when 'vat_rate' then 'IVA' when 'amount' then 'importo della rata'\n      when 'payment_type' then 'tipo di pagamento' when 'is_paid' then 'pagata' when 'paid_date' then 'data di pagamento'\n      when 'financing_cost' then 'costo della finanziaria' when 'costo_orario' then 'costo orario' when 'cost_preventivo' then 'costo previsto'\n      when 'notes' then 'note' when 'label' then 'descrizione della rata' when 'hourly_rate' then 'tariffa oraria'\n      when 'planned_hourly_rate' then 'tariffa prevista' when 'total_cost' then 'costo' when 'invoice_id' then 'fattura collegata'\n      when 'documento_fiscale_id' then 'fattura collegata' when 'costo_manodopera' then 'costo della manodopera'\n      when 'presenze_registrate' then 'presenze' else replace(protected.column_name,'_',' ') end,\n     case protected.right_name when 'amounts' then 'Venduto e importi' when 'payments' then 'Venduto e importi'\n      when 'costs' then 'Costi' when 'personal' then 'Costi e Personale' else protected.right_name end\n     using errcode='42501';\n   end if;\n  end if;\n end loop;\n if tg_op='INSERT' then\n  select string_agg(format('%I',k),',') into cols from jsonb_object_keys(changed) k;\n  execute format('insert into public.%I(%s) select %s from jsonb_populate_record(null::public.%I,$1) returning to_jsonb(%I.*)',t,cols,cols,t,t) into result using changed;\n else\n  if changed='{}'::jsonb then result:=before_row;\n  else\n   select string_agg(format('%I=v.%I',k,k),',') into sets from jsonb_object_keys(changed) k;\n   execute format('update public.%I as target set %s from jsonb_populate_record(null::public.%I,$1) v where target.id=$2 returning to_jsonb(target.*)',t,sets,t) into result using before_row||changed,old.id;\n  end if;\n end if;\n if not private.office_write_allowed(t,tg_op,result,true) then raise exception 'Operazione non consentita' using errcode='42501'; end if;\n execute format('select * from public.%I where id=$1',tg_table_name) into new using (result->>'id')::uuid;\n return new;\nend $function$\n",
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid"
+    },
+    {
+      "name": "company_id",
+      "type": "uuid"
+    },
+    {
+      "name": "customer_id",
+      "type": "uuid"
+    },
+    {
+      "name": "current_status_id",
+      "type": "uuid"
+    },
+    {
+      "name": "description",
+      "type": "text"
+    },
+    {
+      "name": "total_amount",
+      "type": "numeric(10,2)"
+    },
+    {
+      "name": "deposit_amount",
+      "type": "numeric(10,2)"
+    },
+    {
+      "name": "balance_amount",
+      "type": "numeric(10,2)"
+    },
+    {
+      "name": "expected_date",
+      "type": "date"
+    },
+    {
+      "name": "internal_notes",
+      "type": "text"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "name": "deposit_2_amount",
+      "type": "numeric"
+    },
+    {
+      "name": "financing_amount",
+      "type": "numeric"
+    },
+    {
+      "name": "payment_type",
+      "type": "text"
+    },
+    {
+      "name": "warehouse_arrival_date",
+      "type": "date"
+    },
+    {
+      "name": "work_start_date",
+      "type": "date"
+    },
+    {
+      "name": "work_end_date",
+      "type": "date"
+    },
+    {
+      "name": "vat_rate",
+      "type": "numeric"
+    },
+    {
+      "name": "deposit_paid",
+      "type": "boolean"
+    },
+    {
+      "name": "deposit_paid_date",
+      "type": "date"
+    },
+    {
+      "name": "deposit_2_paid",
+      "type": "boolean"
+    },
+    {
+      "name": "deposit_2_paid_date",
+      "type": "date"
+    },
+    {
+      "name": "balance_paid",
+      "type": "boolean"
+    },
+    {
+      "name": "balance_paid_date",
+      "type": "date"
+    },
+    {
+      "name": "balance_expected_date",
+      "type": "date"
+    },
+    {
+      "name": "deposit_expected_date",
+      "type": "date"
+    },
+    {
+      "name": "deposit_2_expected_date",
+      "type": "date"
+    },
+    {
+      "name": "order_code",
+      "type": "text"
+    },
+    {
+      "name": "financing_paid",
+      "type": "boolean"
+    },
+    {
+      "name": "financing_paid_date",
+      "type": "date"
+    },
+    {
+      "name": "financing_expected_date",
+      "type": "date"
+    },
+    {
+      "name": "financing_cost",
+      "type": "numeric"
+    },
+    {
+      "name": "has_building_bonus",
+      "type": "boolean"
+    },
+    {
+      "name": "assigned_to",
+      "type": "uuid"
+    },
+    {
+      "name": "sede_id",
+      "type": "uuid"
+    },
+    {
+      "name": "quote_id",
+      "type": "uuid"
+    },
+    {
+      "name": "quote_number",
+      "type": "text"
+    },
+    {
+      "name": "client_name",
+      "type": "text"
+    },
+    {
+      "name": "client_email",
+      "type": "text"
+    },
+    {
+      "name": "client_phone",
+      "type": "text"
+    },
+    {
+      "name": "client_company",
+      "type": "text"
+    },
+    {
+      "name": "client_address",
+      "type": "text"
+    },
+    {
+      "name": "indirizzo_lavori",
+      "type": "text"
+    },
+    {
+      "name": "tipo_lavoro",
+      "type": "text"
+    },
+    {
+      "name": "created_by",
+      "type": "uuid"
+    },
+    {
+      "name": "status",
+      "type": "text"
+    },
+    {
+      "name": "fulfillment_status",
+      "type": "text"
+    },
+    {
+      "name": "percentuale_avanzamento",
+      "type": "integer"
+    },
+    {
+      "name": "fv_progetto_id",
+      "type": "uuid"
+    },
+    {
+      "name": "order_type",
+      "type": "text"
+    },
+    {
+      "name": "work_address",
+      "type": "text"
+    },
+    {
+      "name": "work_description",
+      "type": "text"
+    },
+    {
+      "name": "materials_location",
+      "type": "text"
+    },
+    {
+      "name": "weekly_report_enabled",
+      "type": "boolean"
+    },
+    {
+      "name": "capomastro_user_id",
+      "type": "uuid"
+    },
+    {
+      "name": "giornale_auto_enabled",
+      "type": "boolean"
+    },
+    {
+      "name": "dl_notification_email",
+      "type": "text"
+    },
+    {
+      "name": "dl_notification_phone",
+      "type": "text"
+    },
+    {
+      "name": "deleted_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "name": "deleted_by",
+      "type": "uuid"
+    },
+    {
+      "name": "work_lat",
+      "type": "double precision"
+    },
+    {
+      "name": "work_lng",
+      "type": "double precision"
+    },
+    {
+      "name": "next_action",
+      "type": "text"
+    },
+    {
+      "name": "next_action_date",
+      "type": "date"
+    },
+    {
+      "name": "operational_checklist",
+      "type": "jsonb"
+    },
+    {
+      "name": "opportunity_id",
+      "type": "uuid"
+    },
+    {
+      "name": "rst_progetto_id",
+      "type": "uuid"
+    },
+    {
+      "name": "destination_warehouse_id",
+      "type": "uuid"
+    },
+    {
+      "name": "version",
+      "type": "integer"
+    },
+    {
+      "name": "work_geocoded_at",
+      "type": "timestamp with time zone"
+    },
+    {
+      "name": "work_start_time",
+      "type": "time without time zone"
+    },
+    {
+      "name": "work_end_time",
+      "type": "time without time zone"
+    },
+    {
+      "name": "distanza_sede_km",
+      "type": "numeric"
+    },
+    {
+      "name": "distanza_sede_minuti",
+      "type": "integer"
+    },
+    {
+      "name": "distanza_sede_il",
+      "type": "timestamp with time zone"
+    },
+    {
+      "name": "workflow_kind",
+      "type": "text"
+    },
+    {
+      "name": "parent_contract_id",
+      "type": "uuid"
+    },
+    {
+      "name": "intervention_reference",
+      "type": "text"
+    },
+    {
+      "name": "appalto_contratto_id",
+      "type": "uuid"
+    },
+    {
+      "name": "valorizzazione",
+      "type": "text"
+    },
+    {
+      "name": "tetto_importo",
+      "type": "numeric(14,2)"
+    },
+    {
+      "name": "riferimento_committente",
+      "type": "text"
+    },
+    {
+      "name": "commessa_generale_id",
+      "type": "uuid"
+    },
+    {
+      "name": "financing_cost_mode",
+      "type": "text"
+    },
+    {
+      "name": "ritenuta_garanzia",
+      "type": "jsonb"
+    },
+    {
+      "name": "tariffa_manodopera_id",
+      "type": "uuid"
+    },
+    {
+      "name": "riferimenti_pa_attivi",
+      "type": "boolean"
+    },
+    {
+      "name": "codici_committente",
+      "type": "text[]"
+    },
+    {
+      "name": "vat_breakdown",
+      "type": "jsonb"
+    },
+    {
+      "name": "payment_terms",
+      "type": "jsonb"
+    },
+    {
+      "name": "protocollo_sigla",
+      "type": "text"
+    },
+    {
+      "name": "modalita_lavoro",
+      "type": "text"
+    },
+    {
+      "name": "commercial_pipeline_id",
+      "type": "uuid"
+    },
+    {
+      "name": "commercial_calendar_id",
+      "type": "uuid"
+    },
+    {
+      "name": "commercial_opportunity_id",
+      "type": "uuid"
+    }
+  ]
+}

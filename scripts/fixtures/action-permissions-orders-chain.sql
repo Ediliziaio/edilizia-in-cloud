@@ -155,6 +155,45 @@ BEGIN
 END $trash_flags$;
 ROLLBACK TO independent_trash;
 RELEASE independent_trash;
+SAVEPOINT independent_consultation;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id='can_view_orders.1';
+UPDATE public.staff_permissions SET can_view_orders=false,can_view_order_amounts=false,can_view_costs=false,can_view_margins=false,can_manage_payments=false,can_manage_purchasing=false,
+ action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"allow","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $consultation$
+DECLARE masked record;denied boolean:=false;
+BEGIN
+ SELECT description,total_amount,financing_cost INTO masked FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030';
+ IF NOT FOUND OR masked.description<>'Synthetic order' THEN RAISE EXCEPTION 'Independent consultation was not granted';END IF;
+ IF masked.total_amount IS NOT NULL OR masked.financing_cost IS NOT NULL THEN RAISE EXCEPTION 'Consultation promoted protected economic values';END IF;
+ IF NOT private.office_visible_order('af210000-0000-4000-a000-000000000030') THEN RAISE EXCEPTION 'Independent consultation absent from the native owner-reader scope';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.commesse_importi_finanziari('af210000-0000-4000-a000-000000000001',ARRAY['af210000-0000-4000-a000-000000000030'::uuid]) f
+  WHERE f.id='af210000-0000-4000-a000-000000000030' AND f.crediti_misura IS NULL AND f.incasso_unita_lordo IS NULL
+  AND f.coperto_unita_netto IS NULL AND f.permuta_unita_netto IS NULL) THEN
+  RAISE EXCEPTION 'Independent list financial supplement failed or promoted values';END IF;
+ IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE company_id='af210000-0000-4000-a000-000000000002') THEN RAISE EXCEPTION 'Independent consultation crossed company scope';END IF;
+ BEGIN PERFORM total_amount FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030';
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Independent consultation granted raw financial column access';END IF;
+END $consultation$;
+RESET ROLE;
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_orders.1":{"decision":"deny","scope":"company"}}}'
+ WHERE user_id='af210000-0000-4000-a000-000000000010' AND company_id='af210000-0000-4000-a000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $consultation_denied$
+DECLARE denied boolean:=false;
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.orders_visibili WHERE id='af210000-0000-4000-a000-000000000030')
+  OR EXISTS(SELECT 1 FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030') THEN
+  RAISE EXCEPTION 'Consultation denial did not cover direct and projected readers';END IF;
+ BEGIN PERFORM * FROM public.commesse_importi_finanziari('af210000-0000-4000-a000-000000000001',ARRAY['af210000-0000-4000-a000-000000000030'::uuid]);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Consultation denial did not cover the financial list supplement';END IF;
+END $consultation_denied$;
+RESET ROLE;
+ROLLBACK TO independent_consultation;
+RELEASE independent_consultation;
 DO $unchanged$
 BEGIN
  IF (SELECT internal_notes FROM public.orders WHERE id='af210000-0000-4000-a000-000000000030')<>'Inherited native save'

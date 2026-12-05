@@ -1684,6 +1684,9 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       }
 
       if(pipelineNonAssegnata)return;
+      // Creation-only access keeps its successful receipt without opening a
+      // detail page whose consultation was not granted.
+      if(!orderAccess.read) return;
 
       // Auto-navigate to the new order detail
       if ("fasiDaVerificare" in order && order.fasiDaVerificare) return;
@@ -1922,7 +1925,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             }catch(error){toast.error(t("Assegnazione non completata"),{description:error instanceof Error?error.message:t("Riprova o verifica la pipeline dalla bacheca.")});}
             finally{setAssegnazioneInCorso(false);}
           }}>{assegnazioneInCorso?t("Assegnazione…"):t("Riprova assegnazione pipeline")}</Button>}
-          <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" onClick={() => navigate(`/azienda/ordini/${createdOrderId}?tab=cantiere&vista_cantiere=lavorazioni`)}>{t("Apri commessa")}</Button>
+          <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" disabled={!orderAccess.read} onClick={() => navigate(`/azienda/ordini/${createdOrderId}?tab=cantiere&vista_cantiere=lavorazioni`)}>{t("Apri commessa")}</Button>
           {contrattoImportato && <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" disabled={createOrderMutation.isPending} onClick={() => createOrderMutation.mutate({})}>{t("Completa collegamenti")}</Button>}
           </div>
 
@@ -2310,6 +2313,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         {/* Actions */}
         <CreateOrderActions
           canCreate={orderAccess.create}
+          canOpenCreated={orderAccess.read}
           pending={createOrderMutation.isPending}
           created={!!createdOrderId}
           onCancel={() => navigate("/azienda/ordini")}

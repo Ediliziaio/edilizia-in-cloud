@@ -25,8 +25,12 @@ export function OrdersTrashDialog({open,onOpenChange,companyId,onChanged}: {
     if(!access.trash || restoring) return;
     setRestoring(id);
     try {
-      const {error}=access.scoped ? {error:null,data:await trashAuthorizedOrder({companyId,orderId:id,trashed:false})} : await supabase.rpc('set_order_trashed' as never,{p_order_id:id,p_company_id:companyId,p_trashed:false} as never);
-      if(error)throw error;
+      if(access.scoped) {
+        await trashAuthorizedOrder({companyId,orderId:id,trashed:false});
+      } else {
+        const {error}=await supabase.rpc('set_order_trashed' as never,{p_order_id:id,p_company_id:companyId,p_trashed:false} as never);
+        if(error)throw error;
+      }
       dimenticaCommesseArchiviate(companyId);
       toast.success(t("Commessa ripristinata"));
       onChanged();

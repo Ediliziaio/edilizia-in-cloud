@@ -25,6 +25,18 @@ export const canEnterOrderCreation = (p: Permissions) =>
   canEnterOrderWritePage(p, ORDER_ACTIONS.create);
 export const canEnterOrderEditing = (p: Permissions) =>
   canEnterOrderWritePage(p, ORDER_ACTIONS.edit);
+export function canEnterOrderConsultation(p: Permissions): boolean {
+  if (p.actionPolicyInvalid) return false;
+  if (p.isAdmin) return p.canViewOrders;
+  const rule = p.actionPolicy?.actions[ORDER_ACTIONS.read];
+  if (rule?.decision === "deny") return false;
+  return rule?.decision === "allow" || p.canViewOrders;
+}
+export const canEnterOrderList = (p: Permissions) =>
+  canEnterOrderConsultation(p) ||
+  p.canManagePurchasing ||
+  (p.actionPolicy?.actions[ORDER_ACTIONS.create]?.decision === "allow" &&
+    canEnterOrderCreation(p));
 
 type Decision = (id: string, legacyAllowed: boolean) => AuthorizationResult;
 

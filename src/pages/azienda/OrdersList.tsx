@@ -2143,9 +2143,10 @@ export default function OrdersList() {
   // Le analisi di marginalità hanno una vista a schede anche sul telefono.
   const isMobile = useIsMobile();
   const permissions = usePermissions();
+  const orderAccess = useOrderAuthorization();
   // Chi ha solo il permesso «Ufficio acquisti» (senza vedere le commesse) entra
   // direttamente negli acquisti: è l'unica scheda che gli serve e che può leggere.
-  const soloAcquisti = !permissions.canViewOrders && permissions.canManagePurchasing;
+  const soloAcquisti = !orderAccess.read && !orderAccess.create && permissions.canManagePurchasing;
   const requestedTab = searchParams.get("tab") || (soloAcquisti ? "acquisto" : "ordini");
   const { isFeatureEnabled } = useFeatureFlags();
   const surveysEnabled = isFeatureEnabled("surveys_module");
@@ -2162,19 +2163,19 @@ export default function OrdersList() {
   const tabs = [
     { id: "ordini", label: tr("Commesse"), icon: ClipboardList, show: !soloAcquisti },
     // Giorno per giorno cosa si è lavorato: l'elenco di tutti i cantieri, con le statistiche del mese.
-    { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders },
+    { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders && orderAccess.read },
     { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
     // Prima degli ordini perche' e' il passo prima: si chiede il prezzo, poi si ordina.
-    { id: "offerte", label: tr("Richieste d'offerta"), icon: FileQuestion, show: permissions.canViewOrders && !isMobile },
+    { id: "offerte", label: tr("Richieste d'offerta"), icon: FileQuestion, show: permissions.canViewOrders && orderAccess.read && !isMobile },
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
-    { id: "acquisto", label: tr("Ordini e Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
-    { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders },
+    { id: "acquisto", label: tr("Ordini e Acquisti"), icon: ShoppingCart, show: (permissions.canViewOrders && orderAccess.read) || permissions.canManagePurchasing },
+    { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts && !isMobile },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
     { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile },
   ].filter((t) => t.show);
-  const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
+  const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders && orderAccess.read) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
 
   useEffect(() => {

@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import nativeHistory from "../fixtures/authorization-order-native-history.json";
+import nativeRead from "../fixtures/authorization-order-read-native.json";
+import nativeFinancialRead from "../fixtures/authorization-order-financial-read-native.json";
 import {
   authorizationDatabaseFixture,
   AUTH_ADMIN,
@@ -220,7 +222,7 @@ beforeAll(async () => {
  CREATE TABLE private.office_projection_fields(table_name text,column_name text,right_name text);
  INSERT INTO private.office_projection_fields VALUES ('orders','total_amount','amounts'),('orders','deposit_amount','amounts'),('orders','deposit_2_amount','amounts'),('orders','balance_amount','amounts'),('orders','financing_amount','amounts'),('orders','vat_rate','amounts'),('orders','payment_type','amounts'),('orders','tetto_importo','amounts'),('orders','financing_cost','costs'),('orders','financing_cost_mode','costs'),('orders','deposit_paid','payments'),('orders','deposit_paid_date','payments'),('orders','deposit_2_paid','payments'),('orders','deposit_2_paid_date','payments'),('orders','balance_paid','payments'),('orders','balance_paid_date','payments'),('orders','financing_paid','payments'),('orders','financing_paid_date','payments'),('orders','vat_breakdown','amounts'),('orders','payment_terms','amounts');
  CREATE FUNCTION private.office_company_rights(c uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT jsonb_build_object('amounts',public.has_permission_for_company(auth.uid(),'can_view_order_amounts',c),'costs',public.has_permission_for_company(auth.uid(),'can_view_costs',c),'payments',public.has_permission_for_company(auth.uid(),'can_manage_payments',c)) $$;
- CREATE FUNCTION public.can_see_order(o uuid,a uuid,w uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.orders WHERE id=o AND company_id=public.get_my_company_id())$$;
+ CREATE FUNCTION public.can_see_order(_order_id uuid,_assigned_to uuid,_warehouse_id uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.orders WHERE id=_order_id AND company_id=public.get_my_company_id())$$;
  `);
   await db.exec(
     readFileSync(
@@ -280,6 +282,102 @@ beforeAll(async () => {
       "supabase/migrations/20290810124000_action_permissions_order_trash.sql",
       "utf8",
     ),
+  );
+  const present = new Set(
+    (
+      await q(
+        "SELECT attname FROM pg_attribute WHERE attrelid='public.orders'::regclass AND attnum>0 AND NOT attisdropped",
+      )
+    ).rows.map((r) => r.attname),
+  );
+  for (const column of nativeRead.columns) {
+    if (
+      !/^[a-z_][a-z_0-9]*$/.test(column.name) ||
+      !/^(uuid|text|numeric(?:\(\d+,\d+\))?|date|timestamp with time zone|boolean|integer|double precision|jsonb|time without time zone|text\[\])$/.test(
+        column.type,
+      )
+    )
+      throw Error("Unexpected native order column");
+    if (!present.has(column.name))
+      await db.exec(
+        `ALTER TABLE public.orders ADD COLUMN "${column.name}" ${column.type}`,
+      );
+  }
+  // Native visibility and projection bodies; synthetic identity/assignment
+  // adapters supply the surrounding schema. Full replay uses real adapters.
+  await db.exec(`
+ CREATE OR REPLACE FUNCTION public.get_my_company_id() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT CASE WHEN EXISTS(SELECT 1 FROM public.multi_company_access m WHERE m.user_id=auth.uid() AND m.company_id=nullif(current_setting('test.selected_company',true),'')::uuid AND m.status='active' AND(m.expires_at IS NULL OR m.expires_at>now())) THEN nullif(current_setting('test.selected_company',true),'')::uuid ELSE p.company_id END FROM public.profiles p WHERE p.id=auth.uid()$$;
+ CREATE FUNCTION public.get_effective_company_id() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT public.get_my_company_id()$$;
+ CREATE FUNCTION public.get_user_company_id(u uuid) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT company_id FROM public.profiles WHERE id=u$$;
+ CREATE FUNCTION public.has_permission(u uuid,p text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT public.has_permission_for_company(u,p,public.get_my_company_id())$$;
+ CREATE FUNCTION public.e_solo_campo() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=auth.uid() AND role IN('employee','worker')) AND NOT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=auth.uid() AND role IN('company_admin','company_staff','super_admin'))$$;
+ CREATE FUNCTION public.user_can_read_accountant_company(c uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
+ CREATE FUNCTION public.is_warehouse_user() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT coalesce(bool_or(only_my_warehouse),false) FROM public.staff_permissions WHERE user_id=auth.uid() AND company_id=public.get_my_company_id()$$;
+ CREATE FUNCTION public.get_my_warehouse_ids() RETURNS uuid[] LANGUAGE sql STABLE AS $$SELECT '{}'::uuid[]$$;
+ CREATE FUNCTION public.order_has_item_in_my_warehouse(o uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
+ CREATE TABLE public.order_campo_assignments(order_id uuid,user_id uuid);
+ ALTER TABLE public.order_employees ADD COLUMN user_id uuid;
+ ALTER TABLE public.order_salespeople ADD COLUMN user_id uuid;
+ CREATE FUNCTION public.order_has_employee_for_user(o uuid,u uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.order_employees WHERE order_id=o AND user_id=u)$$;
+ CREATE FUNCTION public.order_has_salesperson_for_user(o uuid,u uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.order_salespeople WHERE order_id=o AND user_id=u)$$;
+ CREATE POLICY native_assignment_read ON public.orders FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM public.order_campo_assignments WHERE order_id=orders.id AND user_id=auth.uid()) OR public.order_has_employee_for_user(id,auth.uid()) OR public.order_has_salesperson_for_user(id,auth.uid()));
+ GRANT SELECT ON public.order_campo_assignments TO authenticated;
+ `);
+  for (const sql of [
+    nativeRead.can_see,
+    nativeRead.legacy_visible,
+    nativeRead.order_rights,
+    nativeRead.visible_rights,
+    nativeRead.write_allowed,
+    nativeRead.write,
+  ])
+    await db.exec(sql);
+  await db.exec(`CREATE VIEW private.ordine_valori_protetti WITH(security_barrier=true) AS ${nativeRead.protected_view}
+  GRANT SELECT ON private.ordine_valori_protetti TO authenticated;
+  CREATE VIEW public.orders_visibili WITH(security_invoker=true,security_barrier=true) AS ${nativeRead.public_view}
+  GRANT SELECT,INSERT,UPDATE,DELETE ON public.orders_visibili TO authenticated;
+  CREATE TRIGGER office_projection_write INSTEAD OF INSERT OR UPDATE OR DELETE ON public.orders_visibili FOR EACH ROW EXECUTE FUNCTION private.office_projection_write();`);
+  await db.exec(`
+  ALTER TABLE public.documenti_fiscali ADD COLUMN id uuid,ADD COLUMN company_id uuid,ADD COLUMN sdi_stato text;
+  CREATE TABLE public.unita_immobiliari(id uuid,company_id uuid,order_id uuid);
+  CREATE TABLE public.unita_movimenti(unita_id uuid,stornato_at timestamptz,tipo text,prima_nota_id uuid,importo_cassa numeric,importo numeric);
+  CREATE FUNCTION private.fattura_crediti_per_commessa_scope(uuid,uuid[],uuid) RETURNS TABLE(order_id uuid,documento_id uuid,invoice_id uuid,numero text,pagato_lordo numeric,scadenza date,credito_lordo numeric) LANGUAGE sql AS $$SELECT NULL::uuid,NULL::uuid,NULL::uuid,NULL::text,NULL::numeric,NULL::date,NULL::numeric WHERE false$$;
+  CREATE FUNCTION private.commercial_rpc_assert_legacy(uuid,uuid[]) RETURNS void LANGUAGE sql AS $$SELECT$$;
+  CREATE FUNCTION public.commesse_importi_finanziari(p_company_id uuid,p_ids uuid[]) RETURNS TABLE(id uuid,order_type text,valorizzazione text,crediti_misura jsonb,incasso_unita_lordo numeric,coperto_unita_netto numeric,permuta_unita_netto numeric) LANGUAGE sql AS $$SELECT NULL::uuid,NULL::text,NULL::text,NULL::jsonb,NULL::numeric,NULL::numeric,NULL::numeric WHERE false$$;
+  GRANT SELECT ON public.unita_immobiliari,public.unita_movimenti,public.documenti_fiscali TO authenticated;
+  `);
+  const financialOid = String(
+    await value(
+      "SELECT 'public.commesse_importi_finanziari(uuid,uuid[])'::regprocedure::oid",
+    ),
+  );
+  for (const entry of nativeFinancialRead.routines)
+    await db.exec(entry.source.replaceAll("1171168", financialOid));
+  await db.exec(
+    nativeFinancialRead.wrapper.source.replaceAll("1171168", financialOid),
+  );
+  await db.exec(
+    `REVOKE ALL ON FUNCTION private.commercial_raw_rpc_${financialOid}(uuid,uuid[]) FROM PUBLIC,anon,authenticated;`,
+  );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/20290810125000_action_permissions_order_reads.sql",
+      "utf8",
+    ),
+  );
+  const protectedColumns = new Set(
+    (
+      await q(
+        "SELECT column_name FROM private.office_projection_fields WHERE table_name='orders'",
+      )
+    ).rows.map((r) => r.column_name),
+  );
+  const publicColumns = nativeRead.columns
+    .filter((c) => !protectedColumns.has(c.name))
+    .map((c) => '"' + c.name + '"')
+    .join(",");
+  await db.exec(
+    `REVOKE SELECT ON public.orders FROM authenticated;GRANT SELECT(${publicColumns}) ON public.orders TO authenticated;`,
   );
   expect(
     await value(
@@ -411,6 +509,7 @@ describe("order writes: native inheritance and per-operation fences", () => {
       );
       await rule({ "can_view_orders.3": "deny" });
       await q("SELECT public.native_payment_callback($1)", [O]);
+      await db.exec("RESET ROLE");
       expect(
         await value("SELECT balance_paid FROM orders WHERE id=$1", [O]),
       ).toBe(true);
@@ -1113,6 +1212,411 @@ const activateHeader = async (actions: Record<string, string>) => {
   );
   await rule(actions);
 };
+const visibleOrders = () =>
+  value("SELECT count(*)::int FROM public.orders_visibili");
+const activateRead = async () => {
+  await activateHeader({ "can_view_orders.1": "allow" });
+  await db.exec("RESET ROLE");
+  await q(
+    "UPDATE staff_permissions SET can_view_orders=false WHERE user_id=$1 AND company_id=$2",
+    [AUTH_STAFF, A],
+  );
+  await actor();
+};
+describe("native order consultation and protected values", () => {
+  it(
+    "keeps the real list financial supplement available and masked for a positive read grant",
+    run(async () => {
+      await activateRead();
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_view_order_amounts=false,can_view_costs=false WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await actor();
+      expect(
+        (
+          await q("SELECT * FROM public.commesse_importi_finanziari($1,$2)", [
+            A,
+            [O, OTHER],
+          ])
+        ).rows,
+      ).toEqual([
+        {
+          id: O,
+          order_type: "cliente",
+          valorizzazione: null,
+          crediti_misura: null,
+          incasso_unita_lordo: null,
+          coperto_unita_netto: null,
+          permuta_unita_netto: null,
+        },
+      ]);
+    }),
+  );
+  it(
+    "filters the owner financial supplement by the native assignment restriction",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      await q("UPDATE orders SET assigned_to=$1 WHERE id=$2", [AUTH_STAFF, O]);
+      await q(
+        "UPDATE staff_permissions SET only_my_warehouse=true WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await activateRead();
+      expect(
+        (
+          await q("SELECT id FROM public.commesse_importi_finanziari($1,$2)", [
+            A,
+            [O, "ff220000-0000-4000-8000-000000000001"],
+          ])
+        ).rows,
+      ).toEqual([{ id: O }]);
+    }),
+  );
+  it(
+    "honors consultation denial and the native batch limit in the financial supplement",
+    run(async () => {
+      await rule({ "can_view_orders.1": "deny" });
+      await rejected(
+        "SELECT * FROM public.commesse_importi_finanziari($1,$2)",
+        [A, [O]],
+      );
+      await activateRead();
+      await db.exec("SAVEPOINT too_many_financial_rows");
+      await expect(
+        q("SELECT * FROM public.commesse_importi_finanziari($1,$2)", [
+          A,
+          Array(201).fill(O),
+        ]),
+      ).rejects.toMatchObject({ code: "22023" });
+      await db.exec(
+        "ROLLBACK TO too_many_financial_rows;RELEASE too_many_financial_rows",
+      );
+    }),
+  );
+  it(
+    "extends the native owner-reader scope without granting costs or amounts",
+    run(async () => {
+      await activateRead();
+      expect(await value("SELECT private.office_visible_order($1)", [O])).toBe(
+        true,
+      );
+      expect(
+        await value("SELECT private.office_visible_order($1)", [OTHER]),
+      ).toBe(false);
+      await db.exec("RESET ROLE");
+      expect(
+        await value("SELECT private.authorization_orders_read_grant($1)", [A]),
+      ).toBe(true);
+      expect(
+        await value(
+          "SELECT private.authorization_order_allowed(private.authorization_build_snapshot($1,NULL),$2,'can_view_orders.1')",
+          [AUTH_STAFF, A],
+        ),
+      ).toBe(true);
+      await q(
+        "UPDATE private.authorization_actions SET binding_ready=false WHERE action_id='can_view_orders.1'",
+      );
+      expect(
+        await value("SELECT private.authorization_orders_read_grant($1)", [A]),
+      ).toBe(false);
+    }),
+  );
+  it.each(["legacy", "company", "assigned", "own", "branch"])(
+    "keeps the small owner-reader decision equivalent for scope %s",
+    (scope) =>
+      run(async () => {
+        await activateRead();
+        await db.exec("RESET ROLE");
+        await q(
+          "UPDATE staff_permissions SET action_permissions=jsonb_set(action_permissions,'{actions,can_view_orders.1,scope}',to_jsonb($1::text)) WHERE user_id=$2 AND company_id=$3",
+          [scope, AUTH_STAFF, A],
+        );
+        const expected = await value(
+          "SELECT private.authorization_order_allowed(private.authorization_build_snapshot($1,NULL),$2,'can_view_orders.1')",
+          [AUTH_STAFF, A],
+        );
+        expect(
+          await value("SELECT private.authorization_orders_read_grant($1)", [
+            A,
+          ]),
+        ).toBe(expected);
+      })(),
+  );
+  it(
+    "rejects owner-reader grants after blocking, role removal or membership expiry",
+    run(async () => {
+      await activateRead();
+      await db.exec("RESET ROLE");
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [AUTH_STAFF]);
+      expect(
+        await value("SELECT private.authorization_orders_read_grant($1)", [A]),
+      ).toBe(false);
+      await q("UPDATE profiles SET is_blocked=false WHERE id=$1", [AUTH_STAFF]);
+      await q("UPDATE user_roles SET role='worker' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      expect(
+        await value("SELECT private.authorization_orders_read_grant($1)", [A]),
+      ).toBe(false);
+      await q("UPDATE user_roles SET role='company_staff' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await q("UPDATE profiles SET company_id=$1 WHERE id=$2", [B, AUTH_STAFF]);
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,access_role,status,expires_at) VALUES($1,$2,'company_staff','active',now()-interval '1 minute')",
+        [AUTH_STAFF, A],
+      );
+      expect(
+        await value("SELECT private.authorization_orders_read_grant($1)", [A]),
+      ).toBe(false);
+    }),
+  );
+  it(
+    "preserves commercial value and ancestor boundaries for the new owner-reader path",
+    run(async () => {
+      await activateRead();
+      await db.exec("RESET ROLE");
+      await db.exec(
+        "CREATE OR REPLACE FUNCTION public.commercial_row_access(c uuid,d jsonb,a text DEFAULT 'view') RETURNS boolean LANGUAGE sql AS $$SELECT a<>'view_values'$$",
+      );
+      await actor();
+      expect(await value("SELECT private.office_visible_order($1)", [O])).toBe(
+        false,
+      );
+      await db.exec(
+        "RESET ROLE;CREATE OR REPLACE FUNCTION public.commercial_row_access(c uuid,d jsonb,a text DEFAULT 'view') RETURNS boolean LANGUAGE sql AS $$SELECT true$$;CREATE OR REPLACE FUNCTION public.commercial_ancestor_access(c uuid,d jsonb,a text DEFAULT 'view') RETURNS boolean LANGUAGE sql AS $$SELECT false$$",
+      );
+      await actor();
+      expect(await value("SELECT private.office_visible_order($1)", [O])).toBe(
+        false,
+      );
+    }),
+  );
+  it(
+    "preserves inherited reads and native column masking",
+    run(async () => {
+      await actor();
+      expect(await visibleOrders()).toBe(201);
+      expect(
+        (
+          await q(
+            "SELECT id,total_amount,financing_cost FROM orders_visibili WHERE id=$1",
+            [O],
+          )
+        ).rows,
+      ).toEqual([{ id: O, total_amount: "427000.00", financing_cost: null }]);
+      await rejected("SELECT total_amount FROM public.orders WHERE id=$1", [O]);
+    }),
+  );
+  it(
+    "honors a saved consultation denial for both the base columns and projected reads",
+    run(async () => {
+      await rule({ "can_view_orders.1": "deny" });
+      expect(await visibleOrders()).toBe(0);
+      expect(await value("SELECT count(*)::int FROM orders")).toBe(0);
+      await q(
+        "SELECT set_config('app.authorization_orders_read_context',$1,true)",
+        [JSON.stringify({ [A]: { allowed: true, granted: true } })],
+      );
+      expect(await visibleOrders()).toBe(0);
+    }),
+  );
+  it(
+    "allows explicit consultation without promoting the coarse flag or financial visibility",
+    run(async () => {
+      await activateRead();
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_view_order_amounts=false,can_view_costs=false WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await actor();
+      expect(await visibleOrders()).toBe(201);
+      expect(
+        (
+          await q(
+            "SELECT id,description,total_amount FROM orders_visibili WHERE id=$1",
+            [O],
+          )
+        ).rows,
+      ).toEqual([{ id: O, description: "Originale", total_amount: null }]);
+      await rejected("SELECT total_amount FROM public.orders WHERE id=$1", [O]);
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT can_view_orders FROM staff_permissions WHERE user_id=$1 AND company_id=$2",
+          [AUTH_STAFF, A],
+        ),
+      ).toBe(false);
+    }),
+  );
+  it(
+    "keeps independent existing economic rights inside the native mask",
+    run(async () => {
+      await q("UPDATE orders SET financing_cost=42 WHERE id=$1", [O]);
+      await activateRead();
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET can_view_order_amounts=true,can_view_costs=true WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await actor();
+      expect(
+        (
+          await q(
+            "SELECT total_amount,financing_cost FROM orders_visibili WHERE id=$1",
+            [O],
+          )
+        ).rows[0],
+      ).toEqual({ total_amount: "427000.00", financing_cost: "42" });
+    }),
+  );
+  it(
+    "retains warehouse assignment isolation for a positive consultation grant",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      await q("UPDATE orders SET assigned_to=$1 WHERE id=$2", [AUTH_STAFF, O]);
+      await q(
+        "UPDATE staff_permissions SET only_my_warehouse=true WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await activateRead();
+      expect(await visibleOrders()).toBe(1);
+      expect(await value("SELECT id FROM orders_visibili")).toBe(O);
+    }),
+  );
+  it(
+    "does not reveal a different company's orders through a company-wide grant",
+    run(async () => {
+      await activateRead();
+      expect(
+        await value(
+          "SELECT count(*)::int FROM orders_visibili WHERE company_id=$1",
+          [B],
+        ),
+      ).toBe(0);
+    }),
+  );
+  it(
+    "does not bypass a primary-company denial by selecting another authorized company",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      await q(
+        "INSERT INTO multi_company_access(user_id,company_id,access_role,status) VALUES($1,$2,'company_staff','active')",
+        [AUTH_STAFF, B],
+      );
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,can_view_orders) VALUES($1,$2,true)",
+        [AUTH_STAFF, B],
+      );
+      await rule({ "can_view_orders.1": "deny" });
+      await q("SELECT set_config('test.selected_company',$1,true)", [B]);
+      expect(
+        await value(
+          "SELECT count(*)::int FROM orders_visibili WHERE company_id=$1",
+          [A],
+        ),
+      ).toBe(0);
+      expect(
+        await value(
+          "SELECT count(*)::int FROM orders_visibili WHERE company_id=$1",
+          [B],
+        ),
+      ).toBe(1);
+    }),
+  );
+  it(
+    "keeps a genuine company administrator's inherited access",
+    run(async () => {
+      await q(
+        "INSERT INTO staff_permissions(user_id,company_id,action_permissions) VALUES($1,$2,$3::jsonb)",
+        [
+          AUTH_ADMIN,
+          A,
+          JSON.stringify({
+            version: 1,
+            actions: {
+              "can_view_orders.1": { decision: "deny", scope: "company" },
+            },
+          }),
+        ],
+      );
+      await actor(AUTH_ADMIN);
+      expect(await visibleOrders()).toBe(201);
+    }),
+  );
+  it(
+    "keeps read-only consultation and rejects blocked-account grants",
+    run(async () => {
+      await activateRead();
+      await db.exec("RESET ROLE");
+      await q(
+        "UPDATE staff_permissions SET sola_lettura=true WHERE user_id=$1 AND company_id=$2",
+        [AUTH_STAFF, A],
+      );
+      await actor();
+      expect(await visibleOrders()).toBe(201);
+      await db.exec("RESET ROLE");
+      await q("UPDATE profiles SET is_blocked=true WHERE id=$1", [AUTH_STAFF]);
+      await actor();
+      expect(await visibleOrders()).toBe(0);
+    }),
+  );
+  it(
+    "keeps native assigned-field consultation without an office grant",
+    run(async () => {
+      await db.exec("RESET ROLE");
+      await q("UPDATE user_roles SET role='worker' WHERE user_id=$1", [
+        AUTH_STAFF,
+      ]);
+      await q(
+        "INSERT INTO order_campo_assignments(order_id,user_id) VALUES($1,$2)",
+        [O, AUTH_STAFF],
+      );
+      await actor();
+      expect(await visibleOrders()).toBe(1);
+      expect(await value("SELECT id FROM orders_visibili")).toBe(O);
+    }),
+  );
+  it(
+    "does not build permission snapshots for inherited readers and bounds override evaluation per statement",
+    run(async () => {
+      await db.exec(
+        "RESET ROLE;CREATE TABLE private.order_read_snapshot_probe(n int)",
+      );
+      const definition = (await value(
+        "SELECT pg_get_functiondef('private.authorization_build_snapshot(uuid,uuid)'::regprocedure)",
+      )) as string;
+      await db.exec(
+        definition.replace(
+          "private.authorization_build_snapshot(",
+          "private.authorization_build_snapshot_before_read_probe(",
+        ),
+      );
+      await db.exec(
+        "CREATE OR REPLACE FUNCTION private.authorization_build_snapshot(actor uuid,_company_filter uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $$BEGIN INSERT INTO private.order_read_snapshot_probe VALUES(1);RETURN private.authorization_build_snapshot_before_read_probe(actor,_company_filter);END $$;",
+      );
+      await actor();
+      expect(await visibleOrders()).toBe(201);
+      await db.exec("RESET ROLE");
+      expect(
+        await value(
+          "SELECT count(*)::int FROM private.order_read_snapshot_probe",
+        ),
+      ).toBe(0);
+      await activateRead();
+      expect(await visibleOrders()).toBe(201);
+      await db.exec("RESET ROLE");
+      const count = (await value(
+        "SELECT count(*)::int FROM private.order_read_snapshot_probe",
+      )) as number;
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThanOrEqual(4);
+    }),
+  );
+});
 const trashHeader = (trashed = true, order = O, company = A) =>
   value("SELECT public.authorization_order_trash($1,$2,$3)", [
     company,
