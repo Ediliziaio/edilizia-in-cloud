@@ -37,7 +37,7 @@ beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=
 const apri = () => render(<MemoryRouter><PurchaseOrderDetail /></MemoryRouter>);
 function azioneMenu(nome:string){
  fireEvent.keyDown(screen.getByRole('button',{name:'Altre azioni'}),{key:'ArrowDown'});
- fireEvent.click(screen.getByRole('menuitem',{name:nome,exact:true}));
+ fireEvent.click(screen.getByRole('menuitem',{name:nome}));
 }
 
 it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare dal dettaglio senza tornare in bozza", (status) => {

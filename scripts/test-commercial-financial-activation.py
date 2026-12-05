@@ -18,7 +18,7 @@ def arcore_diagnostics(stderr):
  if policy:return policy
  for line in stderr.splitlines():
   if not re.search(r'(?:^|\s)ERROR:\s',line):continue
-  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION|INSTALLMENT)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
+  code=re.search(r'\b(EIC_(?:FINANCIAL|MARGIN|COMMISSION|INSTALLMENT|COA|CONTO)_[A-Z_]+)\b(?:\s+((?:public|private)\.[a-z_][a-z_0-9]*))?',line)
   if code:return {'financial_contract':code[1],**({'function':code[2]} if code[2] else {})}
   for phrase in ('Unreviewed reader body drift','Reader boundary missing','Reader replacement hash mismatch','Reviewed mutator source changed','Reviewed native guard source changed','Writer ricezione pubblico assente','Writer ricezione assente','Writer ricezione diverso dalla versione verificata','Fonte costo ODA diversa dalla versione verificata','cannot change return type','permission denied','does not exist'):
    if phrase in line:return {'financial_error_class':phrase}
@@ -80,6 +80,14 @@ def arcore_catalog_diagnostics(sql):
   commission=sql('\\pset format unaligned\n\\pset tuples_only on\n'+commission_query)
   return {'replay_catalog_drift':drift,'margin_reader_metadata':json.loads(margin.stdout),'commission_trigger_metadata':json.loads(commission.stdout)}
  except (ValueError,subprocess.CalledProcessError):return {'catalog_diagnostics':'unavailable'}
+def coa_catalog_diagnostics(sql):
+ # Only catalog signatures, hashes, attributes and ACLs; never SQL bodies or customer rows.
+ query="""WITH root AS (SELECT * FROM pg_proc WHERE oid=to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')), targets AS (
+ SELECT p.* FROM pg_proc p,root r WHERE p.oid=r.oid OR(p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||(regexp_match(r.prosrc,'public.commercial_guard_rpc_([0-9]+)'))[1],'commercial_rls_rpc_'||(regexp_match(r.prosrc,'public.commercial_guard_rpc_([0-9]+)'))[1])))
+ SELECT coalesce(json_agg(json_build_object('signature',oid::regprocedure::text,'source_md5',md5(prosrc),'normalized_md5',md5(regexp_replace(prosrc,'(commercial_(guard|rls)_rpc_)[0-9]+',E'\\\\1OID','g')),'owner',pg_get_userbyid(proowner),'definer',prosecdef,'volatile',provolatile,'config',proconfig,'acl',proacl::text,'strict',proisstrict,'parallel',proparallel)),'[]')FROM targets;"""
+ try:return {'coa_catalog':json.loads(sql('\\pset format unaligned\n\\pset tuples_only on\n'+query).stdout)}
+ except (ValueError,subprocess.CalledProcessError):return {'coa_catalog':'unavailable'}
+
 def assert_isolated_psql_runner(canonical_source):
  """The reviewed adapter starts a fresh psql process for every SQL call."""
  expected="""def run(args, **kwargs):
@@ -129,8 +137,13 @@ def assert_rollback_fixture(body):
   if statement.startswith('ROLLBACK')and not re.match(r'^ROLLBACK TO\b',statement):raise ValueError('Fixture early rollback')
 
 def financial_fixture_name(fixture):
- allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql'}
+ allowed={'commercial-financial-activation.sql','imported-invoice-financial-projection.sql','imported-invoice-deadline-projection.sql','received-invoice-financial-readers.sql','master-oda-contracts.sql','master-imported-payments-contracts.sql','master-bank-imported-budget-contracts.sql','master-scadenza-imported-contracts.sql','master-scadenze-saldi-operativi-contracts.sql','master-imported-pn-provenance-contracts.sql','master-conto-generale-contracts.sql'}
  return fixture.name if fixture.name in allowed else 'custom_activation_contract'
+
+def fixture_schema_diagnostics(stderr):
+ # Required-column failures expose catalog identifiers only, never failing rows.
+ match=re.search(r'null value in column "([a-z_][a-z_0-9]{0,62})" of relation "([a-z_][a-z_0-9]{0,62})"',stderr)
+ return {'fixture_schema':{'table':match[2],'column':match[1]}} if match else {}
 
 def run_financial_contracts(sql,fixtures):
  # Read and validate every fixture BEFORE executing any of them. A malformed
@@ -164,7 +177,7 @@ def run_financial_contracts(sql,fixtures):
       entry=result.stdout.strip()
       if re.fullmatch(r'(?:public\.|private\.)?[a-z_][a-z_0-9]{0,62}\([a-z_0-9,. ()\[\]]{0,300}\)',entry):rpc_sources.append({'routine':routine,'entrypoint':entry})
      except subprocess.CalledProcessError:pass
-   print(json.dumps({'ok':False,'stage':'post_replay_arcore_real_activation','fixture':financial_fixture_name(fixture),'contract':code[1]if code else 'fixture_sql_failure','context_withheld':True,'sqlstate':state[1]if state else None,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**arcore_diagnostics(exc.stderr or '')}),flush=True)
+   print(json.dumps({'ok':False,'stage':'post_replay_arcore_real_activation','fixture':financial_fixture_name(fixture),'contract':code[1]if code else 'fixture_sql_failure','context_withheld':True,'sqlstate':state[1]if state else None,'synthetic_routines':routines,'synthetic_rpc_sources':rpc_sources,**fixture_schema_diagnostics(exc.stderr or ''),**arcore_diagnostics(exc.stderr or '')}),flush=True)
  if failures:
   raise RuntimeError('Financial contracts failed: '+str(failures)+' of '+str(len(prepared))+' fixtures; SQL context withheld')from None
 
@@ -172,15 +185,15 @@ source=CANONICAL.read_text()
 assert_isolated_psql_runner(source)
 diagnostic_anchor='\n            metadata.update(extension_metadata())'
 if source.count(diagnostic_anchor)!=1:raise SystemExit('Canonical diagnostic hook changed')
-source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))\n            if applied and applied[-1]=="20290807110000_commercial_financial_invoker_compatibility.sql": metadata.update(arcore_catalog_diagnostics(sql))')
+source=source.replace(diagnostic_anchor,diagnostic_anchor+'\n            metadata.update(arcore_diagnostics(result.stderr))\n            if metadata["file"]=="20290813000000_fattura_conto_generale_piano.sql": metadata.update(coa_catalog_diagnostics(sql))\n            if applied and applied[-1]=="20290807110000_commercial_financial_invoker_compatibility.sql": metadata.update(arcore_catalog_diagnostics(sql))')
 anchor="        stage = 'post_replay_guards'"
 if source.count(anchor)!=1:
  raise SystemExit('Canonical replay hook changed; review wrapper before running')
 hook=r"""        stage = 'post_replay_arcore_real_activation'
-        run_financial_contracts(sql,[Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql', ROOT/'scripts/fixtures/master-imported-pn-provenance-contracts.sql'])
+        run_financial_contracts(sql,[Path(ARCORE_ACTIVATION_FIXTURE), ROOT/'scripts/fixtures/imported-invoice-financial-projection.sql', ROOT/'scripts/fixtures/imported-invoice-deadline-projection.sql', ROOT/'scripts/fixtures/received-invoice-financial-readers.sql', ROOT/'scripts/fixtures/master-oda-contracts.sql', ROOT/'scripts/fixtures/master-imported-payments-contracts.sql', ROOT/'scripts/fixtures/master-bank-imported-budget-contracts.sql', ROOT/'scripts/fixtures/master-scadenza-imported-contracts.sql', ROOT/'scripts/fixtures/master-scadenze-saldi-operativi-contracts.sql', ROOT/'scripts/fixtures/master-imported-pn-provenance-contracts.sql', ROOT/'scripts/fixtures/master-conto-generale-contracts.sql'])
         print(json.dumps({'ok':True,'stage':stage,'synthetic':True,'rolled_back':True}),flush=True)
 """
 # Original __file__ preserves canonical ROOT and official platform extraction.
 sys.path.insert(0,str(ROOT/'scripts'));os.chdir(ROOT)
 print(json.dumps({'runner':'canonical full-history + Arcore contract','canonical_sha256':hashlib.sha256(source.encode()).hexdigest(),'fixture_sha256':hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),'production':False}),flush=True)
-exec(compile(source.replace(anchor,hook+anchor),str(CANONICAL),'exec'),{'__file__':str(CANONICAL),'__name__':'__main__','ARCORE_ACTIVATION_FIXTURE':str(FIXTURE),'arcore_diagnostics':arcore_diagnostics,'arcore_catalog_diagnostics':arcore_catalog_diagnostics,'run_financial_contracts':run_financial_contracts})
+exec(compile(source.replace(anchor,hook+anchor),str(CANONICAL),'exec'),{'__file__':str(CANONICAL),'__name__':'__main__','ARCORE_ACTIVATION_FIXTURE':str(FIXTURE),'arcore_diagnostics':arcore_diagnostics,'coa_catalog_diagnostics':coa_catalog_diagnostics,'arcore_catalog_diagnostics':arcore_catalog_diagnostics,'run_financial_contracts':run_financial_contracts})

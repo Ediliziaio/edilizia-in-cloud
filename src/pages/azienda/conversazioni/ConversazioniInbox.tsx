@@ -9,7 +9,7 @@ import { adapterAziendale } from '@/lib/conversazioni/adapterAziendale';
 import { etichettaInterlocutore, testoRicerca, type Interlocutore } from '@/lib/conversazioni/aziendali';
 import { ConversazioniAziendali } from "@/components/conversazioni/ConversazioniAziendali";
 import { companyWhatsappInboxAccess } from "@/lib/companyWhatsappInboxAccess";
-import { CompanyWhatsappProviderFilter, type ConversationProvider } from "@/components/whatsapp-locale/CompanyWhatsappProviderFilter";
+import type { ConversationProvider } from "@/components/whatsapp-locale/CompanyWhatsappProviderFilter";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhatsappLocaleInbox";
@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 import {
   Mail, MessageSquare, MessageCircle, StickyNote, Search, Inbox, Instagram, Facebook,
   AlertCircle, ChevronLeft, User, Briefcase, RefreshCw, UserCheck, CheckCircle2, RotateCcw, Info,
-  Bot, PauseCircle, ExternalLink, Phone, Check, CheckCheck, X, MoreHorizontal,
+  Bot, PauseCircle, ExternalLink, Phone, Check, CheckCheck, X, MoreHorizontal, ChevronDown,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -130,7 +130,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   const selectedKey=params.get('filo')??chosenKey;
   const setSelectedKey=(key:string|null)=>{setChosenKey(key);if(params.has('filo')){const next=new URLSearchParams(params);next.delete('filo');setParams(next,{replace:true});}};
   const [statoFilter, setStatoFilter] = useState<"aperte" | "tutte" | "non_lette" | "mie" | "chiuse">("tutte");
-  const [canaleFilter, setCanaleFilter] = useState<CanaleConversazione | "tutti">("tutti");
+  const [canaleFilter, setCanaleFilter] = useState<CanaleConversazione | "tutti">(()=>params.get('provider')==='meta'?'whatsapp':'tutti');
   const [shownCount, setShownCount] = useState(30);
   const [cercaMessaggi,setCercaMessaggi]=useState('');
   const [raccoltaAperta,setRaccoltaAperta]=useState(false);
@@ -144,9 +144,6 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
     setParams(next,{replace:true});
     if (provider !== "openwa") setCanaleFilter(provider === "meta" ? "whatsapp" : "tutti");
   };
-  const providerFilter = localAccess.canRead && companyId !== "00000000-0000-0000-0000-000000000001" ? <CompanyWhatsappProviderFilter
-    value={showCompanyLocal && localAccess.canRead ? "openwa" : canaleFilter === "whatsapp" ? "meta" : "other"}
-    allowLocal={localAccess.canRead} onChange={selectProvider} /> : null;
   // Scheda contatto/cliente in Sheet sotto xl (il pannello laterale fisso esiste solo da xl in su)
   const [schedaOpen, setSchedaOpen] = useState(false);
 
@@ -347,9 +344,8 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
     );
   };
 
-  if (showCompanyLocal && localAccess.canRead && companyId) return <div className="space-y-4 p-4">
-    {providerFilter}
-    <Button variant="outline" onClick={() => selectProvider("other")}>Torna alle conversazioni</Button>
+  if (showCompanyLocal && localAccess.canRead && companyId) return <div className="space-y-3 p-3">
+    <div className="flex items-center gap-3"><Button variant="ghost" size="sm" onClick={() => selectProvider("other")}><ChevronLeft className="mr-1 size-4"/>{t('Conversazioni')}</Button><span className="text-sm font-medium">WhatsApp Locale aziendale</span></div>
     <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={localAccess.canSend} initialChat={params.get("session")&&params.get("chat")?`${params.get("session")}|${params.get("chat")}`:""}/>
   </div>;
 
@@ -361,7 +357,6 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
         (selectedItem||selectedPartner) ? "hidden md:flex" : "flex",
       )}>
         <div className="p-3 border-b">
-          {providerFilter&&<div className="mb-2">{providerFilter}</div>}
           {/* Mobile: il titolo ripete la linguetta sopra; restano ricerca e stato. */}
           <div className="hidden md:flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -388,9 +383,9 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
           {/* Filtri stato (triage GHL-style) */}
           <div className="mt-2 flex items-center gap-1 flex-wrap">
             {([
+              { k: "non_lette", label: t("Non lette") },
               { k: "tutte", label: t("Tutte") },
               { k: "aperte", label: t("Aperte") },
-              { k: "non_lette", label: t("Non lette") },
               { k: "mie", label: t("Mie") },
               { k: "chiuse", label: t("Chiuse") },
             ] as const).map((f) => (
@@ -411,18 +406,20 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
               </button>
             ))}
           </div>
-          {/* Filtri canale (mobile no: una seconda riga di sette icone) */}
-          <div className="mt-1.5 hidden md:flex items-center gap-1">
+          {/* One channel row; provider choices belong only to WhatsApp. */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <button
               type="button"
-              onClick={() => setCanaleFilter("tutti")}
-              className={cn("rounded-full px-2 py-0.5 text-[11px]", canaleFilter === "tutti" ? "bg-foreground/10 font-medium" : "text-muted-foreground hover:bg-muted")}
+              onClick={() => selectProvider("other")}
+              aria-pressed={canaleFilter==='tutti'}
+              className={cn("rounded-full px-2 py-0.5 text-[11px] max-md:h-8", canaleFilter === "tutti" ? "bg-foreground/10 font-medium" : "text-muted-foreground hover:bg-muted")}
             >
               {t("Tutti")}
             </button>
             {(Object.keys(CANALE_META) as CanaleConversazione[]).map((ch) => {
               const M = CANALE_META[ch];
               const active = canaleFilter === ch;
+              if(ch==='whatsapp'&&localAccess.canRead)return <DropdownMenu key={ch}><DropdownMenuTrigger asChild><button type="button" aria-label={t("Filtra {cosa}",{cosa:t(M.label)})} title={t(M.label)} aria-pressed={active} className={cn("flex items-center gap-0.5 rounded-full p-1 transition-colors max-md:h-8 max-md:px-2",active?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-muted")}><M.Icon className="size-3.5"/><ChevronDown className="size-2.5"/></button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={()=>selectProvider('meta')}>WhatsApp Meta</DropdownMenuItem><DropdownMenuItem onSelect={()=>selectProvider('openwa')}>WhatsApp Locale aziendale</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;
               return (
                 <button
                   key={ch}
@@ -430,8 +427,8 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                   aria-label={t("Filtra {cosa}", { cosa: t(M.label) })}
                   title={t(M.label)}
                   aria-pressed={active}
-                  onClick={() => setCanaleFilter(active ? "tutti" : ch)}
-                  className={cn("rounded-full p-1 transition-colors", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+                  onClick={() => {selectProvider(active?'other':ch==='whatsapp'?'meta':'other');if(!active&&ch!=='whatsapp')setCanaleFilter(ch);}}
+                  className={cn("rounded-full p-1 transition-colors max-md:h-8 max-md:w-8", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
                 >
                   <M.Icon className="h-3.5 w-3.5" />
                 </button>

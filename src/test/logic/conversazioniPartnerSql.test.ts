@@ -45,15 +45,15 @@ describe('conversazioni fornitori: SQL reale con RLS',()=>{
 describe('triage fornitori nella stessa inbox',()=>{
  it('conteggia i non letti e conserva chiusura e assegnazione',async()=>{
   const args=[company,JSON.stringify([{tipo:'fornitore',id:supplier}])];
-  const before=await db.query('select * from conversazioni_partner_sommari($1,$2)',args);expect(Number(before.rows[0].non_letti)).toBeGreaterThan(0);
+  const before=await db.query<{non_letti:number}>('select * from conversazioni_partner_sommari($1,$2)',args);expect(Number(before.rows[0].non_letti)).toBeGreaterThan(0);
   await db.query("insert into conversazioni(company_id,entita_tipo,entita_id,stato,last_read_at,assegnato_a) values($1,'fornitore',$2,'chiusa',now()+interval '1 minute',$3)",[company,supplier,supplier2]);
-  const after=await db.query('select * from conversazioni_partner_sommari($1,$2)',args);expect(after.rows[0]).toMatchObject({stato:'chiusa',assegnato_a:supplier2});expect(Number(after.rows[0].non_letti)).toBe(0);
+  const after=await db.query<{non_letti:number}>('select * from conversazioni_partner_sommari($1,$2)',args);expect(after.rows[0]).toMatchObject({stato:'chiusa',assegnato_a:supplier2});expect(Number(after.rows[0].non_letti)).toBe(0);
  });
  it('rifiuta overlay su un fornitore di un’altra azienda',async()=>{
   await expect(db.query("insert into conversazioni(company_id,entita_tipo,entita_id) values($1,'fornitore','b1000000-0000-4000-a000-000000000003')",[company])).rejects.toThrow();
  });
  it('non legge lo storico passando una controparte invisibile nei sommari',async()=>{
-  await expect(db.query('select * from conversazioni_partner_sommari($1,$2)',[company,JSON.stringify([{tipo:'fornitore',id:'b1000000-0000-4000-a000-000000000003'}])])).rejects.toThrow('Anagrafica non disponibile');
+  await expect(db.query<{non_letti:number}>('select * from conversazioni_partner_sommari($1,$2)',[company,JSON.stringify([{tipo:'fornitore',id:'b1000000-0000-4000-a000-000000000003'}])])).rejects.toThrow('Anagrafica non disponibile');
  });
 });
 

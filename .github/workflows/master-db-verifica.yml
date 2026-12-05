@@ -10,6 +10,25 @@ permissions:
   contents: read
 
 jobs:
+  invoice-cost-account:
+    name: Invoice cost account / native PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify native accounting and account selection in isolation
+        run: |
+          for script in test-conto-generale-native test-conto-generale-contracts; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+          done
   database:
     name: Complete offline database and financial contracts
     runs-on: ubuntu-latest
