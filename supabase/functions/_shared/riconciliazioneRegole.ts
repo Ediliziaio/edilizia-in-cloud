@@ -120,9 +120,21 @@ export function propostaDaRegole(c: ContestoRiconciliazione, impostazioni: { tol
     if (okDdt && okOda) {
       chiuse++;
       // Il prezzo non decide l'abbinamento, ma uno scarto oltre la tolleranza si scrive nel motivo.
-      const scelta = (conDdt ? bolle.find((b) => b.id === dd?.sceltoId) : ordini.find((o) => o.id === od?.sceltoId)) ?? null;
-      const prezzo = scelta ? confrontaRiga(righe[i], scelta, { tolleranze, conversioni: opz.conversioni }).find((x) => x.tipo === "prezzo") : undefined;
-      const notaPrezzo = prezzo && prezzo.tipo === "prezzo" ? ` · prezzo diverso del ${prezzo.scartoPerc.toFixed(2).replace(".", ",")}%, oltre la tolleranza` : "";
+      // I due confronti usano ciascuno la propria unità: non passare il prezzo
+      // dell'ODA come prezzo della bolla, che può avere un'unità differente.
+      // datiRiconciliazione fornisce già il netto ODA canonico line_total/quantity
+      // (unit_price e sconto percentuale sono soltanto il fallback storico).
+      const fonti = [
+        { nome: "DDT", riga: bolle.find((b) => b.id === dd?.sceltoId) },
+        { nome: "ODA", riga: ordini.find((o) => o.id === od?.sceltoId) },
+      ];
+      const notaPrezzo = fonti.flatMap(({ nome, riga }) => {
+        if (!riga) return [];
+        const prezzo = confrontaRiga(righe[i], riga, { tolleranze, conversioni: opz.conversioni }).find((x) => x.tipo === "prezzo");
+        return prezzo?.tipo === "prezzo"
+          ? [` · prezzo diverso del ${prezzo.scartoPerc.toFixed(2).replace(".", ",")}%, oltre la tolleranza (${nome})`]
+          : [];
+      }).join("");
       out.push({
         fattura: f.id,
         ddt: conDdt && dd?.sceltoId ? [dd.sceltoId] : [],

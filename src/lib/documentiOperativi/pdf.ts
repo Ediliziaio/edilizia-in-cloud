@@ -680,7 +680,9 @@ export function creaPdfOperativo(
   groupFooter();
 
   // Pagamento a sinistra, riepilogo (o le voci da indicare) a destra.
-  ensure(40);
+  const altezzaSconti=d.riepilogoSconti&&d.tipo!=="richiesta"&&!senzaPrezzi(d)
+    ? mm(stileSezione.spazioPrima)+2*pad+7*passoValore+3+passo(stileRiquadro.numeroCorpo,1.2)+2 : 40;
+  ensure(Math.max(40,altezzaSconti));
   const sy = y;
   let fine = y;
   const payX = d.tipo === "richiesta" ? left + width / 2 + 2 : left;
@@ -730,6 +732,13 @@ export function creaPdfOperativo(
             ["Imponibile", euro(t.imponibile)],
             [nomeIva, d.inversioneContabile ? "-" : euro(t.iva)],
           ];
+    if (d.riepilogoSconti) voci.unshift(
+      ["Totale lordo righe", euro(d.riepilogoSconti.lordo)],
+      ["Sconti sulle righe", euro(d.riepilogoSconti.scontiRiga)],
+      ["Subtotale", euro(d.riepilogoSconti.subtotale)],
+      ["Sconto complessivo", euro(d.riepilogoSconti.scontoFinale)],
+      ["Risparmio complessivo", euro(d.riepilogoSconti.risparmio)],
+    );
     const passoTotale = passo(stileRiquadro.numeroCorpo, 1.2);
     const hTot = 2 * pad + voci.length * passoValore + (voci.length ? 3 : 0) + passoTotale;
     disegnaRiquadro(tx, ty, tw, hTot);

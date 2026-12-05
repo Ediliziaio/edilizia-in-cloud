@@ -17,32 +17,8 @@ export function valoriArticoloAcquisto(t: {
   };
 }
 
-export function totaliRigheOda(
-  righe: Array<{
-    quantity: number;
-    unit_price: number;
-    discount_percent: number;
-    vat_rate: number;
-    price_pending?: boolean;
-  }>,
-) {
-  let imponibile = 0,
-    iva = 0,
-    daConfermare = 0;
-  for (const r of righe) {
-    if (r.price_pending) {
-      daConfermare++;
-      continue;
-    }
-    // Le colonne generate dell'ODA arrotondano separatamente netto e IVA di ogni riga.
-    const base = Number(r.quantity) * Number(r.unit_price) * (1 - Number(r.discount_percent) / 100);
-    imponibile += Math.round((base + Number.EPSILON) * 100) / 100;
-    iva += Math.round((base * Number(r.vat_rate) / 100 + Number.EPSILON) * 100) / 100;
-  }
-  return {
-    imponibile: Math.round(imponibile * 100) / 100,
-    iva: Math.round(iva * 100) / 100,
-    totale: Math.round((imponibile + iva) * 100) / 100,
-    daConfermare,
-  };
+import { economiaOda, type RigaEconomiaOda } from "./economiaOda";
+export function totaliRigheOda(righe: RigaEconomiaOda[]) {
+ const {imponibile,iva,totale,daConfermare}=economiaOda(righe);
+ return {imponibile,iva,totale,daConfermare};
 }

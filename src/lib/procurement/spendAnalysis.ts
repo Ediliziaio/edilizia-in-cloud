@@ -120,6 +120,7 @@ export interface PurchaseLine {
   unit_price: number | string | null;
   discount_percent?: number | string | null;
   line_total?: number | string | null;
+  price_pending?: boolean | null;
   supplier_id: string | null;
   supplier_name: string | null;
   issue_date: string | null;
@@ -153,10 +154,14 @@ export interface PriceBenchmark {
  * Prezzo unitario netto di sconto: il totale riga diviso la quantità quando
  * c'è, altrimenti prezzo × (1 − sconto%).
  */
-export function prezzoNetto(line: Pick<PurchaseLine, "quantity" | "unit_price" | "discount_percent" | "line_total">): number {
+export function prezzoNetto(line: Pick<PurchaseLine, "quantity" | "unit_price" | "discount_percent" | "line_total" | "price_pending">): number {
+  if (line.price_pending) return 0;
   const qty = num(line.quantity);
-  const totale = num(line.line_total);
-  if (qty > 0 && totale > 0) return totale / qty;
+  if (line.line_total != null) {
+    const totale = Number(line.line_total);
+    // Anche una riga gratuita è un valore canonico: non risalire al lordo.
+    return qty > 0 && Number.isFinite(totale) && totale >= 0 ? totale / qty : 0;
+  }
   const sconto = Math.min(100, Math.max(0, num(line.discount_percent)));
   return num(line.unit_price) * (1 - sconto / 100);
 }

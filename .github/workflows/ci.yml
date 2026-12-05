@@ -553,6 +553,16 @@ jobs:
           retention-days: 7
       - name: Verify prerendered routes
         run: npm run prerender:verify
+      - name: Verify actual purchase-order summary in desktop browser
+        run: node scripts/qa-master-oda-browser.mjs work/master-oda-browser
+      - name: Save desktop browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-oda-browser-${{ github.sha }}
+          path: work/master-oda-browser
+          if-no-files-found: warn
+          retention-days: 7
       - name: Save build output
         uses: actions/upload-artifact@v4
         with:
@@ -1352,6 +1362,60 @@ jobs:
           src/test/security/numeroSoloAllEmissione.test.ts
           src/test/security/fatturaImmutabile.test.ts
           src/test/security/fatturaScartataSiCorregge.test.ts
+
+      - name: Verify invoice payments and procurement master contracts
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=1 --testTimeout=20000
+          src/test/logic/economiaOda.test.ts
+          src/test/ui/odaScontoFinale.test.tsx
+          src/test/logic/importaTabellaOda.test.ts
+          src/test/logic/pdfTabellareOda.test.ts
+          src/test/logic/odaDocumentoAtomicaSql.test.ts
+          src/test/logic/richiestaOdaDocumento.test.ts
+          src/test/ui/nuovoOdaCommessaDialog.test.tsx
+          src/test/logic/incassoImportato.test.ts
+          src/test/security/incassiImportatiIdempotenti.test.ts
+          src/test/ui/incassoImportatoRetry.test.tsx
+          src/test/logic/saldoDocumento.test.ts
+          src/test/security/ricevuteSaldoPubblicoPrivato.test.ts
+          src/test/security/ricevuteSaldoProveEffettive.test.ts
+          src/test/security/ricevuteLettoriFiniti.test.ts
+          src/test/security/primaNotaIncassiMistiNative.test.ts
+          src/test/security/primaNotaIncassiImportatiProvati.test.ts
+          src/test/security/receivedReadersFixtureRequestBoundary.test.ts
+          src/test/security/importateIncassiProiezione.test.ts
+          src/test/security/scadenzeIncassiCanonici.test.ts
+          src/test/security/scadenzarioFontiOperative.test.ts
+          src/test/ui/scadenzaSaldoCanonico.test.tsx
+          src/test/logic/forecastDataset.test.ts
+          src/test/logic/forecastCanonicalHintPriority.test.ts
+          src/test/logic/financialPaymentPropagation.test.ts
+          src/test/ui/fatturaSalvataggiVersionati.test.tsx
+          src/test/ui/dettaglioFatturaImportata.test.tsx
+          src/test/ui/hubFattureEsterne.test.tsx
+          src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/logic/riconciliazioneRegole.test.ts
+
+      - name: Verify atomic payments and supplier orders with PostgreSQL locks
+        if: matrix.group == 'economics'
+        run: |
+          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            if [ "$script" = "test-incassi-annullo-lock-native" ] || [ "$script" = "test-incassi-permesso-lock-native" ]; then
+              docker run --rm --network none --user postgres \
+                -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+                -e EIC_QA_CLUSTER_ROOT=/tmp -e EIC_QA_CANCEL_HISTORY=1 \
+                -v "$PWD:/workspace:ro" \
+                -v "$(command -v node):/usr/local/bin/node:ro" \
+                -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            fi
+          done
 
       - name: Verify cumulative DDT invoicing with real PostgreSQL locks
         if: matrix.group == 'economics'

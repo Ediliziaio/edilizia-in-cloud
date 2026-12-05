@@ -39,6 +39,8 @@ export interface PurchaseOrder {
   updated_at: string;
   last_verification_id: string | null;
   document_details?: Json;
+  order_discount_type?: "none" | "percent" | "amount";
+  order_discount_value?: number;
   // joined
   suppliers?: Supplier | null;
   orders?: { work_address?: string | null; order_code: string; description?: string | null; deleted_at?: string | null } | null;
@@ -58,6 +60,8 @@ export interface DestinazioneRigaOda {
 }
 
 export type AggiornamentoRigaOda = TablesUpdate<"purchase_order_items"> & {
+  discount_fixed?: number;
+  discount_excluded?: boolean;
   destinazioni_previste?: DestinazioneRigaOda[];
 };
 
@@ -81,6 +85,9 @@ export interface PurchaseOrderItem {
   unit_price: number;
   price_pending?: boolean;
   discount_percent: number;
+  discount_fixed?: number;
+  global_discount_amount?: number;
+  discount_excluded?: boolean;
   vat_rate: number;
   line_total: number;
   vat_amount: number;
@@ -289,7 +296,7 @@ export function usePurchaseOrderDetail(poId: string | null) {
         .from("purchase_order_items")
         .select("*")
         .eq("purchase_order_id", poId!)
-        .order("sort_order");
+        .order("sort_order").order("id");
       if (error) throw error;
       return data as unknown as PurchaseOrderItem[];
     },
