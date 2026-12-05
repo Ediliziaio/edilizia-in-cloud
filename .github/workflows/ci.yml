@@ -735,6 +735,14 @@ jobs:
           ../../../supabase/functions/telnyx-send-sms/index.ts
           ../../../supabase/functions/telnyx-proxy/index.ts
           ../../../supabase/functions/send-contact-message/index.ts
+          ../../../supabase/functions/company-openwa/index.ts
+          ../../../supabase/functions/company-openwa-dispatch/index.ts
+          ../../../supabase/functions/whatsapp-send/index.ts
+          ../../../supabase/functions/whatsapp-connect/index.ts
+          ../../../supabase/functions/whatsapp-profilo/index.ts
+          ../../../supabase/functions/whatsapp-templates/index.ts
+          ../../../supabase/functions/sync-meta-templates/index.ts
+          ../../../supabase/functions/whatsapp-media-access/index.ts
           ../../../supabase/functions/generate-giornale-pdf/index.ts
           ../../../supabase/functions/giornale-invia-dl/index.ts
           ../../../supabase/functions/invia-sdi/index.ts
@@ -743,7 +751,7 @@ jobs:
       - name: Verify actual email handlers stop revoked operations before provider calls
         if: matrix.group == 'core'
         working-directory: scripts/fixtures/edge-runtime
-        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts marketing-email-boundaries.test.ts sms-permission-boundaries.test.ts
+        run: npx --yes deno@2.9.6 test --frozen --lock=deno.lock --allow-env --allow-read email-permission-boundary.test.ts email-manual-boundaries.test.ts email-positive-boundaries.test.ts email-confirmation-boundary.test.ts email-sequence-boundary.test.ts marketing-email-boundaries.test.ts sms-permission-boundaries.test.ts whatsapp-permission-boundaries.test.ts
 
       - name: Verify email document UI preserves native access and separates read from send
         if: matrix.group == 'access'
@@ -1644,6 +1652,14 @@ jobs:
           src/test/logic/actionPermissionsMarketingEmail.test.ts
           src/test/logic/actionPermissionsSms.test.ts
           src/test/logic/actionPermissionsWhatsAppNavigation.test.ts
+          src/test/logic/actionPermissionsWhatsAppLocal.test.ts
+          src/test/logic/commercialOpenwaVisiblePagination.test.ts
+          src/test/ui/actionPermissionsWhatsApp.test.tsx
+          src/test/ui/conversazioniWorkspace.test.tsx
+          src/test/ui/whatsappActivityFeed.test.tsx
+          src/test/ui/whatsappComposerSafety.test.tsx
+          src/test/ui/whatsappHubSemplice.test.tsx
+          src/test/ui/actionPermissionsBom.test.tsx
           src/test/logic/actionPermissionsWhatsApp.test.ts
           src/test/logic/actionPermissionsBom.test.ts
           src/test/logic/actionPermissionsBomAccess.test.ts
@@ -1828,6 +1844,19 @@ jobs:
               -v "$(command -v node):/usr/local/bin/node:ro" \
               -w /workspace postgres:17-bookworm \
               node scripts/authorization/billing-native-cluster.mjs "$contract"
+          done
+
+      - name: Verify native receipt readers, material HTTP and financial policy compatibility
+        if: matrix.group == 'access'
+        run: |
+          for script in "billing-history-native-cluster.mjs" "billing-policy-contract-native.mjs" "bom-native-cluster.mjs"; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_AUTH_LOCAL_TEST=1 -e EIC_AUTH_BOM_REST=1 \
+              -e EIC_AUTH_PGRST_BIN=/workspace/work/authorization-tools/postgrest \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/authorization/$script"
           done
 
       - name: Require complete server and UI permission contracts before release
