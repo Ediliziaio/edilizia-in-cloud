@@ -3,10 +3,11 @@
 import{readFileSync}from'node:fs';
 const read=p=>readFileSync(p,'utf8');
 export const C22='10000000-0000-4000-a000-000000000001',U22='20000000-0000-4000-a000-000000000001';
-export async function prepareScadenzeReadQa(a){
+export async function prepareScadenzeReadQa(a,{restrictedImportedViews=false}={}){
 await a.exec(read('src/test/fixtures/incassi-importati/views-schema.sql'));
 const views=JSON.parse(read('src/test/fixtures/incassi-importati/views-live-metadata.json'));
 for(const v of views)await a.exec(`create view public.${v.signature} with(security_invoker=true)as ${v.definition};grant all on public.${v.signature} to authenticated,service_role;`);
+if(restrictedImportedViews)for(const v of views)await a.exec(`revoke insert,update,delete on public.${v.signature} from authenticated,service_role`);
 await a.exec(read('supabase/migrations/20290811150000_importate_incassi_proiezione_canonica.sql'));
 const cols=JSON.parse(read('src/test/fixtures/incassi-importati/scadenze-live-metadata.json')).schema.metadata.columns;
 await a.exec('create table public.scadenze('+cols.map(c=>`"${c.name}" ${c.type}`).join(',')+');alter table public.scadenze enable row level security;grant select on public.scadenze to authenticated,service_role;');
