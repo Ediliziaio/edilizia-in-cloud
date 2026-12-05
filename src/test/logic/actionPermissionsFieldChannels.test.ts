@@ -141,12 +141,13 @@ beforeAll(async()=>{
   await q("SELECT set_config('request.jwt.claim.sub',$1,false)",[U]);
 },60000);
 
-it("rejects valued INSERT photos for mixed office staff, without restricting absent, SQL/JSON null or empty photos",run(async()=>{
+it("rejects valued INSERT photos for mixed office staff, retains native SQL NULL rejection and accepts default/JSON null/empty photos",run(async()=>{
  await db.exec("RESET ROLE");await q("UPDATE staff_permissions SET can_edit_orders=true,can_view_orders=true WHERE user_id=$1",[U]);
  await q("INSERT INTO user_roles(user_id,role) VALUES($1,'company_staff')",[U]);
  await save({"trasversale.5.6":"deny"});await actor();
  await rejected("INSERT INTO order_work_phases(id,company_id,order_id,foto_urls) VALUES($1,$2,$3,'[\"forged\"]')",[NEW_PHASE,A,O]);
- for(const photos of[null,"null","[]"]){
+ await rejected("INSERT INTO order_work_phases(id,company_id,order_id,foto_urls) VALUES($1,$2,$3,NULL)",[NEW_PHASE,A,O],"23502");
+ for(const photos of["null","[]"]){
   await q("INSERT INTO order_work_phases(id,company_id,order_id,foto_urls) VALUES($1,$2,$3,$4)",[NEW_PHASE,A,O,photos]);
   await db.exec("RESET ROLE");await q("DELETE FROM order_work_phases WHERE id=$1",[NEW_PHASE]);await actor();
  }
@@ -265,7 +266,8 @@ const save=async(rules:Record<string,"allow"|"deny"|"inherit">)=>{
 // This reduced schema uses controlled native-source RLS; the full-history
 // field-chain fixture separately proves real REST INSERT authority/policies.
 beforeAll(async()=>{
- await db.exec(`GRANT INSERT ON public.order_work_phases TO authenticated;
+ await db.exec(`ALTER TABLE public.order_work_phases ALTER COLUMN foto_urls SET NOT NULL;
+  GRANT INSERT ON public.order_work_phases TO authenticated;
   CREATE POLICY field_native_office_insert ON public.order_work_phases FOR INSERT TO authenticated
   WITH CHECK(public.has_permission_for_company(auth.uid(),'can_edit_orders',company_id)
    AND company_id=public.get_order_company_id(order_id));

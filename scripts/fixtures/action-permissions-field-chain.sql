@@ -396,10 +396,16 @@ DO $field_insert_photos$
 BEGIN
  -- This must succeed with the real historical FOR ALL office policy. A
  -- failed positive control cannot masquerade as proof of the photo denial.
+ INSERT INTO public.order_work_phases(id,company_id,order_id,name)
+ VALUES('af160000-0000-4000-a000-000000000080','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native default phase');
  INSERT INTO public.order_work_phases(id,company_id,order_id,name,foto_urls)
- VALUES('af160000-0000-4000-a000-000000000080','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native empty phase',NULL),
- ('af160000-0000-4000-a000-000000000081','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native JSON null phase','null'),
+ VALUES('af160000-0000-4000-a000-000000000081','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native JSON null phase','null'),
  ('af160000-0000-4000-a000-000000000082','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native default phase','[]');
+ BEGIN
+  INSERT INTO public.order_work_phases(id,company_id,order_id,name,foto_urls)
+  VALUES('af160000-0000-4000-a000-000000000084','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Native SQL NULL rejection',NULL);
+  RAISE EXCEPTION 'Photo fixture lost the native NOT NULL constraint';
+ EXCEPTION WHEN not_null_violation THEN NULL;END;
  BEGIN
   INSERT INTO public.order_work_phases(id,company_id,order_id,name,foto_urls)
   VALUES('af160000-0000-4000-a000-000000000083','af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000031','Denied valued photos','["forged"]');
@@ -422,6 +428,8 @@ RESET ROLE;
 -- Remove all native child work from the plain assigned phase so the same
 -- original service completion can be tested without fabricating a rollup.
 DELETE FROM public.order_work_subphases WHERE phase_id='af160000-0000-4000-a000-000000000042';
+UPDATE public.order_work_phases SET status='in_corso',percentuale=0,completata_da=NULL,completata_il=NULL
+ WHERE id='af160000-0000-4000-a000-000000000042';
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.2":{"decision":"allow","scope":"assigned"},"trasversale.5.4":{"decision":"allow","scope":"assigned"},"trasversale.5.6":{"decision":"deny","scope":"assigned"}}}'
  WHERE user_id='af160000-0000-4000-a000-000000000011';
 -- Genuine service entry: no impersonation of the actor in auth.uid().
@@ -441,9 +449,16 @@ BEGIN
  IF jsonb_array_length(receipt->'phases')<>1 OR receipt->'phases'->0->>'id'<>'af160000-0000-4000-a000-000000000040' THEN
   RAISE EXCEPTION 'Service phase reader leaked a sibling assignment';END IF;
  receipt:=public.authorization_field_whatsapp_complete('af160000-0000-4000-a000-000000000001','af160000-0000-4000-a000-000000000011','af160000-0000-4000-a000-000000000031','af160000-0000-4000-a000-000000000042',NULL);
- IF receipt->>'id'<>'af160000-0000-4000-a000-000000000042' THEN RAISE EXCEPTION 'Native service completion did not confirm the assigned phase';END IF;
+ IF receipt->>'id'<>'af160000-0000-4000-a000-000000000042' OR receipt->>'already_complete'<>'false' THEN
+  RAISE EXCEPTION 'Native service completion did not write the assigned phase';END IF;
 END $field_service_phase$;
 RESET ROLE;
+DO $field_service_written$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_work_phases f WHERE f.id='af160000-0000-4000-a000-000000000042'
+  AND f.status='completata' AND f.percentuale=100 AND f.completata_da='af160000-0000-4000-a000-000000000011') THEN
+  RAISE EXCEPTION 'Service callback did not persist its native completion actor/state';END IF;
+END $field_service_written$;
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"trasversale.5.4":{"decision":"deny","scope":"assigned"}}}'
  WHERE user_id='af160000-0000-4000-a000-000000000011';
 SET LOCAL ROLE service_role;
